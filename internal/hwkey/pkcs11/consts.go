@@ -87,11 +87,13 @@ func (e *rvError) Error() string {
 // Object classes (CKO_*), key types (CKK_*), certificate types (CKC_*).
 const (
 	ckoCertificate = 0x01
+	ckoSecretKey   = 0x04
 	ckoPublicKey   = 0x02
 	ckoPrivateKey  = 0x03
 
 	ckkRSA       = 0x00
 	ckkEC        = 0x03
+	ckkAES       = 0x1f
 	ckkECEdwards = 0x40
 	ckcX509      = 0x00
 )

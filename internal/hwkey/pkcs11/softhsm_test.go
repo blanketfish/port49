@@ -16,6 +16,9 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os/exec"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -60,6 +63,34 @@ func TestOpenWithNoMatchingTokenSaysWhatIsPresent(t *testing.T) {
 	_, err = pkcs11.Open(uriFor(t, module, label), nil)
 	if !errors.As(err, &nm) || len(nm.Present) != 0 {
 		t.Fatalf("with the token out: %v, present %+v", err, nm)
+	}
+}
+
+// A search that finds no object of any class with the id is ErrNoKey, which says only that port49 sees nothing there.
+// Anything listed, a token that is not there and one that is out are not.
+func TestOnlyASearchThatFindsNothingIsErrNoKey(t *testing.T) {
+	module, label := hwtest.SoftHSM(t)
+	u, err := pkcs11.ParseURI("pkcs11:token=" + label + ";id=%7f?module-path=" + module)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pkcs11.Open(u, nil); !errors.Is(err, pkcs11.ErrNoKey) {
+		t.Fatalf("nothing in the slot: %v", err)
+	}
+	if _, err := pkcs11.Open(uriFor(t, module, label+"-typo"), nil); errors.Is(err, pkcs11.ErrNoKey) {
+		t.Fatalf("a token that is not there reads as an empty slot: %v", err)
+	}
+	// An object of any class with the id is something in the slot, even one that is no key port49 can use: here a
+	// data object, written by port49's own harness call (no pkcs11-tool needed).
+	if err := pkcs11.StoreSecretKey(u, []byte(hwtest.SoftHSMUserPIN)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pkcs11.Open(u, nil); err == nil || errors.Is(err, pkcs11.ErrNoKey) {
+		t.Fatalf("a secret key in the slot reads as empty: %v", err)
+	}
+	hwtest.SoftHSMUnplug(t, label)
+	if _, err := pkcs11.Open(u, nil); errors.Is(err, pkcs11.ErrNoKey) {
+		t.Fatalf("a token that is out reads as an empty slot: %v", err)
 	}
 }
 
@@ -719,4 +750,66 @@ func TestHwkeyPathWritesNothing(t *testing.T) {
 	if pkcs11.GenerateKeyPairCalls() != gens || pkcs11.CreateObjectCalls() != creates {
 		t.Fatal("the read path generated a key or made an object")
 	}
+}
+
+// Tokens reports the firmware and library versions the module itself reports, packed as the module packs them.
+func TestTokensReportTheModulesFirmware(t *testing.T) {
+	module, label := hwtest.SoftHSM(t)
+	out, err := exec.Command("pkcs11-tool", "--module", module, "--show-info", "-L").CombinedOutput()
+	if err != nil {
+		t.Skipf("pkcs11-tool: %v", err)
+	}
+	t.Logf("%s", out)
+	tokens, err := pkcs11.Tokens(module)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tk := range tokens {
+		if tk.Label != label {
+			continue
+		}
+		want := regexp.MustCompile(`(?m)^\s*firmware version\s*:\s*(\d+)\.(\d+)`).FindStringSubmatch(string(out))
+		if want == nil {
+			t.Skip("pkcs11-tool shows no firmware version")
+		}
+		major, _ := strconv.Atoi(want[1])
+		minor, _ := strconv.Atoi(want[2])
+		if tk.Firmware != [2]int{major, minor} {
+			t.Errorf("firmware %v, the module says %s.%s", tk.Firmware, want[1], want[2])
+		}
+		return
+	}
+	t.Fatal("the token is not listed")
+}
+
+// Hold keeps one session open on the token until released, and a key opens beside it.
+func TestHoldKeepsASessionOpenAndReleasesIt(t *testing.T) {
+	module, label := hwtest.SoftHSM(t)
+	u, err := pkcs11.ParseURI("pkcs11:token=" + label + ";id=%01?module-path=" + module)
+	if err != nil {
+		t.Fatal(err)
+	}
+	release, err := pkcs11.Hold(u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := pkcs11.Open(uriFor(t, module, label), nil)
+	if err != nil {
+		release()
+		t.Fatalf("a key does not open beside a held session: %v", err)
+	}
+	s.Close()
+	release()
+	if _, err := pkcs11.Hold(mustURI(t, "pkcs11:token="+label+"-typo;id=%01?module-path="+module)); err == nil {
+		t.Error("held a token that is not there")
+	}
+}
+
+func mustURI(t *testing.T, s string) pkcs11.URI {
+	t.Helper()
+	u, err := pkcs11.ParseURI(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return u
 }

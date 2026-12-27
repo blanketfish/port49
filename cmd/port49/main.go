@@ -91,8 +91,8 @@ const usage = `usage:
   port49 devices capabilities --policy FILE --inventory FILE [--since DURATION] LOGFILE...|-
   port49 keys status --policy FILE --inventory FILE [--since DURATION] [--list] LOGFILE...|-
   port49 keys show --policy FILE --inventory FILE DEVICE
-  port49 hwkey setup [--module PATH] [--token N] [--session-slot 9a|9e] [--roots FILE] [--broker URL]
-  port49 hwkey status [--module PATH] [--token N] [--session-slot 9a|9e] [--roots FILE] [--broker URL] [--json]
+  port49 hwkey setup [--module PATH] [--token N] [--session-slot 9a|9e] [--touch-slot SLOT] [--roots FILE] [--broker URL]
+  port49 hwkey status [--module PATH] [--token N] [--session-slot 9a|9e] [--touch-slot SLOT] [--roots FILE] [--broker URL] [--json]
   port49 revoke --principal PRINCIPAL [--yes]
   port49 revoke (--cert FILE | --cert-issuer DN --cert-serial HEX)
   port49 revoke --device NAME --username NAME
