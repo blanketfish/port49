@@ -84,6 +84,7 @@ var daemonSubcommands = map[string]func(args []string) int{
 	"check-config": func(a []string) int {
 		return checkConfigCmd("port49d", config.RoleDaemon, "/etc/port49/port49d.yaml", a, os.Stdout, os.Stderr)
 	},
+	"inventory":     func(a []string) int { return inventoryCmd(a, osCompareEnv()) },
 	"key":           func(a []string) int { return keyCmd(a, os.Stdout, os.Stderr) },
 	"keys-diagnose": func(a []string) int { return keysDiagnoseCmd(a, os.Stdin, os.Stdout, os.Stderr) },
 	"store-roles":   func(a []string) int { return storeRolesCmd(a, os.Stdout, os.Stderr) },

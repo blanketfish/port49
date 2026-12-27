@@ -24,6 +24,8 @@ This page is written from the program's code. A command or flag that is not here
 | [`port49d init-enrollments`](#port49d-init-enrollments) | Create the store for people's second factors. Run it once, on a new install. |
 | [`port49d init-issuer`](#port49d-init-issuer) | Create the CA the broker signs people's certificates with. Run it once. |
 | [`port49d init-revocations`](#port49d-init-revocations) | Create the file where port49d keeps revocations. Run it once, on a new install. |
+| [`port49d inventory`](#port49d-inventory) | Check the list of devices that port49d would take. |
+| [`port49d inventory compare`](#port49d-inventory-compare) | Compare the list from NetBox or Nautobot with the one port49d uses now, before you switch. It changes nothing. |
 | [`port49d key`](#port49d-key) | Make the key files port49 needs. It prints no key. |
 | [`port49d key sealing`](#port49d-key-sealing) | Make the key that port49d and the broker encrypt their stored records with. |
 | [`port49d key device`](#port49d-key-device) | Make a shared key for your devices, in a file of its own. |
@@ -230,6 +232,56 @@ Exit codes:
 - `0`: the file was created, or was there already
 - `1`: it was not
 - `2`: the flags are wrong.
+
+## port49d inventory {#port49d-inventory}
+
+Check the list of devices that port49d would take.
+
+Run it on: the port49d server.
+
+```text title="Usage"
+port49d inventory compare [FLAGS] URL
+```
+
+## port49d inventory compare {#port49d-inventory-compare}
+
+Compare the list from NetBox or Nautobot with the one port49d uses now, before you switch. It changes nothing.
+
+Run it on: the port49d server.
+
+```text title="Usage"
+port49d inventory compare [--config FILE] [--verify-key FILE] [--all] [--json] URL
+```
+
+URL is the address of the inventory service, https://HOST:8445.
+
+It asks the service for its list, checks the signature with the inventory signing key's public file, and says how many devices each side has, which devices the new list leaves out (their logins would stop), which would change key, transport, address or platform, which are new, and whether port49d would accept the list.
+
+It reads port49d.yaml for the policy, the inventory file, the limits, and the certificate and CA that port49d uses for etcd; the service must list that certificate under readers. Nothing is written and nothing is switched.
+
+Run it as root or the user port49d runs as, because it reads the certificate's private key file. With an inventory service already in port49d.yaml, it compares with the list port49d stored from that service. Each list is cut after 20 devices; --all prints every one. Color shows only in a terminal.
+
+The signature is always checked, and a list that does not verify is not shown.
+
+| Flag | Takes | Meaning |
+|---|---|---|
+| `--all` | nothing | Print every device. Without it each list is cut after 20 devices, with the count that is left. |
+| `--config` | `FILE` | The config file port49d starts with. It names the policy, the inventory file, the limits, and the certificate and CA that port49d uses for etcd. Default: /etc/port49/port49d.yaml. |
+| `--json` | nothing | Print the result as JSON with snake_case keys, for a script. |
+| `--verify-key` | `FILE` | The inventory signing key's public file, signing.pub, to check the list with. Give the flag again for each further file. Default: /etc/port49/inventory-signing.pub, or the keys in inventory.service.verify_key_files. |
+
+Example:
+
+```sh title="On the port49d server"
+sudo port49d inventory compare https://port49-inventory.example.com:8445
+```
+
+Exit codes:
+
+- `0`: nothing would stop and port49d would accept the list
+- `1`: the lists could not be compared, and it says why
+- `2`: the flags are wrong
+- `3`: logins would stop, or port49d would refuse the list.
 
 ## port49d key {#port49d-key}
 
