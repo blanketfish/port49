@@ -123,4 +123,4 @@
 | [L103 (closed)](../lab-register.md#l103) | juniper_vsrx | vSRX3 21.4R3.15 | 2026-12-20 | [L103-both-silent-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-juniper_vsrx.md) |
 | [L103 (closed)](../lab-register.md#l103) | juniper_vsrx | vSRX3 21.4R3.15 | 2026-12-20 | [L103-first-silent-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-juniper_vsrx.md) |
 | [L106 (closed)](../lab-register.md#l106) | juniper_vjunos-router | vJunos-router 23.4R2-S2.1 | 2026-12-26 | [L106-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L106-juniper_vjunos-router.md) |
-| [L106 (closed)](../lab-register.md#l106) | juniper_vsrx | vSRX3 21.4R3.15 | 2026-12-26 | [L106-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L106-juniper_vsrx.md) |
+| [L106 (closed)](../lab-register.md#l106) | juniper_vsrx | vSRX3 21.4R3.15 | 2026-12-27 | [L106-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L106-juniper_vsrx.md) |
