@@ -10,17 +10,17 @@
     "Content-Length": "470",
     "Content-Type": "application/json",
     "Cross-Origin-Opener-Policy": "same-origin",
-    "Date": "Sun, 27 Dec 2026 17:46:02 GMT",
+    "Date": "Sun, 27 Dec 2026 18:12:48 GMT",
     "Referrer-Policy": "same-origin",
     "Server": "granian",
     "Vary": "HX-Request, Accept-Language, Cookie, origin",
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "SAMEORIGIN",
-    "X-Request-Id": "019691db-8177-4727-8ceb-2706911c429a"
+    "X-Request-Id": "c4c2c44a-044c-494a-9eab-cb4276fef3e6"
   },
   "body": {
     "django-version": "6.1.1",
-    "hostname": "cdf0c2ca1b40",
+    "hostname": "f52f55467588",
     "installed_apps": {
       "django_filters": "26.1",
       "django_prometheus": "2.4.0",

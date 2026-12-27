@@ -49,15 +49,18 @@ Two devices with an address each; both served.
 
 ### This branch's connector and service (`e2e.txt`, with a policy that has a key group on `site: dc1` and another on 10.0.0.0/8)
 
-- `site` is unset, with the mark, on the 11 devices of the two locations named `dc1` (the Site under `emea` and the Site under
-  `apac`); `leaf-dc2` and `room-b` keep `dc2`.
-- `location` still reads for those: `Room 1` on `room-a`, `room-c`; unset for a device at its site.
-- The sync log said, once each: `the name "dc1" is used by 2 locations (one in apac, one in emea), so site is not set on 11 devices`;
-  `2 devices (region-a, region-dc1) have no location of the type "Site" above it`; and `1 location name is used by more than one
-  place inside one site ... "Room 1" in a site whose name is shared (in Building A; in Building C)`.
-- The dry run printed those lines (the source notes). The real sync published bundle 1.
-- Decisions from the bundle: the 11 marked devices are refused `key_group_tie`, in plain words; `leaf-dc2` takes the CIDR key
-  `net`; `region-a`, `region-dc1` and `room-b` are refused `no_key_group`, because no group matches them.
+1. As seeded, two sites are named `dc1` (one under `emea`, one under `apac`). The sync fails, on a first install too: `map.site: the
+   name of more than one place in Nautobot is the same, "dc1" (2 places: in apac, in emea), so port49 can't tell which one a device
+   is in, and this sync changed nothing, so nobody gains or loses access. In Nautobot, rename all but one of them, or map site to
+   another location type`. `sync --dry-run` prints the same line. No bundle is published.
+2. The site under `apac` is renamed `dc1-apac`. The read gives `site=dc1` and `site=dc1-apac` to their devices, `dc2` to `leaf-dc2` and
+   `room-b`, and none to `region-a` and `region-dc1`, which are in regions. `location` is `Room 1` on `room-a`, `room-b`, `room-c` and
+   none on a device at its site. The log says once that `"Room 1"` is used by more than one place inside the site `dc1` (in Building
+   A; in Building C). The dry run and the real sync publish bundle 1, and port49d's decisions are the key `dc1` for the devices of
+   `dc1`, `net` for `leaf-dc2`, and `no_key_group` for the others, as the policy says. The Region `dc1` and the Site `dc1` do not clash:
+   only locations of the type `Site` are compared.
+3. The site under `apac` is named `dc1` again. The dry run and the real sync fail with the same line, and the bundle in force is still
+   bundle 1.
 
 ### Not measured
 

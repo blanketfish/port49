@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/blanketfish/port49/internal/admission"
+	"github.com/blanketfish/port49/internal/bundle"
 )
 
 // noisy is a source whose dry-run copy says a line to the log it is given when it is read, as sot.Source does for a name that two
@@ -50,6 +51,16 @@ func TestASharedSiteNameFailsTheSyncAndKeepsTheLastList(t *testing.T) {
 	}
 	if !strings.Contains(res.Reason, `the name of more than one place`) {
 		t.Errorf("the reason: %q", res.Reason)
+	}
+	// The devices in force are the ones with the site they had, so a scope that matches it, a deny or a second factor, still selects them.
+	_, inv, err := bundle.Open(rig.s.Current().Raw, rig.pubs())
+	if err != nil || len(inv.Devices) != 5 {
+		t.Fatalf("%d devices, %v", len(inv.Devices), err)
+	}
+	for _, d := range inv.Devices {
+		if d.Attributes["site"] != "room" {
+			t.Errorf("%s: site %q", d.Name, d.Attributes["site"])
+		}
 	}
 	// A dry run says it too.
 	dry := rig.s.Preview(context.Background())

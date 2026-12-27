@@ -67,17 +67,15 @@ func sitesRename(t *testing.T, base, from, under, name string) {
 	}
 	var list struct {
 		Results []struct {
-			ID     string `json:"id"`
-			Parent *struct {
-				Name string `json:"name"`
-			} `json:"parent"`
+			ID      string `json:"id"`
+			Display string `json:"display"` // "apac → dc1": the parent, then the name
 		} `json:"results"`
 	}
 	if err := json.Unmarshal(do("GET", "/api/dcim/locations/?limit=100&name="+from, nil), &list); err != nil {
 		t.Fatal(err)
 	}
 	for _, l := range list.Results {
-		if l.Parent != nil && l.Parent.Name == under {
+		if l.Display == under+" → "+from {
 			do("PATCH", "/api/dcim/locations/"+l.ID+"/", strings.NewReader(`{"name": "`+name+`"}`))
 			return
 		}

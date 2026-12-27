@@ -49,14 +49,14 @@ Two devices with an address each. Both are served (`fw-pair-a` 10.9.1.1, `fw-pai
 
 ### This branch's connector and service (`e2e.txt`)
 
-Over GraphQL, with a full token and the built-in map: `site` is the site's name for all devices; `location` is `room-1` for
-the three that sit in a Location and unset for the rest. The dry run and the real sync published bundle 1. The repeated-room
-line said, once: `1 location name is used by more than one place inside one site ... "room-1" in dc1 (in Building A; in Building B)`.
-A device whose site is `in-region` (a site in a region named `dc1`) read as `in-region`, not as the region.
+Over GraphQL, with a full token and the built-in map: `site` is the site's name for all devices; `location` is `room-1` for the three
+that sit in a Location and unset for the rest. The dry run and the real sync published bundle 1. The repeated-room line said, once:
+`1 location name is used by more than one place inside one site ... "room-1" in dc1 (in Building A; in Building B)`. A device whose
+site is `in-region` (a site in a region named `dc1`) read as `in-region`, not as the region.
 
 ### Not measured
 
 - A token without `dcim.location` run through the connector on the live stack: the recordings hold the answers, and the
   replay tests (`limits`) cover how the connector reads them; `e2e.txt` is a full token.
-- The key-group refusal on NetBox: site names are unique, so no device is left without a site by a shared name here. The
-  refusal is shown on Nautobot (`L107-nautobot.md`).
+- The stop for a shared site name on NetBox: site names are unique there, so it can't happen with the built-in `site`. A `site`
+  mapped to `location.slug` is judged by the devices' own locations, and only a unit test shows that.
