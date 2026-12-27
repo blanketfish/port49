@@ -14,7 +14,7 @@ func wrongLines(name, why string) string {
 // line and exit 1, for a container runtime.
 func TestAWrongFlagIsTwoLines(t *testing.T) {
 	for name := range commandPurposes {
-		if name == "port49d key" {
+		if name == "port49d key" || name == "port49d inventory" {
 			continue // its commands have the flags
 		}
 		got, code := runAs(t, append(strings.Fields(name), "--no-such-flag"))

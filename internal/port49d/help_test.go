@@ -41,7 +41,7 @@ func TestEachHelpSaysWhatTheCommandIsFor(t *testing.T) {
 		if !strings.Contains(help, "\nUsage:\n") || strings.Contains(help, "Usage of") {
 			t.Errorf("%s --help is not the command's own:\n%s", name, help)
 		}
-		if name != "port49d key" && !strings.Contains(help, "\nExample:\n") {
+		if name != "port49d key" && name != "port49d inventory" && !strings.Contains(help, "\nExample:\n") {
 			t.Errorf("%s --help has no example", name)
 		}
 		if bad := plainwords.Find(help); len(bad) != 0 {
@@ -53,7 +53,7 @@ func TestEachHelpSaysWhatTheCommandIsFor(t *testing.T) {
 			}
 		}
 	}
-	for _, name := range []string{"port49d", "port49-broker", "port49d key"} {
+	for _, name := range []string{"port49d", "port49-broker", "port49d key", "port49d inventory"} {
 		help, _ := runAs(t, append(strings.Fields(name), "--help"))
 		for _, c := range helpFor(name).Commands {
 			if !strings.Contains(help, "\n  "+strings.TrimPrefix(c.Name, strings.Fields(name)[0]+" ")+" ") {
