@@ -122,13 +122,13 @@ func TestAKeytabLinkedFromTheAllowanceIsRefused(t *testing.T) {
 // PORT49_KEYTAB_PASS and HTTPS would admit HTTPS_PROXY.
 func TestAnEnvPrefixMustEndAtAWordBoundary(t *testing.T) {
 	for _, prefix := range []string{"PORT49_KEY", "HTTPS", "PORT49_KEYS", "PORT"} {
-		a := secretref.Allowance{EnvPrefix: prefix, FileDir: "/run/port49/keys"}
+		a := secretref.Allowance{EnvPrefix: prefix, FileDir: "/etc/port49/keys"}
 		err := a.Check()
 		if err == nil || !strings.Contains(err.Error(), "env_prefix") || !strings.Contains(err.Error(), "_") {
 			t.Errorf("env_prefix %q: %v", prefix, err)
 		}
 	}
-	if err := (secretref.Allowance{EnvPrefix: "PORT49_KEY_", FileDir: "/run/port49/keys"}).Check(); err != nil {
+	if err := (secretref.Allowance{EnvPrefix: "PORT49_KEY_", FileDir: "/etc/port49/keys"}).Check(); err != nil {
 		t.Errorf("the default prefix: %v", err)
 	}
 	if err := secretref.DefaultAllowance.Check(); err != nil {
