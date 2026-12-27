@@ -14,6 +14,7 @@ import (
 	"io"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -24,6 +25,7 @@ import (
 	"github.com/blanketfish/port49/internal/hwkey/pkcs11"
 	"github.com/blanketfish/port49/internal/hwkey/serialmask"
 	"github.com/blanketfish/port49/internal/hwkeysetup"
+	"github.com/blanketfish/port49/internal/printsafe"
 	"github.com/blanketfish/port49/internal/termstyle"
 	"github.com/blanketfish/port49/internal/userconfig"
 )
@@ -67,8 +69,13 @@ func hwkeyCmd(args []string, stdout, stderr io.Writer) int {
 		"your config file's keys name, or one found on this computer.")
 	tokenN := fs.Int("token", 0, "Which security key to check, when more than one is plugged in. Run without it to see "+
 		"their numbers.")
-	sessionSlot := fs.String("session-slot", "9a", "The slot on the security key that holds the key you sign in with. The "+
-		"key you touch is always in slot 9c.")
+	sessionSlot := fs.String("session-slot", "9a", "The slot on the security key that holds the key you sign in with: 9a, or 9e.")
+	touchSlot := fs.String("touch-slot", "", "The slot that holds the key you touch: 9c, or 82 to 95. Default: the slot your "+
+		"config file's touch_key names, else 9c if it holds a touch key, else the first slot with no key in it. "+
+		"port49 never replaces a key that is already in a slot.")
+	slotEmpty := fs.String("slot-is-empty", "", "Slots you looked at with `ykman piv info` and found empty, such as 9a,82 (setup "+
+		"only). port49 cannot tell an empty slot from one that holds a key with no certificate, so it prints the commands "+
+		"that make a key in a slot only when you say that slot is empty.")
 	rootsFile := fs.String("roots", "", "A PEM file with the security key maker's CA certificates, used to check that the "+
 		"keys were made on the device. Default: the broker's copy.")
 	broker := fs.String("broker", "", "The broker to get those CA certificates from, https://HOST:PORT. Default: the "+
@@ -83,11 +90,27 @@ func hwkeyCmd(args []string, stdout, stderr io.Writer) int {
 	if setup && *asJSON {
 		return cmdhelp.Wrong(fs, "--json is for port49 hwkey status")
 	}
-	if _, ok := hwkeysetup.SlotIDs[*sessionSlot]; !ok || *sessionSlot == "9c" {
+	if *sessionSlot != "9a" && *sessionSlot != "9e" {
 		return cmdhelp.Wrong(fs, "--session-slot must be 9a, or 9e if your site keeps the key you sign in with there")
 	}
+	if *touchSlot != "" && !slices.Contains(hwkeysetup.TouchSlots, *touchSlot) {
+		return cmdhelp.Wrong(fs, "--touch-slot must be 9c, or one of 82 to 95")
+	}
+	said := map[string]bool{}
+	for _, sl := range strings.Split(*slotEmpty, ",") {
+		if sl = strings.TrimSpace(sl); sl == "" {
+			continue
+		}
+		if _, ok := hwkeysetup.SlotIDs[sl]; !ok {
+			return cmdhelp.Wrong(fs, "--slot-is-empty names %s, which is not a slot port49 uses: 9a, 9e, 9c or 82 to 95", printsafe.Line(sl, 20))
+		}
+		said[sl] = true
+	}
+	if !setup && len(said) > 0 {
+		return cmdhelp.Wrong(fs, "--slot-is-empty is for port49 hwkey setup")
+	}
 	h := &hwkeyRun{stdout: stdout, stderr: stderr, setup: setup, json: *asJSON, slot: *sessionSlot, style: style,
-		human: style.Terminal && !*asJSON}
+		human: style.Terminal && !*asJSON, holds: map[string]bool{}, said: said}
 
 	userPath := userconfig.Path()
 	cfg, _, err := userconfig.LoadAll(userPath, false)
@@ -199,13 +222,25 @@ func hwkeyCmd(args []string, stdout, stderr io.Writer) int {
 		return k, ""
 	}
 	keys.Session, keys.SessionWhy = open(h.slot)
-	keys.Touch, keys.TouchWhy = open("9c")
+	h.holds[h.slot] = keys.Session != nil
+	usable := func(k hwkey.Key) bool { return hwkeysetup.TouchUsable(k, &roots.Anchors, time.Now()) }
+	keys.TouchSlot, keys.Touch, keys.TouchWhy = hwkeysetup.ChooseTouch(*touchSlot, configTouchSlot(h.cfg.TouchKey), open, usable, h.holds)
+	if keys.TouchSlot == h.slot {
+		fmt.Fprintf(stderr, "port49: slot %s is where the sign-in key is; the touch key needs another slot\n", h.slot)
+		return 2
+	}
 
 	h.module, h.token = path, tok
 	h.head.Model = cmpOr(tok.Model, strings.TrimSpace(strings.SplitN(tok.MaskedLabel, "#", 2)[0]))
 	h.keys = keys
 	report := hwkeysetup.Inspect(keys, &roots.Anchors, time.Now())
 	report.Token, report.Roots = tok.MaskedLabel, roots.Source
+	if report.Failed(hwkeysetup.CheckSessionAttested) {
+		// The sign-in key cannot be used: the advice may offer the other slot for it, if nothing is listed there.
+		other := map[string]string{"9a": "9e", "9e": "9a"}[h.slot]
+		k, _ := open(other)
+		h.holds[other] = k != nil
+	}
 	if !setup {
 		h.statusChecks(&report)
 	}
@@ -219,6 +254,7 @@ type hwkeyRun struct {
 	info           io.Writer // the roots and module lines: stdout, or stderr under --json
 	setup, json    bool
 	slot           string
+	holds, said    map[string]bool // slots libykcs11 lists a key in; slots the person said are empty
 	cfg, user      userconfig.File
 	userPath       string
 	agentStatus    *agent.Status
@@ -256,6 +292,28 @@ func (h *hwkeyRun) loadRoots(rootsFile, broker string) (hwkeysetup.Roots, int) {
 		return r, 2
 	}
 	return r, 0
+}
+
+// advice is setup's commands for r, told which slots hold a key and which the person said are empty.
+func (h *hwkeyRun) advice(r hwkeysetup.Report) []string {
+	return hwkeysetup.Advice(r, hwkeysetup.Slots{Session: h.slot, Touch: h.keys.TouchSlot, Holds: h.holds, Said: h.said})
+}
+
+// configTouchSlot is the slot the config's touch_key names, "" when it names none port49 knows.
+func configTouchSlot(ref string) string {
+	if ref == "" {
+		return ""
+	}
+	u, err := pkcs11.ParseURI(ref)
+	if err != nil || len(u.ID) != 1 {
+		return ""
+	}
+	for _, s := range hwkeysetup.TouchSlots {
+		if hwkeysetup.SlotIDs[s] == u.ID[0] {
+			return s
+		}
+	}
+	return ""
 }
 
 func cmpOr(a, b string) string {
@@ -320,7 +378,7 @@ func (h *hwkeyRun) statusChecks(r *hwkeysetup.Report) {
 		return hwkeysetup.Check{Name: name, OK: true}
 	}
 	r.Append(names(hwkeysetup.CheckConfigIssuedKey, h.slot, h.cfg.IssuedKey),
-		names(hwkeysetup.CheckConfigTouchKey, "9c", h.cfg.TouchKey))
+		names(hwkeysetup.CheckConfigTouchKey, h.keys.TouchSlot, h.cfg.TouchKey))
 
 	cert := hwkeysetup.Check{Name: hwkeysetup.CheckIssuedCertificate, OK: true, Why: "no certificate yet"}
 	exp := hwkeysetup.Check{Name: hwkeysetup.CheckCertificateExpiry, OK: true, Why: "no certificate yet"}
@@ -416,7 +474,7 @@ func (h *hwkeyRun) finish(r hwkeysetup.Report) int {
 			return 1
 		}
 		if h.setup {
-			for _, l := range hwkeysetup.Advice(r, h.slot) {
+			for _, l := range h.advice(r) {
 				fmt.Fprintln(h.stdout, l)
 			}
 		} else {
@@ -445,7 +503,7 @@ func (h *hwkeyRun) finishHuman(r hwkeysetup.Report) int {
 			fmt.Fprintln(h.stdout, h.style.Bold("Not ready:")+" run `port49 hwkey setup`.")
 			return 1
 		}
-		advice := hwkeysetup.Advice(r, h.slot)
+		advice := h.advice(r)
 		for _, l := range advice {
 			fmt.Fprintln(h.stdout, l)
 		}
@@ -484,7 +542,7 @@ func (h *hwkeyRun) writeKeys() int {
 	issued, err := hwkeysetup.SlotURI(h.module, h.token.Label, h.slot)
 	if err == nil {
 		var touch string
-		if touch, err = hwkeysetup.SlotURI(h.module, h.token.Label, "9c"); err == nil {
+		if touch, err = hwkeysetup.SlotURI(h.module, h.token.Label, h.keys.TouchSlot); err == nil {
 			return h.setKeys(issued, touch)
 		}
 	}

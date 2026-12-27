@@ -23,18 +23,20 @@ type hwHead struct{ Model, Roots string }
 // that make it up. A line is good when every check it holds that was made is good.
 type humanEntry struct {
 	ids   []string
-	title func(slot string, held map[string]hwkeysetup.Check) string
+	title func(slot, touch string, held map[string]hwkeysetup.Check) string
 }
 
-func fixed(s string) func(string, map[string]hwkeysetup.Check) string {
-	return func(string, map[string]hwkeysetup.Check) string { return s }
+func fixed(s string) func(string, string, map[string]hwkeysetup.Check) string {
+	return func(string, string, map[string]hwkeysetup.Check) string { return s }
 }
 
 var humanEntries = []humanEntry{
-	{[]string{hwkeysetup.CheckSessionSlot}, func(slot string, _ map[string]hwkeysetup.Check) string {
+	{[]string{hwkeysetup.CheckSessionSlot}, func(slot, _ string, _ map[string]hwkeysetup.Check) string {
 		return "sign-in key (slot " + slot + ")"
 	}},
-	{[]string{hwkeysetup.CheckTouchSlot}, fixed("touch key (slot 9c)")},
+	{[]string{hwkeysetup.CheckTouchSlot}, func(_, touch string, _ map[string]hwkeysetup.Check) string {
+		return "touch key (slot " + touch + ")"
+	}},
 	{[]string{hwkeysetup.CheckAttestationRoots}, fixed("key makers' roots")},
 	{[]string{hwkeysetup.CheckSessionAttested, hwkeysetup.CheckTouchAttested}, fixed("genuine YubiKey")},
 	{[]string{hwkeysetup.CheckTouchPolicy}, fixed("touch key asks for a touch every time")},
@@ -44,7 +46,7 @@ var humanEntries = []humanEntry{
 	{[]string{hwkeysetup.CheckAgent}, agentTitle},
 }
 
-func certificateTitle(_ string, held map[string]hwkeysetup.Check) string {
+func certificateTitle(_, _ string, held map[string]hwkeysetup.Check) string {
 	exp := held[hwkeysetup.CheckCertificateExpiry]
 	switch {
 	case !exp.OK || !held[hwkeysetup.CheckIssuedCertificate].OK:
@@ -58,7 +60,7 @@ func certificateTitle(_ string, held map[string]hwkeysetup.Check) string {
 	return "signed in, certificate " + exp.Why
 }
 
-func agentTitle(_ string, held map[string]hwkeysetup.Check) string {
+func agentTitle(_, _ string, held map[string]hwkeysetup.Check) string {
 	c := held[hwkeysetup.CheckAgent]
 	switch {
 	case c.OK && strings.HasPrefix(c.Why, "no agent"):
@@ -138,7 +140,7 @@ func humanReport(st termstyle.Style, r hwkeysetup.Report, slot string, head hwHe
 				}
 			}
 		}
-		title := e.title(slot, byName)
+		title := e.title(slot, cmpOr(r.TouchKeySlot, "9c"), byName)
 		anyBad := false
 		for _, c := range made {
 			anyBad = anyBad || !c.OK

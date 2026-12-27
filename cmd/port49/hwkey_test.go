@@ -470,7 +470,9 @@ func TestStatusNeverWrites(t *testing.T) {
 func TestSetupSaysWhatToRunWhenTheTouchPolicyIsWrong(t *testing.T) {
 	l := newHWLab(t, pivattest.TouchCached)
 	code, out, _ := hwRun("setup", "--roots", l.roots())
-	if code != 1 || !strings.Contains(out, "--touch-policy ALWAYS") || strings.Contains(l.config(), "issued_key") {
+	// The key in 9c is someone's other key: it is left alone, and the touch key goes in 82 once the person has looked.
+	if code != 1 || strings.Contains(out, "keys generate") || !strings.Contains(out, "port49 hwkey setup --touch-slot 82 --slot-is-empty 82") ||
+		!strings.Contains(out, "Slot 9c holds a key") || strings.Contains(l.config(), "issued_key") {
 		t.Fatalf("exit %d\n%s", code, out)
 	}
 }
