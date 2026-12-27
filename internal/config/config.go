@@ -695,12 +695,9 @@ const DefaultStalenessCeiling = 4 * time.Hour
 // the daemon does not run with. It resolves no key and reads no secret or
 // inventory, so a CI job holding no key can run it.
 func MaxSessionAge(raw []byte) (time.Duration, error) {
-	if err := staleSeedKeys(raw); err != nil {
+	f, _, err := decodeDefaulted(raw, RoleDaemon)
+	if err != nil {
 		return 0, err
-	}
-	var f fileConfig
-	if err := decodeFile(raw, &f); err != nil {
-		return 0, fmt.Errorf("config: %w", err)
 	}
 	d := orD(f.Session.MaxSessionAgeDefault, DefaultMaxSessionAge)
 	if d <= 0 {
@@ -712,9 +709,9 @@ func MaxSessionAge(raw []byte) (time.Duration, error) {
 // InventoryLimitsOf reads the inventory limits from a port49d.yaml's bytes, with Load's defaults and ranges: what port49d
 // re-reads at SIGHUP. It resolves no secret and decodes as strictly as Load, so a typo is an error, never the default.
 func InventoryLimitsOf(raw []byte) (InventoryLimits, error) {
-	var f fileConfig
-	if err := decodeFile(raw, &f); err != nil {
-		return InventoryLimits{}, fmt.Errorf("config: %w", err)
+	f, _, err := decodeDefaulted(raw, RoleDaemon)
+	if err != nil {
+		return InventoryLimits{}, err
 	}
 	return inventoryLimits(f.InventoryOpts)
 }
@@ -1596,9 +1593,9 @@ func (c Config) Keyring() map[string]keyring.Set {
 // bound: what `port49 policy test --config` holds a policy's key references
 // to. A typo is an error, never the default.
 func KeySecretRefsOf(raw []byte) (secretref.Allowance, error) {
-	var f fileConfig
-	if err := decodeFile(raw, &f); err != nil {
-		return secretref.Allowance{}, fmt.Errorf("config: %w", err)
+	f, _, err := decodeDefaulted(raw, RoleDaemon)
+	if err != nil {
+		return secretref.Allowance{}, err
 	}
 	allow := secretref.Allowance{}
 	if f.KeySecretRefs != nil {
@@ -1616,9 +1613,9 @@ func KeySecretRefsOf(raw []byte) (secretref.Allowance, error) {
 // default and checks and no secret read: what `port49 policy test --config`
 // adds to the size of a login reply.
 func SessionWarningOf(raw []byte) (within time.Duration, platforms []string, err error) {
-	var f fileConfig
-	if err := decodeFile(raw, &f); err != nil {
-		return 0, nil, fmt.Errorf("config: %w", err)
+	f, _, err := decodeDefaulted(raw, RoleDaemon)
+	if err != nil {
+		return 0, nil, err
 	}
 	within = defaultCeilingWarning
 	if f.Session.CeilingWarning != nil {
@@ -2006,10 +2003,10 @@ func InventoryServiceOf(raw []byte, role Role) (*InventoryServiceConfig, error) 
 // what was filled in. Every reader of the raw file that needs a path goes through it, as load does, so a reload or a
 // command reads a path as the start did and the two cannot drift.
 func decodeDefaulted(raw []byte, role Role) (fileConfig, PathUses, error) {
-	var f fileConfig
 	var uses PathUses
-	if err := decodeFile(raw, &f); err != nil {
-		return f, uses, fmt.Errorf("config: %w", err)
+	f, err := decodeChecked(raw, role, "")
+	if err != nil {
+		return f, uses, err
 	}
 	applyDefaults(&f, role, &uses)
 	return f, uses, nil
