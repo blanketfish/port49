@@ -562,3 +562,8 @@ func (s *Source) sayOnce(said map[string]bool, key, text string) {
 	said[key] = true
 	fmt.Fprintf(s.cfg.Log, "port49-inventory: source %s: %s\n", s.cfg.Name, text)
 }
+
+// TagDefaults is whether the tags of the devices' filter, and of the virtual machines', are the default the config did not write.
+func (s *Source) TagDefaults() (devices, machines bool) {
+	return s.cfg.TagIsDefault, s.cfg.VMTagIsDefault
+}

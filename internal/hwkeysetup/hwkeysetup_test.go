@@ -111,7 +111,7 @@ func TestAGoodTokenIsReady(t *testing.T) {
 			t.Errorf("check %d is %q, want %q", i, r.Checks[i].Name, n)
 		}
 	}
-	if len(Advice(r, "9a")) != 0 {
+	if len(Advice(r, Slots{})) != 0 {
 		t.Error("a ready token gets advice")
 	}
 }
@@ -147,12 +147,10 @@ func TestATouchKeyWithoutAlwaysIsNotReady(t *testing.T) {
 	if r.Ready || !r.Failed(CheckTouchPolicy) || r.Failed(CheckSessionAttested) || r.Failed(CheckTouchAttested) {
 		t.Fatalf("%+v", r.Checks)
 	}
-	found := false
-	for _, l := range Advice(r, "9a") {
-		found = found || strings.Contains(l, "--pin-policy ONCE --touch-policy ALWAYS 9c")
-	}
-	if !found {
-		t.Fatalf("no 9c generate line with touch policy ALWAYS: %q", Advice(r, "9a"))
+	// The key in 9c is listed and is not ours to replace: no generate line, and another slot is named.
+	lines := Advice(r, Slots{Holds: map[string]bool{"9a": true, "9c": true, "82": false}, Nothing: map[string]bool{"82": true}})
+	if len(gens(lines)) != 0 || !strings.Contains(strings.Join(lines, "\n"), "--touch-slot 82") {
+		t.Fatalf("%q", lines)
 	}
 }
 
@@ -189,6 +187,8 @@ func TestAWrongRootFailsTheChain(t *testing.T) {
 	}
 }
 
+// A slot the person said is empty gets its key line, then its certificate line (the certificate line
+// reads the public key file the key line writes), and the touch is said before the line that needs it.
 func TestAMissingSlotAdvisesItsGenerateLine(t *testing.T) {
 	now := time.Now()
 	tok := newToken(t, now, pivattest.TouchAlways, fakeSerial)
@@ -198,92 +198,52 @@ func TestAMissingSlotAdvisesItsGenerateLine(t *testing.T) {
 	if r.Ready || !r.Failed(CheckTouchSlot) {
 		t.Fatalf("%+v", r.Checks)
 	}
-	found := false
-	for _, l := range Advice(r, "9a") {
-		found = found || strings.Contains(l, "ykman piv keys generate --algorithm ECCP256 --pin-policy ONCE --touch-policy ALWAYS 9c port49-9c.pub.pem")
-	}
-	if !found {
-		t.Fatalf("%q", Advice(r, "9a"))
-	}
-	// On a key with nothing in the slot, the key is made first and its certificate after: the
-	// certificate line reads the public key the generate line writes. A slot that already holds a
-	// key is a short remark, not the lead.
-	var lines = Advice(r, "9a")
-	cert, gen := -1, -1
-	for i, l := range lines {
-		if strings.HasPrefix(l, "ykman") && strings.Contains(l, "certificates generate") && strings.Contains(l, " 9c ") {
-			cert = i
-		}
-		if strings.HasPrefix(l, "ykman") && strings.Contains(l, "keys generate") && strings.Contains(l, " 9c ") {
-			gen = i
-		}
-	}
-	if cert < 0 || gen < 0 || gen > cert {
-		t.Errorf("the key line is at %d and its certificate line at %d:\n%s", gen, cert, strings.Join(lines, "\n"))
+	lines := Advice(r, Slots{Show: Shows, Holds: map[string]bool{"9a": true, "9c": false}, Nothing: map[string]bool{"9c": true}})
+	g := gens(lines)
+	if len(g) != 1 || !strings.Contains(g[0], "--touch-policy ALWAYS 9c port49-9c.pub.pem && ykman piv certificates generate") {
+		t.Fatalf("the key line and then its certificate line, in one line that starts with the check:\n%s", strings.Join(lines, "\n"))
 	}
 	// A site that keeps the session key in 9e is told 9e.
 	k = tok.keys()
 	k.Session = nil
-	for _, l := range Advice(Inspect(k, anchorsOf(t, tok.piv), now), "9e") {
-		if strings.Contains(l, "generate") && !strings.Contains(l, "--touch-policy NEVER 9e port49-9e.pub.pem") && strings.Contains(l, "NEVER") {
+	k.SessionSlot = "9e"
+	for _, l := range Advice(Inspect(k, anchorsOf(t, tok.piv), now), Slots{Session: "9e", Show: Shows, Holds: map[string]bool{"9e": false}, Nothing: map[string]bool{"9e": true, "9c": true}}) {
+		if strings.Contains(l, "ykman piv keys generate") && !strings.Contains(l, "--touch-policy NEVER 9e port49-9e.pub.pem") {
 			t.Errorf("a 9e site is told %q", l)
 		}
 	}
 }
 
-// An empty key: both slots missing. The steps are in the order that works on a new key (keys
-// generate, then certificates generate, per slot, 9a then 9c), the last one is said to need a
-// touch, the warning that generate replaces a key stays, a slot that already holds a key is a short
-// remark, and the advice ends by saying to run setup again.
+// An empty key, both slots said empty: the steps are in the order that works on a new key, 9a then
+// the touch slot, the touch is said before the command that needs it, and the advice ends by saying
+// to run setup again.
 func TestAnEmptyKeyIsToldTheStepsInTheOrderThatWorks(t *testing.T) {
-	now := time.Now()
-	tok := newToken(t, now, pivattest.TouchAlways, fakeSerial)
-	k := tok.keys()
-	k.Session, k.Touch = nil, nil
-	lines := Advice(Inspect(k, anchorsOf(t, tok.piv), now), "9a")
+	r, _ := missingBoth(t)
+	lines := Advice(r, Slots{Session: "9a", Touch: "9c", Show: Shows, Holds: map[string]bool{"9a": false, "9c": false},
+		Nothing: map[string]bool{"9a": true, "9c": true}})
 	var cmds []string
 	for _, l := range lines {
-		if strings.HasPrefix(l, "ykman") {
+		if strings.HasPrefix(l, "ykman") || strings.HasPrefix(l, "sh -c ") {
 			cmds = append(cmds, l)
 		}
 	}
-	wantOrder := []string{"keys generate", " 9a ", "certificates generate", " 9a ", "keys generate", " 9c ", "certificates generate", " 9c "}
+	// Per slot, 9a then 9c: the YubiKey is asked, then one line makes the key and then its certificate.
 	if len(cmds) != 4 {
 		t.Fatalf("%d commands:\n%s", len(cmds), strings.Join(lines, "\n"))
 	}
-	for i, c := range cmds {
-		verb, slot := wantOrder[2*i], wantOrder[2*i+1]
-		if !strings.Contains(c, verb) || !strings.Contains(c, slot) {
-			t.Errorf("command %d is %q, want %q on%s", i+1, c, verb, slot)
+	for i, slot := range []string{"9a", "9c"} {
+		ask, make := cmds[2*i], cmds[2*i+1]
+		kg, cg := strings.Index(make, "keys generate"), strings.Index(make, "certificates generate")
+		if ask != "ykman piv keys info "+slot || kg < 0 || cg < kg || !strings.Contains(make, " "+slot+" port49-"+slot+".pub.pem") {
+			t.Errorf("slot %s: %q then %q", slot, ask, make)
 		}
 	}
 	text := strings.Join(lines, "\n")
-	for _, want := range []string{"needs a touch", "replaces", "already holds a key"} {
-		if !strings.Contains(text, want) {
-			t.Errorf("the advice never says %q:\n%s", want, text)
-		}
+	if i := strings.Index(text, "Touch it when it blinks"); i < 0 || i > strings.LastIndex(text, cmds[3]) {
+		t.Errorf("the touch is not said before its command:\n%s", text)
 	}
-	// The touch is said before the last command, which is the one that needs it.
-	if i := strings.Index(text, "needs a touch"); i < 0 || i > strings.LastIndex(text, cmds[3]) {
-		t.Errorf("the touch is said after its command:\n%s", text)
-	}
-	if last := lines[len(lines)-1]; !strings.Contains(last, "run `port49 hwkey setup` again") {
-		t.Errorf("the advice ends with %q", last)
-	}
-	// A key made over a 9c key with the wrong touch policy needs its certificate again.
-	never := newToken(t, now, pivattest.TouchNever, fakeSerial)
-	policy := Advice(Inspect(never.keys(), anchorsOf(t, never.piv), now), "9a")
-	gen, cert := -1, -1
-	for i, l := range policy {
-		if strings.Contains(l, "keys generate") && strings.Contains(l, " 9c ") {
-			gen = i
-		}
-		if strings.Contains(l, "certificates generate") && strings.Contains(l, " 9c ") {
-			cert = i
-		}
-	}
-	if gen < 0 || cert < gen {
-		t.Errorf("a replaced 9c key gets no certificate after it:\n%s", strings.Join(policy, "\n"))
+	if !strings.Contains(text, "Then run port49 hwkey setup again.\nport49 hwkey setup\n") {
+		t.Errorf("setup is not named after the steps:\n%s", text)
 	}
 }
 
@@ -300,8 +260,8 @@ func TestNoAdviceNamesASecretOrSerial(t *testing.T) {
 		Inspect(missing, anchorsOf(t, tok.piv), now),
 		Inspect(missing, nil, now),
 	} {
-		all = append(all, Advice(r, "9a")...)
-		all = append(all, Advice(r, "9e")...)
+		all = append(all, Advice(r, Slots{})...)
+		all = append(all, Advice(r, Slots{Session: "9e", Show: Shows, Nothing: map[string]bool{"9e": true, "9c": true}, Holds: map[string]bool{}})...)
 		for _, c := range r.Checks {
 			all = append(all, c.Why)
 		}
@@ -507,4 +467,23 @@ func TestAChainFailureIsSaidInPlainWords(t *testing.T) {
 	if w := Inspect(tok.keys(), anchorsOf(t, tok.piv), now).ChainFailure(); w != "" {
 		t.Errorf("a ready token has a chain fault: %q", w)
 	}
+}
+
+// newTokenPolicies is newToken with the session key's touch policy given too.
+func newTokenPolicies(t *testing.T, now time.Time, sessionPolicy, touchPolicy byte) *token {
+	t.Helper()
+	tok := newToken(t, now, touchPolicy, fakeSerial)
+	if sessionPolicy == pivattest.TouchNever {
+		return tok
+	}
+	sk := key(t)
+	a9, err := tok.piv.Slot(&sk.PublicKey, sessionPolicy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tok.session = hwfake.New(sk, fakeModule, fakeSerial)
+	certs, _ := tok.touch.Certificates()
+	tok.session.SetCertificates(append(certs, a9)...)
+	tok.touch.SetCertificates(append(certs, a9)...)
+	return tok
 }

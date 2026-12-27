@@ -113,3 +113,30 @@ func TestTheDefaultTagErrorForVirtualMachinesNamesTheirSetting(t *testing.T) {
 		}
 	}
 }
+
+// A virtual machines' filter left to its default says so, and one written does not, whatever the devices' filter is.
+func TestAVirtualMachinesTagThatIsTheDefaultSaysSo(t *testing.T) {
+	for _, vmDefault := range []bool{true, false} {
+		f := readFields(t, "nautobot-2")
+		f.only, f.noTag = tagged49(), true
+		f.vms, f.restVMs, f.vmsDepth1 = drop(f.vms, "fw-01"), drop(f.restVMs, "fw-01"), drop(f.vmsDepth1, "fw-01")
+		src, _ := f.source(t, "graphql", 50, vmMap("nautobot-2"))
+		src.cfg.VMTagIsDefault, src.machines.cfg.VMTagIsDefault = vmDefault, vmDefault
+		_, err := fetch(src)
+		if err == nil || strings.Contains(err.Error(), "by default") != vmDefault {
+			t.Errorf("the virtual machines' tag is the default %v: %v", vmDefault, err)
+		}
+	}
+}
+
+// TagDefaults is what the config said of each filter's tags.
+func TestTagDefaultsSaysWhichFiltersTheConfigLeftToTheDefault(t *testing.T) {
+	s := &Source{cfg: Config{TagIsDefault: true}}
+	if d, m := s.TagDefaults(); !d || m {
+		t.Errorf("devices only: %v %v", d, m)
+	}
+	s = &Source{cfg: Config{VMTagIsDefault: true}}
+	if d, m := s.TagDefaults(); d || !m {
+		t.Errorf("machines only: %v %v", d, m)
+	}
+}

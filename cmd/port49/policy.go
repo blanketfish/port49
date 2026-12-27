@@ -164,7 +164,7 @@ func policyTest(args []string, stdout, stderr io.Writer) int {
 	var files policyFiles
 	files.register(fs)
 	cfgPath := fs.String("config", "", "Your port49d.yaml. Two settings in it count here: key_secret_refs, which says where "+
-		"key secrets may live (the config file in the packages sets it), and the session warning, which can make a login reply "+
+		"key secrets may live (left out, it is the folder /etc/port49/keys), and the session warning, which can make a login reply "+
 		"longer. Nothing else in it is checked: use `port49d check-config` for that.")
 	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2

@@ -115,3 +115,26 @@ func StoreCertificate(u URI, cert *x509.Certificate, pin []byte) error {
 	}
 	return nil
 }
+
+// StoreSecretKey writes an AES secret key (an object that is no key port49 can use) with CKA_ID u.ID on the token u names, so a test can
+// put something in a slot that port49 cannot read as a key. Harness only.
+func StoreSecretKey(u URI, pin []byte) error {
+	defer clear(pin)
+	m, session, err := rwSession(u, pin)
+	if err != nil {
+		return err
+	}
+	defer m.closeSession(session)
+	t := []attr{
+		{ckaClass, uintBytes(ckoSecretKey)}, {ckaToken, boolBytes(true)}, {ckaPrivate, boolBytes(false)},
+		{ckaKeyType, uintBytes(ckkAES)}, {ckaID, u.ID}, {ckaLabel, []byte("other")}, {ckaValue, make([]byte, 16)},
+	}
+	var p pins
+	defer p.Unpin()
+	obj := new(uint)
+	createObjectCalls.Add(1)
+	if rv := m.call(fnCreateObject, uintptr(session), p.template(t), uintptr(len(t)), p.ptr(obj, unsafe.Pointer(obj))); rv != ckrOK {
+		return &rvError{"C_CreateObject", rv}
+	}
+	return nil
+}

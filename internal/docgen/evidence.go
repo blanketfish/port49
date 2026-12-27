@@ -39,7 +39,7 @@ var MultiPage = map[string][]string{
 // providers, and the machines the lab runs on. An entry that ends in "*" matches any segment that starts
 // with the rest of it.
 var nonDevice = []string{"kind", "regions", "netbox", "nautobot", "openldap", "samba", "samba_ad", "windows*",
-	"keycloak", "ser8", "systemd-docker", "reference", "step_ca", "beehive*"}
+	"keycloak", "ser8", "yubikey-5c-nfc", "systemd-docker", "reference", "step_ca", "beehive*"}
 
 // matchEntry reports whether the entry's segments occur as a run in rest. A trailing "*" in the entry's
 // last segment makes it a prefix.

@@ -15,3 +15,5 @@ var errNoPKCS11 = errors.New("this port49 was built without PKCS#11 support (the
 var openToken = func(pkcs11.URI, []byte) (hwkey.Key, error) { return nil, errNoPKCS11 }
 
 var listTokens = func(string) ([]pkcs11.Token, error) { return nil, errNoPKCS11 }
+
+var holdToken = func(pkcs11.URI) (func(), error) { return func() {}, nil }

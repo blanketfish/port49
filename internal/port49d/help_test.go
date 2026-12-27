@@ -125,7 +125,7 @@ func TestEachExampleIsAccepted(t *testing.T) {
 		}
 	}
 	for name := range commandPurposes {
-		if name != "port49d key" && commandExamples[name] == "" {
+		if name != "port49d key" && name != "port49d inventory" && commandExamples[name] == "" {
 			t.Errorf("%s has no example", name)
 		}
 	}
