@@ -6189,7 +6189,7 @@ of the source: grants stop, and a deny or a second factor on them stops applying
 attribute, the source, and the scopes and key groups, and what would happen. The way out is the limit that the other checks have,
 `safety.max_removed_percent: 100` for the source. One function returns the reason, so that an approval can replace the way out. A
 first sync has no list in force and passes; an attribute that the policy doesn't name passes. With `site` left out or read from a
-custom field, a device at its site has no `location`: it is found by the type `Site` where the types can be read.
+custom field, a device that sits directly at its site has the site's name as its `location`, always: nothing else is read to tell it.
 
 A device with no such location above it leaves the attribute
 unset, one line counts these devices when they change, and it never takes its own location's name instead: that name may be a
@@ -6215,7 +6215,7 @@ site at each sync, so no stop comes, and a policy that names the site gives the 
 can change a type can rename a site too, and a policy knows a site only by its name. The held-key and removal guards apply.
 
 **The location inside a site.** The built-in `location` is the device's own location: `location.name` on Nautobot, and on NetBox
-the device's Location, `location.slug` (optional, below its site; a virtual machine has none). A device that sits at its site has
+the device's Location, `location.slug` (optional, below its site; a virtual machine has none). With the built-in `site`, a device that sits at its site has
 none, so both products mean the same. `location: none` leaves it out. It may repeat: "Room 1" in two sites is normal, and a
 policy says `match: {site: denver, location: room-1}`. Nothing is unset or refused for it. NetBox's answers for `location` were measured in L107: a Location
 may repeat its slug under two parents of one site, and the REST list names a device's location even without `dcim.location`.

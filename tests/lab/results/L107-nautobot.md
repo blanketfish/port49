@@ -74,7 +74,7 @@ The same six steps on 2.4.43 and 3.2.6.
 5. `site: location_type.Campus` is written, as the line says. The dry run and the real sync read, and bundle 1 is current: the same sites
    have the same names.
 6. `site: none` is written instead. The dry run and the real sync publish bundle 2: the attribute `site` is gone from every device,
-   and `location` is now the site's name on the devices at a site (`location: dc1`, `location: dc1-apac`; the change lines show it; a later change to the connector leaves `location` unset for a device at its site, covered by unit tests and not re-run here).
+   and `location` is now the site's name on the devices at a site (`location: dc1`, `location: dc1-apac`; the change lines show it, as the docs say for a device that sits at its site).
    `leaf-02`, `room-a`, `room-c` and `vc-2` are refused (no key group matches), `key_ref_changed` lines marked `!` list `leaf-01`,
    `fw-pair-a`, `fw-pair-b`, `vc-1` and `vc-3` going from key `dc1` to `net`, and `scope dc1_room: room-a left` and `room-c left`.
    This run used limits of 50 percent and 50 connection changes (`sites_e2e_test.go`). With the default limits, 10 percent and 3, the sync

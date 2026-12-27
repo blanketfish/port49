@@ -37,6 +37,7 @@ If a device connects from another address, such as a loopback, name that interfa
     in your policy names `site`: port49 refuses a sync in which a source loses an attribute that the policy names, since a deny or a
     second factor on that scope would stop applying. The list in force stays: everyone on it keeps their access, new devices don't arrive,
     and a device removed from Nautobot stays until this is fixed. On a first install no device is served until then.
+    With `site` left out or read from a custom field, a device that sits directly at its site has the site's name as its `location`.
     If two sites have one name, port49 can't tell them apart in a policy, so the sync fails the same way. Rename one in Nautobot.
     [Details](#site-region-and-room).
 
