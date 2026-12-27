@@ -388,6 +388,7 @@ func TestTheRolesAreTheGoldenCeiling(t *testing.T) {
 		"port49_daemon readwrite /port49/v1/x/", "port49_daemon readwrite /port49/v1/ip/",
 		"port49_daemon readwrite /port49/v1/is/", "port49_daemon readwrite /port49/v1/ic/",
 		"port49_daemon readwrite /port49/v1/b/",
+		"port49_daemon readwrite /port49/v1/ku/",
 		"port49_daemon read /port49/v1/rv/", "port49_daemon read /port49/v1/lw/",
 		"port49_daemon read /port49/v1/meta/seal_keys", "port49_daemon read /port49/v1/meta/witness",
 		"port49_daemon read /port49/v1/meta/judged_bundle",

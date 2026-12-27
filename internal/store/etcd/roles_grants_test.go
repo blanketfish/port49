@@ -38,7 +38,9 @@ func probedKeys(s *Store, broker bool, scope Scope) (reads, writes []string) {
 // The start probes what 'port49d store-roles' grants the daemon, no more and
 // no less: a read of every grant, a write of every readwrite one. The probes
 // and the printed grants come from RolesFor, so a family added to one is in
-// the other (#94).
+// the other (#94). The one exception is ku/, the report of which key version
+// each device used: its grant is printed but never required, so an install
+// with the older role starts and serves logins.
 func TestTheDaemonsRequiredProbesAreExactlyItsGrants(t *testing.T) {
 	const prefix = "/port49/"
 	s := &Store{k: newKeys(prefix)}
@@ -46,7 +48,7 @@ func TestTheDaemonsRequiredProbesAreExactlyItsGrants(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			var wantR, wantW []string
 			for _, g := range RolesFor(prefix, scope) {
-				if g.Role != RoleDaemon {
+				if g.Role != RoleDaemon || g.Key == s.k.family(famKeyUse) {
 					continue
 				}
 				wantR = append(wantR, g.Key)
@@ -209,8 +211,8 @@ func TestTheDaemonsStartNamesAMissingGrant(t *testing.T) {
 				t.Fatalf("the daemon under its full roles: %v", err)
 			}
 			for _, g := range RolesFor(prefix, scope) {
-				if g.Role != RoleDaemon {
-					continue
+				if g.Role != RoleDaemon || g.Key == newKeys(prefix).family(famKeyUse) {
+					continue // ku/ is never required at the start: TestAMissingKeyUseGrantNeverStopsADaemon
 				}
 				full := "read"
 				if g.Write {

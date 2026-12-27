@@ -3,6 +3,7 @@ package etcd
 import (
 	"encoding/hex"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/blanketfish/port49/internal/store"
@@ -61,6 +62,7 @@ const (
 	snapMarks         = "ds/m/"         // the marks records: every process writes one, port49d reads every one
 	snapBroker        = "ds/b/"         // a broker's logouts and pins: port49-broker's alone
 	snapDaemon        = "ds/m/port49d@" // the marks records port49d may write
+	famKeyUse         = "ku/"           // ku/d/<key_ref>/<version>/<device>/<server> and ku/s/<server>: which key version each device used (no lease)
 	famMeta           = "meta/"
 )
 
@@ -120,6 +122,18 @@ func (k keys) mfaProof(key string) string  { return k.root + famMFAProof + esc(k
 func (k keys) secondFactor(principal string) string { return k.root + famSecondFactor + esc(principal) }
 func (k keys) signInAttempts(key string) string     { return k.root + famSignInAttempts + esc(key) }
 func (k keys) unlock(principal string) string       { return k.root + famUnlock + esc(principal) }
+
+// keyUseDevices is every use record; keyUseVersion those of one version of one
+// key, ending in "/" so version 1 is never version 10.
+func (k keys) keyUseDevices() string { return k.root + famKeyUse + "d/" }
+func (k keys) keyUseVersion(keyRef string, version int) string {
+	return k.keyUseDevices() + esc(keyRef, strconv.Itoa(version)) + "/"
+}
+func (k keys) keyUse(u store.KeyUse) string {
+	return k.keyUseVersion(u.KeyRef, u.Version) + esc(u.Device, u.Server)
+}
+func (k keys) keyReporters() string             { return k.root + famKeyUse + "s/" }
+func (k keys) keyReporter(server string) string { return k.keyReporters() + esc(server) }
 
 // enrollmentMark is the enrollment store's creation mark (plan 9e, D7). It
 // is not in daemonMetaReads, so the daemon is never granted it.
