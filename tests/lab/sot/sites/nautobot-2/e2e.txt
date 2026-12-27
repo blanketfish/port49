@@ -1,11 +1,11 @@
 == 1. as seeded: two sites are named dc1 (one under emea, one under apac)
 -- port49-inventory sync --dry-run
-dry run, nothing was published. The dry run failed; no bundle is published yet: source lab: map.site: the name of more than one place in Nautobot is the same, "dc1" (2 places: in apac, in emea), so port49 can't tell which one a device is in, and this sync changed nothing, so nobody gains or loses access. In Nautobot, rename all but one of them, or map site to another location type in port49-inventory.yaml. This needs an answer from every source, so nothing was done
+dry run, nothing was published. The dry run failed; no bundle is published yet: source lab: map.site: the name of more than one place in Nautobot is the same, "dc1" (2 places: in apac, in emea), so port49 can't tell which one a device is in, and this sync changed nothing. In Nautobot, rename all but one of them, or write another location type for site in map in port49-inventory.yaml. Everyone keeps the access they have. New devices don't arrive, and a device removed from Nautobot, such as a stolen one, stays in port49 until this is fixed. This needs an answer from every source, so nothing was done
   source lab: 2 devices (region-a, region-dc1) have no location of the type "Site" above it, so site is not set there, and a policy scope's on_missing decides about them
 -- a real sync, with nothing published yet
-failed; no bundle is published yet: source lab: map.site: the name of more than one place in Nautobot is the same, "dc1" (2 places: in apac, in emea), so port49 can't tell which one a device is in, and this sync changed nothing, so nobody gains or loses access. In Nautobot, rename all but one of them, or map site to another location type in port49-inventory.yaml
+failed; no bundle is published yet: source lab: map.site: the name of more than one place in Nautobot is the same, "dc1" (2 places: in apac, in emea), so port49 can't tell which one a device is in, and this sync changed nothing. In Nautobot, rename all but one of them, or write another location type for site in map in port49-inventory.yaml. Everyone keeps the access they have. New devices don't arrive, and a device removed from Nautobot, such as a stolen one, stays in port49 until this is fixed
 -- the service's log
-port49-inventory: sync (lab) failed; no bundle is published yet: source lab: map.site: the name of more than one place in Nautobot is the same, "dc1" (2 places: in apac, in emea), so port49 can't tell which one a device is in, and this sync changed nothing, so nobody gains or loses access. In Nautobot, rename all but one of them, or map site to another location type in port49-inventory.yaml
+port49-inventory: sync (lab) failed; no bundle is published yet: source lab: map.site: the name of more than one place in Nautobot is the same, "dc1" (2 places: in apac, in emea), so port49 can't tell which one a device is in, and this sync changed nothing. In Nautobot, rename all but one of them, or write another location type for site in map in port49-inventory.yaml. Everyone keeps the access they have. New devices don't arrive, and a device removed from Nautobot, such as a stolen one, stays in port49 until this is fixed
 
 == 2. the one under apac is renamed dc1-apac in Nautobot
 == read with the built-in map (nautobot-2), 15 devices
@@ -26,7 +26,6 @@ vc-2           site="dc1"      location=""         addresses=[] platform=arista_
 vc-3           site="dc1"      location=""         addresses=[10.9.0.3] platform=arista_eos
 -- what the connector said
 port49-inventory: source lab: 2 devices (region-a, region-dc1) have no location of the type "Site" above it, so site is not set there, and a policy scope's on_missing decides about them
-port49-inventory: source lab: 1 location name is used by more than one place inside one site, so a scope that matches location covers all of them: "Room 1" in dc1 (in Building A; in Building C). If a policy needs to tell them apart, add building: location_type.Building to map, with the type of the level that differs
 port49-inventory: source lab: Nautobot 2.4.43, profile nautobot_2, over GraphQL
 
 == port49-inventory sync --dry-run
@@ -52,7 +51,6 @@ port49-inventory: source lab can be read again
 port49-inventory: sync (lab): published bundle 1 (sha256:6af803f1de80ed93f0fd02e1fac9ec5d6a3cb1f959f1397261892683ff50f9e7): first bundle: +14 device(s); 0 quarantined
 port49-inventory: bundle 1: source lab: 8 devices have no address, so port49 can't serve them: dup-dc1, leaf-02, region-a and 5 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
 port49-inventory: bundle 1: source lab: 1 device is left out, so port49 can't serve it, because it has no platform: pdu-01. If nobody needs to log in to it, ignore this. Otherwise give it a platform
--- state_dir/place_types.json, kept with the list: {"sequence":1,"sources":{"lab":{"site":"Site"}}}
 
 == what port49d decides from bundle 1
 dup-dc1        site="dc1-apac"  REFUSED (no_key_group): matches no key group, so port49d has no shared key for it
@@ -72,15 +70,107 @@ vc-3           site="dc1"       key dc1
 
 == 3. the site under apac is named dc1 again
 -- port49-inventory sync --dry-run
-dry run, nothing was published. The dry run failed; still publishing bundle 1: source lab: map.site: the name of more than one place in Nautobot is the same, "dc1" (2 places: in apac, in emea), so port49 can't tell which one a device is in, and this sync changed nothing, so nobody gains or loses access. In Nautobot, rename all but one of them, or map site to another location type in port49-inventory.yaml. This needs an answer from every source, so nothing was done
+dry run, nothing was published. The dry run failed; still publishing bundle 1: source lab: map.site: the name of more than one place in Nautobot is the same, "dc1" (2 places: in apac, in emea), so port49 can't tell which one a device is in, and this sync changed nothing. In Nautobot, rename all but one of them, or write another location type for site in map in port49-inventory.yaml. Everyone keeps the access they have. New devices don't arrive, and a device removed from Nautobot, such as a stolen one, stays in port49 until this is fixed. This needs an answer from every source, so nothing was done
 -- a real sync
-failed; still publishing bundle 1: source lab: map.site: the name of more than one place in Nautobot is the same, "dc1" (2 places: in apac, in emea), so port49 can't tell which one a device is in, and this sync changed nothing, so nobody gains or loses access. In Nautobot, rename all but one of them, or map site to another location type in port49-inventory.yaml
+failed; still publishing bundle 1: source lab: map.site: the name of more than one place in Nautobot is the same, "dc1" (2 places: in apac, in emea), so port49 can't tell which one a device is in, and this sync changed nothing. In Nautobot, rename all but one of them, or write another location type for site in map in port49-inventory.yaml. Everyone keeps the access they have. New devices don't arrive, and a device removed from Nautobot, such as a stolen one, stays in port49 until this is fixed
 -- the service's log
-port49-inventory: sync (lab) failed; still publishing bundle 1: source lab: map.site: the name of more than one place in Nautobot is the same, "dc1" (2 places: in apac, in emea), so port49 can't tell which one a device is in, and this sync changed nothing, so nobody gains or loses access. In Nautobot, rename all but one of them, or map site to another location type in port49-inventory.yaml
+port49-inventory: sync (lab) failed; still publishing bundle 1: source lab: map.site: the name of more than one place in Nautobot is the same, "dc1" (2 places: in apac, in emea), so port49 can't tell which one a device is in, and this sync changed nothing. In Nautobot, rename all but one of them, or write another location type for site in map in port49-inventory.yaml. Everyone keeps the access they have. New devices don't arrive, and a device removed from Nautobot, such as a stolen one, stays in port49 until this is fixed
 -- the bundle in force is still 1
 
-== 4. the location type Site is renamed Campus, and port49-inventory restarts
--- port49-inventory sync --dry-run
-dry run, nothing was published. The dry run failed; still publishing bundle 1: source lab: map.site: this sync can't see the location type "Site" that it saw before, so it changed nothing and every device keeps the access it had. The token can see Building, Campus, Region, Room. If the type was renamed or removed in Nautobot, undo that; if the token lost its permission, give its user view permission on dcim.locationtype. If Nautobot really has no such type now, write site in map in port49-inventory.yaml, such as site: location.name, and restart port49-inventory; the next sync that works forgets the type. This needs an answer from every source, so nothing was done
--- a real sync
-failed; still publishing bundle 1: source lab: map.site: this sync can't see the location type "Site" that it saw before, so it changed nothing and every device keeps the access it had. The token can see Building, Campus, Region, Room. If the type was renamed or removed in Nautobot, undo that; if the token lost its permission, give its user view permission on dcim.locationtype. If Nautobot really has no such type now, write site in map in port49-inventory.yaml, such as site: location.name, and restart port49-inventory; the next sync that works forgets the type
+== 4. the location type Site is renamed Campus in Nautobot
+-- the running service: port49-inventory sync --dry-run
+dry run, nothing was published. The dry run failed; still publishing bundle 1: source lab: map.site: Nautobot has no location type "Site", so port49 can't tell which location is a site, and this sync changed nothing. The token sees these location types: Building, Campus, Region, Room. Write the one that is your site in map in port49-inventory.yaml, such as `site: location_type.Campus`, or `site: none` if no policy names site, and restart port49-inventory. If a type named "Site" is there and the token can't see it, give the token's user view permission on dcim.locationtype, for all types. Everyone keeps the access they have. New devices don't arrive, and a device removed from Nautobot, such as a stolen one, stays in port49 until this is fixed. This needs an answer from every source, so nothing was done
+-- the running service: a real sync
+failed; still publishing bundle 1: source lab: map.site: Nautobot has no location type "Site", so port49 can't tell which location is a site, and this sync changed nothing. The token sees these location types: Building, Campus, Region, Room. Write the one that is your site in map in port49-inventory.yaml, such as `site: location_type.Campus`, or `site: none` if no policy names site, and restart port49-inventory. If a type named "Site" is there and the token can't see it, give the token's user view permission on dcim.locationtype, for all types. Everyone keeps the access they have. New devices don't arrive, and a device removed from Nautobot, such as a stolen one, stays in port49 until this is fixed
+-- after a restart: port49-inventory sync --dry-run
+dry run, nothing was published. The dry run failed; still publishing bundle 1: source lab: map.site: Nautobot has no location type "Site", so port49 can't tell which location is a site, and this sync changed nothing. The token sees these location types: Building, Campus, Region, Room. Write the one that is your site in map in port49-inventory.yaml, such as `site: location_type.Campus`, or `site: none` if no policy names site, and restart port49-inventory. If a type named "Site" is there and the token can't see it, give the token's user view permission on dcim.locationtype, for all types. Everyone keeps the access they have. New devices don't arrive, and a device removed from Nautobot, such as a stolen one, stays in port49 until this is fixed. This needs an answer from every source, so nothing was done
+-- after a restart: a real sync
+failed; still publishing bundle 1: source lab: map.site: Nautobot has no location type "Site", so port49 can't tell which location is a site, and this sync changed nothing. The token sees these location types: Building, Campus, Region, Room. Write the one that is your site in map in port49-inventory.yaml, such as `site: location_type.Campus`, or `site: none` if no policy names site, and restart port49-inventory. If a type named "Site" is there and the token can't see it, give the token's user view permission on dcim.locationtype, for all types. Everyone keeps the access they have. New devices don't arrive, and a device removed from Nautobot, such as a stolen one, stays in port49 until this is fixed
+-- the bundle in force is still 1
+
+== 5. the line from the message is written: site: location_type.Campus
+-- site: location_type.Campus: port49-inventory sync --dry-run
+dry run: nothing would change, bundle 1 is current
+  source lab: 2 devices (region-a, region-dc1) have no location of the type "Campus" above it, so site is not set there, and a policy scope's on_missing decides about them
+  source lab: Nautobot 2.4.43, profile nautobot_2, over GraphQL
+  source lab: 8 devices have no address, so port49 can't serve them: dup-dc1, leaf-02, region-a and 5 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+  source lab: 1 device is left out, so port49 can't serve it, because it has no platform: pdu-01. If nobody needs to log in to it, ignore this. Otherwise give it a platform
+  left out: source lab: device pdu-01 has no platform
+  no address: source lab: device dup-dc1
+  no address: source lab: device leaf-02
+  no address: source lab: device region-a
+  no address: source lab: device region-dc1
+  no address: source lab: device room-a
+  no address: source lab: device room-b
+  no address: source lab: device room-c
+  no address: source lab: device vc-2
+-- site: location_type.Campus: a real sync
+unchanged: bundle 1 is current
+  source lab: 8 devices have no address, so port49 can't serve them: dup-dc1, leaf-02, region-a and 5 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+  source lab: 1 device is left out, so port49 can't serve it, because it has no platform: pdu-01. If nobody needs to log in to it, ignore this. Otherwise give it a platform
+
+== 6. the other line, for a policy that names no site: site: none
+-- site: none: port49-inventory sync --dry-run
+dry run, nothing was published. A sync would publish: bundle sha256:6af803f1de80ed93f0fd02e1fac9ec5d6a3cb1f959f1397261892683ff50f9e7 → sha256:1a4f29a1c0d4d96f0ba71250dc2af0df731cd715612d04ce95c1e12368d1f65d: +0 device(s), -0, 12 changed; 0 quarantined
+  attributes_changed dup-dc1: {role: leaf, site: dc1-apac} → {location: dc1-apac, role: leaf}
+  attributes_changed fw-pair-a: {role: leaf, site: dc1} → {location: dc1, role: leaf}
+! key_ref_changed fw-pair-a: dc1 → net
+  attributes_changed fw-pair-b: {role: leaf, site: dc1} → {location: dc1, role: leaf}
+! key_ref_changed fw-pair-b: dc1 → net
+  attributes_changed leaf-01: {role: leaf, site: dc1} → {location: dc1, role: leaf}
+! key_ref_changed leaf-01: dc1 → net
+  attributes_changed leaf-02: {role: leaf, site: dc1} → {location: dc1, role: leaf}
+  admission_changed leaf-02: admitted → refused
+  attributes_changed leaf-dc2: {role: leaf, site: dc2} → {location: dc2, role: leaf}
+  attributes_changed room-a: {location: Room 1, role: leaf, site: dc1} → {location: Room 1, role: leaf}
+  admission_changed room-a: admitted → refused
+  attributes_changed room-b: {location: Room 1, role: leaf, site: dc2} → {location: Room 1, role: leaf}
+  attributes_changed room-c: {location: Room 1, role: leaf, site: dc1} → {location: Room 1, role: leaf}
+  admission_changed room-c: admitted → refused
+  attributes_changed vc-1: {role: leaf, site: dc1} → {location: dc1, role: leaf}
+! key_ref_changed vc-1: dc1 → net
+  attributes_changed vc-2: {role: leaf, site: dc1} → {location: dc1, role: leaf}
+  admission_changed vc-2: admitted → refused
+  attributes_changed vc-3: {role: leaf, site: dc1} → {location: dc1, role: leaf}
+! key_ref_changed vc-3: dc1 → net
+  scope dc1_room: room-a left
+  scope dc1_room: room-c left
+  source lab: Nautobot 2.4.43, profile nautobot_2, over GraphQL
+  source lab: 8 devices have no address, so port49 can't serve them: dup-dc1, leaf-02, region-a and 5 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+  source lab: 1 device is left out, so port49 can't serve it, because it has no platform: pdu-01. If nobody needs to log in to it, ignore this. Otherwise give it a platform
+  left out: source lab: device pdu-01 has no platform
+  no address: source lab: device dup-dc1
+  no address: source lab: device leaf-02
+  no address: source lab: device region-a
+  no address: source lab: device region-dc1
+  no address: source lab: device room-a
+  no address: source lab: device room-b
+  no address: source lab: device room-c
+  no address: source lab: device vc-2
+-- site: none: a real sync
+published bundle 2 (sha256:1a4f29a1c0d4d96f0ba71250dc2af0df731cd715612d04ce95c1e12368d1f65d): bundle sha256:6af803f1de80ed93f0fd02e1fac9ec5d6a3cb1f959f1397261892683ff50f9e7 → sha256:1a4f29a1c0d4d96f0ba71250dc2af0df731cd715612d04ce95c1e12368d1f65d: +0 device(s), -0, 12 changed; 0 quarantined
+  attributes_changed dup-dc1: {role: leaf, site: dc1-apac} → {location: dc1-apac, role: leaf}
+  attributes_changed fw-pair-a: {role: leaf, site: dc1} → {location: dc1, role: leaf}
+! key_ref_changed fw-pair-a: dc1 → net
+  attributes_changed fw-pair-b: {role: leaf, site: dc1} → {location: dc1, role: leaf}
+! key_ref_changed fw-pair-b: dc1 → net
+  attributes_changed leaf-01: {role: leaf, site: dc1} → {location: dc1, role: leaf}
+! key_ref_changed leaf-01: dc1 → net
+  attributes_changed leaf-02: {role: leaf, site: dc1} → {location: dc1, role: leaf}
+  admission_changed leaf-02: admitted → refused
+  attributes_changed leaf-dc2: {role: leaf, site: dc2} → {location: dc2, role: leaf}
+  attributes_changed room-a: {location: Room 1, role: leaf, site: dc1} → {location: Room 1, role: leaf}
+  admission_changed room-a: admitted → refused
+  attributes_changed room-b: {location: Room 1, role: leaf, site: dc2} → {location: Room 1, role: leaf}
+  attributes_changed room-c: {location: Room 1, role: leaf, site: dc1} → {location: Room 1, role: leaf}
+  admission_changed room-c: admitted → refused
+  attributes_changed vc-1: {role: leaf, site: dc1} → {location: dc1, role: leaf}
+! key_ref_changed vc-1: dc1 → net
+  attributes_changed vc-2: {role: leaf, site: dc1} → {location: dc1, role: leaf}
+  admission_changed vc-2: admitted → refused
+  attributes_changed vc-3: {role: leaf, site: dc1} → {location: dc1, role: leaf}
+! key_ref_changed vc-3: dc1 → net
+  scope dc1_room: room-a left
+  scope dc1_room: room-c left
+  source lab: 8 devices have no address, so port49 can't serve them: dup-dc1, leaf-02, region-a and 5 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+  source lab: 1 device is left out, so port49 can't serve it, because it has no platform: pdu-01. If nobody needs to log in to it, ignore this. Otherwise give it a platform

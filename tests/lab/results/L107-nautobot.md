@@ -7,7 +7,7 @@
   - `docker.io/networktocode/nautobot:3.2.6@sha256:37c315740a8242de6c0afbbdbd6f4ffa4f421949a16542a2dae61405d2dbd535`
 - **Compose files:** `tests/lab/sot/compose/nautobot-2.yml`, `nautobot-3.yml`
 - **Run:** `tests/lab/sot/run.sh nautobot-2 sites` and `run.sh nautobot-3 sites`. The recorders and `TestSitesEndToEnd` ended with
-  exit 0 on both, and `look-at.json` is empty.
+  exit 0 on both. `look-at.json` is empty on 2.4.43 and has one line on 3.2.6 (see the notes on the run).
 - **Capture pointer (the recordings, tool output, not edited):** `tests/lab/sot/sites/nautobot-2/`, `tests/lab/sot/sites/nautobot-3/`
   (the same files as for NetBox)
 - **Status:** L107 closed — measured 2026-12-27 (spec §15, row L107)
@@ -50,24 +50,34 @@ Two devices with an address each; both served.
 
 ### This branch's connector and service (`e2e.txt`, with a policy that has a key group on `site: dc1` and another on 10.0.0.0/8)
 
-1. As seeded, two sites are named `dc1` (one under `emea`, one under `apac`). The sync fails, on a first install too: `map.site: the
-   name of more than one place in Nautobot is the same, "dc1" (2 places: in apac, in emea), so port49 can't tell which one a device
-   is in, and this sync changed nothing, so nobody gains or loses access. In Nautobot, rename all but one of them, or map site to
-   another location type`. `sync --dry-run` prints the same line. No bundle is published.
+The same six steps on 2.4.43 and 3.2.6.
+
+1. As seeded, two sites are named `dc1` (one under `emea`, one under `apac`). The sync fails, on a first install too, and the dry run
+   prints the same line: `map.site: the name of more than one place in Nautobot is the same, "dc1" (2 places: in apac, in emea), so
+   port49 can't tell which one a device is in, and this sync changed nothing. In Nautobot, rename all but one of them, or write
+   another location type for site in map in port49-inventory.yaml. Everyone keeps the access they have. New devices don't arrive, and
+   a device removed from Nautobot, such as a stolen one, stays in port49 until this is fixed`. No bundle is published.
 2. The site under `apac` is renamed `dc1-apac`. The read gives `site=dc1` and `site=dc1-apac` to their devices, `dc2` to `leaf-dc2` and
    `room-b`, and none to `region-a` and `region-dc1`, which are in regions. `location` is `Room 1` on `room-a`, `room-b`, `room-c` and
-   none on a device at its site. The log says once that `"Room 1"` is used by more than one place inside the site `dc1` (in Building
-   A; in Building C). The dry run and the real sync publish bundle 1, and port49d's decisions are the key `dc1` for the devices of
-   `dc1`, `net` for `leaf-dc2`, and `no_key_group` for the others, as the policy says. The Region `dc1` and the Site `dc1` do not clash:
-   only locations of the type `Site` are compared.
-   The service's `place_types.json` then holds `{"sources":{"lab":{"site":"Site"}}}`: the type the site was read from, kept with the list.
+   none on a device at its site. The dry run and the real sync publish bundle 1, and port49d's decisions are the key `dc1` for the
+   devices of `dc1`, `net` for `leaf-dc2`, and `no_key_group` for the others, as the policy says. The Region `dc1` and the Site `dc1`
+   do not clash: only locations of the type `Site` are compared.
 3. The site under `apac` is named `dc1` again. The dry run and the real sync fail with the same line, and the bundle in force is still
    bundle 1.
-
-4. On 3.2.6 the location type `Site` is renamed `Campus` and the service restarts (a new process over the same `state_dir`, which holds
-   `place_types.json`). The dry run and the real sync both fail: `this sync can't see the location type "Site" that it saw before ... The
-   token can see Building, Campus, Region, Room ... If Nautobot really has no such type now, write site in map ... such as site:
-   location.name`. Bundle 1 stays in force. The type is then renamed back.
+4. The location type `Site` is renamed `Campus`. The running service and a service started afresh over the same `state_dir` both fail,
+   in the dry run and in the real sync, with the same line: `Nautobot has no location type "Site", so port49 can't tell which location
+   is a site, and this sync changed nothing. The token sees these location types: Building, Campus, Region, Room. Write the one that is
+   your site in map in port49-inventory.yaml, such as `site: location_type.Campus`, or `site: none` if no policy names site, and
+   restart port49-inventory. If a type named "Site" is there and the token can't see it, give the token's user view permission on
+   dcim.locationtype, for all types. Everyone keeps the access they have. New devices don't arrive, and a device removed from
+   Nautobot, such as a stolen one, stays in port49 until this is fixed`. Bundle 1 stays in force.
+5. `site: location_type.Campus` is written, as the line says. The dry run and the real sync read, and bundle 1 is current: the same sites
+   have the same names.
+6. `site: none` is written instead. The dry run and the real sync publish bundle 2: the attribute `site` is gone from every device,
+   `leaf-02`, `room-a`, `room-c` and `vc-2` are refused (no key group matches), `key_ref_changed` lines marked `!` list `leaf-01`,
+   `fw-pair-a`, `fw-pair-b`, `vc-1` and `vc-3` going from key `dc1` to `net`, and `scope dc1_room: room-a left` and `room-c left`. So a
+   policy that names `site` does not match silently: the change shows in the diff and in the log. `policy test` was not run here.
+   The type is then renamed back.
 
 ### This branch's connector with tokens that lack permissions (`sites.json`, `connector` in each case)
 
@@ -79,12 +89,15 @@ dcim.locationtype`. With no permission, HTTP 403 on devices. No limited token re
 
 ### Notes on the run
 
-- Nautobot's `display` of a location lags a rename: after the `apac` Site was renamed `dc1-apac` and back to `dc1`, a REST list still gave
-  `apac → dc1-apac` for it, with `name` right, until a later read. The probe renames the Site, so `look-at.json` may hold `rest_locations` and
-  `rest_devices_depth1` ("differs between the first run with every permission and the last") from that one value. The connector does not read
-  `display`, and the harness finds the location by its id the second time.
+- Nautobot's REST `display` of a location lags a rename. After the `apac` Site was renamed `dc1-apac` and back to `dc1`, a REST list
+  still gave `apac → dc1-apac` for it, with `name` right, until a later read (seen while the harness looked the location up by its
+  display). The probe renames the Site, and on 3.2.6 `look-at.json` holds one line, `rest_devices_depth1 differs between the first run
+  with every permission and the last`. That `display` is the cause of the line is not shown by a recording: it fits, and is not
+  measured. The connector does not read `display`.
 
 ### Not measured
 
+- A token limited to some location types (not locations): no recording has it. The connector's stop for a location whose type
+  the token can't see is tested in unit tests only.
 - Which member of a stack may hold the primary address when the master has none: the master and two non-masters, one with an address
   and one without, were made, not a stack whose master has none.

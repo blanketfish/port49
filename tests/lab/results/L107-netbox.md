@@ -51,8 +51,7 @@ Two devices with an address each. Both are served (`fw-pair-a` 10.9.1.1, `fw-pai
 ### This branch's connector and service (`e2e.txt`)
 
 Over GraphQL, with a full token and the built-in map: `site` is the site's name for all devices; `location` is `room-1` for the three
-that sit in a Location and unset for the rest. The dry run and the real sync published bundle 1. The repeated-room line said, once:
-`1 location name is used by more than one place inside one site ... "room-1" in dc1 (in Building A; in Building B)`. A device whose
+that sit in a Location and unset for the rest. The dry run and the real sync published bundle 1. A device whose
 site is `in-region` (a site in a region named `dc1`) read as `in-region`, not as the region.
 
 ### This branch's connector with a token that lacks permissions (`sites.json`, `connector` in each case)

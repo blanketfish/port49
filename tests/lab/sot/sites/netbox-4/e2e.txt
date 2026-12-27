@@ -13,7 +13,6 @@ vc-1           site="dc1"      location=""         addresses=[10.9.0.1] platform
 vc-2           site="dc1"      location=""         addresses=[] platform=arista_eos
 vc-3           site="dc1"      location=""         addresses=[10.9.0.3] platform=arista_eos
 -- what the connector said
-port49-inventory: source lab: 1 location name is used by more than one place inside one site, so a scope that matches location covers all of them: "room-1" in dc1 (in Building A; in Building B). If a policy needs to tell them apart, map an attribute to a custom field that does
 port49-inventory: source lab: NetBox 4.7.1, profile netbox_4, over GraphQL
 
 == port49-inventory sync --dry-run
@@ -36,7 +35,6 @@ published bundle 1 (sha256:a9a165eb0952e4e1b56e4d29ed543914ab79eb1b264180318e544
 port49-inventory: sync (lab): published bundle 1 (sha256:a9a165eb0952e4e1b56e4d29ed543914ab79eb1b264180318e544724e92ff1a9): first bundle: +12 device(s); 0 quarantined
 port49-inventory: bundle 1: source lab: 6 devices have no address, so port49 can't serve them: leaf-02, region-dc1, room-a and 3 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
 port49-inventory: bundle 1: source lab: 1 device is left out, so port49 can't serve it, because it has no platform: pdu-01. If nobody needs to log in to it, ignore this. Otherwise give it a platform
--- state_dir/place_types.json, kept with the list: {"sequence":1,"sources":{"lab":{}}}
 
 == what port49d decides from bundle 1
 fw-pair-a      site="dc1"       key dc1

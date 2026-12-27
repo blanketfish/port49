@@ -10,13 +10,13 @@
     "Content-Length": "561",
     "Content-Type": "application/json",
     "Cross-Origin-Opener-Policy": "same-origin",
-    "Date": "Sun, 27 Dec 2026 19:46:07 GMT",
+    "Date": "Sun, 27 Dec 2026 20:45:01 GMT",
     "Referrer-Policy": "same-origin",
     "Server": "granian",
     "Vary": "HX-Request, Accept-Language, Cookie, origin",
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "SAMEORIGIN",
-    "X-Request-Id": "154be2c2-d040-41e4-a555-1934d0ff17d7"
+    "X-Request-Id": "2afc3e28-d27c-4b2b-89b6-30c1b6a93644"
   },
   "body": {
     "circuits": "http://127.0.0.1:18080/api/circuits/",
