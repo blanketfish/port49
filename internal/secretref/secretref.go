@@ -304,6 +304,15 @@ func (a Allowance) String() string {
 	return fmt.Sprintf("env: variables starting %s, file: under %s", a.EnvPrefix, a.FileDir)
 }
 
+// Advice is what to do about a reference that Allows refuses: the path is the likelier fault, since the key file is often
+// in the folder already, so it is said first.
+func (a Allowance) Advice(ref Ref) string {
+	if ref.Scheme == SchemeEnv {
+		return fmt.Sprintf("rename the variable in the policy to start with %s, or set it under that name", a.EnvPrefix)
+	}
+	return fmt.Sprintf("correct the path in the policy if the key file is already in %s; otherwise move the file there", a.FileDir)
+}
+
 // trimOneNewline drops one trailing LF or CRLF (decision 53 ruling 1).
 func trimOneNewline(b []byte) []byte {
 	if bytes.HasSuffix(b, []byte("\r\n")) {

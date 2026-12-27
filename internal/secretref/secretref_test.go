@@ -152,7 +152,7 @@ func TestAllowance(t *testing.T) {
 	for text, want := range map[string]bool{
 		"env:PORT49_KEY_PROD_V3": true, "env:PORT49_ENC_V2": false, "env:PORT49_KEY": false,
 		"file:/etc/port49/keys/prod_v3": true, "file:/etc/port49/keys/a/b": true, "file:/etc/port49/keysx/k": false,
-		"file:/run/port49/keys/prod_v3": false, "file:/etc/port49/keys": false, "file:/etc/port49/tls-key.pem": false,
+		"file:/srv/keys/prod_v3": false, "file:/etc/port49/keys": false, "file:/etc/port49/tls-key.pem": false,
 	} {
 		ref, err := Parse(text)
 		if err != nil || a.Allows(ref) != want {
@@ -261,5 +261,19 @@ func TestASecretInAnUnexportedFieldPrintsNoValue(t *testing.T) {
 		if l := secretreftest.Leak(out, forms); l != "" || !strings.Contains(string(out), "redacted") {
 			t.Errorf("%s: carries the value (%s) or does not say it is withheld", name, l)
 		}
+	}
+}
+
+// A refused path is corrected first, since the key file is often in the folder already; moving it is the second thing to say.
+func TestTheAdviceForARefusedReferenceSaysCorrectThePathFirst(t *testing.T) {
+	a := DefaultAllowance
+	file, _ := Parse("file:/srv/keys/k_v1")
+	got := a.Advice(file)
+	if !strings.HasPrefix(got, "correct the path in the policy if the key file is already in "+a.FileDir) || !strings.Contains(got, "otherwise move the file there") {
+		t.Errorf("file advice: %q", got)
+	}
+	env, _ := Parse("env:OTHER_KEY")
+	if got := a.Advice(env); !strings.Contains(got, a.EnvPrefix) {
+		t.Errorf("env advice: %q", got)
 	}
 }

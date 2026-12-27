@@ -67,7 +67,7 @@ func TestStartRefusalsAreInPlainWords(t *testing.T) {
 		{"a key outside key_secret_refs", func(t *testing.T, d *driftTree) string {
 			d.setPolicy(t, func(s string) string { return strings.ReplaceAll(s, "file:"+d.keyFile, "file:/etc/elsewhere") })
 			return "file:/etc/elsewhere is outside key_secret_refs"
-		}, "move the key to one of them"},
+		}, "correct the path in the policy if the key file is already in"},
 		{"every device's key undefined", func(t *testing.T, d *driftTree) string {
 			d.setPolicy(t, func(s string) string { return strings.Replace(s, "\n  k:\n", "\n  other:\n", 1) })
 			return "the policy admits none of the 1 device(s) in the inventory"
