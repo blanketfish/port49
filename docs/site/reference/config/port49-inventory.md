@@ -105,7 +105,7 @@ sync:
 | <a id="sync-virtual_machines-filter-status"></a>`sync.[].virtual_machines.filter.status` | string or list of string | `[active]` | Only virtual machines with one of these statuses. |
 | <a id="sync-virtual_machines-filter-tags"></a>`sync.[].virtual_machines.filter.tags` | list of string |  | Read virtual machines too, those with every one of these tags. `[]` reads all of them. Without `virtual_machines`, none is read. [Virtual machines](../../install/devices/what-the-sync-reads.md#virtual-machines). |
 | <a id="sync-virtual_machines-filter-has_primary_ip"></a>`sync.[].virtual_machines.filter.has_primary_ip` | boolean |  | `true` reads only virtual machines with a primary IP. |
-| <a id="sync-map"></a>`sync.[].map` | map of string |  | Which field of NetBox or Nautobot fills each device attribute, for example `site: site.slug`. It must include `platform`. [What the sync reads](../../install/devices/what-the-sync-reads.md). |
+| <a id="sync-map"></a>`sync.[].map` | map of string |  | Which field of NetBox or Nautobot fills each device attribute, for example `tenant: tenant.slug`. It adds to the built-in `platform`, `site` and `role`; `role: none` leaves one out. [What the sync reads](../../install/devices/what-the-sync-reads.md). |
 | <a id="sync-addresses-primary"></a>`sync.[].addresses.primary` | boolean | `true` | Whether the primary IP is an address of the device. |
 | <a id="sync-addresses-interfaces"></a>`sync.[].addresses.interfaces` | list of string |  | Interfaces whose addresses also count, by name. |
 | <a id="sync-addresses-all_interfaces"></a>`sync.[].addresses.all_interfaces` | boolean |  | `true` takes the addresses of every interface, except loopback, link-local and multicast ones. |
