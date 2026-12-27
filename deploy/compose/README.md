@@ -254,13 +254,13 @@ A device on another Docker network of this same host can't log in: port49d sees 
 
 Only for OIDC and a directory password. The broker signs a short-lived certificate for each person who signs in, with a CA of its own.
 
-!!! warning "Run `init-issuer` once"
+!!! warning "Run `init-issuing-ca` once"
     A second CA doesn't work with certificates from the first. If the CA is ever lost, restore it from a backup.
 
-1. Make the CA with [`port49-broker init-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-issuer), and restart the broker to load it:
+1. Make the CA with [`port49-broker init-issuing-ca`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-issuing-ca), and restart the broker to load it:
 
     ```sh title="On the broker server, in the Compose folder"
-    docker compose exec port49-broker port49-broker init-issuer
+    docker compose exec port49-broker port49-broker init-issuing-ca
     docker compose restart port49-broker
     docker compose logs port49-broker | grep 'issuing as'
     ```
@@ -495,8 +495,8 @@ port49d waits for etcd for [`start_timeout`](https://blanketfish.github.io/port4
 
 The issuing CA signs the certificates the broker gives people. Every broker must hold the same one.
 
-!!! warning "Don't run `init-issuer` or `forget-issuer` to fix this"
-    `init-issuer` makes a different CA. After `forget-issuer`, every certificate the old CA issued stops working.
+!!! warning "Don't run `init-issuing-ca` or `forget-issuing-ca` to fix this"
+    `init-issuing-ca` makes a different CA. After `forget-issuing-ca`, every certificate the old CA issued stops working.
 
 ```text title="What the log says"
 issuance: this broker's issuing CA (...) is not the one the store records (...)

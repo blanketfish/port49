@@ -333,7 +333,7 @@ func TestTheStackEnforcesBaselineOnItsNamespace(t *testing.T) {
 	}
 }
 
-// The smoke runs copy-issuer.sh, whose init-issuer refuses a broker with no broker.identity.issuance
+// The smoke runs copy-issuer.sh, whose init-issuing-ca refuses a broker with no broker.identity.issuance
 // (run 41137349855): the stack's values must turn it on, with the human OIDC verifier it needs and the
 // x509 anchor a list in config.broker would otherwise replace.
 func TestTheStackTurnsOnIssuance(t *testing.T) {

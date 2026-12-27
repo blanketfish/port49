@@ -12,15 +12,15 @@ sign in again. You need it only if people sign in with OIDC or a directory passw
 The CA is two files in each broker's [state directory](../../reference/config/port49d.md#broker-state_dir), `issuing-ca.pem` and
 `issuing-ca.key`. Every broker must have the same two, or it doesn't start.
 
-!!! danger "If a broker lost its CA, don't rotate, and never run `init-issuer` again"
-    Copy both files from another broker or a backup. A second `init-issuer` makes a different CA.
-    [`port49-broker forget-issuer`](../../reference/commands/port49-broker.md#port49-broker-forget-issuer) is only for when every broker lost
+!!! danger "If a broker lost its CA, don't rotate, and never run `init-issuing-ca` again"
+    Copy both files from another broker or a backup. A second `init-issuing-ca` makes a different CA.
+    [`port49-broker forget-issuing-ca`](../../reference/commands/port49-broker.md#port49-broker-forget-issuing-ca) is only for when every broker lost
     it and no copy exists: then every certificate ends, and everyone signs in again.
 
-## Rotate it {#rotate-issuer}
+## Rotate it {#rotate-issuing-ca}
 
 You make the new CA on one broker, let every broker trust it, and then switch. The command is
-[`port49-broker rotate-issuer`](../../reference/commands/port49-broker.md#port49-broker-rotate-issuer), run twice **on the same broker**. Restart brokers one
+[`port49-broker rotate-issuing-ca`](../../reference/commands/port49-broker.md#port49-broker-rotate-issuing-ca), run twice **on the same broker**. Restart brokers one
 at a time, and check that etcd is up first: a broker waits for it at the start.
 
 === "systemd"
@@ -28,7 +28,7 @@ at a time, and check that etcd is up first: a broker waits for it at the start.
     1. Make the new CA. Copy its certificate, not its key, to every other broker server:
 
         ```sh title="On the broker server"
-        sudo -u port49-broker port49-broker rotate-issuer
+        sudo -u port49-broker port49-broker rotate-issuing-ca
         sudo cat /var/lib/port49-broker/issuing-ca-next.pem | ssh host 'cat > issuing-ca-next.pem'
         ssh -t host 'sudo install -o port49-broker -g port49-broker -m 0600 issuing-ca-next.pem /var/lib/port49-broker/'
         ```
@@ -37,7 +37,7 @@ at a time, and check that etcd is up first: a broker waits for it at the start.
     3. Switch to the new CA, and copy three files to every other broker server:
 
         ```sh title="On the broker server"
-        sudo -u port49-broker port49-broker rotate-issuer
+        sudo -u port49-broker port49-broker rotate-issuing-ca
         for f in issuing-ca-previous.pem issuing-ca.key issuing-ca.pem; do
           sudo cat /var/lib/port49-broker/$f | ssh host "umask 077; cat > $f"
         done
@@ -59,14 +59,14 @@ at a time, and check that etcd is up first: a broker waits for it at the start.
     1. Make the new CA, and let the broker trust it:
 
         ```sh title="On the broker server, in the Compose folder"
-        docker compose exec port49-broker port49-broker rotate-issuer
+        docker compose exec port49-broker port49-broker rotate-issuing-ca
         docker compose restart port49-broker
         ```
 
     2. Switch to it:
 
         ```sh title="On the broker server, in the Compose folder"
-        docker compose exec port49-broker port49-broker rotate-issuer
+        docker compose exec port49-broker port49-broker rotate-issuing-ca
         docker compose restart port49-broker
         ```
 
@@ -110,7 +110,7 @@ at a time, and check that etcd is up first: a broker waits for it at the start.
     1. Make the new CA. Copy its certificate, not its key, to the other broker, then restart both:
 
         ```sh title="Where you run kubectl and helm"
-        kubectl -n port49 exec port49-broker-0 -- port49-broker rotate-issuer --config /etc/port49/config/port49-broker.yaml
+        kubectl -n port49 exec port49-broker-0 -- port49-broker rotate-issuing-ca --config /etc/port49/config/port49-broker.yaml
         sh volumes.sh
         kubectl -n port49 exec issuer-0 -- tar c -C /data/state issuing-ca-next.pem |
           kubectl -n port49 exec -i issuer-1 -- tar x -C /data/state
@@ -123,7 +123,7 @@ at a time, and check that etcd is up first: a broker waits for it at the start.
     2. Switch to the new CA, copy three files, and restart both:
 
         ```sh title="Where you run kubectl and helm"
-        kubectl -n port49 exec port49-broker-0 -- port49-broker rotate-issuer --config /etc/port49/config/port49-broker.yaml
+        kubectl -n port49 exec port49-broker-0 -- port49-broker rotate-issuing-ca --config /etc/port49/config/port49-broker.yaml
         sh volumes.sh
         kubectl -n port49 exec issuer-0 -- tar c -C /data/state issuing-ca-previous.pem issuing-ca.key issuing-ca.pem |
           kubectl -n port49 exec -i issuer-1 -- tar x -C /data/state

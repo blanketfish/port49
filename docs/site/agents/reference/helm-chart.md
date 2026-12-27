@@ -35,7 +35,7 @@ copy-issuer.sh NAMESPACE RELEASE --from ORDINAL [--to ORDINAL]...
 |---|---|
 | `NAMESPACE` | The Kubernetes namespace of the release. |
 | `RELEASE` | The Helm release name. |
-| `--from ORDINAL` | The broker whose CA is the one to keep, by its number: `0` is `<release>-broker-0`. If no broker has a CA yet, the script makes it here with `port49-broker init-issuer`. |
+| `--from ORDINAL` | The broker whose CA is the one to keep, by its number: `0` is `<release>-broker-0`. If no broker has a CA yet, the script makes it here with `port49-broker init-issuing-ca`. |
 | `--to ORDINAL` | A broker that gets the CA. Repeat it for more than one. Without it, every other broker gets it. |
 
 Every broker of a release must hold the same CA, or it refuses to start. The script looks at every broker's volume first, from short-lived read-only pods, so it works while a broker is crash-looping.
@@ -44,7 +44,7 @@ Then it copies the CA's files, restarts the brokers and prints each one's issuin
 
 It stops and says why instead of making a second CA. That happens when the source has no CA and another broker does (it names that broker), and when a broker you copy to holds a different CA (it names both, with their sha256).
 
-It copies a file only where the name is free. Never run `port49-broker init-issuer` again by hand, and not `port49-broker forget-issuer`.
+It copies a file only where the name is free. Never run `port49-broker init-issuing-ca` again by hand, and not `port49-broker forget-issuing-ca`.
 
 Example:
 

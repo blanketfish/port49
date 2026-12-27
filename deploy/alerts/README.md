@@ -229,13 +229,13 @@ current one before `retire_after`. For a missing CA, read the `issuance:` lines 
 
 - **Files missing:** copy `issuing-ca.pem` and `issuing-ca.key` from another broker, or from your backup if
   you run only one, into `broker.state_dir`, and restart the broker.
-- **CA expired:** run `port49-broker rotate-issuer` twice, restarting every broker after each run
-  ([key rotation](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/#rotate-issuer)).
+- **CA expired:** run `port49-broker rotate-issuing-ca` twice, restarting every broker after each run
+  ([key rotation](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/#rotate-issuing-ca)).
 - **CA not valid yet:** check the broker's clock, then restart the broker.
-- **Every broker lost the CA and no copy exists:** this is the one case for `forget-issuer`
+- **Every broker lost the CA and no copy exists:** this is the one case for `forget-issuing-ca`
   ([key rotation](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/#the-issuing-ca)).
 
-**Don't:** run `init-issuer` on a second broker (it makes a different CA), and don't run `forget-issuer`
+**Don't:** run `init-issuing-ca` on a second broker (it makes a different CA), and don't run `forget-issuing-ca`
 while any copy of the CA exists (every certificate the old CA issued stops working). Don't take a `port49_key_version_devices` gauge that
 fell after a restart as proof the devices moved: a restart blanks it. Don't restart to "apply" a changed key
 file until it holds the key you intend.

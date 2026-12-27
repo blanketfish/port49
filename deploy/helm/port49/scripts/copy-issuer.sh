@@ -10,9 +10,9 @@
 # (default: every other broker). The script looks at every broker's volume first, from read-only
 # one-shot pods on each PVC's node (never `kubectl exec` into a broker: it may be the one crash-looping,
 # and its image has no shell), then:
-#   - the source holds no CA and no other broker does: `port49-broker init-issuer` runs on the source;
+#   - the source holds no CA and no other broker does: `port49-broker init-issuing-ca` runs on the source;
 #   - the source holds none but another broker does: it REFUSES and names that broker. A second
-#     init-issuer would make a different CA and every broker would then refuse to start;
+#     init-issuing-ca would make a different CA and every broker would then refuse to start;
 #   - a target holds the same CA (and previous CA): skipped;
 #   - a target holds a different CA: it REFUSES, naming both ordinals and both certificate sha256s.
 #     Every target's CA is compared before the first copy. What is left to a target's own copy step is
@@ -70,7 +70,7 @@ inspect() { # ordinal
   name=$sts-inspect-$ord-$$
   shell_pod "$ord" "$name" /s true
   # No state/ is an empty volume; a read that fails is an error, never "absent" (a misread CA would
-  # let init-issuer or a copy act on a volume that holds one).
+  # let init-issuing-ca or a copy act on a volume that holds one).
   out=$(K exec "$name" -- sh -c '[ -d /s/state ] || exit 0; cd /s/state || exit 1
 for f in issuing-ca.pem issuing-ca-previous.pem; do [ ! -f "$f" ] || sha256sum "$f" || exit 1; done') ||
     die "could not read broker-$ord's volume (the sha256 of its issuing CA failed). Nothing was changed."
@@ -89,16 +89,16 @@ for ((i = 0; i < replicas; i++)); do inspect "$i"; done
 changed=
 if [ -z "${pem[from]}" ]; then
   for ((i = 0; i < replicas; i++)); do
-    [ -z "${pem[i]}" ] || die "broker-$from holds no issuing CA, but broker-$i does (sha256 ${pem[i]}). init-issuer would make a second, different CA and every broker would refuse to start against the store's record. Copy the one that exists: --from $i"
+    [ -z "${pem[i]}" ] || die "broker-$from holds no issuing CA, but broker-$i does (sha256 ${pem[i]}). init-issuing-ca would make a second, different CA and every broker would refuse to start against the store's record. Copy the one that exists: --from $i"
   done
-  echo "init-issuer on broker-$from's volume"
+  echo "init-issuing-ca on broker-$from's volume"
   run=$sts-issuer-$$
   broker_pod "$from" "$run" '["/usr/local/bin/port49-broker"]' \
-    '["init-issuer","--config","/etc/port49/config/port49-broker.yaml"]'
-  finish "$run" || die "init-issuer failed; its log is above. Nothing was copied."
+    '["init-issuing-ca","--config","/etc/port49/config/port49-broker.yaml"]'
+  finish "$run" || die "init-issuing-ca failed; its log is above. Nothing was copied."
   K delete pod "$run" --ignore-not-found --wait=true >/dev/null
   inspect "$from"
-  [ -n "${pem[from]}" ] || die "init-issuer ran but broker-$from's volume holds no issuing-ca.pem"
+  [ -n "${pem[from]}" ] || die "init-issuing-ca ran but broker-$from's volume holds no issuing-ca.pem"
   changed=1
 fi
 
@@ -107,7 +107,7 @@ need=()
 for t in ${tos[@]+"${tos[@]}"}; do
   need[t]=
   if [ -n "${pem[t]}" ] && [ "${pem[t]}" != "${pem[from]}" ]; then
-    die "refusing: broker-$t holds issuing CA sha256 ${pem[t]}, broker-$from holds sha256 ${pem[from]}. A broker's CA is never overwritten. Copy from the broker that holds the CA the store records (--from <ordinal>, and its log's issuing CA line). forget-issuer is not the way out: it removes the store's record and every certificate issued under the old CA stops working."
+    die "refusing: broker-$t holds issuing CA sha256 ${pem[t]}, broker-$from holds sha256 ${pem[from]}. A broker's CA is never overwritten. Copy from the broker that holds the CA the store records (--from <ordinal>, and its log's issuing CA line). forget-issuing-ca is not the way out: it removes the store's record and every certificate issued under the old CA stops working."
   fi
   if [ -n "${prev[from]}" ] && [ -n "${prev[t]}" ] && [ "${prev[t]}" != "${prev[from]}" ]; then
     die "refusing: broker-$t holds previous issuing CA sha256 ${prev[t]}, broker-$from holds sha256 ${prev[from]}. Nothing was changed."

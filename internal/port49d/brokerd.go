@@ -57,19 +57,19 @@ var brokerSubcommands = map[string]func(args []string) int{
 	"export-enrollments": func(a []string) int {
 		return enrollmentsCmd("port49-broker", "export-enrollments", a, os.Stdout, os.Stderr)
 	},
-	"forget-issuer": func(a []string) int { return forgetIssuer(a, os.Stdout, os.Stderr) },
+	"forget-issuing-ca": func(a []string) int { return forgetIssuer(a, os.Stdout, os.Stderr) },
 	"healthcheck": func(a []string) int {
 		return healthcheck.Command(helpFor("port49-broker healthcheck"), "/etc/port49/port49-broker.yaml", config.DefaultBrokerMetricsListen, a, os.Stderr)
 	},
 	"store-status": func(a []string) int {
 		return storeStatusCmd("port49-broker", "127.0.0.1:9050", a, os.Stdout, os.Stderr)
 	},
-	"init-issuer": func(a []string) int {
-		return issuerCmd("port49-broker", "init-issuer", "/etc/port49/port49-broker.yaml", config.LoadBroker, a,
+	"init-issuing-ca": func(a []string) int {
+		return issuerCmd("port49-broker", "init-issuing-ca", "/etc/port49/port49-broker.yaml", config.LoadBroker, a,
 			os.Stdout, os.Stderr)
 	},
-	"rotate-issuer": func(a []string) int {
-		return issuerCmd("port49-broker", "rotate-issuer", "/etc/port49/port49-broker.yaml", config.LoadBroker, a,
+	"rotate-issuing-ca": func(a []string) int {
+		return issuerCmd("port49-broker", "rotate-issuing-ca", "/etc/port49/port49-broker.yaml", config.LoadBroker, a,
 			os.Stdout, os.Stderr)
 	},
 }

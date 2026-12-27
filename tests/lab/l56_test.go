@@ -36,7 +36,7 @@ import (
 const l56Claim = "Port49-issued certificates end to end on Keycloak and one device (plan 9b), with the real port49 " +
 	"CLI: a broker started with broker.identity.issuance and no issuing CA says in /v1/config " +
 	"issuance.available: false, the CLI says before any sign-in that the broker cannot issue, its log names " +
-	"init-issuer, and after port49-broker init-issuer and a restart issues; " +
+	"init-issuing-ca, and after port49-broker init-issuing-ca and a restart issues; " +
 	"port49 login --oidc --no-browser signs in through a scripted browser, asks the password, writes a 0600 key and " +
 	"its certificate, names the principal, starts the agent and refreshes once; port49 token mints and the device " +
 	"takes the token over SSH; port49 refresh extends the device session with no sign-in; port49 login after the " +
@@ -647,16 +647,16 @@ func l56(t *testing.T, l *lab) {
 		fail("with no issuing CA: %s; password asked %v", r.cell(), r.form)
 	}
 	logs, _ := c.run("logs", "port49-broker")
-	said := strings.Contains(logs, "issuing-ca.pem is missing") && strings.Contains(logs, "init-issuer")
-	cell("0b. the broker's start names the missing CA and init-issuer", fmt.Sprint(said))
+	said := strings.Contains(logs, "issuing-ca.pem is missing") && strings.Contains(logs, "init-issuing-ca")
+	cell("0b. the broker's start names the missing CA and init-issuing-ca", fmt.Sprint(said))
 	if !said {
-		fail("the broker's start did not say the CA is missing and to run init-issuer")
+		fail("the broker's start did not say the CA is missing and to run init-issuing-ca")
 	}
-	out, err := c.run("run", "--rm", "--no-deps", "port49-broker", "init-issuer")
+	out, err := c.run("run", "--rm", "--no-deps", "port49-broker", "init-issuing-ca")
 	if err != nil || !strings.Contains(out, "created the issuing CA") {
-		t.Fatalf("INVALID: port49-broker init-issuer: %v: %s", err, oneLineMax(out, 400))
+		t.Fatalf("INVALID: port49-broker init-issuing-ca: %v: %s", err, oneLineMax(out, 400))
 	}
-	cell("0c. port49-broker init-issuer", oneLineMax(out, 300))
+	cell("0c. port49-broker init-issuing-ca", oneLineMax(out, 300))
 	if _, err := c.restartBroker(); err != nil {
 		t.Fatalf("INVALID: restarting the broker: %v", err)
 	}

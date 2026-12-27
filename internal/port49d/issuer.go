@@ -76,7 +76,7 @@ func fingerprintOf(certPEM []byte) string {
 	return issuer.Fingerprint(c)
 }
 
-// initIssuer is init-issuer (decision 43 ruling 14): the issuing CA made in
+// initIssuer is init-issuing-ca (decision 43 ruling 14): the issuing CA made in
 // dir, once, the key first. A CA already there and whole writes nothing, so
 // a provisioning step may run it twice; half of one is refused.
 func initIssuer(dir string, now time.Time) (created bool, line string, err error) {
@@ -90,13 +90,13 @@ func initIssuer(dir string, now time.Time) (created bool, line string, err error
 		ca, _ := issuer.Load(f, now)
 		if ca.Unavailable != nil {
 			return false, "", fmt.Errorf("the issuing CA in %s is there and not usable (%v); init never replaces it: "+
-				"fix the file, or if the CA has expired run rotate-issuer twice, each time restarting every broker "+
+				"fix the file, or if the CA has expired run rotate-issuing-ca twice, each time restarting every broker "+
 				advice.StoreFirst, dir, ca.Unavailable)
 		}
 		return false, fmt.Sprintf("the issuing CA in %s is already there (%s); nothing written", dir,
 			issuer.Fingerprint(ca.Cert)), nil
 	case certPEM == nil && keyPEM != nil:
-		return false, "", fmt.Errorf("%s is in %s without %s; if init-issuer was interrupted, remove %s and run it "+
+		return false, "", fmt.Errorf("%s is in %s without %s; if init-issuing-ca was interrupted, remove %s and run it "+
 			"again; otherwise restore %s", issuer.KeyFile, dir, issuer.CertFile, issuer.KeyFile, issuer.CertFile)
 	case certPEM != nil:
 		return false, "", fmt.Errorf("%s is in %s without the other, %s; restore it, or remove it on purpose",
@@ -116,7 +116,7 @@ func initIssuer(dir string, now time.Time) (created bool, line string, err error
 		advice.StoreFirst, dir, issuer.CertFile, fingerprintOf(certPEM), issuer.KeyFile, os.Geteuid()), nil
 }
 
-// rotateIssuer is rotate-issuer (decision 43 ruling 14; R5), run on one
+// rotateIssuer is rotate-issuing-ca (decision 43 ruling 14; R5), run on one
 // broker. With no staged CA it stages one: its certificate alone goes to the
 // other brokers, which trust it from their next start, and its key stays
 // here. With one it promotes it: the current certificate becomes the
@@ -153,7 +153,7 @@ func rotateIssuer(dir string, now time.Time) (string, error) {
 	}
 	switch {
 	case cur == nil:
-		return "", fmt.Errorf("there is no %s in %s to rotate from; run init-issuer first", issuer.CertFile, dir)
+		return "", fmt.Errorf("there is no %s in %s to rotate from; run init-issuing-ca first", issuer.CertFile, dir)
 	case nextCert == nil && nextKey == nil:
 		certPEM, keyPEM, err := issuer.New(now)
 		if err != nil {
@@ -166,7 +166,7 @@ func rotateIssuer(dir string, now time.Time) (string, error) {
 			return "", err
 		}
 		return fmt.Sprintf("staged the next issuing CA in %s (%s): copy %s alone to every other broker on this store "+
-			"(its key, %s, stays here) and restart each "+advice.StoreFirst+". Each then trusts it; run rotate-issuer "+
+			"(its key, %s, stays here) and restart each "+advice.StoreFirst+". Each then trusts it; run rotate-issuing-ca "+
 			"again here to issue with it", dir, fingerprintOf(certPEM), issuer.NextCertFile, issuer.NextKeyFile), nil
 	case nextCert != nil && bytes.Equal(cur, nextCert) && (nextKey == nil || bytes.Equal(curKey, nextKey)):
 		if err := removeNext(); err != nil {
@@ -178,7 +178,7 @@ func rotateIssuer(dir string, now time.Time) (string, error) {
 			issuer.PreviousCertFile), nil
 	case nextKey == nil:
 		return "", fmt.Errorf("%s is in %s without %s: this broker trusts the staged CA but cannot promote it; run "+
-			"rotate-issuer on the broker that staged it, which holds the key, then copy the files it names here",
+			"rotate-issuing-ca on the broker that staged it, which holds the key, then copy the files it names here",
 			issuer.NextCertFile, dir, issuer.NextKeyFile)
 	case nextCert == nil:
 		return "", fmt.Errorf("%s is in %s without %s; restore it, or remove it on purpose", issuer.NextKeyFile, dir,
@@ -186,7 +186,7 @@ func rotateIssuer(dir string, now time.Time) (string, error) {
 	case prev != nil && !bytes.Equal(prev, cur) && !bytes.Equal(cur, nextCert):
 		return "", fmt.Errorf("%s from an earlier rotation is still in %s, and a promotion would overwrite it while "+
 			"certificates it issued may still be valid: remove it once certificate_lifetime has passed since that "+
-			"promotion, restart each broker "+advice.StoreFirst+", and run rotate-issuer again", issuer.PreviousCertFile, dir)
+			"promotion, restart each broker "+advice.StoreFirst+", and run rotate-issuing-ca again", issuer.PreviousCertFile, dir)
 	}
 	// The staged pair is checked before anything is written: a promotion
 	// overwrites the working key for good, so a staged certificate that does
@@ -195,7 +195,7 @@ func rotateIssuer(dir string, now time.Time) (string, error) {
 	if staged, _ := issuer.Load(issuer.Mem(map[string][]byte{issuer.CertFile: nextCert, issuer.KeyFile: nextKey}),
 		now); staged.Unavailable != nil {
 		return "", fmt.Errorf("the staged %s and %s in %s are not a usable pair (%v); nothing was changed: "+
-			"restage with rotate-issuer on the broker that holds the key, after removing both staged files",
+			"restage with rotate-issuing-ca on the broker that holds the key, after removing both staged files",
 			issuer.NextCertFile, issuer.NextKeyFile, dir, staged.Unavailable)
 	}
 	if !bytes.Equal(cur, nextCert) {
@@ -218,7 +218,7 @@ func rotateIssuer(dir string, now time.Time) (string, error) {
 		issuer.KeyFile, issuer.PreviousCertFile, issuer.NextCertFile, issuer.PreviousCertFile), nil
 }
 
-// issuerCmd runs `<proc> init-issuer|rotate-issuer [--config FILE]`
+// issuerCmd runs `<proc> init-issuing-ca|rotate-issuing-ca [--config FILE]`
 // (decision 43 ruling 14): it reads the config the process starts from and
 // acts in its broker's state directory. It is run as the broker's user. It
 // exits 0 having done it or found it done, 1 when it would not, and 2 on
@@ -244,7 +244,7 @@ func issuerCmd(proc, op, defaultConfig string, load func(string) (config.Config,
 	}
 	dir := brokerStateDir(cfg)
 	var line string
-	if op == "init-issuer" {
+	if op == "init-issuing-ca" {
 		_, line, err = initIssuer(dir, time.Now())
 	} else {
 		line, err = rotateIssuer(dir, time.Now())

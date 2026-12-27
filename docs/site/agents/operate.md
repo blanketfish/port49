@@ -95,7 +95,7 @@ The steps are on [Rotate the issuing CA](../operate/keys/issuing-ca.md). A broke
 | `issuing-ca-next.pem`, `issuing-ca-next.key` | the new CA, before the switch. Other brokers get only the `.pem`. |
 | `issuing-ca-previous.pem` | the old CA, still trusted after the switch |
 
-- The second `rotate-issuer` is the switch. It is refused while an earlier `issuing-ca-previous.pem` is there. If it was interrupted, run it again.
+- The second `rotate-issuing-ca` is the switch. It is refused while an earlier `issuing-ca-previous.pem` is there. If it was interrupted, run it again.
 - After the switch, a broker that restarts with the old files refuses to start and says that it `is behind a promotion`. So the files go to every broker
   before any restart.
 - With an expired CA the broker runs, issues nothing, and accepts no certificate that this CA issued.

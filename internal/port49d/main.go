@@ -90,11 +90,11 @@ var daemonSubcommands = map[string]func(args []string) int{
 	"store-status": func(a []string) int {
 		return storeStatusCmd("port49d", "127.0.0.1:9049", a, os.Stdout, os.Stderr)
 	},
-	"init-issuer": func(a []string) int {
-		return issuerCmd("port49d", "init-issuer", "/etc/port49/port49d.yaml", config.Load, a, os.Stdout, os.Stderr)
+	"init-issuing-ca": func(a []string) int {
+		return issuerCmd("port49d", "init-issuing-ca", "/etc/port49/port49d.yaml", config.Load, a, os.Stdout, os.Stderr)
 	},
-	"rotate-issuer": func(a []string) int {
-		return issuerCmd("port49d", "rotate-issuer", "/etc/port49/port49d.yaml", config.Load, a, os.Stdout, os.Stderr)
+	"rotate-issuing-ca": func(a []string) int {
+		return issuerCmd("port49d", "rotate-issuing-ca", "/etc/port49/port49d.yaml", config.Load, a, os.Stdout, os.Stderr)
 	},
 }
 

@@ -104,13 +104,13 @@ func checkIssuerRecord(ctx context.Context, rec issuerRecorder, held heldCA, who
 				continue
 			}
 			fmt.Fprintf(out, "port49-broker: issuance: the store's issuing CA is now %s, promoted from %s on this "+
-				"broker; copy the files rotate-issuer named to every other broker, then restart each "+advice.StoreFirst+"\n",
+				"broker; copy the files rotate-issuing-ca named to every other broker, then restart each "+advice.StoreFirst+"\n",
 				held.current, held.previous)
 			return nil
 		default:
 			return fmt.Errorf("issuance: this broker's issuing CA (%s) is not the one the store records (%s, by %s "+
 				"at %s). Copy %s and %s from a broker that holds that one into broker.state_dir, then start. Only if "+
-				"every broker lost it, stop them all and run `port49-broker forget-issuer --current %s`: every "+
+				"every broker lost it, stop them all and run `port49-broker forget-issuing-ca --current %s`: every "+
 				"certificate it issued then stops working, and people must sign in again", held.current, r.Current,
 				printsafe.Line(r.WrittenBy, 120), r.WrittenAt.Format(time.RFC3339), issuer.CertFile, issuer.KeyFile,
 				r.Current)
@@ -119,14 +119,14 @@ func checkIssuerRecord(ctx context.Context, rec issuerRecorder, held heldCA, who
 	return errors.New("issuance: the store's issuing CA record kept changing under this start; start again")
 }
 
-// forgetIssuer is `port49-broker forget-issuer --current sha256:HEX [--config
+// forgetIssuer is `port49-broker forget-issuing-ca --current sha256:HEX [--config
 // FILE]`: it removes the store's issuing CA record, for when every broker lost
 // the CA. Forgetting re-opens the store to any CA, so it names the CA it
 // forgets: a record that holds another one is kept, and the delete is over the
 // revision read, so a broker that recorded meanwhile keeps its record. The
 // next broker start records its own.
 func forgetIssuer(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("port49-broker forget-issuer", flag.ContinueOnError)
+	fs := flag.NewFlagSet("port49-broker forget-issuing-ca", flag.ContinueOnError)
 	cfgPath := fs.String("config", "/etc/port49/port49-broker.yaml", "The config file the broker starts with.")
 	current := fs.String("current", "", "The fingerprint of the old CA. A broker that can't start without that CA prints "+
 		"it. If the store has another CA, nothing is removed.")
@@ -174,7 +174,7 @@ func forgetIssuer(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "port49-broker:", err)
 		return 1
 	case !removed:
-		fmt.Fprintln(stderr, "port49-broker: the record changed while it was read; nothing removed; run forget-issuer again")
+		fmt.Fprintln(stderr, "port49-broker: the record changed while it was read; nothing removed; run forget-issuing-ca again")
 		return 1
 	}
 	fmt.Fprintf(stdout, "port49-broker: removed the issuing CA record (%s, by %s at %s); the next broker start "+

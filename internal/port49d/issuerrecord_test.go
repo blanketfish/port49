@@ -75,7 +75,7 @@ func TestTheIssuerRecordFollowsARotation(t *testing.T) {
 	}
 	err = checkIssuerRecord(ctx, rec, heldCA{current: "sha256:f9"}, "port49-broker@c", &out)
 	if err == nil || !strings.Contains(err.Error(), "sha256:f9") || !strings.Contains(err.Error(), "sha256:f2") ||
-		!strings.Contains(err.Error(), "`port49-broker forget-issuer --current sha256:f2`") {
+		!strings.Contains(err.Error(), "`port49-broker forget-issuing-ca --current sha256:f2`") {
 		t.Fatalf("other: %v", err)
 	}
 }
@@ -153,7 +153,7 @@ func TestARollbackIsRefusedAndNotTakenForAPromotion(t *testing.T) {
 }
 
 // An issuing CA that has expired is rotated as the docs say, init six years
-// ago and rotate-issuer twice now, and the broker then follows the rotation
+// ago and rotate-issuing-ca twice now, and the broker then follows the rotation
 // in the store's record instead of refusing to start.
 func TestAnExpiredCACanBeRotated(t *testing.T) {
 	now := time.Now()

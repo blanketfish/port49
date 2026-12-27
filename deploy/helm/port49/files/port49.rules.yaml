@@ -70,13 +70,13 @@ groups:
         for: 5m
         labels: {severity: page}
         annotations:
-          summary: "A broker has no usable certificate authority (CA) for sign-in certificates, so it refuses OIDC and password sign-ins that need one. Its log says why, at start-up and when it refuses a sign-in: look for `issuance:`. If the CA files are missing, restore them from another broker or your backup, then restart this one. If the CA expired, follow the key rotation guide. Run `port49-broker init-issuer` only on a new install, because it makes a different CA."
+          summary: "A broker has no usable certificate authority (CA) for sign-in certificates, so it refuses OIDC and password sign-ins that need one. Its log says why, at start-up and when it refuses a sign-in: look for `issuance:`. If the CA files are missing, restore them from another broker or your backup, then restart this one. If the CA expired, follow the key rotation guide. Run `port49-broker init-issuing-ca` only on a new install, because it makes a different CA."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_issuing_ca_missing"
       - alert: port49_issuing_ca_expiring
         expr: "(port49_issuing_ca_not_after_timestamp_seconds - time() < 90 * 86400) and on(instance) (port49_issuing_ca_not_after_timestamp_seconds > 0) and on(instance) port49_issuing_ca_configured == 1"
         labels: {severity: ticket}
         annotations:
-          summary: "The certificate authority (CA) that port49 uses for sign-in certificates expires within 90 days, or has already expired. Once it expires, OIDC and password sign-ins that need a certificate are refused. Replace it with `port49-broker rotate-issuer`. Follow the key rotation guide, because the new CA has to be copied to every broker in a set order."
+          summary: "The certificate authority (CA) that port49 uses for sign-in certificates expires within 90 days, or has already expired. Once it expires, OIDC and password sign-ins that need a certificate are refused. Replace it with `port49-broker rotate-issuing-ca`. Follow the key rotation guide, because the new CA has to be copied to every broker in a set order."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_issuing_ca_expiring"
       - alert: port49_key_retirement_within_7d
         expr: "(port49_key_version_devices > 0) and on(key_ref, version) (port49_key_retirement_seconds < 7 * 86400)"

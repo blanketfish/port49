@@ -1,7 +1,7 @@
 # Turns on certificate issuance (spec §13 decision 43): a person signs in at your identity provider and the
 # broker exchanges that for a short-lived certificate. Install with `-f examples/values-issuance.yaml`,
 # replacing the issuer, client and domain with yours. It must be in the install before copy-issuer.sh (README,
-# step 4, "How people sign in"): init-issuer refuses a broker with no broker.identity.issuance.
+# step 4, "How people sign in"): init-issuing-ca refuses a broker with no broker.identity.issuance.
 #
 # This example keeps client certificates beside OIDC. For OIDC alone, use the README's block, which has no x509 entry.
 # A list in `config.broker` replaces the chart's, so the x509 anchor the chart renders for humans is

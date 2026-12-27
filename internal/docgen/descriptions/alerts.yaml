@@ -41,12 +41,12 @@ port49_key_secret_files_changed:
 port49_issuing_ca_missing:
   family: keys-and-the-issuing-ca
   short: "A broker has no usable CA for sign-in certificates, or it has expired. Sign-ins with OIDC or a password fail there."
-  do: "Read the `issuance:` lines in its log. Files missing: copy them from another broker or a backup, then restart this one. Expired: [replace the CA](../operate/keys/issuing-ca.md#rotate-issuer)."
-  dont: "Run `init-issuer` on a second broker: it makes a different CA. Never run `forget-issuer` while any copy of the CA is left: every certificate from that CA stops working."
+  do: "Read the `issuance:` lines in its log. Files missing: copy them from another broker or a backup, then restart this one. Expired: [replace the CA](../operate/keys/issuing-ca.md#rotate-issuing-ca)."
+  dont: "Run `init-issuing-ca` on a second broker: it makes a different CA. Never run `forget-issuing-ca` while any copy of the CA is left: every certificate from that CA stops working."
 port49_issuing_ca_expiring:
   family: keys-and-the-issuing-ca
   short: "The CA for sign-in certificates expires within 90 days. After that, sign-ins with OIDC or a password fail."
-  do: "[Replace it](../operate/keys/issuing-ca.md#rotate-issuer) with `port49-broker rotate-issuer`. The order matters."
+  do: "[Replace it](../operate/keys/issuing-ca.md#rotate-issuing-ca) with `port49-broker rotate-issuing-ca`. The order matters."
 port49_key_retirement_within_7d:
   family: keys-and-the-issuing-ca
   short: "An old device key stops working within 7 days, and some devices still use it."

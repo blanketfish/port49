@@ -103,8 +103,8 @@ var flagFuncs = map[string]string{
 	"port49 platform show": "platformShow", "port49 platform export": "platformShow",
 	"port49d init-enrollments": "enrollmentsCmd", "port49d export-enrollments": "enrollmentsCmd",
 	"port49-broker init-enrollments": "enrollmentsCmd", "port49-broker export-enrollments": "enrollmentsCmd",
-	"port49d init-issuer": "issuerCmd", "port49d rotate-issuer": "issuerCmd",
-	"port49-broker init-issuer": "issuerCmd", "port49-broker rotate-issuer": "issuerCmd",
+	"port49d init-issuing-ca": "issuerCmd", "port49d rotate-issuing-ca": "issuerCmd",
+	"port49-broker init-issuing-ca": "issuerCmd", "port49-broker rotate-issuing-ca": "issuerCmd",
 }
 
 // unusedFlags is a flag a command accepts and has no use for, so neither its usage nor the page names it:

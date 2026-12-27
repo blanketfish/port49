@@ -16,12 +16,12 @@ The two scripts that come with the Helm chart are in the [Helm chart reference](
 | [`port49-broker`](#port49-broker-running) | The broker, which signs people in and gives out login tokens. |
 | [`port49-broker check-config`](#port49-broker-check-config) | Check that the broker could start with this config. It starts nothing. |
 | [`port49-broker export-enrollments`](#port49-broker-export-enrollments) | Save an encrypted copy of people's second factors. |
-| [`port49-broker forget-issuer`](#port49-broker-forget-issuer) | Let the brokers start with a new CA, after every one of them lost the old one. |
+| [`port49-broker forget-issuing-ca`](#port49-broker-forget-issuing-ca) | Let the brokers start with a new CA, after every one of them lost the old one. |
 | [`port49-broker healthcheck`](#port49-broker-healthcheck) | Check that the broker is running, for a container's health check. |
 | [`port49-broker init-enrollments`](#port49-broker-init-enrollments) | Create the store for people's second factors. Run it once, on a new install. |
-| [`port49-broker init-issuer`](#port49-broker-init-issuer) | Create the CA the broker signs people's certificates with. Run it once. |
+| [`port49-broker init-issuing-ca`](#port49-broker-init-issuing-ca) | Create the CA the broker signs people's certificates with. Run it once. |
 | [`port49-broker revoke`](#port49-broker-revoke) | Lock someone out, or undo that, while every broker is down. |
-| [`port49-broker rotate-issuer`](#port49-broker-rotate-issuer) | Replace the CA the broker signs people's certificates with, in two steps. |
+| [`port49-broker rotate-issuing-ca`](#port49-broker-rotate-issuing-ca) | Replace the CA the broker signs people's certificates with, in two steps. |
 | [`port49-broker store-status`](#port49-broker-store-status) | Show whether a running broker can reach its stores. |
 
 ## Running port49-broker {#port49-broker-running}
@@ -107,14 +107,14 @@ Exit codes:
 - `1`: refused, and it says why
 - `2`: the flags are wrong, or the output is a terminal.
 
-## port49-broker forget-issuer {#port49-broker-forget-issuer}
+## port49-broker forget-issuing-ca {#port49-broker-forget-issuing-ca}
 
 Let the brokers start with a new CA, after every one of them lost the old one.
 
 Run it on: the broker server.
 
 ```text title="Usage"
-port49-broker forget-issuer --current sha256:HEX [--config FILE]
+port49-broker forget-issuing-ca --current sha256:HEX [--config FILE]
 ```
 
 Use it only if no broker and no backup has the old CA. Every certificate that CA signed then stops working, and people must sign in again. Stop every broker first.
@@ -129,7 +129,7 @@ If one broker still has the CA, copy its files to the others instead.
 Example:
 
 ```sh title="On the broker server"
-sudo -u port49-broker port49-broker forget-issuer --current sha256:FINGERPRINT
+sudo -u port49-broker port49-broker forget-issuing-ca --current sha256:FINGERPRINT
 ```
 
 Exit codes:
@@ -192,14 +192,14 @@ Exit codes:
 - `1`: refused, and it says why
 - `2`: the flags are wrong.
 
-## port49-broker init-issuer {#port49-broker-init-issuer}
+## port49-broker init-issuing-ca {#port49-broker-init-issuing-ca}
 
 Create the CA the broker signs people's certificates with. Run it once.
 
 Run it on: the broker server.
 
 ```text title="Usage"
-port49-broker init-issuer [--config FILE]
+port49-broker init-issuing-ca [--config FILE]
 ```
 
 Needed only with broker.identity.issuance in the config. Run it on one broker, as the user the broker runs as. Copy the two files it names to every other broker, and then restart the brokers, after checking that the store is reachable, because a start waits for it. If the CA is already there, it changes nothing.
@@ -213,7 +213,7 @@ If the CA was lost, restore it from another broker or a backup instead: certific
 Example:
 
 ```sh title="On the broker server"
-sudo -u port49-broker port49-broker init-issuer
+sudo -u port49-broker port49-broker init-issuing-ca
 ```
 
 Exit codes:
@@ -261,14 +261,14 @@ Exit codes:
 - `1`: refused, or only partly done
 - `2`: the flags are wrong.
 
-## port49-broker rotate-issuer {#port49-broker-rotate-issuer}
+## port49-broker rotate-issuing-ca {#port49-broker-rotate-issuing-ca}
 
 Replace the CA the broker signs people's certificates with, in two steps.
 
 Run it on: the broker server.
 
 ```text title="Usage"
-port49-broker rotate-issuer [--config FILE]
+port49-broker rotate-issuing-ca [--config FILE]
 ```
 
 Run it twice, on the same broker. After each run, copy the files the output names to every other broker. Then restart every broker, this one too, after checking that the store is reachable, because a start waits for it. Do that before you go on, or some brokers refuse certificates that others signed.
@@ -286,7 +286,7 @@ Certificates from the old CA keep working until they expire. The output says whe
 Example:
 
 ```sh title="On the broker server"
-sudo -u port49-broker port49-broker rotate-issuer
+sudo -u port49-broker port49-broker rotate-issuing-ca
 ```
 
 Exit codes:

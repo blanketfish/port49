@@ -1343,8 +1343,8 @@ func (x *l67X) composeHalf(t *testing.T) {
 		t.Fatal(err)
 	}
 	// No issuing CA yet: the broker names what to run, as in L56.
-	if out, err := c.run("run", "--rm", "--no-deps", "port49-broker", "init-issuer"); err != nil || !strings.Contains(out, "created the issuing CA") {
-		t.Fatalf("INVALID: port49-broker init-issuer: %v: %s", err, oneLineMax(out, 300))
+	if out, err := c.run("run", "--rm", "--no-deps", "port49-broker", "init-issuing-ca"); err != nil || !strings.Contains(out, "created the issuing CA") {
+		t.Fatalf("INVALID: port49-broker init-issuing-ca: %v: %s", err, oneLineMax(out, 300))
 	}
 	restartedAt := time.Now()
 	if _, err := c.restartBroker(); err != nil {
@@ -1734,7 +1734,7 @@ func newL67BrokerWith(t, owner *testing.T, x *labDir, o l67BrokerOpts, beforeSta
 	b.piv, _ = adminTouchRoots(t, dir)
 	b.write(t, o)
 	env := b.env()
-	for _, args := range [][]string{{"init-revocations", "--config", b.cfg}, {"init-issuer", "--config", b.cfg}} {
+	for _, args := range [][]string{{"init-revocations", "--config", b.cfg}, {"init-issuing-ca", "--config", b.cfg}} {
 		cmd := exec.Command(port49d, args...)
 		cmd.Env = env
 		if out, err := cmd.CombinedOutput(); err != nil {

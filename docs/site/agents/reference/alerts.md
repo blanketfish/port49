@@ -109,13 +109,13 @@ Set the device's source interface (see the [device reference configuration](http
 
 - **Files missing:** copy `issuing-ca.pem` and `issuing-ca.key` from another broker, or from your backup if
   you run only one, into `broker.state_dir`, and restart the broker.
-- **CA expired:** run `port49-broker rotate-issuer` twice, restarting every broker after each run
-  ([key rotation](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/#rotate-issuer)).
+- **CA expired:** run `port49-broker rotate-issuing-ca` twice, restarting every broker after each run
+  ([key rotation](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/#rotate-issuing-ca)).
 - **CA not valid yet:** check the broker's clock, then restart the broker.
-- **Every broker lost the CA and no copy exists:** this is the one case for `forget-issuer`
+- **Every broker lost the CA and no copy exists:** this is the one case for `forget-issuing-ca`
   ([key rotation](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/#the-issuing-ca)).
 
-**Don't:** run `init-issuer` on a second broker (it makes a different CA), and don't run `forget-issuer` while any copy of the CA exists (every certificate the old CA issued stops working). Don't take a `port49_key_version_devices` gauge that fell after a restart as proof the devices moved: a restart blanks it.
+**Don't:** run `init-issuing-ca` on a second broker (it makes a different CA), and don't run `forget-issuing-ca` while any copy of the CA exists (every certificate the old CA issued stops working). Don't take a `port49_key_version_devices` gauge that fell after a restart as proof the devices moved: a restart blanks it.
 
 Don't restart to "apply" a changed key file until it holds the key you intend.
 
@@ -375,11 +375,11 @@ port49_key_secret_files_changed > 0
 
 A broker has no usable certificate authority (CA) for sign-in certificates, so it refuses OIDC and password sign-ins that need one. Its log says why, at start-up and when it refuses a sign-in: look for `issuance:`. If the CA files are missing, restore them from another broker or your backup, then restart this one.
 
-If the CA expired, follow the key rotation guide. Run `port49-broker init-issuer` only on a new install, because it makes a different CA.
+If the CA expired, follow the key rotation guide. Run `port49-broker init-issuing-ca` only on a new install, because it makes a different CA.
 
-**Do:** Read the `issuance:` lines in its log. Files missing: copy them from another broker or a backup, then restart this one. Expired: [replace the CA](../../operate/keys/issuing-ca.md#rotate-issuer).
+**Do:** Read the `issuance:` lines in its log. Files missing: copy them from another broker or a backup, then restart this one. Expired: [replace the CA](../../operate/keys/issuing-ca.md#rotate-issuing-ca).
 
-**Don't:** run `init-issuer` on a second broker: it makes a different CA. Never run `forget-issuer` while any copy of the CA is left: every certificate from that CA stops working.
+**Don't:** run `init-issuing-ca` on a second broker: it makes a different CA. Never run `forget-issuing-ca` while any copy of the CA is left: every certificate from that CA stops working.
 
 **Why this threshold:** A rollout takes less than five minutes, and this does not fix itself. The metric is 0 when no CA is loaded and the CA's expiry time otherwise, so the rule covers a missing CA and an expired one. What to do for a missing or expired CA is under [Keys and the issuing CA](https://blanketfish.github.io/port49/latest/reference/alerts/#keys-and-the-issuing-ca).
 
@@ -391,9 +391,9 @@ port49_issuing_ca_not_after_timestamp_seconds <= time() and on(instance) port49_
 
 **Severity:** ticket. **For:** none. **Family:** [Keys and the issuing CA](#keys-and-the-issuing-ca).
 
-The certificate authority (CA) that port49 uses for sign-in certificates expires within 90 days, or has already expired. Once it expires, OIDC and password sign-ins that need a certificate are refused. Replace it with `port49-broker rotate-issuer`. Follow the key rotation guide, because the new CA has to be copied to every broker in a set order.
+The certificate authority (CA) that port49 uses for sign-in certificates expires within 90 days, or has already expired. Once it expires, OIDC and password sign-ins that need a certificate are refused. Replace it with `port49-broker rotate-issuing-ca`. Follow the key rotation guide, because the new CA has to be copied to every broker in a set order.
 
-**Do:** [Replace it](../../operate/keys/issuing-ca.md#rotate-issuer) with `port49-broker rotate-issuer`. The order matters.
+**Do:** [Replace it](../../operate/keys/issuing-ca.md#rotate-issuing-ca) with `port49-broker rotate-issuing-ca`. The order matters.
 
 **Why this threshold:** Ninety days leaves time to plan the change of CA. A missing CA raises `port49_issuing_ca_missing` instead.
 

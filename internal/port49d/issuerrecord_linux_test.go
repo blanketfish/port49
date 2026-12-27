@@ -28,7 +28,7 @@ import (
 )
 
 // withIssuance rewrites the broker configuration at path: its x509 shorthand
-// becomes one OIDC human verifier at iss with issuance on, and init-issuer
+// becomes one OIDC human verifier at iss with issuance on, and init-issuing-ca
 // makes the broker's own CA in its state_dir, which it returns.
 func withIssuance(t *testing.T, path string, iss *oidctest.Issuer) string {
 	t.Helper()
@@ -94,7 +94,7 @@ func wantsBothFingerprints(t *testing.T, err error, mine, theirs string) {
 	if err == nil {
 		t.Fatal("a broker on another CA started")
 	}
-	for _, want := range []string{"is not the one the store records", mine, theirs, "forget-issuer"} {
+	for _, want := range []string{"is not the one the store records", mine, theirs, "forget-issuing-ca"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Fatalf("the refusal lacks %q:\n%v", want, err)
 		}
@@ -113,7 +113,7 @@ func fingerprintIn(t *testing.T, dir string) string {
 	return fingerprintOf(raw)
 }
 
-// Two port49-brokers on one store, each with its own init-issuer: the first
+// Two port49-brokers on one store, each with its own init-issuing-ca: the first
 // records its CA and starts, the second is refused naming both fingerprints,
 // at each of the three places the directory first answers.
 func TestASecondBrokerOnAnotherCAIsRefused(t *testing.T) {
@@ -183,7 +183,7 @@ func TestASecondBrokerOnAnotherCAIsRefused(t *testing.T) {
 	})
 }
 
-// forget-issuer removes the record once, saying what it held, and the next
+// forget-issuing-ca removes the record once, saying what it held, and the next
 // broker start records its own: the way out when every broker lost the CA.
 func TestForgetIssuerRemovesTheRecord(t *testing.T) {
 	iss := oidctest.NewIssuer(t)
@@ -222,7 +222,7 @@ func TestForgetIssuerRemovesTheRecord(t *testing.T) {
 		!strings.Contains(so.String(), "no issuing CA record to remove") {
 		t.Fatalf("forget again: %d %q %q", code, so.String(), se.String())
 	}
-	if code := forgetIssuer([]string{"extra"}, &so, &se); code != 2 || !strings.Contains(se.String(), "port49-broker forget-issuer: it takes flags and no other words") {
+	if code := forgetIssuer([]string{"extra"}, &so, &se); code != 2 || !strings.Contains(se.String(), "port49-broker forget-issuing-ca: it takes flags and no other words") {
 		t.Fatalf("usage: %d %q", code, se.String())
 	}
 	cfg2 := f.copyBroker(t)
@@ -370,7 +370,7 @@ func TestALateDirectoryHoldsIssuanceUntilTheCAIsChecked(t *testing.T) {
 
 // The CA the broker issues from is the CA it checked: files swapped after the
 // check and before the issuer is built (an operator copying a CA in, a
-// rotate-issuer) change nothing, because the start reads them once.
+// rotate-issuing-ca) change nothing, because the start reads them once.
 func TestTheIssuerIsTheCAThatWasChecked(t *testing.T) {
 	iss := oidctest.NewIssuer(t)
 	var out syncBuffer

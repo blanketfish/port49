@@ -105,7 +105,7 @@ func TestACertificateNeverOutlivesItsCA(t *testing.T) {
 func TestLoadSaysWhatIsMissing(t *testing.T) {
 	now := time.Now()
 	c, lines := Load(Mem(nil), now)
-	if c.Unavailable == nil || len(c.Trusted) != 0 || !strings.Contains(strings.Join(lines, "\n"), "run init-issuer once") {
+	if c.Unavailable == nil || len(c.Trusted) != 0 || !strings.Contains(strings.Join(lines, "\n"), "run init-issuing-ca once") {
 		t.Fatalf("no files: %v %q", c.Unavailable, lines)
 	}
 	if _, err := c.Issue(newKey(t).Public(), alice(now), now, time.Hour); err == nil {

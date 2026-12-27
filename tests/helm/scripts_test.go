@@ -43,8 +43,8 @@ case "$cmd" in
   apply)
     n=$(ls "$FAKE_DIR" | grep -c '^apply-')
     cat > "$FAKE_DIR/apply-$n.json"
-    # an init-issuer pod makes a CA on the PVC it mounts
-    if grep -q '"init-issuer"' "$FAKE_DIR/apply-$n.json"; then
+    # an init-issuing-ca pod makes a CA on the PVC it mounts
+    if grep -q '"init-issuing-ca"' "$FAKE_DIR/apply-$n.json"; then
       o=$(grep -o 'data-t-broker-[0-9]*' "$FAKE_DIR/apply-$n.json" | head -1 | sed 's/.*-//')
       echo -n INITSHA > "$FAKE_DIR/CA_$o"
     fi ;;
@@ -186,7 +186,7 @@ func (r fakeRun) podsMounting(claim string) []map[string]any {
 func (r fakeRun) initPods() []map[string]any {
 	var out []map[string]any
 	for _, p := range r.applied {
-		if strings.Contains(str(at(p, "spec", "containers", 0, "args")), "init-issuer") {
+		if strings.Contains(str(at(p, "spec", "containers", 0, "args")), "init-issuing-ca") {
 			out = append(out, p)
 		}
 	}
@@ -210,14 +210,14 @@ func TestCopyIssuerOnAFreshInstallMakesTheCAOnTheSourceAndCopiesStaged(t *testin
 	}
 	inits := r.initPods()
 	if len(inits) != 1 {
-		t.Fatalf("%d init-issuer pods, want one", len(inits))
+		t.Fatalf("%d init-issuing-ca pods, want one", len(inits))
 	}
 	init := inits[0]
 	if claim, _ := volumeClaim(init, "data"); claim != "data-t-broker-0" || str(at(init, "spec", "nodeName")) != "node-a" {
-		t.Errorf("init-issuer mounts %q on %q, want broker-0's claim on node-a", claim, str(at(init, "spec", "nodeName")))
+		t.Errorf("init-issuing-ca mounts %q on %q, want broker-0's claim on node-a", claim, str(at(init, "spec", "nodeName")))
 	}
-	if got := str(at(init, "spec", "containers", 0, "args")); got != "[init-issuer --config /etc/port49/config/port49-broker.yaml]" {
-		t.Errorf("init-issuer args %s", got)
+	if got := str(at(init, "spec", "containers", 0, "args")); got != "[init-issuing-ca --config /etc/port49/config/port49-broker.yaml]" {
+		t.Errorf("init-issuing-ca args %s", got)
 	}
 	if len(list(at(init, "spec", "initContainers"))) != 1 || str(at(init, "spec", "securityContext", "fsGroup")) != "65532" {
 		t.Errorf("the one-shot pod does not mirror the broker's pod spec: %v", init["spec"])
@@ -279,7 +279,7 @@ func TestCopyIssuerNeverMakesASecondCA(t *testing.T) {
 		t.Fatalf("copy-issuer.sh --from 0 succeeded with broker-1 holding the CA:\n%s", r.joined())
 	}
 	if len(r.initPods()) != 0 {
-		t.Error("an init-issuer pod was started though another broker holds a CA")
+		t.Error("an init-issuing-ca pod was started though another broker holds a CA")
 	}
 	if !strings.Contains(r.out, "broker-1") || !strings.Contains(r.out, sumA) || !strings.Contains(r.out, "--from 1") {
 		t.Errorf("the refusal does not name broker-1, its CA and the way out:\n%s", r.out)
@@ -296,7 +296,7 @@ func TestCopyIssuerRestoresALostBrokerFromAnother(t *testing.T) {
 		t.Fatalf("exit %d:\n%s\n%s", r.exitCode, r.out, r.joined())
 	}
 	if len(r.initPods()) != 0 {
-		t.Error("init-issuer ran though the source holds the CA")
+		t.Error("init-issuing-ca ran though the source holds the CA")
 	}
 	var src, dst map[string]any
 	for _, p := range r.applied {
@@ -334,7 +334,7 @@ func TestCopyIssuerRefusesToOverwriteADifferentCA(t *testing.T) {
 	if r.exitCode == 0 {
 		t.Fatal("copy-issuer.sh overwrote a different CA")
 	}
-	for _, want := range []string{"broker-0", "broker-1", sumA, sumB, "never overwritten", "forget-issuer"} {
+	for _, want := range []string{"broker-0", "broker-1", sumA, sumB, "never overwritten", "forget-issuing-ca"} {
 		if !strings.Contains(r.out, want) {
 			t.Errorf("the refusal lacks %q:\n%s", want, r.out)
 		}
@@ -343,7 +343,7 @@ func TestCopyIssuerRefusesToOverwriteADifferentCA(t *testing.T) {
 		t.Errorf("something was copied or restarted:\n%s", r.joined())
 	}
 	if len(r.initPods()) != 0 {
-		t.Error("init-issuer ran")
+		t.Error("init-issuing-ca ran")
 	}
 	r.assertAllPodsDeleted(t)
 }
@@ -476,10 +476,10 @@ func TestCopyIssuerCopiesThePreviousCAAndRefusesADifferentOne(t *testing.T) {
 func TestCopyIssuerInitFailureCopiesNothingAndDeletesItsPods(t *testing.T) {
 	r := runScript(t, "copy-issuer.sh", []string{"FAKE_PHASE=Failed"}, "ns", "t", "--from", "0")
 	if r.exitCode == 0 {
-		t.Fatal("copy-issuer.sh succeeded though init-issuer failed")
+		t.Fatal("copy-issuer.sh succeeded though init-issuing-ca failed")
 	}
 	if len(r.tarStreams()) != 0 {
-		t.Errorf("a copy ran after init-issuer failed")
+		t.Errorf("a copy ran after init-issuing-ca failed")
 	}
 	r.assertAllPodsDeleted(t)
 }

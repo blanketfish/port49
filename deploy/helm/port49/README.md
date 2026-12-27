@@ -284,10 +284,10 @@ If a pod doesn't start, see [port49 won't start](https://blanketfish.github.io/p
 Only for OIDC and a directory password, which have `issuance: {}` in step 4. The broker signs a short-lived certificate for each person who
 signs in, with a CA of its own.
 
-!!! warning "Run `init-issuer` once"
+!!! warning "Run `init-issuing-ca` once"
     A second CA doesn't work with certificates from the first. If the CA is ever lost, restore it from a backup or another broker.
 
-1. Run this script. It makes the CA with [`port49-broker init-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-issuer) on the
+1. Run this script. It makes the CA with [`port49-broker init-issuing-ca`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-issuing-ca) on the
    first broker, copies it to the other, and restarts both. It never replaces a CA:
 
     ```sh title="Where you run kubectl and helm"
@@ -547,8 +547,8 @@ port49d waits for etcd for [`start_timeout`](https://blanketfish.github.io/port4
 
 The issuing CA signs the certificates the broker gives people. Every broker must hold the same one.
 
-!!! warning "Don't run `init-issuer` or `forget-issuer` to fix this"
-    `init-issuer` makes a different CA. After `forget-issuer`, every certificate the old CA issued stops working.
+!!! warning "Don't run `init-issuing-ca` or `forget-issuing-ca` to fix this"
+    `init-issuing-ca` makes a different CA. After `forget-issuing-ca`, every certificate the old CA issued stops working.
 
 ```text title="What the log says"
 issuance: this broker's issuing CA (...) is not the one the store records (...)

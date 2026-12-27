@@ -16,7 +16,7 @@ The TACACS+ server. With no command it runs the server. Its commands do one job 
 | [`port49d export-enrollments`](#port49d-export-enrollments) | Save an encrypted copy of people's second factors. |
 | [`port49d healthcheck`](#port49d-healthcheck) | Check that port49d is running, for a container's health check. |
 | [`port49d init-enrollments`](#port49d-init-enrollments) | Create the store for people's second factors. Run it once, on a new install. |
-| [`port49d init-issuer`](#port49d-init-issuer) | Create the CA the broker signs people's certificates with. Run it once. |
+| [`port49d init-issuing-ca`](#port49d-init-issuing-ca) | Create the CA the broker signs people's certificates with. Run it once. |
 | [`port49d init-revocations`](#port49d-init-revocations) | Create the file where port49d keeps revocations. Run it once, on a new install. |
 | [`port49d key`](#port49d-key) | Make the key files port49 needs. It prints no key. |
 | [`port49d key sealing`](#port49d-key-sealing) | Make the key that port49d and the broker encrypt their stored records with. |
@@ -24,7 +24,7 @@ The TACACS+ server. With no command it runs the server. Its commands do one job 
 | [`port49d key inventory`](#port49d-key-inventory) | Make the key pair the inventory service signs its inventory with. |
 | [`port49d keys-diagnose`](#port49d-keys-diagnose) | Find which shared key a device is using, from a packet capture. |
 | [`port49d revoke`](#port49d-revoke) | Lock someone out, or undo that, while port49d is stopped. |
-| [`port49d rotate-issuer`](#port49d-rotate-issuer) | Replace the CA the broker signs people's certificates with, in two steps. |
+| [`port49d rotate-issuing-ca`](#port49d-rotate-issuing-ca) | Replace the CA the broker signs people's certificates with, in two steps. |
 | [`port49d store-roles`](#port49d-store-roles) | Print the commands that create port49's users and roles in etcd. |
 | [`port49d store-status`](#port49d-store-status) | Show whether a running port49d can reach its stores. |
 
@@ -165,14 +165,14 @@ Exit codes:
 - `1`: refused, and it says why
 - `2`: the flags are wrong.
 
-## port49d init-issuer {#port49d-init-issuer}
+## port49d init-issuing-ca {#port49d-init-issuing-ca}
 
 Create the CA the broker signs people's certificates with. Run it once.
 
 Run it on: the port49d server.
 
 ```text title="Usage"
-port49d init-issuer [--config FILE]
+port49d init-issuing-ca [--config FILE]
 ```
 
 For a port49d that runs the broker itself, with broker.identity.issuance in its config. Run it as the user port49d runs as, then restart port49d (with the memory store, a restart ends every session). If the CA is already there, it changes nothing.
@@ -186,7 +186,7 @@ If the CA was lost, restore it from a backup instead: certificates from the old 
 Example:
 
 ```sh title="On the port49d server"
-sudo -u port49d port49d init-issuer
+sudo -u port49d port49d init-issuing-ca
 ```
 
 Exit codes:
@@ -402,14 +402,14 @@ Exit codes:
 - `1`: refused, or only partly done
 - `2`: the flags are wrong.
 
-## port49d rotate-issuer {#port49d-rotate-issuer}
+## port49d rotate-issuing-ca {#port49d-rotate-issuing-ca}
 
 Replace the CA the broker signs people's certificates with, in two steps.
 
 Run it on: the port49d server.
 
 ```text title="Usage"
-port49d rotate-issuer [--config FILE]
+port49d rotate-issuing-ca [--config FILE]
 ```
 
 Restart port49d after each run, as the output says. A port49d that runs the broker keeps its sessions in memory, so each restart ends everyone's session.
@@ -427,7 +427,7 @@ Certificates from the old CA keep working until they expire. The output says whe
 Example:
 
 ```sh title="On the port49d server"
-sudo -u port49d port49d rotate-issuer
+sudo -u port49d port49d rotate-issuing-ca
 ```
 
 Exit codes:

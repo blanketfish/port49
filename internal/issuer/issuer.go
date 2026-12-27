@@ -144,16 +144,16 @@ func Load(f Files, now time.Time) (*CA, []string) {
 	case cert == nil:
 		c.Unavailable = fmt.Errorf("%s is missing", CertFile)
 		lines = append(lines, CertFile+" is missing, so no certificate is issued and none it issued is trusted: on a "+
-			"first install run init-issuer once, as the broker's user; on each further broker on this store, copy "+
+			"first install run init-issuing-ca once, as the broker's user; on each further broker on this store, copy "+
 			CertFile+" and "+KeyFile+" from the first into its broker.state_dir")
 	case now.Before(cert.NotBefore):
 		c.Unavailable = fmt.Errorf("%s is not valid until %s", CertFile, rfc(cert.NotBefore))
 		lines = append(lines, fmt.Sprintf("%s is not valid until %s, so no certificate is issued and none it issued is "+
-			"trusted: check this broker's clock against the one that ran init-issuer", CertFile, rfc(cert.NotBefore)))
+			"trusted: check this broker's clock against the one that ran init-issuing-ca", CertFile, rfc(cert.NotBefore)))
 	case !now.Before(cert.NotAfter):
 		c.Unavailable = fmt.Errorf("%s expired at %s", CertFile, rfc(cert.NotAfter))
 		lines = append(lines, fmt.Sprintf("%s expired at %s, so no certificate is issued and none it issued is "+
-			"trusted: to make and promote another, run rotate-issuer twice, each time restarting every broker "+
+			"trusted: to make and promote another, run rotate-issuing-ca twice, each time restarting every broker "+
 			advice.StoreFirst, CertFile, rfc(cert.NotAfter)))
 	default:
 		c.Cert = cert
