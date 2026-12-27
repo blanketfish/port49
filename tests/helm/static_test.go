@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -762,6 +763,7 @@ func TestEveryChartSecretHasAnExternalSecretExample(t *testing.T) {
 // again only when the ExternalSecret is edited (refreshPolicy OnChange), so a changed value in the manager reaches no pod.
 func TestEveryExternalSecretExampleIsSafe(t *testing.T) {
 	n := 0
+	seen := map[string]string{}
 	for _, f := range esoFiles {
 		for _, d := range exampleDocs(t, f) {
 			switch kindOf(d) {
@@ -774,19 +776,48 @@ func TestEveryExternalSecretExampleIsSafe(t *testing.T) {
 				if str(at(d, "spec", "secretStoreRef", "kind")) != "SecretStore" || str(at(d, "spec", "secretStoreRef", "name")) != "port49-vault" {
 					t.Errorf("%s/%s: store %v, want the SecretStore port49-vault of external-secret.yaml", f, name, at(d, "spec", "secretStoreRef"))
 				}
-				if str(at(d, "spec", "target", "deletionPolicy")) != "Retain" || str(at(d, "spec", "target", "creationPolicy")) != "Owner" {
-					t.Errorf("%s/%s: target %v, want creationPolicy Owner and deletionPolicy Retain", f, name, at(d, "spec", "target"))
+				wantCreation := "Owner" // deleting the ExternalSecret deletes the Secret
+				if str(at(d, "spec", "target", "name")) == "port49-encryption" {
+					wantCreation = "CreateOrMerge" // no owner: deleting the ExternalSecret, or a helm upgrade without it, must not delete the key
+				}
+				if str(at(d, "spec", "target", "deletionPolicy")) != "Retain" || str(at(d, "spec", "target", "creationPolicy")) != wantCreation {
+					t.Errorf("%s/%s: target %v, want creationPolicy %s and deletionPolicy Retain", f, name, at(d, "spec", "target"), wantCreation)
 				}
 				if at(d, "metadata", "namespace") != nil {
 					t.Errorf("%s/%s names a namespace: the example is applied with kubectl -n", f, name)
 				}
+				pairKey := map[string]string{}
 				for _, e := range list(at(d, "spec", "data")) {
 					if str(at(e, "remoteRef", "key")) == "" {
 						t.Errorf("%s/%s: entry %v has no remote key", f, name, at(e, "secretKey"))
 					}
-					if p := str(at(e, "remoteRef", "property")); strings.Contains(p, ".") {
-						t.Errorf("%s/%s: property %q has a dot, which Vault's provider reads as a path into the value", f, name, p)
+					key, prop, sk := str(at(e, "remoteRef", "key")), str(at(e, "remoteRef", "property")), str(at(e, "secretKey"))
+					wantProp := "value" // one field in the Vault secret
+					if sk == "tls.crt" || sk == "tls.key" {
+						// a certificate and its key are one Vault secret with two fields, written by one command, so a refresh can't mix two renewals
+						wantProp = strings.ReplaceAll(sk, ".", "_")
 					}
+					if prop != wantProp {
+						t.Errorf("%s/%s: entry %s has property %q, want %q", f, name, sk, prop, wantProp)
+					}
+					if at(e, "remoteRef", "version") != nil {
+						t.Errorf("%s/%s: entry %s names a version: a Vault KV v2 version is the store's business", f, name, sk)
+					}
+					if seen[key+"#"+prop] != "" {
+						t.Errorf("%s/%s: entry %s reads %s %s, which %s reads too", f, name, sk, key, prop, seen[key+"#"+prop])
+					}
+					seen[key+"#"+prop] = name + "/" + sk
+					pairKey[sk] = key
+					if sk == "encryption.key" || strings.HasPrefix(sk, "encryption-") {
+						if str(at(e, "remoteRef", "decodingStrategy")) != "Base64" {
+							t.Errorf("%s/%s: %s has decodingStrategy %q: the key is 32 raw bytes, which Vault can't hold as text, so it is stored as base64 and decoded here", f, name, sk, at(e, "remoteRef", "decodingStrategy"))
+						}
+					} else if at(e, "remoteRef", "decodingStrategy") != nil {
+						t.Errorf("%s/%s: %s decodes its value, but it is text", f, name, sk)
+					}
+				}
+				if c, k := pairKey["tls.crt"], pairKey["tls.key"]; c != k {
+					t.Errorf("%s/%s: tls.crt is read from %s and tls.key from %s: one Vault secret holds both", f, name, c, k)
 				}
 				enc := str(at(d, "spec", "target", "name")) == "port49-encryption"
 				policy, interval := str(at(d, "spec", "refreshPolicy")), str(at(d, "spec", "refreshInterval"))
@@ -799,6 +830,10 @@ func TestEveryExternalSecretExampleIsSafe(t *testing.T) {
 				if !enc && interval == "" {
 					t.Errorf("%s/%s has no refreshInterval", f, name)
 				}
+			case "SecretStore":
+				if str(at(d, "spec", "provider", "vault", "version")) != "v2" || str(at(d, "spec", "provider", "vault", "path")) != "secret" {
+					t.Errorf("%s: the store reads %v, want KV version v2 at the mount secret (the `vault kv put -mount=secret` of the commands)", f, at(d, "spec", "provider", "vault"))
+				}
 			case "ClusterSecretStore":
 				t.Errorf("%s holds a ClusterSecretStore: the cluster-wide store is external-secret-clusterstore.yaml only", f)
 			}
@@ -808,4 +843,22 @@ func TestEveryExternalSecretExampleIsSafe(t *testing.T) {
 		t.Errorf("the examples hold %d ExternalSecrets, want one for each of the 8 Secrets", n)
 	}
 	// the cluster-wide option can serve any of them: its ExternalSecret names a ClusterSecretStore with conditions (checked above)
+}
+
+// The cluster-wide example is the same device-keys ExternalSecret as external-secret.yaml, apart from where it is and which store it names.
+func TestTheClusterStoreExampleReadsTheSameDeviceKeys(t *testing.T) {
+	pick := func(file string) doc {
+		for _, d := range exampleDocs(t, file) {
+			if kindOf(d) == "ExternalSecret" {
+				return d
+			}
+		}
+		t.Fatalf("%s has no ExternalSecret", file)
+		return nil
+	}
+	a, b := pick("external-secret.yaml"), pick("external-secret-clusterstore.yaml")
+	if !reflect.DeepEqual(at(a, "spec", "data"), at(b, "spec", "data")) || !reflect.DeepEqual(at(a, "spec", "target"), at(b, "spec", "target")) {
+		t.Errorf("the cluster-store example reads %v into %v, but external-secret.yaml reads %v into %v",
+			at(b, "spec", "data"), at(b, "spec", "target"), at(a, "spec", "data"), at(a, "spec", "target"))
+	}
 }
