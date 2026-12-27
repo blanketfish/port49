@@ -184,6 +184,8 @@ nav:
           - "Rotate the issuing CA": operate/keys/issuing-ca.md
           - "Rotate the inventory signing key": operate/keys/inventory-signing-key.md
           - "etcd's certificates": operate/keys/etcd-certificates.md
+          - "Replace the broker's HTTPS certificate": operate/keys/broker-certificate.md
+          - "Replace the token for NetBox or Nautobot": operate/keys/source-token.md
       - "Servers":
           - "Upgrade with systemd": operate/servers/upgrade/systemd.md
           - "Upgrade with containers": operate/servers/upgrade/containers.md

@@ -790,7 +790,7 @@ increase(port49_directory_lookups_total{outcome="ambiguous"}[10m]) > 0
 
 **ticket**, after 10m. A directory server keeps failing, so port49 uses your others. If none is left, password sign-ins fail, and other logins work from saved data for up to 4 hours.
 
-**Do:** Check the server in the `server` label, the network to it, and port49's account on it.
+**Do:** Check the server in the `server` label, and the network to it. If the directory refuses port49's password or keytab, this alert doesn't fire: [change it](../install/sign-in/groups.md#change-the-password).
 
 ```promql title="expr in port49.rules.yaml"
 port49_directory_server_up == 0

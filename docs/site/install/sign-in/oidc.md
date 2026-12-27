@@ -119,6 +119,9 @@ With Helm, put the block under `config.broker` in `values.yaml`. Then check the 
 
 --8<-- "docs/site/_snippets/restart-broker.md"
 
+**When that CA changes,** put the old and the new one in the file, and restart every broker. The broker reads it only when it starts. The alert
+[`port49_oidc_keys_stale`](../../reference/alerts.md#port49_oidc_keys_stale) fires if it can't reach the provider. We haven't tested this.
+
 You try the sign-in on the next page. If it is refused, the broker's log says why, in a line that starts `identity: a bearer token was refused`.
 
 ## When someone leaves your company {#back-channel-logout}

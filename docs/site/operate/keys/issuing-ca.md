@@ -19,7 +19,8 @@ The CA is two files in each broker's [state directory](../../reference/config/po
 ## Rotate it {#rotate-issuer}
 
 You make the new CA on one broker, let every broker trust it, and then switch. The command is
-[`port49-broker rotate-issuer`](../../reference/commands/port49-broker.md#port49-broker-rotate-issuer), run twice **on the same broker**. Restart brokers one
+[`port49-broker rotate-issuer`](../../reference/commands/port49-broker.md#port49-broker-rotate-issuer), run twice **on the same broker**.
+**The second run switches.** If you aren't sure that the first one worked, look for `issuing-ca-next.pem` in the state directory before you run it again. Restart brokers one
 at a time, and check that etcd is up first: a broker waits for it at the start.
 
 === "systemd"
@@ -82,6 +83,7 @@ at a time, and check that etcd is up first: a broker waits for it at the start.
     `port49`. **Where you run kubectl and helm**, save this as `volumes.sh`:
 
     ```sh title="Where you run kubectl and helm"
+    set -e
     for n in 0 1; do
       node=$(kubectl -n port49 get pod port49-broker-$n -o jsonpath='{.spec.nodeName}')
       kubectl apply -f - <<EOF
@@ -103,36 +105,58 @@ at a time, and check that etcd is up first: a broker waits for it at the start.
       volumes: [{name: data, persistentVolumeClaim: {claimName: data-port49-broker-$n}}]
     EOF
     done
-    kubectl -n port49 wait --for=condition=Ready pod/issuer-0 pod/issuer-1
+    kubectl -n port49 wait --for=condition=Ready pod/issuer-0 pod/issuer-1 --timeout=3m
     ```
 
-    1. Make the new CA. Copy its certificate, not its key, to every other broker (`issuer-1`, and any more you run), then restart them:
+    1. Make the new CA. Run this once:
 
         ```sh title="Where you run kubectl and helm"
         kubectl -n port49 exec port49-broker-0 -- port49-broker rotate-issuer --config /etc/port49/config/port49-broker.yaml
-        sh volumes.sh
+        ```
+
+    2. Copy its certificate, not its key, to every other broker (`issuer-1`, and any more you run):
+
+        ```sh title="Where you run kubectl and helm"
+        sh volumes.sh &&
         kubectl -n port49 exec issuer-0 -- tar c -C /data/state issuing-ca-next.pem |
-          kubectl -n port49 exec -i issuer-1 -- tar x -C /data/state
+          kubectl -n port49 exec -i issuer-1 -- tar x -C /data/state &&
+        for n in 0 1; do kubectl -n port49 exec issuer-$n -- sha256sum /data/state/issuing-ca-next.pem; done
+        ```
+
+        **You should see** the same sum for each broker. If not, run this block again. Then restart the brokers:
+
+        ```sh title="Where you run kubectl and helm"
         kubectl -n port49 delete pod issuer-0 issuer-1
         kubectl -n port49 rollout restart statefulset/port49-broker
         kubectl -n port49 rollout status statefulset/port49-broker
         ```
 
-        Each broker logs `trusting the staged next CA too`. Go on only when both do.
-    2. Switch to the new CA, copy three files, and restart both:
+        Each broker logs `trusting the staged next CA too`. Go on only when all do.
+    3. Switch to the new CA. Run this once too:
 
         ```sh title="Where you run kubectl and helm"
         kubectl -n port49 exec port49-broker-0 -- port49-broker rotate-issuer --config /etc/port49/config/port49-broker.yaml
-        sh volumes.sh
+        ```
+
+    4. Copy three files:
+
+        ```sh title="Where you run kubectl and helm"
+        sh volumes.sh &&
         kubectl -n port49 exec issuer-0 -- tar c -C /data/state issuing-ca-previous.pem issuing-ca.key issuing-ca.pem |
-          kubectl -n port49 exec -i issuer-1 -- tar x -C /data/state
-        kubectl -n port49 exec issuer-1 -- rm /data/state/issuing-ca-next.pem
+          kubectl -n port49 exec -i issuer-1 -- tar x -C /data/state &&
+        kubectl -n port49 exec issuer-1 -- rm -f /data/state/issuing-ca-next.pem &&
+        for n in 0 1; do kubectl -n port49 exec issuer-$n -- sha256sum /data/state/issuing-ca.pem; done
+        ```
+
+        **You should see** the same sum for each broker. If not, run this block again: a broker without the new files doesn't start. Then restart the brokers:
+
+        ```sh title="Where you run kubectl and helm"
         kubectl -n port49 delete pod issuer-0 issuer-1
         kubectl -n port49 rollout restart statefulset/port49-broker
         kubectl -n port49 rollout status statefulset/port49-broker
         ```
 
-    3. A day later, run `volumes.sh` again, remove `/data/state/issuing-ca-previous.pem` in both pods the same way, delete the pods and restart
+    5. A day later, run `volumes.sh` again, remove `/data/state/issuing-ca-previous.pem` in both pods the same way, delete the pods and restart
        the brokers.
 
     We ran the copy commands in plain containers, and haven't tested these steps on a cluster.

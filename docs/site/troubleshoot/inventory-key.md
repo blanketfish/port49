@@ -15,7 +15,7 @@ port49-inventory has two private keys: the **signing key** (`signing.key`) and t
 | Certificate's key lost | Issue a new certificate, and [put it in place](../install/devices/netbox-nautobot.md#2-put-the-files-in-place) |
 | Certificate's key leaked | [Give the service a new name](#new-name) |
 | Both leaked | systemd and containers: new signing key first, then the new name. Helm: new name first. |
-| The token leaked too | Delete it in NetBox or Nautobot, and [put a new one in place](../install/devices/netbox-nautobot.md#2-put-the-files-in-place) |
+| The token leaked too | Delete it in NetBox or Nautobot, and [put a new one in place](../operate/keys/source-token.md) |
 | The service can't open its saved inventory | [If port49-inventory doesn't start](#service-does-not-start) |
 
 !!! danger "Don't restart port49d or the broker unless a step says so"

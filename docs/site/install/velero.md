@@ -32,6 +32,11 @@ kubectl -n velero create secret generic velero-repo-credentials \
 
 Keep a copy of `repository-password` outside the cluster: a restore into a new cluster needs it.
 
+### If the password leaks {#repository-password}
+
+Don't just change the Secret: Velero needs the old password for the backups it has already made. Take access to the bucket away from
+everyone but Velero, and replace the secrets that were in the backups. We have no tested way to change the password.
+
 ## 3. Install Velero and its schedule
 
 1. Install Velero with its node agent, as [Velero's guide](https://velero.io/docs/main/file-system-backup/) says. If Velero is already there with the

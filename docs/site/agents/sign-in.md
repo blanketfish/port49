@@ -293,7 +293,7 @@ attestation has. A package upgrade replaces the shipped file.
 
 === "systemd"
 
-    The shipped `port49-broker.yaml` names `/usr/share/port49/yubico-piv-attestation-roots.pem`. After a tarball install, copy it there first:
+    Without the setting, port49 uses `/usr/share/port49/yubico-piv-attestation-roots.pem`. After a tarball install, copy it there first:
     `sudo install -D -o root -g root -m 0644 share/port49/yubico-piv-attestation-roots.pem /usr/share/port49/yubico-piv-attestation-roots.pem`.
     After you change the path, run `sudo systemctl restart port49-broker`. After you change the file at the same path,
     `sudo systemctl reload port49-broker` is enough. `check-config` warns if the file is missing or unusable.

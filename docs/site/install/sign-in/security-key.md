@@ -30,9 +30,8 @@ port49 then gives a certificate only to someone who touches a real YubiKey that 
 
 --8<-- "docs/site/_snippets/restart-broker.md"
 
-The broker also needs Yubico's certificates, in
-[`attestation_roots_file`](../../reference/config/port49d.md#broker-identity-per_login_mfa-hardware_key_touch-attestation_roots_file). The shipped
-configuration has them.
+The broker also needs Yubico's certificates. The package and the image have them. To use a newer copy, set
+[`attestation_roots_file`](../../reference/config/port49d.md#broker-identity-per_login_mfa-hardware_key_touch-attestation_roots_file).
 
 ## Good to know
 

@@ -1231,7 +1231,7 @@ port49 has stopped using a directory server because it kept failing (the server 
 
 Check that server, the network to it, and port49's account on it. port49 uses it again once it answers.
 
-**Do:** Check the server in the `server` label, the network to it, and port49's account on it.
+**Do:** Check the server in the `server` label, and the network to it. If the directory refuses port49's password or keytab, this alert doesn't fire: [change it](../../install/sign-in/groups.md#change-the-password).
 
 **Why this threshold:** A ticket, because the broker uses your other directory servers meanwhile.
 

@@ -140,6 +140,17 @@ The job asks for a password per device with [`port49 workload token`](../referen
 To stop a job, run [`port49 revoke --principal`](../reference/commands/port49.md#port49-revoke) with its name
 ([how](../operate/people/revoke.md)). Deleting the service account or the certificate alone isn't immediate.
 
+## Replace the CA of these certificates {#replace-the-ca}
+
+The broker trusts one CA for each entry under `machines`. At the restart, every script with a certificate from the old CA is refused, and nothing warns
+you before the CA ends.
+
+1. Give each script a certificate from the new CA, but leave the old one in use.
+2. On **every broker server**, put the new CA in place of the old one, and restart the broker as in step 2.
+3. Switch each script to its new certificate right away.
+
+We haven't tested this.
+
 ## A certificate from step-ca {#step-ca}
 
 You need a running [step-ca](https://smallstep.com/docs/step-ca) with remote management on (`DOCKER_STEPCA_INIT_REMOTE_MANAGEMENT=true` in its container). We tested version

@@ -119,31 +119,49 @@ Keep `--bump-revision` and `--mark-compacted`: they let port49 tell old tokens f
 
         ```sh title="On the port49d server, in the Compose folder"
         export SNAP=/var/backups/port49/etcd-<date>.db
-        docker compose stop etcd-1 etcd-2 etcd-3
-        for n in 1 2 3; do
-          docker compose run -T --rm --no-deps --user 0 -v "$SNAP:/snap.db:ro" --entrypoint etcdutl etcd-$n \
-            snapshot restore /snap.db --data-dir /var/lib/etcd/restored \
-            --name etcd-$n --initial-advertise-peer-urls https://etcd-$n:2380 \
-            --initial-cluster etcd-1=https://etcd-1:2380,etcd-2=https://etcd-2:2380,etcd-3=https://etcd-3:2380 \
-            --initial-cluster-token port49-compose-restored \
-            --bump-revision 1000000000 --mark-compacted
-        done
+        if sudo test -f "$SNAP"; then
+          docker compose stop etcd-1 etcd-2 etcd-3 &&
+          docker compose run -T --rm --no-deps --entrypoint sh setup -c 'rm -rf /vol/etcd-[123]-data/restored' &&
+          for n in 1 2 3; do
+            docker compose run -T --rm --no-deps --user 0 -v "$SNAP:/snap.db:ro" --entrypoint etcdutl etcd-$n \
+              snapshot restore /snap.db --data-dir /var/lib/etcd/restored \
+              --name etcd-$n --initial-advertise-peer-urls https://etcd-$n:2380 \
+              --initial-cluster etcd-1=https://etcd-1:2380,etcd-2=https://etcd-2:2380,etcd-3=https://etcd-3:2380 \
+              --initial-cluster-token port49-compose-restored \
+              --bump-revision 1000000000 --mark-compacted || break
+          done
+        else
+          echo "There is no file $SNAP. Nothing was changed."
+        fi
         ```
 
     2. Move the old data aside and the restored data in, then start etcd:
 
         ```sh title="On the port49d server, in the Compose folder"
         docker compose run -T --rm --no-deps --entrypoint sh setup -c '
+          for n in 1 2 3; do cd /vol/etcd-$n-data || exit 1
+            [ ! -e before-restore ] || { echo "etcd-$n: before-restore is there already, from an earlier restore. Nothing was moved."; exit 1; }
+            [ -f restored/member/snap/db ] || { echo "etcd-$n has no restored data. Nothing was moved."; exit 1; }
+          done
           set -e
           for n in 1 2 3; do cd /vol/etcd-$n-data
-            mkdir before-restore && mv member before-restore/
-            mv restored/member . && rmdir restored
+            mkdir before-restore
+            mv member before-restore/
+            mv restored/member .
+            rmdir restored
             chown -R 65532:65532 .
-          done'
-        docker compose start etcd-1 etcd-2 etcd-3
+          done' && docker compose start etcd-1 etcd-2 etcd-3
         ```
 
-        If `mkdir` fails, an earlier try already moved the data. Stop, and find out which folder has the original before you delete anything.
+        **If it says `Nothing was moved`,** etcd's data is as it was. With `no restored data`, do step 1 again and read its error. To go back
+        instead, start etcd if it is stopped: `docker compose start etcd-1 etcd-2 etcd-3`.
+
+        **To restore once more,** from another snapshot for example, first keep the data from before under another name. Then do both steps again:
+
+        ```sh title="On the port49d server, in the Compose folder"
+        docker compose run -T --rm --no-deps --entrypoint sh setup -c '
+          for n in 1 2 3; do cd /vol/etcd-$n-data && mv before-restore before-restore-1; done'
+        ```
 
     3. Open the [etcdctl shell](../../troubleshoot/etcd.md#make-room-containers-helm), and check:
 
@@ -157,7 +175,7 @@ Keep `--bump-revision` and `--mark-compacted`: they let port49 tell old tokens f
     We have no tested commands for this. If you have a Velero backup, use [its steps](https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/examples/velero/README.md#restore). Otherwise scale `statefulset/etcd` in `port49-etcd` to 0, run
     the `etcdutl` command of the systemd tab against each member's data volume from a pod with etcd's image, and scale it back to 3.
 
-**Check:** every member `is healthy`, and every revision is above 1,000,000,000.
+**Check:** every member `is healthy`, and every revision is above 1,000,000,000. A revision of 1 means that etcd is empty. Don't go on.
 
 ## 3. Delete the old tokens
 
@@ -255,7 +273,13 @@ those that were made while every broker was down. If you lost every broker's `st
 
 1. Check the policy file ([`policy_file`](../../reference/config/port49d.md#broker-policy_file)) **on every broker host** before any broker starts. At this one start, port49
    doesn't compare it with the last policy, and logs `no bundle has been judged on this keyspace`.
-2. Start **one** broker, one that still has its `state_dir`. With Helm that is `port49-broker-0`.
+2. **If you changed the encryption key after this snapshot,** put the old key's file back and name it as
+   [`encryption.previous`](../../reference/config/port49d.md#encryption-previous), on every port49d and broker, before you start anything. `current` stays the new key. Without
+   it, password sign-ins are refused with `enrollment_store_lost`. Later, take `previous` out again as in [step 3 of the rotation](../keys/encryption-key.md#before-step-3). With containers,
+   `docker compose run --rm setup` puts the file back if `local/secrets/` still has it. Otherwise use the
+   [copy you saved](../keys/encryption-key.md#backups-and-exports-need-every-key-that-sealed-their-records).
+3. **If you rotated the issuing CA after this snapshot,** [make etcd forget the old one](#issuing-ca-changed) when a broker asks for it.
+4. Start **one** broker, one that still has its `state_dir`. With Helm that is `port49-broker-0`.
 
     === "systemd"
 
@@ -281,11 +305,41 @@ those that were made while every broker was down. If you lost every broker's `st
         kubectl -n port49 scale statefulset/port49-broker --replicas=1
         ```
 
-3. **Check** its [log](../../troubleshoot/index.md#read-the-log). It must say `every unspent token is purged`, and it names each revocation it put back. If it doesn't, stop the broker and do
-   [step 3](#3-delete-the-old-tokens) again. If it says
+5. **Check** its [log](../../troubleshoot/index.md#read-the-log). It must say `every unspent token is purged`, and it names each revocation it put back. If nothing changed in etcd since
+   the snapshot, it doesn't say so: then the numbers that step 3 printed are enough. Otherwise stop the broker and do [step 3](#3-delete-the-old-tokens) again. If it says
    `had no marks.json at this start`, its list was empty: stop it, and revoke everything on your list from step 4.
-4. Start the other brokers, then every port49d, in the same way. With Helm, scale port49d and the broker to the numbers you wrote down.
-5. [Check that everything is healthy](../check-health.md).
+6. Start the other brokers, then every port49d, in the same way. With Helm, scale port49d and the broker to the numbers you wrote down.
+7. [Check that everything is healthy](../check-health.md).
+
+### If you rotated the issuing CA after the snapshot {#issuing-ca-changed}
+
+The snapshot remembers the old CA, so a broker can stop with `is not the one the store records`. Don't put the old CA back, above all not if it leaked.
+
+1. Keep every broker stopped, and check that all of them have the same `issuing-ca.pem`.
+2. On one broker, run [`port49-broker forget-issuer`](../../reference/commands/port49-broker.md#port49-broker-forget-issuer) once, with the `sha256:` value that the message says the store
+   records:
+
+    === "systemd"
+
+        On **the broker server**:
+
+        ```sh title="On the broker server"
+        sudo -u port49-broker port49-broker forget-issuer --current sha256:<the value from the message>
+        ```
+
+    === "Containers"
+
+        In **the Compose folder**:
+
+        ```sh title="On the broker server, in the Compose folder"
+        docker compose run --rm --no-deps port49-broker forget-issuer --current sha256:<the value from the message>
+        ```
+
+    === "Helm"
+
+        We have no tested command for this.
+
+3. Go on with the start. The first broker records its own CA.
 
 ## 6. Bring back what changed since the snapshot
 
@@ -317,4 +371,4 @@ export. `--replace` imports anyway: those changes are lost, and an authenticator
 If it lacks the export's encryption key, the message names it. Set that key as `encryption.previous`.
 
 !!! warning "Unmeasured"
-    We haven't tested an export that holds enrolled people.
+    We haven't tested an import with enrolled people.

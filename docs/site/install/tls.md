@@ -113,6 +113,19 @@ You should see a number between 0 and 1, such as `0.98`. Exactly `1` means that 
 `kubectl get --raw "/api/v1/namespaces/port49/pods/port49-port49d-0:9049/proxy/metrics"`. A test from your own computer fails even when all is well,
 because port49d answers only devices in its inventory.
 
+## Replace the certificate or a CA {#replace}
+
+port49d reads these files again within a minute. It needs no restart.
+
+- **Its own certificate:** put the new `server.pem` and its private key in place together. If another CA signed it, first load that CA on the devices. Two
+  alerts watch it: [late](../reference/alerts.md#port49_tls_server_certificate_renewal_late) and
+  [expired](../reference/alerts.md#port49_tls_server_certificate_expired).
+- **The CA of the devices' certificates:** put the old and the new CA in `device-ca.pem`, give each device its new certificate, then take the old CA out. If you
+  use `crls`, add the new CA's list first. Nothing warns you before this CA ends.
+
+With containers, change the files in `local/tls/` and run `docker compose run --rm setup`. We ran only the change of port49d's own certificate, with containers and
+no device on TLS.
+
 Next: [Move devices to TLS](../operate/devices/move-to-tls.md).
 
 ## How a device is identified

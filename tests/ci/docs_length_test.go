@@ -28,8 +28,10 @@ var ownLimit = map[string]int{
 	"install/device/cisco-ios-xr.md":        1360,
 	"install/device/cisco-nx-os.md":         1300,
 	"install/device/juniper-junos.md":       1350,
-	"operate/servers/restore.md":            1600,
-	"operate/keys/encryption-key.md":        1100,
+	"operate/servers/restore.md":            2000, // what to do when a step refuses is beside the step
+	"operate/keys/encryption-key.md":        1160,
+	"operate/keys/issuing-ca.md":            1130,
+	"install/backups.md":                    1030,
 	"troubleshoot/inventory-key.md":         1870,
 	"troubleshoot/wont-start-systemd.md":    1100,
 	"troubleshoot/wont-start-containers.md": 1100,
@@ -37,7 +39,7 @@ var ownLimit = map[string]int{
 	"install/devices/netbox-nautobot.md":    1350,
 	"operate/policy/roles-scopes-grants.md": 1100,
 	"install/index.md":                      1100, // two certificate scripts
-	"install/script-identities.md":          1450, // three ways to prove who a job is, each with its steps
+	"install/script-identities.md":          1470, // three ways to prove who a job is, each with its steps
 	"use/hardware-keys.md":                  1190, // with the steps for Windows, which most readers skip
 }
 

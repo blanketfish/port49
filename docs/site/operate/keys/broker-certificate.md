@@ -1,0 +1,85 @@
+---
+title: Replace the broker's HTTPS certificate
+description: Give the broker a new certificate for the address people connect to, from the same CA or from another one.
+---
+
+# Replace the broker's HTTPS certificate
+
+Give the broker a new certificate before the old one ends. People's computers check it each time they connect. When it ends, everyone's
+session ends too, and nobody gets a token for any device.
+
+An [alert](../../reference/alerts.md#port49_broker_tls_certificate_expiring) warns 30 days before. The broker reads the files only when it starts.
+
+## With the same CA
+
+1. Issue a certificate with the same names, and a new private key.
+2. Put both files in place together, and restart one broker after the other:
+
+    === "systemd"
+
+        On **every broker server**, replace `/etc/port49/broker/broker.pem` and `broker-key.pem`, with the same owner and mode. Then:
+
+        ```sh title="On the broker server"
+        sudo -u port49-broker port49-broker check-config && sudo systemctl restart port49-broker
+        ```
+
+    === "Containers"
+
+        In **the Compose folder**, replace `local/broker/broker.pem` and `broker-key.pem`. Then:
+
+        ```sh title="On the broker server, in the Compose folder"
+        docker compose up -d
+        docker compose restart port49-broker
+        ```
+
+    === "Helm"
+
+        **With External Secrets,** save the new files in Vault as in [the install](../../install/helm.md#3-make-the-secrets). **By hand,** make the Secret
+        `port49-broker-tls` again with the command of the install and `--dry-run=client -o yaml | kubectl apply -f -` at its end. Keep every entry it had, such as `ca.crt`.
+
+        **Where you run kubectl and helm**, restart the brokers once the Secret is new:
+
+        ```sh title="Where you run kubectl and helm"
+        kubectl -n port49 rollout restart statefulset/port49-broker
+        kubectl -n port49 rollout status statefulset/port49-broker
+        ```
+
+3. On **your computer**, check that the broker shows the new one:
+
+    ```sh title="On your computer"
+    openssl s_client -connect broker.example.com:8443 </dev/null 2>/dev/null | openssl x509 -noout -enddate
+    ```
+
+[`port49-broker check-config`](../../reference/commands/port49-broker.md#port49-broker-check-config) reads the files as the broker does.
+
+## From another CA {#another-ca}
+
+People's computers know only the old CA. Teach them the new one first, or everyone's session ends and nobody can come back.
+
+1. Put the old and the new CA certificate, one after the other, in one file. Name it in
+   [`broker.tls_ca_bundle_file`](../../reference/config/port49d.md#broker-tls_ca_bundle_file), and restart the brokers.
+
+    === "systemd"
+
+        On **every broker server**, save the file as `/etc/port49/broker/broker-ca-bundle.pem`, mode 0644.
+
+    === "Containers"
+
+        In **the Compose folder**, save the file as `local/broker/broker-ca-bundle.pem`. `docker compose up -d` doesn't copy this one, so copy it yourself:
+
+        ```sh title="On the broker server, in the Compose folder"
+        docker compose run --rm --no-deps --entrypoint sh setup -c \
+          'install -m 0644 /src/local/broker/broker-ca-bundle.pem /vol/broker-etc/broker/'
+        ```
+
+    === "Helm"
+
+        **Where you run kubectl and helm**, add the file to the Secret `port49-broker-tls` as `broker-ca-bundle.pem`. Its path is
+        `/etc/port49/broker/broker-ca-bundle.pem`, and the setting goes under `config.broker` in `values.yaml`.
+
+2. Wait until everyone has run [`port49 login`](../../reference/commands/port49.md#port49-login) once more. Their computer then saves both CAs.
+3. Change the certificate, as in [the steps above](#with-the-same-ca).
+4. People run `port49 login` again. They need no new file. Give the new CA file to anyone who didn't log in during step 2, and to every script.
+5. When everyone has the new CA, take the setting out.
+
+We ran both procedures with containers. We haven't tested them with systemd or Helm.

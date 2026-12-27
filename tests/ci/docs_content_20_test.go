@@ -7,7 +7,7 @@ func init() {
 		"Run `port49 revoke` for everyone who leaves", "The name decides who a person is",
 	)
 	mustSay["install/sign-in/client-certificate.md"] = append(mustSay["install/sign-in/client-certificate.md"],
-		"The wrong choice refuses everyone", "name the root's list too", "A list that runs out locks everyone out", `component="broker"`,
+		"The wrong choice refuses everyone", "name the root's list too", "A list that runs out locks everyone out", "port49_broker_crl_next_update_passed",
 	)
 	mustSay["install/sign-in/groups.md"] = append(mustSay["install/sign-in/groups.md"],
 		"Do this before the restart", "nested_groups", "userAccountControl", "Whoever can write these fields can become someone else",

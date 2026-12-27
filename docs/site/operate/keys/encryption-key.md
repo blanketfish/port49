@@ -226,6 +226,13 @@ Go on only when all three are true:
 
 A backup can only be read with the key it was made under. Keep every old key as long as you keep a backup from its time.
 
+## If the encryption key leaked {#leaked}
+
+The key alone opens nothing. With a copy of etcd or a backup, it opens every record, people's second factors too. Rotate it.
+
+If someone may also have a backup, rotating doesn't protect that copy. [Reset the second factor](../people/reset-second-factor.md) of each person who has one, and
+delete the backups you don't need.
+
 ## If something goes wrong
 
 - **The alert [port49_crypt_store_key_unknown](../../reference/alerts.md#port49_crypt_store_key_unknown) fires:** a process lacks a key that the

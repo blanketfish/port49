@@ -46,8 +46,7 @@ Renew the certificates for port49's etcd, or replace the CA that signs them. Mad
 
 ## Renew the certificates {#renew}
 
-Do this a month before they end. The CA stays the same. The same steps should bring back a certificate that has already ended, but we haven't tested
-that.
+Do this a month before they end. The CA stays the same. The same steps bring back certificates that have already ended.
 
 1. On your CA, make each certificate again, with the same names and the commands of
    [the example](../../install/index.md#the-certificates). Give each etcd member `IP:127.0.0.1` too: a [restore](../servers/restore.md) needs it.
@@ -126,6 +125,7 @@ In each step, change one etcd member or server at a time, and check that it is h
     | port49d, the broker | `/etc/port49/etcd/ca.pem` | the same file | `ca.crt` in the Secret `port49-etcd-ca` |
     | port49-inventory | its [`client_ca_file`](../../reference/config/port49-inventory.md#client_ca_file) | the same file | the same Secret |
     | the backup job | the file in its `ETCDCTL_CACERT` | the same file | `ca.crt` in each `port49-etcd-root` |
+    | NetBox or Nautobot, if it sends [webhooks](../devices/start-a-sync.md#webhook) | the CA file the webhook names | the same | the same |
 
     Then restart everything, in this order: etcd's members, port49-inventory, the broker, port49d.
 

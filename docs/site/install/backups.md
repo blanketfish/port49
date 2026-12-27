@@ -96,8 +96,8 @@ A snapshot holds everything in etcd, with your people and devices in readable fo
 ## 2. Back up the enrollment store
 
 Only if people sign in with a directory password. This keeps everyone's second factor in a file, for 14 days, with
-[`port49-broker export-enrollments`](../reference/commands/port49-broker.md#port49-broker-export-enrollments). We haven't tested it with
-enrolled people in the store, so try a restore first.
+[`port49-broker export-enrollments`](../reference/commands/port49-broker.md#port49-broker-export-enrollments). We've tested
+the export with one person in the store, and never an import, so try a restore first.
 
 === "systemd"
 
@@ -154,7 +154,7 @@ Copy these off the server as often as the snapshot:
 
 | What | systemd | Containers | Helm |
 |---|---|---|---|
-| The encryption key, **offline and never beside the snapshots** | `/etc/port49/secrets/encryption.key` | `local/secrets/encryption.key` | Secret `port49-encryption` |
+| The encryption key, **offline and never beside the snapshots** | every key file that [`encryption:`](../reference/config/port49d.md#encryption-current) names in `port49d.yaml` and `port49-broker.yaml` | the same. One you made later is only in the volumes and your copy (`~/port49-secrets/encryption-e2.tar`) | Secret `port49-encryption` |
 | Every broker's [state folder](../reference/config/port49d.md#broker-state_dir). It holds the issuing CA's key. | `/var/lib/port49-broker` | volume `broker-state` | each broker's volume |
 | port49d's accounting records that aren't sent yet | `/var/spool/port49d` | volume `port49d-spool` | each port49d's volume |
 | Your config, policy and other keys | `/etc/port49` | `config/`, `local/`, `.env` | `values.yaml`, the policy and the Secrets |
