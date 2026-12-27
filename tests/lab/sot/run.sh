@@ -34,7 +34,7 @@
 # (or under `sg docker -c`).
 set -euo pipefail
 
-stack=${1:?usage: run.sh <netbox-4|nautobot-2|nautobot-3> [l30|l32|l33|e2e|fields|limits|places]}
+stack=${1:?usage: run.sh <netbox-4|nautobot-2|nautobot-3> [l30|l32|l33|e2e|fields|limits|places|sites]}
 legacy=${2:-}
 case $stack in
 netbox-4) product=netbox port=18080 project=port49-l27-netbox4 ;;
@@ -43,7 +43,7 @@ nautobot-3) product=nautobot port=18030 project=port49-l27-nautobot3 ;;
 *) echo "run.sh: unknown stack $stack. port49 supports NetBox 4.x and Nautobot 2.x and 3.x: netbox-4, nautobot-2 or nautobot-3" >&2; exit 64 ;;
 esac
 case $legacy in
-"" | l30 | l32 | l33 | e2e | fields | limits | places) ;;
+"" | l30 | l32 | l33 | e2e | fields | limits | places | sites) ;;
 *) echo "run.sh: second argument is 'l30', 'l32', 'l33', 'e2e', 'fields', 'limits', 'places' or nothing" >&2; exit 64 ;;
 esac
 
@@ -90,6 +90,7 @@ if [ "$legacy" = l30 ]; then
 	flags+=(-devices 120 -page-limit 50 -proxy "http://127.0.0.1:$L30_PROXY_PORT")
 	profile=(--profile l30)
 fi
+[ "$legacy" = sites ] && project=port49-sites-${stack//-/} # its own project, so no other run is touched
 case $legacy in
 l32 | l33 | e2e)
 	# The recorder seeds 120 devices and records into logs, never into the
@@ -99,7 +100,7 @@ l32 | l33 | e2e)
 	flags+=(-devices 120 -page-limit 50)
 	profile=(--profile l32)
 	;;
-fields | limits | places)
+fields | limits | places | sites)
 	out=$root/tests/lab/logs/$legacy-$stack
 	log=$root/tests/lab/logs/$legacy-$stack.log
 	flags=("-$legacy")
@@ -107,7 +108,7 @@ fields | limits | places)
 	;;
 esac
 
-dc() { docker compose --env-file "$envf" -f "$compose" "${profile[@]}" "$@"; }
+dc() { docker compose -p "$project" --env-file "$envf" -f "$compose" "${profile[@]}" "$@"; }
 cleanup() {
 	set +e
 	if [ -f "$envf" ]; then
@@ -163,7 +164,7 @@ umask 077
 	fi
 	# The view-only user's token. NetBox issues its own over the API, to the
 	# recorder; Nautobot's API gives a token only to its own user.
-	if [[ "$legacy" =~ ^(fields|limits|places)$ ]] && [ "$product" = nautobot ]; then echo "L99_VIEW_TOKEN=$(openssl rand -hex 20)"; fi
+	if [[ "$legacy" =~ ^(fields|limits|places|sites)$ ]] && [ "$product" = nautobot ]; then echo "L99_VIEW_TOKEN=$(openssl rand -hex 20)"; fi
 } >"$envf"
 set -a
 . "$envf"
@@ -223,7 +224,7 @@ if [ "$rc" != 0 ]; then
 	grep -vE '^(sot-record: STOPPED: |panic: )' "$tmp/said" | tail -1 | sed 's/^sot-record: /run.sh: the last step was: /' || true
 	grep -E '^(sot-record: STOPPED: |panic: )' "$tmp/said" || echo "run.sh: the recorder gave no reason; see $log"
 fi
-if [[ "$legacy" =~ ^(fields|limits|places)$ ]] && [ "$rc" = 0 ]; then
+if [[ "$legacy" =~ ^(fields|limits|places|sites)$ ]] && [ "$rc" = 0 ]; then
 	# The recorder redacts; this checks it, by count alone. The patterns are in a
 	# 0600 file, and no match is printed.
 	(umask 077; cut -d= -f2- "$envf" >"$tmp/values")
