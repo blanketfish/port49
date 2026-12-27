@@ -331,17 +331,18 @@ func TestWebhookListenAndAWebhookSourceGoTogether(t *testing.T) {
 func TestWhatANetboxSourceCannotHave(t *testing.T) {
 	t.Setenv("PORT49_TEST_NETBOX_TOKEN", testToken)
 	for name, c := range map[string]struct{ from, to, want string }{
-		"http":                 {"url: https://", "url: http://", "url must be https://"},
-		"a token in the url":   {"url: https://netbox.example.com", "url: https://netbox.example.com/?t=" + testToken, "a query"},
-		"no ca_file":           {"    ca_file: /etc/i/netbox-ca.pem\n", "", "ca_file is required"},
-		"no token_secret_ref":  {"    token_secret_ref: env:PORT49_TEST_NETBOX_TOKEN\n", "", "sync[1].token_secret_ref is required"},
-		"relative ca_file":     {"ca_file: /etc/i/netbox-ca.pem", "ca_file: netbox-ca.pem", "ca_file is required, an absolute path"},
-		"a nautobot profile":   {"token_secret_ref:", "profile: nautobot_2\n    token_secret_ref:", "(netbox_prod): profile must be netbox_4, or left out"},
-		"a removed profile":    {"token_secret_ref:", "profile: netbox_3_7\n    token_secret_ref:", "(netbox_prod): profile must be netbox_4, or left out"},
-		"api":                  {"token_secret_ref:", "api: soap\n    token_secret_ref:", "api must be auto, graphql or rest"},
-		"page_size":            {"token_secret_ref:", "page_size: 5000\n    token_secret_ref:", "page_size must be between 1 and 1000"},
-		"map without platform": {"token_secret_ref:", "map: {site: site.slug}\n    token_secret_ref:", "map must name platform"},
-		"map path":             {"token_secret_ref:", "map: {platform: platform.slug, x: tenant.id}\n    token_secret_ref:", "map.x names no path a profile reads"},
+		"http":                {"url: https://", "url: http://", "url must be https://"},
+		"a token in the url":  {"url: https://netbox.example.com", "url: https://netbox.example.com/?t=" + testToken, "a query"},
+		"no ca_file":          {"    ca_file: /etc/i/netbox-ca.pem\n", "", "ca_file is required"},
+		"no token_secret_ref": {"    token_secret_ref: env:PORT49_TEST_NETBOX_TOKEN\n", "", "sync[1].token_secret_ref is required"},
+		"relative ca_file":    {"ca_file: /etc/i/netbox-ca.pem", "ca_file: netbox-ca.pem", "ca_file is required, an absolute path"},
+		"a nautobot profile":  {"token_secret_ref:", "profile: nautobot_2\n    token_secret_ref:", "(netbox_prod): profile must be netbox_4, or left out"},
+		"a removed profile":   {"token_secret_ref:", "profile: netbox_3_7\n    token_secret_ref:", "(netbox_prod): profile must be netbox_4, or left out"},
+		"api":                 {"token_secret_ref:", "api: soap\n    token_secret_ref:", "api must be auto, graphql or rest"},
+		"page_size":           {"token_secret_ref:", "page_size: 5000\n    token_secret_ref:", "page_size must be between 1 and 1000"},
+		"platform none":       {"token_secret_ref:", "map: {platform: none}\n    token_secret_ref:", "platform can't be left out"},
+		"none for a custom":   {"token_secret_ref:", "map: {tenant: none}\n    token_secret_ref:", "map.tenant: none leaves out a built-in attribute"},
+		"map path":            {"token_secret_ref:", "map: {platform: platform.slug, x: tenant.id}\n    token_secret_ref:", "map.x names no path a profile reads"},
 		"a region's slug": {"token_secret_ref:", "map: {platform: platform.slug, region: site.region.slug}\n    token_secret_ref:",
 			"Use site.region.top for the outermost region, or site.region.path"},
 		"a site group's slug": {"token_secret_ref:", "map: {platform: platform.slug, tier: site.group.slug}\n    token_secret_ref:",
@@ -582,6 +583,25 @@ func TestTheLimitOfChangedConnections(t *testing.T) {
 	for body, want := range map[string]int{"": 3, "safety: {max_connection_changes: 0}\n": 0, "safety: {max_connection_changes: 40}\n": 40} {
 		if c, err := loadString(t, minimalConfig+body); err != nil || c.MaxConnectionChanges != want {
 			t.Errorf("%q: %d, %v", body, c.MaxConnectionChanges, err)
+		}
+	}
+}
+
+// A map adds to the built-in one: a map with only a custom line loads and
+// the built-in lines stay; a line for a built-in name wins; none drops one.
+func TestAMapAddsToTheBuiltInMap(t *testing.T) {
+	t.Setenv("PORT49_TEST_NETBOX_TOKEN", testToken)
+	for name, c := range map[string]struct{ line, want string }{
+		"adds":      {"{tenant: tenant.slug}", "platform=platform.slug role=role.slug site=site.slug tenant=tenant.slug"},
+		"overrides": {"{site: site.region.top}", "platform=platform.slug role=role.slug site=site.region.top"},
+		"drops":     {"{role: none}", "platform=platform.slug site=site.slug"},
+	} {
+		cfg, err := loadString(t, minimalConfig+netboxSource+"    map: "+c.line+"\n")
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got := cfg.Sync[1].Mapping.InForce(sot.NetBox4); got != c.want {
+			t.Errorf("%s: map in force %q, want %q", name, got, c.want)
 		}
 	}
 }
