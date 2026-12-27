@@ -606,11 +606,9 @@ func yamlValues(body string) []string {
 	return out
 }
 
-// ---- One example for every Secret the chart reads (External Secrets, and cert-manager for the TLS ones) ----
+// ---- One example for every Secret the chart reads (External Secrets) ----
 
 var esoFiles = []string{"external-secret.yaml", "external-secret-install.yaml", "external-secret-inventory.yaml"}
-
-const certManagerFile = "cert-manager-certificates.yaml"
 
 // exampleDocs decodes one example file.
 func exampleDocs(t *testing.T, file string) []doc {
@@ -810,70 +808,4 @@ func TestEveryExternalSecretExampleIsSafe(t *testing.T) {
 		t.Errorf("the examples hold %d ExternalSecrets, want one for each of the 8 Secrets", n)
 	}
 	// the cluster-wide option can serve any of them: its ExternalSecret names a ClusterSecretStore with conditions (checked above)
-}
-
-// cert-manager makes the three TLS Secrets of etcd's CA, and the rules of etcd's CA hold: the two programs' identities are
-// client certificates named port49d and port49-broker (etcd takes the user from the common name), the inventory
-// certificate is for servers only, and the broker's HTTPS certificate is not here, because ca.crt in its Secret is the
-// people's CA, which cert-manager can't write.
-func TestTheCertManagerExampleKeepsEtcdsCARules(t *testing.T) {
-	want := secretKeysTheChartReads(t)
-	type cert struct {
-		cn, usage string
-		dns       []string
-	}
-	exp := map[string]cert{
-		"port49-etcd-port49d": {cn: "port49d", usage: "client auth"},
-		"port49-etcd-broker":  {cn: "port49-broker", usage: "client auth"},
-		"port49-inventory-tls": {cn: "port49-inventory", usage: "server auth",
-			dns: []string{"port49-inventory.port49.svc"}},
-	}
-	seen, issuers := map[string]bool{}, map[string]bool{}
-	for _, d := range exampleDocs(t, certManagerFile) {
-		switch kindOf(d) {
-		case "Issuer":
-			issuers[nameOf(d)] = true
-			if at(d, "metadata", "namespace") != nil || at(d, "spec", "ca", "secretName") == nil {
-				t.Errorf("Issuer %s: want a namespaced Issuer (applied with kubectl -n) of a CA Secret", nameOf(d))
-			}
-		case "ClusterIssuer":
-			t.Errorf("ClusterIssuer %s: etcd's CA signs for the release's namespace only", nameOf(d))
-		case "Certificate":
-			secret := str(at(d, "spec", "secretName"))
-			seen[secret] = true
-			e, ok := exp[secret]
-			if !ok {
-				t.Errorf("Certificate %s makes %s: only etcd-CA certificates the chart reads belong here (%v)", nameOf(d), secret, want[secret])
-				continue
-			}
-			if str(at(d, "spec", "commonName")) != e.cn {
-				t.Errorf("%s: commonName %v, want %s", secret, at(d, "spec", "commonName"), e.cn)
-			}
-			if u := strs(at(d, "spec", "usages")); len(u) != 1 || u[0] != e.usage {
-				t.Errorf("%s: usages %v, want only %q", secret, u, e.usage)
-			}
-			if got := strs(at(d, "spec", "dnsNames")); strings.Join(got, ",") != strings.Join(e.dns, ",") {
-				t.Errorf("%s: dnsNames %v, want %v", secret, got, e.dns)
-			}
-			if str(at(d, "spec", "issuerRef", "kind")) != "Issuer" || str(at(d, "spec", "issuerRef", "name")) != "port49-etcd-ca" {
-				t.Errorf("%s: issuerRef %v, want the Issuer port49-etcd-ca", secret, at(d, "spec", "issuerRef"))
-			}
-			if str(at(d, "spec", "privateKey", "rotationPolicy")) != "Always" {
-				t.Errorf("%s: privateKey.rotationPolicy %v, want Always", secret, at(d, "spec", "privateKey", "rotationPolicy"))
-			}
-			for k := range want[secret] {
-				if k != "tls.crt" && k != "tls.key" {
-					t.Errorf("%s: the chart reads %s, which cert-manager does not write", secret, k)
-				}
-			}
-		}
-	}
-	for s := range exp {
-		if !seen[s] {
-			t.Errorf("the cert-manager example makes no Certificate for %s", s)
-		}
-	}
-	if !issuers["port49-etcd-ca"] {
-		t.Errorf("no Issuer port49-etcd-ca: %v", issuers)
-	}
 }

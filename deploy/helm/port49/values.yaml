@@ -146,7 +146,7 @@ config:
   broker: {}
   inventory: {}   # port49-inventory.yaml, with inventoryService.sync
 
-# More manifests that this release renders and owns, each through tpl: an ExternalSecret, a SecretStore or a Certificate that fills the Secrets
+# More manifests that this release renders and owns, each through tpl: an ExternalSecret or a SecretStore that fills the Secrets
 # above (examples/external-secret*.yaml), so that they live in this file under Argo CD or Flux. No secret value belongs here, only where it is kept.
 # Your own {{ }} in a manifest, such as an ESO template, is written {{`{{ .password }}`}} so that Helm leaves it alone.
 extraObjects: []
