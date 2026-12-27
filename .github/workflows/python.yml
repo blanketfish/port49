@@ -45,11 +45,16 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libnss-wrapper
       # hash-pinned, like the release's: packaging/requirements-ci.txt (make requirements-release)
       - run: python -m pip install --require-hashes -r packaging/requirements-ci.txt
-      # Galaxy sometimes sends a broken answer: up to three tries, each without what the last one cached.
+      # The collections come from their release commits on GitHub, so an outage of
+      # galaxy.ansible.com doesn't stop every merge. ansible.netcommon 8.7.1, ansible.utils 6.1.1,
+      # arista.eos 12.3.0; --no-deps, because the first two are all that arista.eos needs.
       - run: |
+          gh=git+https://github.com/ansible-collections
           for try in 1 2 3; do
-            ansible-galaxy collection install --clear-response-cache --no-cache -p "$RUNNER_TEMP/collections" \
-              ansible.netcommon==8.7.1 ansible.utils==6.1.1 arista.eos==12.3.0 && exit 0
+            ansible-galaxy collection install --no-deps --force -p "$RUNNER_TEMP/collections" \
+              "$gh/ansible.utils.git,1f3e1bdfe2ba8904d397222dd6f90911d6f2402b" \
+              "$gh/ansible.netcommon.git,b3ccb0f47a955ae56c67c18d90ff659a017c88e9" \
+              "$gh/arista.eos.git,2346c36c5a72ec4d80f9aecfa9479b73dad53a7a" && exit 0
             echo "ansible-galaxy: try $try of 3 failed"
             sleep $((try * 20))
           done
