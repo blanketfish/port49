@@ -66,7 +66,7 @@ func (o *oidcLab) flags(t *testing.T, socket string, extra ...string) []string {
 	t.Helper()
 	t.Setenv("PORT49_TEST_AGENT_SOCKET", socket)
 	return append([]string{"--oidc", "--broker", o.url, "--broker-ca", filepath.Join(o.dir, testpki.LabCA),
-		"--oidc-ca", o.idpCA}, extra...)
+		"--oidc-ca", o.idpCA, "--redirect-port", "0"}, extra...)
 }
 
 // issuedPaths is where the login keeps this broker's certificate and key.
@@ -247,7 +247,7 @@ func TestTheSystemFileAloneIsAFirstLogin(t *testing.T) {
 	o := newOIDCLab(t, true)
 	sys := filepath.Join(privateDir(t), "config.yaml")
 	if err := os.WriteFile(sys, []byte("broker: "+o.url+"\nbroker_ca: "+filepath.Join(o.dir, testpki.LabCA)+
-		"\nmethod: oidc\noidc_ca: "+o.idpCA+"\n"), 0o644); err != nil {
+		"\nmethod: oidc\noidc_ca: "+o.idpCA+"\noidc_redirect_port: 0\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	systemConfig(t, sys)

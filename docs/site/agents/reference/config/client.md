@@ -37,7 +37,7 @@ method: oidc
 | <a id="sign_in_name"></a>`sign_in_name` | string | The name the directory knows you by, offered at the directory sign-in's name prompt. Default: your login name. |
 | <a id="oidc_issuer"></a>`oidc_issuer` | string | Which identity provider to sign in at, when the broker lists several. |
 | <a id="oidc_ca"></a>`oidc_ca` | string | The CA that issued the identity provider's TLS certificate. Unset means the system roots. |
-| <a id="oidc_redirect_port"></a>`oidc_redirect_port` | integer | The loopback port the sign-in returns to, `0` to `65535`. `0` picks a free one. |
+| <a id="oidc_redirect_port"></a>`oidc_redirect_port` | integer | The loopback port the sign-in returns to, `0` to `65535`. Default: `18749`. `0` picks a free one, for a provider that accepts any. |
 | <a id="broker_crl"></a>`broker_crl` | string | Whether the broker's certificate is checked against the revocation lists it names, before anything is sent to it: `check` (default) refuses a revoked certificate and says when it can't get a list, `require` also refuses when it can't get a list, `off` checks nothing, so a revoked certificate is accepted until it expires. |
 | <a id="touch_key"></a>`touch_key` | string | A second key on the hardware token that holds your login key (`key`, or `issued_key` with `oidc` or `directory`), as a `pkcs11:` key reference. On any other token it is not used. port49 asks you to touch it when a device or an admin command needs a touch. |
 | <a id="issued_key_store"></a>`issued_key_store` | string | Where the key of a certificate the broker issues lives: `auto`, `file`, `tpm`, `secure_enclave` or `pkcs11`. |

@@ -28,7 +28,7 @@ port49 refuses a person's ID token unless all of this is true (`internal/oidc/ve
 
 The client asks for the scope `openid` and whatever [`scopes`](../reference/config/port49d.md#broker-identity-humans-scopes) adds. It uses the
 authorization code flow with PKCE (`S256`) and `prompt=login`, and listens on `http://127.0.0.1:<port>/callback`. With
-[`oidc_redirect_port`](../reference/config/client.md#oidc_redirect_port) unset it takes a free port.
+[`oidc_redirect_port`](../reference/config/client.md#oidc_redirect_port) unset it takes port 18749, and stops with an error if that port is in use. `0` takes a free port.
 
 The config refuses an `oidc` entry under `humans` with no `issuance`, unless an `x509` entry and `per_login_mfa.idp_mfa` are both there.
 

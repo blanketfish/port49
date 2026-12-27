@@ -519,7 +519,7 @@ func issueCertificate(ctx context.Context, sf *sessionFlags, pool *x509.CertPool
 				then = "a touch"
 			}
 		}
-		tokens, err := signIn(ctx, p, e, nonce, "", sf.redirectPort, sf.noBrowser, then, stderr)
+		tokens, err := signInFn(ctx, p, e, nonce, "", sf.signInPort(), sf.noBrowser, then, stderr)
 		if err != nil {
 			return failed(err)
 		}
@@ -718,6 +718,9 @@ var (
 		}
 	}
 )
+
+// signInFn is signIn; a test swaps it to see the port asked for.
+var signInFn = signIn
 
 // signIn runs one sign-in in this process (rulings 3–5): a browser when
 // this host has one, the address on stderr always, and on a terminal a

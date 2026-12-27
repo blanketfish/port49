@@ -207,8 +207,9 @@ type File struct {
 	// the system's roots.
 	OIDCCA string `yaml:"oidc_ca"`
 	// OIDCRedirectPort is the loopback port a sign-in returns to; 0 picks a
-	// free one.
-	OIDCRedirectPort int `yaml:"oidc_redirect_port"`
+	// free one. nil is unset, which the client reads as 18749 (a pointer, so
+	// an unset key is told apart from 0).
+	OIDCRedirectPort *int `yaml:"oidc_redirect_port"`
 	// BrokerCRL is whether the broker's certificate is checked against the
 	// CRLs it names, before anything is sent to the broker: check, the
 	// default, refuses a revoked one and says an unobtainable list; require
@@ -315,7 +316,9 @@ func overlay(base, over File) File {
 	base.SignInName = cmp.Or(over.SignInName, base.SignInName)
 	base.OIDCIssuer = cmp.Or(over.OIDCIssuer, base.OIDCIssuer)
 	base.OIDCCA = cmp.Or(over.OIDCCA, base.OIDCCA)
-	base.OIDCRedirectPort = cmp.Or(over.OIDCRedirectPort, base.OIDCRedirectPort)
+	if over.OIDCRedirectPort != nil {
+		base.OIDCRedirectPort = over.OIDCRedirectPort
+	}
 	base.BrokerCRL = cmp.Or(over.BrokerCRL, base.BrokerCRL)
 	base.TouchKey = cmp.Or(over.TouchKey, base.TouchKey)
 	base.IssuedKeyStore = cmp.Or(over.IssuedKeyStore, base.IssuedKeyStore)
@@ -410,8 +413,8 @@ func parse(path, what string, rootOnly bool) (f File, ok bool, err error) {
 				path, name, ref)
 		}
 	}
-	if f.OIDCRedirectPort < 0 || f.OIDCRedirectPort > 65535 {
-		return File{}, false, fmt.Errorf("%s: oidc_redirect_port %d is not a port", path, f.OIDCRedirectPort)
+	if p := f.OIDCRedirectPort; p != nil && (*p < 0 || *p > 65535) {
+		return File{}, false, fmt.Errorf("%s: oidc_redirect_port %d is not a port", path, *p)
 	}
 	// A key reference is not a path: it is carried as written, never joined to
 	// the file's directory.
