@@ -2407,3 +2407,14 @@ func TestThePolicyCommandsRefuseAPolicyWithNoPlatformSet(t *testing.T) {
 		}
 	}
 }
+
+// The help of --config says what key_secret_refs is when the file leaves it out, which is the folder the three installs keep their
+// keys in; no shipped config sets it.
+func TestTheConfigHelpNamesTheDefaultKeyFolder(t *testing.T) {
+	var out, errOut bytes.Buffer
+	run([]string{"policy", "test", "--help"}, &out, &errOut)
+	text := out.String() + errOut.String()
+	if !strings.Contains(text, "/etc/port49/keys") || strings.Contains(text, "config file in the packages") {
+		t.Errorf("the help of policy test --config: %s", text)
+	}
+}
