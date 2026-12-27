@@ -20,6 +20,8 @@ YubiKey on a Mac ([what we measured](../agents/client.md#hardware-keys)).
 - the `port49` package or archive ([Install the client](install-client.md)). The one in `port49-server` can't read a YubiKey.
 - a working `~/.port49/config.yaml` ([Log in to a device](log-in.md)) that signs you in with your company login or directory password
 - `ykman`, Yubico's own tool, and the key's PIN and management key
+- the smart card part of the key, PIV: `ykman info` must say `Enabled` beside it. If it says `Disabled`, run
+  `ykman config usb --enable PIV`. If someone else manages your key, ask them first.
 - Yubico's PKCS#11 module, `libykcs11` (port49 finds it, except on macOS):
 
 | System | Install |
@@ -61,17 +63,7 @@ port49 hwkey setup
     `ykman piv keys generate` replaces the key in the slot for good, so the line port49 prints does nothing if the slot holds one. Leave a
     key you did not make for port49 alone: port49 uses another slot.
 
-### Firmware older than 5.3 {#old-firmware}
-
-Below firmware 5.3 port49 prints no make line: neither it nor `ykman` shows a key without a certificate. Use a newer YubiKey, or,
-if this one has never held a smart card key, run these yourself. If you are wrong, the key in the slot is destroyed for good.
-
-```sh title="On your workstation"
-ykman piv keys generate --algorithm ECCP256 --pin-policy ONCE --touch-policy NEVER 9a port49-9a.pub.pem
-ykman piv certificates generate --subject "CN=port49 9a" 9a port49-9a.pub.pem
-```
-
-Run both again with `9c` and `ALWAYS`, then run `port49 hwkey setup`.
+On firmware older than 5.3 port49 prints no make line: see [Firmware older than 5.3](old-firmware.md).
 
 ## 2. Check it
 
@@ -102,7 +94,7 @@ browser or asks for a password. If they aren't set up, it stops and tells you to
 2. the PIN
 3. `touch your key now`: touch the key once
 
-A wrong PIN costs no password attempt and no code. If you miss the touch, at a terminal port49 says `No touch in time. Press Enter to try
+A first-time enrollment asks the PIN once and touches again at the end of its second step. A wrong PIN costs no password attempt and no code. If you miss the touch, at a terminal port49 says `No touch in time. Press Enter to try
 again, or Ctrl-C to stop.` You can try three times with the same sign-in. If you pull the key or are not at a terminal, run
 `port49 login` again.
 
@@ -110,9 +102,9 @@ again, or Ctrl-C to stop.` You can try three times with the same sign-in. If you
 
 - **A wrong PIN in one program can lock out another.** After a wrong PIN anywhere on the computer, port49 may say `your key needs its
   PIN`. Run `port49 login` to log in again.
-- **Your key and its PIN are your login.** Never lend them. If the key is lost, tell whoever runs port49: they
+- **Your key and its PIN are your login.** Never lend them. If the key is lost, tell whoever runs port49 right away: they
   [revoke it](../operate/people/revoke.md).
 - **To sign out,** run [`port49 logout`](../reference/commands/port49.md#port49-logout). It stops your agent and deletes the certificate port49
-  issued you, never the key on the YubiKey.
+  issued you, never the key on the YubiKey. It doesn't end device sessions that are open.
 - **Before an Ansible play or a script** that reaches such devices, run `port49 ssh <device>` once and touch the key. Whether that
   covers the play depends on [`reuse_for`](../reference/config/policy.md#roles-per_login_mfa-reuse_for).

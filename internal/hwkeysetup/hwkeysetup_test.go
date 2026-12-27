@@ -242,8 +242,8 @@ func TestAnEmptyKeyIsToldTheStepsInTheOrderThatWorks(t *testing.T) {
 	if i := strings.Index(text, "touch the key when it blinks"); i < 0 || i > strings.LastIndex(text, cmds[3]) {
 		t.Errorf("the touch is not said before its command:\n%s", text)
 	}
-	if last := lines[len(lines)-1]; last != "port49 hwkey setup" || !strings.Contains(text, "Then run port49 hwkey setup again.") {
-		t.Errorf("the advice ends with %q", last)
+	if !strings.Contains(text, "Then run port49 hwkey setup again.\nport49 hwkey setup\n") {
+		t.Errorf("setup is not named after the steps:\n%s", text)
 	}
 }
 

@@ -202,7 +202,7 @@ func TestAnEmptySlotOnANewKeyGetsItsStepsAtOnce(t *testing.T) {
 	code, out, _ := hwRun("setup", "--roots", l.roots())
 	g := generated(out)
 	if code != 1 || len(g) != 1 || !strings.Contains(g[0], " 9c port49-9c.pub.pem") || !strings.Contains(out, "\nykman piv keys info 9c\n") ||
-		!strings.Contains(out, "port49 found slot 9c empty") {
+		!strings.Contains(out, "port49 sees nothing in slot 9c, and ykman decides") {
 		t.Fatalf("exit %d\n%s", code, out)
 	}
 }

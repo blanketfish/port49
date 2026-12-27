@@ -576,3 +576,27 @@ func TestTheMakeLineSaysWhenItStops(t *testing.T) {
 		t.Errorf("%v: %s", err, out)
 	}
 }
+
+// port49 never calls a slot empty in its own words, and if ykman shows a key there it says what to run instead.
+func TestIfYkmanShowsAKeyTheNextSlotIsWrittenOut(t *testing.T) {
+	r, _ := missingBoth(t)
+	s := nothing(Shows, "9a", "9c")
+	s.Holds["82"], s.Holds["9e"] = false, false
+	s.Given = [][2]string{{"roots", "r.pem"}, {"token", "2"}}
+	tx := text(Advice(r, s))
+	for _, want := range []string{"port49 sees nothing in slot 9c, and ykman decides", "port49 sees nothing in slot 9a, and ykman decides",
+		"# If ykman shows a key in slot 9c, do not make one there. Run this instead.\nport49 hwkey setup --roots r.pem --token 2 --touch-slot 82\n",
+		"# If ykman shows a key in slot 9a, do not make one there. Run this instead.\nport49 hwkey setup --roots r.pem --token 2 --session-slot 9e"} {
+		if !strings.Contains(tx+"\n", want) {
+			t.Errorf("missing %q:\n%s", want, tx)
+		}
+	}
+	if strings.Contains(tx, "found slot") || strings.Contains(tx, "found slot") || strings.Contains(tx, "is empty") && !strings.Contains(tx, "ykman decides if it is empty") {
+		t.Errorf("port49 calls a slot empty:\n%s", tx)
+	}
+	// With no other slot read, the person is told to free one, and no command is printed for it.
+	tx = text(Advice(r, nothing(Shows, "9a", "9c")))
+	if !strings.Contains(tx, "If ykman shows a key in slot 9c, leave it alone") || strings.Contains(tx, "--touch-slot") {
+		t.Errorf("\n%s", tx)
+	}
+}

@@ -12750,11 +12750,14 @@ team lead and plan 12c's pre-flight reviews, 2026-11-02).** Each ruling stands. 
     to case (ykman prints `No key stored in slot 9A (AUTHENTICATION).`). The line runs in its own `sh -c`, so it
     works the same in sh, bash, zsh and fish, with or without pipefail or errexit, and it says in words when the
     check stops it. Pasting the whole block over a key makes nothing; the advice says to run the lines once.
+    port49 never calls a slot empty in its own words: it "sees nothing in slot S, and ykman decides", and for each
+    slot it also writes out the command to run if ykman does show a key there (the next slot that was read, with
+    the person's other flags; the other session slot for 9a or 9e; else it says to free a slot).
     **Below firmware 5.3, or when the version cannot be read, there is no `--slot-is-empty` and no make line**
     (the flag was removed 2026-12-27): neither port49 nor ykman shows a key that has no certificate, so port49
     says it cannot see every key on that YubiKey, that a wrong guess destroys a key for good, and to use a newer
-    YubiKey or, for one that has never held a smart card key, the section "Firmware older than 5.3" of
-    `hardware-keys.md`, which gives the two plain ykman commands under that warning. The same rule
+    YubiKey or, for one that has never held a smart card key, the page "Firmware older than 5.3" (`docs/site/use/old-firmware.md`),
+    which gives the plain ykman commands under that warning. The same rule
     holds for the session slot. A session key whose attestation says it needs a touch each time fails
     `session_attested` (the broker does not check it; it would blink at every sign-in); the advice offers the
     other session slot only after reading it. The ykman lines run on whatever YubiKey ykman finds, so no

@@ -107,6 +107,7 @@ func Advice(r Report, s Slots) []string {
 	ykmanOK := !s.Several && s.Show != NotYubiKey
 
 	var out, steps []string
+	var made []string      // slots a make line was printed for
 	var gated, tooOld bool // a slot needed a ykman command and none may be printed; none may be made on this firmware
 	slot := func(sl, why, touch string) {
 		switch {
@@ -117,8 +118,9 @@ func Advice(r Report, s Slots) []string {
 		case s.Show == CannotShow:
 			tooOld = true
 		default:
-			steps = append(steps, fmt.Sprintf("# port49 found slot %s empty. %s", sl, why))
+			steps = append(steps, fmt.Sprintf("# port49 sees nothing in slot %s, and ykman decides if it is empty. %s", sl, why))
 			steps = append(steps, askTheKey(sl, touch)...)
+			made = append(made, sl)
 		}
 	}
 	if sessionMissing {
@@ -155,7 +157,7 @@ func Advice(r Report, s Slots) []string {
 		out = append(out, "# This YubiKey is too old for port49 to see every key on it. A key without a certificate does not show, "+
 			"and making a key over one destroys it for good.",
 			"# So port49 prints no command that makes a key on it. Use a YubiKey with firmware 5.3 or later.",
-			"# Or, if this YubiKey has never held a smart card key, see Firmware older than 5.3 in the hardware keys page of the port49 docs.")
+			"# Or, if this YubiKey has never held a smart card key, see the page Firmware older than 5.3 in the port49 docs.")
 	}
 	if len(steps) > 0 {
 		out = append(out, "# ykman piv keys info needs ykman 5.2.1 or later. If ykman --version shows an older one, stop and upgrade ykman first.")
@@ -164,6 +166,9 @@ func Advice(r Report, s Slots) []string {
 	if len(steps) > 0 {
 		out = append(out, "# Run these lines once. Running them again does nothing once the key is made.",
 			"# Then run port49 hwkey setup again.", s.portLine(s.slotFlags()...))
+		for _, sl := range made {
+			out = append(out, s.otherSlot(sl)...)
+		}
 	}
 
 	// A key port49 cannot use stays as it is.
@@ -247,4 +252,31 @@ func nextFree(cur string, holds map[string]bool) string {
 		}
 	}
 	return ""
+}
+
+// otherSlot is what to do if ykman shows a key in sl, where port49 saw nothing: leave it, and run setup for the next
+// free slot that was read, with the flags the person gave.
+func (s Slots) otherSlot(sl string) []string {
+	flag, next := "touch-slot", ""
+	if sl == s.Session {
+		flag = "session-slot"
+		if o := map[string]string{"9a": "9e", "9e": "9a"}[sl]; o != "" {
+			if h, probed := s.Holds[o]; probed && !h {
+				next = o
+			}
+		}
+	} else {
+		next = nextFree(sl, s.Holds)
+	}
+	if next == "" {
+		return []string{fmt.Sprintf("# If ykman shows a key in slot %s, leave it alone. Every other slot port49 can use is in use or was not read, "+
+			"so free one you no longer need yourself first.", sl)}
+	}
+	with := [][2]string{{flag, next}}
+	for _, f := range s.slotFlags() {
+		if f[0] != flag {
+			with = append(with, f)
+		}
+	}
+	return []string{fmt.Sprintf("# If ykman shows a key in slot %s, do not make one there. Run this instead.", sl), s.portLine(with...)}
 }
