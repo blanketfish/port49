@@ -51,6 +51,8 @@ type l106NewChan struct {
 	MuxOpened, MuxRan       bool
 	UpAfter60, MuxUpAfter60 bool // the connection still answered 60 s later
 	Records                 []string
+	// OthersKept is whether the admin's own session and an unrelated user's still ran a command after the round.
+	OthersKept bool
 }
 
 // Ran is whether any new channel ran a command.
@@ -190,6 +192,9 @@ func l106Grade(r l106Run) []string {
 		add("(f) a new channel on A's surviving SSH connection ran commands, and no command was found that ends the connection")
 	case r.F.Ran() && (r.FFixed.Open() || r.FFixed.Ran()):
 		add("(f) a new channel still opened on A's connection after `%s`", r.FFix)
+	}
+	if r.F.Ran() && r.FFix != "" && !r.FFixed.OthersKept {
+		add("(f) `%s` ended the admin's own session or the unrelated user's", r.FFix)
 	}
 	if r.F.Ran() && r.FFix != "" && r.E.Ended && !r.E.TransportDown {
 		add("(e) break-glass ended A's session but not the SSH connection")

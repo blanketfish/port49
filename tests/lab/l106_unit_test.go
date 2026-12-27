@@ -170,12 +170,12 @@ func TestL106NewChannelGrade(t *testing.T) {
 	}
 	fixed := ran
 	fixed.FFix = "request system logout pid 1"
-	fixed.FFixed = l106NewChan{Tried: true}
+	fixed.FFixed = l106NewChan{Tried: true, OthersKept: true}
 	if f := l106Grade(fixed); len(f) != 0 {
 		t.Errorf("a fix that stops new channels failed: %v", f)
 	}
 	still := fixed
-	still.FFixed = l106NewChan{Tried: true, ExecOpened: true}
+	still.FFixed = l106NewChan{Tried: true, ExecOpened: true, OthersKept: true}
 	if f := strings.Join(l106Grade(still), ";"); !strings.Contains(f, "still") {
 		t.Errorf("a fix that leaves a channel open passed: %q", f)
 	}
@@ -246,7 +246,7 @@ func TestL106ProcessPids(t *testing.T) {
 func TestL106GradeConnectionInCellE(t *testing.T) {
 	r := goodRun()
 	r.F = l106NewChan{Tried: true, PtyOpened: true, PtyRan: true}
-	r.FFix, r.FFixed = "request system logout pid <pid>", l106NewChan{Tried: true}
+	r.FFix, r.FFixed = "request system logout pid <pid>", l106NewChan{Tried: true, OthersKept: true}
 	r.E = l106Closed{Ended: true, TransportDown: false}
 	if f := strings.Join(l106Grade(r), ";"); !strings.Contains(f, "(e)") || !strings.Contains(f, "connection") {
 		t.Errorf("break-glass leaving the connection passed: %q", f)
@@ -254,5 +254,19 @@ func TestL106GradeConnectionInCellE(t *testing.T) {
 	r.E.TransportDown = true
 	if f := l106Grade(r); len(f) != 0 {
 		t.Errorf("failed: %v", f)
+	}
+}
+
+func TestL106GradeFixMustLeaveOthersAlone(t *testing.T) {
+	r := goodRun()
+	r.F = l106NewChan{Tried: true, PtyOpened: true, PtyRan: true}
+	r.FFix = "request system process terminate <pid>"
+	r.FFixed = l106NewChan{Tried: true, OthersKept: true}
+	if f := l106Grade(r); len(f) != 0 {
+		t.Fatalf("a fix that leaves others alone failed: %v", f)
+	}
+	r.FFixed.OthersKept = false
+	if f := strings.Join(l106Grade(r), ";"); !strings.Contains(f, "unrelated") {
+		t.Errorf("a fix that ended another user's session passed: %q", f)
 	}
 }

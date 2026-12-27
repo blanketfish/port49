@@ -437,6 +437,10 @@ func l106Run1(t *testing.T, l *lab) {
 		n.UpAfter60 = goSh.c.keepalive != nil && goSh.c.keepalive(5*time.Second) == nil
 		n.MuxUpAfter60, masterSaid = mux.check()
 		note("%s: 60 s later: this client's connection answers a keepalive: %v; OpenSSH master running: %v (%s)", tag, n.UpAfter60, n.MuxUpAfter60, masterSaid)
+		bOK, _ := l106Alive(l, shB)
+		cOK, _ := l106Alive(l, shC)
+		n.OthersKept = bOK && cOK
+		note("%s: afterwards B's own session runs `show version`: %v; the unrelated user's: %v", tag, bOK, cOK)
 		note("%s: %s", tag, n.Summary())
 		return n
 	}
