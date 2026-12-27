@@ -665,3 +665,9 @@ Results notes: [L105-ser8.md](https://github.com/blanketfish/port49/blob/main/te
 **Closed**, measured 2026-12-27. How an admin closes a revoked person's open SSH session on Junos and SR Linux, which `port49 revoke` lists as not reached because they ask port49 only at login.
 
 Results notes: [L106-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L106-juniper_vjunos-router.md), [L106-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L106-juniper_vsrx.md), [L106-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L106-nokia_srlinux.md)
+
+### [L107](#l107): Where a device is: sites, rooms and stacks on NetBox and Nautobot {#l107}
+
+**Closed**, measured 2026-12-27. Where a device is, on NetBox and Nautobot: a Region named like a site; two sites of one name; `Room 1` in two sites and in two buildings of one site; a device's `location` over REST and GraphQL with a full token, without view on locations or on location …
+
+Results notes: [L107-nautobot.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L107-nautobot.md), [L107-netbox.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L107-netbox.md)

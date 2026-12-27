@@ -10,7 +10,7 @@
   exit 0 on both, and `look-at.json` is empty.
 - **Capture pointer (the recordings, tool output, not edited):** `tests/lab/sot/sites/nautobot-2/`, `tests/lab/sot/sites/nautobot-3/`
   (the same files as for NetBox)
-- **Status:** L107 proposed (not yet in spec §15); with `L107-netbox.md` it covers every platform of the row.
+- **Status:** L107 closed — measured 2026-12-27 (spec §15, row L107)
 
 ## Claim
 
