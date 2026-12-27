@@ -81,7 +81,7 @@ A device that accepts `hardware_key_touch` needs two keys on one YubiKey:
 | Key | Slot | Made with | Config key |
 |---|---|---|---|
 | The session key, which signs the login and each refresh | `9a`, or `9e` with `--session-slot 9e` | PIN once, touch never | [`issued_key`](../reference/config/client.md#issued_key) |
-| The touch key, which signs a challenge for each device that asks | `9c` | touch always | [`touch_key`](../reference/config/client.md#touch_key) |
+| The touch key, which signs a challenge for each device that asks | `9c`, or `82` to `95` with `--touch-slot` | touch always | [`touch_key`](../reference/config/client.md#touch_key) |
 
 The broker checks that both attestations chain to Yubico's roots and name the same device. [`port49 hwkey status`](../reference/commands/port49.md#port49-hwkey-status) says which roots it uses: piped, on its first line, `roots: from broker <host>` or
 `roots: --roots <file>`; at a terminal, on the `Roots:` line under `Security key:`. A wrong `--roots` file can make `status` say ready for a key the broker refuses, or the reverse. It can't grant

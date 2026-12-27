@@ -12685,7 +12685,8 @@ team lead and plan 12c's pre-flight reviews, 2026-11-02).** Each ruling stands. 
   lifted bound, and the next read's scan, if the witness is below the record, guards again until
   that expiry. A minting broker's clock needs no premise, its stamp being the one compared.
 - **16. `port49 hwkey setup` checks a user's security key and writes `issued_key` and `touch_key` (the lead and Ryan, 2026-11-01).**
-  Each user needs one YubiKey with a session key in slot 9a and a touch key in 9c, the pair
+  Each user needs one YubiKey with a session key in slot 9a and a touch key in 9c (or another slot: the
+  spare-slot bullet below, Ryan's ruling of 2026-12-27), the pair
   `hardware_key_touch` proves from (decision 45 ruling 12). The command is `hwkey` because `port49 keys
   status` already names TACACS+ shared keys.
   - **Read-only on the token.** It never generates a key, writes an object, or asks for the PIV management
@@ -12715,7 +12716,22 @@ team lead and plan 12c's pre-flight reviews, 2026-11-02).** Each ruling stands. 
     keeps it there, as L86 did) and 9c (the touch key), and the f9 device certificate. It finds them by the
     fixed slot-to-`CKA_ID` table (`hwkeysetup.SlotIDs`; 9a `0x01`, 9c `0x02`, 9e `0x04` measured in L60,
     9d `0x03` the PIV standard's and unmeasured, used by no default) and builds each `pkcs11:` URI with the
-    token's label.
+    token's label. The retired slots 82 to 95 are `0x05` to `0x18` in that order (ykcs11's slot table in
+    yubico-piv-tool; **unmeasured** until the spare-slot key test on a real YubiKey).
+  - **The touch key may be in a spare slot (Ryan, 2026-12-27; beside the earlier "touch key in 9c").** port49
+    never prints a command that replaces a key. `--touch-slot` on `setup` and `status` is 9c or 82 to 95.
+    Without it: the slot the config's `touch_key` names; else 9c if it holds a usable touch key (attested,
+    touch policy always); else a retired slot that does; else the first slot no key is listed in (9c first);
+    else 9c with every slot reported in use. Nothing readable without a PIN proves a slot empty: libykcs11
+    may not list a key made with no certificate (L91 cell c, open). So a slot that lists no key is "may be
+    empty", and the advice leads with `ykman piv info` and what to look for, and prints `keys generate` for
+    that slot only after the person says it is empty with `--slot-is-empty SLOT[,SLOT]` (setup only). A
+    slot where a key is listed that port49 cannot use is never given a generate line, whatever is said;
+    the advice names the next slot. The same holds for the session slot. A session key whose attestation
+    says it needs a touch each time fails `session_attested` (the broker does not check it; it would
+    blink at every sign-in), and the advice offers 9e (or 9a) only with the same look-first words. The
+    broker takes no slot name: `mfatouch.Chain` picks certificates by public key and `VerifyPair` checks
+    device, serial and policy, so a retired slot passes as 9c does. `--json` gains `touch_key_slot`.
   - **The checks are the broker's own code**: `pivattest.VerifyPair`, which `verifyTouchMessage` calls for
     a per-login proof and for an admin call's touch. It holds the chain of both slots to the roots, the
     same device serial, and touch policy always for 9c, and it returns the broker's fixed words
@@ -12740,14 +12756,15 @@ team lead and plan 12c's pre-flight reviews, 2026-11-02).** Each ruling stands. 
     Each run says which roots it used: `roots: from broker <host>` or `roots: --roots <file>`.
   - **For anything missing or wrong** it prints the exact commands to run; ykman, not port49, asks for the
     management key: `ykman piv keys generate --algorithm ECCP256 --pin-policy ONCE --touch-policy NEVER 9a
-    port49-9a.pub.pem`; the same with `--touch-policy ALWAYS 9c port49-9c.pub.pem`; and, for a slot that
+    port49-9a.pub.pem`; the same with `--touch-policy ALWAYS <touch slot> port49-<touch slot>.pub.pem` (each
+    only for a slot the person said is empty, as above, never over a listed key); and, for a slot that
     has a key but no certificate, `ykman piv certificates generate --subject "CN=port49 <slot>" <slot>
     port49-<slot>.pub.pem` (libykcs11 lists a slot's key only with a certificate in it: unmeasured, L91
     cell c). No line names a serial, PIN, PUK or management key.
   - **It never prints a serial.** Every line goes through `serialmask.MaskSerial` (L60's rule, moved into
     `internal/hwkey/serialmask`), error lines included (a `pkcs11.Open` error can name other tokens), and
     every `why` in `--json`.
-  - **When every check passes** it writes `issued_key:` (the session slot's URI) and `touch_key:` (9c's) to
+  - **When every check passes** it writes `issued_key:` (the session slot's URI) and `touch_key:` (the touch slot's) to
     the user's config (`userconfig.Path()`), by line edit: a top-level line is replaced in place or
     appended, every other byte stays, the write is atomic with the file's own mode. If both are present
     and equal it changes nothing and says so. If either differs it shows the old and new values (serial
