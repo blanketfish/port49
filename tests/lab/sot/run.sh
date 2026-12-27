@@ -101,6 +101,7 @@ l32 | l33 | e2e)
 	profile=(--profile l32)
 	;;
 fields | limits | places | sites)
+	[ "$legacy" = sites ] && profile=(--profile l32)
 	out=$root/tests/lab/logs/$legacy-$stack
 	log=$root/tests/lab/logs/$legacy-$stack.log
 	flags=("-$legacy")
@@ -240,7 +241,7 @@ if [[ "$legacy" =~ ^(fields|limits|places|sites)$ ]] && [ "$rc" = 0 ]; then
 	mv "$out" "$final"
 	echo "run.sh: recorded in tests/lab/sot/$legacy/$stack" | tee -a "$log"
 fi
-case $legacy in l32) test=TestL32Connector ;; l33) test=TestL33Webhooks ;; e2e) test=TestSoTDeviceEndToEnd ;; *) test="" ;; esac
+case $legacy in sites) test=TestSitesEndToEnd ;; l32) test=TestL32Connector ;; l33) test=TestL33Webhooks ;; e2e) test=TestSoTDeviceEndToEnd ;; *) test="" ;; esac
 if [ "$rc" = 0 ] && [ -n "$test" ]; then
 	# The host's docker0 address: host-gateway, as the worker resolves
 	# port49-inventory.lab.
