@@ -24,3 +24,14 @@ func TestPrintResultSaysWhenNobodyCanLogInToADeviceAnyMore(t *testing.T) {
 		t.Fatalf("a sync that left nobody without a grant said it:\n%s", out.String())
 	}
 }
+
+func TestADryRunPrintsWhatTheSourcesWouldSay(t *testing.T) {
+	for _, outcome := range []string{"published", "unchanged"} {
+		res := inventory.Result{Outcome: outcome, DryRun: true, Summary: "s", SourceNotes: []string{"source a: the name \"dc1\" is used by 2 locations"}}
+		var out strings.Builder
+		PrintResult(&out, res, false)
+		if !strings.Contains(out.String(), "  source a: the name \"dc1\" is used by 2 locations\n") {
+			t.Errorf("%s: %q", outcome, out.String())
+		}
+	}
+}

@@ -1,6 +1,9 @@
 package inventory
 
 import (
+	"context"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -110,5 +113,31 @@ func TestASharedSiteRefusesTheKnownDevicesOnlyWithinTheLimit(t *testing.T) {
 		rig.admitted(t, "leaf-61").Refusal != admission.RefusedTie || rig.device(t, "leaf-61").Attributes["site"] != "" ||
 		rig.device(t, "leaf-09").Attributes["site"] != "core" {
 		t.Errorf("%+v", res)
+	}
+}
+
+// noisy is a source whose dry-run copy says a line to the log it is given when it is read, as sot.Source does for a name that two
+// places share.
+type noisy struct {
+	*memSource
+	log io.Writer
+}
+
+func (n noisy) Fetch(ctx context.Context) (admission.Inventory, error) {
+	if n.log != nil {
+		fmt.Fprintf(n.log, "port49-inventory: source a: the name \"dc1\" is used by 2 locations\n")
+	}
+	return n.memSource.Fetch(ctx)
+}
+
+func (n noisy) DryCopy(log io.Writer) Source { return noisy{n.memSource, log} }
+
+// A dry run carries what the sources would say that is new, and a sync says nothing of it to the log of the dry run.
+func TestADryRunCarriesWhatTheSourcesWouldSay(t *testing.T) {
+	rig := newHoldRig(t, 3)
+	rig.s.Sources = []Source{noisy{memSource: rig.src}}
+	res := rig.s.Preview(context.Background())
+	if !res.DryRun || len(res.SourceNotes) != 1 || res.SourceNotes[0] != `source a: the name "dc1" is used by 2 locations` {
+		t.Errorf("%+v", res.SourceNotes)
 	}
 }

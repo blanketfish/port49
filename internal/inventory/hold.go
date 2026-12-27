@@ -632,8 +632,12 @@ func (s *Syncer) Preview(ctx context.Context) Result {
 	}
 	var notes []*bytes.Buffer
 	for _, src := range s.Sources {
-		if c, ok := src.(*sot.Source); ok {
-			buf := &bytes.Buffer{}
+		buf := &bytes.Buffer{}
+		switch c := src.(type) {
+		case DryCopier:
+			notes = append(notes, buf)
+			src = c.DryCopy(buf)
+		case *sot.Source:
 			notes = append(notes, buf)
 			src = c.Copy(buf)
 		}

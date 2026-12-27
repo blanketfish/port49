@@ -225,6 +225,7 @@ func PrintResult(w io.Writer, res inventory.Result, full bool) int {
 		for _, g := range res.Generic {
 			fmt.Fprintf(w, "  %s\n", inventory.Printable(g.Line()))
 		}
+		printNotes(w, res)
 		printLeftOut(w, res, full)
 		return Code(res)
 	}
@@ -240,6 +241,7 @@ func PrintResult(w io.Writer, res inventory.Result, full bool) int {
 	}
 	fmt.Fprintf(w, "%s; %s: %s\n", inventory.Printable(res.Outcome), still, inventory.Printable(res.Reason))
 	printUnread(w, res)
+	printNotes(w, res)
 	if full {
 		for _, l := range res.Duplicates {
 			fmt.Fprintf(w, "  more than once: %s\n", inventory.Printable(l))
