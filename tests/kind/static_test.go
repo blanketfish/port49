@@ -406,17 +406,24 @@ func TestKindSmokeBuildsAndNamesTheOperatorChart(t *testing.T) {
 	}
 }
 
-// The stack installs the chart with the Compose policy, and the chart's port49d takes device keys only from /run/port49/keys: a
-// policy that names its keys anywhere else ends port49d at its start. So the stack must move the Compose policy's key folder.
-func TestTheStackMovesTheComposePolicysKeysToTheCharts(t *testing.T) {
-	chartDir := regexp.MustCompile(`file_dir: (/\S+)`).FindStringSubmatch(read(t, "deploy", "helm", "port49", "values.yaml"))
-	policy := read(t, "deploy", "compose", "config", "policy.yaml")
-	for _, m := range regexp.MustCompile(`file:(/\S+)/[A-Za-z0-9_]+`).FindAllStringSubmatch(policy, -1) {
-		if chartDir != nil && m[1] == chartDir[1] {
-			continue
+// The stack installs the chart with the Compose policy as it is, so the Compose policy's keys must be where the chart mounts them,
+// and the stack rewrites nothing.
+func TestTheComposePolicysKeysAreWhereTheChartMountsThem(t *testing.T) {
+	sts := read(t, "deploy", "helm", "port49", "templates", "port49d-statefulset.yaml")
+	m := regexp.MustCompile(`name: keys, mountPath: (\S+),`).FindStringSubmatch(sts)
+	if m == nil {
+		t.Fatal("the chart's port49d does not mount a keys volume")
+	}
+	refs := regexp.MustCompile(`file:(/\S+)/[A-Za-z0-9_]+`).FindAllStringSubmatch(read(t, "deploy", "compose", "config", "policy.yaml"), -1)
+	if len(refs) == 0 {
+		t.Fatal("the Compose policy names no key file")
+	}
+	for _, r := range refs {
+		if r[1] != m[1] {
+			t.Errorf("the Compose policy names keys under %s, and the chart mounts them at %s", r[1], m[1])
 		}
-		if !strings.Contains(read(t, "tests", "kind", "stack.go"), `"file:`+m[1]+`/", "file:/run/port49/keys/"`) {
-			t.Errorf("the Compose policy names keys under %s, and the stack does not move them to the chart's /run/port49/keys", m[1])
-		}
+	}
+	if strings.Contains(read(t, "tests", "kind", "stack.go"), `"file:/etc/port49/keys/"`) {
+		t.Error("the stack rewrites the Compose policy's key folder: it must install it as it is")
 	}
 }

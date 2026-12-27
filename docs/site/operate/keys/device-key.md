@@ -64,7 +64,7 @@ couldn't log in ([alert](../../reference/alerts.md#port49_key_secret_files_chang
       --dry-run=client -o yaml | kubectl apply -f -
     ```
 
-    In the policy its path is `/run/port49/keys/core_v2`. Save `~/port49-secrets` again, and delete it here.
+    In the policy its path is `/etc/port49/keys/core_v2`. Save `~/port49-secrets` again, and delete it here.
 
 ## 2. Name it in the policy
 

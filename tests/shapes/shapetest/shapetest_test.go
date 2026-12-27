@@ -47,12 +47,12 @@ func TestFloorLine(t *testing.T) {
 }
 
 func TestWithAcceptV2(t *testing.T) {
-	base := []byte("keys:\n  k:\n    current: {version: 1, secret_ref: file:/run/port49/keys/tacacs_v1}\nscopes: []\n")
-	out, err := WithAcceptV2(base, "/run/port49/keys")
+	base := []byte("keys:\n  k:\n    current: {version: 1, secret_ref: file:/etc/port49/keys/tacacs_v1}\nscopes: []\n")
+	out, err := WithAcceptV2(base, "/etc/port49/keys")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"accept:", "version: 2", "secret_ref: file:/run/port49/keys/tacacs_v2", "version: 1", "tacacs_v1", "scopes"} {
+	for _, want := range []string{"accept:", "version: 2", "secret_ref: file:/etc/port49/keys/tacacs_v2", "version: 1", "tacacs_v1", "scopes"} {
 		if !strings.Contains(string(out), want) {
 			t.Errorf("the policy with version 2 lacks %q:\n%s", want, out)
 		}
