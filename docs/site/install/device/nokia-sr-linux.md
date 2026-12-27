@@ -5,8 +5,8 @@ description: Set up a Nokia SR Linux device so people log in through port49, and
 
 # Nokia SR Linux
 
-At the end people log in to the device through port49. Your policy decides who gets in and whether they may only read or also change the
-configuration.
+Set up an SR Linux device to use port49 for logins. port49 decides who gets in, and whether they may only read or also change the
+configuration. SR Linux checks the commands itself, with its own roles.
 
 ## Before you start
 
@@ -106,7 +106,7 @@ There is no TLS file for SR Linux. In our one try on 26.7.2, a device set up for
 1. Log in with [`port49 login`](../../reference/commands/port49.md#port49-login) and
    [`port49 ssh`](../../reference/commands/port49.md#port49-ssh). It must print the output.
 
-    ```sh title="On your workstation"
+    ```sh title="On your computer"
     port49 login
     port49 ssh <DEVICE> -- show version
     ```
@@ -163,6 +163,6 @@ There is no TLS file for SR Linux. In our one try on 26.7.2, a device set up for
 - A server that gives no answer, and a `timeout` line.
 - Turning port49 off.
 
-[Every measurement for Nokia SR Linux](../../agents/platforms/nokia-sr-linux.md).
+[Every measurement for Nokia SR Linux](../../agents/platforms/nokia-sr-linux.md). The [lab register](../../agents/lab-register.md) says what each L-number tested.
 
 Next: [Set up admin access](../admin-access.md).

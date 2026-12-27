@@ -1,0 +1,59 @@
+name: New platform
+description: Tell us how a platform that isn't on the list works with port49.
+title: "New platform: <vendor and model>"
+labels: [platform]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Follow [Test a new platform](https://blanketfish.github.io/port49/latest/install/device/test-a-platform/) first.
+        **This form is public. Remove TACACS+ keys, passwords, password hashes, names and addresses from everything you paste.**
+  - type: input
+    id: device
+    attributes:
+      label: Vendor, model and software version
+      placeholder: "Example 9000, version 1.2.3"
+    validations:
+      required: true
+  - type: input
+    id: port49
+    attributes:
+      label: port49 version
+      description: The output of `port49d version`.
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: The TACACS+ configuration of the device
+      description: Put `<TACACS_KEY>` in place of the TACACS+ key.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: results
+    attributes:
+      label: What happened in each test
+      value: |
+        - Login:
+        - Privilege:
+        - Allowed command:
+        - Denied command:
+        - Config mode, and enable:
+        - Local account while port49 runs:
+        - Local account while port49 is stopped:
+        - port49 again:
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log lines of port49d for the login and a command
+      render: text
+  - type: checkboxes
+    id: secrets
+    attributes:
+      label: Before you send it
+      options:
+        - label: I removed TACACS+ keys, passwords, password hashes, names and addresses.
+          required: true

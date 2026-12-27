@@ -1,49 +1,53 @@
 ---
-title: A sync is held or refused
-description: What to do when port49 holds or refuses a change that gives many devices another key, address or transport.
+title: When port49 needs your approval
+description: See which changes of an address or a TACACS+ key are waiting for your approval, and approve or undo them.
 ---
 
-# A sync is held or refused {#held-changes}
+# When port49 needs your approval {#held-changes}
 
-A device that gets another TACACS+ key or another address in port49, or moves between TCP and TLS, can't log anyone in until you change the
-device too. One edit can do that to many devices, so port49 stops when it is more than three in an hour. Nobody loses a login while it waits.
+port49 asks first when more than three devices it already knows get a new address or a new TACACS+ key, or move between TCP and TLS. For NetBox and
+Nautobot, that's three in an hour, for the whole install. One approval covers the whole list. New devices never need approval.
+
+**Already changed the devices? Logins on them fail until you approve**, so [approve](#allow-a-held-change) right away.
 
 | The log or the sync says | Go to |
 |---|---|
-| devices `keep their old` address, key or transport | [below](#what-held-means) |
-| `more than inventory.max_connection_changes`, about an inventory | [port49d refuses the list](#changed-keys) |
-| the same, about a policy | [port49d refuses a policy](#policy-key-changes) |
+| devices `keep their old` address, key or transport | [Until you approve](#what-held-means) |
+| `more than inventory.max_connection_changes`, and it names an inventory | [port49d refuses the list](#changed-keys) |
+| the same, and it names a policy | [port49d refuses a policy](#policy-key-changes) |
 | `removes N of M devices` | [Remove many devices](remove-many.md) |
 | anything else with `refused` or `failed` | [A sync fails](../../troubleshoot/sync-fails.md) |
 
-## What held means
+## Until you approve {#what-held-means}
 
-All devices of the edit keep their old values and go on working, for as long as it takes. Everything else in the sync goes through.
+port49 keeps using the old values for the devices on the list: address, TACACS+ key, site, role and everything else. Devices you haven't changed yet
+work as before. New devices and all other changes still go through.
 
-!!! warning "A held device keeps its old access too"
-    If the edit was meant to take someone's access away, it hasn't yet. Change the policy, or use
-    [`port49 revoke`](../people/revoke.md) for a person.
+| Approve or undo it right away if | Because |
+|---|---|
+| you have already changed the devices | their logins fail |
+| the change was meant to take access away, such as a move to another site | the people still have it. For one person, use [`port49 revoke`](../people/revoke.md) |
+| another device has the old address of one on the list | port49 takes it for the old device, and the wrong people may get in. The alert [`port49_inventory_held_address_claimed`](../../reference/alerts.md#port49_inventory_held_address_claimed) names both |
 
-!!! danger "Another device may already use a held device's old address"
-    port49 then takes the new device for the old one, and the wrong people may get in. The alert
-    [`port49_inventory_held_address_claimed`](../../reference/alerts.md#port49_inventory_held_address_claimed) names both. Allow or undo that
-    change first.
+Otherwise there's no hurry.
 
-**Nobody planned it?** Undo the edit in NetBox or Nautobot. The next sync ends the hold.
+**Nobody planned it?** Undo it in **NetBox** or **Nautobot**. The next sync clears it.
 
-## Let a planned change through {#allow-a-held-change}
+## Approve a planned change {#allow-a-held-change}
 
-1. List what is held. Nothing changes yet:
+Approve the change and change the devices in the same maintenance window.
+
+1. See what waits for approval. Nothing changes yet:
 
     === "systemd"
 
-        ```sh title="On the inventory sync server"
+        ```sh title="On the inventory server"
         sudo port49-inventory sync --dry-run
         ```
 
     === "Containers"
 
-        ```sh title="On the inventory sync server, in the Compose folder"
+        ```sh title="On the inventory server, in the Compose folder"
         docker compose exec port49-inventory port49-inventory sync --dry-run
         ```
 
@@ -70,14 +74,14 @@ All devices of the edit keep their old values and go on working, for as long as 
    each device. What is left gets a new ID.
 4. Change the devices, and log in to one.
 
-If a device stays held although you named it, its new address still belongs to another held device. The answer names the devices to allow
+If a device still waits although you named it, its new address still belongs to another device on the list. The answer names the devices to approve
 together. Reference: [`port49-inventory sync`](../../reference/commands/port49-inventory.md#port49-inventory-sync).
 
-!!! warning "port49 doesn't hold every change that stops logins"
+!!! warning "port49 doesn't ask about every change that stops logins"
     If a device keeps one address but loses the one it connects from, the change goes straight through, and its logins fail.
 
 **To renumber many devices without failed logins,** let port49 know both addresses first, for example with
-[`addresses.interfaces`](../../reference/config/port49-inventory.md#sync-addresses-interfaces). A device that keeps one of its addresses isn't held.
+[`addresses.interfaces`](../../reference/config/port49-inventory.md#sync-addresses-interfaces). port49 doesn't ask about a device that keeps one of its addresses.
 
 **Leave the old [`key_groups`](../../reference/config/policy.md#key_groups-match-cidr) in the policy** until the change is through. Without
 them port49 can't keep the old key, and logins fail.
@@ -87,11 +91,11 @@ them port49 can't keep the old key, and logins fail.
 port49d checks an inventory file by itself, and the service's list when it has reason to doubt it. It goes on with the old list. That
 stops removals too: a stolen device you took out stays in until this is solved.
 
-**With an inventory file:** undo the edit, or let it through:
+**With an inventory file:** undo the edit, or approve it:
 
 1. Run this, and check the list:
 
-    ```sh title="In your policy repository"
+    ```sh title="On your computer, in your policy folder"
     port49 inventory diff --policy policy.yaml --config port49d.yaml old.yaml new.yaml
     ```
 
@@ -102,8 +106,8 @@ Reference: [`port49 inventory diff`](../../reference/commands/port49.md#port49-i
 
 **With NetBox or Nautobot,** the log says why:
 
-- **The sequence went back:** the service was restored from an old copy, and may have old keys and addresses. Run the dry run above, and allow
-  what it holds if the values are right.
+- **The sequence went back:** the service was restored from an old copy, and may have old keys and addresses. Run the dry run above, and approve
+  the list if the values are right.
 - **A source can't be read:** get it working.
 - **The first list after a file:** compare the values, then use `inventory.allow_changes`, in `port49-broker.yaml` as well.
 - **Another policy than the service:** give both the same one.

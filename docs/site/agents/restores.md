@@ -136,7 +136,7 @@ The next purge writes it again. This fault only stops logins. It never lets anyo
   `inventory-state`, or the claim `data-<release>-inventory-0`): optional. It has the last inventory and the record of changes that the next sync is
   compared with. Without it, the service reads all devices again:
   [If port49-inventory doesn't start](../troubleshoot/inventory-key.md#service-does-not-start). After a restore, start the service only when it can read
-  NetBox or Nautobot: [A sync is held or refused](../operate/devices/held-changes.md#held-changes) says why.
+  NetBox or Nautobot: [When port49 needs your approval](../operate/devices/held-changes.md#held-changes) says why.
 - **port49-inventory's signing key:** port49d and the broker take only lists signed with it. Without a copy, a lost key means
   [a new one](../troubleshoot/inventory-key.md#new-signing-key). Keep it in another place than the key of the service's certificate, because whoever has
   both can give port49d other devices. The certificate's key needs no backup: you can issue a new certificate.

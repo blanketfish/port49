@@ -6,7 +6,7 @@ description: What to expect from a TACACS+ client port49 has not been qualified 
 # Other platforms
 
 port49 answers any device in your inventory, also one of a platform it doesn't know. It then sends the least it can, and some of those
-devices refuse the login. This page gets such a device to work, or shows you that it doesn't.
+devices refuse the login. Try it on one device, step by step, or [run all of our tests](test-a-platform.md).
 
 We have tested none of this on a platform outside [the list](index.md). Keep a way in that doesn't need port49 until you have.
 
@@ -34,7 +34,7 @@ You notice it here:
     - If it runs Junos, write `based_on: juniper_junos` in the block, or every login is refused. Then check for
       [replies over 255 bytes](juniper-junos.md#junos-reply-size).
     - If Oxidized backs it up with our example script,
-      [tell the script the new name first](https://github.com/blanketfish/port49/blob/main/examples/oxidized/README.md#5b-a-platform-of-your-own).
+      [tell the script the new name first](../../agents/oxidized.md).
       Otherwise the backup skips the device.
 3. Configure TACACS+ on one device that nobody depends on, with a second session open. Follow the order the platform pages share:
    break-glass account first, command authorization last, and the device out of the inventory until the end.
@@ -44,6 +44,6 @@ You notice it here:
 
     If a login is refused, read port49's log and the device's own AAA debug output.
 
-If it works, you can [help add it to the list](https://github.com/blanketfish/port49/blob/main/docs/qualification.md).
+If it works, you can [test it fully and tell us](test-a-platform.md).
 
 Next: [Set up admin access](../admin-access.md).

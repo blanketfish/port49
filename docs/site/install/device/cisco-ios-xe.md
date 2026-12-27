@@ -5,7 +5,7 @@ description: Set up a Cisco IOS XE router so people log in through port49, and w
 
 # Cisco IOS XE
 
-At the end people log in to the router through port49, and your policy decides which commands they may run.
+Set up an IOS XE router or switch to use port49 for logins and to check every command.
 
 ## Before you start
 
@@ -193,7 +193,7 @@ After the paste, type `end` and save with `write memory` in that session before 
 - The console over TLS, and saving while port49d is stopped.
 - Turning port49 off with the TLS file, or a save or reload after it.
 
-[Every measurement for Cisco IOS XE](../../agents/platforms/cisco-ios-xe.md).
+[Every measurement for Cisco IOS XE](../../agents/platforms/cisco-ios-xe.md). The [lab register](../../agents/lab-register.md) says what each L-number tested.
 
 Next: [Set up admin access](../admin-access.md).
 

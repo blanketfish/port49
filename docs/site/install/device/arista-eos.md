@@ -5,7 +5,7 @@ description: Set up an Arista EOS switch so people log in through port49, and wh
 
 # Arista EOS
 
-At the end people log in to the switch through port49, and your policy decides which commands they may run.
+Set up an Arista switch to use port49 for logins and to check every command.
 
 ## Before you start
 
@@ -165,6 +165,6 @@ After the paste, type `end` and save with `write memory` in that session before 
 - Your old AAA lines after turning port49 off, saving then, a reload, and turning off the TLS file.
 - A `timeout` or dead-time line.
 
-[Every measurement for Arista EOS](../../agents/platforms/arista-eos.md).
+[Every measurement for Arista EOS](../../agents/platforms/arista-eos.md). The [lab register](../../agents/lab-register.md) says what each L-number tested.
 
 Next: [Set up admin access](../admin-access.md).

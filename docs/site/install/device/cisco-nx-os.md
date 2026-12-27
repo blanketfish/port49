@@ -5,7 +5,7 @@ description: Set up a Cisco NX-OS switch so people log in through port49, and wh
 
 # Cisco NX-OS
 
-At the end people log in to the switch through port49, and your policy decides which commands they may run.
+Set up an NX-OS switch to use port49 for logins and to check every command.
 
 ## Before you start
 
@@ -157,6 +157,6 @@ if port49d can't reach its store, or if the switch is the only device in the inv
 - Pasting the TLS file step by step, or on a switch that already has a finished file.
 - Turning port49 off.
 
-[Every measurement for Cisco NX-OS](../../agents/platforms/cisco-nx-os.md).
+[Every measurement for Cisco NX-OS](../../agents/platforms/cisco-nx-os.md). The [lab register](../../agents/lab-register.md) says what each L-number tested.
 
 Next: [Set up admin access](../admin-access.md).

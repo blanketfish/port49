@@ -5,7 +5,7 @@ description: Set up a Juniper Junos device so people log in through port49, and 
 
 # Juniper Junos
 
-At the end people log in to the device through port49, and your policy decides which commands they may run.
+Set up a Junos device to use port49 for logins. At login, Junos also gets the person's command rules.
 
 ## Before you start
 
@@ -29,7 +29,7 @@ You need:
 
 1. Run [`port49 policy test`](../../reference/commands/port49.md#port49-policy-test) with your Junos devices in the inventory.
 
-    ```sh title="In your policy repository"
+    ```sh title="On your computer, in your policy folder"
     port49 policy test --policy policy.yaml --inventory inventory.yaml --config port49d.yaml
     ```
 
@@ -97,7 +97,7 @@ refuses the others.
 
     === "systemd"
 
-        ```sh title="In your policy repository"
+        ```sh title="On your computer, in your policy folder"
         port49 platform export --classes --config port49d.yaml --policy policy.yaml --inventory inventory.yaml juniper_junos
         ```
 
@@ -133,14 +133,14 @@ refuses the others.
 
 7. Add the device to the inventory on every port49d it uses ([how](index.md#add-to-the-inventory)).
 
-We tested loading the TCP file and running with it, not these steps as one procedure.
+We tested loading the TCP file and running with it, not all steps together.
 
 ## Check that it works
 
 1. Log in with [`port49 login`](../../reference/commands/port49.md#port49-login) and
    [`port49 ssh`](../../reference/commands/port49.md#port49-ssh). It must print the output.
 
-    ```sh title="On your workstation"
+    ```sh title="On your computer"
     port49 login
     port49 ssh <DEVICE> -- show version
     ```
@@ -206,6 +206,6 @@ We tested loading the TCP file and running with it, not these steps as one proce
 - The console, a load that stops partway, and a lockout after the commit.
 - Turning port49 off.
 
-[Every measurement for Juniper Junos](../../agents/platforms/juniper-junos.md).
+[Every measurement for Juniper Junos](../../agents/platforms/juniper-junos.md). [Lab register](../../agents/lab-register.md).
 
 Next: [Set up admin access](../admin-access.md).

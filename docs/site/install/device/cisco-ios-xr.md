@@ -5,7 +5,7 @@ description: Set up a Cisco IOS XR router so people log in through port49, and w
 
 # Cisco IOS XR
 
-At the end people log in to the router through port49, and your policy decides which commands they may run.
+Set up an IOS XR router to use port49 for logins and to check every command.
 
 ## Before you start
 
@@ -193,6 +193,6 @@ can't reach its store, or if the router is the only device in the inventory: por
 - Turning port49 off, beyond the one line above.
 - A `timeout` or `holddown-time` line.
 
-[Every measurement for Cisco IOS XR](../../agents/platforms/cisco-ios-xr.md).
+[Every measurement for Cisco IOS XR](../../agents/platforms/cisco-ios-xr.md). [Lab register](../../agents/lab-register.md).
 
 Next: [Set up admin access](../admin-access.md).

@@ -5,7 +5,7 @@ description: Move devices from the TACACS+ key to TLS one at a time, with the ol
 
 # Move devices to TLS
 
-You move one device at a time from a TACACS+ key to TLS. At the end it logs in with its certificate, and the TACACS+ key is gone from it.
+Move your devices to TLS, one at a time or many in one maintenance window. A moved device logs in with its certificate, and you remove its TACACS+ key.
 
 You need:
 
@@ -71,7 +71,16 @@ The log says `no device has a value in custom_fields.tacacs_transport`. That is 
 5. Remove the old server from the device, and log in once more before you close the console.
 
 An alert, [`port49_inventory_transport_changed`](../../reference/alerts.md#port49_inventory_transport_changed), opens a ticket for each move.
-More than three devices in an hour are [held until you allow them](held-changes.md).
+
+## Move many at once {#move-many-at-once}
+
+1. Do steps 1 and 2 of [Move one device](#move-one-device) on every device. Logins go on over the old server.
+2. In **NetBox** or **Nautobot**, write `tls` in the field of all of them with a bulk edit.
+3. In your maintenance window, [approve the change](held-changes.md#allow-a-held-change). port49 asks once for the whole list, however long it is. From then on
+   these devices can log in over TLS only.
+4. Log in to a few of them, then remove the old server from each device.
+
+With an inventory file, port49d asks too: [approve the new file](held-changes.md#changed-keys) before you put it in place.
 
 ## If it doesn't work
 

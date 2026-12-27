@@ -27,6 +27,8 @@ A result for one release is not a result for another release or hardware family 
 
 --8<-- "docs/qualified-platforms.md:3"
 
+Every row is **tested by us**. **Reported by a user** ([how to report one](../../install/device/test-a-platform.md)): none yet.
+
 ## What the status column means
 
 - **qualified**: every cell that applies read yes in the lab's golden run. `none` is a cell that does not apply, such as TLS on a device with no RFC 9887 client, and a `none` that names a register entry says why. Where that entry is "open", the `none` records what the golden run saw, and the device's details page says what is unknown.

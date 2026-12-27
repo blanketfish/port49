@@ -5,7 +5,7 @@ description: Set up a network device to log people in through port49, what every
 
 # Before you change a device
 
-Read this page once, before your first device. Then follow the page for your platform. Start with one device that nobody depends on.
+Read these rules once, before your first device. Then follow the page for your platform. Start with one device that nobody depends on.
 
 | Platform | We tested | TLS |
 |---|---|---|
@@ -15,10 +15,10 @@ Read this page once, before your first device. Then follow the page for your pla
 | [Cisco IOS XR](cisco-ios-xr.md) | 26.1.1 | on 26.1.1 |
 | [Juniper Junos](juniper-junos.md) | 21.4R3, 23.4R2, 26.2R1 | no tested way to install the certificate |
 | [Nokia SR Linux](nokia-sr-linux.md) | 26.7.2 | no |
-| [Anything else](other-platforms.md) | nothing | not tested |
+| [Anything else](other-platforms.md) | nothing. [Test it yourself](test-a-platform.md) | not tested |
 
 All of these were virtual devices or containers. We have tested no hardware.
-[The full list](../../agents/platforms/index.md#qualified-platforms) has every image.
+[The full list](../../agents/platforms/index.md#qualified-platforms) has every image, and the [lab register](../../agents/lab-register.md) every test.
 
 ## Break-glass {#break-glass}
 
@@ -67,7 +67,7 @@ The platform page sends you here at the right step. Until then the device stays 
     2. Start a read now with [`port49-inventory sync`](../../reference/commands/port49-inventory.md#port49-inventory-sync), or wait up to 10
        minutes. For systemd (containers and Helm: [step 4](../devices/netbox-nautobot.md#4-start-it)):
 
-        ```sh title="On the inventory sync server"
+        ```sh title="On the inventory server"
         sudo port49-inventory sync
         sudo journalctl -u port49-inventory -b | grep 'published bundle'
         ```

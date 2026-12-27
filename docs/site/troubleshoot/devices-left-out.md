@@ -16,8 +16,11 @@ A device you expect isn't in port49, or gets no answer. The service's [log](inde
 
 ## A device lacks something {#left-out-devices}
 
+port49 picks up a device when it is **active**, has the tag **`port49`**, a **primary IP**, a **platform** port49 knows, and a **name** of its own with no spaces
+or accents.
+
 1. List the devices with [`port49-inventory sync --show-left-out`](../operate/devices/start-a-sync.md).
-2. Give each one that people log in to what it lacks: a primary IP, a platform, or a name without spaces and special characters.
+2. Give each one that people log in to what it lacks: a primary IP, a platform, or a name without spaces and accents.
 3. Ignore the others, such as PDUs. To keep them out for good, [choose devices by tag](../install/devices/what-the-sync-reads.md#filter-devices).
 
 A device with an unusable name is shown by its ID, such as `ID 1234`. Open `/dcim/devices/1234/` in NetBox or Nautobot, or for a virtual machine
@@ -51,7 +54,7 @@ policy asks for something this device can't have, such as a privilege level its 
 
 3. Check it. The last line must say `0 quarantined`:
 
-    ```sh title="In your policy repository"
+    ```sh title="On your computer, in your policy folder"
     port49 policy test --policy policy.yaml --inventory inventory.yaml --config port49d.yaml
     ```
 
