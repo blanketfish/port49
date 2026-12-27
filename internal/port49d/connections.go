@@ -103,10 +103,14 @@ func staleAfterRestore(doc *inventory.Published, d distrust, inForce *policy.Pol
 	for _, dev := range inForce.Inventory().Devices {
 		have[dev.Name] = recordOf(dev)
 	}
+	listed := make(map[string]int, len(doc.Inv.Devices))
+	for i, dev := range doc.Inv.Devices {
+		listed[dev.Name] = i
+	}
 	var back []string
 	for _, name := range doc.Doc.HeldRemovals {
-		i := slices.IndexFunc(doc.Inv.Devices, func(dev admission.Device) bool { return dev.Name == name })
-		if i < 0 {
+		i, there := listed[name]
+		if !there {
 			continue
 		}
 		if rec, ok := have[name]; !ok || !bytes.Equal(rec, recordOf(doc.Inv.Devices[i])) {
@@ -162,12 +166,23 @@ func (r *reloader) connections(old, base, pol *policy.Policy, doc *inventory.Pub
 	if r.procName() == "port49-broker" {
 		// It serves no device, but it sends the address with the token, and `port49 ssh` connects there. Nobody has counted the first
 		// inventory after an inventory_file. The list is port49d's, so that one ID lets it through in both. After a restore of the
-		// service it refuses what port49d refuses, so that it doesn't send a token to a device that port49d took out.
+		// service it refuses what port49d refuses: a device that port49d took out, and addresses that the backup had.
 		if doc == nil {
 			return keyChangesTaken{}, nil
 		}
 		if !r.onFile {
-			return keyChangesTaken{}, staleAfterRestore(doc, distrust{service: true, wentBack: r.wentBack}, old, r.procName())
+			d := distrust{service: true, wentBack: r.wentBack}
+			if err := staleAfterRestore(doc, d, old, r.procName()); err != nil {
+				return keyChangesTaken{}, err
+			}
+			if d.wentBack == 0 {
+				return keyChangesTaken{}, nil
+			}
+			// After a restore the list may give devices the backup's older addresses, and `port49 ssh` would send a token there.
+			// The same function and limit as port49d's, so that one ID lets a list through in both.
+			_, byInventory := bundle.SplitConnectionChanges(old, base, pol, r.now())
+			allowed, err := checkConnections(r.cfg.InventoryLimits, byInventory, d)
+			return keyChangesTaken{allowed: allowed}, err
 		}
 		_, byInventory := bundle.SplitConnectionChanges(old, base, pol, r.now())
 		allowed, err := checkConnections(r.cfg.InventoryLimits, byInventory, distrust{service: true, first: true})
@@ -510,7 +525,7 @@ func mirrorConnections(cfg config.Config, persisted, mirror *inventory.Published
 		return nil
 	}
 	err := staleAfterRestore(mirror, d, old, procOf(cfg))
-	if err == nil && procOf(cfg) != "port49-broker" { // the broker counts no key changes
+	if err == nil && (procOf(cfg) != "port49-broker" || d.wentBack > 0) { // the broker counts only after a restore
 		_, err = checkConnections(cfg.InventoryLimits, bundle.ConnectionChanges(old, pol, coldNow()), d)
 	}
 	if err != nil && d.wentBack > 0 {

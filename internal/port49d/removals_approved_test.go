@@ -3,6 +3,9 @@ package port49d
 import (
 	"crypto/ed25519"
 	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -428,4 +431,141 @@ func leaf1Address(rig *serviceRig) string {
 		return ""
 	}
 	return r.Device.Addresses[0].String()
+}
+
+// leavesAt is leaf1 to leafN, the first moved of them at 10.0.1.i.
+func leavesAt(n, moved int) []admission.Device {
+	out := leaves(n)
+	for i := 0; i < moved; i++ {
+		out[i] = deviceAt(fmt.Sprintf("leaf%d", i+1), fmt.Sprintf("10.0.1.%d", i+1))
+	}
+	return out
+}
+
+var refusedID = regexp.MustCompile(`allow_changes: ([0-9a-f]{16})`)
+
+// After a restore the service may give devices the addresses of the backup. `port49 ssh` connects to the address the broker
+// sends, so the broker refuses such a list by the same rule and limit as port49d, and shows the same ID.
+func TestAfterARestoreTheBrokerRefusesOlderAddressesAsPort49dDoes(t *testing.T) {
+	ids := map[config.Role]string{}
+	for _, role := range bothRoles {
+		for name, c := range map[string]struct {
+			restoreAt int // moved devices the restored list has back at their old address
+			taken     bool
+		}{"5 devices at their old addresses": {5, false}, "2 devices at their old addresses": {2, true}} {
+			rig := newServiceRig(t, groupedPolicy)
+			rig.asRole(role)
+			rig.receiveAt(0, rig.docOf(t, 41, rig.at(0), groupedPolicy, leaves(8), nil, nil))
+			// The service moves 5 devices, and port49d takes it: the service counted, with the same policy.
+			rig.receiveAt(1, rig.docOf(t, 42, rig.at(1), groupedPolicy, leavesAt(8, 5), nil, nil))
+			if rig.addressOfLeaf("leaf1") != "10.0.1.1" {
+				t.Fatalf("%v: the setup: %s", role, rig.out.String())
+			}
+			// Restored from the backup of list 41: its next list has the older addresses again, for some of them.
+			back := leavesAt(8, 5)
+			for i := 0; i < c.restoreAt; i++ {
+				back[i] = deviceAt(fmt.Sprintf("leaf%d", i+1), fmt.Sprintf("10.0.0.%d", i+1))
+			}
+			rig.receiveAt(2, rig.docOf(t, 41, rig.at(2), groupedPolicy, back, nil, nil))
+			took := rig.addressOfLeaf("leaf1") == "10.0.0.1"
+			if took != c.taken || (!c.taken && testutil.ToFloat64(rig.m.InventoryBundleRefused) != 1) {
+				t.Fatalf("%v, %s: taken %v: %s", role, name, took, rig.out.String())
+			}
+			if !c.taken {
+				m := refusedID.FindStringSubmatch(rig.out.String())
+				if m == nil || !strings.Contains(rig.out.String(), "sequence went back") {
+					t.Fatalf("%v, %s: no ID or no word about the restore: %s", role, name, rig.out.String())
+				}
+				ids[role] = m[1]
+			}
+		}
+	}
+	if ids[config.RoleDaemon] == "" || ids[config.RoleDaemon] != ids[config.RoleBroker] {
+		t.Fatalf("port49d and the broker show different IDs for the same list: %v", ids)
+	}
+}
+
+func (rig *serviceRig) addressOfLeaf(name string) string {
+	r, _ := rig.b.Policy.Load().Admitted(name)
+	if len(r.Device.Addresses) == 0 {
+		return ""
+	}
+	return r.Device.Addresses[0].String()
+}
+
+// Without a restore the broker counts nothing: the service did, with the same policy, and port49d judges for itself.
+func TestWithoutARestoreTheBrokerTakesWhatItsMirrorHasAtAStart(t *testing.T) {
+	rig := newServiceRig(t, groupedPolicy)
+	persisted := rig.docOf(t, 41, rig.at(0), groupedPolicy, leaves(8), nil, nil)
+	mirror := rig.docOf(t, 42, rig.at(1), groupedPolicy+"# another policy\n", leavesAt(8, 5), nil, nil)
+	for _, role := range bothRoles {
+		rig.now = rig.at(2)
+		cfg := rig.cfg
+		cfg.Role = role
+		var got coldPick
+		var err error
+		rig.with(func() {
+			got, err = startCopy(cfg, []coldPick{{p: mirror.pub, from: "the mirror's copy"}, {p: persisted.pub, from: "the persisted copy"}}, rig.m)
+		})
+		if err != nil || (got.from == "the mirror's copy") != (role == config.RoleBroker) {
+			t.Errorf("%v: started from %q: %v", role, got.from, err)
+		}
+		os.Remove(filepath.Join(cfg.InventoryService.StateDir, wentBackName))
+	}
+}
+
+// A list with unread sources after a restore is refused by port49d and by the broker alike.
+func TestAfterARestoreUnreadSourcesAreRefusedByThePortAndTheBroker(t *testing.T) {
+	for _, role := range bothRoles {
+		rig := newServiceRig(t, groupedPolicy)
+		rig.asRole(role)
+		rig.receiveAt(0, rig.docOf(t, 41, rig.at(0), groupedPolicy, leaves(8), nil, nil))
+		rig.receiveAt(1, rig.unread(t, rig.docOf(t, 41, rig.at(1), groupedPolicy, leaves(9), nil, nil)))
+		if rig.devices() != 8 || testutil.ToFloat64(rig.m.InventoryBundleRefused) != 1 ||
+			!strings.Contains(rig.out.String(), "restored from an older copy while netbox can't be read") {
+			t.Fatalf("%v: %s", role, rig.out.String())
+		}
+		// Without a restore the same list is taken.
+		rig2 := newServiceRig(t, groupedPolicy)
+		rig2.asRole(role)
+		rig2.receiveAt(0, rig2.docOf(t, 41, rig2.at(0), groupedPolicy, leaves(8), nil, nil))
+		rig2.receiveAt(1, rig2.unread(t, rig2.docOf(t, 42, rig2.at(1), groupedPolicy, leaves(9), nil, nil)))
+		if rig2.devices() != 9 {
+			t.Fatalf("%v: refused with no restore: %s", role, rig2.out.String())
+		}
+	}
+}
+
+// A bad field in a list that the service signed says that, and not that the signature is wrong.
+func TestAListWithAGoodSignatureAndABadFieldIsNotCalledUnsigned(t *testing.T) {
+	rig := newServiceRig(t, groupedPolicy)
+	d := bundle.NewDocument(1, rig.now, []byte(groupedPolicy), "1.1.0", admission.Inventory{Devices: leaves(3)}, nil)
+	d.ApprovedRemovals = gone(rig.now, "vanished", "leaf9")
+	raw, err := bundle.Seal(d, rig.key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = rig.r.openDocument(raw)
+	if err == nil || strings.Contains(err.Error(), "not signed by any key") || !strings.Contains(err.Error(), "signed by the service's key") ||
+		!strings.Contains(err.Error(), "same version") {
+		t.Fatalf("%v", err)
+	}
+	raw[len(raw)-12] ^= 1
+	if _, err = rig.r.openDocument(raw); err == nil || !strings.Contains(err.Error(), "not signed by any key") {
+		t.Fatalf("a tampered one: %v", err)
+	}
+}
+
+// Without a restore the broker counts no changes at a reload: the service counted, and port49d counts for itself when the policies differ.
+func TestWithoutARestoreTheBrokerTakesAddressChangesAtAReload(t *testing.T) {
+	for _, role := range bothRoles {
+		rig := newServiceRig(t, groupedPolicy)
+		rig.asRole(role)
+		rig.receiveAt(0, rig.docOf(t, 41, rig.at(0), groupedPolicy, leaves(8), nil, nil))
+		rig.receiveAt(1, rig.docOf(t, 42, rig.at(1), groupedPolicy+"# another policy\n", leavesAt(8, 5), nil, nil))
+		moved := rig.addressOfLeaf("leaf1") == "10.0.1.1"
+		if moved != (role == config.RoleBroker) {
+			t.Fatalf("%v: moved %v: %s", role, moved, rig.out.String())
+		}
+	}
 }

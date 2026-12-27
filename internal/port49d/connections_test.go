@@ -341,7 +341,8 @@ func TestAMirrorFromARestoredServiceIsNotTakenAtAStart(t *testing.T) {
 			if err != nil {
 				t.Fatal(name, err)
 			}
-			if taken := got.from == "the mirror's copy"; taken != (c.taken || proc == config.RoleBroker) {
+			// The broker counts only after a restore (the sequence went back), and then as port49d does.
+			if taken := got.from == "the mirror's copy"; taken != (c.taken || proc == config.RoleBroker && name != "same sequence") {
 				t.Errorf("%s, %s: started from %s: %s", name, procOf(cfg), got.from, rig.out.String())
 			}
 			if back, _ := readWentBack(cfg.InventoryService.StateDir, 1); proc == config.RoleDaemon && (back == 41) != (name == "same sequence") {

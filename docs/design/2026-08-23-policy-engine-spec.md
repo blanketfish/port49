@@ -6190,7 +6190,7 @@ default. A source is refused when the count is over its limit by the rule of the
 attribute, so one cleared flag passes. Those scopes and key groups would select these devices no more: grants stop, and a deny or a second
 factor on them stops applying, which no other limit sees. The list in force stays. The message names the likely cause first (`site: none`, or a
 wrong field in `map`), every lost attribute with its number of devices, the scopes and key groups (cut after three), and the way out,
-`safety.max_removed_percent: 100` for the source. One function returns the reason, so that an approval can replace the way out. *Not covered:*
+`safety.max_removed_percent: 100` for the source. One function returns the reason, so that an approval can replace the way out. *Owner's ruling of 2026-12-27, with approval of removals:* the loss is one more reason that waits for an approval, `attribute_lost`, and no longer refuses the sync. The devices that lost the attribute keep their old record, everything else is published, and the list has one ID with the removals and the changes that wait. The count is the one above, against `safety.max_removed_percent` (the per-source limit goes with the removal approval, so one limit is left, with one device allowed). When such a device is approved, its new record is taken, and the signed list names it with the reasons `port49d` and the brokers count by themselves for it (`refused` when a key group no longer admits it, `no_login` when no grant reaches it), so that their limit lets exactly that through; a device that loses an attribute no scope grant or key group needs is only a changed record. *Not covered:*
 a wrong value that is set on every device (`site: location_type.Region`, or any field that has a value) loses nothing, so it passes, and all the
 devices leave a deny or a second factor just the same (a later check could count the devices that leave a scope that carries one); a service with no list in force (a lost `state_dir` is a first sync), an inventory file that port49d reads itself, and a policy edited in the
 same step to name an attribute that nothing has (port49d warns after it loads). With `site` left out or read from a custom field, a device
@@ -6576,7 +6576,7 @@ may change so.
 - **A held removal is refused whole after a restore** when it names a device that the list in force doesn't have, or has with another
   record: the restored service has forgotten the approval and brings the device back. An ordinary hold keeps the device as port49d
   has it, so it stops nothing. The list may name a device as approved and held at once, for a device that is removed again later.
-- `port49-broker` serves no device and counts no changes of keys. It does note that the service's `sequence` went back, in its own
+- `port49-broker` serves no device and counts no changes of keys. After a restore of the service (the `sequence` went back) it counts the changes of a list by the same rule and limit as port49d, through the same function, so that one `approve_changes` ID lets a list through in both; this matters for addresses, since it sends the address with a token and `port49 ssh` connects there, and a list that gives devices the backup's older addresses is refused whole, as for port49d. Without a restore it counts nothing. (Owner's ruling of 2026-12-27.) It does note that the service's `sequence` went back, in its own
   `state_dir`, and refuses a document with `unread_sources` or a held removal as port49d does, so that it doesn't send a token to a
   device that port49d took out.
 
