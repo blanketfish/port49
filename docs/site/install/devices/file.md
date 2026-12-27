@@ -17,7 +17,7 @@ to these steps when a [device page](../device/index.md) tells you to add its dev
     port49d gives an address it doesn't know no answer, and the device uses its local accounts. The address is often a loopback. Fix it on
     the device with `ip tacacs source-interface` or its equivalent.
 
-1. Replace `devices: []` in `inventory.yaml`:
+1. On **your computer**, replace `devices: []` in `inventory.yaml`:
 
     ```yaml title="inventory.yaml"
     devices:
@@ -39,7 +39,7 @@ to these steps when a [device page](../device/index.md) tells you to add its dev
 
     === "systemd"
 
-        Run this in the folder with your `inventory.yaml`:
+        On **every port49d and broker server**, run this in the folder with your `inventory.yaml`:
 
         ```sh title="On the port49d and broker servers"
         sudo install -m 0644 inventory.yaml /etc/port49/inventory.yaml
@@ -48,7 +48,7 @@ to these steps when a [device page](../device/index.md) tells you to add its dev
 
     === "Containers"
 
-        Edit `config/inventory.yaml`, then:
+        In **the Compose folder**, edit `config/inventory.yaml`, then:
 
         ```sh title="On the port49d server, in the Compose folder"
         docker compose run --rm setup
@@ -57,6 +57,8 @@ to these steps when a [device page](../device/index.md) tells you to add its dev
     === "Helm"
 
         In `values.yaml`, replace the text under `inventory: |` with your file, each line indented by two spaces. Then:
+
+        **Where you run kubectl and helm**:
 
         ```sh title="Where you run kubectl and helm"
         helm upgrade port49 deploy/helm/port49 -n port49 -f values.yaml

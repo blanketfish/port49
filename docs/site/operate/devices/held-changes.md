@@ -41,17 +41,23 @@ Approve the change and change the devices in the same maintenance window.
 
     === "systemd"
 
+        On **the inventory server**:
+
         ```sh title="On the inventory server"
         sudo port49-inventory sync --dry-run
         ```
 
     === "Containers"
 
+        In **the Compose folder**:
+
         ```sh title="On the inventory server, in the Compose folder"
         docker compose exec port49-inventory port49-inventory sync --dry-run
         ```
 
     === "Helm"
+
+        **Where you run kubectl and helm**:
 
         ```sh title="Where you run kubectl and helm"
         kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync --dry-run
@@ -93,7 +99,7 @@ stops removals too: a stolen device you took out stays in until this is solved.
 
 **With an inventory file:** undo the edit, or approve it:
 
-1. Run this, and check the list:
+1. On **your computer**, run this, and check the list:
 
     ```sh title="On your computer, in your policy folder"
     port49 inventory diff --policy policy.yaml --config port49d.yaml old.yaml new.yaml

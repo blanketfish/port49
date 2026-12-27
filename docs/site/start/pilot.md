@@ -35,7 +35,7 @@ with a real [install](../install/index.md).
 
 ## 1. Get port49 and the test certificates
 
-**Did you run [Try it on your laptop](try-it.md) on this host?** Remove it first. Go to the `port49` folder you used for it, and run:
+**Did you run [Try it on your laptop](try-it.md) on this host?** Remove it first. On **the port49d server**, go to the `port49` folder you used for it, and run:
 
 ```sh title="On the port49d server, in the port49 folder"
 docker compose -f deploy/compose/compose.yaml down -v
@@ -69,7 +69,7 @@ command in this folder, `deploy/compose`. The pages call it the Compose folder.
 
     Docker opens this port past the host's firewall (`ufw`, `firewalld`), so anyone on the network can reach it.
 
-2. In `config/policy.yaml`, change the network of [`key_groups`](../reference/config/policy.md#key_groups-match-cidr) to the switch's
+2. In **the Compose folder**, open `config/policy.yaml`. Change the network of [`key_groups`](../reference/config/policy.md#key_groups-match-cidr) to the switch's
    address, here `192.0.2.21`. It says which devices use the TACACS+ key you made in step 1:
 
     ```yaml title="config/policy.yaml"
@@ -80,7 +80,7 @@ You add the switch in step 4.
 
 ## 3. Start port49
 
-1. Build and start the containers:
+1. In **the Compose folder**, build and start the containers:
 
     ```sh title="On the port49d server, in the Compose folder"
     docker compose up -d --build
@@ -116,7 +116,7 @@ You add the switch in step 4.
    [Nokia SR Linux](../install/device/nokia-sr-linux.md). Follow it from "Before you start" to "Check that it works", with these
    differences:
 
-    - **Add your switch to port49.** Do this at the step of the setup page that adds the device. Replace everything in
+    - **Add your switch to port49.** Do this at the step of the setup page that adds the device. In **the Compose folder**, replace everything in
       `config/inventory.yaml` with the lines below, using your switch's name,
       [platform](../reference/config/inventory.md#devices-platform) and IP address:
 
@@ -159,7 +159,7 @@ You add the switch in step 4.
 
 ## If you are locked out {#locked-out}
 
-1. Stop port49d:
+1. In **the Compose folder**, stop port49d:
 
     ```sh title="On the port49d server, in the Compose folder"
     docker compose stop port49d
@@ -177,7 +177,7 @@ You add the switch in step 4.
 1. Stop port49d, as above, and wait until the switch lets break-glass in.
 2. Log in with break-glass. Follow "Turn it off again" on the switch's setup page from its second step. Then put back the AAA and
    TACACS+ lines from the copy you saved, and check that your old login works over SSH and on the console before you close the session.
-3. Sign out with [`port49 logout`](../reference/commands/port49.md#port49-logout):
+3. On **your computer**, sign out with [`port49 logout`](../reference/commands/port49.md#port49-logout):
 
     ```sh title="On your computer"
     port49 logout

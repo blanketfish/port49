@@ -14,10 +14,10 @@ port49 can hold two keys. It writes with [`encryption.current`](../../reference/
 !!! warning "Three rules that keep the records readable"
     - Always give a new key a new id. port49 can't see a new secret under an old id, and then can't open the old records.
     - Finish each step on every port49d and every broker, in every region, before you begin the next.
-    - Finish one rotation, step 3 too, before you begin another. There are only two places for keys.
+    - Finish one rotation, step 3 too, before you begin another. port49 holds only two keys.
 
-The examples replace the first key, `c1` in `encryption.key` (`e1` with systemd). If you have rotated before, use the id and file that your config
-names.
+The examples replace the first key, `c1` in `encryption.key` (`e1` with systemd). After an earlier rotation, use the id and file in your
+config.
 
 ## Step 1: add the new key
 
@@ -25,6 +25,8 @@ The new key goes in as `previous`, so that everything can read it before anythin
 [`port49d key sealing`](../../reference/commands/port49d.md#port49d-key-sealing) makes it.
 
 === "systemd"
+
+    On **the port49d server**:
 
     ```sh title="On the port49d server"
     sudo port49d key sealing --id e2
@@ -36,6 +38,8 @@ The new key goes in as `previous`, so that everything can read it before anythin
 
 === "Containers"
 
+    In **the Compose folder**:
+
     ```sh title="On the port49d server, in the Compose folder"
     docker run --rm -v port49_port49d-etc:/e -v port49_broker-etc:/b --entrypoint port49d port49-setup:dev \
       key sealing --id e2 --dir /e/secrets --broker-dir /b/secrets --daemon-user 65532 --broker-user 65532
@@ -45,7 +49,7 @@ The new key goes in as `previous`, so that everything can read it before anythin
 
 === "Helm"
 
-    See which id and Secret entry are in use. Below they are `c1` and `encryption.key`:
+    **Where you run kubectl and helm**, see which id and Secret entry are in use. Below they are `c1` and `encryption.key`:
 
     ```sh title="Where you run kubectl and helm"
     helm get values port49 -n port49 --all | grep -A 6 '^encryption:'
@@ -71,6 +75,8 @@ Then add the key to the config, check it ([port49d](../../reference/commands/por
 
 === "systemd"
 
+    On **every port49d server**:
+
     ```yaml title="/etc/port49/port49d.yaml"
     encryption:
       current: {id: e1, secret_ref: file:/etc/port49/secrets/encryption.key}
@@ -88,6 +94,8 @@ Then add the key to the config, check it ([port49d](../../reference/commands/por
 
 === "Containers"
 
+    In **the Compose folder**:
+
     ```yaml title="config/port49d.yaml"
     encryption:
       current: {id: c1, secret_ref: file:/etc/port49/secrets/encryption.key}
@@ -102,6 +110,8 @@ Then add the key to the config, check it ([port49d](../../reference/commands/por
     ```
 
 === "Helm"
+
+    **Where you run kubectl and helm**:
 
     ```yaml title="values.yaml"
     encryption: {existingSecret: port49-encryption, id: c1, key: encryption.key, previous: {id: e2, key: encryption-e2}}   # step 1
@@ -127,6 +137,8 @@ Then add the key to the config, check it ([port49d](../../reference/commands/por
 
 === "Helm"
 
+    **Where you run kubectl and helm**:
+
     ```yaml title="values.yaml"
     encryption: {existingSecret: port49-encryption, id: e2, key: encryption-e2, previous: {id: c1, key: encryption.key}}   # step 2
     ```
@@ -146,11 +158,11 @@ Go on only when all three are true:
 
 1. **24 hours have passed** since the last restart of step 2. If you raised
    [`session.max_session_age_default`](../../reference/config/port49d.md#session-max_session_age_default) or
-   [`session.staleness_ceiling`](../../reference/config/port49d.md#session-staleness_ceiling) to 24 hours or more, wait that long and 10 minutes
+   [`session.staleness_ceiling`](../../reference/config/port49d.md#session-staleness_ceiling) to 24 hours or more, wait that long plus 10 minutes
    ([every record's time](../../agents/operate.md#rotation-waits)).
 2. **The broker's [log](../../troubleshoot/index.md#read-the-log)** has no `the re-seal could not open ... second factors` and no
    `the re-seal of second factors stopped` since step 2.
-3. **With a `stores.session` block in your config,** no directory entry is under the old key. Ask the brokers of one region (with Helm, through
+3. **With a `stores.session` block in your config,** no directory entry is under the old key. On **the broker server**, ask the brokers of one region (with Helm, through
    [`kubectl get --raw`](../check-health.md)):
 
     ```sh title="On the broker server"
@@ -164,7 +176,7 @@ Go on only when all three are true:
 
 === "systemd"
 
-    Delete the `previous:` line in both files and restart, on every server. Then delete the old file:
+    Delete the `previous:` line in both files and restart, on **every port49d and broker server**. Then delete the old file:
 
     ```sh title="On the port49d and broker servers"
     sudo rm /etc/port49/secrets/encryption.key /etc/port49/secrets/broker-encryption.key
@@ -172,7 +184,7 @@ Go on only when all three are true:
 
 === "Containers"
 
-    Delete the `previous:` line in both files and restart. Then delete the old key, in `local/` first, or the next `up` puts it back:
+    Delete the `previous:` line in both files and restart. Then, in **the Compose folder**, delete the old key, in `local/` first, or the next `up` puts it back:
 
     ```sh title="On the port49d server, in the Compose folder"
     rm local/secrets/encryption.key local/secrets/broker-encryption.key
@@ -182,7 +194,7 @@ Go on only when all three are true:
 
 === "Helm"
 
-    Take `previous` out:
+    **Where you run kubectl and helm**, take `previous` out:
 
     ```yaml title="values.yaml"
     encryption: {existingSecret: port49-encryption, id: e2, key: encryption-e2}   # step 3

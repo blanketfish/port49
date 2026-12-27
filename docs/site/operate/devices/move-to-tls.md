@@ -15,6 +15,8 @@ You need:
 - the device's console and its local account. While port49d answers, the device
   [refuses that account](../../install/device/index.md#break-glass), on the console too, so keep a session open.
 
+You change the config on **the inventory server**.
+
 ## With NetBox or Nautobot: make a field for it {#synced-transport}
 
 You do this once. port49 can't see in NetBox or Nautobot which devices use TLS, so a custom field says it. With an inventory file, skip this.

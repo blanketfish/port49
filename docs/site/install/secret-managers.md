@@ -9,6 +9,8 @@ Let your secrets manager deliver port49's keys. You need a working [install](ind
 talk to Vault or any other manager itself: something must write each secret to a file, and the file must pass
 [the secret-file rule](#the-secret-file-rule).
 
+You change the config on **every port49d server**.
+
 ## Set it up
 
 === "systemd"

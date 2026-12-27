@@ -10,17 +10,23 @@ now, run this:
 
 === "systemd"
 
+    On **the inventory server**:
+
     ```sh title="On the inventory server"
     sudo port49-inventory sync
     ```
 
 === "Containers"
 
+    In **the Compose folder**:
+
     ```sh title="On the inventory server, in the Compose folder"
     docker compose exec port49-inventory port49-inventory sync
     ```
 
 === "Helm"
+
+    **Where you run kubectl and helm**:
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync
@@ -47,6 +53,8 @@ NetBox or Nautobot then tells port49 about each change, and a new device can log
 
     === "systemd"
 
+        On **the inventory server**:
+
         ```sh title="On the inventory server"
         openssl rand -hex 32 | sudo install -o port49-inventory -g port49-inventory -m 0400 /dev/stdin /etc/port49-inventory/webhook-secret
         ```
@@ -66,6 +74,8 @@ NetBox or Nautobot then tells port49 about each change, and a new device can log
         ```
 
     === "Containers"
+
+        In **the Compose folder**:
 
         ```sh title="On the inventory server, in the Compose folder"
         openssl rand -hex 32 | install -m 0600 /dev/stdin local/inventory/webhook-secret
@@ -97,7 +107,7 @@ NetBox or Nautobot then tells port49 about each change, and a new device can log
 
     === "Helm"
 
-        We haven't tested the webhook on a cluster. Add a file `webhook-secret` to the Secret `port49-inventory`, and the two lines to your values:
+        We haven't tested the webhook on a cluster. **Where you run kubectl and helm**, add a file `webhook-secret` to the Secret `port49-inventory`, and the two lines to your values:
 
         ```yaml title="values.yaml"
         inventoryService:

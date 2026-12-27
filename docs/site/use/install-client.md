@@ -5,7 +5,7 @@ description: Install the port49 command on a computer from a package or the arch
 
 # Install the client
 
-Put the `port49` command on a computer where people sign in or scripts run. Linux and macOS work, on amd64 and arm64. On Windows, use
+Put the `port49` command on **your computer**, or on any computer where people sign in or scripts run. Linux and macOS work, on amd64 and arm64. On Windows, use
 [WSL](hardware-keys.md#windows).
 
 Get the files from the [releases page](https://github.com/blanketfish/port49/releases). Take the ones that start with `port49_`. The
@@ -59,7 +59,7 @@ gh attestation verify port49_<version>_linux_amd64.tar.gz --repo blanketfish/por
 
 ## Build it yourself
 
-You need Go 1.26 or later. Without the tag, the client can't read a YubiKey:
+You need Go 1.26 or later. In **the `port49` folder**, build it. Without the tag, the client can't read a YubiKey:
 
 ```sh title="In the port49 folder"
 go build -tags hwkey_dlopen -o port49 ./cmd/port49

@@ -11,7 +11,7 @@ port49 remembers which directory entry belongs to a person, by the entry's inter
 its id, so a rename needs none of this. A new entry has a new id.
 
 1. Check that the new entry really is this person's. The next sign-in ties the name to whatever entry the directory returns.
-2. Make port49 forget the old entry. You need the `forget_principals` right and your security key ([admin access](../../install/admin-access.md)). The command is
+2. Make port49 forget the old entry. You need the `forget_principals` right and your security key ([admin access](../../install/admin-access.md)). On **your computer**, run
    [`port49 directory forget`](../../reference/commands/port49.md#port49-directory-forget):
 
     ```sh title="On your computer"

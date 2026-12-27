@@ -81,7 +81,7 @@ Someone who is logged in when the device goes keeps the session, and the device 
 2. Within 30 seconds, or a few seconds with a file, port49d's and the broker's [log](../../troubleshoot/index.md#read-the-log) says
    `inventory reloaded`. With Helm and a file, it can take two minutes.
 
-To see what a file would change before you use it:
+To see what a file would change before you use it, on **your computer**:
 
 ```sh title="On your computer, in your policy folder"
 port49 inventory diff --policy policy.yaml old.yaml new.yaml

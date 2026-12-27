@@ -10,6 +10,8 @@ second factor. This doesn't give them admin rights on your switches.
 
 Each admin needs a [YubiKey](../use/hardware-keys.md). Every admin command asks for a touch, so a stolen session alone can't run one.
 
+Run the commands on **your computer**.
+
 ## 1. Give them the right
 
 On **your computer**, add a directory group to the policy, and put your admins in that group:

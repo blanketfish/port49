@@ -9,6 +9,8 @@ A platform set is a numbered version of port49's settings for each device platfo
 [`platform_set`](../../reference/config/policy.md#platform_set), and port49 refuses a policy that names none. So an upgrade of port49 never changes what
 your devices get. You move to a newer set when you choose to.
 
+Run the commands on **your computer**.
+
 ## Do you need to move?
 
 If your policy says `platform_set: 1.4.0`, you have the newest and there is nothing to do. This is what the oldest set lacks, compared with

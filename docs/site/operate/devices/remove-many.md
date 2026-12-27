@@ -13,7 +13,7 @@ exception: it runs unattended, and could otherwise empty a small network one dev
 
 ## Look at the change first
 
-- **File:** compare the two files. The last line says `ok` or `refused`:
+- **File:** compare the two files on **your computer**. The last line says `ok` or `refused`:
 
     ```sh title="On your computer, in your policy folder"
     port49 inventory diff --policy policy.yaml old.yaml new.yaml

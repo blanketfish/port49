@@ -62,6 +62,8 @@ port49 keeps the devices of the source that fails, and goes on with the others.
 
 === "systemd"
 
+    On **the inventory server**:
+
     ```sh title="On the inventory server"
     systemctl status port49-inventory
     sudo journalctl -u port49-inventory -b -n 50 --no-pager
@@ -69,12 +71,16 @@ port49 keeps the devices of the source that fails, and goes on with the others.
 
 === "Containers"
 
+    In **the Compose folder**:
+
     ```sh title="On the inventory server, in the Compose folder"
     docker compose ps port49-inventory
     docker compose logs --tail 50 port49-inventory
     ```
 
 === "Helm"
+
+    **Where you run kubectl and helm**:
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49 get pod port49-inventory-0

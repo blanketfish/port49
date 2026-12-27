@@ -19,6 +19,8 @@ You need:
   ([systemd](../systemd.md#8-create-the-enrollment-store), [containers](../containers.md#8-create-the-enrollment-store),
   [Helm](../helm.md#8-create-the-enrollment-store))
 
+You change the config on **every broker server**.
+
 ## 1. Turn it on
 
 ```yaml title="port49-broker.yaml"

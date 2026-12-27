@@ -9,7 +9,7 @@ Most logins work, and this one doesn't. Find the reason port49 gives, and its fi
 
 ## Check their access
 
-Have the person run [`port49 explain`](../reference/commands/port49.md#port49-explain). It says which rule lets them in, or why
+Have the person run, on **their computer**, [`port49 explain`](../reference/commands/port49.md#port49-explain). It says which rule lets them in, or why
 none does:
 
 ```sh title="On your computer"
@@ -24,12 +24,16 @@ Each decision is one JSON line in the log. You need the program `jq` to search i
 
 === "systemd"
 
+    On **the port49d server**:
+
     ```sh title="On the port49d server"
     sudo journalctl -u port49d -b -o cat | jq -R 'fromjson? | select(.device.nas == "10.0.0.5" or .unvalidated.source == "10.0.0.5")'
     sudo journalctl -u port49d -b -o cat | jq -R 'fromjson? | select(.principal == "user:alice@example.com")'
     ```
 
 === "Containers"
+
+    In **the Compose folder**:
 
     ```sh title="On the port49d server, in the Compose folder"
     docker compose logs --no-log-prefix port49d | jq -R 'fromjson? | select(.device.nas == "10.0.0.5" or .unvalidated.source == "10.0.0.5")'
@@ -38,7 +42,7 @@ Each decision is one JSON line in the log. You need the program `jq` to search i
 
 === "Helm"
 
-    Search each port49d pod:
+    **Where you run kubectl and helm**, search each port49d pod:
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49 logs port49-port49d-0 | jq -R 'fromjson? | select(.device.nas == "10.0.0.5" or .unvalidated.source == "10.0.0.5")'
@@ -84,7 +88,7 @@ last `refresh` or `revoke` record.
 
 `port49` prints `this principal was revoked at <time>`. Nobody gets a token until an admin lifts it.
 
-1. List the revocations with [`port49 revoke`](../reference/commands/port49.md#port49-revoke):
+1. On **your computer**, list the revocations with [`port49 revoke`](../reference/commands/port49.md#port49-revoke):
 
     ```sh title="On your computer"
     port49 revoke --list
@@ -100,7 +104,7 @@ If the message says `this certificate was revoked at its CA`, a lift doesn't hel
 
 ## `port49 ssh` sends an empty password {#port49-ssh-sends-an-empty-password}
 
-`ssh` can't run `port49` as its password helper if the program is setgid or has file capabilities. Check it:
+`ssh` can't run `port49` as its password helper if the program is setgid or has file capabilities. On **your computer**, check it:
 
 ```sh title="On your computer"
 ls -l $(command -v port49)

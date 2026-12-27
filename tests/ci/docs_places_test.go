@@ -66,6 +66,108 @@ func commandLinkFindings(page, text string, commands []string) []string {
 	return out
 }
 
+// boldPlace is a place in the text of a step. People read the text of a step before the small title above its block.
+var boldPlace = regexp.MustCompile(`(?i)\*\*[^*\n]*(?:port49d server|broker server|inventory server|etcd server|(?:your|their) computer|Compose folder|where you run kubectl and helm|the .port49. folder|where your job runs|server the job runs on|your CA)[^*\n]*\*\*`)
+
+var tabStart = regexp.MustCompile(`^( *)=== "`)
+
+func indentOf(line string) int { return len(line) - len(strings.TrimLeft(line, " ")) }
+
+// includedPart matches the parts of a README under deploy/ that are pages of their own.
+var includedPart = regexp.MustCompile(`(?s)\[start:(install|upgrade|troubleshoot|trial)\].*?\[end:(?:install|upgrade|troubleshoot|trial)\]`)
+
+// missingPlaces is each step of a page with commands and no place in its text: not at the top of the page, not in the section
+// before its first commands, and not in their tab.
+func missingPlaces(page, text string) []string {
+	lines := strings.Split(text, "\n")
+	var out []string
+	intro := len(lines)
+	head, tab, tabIndent, fence := 0, -1, 0, false
+	seen := map[[2]int]bool{}
+	for i, l := range lines {
+		t := strings.TrimSpace(l)
+		if fence {
+			fence = t != "```"
+			continue
+		}
+		if strings.HasPrefix(l, "## ") {
+			intro = min(intro, i)
+			head, tab = i, -1
+		}
+		if m := tabStart.FindStringSubmatch(l); m != nil {
+			tab, tabIndent = i, len(m[1])
+		} else if t != "" && tab >= 0 && indentOf(l) <= tabIndent {
+			tab = -1
+		}
+		if !strings.HasPrefix(t, "```") {
+			continue
+		}
+		fence = true
+		lang, _, _ := strings.Cut(strings.TrimPrefix(t, "```"), " ")
+		if !slices.Contains([]string{"sh", "bash", "shell", "console"}, lang) || seen[[2]int{head, tab}] {
+			continue
+		}
+		seen[[2]int{head, tab}] = true
+		var before []string
+		if tab < 0 {
+			before = lines[head:i]
+		} else {
+			for _, s := range lines[head:tab] { // the section's own text, not the other tabs'
+				if indentOf(s) < 4 {
+					before = append(before, s)
+				}
+			}
+			before = append(before, lines[tab:i]...)
+		}
+		if head > 0 {
+			before = append(before, lines[:intro]...)
+		}
+		if !boldPlace.MatchString(strings.Join(before, "\n")) {
+			out = append(out, fmt.Sprintf("%s:%d: the text of this step doesn't say where to run the command. Name the place in bold before the block, such as **the port49d server**", page, i+1))
+		}
+	}
+	return out
+}
+
+func TestEveryStepNamesItsPlaceInTheText(t *testing.T) {
+	checked := 0
+	for page, text := range guidePages(t) {
+		parts := []string{text}
+		switch {
+		case strings.HasPrefix(page, "docs/site/agents/"), strings.HasPrefix(page, "docs/site/reference/"), strings.HasPrefix(page, "docs/site/_snippets/"),
+			strings.HasPrefix(page, "docs/site/start/background/"):
+			continue
+		case strings.HasPrefix(page, "deploy/"):
+			if parts = includedPart.FindAllString(text, -1); parts == nil {
+				continue // a README people read in the repository
+			}
+		}
+		checked++
+		for _, p := range parts {
+			for _, f := range missingPlaces(page, p) {
+				t.Error(f)
+			}
+		}
+	}
+	if checked < 50 {
+		t.Fatalf("checked only %d pages", checked)
+	}
+}
+
+func TestThePlaceInTheTextCheckFindsAStepWithoutOne(t *testing.T) {
+	block := "```sh title=\"On the broker server\"\nls\n```\n"
+	for text, want := range map[string]int{
+		"# T\n\n## A\n\nRun it:\n\n" + block:                                                                                                   1,
+		"# T\n\nRun the commands on **the broker server**.\n\n## A\n\nRun it:\n\n" + block:                                                     0,
+		"# T\n\n## A\n\nOn **the broker server**:\n\n" + block + "\n## B\n\n" + block:                                                          1,
+		"# T\n\n## A\n\n=== \"x\"\n\n    On **the broker server**:\n\n    ```sh\n    ls\n    ```\n\n=== \"y\"\n\n    ```sh\n    ls\n    ```\n": 1,
+	} {
+		if got := missingPlaces("p.md", text); len(got) != want {
+			t.Errorf("%d findings, want %d, in:\n%s\n%q", len(got), want, text, got)
+		}
+	}
+}
+
 // guidePages are the pages people read to install, run and use port49, with the deploy guides the site includes.
 func guidePages(t *testing.T) map[string]string {
 	t.Helper()

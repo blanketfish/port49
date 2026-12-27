@@ -38,7 +38,7 @@ the copy.
 === "systemd"
 
     The shipped file is `/usr/share/port49/yubico-piv-attestation-roots.pem`. If it is missing,
-    [put it back](../agents/sign-in.md#attestation-roots). Save a copy of your own as `/etc/port49/broker/attestation-roots.pem`, name it in
+    [put it back](../agents/sign-in.md#attestation-roots). On **the broker server**, save a copy of your own as `/etc/port49/broker/attestation-roots.pem`, name it in
     `/etc/port49/port49-broker.yaml`, and restart the broker:
 
     ```sh title="On the broker server"
@@ -47,7 +47,7 @@ the copy.
 
 === "Containers"
 
-    The shipped file is in the image. Save a copy of your own as `local/broker/attestation-roots.pem`, and set
+    The shipped file is in the image. In **the Compose folder**, save a copy of your own as `local/broker/attestation-roots.pem`, and set
     `attestation_roots_file` in `config/port49-broker.yaml` to `/etc/port49/broker/attestation-roots.pem`:
 
     ```sh title="On the broker server, in the Compose folder"

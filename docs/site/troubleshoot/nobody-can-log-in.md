@@ -28,7 +28,7 @@ Run this first, on each port49d server your devices use:
 
 ## port49d says `serving` {#port49d-serves}
 
-Try one login with [`port49 ssh`](../reference/commands/port49.md#port49-ssh), which gets a token first and then connects:
+On **your computer**, try one login with [`port49 ssh`](../reference/commands/port49.md#port49-ssh), which gets a token first and then connects:
 
 ```sh title="On your computer"
 port49 ssh <device>
@@ -51,6 +51,8 @@ Don't restart port49d again and again: once etcd is back, it opens by itself. Do
 
 === "systemd"
 
+    On **the port49d server**:
+
     ```sh title="On the port49d server"
     sudo systemctl start port49d
     ```
@@ -61,11 +63,15 @@ Don't restart port49d again and again: once etcd is back, it opens by itself. Do
 
 === "Containers"
 
+    In **the Compose folder**:
+
     ```sh title="On the port49d server, in the Compose folder"
     docker compose start port49d port49-broker
     ```
 
 === "Helm"
+
+    **Where you run kubectl and helm**:
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49 get pods

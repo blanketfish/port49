@@ -66,7 +66,7 @@ With OIDC or a directory password, the broker makes a CA of its own in step 7, i
 
 ### etcd's certificates
 
-This script makes a CA for etcd and every certificate that connects to it.
+This script makes a CA for etcd and every certificate that connects to it. Run it on **your CA**.
 
 In the `for` line, put your etcd servers' names after `DNS:`. For containers write `DNS:etcd-$n`. For Helm's example etcd write
 `for n in 0 1 2` and `DNS:etcd-$n.etcd.port49-etcd.svc`.

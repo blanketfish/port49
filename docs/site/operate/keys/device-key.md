@@ -11,11 +11,11 @@ Replace the TACACS+ key, the secret that port49d and your devices share. Nothing
 ## If the key leaked {#leaked}
 
 !!! danger "In the steps below, a leaked key goes on working until its last day"
-    That is what keeps devices alive while you change them. It also lets in whoever has the key.
+    That keeps devices alive while you change them, and lets in whoever has the key.
 
 - **Nobody seems to be using it:** follow the steps, with today as the last day. Change the devices at once, then do step 6.
 - **Someone is using it now:** leave out the `accept:` lines in step 2. port49d refuses the old key as soon as the policy is in place. Until a
-  device has the new key, only [break-glass](../../troubleshoot/break-glass.md) gets in. Try that on one device first.
+  device has the new key, only [break-glass](../../troubleshoot/break-glass.md) gets in. Try one device first.
 
 At the end, no line in `keys:` may name the leaked file. If one stays, a later edit of `key_groups:` can give that key to devices again.
 
@@ -27,6 +27,8 @@ couldn't log in ([alert](../../reference/alerts.md#port49_key_secret_files_chang
 [`port49d key device`](../../reference/commands/port49d.md#port49d-key-device) makes it, and never prints it.
 
 === "systemd"
+
+    On **the port49d server**:
 
     ```sh title="On the port49d server"
     sudo port49d key device example-v2
@@ -40,6 +42,8 @@ couldn't log in ([alert](../../reference/alerts.md#port49_key_secret_files_chang
     ```
 
 === "Containers"
+
+    In **the Compose folder**:
 
     ```sh title="On the port49d server, in the Compose folder"
     docker run --rm -v port49_port49d-keys:/k --entrypoint port49d port49-setup:dev \
@@ -55,6 +59,8 @@ couldn't log in ([alert](../../reference/alerts.md#port49_key_secret_files_chang
 === "Helm"
 
     Put your saved `~/port49-secrets` back first: the Secret needs the old key too.
+
+    **Where you run kubectl and helm**:
 
     ```sh title="Where you run kubectl and helm"
     port49d key device core_v2 --dir ~/port49-secrets --device-owner "$(id -un)" --device-group "$(id -gn)"
@@ -73,7 +79,7 @@ couldn't log in ([alert](../../reference/alerts.md#port49_key_secret_files_chang
     A port49d that restarts while the policy names a missing file doesn't start (`lstat ...: no such file`)
     ([systemd](../../troubleshoot/wont-start-systemd.md#a-key-file-is-missing-after-a-restart), [containers](../../troubleshoot/wont-start-containers.md#a-key-file-is-missing-after-a-restart), [Helm](../../troubleshoot/wont-start-helm.md#a-key-file-is-missing-after-a-restart)).
 
-The new key becomes `current`. The old one moves to `accept`, with the last day it may be used. Use your own names. The Compose stack calls the key set `k`:
+On **your computer**, edit `policy.yaml`. The new key becomes `current`. The old one moves to `accept`, with the last day it may be used. Use your own names. The Compose stack calls the key set `k`:
 
 ```yaml title="policy.yaml"
 keys:
@@ -103,17 +109,23 @@ Read the key from its file, and set it on each device ([device pages](../../inst
 
     === "systemd"
 
+        On **the port49d server**:
+
         ```sh title="On the port49d server"
         sudo journalctl -u port49d -o cat | jq -R -c 'fromjson? | select(has("event"))' > port49d-a.log
         ```
 
     === "Containers"
 
+        In **the Compose folder**:
+
         ```sh title="On the port49d server, in the Compose folder"
         docker compose logs --no-log-prefix port49d | jq -R -c 'fromjson? | select(has("event"))' > port49d-a.log
         ```
 
     === "Helm"
+
+        **Where you run kubectl and helm**:
 
         ```sh title="Where you run kubectl and helm"
         kubectl -n port49 logs port49-port49d-0 | jq -R -c 'fromjson? | select(has("event"))' > port49d-a.log
@@ -123,6 +135,8 @@ Read the key from its file, and set it on each device ([device pages](../../inst
 
 2. Give all the files to [`port49 keys status`](../../reference/commands/port49.md#port49-keys-status). With NetBox or Nautobot,
    [export the inventory](../../install/devices/move-from-a-file.md#moving-from-a-file) first.
+
+    On **your computer**:
 
     ```sh title="On your computer, in your policy folder"
     port49 keys status --policy policy.yaml --inventory inventory.yaml port49d-a.log port49d-b.log
@@ -149,13 +163,15 @@ It lists the version that each device used last:
 
     === "systemd"
 
+        On **the port49d server**:
+
         ```sh title="On the port49d server"
         sudo rm /etc/port49/keys/example-v1
         ```
 
     === "Containers"
 
-        Delete it in `local/` first, or the next `up` puts it back:
+        In **the Compose folder**, delete it in `local/` first, or the next `up` puts it back:
 
         ```sh title="On the port49d server, in the Compose folder"
         rm -f local/keys/tacacs_v1
@@ -168,7 +184,7 @@ It lists the version that each device used last:
 
 ## A device can't log in afterwards
 
-Capture a login attempt, stop the capture with Ctrl-C, and ask [`port49d keys-diagnose`](../../reference/commands/port49d.md#port49d-keys-diagnose) which key the device
+On **the port49d server**, capture a login attempt, stop the capture with Ctrl-C, and ask [`port49d keys-diagnose`](../../reference/commands/port49d.md#port49d-keys-diagnose) which key the device
 uses:
 
 ```sh title="On the port49d server"

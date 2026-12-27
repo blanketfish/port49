@@ -12,6 +12,8 @@ second factor at your identity provider. The daily sign-in stays as it is.
     Before you turn this on, everyone who needs these devices must have a [YubiKey set up](../use/hardware-keys.md), or your provider must be ready
     (below). A person whose sign-in key is in a file can't use the touch.
 
+Run the commands on **your computer**.
+
 ## 1. Mark the devices in the policy
 
 This asks for a touch on every device whose **device role** is `core` in your inventory:

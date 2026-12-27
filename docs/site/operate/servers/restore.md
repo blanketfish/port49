@@ -19,7 +19,7 @@ Until step 5 nobody can log in through port49. Devices use their local login, so
 - **The snapshot,** the newest from before the damage. [Turn on backups](../../install/backups.md) says where each install keeps it.
 - **The [encryption keys](../keys/encryption-key.md#backups-and-exports-need-every-key-that-sealed-their-records)** from the time of the snapshot.
 - **etcd's `root` certificate and key.**
-- **With systemd, member certificates that carry `127.0.0.1`.** This must print `IP Address:127.0.0.1`. If it doesn't,
+- **With systemd, member certificates that carry `127.0.0.1`.** On **every etcd server**, this must print `IP Address:127.0.0.1`. If it doesn't,
   [renew that certificate](../keys/etcd-certificates.md#renew) first:
 
     ```sh title="On an etcd server"
@@ -34,11 +34,15 @@ Stop every broker and every port49d, on every server.
 
 === "systemd"
 
+    On **every port49d and broker server**:
+
     ```sh title="On the port49d and broker servers"
     sudo systemctl stop port49-broker port49d
     ```
 
 === "Containers"
+
+    In **the Compose folder**:
 
     ```sh title="On the port49d server, in the Compose folder"
     docker compose stop port49-broker port49d
@@ -47,7 +51,7 @@ Stop every broker and every port49d, on every server.
 === "Helm"
 
     First suspend every GitOps controller that manages `port49` or `port49-etcd`. Otherwise it starts the brokers again too early, and a revoked person can
-    get in. Use the line for your tool (we haven't tested them), and first write down Argo CD's sync policy:
+    get in. **Where you run kubectl and helm**, use the line for your tool (we haven't tested them), and first write down Argo CD's sync policy:
 
     ```sh title="Where you run kubectl and helm"
     argocd app set <app> --sync-policy none
@@ -71,7 +75,7 @@ Keep `--bump-revision` and `--mark-compacted`: they let port49 tell old tokens f
 
     The examples are for `etcd-1`. On the other servers use that member's name and address.
 
-    1. Copy the snapshot to all three servers, and stop each member:
+    1. Copy the snapshot to all three servers, and on **every etcd server**, stop each member:
 
         ```sh title="On an etcd server"
         sudo systemctl stop etcd@etcd-1
@@ -111,7 +115,7 @@ Keep `--bump-revision` and `--mark-compacted`: they let port49 tell old tokens f
 
 === "Containers"
 
-    1. Restore each member into a new folder in its volume:
+    1. In **the Compose folder**, restore each member into a new folder in its volume:
 
         ```sh title="On the port49d server, in the Compose folder"
         export SNAP=/var/backups/port49/etcd-<date>.db
@@ -162,7 +166,7 @@ Tokens that were used since the snapshot are unused again in it. Delete them bef
 
 === "systemd"
 
-    On one server, in the same shell:
+    On **one etcd server**, in the same shell:
 
     ```sh title="On an etcd server"
     etcdctl del --prefix /port49/v1/t/
@@ -180,7 +184,7 @@ Tokens that were used since the snapshot are unused again in it. Delete them bef
 
 === "Containers"
 
-    In the same etcdctl shell:
+    In **the Compose folder**, go on in the same etcdctl shell:
 
     ```sh title="On the port49d server, in the Compose folder"
     etcdctl del --prefix /port49/v1/t/
@@ -192,7 +196,7 @@ Tokens that were used since the snapshot are unused again in it. Delete them bef
 
 === "Helm"
 
-    A Job does it. In the `port49` folder, run:
+    A Job does it. **Where you run kubectl and helm**, in the `port49` folder, run:
 
     ```sh title="Where you run kubectl and helm"
     kubectl apply -f deploy/helm/port49/examples/velero/restore-unspent.yaml
@@ -211,6 +215,8 @@ those that were made while every broker was down. If you lost every broker's `st
 1. List what was revoked since the snapshot, from the brokers' log in your log system or on each server. A revocation made with every broker down is only in the output you
    saved then.
 
+    On **the broker server**:
+
     ```sh title="On the broker server"
     sudo journalctl -u port49-broker -o cat --since "<time of the snapshot>" |
       jq -R -c 'fromjson? | select(.event=="revoke") | {ts, reason, principal, revocation}'
@@ -223,17 +229,23 @@ those that were made while every broker was down. If you lost every broker's `st
 
     === "systemd"
 
+        On **the broker server**:
+
         ```sh title="On the broker server"
         sudo -u port49-broker port49-broker revoke --offline --principal user:bob@example.com
         ```
 
     === "Containers"
 
+        In **the Compose folder**:
+
         ```sh title="On the broker server, in the Compose folder"
         docker compose run --rm --no-deps port49-broker revoke --offline --principal user:bob@example.com
         ```
 
     === "Helm"
+
+        **Where you run kubectl and helm**:
 
         ```sh title="Where you run kubectl and helm"
         deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:bob@example.com
@@ -247,17 +259,23 @@ those that were made while every broker was down. If you lost every broker's `st
 
     === "systemd"
 
+        On **the broker server**:
+
         ```sh title="On the broker server"
         sudo systemctl start port49-broker
         ```
 
     === "Containers"
 
+        In **the Compose folder**:
+
         ```sh title="On the broker server, in the Compose folder"
         docker compose start port49-broker
         ```
 
     === "Helm"
+
+        **Where you run kubectl and helm**:
 
         ```sh title="Where you run kubectl and helm"
         kubectl -n port49 scale statefulset/port49-broker --replicas=1
@@ -266,7 +284,7 @@ those that were made while every broker was down. If you lost every broker's `st
 3. **Check** its [log](../../troubleshoot/index.md#read-the-log). It must say `every unspent token is purged`, and it names each revocation it put back. If it doesn't, stop the broker and do
    [step 3](#3-delete-the-old-tokens) again. If it says
    `had no marks.json at this start`, its list was empty: stop it, and revoke everything on your list from step 4.
-4. Start the other brokers, then every port49d, in the same way. With Helm, scale both to the numbers you wrote down.
+4. Start the other brokers, then every port49d, in the same way. With Helm, scale port49d and the broker to the numbers you wrote down.
 5. [Check that everything is healthy](../check-health.md).
 
 ## 6. Bring back what changed since the snapshot
@@ -286,6 +304,8 @@ We ran the container steps on a test stack, and the systemd tab's etcd commands 
 
 Use this only if people sign in with a directory password, their second factors are lost, and you have an export from
 [`port49-broker export-enrollments`](../../reference/commands/port49-broker.md#port49-broker-export-enrollments).
+
+On **your computer**:
 
 ```sh title="On your computer"
 port49 directory import < enrollments-<date>.json

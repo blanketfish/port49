@@ -68,7 +68,7 @@ last device list. etcd has three members of its own.
 
 === "Helm"
 
-    You already have two of each. For more, change the numbers in `values.yaml`:
+    You already have two of each. For more, **where you run kubectl and helm**, change the numbers in `values.yaml`:
 
     ```yaml title="values.yaml"
     port49d: {replicas: 3}

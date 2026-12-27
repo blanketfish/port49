@@ -17,6 +17,8 @@ Renew the certificates for port49's etcd, or replace the CA that signs them. Mad
 
 === "systemd"
 
+    On **an etcd server**:
+
     ```sh title="On an etcd server"
     for f in /etc/etcd/pki/*.pem; do case $f in *-key.pem) ;; *) echo "$f $(openssl x509 -in "$f" -noout -enddate)";; esac; done
     ```
@@ -25,11 +27,15 @@ Renew the certificates for port49's etcd, or replace the CA that signs them. Mad
 
 === "Containers"
 
+    In **the Compose folder**:
+
     ```sh title="On the port49d server, in the Compose folder"
     for f in local/etcd/*.pem; do case $f in *-key.pem) ;; *) echo "$f $(openssl x509 -in "$f" -noout -enddate)";; esac; done
     ```
 
 === "Helm"
+
+    **Where you run kubectl and helm**:
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49-etcd get secret etcd-tls -o jsonpath='{.data.etcd-0\.crt}' | base64 -d | openssl x509 -noout -enddate
@@ -55,7 +61,7 @@ that.
 
     === "Containers"
 
-        Put them all in `local/etcd/`. Then copy them into the volumes:
+        Put them all in `local/etcd/`. Then, in **the Compose folder**, copy them into the volumes:
 
         ```sh title="On the port49d server, in the Compose folder"
         docker compose up -d
@@ -75,12 +81,16 @@ that.
 
     === "systemd"
 
+        On **every port49d and broker server**:
+
         ```sh title="On the port49d and broker servers"
         sudo systemctl restart port49d port49-broker
         curl 127.0.0.1:9049/readyz && curl 127.0.0.1:9050/readyz
         ```
 
     === "Containers"
+
+        In **the Compose folder**:
 
         ```sh title="On the port49d server, in the Compose folder"
         docker compose restart port49-broker port49d
@@ -89,6 +99,8 @@ that.
     === "Helm"
 
         Wait two minutes first, so that etcd's pods have the new files.
+
+        **Where you run kubectl and helm**:
 
         ```sh title="Where you run kubectl and helm"
         kubectl -n port49 rollout restart statefulset/port49-broker statefulset/port49-port49d
@@ -123,6 +135,8 @@ In each step, change one etcd member or server at a time, and check that it is h
 
     === "Containers"
 
+        In **the Compose folder**:
+
         ```sh title="On the port49d server, in the Compose folder"
         docker compose up -d
         for s in etcd-1 etcd-2 etcd-3 port49-broker port49d; do docker compose restart $s; sleep 20; done
@@ -131,6 +145,8 @@ In each step, change one etcd member or server at a time, and check that it is h
         If you run it, restart `port49-inventory` before the broker.
 
     === "Helm"
+
+        **Where you run kubectl and helm**:
 
         ```sh title="Where you run kubectl and helm"
         kubectl -n port49-etcd rollout restart statefulset/etcd

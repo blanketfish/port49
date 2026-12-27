@@ -15,7 +15,7 @@ You need [admin access](../../install/admin-access.md) and your YubiKey. Ask ano
     port49 accepts any name. Check the first line of the answer: `no subject in the policy in force names it` means that you may have locked out nobody. Look
     the name up in the log and run the command again.
 
-1. Revoke the person. The command is [`port49 revoke`](../../reference/commands/port49.md#port49-revoke), and it asks before it does anything:
+1. Revoke the person. On **your computer**, run [`port49 revoke`](../../reference/commands/port49.md#port49-revoke). It asks before it does anything:
 
     ```sh title="On your computer"
     port49 revoke --principal user:alice@example.com
@@ -78,7 +78,7 @@ person: they can sign in and log in again. You need the `lift_revocations` right
       from port49 that is valid for up to 12 hours ([`certificate_lifetime`](../../reference/config/port49d.md#broker-identity-issuance-certificate_lifetime)). Wait until
       it has ended, or [revoke it](#one-certificate): its issuer and serial are in the `issue` record in the broker's [log](../../troubleshoot/index.md#read-the-log).
 
-2. Give the access back:
+2. On **your computer**, give the access back:
 
     ```sh title="On your computer"
     port49 revoke --lift --principal user:alice@example.com
@@ -114,7 +114,7 @@ You can also revoke on a broker server, straight into etcd. etcd must be up.
 
 === "systemd"
 
-    Stop the broker on every server first. The command must run as the broker's user:
+    Stop the broker on **every broker server** first. The command must run as the broker's user:
 
     ```sh title="On the broker server"
     sudo systemctl stop port49-broker
@@ -124,6 +124,8 @@ You can also revoke on a broker server, straight into etcd. etcd must be up.
 
 === "Containers"
 
+    In **the Compose folder**:
+
     ```sh title="On the broker server, in the Compose folder"
     docker compose stop port49-broker
     docker compose run --rm --no-deps port49-broker revoke --offline --principal user:bob@example.com
@@ -132,7 +134,7 @@ You can also revoke on a broker server, straight into etcd. etcd must be up.
 
 === "Helm"
 
-    If Argo CD, Flux or an autoscaler manages the release, pause it first, or it starts the brokers again too early. The script stops the brokers and starts them again. In the `port49` folder, run:
+    If Argo CD, Flux or an autoscaler manages the release, pause it first, or it starts the brokers again too early. The script stops the brokers and starts them again. **Where you run kubectl and helm**, in the `port49` folder, run:
 
     ```sh title="Where you run kubectl and helm"
     deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:bob@example.com

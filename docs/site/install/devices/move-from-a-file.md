@@ -23,6 +23,8 @@ Do this after [step 4 of From NetBox or Nautobot](netbox-nautobot.md#4-start-it)
 
     === "systemd"
 
+        On **the port49d server**:
+
         ```sh title="On the port49d server"
         sudo -u port49d port49 inventory export --service https://port49-inventory.example.com:8445 \
           --ca /etc/port49/etcd/ca.pem --cert /etc/port49/etcd/port49d.pem --key /etc/port49/etcd/port49d-key.pem \
@@ -33,6 +35,8 @@ Do this after [step 4 of From NetBox or Nautobot](netbox-nautobot.md#4-start-it)
 
     === "Containers"
 
+        In **the Compose folder**:
+
         ```sh title="On the port49d server, in the Compose folder"
         docker compose exec -T port49d port49 inventory export --service https://port49-inventory:8443 \
           --ca /etc/port49/etcd/ca.pem --cert /etc/port49/etcd/port49d.pem --key /etc/port49/etcd/port49d-key.pem \
@@ -42,6 +46,8 @@ Do this after [step 4 of From NetBox or Nautobot](netbox-nautobot.md#4-start-it)
         ```
 
     === "Helm"
+
+        **Where you run kubectl and helm**:
 
         ```sh title="Where you run kubectl and helm"
         kubectl -n port49 exec -i port49-port49d-0 -- port49 inventory export --service https://port49-inventory.port49.svc:8443 \
@@ -76,6 +82,8 @@ If devices changed since the move, export the list again as above, and use it as
 === "Helm"
 
     In `values.yaml`, put the file's text under `inventory: |`, each line indented by two spaces. Turn the sync off:
+
+    **Where you run kubectl and helm**:
 
     ```yaml title="values.yaml"
     inventoryService: {sync: []}

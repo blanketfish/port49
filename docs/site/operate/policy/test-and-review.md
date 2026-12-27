@@ -7,6 +7,8 @@ description: Check what a policy change gives to whom before it ships, write a t
 
 Check what a policy change does, and who gains or loses access, before it reaches a device.
 
+Run the commands on **your computer**.
+
 ## Check a change {#review-a-policy-change}
 
 You need the changed `policy.yaml`, the version in use now (here `old-policy.yaml`) and an `inventory.yaml` with the devices port49 has now. From
@@ -26,8 +28,8 @@ port49 policy diff --old old-policy.yaml --new policy.yaml --inventory inventory
 Both exit with code 1 if something needs you.
 
 !!! warning "A passing diff still needs a reader"
-    `policy diff` fails when a protection gets weaker. It passes when someone gets a new grant or a new command, and when someone loses access,
-    you too. It also passes when you take away a TACACS+ key. It opens with `NO ACCESS LEFT` if nobody keeps a grant. Read every `access:`, `widens:`, `narrows:` and `keys:` line:
+    `policy diff` fails when a protection gets weaker. It passes when someone gets a new grant or a new command, and when someone, you too, loses access,
+    or you take away a TACACS+ key. It opens with `NO ACCESS LEFT` if nobody keeps a grant. Read every `access:`, `widens:`, `narrows:` and `keys:` line:
 
     ```text title="You should see"
     access: bob gains every grant on leaf1
@@ -49,7 +51,7 @@ tests:
   - {subject: netops, device: core1, priv_lvl: 1}        # the privilege they get at login
 ```
 
-One test names one device, so pick one of each kind. For one person or job, write [`principal`](../../reference/config/policy.md#tests-principal) in place of `subject`:
+Pick one device of each kind. For one person or job, write [`principal`](../../reference/config/policy.md#tests-principal) in place of `subject`:
 
 ```yaml title="policy.yaml"
 tests:

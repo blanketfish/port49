@@ -27,7 +27,7 @@ You need:
 
 ## 2. Describe the directory
 
-This is an Active Directory with a Kerberos keytab:
+On **every broker server**, add your directory to the config. This is an Active Directory with a Kerberos keytab:
 
 ```yaml title="port49-broker.yaml"
 broker:
@@ -94,17 +94,23 @@ If people sign in with client certificates, the broker also needs
 
 === "systemd"
 
+    On **the broker server**:
+
     ```sh title="On the broker server"
     curl -s 127.0.0.1:9050/metrics | grep -e '^port49_directory_server_up' -e '^port49_directory_queries_total'
     ```
 
 === "Containers"
 
+    On **the broker server**:
+
     ```sh title="On the broker server"
     curl -s 127.0.0.1:9050/metrics | grep -e '^port49_directory_server_up' -e '^port49_directory_queries_total'
     ```
 
 === "Helm"
+
+    **Where you run kubectl and helm**:
 
     ```sh title="Where you run kubectl and helm"
     kubectl get --raw "/api/v1/namespaces/port49/pods/port49-broker-0:9050/proxy/metrics" | grep -e '^port49_directory_server_up' -e '^port49_directory_queries_total'

@@ -14,12 +14,14 @@ Tested with the YubiKey 5C Nano FIPS (firmware 5.4.3) and the 5C NFC (5.8.0), on
     If a device's policy accepts only `hardware_key_touch`, you can't log in to it with a key kept in a file or in your computer's TPM.
     Set up the YubiKey before such a policy goes live.
 
+Run the commands on **your computer**.
+
 ## What you need
 
 - the `port49` package or archive ([Install the client](install-client.md)). The one in `port49-server` can't read a YubiKey.
 - a working `~/.port49/config.yaml` ([Log in to a device](log-in.md)) that signs you in with your company login or directory password
 - `ykman`, Yubico's own tool
-- Yubico's PKCS#11 module, `libykcs11`, which lets programs use the key:
+- Yubico's PKCS#11 module, `libykcs11`:
 
 | System | Install | Then |
 |---|---|---|

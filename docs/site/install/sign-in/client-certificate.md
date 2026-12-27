@@ -14,6 +14,8 @@ The CA must publish which certificates it has revoked.
 
 ## 1. Name the CA
 
+On **every broker server**:
+
 ```yaml title="port49-broker.yaml"
 broker:
   identity:
@@ -28,7 +30,7 @@ ships, so with systemd and containers you only need the file in place. With Helm
 ## 2. Say how port49 learns that a certificate was revoked
 
 A CA tells the world in one of two ways: a server that answers for one certificate (OCSP), or a list it publishes (a CRL).
-Look in one person's certificate:
+On **your computer**, look in one person's certificate:
 
 ```sh title="On your computer"
 openssl x509 -in alice.pem -noout -ext authorityInfoAccess,crlDistributionPoints
@@ -39,12 +41,16 @@ openssl x509 -in alice.pem -noout -ext authorityInfoAccess,crlDistributionPoints
 
 === "OCSP"
 
+    On **every broker server**:
+
     ```yaml title="port49-broker.yaml"
     broker:
       certificate_status: {ocsp: {use_aia: true}}
     ```
 
 === "CRL"
+
+    On **every broker server**:
 
     ```yaml title="port49-broker.yaml"
     broker:

@@ -7,6 +7,8 @@ Docker Compose.
 You need Docker with Compose, Go 1.26 or later, and git. We ran this on Linux. The trial makes its own certificates. They
 protect nothing real and end after 24 hours, so never use this setup for production.
 
+Run the commands on **your computer**.
+
 ## 1. Start it
 
 The third command adds a pretend switch, `sw1`, to port49's list of devices:
@@ -75,7 +77,7 @@ Run every command on the Docker host, in `deploy/compose/`.
 
 You build the images from the release's source, so there is no download to verify.
 
-1. Get the release and build it:
+1. On **the port49d server**, get the release and build it:
 
     ```sh title="On the port49d server"
     git clone https://github.com/blanketfish/port49.git && cd port49
@@ -106,7 +108,11 @@ etcd needs [a fast disk](https://blanketfish.github.io/port49/latest/reference/r
 
 Every secret is a file under `local/`, which git ignores. Step 6 copies each into the containers that need it.
 
-1. Copy the certificates and keys from your CA to a folder that only you can read, here `~/port49-pki`. Then put them in place:
+Ansible, Puppet and other tools can put the same files in `local/`, and so can a
+[secret manager](https://blanketfish.github.io/port49/latest/install/secret-managers/). Step 6 sets the
+[owner and mode port49 asks for](https://blanketfish.github.io/port49/latest/install/secret-managers/#the-secret-file-rule).
+
+1. Copy the certificates and keys from your CA to a folder that only you can read, here `~/port49-pki`. Then, in **the Compose folder**, put them in place:
 
     ```sh title="On the port49d server, in the Compose folder"
     mkdir -m 0700 -p local local/etcd local/broker local/secrets local/keys
@@ -157,7 +163,7 @@ ls -l local/*
    your devices connect from. port49d refuses a device outside it.
 3. Leave `config/inventory.yaml` with its empty list, `devices: []`. A device goes in later, on its own setup page, so that port49d
    doesn't answer it while you change it. Devices from [NetBox or Nautobot](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) come later too.
-4. In `config/port49d.yaml`, add the name of your devices' local emergency account, so that you can find its logins in port49's log
+4. In **the Compose folder**, open `config/port49d.yaml` and add the name of your devices' local emergency account, so that you can find its logins in port49's log
    ([`local_usernames`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#decision_log-local_usernames)):
 
     ```yaml title="config/port49d.yaml"
@@ -238,7 +244,7 @@ If `setup` stops with an error about roles, see
 
 ## 6. Start port49
 
-1. Copy the files into the containers' volumes, and check both configs with
+1. In **the Compose folder**, copy the files into the containers' volumes, and check both configs with
    [`port49d check-config`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-check-config) and
    [`port49-broker check-config`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-check-config):
 
@@ -270,7 +276,7 @@ Only for OIDC and a directory password. The broker signs a short-lived certifica
 !!! warning "Run `init-issuer` once"
     A second CA doesn't work with certificates from the first. If the CA is ever lost, restore it from a backup.
 
-1. Make the CA with [`port49-broker init-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-issuer), and restart the broker to load it:
+1. In **the Compose folder**, make the CA with [`port49-broker init-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-issuer), and restart the broker to load it:
 
     ```sh title="On the broker server, in the Compose folder"
     docker compose exec port49-broker port49-broker init-issuer
@@ -287,7 +293,7 @@ Only for a directory password. It holds each person's authenticator.
 !!! warning "Run this once, by hand, never from the service's `command:`"
     If the store were ever lost, a service that makes a new one would hide it, and everyone would lose their authenticator.
 
-1. Run [`port49-broker init-enrollments`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-enrollments):
+1. In **the Compose folder**, run [`port49-broker init-enrollments`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-enrollments):
 
     ```sh title="On the broker server, in the Compose folder"
     docker compose run --rm port49-broker init-enrollments
@@ -329,6 +335,8 @@ Upgrade port49 where it runs in containers.
 
 Read the [release notes](https://github.com/blanketfish/port49/releases) of every version you skip. They say whether you must change a role, a setting or a key
 ([how versions work](https://blanketfish.github.io/port49/latest/reference/versions/)).
+
+Run the commands in **the Compose folder**.
 
 ## 1. Check out the release
 
@@ -421,6 +429,8 @@ If you run two separate stacks, for example a lab and production, upgrade one, c
 <!-- --8<-- [start:troubleshoot] -->
 Find out why `port49d` or `port49-broker` doesn't start, and fix it. While port49d is down, devices use [break-glass](https://blanketfish.github.io/port49/latest/troubleshoot/break-glass/). Run every
 command here on the Docker host, in the Compose folder.
+
+Run the commands in **the Compose folder**.
 
 ## Find the cause
 

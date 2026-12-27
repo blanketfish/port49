@@ -7,6 +7,8 @@ description: Give a person access to devices, through a directory group or in th
 
 Give a person access to devices.
 
+Run the commands on **your computer**.
+
 ## If your policy uses groups
 
 1. Find the group that has the access they need: look for `group:` under `subjects:` in your `policy.yaml`.

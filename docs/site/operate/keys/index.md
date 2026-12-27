@@ -8,6 +8,8 @@ description: Every key and certificate port49 uses, how long each lasts, what wa
 Every key and certificate that port49 uses, and what happens when one runs out. Put the dates marked "nothing" in
 your calendar: port49 doesn't warn about those.
 
+Run the commands on **the port49d server**.
+
 ## Certificates
 
 | Certificate | Lasts | What warns you | If it expires | Replace it |

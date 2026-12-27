@@ -12,6 +12,8 @@ The settings go under your source in [`port49-inventory.yaml`](../../reference/c
 a change (with Helm, `helm upgrade` does it). Try a change with
 [`port49-inventory sync --dry-run`](../../operate/devices/start-a-sync.md) first.
 
+You change the config on **the inventory server**.
+
 ## What comes from where {#custom-fields}
 
 | port49 needs | NetBox | Nautobot | Custom field? |

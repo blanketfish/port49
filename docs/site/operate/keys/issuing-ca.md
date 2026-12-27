@@ -24,7 +24,7 @@ at a time, and check that etcd is up first: a broker waits for it at the start.
 
 === "systemd"
 
-    1. Make the new CA. Copy its certificate, not its key, to every other broker server:
+    1. On **the broker server**, make the new CA. Copy its certificate, not its key, to every other broker server:
 
         ```sh title="On the broker server"
         sudo -u port49-broker port49-broker rotate-issuer
@@ -55,7 +55,7 @@ at a time, and check that etcd is up first: a broker waits for it at the start.
 
     The stack has one broker, so there is nothing to copy.
 
-    1. Make the new CA, and let the broker trust it:
+    1. In **the Compose folder**, make the new CA, and let the broker trust it:
 
         ```sh title="On the broker server, in the Compose folder"
         docker compose exec port49-broker port49-broker rotate-issuer
@@ -79,7 +79,7 @@ at a time, and check that etcd is up first: a broker waits for it at the start.
 === "Helm"
 
     The broker's image has no shell, so a small pod opens each broker's volume. These commands are for two brokers and the release
-    `port49`. Save this as `volumes.sh`:
+    `port49`. **Where you run kubectl and helm**, save this as `volumes.sh`:
 
     ```sh title="Where you run kubectl and helm"
     for n in 0 1; do
@@ -106,7 +106,7 @@ at a time, and check that etcd is up first: a broker waits for it at the start.
     kubectl -n port49 wait --for=condition=Ready pod/issuer-0 pod/issuer-1
     ```
 
-    1. Make the new CA. Copy its certificate, not its key, to the other broker, then restart both:
+    1. Make the new CA. Copy its certificate, not its key, to every other broker (`issuer-1`, and any more you run), then restart them:
 
         ```sh title="Where you run kubectl and helm"
         kubectl -n port49 exec port49-broker-0 -- port49-broker rotate-issuer --config /etc/port49/config/port49-broker.yaml

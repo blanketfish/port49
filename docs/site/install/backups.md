@@ -23,7 +23,7 @@ A snapshot holds everything in etcd, with your people and devices in readable fo
     one file for each of the last 14 days.
 
     1. Put `root.pem` and `root-key.pem` in `/root/port49-etcd` (mode 0700), as in [step 2 of the install](systemd.md#2-set-up-etcd).
-    2. As root, install the timer and tell it how to log in to etcd. Use this server's own name:
+    2. As root, install the timer and tell it how to log in to etcd. On **an etcd server**, use this server's own name:
 
         ```sh title="On an etcd server"
         cd /usr/share/doc/port49-server/examples/systemd
@@ -55,7 +55,7 @@ A snapshot holds everything in etcd, with your people and devices in readable fo
 
     The stack has no backup job, so you schedule this yourself. Set `MAILTO=` in the crontab.
 
-    1. Take a snapshot:
+    1. In **the Compose folder**, take a snapshot:
 
         ```sh title="On the port49d server, in the Compose folder"
         sudo install -d -m 700 /var/backups/port49
@@ -74,7 +74,7 @@ A snapshot holds everything in etcd, with your people and devices in readable fo
     The example job runs every 6 hours and keeps 14 days. It needs a PersistentVolumeClaim of its own, named `port49-backups`,
     in the namespace `port49`.
 
-    1. Give the job etcd's root certificate:
+    1. **Where you run kubectl and helm**, give the job etcd's root certificate:
 
         ```sh title="Where you run kubectl and helm"
         kubectl -n port49 create secret generic port49-etcd-root --from-file=ca.crt="$HOME/port49-pki/etcd-ca.pem" \
@@ -103,6 +103,8 @@ enrolled people in the store, so try a restore first.
 
     Install the timer as root on every broker server and run it once. We haven't run this timer on a real server.
 
+    On **the broker server**:
+
     ```sh title="On the broker server"
     cd /usr/share/doc/port49-server/examples/systemd
     install -m 0644 port49-enrollments-export.service port49-enrollments-export.timer /etc/systemd/system/
@@ -118,6 +120,8 @@ enrolled people in the store, so try a restore first.
 
     Make a volume that the broker may write, then export into it daily from cron. Copy the files elsewhere, and delete old ones.
 
+    In **the Compose folder**:
+
     ```sh title="On the broker server, in the Compose folder"
     docker volume create port49-exports
     docker run --rm -v port49-exports:/out --entrypoint chown port49-setup:dev 65532:65532 /out
@@ -129,7 +133,7 @@ enrolled people in the store, so try a restore first.
 
 === "Helm"
 
-    1. Add this to `values.yaml`, and run `helm upgrade` as in [step 6 of the install](helm.md#6-start-port49):
+    1. **Where you run kubectl and helm**, add this to `values.yaml`, and run `helm upgrade` as in [step 6 of the install](helm.md#6-start-port49):
 
         ```yaml title="values.yaml"
         backup:

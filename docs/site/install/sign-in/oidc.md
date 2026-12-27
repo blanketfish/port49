@@ -16,6 +16,8 @@ application at your provider.
 !!! tip "Highly recommended: require a YubiKey touch"
     A stolen password or laptop alone then can't sign in. [Turn it on](security-key.md) once everyone has a YubiKey.
 
+You change the config on **every broker server**.
+
 ## 1. Register port49 at your provider {#set-it-up}
 
 After the sign-in, the provider sends the browser to port 18749 on the person's own computer, where `port49` waits for it.

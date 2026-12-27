@@ -8,6 +8,8 @@ description: Let someone set up a new authenticator, clear a sign-in lock, or en
 Help someone who lost their authenticator app or YubiKey, or who is locked out of sign-in. The commands need an
 admin right and your YubiKey ([admin access](../../install/admin-access.md)).
 
+Run the commands on **your computer**.
+
 ## They lost their authenticator
 
 This is for people who sign in with a directory password.

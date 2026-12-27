@@ -12,6 +12,8 @@ You need:
 - a Linux computer or a Mac, or [WSL on Windows](hardware-keys.md#windows)
 - OpenSSH 8.5 or later (`ssh -V` prints the version)
 
+Run the commands on **your computer**.
+
 ## 1. Install the client
 
 Download the `port49` package from the [releases page](https://github.com/blanketfish/port49/releases) and install it. On a Mac, or

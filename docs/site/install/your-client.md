@@ -8,6 +8,8 @@ description: Install the port49 client on your own computer, tell it where the b
 Sign in to port49 from your own computer, and prepare the two files your colleagues need. You need the broker running and
 the [sign-in you chose](sign-in/which-one-is-yours.md) set up.
 
+Run the commands on **your computer**.
+
 ## 1. Install the client
 
 Follow [Install the client](../use/install-client.md). `port49 --version` then prints the version.

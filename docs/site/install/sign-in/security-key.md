@@ -26,7 +26,7 @@ port49 then gives a certificate only to someone who touches a real YubiKey that 
         issuance: {require_hardware_key_touch: true}
     ```
 
-3. Restart the broker:
+3. Check the config with [`port49-broker check-config`](../../reference/commands/port49-broker.md#port49-broker-check-config), and restart the broker:
 
 --8<-- "docs/site/_snippets/restart-broker.md"
 

@@ -12,6 +12,8 @@ a device group, and a **grant** ties the three together ([how to write a policy]
 
 In every example, keep the `key_groups:` and `keys:` of the policy you run now, and use device names from your own inventory in `tests:`.
 
+Run the commands on **your computer**.
+
 ## A small team
 
 Alice and Carol may do everything. Bob, on the helpdesk, may only run `show` commands. Everyone is listed by name, so you need no directory.

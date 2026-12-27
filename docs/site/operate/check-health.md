@@ -16,6 +16,8 @@ Ask each one whether it's ready. Both should answer `serving`. [Nobody can log i
 
 === "systemd"
 
+    On **the port49d server**:
+
     ```sh title="On the port49d server"
     curl 127.0.0.1:9049/readyz
     ```
@@ -30,6 +32,8 @@ Ask each one whether it's ready. Both should answer `serving`. [Nobody can log i
 
 === "Containers"
 
+    On **the port49d server**:
+
     ```sh title="On the port49d server"
     curl 127.0.0.1:9049/readyz
     curl 127.0.0.1:9050/readyz
@@ -37,6 +41,8 @@ Ask each one whether it's ready. Both should answer `serving`. [Nobody can log i
     ```
 
 === "Helm"
+
+    **Where you run kubectl and helm**:
 
     ```sh title="Where you run kubectl and helm"
     kubectl get --raw "/api/v1/namespaces/port49/pods/port49-port49d-0:9049/proxy/readyz"
@@ -56,6 +62,8 @@ The broker says `serving` even when it can't reach etcd. The next check shows th
 
 === "systemd"
 
+    On **the port49d server**:
+
     ```sh title="On the port49d server"
     port49d store-status
     ```
@@ -66,12 +74,16 @@ The broker says `serving` even when it can't reach etcd. The next check shows th
 
 === "Containers"
 
+    In **the Compose folder**:
+
     ```sh title="On the port49d server, in the Compose folder"
     docker compose exec port49d port49d store-status
     docker compose exec port49-broker port49-broker store-status
     ```
 
 === "Helm"
+
+    **Where you run kubectl and helm**:
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49 exec port49-port49d-0 -- port49d store-status
@@ -92,7 +104,7 @@ members that answer, and `cache` is the age of port49's own copy. The command ex
 
 ## 3. Check one person's access
 
-Have the person run [`port49 explain`](../reference/commands/port49.md#port49-explain). It names the grant that lets them in, or the reason that
+Have the person run, on **their computer**, [`port49 explain`](../reference/commands/port49.md#port49-explain). It names the grant that lets them in, or the reason that
 nothing does:
 
 ```sh title="On your computer"

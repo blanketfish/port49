@@ -8,6 +8,8 @@ description: What port49d says when a device's TLS connection fails, what it mea
 A device that uses [TACACS+ over TLS](../install/tls.md) can't log in. port49d's log says why it refused the
 connection.
 
+Run the commands on **the port49d server**.
+
 ## Find the reason
 
 Search [port49d's log](index.md#read-the-log) for refused TLS connections. On systemd:

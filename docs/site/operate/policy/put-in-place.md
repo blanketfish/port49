@@ -16,7 +16,7 @@ them there instead ([Add, change or remove a device](../devices/change.md)).
 
 ## Steps
 
-1. Test the file, and compare it with the one in use (here `old-policy.yaml`):
+1. On **your computer**, test the file, and compare it with the one in use (here `old-policy.yaml`):
 
     ```sh title="On your computer, in your policy folder"
     port49 policy test --policy policy.yaml --inventory inventory.yaml --config port49d.yaml
@@ -32,7 +32,7 @@ them there instead ([Add, change or remove a device](../devices/change.md)).
     === "systemd"
 
         Copy `policy.yaml` to `/etc/port49/` on every port49d and broker server. If port49-inventory runs on a server of its own, copy it there too: it
-        [reads the same policy](../../reference/config/port49-inventory.md#policy_file). Then, on each port49d and broker server:
+        [reads the same policy](../../reference/config/port49-inventory.md#policy_file). Then, on **every port49d and broker server**:
 
         ```sh title="On the port49d and broker servers"
         sudo systemctl reload port49d port49-broker
@@ -42,7 +42,7 @@ them there instead ([Add, change or remove a device](../devices/change.md)).
 
     === "Containers"
 
-        Put the file in `config/policy.yaml`. `setup` copies it to where port49d and the broker read it. Then let both check it
+        Put the file in `config/policy.yaml`. `setup` copies it to where port49d and the broker read it. Then, in **the Compose folder**, let both check it
         ([`port49d check-config`](../../reference/commands/port49d.md#port49d-check-config),
         [`port49-broker check-config`](../../reference/commands/port49-broker.md#port49-broker-check-config)):
 
@@ -58,6 +58,8 @@ them there instead ([Add, change or remove a device](../devices/change.md)).
 
         In `values.yaml`, replace the text under `policy: |` with your new file, each line indented by two spaces. An inventory file goes under `inventory: |`.
 
+        **Where you run kubectl and helm**:
+
         ```sh title="Where you run kubectl and helm"
         helm upgrade port49 deploy/helm/port49 -n port49 -f values.yaml
         ```
@@ -68,6 +70,8 @@ them there instead ([Add, change or remove a device](../devices/change.md)).
 
     === "systemd"
 
+        On **every port49d and broker server**:
+
         ```sh title="On the port49d and broker servers"
         sha256sum /etc/port49/policy.yaml
         for unit in port49d port49-broker; do
@@ -76,6 +80,8 @@ them there instead ([Add, change or remove a device](../devices/change.md)).
         ```
 
     === "Containers"
+
+        In **the Compose folder**:
 
         ```sh title="On the port49d server, in the Compose folder"
         sha256sum config/policy.yaml
@@ -87,6 +93,8 @@ them there instead ([Add, change or remove a device](../devices/change.md)).
     === "Helm"
 
         `helm upgrade` succeeds even if port49 refuses the file, so always check.
+
+        **Where you run kubectl and helm**:
 
         ```sh title="Where you run kubectl and helm"
         sha256sum policy.yaml

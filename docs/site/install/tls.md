@@ -26,7 +26,7 @@ You need:
 
 === "Containers"
 
-    The stack opens port 49 only, so you mount the files yourself. The certificates belong to root, and the key to uid 65532, which
+    The stack opens port 49 only, so you mount the files yourself, in **the Compose folder**. The certificates belong to root, and the key to uid 65532, which
     port49d runs as:
 
     ```sh title="On the port49d server, in the Compose folder"
@@ -49,6 +49,8 @@ Open TCP port 300 from your devices to port49d.
 
 With systemd, the file already has this block as a comment, with OCSP in place of the list. With containers, use `/run/port49/tls/` in the three paths. Helm writes the block
 itself, with OCSP, so skip this step.
+
+On **every port49d server**:
 
 ```yaml title="port49d.yaml"
 tls_listener:
@@ -76,12 +78,16 @@ Restart one port49d at a time ([`port49d check-config`](../reference/commands/po
 
 === "systemd"
 
+    On **the port49d server**:
+
     ```sh title="On the port49d server"
     sudo -u port49d port49d check-config
     sudo systemctl restart port49d
     ```
 
 === "Containers"
+
+    In **the Compose folder**:
 
     ```sh title="On the port49d server, in the Compose folder"
     docker compose run --rm setup
@@ -91,11 +97,13 @@ Restart one port49d at a time ([`port49d check-config`](../reference/commands/po
 
 === "Helm"
 
+    **Where you run kubectl and helm**:
+
     ```sh title="Where you run kubectl and helm"
     helm upgrade port49 deploy/helm/port49 -n port49 -f values.yaml
     ```
 
-Then ask port49d how much of its server certificate's life is left:
+Then, on **the port49d server**, ask port49d how much of its server certificate's life is left:
 
 ```sh title="On the port49d server"
 curl -s 127.0.0.1:9049/metrics | grep '^port49_tls_server_certificate_lifetime_left_ratio'

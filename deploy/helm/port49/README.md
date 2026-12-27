@@ -12,6 +12,8 @@ You need everything on [Before you start](https://blanketfish.github.io/port49/l
 Run every command where you run `kubectl` and `helm`, in the `port49` folder from step 1. The examples use the namespace `port49`, the release
 name `port49`, and `port49-etcd` for etcd.
 
+Run the commands **where you run kubectl and helm**.
+
 ## 1. Get the software
 
 You need the chart, from the repository, and the `port49d` program on this computer, to make keys. The cluster pulls the image itself.
@@ -444,6 +446,8 @@ Upgrade port49 where it runs with Helm. Logins go on while the pods restart one 
 Read the [release notes](https://github.com/blanketfish/port49/releases) of every version you skip. They say whether you must change a role, a setting or a key
 ([how versions work](https://blanketfish.github.io/port49/latest/reference/versions/)).
 
+Run the commands **where you run kubectl and helm**.
+
 ## 1. Check out the release
 
 The chart comes from your `port49` folder. Use a release, never a branch, which can hold unreleased code:
@@ -528,6 +532,8 @@ If you run two separate releases, for example a lab and production, upgrade one,
 <!-- --8<-- [start:troubleshoot] -->
 Find out why a `port49d` or `port49-broker` pod doesn't start or doesn't become `Ready`, and fix it. While port49d is down, devices use
 [break-glass](https://blanketfish.github.io/port49/latest/troubleshoot/break-glass/). Run every command here where you run `kubectl`.
+
+Run the commands **where you run kubectl and helm**.
 
 ## Find the cause
 

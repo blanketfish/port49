@@ -50,11 +50,15 @@ This works on every platform.
 
 === "systemd"
 
+    On **the port49d server**:
+
     ```sh title="On the port49d server"
     sudo systemctl stop port49d
     ```
 
 === "Containers"
+
+    In **the Compose folder**:
 
     ```sh title="On the port49d server, in the Compose folder"
     docker compose stop port49d
@@ -66,7 +70,7 @@ This works on every platform.
     pods again. We haven't tested these two commands: `argocd app set <app> --sync-policy none` (note the old policy), or
     `flux suspend helmrelease <name> -n <namespace>`.
 
-    Write down the number the first command prints:
+    **Where you run kubectl and helm**, run these. Write down the number the first command prints:
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49 get statefulset/port49-port49d -o jsonpath='{.spec.replicas}{"\n"}'
@@ -81,7 +85,7 @@ Then log in with break-glass over SSH.
 ## Put things back
 
 - **Way 2:** add the device again, and lower the limit if you raised it.
-- **Way 3:** start port49d with `sudo systemctl start port49d` or `docker compose start port49d`. With Helm, scale back to the
+- **Way 3:** start port49d with `sudo systemctl start port49d` or `docker compose start port49d`. With Helm, **where you run kubectl and helm**, scale back to the
   number you wrote down and turn the sync on again:
 
     ```sh title="Where you run kubectl and helm"

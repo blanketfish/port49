@@ -13,6 +13,8 @@ it exactly that, and port49 records every command it runs.
 - **Give it no access to devices you keep for people.** Asking for a second factor there isn't enough: by default a machine is exempt
   from it ([`applies_to_machines`](../reference/config/policy.md#roles-per_login_mfa-applies_to_machines)).
 
+Run the commands on **your computer**.
+
 ## 1. Give the agent an identity
 
 Give it a certificate of its own, like any other program ([Script and machine identities](../install/script-identities.md)). In this example its

@@ -11,6 +11,8 @@ need nothing new installed. They get the normal TACACS+ configuration you alread
 [Try it on your laptop](start/try-it.md){ .md-button .md-button--primary }
 [What you need](start/is-it-for-you.md){ .md-button }
 
+Run the commands on **your computer**.
+
 ## What it looks like
 
 Sign in once, then connect:

@@ -10,6 +10,8 @@ Write a small policy for your first two devices: you may change them, a colleagu
 You need running [servers](index.md) and [your own client](your-client.md). The devices don't have to be in port49 yet: you test with a
 list of your own, and set the devices up in the next step.
 
+Run the commands on **your computer**.
+
 ## 1. Write a test inventory
 
 The test commands read your devices from a file, also when your devices come from NetBox or Nautobot. Create a folder for your policy, best a git repository, and write

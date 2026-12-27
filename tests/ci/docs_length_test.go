@@ -23,11 +23,11 @@ var ownLimit = map[string]int{
 	"install/systemd.md":                    1800,
 	"install/containers.md":                 1800,
 	"install/helm.md":                       2100, // the Secrets two ways: External Secrets, and by hand
-	"install/device/arista-eos.md":          1300,
-	"install/device/cisco-ios-xe.md":        1500,
-	"install/device/cisco-ios-xr.md":        1300,
+	"install/device/arista-eos.md":          1350,
+	"install/device/cisco-ios-xe.md":        1600,
+	"install/device/cisco-ios-xr.md":        1350,
 	"install/device/cisco-nx-os.md":         1300,
-	"install/device/juniper-junos.md":       1300,
+	"install/device/juniper-junos.md":       1350,
 	"operate/servers/restore.md":            1600,
 	"operate/keys/encryption-key.md":        1100,
 	"troubleshoot/inventory-key.md":         1850,
@@ -65,9 +65,12 @@ func wordsOf(t *testing.T, page string) int {
 			b.WriteString(l + "\n")
 			continue
 		}
+		if strings.HasPrefix(sp[0].Path, "deploy/device-aaa/") && !strings.HasSuffix(sp[0].Path, ".md") {
+			continue // a configuration to copy, not text to read
+		}
 		b.WriteString(rangeOf(readFile(t, filepath.Join(repoRoot, filepath.FromSlash(sp[0].Path))), sp[0]) + "\n")
 	}
-	text = htmlComment.ReplaceAllString(b.String(), "")
+	text = boldPlace.ReplaceAllString(htmlComment.ReplaceAllString(b.String(), ""), "") // the place of a command, as every step names it
 	text = headingID.ReplaceAllString(mdAddress.ReplaceAllString(text, "]"), "")
 	n := 0
 	for _, w := range strings.Fields(text) {

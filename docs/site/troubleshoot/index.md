@@ -43,6 +43,8 @@ port49d's log has the logins and commands. The broker's log has the tokens and r
 
 === "systemd"
 
+    On **the port49d server**:
+
     ```sh title="On the port49d server"
     sudo journalctl -u port49d -b -n 100 --no-pager
     ```
@@ -57,6 +59,8 @@ port49d's log has the logins and commands. The broker's log has the tokens and r
 
 === "Containers"
 
+    In **the Compose folder**:
+
     ```sh title="On the port49d server, in the Compose folder"
     docker compose logs --tail 100 port49d
     docker compose logs --tail 100 port49-broker
@@ -66,6 +70,8 @@ port49d's log has the logins and commands. The broker's log has the tokens and r
 === "Helm"
 
     Each pod has its own log. The second pod's name ends in `-1`.
+
+    **Where you run kubectl and helm**:
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49 logs --tail 100 port49-port49d-0

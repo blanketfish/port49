@@ -8,7 +8,7 @@ description: What to do when a store does not answer, is full, is corrupt or tak
 etcd is port49's database. When it fails, port49d closes its TACACS+ port, so devices use [break-glass](break-glass.md). It opens again by
 itself. **Fix etcd and don't restart port49d.**
 
-[`port49d store-status`](../reference/commands/port49d.md#port49d-store-status) shows which store is down
+On **the port49d server**, [`port49d store-status`](../reference/commands/port49d.md#port49d-store-status) shows which store is down
 ([containers and Helm](../operate/check-health.md#store-status)):
 
 ```sh title="On the port49d server"
@@ -35,7 +35,7 @@ and Junos refuse break-glass. The broker's `/readyz` stays 200 through all of th
 
 ## Make room in a full etcd {#etcd-make-room}
 
-First get [an etcdctl with root's rights](#make-room-containers-helm). Then run these lines in this order:
+First get [an etcdctl with root's rights](#make-room-containers-helm). Then, on **an etcd server**, run these lines in this order:
 
 ```sh title="On an etcd server"
 etcdctl alarm list                          # NOSPACE is the one to fix; for CORRUPT, stop and see below
@@ -58,7 +58,7 @@ port49d opens by itself about a minute later. Then [keep etcd from filling up ag
 
 === "systemd"
 
-    As root, use the certificate from [the install](../install/systemd.md#2-set-up-etcd):
+    On **an etcd server**, become root, and use the certificate from [the install](../install/systemd.md#2-set-up-etcd):
 
     ```sh title="On an etcd server"
     export ETCDCTL_ENDPOINTS=https://etcd-1.example.com:2379 ETCDCTL_CACERT=/etc/etcd/pki/ca.pem \
@@ -68,6 +68,8 @@ port49d opens by itself about a minute later. Then [keep etcd from filling up ag
 === "Containers"
 
     This opens a shell with everything set. We tested it on a small etcd, with port49d and the broker stopped.
+
+    In **the Compose folder**:
 
     ```sh title="On the port49d server, in the Compose folder"
     docker compose run --rm --no-deps \
@@ -80,6 +82,8 @@ port49d opens by itself about a minute later. Then [keep etcd from filling up ag
 
     This starts a pod with a shell, for the chart's example etcd. **We haven't tested it.** It downloads etcdctl, so it needs
     access to the Alpine mirror.
+
+    **Where you run kubectl and helm**:
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49-etcd apply -f - <<'YAML'

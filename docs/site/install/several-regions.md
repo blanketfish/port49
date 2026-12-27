@@ -38,7 +38,7 @@ There are two kinds of etcd here:
 ## 2. Point each region at its etcd clusters
 
 In every region, the config of port49d and the broker names both. Only the session etcd's servers differ between regions. Start from the files in
-`/usr/share/doc/port49-server/examples/stores/multi-region/`. This is port49d's part:
+`/usr/share/doc/port49-server/examples/stores/multi-region/`. This is port49d's part, for **every port49d server**:
 
 ```yaml title="/etc/port49/port49d.yaml"
 stores:
@@ -67,7 +67,7 @@ stores:
 This ends every open session, and people log in again. Revocations stay in force.
 
 1. Stop port49d and the broker everywhere. Until step 4 below, only [break-glass](device/index.md#break-glass) works.
-2. With the new config in place, print the roles with [`port49d store-roles`](../reference/commands/port49d.md#port49d-store-roles), and split
+2. With the new config in place, on **the port49d server**, print the roles with [`port49d store-roles`](../reference/commands/port49d.md#port49d-store-roles), and split
    them into one file for each kind of etcd:
 
     ```sh title="On the port49d server"

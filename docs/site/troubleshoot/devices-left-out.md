@@ -14,6 +14,8 @@ A device you expect isn't in port49, or gets no answer. The service's [log](inde
 | `quarantined`, in port49d's log | [A device is quarantined](#quarantine) |
 | nothing about the device | It isn't active in NetBox or Nautobot, or it lacks [your tag](../install/devices/what-the-sync-reads.md#filter-devices) |
 
+Run the commands on **your computer**.
+
 ## A device lacks something {#left-out-devices}
 
 port49 picks up a device when it is **active**, has the tag **`port49`**, a **primary IP**, a **platform** port49 knows, and a **name** of its own with no spaces

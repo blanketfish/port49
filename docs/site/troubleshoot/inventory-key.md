@@ -27,11 +27,15 @@ port49-inventory has two private keys: the **signing key** (`signing.key`) and t
 
     Put your saved files back in `/etc/port49-inventory/signing`, owner `port49-inventory`, `signing.key` with mode 0600.
 
+    On **the inventory server**:
+
     ```sh title="On the inventory server"
     sudo systemctl restart port49-inventory
     ```
 
 === "Containers"
+
+    In **the Compose folder**:
 
     ```sh title="On the inventory server, in the Compose folder"
     docker compose run --rm -T setup -c 'tar x -C /vol/inventory-etc' < local/port49-signing.tar
@@ -41,6 +45,8 @@ port49-inventory has two private keys: the **signing key** (`signing.key`) and t
 === "Helm"
 
     Put your saved `~/port49-inventory` back first.
+
+    **Where you run kubectl and helm**:
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49 create secret generic port49-inventory --dry-run=client -o yaml \
@@ -59,6 +65,8 @@ port49d takes the new key once a sync works, so get NetBox or Nautobot working t
 
     1. Make the key. If `signing-2` exists from last time, that is your old key. Then write `signing-3` for `signing-2` in every step, and
        `inventory-signing-2.pub` for the old public key in steps 2 and 3. In step 5, delete `signing-2/signing.key`.
+
+        On **the inventory server**:
 
         ```sh title="On the inventory server"
         sudo install -d -o port49-inventory -g port49-inventory -m 0700 /etc/port49-inventory/signing-2
@@ -110,7 +118,7 @@ port49d takes the new key once a sync works, so get NetBox or Nautobot working t
 
 === "Containers"
 
-    1. Make the key, and start the service with it:
+    1. In **the Compose folder**, make the key, and start the service with it:
 
         ```sh title="On the inventory server, in the Compose folder"
         docker compose stop port49-inventory
@@ -141,7 +149,7 @@ port49d takes the new key once a sync works, so get NetBox or Nautobot working t
 
     You need your saved `~/port49-inventory`.
 
-    1. Make the key, and save the old public key:
+    1. **Where you run kubectl and helm**, make the key, and save the old public key:
 
         ```sh title="Where you run kubectl and helm"
         mkdir -m 0700 ~/port49-inventory/signing-new
@@ -214,6 +222,8 @@ The stolen certificate works until it expires, but only for the names in it. So 
 
     1. List the old certificate's names, and choose one that isn't there and that no wildcard there covers. Add it to your DNS.
 
+        On **the inventory server**:
+
         ```sh title="On the inventory server"
         openssl x509 -in /etc/port49-inventory/server.pem -noout -ext subjectAltName
         ```
@@ -245,7 +255,7 @@ The stolen certificate works until it expires, but only for the names in it. So 
 
 === "Helm"
 
-    1. List the old certificate's names:
+    1. **Where you run kubectl and helm**, list the old certificate's names:
 
         ```sh title="Where you run kubectl and helm"
         kubectl -n port49 get secret port49-inventory-tls -o jsonpath='{.data.tls\.crt}' | base64 -d | openssl x509 -noout -ext subjectAltName
@@ -300,7 +310,7 @@ After a restored backup or a damaged disk, the service may not be able to open i
 
     === "systemd"
 
-        Put the old `signing.pub` in `/etc/port49-inventory/old-signing.pub`, owner `root`, mode 0644. Name it in `port49-inventory.yaml`, and start the
+        Put the old `signing.pub` in `/etc/port49-inventory/old-signing.pub`, owner `root`, mode 0644. On **the inventory server**, name it in `port49-inventory.yaml`, and start the
         service:
 
         ```yaml title="/etc/port49-inventory/port49-inventory.yaml"
@@ -309,12 +319,16 @@ After a restored backup or a damaged disk, the service may not be able to open i
 
     === "Containers"
 
+        In **the Compose folder**:
+
         ```sh title="On the inventory server, in the Compose folder"
         docker compose run --rm -T setup -c 'tar xO signing/signing.pub > /vol/inventory-etc/old-backup.pub' < local/port49-signing.tar
         docker compose up -d
         ```
 
     === "Helm"
+
+        **Where you run kubectl and helm**:
 
         ```yaml title="values.yaml"
         inventoryService:
@@ -330,6 +344,8 @@ After a restored backup or a damaged disk, the service may not be able to open i
 
     === "systemd"
 
+        On **the inventory server**:
+
         ```sh title="On the inventory server"
         sudo systemctl stop port49-inventory
         sudo mv /var/lib/port49-inventory /var/lib/port49-inventory.old
@@ -338,6 +354,8 @@ After a restored backup or a damaged disk, the service may not be able to open i
         ```
 
     === "Containers"
+
+        In **the Compose folder**:
 
         ```sh title="On the inventory server, in the Compose folder"
         docker compose stop port49-inventory
@@ -349,6 +367,8 @@ After a restored backup or a damaged disk, the service may not be able to open i
 
     === "Helm"
 
+        **Where you run kubectl and helm**:
+
         ```sh title="Where you run kubectl and helm"
         kubectl -n port49 scale statefulset/port49-inventory --replicas=0
         kubectl -n port49 wait --for=delete pod/port49-inventory-0 --timeout=2m
@@ -359,7 +379,7 @@ After a restored backup or a damaged disk, the service may not be able to open i
 3. If port49d refuses the first list because devices are missing, **don't raise the limit**.
    [What to do](../operate/devices/held-changes.md#missing-after-lost-state).
 
-**With containers, if you lost the volumes and the key,** start afresh. Nobody can log in through port49 until the first sync works:
+**With containers, if you lost the volumes and the key,** start afresh in **the Compose folder**. Nobody can log in through port49 until the first sync works:
 
 ```sh title="On the inventory server, in the Compose folder"
 docker compose stop port49-inventory port49d port49-broker
