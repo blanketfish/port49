@@ -12722,25 +12722,37 @@ team lead and plan 12c's pre-flight reviews, 2026-11-02).** Each ruling stands. 
   - **The touch key may be in a spare slot (Ryan, 2026-12-27; beside the earlier "touch key in 9c").** port49
     never prints a command that replaces a key. `--touch-slot` on `setup` and `status` is 9c or 82 to 95.
     Without it: the slot the config's `touch_key` names; else 9c if it holds a usable touch key (attested,
-    touch policy always); else a retired slot that does; else the first slot no key is listed in (9c first);
-    else 9c with every slot reported in use. Whether a slot is empty: libykcs11's C_OpenSession (ykcs11.c) adds a slot's
-    public and private key objects from the slot's attestation (firmware 4.3 and later) and, when that fails, from its
-    metadata (firmware 5.3 and later; yubico-piv-tool 2.0.0 and later), so a key with no certificate is listed. An
-    imported key has no attestation, so only firmware 5.3 and later show it. On firmware 5.3 or later
-    (`CK_TOKEN_INFO.firmwareVersion`) with a library 2.0.0 or later (`CK_INFO.libraryVersion`), a slot where
-    `pkcs11.Open` lists its objects cleanly (public key, private key and certificate objects, no PIN) and finds none
-    (`pkcs11.ErrNoKey`) is empty, and the advice prints its `keys generate` line at once. An error while listing, a
-    token that is blank or out, an older firmware or library, or a version that could not be read is not "empty": the
-    slot is "may be empty", the advice leads with `ykman piv info` and what to look for, and prints `keys generate` for
-    that slot only after the person says it is empty with `--slot-is-empty SLOT[,SLOT]` (setup only). Unmeasured until
-    the spare-slot key test shows `port49 hwkey status --touch-slot 82` seeing a key whose certificate does not exist
-    yet (L91 cell c, open). A
-    slot where a key is listed that port49 cannot use is never given a generate line, whatever is said;
-    the advice names the next slot. The same holds for the session slot. A session key whose attestation
-    says it needs a touch each time fails `session_attested` (the broker does not check it; it would
-    blink at every sign-in), and the advice offers 9e (or 9a) only with the same look-first words. The
-    broker takes no slot name: `mfatouch.Chain` picks certificates by public key and `VerifyPair` checks
-    device, serial and policy, so a retired slot passes as 9c does. `--json` gains `touch_key_slot`.
+    touch policy always); else a retired slot that does; else the first slot with nothing in it and no doubt
+    about it (9c first); else 9c with every slot reported in use. Every touch slot is read whenever the named
+    one is not usable, and the advice offers only a slot that was read. The broker takes no slot name:
+    `mfatouch.Chain` picks certificates by public key and `VerifyPair` checks device, serial and policy, so a
+    retired slot passes as 9c does. `--json` gains `touch_key_slot`.
+  - **When a slot is "empty" (Ryan's ruling of 2026-12-27, from Yubico's source; unmeasured on a token until the
+    spare-slot key test).** Anything in a slot, or any doubt, is "in use": a listed object of any class or key
+    type (the search is by CKA_ID alone, not only for keys), an error on the way (a failed search is never
+    "nothing"), a listing that may have been cut short (no f9 attestation certificate, id `0x19`, in the same
+    listing: libykcs11 reads f9 last and hides its own read errors), a token that is not a YubiKey. Doubt picks
+    the next slot; with every slot in doubt there is no generate line. Only a clean listing with nothing in the
+    slot and the f9 certificate present (`pkcs11.ErrNoKey`) is "nothing listed". libykcs11 lists a key with no
+    certificate from the slot's attestation (firmware 4.3 and later) or, failing that, its metadata (firmware
+    5.3.0 and later, yubico-piv-tool 2.0.0 and later); an imported key has no attestation, and a libykcs11
+    older than 2.6.1 drops an Ed25519 or X25519 key it reads from metadata. So port49 itself calls a slot
+    empty and prints its `keys generate` line at once only on a YubiKey with firmware 5.3.0 or later and a
+    libykcs11 2.6.1 or later (`ListsEveryKey`; libykcs11 packs minor and patch into one number, so firmware 5.2.7
+    is `{5, 27}`, 5.3.0 `{5, 30}`, 5.4.3 `{5, 43}`, library 2.6.1 `{2, 61}`;
+    ykcs11/token.c `get_token_version`). With firmware 5.3 or later and an older library, the advice has the
+    person ask the YubiKey itself, `ykman piv keys info SLOT`, and go on only if it says "No key stored in slot".
+    Below firmware 5.3, or when a version cannot be read, neither port49 nor ykman shows a key that has no
+    certificate: port49 says so in plain words, never says the slot is empty, and prints no generate line by
+    itself. `--slot-is-empty SLOT[,SLOT]` (setup only) is the person's own word that a slot is empty and costs
+    them the key if they are wrong; it counts only for a slot where a clean listing showed nothing. The same rule
+    holds for the session slot. A session key whose attestation says it needs a touch each time fails
+    `session_attested` (the broker does not check it; it would blink at every sign-in); the advice offers the
+    other session slot only after reading it. The ykman lines run on whatever YubiKey ykman finds, so no
+    ykman line is printed unless exactly one YubiKey is plugged in and the token is a YubiKey (manufacturer
+    Yubico): `--device` would need the serial, which port49 never prints. Every explanation line of the advice
+    is plain text with no character a shell acts on, so pasting a block runs only its command lines; the
+    next command repeats the flags the person gave. `certificates generate` runs with `--no-update-chuid`.
   - **The checks are the broker's own code**: `pivattest.VerifyPair`, which `verifyTouchMessage` calls for
     a per-login proof and for an admin call's touch. It holds the chain of both slots to the roots, the
     same device serial, and touch policy always for 9c, and it returns the broker's fixed words

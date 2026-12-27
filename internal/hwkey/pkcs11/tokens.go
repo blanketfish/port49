@@ -26,7 +26,7 @@ func Tokens(modulePath string) ([]Token, error) {
 		if err != nil {
 			continue // a token pulled between the two calls
 		}
-		t := Token{Slot: slot, Label: trimField(ti.label[:]), Model: trimField(ti.model[:])}
+		t := Token{Slot: slot, Label: trimField(ti.label[:]), Model: trimField(ti.model[:]), Manufacturer: trimField(ti.manufacturer[:])}
 		t.Firmware = [2]int{int(ti.firmwareVersion[0]), int(ti.firmwareVersion[1])}
 		t.Library = lib
 		t.MaskedLabel = serialmask.MaskSerial(t.Label)

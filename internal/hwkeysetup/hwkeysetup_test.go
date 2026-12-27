@@ -148,7 +148,7 @@ func TestATouchKeyWithoutAlwaysIsNotReady(t *testing.T) {
 		t.Fatalf("%+v", r.Checks)
 	}
 	// The key in 9c is listed and is not ours to replace: no generate line, and another slot is named.
-	lines := Advice(r, Slots{Holds: map[string]bool{"9a": true, "9c": true}})
+	lines := Advice(r, Slots{Holds: map[string]bool{"9a": true, "9c": true, "82": false}, Nothing: map[string]bool{"82": true}})
 	if len(gens(lines)) != 0 || !strings.Contains(strings.Join(lines, "\n"), "--touch-slot 82") {
 		t.Fatalf("%q", lines)
 	}
@@ -198,7 +198,7 @@ func TestAMissingSlotAdvisesItsGenerateLine(t *testing.T) {
 	if r.Ready || !r.Failed(CheckTouchSlot) {
 		t.Fatalf("%+v", r.Checks)
 	}
-	lines := Advice(r, Slots{Holds: map[string]bool{"9a": true}, Said: map[string]bool{"9c": true}})
+	lines := Advice(r, Slots{Show: PortShows, Holds: map[string]bool{"9a": true, "9c": false}, Nothing: map[string]bool{"9c": true}})
 	cert, gen := -1, -1
 	for i, l := range lines {
 		if strings.HasPrefix(l, "ykman") && strings.Contains(l, "certificates generate") && strings.Contains(l, " 9c ") {
@@ -215,7 +215,7 @@ func TestAMissingSlotAdvisesItsGenerateLine(t *testing.T) {
 	k = tok.keys()
 	k.Session = nil
 	k.SessionSlot = "9e"
-	for _, l := range Advice(Inspect(k, anchorsOf(t, tok.piv), now), Slots{Session: "9e", Said: map[string]bool{"9e": true}}) {
+	for _, l := range Advice(Inspect(k, anchorsOf(t, tok.piv), now), Slots{Session: "9e", Show: PortShows, Holds: map[string]bool{"9e": false}, Nothing: map[string]bool{"9e": true, "9c": true}}) {
 		if strings.HasPrefix(l, "ykman piv keys generate") && !strings.Contains(l, "--touch-policy NEVER 9e port49-9e.pub.pem") {
 			t.Errorf("a 9e site is told %q", l)
 		}
@@ -227,7 +227,8 @@ func TestAMissingSlotAdvisesItsGenerateLine(t *testing.T) {
 // to run setup again.
 func TestAnEmptyKeyIsToldTheStepsInTheOrderThatWorks(t *testing.T) {
 	r, _ := missingBoth(t)
-	lines := Advice(r, Slots{Session: "9a", Touch: "9c", Said: map[string]bool{"9a": true, "9c": true}})
+	lines := Advice(r, Slots{Session: "9a", Touch: "9c", Show: PortShows, Holds: map[string]bool{"9a": false, "9c": false},
+		Nothing: map[string]bool{"9a": true, "9c": true}})
 	var cmds []string
 	for _, l := range lines {
 		if strings.HasPrefix(l, "ykman") {
@@ -248,7 +249,7 @@ func TestAnEmptyKeyIsToldTheStepsInTheOrderThatWorks(t *testing.T) {
 	if i := strings.Index(text, "needs a touch"); i < 0 || i > strings.LastIndex(text, cmds[3]) {
 		t.Errorf("the touch is not said before its command:\n%s", text)
 	}
-	if last := lines[len(lines)-1]; !strings.Contains(last, "run `port49 hwkey setup` again") {
+	if last := lines[len(lines)-1]; last != "port49 hwkey setup" || !strings.Contains(text, "Then run port49 hwkey setup again.") {
 		t.Errorf("the advice ends with %q", last)
 	}
 }
@@ -267,7 +268,7 @@ func TestNoAdviceNamesASecretOrSerial(t *testing.T) {
 		Inspect(missing, nil, now),
 	} {
 		all = append(all, Advice(r, Slots{})...)
-		all = append(all, Advice(r, Slots{Session: "9e", Said: map[string]bool{"9e": true, "9c": true}})...)
+		all = append(all, Advice(r, Slots{Session: "9e", Show: PortShows, Nothing: map[string]bool{"9e": true, "9c": true}, Holds: map[string]bool{}})...)
 		for _, c := range r.Checks {
 			all = append(all, c.Why)
 		}

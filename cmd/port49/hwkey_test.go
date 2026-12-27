@@ -55,6 +55,7 @@ type hwLab struct {
 	tokens   []pkcs11.Token
 	// failListing makes a slot with no key fail to list instead of showing nothing.
 	failListing bool
+	failSlots   map[byte]bool // slots whose listing fails
 }
 
 func newHWLab(t *testing.T, touchPolicy byte) *hwLab {
@@ -108,7 +109,7 @@ func newHWLab(t *testing.T, touchPolicy byte) *hwLab {
 		l.opened++
 		l.pins = append(l.pins, pin)
 		if len(u.ID) != 1 || l.keys[u.ID[0]] == nil {
-			if l.failListing {
+			if l.failListing || l.failSlots[u.ID[0]] {
 				return nil, fmt.Errorf("C_FindObjects failed on %s", u.Token)
 			}
 			return nil, fmt.Errorf("no key with that id on %s: %w", u.Token, pkcs11.ErrNoKey)
@@ -122,7 +123,7 @@ func newHWLab(t *testing.T, touchPolicy byte) *hwLab {
 
 func (l *hwLab) token(model, serial string) pkcs11.Token {
 	label := "YubiKey PIV #" + serial
-	return pkcs11.Token{Label: label, MaskedLabel: serialmask.MaskSerial(label), Model: model, MaskedSerial: "<serial>"}
+	return pkcs11.Token{Label: label, MaskedLabel: serialmask.MaskSerial(label), Model: model, MaskedSerial: "<serial>", Manufacturer: "Yubico (www.yubico.com)"}
 }
 
 // installModule makes a module file under the tree, safe by CheckOwned's rule.
@@ -475,9 +476,8 @@ func TestStatusNeverWrites(t *testing.T) {
 func TestSetupSaysWhatToRunWhenTheTouchPolicyIsWrong(t *testing.T) {
 	l := newHWLab(t, pivattest.TouchCached)
 	code, out, _ := hwRun("setup", "--roots", l.roots())
-	// The key in 9c is someone's other key: it is left alone, and the touch key goes in 82 once the person has looked.
-	if code != 1 || strings.Contains(out, "keys generate") || !strings.Contains(out, "port49 hwkey setup --touch-slot 82 --slot-is-empty 82") ||
-		!strings.Contains(out, "Slot 9c holds a key") || strings.Contains(l.config(), "issued_key") {
+	// The key in 9c is someone's other key: it is left alone, and nothing is generated for 82 without the person's word.
+	if code != 1 || strings.Contains(out, "keys generate") || !strings.Contains(out, "slot 82") || strings.Contains(l.config(), "issued_key") {
 		t.Fatalf("exit %d\n%s", code, out)
 	}
 }

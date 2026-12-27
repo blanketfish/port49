@@ -145,7 +145,13 @@ func (m *Module) probe(u URI, slot uint, ti *ckTokenInfo) (*candidate, error) {
 	if c.loginRequired {
 		for _, class := range []uint{ckoPublicKey, ckoCertificate} {
 			objs, err := m.findObjects(session, u.selector(class, u.ID))
-			if err == nil && len(objs) > 0 {
+			if err != nil {
+				// An error is never "nothing there": libykcs11 hides private objects before a login, so these
+				// two searches are the evidence.
+				m.closeSession(session)
+				return nil, err
+			}
+			if len(objs) > 0 {
 				if id, err := m.attrValue(session, objs[0], ckaID); err == nil && len(id) > 0 {
 					c.id = id
 				}
@@ -154,8 +160,42 @@ func (m *Module) probe(u URI, slot uint, ti *ckTokenInfo) (*candidate, error) {
 			}
 		}
 	}
-	m.closeSession(session)
-	return nil, nil
+	return m.nothingFound(u, session)
+}
+
+// The two ways probe finds nothing: errNothingClean is a listing that shows no object of the id and shows the YubiKey's
+// f9 attestation certificate, which libykcs11 reads last, so it was not cut short; errNothingUnverified is a listing
+// that shows no object but cannot be told from one that failed on the way.
+var (
+	errNothingClean      = errors.New("pkcs11: nothing is listed in that slot")
+	errNothingUnverified = errors.New("pkcs11: nothing is listed in that slot, but the listing may be incomplete")
+)
+
+// f9ID is the CKA_ID libykcs11 gives the f9 attestation certificate (L60: 0x19).
+const f9ID = 0x19
+
+// nothingFound closes the session and says what a search with no hit means. Anything with the id, of any class or key
+// type, is something in the slot, not nothing.
+func (m *Module) nothingFound(u URI, session uint) (*candidate, error) {
+	defer m.closeSession(session)
+	if len(u.ID) == 0 || u.Object != "" {
+		return nil, errNothingUnverified
+	}
+	objs, err := m.findObjects(session, []attr{{ckaID, u.ID}})
+	if err != nil {
+		return nil, err
+	}
+	if len(objs) > 0 {
+		return nil, fmt.Errorf("pkcs11: %d object(s) are listed in that slot, none a key port49 can use", len(objs))
+	}
+	f9, err := m.findObjects(session, []attr{{ckaClass, uintBytes(ckoCertificate)}, {ckaID, []byte{f9ID}}})
+	if err != nil {
+		return nil, err
+	}
+	if len(f9) == 0 {
+		return nil, errNothingUnverified
+	}
+	return nil, errNothingClean
 }
 
 // shownPublic is the public key a public key object or a certificate shows,
@@ -231,6 +271,7 @@ func open(u URI, pin []byte, unattended bool) (*Signer, error) {
 	}
 	present := false // a token the URI's selectors match is in a slot
 	blank := false   // one of them could not be listed because it is blank or gone
+	unverified := false
 	var others []hwkey.TokenInfo
 	for _, slot := range slots {
 		ti, err := m.tokenInfo(slot)
@@ -245,6 +286,13 @@ func open(u URI, pin []byte, unattended bool) (*Signer, error) {
 		}
 		present = true
 		c, err := m.probe(u, slot, ti)
+		if errors.Is(err, errNothingClean) {
+			continue
+		}
+		if errors.Is(err, errNothingUnverified) {
+			unverified = true
+			continue
+		}
 		if blankToken(err) {
 			blank = true
 			continue // a slot whose token is blank or gone holds no key
@@ -267,6 +315,9 @@ func open(u URI, pin []byte, unattended bool) (*Signer, error) {
 		}
 		if blank {
 			return nil, fmt.Errorf("pkcs11: no token holds a key matching %s (a token in a slot is blank or not recognized)", u)
+		}
+		if unverified {
+			return nil, fmt.Errorf("pkcs11: no token shows a key matching %s, but its listing may be incomplete", u)
 		}
 		return nil, fmt.Errorf("pkcs11: no token holds a key matching %s: %w", u, ErrNoKey)
 	case 1:

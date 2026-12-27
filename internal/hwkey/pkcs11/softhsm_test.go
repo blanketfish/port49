@@ -16,6 +16,11 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -63,19 +68,69 @@ func TestOpenWithNoMatchingTokenSaysWhatIsPresent(t *testing.T) {
 	}
 }
 
-// An id the present token does not hold is ErrNoKey (listed cleanly, nothing there). A token that is out, and a
-// reference no token matches, are not: only a clean "nothing there" may be read as an empty slot.
+// writeObject puts a certificate or data object with CKA_ID id on the soft token, as a YubiKey's f9 attestation
+// certificate is there, or as an object no key matches.
+func writeObject(t *testing.T, module, label, kind, id string, body []byte) {
+	t.Helper()
+	tool, err := exec.LookPath("pkcs11-tool")
+	if err != nil {
+		t.Skip("no pkcs11-tool")
+	}
+	f := filepath.Join(t.TempDir(), "obj")
+	if err := os.WriteFile(f, body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	args := []string{"--module", module, "--token-label", label, "--login", "--pin", hwtest.SoftHSMUserPIN, "--write-object", f,
+		"--type", kind, "--id", id, "--label", "obj" + id}
+	if kind == "data" {
+		args = append(args, "--application-label", "obj"+id)
+	}
+	if out, err := exec.Command(tool, args...).CombinedOutput(); err != nil {
+		t.Fatalf("pkcs11-tool: %v\n%s", err, out)
+	}
+}
+
+func selfSigned(t *testing.T) []byte {
+	t.Helper()
+	k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	der, err := x509.CreateCertificate(rand.Reader, &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "f9"},
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour)}, &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "f9"}}, &k.PublicKey, k)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return der
+}
+
+// Only a clean listing with nothing in it, that shows the YubiKey's f9 certificate (read last, so the listing was
+// not cut short), is ErrNoKey. Anything listed, a listing with no f9, a token that is not there and one that is
+// out are not.
 func TestOnlyACleanListingWithNothingIsErrNoKey(t *testing.T) {
 	module, label := hwtest.SoftHSM(t)
 	u, err := pkcs11.ParseURI("pkcs11:token=" + label + ";id=%7f?module-path=" + module)
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A token with no f9 certificate: nothing listed, but it may have been cut short.
+	if _, err := pkcs11.Open(u, nil); err == nil || errors.Is(err, pkcs11.ErrNoKey) {
+		t.Fatalf("a listing with no f9: %v", err)
+	}
+	writeObject(t, module, label, "cert", "19", selfSigned(t))
 	if _, err := pkcs11.Open(u, nil); !errors.Is(err, pkcs11.ErrNoKey) {
-		t.Fatalf("an id the token does not hold: %v", err)
+		t.Fatalf("a clean listing with f9 and nothing in the slot: %v", err)
 	}
 	if _, err := pkcs11.Open(uriFor(t, module, label+"-typo"), nil); errors.Is(err, pkcs11.ErrNoKey) {
 		t.Fatalf("a token that is not there reads as an empty slot: %v", err)
+	}
+	// An object of any class with the id is something in the slot, even one that is no key port49 can use.
+	if out, err := exec.Command("pkcs11-tool", "--module", module, "--token-label", label, "--login", "--pin", hwtest.SoftHSMUserPIN,
+		"--keygen", "--key-type", "aes:16", "--id", "7f", "--label", "other").CombinedOutput(); err != nil {
+		t.Fatalf("pkcs11-tool: %v\n%s", err, out)
+	}
+	if _, err := pkcs11.Open(u, nil); err == nil || errors.Is(err, pkcs11.ErrNoKey) {
+		t.Fatalf("a secret key in the slot reads as empty: %v", err)
 	}
 	hwtest.SoftHSMUnplug(t, label)
 	if _, err := pkcs11.Open(u, nil); errors.Is(err, pkcs11.ErrNoKey) {
@@ -739,4 +794,46 @@ func TestHwkeyPathWritesNothing(t *testing.T) {
 	if pkcs11.GenerateKeyPairCalls() != gens || pkcs11.CreateObjectCalls() != creates {
 		t.Fatal("the read path generated a key or made an object")
 	}
+}
+
+// Tokens reports the firmware and library versions the module itself reports, packed as the module packs them.
+func TestTokensReportTheModulesOwnVersions(t *testing.T) {
+	module, label := hwtest.SoftHSM(t)
+	out, err := exec.Command("pkcs11-tool", "--module", module, "--show-info", "-L").CombinedOutput()
+	if err != nil {
+		t.Skipf("pkcs11-tool: %v", err)
+	}
+	t.Logf("%s", out)
+	tokens, err := pkcs11.Tokens(module)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tk := range tokens {
+		if tk.Label != label {
+			continue
+		}
+		want := regexp.MustCompile(`(?m)^\s*firmware version\s*:\s*(\d+)\.(\d+)`).FindStringSubmatch(string(out))
+		if want == nil {
+			t.Skip("pkcs11-tool shows no firmware version")
+		}
+		major, _ := strconv.Atoi(want[1])
+		minor, _ := strconv.Atoi(want[2])
+		if tk.Firmware != [2]int{major, minor} {
+			t.Errorf("firmware %v, the module says %s.%s", tk.Firmware, want[1], want[2])
+		}
+		lib := regexp.MustCompile(`(?m)^Library .*\(ver (\d+)\.(\d+)\)`).FindStringSubmatch(string(out))
+		if lib == nil {
+			t.Skip("pkcs11-tool shows no library version")
+		}
+		major, _ = strconv.Atoi(lib[1])
+		minor, _ = strconv.Atoi(lib[2])
+		if tk.Library != [2]int{major, minor} {
+			t.Errorf("library %v, the module says %s.%s", tk.Library, lib[1], lib[2])
+		}
+		if tk.Firmware == [2]int{} && tk.Library == [2]int{} {
+			t.Errorf("neither version was read")
+		}
+		return
+	}
+	t.Fatal("the token is not listed")
 }

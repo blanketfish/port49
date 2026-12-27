@@ -497,15 +497,23 @@ func FindModule(root, goos, goarch string, check func(string) error, say func(st
 }
 
 // ListsEveryKey is whether a module and token this old and new list a key in every slot that holds one, so that a
-// slot with nothing listed is empty. libykcs11's C_OpenSession (ykcs11.c) adds a slot's public and private key
-// objects from the slot's attestation (YubiKey firmware 4.3 and later), and, when that fails, from the slot's
-// metadata (firmware 5.3 and later, yubico-piv-tool 2.0.0 and later). An imported key has no attestation, so
-// only firmware 5.3 and later show it. Read from Yubico's source and release notes; unmeasured (the owner's key
-// test, which makes a key and checks `port49 hwkey status` sees it before its certificate exists). A version
-// that was not read is {0, 0}, which is not enough.
+// slot with nothing listed is empty. libykcs11 packs a version's minor and patch into one number
+// (ykcs11/token.c get_token_version: minor = 10 * minor + patch; https://github.com/Yubico/yubico-piv-tool/blob/master/ykcs11/token.c),
+// so firmware 5.2.7 is {5, 27}, 5.3.0 is {5, 30}, 5.4.3 is {5, 43}, 5.7.4 is {5, 74}, and library 2.6.1 is {2, 61}.
+//
+// An imported key with no certificate is listed only from the slot's metadata, which firmware 5.3.0 and later
+// have ({5, 30}); a key made on the YubiKey is listed from its attestation (4.3 and later) and needs no more. A
+// libykcs11 older than 2.6.1 cannot parse an Ed25519 or X25519 public key from metadata and drops it (2.6.1:
+// "Fix handling ED25519 and X25519 keys"), so that key is hidden: library {2, 61} and later. A version that was
+// not read is {0, 0}, which is not enough. Read from Yubico's source and release notes; unmeasured on a token.
 func ListsEveryKey(firmware, library [2]int) bool {
 	atLeast := func(v [2]int, major, minor int) bool { return v[0] > major || v[0] == major && v[1] >= minor }
-	return atLeast(firmware, 5, 3) && atLeast(library, 2, 0)
+	return atLeast(firmware, 5, 30) && atLeast(library, 2, 61)
+}
+
+// FirmwareShowsKeys is whether the YubiKey's own firmware (5.3.0 and later) lets ykman show any key in a slot.
+func FirmwareShowsKeys(firmware [2]int) bool {
+	return firmware[0] > 5 || firmware[0] == 5 && firmware[1] >= 30
 }
 
 // TouchUsable is whether k settles the choice of the touch slot: it is attested by the device certificate the
@@ -534,25 +542,41 @@ func TouchUsable(k hwkey.Key, anchors *pivattest.Anchors, now time.Time) bool {
 // key it cannot list: see Advice), else 9c, every slot in use. open returns the key in a slot or why it
 // has none; holds is set for each slot opened.
 func ChooseTouch(want, configured string, open func(slot string) (hwkey.Key, string), usable func(hwkey.Key) bool,
-	holds map[string]bool) (slot string, k hwkey.Key, why string) {
-	for _, fixed := range []string{want, configured} {
-		if fixed != "" {
-			k, why = open(fixed)
-			holds[fixed] = k != nil
-			return fixed, k, why
-		}
+	doubt func(slot string) bool, holds map[string]bool) (slot string, k hwkey.Key, why string) {
+	if doubt == nil {
+		doubt = func(string) bool { return false }
 	}
 	type tried struct {
 		k   hwkey.Key
 		why string
 	}
 	seen := map[string]tried{}
-	for _, s := range TouchSlots {
+	try := func(s string) tried {
+		if t, ok := seen[s]; ok {
+			return t
+		}
 		k, why := open(s)
 		seen[s] = tried{k, why}
-		holds[s] = k != nil
-		if k != nil && usable(k) {
-			return s, k, ""
+		// A slot that could not be read is in use, as one that holds a key is.
+		holds[s] = k != nil || doubt(s)
+		return seen[s]
+	}
+	for _, fixed := range []string{want, configured} {
+		if fixed == "" {
+			continue
+		}
+		t := try(fixed)
+		if t.k == nil || !usable(t.k) {
+			// Every other slot is read too, so the advice only offers a slot that was looked at.
+			for _, s := range TouchSlots {
+				try(s)
+			}
+		}
+		return fixed, t.k, t.why
+	}
+	for _, s := range TouchSlots {
+		if t := try(s); t.k != nil && usable(t.k) {
+			return s, t.k, ""
 		}
 	}
 	for _, s := range TouchSlots {

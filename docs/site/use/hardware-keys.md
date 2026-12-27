@@ -41,8 +41,7 @@ If you sign in with a certificate of your own that is already on the key, skip t
     ykman piv access change-puk
     ```
 
-    This is the PIN of the smart card (PIV). It is not the one for websites and passkeys. port49 can't tell whether you still have the
-    factory PIN, and it never tries it.
+    This is the PIN of the smart card (PIV). It is not the one for websites and passkeys.
 
 port49 uses two keys on the YubiKey. The one in slot `9a` is who you are, and port49 uses it all day. The one in slot `9c` is that you are
 there now, and it needs a touch each time. If `9c` holds another key, port49 uses a spare slot, `82` to `95`.
@@ -57,12 +56,12 @@ port49 hwkey setup
 - **If both keys are there,** it writes them to your config file, as [`issued_key`](../reference/config/client.md#issued_key) and
   [`touch_key`](../reference/config/client.md#touch_key).
 - **If a key is missing,** it prints the `ykman` commands that make it: `keys generate`, then `certificates generate`. The last one
-  needs a touch. Run them, then run `port49 hwkey setup` again. On firmware older than 5.3 it first tells you to look with
-  `ykman piv info`.
+  needs a touch. Run them, then run `port49 hwkey setup` again.
+  Plug in one YubiKey only. Below firmware 5.3, port49 can't see a key with no certificate, so you add `--slot-is-empty`.
 
 !!! warning "`ykman piv keys generate` replaces the key in the slot"
-    The old key is gone for good. port49 prints that line only for a slot it found empty, or you said is empty. If a slot holds a key,
-    run only its `certificates generate` line.
+    The old key is gone for good. port49 prints that line only for a slot it found empty, or you said is empty. If a slot holds a key
+    you did not make for port49, leave it alone: port49 uses another slot.
 
 ## 2. Check it
 
@@ -70,7 +69,7 @@ port49 hwkey setup
 port49 hwkey status
 ```
 
-**You should see** a short head, one line for each check with a green check mark or a red cross and, under a cross, what to do, and `Ready.` at the end.
+**You should see** a head, one line for each check with a green check mark or a red cross and, under a cross, what to do, and `Ready.` at the end.
 
 To check that the keys were made on a real YubiKey, port49 gets Yubico's certificates from your broker. If it can't, the message
 offers `--roots FILE`. Take that file only from whoever runs port49.
