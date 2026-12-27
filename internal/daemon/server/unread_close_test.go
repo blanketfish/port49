@@ -95,6 +95,6 @@ func newAbortingServer(t *testing.T, log *syncBuffer) *testServer {
 		d.Abort = func() bool { return true }
 		d.Authen = authen.New(st, d.Log, lim, d.Metrics, time.Now,
 			func() string { return "ctx" + strconv.FormatInt(ids.Add(1), 10) },
-			15*time.Minute, 2*time.Hour, time.Hour, time.Hour, token.NewTagWindow(token.TagKey([]byte("server_test"))))
+			15*time.Minute, 2*time.Hour, time.Hour, token.NewTagWindow(token.TagKey([]byte("server_test"))))
 	}, nil)
 }
