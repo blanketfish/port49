@@ -1004,6 +1004,9 @@ func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only [
 		delete(s.unasked, name)
 		began := s.Now()
 		got, err := s.fetch(ctx, caller, src, prev)
+		if err == nil {
+			err = suddenlyEmpty(src, got, prev)
+		}
 		s.read[name] = s.Now()                // after the fetch, which may take as long as Retry's pause
 		if err == nil || !s.waits(name, "") { // another failure doesn't end the time that it asked for
 			delete(s.notBefore, name)
@@ -1536,6 +1539,21 @@ func b2f(b bool) float64 {
 // oneLine is err's text on one line.
 func oneLine(err error) string {
 	return strings.Join(strings.Fields(strings.ReplaceAll(err.Error(), "\n", "; ")), " ")
+}
+
+// suddenlyEmpty is the error for a source that answered with no device, and none left out, although the list in force has devices
+// of it: that is a source that can't be read, not the removal of every device it gave. A source that never gave one may stay empty.
+// To retire a source, take it out of the configuration: its devices are then removals that wait for approval.
+func suddenlyEmpty(src Source, got admission.Inventory, prev *Published) error {
+	if prev == nil || len(got.Devices) > 0 || len(got.Withheld) > 0 || len(prev.Doc.Sources[src.Name()]) == 0 {
+		return nil
+	}
+	text := fmt.Sprintf("it answered with no device, and port49 has %d devices from it, so nothing of it is removed. If it is gone for "+
+		"good, take it out of port49-inventory.yaml", len(prev.Doc.Sources[src.Name()]))
+	if n, ok := src.(noTaggedDevices); ok && n.NoTaggedDevices() != "" {
+		text += ". " + n.NoTaggedDevices()
+	}
+	return errors.New(text)
 }
 
 // noTaggedDevices is a source that read no device because none has the tag the config left to its default (sot.Source).

@@ -1,0 +1,82 @@
+package inventory
+
+import (
+	"github.com/prometheus/client_golang/prometheus/testutil"
+	"net/netip"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/blanketfish/port49/internal/admission"
+)
+
+// A source that answers with no device although it gave some is not a removal of all of them: it counts as a source that can't be
+// read. Its devices stay and the other sources go on. To retire a source, take it out of port49-inventory.yaml.
+func TestASourceThatSuddenlyHasNoDeviceIsNotARemovalOfThemAll(t *testing.T) {
+	rig := newUnreadRig(t)
+	rig.later(12 * time.Minute)
+	rig.b.inv = admission.Inventory{}
+	rig.src.inv = at("room", 11) // a gets a device beside it
+	res := rig.sync(t)
+	if res.Outcome != OutcomePublished || !rig.has("leaf-11") || !rig.has("spine-01") || !rig.has("spine-10") || rig.failing() != 1 {
+		t.Fatalf("%+v, failing %v\n%s", res, rig.failing(), rig.out)
+	}
+	if len(res.Unread) != 1 || res.Unread[0].Source != "b" || res.Unread[0].Devices != 10 {
+		t.Fatalf("%+v", res.Unread)
+	}
+	for _, part := range []string{"it answered with no device, and port49 has 10 devices from it, so nothing of it is removed",
+		"If it is gone for good, take it out of port49-inventory.yaml"} {
+		if !strings.Contains(rig.out.String()+res.Unread[0].Message, part) {
+			t.Errorf("want %q:\n%s%s", part, rig.out, res.Unread[0].Message)
+		}
+	}
+	// After a restart, with the source still empty.
+	rig.again(t, 10*time.Minute)
+	if res := rig.sync(t); !rig.has("spine-05") || res.Outcome == OutcomeFailed && len(res.Unread) == 0 {
+		t.Fatalf("after a restart: %+v\n%s", res, rig.out)
+	}
+	// It answers again, with fewer devices: that is a removal, judged as any other.
+	rig.b.inv = spines(10)
+	if res := rig.sync(t); res.Outcome == OutcomeFailed || rig.failing() != 0 {
+		t.Fatalf("b answers: %+v failing %v", res, rig.failing())
+	}
+}
+
+// With no other source there is nothing to publish.
+func TestASingleSourceThatSuddenlyHasNoDeviceFailsTheSync(t *testing.T) {
+	rig := newHoldRig(t, 10)
+	seq := rig.s.Current().Doc.Sequence
+	rig.src.inv = admission.Inventory{}
+	res := rig.sync(t)
+	if res.Outcome != OutcomeFailed || rig.s.Current().Doc.Sequence != seq || len(rig.s.Current().Inv.Devices) != 10 ||
+		!strings.Contains(res.Reason, "it answered with no device") {
+		t.Fatalf("%+v\n%s", res, rig.out)
+	}
+}
+
+// A source that never gave a device may stay empty, and one with only withheld devices is not empty.
+func TestAnEmptySourceThatNeverGaveADeviceAndOneWithOnlyWithheldDevicesAreFine(t *testing.T) {
+	rig := newHoldRig(t, 10)
+	c := &memSource{name: "c"}
+	rig.s.Sources = append(rig.s.Sources, c)
+	rig.src.inv = at("room", 11)
+	if res := rig.sync(t); res.Outcome != OutcomePublished || testutil.ToFloat64(rig.s.Metrics.SyncFailing) != 0 {
+		t.Fatalf("a new source with no device: %+v\n%s", res, rig.out)
+	}
+	c.inv = admission.Inventory{Devices: []admission.Device{deviceNamed("c-01", "10.9.0.1")}}
+	if res := rig.sync(t); res.Outcome != OutcomePublished {
+		t.Fatalf("c gets a device: %+v\n%s", res, rig.out)
+	}
+	c.inv = admission.Inventory{Withheld: []admission.Withheld{{Device: deviceNamed("c-01", "10.9.0.1"), Fields: []string{"platform"}}}}
+	if res := rig.sync(t); testutil.ToFloat64(rig.s.Metrics.SyncFailing) != 0 || strings.Contains(rig.out.String(), "answered with no device") {
+		t.Fatalf("a source with only withheld devices is empty: %+v\n%s", res, rig.out)
+	}
+}
+
+func deviceNamed(name, addr string) admission.Device {
+	d := devices(1).Devices[0]
+	d.Name = name
+	d.Addresses = nil
+	d.Addresses = append(d.Addresses, netip.MustParseAddr(addr))
+	return d
+}
