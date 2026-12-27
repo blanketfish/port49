@@ -40,10 +40,15 @@ jobs:
       # wheels-only hashed install works on this Python
       - run: python -m pip install --require-hashes "--only-binary=:all:" -r packaging/requirements-docs.txt
       - run: go test ./internal/docgen/ ./tests/ci/ -count=1
+      # writes the release into the pages, so it comes after the tests that read them as committed
+      - id: fill
+        run: go run ./tests/ci/cmd/docsfill -ref "$GITHUB_REF" >> "$GITHUB_OUTPUT"
       - run: mkdocs build --strict --site-dir site
         env:
           NO_MKDOCS_2_WARNING: '1'
-      - run: PORT49_DOCS_SITE=site go test ./tests/ci/ -run '^TestTheBuiltSite' -count=1
+      - env:
+          PORT49_DOCS_FILLED: ${{ steps.fill.outputs.filled }}
+        run: PORT49_DOCS_SITE=site go test ./tests/ci/ -run '^TestTheBuiltSite' -count=1
 
   # One copy of the site per version lives on the gh-pages branch (mike), and Pages serves that branch
   # through GitHub's own pages-build job, so nothing here needs a Pages permission, an OIDC token or an
@@ -104,6 +109,7 @@ jobs:
           version=$(printf '%s\n' "$out" | sed -n 's/^version=//p')
           aliases=$(printf '%s\n' "$out" | sed -n 's/^aliases=//p')
           echo "deploying $version with aliases: $aliases"
+          go run ./tests/ci/cmd/docsfill -ref "$GITHUB_REF"
           mike deploy --update-aliases --branch gh-pages --remote origin "$version" $aliases
           # the site root redirects to latest, so a link to /port49/latest/... is the stable deep link
           mike set-default --branch gh-pages --remote origin latest

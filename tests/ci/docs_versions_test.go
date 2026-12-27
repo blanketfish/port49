@@ -164,3 +164,37 @@ func TestTheBuiltSiteDrawsTheVersionDropdown(t *testing.T) {
 		t.Errorf("the built page's __config version is %+v, want provider mike: Material draws no dropdown", c.Version)
 	}
 }
+
+// docs.yml fills the newest release into the pages before it builds them (tests/ci/cmd/docsfill), and says which in
+// PORT49_DOCS_FILLED. No page for people may then ask the reader to write the version.
+func TestTheBuiltSiteNamesTheRelease(t *testing.T) {
+	version := os.Getenv("PORT49_DOCS_FILLED")
+	if version == "" {
+		t.Skip("no release filled in: PORT49_DOCS_FILLED is empty")
+	}
+	site, named := builtSiteDir(t), false
+	err := filepath.WalkDir(site, func(p string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".html") {
+			return err
+		}
+		rel, _ := filepath.Rel(site, p)
+		if strings.HasPrefix(rel, "agents") || strings.HasPrefix(rel, "reference") {
+			return nil
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		if strings.Contains(string(b), "&lt;version&gt;") {
+			t.Errorf("%s still says <version>", rel)
+		}
+		named = named || strings.Contains(string(b), "port49_"+version+"_amd64.deb")
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !named {
+		t.Errorf("no page names port49_%s_amd64.deb", version)
+	}
+}
