@@ -231,7 +231,7 @@ func newTestServerOn(t *testing.T, log *syncBuffer, st store.Store, authz author
 		// The e2e credentials here are not token-shaped, so the tag check never
 		// fires; the key only has to be non-nil and stable.
 		Authen: authen.New(st, em, lim, m, time.Now, func() string { return "ctx" + strconv.FormatInt(ids.Add(1), 10) },
-			15*time.Minute, 2*time.Hour, time.Hour, time.Hour,
+			15*time.Minute, 2*time.Hour, time.Hour,
 			token.NewTagWindow(token.TagKey([]byte("server_test")))),
 		Author: author.New(st, authz, em, m, time.Now, platform.Defaults(), time.Hour, 10*time.Minute, time.Hour),
 		Acct:   acct.New(st, sp, m, time.Now, platform.SystemUsers()),
@@ -2351,7 +2351,7 @@ func TestThePacketDeadlineNeverShortensTheFailureDelay(t *testing.T) {
 			AuthFailureWindow: time.Minute}, time.Now)
 		d.Limits = lim
 		d.Authen = authen.New(st, d.Log, lim, d.Metrics, time.Now, func() string { return "ctx1" },
-			15*time.Minute, 2*time.Hour, time.Hour, time.Hour, token.NewTagWindow(token.TagKey([]byte("server_test"))))
+			15*time.Minute, 2*time.Hour, time.Hour, token.NewTagWindow(token.TagKey([]byte("server_test"))))
 	})
 	c := dial(t, ts.addr, []byte("k2"))
 	start := time.Now()
@@ -2398,7 +2398,7 @@ func TestAFailArrivesAtItsDelay(t *testing.T) {
 			AuthFailureWindow: time.Minute}, time.Now)
 		d.Limits = lim
 		d.Authen = authen.New(st, d.Log, lim, d.Metrics, time.Now, func() string { return "ctx1" },
-			15*time.Minute, 2*time.Hour, time.Hour, time.Hour, token.NewTagWindow(token.TagKey([]byte("server_test"))))
+			15*time.Minute, 2*time.Hour, time.Hour, token.NewTagWindow(token.TagKey([]byte("server_test"))))
 	})
 	c := dial(t, ts.addr, []byte("k2"))
 	start := time.Now()

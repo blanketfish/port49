@@ -659,7 +659,7 @@ func runBroker(parent context.Context, cfgPath string) error {
 	go func() { defer wg.Done(); runPool(ctx, brk.Directory) }()
 	wg.Add(1)
 	go func() { defer wg.Done(); runKeySets(ctx, brk.Identity) }()
-	brk.Sessions = session.New(bs.st, time.Now, cfg.ContextIdleTTL, cfg.ContextIdleTTL)
+	brk.Sessions = session.New(bs.st, time.Now, cfg.ContextIdleTTL)
 	brk.Marks = marks
 	brk.RevokeTimeout = revokeRunTimeout
 	brk.Proc = "port49-broker"

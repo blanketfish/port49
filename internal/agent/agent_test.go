@@ -1619,7 +1619,7 @@ func newRealRigWith(t *testing.T, o realOpts) *realRig {
 	r.b = &broker.Broker{Policy: policy.NewLive(pol),
 		Minter: token.NewMinter(r.st, log, rand.Reader, token.TagKey([]byte("k")), r.clock, 8),
 		Store:  r.st, Log: log, Metrics: metrics.New(prometheus.NewRegistry()), Now: r.clock,
-		MaxSessionAge: time.Hour, BatchMax: 4, Sessions: session.New(r.st, r.clock, time.Hour, time.Hour),
+		MaxSessionAge: time.Hour, BatchMax: 4, Sessions: session.New(r.st, r.clock, time.Hour),
 		ContextIdleTTL: time.Hour, CeilingWarning: 30 * time.Minute, GraceWindow: 5 * time.Minute}
 	cfg := Config{Cert: r.alice, BrokerCA: ca.Pool(), Now: r.clock, VerifyBroker: o.verify}
 	if o.mfa {

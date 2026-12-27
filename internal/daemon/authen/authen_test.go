@@ -69,7 +69,7 @@ func setupStore(t *testing.T, wrap func(*memory.Store) store.Store) *fixture {
 	f.m = metrics.New(prometheus.NewRegistry())
 	f.h = New(wrap(f.st), decision.NewJSONLines(f.log), l, f.m,
 		func() time.Time { return f.now }, func() string { ids++; return "ctx" + string(rune('0'+ids)) },
-		15*time.Minute, 2*time.Hour, time.Hour, time.Hour, labTags)
+		15*time.Minute, 2*time.Hour, time.Hour, labTags)
 	if _, err := f.st.PutToken(context.Background(), store.TokenKey{NAS: "leaf-01", Username: "alice"},
 		// Enable and MaxPrivilege are the shape a real mint produces (spec
 		// §5.1.1): the login context they land on is escalatable, so a test
@@ -305,7 +305,7 @@ func TestStoreErrorIsErrorWithRecord(t *testing.T) {
 	ids := 0
 	h := New(st, decision.NewJSONLines(log), l, metrics.New(prometheus.NewRegistry()),
 		func() time.Time { return now }, func() string { ids++; return "ctx" + string(rune('0'+ids)) },
-		15*time.Minute, 2*time.Hour, time.Hour, time.Hour, labTags)
+		15*time.Minute, 2*time.Hour, time.Hour, labTags)
 
 	tok := token.Tag(labTagKey, "leaf-01") + "tok1tok1tok1tok1tok1tok1"
 	reply, done := h.NewSession(Peer{NAS: "leaf-01", NASAddr: "10.20.0.7", Platform: "arista_eos"}).Start(context.Background(),
@@ -611,7 +611,7 @@ func TestEmptyCanonicalUsernameFailsWithoutStoreLookup(t *testing.T) {
 	ids := 0
 	h := New(noStore{}, decision.NewJSONLines(log), l, metrics.New(prometheus.NewRegistry()),
 		func() time.Time { return now }, func() string { ids++; return "ctx" + string(rune('0'+ids)) },
-		15*time.Minute, 2*time.Hour, time.Hour, time.Hour, labTags)
+		15*time.Minute, 2*time.Hour, time.Hour, labTags)
 
 	// "@corp.example.com" canonicalizes to "" (spec §2): everything before the
 	// first "@" is stripped, leaving nothing.
@@ -870,7 +870,7 @@ func TestDeviceMismatchTouchesNoStore(t *testing.T) {
 	l := limits.New(limits.Config{AuthFailureDelayBase: time.Millisecond, AuthFailureDelayMax: 2 * time.Millisecond, AuthFailureWindow: time.Minute}, func() time.Time { return now })
 	h := New(noStore{}, decision.NewJSONLines(log), l, metrics.New(prometheus.NewRegistry()),
 		func() time.Time { return now }, func() string { return "ctx1" },
-		15*time.Minute, 2*time.Hour, time.Hour, time.Hour, labTags)
+		15*time.Minute, 2*time.Hour, time.Hour, labTags)
 	reply, done := h.NewSession(Peer{NAS: "leaf-01", NASAddr: "10.20.0.7", Platform: "arista_eos"}).Start(context.Background(),
 		wire.AuthenStart{Action: wire.AuthenActionLogin, AuthenType: wire.AuthenTypePAP, Service: wire.AuthenServiceLogin,
 			User: []byte("alice"), Port: []byte("vty0"), Data: []byte(token.Tag(labTagKey, "leaf-99") + "tok1tok1tok1tok1tok1tok1")})
@@ -2095,7 +2095,7 @@ func TestRotatedEncryptionKeyKeepsItsTagUntilItLeavesTheWindow(t *testing.T) {
 			AuthFailureDelayMax: 2 * time.Millisecond, AuthFailureWindow: time.Minute}, func() time.Time { return now })
 		h := New(s, decision.NewJSONLines(log), l, metrics.New(prometheus.NewRegistry()),
 			func() time.Time { return now }, func() string { return "ctx1" },
-			15*time.Minute, 2*time.Hour, time.Hour, time.Hour, tags)
+			15*time.Minute, 2*time.Hour, time.Hour, tags)
 		sess := h.NewSession(Peer{NAS: "leaf-01", NASAddr: "10.20.0.7", Platform: "arista_eos"})
 		reply, _ := sess.Start(context.Background(), wire.AuthenStart{Action: wire.AuthenActionLogin, PrivLvl: 1,
 			AuthenType: wire.AuthenTypePAP, Service: wire.AuthenServiceLogin,
@@ -2578,7 +2578,7 @@ func TestAReplaceKeepsTheKeysItShares(t *testing.T) {
 	if refs, _ := f.st.ContextsByPrincipal(context.Background(), "user:alice@example.com"); len(refs) != 1 {
 		t.Fatalf("the shared principal must still reach the replacing context: %v", refs)
 	}
-	refs, err := session.New(f.st, func() time.Time { return f.now }, time.Hour, time.Hour).RevokeByCert(context.Background(), "ca", "01")
+	refs, err := session.New(f.st, func() time.Time { return f.now }, time.Hour).RevokeByCert(context.Background(), "ca", "01")
 	if err != nil || len(refs) != 1 {
 		t.Fatalf("revocation by the shared certificate: %v %v", refs, err)
 	}
@@ -2862,7 +2862,7 @@ func TestAnotherPrincipalsReplaceUnindexesEveryJoinedLogin(t *testing.T) {
 	if refs, _ := f.st.ContextsBySid(context.Background(), "sid-corp"); len(refs) != 1 {
 		t.Fatalf("the new login must be indexed under its own sid: %v", refs)
 	}
-	refs, err := session.New(f.st, func() time.Time { return f.now }, time.Hour, time.Hour).RevokeBySid(context.Background(), "sid-1")
+	refs, err := session.New(f.st, func() time.Time { return f.now }, time.Hour).RevokeBySid(context.Background(), "sid-1")
 	if err != nil || len(refs) != 0 {
 		t.Fatalf("a logout of the displaced principal's first session must mark nothing: %v %v", refs, err)
 	}
@@ -3485,7 +3485,7 @@ func TestAnIdleSessionIsFoundByRevocationUntilItsContextExpires(t *testing.T) {
 		t.Fatalf("%+v", reply)
 	}
 	idle := time.Hour // the fixture's context_idle_ttl
-	m := session.New(f.st, func() time.Time { return f.now }, idle, idle)
+	m := session.New(f.st, func() time.Time { return f.now }, idle)
 	f.now = f.now.Add(idle - time.Second)
 	for name, find := range map[string]func() ([]store.ContextRef, error){
 		"principal": func() ([]store.ContextRef, error) {

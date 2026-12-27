@@ -508,7 +508,7 @@ func TestALogoutAndAMarkFollowedDuringATakeoverAreReached(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b.Sessions = session.New(bs.st, time.Now, cfg.ContextIdleTTL, cfg.ContextIdleTTL)
+	b.Sessions = session.New(bs.st, time.Now, cfg.ContextIdleTTL)
 	b.Marks = store.NewMarks()
 	pol := b.Policy.Load()
 	if err := bs.raw.PutJudged(ctx, pol.Bundle, pol.Raw()); err != nil {
@@ -557,7 +557,7 @@ func TestAnUnavailableJudgedReadIsTriedAgain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b.Sessions = session.New(bs.st, time.Now, cfg.ContextIdleTTL, cfg.ContextIdleTTL)
+	b.Sessions = session.New(bs.st, time.Now, cfg.ContextIdleTTL)
 	b.Marks = store.NewMarks()
 	pol := b.Policy.Load()
 	if err := bs.raw.PutJudged(ctx, pol.Bundle, pol.Raw()); err != nil {
@@ -805,7 +805,7 @@ func TestATakeoverPurgesOnceTheBundleJudgedIsInDoubt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b.Sessions = session.New(bs.st, time.Now, cfg.ContextIdleTTL, cfg.ContextIdleTTL)
+	b.Sessions = session.New(bs.st, time.Now, cfg.ContextIdleTTL)
 	b.Marks = store.NewMarks()
 	pol := b.Policy.Load()
 	if err := bs.raw.PutJudged(ctx, pol.Bundle, pol.Raw()); err != nil {
@@ -866,7 +866,7 @@ func TestAReplicaThatStartsOnAnotherBundleMarksTheJudgedInDoubt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b.Sessions = session.New(bs.st, time.Now, cfg.ContextIdleTTL, cfg.ContextIdleTTL)
+	b.Sessions = session.New(bs.st, time.Now, cfg.ContextIdleTTL)
 	b.Marks = store.NewMarks()
 	pol := b.Policy.Load()
 	if err := bs.raw.PutJudged(ctx, pol.Bundle, pol.Raw()); err != nil {

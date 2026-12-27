@@ -33,7 +33,7 @@ func realAuthen(st store.Store) *authen.Handler {
 		AuthFailureWindow: time.Minute}, time.Now)
 	return authen.New(st, decision.NewJSONLines(&bytes.Buffer{}), l, metrics.New(prometheus.NewRegistry()), time.Now,
 		func() string { ids++; return fmt.Sprintf("ctx%d", ids) },
-		15*time.Minute, 2*time.Hour, time.Hour, time.Hour, token.NewTagWindow(joinTagKey))
+		15*time.Minute, 2*time.Hour, time.Hour, token.NewTagWindow(joinTagKey))
 }
 
 func papLogin(t *testing.T, h *authen.Handler, secret string) {

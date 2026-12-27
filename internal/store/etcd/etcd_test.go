@@ -857,7 +857,7 @@ func TestAPlantedIndexRecordNeverStopsARevocation(t *testing.T) {
 	if refs, err := s.ContextsByPrincipal(ctx, "user:victim"); err != nil || len(refs) != 3 {
 		t.Fatalf("a lookup over a planted record: %v %v, want the two victims and the planted ref", refs, err)
 	}
-	marked, err := session.New(s, func() time.Time { return t0 }, time.Hour, time.Hour).
+	marked, err := session.New(s, func() time.Time { return t0 }, time.Hour).
 		RevokeByPrincipal(ctx, "user:victim")
 	if err != nil || len(marked) != 2 {
 		t.Fatalf("a revocation of user:victim marked %v (%v), want both live contexts", marked, err)
@@ -1225,7 +1225,7 @@ func TestAGarbledIndexRecordIsWrittenWholeAgain(t *testing.T) {
 	if n := testutil.ToFloat64(undecodable); n != 2 {
 		t.Fatalf("port49_store_index_records_undecodable_total = %v, want 2", n)
 	}
-	m := session.New(s, func() time.Time { return t0 }, time.Hour, time.Hour)
+	m := session.New(s, func() time.Time { return t0 }, time.Hour)
 	c := store.Context{Principal: "user:alice", Credential: store.Credential{Sid: "sid-alice"}}
 	if err := m.Reindex(ctx, alice, c); err != nil {
 		t.Fatalf("a re-index over a garbled record: %v", err)

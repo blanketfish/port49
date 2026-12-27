@@ -654,7 +654,7 @@ func TestTheSecondContextPassMarksALateContext(t *testing.T) {
 			t.Error(err)
 		}
 	}}
-	f.b.Sessions = session.New(raced, f.b.Now, time.Hour, time.Hour)
+	f.b.Sessions = session.New(raced, f.b.Now, time.Hour)
 	rep, err := f.b.Revoke(ctx, RevokeRequest{Principal: alice})
 	if err != nil || rep.Err != nil {
 		t.Fatalf("%+v %v", rep, err)

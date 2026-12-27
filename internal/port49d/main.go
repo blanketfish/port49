@@ -1182,7 +1182,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	minter := token.NewMinter(st, log, rand.Reader, tagKey, time.Now, cfg.Token.CandidateCap)
 	// The broker marks a revoked principal's or certificate's live contexts
 	// through the Manager (plan 7a); Refresh behind /v1/refresh is plan 7b's.
-	sessions := session.New(st, time.Now, cfg.ContextIdleTTL, cfg.ContextIdleTTL)
+	sessions := session.New(st, time.Now, cfg.ContextIdleTTL)
 
 	brokerSrv, brk, anchors, err := buildBrokerFrom(cfg, in, st, minter, log, m, nil)
 	if err != nil {
@@ -1423,7 +1423,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		// The context cache is authorization's alone (plan 7f, Ruling 5): a
 		// login's join reads the store.
 		Authen: authen.New(handlerStore, log, lim, m, time.Now, newCtxID, cfg.ReceiptIdleTTL, cfg.ReceiptMaxAge,
-			cfg.ContextIdleTTL, cfg.ContextIdleTTL, tags).WithMarks(authMarks).WithRestoreFloor(floor).WithNames(known.Names).
+			cfg.ContextIdleTTL, tags).WithMarks(authMarks).WithRestoreFloor(floor).WithNames(known.Names).
 			// Always "port49d": a broker-role process never reaches this runOnce.
 			WithSkewWatch(newSkewWatch(stderr, time.Now, "port49d")),
 		// `session.staleness_ceiling` defaults to 4h (plan 7g; OR-1): the
