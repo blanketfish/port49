@@ -186,7 +186,7 @@ func TestWithoutATypeNamedSiteTheSyncStopsAndSaysWhatToWrite(t *testing.T) {
 		inv, err := src.Fetch(t.Context())
 		want(t, api, err, `map.site: Nautobot has no location type "Site" that the token sees, so port49 can't tell which location is a site, and this sync changed nothing`,
 			"If the type was renamed in Nautobot, write its new name. If it is there and the token can't see it, give the token's user view permission on dcim.locationtype",
-			"write `site: location_type.<type>` in map", "one of the types the token sees (Building, Region, Room)",
+			"and there is nothing to write. Otherwise write `site: location_type.<type>` in map", "one of the types the token sees (Building, Region, Room)",
 			"The list in force stays, so everyone on it keeps the access they have. New devices don't arrive, and a device removed from Nautobot, such as a stolen one, stays in port49 until this is fixed",
 			"On a first install there is no list yet, and no device is served until this is fixed")
 		if strings.Contains(err.Error(), "site: none") || strings.Contains(err.Error(), "location_type.Region") {

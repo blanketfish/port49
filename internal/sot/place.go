@@ -105,7 +105,7 @@ func noType(p Profile, attr, name string, seen []string, written bool) error {
 			"selects no device, and port49 refuses the sync that makes a source lose it until safety.max_removed_percent is 100.", product, attr)
 	default:
 		how = fmt.Sprintf("If the type was renamed in %s, write its new name. If it is there and the token can't see it, give the token's user view "+
-			"permission on dcim.locationtype, for all types. Then write `%s: location_type.<type>` in map in port49-inventory.yaml, where <type> is "+
+			"permission on dcim.locationtype, for all types, and there is nothing to write. Otherwise write `%s: location_type.<type>` in map in port49-inventory.yaml, where <type> is "+
 			"the location type of your %[2]s, one of the types the token sees (%s), and restart port49-inventory.", product, attr, someOf(seen))
 	}
 	return fmt.Errorf("map.%s: %s %s%s", attr, lead, how, stillWorks(p))
