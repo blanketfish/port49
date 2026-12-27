@@ -28,18 +28,8 @@ type overBound struct {
 // remembers, is bounded by nothing else: each port49d bounds it again.
 func checkSafety(prev *Published, prevPol, next *policy.Policy, present map[string]bool, bounds map[string]int, def int,
 	policyFile string, at time.Time, fresh []deviceAttrs) error {
-	n := len(next.Devices())
-	if n == 0 {
-		return errors.New("the sources name no device; an empty inventory admits nothing, so it is never published")
-	}
-	if refused := next.AdmissionRefusals(); len(refused) == n {
-		if !slices.ContainsFunc(refused, func(r admission.Resolved) bool { return r.Refusal != admission.RefusedTransport }) {
-			// The policy is not at fault, so it is not what to check.
-			return fmt.Errorf("none of the %d device(s) has a usable transport, so nothing new is published: %s %s", n,
-				refused[0].Device.Name, refused[0].Refused)
-		}
-		return fmt.Errorf("the service's policy admits none of the %d device(s) (%s: %s); check key_groups in "+
-			"policy_file %s", n, refused[0].Device.Name, refused[0].Refused, policyFile)
+	if err := refuseOutright(next, policyFile); err != nil {
+		return err
 	}
 	if prev == nil {
 		return nil
@@ -47,20 +37,9 @@ func checkSafety(prev *Published, prevPol, next *policy.Policy, present map[stri
 	if src, why := lostAttribute(prev, next, fresh, bounds, def); why != "" {
 		return overBound{src, errors.New(why)}
 	}
-	newly, reason := map[string]bool{}, map[string]string{}
-	for _, r := range bundle.NewlyRefused(prevPol, next) {
-		newly[r.Device.Name], reason[r.Device.Name] = true, r.Refused
-	}
-	bare := map[string]bool{}
-	for _, name := range bundle.Unaddressed(prevPol, next) {
-		bare[name] = true
-	}
-	// A device that is removed, newly refused or left with no address counts under that reason only.
-	lost := map[string]bool{}
-	for _, name := range bundle.NoAccess(prevPol, next, at) {
-		if !newly[name] && !bare[name] {
-			lost[name] = true
-		}
+	held := map[[2]string]HeldRemoval{}
+	for _, h := range removals(prev, prevPol, next, present, at) {
+		held[[2]string{h.Source, h.Device}] = h
 	}
 	names := make([]string, 0, len(prev.Doc.Sources))
 	for name := range prev.Doc.Sources {
@@ -78,16 +57,20 @@ func checkSafety(prev *Published, prevPol, next *policy.Policy, present map[stri
 		}
 		removed, refused, unaddressed, noAccess, first := 0, 0, 0, 0, ""
 		for _, d := range was {
-			switch {
-			case !present[d]:
+			h, ok := held[[2]string{name, d}]
+			if !ok {
+				continue
+			}
+			switch h.How {
+			case bundle.Removed:
 				removed++
-			case newly[d]:
+			case bundle.Refused:
 				if refused++; first == "" {
-					first = "; the first one refused: " + d + " " + reason[d]
+					first = "; the first one refused: " + d + " " + h.why
 				}
-			case bare[d]:
+			case bundle.NoAddress:
 				unaddressed++
-			case lost[d]:
+			case bundle.NoLogin:
 				if noAccess++; first == "" {
 					first = "; the first one nobody could log in to: " + d
 				}
@@ -106,6 +89,24 @@ func checkSafety(prev *Published, prevPol, next *policy.Policy, present map[stri
 				"the change is meant, raise safety.max_removed_percent in port49-inventory.yaml and restart "+
 				"port49-inventory%s", what, gone*100/len(was), b, first)}
 		}
+	}
+	return nil
+}
+
+// refuseOutright is the refusal of a list that no limit can let through: it names no device, or the service's policy admits none.
+func refuseOutright(next *policy.Policy, policyFile string) error {
+	n := len(next.Devices())
+	if n == 0 {
+		return errors.New("the sources name no device; an empty inventory admits nothing, so it is never published")
+	}
+	if refused := next.AdmissionRefusals(); len(refused) == n {
+		if !slices.ContainsFunc(refused, func(r admission.Resolved) bool { return r.Refusal != admission.RefusedTransport }) {
+			// The policy is not at fault, so it is not what to check.
+			return fmt.Errorf("none of the %d device(s) has a usable transport, so nothing new is published: %s %s", n,
+				refused[0].Device.Name, refused[0].Refused)
+		}
+		return fmt.Errorf("the service's policy admits none of the %d device(s) (%s: %s); check key_groups in "+
+			"policy_file %s", n, refused[0].Device.Name, refused[0].Refused, policyFile)
 	}
 	return nil
 }
