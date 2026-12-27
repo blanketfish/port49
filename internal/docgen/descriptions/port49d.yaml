@@ -233,7 +233,7 @@ receipt_max_age:
   full: "The longest a receipt lives after the token's first login, however often it is used. Default `2h`; must be greater than zero. Needs a restart."
 context_idle_ttl:
   short: "How long port49d keeps the record of an open session that does nothing."
-  full: "How long a context with no activity is kept. Default `12h`; must be greater than zero. Needs a restart."
+  full: "How long a context with no activity is kept. Default `12h`; must be greater than zero. It is also how long a session stays findable by a revocation, and the broker lists sessions again with its own value: set the same value in `port49d.yaml` and in `port49-broker.yaml`. Needs a restart."
 
 accounting.spool_path:
   short: "The file where port49d keeps accounting records until they are in the decision log."

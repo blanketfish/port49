@@ -36,7 +36,7 @@ interval: 10m
 
 | Key | Type | Default | What it is for |
 |---|---|---|---|
-| <a id="listen"></a>`listen` | string |  | Where the service answers port49d, the brokers and people. |
+| <a id="listen"></a>`listen` | string | `:8445` | Where the service answers port49d, the brokers and people. |
 | <a id="metrics_listen"></a>`metrics_listen` | string | `127.0.0.1:9051` | Where `/metrics`, `/healthz` and `/readyz` answer. |
 | <a id="webhook_listen"></a>`webhook_listen` | string |  | Where NetBox or Nautobot can tell the service about a change. Needed with `webhook_secret_ref`. |
 | <a id="webhook_tls_cert_file"></a>`webhook_tls_cert_file` | string |  | The certificate for that address. Without it, the API's. |
@@ -99,7 +99,7 @@ sync:
 | <a id="sync-api"></a>`sync.[].api` | string | `auto` | `auto`, `graphql` or `rest`. `rest` can't read interface addresses. |
 | <a id="sync-page_size"></a>`sync.[].page_size` | integer | `500` | Devices per request, `1` to `1000`. |
 | <a id="sync-filter-status"></a>`sync.[].filter.status` | string or list of string | `[active]` | Only devices with one of these statuses. |
-| <a id="sync-filter-tags"></a>`sync.[].filter.tags` | list of string |  | Only devices that have every one of these tags. Default `[port49]`; `[]` reads every active device. |
+| <a id="sync-filter-tags"></a>`sync.[].filter.tags` | list of string | `[port49]` | Only devices that have every one of these tags. Default `[port49]`; `[]` reads every active device. |
 | <a id="sync-filter-has_primary_ip"></a>`sync.[].filter.has_primary_ip` | boolean |  | `true` reads only devices with a primary IP. |
 | <a id="sync-virtual_machines-filter-status"></a>`sync.[].virtual_machines.filter.status` | string or list of string | `[active]` | Only virtual machines with one of these statuses. |
 | <a id="sync-virtual_machines-filter-tags"></a>`sync.[].virtual_machines.filter.tags` | list of string | `[port49]` | Read virtual machines too, those with every one of these tags. Default `[port49]`; `[]` reads all of them. Without `virtual_machines`, none is read. [Virtual machines](../../install/devices/what-the-sync-reads.md#virtual-machines). |

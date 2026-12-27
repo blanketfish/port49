@@ -45,7 +45,7 @@ inventory_file: /etc/port49/inventory.yaml
 | Key | Type | Default | What it is for |
 |---|---|---|---|
 | <a id="listen"></a>`listen` | string | `:49` | Where port49d listens for TACACS+. `none` turns it off, and then `tls_listener` is needed. |
-| <a id="metrics_listen"></a>`metrics_listen` | string |  | Where `/metrics`, `/healthz` and `/readyz` answer. |
+| <a id="metrics_listen"></a>`metrics_listen` | string | `127.0.0.1:9049` | Where `/metrics`, `/healthz` and `/readyz` answer. |
 | <a id="inventory_file"></a>`inventory_file` | string | `/etc/port49/inventory.yaml` | The file that lists your devices. Set this or `inventory.service`. port49d re-reads it by itself and keeps the old list if the new one doesn't load. Without a `broker:` or `policy:` block it reads the file only at start. |
 | <a id="receipt_idle_ttl"></a>`receipt_idle_ttl` | duration | `15m` | A device may send the same token again and still get in, for this long after the last use. Not longer than `receipt_max_age`. After that the login fails with `token_spent`. |
 | <a id="receipt_max_age"></a>`receipt_max_age` | duration | `2h` | The longest a used token can be sent again, counted from its first login. |
@@ -260,7 +260,7 @@ Which sign-ins the broker accepts. [Which one is yours?](../../install/sign-in/w
 | <a id="broker-identity-jwks_refresh_interval"></a>`broker.identity.jwks_refresh_interval` | duration | `1h` | How often the broker fetches each provider's signing keys, `5m` to `24h`. |
 | <a id="broker-identity-jwks_max_age"></a>`broker.identity.jwks_max_age` | duration | `24h` | How long the broker trusts those keys when it can't fetch new ones, `10m` to `720h` and at least twice `jwks_refresh_interval`. |
 | <a id="broker-identity-issuance-certificate_lifetime"></a>`broker.identity.issuance.certificate_lifetime` | duration | `12h` | How long a certificate from port49 is good after a sign-in, `1h` to `24h`. `issuance: {}` turns certificates on with the default. |
-| <a id="broker-identity-issuance-require_hardware_key_touch"></a>`broker.identity.issuance.require_hardware_key_touch` | boolean |  | `true` issues a person a certificate only with a security key's touch, even if someone has their password. Default `false`. Needs `attestation_roots_file`. |
+| <a id="broker-identity-issuance-require_hardware_key_touch"></a>`broker.identity.issuance.require_hardware_key_touch` | boolean | `false` | `true` issues a person a certificate only with a security key's touch, even if someone has their password. Default `false`. Needs `attestation_roots_file`. |
 | <a id="broker-identity-per_login_mfa-hardware_key_touch-attestation_roots_file"></a>`broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file` | string | `/usr/share/port49/yubico-piv-attestation-roots.pem` | The CA certificates of your security keys' makers, PEM. They prove that a key is real hardware. SIGHUP re-reads it. |
 | <a id="broker-identity-per_login_mfa-idp_mfa-amr"></a>`broker.identity.per_login_mfa.idp_mfa.amr` | list of string | `[mfa]` | What your identity provider writes in a token (`amr`) after a second factor. |
 | <a id="broker-identity-per_login_mfa-idp_mfa-acr_values"></a>`broker.identity.per_login_mfa.idp_mfa.acr_values` | string |  | The `acr_values` the sign-in asks your provider for. |
