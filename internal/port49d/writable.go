@@ -99,8 +99,8 @@ func (c writeCause) byItself() string {
 }
 
 const (
-	writesClosed     = "port49d closed its listeners so devices use their local accounts."
-	writesStayClosed = "port49d keeps its listeners closed so devices use their local accounts."
+	writesClosed     = "port49d closed its listeners so devices use local accounts."
+	writesStayClosed = "port49d keeps its listeners closed so devices use local accounts."
 )
 
 // goneWhy is the store gone a close for c is told as. The run's own lines
