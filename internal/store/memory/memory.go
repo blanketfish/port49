@@ -57,6 +57,8 @@ type Store struct {
 	mfaProof map[string]mfaProofEntry
 	// attempts is plan 9e's sign-in attempt counts.
 	attempts map[string]memAttempts
+	// tries is the per-person counts with their waits.
+	tries map[string]memTries
 
 	// tokensByPrincipal and tokensByCert are the token indexes (plan 7a):
 	// each key's set of TokenKeys, each with the expiry of the longest token
@@ -182,6 +184,7 @@ func New(now func() time.Time) *Store {
 		logout:              make(map[string]logoutEntry),
 		mfaProof:            make(map[string]mfaProofEntry),
 		attempts:            make(map[string]memAttempts),
+		tries:               make(map[string]memTries),
 		tokensByPrincipal:   make(map[string]map[store.TokenKey]time.Time),
 		tokensByCert:        make(map[string]map[store.TokenKey]time.Time),
 		revocations:         make(map[[2]string]store.Revocation),
@@ -318,6 +321,11 @@ func (s *Store) sweepLocked() {
 	for k, a := range s.attempts {
 		if !now.Before(a.end) {
 			delete(s.attempts, k)
+		}
+	}
+	for k, m := range s.tries {
+		if !m.live(now) {
+			delete(s.tries, k)
 		}
 	}
 

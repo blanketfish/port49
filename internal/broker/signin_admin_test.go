@@ -619,7 +619,7 @@ func TestUnlockClearsTheCount(t *testing.T) {
 	f, _ := newSignInFixture(t)
 	secret := f.enrolled(t, alicePrincipal, "uuid:alice")
 	for range 5 {
-		if _, _, err := f.b.Store.NoteSignInAttempt(ctx, alicePrincipalKey, f.b.PasswordSignIn.Window); err != nil {
+		if _, err := f.b.Store.NoteSignInTry(ctx, alicePrincipalKey, f.b.PasswordSignIn.FailuresPerPrincipal); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -627,14 +627,14 @@ func TestUnlockClearsTheCount(t *testing.T) {
 	if w := f.signIn(t, req); w.Code != 429 {
 		t.Fatalf("setup: %s", shown(w))
 	}
-	// The throttled attempt was itself counted: six are held.
+	// The try inside the wait was refused, not counted: five are held.
 	text, err := f.b.UnlockSignIn(ctx, "User:Alice@example.com", "offline uid 0")
-	if err != nil || text != "cleared 6 failed sign-ins for "+alicePrincipal+" here; every region's count starts again" {
+	if err != nil || text != "cleared 5 failed sign-ins for "+alicePrincipal+" here; every region's count starts again" {
 		t.Fatalf("%q, %v", text, err)
 	}
 	recs := eventsOf(f.records(t), decision.EventSignInUnlock)
 	if len(recs) != 1 || recs[0]["principal"] != alicePrincipal ||
-		recs[0]["sign_in_unlock"].(map[string]any)["failures"] != float64(6) ||
+		recs[0]["sign_in_unlock"].(map[string]any)["failures"] != float64(5) ||
 		recs[0]["sign_in_unlock"].(map[string]any)["origin"] != "offline uid 0" {
 		t.Fatalf("%v", recs)
 	}

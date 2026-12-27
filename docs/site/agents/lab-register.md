@@ -659,3 +659,9 @@ Results notes: [L104-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/
 **Open.** A real `port49 login` at a broker with `require_hardware_key_touch` on, with a real YubiKey (a person must be at the machine): (a) a good `--directory` login with the PIN typed: which prompts come, in what order, and how long the key waits for the touch.
 
 Results notes: [L105-ser8.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L105-ser8.md)
+
+### [L106](#l106): Ending a revoked person's open session on Junos, SR Linux {#l106}
+
+**Closed**, measured 2026-12-27. How an admin closes a revoked person's open SSH session on Junos and SR Linux, which `port49 revoke` lists as not reached because they ask port49 only at login.
+
+Results notes: [L106-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L106-juniper_vjunos-router.md), [L106-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L106-juniper_vsrx.md), [L106-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L106-nokia_srlinux.md)

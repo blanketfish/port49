@@ -51,8 +51,9 @@ const (
 // The answers a directory sign-in gives, fixed text by reason: nothing the
 // directory, a store or the person typed is ever put in one.
 const (
-	refusedText = "the broker did not accept that name, password and code; check each and run `port49 login` again"
-	lostText    = "the broker's store of second factors is missing or unreadable, so no one can sign in with a " +
+	refusedText = "the broker did not accept that name, password and code; check each and run `port49 login` again " +
+		"(if they are right, your directory account may be locked: ask your directory administrator)"
+	lostText = "the broker's store of second factors is missing or unreadable, so no one can sign in with a " +
 		"password until an operator creates or restores it (the broker's log says which); anyone already " +
 		"signed in keeps working until their certificate ends"
 	directoryDownText = "the directory did not answer, so no one can sign in with a password now; anyone " +
@@ -76,7 +77,7 @@ func stateWords(p *directory.PasswordRefusal) string {
 	case "533":
 		return "your directory account is disabled: ask your directory administrator"
 	case "775", "account_locked":
-		return "your directory account is locked: ask your directory administrator"
+		return "your directory account is locked. port49 didn't lock it: ask your directory administrator"
 	case "701":
 		return "your account has expired: ask your directory administrator"
 	case "530", "531":
@@ -106,6 +107,9 @@ type signInAttempt struct {
 	// counted is the keys this attempt took a count on, so a broker fault can
 	// give them back.
 	counted []string
+	// tries is the person's counted tries, so a broker fault can give them
+	// back; a try refused inside a wait is never in it.
+	tries []triedKey
 	// touched is set once the request's security key touch was proved, and
 	// said in the issue record (spec §13 decision 77).
 	touched bool
@@ -135,23 +139,66 @@ func (s *signInAttempt) recTouch(event string, reason decision.Reason, principal
 		Principal: principal, Auth: &decision.Auth{Method: signInMethod}, SignIn: &si, CertificateTouch: ct})
 }
 
+// triedKey is a counted try of a person under key.
+type triedKey struct {
+	key string
+	try store.SignInTry
+}
+
 // giveBack takes back the counts this attempt took, keys (every one when
 // none are named). A broker fault judges nothing about the person, so it
 // costs them no attempt (decision 47 D5); an undo error is the broker's
 // line, never an answer.
 func (s *signInAttempt) giveBack(keys ...string) {
+	ctx, cancel := cleanupCtx(s.ctx)
+	defer cancel()
 	var left []string
 	for _, k := range s.counted {
 		if len(keys) > 0 && !slices.Contains(keys, k) {
 			left = append(left, k)
 			continue
 		}
-		if err := s.b.Store.UndoSignInAttempt(s.ctx, k); err != nil {
+		if err := s.b.Store.UndoSignInAttempt(ctx, k); err != nil {
 			s.b.sayOnce("sign_in_undo", sayEvery, "sign-in: an attempt could not be taken back: %s",
 				printsafe.Line(err.Error(), 300))
 		}
 	}
 	s.counted = left
+	if len(keys) == 0 { // the person's tries are no source's: only a fault gives them back
+		s.giveBackTries(ctx)
+	}
+}
+
+// cleanupTimeout bounds a give back or a clear, which runs on a context of its
+// own: the request's may be spent (a directory that hung until its deadline),
+// and a try left behind then would keep a person waiting after the outage.
+const cleanupTimeout = 5 * time.Second
+
+// cleanupCtx is a context for a give back or a clear, cut off from the request's
+// cancellation, with its own short deadline. parent may be nil.
+func cleanupCtx(parent context.Context) (context.Context, context.CancelFunc) {
+	if parent == nil {
+		parent = context.Background()
+	}
+	return context.WithTimeout(context.WithoutCancel(parent), cleanupTimeout)
+}
+
+// giveBackTries takes back the person's counted tries, and the waits they started.
+func (s *signInAttempt) giveBackTries(ctx context.Context) {
+	for _, t := range s.tries {
+		if err := s.b.Store.UndoSignInTry(ctx, t.key, t.try); err != nil {
+			s.b.sayOnce("sign_in_undo", sayEvery, "sign-in: a try could not be taken back: %s",
+				printsafe.Line(err.Error(), 300))
+		}
+	}
+	s.tries = nil
+}
+
+// giveBackPersonTry takes back the person's tries alone, not the source's.
+func (s *signInAttempt) giveBackPersonTry() {
+	ctx, cancel := cleanupCtx(s.ctx)
+	defer cancel()
+	s.giveBackTries(ctx)
 }
 
 // refuseWith is the one refusal: 401 sign_in_refused for a wrong name,
@@ -329,13 +376,13 @@ func (s *signInAttempt) underSourceLimit(ctx context.Context, cfg *oidc.Password
 		return true
 	}
 	return s.underLimit(ctx, cfg, "source:"+s.src, "source_limit", "", cfg.FailuresPerSource,
-		"too many failed sign-ins from this address; try again after %s")
+		"too many failed sign-ins from this address; try again after %s.")
 }
 
 // attemptKey is the principal's failed-attempt count key under its latest
 // unlock (plan 11a, R15). The count is the session store's, so per region;
 // the unlock is the directory's, so an unlock moves every region's count to
-// a new key at once, and the old counts lapse with their window.
+// a new key at once, and the old counts end 24 hours after their last counted try.
 func attemptKey(principal string, unlockedAt time.Time) string {
 	if unlockedAt.IsZero() {
 		return "principal:" + principal
@@ -372,12 +419,55 @@ func (s *signInAttempt) principalAttemptKey(principal string) string {
 	return s.principalKey
 }
 
-// underPrincipalLimit counts the attempt against the principal and judges it
-// (D4: counted before it is judged, so parallel attempts cannot pass it).
+// underPrincipalLimit counts the attempt against the person and judges it
+// (D4: counted before it is judged, so parallel attempts cannot pass it). A
+// try inside a wait is refused here, before the code or the directory is
+// looked at, and writes nothing.
 func (s *signInAttempt) underPrincipalLimit(ctx context.Context, cfg *oidc.PasswordSignIn, principal string) bool {
-	return s.underLimit(ctx, cfg, s.principalAttemptKey(principal), "principal_limit", principal, cfg.FailuresPerPrincipal,
-		"too many failed sign-ins for this account; try again after %s, or an operator can clear it with "+
-			"`port49 directory unlock` for your account")
+	key := s.principalAttemptKey(principal)
+	t, err := s.b.Store.NoteSignInTry(ctx, key, cfg.FailuresPerPrincipal)
+	if err != nil {
+		s.storeUnavailable(principal, "attempts", err, "")
+		return false
+	}
+	s.ctx = ctx
+	if t.Held {
+		s.waiting(principal, t.Until)
+		return false
+	}
+	s.tries = append(s.tries, triedKey{key, t})
+	return true
+}
+
+// waiting is 429 sign_in_throttled for a person inside a wait. The broker
+// cannot know the client's time zone, so its words give the time left; the
+// client says the time of day from Retry-After. The words name no one (I3).
+func (s *signInAttempt) waiting(principal string, until time.Time) {
+	s.rec(s.event, decision.SignInThrottled, principal, decision.SignIn{Failed: "principal_limit"})
+	s.b.Metrics.SignIns.WithLabelValues("throttled").Inc()
+	left := until.Sub(s.b.Now()) // from now: the request's own clock was read before its body came
+	s.w.Header().Set("Retry-After", strconv.Itoa(max(int(math.Ceil(left.Seconds())), 1)))
+	writeError(s.w, http.StatusTooManyRequests, string(decision.SignInThrottled), fmt.Sprintf(
+		"Too many wrong tries. port49 will let you try again in %s. Your directory has its own limit, and may "+
+			"have locked your account too. An operator can clear port49's wait with `port49 directory unlock`.",
+		WaitWords(left)))
+}
+
+// WaitWords is d, rounded up, in the words the broker's answer and the
+// client both read: "30 seconds", "1 minute", "15 minutes", "1 hour".
+func WaitWords(d time.Duration) string {
+	secs := max(int(math.Ceil(d.Seconds())), 1)
+	n, unit := secs, "second"
+	if secs >= 60 {
+		n, unit = (secs+59)/60, "minute"
+		if n >= 60 { // 59 minutes and a second, or an hour and a little, is "1 hour": never "2 hours"
+			n, unit = (n+30)/60, "hour"
+		}
+	}
+	if n != 1 {
+		unit += "s"
+	}
+	return fmt.Sprintf("%d %s", n, unit)
 }
 
 // entry is the directory's entry for the name typed, answering when there is
@@ -526,12 +616,14 @@ func (s *signInAttempt) password(ctx context.Context, e directory.SignInEntry, p
 // the source's (with that limit on). A store error here is the broker's
 // line, never a refusal: the person is signed in.
 func (s *signInAttempt) succeeded(ctx context.Context, cfg *oidc.PasswordSignIn, principal string) {
-	if _, err := s.b.Store.ClearSignInAttempts(ctx, s.principalAttemptKey(principal)); err != nil {
+	cctx, cancel := cleanupCtx(ctx)
+	defer cancel()
+	if _, err := s.b.Store.ClearSignInTries(cctx, s.principalAttemptKey(principal)); err != nil {
 		s.b.sayOnce("sign_in_clear", sayEvery, "sign-in: a principal's failed-attempt count could not be cleared: %s",
 			printsafe.Line(err.Error(), 300))
 	}
 	s.giveBack("source:" + s.src)
-	s.counted = nil
+	s.counted, s.tries = nil, nil
 }
 
 // issue signs the person's certificate and answers it, counting it issued.
@@ -740,7 +832,8 @@ func (s *signInAttempt) enrollOrRefuse(ctx context.Context, cfg *oidc.PasswordSi
 	case answered:
 		return
 	case !open:
-		// Counted as a failure: it was counted before it was judged.
+		// No password or code was judged here, so the person's try goes back; the source's stays.
+		s.giveBackPersonTry()
 		s.rec(decision.EventIssue, decision.EnrollmentClosed, e.Principal, decision.SignIn{Failed: "enrollment"})
 		b.Metrics.SignIns.WithLabelValues("enrollment_closed").Inc()
 		writeError(s.w, http.StatusForbidden, string(decision.EnrollmentClosed), closedText)
@@ -805,8 +898,11 @@ func (s *signInAttempt) enrollOrRefuse(ctx context.Context, cfg *oidc.PasswordSi
 	}
 	// The right password inside a window is the enrolling person's success: its
 	// source attempt goes back (a rollout behind one address would otherwise
-	// throttle itself), the principal's stays until the confirm clears it (I1).
+	// throttle itself), and so does the person's try with the wait it started, or the confirm
+	// that follows would be refused by it. The person's earlier count stays; the confirm's own
+	// try is counted and limits wrong codes, and the confirm clears it.
 	s.giveBack("source:" + s.src)
+	s.giveBackPersonTry()
 	b.Metrics.SignIns.WithLabelValues("enrollment_started").Inc()
 	s.w.Header().Set("Cache-Control", "no-store") // the answer holds a secret (M8)
 	writeJSON(s.w, http.StatusAccepted, api.EnrollResponse{Enroll: api.Enrollment{Handle: handle,
@@ -866,7 +962,9 @@ func (b *Broker) signInConfirm(w http.ResponseWriter, r *http.Request) {
 	// own end, so it can be put back before the record is read.
 	putBack := func() {
 		if ttl := until.Sub(s.now); ttl > 0 {
-			if _, err := b.Store.PutOnce(ctx, key, held, ttl); err != nil {
+			pctx, cancel := cleanupCtx(ctx)
+			defer cancel()
+			if _, err := b.Store.PutOnce(pctx, key, held, ttl); err != nil {
 				b.sayOnce("sign_in_handle", sayEvery, "sign-in: an enrollment's handle could not be put back: %s",
 					printsafe.Line(err.Error(), 300))
 			}

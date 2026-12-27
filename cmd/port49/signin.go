@@ -353,10 +353,23 @@ type signInAnswer struct {
 
 func (e *signInAnswer) Error() string { return e.msg }
 
+// waitEnds is the time of day secs seconds after now, in now's zone, rounded up to the next whole
+// minute (a time said early sends the person back to be refused again), with the date when it is not
+// the same day: "10:05", or "2026-12-27 00:30".
+func waitEnds(now time.Time, secs int) string {
+	end := now.Add(time.Duration(secs) * time.Second)
+	if t := end.Truncate(time.Minute); t.Before(end) {
+		end = t.Add(time.Minute)
+	}
+	if end.YearDay() == now.YearDay() && end.Year() == now.Year() {
+		return end.Format("15:04")
+	}
+	return end.Format("2006-01-02 15:04")
+}
+
 // signInError says an HTTP refusal of /v1/sign-in or /confirm. The broker's
 // detail is fixed text by reason (it never names the account or echoes what
-// was typed), so it is the actionable sentence; a 429 adds when to try again
-// and names the account by the name typed, which the broker does not (I3). A
+// was typed), so it is the actionable sentence; a 429 says when to try again as a time of day. A
 // 401 credential_revoked is a *refusedError, as for /v1/certificate.
 func signInError(status int, header http.Header, raw []byte, name string) error {
 	var e api.Error
@@ -367,9 +380,10 @@ func signInError(status int, header http.Header, raw []byte, name string) error 
 		detail = fmt.Sprintf("%d %s", status, http.StatusText(status))
 	}
 	if status == http.StatusTooManyRequests {
-		detail = strings.Replace(detail, "for this account", "for "+printsafe.Line(name, 64), 1)
+		// The broker cannot know the person's time zone: the time of day is said here, from Retry-After,
+		// whatever the broker's own words are.
 		if n, err := strconv.Atoi(header.Get("Retry-After")); err == nil && n > 0 && n <= 86400 {
-			detail += fmt.Sprintf(" (retry in %s)", time.Duration(n)*time.Second)
+			detail += " Try again at " + waitEnds(touchNow(), n) + "."
 		}
 	}
 	msg := fmt.Sprintf("the broker did not sign you in: %s (%s)", detail, cmp.Or(code, strconv.Itoa(status)))

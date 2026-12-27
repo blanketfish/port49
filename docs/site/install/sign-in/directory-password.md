@@ -42,9 +42,7 @@ broker:
     Whoever signs in first with someone's password sets up the authenticator, and a thief can be first. Choose a date a few days
     away. Remove the line when everyone has signed in.
 
-!!! warning "Keep your directory's lockout limit above 9"
-    port49 stops a person after 5 wrong tries in 15 minutes, but up to 9 can reach the directory in a short time. With a lower limit, someone who guesses passwords
-    can lock people out of everything.
+**Wrong passwords.** Your directory's own lockout rules apply: a wrong password at `port49 login` counts there, as it does anywhere else. port49 also makes you wait after 5 wrong tries, for 1 minute at first and up to 1 hour. An admin can clear that with [`port49 directory unlock`](../../reference/commands/port49.md#port49-directory-unlock). Logging in to a device never uses your directory password.
 
 With Helm, put the block under `config.broker` in `values.yaml`. Then check the config
 ([`port49-broker check-config`](../../reference/commands/port49-broker.md#port49-broker-check-config)) and restart the broker:

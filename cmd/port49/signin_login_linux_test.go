@@ -620,8 +620,8 @@ func TestAClockOffAtThreeAM(t *testing.T) {
 
 // Locked out by a spray of the person's name: their login says the time and
 // `port49 directory unlock`; their held certificate keeps them working; the
-// operator's unlock lets the next login through. The 429 names the account by
-// the name the person typed, not "this account" (the broker never names it).
+// operator's unlock lets the next login through. The 429 says the time of day
+// the wait ends, in the person's own zone.
 func TestLockedOutAtThreeAM(t *testing.T) {
 	d := newDirectoryLab(t)
 	d.enrolled(t)
@@ -636,10 +636,10 @@ func TestLockedOutAtThreeAM(t *testing.T) {
 	if r.code != 1 || r.out != "" {
 		t.Fatalf("a sign-in while locked out: code %d stdout %q stderr %q", r.code, r.out, r.err)
 	}
-	// (c) The typed name replaces "this account", in the one place it stood.
-	if !regexp.MustCompile(`too many failed sign-ins for alice; try again after \d{4}-\d\d-\d\dT[0-9:]+Z, or an operator can `+
-		"clear it with `port49 directory unlock` for your account \\(retry in [0-9hms]+\\) \\(sign_in_throttled\\)").MatchString(r.err) ||
-		strings.Contains(r.err, "this account") {
+	// The broker's words keep their duration; the client adds the time of day in the person's zone.
+	if !regexp.MustCompile(`Too many wrong tries\. port49 will let you try again in \d+ (second|minute|hour)s?\. `+
+		"Your directory has its own limit, and may have locked your account too\\. An operator can clear port49's wait with "+
+		"`port49 directory unlock`\\. Try again at (\\d{4}-\\d\\d-\\d\\d )?\\d\\d:\\d\\d\\. \\(sign_in_throttled\\)").MatchString(r.err) || strings.Contains(r.err, "this account") {
 		t.Fatalf("the lock-out as said: %q", r.err)
 	}
 	noAgent(t, sock)
