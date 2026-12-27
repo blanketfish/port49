@@ -48,7 +48,7 @@ func openIssuer(cfg config.Config, m *metrics.Metrics, say func(string, ...any))
 // openIssuerFrom is openIssuer from a CA already read, the one the record
 // check held.
 func openIssuerFrom(cfg config.Config, m *metrics.Metrics, say func(string, ...any), l *loadedIssuer) *issuer.CA {
-	dir := brokerStateDir(cfg)
+	dir, _ := issuerDir(cfg)
 	ca, lines := l.ca, l.lines
 	for _, l := range lines {
 		say("issuance: %s", l)
@@ -240,6 +240,12 @@ func issuerCmd(proc, op, defaultConfig string, load func(string) (config.Config,
 	if cfg.Broker == nil || cfg.Broker.Identity == nil || cfg.Broker.Identity.Issuance == nil {
 		fmt.Fprintf(stderr, "%s %s: %s configures no broker.identity.issuance; add `issuance: {}` under "+
 			"broker.identity first\n", proc, op, *cfgPath)
+		return 1
+	}
+	if dir, provided := issuerDir(cfg); provided {
+		fmt.Fprintf(stderr, "%s %s: the issuing CA is in broker.issuing_ca_dir (%s), which port49 doesn't write. "+
+			"Make or rotate it with \"port49d key issuing-ca\" and put the result where that folder comes from, "+
+			"such as the Kubernetes Secret\n", proc, op, dir)
 		return 1
 	}
 	dir := brokerStateDir(cfg)
