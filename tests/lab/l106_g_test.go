@@ -15,11 +15,11 @@ import (
 
 // l106GEnv is what cell (g) needs from the run that calls it.
 type l106GEnv struct {
-	note          func(string, ...any)
-	listOf        func(*labShell) string
-	shB, shC, shD *labShell
-	bob           *labAdmin
-	login         func(user, sock string) *labShell
+	note    func(string, ...any)
+	listOf  func(*labShell) string
+	b, c, d func() *labShell
+	fresh   func()
+	bob     *labAdmin
 }
 
 // l106GAttempt is one way to end a held SSH connection that has no session row. run types its
@@ -33,6 +33,7 @@ type l106GAttempt struct {
 // set-up each) until one ends the connection for good. The first round only reads help and state.
 func l106CellG(t *testing.T, l *lab, e l106GEnv, run *l106Run) {
 	round := func(tag string, at *l106GAttempt) (cmds []string, gone, gone60, others bool) {
+		e.fresh()
 		e.bob.cli("--lift", "--principal", slicePrincipal)
 		sock, _, stopSock := personAgent(t, testpki.LabClientCert, testpki.LabClientKey)
 		defer stopSock()
@@ -49,7 +50,7 @@ func l106CellG(t *testing.T, l *lab, e l106GEnv, run *l106Run) {
 		}
 		up, said2 := m.check()
 		e.note("%s: A closed the shell (ssh exited %v); the master connection is running: %v (%s)", tag, m.ended(), up, said2)
-		table0 := e.listOf(e.shB)
+		table0 := e.listOf(e.b())
 		rows0 := len(l106SessionIDs(table0, sliceUser))
 		e.note("%s: the session table after A closed the shell:\n\n```\n%s\n```", tag, l106Head(l106Clean(table0), 2500))
 		e.note("%s: before the revoke, rows of A's in the session table: %d", tag, rows0)
@@ -58,7 +59,7 @@ func l106CellG(t *testing.T, l *lab, e l106GEnv, run *l106Run) {
 		}
 		rev, code := e.bob.run("--principal", slicePrincipal)
 		e.note("%s: B revoked A (exit %d): %s", tag, code, l106Say(firstLine(rev)))
-		listed := e.listOf(e.shB)
+		listed := e.listOf(e.b())
 		e.note("%s: rows of A's in the session table: %d", tag, len(l106SessionIDs(listed, sliceUser)))
 		var n l106NewChan
 		m.channels(l, &n, func(f string, a ...any) { e.note("%s: "+f, append([]any{tag}, a...)...) })
@@ -66,7 +67,7 @@ func l106CellG(t *testing.T, l *lab, e l106GEnv, run *l106Run) {
 		port := l106MasterPort(said2)
 		e.note("%s: the master's local port on this host, which is the client port the device sees: %s", tag, port)
 		if at != nil {
-			cmds = at.run(l, e.shB, port, func(f string, a ...any) { e.note("%s: "+f, append([]any{tag}, a...)...) })
+			cmds = at.run(l, e.b(), port, func(f string, a ...any) { e.note("%s: "+f, append([]any{tag}, a...)...) })
 		}
 		for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(500 * time.Millisecond) {
 			if up, _ := m.check(); !up {
@@ -78,9 +79,9 @@ func l106CellG(t *testing.T, l *lab, e l106GEnv, run *l106Run) {
 		time.Sleep(60 * time.Second)
 		up60, _ := m.check()
 		gone60 = !up60
-		bOK, _ := l106Alive(l, e.shB)
-		cOK, _ := l106Alive(l, e.shC)
-		dOK, _ := l106Alive(l, e.shD)
+		bOK, _ := l106Alive(l, e.b())
+		cOK, _ := l106Alive(l, e.c())
+		dOK, _ := l106Alive(l, e.d())
 		others = bOK && cOK && dOK
 		e.note("%s: the master is gone: %v; still gone after 60 s: %v; B, C and the similar login still run: %v %v %v", tag, gone, gone60, bOK, cOK, dOK)
 		return cmds, gone, gone60, others
@@ -122,6 +123,17 @@ func l106CellG(t *testing.T, l *lab, e l106GEnv, run *l106Run) {
 		{"disable and enable the mgmt ssh server", func(l *lab, b *labShell, port string, say func(string, ...any)) []string {
 			defer exec.Command("docker", "exec", l76Container, "sr_cli", "-d", "--candidate-mode", "--commit-at-end", "--", "set / system ssh-server mgmt admin-state enable").Run()
 			return typed(l, b, say, "enter candidate", "set / system ssh-server mgmt admin-state disable", "commit now", "enter candidate", "set / system ssh-server mgmt admin-state enable", "commit now")
+		}},
+		{"restart the mgmt ssh server app", func(l *lab, b *labShell, port string, say func(string, ...any)) []string {
+			say("B typed `tools system app-management application ?`:\n\n```\n%s\n```", l106Head(l106Clean(l106Help(b, "tools system app-management application")), 2500))
+			out, _, _, _ := l106Cmd(l, b, "info from state system app-management application * | grep -i ssh", 30*time.Second)
+			say("the ssh applications:\n\n```\n%s\n```", l106Head(l106Clean(out), 2500))
+			m := regexp.MustCompile(`(sshd[A-Za-z0-9_-]*)`).FindStringSubmatch(out)
+			if m == nil {
+				say("no ssh application name found")
+				return nil
+			}
+			return typed(l, b, say, "tools system app-management application "+m[1]+" restart")
 		}},
 	}
 	for _, st := range steps {

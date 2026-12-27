@@ -507,7 +507,19 @@ func l106Run1(t *testing.T, l *lab) {
 	// (g) SR Linux: a revoked person who holds the SSH connection with no shell open has no row in the
 	// session table, so `stop` has nothing to name. What ends that connection?
 	if !junos {
-		l106CellG(t, l, l106GEnv{note: note, listOf: listOf, shB: shB, shC: shC, shD: shD, bob: bobAdmin, login: login}, &run)
+		l106CellG(t, l, l106GEnv{note: note, listOf: listOf, bob: bobAdmin,
+			b: func() *labShell { return shB }, c: func() *labShell { return shC }, d: func() *labShell { return shD },
+			fresh: func() {
+				if shB.ended() {
+					shB = login("slice02", bobSock)
+				}
+				if shC.ended() {
+					shC = login("slice03", carolSock)
+				}
+				if shD.ended() {
+					shD = login(l106Similar, daveSock)
+				}
+			}}, &run)
 	}
 	bobAdmin.cli("--lift", "--principal", slicePrincipal)
 
