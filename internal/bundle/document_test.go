@@ -410,3 +410,28 @@ func TestApprovedSinceTakesOnlyEntriesAfterTheTime(t *testing.T) {
 		t.Fatalf("a zero time excuses nothing: %v", got)
 	}
 }
+
+// A bad field in a document with a good signature is not a bad signature: the caller says which, and what to do.
+func TestSignatureFailedIsOnlyForBytesNobodyVouchesFor(t *testing.T) {
+	pub, key, _ := ed25519.GenerateKey(rand.Reader)
+	other, _, _ := ed25519.GenerateKey(rand.Reader)
+	good := sealed(t, docInventory(), key)
+	bad, _ := Seal(removalsDoc([]ApprovedRemoval{{Device: "gone-1", How: "vanished", At: before}}, nil), key)
+	tampered := append([]byte(nil), good...)
+	tampered[len(tampered)-10] ^= 1
+	for name, c := range map[string]struct {
+		raw  []byte
+		keys []ed25519.PublicKey
+		want bool
+	}{
+		"a bad field under a good signature": {bad, []ed25519.PublicKey{pub}, false},
+		"a signature that does not verify":   {tampered, []ed25519.PublicKey{pub}, true},
+		"a key nobody holds":                 {good, []ed25519.PublicKey{other}, true},
+		"not an envelope":                    {[]byte("{}"), []ed25519.PublicKey{pub}, true},
+	} {
+		_, _, err := Open(c.raw, c.keys)
+		if err == nil || SignatureFailed(err) != c.want {
+			t.Errorf("%s: %v, SignatureFailed %v", name, err, SignatureFailed(err))
+		}
+	}
+}

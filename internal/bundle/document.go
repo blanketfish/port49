@@ -184,14 +184,14 @@ var ErrUnknownKey = errors.New("bundle")
 // anything vouches for it, and the rest is printed by position.
 func Open(raw []byte, keys []ed25519.PublicKey) (Document, admission.Inventory, error) {
 	if len(raw) > MaxDocument {
-		return Document{}, admission.Inventory{}, fmt.Errorf("bundle: the document is larger than %d bytes", MaxDocument)
+		return Document{}, admission.Inventory{}, notVerified{fmt.Errorf("bundle: the document is larger than %d bytes", MaxDocument)}
 	}
 	var e envelope
 	if strict(raw, &e) != nil {
-		return Document{}, admission.Inventory{}, errors.New("bundle: the sealed document does not parse")
+		return Document{}, admission.Inventory{}, notVerified{errors.New("bundle: the sealed document does not parse")}
 	}
 	if !keyIDShape.MatchString(e.KeyID) {
-		return Document{}, admission.Inventory{}, errors.New("bundle: the sealed document names no key id of the form ed25519:<16 hex>")
+		return Document{}, admission.Inventory{}, notVerified{errors.New("bundle: the sealed document names no key id of the form ed25519:<16 hex>")}
 	}
 	var pub ed25519.PublicKey
 	for _, k := range keys {
@@ -205,7 +205,7 @@ func Open(raw []byte, keys []ed25519.PublicKey) (Document, admission.Inventory, 
 			"holds", ErrUnknownKey, e.KeyID)
 	}
 	if !ed25519.Verify(pub, e.Document, e.Signature) {
-		return Document{}, admission.Inventory{}, fmt.Errorf("bundle: the document's signature by %s does not verify", e.KeyID)
+		return Document{}, admission.Inventory{}, notVerified{fmt.Errorf("bundle: the document's signature by %s does not verify", e.KeyID)}
 	}
 	var d Document
 	if strict(e.Document, &d) != nil {
@@ -253,6 +253,18 @@ func Open(raw []byte, keys []ed25519.PublicKey) (Document, admission.Inventory, 
 		return Document{}, admission.Inventory{}, errors.New("bundle: the document " + why)
 	}
 	return d, inv, nil
+}
+
+// notVerified is an error of Open before the signature was checked: the bytes are not a document of a key that is held.
+type notVerified struct{ error }
+
+func (e notVerified) Unwrap() error { return e.error }
+
+// SignatureFailed reports whether err, from Open, says that the bytes were not signed by a key the caller holds, as against a
+// document with a good signature whose content is refused.
+func SignatureFailed(err error) bool {
+	var n notVerified
+	return errors.As(err, &n) || errors.Is(err, ErrUnknownKey)
 }
 
 // UnverifiedSequence is the sequence raw's document states, read without

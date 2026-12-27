@@ -28,7 +28,7 @@ With Helm, the commands on the pages use the release name `port49`. With another
 port49d and the broker poll every 30 seconds
 ([`inventory.service.poll_interval`](../reference/config/port49d.md#inventory-service-poll_interval)). They save the last bundle they applied in
 [`state_dir`](../reference/config/port49d.md#inventory-service-state_dir), so they can restart while the service is down. A file
-`sequence_went_back` there means that the service was restored or lost its state. port49d removes it.
+`sequence_went_back` there means that the service was restored or lost its state. port49d and the broker each keep one, and remove it when they apply a list that ends the doubt.
 
 One read of 20,000 devices is about 44 requests at the default [`page_size`](../reference/config/port49-inventory.md#sync-page_size). Virtual machines are
 a second list with requests of their own.

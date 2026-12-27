@@ -1001,6 +1001,11 @@ func (r *reloader) openDocument(raw []byte) (*inventory.Published, error) {
 	case errors.Is(err, bundle.ErrUnknownKey):
 		return nil, fmt.Errorf("the document does not open (%w); if the service's signing key was rotated, add "+
 			"its public key to inventory.service.verify_key_files and send SIGHUP", err)
+	case err != nil && !bundle.SignatureFailed(err):
+		// Signed by a key port49d holds, and its content is refused: a fault in the service or a newer one than port49d.
+		return nil, fmt.Errorf("the document does not open (%w); it is signed by the service's key, so port49-inventory "+
+			"published something that this port49d does not take. Check that port49d and port49-inventory are the same version, "+
+			"and read port49-inventory's log", err)
 	case err != nil:
 		// Not a rotation: a signature that does not verify under a key
 		// port49d holds is tampering or a foreign signer (pre-flight minor 4).
