@@ -170,19 +170,28 @@ func acctSuccess(b []byte) bool {
 	return err == nil && r.Status == wire.AcctStatusSuccess
 }
 
-// E2. A token login on a full etcd fails at its write and gets ERROR, and the
-// refusal closes port49d at once, not at the next scheduled probe (an hour
-// away here), so that a device's next try finds a closed port and falls back
-// to its local login.
+// E2. A token login on a full etcd fails at its write, and the refusal closes
+// port49d at once, not at the next scheduled probe (an hour away here), so
+// that a device's next try finds a closed port and falls back to its local
+// login. The device is answered ERROR or sees the connection reset, whichever
+// the close reaches first: the close is a reset that does not wait for a
+// reply still owed (E1 says the same of a request's reply), and what the
+// device does with either is in L4-error and L28. A PASS is the one answer
+// that must never come.
 func TestATokenLoginOnAFullEtcdClosesAtOnce(t *testing.T) {
 	var out, log syncBuffer
 	f, dev, api := fullFleet(t, time.Hour, "", &out, &log)
 	tok := mintOn(t, api, f.pki, "leaf1") // the broker cannot mint on a full etcd
 	fillEtcd(t, f.srv)
 	at := time.Now()
-	st := dev.login("alice", tok)
-	if st != wire.AuthenStatusError {
-		t.Fatalf("a token login on a full etcd: status %d, want ERROR (%d)", st, wire.AuthenStatusError)
+	reply, err := tryExchange(dev, wire.TypeAuthen, wire.AuthenStart{Action: wire.AuthenActionLogin,
+		PrivLvl: 1, AuthenType: wire.AuthenTypePAP, Service: wire.AuthenServiceLogin, User: []byte("alice"),
+		Port: []byte("ssh"), RemAddr: []byte("198.51.100.4"), Data: []byte(tok)}.Encode())
+	if err != nil {
+		t.Logf("the ERROR reply was lost to the close: %v", err)
+	} else if r, derr := wire.DecodeAuthenReply(reply); derr != nil || r.Status != wire.AuthenStatusError {
+		t.Fatalf("a token login on a full etcd: status %d (%v), want ERROR (%d) or a reset", r.Status, derr,
+			wire.AuthenStatusError)
 	}
 	waitWithin(t, &out, "closing every listener", 2*time.Second)
 	t.Logf("closed %v after the login was sent", time.Since(at))
