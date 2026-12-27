@@ -681,7 +681,7 @@ func TestACopyKnowsWhatTheSourceKnowsAndLeavesItAlone(t *testing.T) {
 			t.Errorf("Copy leaves out %s", name)
 		}
 	}
-	if n := v.NumField(); n != 17 {
+	if n := v.NumField(); n != 14 {
 		t.Errorf("Source has %d fields: does Copy copy the new one?", n)
 	}
 }

@@ -59,12 +59,6 @@ type Source struct {
 	fleet     *fleet // PublishedAnywhere
 	// without is the devices last said to have no location of a type, by attribute (sayWithout).
 	without map[string]string
-	// typed is, by attribute, the name of the location type it was read from, so that a type that goes missing stops the sync. The
-	// service keeps it beside the published list (SiteTypes, TypesSeen). typedLost is that it can't say what was kept.
-	typed     map[string]string
-	typedLost bool
-	// inSite is the location names said to repeat inside a site (sayRepeats).
-	inSite sharedState
 	// hadInterfaces is whether a read gave a kept device an interface address.
 	hadInterfaces bool
 	// machines reads the virtual machines, nil when nobody asked for them: the same source with their filter, and with
@@ -96,7 +90,7 @@ func (s *Source) Copy(log io.Writer) *Source {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := &Source{cfg: s.cfg, c: s.c, said: maps.Clone(s.said), saidDevice: maps.Clone(s.saidDevice), shown: s.shown,
-		last: maps.Clone(s.last), onTLS: maps.Clone(s.onTLS), published: maps.Clone(s.published), without: maps.Clone(s.without), typed: maps.Clone(s.typed), typedLost: s.typedLost, inSite: s.inSite,
+		last: maps.Clone(s.last), onTLS: maps.Clone(s.onTLS), published: maps.Clone(s.published), without: maps.Clone(s.without),
 		hadInterfaces: s.hadInterfaces, fleet: s.fleet}
 	out.cfg.Log = log
 	if s.stuckOn != nil {
@@ -384,7 +378,6 @@ func (s *Source) readList(ctx context.Context, p Profile, api string) (listing, 
 		l.fail = append(l.fail, out.fail)
 	}
 	filled := m.TransportField == ""
-	var uses []placeUse
 	for _, raw := range raws {
 		if n, _ := raw["name"].(string); n != "" {
 			names[n] = true
@@ -398,15 +391,10 @@ func (s *Source) readList(ctx context.Context, p Profile, api string) (listing, 
 			s.deviceNote(n)
 		}
 		if keep {
-			if name := d.Attributes["location"]; name != "" && m.placed != nil {
-				own := p.placeKey(api, m.mapOf(p)["location"], raw)
-				uses = append(uses, placeUse{site: d.Attributes["site"], siteID: m.placed.site[own], name: name, id: m.placed.id(own)})
-			}
 			l.inv.Devices = append(l.inv.Devices, d)
 			filled = filled || !blank(m.transportValue(p, api, raw))
 		}
 	}
-	s.sayRepeats(ctx, p, uses)
 	if !filled && len(l.inv.Devices) > 0 {
 		who := "Every " + p.kind().one
 		if m.defaultTransport() == admission.TransportTCP {

@@ -96,7 +96,8 @@ func TestTwoSitesOfOneNameStopTheSync(t *testing.T) {
 			t.Fatalf("%s: %d devices, %v", api, len(inv.Devices), err)
 		}
 		want(t, api, err, `map.site: the name of more than one place in Nautobot is the same, "dc1" (2 places: in emea, id `,
-			"this sync changed nothing, so nobody gains or loses access", "rename all but one of them, or map site to another location type")
+			"this sync changed nothing", "rename all but one of them, or write another location type for site in map",
+			"Everyone keeps the access they have", "a device removed from Nautobot, such as a stolen one, stays in port49 until this is fixed")
 		said = append(said, err.Error())
 	}
 	if said[0] != said[1] {
@@ -157,7 +158,6 @@ func TestEverySiteMappingIsJudgedByEveryLocation(t *testing.T) {
 		"site is a room by type":     {map[string]string{"site": "location_type.Room"}, nil, `"Room 1" (2 places: in Building A, in Building B)`},
 		"site is a location's name":  {map[string]string{"site": "location.name"}, nil, `"Room 1" (2 places: in Building A, in Building B)`},
 		"another name for the sites": {map[string]string{"site": NoAttribute, "main_site": "location_type.Site"}, func(f *recordedFields) { locationNamed(t, f, "dc2")["name"] = "dc1" }, `"dc1" (2 places`},
-		"a Nautobot with no Site":    {nil, func(f *recordedFields) { withoutSiteType(t, f) }, `"Room 1" (2 places: in Building A, in Building B)`},
 	} {
 		for _, api := range []string{"graphql", "rest"} {
 			f := readFields(t, "nautobot-2")
@@ -175,42 +175,51 @@ func TestEverySiteMappingIsJudgedByEveryLocation(t *testing.T) {
 	}
 }
 
-// With no location type named Site the built-in site is the device's own location, once, and the same stop applies to it: two Room 1
-// are two places with one name. A site written in map has no such way out.
-func TestWithoutATypeNamedSiteTheBuiltInSiteIsTheLocation(t *testing.T) {
+// A Nautobot with no location type Site stops the sync, on every read: nothing is read as the device's own location, whose name may
+// be a site's. The message gives the line to write with this Nautobot's own types, and says what still works and what waits. The way out
+// works: `site: location_type.<one of them>`, and `site: none` for someone who does not use site.
+func TestWithoutATypeNamedSiteTheSyncStopsAndSaysWhatToWrite(t *testing.T) {
 	for _, api := range []string{"graphql", "rest"} {
 		f := readFields(t, "nautobot-2")
 		withoutSiteType(t, f)
-		first := locationNamed(t, f, "Room 1")["id"]
-		for _, l := range f.locations {
-			if l["name"] == "Room 1" && l["id"] != first {
-				l["name"] = "Room 2"
-			}
+		src, _ := f.source(t, api, 50, builtIn("nautobot-2"))
+		inv, err := src.Fetch(t.Context())
+		want(t, api, err, `map.site: Nautobot has no location type "Site", so port49 can't tell which location is a site, and this sync changed nothing`,
+			"The token sees these location types: Building, Region, Room", "`site: location_type.Region`", "`site: none` if no policy names site",
+			"If a type named \"Site\" is there and the token can't see it, give the token's user view permission on dcim.locationtype",
+			"Everyone keeps the access they have. New devices don't arrive, and a device removed from Nautobot, such as a stolen one, stays in port49 until this is fixed")
+		if len(inv.Devices) != 0 || strings.Contains(err.Error(), "location.name") {
+			t.Errorf("%d devices; the message advises location.name: %v", len(inv.Devices), err)
 		}
-		src, out := f.source(t, api, 50, builtIn("nautobot-2"))
-		for range 2 {
-			if _, err := fetch(src); err != nil {
-				t.Fatalf("%s: %v", api, err)
-			}
+
+		// The first line works, with the site above the room, and the second leaves site out.
+		m := builtIn("nautobot-2")
+		m.Map["site"] = "location_type.Region"
+		src, _ = f.source(t, api, 50, m)
+		if inv, err := src.Fetch(t.Context()); err != nil || attribute(inv, "site") != "leaf-01=dc1 leaf-02=dc1 pdu-01=dc1 region-a=emea room-a=dc1 room-b=dc2" {
+			t.Errorf("%s: %q, %v", api, attribute(inv, "site"), err)
 		}
-		if n := strings.Count(out.String(), `this Nautobot has no location type "Site"`); n != 1 ||
-			!strings.Contains(out.String(), "site is the name of the device's own location") {
-			t.Errorf("%s: said %d times: %s", api, n, out)
+		m.Map["site"] = NoAttribute
+		src, _ = f.source(t, api, 50, m)
+		inv, err = src.Fetch(t.Context())
+		if err != nil || len(inv.Devices) == 0 || attribute(inv, "site") != "leaf-01= leaf-02= pdu-01= region-a= room-a= room-b=" {
+			t.Errorf("%s: none: %q, %v", api, attribute(inv, "site"), err)
 		}
 	}
 
+	// A type written in map that isn't there says the same, and a missing type that is only hidden says how to see it.
 	f := readFields(t, "nautobot-2")
 	withoutSiteType(t, f)
 	m := builtIn("nautobot-2")
 	m.Map["site"] = "location_type.Site"
 	src, _ := f.source(t, "graphql", 50, m)
 	_, err := fetch(src)
-	want(t, "written", err, `map.site: Nautobot has no location type "Site"`, "Building, Region, Room")
+	want(t, "written", err, `map.site: Nautobot has no location type "Site", so this sync changed nothing`, "Building, Region, Room",
+		"Everyone keeps the access they have")
 }
 
-// A token that sees no location type at all is no token that sees none called Site: the sync stops, whatever map says. The same for
-// a token that sees some types and not the one that locations have, and for a type that is gone after it was seen: the site would
-// fall to a place of another kind, whose name may be a site's.
+// A token that sees no location type at all stops the sync, whatever map says, and says which permission. The same for a token that
+// sees only some types, none of them Site: the type may be there and hidden, and the message says so.
 func TestATokenThatSeesNoLocationTypeStopsTheSync(t *testing.T) {
 	for name, edit := range map[string]func(*recordedFields){
 		"none given":    func(f *recordedFields) { f.types = nil },
@@ -227,38 +236,19 @@ func TestATokenThatSeesNoLocationTypeStopsTheSync(t *testing.T) {
 			continue
 		}
 		if name == "none given" {
-			want(t, name, err, "map.site: the token sees no location type in Nautobot, so this sync changed nothing",
-				"dcim.locationtype")
+			want(t, name, err, "The token sees no location type at all. In Nautobot, give the token's user view permission on dcim.locationtype",
+				"`site: none` in map", "Everyone keeps the access they have")
 		}
 	}
-
-	// The token sees the types of Building and Room only: the sites are locations of a type it can't see. Falling back to the
-	// device's own location would give a room the name of a site.
 	for _, api := range []string{"graphql", "rest"} {
 		f := readFields(t, "nautobot-2")
-		f.types = drop(f.types, "Site")
+		f.types = drop(f.types, "Site") // the sites' type is one the token can't see
 		src, _ := f.source(t, api, 50, builtIn("nautobot-2"))
 		inv, err := src.Fetch(t.Context())
-		want(t, api, err, "the token can't see the type of 2 of the locations in Nautobot", "this sync changed nothing", "dcim.locationtype")
+		want(t, api, err, "If a type named \"Site\" is there and the token can't see it", "dcim.locationtype")
 		if len(inv.Devices) != 0 {
 			t.Errorf("%s: %d devices", api, len(inv.Devices))
 		}
-	}
-}
-
-// A location type that was there and is gone stops the sync, where a Nautobot that never had one falls back.
-func TestATypeThatWasSeenAndIsGoneStopsTheSync(t *testing.T) {
-	f := readFields(t, "nautobot-2")
-	src, _ := f.source(t, "graphql", 50, builtIn("nautobot-2"))
-	if _, err := fetch(src); err != nil {
-		t.Fatal(err)
-	}
-	f.types = drop(f.types, "Site")
-	inv, err := src.Fetch(t.Context())
-	want(t, "gone", err, `map.site: this sync can't see the location type "Site" that it saw before`, "every device keeps the access it had",
-		"dcim.locationtype", "write site in map")
-	if len(inv.Devices) != 0 {
-		t.Errorf("%d devices", len(inv.Devices))
 	}
 }
 
@@ -367,69 +357,11 @@ func TestTheBuiltInLocationIsThePlaceInsideTheSite(t *testing.T) {
 	}
 }
 
-// A room name used twice inside one site is no fault to fix: nothing is unset, and one line says so when it begins and when it
-// ends. The same name in two sites is ordinary, and no line.
-func TestARoomNameRepeatedInsideASiteIsSaidOnce(t *testing.T) {
-	f := readFields(t, "nautobot-2")
-	src, out := f.source(t, "graphql", 50, builtIn("nautobot-2"))
-	if _, err := fetch(src); err != nil || strings.Contains(out.String(), "inside one site") {
-		t.Fatalf("%v: %s", err, out)
-	}
-	// Building B moves into dc1: both Room 1 are in dc1.
-	locationNamed(t, f, "Building B")["parent"] = map[string]any{"id": locationNamed(t, f, "dc1")["id"]}
-	for range 2 {
-		inv, err := src.Fetch(t.Context())
-		if err != nil || !strings.Contains(attribute(inv, "location"), "room-a=Room 1 room-b=Room 1") {
-			t.Fatalf("%v %q", err, attribute(inv, "location"))
-		}
-	}
-	line := `1 location name is used by more than one place inside one site, so a scope that matches location covers all of them: ` +
-		`"Room 1" in dc1 (in Building A; in Building B). If a policy needs to tell them apart, add building: location_type.Building to map`
-	if n := strings.Count(out.String(), line); n != 1 {
-		t.Errorf("said %d times: %s", n, out)
-	}
-	// Ends.
-	locationNamed(t, f, "Building B")["parent"] = map[string]any{"id": locationNamed(t, f, "dc2")["id"]}
-	fetch(src)
-	if !strings.Contains(out.String(), "no location name is used by more than one place inside one site now") {
-		t.Errorf("%s", out)
-	}
-}
-
-// Devices that have no site above them are in no site: the same room name there is not a repeat inside a site. The location a
-// device is read by is the one that gave the value: rooms of two buildings are told by their building when location is the building.
-func TestTheRepeatedRoomLineSkipsNoSiteAndComparesTheLocationThatGaveTheValue(t *testing.T) {
-	f := readFields(t, "nautobot-2")
-	// Both rooms under the region, with no site above: nothing is said.
-	locationNamed(t, f, "Building A")["parent"] = map[string]any{"id": locationNamed(t, f, "emea")["id"]}
-	locationNamed(t, f, "Building B")["parent"] = map[string]any{"id": locationNamed(t, f, "emea")["id"]}
-	src, out := f.source(t, "graphql", 50, builtIn("nautobot-2"))
-	if _, err := fetch(src); err != nil || strings.Contains(out.String(), "inside one site") {
-		t.Errorf("%v: %s", err, out)
-	}
-
-	// location is the building: two rooms of one building are one place, and say nothing.
-	f = readFields(t, "nautobot-2")
-	for _, l := range f.locations {
-		if l["name"] == "Room 1" {
-			l["parent"] = map[string]any{"id": locationNamed(t, f, "Building A")["id"]}
-		}
-	}
-	m := builtIn("nautobot-2")
-	m.Map["location"] = "location_type.Building"
-	src, out = f.source(t, "graphql", 50, m)
-	inv, err := src.Fetch(t.Context())
-	if err != nil || strings.Contains(out.String(), "inside one site") || !strings.Contains(attribute(inv, "location"), "room-a=Building A room-b=Building A") {
-		t.Errorf("%v: %q %s", err, attribute(inv, "location"), out)
-	}
-}
-
 // What a dry run's copy says goes to the log it was given, and the source itself says it again after.
 func TestADryRunCopySaysItsNotesToItsOwnLog(t *testing.T) {
 	f := readFields(t, "nautobot-2")
-	locationNamed(t, f, "Building B")["parent"] = map[string]any{"id": locationNamed(t, f, "dc1")["id"]}
 	src, out := f.source(t, "graphql", 50, builtIn("nautobot-2"))
-	const said = "used by more than one place inside one site"
+	const said = `has no location of the type "Site" above it`
 	var dry strings.Builder
 	if _, err := src.Copy(&dry).Fetch(t.Context()); err != nil || out.Len() != 0 || !strings.Contains(dry.String(), said) {
 		t.Fatalf("%v, source: %q, copy: %q", err, out, dry.String())
@@ -468,95 +400,5 @@ func TestTheLineAboutNoSiteIsSaidOncePerKind(t *testing.T) {
 		if strings.Contains(l, "no location of the type") && strings.Count(out.String(), l) != 1 {
 			t.Errorf("said twice: %s", l)
 		}
-	}
-}
-
-// The service keeps which type the site was read from, and gives it back after a restart: a Nautobot whose type Site was renamed does not
-// give the devices their room's name, whether or not this process saw the type.
-func TestATypeKeptByTheServiceStopsTheSyncAfterARestart(t *testing.T) {
-	f := readFields(t, "nautobot-2")
-	first, _ := f.source(t, "graphql", 50, builtIn("nautobot-2"))
-	if _, err := fetch(first); err != nil {
-		t.Fatal(err)
-	}
-	kept := first.TypesSeen()
-	if len(kept) != 1 || kept["site"] != "Site" {
-		t.Fatalf("kept %v", kept)
-	}
-	// The type is renamed, and the service restarts: a new source is given what was kept.
-	for _, ty := range f.types {
-		if ty["name"] == "Site" {
-			ty["name"] = "Campus"
-		}
-	}
-	restarted, _ := f.source(t, "graphql", 50, builtIn("nautobot-2"))
-	restarted.SiteTypes(kept, true)
-	inv, err := restarted.Fetch(t.Context())
-	want(t, "restart", err, `this sync can't see the location type "Site" that it saw before`, "write site in map", "location.name")
-	if len(inv.Devices) != 0 {
-		t.Errorf("%d devices", len(inv.Devices))
-	}
-}
-
-// A record that can't be told stops a Nautobot with no type Site, and says why and what to do; one that is known empty falls back.
-// The record is learned again by a read that finds the type.
-func TestALostRecordOfTypesGuessesNothing(t *testing.T) {
-	f := readFields(t, "nautobot-2")
-	withoutSiteType(t, f)
-	for _, api := range []string{"graphql", "rest"} {
-		lost, _ := f.source(t, api, 50, builtIn("nautobot-2"))
-		lost.SiteTypes(nil, false)
-		_, err := lost.Fetch(t.Context())
-		want(t, api, err, `Nautobot has no location type "Site", and port49 can't tell whether it had one before`, "place_types.json in state_dir",
-			"every device keeps the access it had", "location.name")
-	}
-	first := locationNamed(t, f, "Room 1")["id"]
-	for _, l := range f.locations {
-		if l["name"] == "Room 1" && l["id"] != first {
-			l["name"] = "Room 2"
-		}
-	}
-	known, _ := f.source(t, "graphql", 50, builtIn("nautobot-2"))
-	known.SiteTypes(nil, true)
-	if inv, err := known.Fetch(t.Context()); err != nil || len(inv.Devices) == 0 {
-		t.Errorf("a Nautobot that never had the type: %d devices, %v", len(inv.Devices), err)
-	}
-	if got := known.TypesSeen(); len(got) != 0 {
-		t.Errorf("kept %v", got)
-	}
-
-	// With the type there, a lost record is learned again and nothing stops.
-	g := readFields(t, "nautobot-2")
-	again, _ := g.source(t, "graphql", 50, builtIn("nautobot-2"))
-	again.SiteTypes(nil, false)
-	if _, err := again.Fetch(t.Context()); err != nil || again.TypesSeen()["site"] != "Site" {
-		t.Errorf("%v %v", err, again.TypesSeen())
-	}
-}
-
-// Writing site in map forgets the type, so a Nautobot that really drops it is not stuck.
-func TestWritingSiteInMapForgetsTheType(t *testing.T) {
-	f := readFields(t, "nautobot-2")
-	m := builtIn("nautobot-2")
-	src, _ := f.source(t, "graphql", 50, m)
-	src.SiteTypes(map[string]string{"site": "Site"}, true)
-	withoutSiteType(t, f)
-	if _, err := fetch(src); err == nil {
-		t.Fatal("the type is gone and site is not written")
-	}
-	m.Map["site"] = "location_type.Building"
-	written, _ := f.source(t, "graphql", 50, m)
-	written.SiteTypes(map[string]string{"site": "Site"}, true)
-	if _, err := fetch(written); err != nil {
-		t.Fatal(err)
-	}
-	if got := written.TypesSeen(); got["site"] != "Building" {
-		t.Errorf("kept %v", got)
-	}
-	m.Map["site"] = NoAttribute
-	none, _ := f.source(t, "graphql", 50, m)
-	none.SiteTypes(map[string]string{"site": "Site"}, true)
-	if _, err := fetch(none); err != nil || len(none.TypesSeen()) != 0 {
-		t.Errorf("%v %v", err, none.TypesSeen())
 	}
 }

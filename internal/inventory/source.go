@@ -54,14 +54,6 @@ type PublishedKeeper interface {
 	LastPublished(devices []admission.Device)
 }
 
-// TypeKeeper is a Source that must not read a site from a place of another kind because a location type went missing (sot.Source). The
-// service keeps, beside the published list, by attribute, the type each was read from, and gives it before each Fetch. known is false
-// when the record is missing beside a published list or can't be read.
-type TypeKeeper interface {
-	SiteTypes(seen map[string]string, known bool)
-	TypesSeen() map[string]string
-}
-
 // DryCopier is a Source that a dry run reads through a copy: one that leaves nothing behind in the source, and says what it
 // would say to log (sot.Source). The dry run carries those lines in its result.
 type DryCopier interface {
@@ -69,7 +61,6 @@ type DryCopier interface {
 }
 
 var (
-	_ TypeKeeper      = (*sot.Source)(nil)
 	_ Confirmer       = (*sot.Source)(nil)
 	_ TLSKeeper       = (*sot.Source)(nil)
 	_ PublishedKeeper = (*sot.Source)(nil)

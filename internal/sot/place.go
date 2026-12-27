@@ -2,10 +2,7 @@ package sot
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
-	"maps"
 	"net/url"
 	"slices"
 	"strconv"
@@ -72,21 +69,48 @@ type placeRead struct {
 	attr, path string
 	// raw is location.name: the name is the device's own location's, as the device gives it.
 	raw bool
-	// ids is the ids of the location types of that name; any is the built-in site on a Nautobot that has no type named Site,
-	// which is the device's own location.
+	// ids is the ids of the location types of that name.
 	ids map[string]bool
-	any bool
 }
 
-// noTypeSite is the key the line about a Nautobot without the type Site is said under.
-func noTypeSite(attr string) string { return "no location type for " + attr }
+// stillWorks is what every stop says last: who is served, and what waits until the cause is gone.
+func stillWorks(p Profile) string {
+	return fmt.Sprintf(" Everyone keeps the access they have. New devices don't arrive, and a device removed from %s, such as a stolen one, "+
+		"stays in port49 until this is fixed", productName(p.Product))
+}
 
-// placed is what places found: by attribute, the name each device's own location has for it, and, for the repeated-room line,
-// the id of the site above each own location and of the location that gave the value of location.
+// noType is the stop for a location type that the map names, or the built-in site reads, that the token doesn't see. It gives the line
+// to write with real type names. It never suggests location.name: a room can have a site's name.
+func noType(p Profile, attr, name string, seen []string, written bool) error {
+	product := productName(p.Product)
+	var how string
+	switch {
+	case len(seen) == 0:
+		how = fmt.Sprintf("The token sees no location type at all. In %s, give the token's user view permission on dcim.locationtype, for all types. "+
+			"If no policy names %s, write `%s: none` in map in port49-inventory.yaml, and restart port49-inventory.", product, attr, attr)
+	default:
+		example := seen[0]
+		for _, n := range seen {
+			if n != "Room" && n != "Building" {
+				example = n
+				break
+			}
+		}
+		how = fmt.Sprintf("The token sees these location types: %[1]s. Write the one that is your %[2]s in map in port49-inventory.yaml, such as "+
+			"`%[2]s: location_type.%[3]s`, or `%[2]s: none` if no policy names %[2]s, and restart port49-inventory. If a type named %[4]s is there and "+
+			"the token can't see it, give the token's user view permission on dcim.locationtype, for all types.",
+			someOf(seen), attr, example, strconv.Quote(name))
+	}
+	lead := fmt.Sprintf("%s has no location type %s, so port49 can't tell which location is a site, and this sync changed nothing.", product, strconv.Quote(name))
+	if written {
+		lead = fmt.Sprintf("%s has no location type %s, so this sync changed nothing.", product, strconv.Quote(name))
+	}
+	return fmt.Errorf("map.%s: %s %s%s", attr, lead, how, stillWorks(p))
+}
+
+// placed is what places found: by attribute, the name each device's own location has for it.
 type placed struct {
-	names     map[string]map[string]string
-	site, loc map[string]string
-	locations map[string]location
+	names map[string]map[string]string
 }
 
 // places is, for each location_type path and each location.name in the map, the name each device location has for it: attribute
@@ -98,7 +122,6 @@ type placed struct {
 // policy that names the site would give the second one the first one's people and key (spec §10, "Names that two places share").
 func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[string]any) (*placed, error) {
 	mp := s.cfg.Mapping.mapOf(p)
-	s.forgetTypes(mp)
 	var reads []placeRead
 	for _, attr := range sortedKeys(mp) {
 		if _, ok := typeOf(mp[attr]); ok {
@@ -120,7 +143,6 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 		return strings.Compare(first(a), first(b))
 	})
 	var locations map[string]location
-	var typeIDs map[string]bool
 	needList := slices.ContainsFunc(reads, func(r placeRead) bool {
 		return p.locations && (!r.raw || watched(r) || p.fields[r.path].over(api) == nil)
 	})
@@ -129,16 +151,9 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 		if err != nil {
 			return nil, err
 		}
-		if len(types) == 0 {
-			return nil, fmt.Errorf("map.%s: the token sees no location type in %s, so this sync changed nothing. In %[2]s, give "+
-				"the token's user view permission on dcim.locationtype. If %[2]s has none, map site to a custom field or to "+
-				"location.name", reads[i].attr, productName(p.Product))
-		}
-		typeIDs = map[string]bool{}
-		names := map[string]bool{}
+		typeNames := map[string]bool{}
 		for _, t := range types {
-			typeIDs[keyOf(t, "id")] = true
-			names[printable(str(t["name"]))] = true
+			typeNames[printable(str(t["name"]))] = true
 		}
 		for i := range reads {
 			r := &reads[i]
@@ -152,36 +167,10 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 					r.ids[keyOf(t, "id")] = true
 				}
 			}
-			if len(r.ids) > 0 {
-				s.forget(noTypeSite(r.attr))
-				s.typeSeen(r.attr, name)
-				continue
+			if len(r.ids) == 0 {
+				_, written := s.cfg.Mapping.Map[r.attr]
+				return nil, noType(p, r.attr, name, sortedKeys(typeNames), written)
 			}
-			if _, written := s.cfg.Mapping.Map[r.attr]; written {
-				return nil, fmt.Errorf("map.%s: %s has no location type %s, so this sync changed nothing. The token can see %s. "+
-					"Correct map in port49-inventory.yaml, in the same upper and lower case, and restart port49-inventory. If the "+
-					"type is there, give the token's user view permission on dcim.locationtype", r.attr, productName(p.Product),
-					strconv.Quote(name), someOf(sortedKeys(names)))
-			}
-			if s.typeSeen(r.attr, "") == name {
-				return nil, fmt.Errorf("map.%s: this sync can't see the location type %s that it saw before, so it changed nothing and "+
-					"every device keeps the access it had. The token can see %s. If the type was renamed or removed in %s, undo that; "+
-					"if the token lost its permission, give its user view permission on dcim.locationtype. If %[4]s really has no such "+
-					"type now, write %[1]s in map in port49-inventory.yaml, such as %[1]s: location.name, and restart port49-inventory; the "+
-					"next sync that works forgets the type", r.attr, strconv.Quote(name), someOf(sortedKeys(names)), productName(p.Product))
-			}
-			if s.typeLost() {
-				return nil, fmt.Errorf("map.%s: %s has no location type %s, and port49 can't tell whether it had one before, because "+
-					"place_types.json in state_dir is missing or can't be read. So this sync changed nothing and every device keeps the "+
-					"access it had: reading %[1]s as the device's own location could give a room a site's name. If %[2]s really never had "+
-					"the type, write %[1]s in map in port49-inventory.yaml, such as %[1]s: location.name; if the file was lost, restore it",
-					r.attr, productName(p.Product), strconv.Quote(name))
-			}
-			// The built-in site: this Nautobot has no site, so the nearest place of any type is the device's own.
-			r.ids, r.any = nil, true
-			s.noteAs(noTypeSite(r.attr), fmt.Sprintf("this %s has no location type %s (it has %s), so %s is the name of the device's own "+
-				"location. To read the site above a room, add a location type %[2]s in %[1]s, or map %[4]s to another type",
-				productName(p.Product), strconv.Quote(name), someOf(sortedKeys(names)), r.attr))
 		}
 	}
 	if needList {
@@ -189,24 +178,11 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 		if locations, err = s.allLocations(ctx); err != nil {
 			return nil, err
 		}
-		if typeIDs != nil {
-			// A type the list of types doesn't have is one the token can't see: the site would then fall to a place of another kind.
-			var hidden int
-			for _, l := range locations {
-				if l.typ != "" && !typeIDs[l.typ] {
-					hidden++
-				}
-			}
-			if hidden > 0 {
-				return nil, fmt.Errorf("the token can't see the type of %d of the locations in %s, so port49 can't tell the sites from the "+
-					"rooms and this sync changed nothing. In %[2]s, give the token's user view permission on dcim.locationtype, "+
-					"for every type", hidden, productName(p.Product))
-			}
-		}
 	}
 
 	kept := slices.DeleteFunc(slices.Clone(raws), func(raw map[string]any) bool { return !s.cfg.Mapping.keeps(p, api, raw) })
-	out := &placed{names: map[string]map[string]string{}, site: map[string]string{}, loc: map[string]string{}, locations: locations}
+	out := &placed{names: map[string]map[string]string{}}
+	siteOf := map[string]string{} // own location → the site above it
 	for _, r := range reads {
 		type entry struct {
 			raw       map[string]any
@@ -245,9 +221,7 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 					}
 				}
 				if len(missing) == 0 {
-					if !r.any {
-						s.sayWithout(p, r.attr, r.path, none)
-					}
+					s.sayWithout(p, r.attr, r.path, none)
 					break
 				}
 				if err := s.askLocations(ctx, p, r.attr, missing, locations); err != nil {
@@ -257,7 +231,7 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 		}
 		if r.attr == "location" && r.raw {
 			// A device that sits directly at its site has no location inside it.
-			ents = slices.DeleteFunc(ents, func(e entry) bool { return out.site[e.own] == e.own })
+			ents = slices.DeleteFunc(ents, func(e entry) bool { return siteOf[e.own] == e.own })
 		}
 		if watched(r) {
 			var got []nameAt
@@ -271,11 +245,8 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 		found := map[string]string{}
 		for _, e := range ents {
 			found[e.own] = e.name
-			switch {
-			case r.attr == "site" && !r.raw:
-				out.site[e.own] = e.loc
-			case r.attr == "location":
-				out.loc[e.own] = e.loc
+			if r.attr == "site" && !r.raw {
+				siteOf[e.own] = e.loc
 			}
 		}
 		out.names[r.attr] = found
@@ -290,79 +261,8 @@ func watched(r placeRead) bool {
 	return r.attr == "site" || name == "Site"
 }
 
-// id is the id of the location that gave the value of location to the device whose own location is own.
-func (pl *placed) id(own string) string {
-	if id, ok := pl.loc[own]; ok {
-		return id
-	}
-	return own
-}
-
 // nameAt is a name a device got, and the id of the location it came from.
 type nameAt struct{ name, id string }
-
-// typeSeen remembers that attr was read from the location type name, or, with no name, says which type it was last read from.
-func (s *Source) typeSeen(attr, name string) string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if name != "" {
-		if s.typed == nil {
-			s.typed = map[string]string{}
-		}
-		s.typed[attr] = name
-	}
-	return s.typed[attr]
-}
-
-// typeLost is whether what was kept of the types can't be told.
-func (s *Source) typeLost() bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.typedLost
-}
-
-// forgetTypes drops the memory of an attribute that map no longer reads from a location type: written another way, it is no
-// longer a site read from a type, and a type that is gone then stops no sync.
-func (s *Source) forgetTypes(mp map[string]string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for attr := range s.typed {
-		if _, ok := typeOf(mp[attr]); !ok {
-			delete(s.typed, attr)
-		}
-	}
-}
-
-// SiteTypes gives the source what the service kept with the published list: by attribute, the type it was read from. known is false
-// when that can't be told (the file is missing beside a published list, or unreadable): a Nautobot with no type Site then stops the
-// sync, since it may be one whose type was just renamed.
-func (s *Source) SiteTypes(seen map[string]string, known bool) {
-	for _, src := range []*Source{s, s.machines} {
-		if src == nil {
-			continue
-		}
-		src.mu.Lock()
-		src.typed, src.typedLost = maps.Clone(seen), !known
-		if src.typed == nil {
-			src.typed = map[string]string{}
-		}
-		src.mu.Unlock()
-	}
-}
-
-// TypesSeen is, by attribute, the type it was read from in the last read, for the service to keep.
-func (s *Source) TypesSeen() map[string]string {
-	out := map[string]string{}
-	for _, src := range []*Source{s, s.machines} {
-		if src == nil {
-			continue
-		}
-		src.mu.Lock()
-		maps.Copy(out, src.typed)
-		src.mu.Unlock()
-	}
-	return out
-}
 
 // allLocations is every location the token sees.
 func (s *Source) allLocations(ctx context.Context) (map[string]location, error) {
@@ -384,7 +284,7 @@ func (s *Source) refuseShared(p Profile, r placeRead, got []nameAt, locations ma
 	}
 	if locations != nil {
 		for id, l := range locations {
-			if have[l.name] != nil && (r.any || r.raw || r.ids[l.typ]) {
+			if have[l.name] != nil && (r.raw || r.ids[l.typ]) {
 				have[l.name][id] = true
 			}
 		}
@@ -436,8 +336,8 @@ func (s *Source) refuseShared(p Profile, r placeRead, got []nameAt, locations ma
 		list += fmt.Sprintf("; and %d more names", more)
 	}
 	return fmt.Errorf("map.%s: the %s of more than one place in %s is the same, %s, so port49 can't tell which one a device is in, "+
-		"and this sync changed nothing, so nobody gains or loses access. In %[3]s, rename all but one of them, or map %[1]s to "+
-		"another location type in port49-inventory.yaml", r.attr, nameWord(r.path), productName(p.Product), list)
+		"and this sync changed nothing. In %[3]s, rename all but one of them, or write another location type for %[1]s in map in "+
+		"port49-inventory.yaml.%[5]s", r.attr, nameWord(r.path), productName(p.Product), list, stillWorks(p))
 }
 
 // nameWord is what a path's value is called in a line.
@@ -493,11 +393,9 @@ func (s *Source) askLocations(ctx context.Context, p Profile, attr string, missi
 			}
 		}
 		if len(below) > 0 {
-			product := productName(p.Product)
 			return fmt.Errorf("the token can't see a location above %s, so port49 can't tell the %s there, and this "+
-				"sync changed nothing. A device removed from %s also stays in port49 until this is fixed. In %[3]s, give the "+
-				"token's user view permission on dcim.location, for every location", devicesText(p, below, len(below)),
-				attr, product)
+				"sync changed nothing. In %s, give the token's user view permission on dcim.location, for every location.%s",
+				devicesText(p, below, len(below)), attr, productName(p.Product), stillWorks(p))
 		}
 	}
 	return nil
@@ -570,116 +468,4 @@ func (s *Source) sayUnknownFields(p Profile, api string, raws []map[string]any) 
 			"port49-inventory.yaml with the field's %s in %s, which is not its label, and check that the field is for %s",
 			p.kind().one, key, attr, where, productName(p.Product), p.kind().many))
 	}
-}
-
-// say says text, once for each time it is called.
-func (s *Source) say(text string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	fmt.Fprintf(s.cfg.Log, "port49-inventory: source %s: %s\n", s.cfg.Name, text)
-}
-
-// sharedState is what was last said about the location names that repeat inside a site: a hash of the places, and one entry
-// for each name.
-type sharedState struct {
-	sig   string
-	names []string
-}
-
-// placeUse is where a device is, for the line about names that two places inside one site have.
-type placeUse struct {
-	// site is the site's name, "" for none, and siteID what tells it from another site of its name, "" where its name is that.
-	site, siteID, name, id string
-}
-
-// sayRepeats says, in one line, the location names that more than one place has inside one site. The location may repeat, and a
-// policy can still tell the places apart by what is above them, so nothing is unset: the line is for the one who writes a scope on
-// location and finds that it covers both. It is said when the names change, not on a sync that changes nothing.
-func (s *Source) sayRepeats(ctx context.Context, p Profile, uses []placeUse) {
-	if p.machines {
-		return
-	}
-	type key struct{ site, name string }
-	siteName := map[string]string{}
-	ids := map[key]map[string]bool{}
-	for _, u := range uses {
-		if u.site == "" && u.siteID == "" {
-			continue // a device with no site above it is in no site
-		}
-		k := key{u.siteID, u.name}
-		if u.siteID == "" {
-			k.site = u.site
-		}
-		siteName[k.site] = u.site
-		if ids[k] == nil {
-			ids[k] = map[string]bool{}
-		}
-		ids[k][u.id] = true
-	}
-	var repeated []key
-	for k, set := range ids {
-		if len(set) > 1 {
-			repeated = append(repeated, k)
-		}
-	}
-	slices.SortFunc(repeated, func(a, b key) int { return strings.Compare(a.site+"\x00"+a.name, b.site+"\x00"+b.name) })
-	h := sha256.New()
-	for _, k := range repeated {
-		fmt.Fprintf(h, "%q %q", k.site, k.name)
-		for _, id := range sortedKeys(ids[k]) {
-			fmt.Fprintf(h, " %s", id)
-		}
-	}
-	now := hex.EncodeToString(h.Sum(nil))
-	s.mu.Lock()
-	was := s.inSite
-	s.inSite = sharedState{sig: now, names: make([]string, len(repeated))}
-	if len(repeated) == 0 {
-		s.inSite = sharedState{}
-	}
-	s.mu.Unlock()
-	if was.sig == s.inSite.sig {
-		return
-	}
-	if len(repeated) == 0 {
-		s.say("no location name is used by more than one place inside one site now")
-		return
-	}
-	var locations map[string]location
-	if list, _, err := s.c.restAll(ctx, restList{path: "/api/dcim/locations/", one: "location", many: "locations"}, s.cfg.PageSize); err == nil {
-		locations = make(map[string]location, len(list))
-		locationsOf(list, locations)
-	}
-	var shown []string
-	for _, k := range repeated[:min(len(repeated), 3)] {
-		var how []string
-		for _, id := range sortedKeys(ids[k]) {
-			d := locations[id].how(locations)
-			if d == "" {
-				d = "id " + printable(id)
-			}
-			how = append(how, d)
-		}
-		slices.Sort(how)
-		extra := ""
-		if more := len(how) - 3; more > 0 {
-			how, extra = how[:3], fmt.Sprintf(" and %d more", more)
-		}
-		shown = append(shown, fmt.Sprintf("%s in %s (%s%s)", strconv.Quote(printable(k.name)), printable(siteName[k.site]),
-			strings.Join(how, "; "), extra))
-	}
-	text := strings.Join(shown, ", ")
-	if more := len(repeated) - len(shown); more > 0 {
-		text += fmt.Sprintf(" and %d more", more)
-	}
-	advice := "If a policy needs to tell them apart, map an attribute to a custom field that does"
-	if p.Product == "nautobot" {
-		advice = "If a policy needs to tell them apart, add building: location_type.Building to map, with the type of the level that differs"
-	}
-	names := fmt.Sprintf("%d location names are", len(repeated))
-	if len(repeated) == 1 {
-		names = "1 location name is"
-	}
-	s.say(fmt.Sprintf("%s used by more than one place inside one site, so a scope that matches location covers all of them: %s. %s",
-		names, text, advice))
 }
