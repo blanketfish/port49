@@ -9,7 +9,7 @@
 - **Capture pointer (the recording, tool output, not edited):** `tests/lab/sot/sites/netbox-4/` (`seed.json` every object
   made and every refusal, `graphql.json`, `sites.json` every read with every permission, without `dcim.location`, limited,
   and with none; `e2e.txt` this branch's connector and service against the stack)
-- **Status:** L107 closed for NetBox 4.7.1 only. The row stays open for Nautobot until `L107-nautobot.md` (spec §15).
+- **Status:** L107 proposed (not yet in spec §15); with `L107-nautobot.md` it covers every platform of the row.
 
 ## Claim
 

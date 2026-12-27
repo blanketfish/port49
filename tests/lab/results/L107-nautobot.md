@@ -7,11 +7,10 @@
   - `docker.io/networktocode/nautobot:3.2.6@sha256:37c315740a8242de6c0afbbdbd6f4ffa4f421949a16542a2dae61405d2dbd535`
 - **Compose files:** `tests/lab/sot/compose/nautobot-2.yml`, `nautobot-3.yml`
 - **Run:** `tests/lab/sot/run.sh nautobot-2 sites` and `run.sh nautobot-3 sites`. The recorders and `TestSitesEndToEnd` ended with
-  exit 0 on both. `look-at.json` holds only the refused second binding of one address (`vc_ip_dup_bind`), an answer that
-  the next rows quote.
+  exit 0 on both, and `look-at.json` is empty.
 - **Capture pointer (the recordings, tool output, not edited):** `tests/lab/sot/sites/nautobot-2/`, `tests/lab/sot/sites/nautobot-3/`
   (the same files as for NetBox)
-- **Status:** L107 closed for NetBox 4.7.1, Nautobot 2.4.43 and 3.2.6 (spec §15, row L107)
+- **Status:** L107 proposed (not yet in spec §15); with `L107-netbox.md` it covers every platform of the row.
 
 ## Claim
 
