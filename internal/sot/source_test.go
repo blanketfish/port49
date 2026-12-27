@@ -18,7 +18,7 @@ func source(t *testing.T, stack string, n int, api string, m Mapping) (*Source, 
 	out := &bytes.Buffer{}
 	src, err := New(Config{Name: "sot_" + strings.NewReplacer("-", "_", ".", "_").Replace(stack),
 		Product: strings.SplitN(stack, "-", 2)[0], URL: s.URL, CAFile: s.CAFile, Token: NewSecret(token), API: api,
-		PageSize: 50, Mapping: m, Log: out})
+		PageSize: 50, Mapping: asRecorded(strings.SplitN(stack, "-", 2)[0], m), Log: out})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,7 +172,7 @@ func TestTheProfileOverrideAndTheTypeAreHeld(t *testing.T) {
 	}
 	out := &bytes.Buffer{}
 	src, _ = New(Config{Name: "x", Product: "nautobot", URL: s.URL, CAFile: s.CAFile, Token: NewSecret(token),
-		Profile: Nautobot2, PageSize: 50, Mapping: Mapping{Addresses: Addresses{Primary: true}}, Log: out})
+		Profile: Nautobot2, PageSize: 50, Mapping: asRecorded("nautobot", Mapping{Addresses: Addresses{Primary: true}}), Log: out})
 	if inv, err := src.Fetch(context.Background()); err != nil || len(inv.Devices) != 2 ||
 		!strings.Contains(out.String(), "Nautobot 3.2.6, profile nautobot_2 (named), over GraphQL") {
 		t.Fatalf("%v %s", err, out)
@@ -195,7 +195,7 @@ func TestAnOverrideIsSaidAsOne(t *testing.T) {
 	s := sottest.New(t, "nautobot-3", 2)
 	out := &bytes.Buffer{}
 	src, err := New(Config{Name: "x", Product: "nautobot", URL: s.URL, CAFile: s.CAFile, Token: NewSecret(token),
-		Profile: Nautobot2, API: "graphql", PageSize: 50, Mapping: Mapping{Addresses: Addresses{Primary: true}},
+		Profile: Nautobot2, API: "graphql", PageSize: 50, Mapping: asRecorded("nautobot", Mapping{Addresses: Addresses{Primary: true}}),
 		Log: out})
 	if err != nil {
 		t.Fatal(err)

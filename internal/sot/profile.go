@@ -152,7 +152,7 @@ var profiles = map[string]Profile{
 			"tenant.name":             both("tenant", "name"),
 			"platform.network_driver": both("platform", "network_driver"),
 		},
-		defaultMap: map[string]string{"platform": "platform.network_driver", "site": "location.name", "role": "role.name"},
+		defaultMap: map[string]string{"platform": "platform.network_driver", "site": "location_type.Site", "role": "role.name"},
 		// Nautobot's own uwsgi.ini takes 4096 bytes of URL and headers, the query counted twice, and an id is 36.
 		hides: nautobotHides, idsPerRequest: 20, tagFilter: "tags", locations: true},
 }

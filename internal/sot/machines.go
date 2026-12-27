@@ -149,6 +149,9 @@ func (s *Source) readMachines(ctx context.Context, p Profile, api string, l list
 		delete(s.machines.published, d.Name)
 	}
 	s.machines.mu.Unlock()
+	s.machines.mu.Lock()
+	s.machines.prior = l.seen
+	s.machines.mu.Unlock()
 	m, err := s.machines.readList(ctx, p.virtualMachines(), api)
 	if err != nil {
 		return listing{}, err
@@ -157,6 +160,19 @@ func (s *Source) readMachines(ctx context.Context, p Profile, api string, l list
 		return listing{}, err
 	}
 	s.machines.sayNoMachine(p, len(m.inv.Devices))
+	// A name the machines' places share with the devices' is unset on the devices too.
+	for attr, names := range m.seen {
+		for _, name := range names.shared() {
+			for i, d := range l.inv.Devices {
+				if d.Attributes[attr] == name {
+					delete(l.inv.Devices[i].Attributes, attr)
+				}
+			}
+		}
+	}
+	if m.seen != nil {
+		l.seen = m.seen
+	}
 	l.inv.Devices = append(l.inv.Devices, m.inv.Devices...)
 	l.inv.Withheld = append(l.inv.Withheld, m.inv.Withheld...)
 	l.parts, l.fail = append(l.parts, m.parts...), append(l.fail, m.fail...)

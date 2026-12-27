@@ -59,6 +59,10 @@ type Source struct {
 	fleet     *fleet // PublishedAnywhere
 	// without is the devices last said to have no location of a type, by attribute (sayWithout).
 	without map[string]string
+	// shared is, by attribute, the names that locations share, as last said (sayShared).
+	shared map[string]sharedState
+	// prior is the places the devices of the source gave names, for its machines' read to add to.
+	prior seenNames
 	// hadInterfaces is whether a read gave a kept device an interface address.
 	hadInterfaces bool
 	// machines reads the virtual machines, nil when nobody asked for them: the same source with their filter, and with
@@ -90,7 +94,7 @@ func (s *Source) Copy(log io.Writer) *Source {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := &Source{cfg: s.cfg, c: s.c, said: maps.Clone(s.said), saidDevice: maps.Clone(s.saidDevice), shown: s.shown,
-		last: maps.Clone(s.last), onTLS: maps.Clone(s.onTLS), published: maps.Clone(s.published), without: maps.Clone(s.without),
+		last: maps.Clone(s.last), onTLS: maps.Clone(s.onTLS), published: maps.Clone(s.published), without: maps.Clone(s.without), shared: maps.Clone(s.shared),
 		hadInterfaces: s.hadInterfaces, fleet: s.fleet}
 	out.cfg.Log = log
 	if s.stuckOn != nil {
@@ -127,6 +131,8 @@ type listing struct {
 	parts []part
 	// fail is the error for the devices left out of each list for a hidden field, if they may not be.
 	fail []func() error
+	// seen is the names the places gave, of the devices and the machines both.
+	seen seenNames
 }
 
 // maxConfirm is the most absent names a read confirms one by one. Past it,
@@ -314,6 +320,7 @@ func (s *Source) read(ctx context.Context) (listing, error) {
 	if err != nil {
 		return listing{}, err
 	}
+	s.sayShared(p, l.seen)
 	s.show(v, p, api)
 	return l, nil
 }
@@ -357,7 +364,10 @@ func (s *Source) readList(ctx context.Context, p Profile, api string) (listing, 
 		id := keyOf(raw, "id")
 		return len(out.hidden[id])+len(out.unchecked[id]) > 0
 	})
-	if m.places, err = s.places(ctx, p, api, in); err != nil {
+	s.mu.Lock()
+	prior := s.prior
+	s.mu.Unlock()
+	if m.places, l.seen, err = s.places(ctx, p, api, in, prior); err != nil {
 		return listing{}, err
 	}
 	regions, err := s.regions(ctx, p, api, in)

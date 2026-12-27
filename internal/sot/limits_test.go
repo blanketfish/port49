@@ -259,7 +259,7 @@ func TestTheRecordedPermissions(t *testing.T) {
 			base, ca := recordedServer(t, stack, cases[0], cases[i], c.hidden)
 			out := &bytes.Buffer{}
 			src, err := New(Config{Name: "sot", Product: strings.SplitN(stack, "-", 2)[0], URL: base, CAFile: ca,
-				Token: NewSecret(token), API: "graphql", PageSize: 50, Mapping: c.m, Log: out})
+				Token: NewSecret(token), API: "graphql", PageSize: 50, Mapping: asRecorded(strings.SplitN(stack, "-", 2)[0], c.m), Log: out})
 			if err != nil {
 				t.Fatal(err)
 			}

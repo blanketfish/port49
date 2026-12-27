@@ -62,6 +62,10 @@ func TestTheDefaultMapReadsEachProfile(t *testing.T) {
 		if err := m.check(p, c.api); err != nil {
 			t.Fatal(err)
 		}
+		if c.profile == Nautobot2 {
+			// The site above the room comes from the lists of locations (place_test.go), not from the device.
+			m.places = map[string]map[string]string{"location_type.Site": {p.ownLocation(raw(t, c.body)): "dc1"}}
+		}
 		d, keep, notes := m.device(p, c.api, raw(t, c.body))
 		if !keep || len(notes) != 0 || d.Name != "leaf-01" || d.Platform != "arista_eos" ||
 			d.Attributes["site"] != "dc1" || d.Attributes["role"] != "leaf" || addrs(d.Addresses) != "10.0.1.5" ||

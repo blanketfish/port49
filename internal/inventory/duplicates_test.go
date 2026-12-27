@@ -189,8 +189,13 @@ func TestNetBoxDevicesOfOneNameAreFoundByTheirIDs(t *testing.T) {
 			nb := sottest.New(t, stack, 6)
 			nb.View.Names = map[int]string{5: sottest.Name(2)}
 			product, _, _ := strings.Cut(stack, "-")
+			m := sot.Mapping{Addresses: sot.Addresses{Primary: true}}
+			if product == "nautobot" {
+				// As the recording was read: it has no list of location types.
+				m.Map = map[string]string{"site": "location.name"}
+			}
 			src, err := sot.New(sot.Config{Name: "a", Product: product, URL: nb.URL, CAFile: nb.CAFile, Token: sot.NewSecret("t"), API: "auto",
-				PageSize: 50, Log: rig.out, Mapping: sot.Mapping{Addresses: sot.Addresses{Primary: true}}})
+				PageSize: 50, Log: rig.out, Mapping: m})
 			if err != nil {
 				t.Fatal(err)
 			}

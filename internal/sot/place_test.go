@@ -317,7 +317,7 @@ func TestTheSiteAboveARoom(t *testing.T) {
 			for typeName, c := range map[string]string{
 				"Site":     "leaf-01=dc1 leaf-02=dc1 pdu-01=dc1 region-a= room-a=dc1 room-b=dc2",
 				"Building": "leaf-01= leaf-02= pdu-01= region-a= room-a=Building A room-b=Building B",
-				"Room":     "leaf-01= leaf-02= pdu-01= region-a= room-a=Room 1 room-b=Room 1",
+				"Room":     "leaf-01= leaf-02= pdu-01= region-a= room-a= room-b=", // two rooms of a name are unset
 				"Region":   "leaf-01=emea leaf-02=emea pdu-01=emea region-a=emea room-a=emea room-b=emea",
 			} {
 				f := readFields(t, stack)
@@ -326,7 +326,7 @@ func TestTheSiteAboveARoom(t *testing.T) {
 				if err != nil || attribute(inv, "site") != c {
 					t.Errorf("%s %s %s: %q, %v", stack, api, typeName, attribute(inv, "site"), err)
 				}
-				if room := attribute(inv, "room"); !strings.Contains(room, "room-a=Room 1 room-b=Room 1") {
+				if room := attribute(inv, "room"); !strings.Contains(room, "room-a= room-b=") {
 					t.Errorf("%s: location.name beside it: %q", stack, room)
 				}
 				if typeName == "Site" && !strings.Contains(out.String(), "1 device (region-a) has no location of the type "+
@@ -367,9 +367,9 @@ func TestTheDevicesWithoutASiteAreSaidOnChange(t *testing.T) {
 // Without location_type in map, nobody needs the permission on types and no request more is sent.
 func TestLocationsAreReadOnlyWhenMapped(t *testing.T) {
 	f := readFields(t, "nautobot-2")
-	f.refused = []string{"/api/dcim/locations/", "/api/dcim/location-types/"}
-	src, _ := f.source(t, "graphql", 50, Mapping{Addresses: Addresses{Primary: true}})
-	if n, err := fetch(src); n != 6 || err != nil || slices.ContainsFunc(f.asked, func(p string) bool { return strings.Contains(p, "location") }) {
+	f.refused = []string{"/api/dcim/location-types/"}
+	src, _ := f.source(t, "graphql", 50, Mapping{Map: map[string]string{"site": "location.name"}, Addresses: Addresses{Primary: true}})
+	if n, err := fetch(src); n != 6 || err != nil || slices.ContainsFunc(f.asked, func(p string) bool { return strings.Contains(p, "location-types") }) {
 		t.Errorf("%d, %v, %v", n, err, f.asked)
 	}
 }

@@ -163,6 +163,10 @@ func (m Mapping) selection(p Profile) selection {
 		default:
 			f, _ := p.fieldOf(path)
 			s.add(f.graphql)
+			if path == "location.name" && p.locations {
+				// Which location it is, so that two of one name can be told apart.
+				s.add(append(slices.Clone(p.kind().place), "id"))
+			}
 		}
 	}
 	return s
@@ -289,7 +293,7 @@ func (m Mapping) device(p Profile, api string, raw map[string]any) (admission.De
 			if _, _, tree := treePath(path); tree {
 				v = m.places[path][p.ownSite(raw)]
 			} else {
-				v = m.places[path][p.ownLocation(raw)]
+				v = m.places[path][p.placeKey(api, path, raw)]
 			}
 		default:
 			v = str(lookup(raw, p.fields[path].over(api)))
