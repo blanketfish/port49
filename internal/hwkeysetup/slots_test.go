@@ -315,7 +315,7 @@ func pasteShells(t *testing.T) [][]string {
 
 // runBlock pastes block into the shell with stub ykman, port49 and every other tool, and says which stubs ran.
 func runBlock(t *testing.T, sh []string, block []string) []string {
-	return firstWords(runBlockWith(t, sh, block, false))
+	return firstWords(runBlockWith(t, sh, block, false, "Error"))
 }
 
 func firstWords(cmds []string) []string {
@@ -328,24 +328,28 @@ func firstWords(cmds []string) []string {
 	return out
 }
 
-// ykmanSays is what ykman 5.8.0 prints for "piv keys info SLOT": for an empty slot an error with the slot in capitals
-// and its name (ykman/_cli/piv.py raises CliFail(f"No key stored in slot {slot}."), yubikit SLOT.__str__ is
-// f"{int(self):02X} ({self.name})"), and for a stored key its metadata.
-func ykmanSays(slot string, keyStored bool) (text string, status int) {
+// ykmanSays is what ykman prints for "piv keys info SLOT", word for word as seen on a real YubiKey 5C NFC (firmware
+// 5.8.0): ykman 5.8.0 prints an empty slot as "Error: No key stored in slot 95 (RETIRED20)." and Ubuntu's ykman 5.2.1 as
+// "ERROR: No key stored in slot 95 (RETIRED20)."; both print a stored key as its metadata, "Key slot: 95 (RETIRED20)",
+// "Origin: IMPORTED". The slot is in capitals with its name (yubikit SLOT.__str__ is f"{int(self):02X} ({self.name})").
+func ykmanSays(slot string, keyStored bool, style string) (text string, status int) {
 	names := map[string]string{"9a": "AUTHENTICATION", "9c": "SIGNATURE", "9d": "KEY_MANAGEMENT", "9e": "CARD_AUTH"}
 	for i, id := range RetiredSlots {
 		names[id] = fmt.Sprintf("RETIRED%d", i+1)
 	}
 	label := fmt.Sprintf("%s (%s)", strings.ToUpper(slot), names[slot])
 	if keyStored {
-		return "Key slot:              " + label + "\nAlgorithm:             ECCP256\nOrigin:                GENERATED\n", 0
+		return "Key slot:              " + label + "\nAlgorithm:             ECCP256\nOrigin:                IMPORTED\n", 0
 	}
-	return "Error: No key stored in slot " + label + ".\n", 1
+	return style + ": No key stored in slot " + label + ".\n", 1
 }
+
+// ykmanStyles are the two spellings of ykman's error prefix seen on the real key.
+var ykmanStyles = []string{"Error", "ERROR"}
 
 // runBlockWith pastes block with a ykman stub that says a key is stored in every slot when keyStored, else none; it
 // returns every stub command run, with its arguments.
-func runBlockWith(t *testing.T, sh []string, block []string, keyStored bool) []string {
+func runBlockWith(t *testing.T, sh []string, block []string, keyStored bool, style string) []string {
 	t.Helper()
 	dir := t.TempDir()
 	log := filepath.Join(dir, "log")
@@ -354,7 +358,7 @@ func runBlockWith(t *testing.T, sh []string, block []string, keyStored bool) []s
 		if name == "ykman" {
 			body += "case \"$*\" in\n"
 			for _, slot := range append([]string{"9a", "9c", "9d", "9e"}, RetiredSlots...) {
-				text, status := ykmanSays(slot, keyStored)
+				text, status := ykmanSays(slot, keyStored, style)
 				body += fmt.Sprintf("\"piv keys info %s\") printf '%%b' '%s' >&2; exit %d;;\n", slot, strings.ReplaceAll(text, "'", ""), status)
 			}
 			body += "esac\n"
@@ -431,6 +435,9 @@ func TestNoGenerateLineNamesASlotThatMayHoldAKey(t *testing.T) {
 			}
 			n++
 			sl := slotOfGen(l)
+			if !strings.HasPrefix(l, "sh -c 'if ykman piv keys info "+sl+" 2>&1 | grep -qi \"No key stored in slot "+sl+"\"; then ykman piv keys generate") {
+				t.Fatalf("a make command without its guard: %q", l)
+			}
 			if s.Holds[sl] || s.Doubt[sl] || !s.Nothing[sl] || s.Show != Shows || s.Several {
 				t.Fatalf("%q: holds %v doubt %v nothing %v, show %v, several %v, firmware %v maker %q",
 					l, s.Holds[sl], s.Doubt[sl], s.Nothing[sl], s.Show, s.Several, fw, maker)
@@ -545,18 +552,20 @@ func TestAPastedBlockMakesNothingOverAKey(t *testing.T) {
 			if _, err := exec.LookPath(sh[0]); err != nil {
 				continue
 			}
-			ran := runBlockWith(t, sh, block, true)
-			for _, c := range ran {
-				if strings.Contains(c, "generate") {
-					t.Errorf("%v, slot %s: made something over a stored key: %q", sh, slot, ran)
+			for _, style := range ykmanStyles {
+				ran := runBlockWith(t, sh, block, true, style)
+				for _, c := range ran {
+					if strings.Contains(c, "generate") {
+						t.Errorf("%v, slot %s: made something over a stored key: %q", sh, slot, ran)
+					}
 				}
-			}
-			if slices.Contains(sh, "-e") {
-				continue // stops at the check line, which fails for an empty slot: safe, and nothing more to see
-			}
-			ran = runBlockWith(t, sh, block, false)
-			if !strings.Contains(strings.Join(ran, "\n"), "keys generate --algorithm ECCP256 --pin-policy ONCE --touch-policy ALWAYS "+slot) {
-				t.Errorf("%v, slot %s: made nothing over an empty slot: %q", sh, slot, ran)
+				if slices.Contains(sh, "-e") {
+					continue // stops at the check line, which fails for an empty slot: safe, and nothing more to see
+				}
+				ran = runBlockWith(t, sh, block, false, style)
+				if !strings.Contains(strings.Join(ran, "\n"), "keys generate --algorithm ECCP256 --pin-policy ONCE --touch-policy ALWAYS "+slot) {
+					t.Errorf("%v, slot %s, %s: made nothing over an empty slot: %q", sh, slot, style, ran)
+				}
 			}
 		}
 	}
@@ -566,7 +575,7 @@ func TestAPastedBlockMakesNothingOverAKey(t *testing.T) {
 func TestTheMakeLineSaysWhenItStops(t *testing.T) {
 	line := askTheKey("9a", "NEVER")[2]
 	dir := t.TempDir()
-	text, _ := ykmanSays("9a", true)
+	text, _ := ykmanSays("9a", true, "Error")
 	stub := "#!/bin/sh\nprintf '%s' '" + text + "'\nexit 0\n"
 	os.WriteFile(filepath.Join(dir, "ykman"), []byte(stub), 0o755)
 	cmd := exec.Command("sh", "-c", line)
@@ -584,14 +593,22 @@ func TestIfYkmanShowsAKeyTheNextSlotIsWrittenOut(t *testing.T) {
 	s.Holds["82"], s.Holds["9e"] = false, false
 	s.Given = [][2]string{{"roots", "r.pem"}, {"token", "2"}}
 	tx := text(Advice(r, s))
-	for _, want := range []string{"port49 sees nothing in slot 9c, and ykman decides", "port49 sees nothing in slot 9a, and ykman decides",
+	for _, want := range []string{"port49 sees no key in slot 9c, but it cannot see every key. ykman checks.", "port49 sees no key in slot 9a, but it cannot see every key. ykman checks.",
 		"# If ykman shows a key in slot 9c, do not make one there. Run this instead.\nport49 hwkey setup --roots r.pem --token 2 --touch-slot 82\n",
 		"# If ykman shows a key in slot 9a, do not make one there. Run this instead.\nport49 hwkey setup --roots r.pem --token 2 --session-slot 9e"} {
 		if !strings.Contains(tx+"\n", want) {
 			t.Errorf("missing %q:\n%s", want, tx)
 		}
 	}
-	if strings.Contains(tx, "found slot") || strings.Contains(tx, "found slot") || strings.Contains(tx, "is empty") && !strings.Contains(tx, "ykman decides if it is empty") {
+	for _, bad := range []string{"found slot", "is empty", "empty. ", "you are there now"} {
+		if strings.Contains(tx, bad) {
+			t.Errorf("port49 says %q:\n%s", bad, tx)
+		}
+	}
+	if strings.Contains(tx, "port49 does not see that key, so plain port49 hwkey setup would offer slot 9c again") == false {
+		t.Errorf("the repeat offer is not said:\n%s", tx)
+	}
+	if false {
 		t.Errorf("port49 calls a slot empty:\n%s", tx)
 	}
 	// With no other slot read, the person is told to free one, and no command is printed for it.

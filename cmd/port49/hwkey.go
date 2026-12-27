@@ -189,7 +189,7 @@ func hwkeyCmd(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	keys := hwkeysetup.Keys{SessionSlot: h.slot, RootsFrom: roots.Source}
-	// What port49 and ykman can show of this token decides what "nothing listed" means.
+	// Whether ykman can show a key with no certificate decides if a make line may be printed for a slot port49 sees nothing in.
 	switch {
 	case !strings.HasPrefix(tok.Manufacturer, "Yubico"):
 		h.show = hwkeysetup.NotYubiKey
@@ -224,8 +224,8 @@ func hwkeyCmd(args []string, stdout, stderr io.Writer) int {
 		}
 		k, err := openToken(pu, nil)
 		if err != nil {
-			// Only a clean listing that showed nothing (ErrNoKey) is "nothing there". Any other error is doubt, and
-			// a slot in doubt is in use.
+			// ErrNoKey is "port49 sees no key", which is not "empty" (ykman has the last word). Any other error is
+			// doubt, and a slot in doubt is in use.
 			h.nothing[slot] = errors.Is(err, pkcs11.ErrNoKey)
 			h.doubt[slot] = !h.nothing[slot]
 			return nil, fmt.Sprintf("slot %s: %v", slot, err)

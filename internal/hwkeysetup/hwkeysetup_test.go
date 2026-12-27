@@ -239,7 +239,7 @@ func TestAnEmptyKeyIsToldTheStepsInTheOrderThatWorks(t *testing.T) {
 		}
 	}
 	text := strings.Join(lines, "\n")
-	if i := strings.Index(text, "touch the key when it blinks"); i < 0 || i > strings.LastIndex(text, cmds[3]) {
+	if i := strings.Index(text, "Touch it when it blinks"); i < 0 || i > strings.LastIndex(text, cmds[3]) {
 		t.Errorf("the touch is not said before its command:\n%s", text)
 	}
 	if !strings.Contains(text, "Then run port49 hwkey setup again.\nport49 hwkey setup\n") {

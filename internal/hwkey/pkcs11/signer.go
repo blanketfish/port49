@@ -163,23 +163,13 @@ func (m *Module) probe(u URI, slot uint, ti *ckTokenInfo) (*candidate, error) {
 	return m.nothingFound(u, session)
 }
 
-// The two ways probe finds nothing: errNothingClean is a listing that shows no object of the id and shows the YubiKey's
-// f9 attestation certificate, which libykcs11 reads last, so it was not cut short; errNothingUnverified is a listing
-// that shows no object but cannot be told from one that failed on the way.
-var (
-	errNothingClean      = errors.New("pkcs11: nothing is listed in that slot")
-	errNothingUnverified = errors.New("pkcs11: nothing is listed in that slot, but the listing may be incomplete")
-)
-
-// f9ID is the CKA_ID libykcs11 gives the f9 attestation certificate (L60: 0x19).
-const f9ID = 0x19
-
-// nothingFound closes the session and says what a search with no hit means. Anything with the id, of any class or key
-// type, is something in the slot, not nothing.
+// nothingFound closes the session and says what a search with no hit means: port49 sees nothing with the id, of any
+// class or key type (anything listed is something in the slot, not nothing). That is ErrNoKey, which says no more than
+// that: a key libykcs11 does not list looks the same.
 func (m *Module) nothingFound(u URI, session uint) (*candidate, error) {
 	defer m.closeSession(session)
 	if len(u.ID) == 0 || u.Object != "" {
-		return nil, errNothingUnverified
+		return nil, fmt.Errorf("pkcs11: no key matches %s, and without an id port49 cannot look at the slot", u)
 	}
 	objs, err := m.findObjects(session, []attr{{ckaID, u.ID}})
 	if err != nil {
@@ -188,14 +178,7 @@ func (m *Module) nothingFound(u URI, session uint) (*candidate, error) {
 	if len(objs) > 0 {
 		return nil, fmt.Errorf("pkcs11: %d object(s) are listed in that slot, none a key port49 can use", len(objs))
 	}
-	f9, err := m.findObjects(session, []attr{{ckaClass, uintBytes(ckoCertificate)}, {ckaID, []byte{f9ID}}})
-	if err != nil {
-		return nil, err
-	}
-	if len(f9) == 0 {
-		return nil, errNothingUnverified
-	}
-	return nil, errNothingClean
+	return nil, ErrNoKey
 }
 
 // shownPublic is the public key a public key object or a certificate shows,
@@ -269,9 +252,8 @@ func open(u URI, pin []byte, unattended bool) (*Signer, error) {
 			m.closeSession(c.session)
 		}
 	}
-	present := false // a token the URI's selectors match is in a slot
-	blank := false   // one of them could not be listed because it is blank or gone
-	unverified := false
+	present := false   // a token the URI's selectors match is in a slot
+	blank := false     // one of them could not be listed because it is blank or gone
 	var firstErr error // the first token whose listing failed
 	var others []hwkey.TokenInfo
 	for _, slot := range slots {
@@ -287,11 +269,7 @@ func open(u URI, pin []byte, unattended bool) (*Signer, error) {
 		}
 		present = true
 		c, err := m.probe(u, slot, ti)
-		if errors.Is(err, errNothingClean) {
-			continue
-		}
-		if errors.Is(err, errNothingUnverified) {
-			unverified = true
+		if errors.Is(err, ErrNoKey) {
 			continue
 		}
 		if blankToken(err) {
@@ -324,10 +302,7 @@ func open(u URI, pin []byte, unattended bool) (*Signer, error) {
 		if blank {
 			return nil, fmt.Errorf("pkcs11: no token holds a key matching %s (a token in a slot is blank or not recognized)", u)
 		}
-		if unverified {
-			return nil, fmt.Errorf("pkcs11: no token shows a key matching %s, but its listing may be incomplete", u)
-		}
-		return nil, fmt.Errorf("pkcs11: no token holds a key matching %s: %w", u, ErrNoKey)
+		return nil, fmt.Errorf("pkcs11: no token shows a key matching %s: %w", u, ErrNoKey)
 	case 1:
 	default:
 		names := make([]string, len(found))
@@ -408,10 +383,15 @@ func (s *Signer) readTouchPolicyLocked() {
 // object, else its certificate, else (RSA) the private key's own attributes.
 func (s *Signer) readPublic() error {
 	m, sess := s.m, s.session
-	if objs, err := m.findObjects(sess, s.uri.selector(ckoPublicKey, s.id)); err == nil && len(objs) > 0 {
-		if pub, kt, err := m.publicFromKeyObject(sess, objs[0]); err == nil {
+	var why error // what stopped the public key object being read, said in the error if nothing else shows the key
+	if objs, err := m.findObjects(sess, s.uri.selector(ckoPublicKey, s.id)); err != nil {
+		why = err
+	} else if len(objs) > 0 {
+		pub, kt, err := m.publicFromKeyObject(sess, objs[0])
+		if err == nil {
 			return s.setPublic(pub, kt)
 		}
+		why = err
 	}
 	if certs, err := s.certificatesLocked(s.id); err == nil && len(certs) > 0 {
 		// A slot attestation is never the client certificate (Certificate
@@ -435,6 +415,9 @@ func (s *Signer) readPublic() error {
 			return s.setPublic(pub, kt)
 		}
 	}
+	if why != nil {
+		return fmt.Errorf("pkcs11: the token lists a public key for %s but port49 could not read it (%v), and shows no certificate; port49 needs one to know the key's type", s.uri, why)
+	}
 	return fmt.Errorf("pkcs11: the token shows no public key or certificate for %s; port49 needs one to know the key's type", s.uri)
 }
 
@@ -451,8 +434,11 @@ var oidECPublicKey = asn1.ObjectIdentifier{1, 2, 840, 10045, 2, 1}
 // publicFromKeyObject reads a key object's public half.
 func (m *Module) publicFromKeyObject(session, obj uint) (crypto.PublicKey, uint, error) {
 	kt, err := m.attrValue(session, obj, ckaKeyType)
-	if err != nil || len(kt) != 8 {
-		return nil, 0, errors.New("pkcs11: the key's type is unreadable")
+	if err != nil {
+		return nil, 0, fmt.Errorf("its type: %w", err)
+	}
+	if len(kt) != 8 {
+		return nil, 0, fmt.Errorf("its type has %d bytes, not 8", len(kt))
 	}
 	keyType := uint(binary.NativeEndian.Uint64(kt))
 	switch keyType {
@@ -460,14 +446,14 @@ func (m *Module) publicFromKeyObject(session, obj uint) (crypto.PublicKey, uint,
 		n, err1 := m.attrValue(session, obj, ckaModulus)
 		e, err2 := m.attrValue(session, obj, ckaPublicExponent)
 		if err1 != nil || err2 != nil {
-			return nil, 0, errors.New("pkcs11: the RSA key's modulus is unreadable")
+			return nil, 0, fmt.Errorf("the RSA modulus or exponent: %w", errors.Join(err1, err2))
 		}
 		return &rsa.PublicKey{N: new(big.Int).SetBytes(n), E: int(new(big.Int).SetBytes(e).Int64())}, keyType, nil
 	case ckkEC, ckkECEdwards:
 		params, err1 := m.attrValue(session, obj, ckaECParams)
 		point, err2 := m.attrValue(session, obj, ckaECPoint)
 		if err1 != nil || err2 != nil {
-			return nil, 0, errors.New("pkcs11: the EC key's point is unreadable")
+			return nil, 0, fmt.Errorf("the EC parameters or point: %w", errors.Join(err1, err2))
 		}
 		pub, err := ecPublic(keyType, params, point)
 		return pub, keyType, err

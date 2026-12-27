@@ -16,9 +16,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -68,58 +66,16 @@ func TestOpenWithNoMatchingTokenSaysWhatIsPresent(t *testing.T) {
 	}
 }
 
-// writeObject puts a certificate or data object with CKA_ID id on the soft token, as a YubiKey's f9 attestation
-// certificate is there, or as an object no key matches.
-func writeObject(t *testing.T, module, label, kind, id string, body []byte) {
-	t.Helper()
-	tool, err := exec.LookPath("pkcs11-tool")
-	if err != nil {
-		t.Skip("no pkcs11-tool")
-	}
-	f := filepath.Join(t.TempDir(), "obj")
-	if err := os.WriteFile(f, body, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	args := []string{"--module", module, "--token-label", label, "--login", "--pin", hwtest.SoftHSMUserPIN, "--write-object", f,
-		"--type", kind, "--id", id, "--label", "obj" + id}
-	if kind == "data" {
-		args = append(args, "--application-label", "obj"+id)
-	}
-	if out, err := exec.Command(tool, args...).CombinedOutput(); err != nil {
-		t.Fatalf("pkcs11-tool: %v\n%s", err, out)
-	}
-}
-
-func selfSigned(t *testing.T) []byte {
-	t.Helper()
-	k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		t.Fatal(err)
-	}
-	der, err := x509.CreateCertificate(rand.Reader, &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "f9"},
-		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour)}, &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "f9"}}, &k.PublicKey, k)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return der
-}
-
-// Only a clean listing with nothing in it, that shows the YubiKey's f9 certificate (read last, so the listing was
-// not cut short), is ErrNoKey. Anything listed, a listing with no f9, a token that is not there and one that is
-// out are not.
-func TestOnlyACleanListingWithNothingIsErrNoKey(t *testing.T) {
+// A search that finds no object of any class with the id is ErrNoKey, which says only that port49 sees nothing there.
+// Anything listed, a token that is not there and one that is out are not.
+func TestOnlyASearchThatFindsNothingIsErrNoKey(t *testing.T) {
 	module, label := hwtest.SoftHSM(t)
 	u, err := pkcs11.ParseURI("pkcs11:token=" + label + ";id=%7f?module-path=" + module)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A token with no f9 certificate: nothing listed, but it may have been cut short.
-	if _, err := pkcs11.Open(u, nil); err == nil || errors.Is(err, pkcs11.ErrNoKey) {
-		t.Fatalf("a listing with no f9: %v", err)
-	}
-	writeObject(t, module, label, "cert", "19", selfSigned(t))
 	if _, err := pkcs11.Open(u, nil); !errors.Is(err, pkcs11.ErrNoKey) {
-		t.Fatalf("a clean listing with f9 and nothing in the slot: %v", err)
+		t.Fatalf("nothing in the slot: %v", err)
 	}
 	if _, err := pkcs11.Open(uriFor(t, module, label+"-typo"), nil); errors.Is(err, pkcs11.ErrNoKey) {
 		t.Fatalf("a token that is not there reads as an empty slot: %v", err)

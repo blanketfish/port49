@@ -29,8 +29,8 @@ type Slots struct {
 	Holds map[string]bool
 	// Doubt is the slots in Holds that could not be read (an error, not a listed object).
 	Doubt map[string]bool
-	// Nothing is the slots whose listing was clean and showed nothing (pkcs11.ErrNoKey). Only these may be
-	// generated into.
+	// Nothing is the slots where port49 sees no key and nothing went wrong (pkcs11.ErrNoKey). That is not "empty": a key
+	// libykcs11 does not list looks the same. Only these slots are offered, behind ykman's own check.
 	Nothing map[string]bool
 	// Show is what ykman can show of this token.
 	Show Visibility
@@ -118,7 +118,7 @@ func Advice(r Report, s Slots) []string {
 		case s.Show == CannotShow:
 			tooOld = true
 		default:
-			steps = append(steps, fmt.Sprintf("# port49 sees nothing in slot %s, and ykman decides if it is empty. %s", sl, why))
+			steps = append(steps, fmt.Sprintf("# port49 sees no key in slot %s, but it cannot see every key. ykman checks. %s", sl, why))
 			steps = append(steps, askTheKey(sl, touch)...)
 			made = append(made, sl)
 		}
@@ -127,7 +127,7 @@ func Advice(r Report, s Slots) []string {
 		slot(s.Session, "It is who you are, used all day.", "NEVER")
 	}
 	if touchMissing {
-		slot(s.Touch, "It is that you are there now. Its last line needs a touch: touch the key when it blinks.", "ALWAYS")
+		slot(s.Touch, "This is the key you touch to show that you are there. Touch it when it blinks.", "ALWAYS")
 	}
 
 	// A slot that could not be read is in use, and the person is told why that is.
@@ -278,5 +278,6 @@ func (s Slots) otherSlot(sl string) []string {
 			with = append(with, f)
 		}
 	}
-	return []string{fmt.Sprintf("# If ykman shows a key in slot %s, do not make one there. Run this instead.", sl), s.portLine(with...)}
+	return []string{fmt.Sprintf("# If ykman shows a key in slot %s, do not make one there. Run this instead.", sl), s.portLine(with...),
+		fmt.Sprintf("# port49 does not see that key, so plain port49 hwkey setup would offer slot %s again. Use the command above.", sl)}
 }
