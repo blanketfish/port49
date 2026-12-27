@@ -192,7 +192,7 @@ func TestAMisplacedOrMisspeltKeyIsFoundByTheCheck(t *testing.T) {
 	}
 	// free-form places take anything
 	var v any
-	_ = yaml.Unmarshal([]byte("global: {a: 1}\nconfig: {broker: {any: 1}}\nport49d: {resources: {limits: {cpu: 1}}}\nservice: {annotations: {a/b: c}}\nprometheusRule: {labels: {x: y}}\n"), &v)
+	_ = yaml.Unmarshal([]byte("enabled: true\nglobal: {a: 1}\nconfig: {broker: {any: 1}}\nport49d: {resources: {limits: {cpu: 1}}}\nservice: {annotations: {a/b: c}}\nprometheusRule: {labels: {x: y}}\n"), &v)
 	if got := unknownKeys(s, v, ""); len(got) != 0 {
 		t.Errorf("free-form blocks refused: %v", got)
 	}

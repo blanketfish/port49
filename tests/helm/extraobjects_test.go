@@ -7,17 +7,17 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// extraObjects: manifests that the release renders (each through tpl), so that an ExternalSecret, a SecretStore or a Certificate can live in the
-// same values.yaml under Argo CD or Flux. A map is one manifest; a string is one too, and may be a template whole.
+// extraObjects: manifests that the release renders. A map is one manifest and goes in as written: your own braces in it (an ESO template)
+// need no escape. A string is a whole manifest and is a Helm template (tpl): there {{ }} is Helm's, and your own braces are written {{`{{ x }}`}}.
 const extraOn = `extraObjects:
   - apiVersion: external-secrets.io/v1
     kind: ExternalSecret
-    metadata: {name: "{{ .Release.Name }}-es"}
+    metadata: {name: t-es}
     spec:
       target:
         template:
           data:
-            pw: "{{` + "`{{ .password }}`" + `}}"
+            pw: "{{ .password }}"
   - |
     apiVersion: v1
     kind: ConfigMap
@@ -37,7 +37,7 @@ func checkExtraObjects(t *testing.T, r renderer) {
 	docs := render(t, r, extraOn)
 	es := one(t, docs, "ExternalSecret", "t-es")
 	if got := str(at(es, "spec", "target", "template", "data", "pw")); got != "{{ .password }}" {
-		t.Errorf("the escaped template of the ExternalSecret rendered as %q, want {{ .password }} (a user's own braces survive with {{`{{ .x }}`}})", got)
+		t.Errorf("the escaped template of the ExternalSecret rendered as %q, want {{ .password }}: a map goes in as written", got)
 	}
 	cm := one(t, docs, "ConfigMap", "t-from-a-string")
 	if str(at(cm, "metadata", "namespace")) != "port49" || str(at(cm, "data", "a")) != "{{ .kept }}" {

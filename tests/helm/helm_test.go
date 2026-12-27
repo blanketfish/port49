@@ -196,3 +196,32 @@ func TestEveryShippedValuesFileRendersOnHelm(t *testing.T) {
 		}
 	}
 }
+
+// In a string item, an unescaped template is Helm's own: it renders an empty value and says nothing, which is why the text says so.
+func TestAnUnescapedTemplateInAStringItemIsEmptyAndTheEscapeKeepsIt(t *testing.T) {
+	body := "extraObjects:\n  - |\n    apiVersion: v1\n    kind: ConfigMap\n    metadata: {name: x}\n    data:\n      bare: \"user={{ .password }}\"\n      escaped: \"{{`{{ .password }}`}}\"\n"
+	docs, out, err := helmTemplate(t, baseValues(t, body)...)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	cm := one(t, docs, "ConfigMap", "x")
+	if str(at(cm, "data", "bare")) != "user=" || str(at(cm, "data", "escaped")) != "{{ .password }}" {
+		t.Errorf("bare %q, escaped %q: want an empty value for the bare one and the braces kept for the escaped one", str(at(cm, "data", "bare")), str(at(cm, "data", "escaped")))
+	}
+}
+
+// An item that is no manifest is refused, and a parent chart's `enabled` is accepted.
+func TestExtraObjectsItemsMustBeManifestsAndAParentMaySwitchTheChart(t *testing.T) {
+	for name, body := range map[string]string{
+		"an empty map":       "extraObjects: [{}]\n",
+		"a map with no kind": "extraObjects: [{foo: 1}]\n",
+		"an empty string":    "extraObjects: [\"\"]\n",
+	} {
+		if _, out, err := helmTemplate(t, baseValues(t, body)...); err == nil {
+			t.Errorf("%s: helm template succeeded\n%s", name, out)
+		}
+	}
+	if _, out, err := helmTemplate(t, baseValues(t, "enabled: true\n")...); err != nil {
+		t.Errorf("a parent chart's enabled is refused: %v\n%s", err, out)
+	}
+}

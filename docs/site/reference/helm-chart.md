@@ -93,7 +93,7 @@ deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:b
 | <a id="value-initImage"></a>`initImage` | `"alpine:3.22@sha256:<digest>"` | The image that prepares each data folder before port49 starts, and that runs the enrollment backup. It runs as root, so the namespace needs the Pod Security level `baseline`. |
 | <a id="value-policy"></a>`policy` | `""` | The policy file, passed with `--set-file policy=policy.yaml`. A change needs no restart. |
 | <a id="value-inventory"></a>`inventory` | `""` | The inventory file, passed the same way. Not used while the inventory service is on. |
-| <a id="value-extraObjects"></a>`extraObjects` | `[]` | More manifests that this release creates: an ExternalSecret or a SecretStore that makes the Secrets above, so that they live in `values.yaml` under Argo CD or Flux. No secret value goes in here. |
+| <a id="value-extraObjects"></a>`extraObjects` | `[]` | More manifests that this release creates: an ExternalSecret or a SecretStore that makes the Secrets above, so that they live in `values.yaml` under Argo CD or Flux. No secret value goes in `values.yaml`. In a string item, write your own `{{ }}` as ``{{`{{ x }}`}}``. |
 
 ### `port49d`
 

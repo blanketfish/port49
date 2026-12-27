@@ -197,7 +197,12 @@
     },
     "initImage": {"type": "string"},
     "global": {"type": "object"},
-    "extraObjects": {"type": "array", "items": {"type": ["object", "string"]}},
+    "extraObjects": {
+      "type": "array",
+      "items": {
+        "oneOf": [{"type": "object", "required": ["apiVersion", "kind"], "properties": {"apiVersion": {"type": "string", "minLength": 1}, "kind": {"type": "string", "minLength": 1}}}, {"type": "string", "minLength": 1}]
+      }
+    },
     "brokerService": {
       "type": "object",
       "properties": {
@@ -205,6 +210,10 @@
         "annotations": {"type": "object"}
       },
       "additionalProperties": false
+    },
+    "enabled": {
+      "type": "boolean",
+      "description": "Set by a parent chart's condition (condition: port49.enabled); this chart reads nothing from it."
     }
   },
   "additionalProperties": false

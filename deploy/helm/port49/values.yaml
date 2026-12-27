@@ -146,7 +146,8 @@ config:
   broker: {}
   inventory: {}   # port49-inventory.yaml, with inventoryService.sync
 
-# More manifests that this release renders and owns, each through tpl: an ExternalSecret or a SecretStore that fills the Secrets
-# above (examples/external-secret*.yaml), so that they live in this file under Argo CD or Flux. No secret value belongs here, only where it is kept.
-# Your own {{ }} in a manifest, such as an ESO template, is written {{`{{ .password }}`}} so that Helm leaves it alone.
+# More manifests that this release renders and owns: an ExternalSecret or a SecretStore that fills the Secrets above
+# (examples/external-secret*.yaml), so that they live in this file under Argo CD or Flux. No secret value belongs here, only where it is kept.
+# A map is one manifest and goes in as written. A string is one too, and is a Helm template: there your own {{ }} (an ESO template) is written
+# {{`{{ .password }}`}}, because Helm puts in an empty value for a bare one and says nothing.
 extraObjects: []
