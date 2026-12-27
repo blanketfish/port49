@@ -25,6 +25,9 @@ var emptyBlocks = []struct{ path, hint string }{
 	{"broker.directory", "name servers, bind and base_dn, or remove the key"},
 }
 
+// nullMeansNone is the one block that may be written null: the chart takes inventory.service out with `service: null`.
+const nullMeansNone = "inventory.service"
+
 // emptyBlockOf is the refusal for a block of emptyBlocks that raw writes with nothing under it, or nil.
 func emptyBlockOf(raw []byte) error {
 	var doc yaml.Node
@@ -32,7 +35,7 @@ func emptyBlockOf(raw []byte) error {
 		return nil // decode says what is wrong with it
 	}
 	for _, b := range emptyBlocks {
-		if isNullKey(doc.Content[0], strings.Split(b.path, ".")) {
+		if isNullKey(doc.Content[0], strings.Split(b.path, "."), b.path == nullMeansNone) {
 			return fmt.Errorf("%s is empty: %s", b.path, b.hint)
 		}
 	}
@@ -40,7 +43,7 @@ func emptyBlockOf(raw []byte) error {
 }
 
 // isNullKey is whether the mapping n holds path, and the last key's value is empty.
-func isNullKey(n *yaml.Node, path []string) bool {
+func isNullKey(n *yaml.Node, path []string, nullOK bool) bool {
 	for n != nil && n.Kind == yaml.MappingNode {
 		var next *yaml.Node
 		for i := 0; i+1 < len(n.Content); i += 2 {
@@ -52,8 +55,8 @@ func isNullKey(n *yaml.Node, path []string) bool {
 			return false
 		}
 		if len(path) == 1 {
-			// Nothing written is a mistake; null or ~ written is a decision (the chart's way to take inventory.service out).
-			return next.Kind == yaml.ScalarNode && next.Tag == "!!null" && next.Value == ""
+			// Nothing written is a mistake. null or ~ written is a decision only where it has a use.
+			return next.Kind == yaml.ScalarNode && next.Tag == "!!null" && (!nullOK || next.Value == "")
 		}
 		n, path = next, path[1:]
 	}
