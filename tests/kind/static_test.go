@@ -405,3 +405,18 @@ func TestKindSmokeBuildsAndNamesTheOperatorChart(t *testing.T) {
 		t.Errorf("kind-smoke does not give the test ESO_CHART:\n%s", r)
 	}
 }
+
+// The stack installs the chart with the Compose policy, and the chart's port49d takes device keys only from /run/port49/keys: a
+// policy that names its keys anywhere else ends port49d at its start. So the stack must move the Compose policy's key folder.
+func TestTheStackMovesTheComposePolicysKeysToTheCharts(t *testing.T) {
+	chartDir := regexp.MustCompile(`file_dir: (/\S+)`).FindStringSubmatch(read(t, "deploy", "helm", "port49", "values.yaml"))
+	policy := read(t, "deploy", "compose", "config", "policy.yaml")
+	for _, m := range regexp.MustCompile(`file:(/\S+)/[A-Za-z0-9_]+`).FindAllStringSubmatch(policy, -1) {
+		if chartDir != nil && m[1] == chartDir[1] {
+			continue
+		}
+		if !strings.Contains(read(t, "tests", "kind", "stack.go"), `"file:`+m[1]+`/", "file:/run/port49/keys/"`) {
+			t.Errorf("the Compose policy names keys under %s, and the stack does not move them to the chart's /run/port49/keys", m[1])
+		}
+	}
+}

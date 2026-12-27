@@ -63,15 +63,17 @@ func TestWithAcceptV2(t *testing.T) {
 }
 
 func TestAdminRender(t *testing.T) {
-	broker := "broker:\n  listen: \":8443\"\n  identity:\n    humans:\n      - {type: x509, trust_anchor_file: /etc/port49/broker/broker-ca.pem}\n" +
-		"    per_login_mfa:\n      hardware_key_touch: {attestation_roots_file: /usr/share/port49/yubico-piv-attestation-roots.pem}\n  policy_file: /p\n"
+	broker := "broker:\n  identity:\n    humans:\n      - {type: x509, trust_anchor_file: /etc/port49/broker/broker-ca.pem}\n  policy_file: /p\n"
 	out := AdminBroker(t, broker, "/etc/port49/broker/attestation-roots.pem")
 	if strings.Contains(out, "/usr/share/port49") || !strings.Contains(out, "trust_anchor_file: /etc/port49/broker/broker-ca.pem") ||
 		!strings.Contains(out, "attestation_roots_file: /etc/port49/broker/attestation-roots.pem") {
 		t.Fatalf("the broker config is not rendered for the admin touch:\n%s", out)
 	}
 	if !refuses(func(t *testing.T) { AdminBroker(t, "broker: {}\n", "/r") }) {
-		t.Error("a config that names no shipped roots file was rendered")
+		t.Error("a config with no identity: block was rendered")
+	}
+	if !refuses(func(t *testing.T) { AdminBroker(t, out, "/r") }) {
+		t.Error("a config that already names roots was rendered")
 	}
 	pol := AdminPolicy(t, "subjects:\n  - {name: a}\ngrants:\n  - {}\n", "  - {name: operator}")
 	if pol != "subjects:\n  - {name: a}\n  - {name: operator}\ngrants:\n  - {}\n" {

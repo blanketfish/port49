@@ -330,6 +330,8 @@ func TestTheShippedBrokerConfigsTrustTheShippedYubicoRoots(t *testing.T) {
 			if strings.Contains(raw, "\n  client_ca_file:") {
 				t.Fatalf("%s still uses the client_ca_file shorthand, so it names no attestation roots", c.dir)
 			}
+			// The smokes' own roots go in through shapetest.AdminBroker: it has to take every shipped broker config.
+			shapetest.AdminBroker(t, raw, "/etc/port49/broker/attestation-roots.pem")
 			bp := tr.install(c.dir+"/port49-broker.yaml", "/etc/port49/port49-broker.yaml")
 			b, err := config.LoadBroker(bp)
 			if err != nil {

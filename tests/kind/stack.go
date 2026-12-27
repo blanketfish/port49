@@ -425,6 +425,8 @@ reclaimPolicy: Delete
 		deviceNet, deviceAddr = o.DeviceNet, o.DeviceAddr
 	}
 	pol = strings.ReplaceAll(pol, "172.30.49.0/24", deviceNet)
+	// Compose mounts its keys at /etc/port49/keys; the chart mounts them at /run/port49/keys, the only folder its port49d.yaml allows.
+	pol = strings.ReplaceAll(pol, "file:/etc/port49/keys/", "file:/run/port49/keys/")
 	pol = shapetest.AdminPolicy(t, pol, subject+"\n  - {name: svc_backup, identity: [\"system:serviceaccount:"+ns+":oxidized\"], username: svc-backup, token_ttl: 900s}")
 	if o.KeysFrom != nil || o.SecretsFromExamples {
 		// the shipped ESO example names its key files core_v1 and core_v2
