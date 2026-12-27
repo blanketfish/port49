@@ -326,3 +326,34 @@ func TestAMapAddsToTheBuiltInMap(t *testing.T) {
 		}
 	}
 }
+
+// NetBox's location is read like its other related objects: by its slug, absent for a device at its site, and a hidden one is
+// counted against the permission. These answers are shaped as tenant's are, and not yet measured (spec §10, "The location inside
+// a site").
+func TestNetBoxsLocationIsReadLikeTenant(t *testing.T) {
+	p := profiles[NetBox4]
+	m := Mapping{Addresses: Addresses{Primary: true}}
+	with := `{"name": "a", "status": "active", "platform": {"slug": "eos"}, "site": {"slug": "dc1"}, "role": {"slug": "leaf"},
+		"location": {"id": 7, "slug": "room-1"}, "primary_ip4": {"address": "10.0.1.5/32"}}`
+	d, _, _ := m.device(p, "graphql", raw(t, with))
+	if d.Attributes["location"] != "room-1" || d.Attributes["site"] != "dc1" {
+		t.Errorf("%v", d.Attributes)
+	}
+	without := strings.Replace(with, `"location": {"id": 7, "slug": "room-1"}`, `"location": null`, 1)
+	if d, _, _ := m.device(p, "graphql", raw(t, without)); d.Attributes["location"] != "" {
+		t.Errorf("a device at its site has no location: %v", d.Attributes)
+	}
+	var found bool
+	for _, w := range m.inUse(p) {
+		if w.key == "location" {
+			found = w.permission == "dcim.location" && w.empty == "location_id=null" && slices.Contains(w.attrs, "location")
+		}
+	}
+	if !found {
+		t.Errorf("a hidden location is not told from none: %+v", m.inUse(p))
+	}
+	// A virtual machine has none to read.
+	if _, ok := p.virtualMachines().defaultMap["location"]; ok {
+		t.Error("a NetBox virtual machine has no location")
+	}
+}

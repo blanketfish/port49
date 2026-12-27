@@ -6139,14 +6139,14 @@ always, whatever the source, rather than falling back to generic in silence; and
 `{"name": "Active"}` on Nautobot 2.4.43 and 3.2.6, L30; `tags`, every one named;
 `has_primary_ip`) is applied to what was read, since the products' filter arguments differ per
 release and L27 measured only `name`'s. Its `map` names, per attribute, a path the profile reads
-(L27, L30, L99): on NetBox `site.slug`, `role.slug`, `platform.slug`, `tenant.slug`, `site.region.top`, `site.region.path`,
+(L27, L30, L99): on NetBox `site.slug`, `location.slug`, `role.slug`, `platform.slug`, `tenant.slug`, `site.region.top`, `site.region.path`,
 `site.group.top`, `site.group.path`; on Nautobot
 `location.name`, `location_type.<type>`, `role.name`, `platform.name`, `platform.network_driver`,
 `tenant.name`; on both `status` and `custom_fields.<key>`. The default map has no tenant, which needs a permission of its own. On Nautobot the built-in `site` is `location_type.Site`, the
 site above the room (owner's ruling of 2026-12-27; it was `location.name`, the device's own location, which is often a room, so two
 sites that each had a "Room 1" were one site to a policy); where this Nautobot has no location type of that name, it is the
 device's own location's name, as before, and the log says so once. `platform` names the
-device's platform. A source's `map` adds to the profile's built-in map (`platform`, `site`, `role`): a line for a built-in
+device's platform. A source's `map` adds to the profile's built-in map (`platform`, `site`, `role`, `location`): a line for a built-in
 name wins over it, `<name>: none` leaves a built-in attribute out, and the built-in lines stay when a map names only a custom attribute. `platform: none`, and `none` for a name that is not built in, are refused. A device's addresses are its primary addresses (`primary_ip4`, `primary_ip6`;
 `addresses.primary`, default true) and, where `addresses.interfaces` names interfaces or
 `addresses.all_interfaces` asks for every one, those interfaces' addresses too; `primary: false` is
@@ -6179,16 +6179,37 @@ site's, and the device would then have that site's people. A location on the way
 since it may have been made after the list was read; if REST doesn't give it, the token can't see it and the sync fails. A
 location above the one that is found doesn't matter. A virtual machine is read from its cluster's location, the same way.
 
-**Names that two places share.** *Owner's ruling of 2026-12-27.* A policy can name a place only by its name, so a name that
-belongs to two or more different locations (by id) among the devices and virtual machines of a source is given to none: the
-attribute is left unset on every device and machine whose place has it, whatever read it: `location.name`, `location_type.<type>`,
-the built-in `site` or one written in `map`. Unset is the same as any attribute a device doesn't give: a scope's `on_missing`
-decides, which for a scope that grants access means the device is not selected, and no match key can be negated. The log names
-the shared name, the attribute, the locations (each by its parent, and by its id where parents don't tell them apart), how many
-devices and virtual machines lose it and which, and what to do (give the locations different names). It says so when the
-places or the devices change, not on a sync that changes nothing, and says when a name is no longer shared. `location.name`
-needs no list of locations until two share a name, and then reads it once for the line. A second source's names are not
-compared with the first's: two Nautobots that each have a site `Site A` give one `site` value to a policy.
+**Names that two places share.** *Owner's ruling of 2026-12-27.* A policy can name a site only by its name, so a name that
+belongs to two or more different locations (by id) among the devices and virtual machines of a source is given to none: `site`
+is left unset on every device and machine whose site has it, whether it read `location_type.Site`, the built-in map's own
+location, or `location.name`. NetBox's `site.slug` is unique and never shared. Only the attribute named `site` is held to this.
+The device carries the mark (`ambiguous: [site]`, sorted, absent when empty) in the bundle, the saved list and `port49 inventory`
+exports, so that port49d, which chooses keys itself, sees it. Unset by itself is the same as any attribute a device doesn't give:
+a scope's `on_missing` decides, and for a scope that grants access the device is not selected, since no match key can be
+negated and an `on_missing: include` scope with a match key can carry no grant, permit, privilege or attribute (a load error,
+`load.go`). A key group is the one place where an unset attribute reaches something wider: `Assign` would fall from the attribute
+tier to the address tier and give the device the key of its network. So a device with the mark is refused (`key_group_tie`: port49
+doesn't choose a key) when any attribute key group names a marked attribute and may match the device on its other attributes;
+a pin on the record or by name still wins, a group that misses on another attribute doesn't count, and a TLS device takes no key.
+The text says what is shared, that port49 won't choose, and what to do (map the attribute to another location type, rename one of
+the places, or name the device in a key group). A device that was admitted and is refused now is no held key change, so the
+guard is the one for every refusal, `max_removed_percent`: a source whose refusals pass it is refused whole, and the last bundle stays.
+The log names the shared name, the attribute, the locations (each by its parent, by its id where parents don't tell them apart),
+how many devices and virtual machines lose it and which, and what to do. It says so when the places or the devices change, not
+on a sync that changes nothing, and says when a name is no longer shared; `sync --dry-run` carries the lines a sync would say
+(`source_notes`). `port49_inventory_devices_site_shared{source}` counts the devices and the alert
+`port49_inventory_site_shared` opens a ticket. A second source's names are not compared with the first's: two Nautobots that each
+have a site `Site A` give one `site` value to a policy.
+
+**The location inside a site.** The built-in `location` is the device's own location: `location.name` on Nautobot, and on NetBox
+the device's Location, `location.slug` (optional, below its site; a virtual machine has none). A device that sits at its site has
+none, so both products mean the same. `location: none` leaves it out. It may repeat: "Room 1" in two sites is normal, and a
+policy says `match: {site: denver, location: room-1}`. Nothing is unset or refused for it, or for a `location_type.<type>` the user
+maps to another attribute. Where two different places (by id) have one location name inside the same site, one line says so, with
+a count and the first three, when it changes: the site, the name, how the places differ, and that a map line such as `building:
+location_type.Building` (Nautobot) or a custom field tells them apart. NetBox's answers for `location` (the REST and GraphQL shape,
+the null filter `location_id=null`, a token without `dcim.location`) are not measured: they follow how tenant is read and are to
+be measured before this ships.
 
 **Regions and site groups (NetBox).** A device or virtual machine is in a region and a site group through its site, and both
 are trees. `site.region.top` is the slug of the outermost region above the site, and `site.region.path` the slugs from there

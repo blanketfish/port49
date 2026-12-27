@@ -63,6 +63,8 @@ type Source struct {
 	shared map[string]sharedState
 	// prior is the places the devices of the source gave names, for its machines' read to add to.
 	prior seenNames
+	// inSite is the location names said to repeat inside a site (sayRepeats).
+	inSite sharedState
 	// hadInterfaces is whether a read gave a kept device an interface address.
 	hadInterfaces bool
 	// machines reads the virtual machines, nil when nobody asked for them: the same source with their filter, and with
@@ -94,7 +96,7 @@ func (s *Source) Copy(log io.Writer) *Source {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := &Source{cfg: s.cfg, c: s.c, said: maps.Clone(s.said), saidDevice: maps.Clone(s.saidDevice), shown: s.shown,
-		last: maps.Clone(s.last), onTLS: maps.Clone(s.onTLS), published: maps.Clone(s.published), without: maps.Clone(s.without), shared: maps.Clone(s.shared),
+		last: maps.Clone(s.last), onTLS: maps.Clone(s.onTLS), published: maps.Clone(s.published), without: maps.Clone(s.without), shared: maps.Clone(s.shared), inSite: s.inSite,
 		hadInterfaces: s.hadInterfaces, fleet: s.fleet}
 	out.cfg.Log = log
 	if s.stuckOn != nil {
@@ -388,6 +390,7 @@ func (s *Source) readList(ctx context.Context, p Profile, api string) (listing, 
 		l.fail = append(l.fail, out.fail)
 	}
 	filled := m.TransportField == ""
+	var uses []placeUse
 	for _, raw := range raws {
 		if n, _ := raw["name"].(string); n != "" {
 			names[n] = true
@@ -401,10 +404,14 @@ func (s *Source) readList(ctx context.Context, p Profile, api string) (listing, 
 			s.deviceNote(n)
 		}
 		if keep {
+			if name := d.Attributes["location"]; name != "" && m.mapOf(p)["location"] != "" {
+				uses = append(uses, placeUse{site: d.Attributes["site"], name: name, id: p.placeKey(api, m.mapOf(p)["location"], raw)})
+			}
 			l.inv.Devices = append(l.inv.Devices, d)
 			filled = filled || !blank(m.transportValue(p, api, raw))
 		}
 	}
+	s.sayRepeats(ctx, p, uses)
 	if !filled && len(l.inv.Devices) > 0 {
 		who := "Every " + p.kind().one
 		if m.defaultTransport() == admission.TransportTCP {

@@ -1,6 +1,7 @@
 package inventory
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -629,9 +630,12 @@ func (s *Syncer) Preview(ctx context.Context) Result {
 	for name, o := range s.out {
 		dry.out[name] = &fetchOut{done: o.done, abandoned: o.abandoned}
 	}
+	var notes []*bytes.Buffer
 	for _, src := range s.Sources {
 		if c, ok := src.(*sot.Source); ok {
-			src = c.Copy(io.Discard)
+			buf := &bytes.Buffer{}
+			notes = append(notes, buf)
+			src = c.Copy(buf)
 		}
 		dry.Sources = append(dry.Sources, src)
 	}
@@ -641,6 +645,14 @@ func (s *Syncer) Preview(ctx context.Context) Result {
 	res := dry.sync(bounded, ctx, "api", nil, nil)
 	dry.mu.Unlock()
 	res.DryRun = true
+	// What the sources would say that they have not said: a name that two places share, for one, which no change of a device explains.
+	for _, buf := range notes {
+		for _, line := range strings.Split(strings.TrimSpace(buf.String()), "\n") {
+			if line != "" && len(res.SourceNotes) < maxSourceNotes {
+				res.SourceNotes = append(res.SourceNotes, strings.TrimPrefix(line, "port49-inventory: "))
+			}
+		}
+	}
 	if len(res.Held) > 0 {
 		if err := s.saveChanges(s.changes.at(s.Now()).showing(res.HeldID, res.Held, s.Now())); err != nil {
 			res.Outcome, res.Reason = OutcomeFailed, "state_dir "+s.State.Dir+": "+oneLine(err)

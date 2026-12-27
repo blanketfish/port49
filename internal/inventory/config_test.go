@@ -592,9 +592,9 @@ func TestTheLimitOfChangedConnections(t *testing.T) {
 func TestAMapAddsToTheBuiltInMap(t *testing.T) {
 	t.Setenv("PORT49_TEST_NETBOX_TOKEN", testToken)
 	for name, c := range map[string]struct{ line, want string }{
-		"adds":      {"{tenant: tenant.slug}", "platform=platform.slug role=role.slug site=site.slug tenant=tenant.slug"},
-		"overrides": {"{site: site.region.top}", "platform=platform.slug role=role.slug site=site.region.top"},
-		"drops":     {"{role: none}", "platform=platform.slug site=site.slug"},
+		"adds":      {"{tenant: tenant.slug}", "location=location.slug platform=platform.slug role=role.slug site=site.slug tenant=tenant.slug"},
+		"overrides": {"{site: site.region.top}", "location=location.slug platform=platform.slug role=role.slug site=site.region.top"},
+		"drops":     {"{role: none}", "location=location.slug platform=platform.slug site=site.slug"},
 	} {
 		cfg, err := loadString(t, minimalConfig+netboxSource+"    map: "+c.line+"\n")
 		if err != nil {

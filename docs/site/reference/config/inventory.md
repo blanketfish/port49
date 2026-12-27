@@ -34,6 +34,7 @@ devices:
 | <a id="devices-attributes"></a>`devices.[].attributes` | map of string |  | Your own key and value pairs, such as `site` and `role`, for scopes and key groups. |
 | <a id="devices-key_ref"></a>`devices.[].key_ref` | string |  | The name of the device's shared key, from the policy file's `keys:`. Never the secret itself. Leave it out to use a key group. |
 | <a id="devices-transport"></a>`devices.[].transport` | string | `tcp` | `tcp` with a shared key, or `tls` with certificates. |
+| <a id="devices-ambiguous"></a>`devices.[].ambiguous` | list of string |  | Attributes the inventory service left unset because two places have their name. Written by `port49 inventory export`; don't write it. |
 
 ## `key_groups`
 

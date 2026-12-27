@@ -38,6 +38,7 @@ devices:
 | <a id="devices-attributes"></a>`devices.[].attributes` | map of string | Free key and value pairs, such as `site`, `role` and `os_version`, that scopes match on and key groups can match on. |
 | <a id="devices-key_ref"></a>`devices.[].key_ref` | string | The name of the shared key this device uses. It wins over a key group that matches by `cidr` or `attributes`. If a key group matches the device by `name` with another key, port49d refuses the device. Ignored with `transport: tls`. The name must be in the policy file's `keys:` block (or port49d's). Never put the secret itself here. |
 | <a id="devices-transport"></a>`devices.[].transport` | string | How the device speaks TACACS+: `tcp` (default), obfuscated under a shared key, or `tls`, mutual TLS with no shared key. With any other value, port49d refuses that device and loads the rest of the file. |
+| <a id="devices-ambiguous"></a>`devices.[].ambiguous` | list of string | The attributes (so far only `site`) that the inventory service left unset on this device because two different places in NetBox or Nautobot have the name it would have got.<br><br>With one named here, port49 refuses the device rather than give it the key of its network when a key group names that attribute, unless the device is pinned by `key_ref` or by name. `port49 inventory export` writes it, and a bundle carries it. Leave it out of a file you write. |
 
 ## `key_groups`
 

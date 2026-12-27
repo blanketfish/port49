@@ -19,7 +19,7 @@ a change (with Helm, `helm upgrade` does it). Try a change with
 | Name | name | name | No |
 | Address | primary IP | primary IP | No |
 | Platform | platform slug | the platform's network driver, which you set there | No |
-| `site`, `role` | site and role slugs | name of the site above the device's location, and of the role | No |
+| `site`, `role`, `location` | site, role and location slugs | name of the site above the device's location, the role, and the device's own location | No |
 | `tenant` | `tenant.slug` | `tenant.name` | No, add it to `map` |
 | Region | [`site.region.top`](#site-region-and-room) | [`location_type.Region`](#site-region-and-room) | No, add it to `map` |
 | Anything else your policy uses, such as `pci` | `custom_fields.pci` | `custom_fields.pci` | [**Yes**](#own-field) |
@@ -135,7 +135,7 @@ Give the token's user **view** permission on these for all objects, and nothing 
 
 | For | NetBox | Nautobot |
 |---|---|---|
-| Every source | `dcim.device`, `dcim.platform`, `dcim.devicerole`, `dcim.site`, `ipam.ipaddress` | `dcim.device`, `dcim.platform`, `extras.role`, `extras.status`, `dcim.location`, `dcim.locationtype`, `ipam.ipaddress` |
+| Every source | `dcim.device`, `dcim.platform`, `dcim.devicerole`, `dcim.site`, `dcim.location`, `ipam.ipaddress` | `dcim.device`, `dcim.platform`, `extras.role`, `extras.status`, `dcim.location`, `dcim.locationtype`, `ipam.ipaddress` |
 | Tags | `extras.tag` | `extras.tag` |
 | Tenant | `tenancy.tenant` | `tenancy.tenant` |
 | Region, site group | `dcim.region`, `dcim.sitegroup` | nothing more |

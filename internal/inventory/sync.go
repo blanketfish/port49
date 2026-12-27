@@ -84,6 +84,8 @@ type Result struct {
 	// Unread is each source this sync has no answer from, whose devices are the ones from before: published before the service
 	// started, or last read since.
 	Unread []UnreadSource `json:"unread_sources,omitempty"`
+	// SourceNotes is what the sources would say in a sync that they have not said before, in a dry run only.
+	SourceNotes []string `json:"source_notes,omitempty"`
 	// DryRun is whether this is what a sync would do: nothing was published.
 	DryRun bool `json:"dry_run,omitempty"`
 	// nothingRead is whether every read of this sync failed, though it went on with the devices published before.
@@ -683,8 +685,10 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		lists[i] = got
 	}
 	bareTwins := twinsWithoutAddress(lists)
+	siteShared := map[string]int{}
 	for n, src := range s.Sources {
 		got := lists[n]
+		siteShared[src.Name()] = 0
 		_, readNow := s.fetched[src.Name()]
 		for i, d := range got.Devices {
 			// The one rule port49d's Open applies (pre-flight M2).
@@ -724,6 +728,9 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 				place = -1
 			}
 			kept = append(kept, owned{src: src.Name(), d: d, place: place})
+			if slices.Contains(d.Ambiguous, "site") {
+				siteShared[src.Name()]++
+			}
 		}
 		for i, w := range got.Withheld {
 			hidden++
@@ -745,6 +752,9 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 	// Counted once every source is read, before any refusal below.
 	s.Metrics.LeftOut.Set(float64(len(leftOut)))
 	s.Metrics.WithoutAddress.Set(float64(len(bare)))
+	for name, n := range siteShared {
+		s.Metrics.SiteShared.WithLabelValues(name).Set(float64(n))
+	}
 	s.Metrics.DevicesHidden.Set(float64(hidden))
 	for i := range groups {
 		groups[i].blind = prev == nil

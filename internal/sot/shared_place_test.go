@@ -381,3 +381,46 @@ func TestOnlyASharedSiteIsMarked(t *testing.T) {
 		}
 	}
 }
+
+// A room name used twice inside one site is no fault to fix: nothing is unset, and one line says so when it begins and when it
+// ends. The same name in two sites is ordinary, and no line.
+func TestARoomNameRepeatedInsideASiteIsSaidOnce(t *testing.T) {
+	f := readFields(t, "nautobot-2")
+	src, out := f.source(t, "graphql", 50, builtIn("nautobot-2"))
+	if _, err := fetch(src); err != nil || strings.Contains(out.String(), "inside one site") {
+		t.Fatalf("%v: %s", err, out)
+	}
+	// Building B moves into dc1: both Room 1 are in dc1.
+	locationNamed(t, f, "Building B")["parent"] = map[string]any{"id": locationNamed(t, f, "dc1")["id"]}
+	for range 2 {
+		inv, err := src.Fetch(t.Context())
+		if err != nil || !strings.Contains(attribute(inv, "location"), "room-a=Room 1 room-b=Room 1") {
+			t.Fatalf("%v %q", err, attribute(inv, "location"))
+		}
+	}
+	line := `1 location name is used by more than one place inside one site, so a scope that matches location covers all of them: ` +
+		`"Room 1" in dc1 (in Building A; in Building B). If a policy needs to tell them apart, add building: location_type.Building to map`
+	if n := strings.Count(out.String(), line); n != 1 {
+		t.Errorf("said %d times: %s", n, out)
+	}
+	// Ends.
+	locationNamed(t, f, "Building B")["parent"] = map[string]any{"id": locationNamed(t, f, "dc2")["id"]}
+	fetch(src)
+	if !strings.Contains(out.String(), "no location name is used by more than one place inside one site now") {
+		t.Errorf("%s", out)
+	}
+}
+
+// What a dry run's copy says goes to the log it was given, and the source itself says it again after.
+func TestADryRunCopySaysItsNotesToItsOwnLog(t *testing.T) {
+	f := readFields(t, "nautobot-2")
+	locationNamed(t, f, "dc2")["name"] = "dc1"
+	src, out := f.source(t, "graphql", 50, builtIn("nautobot-2"))
+	var dry strings.Builder
+	if _, err := src.Copy(&dry).Fetch(t.Context()); err != nil || out.Len() != 0 || !strings.Contains(dry.String(), `the name "dc1" is used by 2 locations`) {
+		t.Fatalf("%v, source: %q, copy: %q", err, out, dry.String())
+	}
+	if _, err := fetch(src); err != nil || !strings.Contains(out.String(), `the name "dc1" is used by 2 locations`) {
+		t.Errorf("%s", out)
+	}
+}

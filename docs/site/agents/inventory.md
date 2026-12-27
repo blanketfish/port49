@@ -73,8 +73,9 @@ With `--json`, the ID of a held change is in `allow_id`, and devices that nobody
 
 ## What is read {#what-is-read}
 
-- The built-in `map` is `platform.slug`, `site.slug`, `role.slug` for NetBox, and `platform.network_driver`, `location_type.Site`, `role.name` for Nautobot. A
-  `map` of your own adds to it: a line for `site` or `role` replaces that one, and `role: none` leaves it out.
+- The built-in `map` is `platform.slug`, `site.slug`, `role.slug`, `location.slug` for NetBox, and `platform.network_driver`, `location_type.Site`, `role.name`, `location.name` for Nautobot. A
+  `map` of your own adds to it: a line for `site`, `role` or `location` replaces that one, and `role: none` leaves it out. `location` is the room or building inside the
+  site, and is not set for a device that sits at its site. It may repeat in two sites, so write `match: {site: denver, location: room-1}`.
 - NetBox tags are matched by slug, Nautobot tags by name. Without [`filter.status`](../reference/config/port49-inventory.md#sync-filter-status), only active
   devices are read.
 - A custom field is named by its key. NetBox calls the key "Name" and Nautobot "Key". Text, numbers and true/false work, lists and links to other records
@@ -121,7 +122,7 @@ alert for lost devices doesn't fire, and port49 can't see that a name is there t
 | the site `dc1` itself | `dc1` | `dc1` |
 | the region `emea` | `emea` | not set |
 
-A name that two different locations have is left unset on the devices in them, and the log says which locations, and which devices. Rename one in Nautobot.
+If two different locations have the name that `site` would get, `site` is left unset on the devices in them, the log says which, and a key group on `site` gives them no key. Rename one in Nautobot. Two sources that each have a site of one name give the policy one `site`: port49 doesn't tell them apart.
 If Nautobot has no location type called `Site`, the built-in `site` is the name of the device's own location, and the log says so once. A `location_type.Site`
 that you write in `map` fails the sync instead, and the log lists the types. `location_type.Region` is the nearest region above the device, the innermost one.
 

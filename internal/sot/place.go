@@ -552,3 +552,91 @@ func sharedLine(p Profile, attr, name string, n *sharedName) string {
 		"them. Give the locations different names in %s", strconv.Quote(printable(name)), len(n.ids), text, attr,
 		strings.Join(who, " and "), productName(p.Product))
 }
+
+// placeUse is where a device is, for the line about names that two places inside one site have.
+type placeUse struct {
+	site, name, id string
+}
+
+// sayRepeats says, in one line, the location names that more than one place has inside one site. The location may repeat, and a
+// policy can still tell the places apart by what is above them, so nothing is unset: the line is for the one who writes a scope on
+// location and finds that it covers both. It is said when the names change, not on a sync that changes nothing.
+func (s *Source) sayRepeats(ctx context.Context, p Profile, uses []placeUse) {
+	if p.machines {
+		return
+	}
+	type key struct{ site, name string }
+	ids := map[key]map[string]bool{}
+	for _, u := range uses {
+		k := key{u.site, u.name}
+		if ids[k] == nil {
+			ids[k] = map[string]bool{}
+		}
+		ids[k][u.id] = true
+	}
+	var repeated []key
+	for k, set := range ids {
+		if len(set) > 1 {
+			repeated = append(repeated, k)
+		}
+	}
+	slices.SortFunc(repeated, func(a, b key) int { return strings.Compare(a.site+"\x00"+a.name, b.site+"\x00"+b.name) })
+	h := sha256.New()
+	for _, k := range repeated {
+		fmt.Fprintf(h, "%q %q", k.site, k.name)
+		for _, id := range sortedKeys(ids[k]) {
+			fmt.Fprintf(h, " %s", id)
+		}
+	}
+	now := hex.EncodeToString(h.Sum(nil))
+	s.mu.Lock()
+	was := s.inSite
+	s.inSite = sharedState{sig: now, names: make([]string, len(repeated))}
+	if len(repeated) == 0 {
+		s.inSite = sharedState{}
+	}
+	s.mu.Unlock()
+	if was.sig == s.inSite.sig {
+		return
+	}
+	if len(repeated) == 0 {
+		s.say("no location name is used by more than one place inside one site now")
+		return
+	}
+	var locations map[string]location
+	if list, _, err := s.c.restAll(ctx, restList{path: "/api/dcim/locations/", one: "location", many: "locations"}, s.cfg.PageSize); err == nil {
+		locations = make(map[string]location, len(list))
+		locationsOf(list, locations)
+	}
+	var shown []string
+	for _, k := range repeated[:min(len(repeated), 3)] {
+		var how []string
+		for _, id := range sortedKeys(ids[k]) {
+			d := locations[id].how(locations)
+			if d == "" {
+				d = "id " + printable(id)
+			}
+			how = append(how, d)
+		}
+		slices.Sort(how)
+		site := printable(k.site)
+		if site == "" {
+			site = "no site"
+		}
+		shown = append(shown, fmt.Sprintf("%s in %s (%s)", strconv.Quote(printable(k.name)), site, strings.Join(how, "; ")))
+	}
+	text := strings.Join(shown, ", ")
+	if more := len(repeated) - len(shown); more > 0 {
+		text += fmt.Sprintf(" and %d more", more)
+	}
+	advice := "If a policy needs to tell them apart, map an attribute to a custom field that does"
+	if p.Product == "nautobot" {
+		advice = "If a policy needs to tell them apart, add building: location_type.Building to map, with the type of the level that differs"
+	}
+	names := fmt.Sprintf("%d location names are", len(repeated))
+	if len(repeated) == 1 {
+		names = "1 location name is"
+	}
+	s.say(fmt.Sprintf("%s used by more than one place inside one site, so a scope that matches location covers all of them: %s. %s",
+		names, text, advice))
+}
