@@ -48,6 +48,16 @@ talk to Vault or any other manager itself: something must write each secret to a
     | Vault Agent injector | no: a new key needs new pods | yes, with `vault.hashicorp.com/agent-run-as-same-user: "true"` |
     | Secrets Store CSI driver | no | no: port49 refuses its files |
 
+    The issuing CA, the Secret `port49-issuing-ca`, comes from External Secrets too: `external-secret-install.yaml` has its ExternalSecret, which takes
+    every field of one Vault secret. Make that secret once, with the key going through a pipe and never onto a disk, an argument or a screen
+    (`-cas=0` refuses to overwrite it). Delete the entry if people sign in with their own certificates.
+    [`port49d key issuing-ca new`](../reference/commands/port49d.md#port49d-key-issuing-ca-new) makes it; the steps to
+    [rotate it](../operate/keys/issuing-ca.md) change the manager's copy.
+
+    ```sh title="On your workstation"
+    port49d key issuing-ca new --json | vault kv put -mount=secret -cas=0 port49/issuing-ca -
+    ```
+
     `deploy/helm/port49/examples/external-secret.yaml` fills `port49-device-keys` from Vault. Put in your own names and apply it in the namespace
     `port49`.
 
@@ -95,3 +105,14 @@ Put the new file in place first, then add the policy line that names it. Never c
 When you need it: [every check on a secret file](../agents/servers.md#secret-file-checks), and how we tested [systemd and Compose](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L84-systemd-docker.md),
 [External Secrets and `subPath`](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L82-kind.md), and
 [Vault and the CSI driver](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L83-kind.md).
+
+## Who can read these Secrets {#who-can-read-these-secrets}
+
+Whoever may read the Secrets in port49's namespace can sign in to every device as anyone. The Secret `port49-issuing-ca` holds the key that signs people's
+certificates, and port49 doesn't ask the broker whether it issued a certificate it is shown. The same people also hold the TACACS+ keys and the etcd certificates.
+
+- Give port49 a namespace of its own.
+- Give `get`, `list` and `watch` on Secrets there to port49's admins only. The right to create pods there comes to the same.
+- Turn on encryption of Secrets at rest in your cluster's etcd.
+- A backup of the namespace holds the Secrets in the clear, unless you encrypt it or leave Secrets out ([Velero](velero.md)).
+- If the key leaked, [rotate the CA](../operate/keys/issuing-ca.md#leaked) without the day's wait.

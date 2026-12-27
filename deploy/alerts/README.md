@@ -228,8 +228,10 @@ or put the new address in the source of truth.
 current one before `retire_after`. For a missing CA, read the `issuance:` lines in the broker's log, then:
 
 - **Files missing:** copy `issuing-ca.pem` and `issuing-ca.key` from another broker, or from your backup if
-  you run only one, into `broker.state_dir`, and restart the broker.
-- **CA expired:** run `port49-broker rotate-issuing-ca` twice, restarting every broker after each run
+  you run only one, into `broker.state_dir`, and restart the broker. With Helm, put the Secret `port49-issuing-ca` back from your
+  secrets manager or a backup; a pod that waits for it starts by itself.
+- **CA expired:** run `port49-broker rotate-issuing-ca` twice, restarting every broker after each run. With Helm, run
+  `port49d key issuing-ca stage`, `switch` and `finish`, restarting the brokers after each
   ([key rotation](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/#rotate-issuing-ca)).
 - **CA not valid yet:** check the broker's clock, then restart the broker.
 - **Every broker lost the CA and no copy exists:** this is the one case for `forget-issuing-ca`

@@ -9,13 +9,14 @@ This page replaces the CA that the broker signs people's certificates with. At t
 sign in again. You need it only if people sign in with OIDC or a directory password. The CA lasts five years, and
 [an alert](../../reference/alerts.md#port49_issuing_ca_expiring) warns 90 days before it ends.
 
-The CA is two files in each broker's [state directory](../../reference/config/port49d.md#broker-state_dir), `issuing-ca.pem` and
-`issuing-ca.key`. Every broker must have the same two, or it doesn't start.
+With systemd and containers the CA is two files in each broker's [state directory](../../reference/config/port49d.md#broker-state_dir),
+`issuing-ca.pem` and `issuing-ca.key`. With Helm it is the Secret `port49-issuing-ca`, which every broker reads. Every broker must have the same CA,
+or it doesn't start.
 
 !!! danger "If a broker lost its CA, don't rotate, and never run `init-issuing-ca` again"
     Copy both files from another broker or a backup. A second `init-issuing-ca` makes a different CA.
     [`port49-broker forget-issuing-ca`](../../reference/commands/port49-broker.md#port49-broker-forget-issuing-ca) is only for when every broker lost
-    it and no copy exists: then every certificate ends, and everyone signs in again.
+    it and no copy exists: then every certificate ends, and everyone signs in again. With Helm, see [If the CA is lost](#if-the-ca-is-lost).
 
 ## Rotate it {#rotate-issuing-ca}
 
@@ -79,83 +80,74 @@ at a time, and check that etcd is up first: a broker waits for it at the start.
 
 === "Helm"
 
-    The broker's image has no shell, so a small pod opens each broker's volume. These commands are for two brokers and the release
-    `port49`. Save this as `volumes.sh`:
+    Three [`port49d key issuing-ca`](../../reference/commands/port49d.md#port49d-key-issuing-ca) steps, each followed by this restart. `kubectl` refuses a write
+    if the Secret changed in between:
 
     ```sh title="Where you run kubectl and helm"
-    for n in 0 1; do
-      node=$(kubectl -n port49 get pod port49-broker-$n -o jsonpath='{.spec.nodeName}')
-      kubectl apply -f - <<EOF
-    apiVersion: v1
-    kind: Pod
-    metadata: {name: issuer-$n, namespace: port49}
-    spec:
-      nodeName: $node
-      restartPolicy: Never
-      activeDeadlineSeconds: 900
-      automountServiceAccountToken: false
-      securityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, seccompProfile: {type: RuntimeDefault}}
-      containers:
-        - name: sh
-          image: alpine:3.22
-          command: [sleep, "900"]
-          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
-          volumeMounts: [{name: data, mountPath: /data}]
-      volumes: [{name: data, persistentVolumeClaim: {claimName: data-port49-broker-$n}}]
-    EOF
-    done
-    kubectl -n port49 wait --for=condition=Ready pod/issuer-0 pod/issuer-1
+    kubectl -n port49 rollout restart statefulset/port49-broker
+    kubectl -n port49 rollout status statefulset/port49-broker
     ```
 
-    1. Make the new CA. Copy its certificate, not its key, to the other broker, then restart both:
+    === "Kubernetes Secret"
+
+        1. [`stage`](../../reference/commands/port49d.md#port49d-key-issuing-ca-stage) adds the new CA. Every broker then trusts it, and signs with the old one.
+           Each logs `trusting the staged next CA too`. Go on only when all do:
+
+            ```sh title="Where you run kubectl and helm"
+            kubectl -n port49 get secret port49-issuing-ca -o json | port49d key issuing-ca stage | kubectl replace -f -
+            ```
+
+        2. [`switch`](../../reference/commands/port49d.md#port49d-key-issuing-ca-switch) makes it the CA that signs. The old certificate stays, so sessions go on:
+
+            ```sh title="Where you run kubectl and helm"
+            kubectl -n port49 get secret port49-issuing-ca -o json | port49d key issuing-ca switch | kubectl replace -f -
+            ```
+
+        3. A day later, [`finish`](../../reference/commands/port49d.md#port49d-key-issuing-ca-finish) removes the old one:
+
+            ```sh title="Where you run kubectl and helm"
+            kubectl -n port49 get secret port49-issuing-ca -o json | port49d key issuing-ca finish | kubectl replace -f -
+            ```
+
+    === "Secrets manager"
+
+        The command refuses a Secret that External Secrets fills. Change the copy in your secrets manager instead: one secret, `port49/issuing-ca`.
+        After each step, sync and look before you restart:
 
         ```sh title="Where you run kubectl and helm"
-        kubectl -n port49 exec port49-broker-0 -- port49-broker rotate-issuing-ca --config /etc/port49/config/port49-broker.yaml
-        sh volumes.sh
-        kubectl -n port49 exec issuer-0 -- tar c -C /data/state issuing-ca-next.pem |
-          kubectl -n port49 exec -i issuer-1 -- tar x -C /data/state
-        kubectl -n port49 delete pod issuer-0 issuer-1
-        kubectl -n port49 rollout restart statefulset/port49-broker
-        kubectl -n port49 rollout status statefulset/port49-broker
+        vault kv get -mount=secret -format=json -field=data port49/issuing-ca | port49d key issuing-ca stage | vault kv put -mount=secret port49/issuing-ca -
+        kubectl -n port49 annotate externalsecret port49-issuing-ca force-sync="$(date +%s)" --overwrite
+        kubectl -n port49 describe secret port49-issuing-ca
         ```
 
-        Each broker logs `trusting the staged next CA too`. Go on only when both do.
-    2. Switch to the new CA, copy three files, and restart both:
-
-        ```sh title="Where you run kubectl and helm"
-        kubectl -n port49 exec port49-broker-0 -- port49-broker rotate-issuing-ca --config /etc/port49/config/port49-broker.yaml
-        sh volumes.sh
-        kubectl -n port49 exec issuer-0 -- tar c -C /data/state issuing-ca-previous.pem issuing-ca.key issuing-ca.pem |
-          kubectl -n port49 exec -i issuer-1 -- tar x -C /data/state
-        kubectl -n port49 exec issuer-1 -- rm /data/state/issuing-ca-next.pem
-        kubectl -n port49 delete pod issuer-0 issuer-1
-        kubectl -n port49 rollout restart statefulset/port49-broker
-        kubectl -n port49 rollout status statefulset/port49-broker
-        ```
-
-    3. A day later, run `volumes.sh` again, remove `/data/state/issuing-ca-previous.pem` in both pods the same way, delete the pods and restart
-       the brokers.
-
-    We ran the copy commands in plain containers, and haven't tested these steps on a cluster.
+        The commands are `stage`, then `switch`, then, a day later, `finish`, as in the other tab. `describe` lists names, never content: wait for the
+        files the step adds or removes. We haven't run the `vault` lines against a real Vault.
 
 "A day" covers the longest [`certificate_lifetime`](../../reference/config/port49d.md#broker-identity-issuance-certificate_lifetime), 24 hours. People still
 hold certificates from the old CA until then.
 
 ## Check it
 
-Every broker logs `issuing as ... (sha256:...)` at its start, with the same new fingerprint on each. A broker that says it `is behind a promotion` missed the copy
+Every broker logs `issuing as ... (sha256:...)` at its start, with the same new fingerprint on each. With systemd or containers, a broker that says it `is behind a promotion` missed the copy
 in the switch step. For `issuance: this broker's issuing CA (...)`, see the page for [systemd](../../fix/wont-start-systemd.md#the-broker-refuses-its-issuing-ca),
 [containers](../../fix/wont-start-containers.md#the-broker-refuses-its-issuing-ca) or [Helm](../../fix/wont-start-helm.md#the-broker-refuses-its-issuing-ca).
 
-## If the CA's key leaked {#leaked}
+## If the CA's key leaked, or the CA has expired {#leaked}
 
-Whoever has the key can make a certificate in anyone's name. Do the steps without the day's wait: once every broker has restarted with the new CA,
-remove `issuing-ca-previous.pem` on each and restart it. Don't remove it sooner, or a broker won't start. Everyone has to sign in again. Sessions that are already open on devices go on: close the ones you don't recognise there.
+A leaked key makes a certificate in anyone's name. Do the same steps without the day's wait: once every broker has restarted with the
+new CA, remove the old one (`issuing-ca-previous.pem` on each broker, or `finish` with Helm) and restart. Don't remove it sooner, or a broker won't start.
+Everyone signs in again. Open sessions on devices go on: close the ones you don't recognise.
 
-## If the CA has already expired
+An expired CA starts and logs `expired`. Nobody can sign in with OIDC or a directory password until the switch is done.
 
-Do the same steps. Nobody can sign in with OIDC or a directory password until the switch is done. The brokers do start with the expired CA, and
-log that it has `expired`.
+## If the CA is lost {#if-the-ca-is-lost}
 
-You don't have to wait a day before the last step. Once every broker has restarted with the new CA, remove `issuing-ca-previous.pem` on each and
-restart it. Don't remove it sooner, or a broker won't start.
+With Helm, put the Secret `port49-issuing-ca` back from your secrets manager or a backup: pods that wait for it start by themselves. Only when no copy
+exists, [`new`](../../reference/commands/port49d.md#port49d-key-issuing-ca-new) makes another CA, and the script makes the store forget the old one. Every
+certificate of the old CA stops working:
+
+```sh title="Where you run kubectl and helm"
+port49d key issuing-ca new | kubectl -n port49 replace --force -f -
+deploy/helm/port49/scripts/forget-issuing-ca.sh port49 port49 --current sha256:<the old fingerprint, from a broker's log>
+```
+

@@ -358,7 +358,7 @@ port49d key issuing-ca new|stage|switch|finish
 
 For the Helm chart, where the broker reads its issuing CA from a Kubernetes Secret, and for a secrets manager. Run it on your own computer. Every command prints the Secret, or flat JSON, on standard output and refuses a terminal, so the key goes through a pipe and never onto a screen, a disk or a command line.
 
-A rotation is `stage`, `switch` and `finish`, each followed by a restart of every broker. The commands that change a Secret read it on standard input, from `kubectl get secret port49-issuing-ca -o json`, and answer in the form they got.
+A rotation is `stage`, `switch` and `finish`, each followed by a restart of every broker. The commands that change a Secret read it on standard input, as `kubectl` prints it with `-o json`, and answer in the form they got.
 
 Example:
 

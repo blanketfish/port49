@@ -273,7 +273,7 @@ until the roles are in and etcd's login check is on.
     ```
 
     **You should see:** four pods, all `1/1`, and an external address for `port49-port49d` and `port49-broker`. With OIDC or a directory
-    password the broker's log says its issuing CA is missing. Step 7 makes it.
+    password, step 7 checks the issuing CA.
 3. Give your devices the external address of `port49-port49d`, never a node's. Give the broker's address the name that is in its
    certificate. We haven't tested the broker's `LoadBalancer`. An ingress works only if it
    passes TLS through.
@@ -282,20 +282,16 @@ If a pod doesn't start, see [port49 won't start](https://blanketfish.github.io/p
 
 ## 7. Make the issuing CA
 
-Only for OIDC and a directory password, which have `issuance: {}` in step 4. The broker signs a short-lived certificate for each person who
-signs in, with a CA of its own.
+Only for OIDC and a directory password, which have `issuance: {}` in step 4. You made the CA in step 3, and every broker reads that one Secret, so there is
+nothing to run here. Check that both brokers use it:
 
-!!! warning "Run `init-issuing-ca` once"
-    A second CA doesn't work with certificates from the first. If the CA is ever lost, restore it from a backup or another broker.
+```sh title="Where you run kubectl and helm"
+kubectl -n port49 logs port49-broker-0 | grep 'issuing as'
+kubectl -n port49 logs port49-broker-1 | grep 'issuing as'
+```
 
-1. Run this script. It makes the CA with [`port49-broker init-issuing-ca`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-issuing-ca) on the
-   first broker, copies it to the other, and restarts both. It never replaces a CA:
-
-    ```sh title="Where you run kubectl and helm"
-    deploy/helm/port49/scripts/copy-issuer.sh port49 port49 --from 0
-    ```
-
-**You should see:** a line `issuing as ... (sha256:...)` for each broker, with the same fingerprint.
+**You should see:** a line `issuing as ... (sha256:...)` for each broker, with the same fingerprint. If a broker refuses its CA, see
+[the broker refuses its issuing CA](#the-broker-refuses-its-issuing-ca).
 
 ## 8. Create the enrollment store
 
@@ -341,6 +337,7 @@ When you need it: [a second server](https://blanketfish.github.io/port49/latest/
   in place of `inventory`. `examples/values-inventory.yaml` has a filled one. [From NetBox or Nautobot](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/)
   has the steps. Only the service's pod mounts the Secret with the signing key. Whoever may run `kubectl exec` in that pod can allow
   [held changes](https://blanketfish.github.io/port49/latest/operate/devices/held-changes/).
+- **More brokers.** `--set broker.replicas=3`. Every broker reads the same issuing CA Secret, so there is nothing to copy.
 - **TACACS+ over TLS.** `tlsListener.enabled` adds port 300 and needs `tlsListener.existingSecret`.
 - **Several regions.** `examples/values-multi-region.yaml` gives the session store its own etcd per region.
 - **Issuer discovery.** `issuerDiscovery.enabled` (off) binds `system:unauthenticated` to the issuer-discovery
@@ -546,33 +543,29 @@ port49d waits for etcd for [`start_timeout`](https://blanketfish.github.io/port4
 
 ## The broker refuses its issuing CA
 
-The issuing CA signs the certificates the broker gives people. Every broker must hold the same one.
+**Don't restart the brokers that still run.** A running broker read its CA when it started, and nothing done to the Secret changes it. Only the pod that
+starts now is refused. The issuing CA is the Secret `port49-issuing-ca`, and every broker must read the same one.
 
 !!! warning "Don't run `init-issuing-ca` or `forget-issuing-ca` to fix this"
-    `init-issuing-ca` makes a different CA. After `forget-issuing-ca`, every certificate the old CA issued stops working.
+    The chart reads the CA from the Secret, so `init-issuing-ca` refuses. `forget-issuing-ca.sh` is for a CA that is lost for good: after it, every
+    certificate the old CA issued stops working. Put the right Secret back first.
+
+| What happened | A new or restarted pod | Way out |
+|---|---|---|
+| The Secret is missing or deleted | `ContainerCreating`; `kubectl -n port49 describe pod` says the Secret is not found | Put the Secret back from your secrets manager or a backup. The pod starts by itself. |
+| Another CA is in it | `CrashLoopBackOff`; the log names both fingerprints | The same. |
+| A file is missing, damaged, or the certificate and key are not a pair | `CrashLoopBackOff`; the log names the file | The same. |
+| An older state of the Secret, from before `switch` | `CrashLoopBackOff`; the log says `is behind a promotion` | The same. |
+| No copy of the CA exists anywhere | as above | Make a new CA, then forget the old one. Everyone signs in again (below). |
 
 ```text title="What the log says"
-issuance: this broker's issuing CA (...) is not the one the store records (...)
+issuance: the issuing CA in /etc/port49/issuing-ca (sha256:...) is not the one the store records (sha256:..., by ...)
 ```
 
-If this broker's volume is empty, copy the CA from a broker that starts:
+The first fingerprint is the Secret's, the second the store's. Put back the Secret that has the second. A pod that waits for its Secret has no
+metrics, so port49's alerts do not fire for it; use your cluster's alert for pods that are not ready.
 
-```sh title="Where you run kubectl and helm"
-deploy/helm/port49/scripts/copy-issuer.sh port49 port49 --from <number> --to <number>
-```
-
-The script never replaces a CA. If this broker holds a different one, it stops and names both.
-
-```text title="What the log says"
-issuance: this broker's issuing CA (...) is behind a promotion: the store records ..., promoted from it by <broker> at <time>. ...
-```
-
-This broker missed a change of the CA, and the script can't fix that. Copy the files by hand. We haven't tested these steps.
-
-1. Find the two volume claims, `data-port49-broker-<number>`: one of the broker the line names, one of this broker.
-2. Start a debug pod with a shell, such as `alpine`, for each claim. Set its `nodeName` to the node of the broker pod that uses the claim, and mount the source `readOnly: true`.
-3. Copy `issuing-ca.pem`, `issuing-ca.key` and `issuing-ca-previous.pem` from the folder `state/` of the source to `state/` of this broker, owned by 65532:65532 and with mode 0600.
-4. Delete the debug pods. The broker starts by itself. Every broker's log must show the same `issuing as ... (sha256:<fingerprint>)`.
+If no copy of the CA exists, [make a new one and forget the old](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/#if-the-ca-is-lost).
 
 See also [Rotate the issuing CA](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/).
 

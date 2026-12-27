@@ -108,8 +108,10 @@ Set the device's source interface (see the [device reference configuration](http
 **Do this:** for a retirement, read the decision log for the devices still on the key and move them to the current one before `retire_after`. For a missing CA, read the `issuance:` lines in the broker's log, then:
 
 - **Files missing:** copy `issuing-ca.pem` and `issuing-ca.key` from another broker, or from your backup if
-  you run only one, into `broker.state_dir`, and restart the broker.
-- **CA expired:** run `port49-broker rotate-issuing-ca` twice, restarting every broker after each run
+  you run only one, into `broker.state_dir`, and restart the broker. With Helm, put the Secret `port49-issuing-ca` back from your
+  secrets manager or a backup; a pod that waits for it starts by itself.
+- **CA expired:** run `port49-broker rotate-issuing-ca` twice, restarting every broker after each run. With Helm, run
+  `port49d key issuing-ca stage`, `switch` and `finish`, restarting the brokers after each
   ([key rotation](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/#rotate-issuing-ca)).
 - **CA not valid yet:** check the broker's clock, then restart the broker.
 - **Every broker lost the CA and no copy exists:** this is the one case for `forget-issuing-ca`
@@ -375,7 +377,7 @@ port49_key_secret_files_changed > 0
 
 A broker has no usable certificate authority (CA) for sign-in certificates, so it refuses OIDC and password sign-ins that need one. Its log says why, at start-up and when it refuses a sign-in: look for `issuance:`. If the CA files are missing, restore them from another broker or your backup, then restart this one.
 
-If the CA expired, follow the key rotation guide. Run `port49-broker init-issuing-ca` only on a new install, because it makes a different CA.
+With Helm, put the Secret `port49-issuing-ca` back from your secrets manager or a backup: a pod waits for it and starts by itself. If the CA expired, follow the key rotation guide. Run `port49-broker init-issuing-ca` only on a new install, because it makes a different CA.
 
 **Do:** Read the `issuance:` lines in its log. Files missing: copy them from another broker or a backup, then restart this one. Expired: [replace the CA](../../operate/keys/issuing-ca.md#rotate-issuing-ca).
 
@@ -391,7 +393,9 @@ port49_issuing_ca_not_after_timestamp_seconds <= time() and on(instance) port49_
 
 **Severity:** ticket. **For:** none. **Family:** [Keys and the issuing CA](#keys-and-the-issuing-ca).
 
-The certificate authority (CA) that port49 uses for sign-in certificates expires within 90 days, or has already expired. Once it expires, OIDC and password sign-ins that need a certificate are refused. Replace it with `port49-broker rotate-issuing-ca`. Follow the key rotation guide, because the new CA has to be copied to every broker in a set order.
+The certificate authority (CA) that port49 uses for sign-in certificates expires within 90 days, or has already expired. Once it expires, OIDC and password sign-ins that need a certificate are refused.
+
+Replace it by following the key rotation guide, because the steps come in a set order: `port49-broker rotate-issuing-ca` twice with systemd or containers, and with Helm `port49d key issuing-ca stage`, `switch` and `finish`, each followed by a restart of the brokers.
 
 **Do:** [Replace it](../../operate/keys/issuing-ca.md#rotate-issuing-ca) with `port49-broker rotate-issuing-ca`. The order matters.
 
