@@ -80,10 +80,10 @@ func TestOnlyASearchThatFindsNothingIsErrNoKey(t *testing.T) {
 	if _, err := pkcs11.Open(uriFor(t, module, label+"-typo"), nil); errors.Is(err, pkcs11.ErrNoKey) {
 		t.Fatalf("a token that is not there reads as an empty slot: %v", err)
 	}
-	// An object of any class with the id is something in the slot, even one that is no key port49 can use.
-	if out, err := exec.Command("pkcs11-tool", "--module", module, "--token-label", label, "--login", "--pin", hwtest.SoftHSMUserPIN,
-		"--keygen", "--key-type", "aes:16", "--id", "7f", "--label", "other").CombinedOutput(); err != nil {
-		t.Fatalf("pkcs11-tool: %v\n%s", err, out)
+	// An object of any class with the id is something in the slot, even one that is no key port49 can use: here a
+	// data object, written by port49's own harness call (no pkcs11-tool needed).
+	if err := pkcs11.StoreSecretKey(u, []byte(hwtest.SoftHSMUserPIN)); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := pkcs11.Open(u, nil); err == nil || errors.Is(err, pkcs11.ErrNoKey) {
 		t.Fatalf("a secret key in the slot reads as empty: %v", err)
