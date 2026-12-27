@@ -16,7 +16,7 @@ import (
 //     pair of firewalls as two devices with an address each.
 
 var refusalIsAnAnswerSites = map[string]bool{"site_same_name": true, "vc_primary_member_2": true, "vc_ip_dup": true,
-	"vc_primary_dup": true, "site_dup": true, "vc_master": true}
+	"vc_primary_dup": true, "site_dup": true, "vc_master": true, "vc_ip_dup_bind": true}
 
 // sitesSeed is the fields session's objects and the ones the header names.
 func sitesSeed(kind string, base []step) []step {
