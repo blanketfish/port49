@@ -575,3 +575,66 @@ func TestUndoSaysWhatDiffersAndKeepsTheFolder(t *testing.T) {
 		t.Errorf("writes %q\n%s", w.writes(), out)
 	}
 }
+
+// The config is the owner's own file: a changed one keeps the folder, and a repeated undo never touches a key again.
+func TestACleanupNeedsTheUndoAndTheConfigAsSaved(t *testing.T) {
+	w := newWorld(t)
+	fullRun(t, w)
+	w.refuses("cleanup") // the undo has not finished
+	was := w.writes()
+	if !w.stateExists() {
+		t.Error("cleanup before undo removed the folder")
+	}
+	w.write(w.realCfg, "broker: https://other.example\n", 0o600) // the config differs from step 1
+	out := w.refuses("undo")
+	if !strings.Contains(out, "not as it was") || !w.stateExists() {
+		t.Errorf("a changed config did not keep the folder:\n%s", out)
+	}
+	afterFirst := w.writes()
+	if afterFirst == was {
+		t.Errorf("the first undo deleted nothing: %s", afterFirst)
+	}
+	w.refuses("undo") // again: finished, so no key is touched, config still differs
+	w.refuses("cleanup")
+	if w.writes() != afterFirst {
+		t.Errorf("a repeated undo wrote again: %q then %q", afterFirst, w.writes())
+	}
+	w.write(w.realCfg, "broker: https://b.example:8443\n", 0o600)
+	w.steps("cleanup")
+	if w.stateExists() {
+		t.Error("state kept after a good cleanup")
+	}
+	if w.writes() != afterFirst {
+		t.Errorf("cleanup wrote to the key: %q", w.writes())
+	}
+}
+
+func TestUndoTwiceAndWithAnotherKeyPluggedInTouchesNothingMore(t *testing.T) {
+	w := newWorld(t)
+	fullRun(t, w)
+	body, _ := os.ReadFile(w.script)
+	w.steps("undo")
+	done := w.writes()
+	// a new terminal, the folder and script put back, another YubiKey in with a key in slot 95
+	os.MkdirAll(w.folder, 0o700)
+	w.write(w.script, string(body), 0o644)
+	w.setKeys("22222222|YubiKey 5C NFC|5.8.0")
+	w.touch("slot95")
+	if out, code := w.run("undo"); code != 0 || w.writes() != done || !strings.Contains(out, "nothing was written") {
+		t.Errorf("second undo: exit %d, writes %q\n%s", code, w.writes(), out)
+	}
+	if !w.has("slot95") {
+		t.Error("slot 95 on the other key was touched")
+	}
+}
+
+func TestUndoAfterStepsThatMadeNoKeyWritesNothing(t *testing.T) {
+	w := newWorld(t)
+	w.steps("1", "2", "3")
+	if out, code := w.run("undo"); code != 0 || w.writes() != "" {
+		t.Errorf("exit %d, writes %q\n%s", code, w.writes(), out)
+	}
+	if w.stateExists() {
+		t.Error("state kept")
+	}
+}

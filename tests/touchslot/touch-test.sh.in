@@ -15,7 +15,7 @@ umask 077
 DRY=0
 if [ "${1:-}" = "--dry-run" ]; then DRY=1; shift; fi
 STEP="${1:-}"
-[ -n "$STEP" ] || { echo "usage: bash touch-test.sh [--dry-run] 1|2|3|4|5|6|7|8|9|10|undo"; exit 2; }
+[ -n "$STEP" ] || { echo "usage: bash touch-test.sh [--dry-run] 1|2|3|4|5|6|7|8|9|10|undo|cleanup"; exit 2; }
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SELF="$HERE/$(basename "${BASH_SOURCE[0]}")"
@@ -71,6 +71,12 @@ assert_key() {
   case "$list" in *Nano*|*NANO*|*FIPS*|*fips*) die "the plugged-in key is a Nano or FIPS key" ;; esac
 }
 
+conf_state() { # the sha256 of the real config file, or "absent"
+  local f
+  f="$(cat "$STATE/realconf.path" 2>/dev/null || echo "${realconf:-}")"
+  if [ -f "$f" ]; then sha256sum "$f" | cut -d' ' -f1; else echo absent; fi
+}
+
 pub95_hash() { # the sha256 of the public key in slot 95, or nothing if there is none
   local pem
   pem="$(ykm piv keys export "$SLOT" - 2>/dev/null)" || return 0
@@ -105,6 +111,21 @@ need_order() {
   return 0
 }
 
+cleanup_files() { # only the files this test makes, then the folder if nothing else is in it
+  cd "$HOME"
+  rm -rf "$STATE"; rm -f "$HERE"/{before.txt,after.txt,now.txt,config.yaml,throwaway.pem,port49-95.pub.pem,attest95.pem,f9.pem,.serial.new} \
+    "$P49" "$ROOTS" "$SELF"
+  rmdir "$HERE" 2>/dev/null || true
+}
+
+# Cleanup: only after the undo finished, and only if your real config is as it was saved. It touches no key.
+do_cleanup() {
+  done_ undo.done || die "the undo has not finished: nothing removed"
+  [ "$(conf_state)" = "$(cat "$STATE/realconf.state")" ] || die "your real port49 config is not as it was at step 1 (this test never wrote it): nothing removed, the folder is kept"
+  say "  Removing this test's files (the serial file, the binary, the config copy, every key file)."
+  [ "$DRY" = 1 ] || cleanup_files
+}
+
 case "$STEP" in
 1)
   if [ "$DRY" != 1 ] && [ -d "$STATE" ]; then die "step 1 was already done here: this step does not run twice. To stop: bash touch-test.sh undo"; fi
@@ -135,6 +156,8 @@ case "$STEP" in
     realconf="${PORT49_CONFIG:-$HOME/.port49/config.yaml}"
     if [ -f "$realconf" ]; then cp "$realconf" "$CONF"; else : > "$CONF"; fi
     mkdir -m 700 "$STATE"; mv "$SERIAL_FILE" "$STATE/serial"
+    # What your real config looked like: this test never writes it, and cleanup checks it is still so.
+    printf '%s' "$realconf" > "$STATE/realconf.path"; conf_state > "$STATE/realconf.state"
     say "  your port49 config was copied (read only) to a private file; this test only ever writes that copy."
     say "  'ykman piv info' is saved as before.txt; the test changes no slot but 95."
   else
@@ -283,33 +306,37 @@ case "$STEP" in
   fi
   mark step10; say "Step 10 done. Last: bash touch-test.sh undo"
   ;;
+cleanup)
+  if [ "$DRY" = 1 ]; then echo "  would check: the undo finished and your config is as saved, then remove this test's files"; exit 0; fi
+  [ -d "$STATE" ] || die "nothing to clean up"
+  do_cleanup
+  ;;
 undo)
   say "Undo: removes only what this test made in slot $SLOT, then checks the YubiKey against the start."
-  cleanup() { # only the files this test makes, then the folder if nothing else is in it
-    cd "$HOME"
-    rm -rf "$STATE"; rm -f "$HERE"/{before.txt,after.txt,now.txt,config.yaml,throwaway.pem,port49-95.pub.pem,attest95.pem,f9.pem,.serial.new} \
-      "$P49" "$ROOTS" "$SELF"
-    rmdir "$HERE" 2>/dev/null || true
-  }
   if [ ! -s "$SERIAL_FILE" ]; then
     done_ made-95 && die "a key was made but no key is recorded: leave slot 95 as it is and tell me"
     say "  Step 1 never completed: nothing was written to any YubiKey. Removing this test's files."
-    [ "$DRY" = 1 ] || cleanup
+    [ "$DRY" = 1 ] || cleanup_files
     exit 0
+  fi
+  if [ "$DRY" != 1 ] && done_ undo.done; then
+    say "  The undo already finished: no key is touched again."
+    do_cleanup; exit 0
   fi
   assert_key
   left=""
-  if slot95_empty; then
+  if ! done_ made-95 && [ "$DRY" != 1 ]; then
+    say "  This test made no key in slot 95 (no made-95 marker): there is nothing to delete."
+    if ! slot95_empty; then say "  Slot 95 holds a key this test did not make: left alone."; left=1; fi
+  elif slot95_empty; then
     say "  slot 95 holds no key: nothing to delete."
-  elif ! done_ made-95; then
-    say "  slot 95 holds a key this test did not make (no made-95 marker): left alone."; left=1
   else
     cur="$(pub95_hash)"
     known=0
     for f in pub-imported pub-generated; do
       if [ -s "$STATE/$f" ] && [ "$cur" = "$(cat "$STATE/$f")" ]; then known=1; fi
     done
-    if [ "$known" = 1 ]; then
+    if [ "$known" = 1 ] || [ "$DRY" = 1 ]; then
       announce_prompt "management key (or the PIN)"
       if done_ cert95; then ykm piv certificates delete --no-update-chuid "$SLOT"; say "  deleted slot 95's certificate."; fi
       ykm piv keys delete "$SLOT"
@@ -318,12 +345,12 @@ undo)
       say "  the key in slot 95 is not one this test recorded: left alone."; left=1
     fi
   fi
-  if [ "$DRY" = 1 ]; then echo "  would check: ykman piv info equals before.txt, then remove this test's files"; exit 0; fi
+  if [ "$DRY" = 1 ]; then echo "  would check: ykman piv info equals before.txt, write undo.done, then clean up"; exit 0; fi
   ykm piv info > now.txt
   if [ -z "$left" ] && diff -q before.txt now.txt >/dev/null && slot95_empty; then
     say "  ykman piv info matches the start: every slot is as it was, and slot 95 is empty."
-    say "  Removing this test's files (the serial file, the binary, the config copy, every key file)."
-    cleanup
+    mark undo.done
+    do_cleanup
   else
     echo "  The YubiKey does not match the start, or a key was left alone; this test's folder is kept. The difference:" >&2
     diff before.txt now.txt | sed 's/^/  | /' >&2 || true
