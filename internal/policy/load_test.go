@@ -294,7 +294,7 @@ subjects:
     identity: ["app:port49-ci"]
     api: [explain_others]
 `)
-	if s, _ := p.Subject("ci_policy_bot"); s.Domain != "machines" || len(s.API) != 2 {
+	if s, _ := p.Subject("ci_policy_bot"); s.Domain != "machines" || len(s.API) != 1 {
 		t.Fatalf("ci_policy_bot: %+v", s)
 	}
 }

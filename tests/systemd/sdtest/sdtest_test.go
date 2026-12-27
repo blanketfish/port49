@@ -160,8 +160,8 @@ func TestBrokerForATrialAndMetricsOnTheBridge(t *testing.T) {
 	if !strings.Contains(d, `metrics_listen: ":9049"`) {
 		t.Errorf("port49d config:\n%s", d)
 	}
-	if _, err := Daemon("listen: \":49\"\n"); err == nil {
-		t.Error("a daemon config with no metrics_listen was accepted")
+	if _, err := Daemon("metrics_listen: \"127.0.0.1:9049\"\n"); err == nil {
+		t.Error("a daemon config that already has a metrics_listen was accepted")
 	}
 }
 
@@ -850,7 +850,6 @@ func TestKeyDirIsTheShippedLineWithItsDirectoryReplaced(t *testing.T) {
 		t.Errorf("key_secret_refs appears %d times", strings.Count(out, "key_secret_refs"))
 	}
 	for _, drift := range []string{
-		"listen: \":49\"\n",
 		"key_secret_refs: {file_dir: /etc/port49/keys, extra: x}\n",
 		"key_secret_refs: {file_dir: /somewhere/else}\n",
 	} {

@@ -1,20 +1,12 @@
-# port49-broker in the compose stack (plan 7f, Task 1); paths inside the
-# container (broker-etc, mounted read-only at /etc/port49).
-metrics_listen: ":9050"
-inventory_file: /etc/port49/inventory.yaml
+# port49-broker in the compose stack: paths inside the container (broker-etc, mounted read-only
+# at /etc/port49). What is left out takes the path the image lays out (`port49-broker check-config`
+# lists each one).
+metrics_listen: ":9050"   # a published port needs the container's own address
 encryption:
   current: {id: c1, secret_ref: file:/etc/port49/secrets/broker-encryption.key}
 broker:
-  listen: ":8443"
-  tls_cert_file: /etc/port49/broker/broker.pem
-  tls_key_file: /etc/port49/broker/broker-key.pem
   # Who may sign in. The trial authenticates people by certificate alone: trust_anchor_file is the
   # CA that signs their client certificates.
-  #
-  # hardware_key_touch is what admin calls (port49 revoke and the like) check: the person's key
-  # must be a genuine YubiKey. The image ships Yubico's certificates for that at the path below.
-  # To trust another maker's keys too, copy the file, add their certificates to the copy, and
-  # point attestation_roots_file at it.
   #
   # To let people sign in at an identity provider (`port49 login` exchanges their ID token for a
   # short-lived certificate), remove the # from the oidc entry and from issuance. A person's ID
@@ -32,8 +24,6 @@ broker:
       #   principal_domains: [corp.example.com] # required: whose people this provider may name
       #   scopes: [email]
       #   # ca_file: /etc/port49/broker/idp-ca.pem  # your local/broker/idp-ca.pem; omit to trust the system roots
-    per_login_mfa:
-      hardware_key_touch: {attestation_roots_file: /usr/share/port49/yubico-piv-attestation-roots.pem}
     # machines:
     #   - type: oidc
     #     issuer: https://sso.corp.example.com/realms/corp
@@ -41,22 +31,9 @@ broker:
     #     clients:                             # required: each client, with its sub at the provider
     #       - {client_id: oxidized, sub: 5f3c2d1e-0000-4000-8000-000000000049}
     # issuance: {}                          # required for a human oidc entry (or idp_mfa beside x509). Highly recommended: {require_hardware_key_touch: true}
-    # clock_skew: 60s
-    # max_token_age: 2h
-    # jwks_refresh_interval: 1h
-    # jwks_max_age: 24h                     # past it with no refresh, every OIDC request is refused 503
-  policy_file: /etc/port49/policy.yaml
-  # the broker-state volume; 0700 and owned by uid 65532 from the image
-  state_dir: /var/lib/port49-broker
   # A trial PKI publishes no CRL. A deployment names its CRL (or OCSP) here
   # and leaves on_unavailable at refuse (spec §5.1.4).
   certificate_status: {disabled: true}
-  # How often the broker re-verifies every live principal and stamps
-  # refreshed_at, 1m to 1h. It runs with or without a directory, and the
-  # daemon's session.staleness_ceiling (default 4h) denies a session the
-  # stamp has not reached.
-  # refresh_interval: 5m
-  #
   # The directory (spec §14; design §10) is off here: the trial has none, and
   # a subject names its username. Uncomment and adapt to resolve humans and
   # their groups from LDAP. Put ca.pem, krb5.conf and the keytab in
@@ -65,7 +42,6 @@ broker:
   #   servers:
   #     - {uri: "ldaps://dc1.corp.example.com:636", site: hq, priority: 100}
   #     - {uri: "ldaps://dc2.corp.example.com:636", site: hq, priority: 90}
-  #   site_env: PORT49_SITE       # this broker's site; the default variable
   #   ca_file: /etc/port49/directory/ca.pem
   #   # Samba AD (lab L43): external is refused with result 1, which counts as a server fault (breakers
   #   # open, server_up 0): use simple or gssapi; gssapi needs ldap server require strong auth = allow_sasl_over_tls.
@@ -81,11 +57,8 @@ broker:
   #   certificate_mapping: {kind: issuer_serial}   # strong; no allow_weak needed
   #   nested_groups: in_chain     # in_chain (Active Directory; OpenLDAP answers it empty, use recursive) | recursive | direct
   #   grace: 4h                   # how long a stored membership answers when no server does
-  #   prewarm: {interval: 1h, max_principals: 10000}
 stores:
   directory:
     backend: etcd
     etcd:
       endpoints: [https://etcd-1:2379, https://etcd-2:2379, https://etcd-3:2379]
-      ca_file: /etc/port49/etcd/ca.pem
-      broker: {cert_file: /etc/port49/etcd/port49-broker.pem, key_file: /etc/port49/etcd/port49-broker-key.pem}

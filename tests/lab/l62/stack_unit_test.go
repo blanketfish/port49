@@ -60,7 +60,8 @@ func TestL62UnitBrokerConfigNamesTheRealmAndIssuance(t *testing.T) {
 	if b.Identity.Issuance.Lifetime != "24h" {
 		t.Errorf("certificate_lifetime = %q, want 24h", b.Identity.Issuance.Lifetime)
 	}
-	if b.Listen != ":8443" {
+	// The shipped file leaves listen to its default, :8443, which the compose port mapping reaches.
+	if b.Listen != "" && b.Listen != ":8443" {
 		t.Errorf("listen = %q: the compose port mapping reaches :8443", b.Listen)
 	}
 	if len(b.Identity.Humans) != 2 || b.Identity.Humans[0]["trust_anchor_file"] != "/etc/port49/broker/client-ca.pem" ||
@@ -68,9 +69,9 @@ func TestL62UnitBrokerConfigNamesTheRealmAndIssuance(t *testing.T) {
 		b.Identity.Humans[1]["ca_file"] != "/etc/port49-oidc/idp-ca.pem" {
 		t.Errorf("humans = %v", b.Identity.Humans)
 	}
-	// The shipped file's roots stay: the rewrite adds to its identity block and removes nothing.
-	if b.Identity.PerLoginMFA.Touch.Roots != "/usr/share/port49/yubico-piv-attestation-roots.pem" {
-		t.Errorf("the attestation roots were lost: %q", b.Identity.PerLoginMFA.Touch.Roots)
+	// The shipped file leaves the roots to their default, the file the image ships; the rewrite must not name another.
+	if r := b.Identity.PerLoginMFA.Touch.Roots; r != "" && r != "/usr/share/port49/yubico-piv-attestation-roots.pem" {
+		t.Errorf("the attestation roots were changed: %q", r)
 	}
 	// Everything else is the original's, byte for byte.
 	if !strings.Contains(out, "stores:\n  directory:\n    backend: etcd") || !strings.Contains(out, "certificate_status: {disabled: true}") {

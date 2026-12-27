@@ -64,8 +64,7 @@ If devices changed since the move, export the list again as above, and use it as
 
 === "systemd"
 
-    Put the file at `/etc/port49/inventory.yaml` on each port49d and broker host. In both configs, replace the `service:` block with
-    `inventory_file: /etc/port49/inventory.yaml`. Restart both, one host after the other. Then stop the service with
+    Put the file at `/etc/port49/inventory.yaml` on each port49d and broker host. In both configs, delete the `inventory:` block: without it, `/etc/port49/inventory.yaml` is read. Restart both, one host after the other. Then stop the service with
     `sudo systemctl disable --now port49-inventory`.
 
 === "Containers"

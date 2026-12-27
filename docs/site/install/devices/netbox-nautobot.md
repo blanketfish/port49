@@ -187,7 +187,7 @@ example. Nobody can log in to a device that no key group covers.
 
 === "systemd"
 
-    In `port49d.yaml` and `port49-broker.yaml` on each host, put this in place of `inventory_file`:
+    In `port49d.yaml` and `port49-broker.yaml` on each host, add this (the file at `/etc/port49/inventory.yaml` is then not read):
 
     ```yaml title="/etc/port49/port49d.yaml"
     inventory:

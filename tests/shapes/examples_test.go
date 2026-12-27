@@ -48,6 +48,11 @@ func newTree(t *testing.T) *tree {
 		t.Fatal(err)
 	}
 	tr := &tree{t: t, dir: dir}
+	// The files a shipped config leaves out are looked for where the package puts them, here under the tree.
+	t.Cleanup(config.UseLayout(config.FileLayout{Etc: filepath.Join(dir, "/etc/port49"),
+		BrokerState: filepath.Join(dir, "/var/lib/port49-broker"), InventoryEtc: filepath.Join(dir, "/etc/port49-inventory"),
+		InventoryState: filepath.Join(dir, "/var/lib/port49-inventory"), Spool: filepath.Join(dir, "/var/spool/port49d"),
+		Share: filepath.Join(dir, "/usr/share/port49")}))
 	tr.move = func(s string) string {
 		for _, r := range roots {
 			s = strings.ReplaceAll(s, r, filepath.Join(dir, r))
@@ -133,7 +138,8 @@ func (tr *tree) load(dir string) (d, b config.Config) {
 func TestTheSystemdConfigsLoad(t *testing.T) {
 	tr := newTree(t)
 	d, b := tr.load("deploy/systemd/config")
-	if want := filepath.Join(tr.dir, "/etc/port49/keys"); d.KeySecretRefs.FileDir != want {
+	// Left out, it is the default: /etc/port49/keys, where `port49d key device` writes.
+	if want := "/etc/port49/keys"; d.KeySecretRefs.FileDir != want {
 		t.Errorf("key_secret_refs.file_dir is %q, want %s", d.KeySecretRefs.FileDir, want)
 	}
 	for _, name := range []string{"port49d.yaml", "port49-broker.yaml"} {
