@@ -19,9 +19,9 @@ a change (with Helm, `helm upgrade` does it). Try a change with
 | Name | name | name | No |
 | Address | primary IP | primary IP | No |
 | Platform | platform slug | the platform's network driver, which you set there | No |
-| `site`, `role` | site and role slugs | names of the location and the role | No |
+| `site`, `role` | site and role slugs | name of the site above the device's location, and of the role | No |
 | `tenant` | `tenant.slug` | `tenant.name` | No, add it to `map` |
-| Region, or the site above a room | [`site.region.top`](#site-region-and-room) | [`location_type.Site`](#site-region-and-room) | No, add it to `map` |
+| Region | [`site.region.top`](#site-region-and-room) | [`location_type.Region`](#site-region-and-room) | No, add it to `map` |
 | Anything else your policy uses, such as `pci` | `custom_fields.pci` | `custom_fields.pci` | [**Yes**](#own-field) |
 | TLS for one device | [`transport_field`](../../operate/devices/move-to-tls.md#synced-transport) | the same | **Yes**, a text field |
 | Shared key | never read | never read | No. Set it in the policy's [`key_groups`](../../reference/config/policy.md#key_groups-match-name). |
@@ -30,9 +30,9 @@ If a device connects from another address, such as a loopback, name that interfa
 [`addresses.interfaces`](../../reference/config/port49-inventory.md#sync-addresses-interfaces). For a device behind NAT, see
 [every case](../../agents/inventory.md#nat).
 
-!!! warning "Nautobot: two rooms with one name are one site to port49"
-    If two sites each have a "Room 1", whoever may log in to one may log in to both. Read [the site above the
-    room](#site-region-and-room).
+!!! note "Nautobot: two places with one name get no `site`"
+    If two places have one name, such as a "Room 1" in two sites, port49 sets no `site` on the devices in them, and the log says which. Rename one in
+    Nautobot. [Details](#site-region-and-room).
 
 ## Choose the devices {#filter-devices}
 
@@ -111,8 +111,8 @@ Reference: [`platform_aliases`](../../reference/config/port49-inventory.md#sync-
 
 === "Nautobot"
 
-    Add `main_site: location_type.Site` to `map`. port49 goes up from the device's location to the nearest one of the type `Site`. Use your
-    own type's name, with the same capitals.
+    `site` is the nearest location of the type `Site`, going up from the device's location. For another level, add it to `map` as
+    `region: location_type.Region`, with your own type's name and the same capitals.
 
 ## Virtual machines {#virtual-machines}
 
@@ -135,10 +135,10 @@ Give the token's user **view** permission on these for all objects, and nothing 
 
 | For | NetBox | Nautobot |
 |---|---|---|
-| Every source | `dcim.device`, `dcim.platform`, `dcim.devicerole`, `dcim.site`, `ipam.ipaddress` | `dcim.device`, `dcim.platform`, `extras.role`, `extras.status`, `dcim.location`, `ipam.ipaddress` |
+| Every source | `dcim.device`, `dcim.platform`, `dcim.devicerole`, `dcim.site`, `ipam.ipaddress` | `dcim.device`, `dcim.platform`, `extras.role`, `extras.status`, `dcim.location`, `dcim.locationtype`, `ipam.ipaddress` |
 | Tags | `extras.tag` | `extras.tag` |
 | Tenant | `tenancy.tenant` | `tenancy.tenant` |
-| Region, site above a room | `dcim.region`, `dcim.sitegroup` | `dcim.locationtype` |
+| Region, site group | `dcim.region`, `dcim.sitegroup` | nothing more |
 | Other interfaces | `dcim.interface` | `dcim.interface` |
 | Virtual machines | `virtualization.virtualmachine` | `virtualization.virtualmachine`, `virtualization.cluster` |
 | Their other interfaces | `virtualization.vminterface` | `virtualization.vminterface` |
