@@ -109,7 +109,7 @@ case "$STEP" in
 1)
   if [ "$DRY" != 1 ] && [ -d "$STATE" ]; then die "step 1 was already done here: this step does not run twice. To stop: bash touch-test.sh undo"; fi
   say "Step 1: checks, and records the key (its serial goes to a private file, never to the screen)."
-  check "ykman, openssl and sha256sum are installed" bash -c 'command -v ykman && command -v openssl && command -v sha256sum' >/dev/null
+  check "ykman, openssl and sha256sum are installed" bash -c 'command -v ykman >/dev/null && command -v openssl >/dev/null && command -v sha256sum >/dev/null'
   check "port49-touchslot is the build this script was made for" bash -c '[ "$(sha256sum "$1" | cut -d" " -f1)" = "$2" ]' _ "$P49" "$P49_SHA256"
   check "the roots file is the one this script was made for" bash -c '[ "$(sha256sum "$1" | cut -d" " -f1)" = "$2" ]' _ "$ROOTS" "$ROOTS_SHA256"
   check "port49-touchslot can run (chmod +x it)" test -x "$P49"
