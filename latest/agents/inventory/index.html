@@ -5420,8 +5420,9 @@ one used up <a href="../../reference/config/port49-inventory/#sync_timeout"><cod
 <p>With <code>--json</code>, the ID of a held change is in <code>allow_id</code>, and devices that nobody can log in to are in <code>no_access</code>.</p>
 <h2 id="what-is-read">What is read<a class="headerlink" href="#what-is-read" title="Permanent link">&para;</a></h2>
 <ul>
-<li>The built-in <code>map</code> is <code>platform.slug</code>, <code>site.slug</code>, <code>role.slug</code> for NetBox, and <code>platform.network_driver</code>, <code>location.name</code>, <code>role.name</code> for Nautobot. A
-  <code>map</code> of your own adds to it: a line for <code>site</code> or <code>role</code> replaces that one, and <code>role: none</code> leaves it out.</li>
+<li>The built-in <code>map</code> is <code>platform.slug</code>, <code>site.slug</code>, <code>role.slug</code>, <code>location.slug</code> for NetBox, and <code>platform.network_driver</code>, <code>location_type.Site</code>, <code>role.name</code>, <code>location.name</code> for Nautobot. A
+  <code>map</code> of your own adds to it: a line for <code>site</code>, <code>role</code> or <code>location</code> replaces that one, and <code>role: none</code> leaves it out. <code>location</code> is the room or building inside the
+  site, and is not set for a device that sits at its site. It may repeat in two sites, so write <code>match: {site: denver, location: room-1}</code>.</li>
 <li>NetBox tags are matched by slug, Nautobot tags by name. Without <a href="../../reference/config/port49-inventory/#sync-filter-status"><code>filter.status</code></a>, only active
   devices are read.</li>
 <li>A custom field is named by its key. NetBox calls the key "Name" and Nautobot "Key". Text, numbers and true/false work, lists and links to other records
@@ -5478,19 +5479,19 @@ alert for lost devices doesn't fire, and port49 can't see that a name is there t
 <thead>
 <tr>
 <th>A Nautobot device is in</th>
-<th><code>location.name</code> (default)</th>
-<th><code>location_type.Site</code></th>
+<th><code>location.name</code></th>
+<th><code>location_type.Site</code> (default)</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>Room 1</code>, in <code>Building A</code>, in the site <code>dc1</code></td>
-<td><code>Room 1</code></td>
+<td><code>Room 1</code>, and the sync fails: two places are named <code>Room 1</code></td>
 <td><code>dc1</code></td>
 </tr>
 <tr>
 <td><code>Room 1</code>, in <code>Building B</code>, in the site <code>dc2</code></td>
-<td><code>Room 1</code>, the same as above</td>
+<td><code>Room 1</code>, the same</td>
 <td><code>dc2</code></td>
 </tr>
 <tr>
@@ -5505,8 +5506,16 @@ alert for lost devices doesn't fire, and port49 can't see that a name is there t
 </tr>
 </tbody>
 </table>
-<p>If Nautobot has no location type of that name, the sync fails and the log lists the types. Two sites with one name are still one <code>site</code>.
-<code>location_type.Region</code> is the nearest region above the device, the innermost one.</p>
+<p>If two different locations have the name that <code>site</code> would get, even one with no device in it, the sync fails and the log
+and <a href="../../reference/commands/port49-inventory/#port49-inventory-sync"><code>port49-inventory sync --dry-run</code></a> say which. Rename one in Nautobot, or write another type for <code>site</code> in <code>map</code>. Two sources that each have a site of one name give the policy one <code>site</code>.
+If Nautobot has no location type called <code>Site</code>, or the token can't see it, the sync fails on every start, lists the types it does see, and gives the pattern
+<code>site: location_type.&lt;type&gt;</code> to write with the type of your sites; it picks none for you. If the token sees no location type, give it view permission on
+<code>dcim.locationtype</code>. <code>site: none</code> leaves <code>site</code> out, for a policy that names no site. The sync refuses a change in which more than one device of a source, and more than the
+source's <a href="../../reference/config/port49-inventory/#safety-max_removed_percent"><code>safety.max_removed_percent</code></a>, loses an attribute that a scope or key group names (<code>site: none</code>, <code>role: none</code>, a wrong custom field), since a deny or a second
+factor on that scope would stop applying. The list in force stays, and the message says which attributes and scopes. Its way out is
+<code>safety.max_removed_percent: 100</code> for the source, and back after the sync. One cleared flag on a device passes. With <code>site</code> left out or read from a custom field, a device that sits directly at its site has the site's name as its <code>location</code>.
+Each of these stops leaves the list in force: everyone on it keeps their access, new devices don't arrive, and a device removed from Nautobot, such as a stolen one, stays in port49
+until it is fixed. On a first install there is no list yet, and no device is served until then. <code>location_type.Region</code> is the nearest region above the device, the innermost one.</p>
 <table>
 <thead>
 <tr>
@@ -5588,8 +5597,7 @@ gain there doesn't make the command fail. The second must not say <code>key_ref_
 and names the field, some devices and the permission. If the token can't be changed and the devices are new, keep them out with the source's <code>filter</code>, for
 example by status. That doesn't help for <code>role</code> and <code>site</code> on NetBox, which then refuses the whole list.</p>
 <p><strong>Up to 3 new devices</strong> with something hidden are left out, and the sync goes on. The limit is for each source, machines included. The sync still
-fails at the first sync, if the filter reads the field, for <code>role</code> and <code>site</code> on NetBox, on Nautobot below a location the token can't see if <code>map</code> uses
-<code>location_type.</code>, and if port49 serves the device's name or address now.</p>
+fails at the first sync, if the filter reads the field, for <code>role</code> and <code>site</code> on NetBox, on Nautobot below a location the token can't see, and if port49 serves the device's name or address now.</p>
 <p><strong>If the check itself gets no answer,</strong> the sync goes on. New devices with an empty platform or attribute are left out until a check works, however many
 they are. Otherwise a deny on the tenant could miss a device whose tenant is hidden. The sync fails if such a device has the address of a device that port49
 serves, or if no device would be left. Make sure that nothing blocks <code>/api/dcim/devices/</code> and <code>/api/virtualization/virtual-machines/</code>.</p>

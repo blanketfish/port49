@@ -5346,9 +5346,9 @@ a change (with Helm, <code>helm upgrade</code> does it). Try a change with
 <td>No</td>
 </tr>
 <tr>
-<td><code>site</code>, <code>role</code></td>
-<td>site and role slugs</td>
-<td>names of the location and the role</td>
+<td><code>site</code>, <code>role</code>, <code>location</code></td>
+<td>site, role and location slugs</td>
+<td>name of the site above the device's location, the role, and the device's own location</td>
 <td>No</td>
 </tr>
 <tr>
@@ -5358,9 +5358,9 @@ a change (with Helm, <code>helm upgrade</code> does it). Try a change with
 <td>No, add it to <code>map</code></td>
 </tr>
 <tr>
-<td>Region, or the site above a room</td>
+<td>Region</td>
 <td><a href="#site-region-and-room"><code>site.region.top</code></a></td>
-<td><a href="#site-region-and-room"><code>location_type.Site</code></a></td>
+<td><a href="#site-region-and-room"><code>location_type.Region</code></a></td>
 <td>No, add it to <code>map</code></td>
 </tr>
 <tr>
@@ -5386,10 +5386,14 @@ a change (with Helm, <code>helm upgrade</code> does it). Try a change with
 <p>If a device connects from another address, such as a loopback, name that interface in
 <a href="../../../reference/config/port49-inventory/#sync-addresses-interfaces"><code>addresses.interfaces</code></a>. For a device behind NAT, see
 <a href="../../../agents/inventory/#nat">every case</a>.</p>
-<div class="admonition warning">
-<p class="admonition-title">Nautobot: two rooms with one name are one site to port49</p>
-<p>If two sites each have a "Room 1", whoever may log in to one may log in to both. Read <a href="#site-region-and-room">the site above the
-room</a>.</p>
+<div class="admonition note">
+<p class="admonition-title">Nautobot: a type named <code>Site</code>, and one name per site</p>
+<p><code>site</code> is the name of the nearest location of the type <code>Site</code>. Without that type, or if the token can't see it, the sync fails and
+<a href="../../../reference/commands/port49-inventory/#port49-inventory-sync"><code>port49-inventory sync --dry-run</code></a> lists the types it sees. Write <code>site: location_type.&lt;type&gt;</code> in <code>map</code>, then restart. Don't write
+<code>site: none</code> while a scope or key group names <code>site</code>: a sync in which many devices lose an attribute the policy names is refused.
+The list in force stays, new devices don't arrive, and a device removed from Nautobot stays until this is fixed. On a first install
+no device is served until then. A device that sits directly at its site has the site's name as its <code>location</code> with <code>site</code> left out.
+Run <code>sync --dry-run</code> before you change <code>site</code>. Two sites with one name stop the sync the same way: rename one. <a href="#site-region-and-room">Details</a>.</p>
 </div>
 <h2 id="filter-devices">Choose the devices<a class="headerlink" href="#filter-devices" title="Permanent link">&para;</a></h2>
 <p>port49 reads active devices that have every tag in
@@ -5466,8 +5470,8 @@ its own, as below, and move your scopes to it. <a href="../../../agents/inventor
 <code>emea/netherlands/amsterdam</code>. <code>site.group.top</code> and <code>site.group.path</code> read the site group.</p>
 </div>
 <div class="tabbed-block">
-<p>Add <code>main_site: location_type.Site</code> to <code>map</code>. port49 goes up from the device's location to the nearest one of the type <code>Site</code>. Use your
-own type's name, with the same capitals.</p>
+<p><code>site</code> is the nearest location of the type <code>Site</code>, going up from the device's location. For another level, add it to <code>map</code> as
+<code>region: location_type.Region</code>, with your own type's name and the same capitals.</p>
 </div>
 </div>
 </div>
@@ -5495,8 +5499,8 @@ virtual machines among its content types. Reference:
 <tbody>
 <tr>
 <td>Every source</td>
-<td><code>dcim.device</code>, <code>dcim.platform</code>, <code>dcim.devicerole</code>, <code>dcim.site</code>, <code>ipam.ipaddress</code></td>
-<td><code>dcim.device</code>, <code>dcim.platform</code>, <code>extras.role</code>, <code>extras.status</code>, <code>dcim.location</code>, <code>ipam.ipaddress</code></td>
+<td><code>dcim.device</code>, <code>dcim.platform</code>, <code>dcim.devicerole</code>, <code>dcim.site</code>, <code>dcim.location</code>, <code>ipam.ipaddress</code></td>
+<td><code>dcim.device</code>, <code>dcim.platform</code>, <code>extras.role</code>, <code>extras.status</code>, <code>dcim.location</code>, <code>dcim.locationtype</code>, <code>ipam.ipaddress</code></td>
 </tr>
 <tr>
 <td>Tags</td>
@@ -5509,9 +5513,9 @@ virtual machines among its content types. Reference:
 <td><code>tenancy.tenant</code></td>
 </tr>
 <tr>
-<td>Region, site above a room</td>
+<td>Region, site group</td>
 <td><code>dcim.region</code>, <code>dcim.sitegroup</code></td>
-<td><code>dcim.locationtype</code></td>
+<td>nothing more</td>
 </tr>
 <tr>
 <td>Other interfaces</td>

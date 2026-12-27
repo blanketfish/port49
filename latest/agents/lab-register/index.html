@@ -6266,6 +6266,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#l107" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        L107: Sites, rooms and stacks on NetBox and Nautobot
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#l108" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -6640,6 +6651,9 @@ rows below are shortened from it. Follow the spec link for a row's full wording.
 <h3 id="l106"><a href="#l106">L106</a>: Ending a revoked person's open session on Junos, SR Linux<a class="headerlink" href="#l106" title="Permanent link">&para;</a></h3>
 <p><strong>Closed</strong>, measured 2026-12-27. How an admin closes a revoked person's open SSH session on Junos and SR Linux, which <a href="../../reference/commands/port49/#port49-revoke"><code>port49 revoke</code></a> lists as not reached because they ask port49 only at login.</p>
 <p>Results notes: <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L106-juniper_vjunos-router.md">L106-juniper_vjunos-router.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L106-juniper_vsrx.md">L106-juniper_vsrx.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L106-nokia_srlinux.md">L106-nokia_srlinux.md</a></p>
+<h3 id="l107"><a href="#l107">L107</a>: Sites, rooms and stacks on NetBox and Nautobot<a class="headerlink" href="#l107" title="Permanent link">&para;</a></h3>
+<p><strong>Closed</strong>, measured 2026-12-27. Where a device is, on NetBox and Nautobot: a Region named like a site; two sites of one name; <code>Room 1</code> in two sites and in two buildings of one site; a device's <code>location</code> over REST and GraphQL with a full token, without view on locations or on location …</p>
+<p>Results notes: <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L107-nautobot.md">L107-nautobot.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L107-netbox.md">L107-netbox.md</a></p>
 <h3 id="l108"><a href="#l108">L108</a>: A key with no certificate on a real YubiKey<a class="headerlink" href="#l108" title="Permanent link">&para;</a></h3>
 <p><strong>Closed</strong>, measured 2026-12-27. What port49 and ykman show of a key with no certificate, and the key port49's own printed line makes, on a real YubiKey, in slot 95 (a retired slot, CKA_ID <code>0x18</code>).</p>
 <p>Results notes: <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L108-yubikey-5c-nfc.md">L108-yubikey-5c-nfc.md</a></p>

@@ -5267,7 +5267,7 @@
 
 
 <h1 id="from-netbox-or-nautobot">From NetBox or Nautobot<a class="headerlink" href="#from-netbox-or-nautobot" title="Permanent link">&para;</a></h1>
-<p>At the end, port49 knows a device within ten minutes after you add it in NetBox or Nautobot. <code>port49-inventory</code>
+<p>At the end, port49 knows a new NetBox or Nautobot device within ten minutes. <code>port49-inventory</code>
 gives port49d and the broker a signed device list. While it is down, logins go on
 with the last list.</p>
 <p>You need a working port49 and an admin account in NetBox 4.x, or Nautobot 2.x or 3.x.</p>
@@ -5279,9 +5279,10 @@ with the last list.</p>
 <h2 id="1-prepare-netbox-or-nautobot">1. Prepare NetBox or Nautobot<a class="headerlink" href="#1-prepare-netbox-or-nautobot" title="Permanent link">&para;</a></h2>
 <ol>
 <li>Make a user that can only <strong>view</strong> <a href="../what-the-sync-reads/#token-permissions">these objects</a>, and a token for it.</li>
-<li>Make a tag <code>port49</code> for devices. port49 will read only devices with it. On a new install, tag no device yet
-   (<a href="../#set-up-later">why</a>). On a running one, tag every device port49 serves now.</li>
-<li>Give each device its own name without spaces, its own primary IP (the address it connects to port49d from), and a
+<li>Make the tag <code>port49</code>. Only tagged devices are read. On a new install, tag no device yet
+   (<a href="../#set-up-later">why</a>). On a running one, tag every served device.</li>
+<li>In Nautobot, <a href="../what-the-sync-reads/#custom-fields">have a type <code>Site</code>, one name per site</a>.</li>
+<li>Give each device its own name without spaces, its own primary IP (the address it connects from), and a
    <a href="../what-the-sync-reads/#platform-aliases">platform port49 knows</a>.</li>
 </ol>
 <h2 id="2-put-the-files-in-place">2. Put the files in place<a class="headerlink" href="#2-put-the-files-in-place" title="Permanent link">&para;</a></h2>
