@@ -56,6 +56,8 @@ func checkConfig(path string, out io.Writer) int {
 	var warnings, not []string
 	if err != nil {
 		refusals = append(refusals, err)
+	} else if missing := cfg.MissingDefaults(); len(missing) > 0 {
+		refusals = missing
 	} else {
 		refusals, warnings = checkFiles(cfg)
 		for _, key := range unread {
@@ -71,6 +73,15 @@ func checkConfig(path string, out io.Writer) int {
 	const bin = "port49-inventory"
 	for _, err := range refusals {
 		fmt.Fprintf(out, "%s: %s\n", bin, strings.TrimPrefix(err.Error(), prefix))
+	}
+	if err == nil {
+		for _, u := range cfg.Paths {
+			l := "path " + u.Setting + ": " + u.Path
+			if u.Default {
+				l += " (default)"
+			}
+			fmt.Fprintf(out, "%s check-config: %s\n", bin, l)
+		}
 	}
 	for _, w := range warnings {
 		fmt.Fprintf(out, "%s check-config: warning: %s\n", bin, w)

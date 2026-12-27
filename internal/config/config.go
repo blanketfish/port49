@@ -591,6 +591,9 @@ type Config struct {
 	// Policy is the policy file in force: broker.policy_file with a broker
 	// block, policy: with none, and nil with neither.
 	Policy *PolicyConfig
+	// Paths are the files and folders the config used, with the ones it left to a default marked: what
+	// `check-config` prints, and what a start refuses when a default is not there (MissingDefaults).
+	Paths []PathUse
 
 	Listen string
 	// TLSListener is tls_listener:, nil without it (spec §13 decision 50).
@@ -773,7 +776,7 @@ func RevocationsFile(raw []byte) (string, error) {
 	c := Config{InventoryFile: f.InventoryFile, InventoryService: f.InventoryOpts.Service, Accounting: f.Accounting,
 		Lab: f.Lab}
 	if c.Accounting.SpoolPath == "" {
-		c.Accounting.SpoolPath = defaultSpoolPath
+		c.Accounting.SpoolPath = Layout.SpoolFile()
 	}
 	if err := ownRevocationsFile(c, *f.Broker); err != nil {
 		return "", err
@@ -787,10 +790,6 @@ const (
 	DefaultDaemonMetricsListen = "127.0.0.1:9049"
 	DefaultBrokerMetricsListen = "127.0.0.1:9050"
 )
-
-// defaultSpoolPath is accounting.spool_path when port49d.yaml names none: where the package and the
-// image create the spool folder.
-const defaultSpoolPath = "/var/spool/port49d/acct.jsonl"
 
 // MaxConfigSize bounds a read of port49d.yaml, a file of a few kilobytes.
 const MaxConfigSize = 1 << 20
@@ -868,8 +867,14 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 		return Config{}, err
 	}
 
+	var uses PathUses
+	applyDefaults(&f, role, &uses)
+	if err := etcdDefaultFault(&uses); err != nil {
+		return Config{}, err
+	}
 	c := Config{
 		Role:           role,
+		Paths:          uses.List(),
 		MetricsListen:  or(f.MetricsListen, DefaultDaemonMetricsListen),
 		InventoryFile:  f.InventoryFile,
 		Keys:           f.Keys,
@@ -1286,7 +1291,7 @@ func daemonDefaults(c *Config, f fileConfig) error {
 		c.Accounting.SpoolCapacity = 10000
 	}
 	if c.Accounting.SpoolPath == "" {
-		c.Accounting.SpoolPath = defaultSpoolPath
+		c.Accounting.SpoolPath = Layout.SpoolFile()
 	}
 	return nil
 }
@@ -1752,7 +1757,7 @@ func serviceDefaults(s *InventoryServiceConfig, f fileConfig, role Role) []servi
 	}
 	state := serviceDefault{key: "state_dir", v: &s.StateDir, from: "the directory of accounting.spool_path"}
 	if role != RoleBroker {
-		state.path = filepath.Join(filepath.Dir(or(f.Accounting.SpoolPath, defaultSpoolPath)), "inventory")
+		state.path = filepath.Join(filepath.Dir(or(f.Accounting.SpoolPath, Layout.SpoolFile())), "inventory")
 	} else if state.from = "broker.state_dir"; f.Broker != nil && f.Broker.StateDir != "" {
 		// Beside it and not in it: what the broker keeps there is its own.
 		state.path = filepath.Clean(f.Broker.StateDir) + "-inventory"

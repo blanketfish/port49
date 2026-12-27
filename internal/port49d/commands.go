@@ -81,7 +81,8 @@ var commandNotes = map[string]string{
 	"port49d export-enrollments": "Restore it with `port49 directory import`. It opens only with the encryption key port49d " +
 		"has now, so keep that key too.",
 	"port49d check-config": "Run it after an edit and before a restart, as the user port49d runs as, because it checks that " +
-		"this user can open each file. It reads no secret and doesn't contact etcd.",
+		"this user can open each file. It reads no secret and doesn't contact etcd. It prints each file and folder the " +
+		"config uses, and says which ones the config leaves to a default.",
 	"port49d key": "Each command refuses to replace a file that is already there.",
 	"port49d key sealing": "It writes the same key to two files, one for port49d and one for the broker. Every host that " +
 		"uses the same store needs the same key, so run this on one host and --import the file on the others.\n\n" +
@@ -119,7 +120,8 @@ var commandNotes = map[string]string{
 		"After --lift, another host's broker can put the revocation back when it starts. Once a broker is running, lift it " +
 		"again with `port49 revoke --lift`.",
 	"port49-broker check-config": "Run it after an edit and before a restart, as the user the broker runs as, because it checks " +
-		"that this user can open each file. It reads no secret and doesn't contact etcd.",
+		"that this user can open each file. It reads no secret and doesn't contact etcd. It prints each file and folder the " +
+		"config uses, and says which ones the config leaves to a default.",
 	"port49-broker init-enrollments": "Needed only with directory password sign-in. Run it on one broker, as the user the " +
 		"broker runs as. If the store is already there, it changes nothing and exits 1.",
 	"port49-broker export-enrollments": "Restore it with `port49 directory import`. It opens only with the encryption key the " +

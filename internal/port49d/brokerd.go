@@ -472,6 +472,9 @@ func runBroker(parent context.Context, cfgPath string) error {
 	if err != nil {
 		return err
 	}
+	if err := firstOf(config.MissingDefaults(cfg.Paths)); err != nil {
+		return err
+	}
 	hideConfigValues(cfg)
 	ledger := crypt.NewLedger()
 	// A mark outlives any grace window a context is kept past its ceiling

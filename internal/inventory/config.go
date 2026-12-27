@@ -52,6 +52,8 @@ type Config struct {
 	// /metrics, /healthz and /readyz in plain HTTP, and no fleet data.
 	Listen, MetricsListen                 string
 	TLSCertFile, TLSKeyFile, ClientCAFile string
+	// Paths are the files and folders the config uses, the ones it left to a default marked.
+	Paths []config.PathUse
 	// SyncerCAFile is the CA whose certificates may sync, as people and automation; empty is none (decision 69).
 	SyncerCAFile string
 	// WebhookListen is where NetBox's and Nautobot's deliveries arrive (plan
@@ -173,6 +175,9 @@ type fileConfig struct {
 	Sync               []sourceYAML  `yaml:"sync"`
 }
 
+// MissingDefaults is a refusal for each default file or folder that is not there.
+func (c Config) MissingDefaults() []error { return config.MissingDefaults(c.Paths) }
+
 // DefaultListen is listen where the file has none: 8443 is the broker's port and 8444 the webhook's.
 const DefaultListen = ":8445"
 
@@ -277,13 +282,17 @@ func load(path string, res *secretref.Resolver) (Config, error) {
 	if c.Interval == 0 {
 		c.Interval = 10 * time.Minute
 	}
-	for _, req := range []struct{ key, v string }{{"tls_cert_file", c.TLSCertFile},
-		{"tls_key_file", c.TLSKeyFile}, {"client_ca_file", c.ClientCAFile}, {"signing_key_file", c.SigningKeyFile},
-		{"policy_file", c.PolicyFile}, {"state_dir", c.StateDir}} {
-		if req.v == "" {
-			return Config{}, fmt.Errorf("port49-inventory: %s is required", req.key)
-		}
-	}
+	// The files the package lays out. Each is looked at when the service starts, and a default with nothing at it
+	// stops the start (MissingDefaults).
+	l := config.Layout
+	var uses config.PathUses
+	uses.Fill("tls_cert_file", &c.TLSCertFile, l.InventoryCert(), config.PathFile)
+	uses.Fill("tls_key_file", &c.TLSKeyFile, l.InventoryKey(), config.PathFile)
+	uses.Fill("client_ca_file", &c.ClientCAFile, l.EtcdCA(), config.PathFile)
+	uses.Fill("signing_key_file", &c.SigningKeyFile, l.InventorySigningKey(), config.PathFile)
+	uses.Fill("policy_file", &c.PolicyFile, l.PolicyFile(), config.PathFile)
+	uses.Fill("state_dir", &c.StateDir, l.InventoryState, config.PathDir)
+	c.Paths = uses.List()
 	// Every path is absolute: a relative one resolves against the working
 	// directory, which under systemd is /. The key is named, never the value.
 	paths := []struct{ key, v string }{{"tls_cert_file", c.TLSCertFile}, {"tls_key_file", c.TLSKeyFile},
@@ -745,8 +754,11 @@ func StateDirOf(path string) (string, error) {
 	if err := yaml.Unmarshal(raw, &f); err != nil {
 		return "", fmt.Errorf("%s: %w; %s", path, yamlfault.Of(err), yamlfault.Fix(err))
 	}
+	if f.StateDir == "" {
+		return config.Layout.InventoryState, nil
+	}
 	if !filepath.IsAbs(f.StateDir) {
-		return "", fmt.Errorf("%s: state_dir must be set to an absolute path", path)
+		return "", fmt.Errorf("%s: state_dir must be an absolute path", path)
 	}
 	return f.StateDir, nil
 }

@@ -43,8 +43,6 @@ func TestConfigRefusalsAreInPlainWords(t *testing.T) {
 		{"admin_socket", RoleDaemon, add("admin_socket: /x\n"), "admin_socket was removed", "delete the line"},
 		{"enable_username", RoleDaemon, add("platforms: {arista_eos: {enable_username: enab}}\n"),
 			"platforms.arista_eos.enable_username moved to the policy file", "delete the line"},
-		{"no inventory", RoleDaemon, swap("inventory_file:", "#"), "inventory_file or inventory.service is required",
-			"set inventory_file to a YAML file that lists them"},
 		{"no encryption key", RoleDaemon, swap("{id: v2, "+keyLine+"}", "{}"), "encryption.current is required",
 			"If port49 has run before, set the id and secret_ref it used then"},
 		{"a missing encryption key file", RoleDaemon, swap(keyLine, "secret_ref: file:"+gone), gone,
@@ -57,17 +55,15 @@ func TestConfigRefusalsAreInPlainWords(t *testing.T) {
 		{"an unset variable", RoleDaemon, swap(keyLine, "secret_ref: env:T_PLAIN_UNSET"), "encryption.current.secret_ref",
 			"use file:/absolute/path, naming a file that holds the same secret and that only the service can read"},
 		{"keys beside a policy", RoleDaemon, add("keys: {}\n"), "keys:", "move the block into /etc/port49/policy.yaml"},
-		{"no policy on etcd", RoleDaemon, swap("policy: {", "#"), "stores.directory.backend etcd needs a policy",
-			"set policy.file"},
 		{"a broker block on etcd", RoleDaemon, func(s string) string {
 			return strings.Replace(s, "policy: {file: /etc/port49/policy.yaml}\n", "broker:\n  listen: 127.0.0.1:0\n"+
 				"  tls_cert_file: /a\n  tls_key_file: /b\n  client_ca_file: /c\n  policy_file: /d\n"+
 				"  revocations_file: /e\n  certificate_status: {disabled: true}\n", 1)
 		}, "stores.directory.backend: etcd runs the broker as its own process", "into port49-broker.yaml"},
-		{"no etcd identity", RoleDaemon, swap("      daemon:", "#"), "stores.directory.etcd.daemon is missing",
-			"set cert_file and key_file"},
-		{"no broker etcd identity", RoleBroker, swap("      broker:", "#"), "stores.directory.etcd.broker is missing",
-			"set cert_file and key_file"},
+		{"no etcd identity", RoleDaemon, swap("      daemon:", "#"), "stores.directory.etcd.daemon.cert_file is not set, so the default",
+			"or set stores.directory.etcd.daemon.cert_file to the one you use"},
+		{"no broker etcd identity", RoleBroker, swap("      broker:", "#"), "stores.directory.etcd.broker.cert_file is not set, so the default",
+			"or set stores.directory.etcd.broker.cert_file to the one you use"},
 		{"etcd over http", RoleDaemon, swap("https://", "http://"), "stores.directory.etcd.endpoints[0]", "must be https://host:port"},
 		{"port49d's key in the broker's file", RoleBroker, add("listen: \":49\"\n"), "listen does not belong in port49-broker.yaml",
 			"so remove it"},

@@ -81,8 +81,6 @@ func TestTheInventoryServiceBlockIsRefusedWhereItCannotWork(t *testing.T) {
 	}{
 		"both sources": {func() (Config, error) { return loadService(t, true, true, block) },
 			"name inventory_file or inventory.service, not both"},
-		"neither": {func() (Config, error) { return loadService(t, false, true, "") },
-			"inventory_file or inventory.service is required"},
 		"no broker": {func() (Config, error) { return loadService(t, false, false, block) },
 			"set policy.file, or broker.policy_file with a broker: block"},
 		"plain http": {func() (Config, error) {

@@ -855,6 +855,9 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	if err != nil {
 		return err
 	}
+	if err := firstOf(config.MissingDefaults(cfg.Paths)); err != nil {
+		return err
+	}
 	hideConfigValues(cfg)
 	// A fault left by a run that ended some other way is not this run's: it
 	// is found again when the directory opens (N2).

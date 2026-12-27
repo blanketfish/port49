@@ -180,6 +180,9 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 	if err != nil {
 		return err
 	}
+	if missing := cfg.MissingDefaults(); len(missing) > 0 {
+		return missing[0]
+	}
 	key, err := keyfile.LoadEd25519(cfg.SigningKeyFile)
 	if err != nil {
 		return fmt.Errorf("signing_key_file %s: %w", cfg.SigningKeyFile, err)

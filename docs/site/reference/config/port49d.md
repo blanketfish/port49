@@ -46,7 +46,7 @@ inventory_file: /etc/port49/inventory.yaml
 |---|---|---|---|
 | <a id="listen"></a>`listen` | string | `:49` | Where port49d listens for TACACS+. `none` turns it off, and then `tls_listener` is needed. |
 | <a id="metrics_listen"></a>`metrics_listen` | string |  | Where `/metrics`, `/healthz` and `/readyz` answer. |
-| <a id="inventory_file"></a>`inventory_file` | string |  | The file that lists your devices. Set this or `inventory.service`. port49d re-reads it by itself and keeps the old list if the new one doesn't load. Without a `broker:` or `policy:` block it reads the file only at start. |
+| <a id="inventory_file"></a>`inventory_file` | string | `/etc/port49/inventory.yaml` | The file that lists your devices. Set this or `inventory.service`. port49d re-reads it by itself and keeps the old list if the new one doesn't load. Without a `broker:` or `policy:` block it reads the file only at start. |
 | <a id="receipt_idle_ttl"></a>`receipt_idle_ttl` | duration | `15m` | A device may send the same token again and still get in, for this long after the last use. Not longer than `receipt_max_age`. After that the login fails with `token_spent`. |
 | <a id="receipt_max_age"></a>`receipt_max_age` | duration | `2h` | The longest a used token can be sent again, counted from its first login. |
 | <a id="context_idle_ttl"></a>`context_idle_ttl` | duration | `12h` | How long port49d keeps the record of an open session that does nothing. |
@@ -237,18 +237,18 @@ broker:
 
 | Key | Type | Default | What it is for |
 |---|---|---|---|
-| <a id="broker-listen"></a>`broker.listen` | string |  | Where the broker's HTTPS API listens. |
-| <a id="broker-tls_cert_file"></a>`broker.tls_cert_file` | string | required | The broker's server certificate. |
+| <a id="broker-listen"></a>`broker.listen` | string | `:8443` | Where the broker's HTTPS API listens. |
+| <a id="broker-tls_cert_file"></a>`broker.tls_cert_file` | string | `/etc/port49/broker/broker.pem` | The broker's server certificate. |
 | <a id="broker-tls_ca_bundle_file"></a>`broker.tls_ca_bundle_file` | string |  | The CAs the broker tells clients to trust for its certificate. Use it while you replace that CA. |
-| <a id="broker-tls_key_file"></a>`broker.tls_key_file` | string | required | The private key of the broker's certificate. Only port49's user or root may own it, and nobody else may read it. |
+| <a id="broker-tls_key_file"></a>`broker.tls_key_file` | string | `/etc/port49/broker/broker-key.pem` | The private key of the broker's certificate. Only port49's user or root may own it, and nobody else may read it. |
 | <a id="broker-client_ca_file"></a>`broker.client_ca_file` | string |  | The one CA that signs people's client certificates. A short form of an `x509` entry under `broker.identity.humans`; don't set both. |
-| <a id="broker-policy_file"></a>`broker.policy_file` | string | required | The policy file the broker uses. The broker loads a changed file by itself, and keeps the old policy if the new one doesn't load. |
+| <a id="broker-policy_file"></a>`broker.policy_file` | string | `/etc/port49/policy.yaml` | The policy file the broker uses. The broker loads a changed file by itself, and keeps the old policy if the new one doesn't load. |
 | <a id="broker-batch_max"></a>`broker.batch_max` | integer | `100` | The most devices one token request may name, `1` to `1000`. |
 | <a id="broker-policy_watch_interval"></a>`broker.policy_watch_interval` | duration | `5s` | How often the broker looks for a changed policy, `1s` to `5m`. SIGHUP does it at once. Replace the file in one step (`mv`), so it is never read half-written. |
 | <a id="broker-revocations_file"></a>`broker.revocations_file` | string |  | Only in `port49d.yaml`, with the memory store: where port49d saves revocations, so that a restart keeps them. Make the file once with `port49d init-revocations`. |
 | <a id="broker-max_conns_per_principal"></a>`broker.max_conns_per_principal` | integer | `4` | The most connections to the broker one person or workload may have, `1` to `64`. |
 | <a id="broker-max_pending_conns_per_source"></a>`broker.max_pending_conns_per_source` | integer | `16` | The most connections one address may open before the broker knows who is calling, `1` to `256`. |
-| <a id="broker-state_dir"></a>`broker.state_dir` | string | required | Only in `port49-broker.yaml`: an absolute folder of the broker's own, mode 0700, for its state. It holds the issuing CA, so keep it on a volume that survives a restart, and [back it up](../../install/backups.md#what-to-back-up). |
+| <a id="broker-state_dir"></a>`broker.state_dir` | string | `/var/lib/port49-broker` | Only in `port49-broker.yaml`: an absolute folder of the broker's own, mode 0700, for its state. It holds the issuing CA, so keep it on a volume that survives a restart, and [back it up](../../install/backups.md#what-to-back-up). |
 | <a id="broker-refresh_interval"></a>`broker.refresh_interval` | duration | `5m` | How often the broker checks again that everyone with an open session may still have it, `1m` to `1h`. |
 
 ## `broker.identity`
@@ -494,12 +494,12 @@ stores:
 | <a id="stores-directory-backend"></a>`stores.directory.backend` | string | `memory` | `memory` for a trial, or `etcd`. |
 | <a id="stores-directory-packet_deadline"></a>`stores.directory.packet_deadline` | duration | `2s` | The longest port49d waits for the store before it answers a device, `100ms` to `2s`. |
 | <a id="stores-directory-etcd-endpoints"></a>`stores.directory.etcd.endpoints` | list of string |  | The URL of every etcd member, each `https://host:port`. |
-| <a id="stores-directory-etcd-ca_file"></a>`stores.directory.etcd.ca_file` | string | required | The CA of etcd's certificates, PEM, as an absolute path. |
+| <a id="stores-directory-etcd-ca_file"></a>`stores.directory.etcd.ca_file` | string | `/etc/port49/etcd/ca.pem` | The CA of etcd's certificates, PEM, as an absolute path. |
 | <a id="stores-directory-etcd-prefix"></a>`stores.directory.etcd.prefix` | string | `/port49/` | What the name of every port49 record in etcd starts with. |
-| <a id="stores-directory-etcd-daemon-cert_file"></a>`stores.directory.etcd.daemon.cert_file` | string |  | port49d's client certificate for etcd. Only in `port49d.yaml`. Its CN is the etcd user, and `root` is refused. |
-| <a id="stores-directory-etcd-daemon-key_file"></a>`stores.directory.etcd.daemon.key_file` | string |  | Its key. Only port49's user or root may own it, and nobody else may read it. |
-| <a id="stores-directory-etcd-broker-cert_file"></a>`stores.directory.etcd.broker.cert_file` | string |  | The broker's client certificate for etcd. Only in `port49-broker.yaml`. A CN of `root` is refused. |
-| <a id="stores-directory-etcd-broker-key_file"></a>`stores.directory.etcd.broker.key_file` | string |  | Its key. Only port49's user or root may own it, and nobody else may read it. |
+| <a id="stores-directory-etcd-daemon-cert_file"></a>`stores.directory.etcd.daemon.cert_file` | string | `/etc/port49/etcd/port49d.pem` | port49d's client certificate for etcd. Only in `port49d.yaml`. Its CN is the etcd user, and `root` is refused. |
+| <a id="stores-directory-etcd-daemon-key_file"></a>`stores.directory.etcd.daemon.key_file` | string | `/etc/port49/etcd/port49d-key.pem` | Its key. Only port49's user or root may own it, and nobody else may read it. |
+| <a id="stores-directory-etcd-broker-cert_file"></a>`stores.directory.etcd.broker.cert_file` | string | `/etc/port49/etcd/port49-broker.pem` | The broker's client certificate for etcd. Only in `port49-broker.yaml`. A CN of `root` is refused. |
+| <a id="stores-directory-etcd-broker-key_file"></a>`stores.directory.etcd.broker.key_file` | string | `/etc/port49/etcd/port49-broker-key.pem` | Its key. Only port49's user or root may own it, and nobody else may read it. |
 | <a id="stores-directory-etcd-roles"></a>`stores.directory.etcd.roles` | string | `enforced` | `enforced` stops port49d from starting when its etcd user has too many rights. `unenforced` is for a trial only: whoever steals port49d's etcd key can then lift revocations. |
 | <a id="stores-directory-etcd-call_timeout"></a>`stores.directory.etcd.call_timeout` | duration | `500ms` | How long one call to etcd for a login may take, `10ms` to `5s`. |
 | <a id="stores-directory-etcd-bulk_timeout"></a>`stores.directory.etcd.bulk_timeout` | duration | `30s` | How long one read of many records may take, `1s` to `5m`. |
@@ -528,12 +528,12 @@ Only with [several regions](../../install/several-regions.md). It has the settin
 | <a id="stores-session-backend"></a>`stores.session.backend` | string | `memory` | As [`stores.directory.backend`](#stores-directory-backend). |
 | <a id="stores-session-packet_deadline"></a>`stores.session.packet_deadline` | duration | `2s` | As [`stores.directory.packet_deadline`](#stores-directory-packet_deadline). At least the store's `etcd.call_timeout`. |
 | <a id="stores-session-etcd-endpoints"></a>`stores.session.etcd.endpoints` | list of string |  | As [`stores.directory.etcd.endpoints`](#stores-directory-etcd-endpoints). |
-| <a id="stores-session-etcd-ca_file"></a>`stores.session.etcd.ca_file` | string | required | As [`stores.directory.etcd.ca_file`](#stores-directory-etcd-ca_file). |
+| <a id="stores-session-etcd-ca_file"></a>`stores.session.etcd.ca_file` | string | `/etc/port49/etcd/ca.pem` | As [`stores.directory.etcd.ca_file`](#stores-directory-etcd-ca_file). |
 | <a id="stores-session-etcd-prefix"></a>`stores.session.etcd.prefix` | string | `/port49/` | As [`stores.directory.etcd.prefix`](#stores-directory-etcd-prefix). |
-| <a id="stores-session-etcd-daemon-cert_file"></a>`stores.session.etcd.daemon.cert_file` | string |  | As [`stores.directory.etcd.daemon.cert_file`](#stores-directory-etcd-daemon-cert_file). |
-| <a id="stores-session-etcd-daemon-key_file"></a>`stores.session.etcd.daemon.key_file` | string |  | As [`stores.directory.etcd.daemon.key_file`](#stores-directory-etcd-daemon-key_file). |
-| <a id="stores-session-etcd-broker-cert_file"></a>`stores.session.etcd.broker.cert_file` | string |  | As [`stores.directory.etcd.broker.cert_file`](#stores-directory-etcd-broker-cert_file). |
-| <a id="stores-session-etcd-broker-key_file"></a>`stores.session.etcd.broker.key_file` | string |  | As [`stores.directory.etcd.broker.key_file`](#stores-directory-etcd-broker-key_file). |
+| <a id="stores-session-etcd-daemon-cert_file"></a>`stores.session.etcd.daemon.cert_file` | string | `/etc/port49/etcd/port49d.pem` | As [`stores.directory.etcd.daemon.cert_file`](#stores-directory-etcd-daemon-cert_file). |
+| <a id="stores-session-etcd-daemon-key_file"></a>`stores.session.etcd.daemon.key_file` | string | `/etc/port49/etcd/port49d-key.pem` | As [`stores.directory.etcd.daemon.key_file`](#stores-directory-etcd-daemon-key_file). |
+| <a id="stores-session-etcd-broker-cert_file"></a>`stores.session.etcd.broker.cert_file` | string | `/etc/port49/etcd/port49-broker.pem` | As [`stores.directory.etcd.broker.cert_file`](#stores-directory-etcd-broker-cert_file). |
+| <a id="stores-session-etcd-broker-key_file"></a>`stores.session.etcd.broker.key_file` | string | `/etc/port49/etcd/port49-broker-key.pem` | As [`stores.directory.etcd.broker.key_file`](#stores-directory-etcd-broker-key_file). |
 | <a id="stores-session-etcd-roles"></a>`stores.session.etcd.roles` | string | `enforced` | As [`stores.directory.etcd.roles`](#stores-directory-etcd-roles). |
 | <a id="stores-session-etcd-call_timeout"></a>`stores.session.etcd.call_timeout` | duration | `500ms` | As [`stores.directory.etcd.call_timeout`](#stores-directory-etcd-call_timeout). |
 | <a id="stores-session-etcd-bulk_timeout"></a>`stores.session.etcd.bulk_timeout` | duration | `30s` | As [`stores.directory.etcd.bulk_timeout`](#stores-directory-etcd-bulk_timeout). |
@@ -563,7 +563,7 @@ policy:
 
 | Key | Type | Default | What it is for |
 |---|---|---|---|
-| <a id="policy-file"></a>`policy.file` | string |  | The policy file, for a port49d with no `broker:` block. port49d loads a changed file by itself. |
+| <a id="policy-file"></a>`policy.file` | string | `/etc/port49/policy.yaml` | The policy file, for a port49d with no `broker:` block. port49d loads a changed file by itself. |
 | <a id="policy-watch_interval"></a>`policy.watch_interval` | duration | `5s` | How often port49d looks for a changed policy, `1s` to `5m`. |
 
 ## `key_secret_refs`

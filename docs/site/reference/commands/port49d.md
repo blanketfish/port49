@@ -63,7 +63,7 @@ Run it on: the port49d server.
 port49d check-config [--config FILE] [--as-root]
 ```
 
-Run it after an edit and before a restart, as the user port49d runs as, because it checks that this user can open each file. It reads no secret and doesn't contact etcd.
+Run it after an edit and before a restart, as the user port49d runs as, because it checks that this user can open each file. It reads no secret and doesn't contact etcd. It prints each file and folder the config uses, and says which ones the config leaves to a default.
 
 | Flag | Takes | Meaning |
 |---|---|---|

@@ -2,6 +2,7 @@ package inventory
 
 import (
 	"fmt"
+	"github.com/blanketfish/port49/internal/config"
 	"os"
 	"path/filepath"
 	"strings"
@@ -169,7 +170,7 @@ func TestTheDefaultReadersArePort49dAndTheBroker(t *testing.T) {
 func TestTheLocalCommandNeedsOnlyStateDir(t *testing.T) {
 	for body, want := range map[string]string{
 		"state_dir: /var/lib/i\nsigning_key_file: /nowhere\nnew_key: 1\nsync: [{token_secret_ref: \"file:/nowhere\"}]\n": "/var/lib/i",
-		"listen: \":8443\"\n": "", "state_dir: state\n": "", "state_dir: [\n": "",
+		"listen: \":8443\"\n": "/var/lib/port49-inventory", "state_dir: state\n": "", "state_dir: [\n": "",
 	} {
 		p := filepath.Join(t.TempDir(), "port49-inventory.yaml")
 		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
@@ -183,8 +184,6 @@ func TestTheLocalCommandNeedsOnlyStateDir(t *testing.T) {
 
 func TestWhatTheServiceCannotRunWithoutIsRefused(t *testing.T) {
 	for name, c := range map[string]struct{ from, to, want string }{
-		"no state_dir":                   {"state_dir: /var/lib/port49-inventory\n", "", "state_dir is required"},
-		"no signing key":                 {"signing_key_file: /etc/i/signing.key\n", "", "signing_key_file is required"},
 		"nobody may read":                {"readers: [\"spiffe://example.com/port49d\"]\nsyncers: [\"user:alice@example.com\"]\n", "readers: []\n", "readers or syncers"},
 		"a common name that syncs":       {`syncers: ["user:alice@example.com"`, `syncers: ["cn:port49d"`, "syncers[0] is a common name"},
 		"a person and no syncer_ca_file": {"syncer_ca_file: /etc/i/people.pem\n", "", "syncers needs syncer_ca_file"},
@@ -202,10 +201,6 @@ func TestWhatTheServiceCannotRunWithoutIsRefused(t *testing.T) {
 		"a bad identity":            {`"user:alice@example.com"`, `"alice"`, "syncers[0]"},
 		"interval too fast":         {"state_dir:", "interval: 10s\nstate_dir:", "interval must be between 1m and 24h"},
 		"sync_timeout":              {"state_dir:", "sync_timeout: 2h\nstate_dir:", "sync_timeout must be between 10s and 1h"},
-		"no tls_cert_file":          {"tls_cert_file: /etc/i/server.pem\n", "", "tls_cert_file is required"},
-		"no tls_key_file":           {"tls_key_file: /etc/i/server-key.pem\n", "", "tls_key_file is required"},
-		"no client_ca_file":         {"client_ca_file: /etc/i/ca.pem\n", "", "client_ca_file is required"},
-		"no policy_file":            {"policy_file: /etc/i/policy.yaml\n", "", "policy_file is required"},
 		"source bound over 100": {"path: /etc/i/inventory.yaml}", "path: /etc/i/inventory.yaml, safety: {max_removed_percent: 101}}",
 			"sync[0].safety.max_removed_percent must be between 0 and 100"},
 		"negative bound": {"state_dir:", "safety: {max_removed_percent: -1}\nstate_dir:",
@@ -613,6 +608,107 @@ func TestAMapAddsToTheBuiltInMap(t *testing.T) {
 		}
 		if got := cfg.Sync[1].Mapping.InForce(sot.NetBox4); got != c.want {
 			t.Errorf("%s: map in force %q, want %q", name, got, c.want)
+		}
+	}
+}
+
+// layoutFor is the package layout under a temp folder, with the service's files in it but for those left out.
+func layoutFor(t *testing.T, leave ...string) config.FileLayout {
+	t.Helper()
+	root := t.TempDir()
+	l := config.FileLayout{Etc: filepath.Join(root, "etc"), InventoryEtc: filepath.Join(root, "inv-etc"),
+		InventoryState: filepath.Join(root, "state"), BrokerState: filepath.Join(root, "b"), Spool: filepath.Join(root, "sp"),
+		Share: filepath.Join(root, "share")}
+	skip := map[string]bool{}
+	for _, s := range leave {
+		skip[s] = true
+	}
+	for _, f := range []string{l.InventoryCert(), l.InventoryKey(), l.InventorySigningKey(), l.EtcdCA(), l.PolicyFile()} {
+		if skip[f] {
+			continue
+		}
+		if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(f, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !skip[l.InventoryState] {
+		if err := os.MkdirAll(l.InventoryState, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return l
+}
+
+const sourcesOnly = `
+syncers: ["user:alice@example.com"]
+syncer_ca_file: /etc/i/people.pem
+sync:
+  - {name: lab_file, type: file, path: /etc/i/inventory.yaml}
+`
+
+// A file of sources and nothing else takes every path from the package's layout, and says which.
+func TestTheServiceTakesItsFilesFromThePackageLayout(t *testing.T) {
+	l := layoutFor(t)
+	defer config.UseLayout(l)()
+	c, err := loadString(t, sourcesOnly)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.TLSCertFile != l.InventoryCert() || c.TLSKeyFile != l.InventoryKey() || c.SigningKeyFile != l.InventorySigningKey() ||
+		c.ClientCAFile != l.EtcdCA() || c.PolicyFile != l.PolicyFile() || c.StateDir != l.InventoryState {
+		t.Fatalf("%+v", c)
+	}
+	if len(c.Paths) != 6 {
+		t.Fatalf("%+v", c.Paths)
+	}
+	for _, u := range c.Paths {
+		if !u.Default {
+			t.Errorf("%s is not marked as a default", u.Setting)
+		}
+	}
+	if errs := c.MissingDefaults(); len(errs) != 0 {
+		t.Fatal(errs)
+	}
+	c, err = loadString(t, sourcesOnly+"policy_file: /etc/i/policy.yaml\n")
+	if err != nil || c.PolicyFile != "/etc/i/policy.yaml" {
+		t.Fatalf("a written path is kept: %v", err)
+	}
+	for _, u := range c.Paths {
+		if u.Setting == "policy_file" && u.Default {
+			t.Error("a written policy_file is marked as a default")
+		}
+	}
+}
+
+// Each default that is not there is refused, naming the path, saying it is the default and naming the setting.
+func TestAMissingDefaultFileStopsTheService(t *testing.T) {
+	for setting, of := range map[string]func(config.FileLayout) string{
+		"tls_cert_file": config.FileLayout.InventoryCert, "tls_key_file": config.FileLayout.InventoryKey,
+		"signing_key_file": config.FileLayout.InventorySigningKey, "client_ca_file": config.FileLayout.EtcdCA,
+		"policy_file": config.FileLayout.PolicyFile, "state_dir": func(l config.FileLayout) string { return l.InventoryState },
+	} {
+		l := layoutFor(t)
+		missing := of(l)
+		if err := os.RemoveAll(missing); err != nil {
+			t.Fatal(err)
+		}
+		restore := config.UseLayout(l)
+		c, err := loadString(t, sourcesOnly)
+		restore()
+		if err != nil {
+			t.Fatalf("%s: %v", setting, err)
+		}
+		errs := c.MissingDefaults()
+		if len(errs) != 1 {
+			t.Fatalf("%s: %v", setting, errs)
+		}
+		for _, want := range []string{missing, "the default", "or set " + setting + " to the one you use"} {
+			if !strings.Contains(errs[0].Error(), want) {
+				t.Errorf("%s: %q lacks %q", setting, errs[0], want)
+			}
 		}
 	}
 }

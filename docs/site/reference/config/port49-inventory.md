@@ -41,17 +41,17 @@ interval: 10m
 | <a id="webhook_listen"></a>`webhook_listen` | string |  | Where NetBox or Nautobot can tell the service about a change. Needed with `webhook_secret_ref`. |
 | <a id="webhook_tls_cert_file"></a>`webhook_tls_cert_file` | string |  | The certificate for that address. Without it, the API's. |
 | <a id="webhook_tls_key_file"></a>`webhook_tls_key_file` | string |  | Its private key. Set it with `webhook_tls_cert_file`. |
-| <a id="tls_cert_file"></a>`tls_cert_file` | string | required | The service's certificate. A renewed file is picked up without a restart. |
-| <a id="tls_key_file"></a>`tls_key_file` | string | required | Its private key. Only the service's user or root may own it, and nobody else may read it. |
-| <a id="client_ca_file"></a>`client_ca_file` | string | required | The CA of port49d's and the broker's etcd certificates. With such a certificate they may read the inventory. |
+| <a id="tls_cert_file"></a>`tls_cert_file` | string | `/etc/port49-inventory/server.pem` | The service's certificate. A renewed file is picked up without a restart. |
+| <a id="tls_key_file"></a>`tls_key_file` | string | `/etc/port49-inventory/server-key.pem` | Its private key. Only the service's user or root may own it, and nobody else may read it. |
+| <a id="client_ca_file"></a>`client_ca_file` | string | `/etc/port49/etcd/ca.pem` | The CA of port49d's and the broker's etcd certificates. With such a certificate they may read the inventory. |
 | <a id="syncer_ca_file"></a>`syncer_ca_file` | string |  | The CA of the people and automation that may start a sync from another computer. Never etcd's CA. Without it, only [`port49-inventory sync`](../commands/port49-inventory.md#port49-inventory-sync) on the service's host works. |
 | <a id="readers"></a>`readers` | list of string |  | Who may read the inventory, by the name in their certificate, such as `cn:port49d`. Your list replaces the default, `cn:port49d` and `cn:port49-broker`. |
 | <a id="syncers"></a>`syncers` | list of string |  | Who may start a sync and [allow a held change](../../operate/devices/held-changes.md#held-changes), as `user:<email>` or a URI SAN. The default is nobody. Needs `syncer_ca_file`. |
-| <a id="signing_key_file"></a>`signing_key_file` | string | required | The private key that signs the inventory. Whoever has it can make an inventory that port49d accepts. |
+| <a id="signing_key_file"></a>`signing_key_file` | string | `/etc/port49-inventory/signing/signing.key` | The private key that signs the inventory. Whoever has it can make an inventory that port49d accepts. |
 | <a id="verify_key_files"></a>`verify_key_files` | list of string |  | The old public key, while you replace the signing key, so that the service can still read what it saved. SIGHUP does not re-read it. |
 | <a id="sync_timeout"></a>`sync_timeout` | duration | `5m` | How long one sync may run, `10s` to `1h`. |
-| <a id="policy_file"></a>`policy_file` | string | required | The policy file. The service checks each new inventory against it. |
-| <a id="state_dir"></a>`state_dir` | string | required | Where the service keeps its state. Not inside `mirror_dir`. |
+| <a id="policy_file"></a>`policy_file` | string | `/etc/port49/policy.yaml` | The policy file. The service checks each new inventory against it. |
+| <a id="state_dir"></a>`state_dir` | string | `/var/lib/port49-inventory` | Where the service keeps its state. Not inside `mirror_dir`. |
 | <a id="mirror_dir"></a>`mirror_dir` | string |  | A folder for a second copy, used when `state_dir` is empty or older. |
 | <a id="interval"></a>`interval` | duration | `10m` | How often each source is read, `1m` to `24h`. |
 

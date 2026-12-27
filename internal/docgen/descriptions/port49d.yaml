@@ -59,10 +59,13 @@ _intro:
     sudo -u port49-broker port49-broker check-config --config /etc/port49/port49-broker.yaml
     ```
 
-    It checks what a start checks, as far as it can offline: the config, the inventory, the policy, each secret's owner, mode and size, the TLS and CA files, the etcd CA and client certificate, the spool directory, and the revocations file or `broker.state_dir`. It reads no secret, does not contact the store and opens no port, so you can run it beside a running port49d. It stops at the first fault in the config, the inventory or the policy. If those are good, it prints every other fault at once, then what it did not check, then a total:
+    It checks what a start checks, as far as it can offline: the config, the inventory, the policy, each secret's owner, mode and size, the TLS and CA files, the etcd CA and client certificate, the spool directory, and the revocations file or `broker.state_dir`. It reads no secret, does not contact the store and opens no port, so you can run it beside a running port49d. It also prints each file and folder the config uses, and says which ones the config left to a default, so you can see where port49d looks. It stops at the first fault in the config, the inventory or the policy. If those are good, it prints every other fault at once, then what it did not check, then a total:
 
     ```text title="You should see"
     port49d: policy.file /etc/port49/policy.yaml: keys.example version 1 secret_ref file:/etc/port49/keys/example-v1: lstat /etc/port49/keys/example-v1: no such file or directory
+    port49d check-config: path inventory_file: /etc/port49/inventory.yaml (default)
+    port49d check-config: path policy.file: /etc/port49/policy.yaml (default)
+    port49d check-config: path accounting.spool_path: /var/spool/port49d/acct.jsonl (default)
     port49d check-config: not checked (an env: reference; the service reads it from its own environment, which this shell can't see): encryption.current.secret_ref (id "v1")
     port49d check-config: not checked (needs etcd): etcd's version, etcd's size limit and how full it is, the etcd users' permissions (port49d store-roles), the stored revocations, whether the store was restored from a backup, and this policy against the last one accepted
     port49d check-config: not checked (only a running port49d knows): its open-file limit, its HTTPS_PROXY, its saved revocation lists, and what changed since its last run
@@ -91,7 +94,7 @@ metrics_listen:
   full: "Address of the metrics, `/healthz` and `/readyz` listener. Default `127.0.0.1:9049`: only this host can scrape it. Write `:9049` for a Prometheus on another host, or in a container. Needs a restart."
 inventory_file:
   short: "The file that lists your devices. Set this or `inventory.service`. port49d re-reads it by itself and keeps the old list if the new one doesn't load. Without a `broker:` or `policy:` block it reads the file only at start."
-  full: "Path of the device inventory. Exactly one of `inventory_file` and `inventory.service` is required. Without a `broker:` or `policy:` block, the file is read only at start, so a removed device is still answered until a restart. With one, port49d re-reads it as often as the policy file and at SIGHUP, and keeps the previous inventory if the new file does not load. A relative path resolves against port49d's working directory."
+  full: "Path of the device inventory. Default `/etc/port49/inventory.yaml`, used only when `inventory.service` is not set; name at most one of the two. If the default file is not there, port49d does not start and says so. Without a `broker:` or `policy:` block, the file is read only at start, so a removed device is still answered until a restart. With one, port49d re-reads it as often as the policy file and at SIGHUP, and keeps the previous inventory if the new file does not load. A relative path resolves against port49d's working directory."
 
 tls_listener.listen:
   short: "Where port49d listens for TACACS+ over TLS. It can't be the same address as `listen`."
@@ -297,16 +300,16 @@ token.candidate_cap:
 
 broker.listen:
   short: "Where the broker's HTTPS API listens."
-  full: "Address the broker's HTTPS API listens on. Required when `broker` is present. Needs a restart."
+  full: "Address the broker's HTTPS API listens on. Default `:8443`. Needs a restart."
 broker.tls_cert_file:
   short: "The broker's server certificate."
-  full: "The broker's server certificate. Required. Read once, at start."
+  full: "The broker's server certificate. Default `/etc/port49/broker/broker.pem`; without that file the broker does not start and says so. Read once, at start."
 broker.tls_ca_bundle_file:
   short: "The CAs the broker tells clients to trust for its certificate. Use it while you replace that CA."
   full: "Optional. The CAs that clients should trust for the broker's certificate, which the broker sends them on `GET /v1/config`: the CA in use and, during a rotation, the next one. A bundle that does not verify `tls_cert_file` is not sent. Read once, at start."
 broker.tls_key_file:
   short: "The private key of the broker's certificate. Only port49's user or root may own it, and nobody else may read it."
-  full: "The server certificate's private key. Required. It must be owned by port49's user or root, with no group or other mode bit, not a symlink, and at most 1 MiB. Read once, at start."
+  full: "The server certificate's private key. Default `/etc/port49/broker/broker-key.pem`; without that file the broker does not start and says so. It must be owned by port49's user or root, with no group or other mode bit, not a symlink, and at most 1 MiB. Read once, at start."
 broker.client_ca_file:
   short: "The one CA that signs people's client certificates. A short form of an `x509` entry under `broker.identity.humans`; don't set both."
   full: "The CA certificate that signs people's client certificates; the file must hold exactly one. A short way to write one `x509` verifier under `broker.identity.humans`. Use it or `broker.identity`, not both; with `broker.identity`, set `trust_anchor_file` on the x509 verifier instead. Read once, at start."
@@ -453,7 +456,7 @@ broker.identity.per_login_mfa.idp_mfa.acr_values:
   full: "The `acr_values` the sign-in sends to the provider. Needs a restart."
 broker.policy_file:
   short: "The policy file the broker uses. The broker loads a changed file by itself, and keeps the old policy if the new one doesn't load."
-  full: "Path of the policy file this process uses. Required. It is checked for a change every `policy_watch_interval` and re-read at SIGHUP. If a changed file does not load, the process keeps the policy it has. The file and its directory must be writable by port49's user or root alone."
+  full: "Path of the policy file this process uses. Default `/etc/port49/policy.yaml`; without that file the process does not start and says so. It is checked for a change every `policy_watch_interval` and re-read at SIGHUP. If a changed file does not load, the process keeps the policy it has. The file and its directory must be writable by port49's user or root alone."
 broker.batch_max:
   short: "The most devices one token request may name, `1` to `1000`."
   full: "The most devices one token request may name. For more devices, the client sends several requests. Default `100`; `1` to `1000`. Needs a restart."
@@ -504,7 +507,7 @@ broker.certificate_status.on_unavailable:
   full: *cs_unavail
 broker.state_dir:
   short: "Only in `port49-broker.yaml`: an absolute folder of the broker's own, mode 0700, for its state. It holds the issuing CA, so keep it on a volume that survives a restart, and [back it up](../../install/backups.md#what-to-back-up)."
-  full: "port49-broker.yaml only (refused as a key of `port49d.yaml`): absolute path of a directory that exists and that neither its group nor others can write (create it mode 0700), where port49-broker keeps the CRLs it verified and its other state, the issuing CA included. Keep it on a volume that survives a restart, and back it up. Required. It may not be inside `inventory.service.state_dir` or `mirror_dir`, nor hold them. Needs a restart."
+  full: "port49-broker.yaml only (refused as a key of `port49d.yaml`): absolute path of a directory that exists and that neither its group nor others can write (create it mode 0700), where port49-broker keeps the CRLs it verified and its other state, the issuing CA included. Keep it on a volume that survives a restart, and back it up. Default `/var/lib/port49-broker`; without that folder the broker does not start and says so. It may not be inside `inventory.service.state_dir` or `mirror_dir`, nor hold them. Needs a restart."
 broker.directory.servers.[].uri:
   short: "The server, as `ldaps://` or `ldap://`. At least one server is needed."
   full: "An `ldaps://` or `ldap://` URI with a host, and no credentials in it. Plain `ldap://` needs `start_tls: true`. Two servers may not share host and port. At least one server is required. Needs a restart."
@@ -705,22 +708,22 @@ stores.directory.etcd.endpoints:
   full: &st_endpoints "etcd endpoints, each `https://host:port` with no user information, path, query or fragment. At least one. port49 authenticates to etcd by client certificate."
 stores.directory.etcd.ca_file:
   short: "The CA of etcd's certificates, PEM, as an absolute path."
-  full: &st_ca "Absolute path of the PEM CA that verifies etcd's certificate. Required."
+  full: &st_ca "Absolute path of the PEM CA that verifies etcd's certificate. Default `/etc/port49/etcd/ca.pem`; without that file the process does not start and says so."
 stores.directory.etcd.prefix:
   short: "What the name of every port49 record in etcd starts with."
   full: &st_prefix "The start of the name of every record port49 keeps in etcd. Default `/port49/`; it must start with `/`."
 stores.directory.etcd.daemon.cert_file:
   short: "port49d's client certificate for etcd. Only in `port49d.yaml`. Its CN is the etcd user, and `root` is refused."
-  full: &st_d_cert "port49d's client certificate for etcd. Required in `port49d.yaml` on etcd, refused in `port49-broker.yaml`. Absolute path. Its CN is the etcd user, and a CN of `root` is refused."
+  full: &st_d_cert "port49d's client certificate for etcd. Only in `port49d.yaml`, refused in `port49-broker.yaml`. Default `/etc/port49/etcd/port49d.pem`. Absolute path. Its CN is the etcd user, and a CN of `root` is refused."
 stores.directory.etcd.daemon.key_file:
   short: "Its key. Only port49's user or root may own it, and nobody else may read it."
-  full: &st_d_key "The key of port49d's etcd client certificate, absolute path, owned by port49's user or root with no group or other mode bit."
+  full: &st_d_key "The key of port49d's etcd client certificate, absolute path. Default `/etc/port49/etcd/port49d-key.pem`. Owned by port49's user or root with no group or other mode bit."
 stores.directory.etcd.broker.cert_file:
   short: "The broker's client certificate for etcd. Only in `port49-broker.yaml`. A CN of `root` is refused."
-  full: &st_b_cert "port49-broker's client certificate for etcd. Required in `port49-broker.yaml`, refused in `port49d.yaml`. Absolute path; a CN of `root` is refused."
+  full: &st_b_cert "port49-broker's client certificate for etcd. Only in `port49-broker.yaml`, refused in `port49d.yaml`. Default `/etc/port49/etcd/port49-broker.pem`. Absolute path; a CN of `root` is refused."
 stores.directory.etcd.broker.key_file:
   short: "Its key. Only port49's user or root may own it, and nobody else may read it."
-  full: &st_b_key "The key of port49-broker's etcd client certificate, absolute path, owned by port49's user or root with no group or other mode bit."
+  full: &st_b_key "The key of port49-broker's etcd client certificate, absolute path. Default `/etc/port49/etcd/port49-broker-key.pem`. Owned by port49's user or root with no group or other mode bit."
 stores.directory.etcd.roles:
   short: "`enforced` stops port49d from starting when its etcd user has too many rights. `unenforced` is for a trial only: whoever steals port49d's etcd key can then lift revocations."
   full: &st_roles "`enforced` (default) or `unenforced`: whether port49d refuses to start when its etcd user has more rights than port49d needs. With `unenforced`, anyone who steals port49d's etcd key can lift revocations, so use it only for a trial."
@@ -853,7 +856,7 @@ stores.session.etcd.context_cache.max_entries:
 
 policy.file:
   short: "The policy file, for a port49d with no `broker:` block. port49d loads a changed file by itself."
-  full: "Path of the policy file, for a port49d with no `broker:` block. Required when `policy:` is present. Refused beside a `broker:` block, whose policy is `broker.policy_file`. Re-read every `watch_interval` and at SIGHUP."
+  full: "Path of the policy file, for a port49d with no `broker:` block. Default `/etc/port49/policy.yaml`, used when the file has no `keys:` of its own (a `keys:` block with no policy is the lab's mode, and has no policy). If the default file is not there, port49d does not start and says so. Refused beside a `broker:` block, whose policy is `broker.policy_file`. Re-read every `watch_interval` and at SIGHUP."
 policy.watch_interval:
   short: "How often port49d looks for a changed policy, `1s` to `5m`."
   full: "How often the policy file is read for a change. Default `5s`; `1s` to `5m`. A change to this key needs a restart."

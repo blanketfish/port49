@@ -46,11 +46,11 @@ func TestABrokerBlockLoads(t *testing.T) {
 	}
 }
 
-// Every file is required: a broker with no trust anchor is not a broker that
+// The listener, the certificate, the key and the policy have defaults (defaults_test.go); the rest is required:
+// a broker with no trust anchor is not a broker that
 // trusts nobody, it is a config mistake, and it is refused at start.
 func TestABrokerBlockMissingAKeyIsRefused(t *testing.T) {
-	for _, key := range []string{"listen", "tls_cert_file", "tls_key_file", "client_ca_file", "policy_file",
-		"revocations_file"} {
+	for _, key := range []string{"client_ca_file", "revocations_file"} {
 		var kept []string
 		for _, line := range strings.Split(brokerBlock, "\n") {
 			if !strings.HasPrefix(strings.TrimSpace(line), key+":") {

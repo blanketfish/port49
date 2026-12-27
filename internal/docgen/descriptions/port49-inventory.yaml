@@ -40,13 +40,13 @@ webhook_tls_key_file:
   full: "Private key for the webhook listener. Set with `webhook_tls_cert_file`."
 tls_cert_file:
   short: "The service's certificate. A renewed file is picked up without a restart."
-  full: "Required. The API's server certificate. The service looks at this file and `tls_key_file` every minute, so a renewed certificate needs no restart."
+  full: "The API's server certificate. Default `/etc/port49-inventory/server.pem`; without that file the service does not start and says so. The service looks at this file and `tls_key_file` every minute, so a renewed certificate needs no restart."
 tls_key_file:
   short: "Its private key. Only the service's user or root may own it, and nobody else may read it."
-  full: "Required. The API's private key. It is read through the key-file check: not a symlink, owned by the service user or root, no group or other mode bits, at most 1 MiB. Keep it in a directory only its owner can write."
+  full: "The API's private key. Default `/etc/port49-inventory/server-key.pem`; without that file the service does not start and says so. It is read through the key-file check: not a symlink, owned by the service user or root, no group or other mode bits, at most 1 MiB. Keep it in a directory only its owner can write."
 client_ca_file:
   short: "The CA of port49d's and the broker's etcd certificates. With such a certificate they may read the inventory."
-  full: "Required. The CA that issued the certificates of port49d and port49-broker for etcd. A certificate of this CA can read the inventory and nothing more, whatever `syncers` says. While you replace the CA, the file may hold the old and the new one, two at most. Needs a restart."
+  full: "The CA that issued the certificates of port49d and port49-broker for etcd. Default `/etc/port49/etcd/ca.pem`, the file every install of port49 keeps etcd's CA in; without it the service does not start and says so. A certificate of this CA can read the inventory and nothing more, whatever `syncers` says. While you replace the CA, the file may hold the old and the new one, two at most. Needs a restart."
 syncer_ca_file:
   short: "The CA of the people and automation that may start a sync from another computer. Never etcd's CA. Without it, only [`port49-inventory sync`](../commands/port49-inventory.md#port49-inventory-sync) on the service's host works."
   full: "The CA that issues the certificates of people and automation who may sync from another computer, such as the CA for `port49 login` with certificates. The file holds exactly one. Never use etcd's CA here: etcd would then take a person's certificate too. The service refuses to start if this CA and one in `client_ca_file` are the same, or one signed the other. Without this key nobody can sync over the network, and [`port49-inventory sync`](../commands/port49-inventory.md#port49-inventory-sync) on the service's host still works. Needs a restart."
@@ -58,7 +58,7 @@ syncers:
   full: "Who may read the inventory, start a sync (`POST /v1/sync`), and [allow a held change](../../operate/devices/held-changes.md#held-changes) of a device's key, transport or address. Check which automation accounts are in the list. Names are `user:<email>` in lowercase or a URI SAN, and their certificates must come from `syncer_ca_file`, which this key needs. Default: nobody. Needs a restart."
 signing_key_file:
   short: "The private key that signs the inventory. Whoever has it can make an inventory that port49d accepts."
-  full: "Required. The private key that signs the bundle. Whoever has it can make an inventory that port49d accepts, so only the service may read it."
+  full: "The private key that signs the bundle. Default `/etc/port49-inventory/signing/signing.key`; without that file the service does not start and says so. Whoever has it can make an inventory that port49d accepts, so only the service may read it."
 verify_key_files:
   short: "The old public key, while you replace the signing key, so that the service can still read what it saved. SIGHUP does not re-read it."
   full: "More public keys the service accepts when it reads its own `state_dir` and `mirror_dir`. During a signing key rotation, list the old key's public key here, so that the service can still read what it saved and keeps its sequence number and removal limit. It always accepts its own public key. A change needs a restart; SIGHUP starts a sync and does not re-read this."
@@ -67,10 +67,10 @@ sync_timeout:
   full: "How long one sync may run before the service stops it. Default `5m`; `10s` to `1h`."
 policy_file:
   short: "The policy file. The service checks each new inventory against it."
-  full: "Required. The policy file. The service checks each new inventory against it before it publishes it."
+  full: "The policy file. Default `/etc/port49/policy.yaml`; without that file the service does not start and says so. The service checks each new inventory against it before it publishes it."
 state_dir:
   short: "Where the service keeps its state. Not inside `mirror_dir`."
-  full: "Required. Where the service keeps its state. Must not contain or be inside `mirror_dir`."
+  full: "Where the service keeps its state. Default `/var/lib/port49-inventory`; without that folder the service does not start and says so. Must not contain or be inside `mirror_dir`."
 mirror_dir:
   short: "A folder for a second copy, used when `state_dir` is empty or older."
   full: "Optional. A second copy of the state. The service reads it at every start, and uses it when `state_dir` is empty or older. Must be outside `state_dir`."

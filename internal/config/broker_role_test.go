@@ -144,8 +144,9 @@ func TestTheDaemonsConfigNeverNamesTheBrokersIdentity(t *testing.T) {
 	if _, err := loadDaemonRole(t, withBlock); err == nil || !strings.Contains(err.Error(), "port49-broker.yaml") {
 		t.Fatalf("a broker: block in port49d.yaml on etcd: %v", err)
 	}
+	// No policy: is the default policy, not a refusal (the default's own tests are in defaults_test.go).
 	noPolicy := strings.Replace(base, "policy: {file: /etc/port49/policy.yaml}\n", "", 1)
-	if _, err := loadDaemonRole(t, noPolicy); err == nil || !strings.Contains(err.Error(), "policy") {
+	if c, err := loadDaemonRole(t, noPolicy); err != nil || c.Policy == nil || c.Policy.File != Layout.PolicyFile() {
 		t.Fatalf("port49d.yaml on etcd with no policy: %v", err)
 	}
 }
@@ -202,8 +203,11 @@ func TestTheBrokersConfigRefusesWhatIsPort49dsAlone(t *testing.T) {
 // Each refusal says which.
 func TestTheBrokersStateDirIsAnExistingAbsoluteDirectory(t *testing.T) {
 	notDir := write(t, "plain", "x")
+	l := Layout
+	l.BrokerState = filepath.Join(t.TempDir(), "no-such-folder")
+	defer UseLayout(l)()
 	for _, c := range []struct{ dir, want string }{
-		{`""`, "broker.state_dir is required in port49-broker.yaml"},
+		{`""`, "broker.state_dir is not set, so the default"},
 		{"state", "broker.state_dir must be an absolute path"},
 		{filepath.Join(t.TempDir(), "missing"), "must be a directory that exists"},
 		{notDir, "must be a directory that exists"},
@@ -257,7 +261,6 @@ func TestThePolicyBlock(t *testing.T) {
 		t.Fatalf("%+v %v", c.Policy, err)
 	}
 	for block, want := range map[string]string{
-		"policy: {watch_interval: 10s}\n":                  "policy.file is required",
 		"policy: {file: /p.yaml, watch_interval: 500ms}\n": "policy.watch_interval must be between 1s and 5m",
 		"policy: {file: /p.yaml, watch_interval: 6m}\n":    "policy.watch_interval must be between 1s and 5m",
 	} {
@@ -266,15 +269,10 @@ func TestThePolicyBlock(t *testing.T) {
 			t.Errorf("%s: %v, want %q", strings.TrimSpace(block), err, want)
 		}
 	}
-	// Without policy: nobody can log in, so the refusal never advises removing the block.
+	// policy: with no file takes the default file, and keeps the interval it names.
 	raw := strings.Replace(daemonRoleYAML(t), "policy: {file: /etc/port49/policy.yaml}\n", "policy: {watch_interval: 10s}\n", 1)
-	if _, err := loadDaemonRole(t, raw); err == nil || !strings.Contains(err.Error(), "name the policy file port49d admits from") ||
-		strings.Contains(err.Error(), "remove the block") {
+	if c, err := loadDaemonRole(t, raw); err != nil || c.Policy.File != Layout.PolicyFile() || c.Policy.WatchInterval != 10*time.Second {
 		t.Errorf("policy: with no file on etcd: %v", err)
-	}
-	if _, err := loadWith(t, "policy: {watch_interval: 10s}\n"); err == nil || strings.Contains(err.Error(), "remove") ||
-		!strings.Contains(err.Error(), "name the policy file port49d admits from") {
-		t.Errorf("policy: with no file on memory: %v", err)
 	}
 	raw = strings.Replace(daemonRoleYAML(t), "policy: {file: /etc/port49/policy.yaml}\n",
 		"policy: {file: /p.yaml, watch_interval: 30s}\n", 1)
@@ -406,7 +404,7 @@ func TestTheBrokersStateDirIsItsOwn(t *testing.T) {
 // "remove it".
 func TestABrokerBlockWithAKeyMissingIsNotAdvisedAway(t *testing.T) {
 	_, err := loadWith(t, "broker: {client_ca_file: /ca.pem, tls_cert_file: /c.pem}\n")
-	if err == nil || !strings.Contains(err.Error(), "broker.listen is required when broker: is present") ||
+	if err == nil || !strings.Contains(err.Error(), "broker.revocations_file is required when broker: is present") ||
 		strings.Contains(err.Error(), "remove") {
 		t.Errorf("a broker: block with no listen: %v", err)
 	}
