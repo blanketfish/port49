@@ -159,7 +159,7 @@ func TestCustomFieldsAndStatusMapToAttributes(t *testing.T) {
 	p := profiles[NetBox4]
 	m := Mapping{Map: map[string]string{"platform": "platform.slug", "os_version": "custom_fields.os_version",
 		"rack_units": "custom_fields.units", "managed": "custom_fields.managed", "owner": "custom_fields.owner",
-		"lifecycle": "status"}}
+		"lifecycle": "status", "site": NoAttribute, "role": NoAttribute}}
 	body := strings.Replace(netbox4GraphQL, `{"os_version": "4.31.2F"}`,
 		`{"os_version": "4.31.2F", "units": 2, "managed": true, "owner": {"id": 7}, "absent": null}`, 1)
 	d, _, notes := m.device(p, "graphql", raw(t, body))
@@ -288,5 +288,37 @@ func TestAnAddressIsOneHostAndNeverARange(t *testing.T) {
 	if d, _, _ := (Mapping{Addresses: Addresses{Primary: true}}).device(profiles[NetBox4], "graphql",
 		raw(t, body)); addrs(d.Addresses) != "10.0.1.5" {
 		t.Fatalf("a mapped primary: %s", addrs(d.Addresses))
+	}
+}
+
+// A map adds to the profile's built-in one: a line for a built-in name wins,
+// "none" leaves a built-in attribute out, and what a map doesn't name stays.
+func TestAMapAddsToTheBuiltInMap(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		m    map[string]string
+		want map[string]string // attributes the device carries
+	}{
+		{"adds", map[string]string{"os_version": "custom_fields.os_version"},
+			map[string]string{"site": "dc1", "role": "leaf", "os_version": "4.31.2F"}},
+		{"overrides site", map[string]string{"site": "role.slug"},
+			map[string]string{"site": "leaf", "role": "leaf"}},
+		{"drops role", map[string]string{"role": NoAttribute},
+			map[string]string{"site": "dc1"}},
+	} {
+		m := Mapping{Filter: active, Addresses: Addresses{Primary: true}, Map: c.m}
+		p := profiles[NetBox4]
+		if err := m.check(p, "graphql"); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		d, keep, _ := m.device(p, "graphql", raw(t, netbox4GraphQL))
+		if !keep || d.Platform != "arista_eos" || len(d.Attributes) != len(c.want) {
+			t.Errorf("%s: %+v keep=%v", c.name, d, keep)
+		}
+		for k, v := range c.want {
+			if d.Attributes[k] != v {
+				t.Errorf("%s: attribute %s = %q, want %q (%v)", c.name, k, d.Attributes[k], v, d.Attributes)
+			}
+		}
 	}
 }
