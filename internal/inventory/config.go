@@ -173,6 +173,9 @@ type fileConfig struct {
 	Sync               []sourceYAML  `yaml:"sync"`
 }
 
+// DefaultListen is listen where the file has none: 8443 is the broker's port and 8444 the webhook's.
+const DefaultListen = ":8445"
+
 // DefaultMetricsListen is metrics_listen where the file has none: 9049 is port49d's, and 9050 the broker's.
 const DefaultMetricsListen = "127.0.0.1:9051"
 
@@ -268,10 +271,13 @@ func load(path string, res *secretref.Resolver) (Config, error) {
 	if c.MetricsListen == "" {
 		c.MetricsListen = DefaultMetricsListen
 	}
+	if c.Listen == "" {
+		c.Listen = DefaultListen
+	}
 	if c.Interval == 0 {
 		c.Interval = 10 * time.Minute
 	}
-	for _, req := range []struct{ key, v string }{{"listen", c.Listen}, {"tls_cert_file", c.TLSCertFile},
+	for _, req := range []struct{ key, v string }{{"tls_cert_file", c.TLSCertFile},
 		{"tls_key_file", c.TLSKeyFile}, {"client_ca_file", c.ClientCAFile}, {"signing_key_file", c.SigningKeyFile},
 		{"policy_file", c.PolicyFile}, {"state_dir", c.StateDir}} {
 		if req.v == "" {

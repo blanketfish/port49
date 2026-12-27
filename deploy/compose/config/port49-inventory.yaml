@@ -1,7 +1,6 @@
 # port49-inventory in the compose stack, only with compose.inventory.yaml. Paths are inside the
 # container: setup.sh puts the files into the inventory-etc volume, mounted read-only at
 # /etc/port49-inventory.
-listen: ":8443"
 metrics_listen: ":9051"
 tls_cert_file: /etc/port49-inventory/server.pem
 tls_key_file: /etc/port49-inventory/server-key.pem

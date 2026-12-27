@@ -48,6 +48,18 @@ func TestTheMinimalConfigLoadsWithItsDefaults(t *testing.T) {
 	}
 }
 
+// listen is :8445 when the file has none: 8443 is the broker's port and 8444 the webhook's.
+func TestListenDefaultsToItsOwnPort(t *testing.T) {
+	c, err := loadString(t, strings.Replace(minimalConfig, "listen: 127.0.0.1:8443\n", "", 1))
+	if err != nil || c.Listen != ":8445" {
+		t.Fatalf("%q, %v", c.Listen, err)
+	}
+	c, err = loadString(t, minimalConfig)
+	if err != nil || c.Listen != "127.0.0.1:8443" {
+		t.Fatalf("a listen that is written is kept: %q, %v", c.Listen, err)
+	}
+}
+
 // Spec §10: each source syncs on its own interval, defaulting to the
 // top-level one.
 func TestAPerSourceIntervalOverridesTheDefault(t *testing.T) {
@@ -190,7 +202,6 @@ func TestWhatTheServiceCannotRunWithoutIsRefused(t *testing.T) {
 		"a bad identity":            {`"user:alice@example.com"`, `"alice"`, "syncers[0]"},
 		"interval too fast":         {"state_dir:", "interval: 10s\nstate_dir:", "interval must be between 1m and 24h"},
 		"sync_timeout":              {"state_dir:", "sync_timeout: 2h\nstate_dir:", "sync_timeout must be between 10s and 1h"},
-		"no listen":                 {"listen: 127.0.0.1:8443\n", "", "listen is required"},
 		"no tls_cert_file":          {"tls_cert_file: /etc/i/server.pem\n", "", "tls_cert_file is required"},
 		"no tls_key_file":           {"tls_key_file: /etc/i/server-key.pem\n", "", "tls_key_file is required"},
 		"no client_ca_file":         {"client_ca_file: /etc/i/ca.pem\n", "", "client_ca_file is required"},

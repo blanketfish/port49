@@ -24,8 +24,8 @@ _intro:
     a list.
 
 listen:
-  short: "Where the service answers port49d, the brokers and people, for example `127.0.0.1:8443`."
-  full: "Required. The API address, `host:port`, such as `127.0.0.1:8443` or `:8443`. Mutual TLS on every path."
+  short: "Where the service answers port49d, the brokers and people."
+  full: "The API address, `host:port`. Default `:8445`: 8443 is the broker's port and 8444 the webhook's. Mutual TLS on every path."
 metrics_listen:
   short: "Where `/metrics`, `/healthz` and `/readyz` answer."
   full: "Address of `/metrics`, `/healthz` and `/readyz`, plain HTTP, carrying no fleet data. Default `127.0.0.1:9051`, beside port49d's 9049 and port49-broker's 9050."

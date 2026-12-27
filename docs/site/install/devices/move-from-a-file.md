@@ -33,7 +33,7 @@ Do this after [step 4 of From NetBox or Nautobot](netbox-nautobot.md#4-start-it)
     === "Containers"
 
         ```sh title="On the port49d server, in the Compose folder"
-        docker compose exec -T port49d port49 inventory export --service https://port49-inventory:8443 \
+        docker compose exec -T port49d port49 inventory export --service https://port49-inventory:8445 \
           --ca /etc/port49/etcd/ca.pem --cert /etc/port49/etcd/port49d.pem --key /etc/port49/etcd/port49d-key.pem \
           --verify-key /etc/port49/inventory-signing.pub > local/netbox.yaml
         docker compose exec -T port49d port49 inventory diff --policy /etc/port49/policy.yaml --config /etc/port49/port49d.yaml \

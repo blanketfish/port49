@@ -36,7 +36,7 @@ interval: 10m
 
 | Key | Type | Default | What it is for |
 |---|---|---|---|
-| <a id="listen"></a>`listen` | string | required | Where the service answers port49d, the brokers and people, for example `127.0.0.1:8443`. |
+| <a id="listen"></a>`listen` | string |  | Where the service answers port49d, the brokers and people. |
 | <a id="metrics_listen"></a>`metrics_listen` | string | `127.0.0.1:9051` | Where `/metrics`, `/healthz` and `/readyz` answer. |
 | <a id="webhook_listen"></a>`webhook_listen` | string |  | Where NetBox or Nautobot can tell the service about a change. Needed with `webhook_secret_ref`. |
 | <a id="webhook_tls_cert_file"></a>`webhook_tls_cert_file` | string |  | The certificate for that address. Without it, the API's. |
