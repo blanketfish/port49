@@ -169,6 +169,7 @@
     "broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file": "reference/config/port49d.md#broker-identity-per_login_mfa-hardware_key_touch-attestation_roots_file",
     "broker.identity.per_login_mfa.idp_mfa.acr_values": "reference/config/port49d.md#broker-identity-per_login_mfa-idp_mfa-acr_values",
     "broker.identity.per_login_mfa.idp_mfa.amr": "reference/config/port49d.md#broker-identity-per_login_mfa-idp_mfa-amr",
+    "broker.issuing_ca_dir": "reference/config/port49d.md#broker-issuing_ca_dir",
     "broker.listen": "reference/config/port49d.md#broker-listen",
     "broker.max_conns_per_principal": "reference/config/port49d.md#broker-max_conns_per_principal",
     "broker.max_pending_conns_per_source": "reference/config/port49d.md#broker-max_pending_conns_per_source",

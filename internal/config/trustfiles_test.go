@@ -66,6 +66,7 @@ var fileFields = map[string]fileClass{
 	"fileConfig.VerifyKeyFiles":             policy("cmd/port49-inventory/main.go", "fence.ReadVerifyKeys("),
 	"InventoryServiceConfig.VerifyKeyFiles": policy("internal/config/config.go", "fence.ReadVerifyKeys("),
 	// secret
+	"BrokerConfig.IssuingCADir":         secret("internal/port49d/issuer.go", "keyfile.ReadOwn("),
 	"bindYAML.KeytabFile":               secret("internal/directory/conn.go", "keyfile.ReadSecret("),
 	"bindYAML.TLSKeyFile":               secret("internal/directory/conn.go", "keyfile.LoadX509KeyPair("),
 	"BrokerConfig.TLSKeyFile":           secret("internal/port49d/preflight.go", "keyfile.LoadX509KeyPair("),
