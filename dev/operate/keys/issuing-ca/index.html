@@ -5354,10 +5354,13 @@ hold certificates from the old CA until then.</p>
 in the switch step. For <code>issuance: this broker's issuing CA (...)</code>, see the page for <a href="../../../fix/wont-start-systemd/#the-broker-refuses-its-issuing-ca">systemd</a>,
 <a href="../../../fix/wont-start-containers/#the-broker-refuses-its-issuing-ca">containers</a> or <a href="../../../fix/wont-start-helm/#the-broker-refuses-its-issuing-ca">Helm</a>.</p>
 <h2 id="leaked">If the CA's key leaked<a class="headerlink" href="#leaked" title="Permanent link">&para;</a></h2>
-<p>Whoever has the key can make a certificate in anyone's name. Do the steps without the wait: remove <code>issuing-ca-previous.pem</code> everywhere right after the
-switch. Everyone has to sign in again. Sessions that are already open on devices go on: close the ones you don't recognise there.</p>
+<p>Whoever has the key can make a certificate in anyone's name. Do the steps without the day's wait: once every broker has restarted with the new CA,
+remove <code>issuing-ca-previous.pem</code> on each and restart it. Don't remove it sooner, or a broker won't start. Everyone has to sign in again. Sessions that are already open on devices go on: close the ones you don't recognise there.</p>
 <h2 id="if-the-ca-has-already-expired">If the CA has already expired<a class="headerlink" href="#if-the-ca-has-already-expired" title="Permanent link">&para;</a></h2>
-<p>Do the same steps. Nobody can sign in with OIDC or a directory password until the switch is done.</p>
+<p>Do the same steps. Nobody can sign in with OIDC or a directory password until the switch is done. The brokers do start with the expired CA, and
+log that it has <code>expired</code>.</p>
+<p>You don't have to wait a day before the last step. Once every broker has restarted with the new CA, remove <code>issuing-ca-previous.pem</code> on each and
+restart it. Don't remove it sooner, or a broker won't start.</p>
 
 
 
