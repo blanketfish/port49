@@ -54,6 +54,12 @@ type PublishedKeeper interface {
 	LastPublished(devices []admission.Device)
 }
 
+// DryCopier is a Source that a dry run reads through a copy: one that leaves nothing behind in the source, and says what it
+// would say to log (sot.Source). The dry run carries those lines in its result.
+type DryCopier interface {
+	DryCopy(log io.Writer) Source
+}
+
 var (
 	_ Confirmer       = (*sot.Source)(nil)
 	_ TLSKeeper       = (*sot.Source)(nil)

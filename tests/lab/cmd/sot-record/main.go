@@ -33,8 +33,9 @@ type recorder struct {
 	client                            *http.Client
 	ids                               map[string]any
 	secrets                           []string
-	hosts                             []string // -url's and -proxy's host:port, the only hosts callURL dials
-	mayDrop                           bool     // the next call may get no answer, which is recorded and ends nothing
+	hosts                             []string              // -url's and -proxy's host:port, the only hosts callURL dials
+	mayDrop                           bool                  // the next call may get no answer, which is recorded and ends nothing
+	probe                             func(auth string) any // reads with this checkout's connector as the token of auth, when set
 }
 
 // exchange is one recorded call: what was asked, and everything the server
@@ -310,6 +311,7 @@ func main() {
 	fields := flag.Bool("fields", false, "L99: record tenants, the location tree, virtual machines and a view-only token instead")
 	limits := flag.Bool("limits", false, "L99: record a view-only token whose permissions are limited, and a wrong token, instead")
 	places := flag.Bool("places", false, "record NetBox's regions and site groups, and one virtual machine by its id, instead")
+	sites := flag.Bool("sites", false, "record the place of a device, a name that two places share, a virtual chassis and a firewall pair, instead")
 	flag.Parse()
 	token, secret := os.Getenv("L27_TOKEN"), os.Getenv("L27_WEBHOOK_SECRET")
 	if *product == "" || *base == "" || *out == "" || *listen == "" || token == "" || secret == "" {
@@ -396,6 +398,10 @@ func main() {
 	}
 	if *places {
 		lookAt(r.places(gqlPath))
+		return
+	}
+	if *sites {
+		lookAt(r.sites(gqlPath))
 		return
 	}
 	if *probeV1 {

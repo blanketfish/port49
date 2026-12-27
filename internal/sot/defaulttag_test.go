@@ -16,7 +16,7 @@ func tagSource(t *testing.T, stack string, n int, isDefault bool) (*Source, *sot
 	m := Mapping{Filter: Filter{Status: []string{"active"}, Tags: []string{"port49"}}, Addresses: Addresses{Primary: true}}
 	log := &bytes.Buffer{}
 	src, err := New(Config{Name: "dflt", Product: strings.SplitN(stack, "-", 2)[0], URL: s.URL, CAFile: s.CAFile, Token: NewSecret(token),
-		API: "graphql", PageSize: 50, Mapping: m, TagIsDefault: isDefault, Log: log})
+		API: "graphql", PageSize: 50, Mapping: asRecorded(strings.SplitN(stack, "-", 2)[0], m), TagIsDefault: isDefault, Log: log})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,5 +111,32 @@ func TestTheDefaultTagErrorForVirtualMachinesNamesTheirSetting(t *testing.T) {
 		if !strings.Contains(e.Error(), p) {
 			t.Errorf("%q is not in: %s", p, e.Error())
 		}
+	}
+}
+
+// A virtual machines' filter left to its default says so, and one written does not, whatever the devices' filter is.
+func TestAVirtualMachinesTagThatIsTheDefaultSaysSo(t *testing.T) {
+	for _, vmDefault := range []bool{true, false} {
+		f := readFields(t, "nautobot-2")
+		f.only, f.noTag = tagged49(), true
+		f.vms, f.restVMs, f.vmsDepth1 = drop(f.vms, "fw-01"), drop(f.restVMs, "fw-01"), drop(f.vmsDepth1, "fw-01")
+		src, _ := f.source(t, "graphql", 50, vmMap("nautobot-2"))
+		src.cfg.VMTagIsDefault, src.machines.cfg.VMTagIsDefault = vmDefault, vmDefault
+		_, err := fetch(src)
+		if err == nil || strings.Contains(err.Error(), "by default") != vmDefault {
+			t.Errorf("the virtual machines' tag is the default %v: %v", vmDefault, err)
+		}
+	}
+}
+
+// TagDefaults is what the config said of each filter's tags.
+func TestTagDefaultsSaysWhichFiltersTheConfigLeftToTheDefault(t *testing.T) {
+	s := &Source{cfg: Config{TagIsDefault: true}}
+	if d, m := s.TagDefaults(); !d || m {
+		t.Errorf("devices only: %v %v", d, m)
+	}
+	s = &Source{cfg: Config{VMTagIsDefault: true}}
+	if d, m := s.TagDefaults(); d || !m {
+		t.Errorf("machines only: %v %v", d, m)
 	}
 }

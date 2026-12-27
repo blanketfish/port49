@@ -25,6 +25,17 @@ func TestPrintResultSaysWhenNobodyCanLogInToADeviceAnyMore(t *testing.T) {
 	}
 }
 
+func TestADryRunPrintsWhatTheSourcesWouldSay(t *testing.T) {
+	for _, outcome := range []string{"published", "unchanged"} {
+		res := inventory.Result{Outcome: outcome, DryRun: true, Summary: "s", SourceNotes: []string{"source a: the name \"dc1\" is used by 2 locations"}}
+		var out strings.Builder
+		PrintResult(&out, res, false)
+		if n := strings.Count(out.String(), "  source a: the name \"dc1\" is used by 2 locations\n"); n != 1 {
+			t.Errorf("%s: %q", outcome, out.String())
+		}
+	}
+}
+
 func TestAFailedDryRunStillSaysWhichTagIsInForce(t *testing.T) {
 	var out bytes.Buffer
 	res := inventory.Result{Outcome: "failed", DryRun: true, Reason: "no device",

@@ -51,13 +51,17 @@ func TestASessionsCommandsAreAnsweredFromTheCache(t *testing.T) {
 	f, dev, api := cachedFleet(t, &out, "5s", "")
 	waitFor(t, &out, "the context cache is on: a session's context is read from it for up to 5s")
 	loginSession(t, dev, mintOn(t, api, f.pki, "leaf1"), &log)
-	for i := 0; i < 3; i++ {
+	// The feed may bring the login's own write late and evict the entry once more, so a command can miss again: what must
+	// hold is that hits come.
+	hits := 0.0
+	for deadline := time.Now().Add(20 * time.Second); hits < 2; {
+		if time.Now().After(deadline) {
+			t.Fatalf("hits %v, want at least 2", hits)
+		}
 		if !dev.permits("alice", "show", "version") {
 			t.Fatal("a command was refused")
 		}
-	}
-	if v := metricAt(t, daemonMetrics(t, &out), `port49_context_cache_lookups_total{outcome="hit"}`); v < 2 {
-		t.Fatalf("hits %v, want at least 2", v)
+		hits = metricAt(t, daemonMetrics(t, &out), `port49_context_cache_lookups_total{outcome="hit"}`)
 	}
 }
 

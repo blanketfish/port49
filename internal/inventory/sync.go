@@ -84,6 +84,8 @@ type Result struct {
 	// Unread is each source this sync has no answer from, whose devices are the ones from before: published before the service
 	// started, or last read since.
 	Unread []UnreadSource `json:"unread_sources,omitempty"`
+	// SourceNotes is what the sources would say in a sync that they have not said before, in a dry run only.
+	SourceNotes []string `json:"source_notes,omitempty"`
 	// DryRun is whether this is what a sync would do: nothing was published.
 	DryRun bool `json:"dry_run,omitempty"`
 	// Filters is a line for each source that reads by tag, saying which tag is in force. Only a dry run has them.
@@ -795,6 +797,10 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 				s.PolicyFile + ": " + oneLine(err)})
 		}
 	}
+	fresh := make([]deviceAttrs, len(inv.Devices)) // as the sources gave it, before devices are held
+	for i, d := range inv.Devices {
+		fresh[i] = deviceAttrs{d.Name, d.Attributes}
+	}
 	s.loadChanges(s.Now())
 	v, err := s.hold(policyRaw, prev, prevPol, next, inv, unserved, filled, allow, s.Now())
 	if err != nil {
@@ -842,7 +848,7 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		present[name] = true
 	}
 	now := s.Now()
-	if err := checkSafety(prev, prevPol, next, present, s.Bounds, s.Default, s.PolicyFile, now); err != nil {
+	if err := checkSafety(prev, prevPol, next, present, s.Bounds, s.Default, s.PolicyFile, now, fresh); err != nil {
 		if len(next.Devices()) == 0 {
 			// Whoever reads this has no device at all: say which sources read by the default tag, and what to do.
 			err = fmt.Errorf("%w%s", err, noTaggedText(s.Sources))
