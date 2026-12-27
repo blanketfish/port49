@@ -115,7 +115,7 @@ The first time you sign in with a directory password, you touch twice. A wrong P
 
 ## On Windows, in WSL {#windows}
 
-Run port49 in WSL (Ubuntu). There is no native Windows version yet. Windows holds the YubiKey until you hand it to WSL:
+Run port49 in WSL2 with Ubuntu 24.04 or later. There is no native Windows version yet. Windows holds the YubiKey until you hand it to WSL:
 
 1. Install [usbipd-win](https://github.com/dorssel/usbipd-win) on Windows. Find the YubiKey's `BUSID`, and share it once, in PowerShell as administrator:
 
@@ -130,7 +130,8 @@ Run port49 in WSL (Ubuntu). There is no native Windows version yet. Windows hold
     usbipd attach --wsl --busid <BUSID>
     ```
 
-3. In WSL, install the smart card service, and allow your user to use it:
+3. In WSL, install the smart card service. By its own rules only someone at the computer's own screen may use it, and WSL doesn't count as that, so allow
+   your user:
 
     ```sh title="On your computer"
     sudo apt install pcscd ykcs11 yubikey-manager
