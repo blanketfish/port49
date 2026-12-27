@@ -4,6 +4,8 @@ package lab
 
 import (
 	"fmt"
+	"os/exec"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -77,22 +79,51 @@ func l106CellG(t *testing.T, l *lab, e l106GEnv, run *l106Run) {
 		return cmds, gone, gone60, others
 	}
 
-	// Round 0: read what the device offers; end nothing.
-	round("(g) discovery", &l106GAttempt{desc: "help and state", run: func(l *lab, b *labShell, port string, say func(string, ...any)) []string {
-		for _, h := range []string{"tools system ssh-server", "tools system disconnect", "info from state system ssh-server"} {
-			say("SR Linux help, B typed `%s ?`:\n\n```\n%s\n```", h, l106Help(b, h))
+	// Each attempt, least disruptive first, on a fresh set-up; the first that ends the connection for good,
+	// with B, C and the similar login still in, is the answer.
+	type step struct {
+		desc string
+		run  func(l *lab, b *labShell, port string, say func(string, ...any)) []string
+	}
+	typed := func(l *lab, b *labShell, say func(string, ...any), cmds ...string) []string {
+		for _, c := range cmds {
+			out, took, ended, err := l106Cmd(l, b, c, 60*time.Second)
+			say("B typed `%s`: back after %s (B's session ended %v, err %v):\n\n```\n%s\n```", c, took.Round(10*time.Millisecond), ended, err, l106Head(l106Clean(out), 2500))
 		}
-		out, _, _, _ := l106Cmd(l, b, "info from state system ssh-server", 60*time.Second)
-		say("`info from state system ssh-server`:\n\n```\n%s\n```", l106Head(l106Clean(out), 3000))
-		// A linux shell, if the CLI offers one to this role.
-		var sb strings.Builder
-		for _, c := range []string{"bash", "id", "ps -eo pid,ppid,user,args | grep [s]shd", "ss -tnp | grep ':22 '", "exit"} {
-			out, _, ended, err := l106Cmd(l, b, c, 30*time.Second)
-			fmt.Fprintf(&sb, "$ %s (ended %v, err %v)\n%s\n", c, ended, err, l106Head(l106Clean(out), 2500))
+		return cmds
+	}
+	steps := []step{
+		{"tools system disconnect user <name>", func(l *lab, b *labShell, port string, say func(string, ...any)) []string {
+			for _, h := range []string{"tools system ssh-server mgmt", "info from running system ssh-server"} {
+				out, _, _, _ := l106Cmd(l, b, h, 30*time.Second)
+				say("B typed `%s`:\n\n```\n%s\n```", h, l106Head(l106Clean(out), 2000))
+			}
+			return typed(l, b, say, "tools system disconnect user "+sliceUser)
+		}},
+		{"sudo ss and kill from bash", func(l *lab, b *labShell, port string, say func(string, ...any)) []string {
+			defer l106Cmd(l, b, "exit", 20*time.Second)
+			typed(l, b, say, "bash", "sudo -n true && echo SUDO_OK")
+			out, _, _, _ := l106Cmd(l, b, "sudo -n ss -tnp | grep ':"+port+" '", 30*time.Second)
+			say("`sudo -n ss -tnp | grep :%s`:\n\n```\n%s\n```", port, l106Head(l106Clean(out), 1500))
+			m := regexp.MustCompile(`pid=(\d+)`).FindStringSubmatch(out)
+			if m == nil {
+				say("no pid for the client port %s", port)
+				return []string{"bash", "sudo -n ss -tnp"}
+			}
+			return append([]string{"bash", "sudo -n ss -tnp"}, typed(l, b, say, "sudo -n kill "+m[1])...)
+		}},
+		{"disable and enable the mgmt ssh server", func(l *lab, b *labShell, port string, say func(string, ...any)) []string {
+			defer exec.Command("docker", "exec", l76Container, "sr_cli", "-d", "--candidate-mode", "--commit-at-end", "--", "set / system ssh-server mgmt admin-state enable").Run()
+			return typed(l, b, say, "enter candidate", "set / system ssh-server mgmt admin-state disable", "commit now", "enter candidate", "set / system ssh-server mgmt admin-state enable", "commit now")
+		}},
+	}
+	for _, st := range steps {
+		cmds, gone, gone60, others := round("(g) "+st.desc, &l106GAttempt{desc: st.desc, run: st.run})
+		if gone && gone60 && others {
+			e.note("(g) %s ended the held connection for good: %s", st.desc, strings.Join(cmds, "; "))
+			break
 		}
-		say("B in `bash`, the port is %s:\n\n```\n%s\n```", port, sb.String())
-		return nil
-	}})
+	}
 }
 
 func l106Head(s string, n int) string {
