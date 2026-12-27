@@ -74,9 +74,9 @@ dcim.locationtype`. With no permission, HTTP 403 on devices. No limited token re
 
 ### Notes on the run
 
-- On 3.2.6 `look-at.json` holds two lines: `rest_locations` and `rest_devices_depth1` differ between the first and the last run with every
-  permission, in one `display` value only. The connector's probe renamed the `apac` Site and back; the `display` of that location then differs.
-  Not investigated further; 2.4.43 shows no difference.
+- On the last run `look-at.json` holds two lines on both versions: `rest_locations` and `rest_devices_depth1` differ between the first and the
+  last run with every permission, in one `display` value only. The connector's probe renamed the `apac` Site and back; the `display` of that
+  location then differs. Not investigated further.
 
 ### Not measured
 
