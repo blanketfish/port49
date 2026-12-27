@@ -167,7 +167,7 @@ func (m Mapping) selection(p Profile) selection {
 		default:
 			f, _ := p.fieldOf(path)
 			s.add(f.graphql)
-			if path == "location.name" && p.locations {
+			if path == "location.name" && p.locations || path == "location.slug" {
 				// Which location it is, so that two of one name can be told apart.
 				s.add(append(slices.Clone(p.kind().place), "id"))
 			}

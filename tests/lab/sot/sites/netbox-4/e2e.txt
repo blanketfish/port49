@@ -1,0 +1,53 @@
+== read with the built-in map (netbox-4), 13 devices
+fw-pair-a      site="dc1"    location=""         ambiguous=[] addresses=[10.9.1.1] platform=arista_eos
+fw-pair-b      site="dc1"    location=""         ambiguous=[] addresses=[10.9.1.2] platform=arista_eos
+leaf-01        site="dc1"    location=""         ambiguous=[] addresses=[10.0.1.5] platform=arista_eos
+leaf-02        site="dc1"    location=""         ambiguous=[] addresses=[] platform=arista_eos
+leaf-dc2       site="dc2"    location=""         ambiguous=[] addresses=[10.9.2.1] platform=arista_eos
+pdu-01         site="dc1"    location=""         ambiguous=[] addresses=[] platform=
+region-dc1     site="in-region" location=""         ambiguous=[] addresses=[] platform=arista_eos
+room-a         site="dc1"    location="room-1"   ambiguous=[] addresses=[] platform=arista_eos
+room-b         site="dc1"    location="room-1"   ambiguous=[] addresses=[] platform=arista_eos
+room-dc2       site="dc2"    location="room-1"   ambiguous=[] addresses=[] platform=arista_eos
+vc-1           site="dc1"    location=""         ambiguous=[] addresses=[10.9.0.1] platform=arista_eos
+vc-2           site="dc1"    location=""         ambiguous=[] addresses=[] platform=arista_eos
+vc-3           site="dc1"    location=""         ambiguous=[] addresses=[] platform=arista_eos
+-- what the connector said
+port49-inventory: source lab: 1 location name is used by more than one place inside one site, so a scope that matches location covers all of them: "room-1" in dc1 (in Building A; in Building B). If a policy needs to tell them apart, map an attribute to a custom field that does
+port49-inventory: source lab: NetBox 4.7.1, profile netbox_4, over GraphQL
+
+== port49-inventory sync --dry-run
+dry run, nothing was published. A sync would publish: first bundle: +12 device(s); 0 quarantined
+  source lab: 7 devices have no address, so port49 can't serve them: leaf-02, region-dc1, room-a and 4 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+  source lab: 1 device is left out, so port49 can't serve it, because it has no platform: pdu-01. If nobody needs to log in to it, ignore this. Otherwise give it a platform
+  left out: source lab: device pdu-01 has no platform
+  no address: source lab: device leaf-02
+  no address: source lab: device region-dc1
+  no address: source lab: device room-a
+  no address: source lab: device room-b
+  no address: source lab: device room-dc2
+  no address: source lab: device vc-2
+  no address: source lab: device vc-3
+
+== one real sync
+published bundle 1 (sha256:36da989332b00a1b8eebc9bc32ae45b03bc9bec08a6ac9eb3c9c064dee5c7970): first bundle: +12 device(s); 0 quarantined
+  source lab: 7 devices have no address, so port49 can't serve them: leaf-02, region-dc1, room-a and 4 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+  source lab: 1 device is left out, so port49 can't serve it, because it has no platform: pdu-01. If nobody needs to log in to it, ignore this. Otherwise give it a platform
+-- the service's log
+port49-inventory: sync (lab): published bundle 1 (sha256:36da989332b00a1b8eebc9bc32ae45b03bc9bec08a6ac9eb3c9c064dee5c7970): first bundle: +12 device(s); 0 quarantined
+port49-inventory: bundle 1: source lab: 7 devices have no address, so port49 can't serve them: leaf-02, region-dc1, room-a and 4 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+port49-inventory: bundle 1: source lab: 1 device is left out, so port49 can't serve it, because it has no platform: pdu-01. If nobody needs to log in to it, ignore this. Otherwise give it a platform
+
+== what port49d decides from bundle 1
+fw-pair-a      site="dc1"    ambiguous=[]  key dc1
+fw-pair-b      site="dc1"    ambiguous=[]  key dc1
+leaf-01        site="dc1"    ambiguous=[]  key dc1
+leaf-02        site="dc1"    ambiguous=[]  key dc1
+leaf-dc2       site="dc2"    ambiguous=[]  key net
+region-dc1     site="in-region" ambiguous=[]  REFUSED (no_key_group): matches no key group, so port49d has no shared key for it
+room-a         site="dc1"    ambiguous=[]  key dc1
+room-b         site="dc1"    ambiguous=[]  key dc1
+room-dc2       site="dc2"    ambiguous=[]  REFUSED (no_key_group): matches no key group, so port49d has no shared key for it
+vc-1           site="dc1"    ambiguous=[]  key dc1
+vc-2           site="dc1"    ambiguous=[]  key dc1
+vc-3           site="dc1"    ambiguous=[]  key dc1

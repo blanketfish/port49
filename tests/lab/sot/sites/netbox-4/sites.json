@@ -16,14 +16,14 @@
         "Content-Length": "311",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 17:20:01 GMT",
+        "Date": "Sun, 27 Dec 2026 17:46:06 GMT",
         "Location": "http://127.0.0.1:18080/api/users/users/2/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "d02ea6bf-20b4-4860-bdad-a9cda3fdc0ee"
+        "X-Request-Id": "fe563c92-e8df-467c-b3d2-7dbd0641b5fc"
       },
       "body": {
         "id": 2,
@@ -35,7 +35,7 @@
         "last_name": "",
         "email": "",
         "is_active": true,
-        "date_joined": "2026-12-27T17:20:01.056717Z",
+        "date_joined": "2026-12-27T17:46:06.188359Z",
         "last_login": null,
         "groups": [],
         "permissions": []
@@ -59,15 +59,15 @@
         "Content-Length": "525",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 17:20:01 GMT",
-        "Etag": "W/\"2026-12-27T17:20:01.232533+00:00\"",
+        "Date": "Sun, 27 Dec 2026 17:46:06 GMT",
+        "Etag": "W/\"2026-12-27T17:46:06.356940+00:00\"",
         "Location": "http://127.0.0.1:18080/api/users/tokens/2/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "7a721507-10d5-4faa-b3f2-1cdd292ff2cf"
+        "X-Request-Id": "5c9e42e1-efba-4ef0-8095-a90edffb595e"
       },
       "body": {
         "id": 2,
@@ -83,7 +83,7 @@
           "username": "port49-view"
         },
         "description": "view only",
-        "created": "2026-12-27T17:20:01.232533Z",
+        "created": "2026-12-27T17:46:06.356940Z",
         "expires": null,
         "last_used": null,
         "enabled": true,
@@ -118,14 +118,14 @@
         "Content-Length": "464",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 17:20:01 GMT",
+        "Date": "Sun, 27 Dec 2026 17:46:06 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/1/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "35ec3dd5-96c6-42d8-86f5-414e2a23138f"
+        "X-Request-Id": "118e5682-4bea-40dd-85e5-1e12b0da0f56"
       },
       "body": {
         "id": 1,
@@ -179,14 +179,14 @@
         "Content-Length": "470",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 17:20:01 GMT",
+        "Date": "Sun, 27 Dec 2026 17:46:06 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/2/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "a6c9c78a-031b-48bf-8cf5-c4d72b6dc1dc"
+        "X-Request-Id": "6422303f-cbda-4589-a671-ed1b41567fb5"
       },
       "body": {
         "id": 2,
@@ -240,14 +240,14 @@
         "Content-Length": "473",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 17:20:01 GMT",
+        "Date": "Sun, 27 Dec 2026 17:46:06 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/3/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "709af4ce-811c-4f49-ba8b-a24e838ce691"
+        "X-Request-Id": "c0b483a3-bfa4-430d-822f-edaa08f49c13"
       },
       "body": {
         "id": 3,
@@ -301,14 +301,14 @@
         "Content-Length": "473",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 17:20:01 GMT",
+        "Date": "Sun, 27 Dec 2026 17:46:06 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/4/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "e6f59818-14f4-4601-9efe-9a0394b0649e"
+        "X-Request-Id": "8a68bc18-2fed-4cdf-ab4f-e57a6ac51aff"
       },
       "body": {
         "id": 4,
@@ -362,14 +362,14 @@
         "Content-Length": "461",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 17:20:01 GMT",
+        "Date": "Sun, 27 Dec 2026 17:46:06 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/5/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "54ffa7b2-3d23-4cc7-bba8-5428ad3ac8ca"
+        "X-Request-Id": "de74538b-572d-4159-9028-d965bc1628f4"
       },
       "body": {
         "id": 5,
@@ -423,14 +423,14 @@
         "Content-Length": "473",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 17:20:01 GMT",
+        "Date": "Sun, 27 Dec 2026 17:46:06 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/6/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "4f436d58-7348-431e-ac4c-73323ca49f47"
+        "X-Request-Id": "d9df838c-6396-412e-903c-6c1ac3ecaba0"
       },
       "body": {
         "id": 6,
@@ -484,14 +484,14 @@
         "Content-Length": "518",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 17:20:01 GMT",
+        "Date": "Sun, 27 Dec 2026 17:46:06 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/7/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "831715f8-60ea-46f1-82a2-229723fdc147"
+        "X-Request-Id": "8ae2f7d0-45af-4227-96d3-bea2eb345599"
       },
       "body": {
         "id": 7,
@@ -545,14 +545,14 @@
         "Content-Length": "509",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 17:20:01 GMT",
+        "Date": "Sun, 27 Dec 2026 17:46:06 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/8/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "1e5efb9f-8133-4825-8dab-f384e583acaa"
+        "X-Request-Id": "4fa24273-76cb-42cf-9533-0d96759eeb38"
       },
       "body": {
         "id": 8,
@@ -606,14 +606,14 @@
         "Content-Length": "497",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 17:20:01 GMT",
+        "Date": "Sun, 27 Dec 2026 17:46:06 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/9/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "e8870bf7-c40b-40f3-ba2d-9ebd36577ce4"
+        "X-Request-Id": "067a5f2b-8088-43c5-87fa-e32b43708fb7"
       },
       "body": {
         "id": 9,
@@ -667,14 +667,14 @@
         "Content-Length": "479",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 17:20:01 GMT",
+        "Date": "Sun, 27 Dec 2026 17:46:06 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/10/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "14cf1c0c-24de-4670-940e-d8be80ab3e69"
+        "X-Request-Id": "52f49b07-0a93-4085-8880-08e1b8e59330"
       },
       "body": {
         "id": 10,
@@ -728,14 +728,14 @@
         "Content-Length": "461",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 17:20:01 GMT",
+        "Date": "Sun, 27 Dec 2026 17:46:06 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/11/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "1165e14f-b07d-4e08-967a-b8ceb08396c1"
+        "X-Request-Id": "32fd7bf7-c7ad-410e-9cfe-ae58748640e2"
       },
       "body": {
         "id": 11,
@@ -789,14 +789,14 @@
         "Content-Length": "473",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 17:20:01 GMT",
+        "Date": "Sun, 27 Dec 2026 17:46:06 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/12/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "2aef1fdf-db8c-479e-8f2f-c6128f9c84d5"
+        "X-Request-Id": "d0711f8d-1433-4eca-95c6-9c9202a26c4c"
       },
       "body": {
         "id": 12,
@@ -850,14 +850,14 @@
         "Content-Length": "491",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 17:20:01 GMT",
+        "Date": "Sun, 27 Dec 2026 17:46:06 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/13/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "98599a5e-27e8-48b2-b833-839d8a6f8305"
+        "X-Request-Id": "72f463f8-13fb-4a0e-ab98-1f17f5b0f25b"
       },
       "body": {
         "id": 13,
@@ -895,13 +895,13 @@
           "read": "devices_places",
           "path": "/graphql/",
           "status": 200,
-          "count": 12,
+          "count": 13,
           "same_as_every_permission": false,
           "body": {
             "data": {
               "device_list": [
                 {
-                  "id": "11",
+                  "id": "12",
                   "name": "fw-pair-a",
                   "site": {
                     "id": "1",
@@ -916,7 +916,7 @@
                   }
                 },
                 {
-                  "id": "12",
+                  "id": "13",
                   "name": "fw-pair-b",
                   "site": {
                     "id": "1",
@@ -957,6 +957,21 @@
                   "vc_position": null,
                   "vc_priority": null,
                   "primary_ip4": null
+                },
+                {
+                  "id": "11",
+                  "name": "leaf-dc2",
+                  "site": {
+                    "id": "2",
+                    "slug": "dc2"
+                  },
+                  "location": null,
+                  "virtual_chassis": null,
+                  "vc_position": null,
+                  "vc_priority": null,
+                  "primary_ip4": {
+                    "address": "10.9.2.1/32"
+                  }
                 },
                 {
                   "id": "3",
@@ -1270,17 +1285,17 @@
           "read": "rest_devices",
           "path": "/api/dcim/devices/?limit=200",
           "status": 200,
-          "count": 12,
+          "count": 13,
           "same_as_every_permission": false,
           "body": {
-            "count": 12,
+            "count": 13,
             "next": null,
             "previous": null,
             "results": [
               {
-                "id": 11,
-                "url": "http://127.0.0.1:18080/api/dcim/devices/11/",
-                "display_url": "http://127.0.0.1:18080/dcim/devices/11/",
+                "id": 12,
+                "url": "http://127.0.0.1:18080/api/dcim/devices/12/",
+                "display_url": "http://127.0.0.1:18080/dcim/devices/12/",
                 "display": "fw-pair-a",
                 "name": "fw-pair-a",
                 "device_type": {
@@ -1298,7 +1313,7 @@
                   "model": "vEOS",
                   "slug": "veos",
                   "description": "",
-                  "device_count": 12
+                  "device_count": 13
                 },
                 "role": {
                   "id": 1,
@@ -1347,8 +1362,8 @@
                 "airflow": null,
                 "cooling_method": null,
                 "primary_ip": {
-                  "id": 6,
-                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/6/",
+                  "id": 7,
+                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/7/",
                   "display": "10.9.1.1/32",
                   "family": {
                     "value": 4,
@@ -1361,8 +1376,8 @@
                   "description": ""
                 },
                 "primary_ip4": {
-                  "id": 6,
-                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/6/",
+                  "id": 7,
+                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/7/",
                   "display": "10.9.1.1/32",
                   "family": {
                     "value": 4,
@@ -1390,8 +1405,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T17:20:00.500092Z",
-                "last_updated": "2026-12-27T17:20:00.700242Z",
+                "created": "2026-12-27T17:46:05.659223Z",
+                "last_updated": "2026-12-27T17:46:05.854574Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -1406,9 +1421,9 @@
                 "inventory_item_count": 0
               },
               {
-                "id": 12,
-                "url": "http://127.0.0.1:18080/api/dcim/devices/12/",
-                "display_url": "http://127.0.0.1:18080/dcim/devices/12/",
+                "id": 13,
+                "url": "http://127.0.0.1:18080/api/dcim/devices/13/",
+                "display_url": "http://127.0.0.1:18080/dcim/devices/13/",
                 "display": "fw-pair-b",
                 "name": "fw-pair-b",
                 "device_type": {
@@ -1426,7 +1441,7 @@
                   "model": "vEOS",
                   "slug": "veos",
                   "description": "",
-                  "device_count": 12
+                  "device_count": 13
                 },
                 "role": {
                   "id": 1,
@@ -1475,8 +1490,8 @@
                 "airflow": null,
                 "cooling_method": null,
                 "primary_ip": {
-                  "id": 7,
-                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/7/",
+                  "id": 8,
+                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/8/",
                   "display": "10.9.1.2/32",
                   "family": {
                     "value": 4,
@@ -1489,8 +1504,8 @@
                   "description": ""
                 },
                 "primary_ip4": {
-                  "id": 7,
-                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/7/",
+                  "id": 8,
+                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/8/",
                   "display": "10.9.1.2/32",
                   "family": {
                     "value": 4,
@@ -1518,8 +1533,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T17:20:00.754538Z",
-                "last_updated": "2026-12-27T17:20:00.969608Z",
+                "created": "2026-12-27T17:46:05.907147Z",
+                "last_updated": "2026-12-27T17:46:06.107550Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -1554,7 +1569,7 @@
                   "model": "vEOS",
                   "slug": "veos",
                   "description": "",
-                  "device_count": 12
+                  "device_count": 13
                 },
                 "role": {
                   "id": 1,
@@ -1663,8 +1678,8 @@
                 "custom_fields": {
                   "os_version": "4.31.2F"
                 },
-                "created": "2026-12-27T17:19:57.597230Z",
-                "last_updated": "2026-12-27T17:19:58.181796Z",
+                "created": "2026-12-27T17:46:02.625254Z",
+                "last_updated": "2026-12-27T17:46:03.207056Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -1699,7 +1714,7 @@
                   "model": "vEOS",
                   "slug": "veos",
                   "description": "",
-                  "device_count": 12
+                  "device_count": 13
                 },
                 "role": {
                   "id": 1,
@@ -1765,8 +1780,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T17:19:58.246776Z",
-                "last_updated": "2026-12-27T17:19:58.246787Z",
+                "created": "2026-12-27T17:46:03.273043Z",
+                "last_updated": "2026-12-27T17:46:03.273053Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -1774,6 +1789,134 @@
                 "cooling_intake_count": 0,
                 "cooling_outflow_count": 0,
                 "interface_count": 0,
+                "front_port_count": 0,
+                "rear_port_count": 0,
+                "device_bay_count": 0,
+                "module_bay_count": 0,
+                "inventory_item_count": 0
+              },
+              {
+                "id": 11,
+                "url": "http://127.0.0.1:18080/api/dcim/devices/11/",
+                "display_url": "http://127.0.0.1:18080/dcim/devices/11/",
+                "display": "leaf-dc2",
+                "name": "leaf-dc2",
+                "device_type": {
+                  "id": 1,
+                  "url": "http://127.0.0.1:18080/api/dcim/device-types/1/",
+                  "display": "vEOS",
+                  "manufacturer": {
+                    "id": 1,
+                    "url": "http://127.0.0.1:18080/api/dcim/manufacturers/1/",
+                    "display": "Arista",
+                    "name": "Arista",
+                    "slug": "arista",
+                    "description": ""
+                  },
+                  "model": "vEOS",
+                  "slug": "veos",
+                  "description": "",
+                  "device_count": 13
+                },
+                "role": {
+                  "id": 1,
+                  "url": "http://127.0.0.1:18080/api/dcim/device-roles/1/",
+                  "display": "leaf",
+                  "name": "leaf",
+                  "slug": "leaf",
+                  "description": "",
+                  "device_count": 0,
+                  "virtualmachine_count": 0,
+                  "_depth": 0
+                },
+                "tenant": null,
+                "platform": {
+                  "id": 1,
+                  "url": "http://127.0.0.1:18080/api/dcim/platforms/1/",
+                  "display": "eos",
+                  "name": "eos",
+                  "slug": "eos",
+                  "description": "",
+                  "device_count": 0,
+                  "virtualmachine_count": 0,
+                  "_depth": 0
+                },
+                "serial": "",
+                "asset_tag": null,
+                "site": {
+                  "id": 2,
+                  "url": "http://127.0.0.1:18080/api/dcim/sites/2/",
+                  "display": "dc2",
+                  "name": "dc2",
+                  "slug": "dc2",
+                  "description": ""
+                },
+                "location": null,
+                "rack": null,
+                "position": null,
+                "face": null,
+                "latitude": null,
+                "longitude": null,
+                "parent_device": null,
+                "status": {
+                  "value": "active",
+                  "label": "Active"
+                },
+                "airflow": null,
+                "cooling_method": null,
+                "primary_ip": {
+                  "id": 6,
+                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/6/",
+                  "display": "10.9.2.1/32",
+                  "family": {
+                    "value": 4,
+                    "label": "IPv4"
+                  },
+                  "address": "10.9.2.1/32",
+                  "nat_inside": null,
+                  "nat_outside": [],
+                  "dns_name": "",
+                  "description": ""
+                },
+                "primary_ip4": {
+                  "id": 6,
+                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/6/",
+                  "display": "10.9.2.1/32",
+                  "family": {
+                    "value": 4,
+                    "label": "IPv4"
+                  },
+                  "address": "10.9.2.1/32",
+                  "nat_inside": null,
+                  "nat_outside": [],
+                  "dns_name": "",
+                  "description": ""
+                },
+                "primary_ip6": null,
+                "oob_ip": null,
+                "cluster": null,
+                "virtual_chassis": null,
+                "vc_position": null,
+                "vc_priority": null,
+                "description": "",
+                "owner": null,
+                "comments": "",
+                "config_template": null,
+                "config_context": {},
+                "local_context_data": null,
+                "tags": [],
+                "custom_fields": {
+                  "os_version": null
+                },
+                "created": "2026-12-27T17:46:05.389552Z",
+                "last_updated": "2026-12-27T17:46:05.601952Z",
+                "console_port_count": 0,
+                "console_server_port_count": 0,
+                "power_port_count": 0,
+                "power_outlet_count": 0,
+                "cooling_intake_count": 0,
+                "cooling_outflow_count": 0,
+                "interface_count": 1,
                 "front_port_count": 0,
                 "rear_port_count": 0,
                 "device_bay_count": 0,
@@ -1801,7 +1944,7 @@
                   "model": "vEOS",
                   "slug": "veos",
                   "description": "",
-                  "device_count": 12
+                  "device_count": 13
                 },
                 "role": {
                   "id": 1,
@@ -1857,8 +2000,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T17:19:58.320240Z",
-                "last_updated": "2026-12-27T17:19:58.320251Z",
+                "created": "2026-12-27T17:46:03.351007Z",
+                "last_updated": "2026-12-27T17:46:03.351016Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -1893,7 +2036,7 @@
                   "model": "vEOS",
                   "slug": "veos",
                   "description": "",
-                  "device_count": 12
+                  "device_count": 13
                 },
                 "role": {
                   "id": 1,
@@ -1959,8 +2102,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T17:19:59.379661Z",
-                "last_updated": "2026-12-27T17:19:59.379670Z",
+                "created": "2026-12-27T17:46:04.330063Z",
+                "last_updated": "2026-12-27T17:46:04.330073Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -1995,7 +2138,7 @@
                   "model": "vEOS",
                   "slug": "veos",
                   "description": "",
-                  "device_count": 12
+                  "device_count": 13
                 },
                 "role": {
                   "id": 1,
@@ -2070,8 +2213,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T17:19:59.150271Z",
-                "last_updated": "2026-12-27T17:19:59.150281Z",
+                "created": "2026-12-27T17:46:04.117376Z",
+                "last_updated": "2026-12-27T17:46:04.117385Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -2106,7 +2249,7 @@
                   "model": "vEOS",
                   "slug": "veos",
                   "description": "",
-                  "device_count": 12
+                  "device_count": 13
                 },
                 "role": {
                   "id": 1,
@@ -2181,8 +2324,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T17:19:59.223669Z",
-                "last_updated": "2026-12-27T17:19:59.223679Z",
+                "created": "2026-12-27T17:46:04.189980Z",
+                "last_updated": "2026-12-27T17:46:04.189990Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -2217,7 +2360,7 @@
                   "model": "vEOS",
                   "slug": "veos",
                   "description": "",
-                  "device_count": 12
+                  "device_count": 13
                 },
                 "role": {
                   "id": 1,
@@ -2292,8 +2435,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T17:19:59.308768Z",
-                "last_updated": "2026-12-27T17:19:59.308778Z",
+                "created": "2026-12-27T17:46:04.261209Z",
+                "last_updated": "2026-12-27T17:46:04.261219Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -2328,7 +2471,7 @@
                   "model": "vEOS",
                   "slug": "veos",
                   "description": "",
-                  "device_count": 12
+                  "device_count": 13
                 },
                 "role": {
                   "id": 1,
@@ -2434,8 +2577,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T17:19:59.462808Z",
-                "last_updated": "2026-12-27T17:20:00.268256Z",
+                "created": "2026-12-27T17:46:04.398452Z",
+                "last_updated": "2026-12-27T17:46:05.166481Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -2470,7 +2613,7 @@
                   "model": "vEOS",
                   "slug": "veos",
                   "description": "",
-                  "device_count": 12
+                  "device_count": 13
                 },
                 "role": {
                   "id": 1,
@@ -2550,8 +2693,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T17:19:59.590306Z",
-                "last_updated": "2026-12-27T17:20:00.446694Z",
+                "created": "2026-12-27T17:46:04.508496Z",
+                "last_updated": "2026-12-27T17:46:05.338199Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -2586,7 +2729,7 @@
                   "model": "vEOS",
                   "slug": "veos",
                   "description": "",
-                  "device_count": 12
+                  "device_count": 13
                 },
                 "role": {
                   "id": 1,
@@ -2666,8 +2809,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T17:19:59.715479Z",
-                "last_updated": "2026-12-27T17:20:00.125557Z",
+                "created": "2026-12-27T17:46:04.618281Z",
+                "last_updated": "2026-12-27T17:46:05.028196Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -2808,8 +2951,8 @@
                 "custom_fields": {
                   "os_version": "10.2"
                 },
-                "created": "2026-12-27T17:19:58.489952Z",
-                "last_updated": "2026-12-27T17:19:58.851991Z",
+                "created": "2026-12-27T17:46:03.500847Z",
+                "last_updated": "2026-12-27T17:46:03.847930Z",
                 "interface_count": 2,
                 "virtual_disk_count": 0,
                 "config_context": {}
@@ -2857,8 +3000,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T17:19:58.545396Z",
-                "last_updated": "2026-12-27T17:19:58.545407Z",
+                "created": "2026-12-27T17:46:03.556209Z",
+                "last_updated": "2026-12-27T17:46:03.556220Z",
                 "interface_count": 0,
                 "virtual_disk_count": 0,
                 "config_context": {}
@@ -2907,8 +3050,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T17:19:58.632514Z",
-                "last_updated": "2026-12-27T17:19:58.632524Z",
+                "created": "2026-12-27T17:46:03.644660Z",
+                "last_updated": "2026-12-27T17:46:03.644670Z",
                 "interface_count": 0,
                 "virtual_disk_count": 0,
                 "config_context": {}
@@ -2973,8 +3116,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T17:19:58.590053Z",
-                "last_updated": "2026-12-27T17:19:58.590063Z",
+                "created": "2026-12-27T17:46:03.602186Z",
+                "last_updated": "2026-12-27T17:46:03.602196Z",
                 "interface_count": 0,
                 "virtual_disk_count": 0,
                 "config_context": {}
@@ -3018,8 +3161,8 @@
                 "description": "",
                 "tags": [],
                 "custom_fields": {},
-                "created": "2026-12-27T17:19:58.995938Z",
-                "last_updated": "2026-12-27T17:19:58.995946Z",
+                "created": "2026-12-27T17:46:03.975894Z",
+                "last_updated": "2026-12-27T17:46:03.975902Z",
                 "rack_count": 0,
                 "device_count": 1,
                 "prefix_count": 0,
@@ -3060,8 +3203,8 @@
                 "description": "",
                 "tags": [],
                 "custom_fields": {},
-                "created": "2026-12-27T17:19:59.053198Z",
-                "last_updated": "2026-12-27T17:19:59.053207Z",
+                "created": "2026-12-27T17:46:04.028131Z",
+                "last_updated": "2026-12-27T17:46:04.028140Z",
                 "rack_count": 0,
                 "device_count": 1,
                 "prefix_count": 0,
@@ -3094,8 +3237,8 @@
                 "description": "",
                 "tags": [],
                 "custom_fields": {},
-                "created": "2026-12-27T17:19:59.025747Z",
-                "last_updated": "2026-12-27T17:19:59.025760Z",
+                "created": "2026-12-27T17:46:04.001558Z",
+                "last_updated": "2026-12-27T17:46:04.001565Z",
                 "rack_count": 0,
                 "device_count": 1,
                 "prefix_count": 0,
@@ -3136,8 +3279,8 @@
                 "description": "",
                 "tags": [],
                 "custom_fields": {},
-                "created": "2026-12-27T17:19:59.085259Z",
-                "last_updated": "2026-12-27T17:19:59.085268Z",
+                "created": "2026-12-27T17:46:04.057730Z",
+                "last_updated": "2026-12-27T17:46:04.057738Z",
                 "rack_count": 0,
                 "device_count": 1,
                 "prefix_count": 0,
@@ -3170,8 +3313,8 @@
                 "description": "",
                 "tags": [],
                 "custom_fields": {},
-                "created": "2026-12-27T17:19:59.112987Z",
-                "last_updated": "2026-12-27T17:19:59.112996Z",
+                "created": "2026-12-27T17:46:04.085173Z",
+                "last_updated": "2026-12-27T17:46:04.085181Z",
                 "rack_count": 0,
                 "device_count": 1,
                 "prefix_count": 0,
@@ -3212,8 +3355,8 @@
                 "comments": "",
                 "tags": [],
                 "custom_fields": {},
-                "created": "2026-12-27T17:19:59.854562Z",
-                "last_updated": "2026-12-27T17:20:00.180401Z",
+                "created": "2026-12-27T17:46:04.753080Z",
+                "last_updated": "2026-12-27T17:46:05.082504Z",
                 "member_count": 3,
                 "members": [
                   {
@@ -3246,17 +3389,17 @@
           "read": "count location_id=null",
           "path": "/api/dcim/devices/?limit=1\u0026location_id=null",
           "status": 200,
-          "count": 9,
+          "count": 10,
           "same_as_every_permission": false,
           "body": {
-            "count": 9,
+            "count": 10,
             "next": "http://127.0.0.1:18080/api/dcim/devices/?limit=1\u0026location_id=null\u0026offset=1",
             "previous": null,
             "results": [
               {
-                "id": 11,
-                "url": "http://127.0.0.1:18080/api/dcim/devices/11/",
-                "display_url": "http://127.0.0.1:18080/dcim/devices/11/",
+                "id": 12,
+                "url": "http://127.0.0.1:18080/api/dcim/devices/12/",
+                "display_url": "http://127.0.0.1:18080/dcim/devices/12/",
                 "display": "fw-pair-a",
                 "name": "fw-pair-a",
                 "device_type": {
@@ -3274,7 +3417,7 @@
                   "model": "vEOS",
                   "slug": "veos",
                   "description": "",
-                  "device_count": 12
+                  "device_count": 13
                 },
                 "role": {
                   "id": 1,
@@ -3323,8 +3466,8 @@
                 "airflow": null,
                 "cooling_method": null,
                 "primary_ip": {
-                  "id": 6,
-                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/6/",
+                  "id": 7,
+                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/7/",
                   "display": "10.9.1.1/32",
                   "family": {
                     "value": 4,
@@ -3337,8 +3480,8 @@
                   "description": ""
                 },
                 "primary_ip4": {
-                  "id": 6,
-                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/6/",
+                  "id": 7,
+                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/7/",
                   "display": "10.9.1.1/32",
                   "family": {
                     "value": 4,
@@ -3366,8 +3509,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T17:20:00.500092Z",
-                "last_updated": "2026-12-27T17:20:00.700242Z",
+                "created": "2026-12-27T17:46:05.659223Z",
+                "last_updated": "2026-12-27T17:46:05.854574Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -3416,7 +3559,7 @@
                   "model": "vEOS",
                   "slug": "veos",
                   "description": "",
-                  "device_count": 12
+                  "device_count": 13
                 },
                 "role": {
                   "id": 1,
@@ -3491,8 +3634,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T17:19:59.150271Z",
-                "last_updated": "2026-12-27T17:19:59.150281Z",
+                "created": "2026-12-27T17:46:04.117376Z",
+                "last_updated": "2026-12-27T17:46:04.117385Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -3513,17 +3656,17 @@
           "read": "count location=null",
           "path": "/api/dcim/devices/?limit=1\u0026location=null",
           "status": 200,
-          "count": 9,
+          "count": 10,
           "same_as_every_permission": false,
           "body": {
-            "count": 9,
+            "count": 10,
             "next": "http://127.0.0.1:18080/api/dcim/devices/?limit=1\u0026location=null\u0026offset=1",
             "previous": null,
             "results": [
               {
-                "id": 11,
-                "url": "http://127.0.0.1:18080/api/dcim/devices/11/",
-                "display_url": "http://127.0.0.1:18080/dcim/devices/11/",
+                "id": 12,
+                "url": "http://127.0.0.1:18080/api/dcim/devices/12/",
+                "display_url": "http://127.0.0.1:18080/dcim/devices/12/",
                 "display": "fw-pair-a",
                 "name": "fw-pair-a",
                 "device_type": {
@@ -3541,7 +3684,7 @@
                   "model": "vEOS",
                   "slug": "veos",
                   "description": "",
-                  "device_count": 12
+                  "device_count": 13
                 },
                 "role": {
                   "id": 1,
@@ -3590,8 +3733,8 @@
                 "airflow": null,
                 "cooling_method": null,
                 "primary_ip": {
-                  "id": 6,
-                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/6/",
+                  "id": 7,
+                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/7/",
                   "display": "10.9.1.1/32",
                   "family": {
                     "value": 4,
@@ -3604,8 +3747,8 @@
                   "description": ""
                 },
                 "primary_ip4": {
-                  "id": 6,
-                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/6/",
+                  "id": 7,
+                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/7/",
                   "display": "10.9.1.1/32",
                   "family": {
                     "value": 4,
@@ -3633,8 +3776,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T17:20:00.500092Z",
-                "last_updated": "2026-12-27T17:20:00.700242Z",
+                "created": "2026-12-27T17:46:05.659223Z",
+                "last_updated": "2026-12-27T17:46:05.854574Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -3683,7 +3826,7 @@
                   "model": "vEOS",
                   "slug": "veos",
                   "description": "",
-                  "device_count": 12
+                  "device_count": 13
                 },
                 "role": {
                   "id": 1,
@@ -3758,8 +3901,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T17:19:59.150271Z",
-                "last_updated": "2026-12-27T17:19:59.150281Z",
+                "created": "2026-12-27T17:46:04.117376Z",
+                "last_updated": "2026-12-27T17:46:04.117385Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -3788,9 +3931,9 @@
             "previous": null,
             "results": [
               {
-                "id": 11,
-                "url": "http://127.0.0.1:18080/api/dcim/devices/11/",
-                "display_url": "http://127.0.0.1:18080/dcim/devices/11/",
+                "id": 12,
+                "url": "http://127.0.0.1:18080/api/dcim/devices/12/",
+                "display_url": "http://127.0.0.1:18080/dcim/devices/12/",
                 "display": "fw-pair-a",
                 "name": "fw-pair-a",
                 "device_type": {
@@ -3808,7 +3951,7 @@
                   "model": "vEOS",
                   "slug": "veos",
                   "description": "",
-                  "device_count": 12
+                  "device_count": 13
                 },
                 "role": {
                   "id": 1,
@@ -3857,8 +4000,8 @@
                 "airflow": null,
                 "cooling_method": null,
                 "primary_ip": {
-                  "id": 6,
-                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/6/",
+                  "id": 7,
+                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/7/",
                   "display": "10.9.1.1/32",
                   "family": {
                     "value": 4,
@@ -3871,8 +4014,8 @@
                   "description": ""
                 },
                 "primary_ip4": {
-                  "id": 6,
-                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/6/",
+                  "id": 7,
+                  "url": "http://127.0.0.1:18080/api/ipam/ip-addresses/7/",
                   "display": "10.9.1.1/32",
                   "family": {
                     "value": 4,
@@ -3900,8 +4043,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T17:20:00.500092Z",
-                "last_updated": "2026-12-27T17:20:00.700242Z",
+                "created": "2026-12-27T17:46:05.659223Z",
+                "last_updated": "2026-12-27T17:46:05.854574Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -4042,8 +4185,8 @@
                 "custom_fields": {
                   "os_version": "10.2"
                 },
-                "created": "2026-12-27T17:19:58.489952Z",
-                "last_updated": "2026-12-27T17:19:58.851991Z",
+                "created": "2026-12-27T17:46:03.500847Z",
+                "last_updated": "2026-12-27T17:46:03.847930Z",
                 "interface_count": 2,
                 "virtual_disk_count": 0,
                 "config_context": {}
@@ -4064,7 +4207,7 @@
           "read": "devices_places",
           "path": "/graphql/",
           "status": 200,
-          "count": 12,
+          "count": 13,
           "same_as_every_permission": false,
           "difference": {
             ".data.device_list[].location": {
@@ -4075,7 +4218,7 @@
             "data": {
               "device_list": [
                 {
-                  "id": "11",
+                  "id": "12",
                   "name": "fw-pair-a",
                   "site": {
                     "id": "1",
@@ -4090,7 +4233,7 @@
                   }
                 },
                 {
-                  "id": "12",
+                  "id": "13",
                   "name": "fw-pair-b",
                   "site": {
                     "id": "1",
@@ -4131,6 +4274,21 @@
                   "vc_position": null,
                   "vc_priority": null,
                   "primary_ip4": null
+                },
+                {
+                  "id": "11",
+                  "name": "leaf-dc2",
+                  "site": {
+                    "id": "2",
+                    "slug": "dc2"
+                  },
+                  "location": null,
+                  "virtual_chassis": null,
+                  "vc_position": null,
+                  "vc_priority": null,
+                  "primary_ip4": {
+                    "address": "10.9.2.1/32"
+                  }
                 },
                 {
                   "id": "3",
@@ -4298,7 +4456,7 @@
           "read": "rest_devices",
           "path": "/api/dcim/devices/?limit=200",
           "status": 200,
-          "count": 12,
+          "count": 13,
           "same_as_every_permission": true
         },
         {
@@ -4346,7 +4504,7 @@
           "read": "count location_id=null",
           "path": "/api/dcim/devices/?limit=1\u0026location_id=null",
           "status": 200,
-          "count": 9,
+          "count": 10,
           "same_as_every_permission": true
         },
         {
@@ -4360,7 +4518,7 @@
           "read": "count location=null",
           "path": "/api/dcim/devices/?limit=1\u0026location=null",
           "status": 200,
-          "count": 9,
+          "count": 10,
           "same_as_every_permission": true
         },
         {
@@ -4397,7 +4555,7 @@
           "read": "devices_places",
           "path": "/graphql/",
           "status": 200,
-          "count": 12,
+          "count": 13,
           "same_as_every_permission": false,
           "difference": {
             ".data.device_list[].location": {
@@ -4408,7 +4566,7 @@
             "data": {
               "device_list": [
                 {
-                  "id": "11",
+                  "id": "12",
                   "name": "fw-pair-a",
                   "site": {
                     "id": "1",
@@ -4423,7 +4581,7 @@
                   }
                 },
                 {
-                  "id": "12",
+                  "id": "13",
                   "name": "fw-pair-b",
                   "site": {
                     "id": "1",
@@ -4464,6 +4622,21 @@
                   "vc_position": null,
                   "vc_priority": null,
                   "primary_ip4": null
+                },
+                {
+                  "id": "11",
+                  "name": "leaf-dc2",
+                  "site": {
+                    "id": "2",
+                    "slug": "dc2"
+                  },
+                  "location": null,
+                  "virtual_chassis": null,
+                  "vc_position": null,
+                  "vc_priority": null,
+                  "primary_ip4": {
+                    "address": "10.9.2.1/32"
+                  }
                 },
                 {
                   "id": "3",
@@ -4642,7 +4815,7 @@
           "read": "rest_devices",
           "path": "/api/dcim/devices/?limit=200",
           "status": 200,
-          "count": 12,
+          "count": 13,
           "same_as_every_permission": true
         },
         {
@@ -4696,8 +4869,8 @@
                 "description": "",
                 "tags": [],
                 "custom_fields": {},
-                "created": "2026-12-27T17:19:58.995938Z",
-                "last_updated": "2026-12-27T17:19:58.995946Z",
+                "created": "2026-12-27T17:46:03.975894Z",
+                "last_updated": "2026-12-27T17:46:03.975902Z",
                 "rack_count": 0,
                 "device_count": 1,
                 "prefix_count": 0,
@@ -4719,7 +4892,7 @@
           "read": "count location_id=null",
           "path": "/api/dcim/devices/?limit=1\u0026location_id=null",
           "status": 200,
-          "count": 9,
+          "count": 10,
           "same_as_every_permission": true
         },
         {
@@ -4733,7 +4906,7 @@
           "read": "count location=null",
           "path": "/api/dcim/devices/?limit=1\u0026location=null",
           "status": 200,
-          "count": 9,
+          "count": 10,
           "same_as_every_permission": true
         },
         {
@@ -4770,7 +4943,7 @@
           "read": "devices_places",
           "path": "/graphql/",
           "status": 200,
-          "count": 12,
+          "count": 13,
           "same_as_every_permission": false,
           "difference": {
             ".data.device_list[].location": {
@@ -4781,7 +4954,7 @@
             "data": {
               "device_list": [
                 {
-                  "id": "11",
+                  "id": "12",
                   "name": "fw-pair-a",
                   "site": {
                     "id": "1",
@@ -4796,7 +4969,7 @@
                   }
                 },
                 {
-                  "id": "12",
+                  "id": "13",
                   "name": "fw-pair-b",
                   "site": {
                     "id": "1",
@@ -4837,6 +5010,21 @@
                   "vc_position": null,
                   "vc_priority": null,
                   "primary_ip4": null
+                },
+                {
+                  "id": "11",
+                  "name": "leaf-dc2",
+                  "site": {
+                    "id": "2",
+                    "slug": "dc2"
+                  },
+                  "location": null,
+                  "virtual_chassis": null,
+                  "vc_position": null,
+                  "vc_priority": null,
+                  "primary_ip4": {
+                    "address": "10.9.2.1/32"
+                  }
                 },
                 {
                   "id": "3",
@@ -5004,7 +5192,7 @@
           "read": "rest_devices",
           "path": "/api/dcim/devices/?limit=200",
           "status": 200,
-          "count": 12,
+          "count": 13,
           "same_as_every_permission": true
         },
         {
@@ -5046,7 +5234,7 @@
           "read": "count location_id=null",
           "path": "/api/dcim/devices/?limit=1\u0026location_id=null",
           "status": 200,
-          "count": 9,
+          "count": 10,
           "same_as_every_permission": true
         },
         {
@@ -5060,7 +5248,7 @@
           "read": "count location=null",
           "path": "/api/dcim/devices/?limit=1\u0026location=null",
           "status": 200,
-          "count": 9,
+          "count": 10,
           "same_as_every_permission": true
         },
         {
@@ -5204,7 +5392,7 @@
           "read": "rest_devices",
           "path": "/api/dcim/devices/?limit=200",
           "status": 200,
-          "count": 12,
+          "count": 13,
           "same_as_every_permission": true
         },
         {
@@ -5292,7 +5480,7 @@
           "read": "count location_id=null",
           "path": "/api/dcim/devices/?limit=1\u0026location_id=null",
           "status": 200,
-          "count": 9,
+          "count": 10,
           "same_as_every_permission": true
         },
         {
@@ -5306,7 +5494,7 @@
           "read": "count location=null",
           "path": "/api/dcim/devices/?limit=1\u0026location=null",
           "status": 200,
-          "count": 9,
+          "count": 10,
           "same_as_every_permission": true
         },
         {
@@ -5359,7 +5547,7 @@
           "read": "devices_places",
           "path": "/graphql/",
           "status": 200,
-          "count": 12,
+          "count": 13,
           "same_as_every_permission": true
         },
         {
@@ -5387,7 +5575,7 @@
           "read": "rest_devices",
           "path": "/api/dcim/devices/?limit=200",
           "status": 200,
-          "count": 12,
+          "count": 13,
           "same_as_every_permission": true
         },
         {
@@ -5415,7 +5603,7 @@
           "read": "count location_id=null",
           "path": "/api/dcim/devices/?limit=1\u0026location_id=null",
           "status": 200,
-          "count": 9,
+          "count": 10,
           "same_as_every_permission": true
         },
         {
@@ -5429,7 +5617,7 @@
           "read": "count location=null",
           "path": "/api/dcim/devices/?limit=1\u0026location=null",
           "status": 200,
-          "count": 9,
+          "count": 10,
           "same_as_every_permission": true
         },
         {

@@ -9,22 +9,22 @@
     "status": 200,
     "headers": {
       "Content-Language": "en",
-      "Content-Length": "2341",
+      "Content-Length": "2519",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 17:20:01 GMT",
+      "Date": "Sun, 27 Dec 2026 17:46:06 GMT",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "65de310a-703e-42c2-b78f-1ba3eefa7bdc"
+      "X-Request-Id": "a921b181-fd6f-4e2c-b9a5-ca45013bd649"
     },
     "body": {
       "data": {
         "device_list": [
           {
-            "id": "11",
+            "id": "12",
             "name": "fw-pair-a",
             "site": {
               "id": "1",
@@ -39,7 +39,7 @@
             }
           },
           {
-            "id": "12",
+            "id": "13",
             "name": "fw-pair-b",
             "site": {
               "id": "1",
@@ -80,6 +80,21 @@
             "vc_position": null,
             "vc_priority": null,
             "primary_ip4": null
+          },
+          {
+            "id": "11",
+            "name": "leaf-dc2",
+            "site": {
+              "id": "2",
+              "slug": "dc2"
+            },
+            "location": null,
+            "virtual_chassis": null,
+            "vc_position": null,
+            "vc_priority": null,
+            "primary_ip4": {
+              "address": "10.9.2.1/32"
+            }
           },
           {
             "id": "3",
@@ -246,13 +261,13 @@
       "Content-Length": "536",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 17:20:01 GMT",
+      "Date": "Sun, 27 Dec 2026 17:46:06 GMT",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "03521639-c85a-453d-8ec4-f3f1a15053bf"
+      "X-Request-Id": "64299cb9-b26d-4964-a9db-d4eb849279a8"
     },
     "body": {
       "data": {
@@ -330,13 +345,13 @@
       "Content-Length": "185",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 17:20:01 GMT",
+      "Date": "Sun, 27 Dec 2026 17:46:06 GMT",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "ab14ab85-1fb8-4ecc-878c-02ebff5d9506"
+      "X-Request-Id": "3def8f61-4e84-498f-bb70-56b0084f8456"
     },
     "body": {
       "data": {
@@ -380,13 +395,13 @@
       "Content-Length": "135",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 17:20:01 GMT",
+      "Date": "Sun, 27 Dec 2026 17:46:06 GMT",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "c8f5e2dc-865e-46e4-85d2-261d568648a2"
+      "X-Request-Id": "b6ce62e3-3e4f-4c00-91e3-e59971c6b021"
     },
     "body": {
       "data": null,
@@ -416,13 +431,13 @@
       "Content-Length": "364",
       "Content-Type": "application/json",
       "Cross-Origin-Opener-Policy": "same-origin",
-      "Date": "Sun, 27 Dec 2026 17:20:01 GMT",
+      "Date": "Sun, 27 Dec 2026 17:46:06 GMT",
       "Referrer-Policy": "same-origin",
       "Server": "granian",
       "Vary": "HX-Request, Accept-Language, Cookie, origin",
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "SAMEORIGIN",
-      "X-Request-Id": "15f63e93-f6e8-487f-911a-6a96f887669c"
+      "X-Request-Id": "b87db47e-801a-430f-a165-6c99694264a5"
     },
     "body": {
       "data": {

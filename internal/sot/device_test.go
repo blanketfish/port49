@@ -175,7 +175,7 @@ func TestCustomFieldsAndStatusMapToAttributes(t *testing.T) {
 		!strings.Contains(notes[0], "custom field owner is not a string, number or boolean; attribute owner is left unset") {
 		t.Fatalf("%+v %v", d.Attributes, notes)
 	}
-	if got := m.selection(p).String(); got != "custom_fields id location { slug } name platform { slug } primary_ip4 { address } "+
+	if got := m.selection(p).String(); got != "custom_fields id location { id slug } name platform { slug } primary_ip4 { address } "+
 		"primary_ip6 { address } status" {
 		t.Fatalf("%q", got)
 	}
@@ -351,6 +351,10 @@ func TestNetBoxsLocationIsReadLikeTenant(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("a hidden location is not told from none: %+v", m.inUse(p))
+	}
+	// Two rooms of one slug in one site are told apart by id, so the query asks for it.
+	if sel := m.selection(p).String(); !strings.Contains(sel, "location { id slug }") {
+		t.Errorf("%s", sel)
 	}
 	// A virtual machine has none to read.
 	if _, ok := p.virtualMachines().defaultMap["location"]; ok {

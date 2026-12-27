@@ -1,0 +1,61 @@
+== read with the built-in map (nautobot-2), 15 devices
+dup-dc1        site=""       location=""         ambiguous=[site] addresses=[] platform=arista_eos
+fw-pair-a      site=""       location=""         ambiguous=[site] addresses=[10.9.1.1] platform=arista_eos
+fw-pair-b      site=""       location=""         ambiguous=[site] addresses=[10.9.1.2] platform=arista_eos
+leaf-01        site=""       location=""         ambiguous=[site] addresses=[10.0.1.5] platform=arista_eos
+leaf-02        site=""       location=""         ambiguous=[site] addresses=[] platform=arista_eos
+leaf-dc2       site="dc2"    location=""         ambiguous=[] addresses=[10.9.2.1] platform=arista_eos
+pdu-01         site=""       location=""         ambiguous=[site] addresses=[] platform=
+region-a       site=""       location="emea"     ambiguous=[] addresses=[] platform=arista_eos
+region-dc1     site=""       location="dc1"      ambiguous=[] addresses=[] platform=arista_eos
+room-a         site=""       location="Room 1"   ambiguous=[site] addresses=[] platform=arista_eos
+room-b         site="dc2"    location="Room 1"   ambiguous=[] addresses=[] platform=arista_eos
+room-c         site=""       location="Room 1"   ambiguous=[site] addresses=[] platform=arista_eos
+vc-1           site=""       location=""         ambiguous=[site] addresses=[10.9.0.1] platform=arista_eos
+vc-2           site=""       location=""         ambiguous=[site] addresses=[] platform=arista_eos
+vc-3           site=""       location=""         ambiguous=[site] addresses=[] platform=arista_eos
+-- what the connector said
+port49-inventory: source lab: 2 devices (region-a, region-dc1) have no location of the type "Site" above it, so site is not set there, and a policy scope's on_missing decides about them
+port49-inventory: source lab: 1 location name is used by more than one place inside one site, so a scope that matches location covers all of them: "Room 1" in a site whose name is shared (in Building A; in Building C). If a policy needs to tell them apart, add building: location_type.Building to map, with the type of the level that differs
+port49-inventory: source lab: the name "dc1" is used by 2 locations (one in apac, one in emea), so site is not set on 11 devices (dup-dc1, fw-pair-a, fw-pair-b and 8 more), and a policy scope's on_missing decides about them. Give the locations different names in Nautobot
+port49-inventory: source lab: Nautobot 2.4.43, profile nautobot_2, over GraphQL
+
+== port49-inventory sync --dry-run
+dry run, nothing was published. A sync would publish: first bundle: +14 device(s); 0 quarantined
+  source lab: 9 devices have no address, so port49 can't serve them: dup-dc1, leaf-02, region-a and 6 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+  source lab: 1 device is left out, so port49 can't serve it, because it has no platform: pdu-01. If nobody needs to log in to it, ignore this. Otherwise give it a platform
+  left out: source lab: device pdu-01 has no platform
+  no address: source lab: device dup-dc1
+  no address: source lab: device leaf-02
+  no address: source lab: device region-a
+  no address: source lab: device region-dc1
+  no address: source lab: device room-a
+  no address: source lab: device room-b
+  no address: source lab: device room-c
+  no address: source lab: device vc-2
+  no address: source lab: device vc-3
+
+== one real sync
+published bundle 1 (sha256:92e2d40d7678fe0e7f99228d45fd44a8af66cf9a050d2a78c77accc34bfee935): first bundle: +14 device(s); 0 quarantined
+  source lab: 9 devices have no address, so port49 can't serve them: dup-dc1, leaf-02, region-a and 6 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+  source lab: 1 device is left out, so port49 can't serve it, because it has no platform: pdu-01. If nobody needs to log in to it, ignore this. Otherwise give it a platform
+-- the service's log
+port49-inventory: sync (lab): published bundle 1 (sha256:92e2d40d7678fe0e7f99228d45fd44a8af66cf9a050d2a78c77accc34bfee935): first bundle: +14 device(s); 0 quarantined
+port49-inventory: bundle 1: source lab: 9 devices have no address, so port49 can't serve them: dup-dc1, leaf-02, region-a and 6 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+port49-inventory: bundle 1: source lab: 1 device is left out, so port49 can't serve it, because it has no platform: pdu-01. If nobody needs to log in to it, ignore this. Otherwise give it a platform
+
+== what port49d decides from bundle 1
+dup-dc1        site=""       ambiguous=[site]  REFUSED (key_group_tie): device "dup-dc1" has no site, because two places have the same name for it, and the key group attributes {site: dc1} → dc1 may be meant for it. port49 doesn't choose a key between that group and the others. Map the attribute to another location type in port49-inventory.yaml, rename one of the places, or name the device in a key group
+fw-pair-a      site=""       ambiguous=[site]  REFUSED (key_group_tie): device "fw-pair-a" has no site, because two places have the same name for it, and the key group attributes {site: dc1} → dc1 may be meant for it. port49 doesn't choose a key between that group and the others. Map the attribute to another location type in port49-inventory.yaml, rename one of the places, or name the device in a key group
+fw-pair-b      site=""       ambiguous=[site]  REFUSED (key_group_tie): device "fw-pair-b" has no site, because two places have the same name for it, and the key group attributes {site: dc1} → dc1 may be meant for it. port49 doesn't choose a key between that group and the others. Map the attribute to another location type in port49-inventory.yaml, rename one of the places, or name the device in a key group
+leaf-01        site=""       ambiguous=[site]  REFUSED (key_group_tie): device "leaf-01" has no site, because two places have the same name for it, and the key group attributes {site: dc1} → dc1 may be meant for it. port49 doesn't choose a key between that group and the others. Map the attribute to another location type in port49-inventory.yaml, rename one of the places, or name the device in a key group
+leaf-02        site=""       ambiguous=[site]  REFUSED (key_group_tie): device "leaf-02" has no site, because two places have the same name for it, and the key group attributes {site: dc1} → dc1 may be meant for it. port49 doesn't choose a key between that group and the others. Map the attribute to another location type in port49-inventory.yaml, rename one of the places, or name the device in a key group
+leaf-dc2       site="dc2"    ambiguous=[]  key net
+region-a       site=""       ambiguous=[]  REFUSED (no_key_group): matches no key group, so port49d has no shared key for it
+region-dc1     site=""       ambiguous=[]  REFUSED (no_key_group): matches no key group, so port49d has no shared key for it
+room-a         site=""       ambiguous=[site]  REFUSED (key_group_tie): device "room-a" has no site, because two places have the same name for it, and the key group attributes {site: dc1} → dc1 may be meant for it. port49 doesn't choose a key between that group and the others. Map the attribute to another location type in port49-inventory.yaml, rename one of the places, or name the device in a key group
+room-b         site="dc2"    ambiguous=[]  REFUSED (no_key_group): matches no key group, so port49d has no shared key for it
+room-c         site=""       ambiguous=[site]  REFUSED (key_group_tie): device "room-c" has no site, because two places have the same name for it, and the key group attributes {site: dc1} → dc1 may be meant for it. port49 doesn't choose a key between that group and the others. Map the attribute to another location type in port49-inventory.yaml, rename one of the places, or name the device in a key group
+vc-1           site=""       ambiguous=[site]  REFUSED (key_group_tie): device "vc-1" has no site, because two places have the same name for it, and the key group attributes {site: dc1} → dc1 may be meant for it. port49 doesn't choose a key between that group and the others. Map the attribute to another location type in port49-inventory.yaml, rename one of the places, or name the device in a key group
+vc-2           site=""       ambiguous=[site]  REFUSED (key_group_tie): device "vc-2" has no site, because two places have the same name for it, and the key group attributes {site: dc1} → dc1 may be meant for it. port49 doesn't choose a key between that group and the others. Map the attribute to another location type in port49-inventory.yaml, rename one of the places, or name the device in a key group
+vc-3           site=""       ambiguous=[site]  REFUSED (key_group_tie): device "vc-3" has no site, because two places have the same name for it, and the key group attributes {site: dc1} → dc1 may be meant for it. port49 doesn't choose a key between that group and the others. Map the attribute to another location type in port49-inventory.yaml, rename one of the places, or name the device in a key group
