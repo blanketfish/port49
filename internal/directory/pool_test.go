@@ -374,7 +374,10 @@ func TestABindRefusalReachesUnavailableAndBindsNoOtherServer(t *testing.T) {
 	if n := say.count("dc-01:636 refused the bind (simple): LDAP Result Code 49"); n != 1 {
 		t.Fatalf("the refusal said %d times in the hour: %v", n, say.l)
 	}
-	if testutil.ToFloat64(m.DirectoryServerUp.WithLabelValues(west1.Label())) != 1 {
+	if testutil.ToFloat64(m.DirectoryServerUp.WithLabelValues(west1.Label())) != 0 {
+		t.Fatal("a refused login left server_up at 1")
+	}
+	if p.srv[0].open {
 		t.Fatal("invalid credentials opened the breaker")
 	}
 	f.setRefuse(west1.URI, nil)

@@ -98,6 +98,10 @@ var errWaitEnded = errors.New("budget spent waiting for another query's dial")
 // not the server down.
 var ErrBindRefused = errors.New("directory: bind refused")
 
+// ErrLoginRefused is Offer's answer when the directory refused a changed credential: the old one stays in use, and the new one
+// is kept for later.
+var ErrLoginRefused = errors.New("directory: the login was refused")
+
 // Refusal reports whether a dial error is the credential refused rather
 // than the server not answering: invalidCredentials (49),
 // inappropriateAuthentication (48), strongAuthRequired (8),
@@ -160,6 +164,13 @@ type Pool struct {
 	holdUntil time.Time
 	holdStep  time.Duration
 	probing   bool
+
+	// A credential that Offer found refused, kept for the day the directory takes it: file first, directory later. A bind that is
+	// made while the one in use is refused takes it, in place of the one in use, every other time (offeredTurn), so neither is
+	// starved, and the number of binds is the same as without it.
+	offered     Dialer
+	offeredGen  int  // bumped by each Offer, so that a bind that began with an older one clears nothing newer
+	offeredTurn bool // the last such bind used offered
 }
 
 const (
@@ -456,15 +467,17 @@ func (p *Pool) acquire(ctx context.Context, tried map[int]bool) (int, Client, in
 			}
 		}
 		probe := p.beginBindLocked()
+		dial, offered, offeredGen := p.dialerLocked(s)
 		s.dialing = make(chan struct{})
 		gen := s.gen
 		p.mu.Unlock()
-		conn, err := p.dial(ctx, s.Server)
+		conn, err := dial(ctx, s.Server)
 		p.mu.Lock()
 		defer p.mu.Unlock()
 		close(s.dialing)
 		s.dialing = nil
 		p.bindDoneLocked(s, probe, err)
+		p.offeredDoneLocked(dial, offered, offeredGen, err)
 		if err != nil {
 			return i, nil, gen, err
 		}
@@ -487,6 +500,17 @@ func (p *Pool) answered(i int, outcome string) {
 func broken(err error) bool {
 	var ne net.Error
 	return ldap.IsErrorWithCode(err, ldap.ErrorNetwork) || (errors.As(err, &ne) && !ne.Timeout())
+}
+
+// setUpLocked sets port49_directory_server_up for s: 1 while the broker can use the server, and 0 when its breaker is open or
+// the server refused port49's last login. A refusal is no breaker fault (the server is up and the credential is not), but
+// every login that needs a new bind fails until an accepted one, whatever a connection that is still bound answers.
+func (p *Pool) setUpLocked(s *serverState) {
+	up := 1.0
+	if s.open || s.refuseStep > 0 {
+		up = 0
+	}
+	p.m.DirectoryServerUp.WithLabelValues(s.Label()).Set(up)
 }
 
 // fault counts a server fault against i: a broken connection is dropped,
@@ -516,7 +540,7 @@ func (p *Pool) fault(i, gen int, err error, silent bool) {
 	s.healthySince = time.Time{}
 	if !s.open && s.faults >= p.cfg.FailureThreshold {
 		s.open, s.openedAt = true, p.now()
-		p.m.DirectoryServerUp.WithLabelValues(s.Label()).Set(0)
+		p.setUpLocked(s)
 		p.say("directory: %s: %d faults in a row (the last: %s); its breaker is open; probed every %s", s.Label(),
 			s.faults, printsafe.Line(err.Error(), 300), p.cfg.ProbeInterval)
 		if s.conn != nil {
@@ -587,6 +611,78 @@ func (p *Pool) beginBindLocked() (probe bool) {
 	return false
 }
 
+// dialerLocked is the Dialer for a bind to s that begins now. While s, or the pool, is refusing the login in use and a changed
+// credential was refused earlier, the changed one takes every other bind in place of the one in use: the directory may have
+// taken it since. Otherwise it is the one in use. offered says that it is the changed one.
+func (p *Pool) dialerLocked(s *serverState) (d Dialer, offered bool, gen int) {
+	if p.offered != nil && (s.refuseStep > 0 || p.holdStep > 0) {
+		p.offeredTurn = !p.offeredTurn
+		if p.offeredTurn {
+			return p.offered, true, p.offeredGen
+		}
+	}
+	return p.dial, false, p.offeredGen
+}
+
+// offeredDoneLocked ends a bind that began with dialerLocked's choice: an accepted changed credential is the one in use from now.
+func (p *Pool) offeredDoneLocked(d Dialer, offered bool, gen int, err error) {
+	if offered && err == nil {
+		p.adoptLocked(d, gen)
+	}
+}
+
+// adoptLocked makes d the credential in use. A changed credential that the directory accepted is the answer to every refusal
+// that the old one earned, so every hold-off and every server's backoff ends. gen is the Offer that d came from, or -1.
+func (p *Pool) adoptLocked(d Dialer, gen int) {
+	p.dial = d
+	if gen < 0 || gen == p.offeredGen {
+		p.offered, p.offeredTurn = nil, false
+	}
+	if p.holdStep > 0 {
+		p.say("directory: the new login was accepted; the bind hold-off cleared")
+	}
+	p.holdStep, p.holdUntil = 0, time.Time{}
+	for _, s := range p.srv {
+		s.refuseStep, s.refuseUntil = 0, time.Time{}
+		p.setUpLocked(s)
+	}
+}
+
+// Offer tries dial, made with a changed credential, with one bind, even during a hold-off: a person has just changed something,
+// and one bind is all it costs. nil: the directory accepted it, and it is the credential in use from now, on every hold-off ended.
+// ErrLoginRefused: the old one stays in use, and the new one is kept, to be tried in the old one's place when the old one is
+// refused, inside the hold-off and with no bind more. Another error: no server answered, which is no verdict; offer it again
+// at the next look. It holds no lock during the bind, and one caller at a time.
+func (p *Pool) Offer(ctx context.Context, dial Dialer) error {
+	p.mu.Lock()
+	i := p.bestLocked(-1)
+	if i < 0 {
+		p.mu.Unlock()
+		return errors.New("directory: no server to try the new login on: every breaker is open")
+	}
+	s := p.srv[i]
+	p.offeredGen++
+	gen := p.offeredGen
+	p.mu.Unlock()
+	conn, err := dial(ctx, s.Server)
+	if err == nil {
+		_ = conn.Close()
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	switch {
+	case err == nil:
+		p.adoptLocked(dial, gen)
+		return nil
+	case Refusal(err):
+		if gen == p.offeredGen {
+			p.offered, p.offeredTurn = dial, false
+		}
+		return fmt.Errorf("%w by %s", ErrLoginRefused, s.Label())
+	}
+	return fmt.Errorf("directory: %s did not answer the new login: %s", s.Label(), printsafe.Line(err.Error(), 300))
+}
+
 // bindDoneLocked ends a bind attempt, under the lock that ended the dial so
 // no other bind starts between the dial's end and the step it causes
 // (Re-review I-3). An accepted bind clears the pool's hold-off and the
@@ -623,6 +719,7 @@ func (p *Pool) bindDoneLocked(s *serverState, probe bool, err error) {
 	switch {
 	case err == nil:
 		s.refuseStep, s.refuseUntil = 0, time.Time{}
+		p.setUpLocked(s)
 		if p.holdStep > 0 {
 			p.holdStep, p.holdUntil = 0, time.Time{}
 			p.say("directory: %s accepted the bind; the bind hold-off cleared", s.Label())
@@ -636,6 +733,7 @@ func (p *Pool) bindDoneLocked(s *serverState, probe bool, err error) {
 	first := s.refuseStep == 0
 	s.refuseStep = nextBackoff(s.refuseStep)
 	s.refuseUntil = now.Add(s.refuseStep)
+	p.setUpLocked(s)
 	holds := p.holdsOffLocked()
 	if holds && (p.holdStep == 0 || !now.Before(p.holdUntil)) {
 		// A server's first refusal holds the pool at its current step (1m
@@ -778,9 +876,13 @@ func (p *Pool) Check(ctx context.Context) {
 			continue
 		}
 		cctx, cancel := context.WithTimeout(ctx, p.cfg.HealthTimeout)
-		conn, err := p.dial(cctx, s.Server)
+		p.mu.Lock()
+		dial, offered, offeredGen := p.dialerLocked(s)
+		p.mu.Unlock()
+		conn, err := dial(cctx, s.Server)
 		p.mu.Lock()
 		p.bindDoneLocked(s, probe, err)
+		p.offeredDoneLocked(dial, offered, offeredGen, err)
 		p.mu.Unlock()
 		dialed := err == nil
 		if dialed {
@@ -809,7 +911,7 @@ func (p *Pool) Check(ctx context.Context) {
 		}
 		if s.open {
 			s.open = false
-			p.m.DirectoryServerUp.WithLabelValues(s.Label()).Set(1)
+			p.setUpLocked(s)
 			p.say("directory: %s answers its health check again; its breaker is closed", s.Label())
 		}
 		if s.healthySince.IsZero() {
