@@ -253,17 +253,29 @@ func keyDirOf(a *secretref.Allowance) string {
 	return a.FileDir
 }
 
-// etcdDefaultFault is the refusal for a default etcd file that is not there. Load opens these at once, so it says
-// so itself, in the words MissingDefaults uses.
+// DefaultsMissing is the refusal of a Load that stopped at a default file that is not there, which Load opens at once. It holds
+// every default that is missing, not only the one that stopped the load, and every path in use, so check-config says them all in
+// one run. Its text is the first missing default's, which is what a start stops at.
+type DefaultsMissing struct {
+	Missing []error
+	Paths   []PathUse
+}
+
+func (e *DefaultsMissing) Error() string { return e.Missing[0].Error() }
+
+// etcdDefaultFault is the refusal for a default etcd file that is not there, or nil. Load opens these at once, so it says so
+// itself, in the words MissingDefaults uses, and with every other default that is missing beside it.
 func etcdDefaultFault(uses *PathUses) error {
+	early := false
 	for _, u := range uses.uses {
-		if u.Default && (strings.HasPrefix(u.Setting, "stores.") || u.Setting == "broker.state_dir") {
-			if err := missingDefault(u); err != nil {
-				return err
-			}
+		if u.Default && (strings.HasPrefix(u.Setting, "stores.") || u.Setting == "broker.state_dir") && missingDefault(u) != nil {
+			early = true
 		}
 	}
-	return nil
+	if !early {
+		return nil
+	}
+	return &DefaultsMissing{Missing: MissingDefaults(uses.List()), Paths: uses.List()}
 }
 
 const rootsSetting = "broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file"

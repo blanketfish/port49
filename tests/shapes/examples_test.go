@@ -193,6 +193,16 @@ func TestTheInventoryServiceConfigsLoad(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s with inventory.service: %v", name, err)
 		}
+		// A SIGHUP reads the service block again, from the same bytes: with the shipped configs, which leave etcd's CA out, it must
+		// get what the start got, or a removed signing key stays trusted until a restart.
+		role := config.RoleDaemon
+		if name == "port49-broker.yaml" {
+			role = config.RoleBroker
+		}
+		again, err := config.InventoryServiceOf([]byte(tr.move(body)), role)
+		if err != nil || again == nil || !reflect.DeepEqual(again.VerifyKeyFiles, c.InventoryService.VerifyKeyFiles) || again.CAFile != c.InventoryService.CAFile {
+			t.Errorf("%s: a reload reads %+v (%v), the start read %+v", name, again, err, c.InventoryService)
+		}
 		is := c.InventoryService
 		if c.InventoryFile != "" || is == nil {
 			t.Fatalf("%s: inventory_file %q, service %v", name, c.InventoryFile, is)

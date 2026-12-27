@@ -218,13 +218,28 @@ func (y storesYAML) sessionBackend() string {
 // first, as Load refuses them) and checked for its shape alone: either
 // identity may be named or absent (plan 7e, pre-flight I8). It is for
 // `port49d store-roles`, which reads nothing else.
-func StoresBlocks(raw []byte) (StoresConfig, error) {
+func StoresBlocks(raw []byte) (StoresConfig, error) { return storesBlocks(raw, RoleDaemon, false) }
+
+// StoresBlocksFor is StoresBlocks with the etcd files the file leaves out taken from the package's layout, for the role that
+// reads the file, as the start takes them: store-roles reads each identity's certificate for its CN.
+func StoresBlocksFor(raw []byte, role Role) (StoresConfig, error) {
+	return storesBlocks(raw, role, true)
+}
+
+func storesBlocks(raw []byte, role Role, defaults bool) (StoresConfig, error) {
 	if err := staleSeedKeys(raw); err != nil {
 		return StoresConfig{}, err
 	}
 	var f fileConfig
-	if err := decodeFile(raw, &f); err != nil {
-		return StoresConfig{}, fmt.Errorf("config: %w", err)
+	if !defaults {
+		if err := decodeFile(raw, &f); err != nil {
+			return StoresConfig{}, fmt.Errorf("config: %w", err)
+		}
+	} else {
+		var err error
+		if f, _, err = decodeDefaulted(raw, role); err != nil {
+			return StoresConfig{}, err
+		}
 	}
 	s, err := checkStores(f.Stores, checkStoreShape)
 	if err != nil {

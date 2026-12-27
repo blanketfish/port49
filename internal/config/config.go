@@ -756,9 +756,9 @@ func inventoryLimits(o inventoryYAML) (InventoryLimits, error) {
 // same bytes, so init never drops a file where the spool or
 // the policy will be (pre-flight M10).
 func RevocationsFile(raw []byte) (string, error) {
-	var f fileConfig
-	if err := decodeFile(raw, &f); err != nil {
-		return "", fmt.Errorf("config: %w", err)
+	f, _, err := decodeDefaulted(raw, RoleDaemon)
+	if err != nil {
+		return "", err
 	}
 	if f.Broker == nil || f.Broker.RevocationsFile == "" {
 		return "", errors.New("config: no broker.revocations_file: init-revocations is for a port49d with a broker")
@@ -1992,14 +1992,27 @@ func VerifyKeys(files []string) ([]ed25519.PublicKey, error) {
 // file has none: what SIGHUP re-reads verify_key_files from. It resolves no
 // secret.
 func InventoryServiceOf(raw []byte, role Role) (*InventoryServiceConfig, error) {
-	var f fileConfig
-	if err := decodeFile(raw, &f); err != nil {
-		return nil, fmt.Errorf("config: %w", err)
+	f, _, err := decodeDefaulted(raw, role)
+	if err != nil {
+		return nil, err
 	}
 	if f.InventoryOpts.Service == nil {
 		return nil, nil
 	}
 	return checkService(*f.InventoryOpts.Service, f, role)
+}
+
+// decodeDefaulted is decodeFile and the defaults of the files a config may leave out, for the role that reads it, with
+// what was filled in. Every reader of the raw file that needs a path goes through it, as load does, so a reload or a
+// command reads a path as the start did and the two cannot drift.
+func decodeDefaulted(raw []byte, role Role) (fileConfig, PathUses, error) {
+	var f fileConfig
+	var uses PathUses
+	if err := decodeFile(raw, &f); err != nil {
+		return f, uses, fmt.Errorf("config: %w", err)
+	}
+	applyDefaults(&f, role, &uses)
+	return f, uses, nil
 }
 
 // decodeFile decodes raw, a port49d.yaml, into f as strictly as Load does:
@@ -2020,6 +2033,9 @@ func decodeFile(raw []byte, f *fileConfig) error {
 	}
 	if err := yamlfault.OneDocument(dec); err != nil {
 		return fmt.Errorf("%w; port49d.yaml is one document: remove the `---` and everything after it", err)
+	}
+	if err := emptyBlockOf(raw); err != nil {
+		return err
 	}
 	f.Stores.inferBackends()
 	return nil
