@@ -5,7 +5,7 @@ description: Replace the key that encrypts port49's stored records, in three ste
 
 # Rotate the encryption key {#the-encryption-key}
 
-At the end, a new key encrypts what port49 stores in etcd. It takes three config changes with restarts, and a day's
+Encrypt what port49 stores in etcd with a new key. It takes three config changes with restarts, and a day's
 wait before the last.
 
 port49 can hold two keys. It writes with [`encryption.current`](../../reference/config/port49d.md#encryption-current), and can still read what
@@ -103,14 +103,15 @@ Then add the key to the config, check it ([port49d](../../reference/commands/por
 
 === "Helm"
 
+    ```yaml title="values.yaml"
+    encryption: {existingSecret: port49-encryption, id: c1, key: encryption.key, previous: {id: e2, key: encryption-e2}}   # step 1
+    ```
+
     ```sh title="Where you run kubectl and helm"
-    helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
-      --set encryption.previous.id=e2 --set encryption.previous.key=encryption-e2
+    helm upgrade port49 deploy/helm/port49 -n port49 -f values.yaml
     kubectl -n port49 rollout status statefulset/port49-port49d
     kubectl -n port49 rollout status statefulset/port49-broker
     ```
-
-    Make each change in your values file too.
 
 ## Step 2: swap the two
 
@@ -126,10 +127,12 @@ Then add the key to the config, check it ([port49d](../../reference/commands/por
 
 === "Helm"
 
+    ```yaml title="values.yaml"
+    encryption: {existingSecret: port49-encryption, id: e2, key: encryption-e2, previous: {id: c1, key: encryption.key}}   # step 2
+    ```
+
     ```sh title="Where you run kubectl and helm"
-    helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
-      --set encryption.id=e2 --set encryption.key=encryption-e2 \
-      --set encryption.previous.id=c1 --set encryption.previous.key=encryption.key
+    helm upgrade port49 deploy/helm/port49 -n port49 -f values.yaml
     kubectl -n port49 rollout status statefulset/port49-port49d
     kubectl -n port49 rollout status statefulset/port49-broker
     ```
@@ -179,11 +182,14 @@ Go on only when all three are true:
 
 === "Helm"
 
-    Nothing follows the `=`. Don't use `--set encryption.previous=null`: it keeps the old key without a word.
+    Take `previous` out:
+
+    ```yaml title="values.yaml"
+    encryption: {existingSecret: port49-encryption, id: e2, key: encryption-e2}   # step 3
+    ```
 
     ```sh title="Where you run kubectl and helm"
-    helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
-      --set encryption.previous.id= --set encryption.previous.key=
+    helm upgrade port49 deploy/helm/port49 -n port49 -f values.yaml
     kubectl -n port49 rollout status statefulset/port49-port49d
     kubectl -n port49 rollout status statefulset/port49-broker
     ```

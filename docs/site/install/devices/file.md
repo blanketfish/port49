@@ -56,8 +56,10 @@ to these steps when a [device page](../device/index.md) tells you to add its dev
 
     === "Helm"
 
+        In `values.yaml`, replace the text under `inventory: |` with your file, each line indented by two spaces. Then:
+
         ```sh title="Where you run kubectl and helm"
-        helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values --set-file inventory=inventory.yaml
+        helm upgrade port49 deploy/helm/port49 -n port49 -f values.yaml
         ```
 
 4. Look for `inventory reloaded` in the [log](../../troubleshoot/index.md#read-the-log) of port49d and of the broker. With Helm it can take

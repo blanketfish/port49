@@ -5,7 +5,7 @@ description: Renew the certificates that etcd, port49d and the broker use betwee
 
 # etcd's certificates
 
-This page renews the certificates for port49's etcd, and replaces the CA that signs them. Made with our
+Renew the certificates for port49's etcd, or replace the CA that signs them. Made with our
 [example](../../install/index.md#the-certificates), the certificates last a year and the CA ten.
 
 !!! warning "Nothing warns you about `root`"
@@ -63,7 +63,10 @@ that.
 
     === "Helm"
 
-        Put the new files in `~/port49-pki`, and make each Secret again with the command that made it
+        **With External Secrets,** save the new files in Vault with the same commands as in [the install](../../install/helm.md#3-make-the-secrets). They reach the Secrets
+        within an hour.
+
+        **By hand,** put the new files in `~/port49-pki`, and make each Secret again with the command that made it
         ([steps 2, 3 and 5 of the install](../../install/helm.md#2-set-up-etcd)). Add `--dry-run=client -o yaml | kubectl apply -f -` at its end,
         because the Secret exists. The backup job has its own `port49-etcd-root` in the namespace `port49`.
 

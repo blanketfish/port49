@@ -5,7 +5,7 @@ description: Every key and certificate port49 uses, how long each lasts, what wa
 
 # What you have and when it expires
 
-This page lists every key and certificate that port49 uses, and what happens when one runs out. Put the dates marked "nothing" in
+Every key and certificate that port49 uses, and what happens when one runs out. Put the dates marked "nothing" in
 your calendar: port49 doesn't warn about those.
 
 ## Certificates

@@ -18,7 +18,7 @@ func TestEveryInventoryPageCommandNamesOneBlock(t *testing.T) {
 	text := readFile(t, filepath.Join(root, "docs/site/install/devices/netbox-nautobot.md")) +
 		readFile(t, filepath.Join(root, "docs/site/operate/devices/start-a-sync.md")) + readFile(t, filepath.Join(root, "docs/site/install/devices/move-from-a-file.md")) +
 		readFile(t, filepath.Join(root, "docs/site/troubleshoot/inventory-key.md"))
-	blocks := pageBlocks(text)
+	blocks, steps := pageBlocks(text), valuesSteps(text)
 	if len(blocks) == 0 {
 		t.Fatal("the pages have no shell block")
 	}
@@ -33,10 +33,24 @@ func TestEveryInventoryPageCommandNamesOneBlock(t *testing.T) {
 			return true
 		}
 		sel, ok := call.Fun.(*ast.SelectorExpr)
-		if !ok || (sel.Sel.Name != "run" && sel.Sel.Name != "try") {
+		if !ok {
 			return true
 		}
 		if id, ok := sel.X.(*ast.Ident); !ok || id.Name != "page" {
+			return true
+		}
+		if sel.Sel.Name == "upgrade" {
+			mark, cmd := textOf(call.Args[0]), textOf(call.Args[1])
+			if mark == "" || cmd == "" {
+				return true // a constant: the way back, checked below
+			}
+			if _, err := oneStep(steps, mark, cmd); err != nil {
+				t.Error(err)
+			}
+			checked++
+			return true
+		}
+		if sel.Sel.Name != "run" && sel.Sel.Name != "try" {
 			return true
 		}
 		lit, ok := call.Args[0].(*ast.BasicLit)
@@ -59,7 +73,20 @@ func TestEveryInventoryPageCommandNamesOneBlock(t *testing.T) {
 		checked++
 		return true
 	})
+	if _, err := oneStep(steps, "sync: []", "rollout status statefulset/t-broker"); err != nil {
+		t.Error(err) // the way back
+	}
 	if checked < 10 {
 		t.Fatalf("read only %d commands from the smoke: it no longer runs the page's blocks this way", checked)
 	}
+}
+
+// textOf is the text of a string literal, or "".
+func textOf(e ast.Expr) string {
+	lit, ok := e.(*ast.BasicLit)
+	if !ok || lit.Kind != token.STRING {
+		return ""
+	}
+	s, _ := strconv.Unquote(lit.Value)
+	return s
 }

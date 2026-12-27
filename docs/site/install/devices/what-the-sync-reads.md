@@ -5,7 +5,7 @@ description: "Which fields port49 reads from NetBox or Nautobot, when you need a
 
 # What the sync reads
 
-Most networks need nothing from this page. Come here when your policy needs a field that port49 doesn't read by itself, when a
+Most networks need no setting here. Add one when your policy needs a field that port49 doesn't read by itself, when a
 platform has another name, or when you log in to virtual machines.
 
 The settings go under your source in [`port49-inventory.yaml`](../../reference/config/port49-inventory.md). Restart the service after

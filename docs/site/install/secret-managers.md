@@ -5,7 +5,7 @@ description: Put port49's keys in a systemd credential, a Compose secret, Vault 
 
 # Secrets in a secrets manager
 
-At the end of this page port49 reads its keys from files that your secrets manager makes. You need a working [install](index.md). port49 doesn't
+Let your secrets manager deliver port49's keys. You need a working [install](index.md). port49 doesn't
 talk to Vault or any other manager itself: something must write each secret to a file, and the file must pass
 [the secret-file rule](#the-secret-file-rule).
 
@@ -40,7 +40,7 @@ talk to Vault or any other manager itself: something must write each secret to a
 
 === "Helm"
 
-    Let a manager fill the Secrets that the [install](helm.md#3-make-the-secrets) made by hand. What works:
+    Use External Secrets. [The install](helm.md#3-make-the-secrets) has the steps, and the examples cover every Secret that the chart reads. What works:
 
     | Tool | TACACS+ keys | Encryption key |
     |---|---|---|
@@ -48,8 +48,9 @@ talk to Vault or any other manager itself: something must write each secret to a
     | Vault Agent injector | no: a new key needs new pods | yes, with `vault.hashicorp.com/agent-run-as-same-user: "true"` |
     | Secrets Store CSI driver | no | no: port49 refuses its files |
 
-    `deploy/helm/port49/examples/external-secret.yaml` fills `port49-device-keys` from Vault. Put in your own names and apply it in the namespace
-    `port49`.
+    !!! warning "Save the encryption key as base64"
+        It is 32 raw bytes, and a secrets manager stores text. External Secrets decodes it (`decodingStrategy: Base64`). With Vault Agent, decode it in the template.
+        `kubectl -n port49 describe secret port49-encryption` must show 32 bytes.
 
     !!! warning "Don't use a ClusterSecretStore without `conditions`"
         It lets anyone who can create an ExternalSecret in any namespace read your TACACS+ keys. `external-secret-clusterstore.yaml`

@@ -5,9 +5,8 @@ description: Replace the certificate authority inside the broker, with an overla
 
 # Rotate the issuing CA {#the-issuing-ca}
 
-This page replaces the CA that the broker signs people's certificates with. At the end every broker uses the new CA, and nobody had to
-sign in again. You need it only if people sign in with OIDC or a directory password. The CA lasts five years, and
-[an alert](../../reference/alerts.md#port49_issuing_ca_expiring) warns 90 days before it ends.
+Replace the CA that the broker signs people's certificates with. Nobody has to sign in again. You have one only if people sign in with OIDC or a
+directory password. The CA lasts five years, and [an alert](../../reference/alerts.md#port49_issuing_ca_expiring) warns 90 days before it ends.
 
 The CA is two files in each broker's [state directory](../../reference/config/port49d.md#broker-state_dir), `issuing-ca.pem` and
 `issuing-ca.key`. Every broker must have the same two, or it doesn't start.

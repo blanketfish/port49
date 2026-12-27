@@ -5,8 +5,8 @@ description: "Add a new key for your devices, move the devices to it, and take t
 
 # Rotate a TACACS+ key {#device-keys}
 
-This page replaces the shared TACACS+ secret of port49d and your devices. At the end port49d
-refuses the old key. Nothing restarts. A device on [TLS](../../install/tls.md) has no TACACS+ key.
+Replace the TACACS+ key, the secret that port49d and your devices share. Nothing restarts. A device on
+[TLS](../../install/tls.md) has no TACACS+ key.
 
 ## If the key leaked {#leaked}
 
@@ -124,7 +124,7 @@ Read the key from its file, and set it on each device ([device pages](../../inst
 2. Give all the files to [`port49 keys status`](../../reference/commands/port49.md#port49-keys-status). With NetBox or Nautobot,
    [export the inventory](../../install/devices/move-from-a-file.md#moving-from-a-file) first.
 
-    ```sh title="In your policy repository"
+    ```sh title="On your computer, in your policy folder"
     port49 keys status --policy policy.yaml --inventory inventory.yaml port49d-a.log port49d-b.log
     ```
 

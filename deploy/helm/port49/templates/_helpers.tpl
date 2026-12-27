@@ -139,7 +139,7 @@ port49-inventory, on with inventoryService.sync. Each value that is missing or w
 {{- if $s.sync }}
 {{- if not $s.existingSecret }}{{ fail "inventoryService.sync needs inventoryService.existingSecret: the Secret with signing.key, and the token and the CA of each source" }}{{ end }}
 {{- if not $s.tls.existingSecret }}{{ fail "inventoryService.sync needs inventoryService.tls.existingSecret: the Secret with the service's certificate (tls.crt, tls.key)" }}{{ end }}
-{{- if not $s.signingPublicKey }}{{ fail "inventoryService.sync needs inventoryService.signingPublicKey: --set-file inventoryService.signingPublicKey=signing.pub" }}{{ end }}
+{{- if not $s.signingPublicKey }}{{ fail "inventoryService.sync needs inventoryService.signingPublicKey: the text of signing.pub" }}{{ end }}
 {{- range $name, $key := dict "signingPublicKey" $s.signingPublicKey "backupSigningPublicKey" $s.backupSigningPublicKey }}
 {{- if and $key (or (contains "PRIVATE" $key) (not (contains "BEGIN PUBLIC KEY" $key))) }}{{ fail (printf "inventoryService.%s isn't a public key. Give it the text of signing.pub. signing.key belongs only into inventoryService.existingSecret" $name) }}{{ end }}
 {{- end }}

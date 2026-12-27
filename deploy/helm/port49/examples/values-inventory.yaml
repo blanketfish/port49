@@ -1,5 +1,4 @@
-# Devices from NetBox or Nautobot: add -f examples/values-inventory.yaml and
-# --set-file inventoryService.signingPublicKey=signing.pub to the install or the upgrade.
+# Devices from NetBox or Nautobot: copy this into your values.yaml, and add signingPublicKey, the text of signing.pub.
 inventoryService:
   # signing.key, source-token and source-ca.pem
   existingSecret: port49-inventory
@@ -11,3 +10,4 @@ inventoryService:
       url: https://netbox.example.com
       ca_file: /etc/port49/inventory/source-ca.pem
       token_secret_ref: file:/etc/port49/inventory/source-token
+      filter: {tags: [port49]}     # only active devices with this tag

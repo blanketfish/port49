@@ -5,7 +5,7 @@ description: Let devices reach port49d over TLS with a certificate in place of a
 
 # TACACS+ over TLS
 
-At the end, port49d also listens on port 300 for devices that connect over TLS (RFC 9887). Such a device proves who it is with
+Let port49d also listen on port 300 for devices that connect over TLS (RFC 9887). Such a device proves who it is with
 a certificate, so it has no TACACS+ key to leak or rotate. Port 49 stays as it is, and you move devices one by one afterwards.
 
 You need:
@@ -92,7 +92,7 @@ Restart one port49d at a time ([`port49d check-config`](../reference/commands/po
 === "Helm"
 
     ```sh title="Where you run kubectl and helm"
-    helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values -f values.yaml
+    helm upgrade port49 deploy/helm/port49 -n port49 -f values.yaml
     ```
 
 Then ask port49d how much of its server certificate's life is left:

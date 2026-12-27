@@ -5,7 +5,7 @@ description: Test a change to the policy, put it in place for each install metho
 
 # Put a policy in place
 
-At the end, every port49d and broker uses your new policy, and you have seen each one say so. Nothing restarts.
+Load a new policy on every port49d and broker, without a restart.
 
 An inventory file goes in the same way: use `inventory.yaml` where the steps say `policy.yaml`. If your devices come from NetBox or Nautobot, change
 them there instead ([Add, change or remove a device](../devices/change.md)).
@@ -18,7 +18,7 @@ them there instead ([Add, change or remove a device](../devices/change.md)).
 
 1. Test the file, and compare it with the one in use (here `old-policy.yaml`):
 
-    ```sh title="In your policy repository"
+    ```sh title="On your computer, in your policy folder"
     port49 policy test --policy policy.yaml --inventory inventory.yaml --config port49d.yaml
     port49 policy diff --old old-policy.yaml --new policy.yaml --inventory inventory.yaml
     ```
@@ -56,12 +56,13 @@ them there instead ([Add, change or remove a device](../devices/change.md)).
 
     === "Helm"
 
+        In `values.yaml`, replace the text under `policy: |` with your new file, each line indented by two spaces. An inventory file goes under `inventory: |`.
+
         ```sh title="Where you run kubectl and helm"
-        helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values --set-file policy=policy.yaml
+        helm upgrade port49 deploy/helm/port49 -n port49 -f values.yaml
         ```
 
-        No pod restarts. It takes up to about 2 minutes, because Kubernetes first has to update the file in the pods. For an inventory file, the option is
-        `--set-file inventory=inventory.yaml`.
+        No pod restarts. It takes up to about 2 minutes, because Kubernetes first has to update the file in the pods.
 
 3. Check that every process uses it. This prints the hash of your file and the last line each process wrote about its policy:
 
@@ -89,7 +90,7 @@ them there instead ([Add, change or remove a device](../devices/change.md)).
 
         ```sh title="Where you run kubectl and helm"
         sha256sum policy.yaml
-        for pod in port49-port49d-0 port49-port49d-1 port49-broker-0 port49-broker-1; do
+        for pod in $(kubectl -n port49 get pods -o name | grep -E 'port49d|broker'); do
           kubectl -n port49 logs "$pod" | grep -E 'policy (and inventory )?reload|is the policy in force again' | tail -n 1
         done
         ```

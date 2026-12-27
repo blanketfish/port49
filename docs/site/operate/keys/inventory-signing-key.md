@@ -5,8 +5,8 @@ description: Give port49-inventory a new signing key, while port49d and the brok
 
 # Rotate the inventory signing key {#the-inventory-services-signing-key}
 
-This page is for you only if you run port49-inventory, which reads your devices from NetBox or Nautobot. It signs each device list, and port49d
-and the broker take only lists signed with a key they know. At the end it signs with a new key, and only that one is accepted. Logins go on.
+Replace the key that port49-inventory signs each device list with. You have one only if your devices come from NetBox or Nautobot. port49d
+and the broker take only lists signed with a key they know. Logins go on.
 
 !!! warning "If the key leaked"
     Whoever has it can give port49 a false device list. Don't use the steps below: they accept the old key for a while. Follow

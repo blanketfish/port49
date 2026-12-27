@@ -5,7 +5,8 @@ description: Compare your inventory file with the list from NetBox or Nautobot b
 
 # Move from a file
 
-At the end, port49 takes its devices from NetBox or Nautobot in place of your `inventory.yaml`, and no device loses its logins on the way.
+Take your devices from NetBox or Nautobot in place of your `inventory.yaml`. Before you switch, check that every device in your file is there.
+Any device that's missing would lose its logins.
 
 ## Move to NetBox or Nautobot {#moving-from-a-file}
 
@@ -74,7 +75,14 @@ If devices changed since the move, export the list again as above, and use it as
 
 === "Helm"
 
+    In `values.yaml`, put the file's text under `inventory: |`, each line indented by two spaces. Turn the sync off:
+
+    ```yaml title="values.yaml"
+    inventoryService: {sync: []}
+    ```
+
     ```sh title="Where you run kubectl and helm"
-    helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
-      --set-file inventory=inventory.yaml --set-json 'inventoryService.sync=[]'
+    helm upgrade port49 deploy/helm/port49 -n port49 -f values.yaml
+    kubectl -n port49 rollout status statefulset/port49-port49d
+    kubectl -n port49 rollout status statefulset/port49-broker
     ```

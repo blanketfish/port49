@@ -61,11 +61,11 @@ func (s *smoke) cellSealingKey(t *testing.T) {
 		t.Fatalf("the page's describe doesn't show two keys of 32 bytes: %s", kindtest.Filter(out))
 	}
 	want("the Secret after the new key", files(), "encryption-e2 encryption.key")
-	tab.run("encryption.previous.id=e2")
+	tab.upgrade("# step 1", "rollout status statefulset/t-broker", nil)
 	want("the key files of step 1", used(), "encryption.key encryption-e2 encryption.key encryption-e2")
 	login("after step 1")
 
-	tab.run("encryption.id=e2")
+	tab.upgrade("# step 2", "rollout status statefulset/t-broker", nil)
 	want("the key files of step 2", used(), "encryption-e2 encryption.key encryption-e2 encryption.key")
 	if !s.device("t-port49d-0").Permits("alice") {
 		t.Fatal("after step 2, a session from before it is refused: the old key doesn't open it")
@@ -76,7 +76,7 @@ func (s *smoke) cellSealingKey(t *testing.T) {
 	s.helmRun("upgrade", release, s.chart, "--reuse-values", "--set", "encryption.previous=null")
 	want("the key files after encryption.previous=null", used(), "encryption-e2 encryption.key encryption-e2 encryption.key")
 
-	tab.run("encryption.previous.id= ")
+	tab.upgrade("# step 3", "rollout status statefulset/t-broker", nil)
 	want("the key files of step 3", used(), "encryption-e2 encryption-e2")
 	login("after step 3")
 	if out := tab.run(`"op": "remove"`); !strings.Contains(out, "encryption-e2:") || strings.Contains(out, "encryption.key:") {

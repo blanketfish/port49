@@ -34,7 +34,7 @@ port49d admits a device by the source address of its connection. What changes it
   client given one URL has no failover.
 - `keys.existingSecret`: mounted whole at `/run/port49/keys`, in port49d's pod only.
 - `encryption.existingSecret` and `encryption.id`: mounted in both pods.
-- `policy` and `inventory`: files, given with `--set-file`.
+- `policy` and `inventory`: the text of the two files.
 
 The chart mounts every secret as a file, never as an environment variable and never with `subPath`. The pod sets `fsGroup: 65532` with
 `fsGroupChangePolicy: OnRootMismatch`, and the volume's `defaultMode` is `0440`, so the files are `root:65532` 0440. The kubelet updates only a

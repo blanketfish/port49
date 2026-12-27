@@ -129,7 +129,7 @@ inventoryService:
   existingSecret: ""
   # tls.crt and tls.key, for the name <release>-inventory.<namespace>.svc, from the CA in etcd.caSecret.
   tls: {existingSecret: ""}
-  # The text of signing.pub: --set-file inventoryService.signingPublicKey=signing.pub
+  # The text of signing.pub (signingPublicKey: |, then the lines of the file).
   signingPublicKey: ""
   # The text of the signing.pub before, while you replace the signing key or after the service's volume came back from
   # a backup. Only the service accepts it, for its saved inventory. port49d and the brokers don't get it.
