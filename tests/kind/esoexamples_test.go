@@ -17,7 +17,7 @@ func shipped(t *testing.T, name string) []byte {
 	return b
 }
 
-// The smoke runs the shipped files as they are: each parses, and together they make the eight Secrets.
+// The smoke runs the shipped files as they are: each parses, and together they make the nine Secrets.
 func TestTheShippedExamplesParseForTheSmoke(t *testing.T) {
 	got := map[string]bool{}
 	for _, f := range []string{"external-secret.yaml", "external-secret-install.yaml", "external-secret-inventory.yaml"} {
@@ -32,7 +32,7 @@ func TestTheShippedExamplesParseForTheSmoke(t *testing.T) {
 			got[e.Secret] = true
 		}
 	}
-	for _, s := range []string{"port49-device-keys", "port49-encryption", "port49-etcd-ca", "port49-etcd-port49d", "port49-etcd-broker", "port49-broker-tls", "port49-inventory", "port49-inventory-tls"} {
+	for _, s := range []string{"port49-device-keys", "port49-encryption", "port49-etcd-ca", "port49-etcd-port49d", "port49-etcd-broker", "port49-broker-tls", "port49-issuing-ca", "port49-inventory", "port49-inventory-tls"} {
 		if !got[s] {
 			t.Errorf("no shipped example makes %s", s)
 		}
@@ -41,12 +41,13 @@ func TestTheShippedExamplesParseForTheSmoke(t *testing.T) {
 
 func TestTheSmokeRefusesAnExampleItCannotRunAsShipped(t *testing.T) {
 	for name, doc := range map[string]string{
-		"another store":     "kind: ExternalSecret\nmetadata: {name: x}\nspec:\n  secretStoreRef: {name: other, kind: SecretStore}\n  data: [{secretKey: k, remoteRef: {key: r, property: value}}]\n",
-		"a cluster store":   "kind: ExternalSecret\nmetadata: {name: x}\nspec:\n  secretStoreRef: {name: port49-vault, kind: ClusterSecretStore}\n  data: [{secretKey: k, remoteRef: {key: r, property: value}}]\n",
-		"a namespace":       "kind: ExternalSecret\nmetadata: {name: x, namespace: other}\nspec:\n  secretStoreRef: {name: port49-vault, kind: SecretStore}\n  data: [{secretKey: k, remoteRef: {key: r, property: value}}]\n",
-		"no remote key":     "kind: ExternalSecret\nmetadata: {name: x}\nspec:\n  secretStoreRef: {name: port49-vault, kind: SecretStore}\n  data: [{secretKey: k, remoteRef: {}}]\n",
-		"no data":           "kind: ExternalSecret\nmetadata: {name: x}\nspec:\n  secretStoreRef: {name: port49-vault, kind: SecretStore}\n",
-		"no ExternalSecret": "kind: SecretStore\nmetadata: {name: port49-vault}\n",
+		"an extract with a rewrite": "kind: ExternalSecret\nmetadata: {name: x}\nspec:\n  secretStoreRef: {name: port49-vault, kind: SecretStore}\n  dataFrom: [{extract: {key: r, rewrite: [{regexp: {source: a, target: b}}]}}]\n",
+		"another store":             "kind: ExternalSecret\nmetadata: {name: x}\nspec:\n  secretStoreRef: {name: other, kind: SecretStore}\n  data: [{secretKey: k, remoteRef: {key: r, property: value}}]\n",
+		"a cluster store":           "kind: ExternalSecret\nmetadata: {name: x}\nspec:\n  secretStoreRef: {name: port49-vault, kind: ClusterSecretStore}\n  data: [{secretKey: k, remoteRef: {key: r, property: value}}]\n",
+		"a namespace":               "kind: ExternalSecret\nmetadata: {name: x, namespace: other}\nspec:\n  secretStoreRef: {name: port49-vault, kind: SecretStore}\n  data: [{secretKey: k, remoteRef: {key: r, property: value}}]\n",
+		"no remote key":             "kind: ExternalSecret\nmetadata: {name: x}\nspec:\n  secretStoreRef: {name: port49-vault, kind: SecretStore}\n  data: [{secretKey: k, remoteRef: {}}]\n",
+		"no data":                   "kind: ExternalSecret\nmetadata: {name: x}\nspec:\n  secretStoreRef: {name: port49-vault, kind: SecretStore}\n",
+		"no ExternalSecret":         "kind: SecretStore\nmetadata: {name: port49-vault}\n",
 	} {
 		if _, err := ParseESOExample("f", []byte(doc)); err == nil {
 			t.Errorf("%s: no error", name)
@@ -73,6 +74,14 @@ func TestThePlanNamesEachMismatchBetweenTheExamplesAndTheStack(t *testing.T) {
 	if store, _, err := ESOPlan(more, have, func(s, k string) bool { return k == "extra" }); err != nil || store["r/x"]["value"].Path != "" {
 		t.Errorf("a made-up key: %v %v", store, err)
 	}
+	// every field of one Vault secret is a file of the Secret
+	all := append(append([]ESOEntry(nil), entries...), ESOEntry{"s4", esoAll, "r/ca", esoAll, false})
+	have["s4"] = map[string]string{"x.pem": "/f/x", "x.key": "/f/y"}
+	store, keys, err = ESOPlan(all, have, nil)
+	if err != nil || !reflect.DeepEqual(store["r/ca"], map[string]ESOValue{"x.pem": {"/f/x", false}, "x.key": {"/f/y", false}}) || !reflect.DeepEqual(keys["s4"], []string{"x.key", "x.pem"}) {
+		t.Errorf("an extract: %v %v %v", store["r/ca"], keys["s4"], err)
+	}
+	delete(have, "s4")
 	// a Secret the install reads that no example makes
 	have["s3"] = map[string]string{"z": "/f/z"}
 	if _, _, err := ESOPlan(entries, have, nil); err == nil || !strings.Contains(err.Error(), "s3") {

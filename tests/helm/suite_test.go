@@ -846,10 +846,8 @@ func checkMultiRegion(t *testing.T, r renderer) {
 	}
 }
 
-// copy-issuer.sh runs init-issuing-ca, which refuses a broker with no broker.identity.issuance (kind run
-// 41137349855). Issuance needs a human OIDC verifier, so the chart cannot turn it on by default; the
-// README's issuing CA section sends the operator to examples/values-issuance.yaml first, and that
-// example must render a broker config that loads with issuance on and its x509 anchor kept.
+// Issuance needs a human OIDC verifier, so the chart cannot turn it on by default; the README's issuing CA
+// section sends the operator to examples/values-issuance.yaml, and that example must render a broker config that loads with issuance on and its x509 anchor kept.
 func checkIssuanceExample(t *testing.T, r renderer) {
 	raw := read(t, "deploy/helm/port49/examples/values-issuance.yaml")
 	_, b := newTree(t).load(render(t, r, raw))

@@ -21,6 +21,10 @@ type ESOEntry struct {
 	Base64                        bool
 }
 
+// esoAll is the Key and the Property of an entry for `dataFrom: [{extract: {key: ...}}]`: every field of the Vault secret Remote is a file of
+// the Secret, whatever the fields are (the issuing CA's, whose rotation adds and removes some).
+const esoAll = "*"
+
 // ESOValue is what the fake store holds for one field: the stack's file, which is stored as base64 when the entry decodes it. Path is empty for
 // a value the stack makes up.
 type ESOValue struct {
@@ -66,8 +70,18 @@ func ParseESOExample(file string, body []byte) (ESOExample, error) {
 			name, _ = meta["name"].(string)
 		}
 		data, _ := spec["data"].([]any)
-		if len(data) == 0 {
+		from, _ := spec["dataFrom"].([]any)
+		if len(data) == 0 && len(from) == 0 {
 			return out, fmt.Errorf("%s: the ExternalSecret for %s has no data", file, name)
+		}
+		for _, f := range from {
+			m, _ := f.(map[string]any)
+			ex, _ := m["extract"].(map[string]any)
+			rk, _ := ex["key"].(string)
+			if rk == "" || len(m) != 1 || len(ex) != 1 {
+				return out, fmt.Errorf("%s: the dataFrom of %s is not one extract of a remote key alone, which is all the smoke runs", file, name)
+			}
+			out.Entries = append(out.Entries, ESOEntry{name, esoAll, rk, esoAll, false})
 		}
 		for _, e := range data {
 			m, _ := e.(map[string]any)
@@ -104,6 +118,20 @@ func ParseESOExample(file string, body []byte) (ESOExample, error) {
 func ESOPlan(entries []ESOEntry, have map[string]map[string]string, madeUp func(secret, key string) bool) (store map[string]map[string]ESOValue, keys map[string][]string, err error) {
 	store, keys = map[string]map[string]ESOValue{}, map[string][]string{}
 	for _, e := range entries {
+		if e.Key == esoAll {
+			// every file the stack has for the Secret is a field of the one Vault secret
+			if len(have[e.Secret]) == 0 {
+				return nil, nil, fmt.Errorf("an example takes every field of %s into %s, which the stack has no files for", e.Remote, e.Secret)
+			}
+			if store[e.Remote] == nil {
+				store[e.Remote] = map[string]ESOValue{}
+			}
+			for k, path := range have[e.Secret] {
+				store[e.Remote][k] = ESOValue{Path: path}
+				keys[e.Secret] = append(keys[e.Secret], k)
+			}
+			continue
+		}
 		path, ok := have[e.Secret][e.Key]
 		switch {
 		case ok:

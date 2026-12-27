@@ -333,9 +333,8 @@ func TestTheStackEnforcesBaselineOnItsNamespace(t *testing.T) {
 	}
 }
 
-// The smoke runs copy-issuer.sh, whose init-issuing-ca refuses a broker with no broker.identity.issuance
-// (run 41137349855): the stack's values must turn it on, with the human OIDC verifier it needs and the
-// x509 anchor a list in config.broker would otherwise replace.
+// The smoke signs people in for a certificate, and the brokers read the issuing CA's Secret only with issuance on: the stack's values must turn
+// it on, with the human OIDC verifier it needs and the x509 anchor a list in config.broker would otherwise replace.
 func TestTheStackTurnsOnIssuance(t *testing.T) {
 	src := read(t, "tests", "kind", "stack.go")
 	for _, want := range []string{"issuance: {}", "type: oidc", "type: x509, trust_anchor_file: /etc/port49/broker/ca.crt"} {
@@ -425,5 +424,22 @@ func TestTheComposePolicysKeysAreWhereTheChartMountsThem(t *testing.T) {
 	}
 	if strings.Contains(read(t, "tests", "kind", "stack.go"), `"file:/etc/port49/keys/"`) {
 		t.Error("the stack rewrites the Compose policy's key folder: it must install it as it is")
+	}
+}
+
+// The stack makes the issuing CA's Secret with the command that the Helm README gives, and with nothing else on a command line.
+func TestTheStackMakesTheIssuingCAWithTheREADMEsCommand(t *testing.T) {
+	readme := read(t, "deploy", "helm", "port49", "README.md")
+	if !strings.Contains(readme, "port49d key issuing-ca new | kubectl -n port49 create -f -") {
+		t.Error("the Helm README's command for the issuing CA is not `port49d key issuing-ca new | kubectl -n port49 create -f -`")
+	}
+	src := read(t, "tests", "kind", "stack.go")
+	for _, want := range []string{`"key", "issuing-ca", "new")`, `"-n", ns, "create", "-f", "-")`} {
+		if !strings.Contains(src, want) {
+			t.Errorf("tests/kind/stack.go's makeIssuingCA lacks %q: the README's command", want)
+		}
+	}
+	if strings.Contains(src, "copy-issuer") {
+		t.Error("tests/kind/stack.go still runs copy-issuer.sh")
 	}
 }

@@ -197,7 +197,6 @@ func TestEnrollmentsExportRuns(t *testing.T) {
 	})
 	// The brokers, then the install step: the shipped one-off Job creates the sealed store in etcd, as the
 	// README says. A port49d pod is not needed, and its policy has no human username.
-	s.copyIssuer()
 	for _, p := range []string{"t-broker-0", "t-broker-1"} {
 		s.c.WaitReady(ns, p, 4*time.Minute)
 	}

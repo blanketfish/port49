@@ -44,7 +44,7 @@ var l89Fence = regexp.MustCompile(`data-dir(-owner)?: |writable by its group or 
 
 // TestL89 measures spec §15 L89: a Velero file-system backup (node agent) of a chart release's volumes,
 // on kind with an S3-compatible store in the cluster. `make lab-l89` runs it in CI (lab-kind.yml); kind
-// targets refuse on a key host. The stack is the kind smoke's, with issuance on and copy-issuer.sh run.
+// targets refuse on a key host. The stack is the kind smoke's, with issuance on and the issuing CA as a Secret.
 // The Velero Schedule is the chart's own example (deploy/helm/port49/examples/velero), applied as it is
 // and run by `velero backup create --from-schedule`.
 //

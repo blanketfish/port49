@@ -11,7 +11,7 @@ import (
 // group runs every cell, in the order smoke_test.go lists them, on one cluster.
 //
 // Every cell needs only what bringUp and issuerAndPods leave: the chart on its etcd, both pod kinds
-// Ready, one issuing CA on every broker. No cell reads what an earlier cell made. What a cell leaves
+// Ready, one issuing CA (a Secret) on every broker. No cell reads what an earlier cell made. What a cell leaves
 // behind, and what that asks of the cells after it in the same group:
 //
 //	rotate            adds device key version 2 and names it in the policy ConfigMaps. Later cells do not use it.
@@ -23,6 +23,8 @@ import (
 //	eso_*             the group eso has its own cluster whose Secrets, all of them, come from the shipped External
 //	                  Secrets examples (eso.go). The run of every cell on one cluster leaves it out, because that
 //	                  cluster's Secrets are made by hand.
+//	issuer_*          the group issuer has its own cluster: rotate and forget change the CA. issuer_forget leaves a new CA
+//	                  and the brokers on it, so it is the last cell of its group.
 //	sealing_key       leaves the sealing key at e2 and the old file out of the Secret, so it must be the last
 //	                  cell of its group (GroupProblems checks that).
 //
@@ -37,9 +39,10 @@ type SmokeGroup struct {
 // Estimates, from one CI log, in seconds of cell time (bring-up, the image build and the tools are about
 // 400 more in every job): core ~560, policy ~515, inventory ~645; eso is new and unmeasured: bring-up with the operator, the login, one service start.
 var SmokeGroups = []SmokeGroup{
-	{"core", []string{"login", "restart", "rotate", "issuer_copy", "revoke", "backups", "workload_cronjob", "fsgroup_generations", "sealing_key"}},
+	{"core", []string{"login", "restart", "rotate", "revoke", "backups", "workload_cronjob", "fsgroup_generations", "sealing_key"}},
 	{"policy", []string{"policy_edit", "subpath"}},
 	{"inventory", []string{"inventory", "stop_port49d", "stop_port49d_autoscaling"}},
+	{"issuer", []string{"issuer_scale", "issuer_rotate", "issuer_wrong_secret", "issuer_forget"}},
 	{"eso", []string{"eso_login", "eso_inventory", "eso_encryption_key"}},
 }
 
