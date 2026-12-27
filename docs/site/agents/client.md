@@ -106,12 +106,12 @@ anything, because the broker applies its own roots.
 
 What was measured, on one YubiKey 5C Nano FIPS (firmware 5.4.3, libykcs11 2.7.2, Linux;
 [the lab note](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L60-ser8.md)): the touch timeout, the low-tries
-warnings and the wrong-PIN behavior. An untouched request ended after 14.4 seconds, and a touch right after it signed with no PIN.
+warnings and the wrong-PIN behavior. On a YubiKey 5 with firmware 5.8.0, in WSL2 ([the lab note](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L105-ser8.md)):
+`port49 hwkey setup` and `status`, and logins that need a touch, by directory password and by OIDC. An untouched request ended after 14.4 seconds, and a touch right after it signed with no PIN.
 
 !!! warning "Unmeasured"
-    - We haven't run `port49 hwkey status` and `setup` on a real YubiKey, and we don't know whether `libykcs11` lists a slot's key when the
-      slot holds no certificate ([L91](lab-register.md#l91), open).
-    - We haven't tested other tokens, firmware or libykcs11 versions ([L60](lab-register.md#l60), open).
+    - We don't know whether `libykcs11` lists a slot's key when the slot holds no certificate ([L91](lab-register.md#l91), open).
+    - We haven't tested other tokens or firmware than these two ([L60](lab-register.md#l60), open).
     - We haven't tested, after a wrong PIN typed in another process, whether `port49 login` puts the running agent back on the key, or
       whether `port49 token` still mints on the held connection.
     - We haven't tested whether parallel forks that share one agent are asked for one touch or several.

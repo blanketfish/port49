@@ -5,8 +5,8 @@ description: Give an AI agent its own identity and a read-only role, so it can r
 
 # Let an AI agent run commands
 
-This page lets an AI agent run a few `show` commands on the devices you choose, under a name of its own. At the end the policy allows
-the agent exactly that, and port49 records every command it runs.
+Let an AI agent run a few `show` commands on the devices you choose, under a name of its own. Your policy allows
+it exactly that, and port49 records every command it runs.
 
 - **Never let an agent use a person's login.** Don't start it where someone has run `port49 login`. Its commands would run with that
   person's access and be recorded under their name.
@@ -15,7 +15,7 @@ the agent exactly that, and port49 records every command it runs.
 
 ## 1. Give the agent an identity
 
-Give it a certificate of its own, like any other program ([Scripts and services](../install/scripts-and-services.md)). In this example its
+Give it a certificate of its own, like any other program ([Script and machine identities](../install/script-identities.md)). In this example its
 name is `spiffe://example.com/agent/netops-readonly`.
 
 ## 2. Write its policy {#the-worked-example-one-read-only-agent}
@@ -30,6 +30,12 @@ keys:
 key_groups:
   - {match: {cidr: 192.0.2.0/24}, key_ref: core}
 
+subjects:
+  - name: agent_readonly
+    identity: ["spiffe://example.com/agent/netops-readonly"]
+    username: svc-agent-ro
+    token_ttl: 120s
+
 scopes:
   - name: dc_fabric
     match: {site: [dc1], role: [leaf]}
@@ -41,12 +47,6 @@ roles:
     permit: ["show version", "show interfaces status", "terminal length *"]
     deny: ["show running-config **", "show startup-config **", "show tech-support **", "show session-config **"]
     max_session_age: 1h
-
-subjects:
-  - name: agent_readonly
-    identity: ["spiffe://example.com/agent/netops-readonly"]
-    username: svc-agent-ro
-    token_ttl: 120s
 
 grants:
   - {subject: agent_readonly, scope: dc_fabric, roles: [read_only]}
@@ -72,7 +72,7 @@ tests:
 [`port49 policy test`](../reference/commands/port49.md#port49-policy-test) checks the policy against your inventory file. With a systemd
 install, add `--config port49d.yaml`, a copy of the server's file:
 
-```sh title="In your policy repository"
+```sh title="On your computer, in your policy folder"
 port49 policy test --policy policy.yaml --inventory inventory.yaml
 ```
 
