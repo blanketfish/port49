@@ -27,6 +27,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -224,7 +225,9 @@ type sessionFlags struct {
 	// The OIDC path (plan 9b; spec §13 decision 43 ruling 19).
 	oidc, noBrowser, signIn bool
 	issuer, oidcCA          string
-	redirectPort            int
+	// redirectPort is nil until --redirect-port or oidc_redirect_port sets it, so an unset one is told apart
+	// from 0 (a free port); signInPort resolves it for every sign-in.
+	redirectPort *int
 	// The directory-password path (plan 9e; decision 47): signInName is the
 	// name the directory knows the person by, offered at the name prompt.
 	directory  bool
@@ -323,9 +326,16 @@ func (s *sessionFlags) register(fs *flag.FlagSet) {
 		"the broker lists more than one.")
 	fs.StringVar(&s.oidcCA, "oidc-ca", "", "With --oidc: a PEM file with the CA that issued the identity provider's "+
 		"certificate. Needed only when this computer doesn't already trust it.")
-	fs.IntVar(&s.redirectPort, "redirect-port", defaultRedirectPort, "With --oidc: the port on this computer that the "+
-		"browser returns to. Default: 18749, the port the guides register. 0 picks any free port, for an identity "+
-		"provider that accepts any.")
+	fs.Func("redirect-port", "With --oidc: the port on this computer that the browser returns to. Default: 18749, "+
+		"the port the guides register. 0 picks any free port, for an identity provider that accepts any.",
+		func(v string) error {
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 0 || n > 65535 {
+				return fmt.Errorf("%q is not a port, 0 to 65535", v)
+			}
+			s.redirectPort = &n
+			return nil
+		})
 	fs.BoolVar(&s.noBrowser, "no-browser", false, "With --oidc: print the address to sign in at, and open no browser.")
 	fs.BoolVar(&s.signIn, "sign-in", false, "With --oidc or --directory: sign in again even if your certificate is still "+
 		"good. Run `port49 logout` first, which stops the running agent.")
@@ -351,6 +361,16 @@ func (s *sessionFlags) register(fs *flag.FlagSet) {
 // --redirect-port or oidc_redirect_port says otherwise: the one the guides
 // tell the provider's administrator to register.
 const defaultRedirectPort = 18749
+
+// signInPort is the loopback port a sign-in returns to: the one set, else
+// 18749. Both sign-ins (login and the second-factor proof) take it here, so
+// a sessionFlags made without flags still gets the default.
+func (s *sessionFlags) signInPort() int {
+	if s.redirectPort == nil {
+		return defaultRedirectPort
+	}
+	return *s.redirectPort
+}
 
 // fill takes from the config files each value the command line left out
 // (decision 42 ruling 6; decision 43 rulings 19 and 24): the personal one
@@ -392,8 +412,8 @@ func (s *sessionFlags) fill(fs *flag.FlagSet) error {
 	s.brokerCRL = cmp.Or(s.brokerCRL, f.BrokerCRL)
 	s.touchKey = cmp.Or(s.touchKey, f.TouchKey)
 	s.issuedKeyStore, s.issuedKey = f.IssuedKeyStore, f.IssuedKey
-	if !set["redirect-port"] && f.OIDCRedirectPort != nil {
-		s.redirectPort = *f.OIDCRedirectPort
+	if s.redirectPort == nil { // a flag already given is not replaced by the file's
+		s.redirectPort = f.OIDCRedirectPort
 	}
 	return nil
 }
