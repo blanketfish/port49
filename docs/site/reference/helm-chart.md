@@ -9,7 +9,7 @@ description: "Every value of the port49 Helm chart, with its default and what it
 
 Every value of the chart, and its two scripts. To install, follow [Install with Helm](../install/helm.md).
 
-Put your values in a file and pass it with `helm install -f my-values.yaml`. The chart refuses to install when a required value is missing. A secret is never a value: you create each Secret yourself and name it here.
+Put your values in a file and pass it with `helm install -f my-values.yaml`. The chart refuses to install when a required value is missing. A secret is never a value: you create each Secret yourself. Each has the name the install guide gives it, so you name one only if yours differs.
 
 Every case of a value is in the [complete entries](../agents/reference/helm-chart.md), under the same anchor.
 
@@ -114,7 +114,7 @@ deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:b
 | <a id="value-broker-resources"></a>`broker.resources` | `{}` | CPU and memory requests and limits of the broker container, written as in any Kubernetes pod. Empty sets none. |
 | <a id="value-broker-state-size"></a>`broker.state.size` | `"1Gi"` | The size of each broker's own volume. It holds revocations and the issuing CA. |
 | <a id="value-broker-state-storageClassName"></a>`broker.state.storageClassName` | `""` | The storage class of that volume. Empty uses the cluster's default. |
-| <a id="value-broker-tls-existingSecret"></a>`broker.tls.existingSecret` | `""` | Required. The Secret with the broker's certificate and key (`tls.crt`, `tls.key`) and the CA of people's certificates (`ca.crt`). |
+| <a id="value-broker-tls-existingSecret"></a>`broker.tls.existingSecret` | `"port49-broker-tls"` | The Secret with the broker's certificate and key (`tls.crt`, `tls.key`) and the CA of people's certificates (`ca.crt`). |
 | <a id="value-broker-issuingCA-existingSecret"></a>`broker.issuingCA.existingSecret` | `"port49-issuing-ca"` | The Secret with the issuing CA the brokers sign people's certificates with. Used only when `config.broker.broker.identity` has `issuance`. |
 | <a id="value-broker-site"></a>`broker.site` | `""` | The directory site the brokers are in. Servers of that site are used first ([`broker.directory.site`](config/port49d.md#broker-directory-site)). |
 | <a id="value-broker-attestationRootsConfigMap"></a>`broker.attestationRootsConfigMap` | `""` | A ConfigMap with `attestation-roots.pem`, to trust other security keys than YubiKeys. It replaces the image's file, so put Yubico's certificates in it too. |
@@ -124,7 +124,7 @@ deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:b
 
 | Value | Default | What it does |
 |---|---|---|
-| <a id="value-keys-existingSecret"></a>`keys.existingSecret` | `""` | Required. The Secret with your device keys, one entry for each version, named `<name>_v<N>`. A version you add needs no restart. |
+| <a id="value-keys-existingSecret"></a>`keys.existingSecret` | `"port49-device-keys"` | The Secret with your device keys, one entry for each version, named `<name>_v<N>`. A version you add needs no restart. |
 
 ### `encryption`
 
@@ -132,7 +132,7 @@ deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:b
 |---|---|---|
 | <a id="value-encryption-id"></a>`encryption.id` | `"c1"` | The name of the encryption key. Give every new key a new name. |
 | <a id="value-encryption-key"></a>`encryption.key` | `"encryption.key"` | The entry of `encryption.existingSecret` with the key's 32 bytes. |
-| <a id="value-encryption-existingSecret"></a>`encryption.existingSecret` | `""` | Required. The Secret with the encryption keys, for port49d and the broker. |
+| <a id="value-encryption-existingSecret"></a>`encryption.existingSecret` | `"port49-encryption"` | The Secret with the encryption keys, for port49d and the broker. |
 | <a id="value-encryption-previous-id"></a>`encryption.previous.id` | `""` | The old key's name, only while you replace it. Set `previous.key` with it. |
 | <a id="value-encryption-previous-key"></a>`encryption.previous.key` | `""` | The entry of the same Secret with the old key. Empty it when the change is done. |
 
@@ -141,9 +141,9 @@ deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:b
 | Value | Default | What it does |
 |---|---|---|
 | <a id="value-etcd-endpoints"></a>`etcd.endpoints` | `[]` | Required. The URL of every member of port49's own etcd, at least three, each starting with `https://`. Never the control plane's etcd, and not a Service. |
-| <a id="value-etcd-caSecret"></a>`etcd.caSecret` | `""` | Required. The Secret with `ca.crt`, the CA of etcd's certificates. |
-| <a id="value-etcd-port49d-existingSecret"></a>`etcd.port49d.existingSecret` | `""` | Required. The Secret with port49d's certificate and key for etcd (`tls.crt`, `tls.key`). |
-| <a id="value-etcd-broker-existingSecret"></a>`etcd.broker.existingSecret` | `""` | Required. The Secret with the broker's certificate and key for etcd (`tls.crt`, `tls.key`). |
+| <a id="value-etcd-caSecret"></a>`etcd.caSecret` | `"port49-etcd-ca"` | The Secret with `ca.crt`, the CA of etcd's certificates. |
+| <a id="value-etcd-port49d-existingSecret"></a>`etcd.port49d.existingSecret` | `"port49-etcd-port49d"` | The Secret with port49d's certificate and key for etcd (`tls.crt`, `tls.key`). |
+| <a id="value-etcd-broker-existingSecret"></a>`etcd.broker.existingSecret` | `"port49-etcd-broker"` | The Secret with the broker's certificate and key for etcd (`tls.crt`, `tls.key`). |
 
 ### `tlsListener`
 
@@ -206,8 +206,8 @@ deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:b
 |---|---|---|
 | <a id="value-inventoryService-sync"></a>`inventoryService.sync` | `[]` | The sources of the inventory service, as in [`sync`](config/port49-inventory.md#sync-name). A list with entries turns the service on; then set `inventoryService.existingSecret`, `.tls.existingSecret` and `.signingPublicKey` too. |
 | <a id="value-inventoryService-startOnly"></a>`inventoryService.startOnly` | `false` | `true` starts the service while port49d and the brokers stay on `inventory`, so that you can compare the two. |
-| <a id="value-inventoryService-existingSecret"></a>`inventoryService.existingSecret` | `""` | The Secret with `signing.key` and each source's token and CA. Whoever has `signing.key` can make an inventory that port49d accepts. Make it with [`port49d key inventory`](commands/port49d.md#port49d-key-inventory). |
-| <a id="value-inventoryService-tls-existingSecret"></a>`inventoryService.tls.existingSecret` | `""` | The Secret with `tls.crt` and `tls.key` for `<release>-inventory.<namespace>.svc`, from the CA in `etcd.caSecret`. |
+| <a id="value-inventoryService-existingSecret"></a>`inventoryService.existingSecret` | `"port49-inventory"` | The Secret with `signing.key` and each source's token and CA. Whoever has `signing.key` can make an inventory that port49d accepts. Make it with [`port49d key inventory`](commands/port49d.md#port49d-key-inventory). |
+| <a id="value-inventoryService-tls-existingSecret"></a>`inventoryService.tls.existingSecret` | `"port49-inventory-tls"` | The Secret with `tls.crt` and `tls.key` for `<release>-inventory.<namespace>.svc`, from the CA in `etcd.caSecret`. |
 | <a id="value-inventoryService-signingPublicKey"></a>`inventoryService.signingPublicKey` | `""` | The text of `signing.pub`, passed with `--set-file inventoryService.signingPublicKey=signing.pub`. |
 | <a id="value-inventoryService-backupSigningPublicKey"></a>`inventoryService.backupSigningPublicKey` | `""` | The old `signing.pub`, while you replace the signing key. Only the service uses it. |
 | <a id="value-inventoryService-url"></a>`inventoryService.url` | `""` | Where port49d and the brokers ask the service. Leave it empty unless the service needs another name. |

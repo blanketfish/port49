@@ -128,7 +128,7 @@ inventoryService with its defaults, as YAML. After an upgrade with --reuse-value
 doesn't either, so no template reads .Values.inventoryService itself.
 */}}
 {{- define "port49.inventoryValues" -}}
-{{- toYaml (mustMergeOverwrite (dict "sync" list "startOnly" false "existingSecret" "" "tls" (dict "existingSecret" "") "signingPublicKey" "" "backupSigningPublicKey" "" "url" "" "resources" dict "state" (dict "size" "1Gi" "storageClassName" "")) (index .Values "inventoryService" | default dict)) -}}
+{{- toYaml (mustMergeOverwrite (dict "sync" list "startOnly" false "existingSecret" "port49-inventory" "tls" (dict "existingSecret" "port49-inventory-tls") "signingPublicKey" "" "backupSigningPublicKey" "" "url" "" "resources" dict "state" (dict "size" "1Gi" "storageClassName" "")) (index .Values "inventoryService" | default dict)) -}}
 {{- end }}
 
 {{/*
@@ -209,6 +209,18 @@ livenessProbe:
   httpGet: {path: /healthz, port: metrics, scheme: HTTP}
   periodSeconds: 10
   failureThreshold: 6
+{{- end }}
+
+{{/*
+The Secrets this release's pods mount, space-separated, from the same values the pods take them from. NOTES.txt lists them.
+*/}}
+{{- define "port49.secretNames" -}}
+{{- $s := include "port49.inventoryValues" . | fromYaml -}}
+{{ .Values.keys.existingSecret }} {{ .Values.encryption.existingSecret }} {{ .Values.etcd.caSecret }} {{ .Values.etcd.port49d.existingSecret }} {{ .Values.etcd.broker.existingSecret }} {{ .Values.broker.tls.existingSecret }}
+{{- if include "port49.issues" . }} {{ .Values.broker.issuingCA.existingSecret }}{{ end }}
+{{- if $s.sync }} {{ $s.existingSecret }} {{ $s.tls.existingSecret }}{{ end }}
+{{- if .Values.tlsListener.enabled }} {{ .Values.tlsListener.existingSecret }}{{ end }}
+{{- if .Values.broker.directory.keytabSecret }} {{ .Values.broker.directory.keytabSecret }}{{ end }}
 {{- end }}
 
 {{/*

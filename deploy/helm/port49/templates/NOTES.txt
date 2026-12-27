@@ -8,6 +8,8 @@ Check readiness from a pod's metrics port, never from `kubectl get pods` alone:
 No policy is set (--set-file policy=policy.yaml): port49d refuses to serve one it cannot load.
 {{- end }}
 
+The pods mount these Secrets. A pod waits in ContainerCreating until its Secret exists, and then starts by itself. Check that they are there:
+  kubectl -n {{ .Release.Namespace }} get secret {{ include "port49.secretNames" . }}
 {{- if include "port49.issues" . }}
 
 The issuing CA is the Secret {{ .Values.broker.issuingCA.existingSecret }}, the same for every broker. Make it once, before the install, if it isn't there:

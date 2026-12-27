@@ -57,7 +57,8 @@ func TestTheSchemaRequiresEveryMemberAndTheSecrets(t *testing.T) {
 			}
 		}
 	}
-	for _, p := range [][]string{{"keys"}, {"encryption"}, {"etcd", "port49d"}, {"etcd", "broker"}} {
+	for _, p := range [][]string{{"keys"}, {"encryption"}, {"etcd", "port49d"}, {"etcd", "broker"}, {"broker", "tls"}, {"broker", "issuingCA"},
+		{"inventoryService"}, {"inventoryService", "tls"}} {
 		node := any(s)
 		for _, k := range p {
 			node = at(node, "properties", k)
@@ -83,15 +84,7 @@ func TestTheDefaultsAreTheDocumentedOnes(t *testing.T) {
 			t.Errorf("values.yaml %s is %v, want %s", path, n, want)
 		}
 	}
-	for _, p := range []string{"keys.existingSecret", "encryption.existingSecret", "etcd.caSecret"} {
-		var n any = v
-		for _, k := range strings.Split(p, ".") {
-			n = at(n, k)
-		}
-		if n != "" {
-			t.Errorf("values.yaml %s defaults to %v: a Secret name is required, never defaulted", p, n)
-		}
-	}
+	// A Secret has the name that the install guide gives it (TestTheDefaultNamesAreTheGuidesNames); the schema refuses an empty one.
 	if n := list(at(v, "etcd", "endpoints")); len(n) != 0 {
 		t.Errorf("values.yaml defaults etcd.endpoints to %v", n)
 	}
@@ -154,9 +147,11 @@ func TestTheExternalSecretOneKeyPerVersion(t *testing.T) {
 	if str(at(es, "spec", "target", "deletionPolicy")) != "Retain" || str(at(es, "spec", "refreshInterval")) != "1h" {
 		t.Errorf("target %v, refreshInterval %v", at(es, "spec", "target"), at(es, "spec", "refreshInterval"))
 	}
-	m := regexp.MustCompile(`(?m)^ *keys: \{existingSecret: (\S+)\}`).FindStringSubmatch(read(t, "deploy/helm/port49/README.md"))
-	if m == nil || m[1] != str(at(es, "spec", "target", "name")) {
-		t.Errorf("the README's keys.existingSecret example is %v, want the ExternalSecret's target %q", m, str(at(es, "spec", "target", "name")))
+	// The README creates the Secret under that name, and the chart defaults it, so the example needs no values.
+	target := str(at(es, "spec", "target", "name"))
+	if !strings.Contains(read(t, "deploy/helm/port49/README.md"), "kubectl -n port49 create secret generic "+target+" ") ||
+		str(valueAt(parseValuesFile(t, filepath.Join(chartDir, "values.yaml")), "keys.existingSecret")) != target {
+		t.Errorf("the ExternalSecret's target %q is not the Secret the README creates and the chart defaults for the device keys", target)
 	}
 }
 
@@ -625,9 +620,9 @@ func exampleDocs(t *testing.T, file string) []doc {
 // readmeValues is the first values.yaml block of the README's step 4: what an operator who follows it installs with.
 func readmeValues(t *testing.T) string {
 	t.Helper()
-	m := regexp.MustCompile("(?s)```yaml title=\"values.yaml\"\n(    keys: .*?)\n    ```").FindStringSubmatch(read(t, "deploy/helm/port49/README.md"))
+	m := regexp.MustCompile("(?s)```yaml title=\"values.yaml\"\n(    etcd:\n.*?)\n    ```").FindStringSubmatch(read(t, "deploy/helm/port49/README.md"))
 	if m == nil {
-		t.Fatal("the README has no values.yaml block that starts with keys:")
+		t.Fatal("the README has no values.yaml block that starts with etcd:")
 	}
 	var out []string
 	for _, l := range strings.Split(m[1], "\n") {

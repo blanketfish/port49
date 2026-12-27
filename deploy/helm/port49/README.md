@@ -94,7 +94,7 @@ Every secret is a file in a Kubernetes Secret.
     ```
 
     You type this key into each device later. `cat ~/port49-secrets/core_v1` shows it: do that where nobody else sees your screen.
-4. Put the keys and certificates into the six Secrets that the chart reads:
+4. Put the keys and certificates into the six Secrets that the chart reads, under the names it expects:
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49 create secret generic port49-device-keys --from-file=core_v1="$HOME/port49-secrets/core_v1"
@@ -109,6 +109,14 @@ Every secret is a file in a Kubernetes Secret.
     ```
 
     If people sign in with a certificate, add `--from-file=ca.crt="$HOME/port49-pki/client-ca.pem"` to the last one.
+5. **Only if people sign in with OIDC or a directory password:** make the issuing CA, which the brokers sign people's certificates with, using
+   [`port49d key issuing-ca new`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-issuing-ca-new). Every broker reads this one Secret:
+
+    ```sh title="Where you run kubectl and helm"
+    port49d key issuing-ca new | kubectl -n port49 create -f -
+    ```
+
+    Run it once. If the Secret exists already, `kubectl` refuses, and that is right.
 
 To check, list them:
 
@@ -116,7 +124,7 @@ To check, list them:
 kubectl -n port49 get secret
 ```
 
-**You should see:** all six. Delete `~/port49-secrets` once your devices have their key and the offline copy is safe.
+**You should see:** all six, or seven with the issuing CA. Delete `~/port49-secrets` once your devices have their key and the offline copy is safe.
 
 ## 4. Write the config
 
@@ -135,18 +143,11 @@ kubectl -n port49 get secret
    you can find its logins in port49's log:
 
     ```yaml title="values.yaml"
-    keys: {existingSecret: port49-device-keys}
-    encryption: {existingSecret: port49-encryption}
     etcd:
       endpoints:
         - https://etcd-0.etcd.port49-etcd.svc:2379
         - https://etcd-1.etcd.port49-etcd.svc:2379
         - https://etcd-2.etcd.port49-etcd.svc:2379
-      caSecret: port49-etcd-ca
-      port49d: {existingSecret: port49-etcd-port49d}
-      broker: {existingSecret: port49-etcd-broker}
-    broker:
-      tls: {existingSecret: port49-broker-tls}
     brokerService: {type: LoadBalancer}      # people reach the broker from outside the cluster
     config:
       port49d:
