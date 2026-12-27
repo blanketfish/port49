@@ -386,7 +386,7 @@ func l106Run1(t *testing.T, l *lab) {
 		}
 		note("%s: sessions with A's two new logins (this client and OpenSSH):\n\n```\n%s\n```", tag, l106Clean(listed))
 		if junos {
-			for _, h := range []string{"request system process", "show system processes"} {
+			for _, h := range []string{"request system process", "request system process terminate", "show system processes"} {
 				note("%s: Junos help, B typed `%s ?`:\n\n```\n%s\n```", tag, h, l106Help(shB, h))
 			}
 			note("%s: Junos help, B typed `start shell ?`:\n\n```\n%s\n```", tag, l106Help(shB, "start shell"))
@@ -441,6 +441,7 @@ func l106Run1(t *testing.T, l *lab) {
 		return n
 	}
 	var winner *l106FixPlan
+	var winnerPlans []l106FixPlan
 	run.F = fRound("(f)", nil)
 	if !junos {
 		// The weaker command, for the note: it ends the CLI session and leaves the connection.
@@ -458,6 +459,7 @@ func l106Run1(t *testing.T, l *lab) {
 			if !n.Open() && !n.Ran() {
 				fpw := fp
 				winner = &fpw
+				winnerPlans = l106FixPlans(l.p.name)
 				break
 			}
 			run.FFix = ""
@@ -479,14 +481,27 @@ func l106Run1(t *testing.T, l *lab) {
 	} else {
 		run.EUsed = "break-glass"
 		if junos && winner != nil {
-			procs, _, _, _ := l106Cmd(l, bg, l106ProcsQuery, 60*time.Second)
-			t0 := time.Now()
-			for _, cmd := range winner.cmds(eList, procs) {
-				out, took, _, err := l106Cmd(l, bg, cmd, 60*time.Second)
-				note("(e): break-glass typed `%s`: back after %s (err %v):\n\n```\n%s\n```", cmd, took.Round(10*time.Millisecond), err, l106Clean(out))
+			// The winner first, then the plans after it in the list, until A's session and connection are gone.
+			start := 0
+			for i, pl := range winnerPlans {
+				if pl.desc == winner.desc {
+					start = i
+				}
 			}
-			run.E = l106Watch(shE, t0, 30*time.Second)
-			note("(e) after the winning form (%s): A's session ended %v, the connection gone %v", winner.desc, run.E.Ended, run.E.TransportDown)
+			for _, pl := range winnerPlans[start:] {
+				procs, _, _, _ := l106Cmd(l, bg, l106ProcsQuery, 60*time.Second)
+				t0 := time.Now()
+				for _, cmd := range pl.cmds(eList, procs) {
+					out, took, _, err := l106Cmd(l, bg, cmd, 60*time.Second)
+					note("(e): break-glass typed `%s`: back after %s (err %v):\n\n```\n%s\n```", cmd, took.Round(10*time.Millisecond), err, l106Clean(out))
+				}
+				run.E = l106Watch(shE, t0, 15*time.Second)
+				note("(e) after (%s): A's session ended %v, the connection gone %v", pl.desc, run.E.Ended, run.E.TransportDown)
+				if run.E.Ended && run.E.TransportDown {
+					run.EUsed = "break-glass: " + pl.desc
+					break
+				}
+			}
 		} else {
 			_, run.E = closeA(bg, shE, eList, -1, "(e)")
 		}

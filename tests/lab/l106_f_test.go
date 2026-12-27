@@ -225,6 +225,22 @@ type l106FixPlan struct {
 }
 
 func l106FixPlans(platform string) []l106FixPlan {
+	plans := l106AllFixPlans(platform)
+	if want := os.Getenv("PORT49_L106_PLANS"); want != "" { // development only: a subset by index
+		var keep []l106FixPlan
+		for _, f := range strings.Split(want, ",") {
+			for i, p := range plans {
+				if fmt.Sprint(i) == f {
+					keep = append(keep, p)
+				}
+			}
+		}
+		return keep
+	}
+	return plans
+}
+
+func l106AllFixPlans(platform string) []l106FixPlan {
 	if platform == "nokia_srlinux" {
 		return []l106FixPlan{{"tools system aaa authentication session <id> stop on the sshd row, then disconnect on the srlinux-cli row", func(listed, _ string) (c []string) {
 			for _, st := range l106Steps {
@@ -253,13 +269,26 @@ func l106FixPlans(platform string) []l106FixPlan {
 			}
 			return []string{`start shell command "kill ` + strings.Join(pids, " ") + `"`}
 		}
+		terminate := func(pids func(listed, procs string) []string) func(string, string) []string {
+			return func(l, p string) []string { return l106PidCmds("request system process terminate ", pids(l, p)) }
+		}
+		killRoot := func(listed, procs string) []string {
+			pids := l106ChildPids(procs, l106JunosTTYs(listed, sliceUser))
+			if len(pids) == 0 {
+				return nil
+			}
+			return []string{`start shell user root command "kill ` + strings.Join(pids, " ") + `"`}
+		}
 		pat := `for p in $(ps -axo pid,command | awk '/[s]shd: ` + sliceUser + ` .priv/{print $1}'); do kill $(ps -axo pid,ppid | awk -v p=$p '$2==p{print $1}'); done`
 		return []l106FixPlan{
 			{"request system logout pid <pid of `sshd: <name> [priv]`>", priv},
 			{"request system logout pid <pid of the `sshd: remote@N` child>", child},
 			{"request system logout user <name> all, then request system logout pid <pid of `sshd: <name> [priv]`>", withAll(priv)},
 			{"request system logout user <name> all, then request system logout pid <pid of the `sshd: remote@N` child>", withAll(child)},
+			{"request system process terminate <pid of the `sshd: remote@N` child>", terminate(child)},
+			{"request system process terminate <pid of `sshd: <name> [priv]`>", terminate(priv)},
 			{`start shell command "kill <pids of the sshd: remote@N children>"`, killChild},
+			{`start shell user root command "kill <pids of the sshd: remote@N children>"`, killRoot},
 			{`start shell sh command "for p in $(ps -axo pid,command | awk '/[s]shd: <name> .priv/{print $1}'); do kill $(ps -axo pid,ppid | awk -v p=$p '$2==p{print $1}'); done"`,
 				func(string, string) []string { return []string{`start shell sh command "` + pat + `"`} }},
 		}
