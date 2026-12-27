@@ -170,3 +170,7 @@ config.broker:
 config.inventory:
   short: "The same for port49-inventory.yaml."
   full: "Settings merged into the port49-inventory.yaml the chart writes, the same way. Used with `inventoryService.sync`."
+
+extraObjects:
+  short: "More manifests that this release creates: an ExternalSecret or a SecretStore that makes the Secrets above, so that they live in `values.yaml` under Argo CD or Flux. No secret value goes in `values.yaml`. In a string item, write your own `{{ }}` as ``{{`{{ x }}`}}``."
+  full: "A list of manifests that Helm creates with the rest of the release. An item is a map, which goes in as written, or a string that holds a whole manifest, which is a Helm template. Each needs `apiVersion` and `kind`. Use it for the ExternalSecrets and the SecretStore that make the Secrets above (`deploy/helm/port49/examples/values-external-secrets.yaml`). Put no secret value in `values.yaml`, only where the value is kept. In a string item your own `{{ }}`, such as an External Secrets template, is written ``{{`{{ .password }}`}}``: Helm puts in an empty value for a bare one and gives no error. The operator's CRDs must be installed first. The pods wait for a Secret that isn't there yet and start when it appears."

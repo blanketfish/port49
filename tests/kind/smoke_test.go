@@ -48,7 +48,8 @@ func TestKindSmoke(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := bringUp(t, "port49smoke", Options{})
+	// The group eso is the one whose Secrets are made by the shipped External Secrets examples.
+	s := bringUp(t, "port49smoke", Options{SecretsFromExamples: os.Getenv("KIND_GROUP") == esoGroup})
 	if oldRoot() {
 		s.cellFSGroupRed()
 		return
@@ -65,6 +66,9 @@ func TestKindSmoke(t *testing.T) {
 		}
 		if only != nil && !only[name] {
 			return
+		}
+		if only == nil && exampleCells()[name] {
+			return // needs the cluster of its own group
 		}
 		ran++
 		s.run(t, name, f)
@@ -83,6 +87,10 @@ func TestKindSmoke(t *testing.T) {
 	cell(t, "stop_port49d", s.cellStopPort49d)
 	cell(t, "stop_port49d_autoscaling", s.cellStopPort49dAutoscaling)
 	cell(t, "sealing_key", s.cellSealingKey) // last of its group: it leaves other values and another Secret than the stack's
+	// The group eso, on a cluster whose Secrets the shipped examples made (eso.go): the login, and the inventory service.
+	cell(t, "eso_login", s.cellLogin)
+	cell(t, "eso_inventory", s.cellESOInventory)
+	cell(t, "eso_encryption_key", s.cellESOEncryptionKey)
 	// A group that names a cell this function does not call would pass having run less (groups_test.go
 	// checks the text; this checks the run).
 	if only != nil && ran != len(only) {
