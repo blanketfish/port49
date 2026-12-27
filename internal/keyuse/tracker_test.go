@@ -1,0 +1,403 @@
+package keyuse
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/netip"
+	"slices"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/blanketfish/port49/internal/store"
+)
+
+var t0 = time.Date(2026, 12, 27, 9, 0, 0, 0, time.UTC)
+
+var addr = netip.MustParseAddr("192.0.2.1")
+
+type clock struct {
+	mu sync.Mutex
+	t  time.Time
+}
+
+func (c *clock) now() time.Time {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.t
+}
+
+func (c *clock) add(d time.Duration) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.t = c.t.Add(d)
+}
+
+// fake is a store.KeyUses that records its calls and can block or fail.
+type fake struct {
+	mu        sync.Mutex
+	calls     []string
+	uses      []store.KeyUse // every use put, in order
+	reporters []store.KeyReporter
+	failUses  bool
+	failDrops int // the next n version drops fail
+	failStop  bool
+	inPut     chan struct{} // closed-by-send when a put has begun, if set
+	hold      chan struct{} // a put waits for this, if set
+	onPut     func()
+}
+
+var errFake = errors.New("fake store down")
+
+func (f *fake) log(s string) {
+	f.mu.Lock()
+	f.calls = append(f.calls, s)
+	f.mu.Unlock()
+}
+
+func (f *fake) PutKeyUses(_ context.Context, us []store.KeyUse) error {
+	f.mu.Lock()
+	inPut, hold, onPut, fail := f.inPut, f.hold, f.onPut, f.failUses
+	f.mu.Unlock()
+	if inPut != nil {
+		select {
+		case inPut <- struct{}{}:
+		default:
+		}
+	}
+	if hold != nil {
+		<-hold
+	}
+	if onPut != nil {
+		onPut()
+	}
+	if fail {
+		f.log("uses-failed")
+		return errFake
+	}
+	f.mu.Lock()
+	f.calls = append(f.calls, fmt.Sprintf("uses:%d", len(us)))
+	f.uses = append(f.uses, us...)
+	f.mu.Unlock()
+	return nil
+}
+
+func (f *fake) PutKeyReporter(_ context.Context, r store.KeyReporter) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, "reporter")
+	f.reporters = append(f.reporters, r)
+	return nil
+}
+
+func (f *fake) DropKeyReporter(_ context.Context, server string) error {
+	f.log("dropreporter:" + server)
+	return nil
+}
+
+func (f *fake) DropKeyVersion(_ context.Context, keyRef string, version int) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.failDrops > 0 {
+		f.failDrops--
+		f.calls = append(f.calls, fmt.Sprintf("drop-failed:%s/%d", keyRef, version))
+		return errFake
+	}
+	f.calls = append(f.calls, fmt.Sprintf("drop:%s/%d", keyRef, version))
+	return nil
+}
+
+func (f *fake) DropKeyUses(context.Context) error { return nil }
+func (f *fake) KeyUses(context.Context) ([]store.KeyUse, []store.KeyReporter, error) {
+	return nil, nil, nil
+}
+func (f *fake) PruneKeyUses(context.Context, time.Time, time.Time) (int, error) { return 0, nil }
+
+func (f *fake) callList() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.calls)
+}
+
+func (f *fake) reset() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls, f.uses, f.reporters = nil, nil, nil
+}
+
+func setup() (*Tracker, *fake, *clock) {
+	c := &clock{t: t0}
+	return New("aaa-1", c.now), &fake{}, c
+}
+
+func TestMarkNeverWaitsForTheStore(t *testing.T) {
+	tr, f, _ := setup()
+	f.inPut = make(chan struct{}, 1)
+	f.hold = make(chan struct{})
+	var release sync.Once
+	free := func() { release.Do(func() { close(f.hold) }) }
+	t.Cleanup(free)
+	tr.Mark("leaf-01", "prod", 2, addr)
+	done := make(chan error)
+	go func() { done <- tr.Save(context.Background(), f) }()
+	<-f.inPut // the put is now blocked inside the store
+	marked := make(chan struct{})
+	go func() {
+		for i := range 10000 {
+			tr.Mark(fmt.Sprintf("dev-%d", i%50), "prod", 2, addr)
+		}
+		close(marked)
+	}()
+	select {
+	case <-marked:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Mark waited for a blocked store")
+	}
+	free()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestAVersionChangeIsSavedAtTheNextPass(t *testing.T) {
+	tr, f, c := setup()
+	tr.Mark("leaf-01", "prod", 2, addr)
+	if err := tr.Save(context.Background(), f); err != nil {
+		t.Fatal(err)
+	}
+	c.add(30 * time.Second)
+	tr.Mark("leaf-01", "prod", 3, addr)
+	if err := tr.Save(context.Background(), f); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.uses) != 2 || f.uses[1].Version != 3 || f.uses[1].Device != "leaf-01" || f.uses[1].Server != "aaa-1" || f.uses[1].Addr != addr {
+		t.Fatalf("want version 3 saved at the next pass, got %+v", f.uses)
+	}
+}
+
+func TestTheSameVersionIsSavedEveryTenMinutes(t *testing.T) {
+	tr, f, c := setup()
+	tr.Mark("leaf-01", "prod", 2, addr)
+	tr.Save(context.Background(), f) // saved at t0
+	c.add(time.Minute)
+	tr.Mark("leaf-01", "prod", 2, addr)
+	tr.Save(context.Background(), f)
+	if len(f.uses) != 1 {
+		t.Fatalf("a use of the same version one minute later must wait: %+v", f.uses)
+	}
+	c.add(RefreshEvery - time.Minute)
+	tr.Mark("leaf-01", "prod", 2, addr)
+	tr.Save(context.Background(), f)
+	if len(f.uses) != 2 || !f.uses[1].At.Equal(t0.Add(RefreshEvery)) {
+		t.Fatalf("want the use saved ten minutes after the last save: %+v", f.uses)
+	}
+}
+
+func TestAUseHeldBackIsSavedWithoutANewOne(t *testing.T) {
+	tr, f, c := setup()
+	tr.Mark("leaf-01", "prod", 2, addr)
+	tr.Save(context.Background(), f)
+	c.add(time.Minute)
+	tr.Mark("leaf-01", "prod", 2, addr) // the last packet before a quiet time
+	held := c.now()
+	c.add(RefreshEvery)
+	tr.Save(context.Background(), f)
+	if len(f.uses) != 2 || !f.uses[1].At.Equal(held) {
+		t.Fatalf("the held-back use never got there: %+v", f.uses)
+	}
+	c.add(RefreshEvery)
+	tr.Save(context.Background(), f)
+	if len(f.uses) != 2 {
+		t.Fatalf("a use already saved was saved again: %+v", f.uses)
+	}
+}
+
+func TestTheReportIsLastAndOnlyAfterEveryUse(t *testing.T) {
+	tr, f, _ := setup()
+	tr.Mark("leaf-01", "prod", 2, addr)
+	f.failUses = true
+	if err := tr.Save(context.Background(), f); err == nil {
+		t.Fatal("a failed put must be an error")
+	}
+	if len(f.reporters) != 0 {
+		t.Fatalf("a report was written after a use failed: %v", f.callList())
+	}
+	f.mu.Lock()
+	f.failUses = false
+	f.mu.Unlock()
+	f.reset()
+	if err := tr.Save(context.Background(), f); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"uses:1", "reporter"}
+	if got := f.callList(); !slices.Equal(got, want) {
+		t.Fatalf("the use must come again and the report last: %v", got)
+	}
+}
+
+func TestTheReportsTimeIsFromBeforeThePass(t *testing.T) {
+	tr, f, c := setup()
+	tr.Mark("leaf-01", "prod", 2, addr)
+	f.onPut = func() {
+		c.add(5 * time.Second)
+		tr.Mark("leaf-02", "prod", 2, addr) // not covered by this pass
+	}
+	if err := tr.Save(context.Background(), f); err != nil {
+		t.Fatal(err)
+	}
+	f.onPut = nil
+	if len(f.reporters) != 1 || !f.reporters[0].At.Equal(t0) {
+		t.Fatalf("the report must say when the pass began: %+v", f.reporters)
+	}
+	if f.reporters[0].Server != "aaa-1" || !f.reporters[0].Started.Equal(t0) {
+		t.Fatalf("server or start wrong: %+v", f.reporters[0])
+	}
+	f.reset()
+	c.add(30 * time.Second)
+	tr.Save(context.Background(), f)
+	if len(f.uses) != 1 || f.uses[0].Device != "leaf-02" {
+		t.Fatalf("the mark made during the put was lost: %+v", f.uses)
+	}
+}
+
+func TestAWithdrawnVersionIsDroppedAndForgotten(t *testing.T) {
+	tr, f, c := setup()
+	tr.Mark("leaf-01", "prod", 1, addr)
+	tr.Save(context.Background(), f)
+	f.reset()
+	tr.Withdraw("prod", 1)
+	f.failDrops = 1
+	if err := tr.Save(context.Background(), f); err == nil {
+		t.Fatal("a failed drop must be an error")
+	}
+	if len(f.reporters) != 0 {
+		t.Fatal("a report was written with a drop outstanding")
+	}
+	c.add(RefreshEvery + time.Minute)
+	if err := tr.Save(context.Background(), f); err != nil {
+		t.Fatal(err)
+	}
+	if err := tr.Save(context.Background(), f); err != nil {
+		t.Fatal(err)
+	}
+	var drops int
+	for _, c := range f.callList() {
+		if c == "drop:prod/1" {
+			drops++
+		}
+	}
+	if drops != 1 || len(f.uses) != 0 {
+		t.Fatalf("want one drop that worked and no use of the withdrawn version: %v %+v", f.callList(), f.uses)
+	}
+}
+
+func TestStopSavesAndThenDropsTheReport(t *testing.T) {
+	tr, f, _ := setup()
+	tr.Mark("leaf-01", "prod", 2, addr)
+	if err := tr.Stop(context.Background(), f); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"uses:1", "reporter", "dropreporter:aaa-1"}
+	if got := f.callList(); !slices.Equal(got, want) {
+		t.Fatalf("got %v", got)
+	}
+}
+
+func TestStopKeepsTheReportWhenTheSaveFails(t *testing.T) {
+	tr, f, _ := setup()
+	tr.Mark("leaf-01", "prod", 2, addr)
+	f.failUses = true
+	if err := tr.Stop(context.Background(), f); err == nil {
+		t.Fatal("want the save's error")
+	}
+	for _, c := range f.callList() {
+		if c == "dropreporter:aaa-1" {
+			t.Fatalf("the report was dropped after a failed save: %v", f.callList())
+		}
+	}
+}
+
+func TestSavePutsInChunksOf64(t *testing.T) {
+	tr, f, _ := setup()
+	for i := range 130 {
+		tr.Mark(fmt.Sprintf("dev-%d", i), "prod", 2, addr)
+	}
+	if err := tr.Save(context.Background(), f); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"uses:64", "uses:64", "uses:2", "reporter"}
+	if got := f.callList(); !slices.Equal(got, want) {
+		t.Fatalf("got %v", got)
+	}
+}
+
+func TestRunSavesAndSaysTheFailureOnceAndTheRecovery(t *testing.T) {
+	tr, f, _ := setup()
+	tr.every = 5 * time.Millisecond
+	f.failUses = true
+	tr.Mark("leaf-01", "prod", 2, addr)
+	var mu sync.Mutex
+	var said []error
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		tr.Run(ctx, f, time.Second, func(err error) { mu.Lock(); said = append(said, err); mu.Unlock() })
+		close(done)
+	}()
+	waitFor(t, func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return len(said) >= 1
+	})
+	time.Sleep(30 * time.Millisecond) // several failed passes
+	f.mu.Lock()
+	f.failUses = false
+	f.mu.Unlock()
+	waitFor(t, func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return len(said) >= 2
+	})
+	cancel()
+	<-done
+	mu.Lock()
+	defer mu.Unlock()
+	if len(said) != 2 || !errors.Is(said[0], errFake) || said[1] != nil {
+		t.Fatalf("want the failure once, then nil: %v", said)
+	}
+}
+
+func waitFor(t *testing.T, ok func() bool) {
+	t.Helper()
+	for range 400 {
+		if ok() {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatal("did not happen in time")
+}
+
+func TestMarksAndSavesTogether(t *testing.T) {
+	tr, f, c := setup()
+	var wg sync.WaitGroup
+	for g := range 4 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := range 2000 {
+				tr.Mark(fmt.Sprintf("dev-%d", i%40), "prod", 2+g%2, addr)
+			}
+		}()
+	}
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for range 50 {
+			c.add(time.Minute)
+			tr.Save(context.Background(), f)
+		}
+	}()
+	wg.Wait()
+}
