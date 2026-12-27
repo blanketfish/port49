@@ -479,6 +479,14 @@ func ecPublic(keyType uint, params, point []byte) (crypto.PublicKey, error) {
 		}
 		return ed25519.PublicKey(append([]byte(nil), raw...)), nil
 	}
+	if len(params) > 0 && params[0] != 0x06 {
+		// A curve is named by an OBJECT IDENTIFIER (tag 0x06). libykcs11 2.2.0 to 2.3.0 write the whole curve out for a
+		// key it knows only from the slot's metadata (ykcs11/openssl_utils.c, EC_GROUP_set_asn1_flag(group, curve_name):
+		// the curve's number where the named-curve flag belongs), and 2.3.1 fixes it. port49 does not read a curve
+		// written out: a key like that is an imported one, which port49 cannot use as a touch or sign-in key anyway.
+		return nil, errors.New("libykcs11 gave the key's curve in a form port49 does not read; libykcs11 2.3.1 or newer fixes this. " +
+			"The slot holds a key and is in use")
+	}
 	spki := func(pt []byte) (crypto.PublicKey, error) {
 		der, err := asn1.Marshal(struct {
 			Algorithm pkix.AlgorithmIdentifier

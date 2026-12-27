@@ -30,12 +30,16 @@ Steps 6 to 9 were not run: a key made on the YubiKey, the attestation chain from
 ## What this does and does not show
 
 - port49 saw an object listed under the key's id (CKA_ID `0x18`) and could not read a public key or certificate from it, so it did not show the imported key as a usable key. ykman showed the key. That is what was seen: port49 did not see nothing.
-- **The cause is not known.** The reason text means port49 found something listed for the id (an error saying nothing was listed would have been
-  printed otherwise) but could not read a public key or certificate from it. Yubico's release notes for 2.0.0 and the 2.2.0 source say libykcs11 lists
-  such a key from the slot's metadata on firmware 5.3 and later, so either libykcs11 2.2.0 fails on this firmware, or port49 lost the key on reading it.
-  port49 now says which attribute read failed. A second hand-run script saves, with an imported key in slot 95 and before anything else, what
-  `pkcs11-tool --module <libykcs11> -O` lists, what port49's own module code finds (each object's class, id, key type and return code) and what
-  `ykman piv keys info 95` says, side by side. No library debug output is taken: it can hold what is sent to the key.
+- **The cause, reproduced from Yubico's source and not yet confirmed on this key (the second script's step 3 confirms it):** libykcs11 2.2.0, 2.2.1
+  and 2.3.0 build the curve of a key they know only from the slot's metadata with `EC_GROUP_set_asn1_flag(group, curve_name)`
+  (ykcs11/openssl_utils.c, `do_create_ec_key`), the curve's number where the named-curve flag belongs. OpenSSL 3 then returns CKA_EC_PARAMS as the
+  whole curve written out (250 bytes for P-256) and not its name (10 bytes), with every call returning CKR_OK. 2.3.1 has it right. Ubuntu 22.04 and
+  24.04 ship 2.2.0. port49 listed the key's object and failed to read its curve, so it could not build the public key. Step 3's `p49list` shows
+  `ec_params=250 bytes ec_point=67 bytes` for id 18 if this is it, and `ec_params=10 bytes` would mean port49 is at fault after all.
+- port49 does not read a curve written out: the keys it would help are imported ones with no attestation, which cannot be a touch or sign-in key.
+  Its error now says libykcs11 gave the curve in a form it does not read, that 2.3.1 or newer fixes it, and that the slot is in use.
+- A key made on the YubiKey gets its public key from the attestation certificate, which gives the named curve (10 bytes): it reads. That is what
+  the second script's step 5 and 6 measure.
 - The only check that protects a key is `ykman piv keys info SLOT`, and it was right with both ykman versions. port49 therefore never says a slot
   is empty: it says what it sees and that ykman checks.
 - Firmware 5.8.0 and libykcs11 2.2.0 only. Nothing is known of other firmware or library versions.

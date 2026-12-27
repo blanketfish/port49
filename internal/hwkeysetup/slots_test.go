@@ -605,11 +605,8 @@ func TestIfYkmanShowsAKeyTheNextSlotIsWrittenOut(t *testing.T) {
 			t.Errorf("port49 says %q:\n%s", bad, tx)
 		}
 	}
-	if strings.Contains(tx, "port49 does not see that key, so plain port49 hwkey setup would offer slot 9c again") == false {
+	if !strings.Contains(tx, "port49 does not see that key, so plain port49 hwkey setup would offer slot 9c again") {
 		t.Errorf("the repeat offer is not said:\n%s", tx)
-	}
-	if false {
-		t.Errorf("port49 calls a slot empty:\n%s", tx)
 	}
 	// With no other slot read, the person is told to free one, and no command is printed for it.
 	tx = text(Advice(r, nothing(Shows, "9a", "9c")))

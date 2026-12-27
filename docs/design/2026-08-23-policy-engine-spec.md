@@ -12739,9 +12739,17 @@ team lead and plan 12c's pre-flight reviews, 2026-11-02).** Each ruling stands. 
     slot S, but it cannot see every key. ykman checks.** On the real key (YubiKey 5C NFC, firmware 5.8.0,
     Ubuntu's ykcs11 2.2.0, ykman 5.8.0 and 5.2.1) a key imported into slot 95 with no certificate was listed to
     port49 under its id but port49 could not read a public key or certificate from the object ("the token shows no public key or certificate"), so it was not shown as a usable key, while `ykman piv keys info 95` showed
-    it. **The cause is not known.** Yubico's release notes for 2.0.0 and the 2.2.0 source say libykcs11 lists such a
-    key from metadata (firmware 5.3 and later), so the fault may be in libykcs11 on that firmware, or in port49's
-    own reading of the key (it now says which read failed). Whatever the cause, only ykman is trusted to say a slot
+    it. **The cause, reproduced from Yubico's source and not yet confirmed on the key:** libykcs11 2.2.0, 2.2.1 and 2.3.0
+    build the curve of a key it knows only from the slot's metadata with `EC_GROUP_set_asn1_flag(group, curve_name)`
+    (ykcs11/openssl_utils.c, `do_create_ec_key`), the curve's number where the named-curve flag belongs; OpenSSL 3
+    then returns CKA_EC_PARAMS as the whole curve written out (250 bytes for P-256) and not its name (10 bytes), and
+    every call returns CKR_OK. 2.3.1 has it right. Ubuntu 22.04 and 24.04 ship 2.2.0. port49's read of the object
+    fails on that form, which is why the object was listed and could not be read. L108's second script, step 3,
+    confirms it when `p49list` prints `ec_params=250 bytes ec_point=67 bytes` for id 18. A key made on the YubiKey
+    gets its public key from the attestation certificate (the named curve) and reads. port49 does not parse a curve
+    written out, since the keys it would help (imported ones, no attestation) cannot be a touch or sign-in key; its
+    error says libykcs11 gave the curve in a form it does not read, that 2.3.1 or newer fixes it, and that the slot
+    is in use. Whatever the cause, only ykman is trusted to say a slot
     holds nothing. **`ykman piv keys info SLOT`** shows any key on firmware 5.3.0 or later (libykcs11 packs minor
     and patch into one number, so firmware 5.2.7 is `{5, 27}` and 5.3.0 is `{5, 30}`; ykcs11/token.c
     `get_token_version`; `FirmwareShowsKeys`), and needs ykman 5.2.1 or later (with an older ykman the advice says
