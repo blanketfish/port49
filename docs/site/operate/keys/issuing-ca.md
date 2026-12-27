@@ -149,9 +149,13 @@ in the switch step. For `issuance: this broker's issuing CA (...)`, see the page
 
 ## If the CA's key leaked {#leaked}
 
-Whoever has the key can make a certificate in anyone's name. Do the steps without the wait: remove `issuing-ca-previous.pem` everywhere right after the
-switch. Everyone has to sign in again. Sessions that are already open on devices go on: close the ones you don't recognise there.
+Whoever has the key can make a certificate in anyone's name. Do the steps without the day's wait: once every broker has restarted with the new CA,
+remove `issuing-ca-previous.pem` on each and restart it. Don't remove it sooner, or a broker won't start. Everyone has to sign in again. Sessions that are already open on devices go on: close the ones you don't recognise there.
 
 ## If the CA has already expired
 
-Do the same steps. Nobody can sign in with OIDC or a directory password until the switch is done. Brokers start with the expired CA, say `expired` in their log and issue nothing, so restart them as the steps say. Skip the day's wait in the last step: no certificate from the expired CA is valid, so remove `issuing-ca-previous.pem` right away. Until you do, each broker logs that it has expired and trusts nothing from it, and the next rotation is refused.
+Do the same steps. Nobody can sign in with OIDC or a directory password until the switch is done. The brokers do start with the expired CA, and
+log that it has `expired`.
+
+You don't have to wait a day before the last step. Once every broker has restarted with the new CA, remove `issuing-ca-previous.pem` on each and
+restart it. Don't remove it sooner, or a broker won't start.
