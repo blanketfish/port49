@@ -52,7 +52,8 @@ func isNullKey(n *yaml.Node, path []string) bool {
 			return false
 		}
 		if len(path) == 1 {
-			return next.Kind == yaml.ScalarNode && next.Tag == "!!null"
+			// Nothing written is a mistake; null or ~ written is a decision (the chart's way to take inventory.service out).
+			return next.Kind == yaml.ScalarNode && next.Tag == "!!null" && next.Value == ""
 		}
 		n, path = next, path[1:]
 	}

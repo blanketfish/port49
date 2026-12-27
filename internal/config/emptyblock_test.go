@@ -43,3 +43,16 @@ func TestABlockWrittenEmptyIsRefusedNamingIt(t *testing.T) {
 		})
 	}
 }
+
+// A block that is written null, or ~, is a decision, not something left empty: the chart's `service: null` takes the inventory
+// service out, and the devices come from the file.
+func TestABlockWrittenNullIsNotRefused(t *testing.T) {
+	l := layoutIn(t)
+	defer UseLayout(l)()
+	for _, w := range []string{"null", "~"} {
+		if _, err := loadRole(t, RoleDaemon, minimalDaemon+"inventory:\n  max_removed_percent: 20\n  service: "+w+"\n"); err != nil &&
+			strings.Contains(err.Error(), "is empty") {
+			t.Errorf("service: %s is refused: %v", w, err)
+		}
+	}
+}
