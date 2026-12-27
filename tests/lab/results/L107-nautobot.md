@@ -60,6 +60,7 @@ Two devices with an address each; both served.
    A; in Building C). The dry run and the real sync publish bundle 1, and port49d's decisions are the key `dc1` for the devices of
    `dc1`, `net` for `leaf-dc2`, and `no_key_group` for the others, as the policy says. The Region `dc1` and the Site `dc1` do not clash:
    only locations of the type `Site` are compared.
+   The service's `place_types.json` then holds `{"sources":{"lab":{"site":"Site"}}}`: the type the site was read from, kept with the list.
 3. The site under `apac` is named `dc1` again. The dry run and the real sync fail with the same line, and the bundle in force is still
    bundle 1.
 

@@ -22,17 +22,17 @@
       "data": {
         "devices": [
           {
-            "id": "c97348fb-55e6-425f-a908-054b0a2db170",
+            "id": "f0bc4dda-85d5-4935-809e-ee30f3bee418",
             "name": "dup-dc1",
             "location": {
-              "id": "19f1cba7-d835-48d6-a218-e30c68e581ca",
+              "id": "e53a23cf-e5ac-4968-8637-26dd16f03b8f",
               "name": "dc1",
               "location_type": {
-                "id": "8abb2a61-b925-4c70-9f36-cec72764a027",
+                "id": "52a0177e-e592-4716-ba90-2a4c1e0c21e6",
                 "name": "Site"
               },
               "parent": {
-                "id": "31319da6-8b69-42e1-b397-540e2421d6e3",
+                "id": "76748d9a-9ff7-48a9-81c3-c85f47ce2eea",
                 "name": "apac"
               }
             },
@@ -42,17 +42,17 @@
             "primary_ip4": null
           },
           {
-            "id": "b44ab163-6fe6-49bd-abf1-d525d9694611",
+            "id": "9f78598a-8681-43ca-b173-f4120f210f6f",
             "name": "fw-pair-a",
             "location": {
-              "id": "5a8c5824-f040-4444-b61a-65c83b43b35e",
+              "id": "d7615e74-132e-4133-9662-03fcc588fdaa",
               "name": "dc1",
               "location_type": {
-                "id": "8abb2a61-b925-4c70-9f36-cec72764a027",
+                "id": "52a0177e-e592-4716-ba90-2a4c1e0c21e6",
                 "name": "Site"
               },
               "parent": {
-                "id": "3fdc6d58-171f-4990-b585-a2851d9471b2",
+                "id": "8fce6762-d468-4841-8dac-2dfc899faba7",
                 "name": "emea"
               }
             },
@@ -64,17 +64,17 @@
             }
           },
           {
-            "id": "3b8728a2-64d8-4227-94df-dc5dc285970f",
+            "id": "10b5a9fa-a13e-45fe-bf43-0bb51955df94",
             "name": "fw-pair-b",
             "location": {
-              "id": "5a8c5824-f040-4444-b61a-65c83b43b35e",
+              "id": "d7615e74-132e-4133-9662-03fcc588fdaa",
               "name": "dc1",
               "location_type": {
-                "id": "8abb2a61-b925-4c70-9f36-cec72764a027",
+                "id": "52a0177e-e592-4716-ba90-2a4c1e0c21e6",
                 "name": "Site"
               },
               "parent": {
-                "id": "3fdc6d58-171f-4990-b585-a2851d9471b2",
+                "id": "8fce6762-d468-4841-8dac-2dfc899faba7",
                 "name": "emea"
               }
             },
@@ -86,17 +86,17 @@
             }
           },
           {
-            "id": "b7309722-6328-4a29-a8f1-9a3bd42d4226",
+            "id": "bbda548b-f43c-4838-b2cd-b669409ec317",
             "name": "leaf-01",
             "location": {
-              "id": "5a8c5824-f040-4444-b61a-65c83b43b35e",
+              "id": "d7615e74-132e-4133-9662-03fcc588fdaa",
               "name": "dc1",
               "location_type": {
-                "id": "8abb2a61-b925-4c70-9f36-cec72764a027",
+                "id": "52a0177e-e592-4716-ba90-2a4c1e0c21e6",
                 "name": "Site"
               },
               "parent": {
-                "id": "3fdc6d58-171f-4990-b585-a2851d9471b2",
+                "id": "8fce6762-d468-4841-8dac-2dfc899faba7",
                 "name": "emea"
               }
             },
@@ -108,17 +108,17 @@
             }
           },
           {
-            "id": "e07ad131-e555-4736-8a31-f046ecd044e9",
+            "id": "df5bc775-63f0-4299-a324-4673ebc56e14",
             "name": "leaf-02",
             "location": {
-              "id": "5a8c5824-f040-4444-b61a-65c83b43b35e",
+              "id": "d7615e74-132e-4133-9662-03fcc588fdaa",
               "name": "dc1",
               "location_type": {
-                "id": "8abb2a61-b925-4c70-9f36-cec72764a027",
+                "id": "52a0177e-e592-4716-ba90-2a4c1e0c21e6",
                 "name": "Site"
               },
               "parent": {
-                "id": "3fdc6d58-171f-4990-b585-a2851d9471b2",
+                "id": "8fce6762-d468-4841-8dac-2dfc899faba7",
                 "name": "emea"
               }
             },
@@ -128,17 +128,17 @@
             "primary_ip4": null
           },
           {
-            "id": "8112d249-d3ca-4a05-84a5-5c74f77b32c2",
+            "id": "cd981010-9b4d-426b-9adc-9379413609bc",
             "name": "leaf-dc2",
             "location": {
-              "id": "e5c77609-67fe-423d-864a-2ad72bd77f3d",
+              "id": "2ada7746-47d5-4948-9068-a8448a9fe4d5",
               "name": "dc2",
               "location_type": {
-                "id": "8abb2a61-b925-4c70-9f36-cec72764a027",
+                "id": "52a0177e-e592-4716-ba90-2a4c1e0c21e6",
                 "name": "Site"
               },
               "parent": {
-                "id": "3fdc6d58-171f-4990-b585-a2851d9471b2",
+                "id": "8fce6762-d468-4841-8dac-2dfc899faba7",
                 "name": "emea"
               }
             },
@@ -150,17 +150,17 @@
             }
           },
           {
-            "id": "e85a88a3-0f1a-455e-90bc-9d84a39e1b4b",
+            "id": "86d5a0f8-2b69-466d-9ba4-ca17df917fbe",
             "name": "pdu-01",
             "location": {
-              "id": "5a8c5824-f040-4444-b61a-65c83b43b35e",
+              "id": "d7615e74-132e-4133-9662-03fcc588fdaa",
               "name": "dc1",
               "location_type": {
-                "id": "8abb2a61-b925-4c70-9f36-cec72764a027",
+                "id": "52a0177e-e592-4716-ba90-2a4c1e0c21e6",
                 "name": "Site"
               },
               "parent": {
-                "id": "3fdc6d58-171f-4990-b585-a2851d9471b2",
+                "id": "8fce6762-d468-4841-8dac-2dfc899faba7",
                 "name": "emea"
               }
             },
@@ -170,13 +170,13 @@
             "primary_ip4": null
           },
           {
-            "id": "cdd3a1ce-da8f-4240-a0ad-87b5fb5ac8cf",
+            "id": "3e6d461f-1923-4fde-abf8-6e55af4fc710",
             "name": "region-a",
             "location": {
-              "id": "3fdc6d58-171f-4990-b585-a2851d9471b2",
+              "id": "8fce6762-d468-4841-8dac-2dfc899faba7",
               "name": "emea",
               "location_type": {
-                "id": "79557d9e-973a-43a5-bbf7-3c037b2f6cc2",
+                "id": "c889b893-7445-472f-8a8b-a24f97ccaf33",
                 "name": "Region"
               },
               "parent": null
@@ -187,13 +187,13 @@
             "primary_ip4": null
           },
           {
-            "id": "30463cb9-0d42-44c4-9fe7-17265fc26e02",
+            "id": "defa8a1e-1056-415f-a91c-c6dd236651f5",
             "name": "region-dc1",
             "location": {
-              "id": "9ea83b54-60f6-4ce7-b24f-6bb3e5523851",
+              "id": "af0aec86-584a-461f-9833-c561ce1a4db0",
               "name": "dc1",
               "location_type": {
-                "id": "79557d9e-973a-43a5-bbf7-3c037b2f6cc2",
+                "id": "c889b893-7445-472f-8a8b-a24f97ccaf33",
                 "name": "Region"
               },
               "parent": null
@@ -204,17 +204,17 @@
             "primary_ip4": null
           },
           {
-            "id": "69b1c61a-b36c-4175-9e85-8ce1b5d462a6",
+            "id": "384a3109-2ac7-4249-9084-5dcc016072de",
             "name": "room-a",
             "location": {
-              "id": "fabc47ce-ea2a-4ee6-8696-2318a09c774f",
+              "id": "08991822-6587-4523-91c0-bb3e29d4ec44",
               "name": "Room 1",
               "location_type": {
-                "id": "88a55efe-591d-4f04-ba9e-9cfe5bea9a0b",
+                "id": "09103c52-38d4-43db-892c-1fd22d7169bb",
                 "name": "Room"
               },
               "parent": {
-                "id": "c1679e4e-2377-4502-8922-a91cee24dff8",
+                "id": "0ee0acf1-6754-4f36-bf0e-322287cf42c5",
                 "name": "Building A"
               }
             },
@@ -224,17 +224,17 @@
             "primary_ip4": null
           },
           {
-            "id": "ccd24ab6-1d06-446f-bac3-4c2c397e4d0b",
+            "id": "479f72ea-c2bf-4c68-a353-69dd42b7ee7d",
             "name": "room-b",
             "location": {
-              "id": "27b5cc38-91a6-4a12-adc1-43c22842f44c",
+              "id": "61b385c0-113b-43bd-ad28-39c8c2db6535",
               "name": "Room 1",
               "location_type": {
-                "id": "88a55efe-591d-4f04-ba9e-9cfe5bea9a0b",
+                "id": "09103c52-38d4-43db-892c-1fd22d7169bb",
                 "name": "Room"
               },
               "parent": {
-                "id": "d302a27c-15ba-47b1-ac7a-9a62b5627596",
+                "id": "675fd4b6-8797-4cfc-97cf-513a8cbb1b34",
                 "name": "Building B"
               }
             },
@@ -244,17 +244,17 @@
             "primary_ip4": null
           },
           {
-            "id": "2856345a-8fcd-44dc-a794-1d30e170a952",
+            "id": "097d5890-e509-4fe3-983e-86272b9ce7a5",
             "name": "room-c",
             "location": {
-              "id": "1c97936c-ed0d-44fb-b56c-0632198b2ad5",
+              "id": "34be975c-1dfb-4c60-ae71-cbc610c005f0",
               "name": "Room 1",
               "location_type": {
-                "id": "88a55efe-591d-4f04-ba9e-9cfe5bea9a0b",
+                "id": "09103c52-38d4-43db-892c-1fd22d7169bb",
                 "name": "Room"
               },
               "parent": {
-                "id": "fe6884a0-e384-4aa6-9d7e-b6036d00b382",
+                "id": "b4df64c0-6d32-4be9-825a-f5abfd6cf041",
                 "name": "Building C"
               }
             },
@@ -264,25 +264,25 @@
             "primary_ip4": null
           },
           {
-            "id": "152c50b6-2d5b-44c0-a13c-a0b8adf5969c",
+            "id": "e777aadd-88a0-478a-811e-cdf92d6eddbc",
             "name": "vc-1",
             "location": {
-              "id": "5a8c5824-f040-4444-b61a-65c83b43b35e",
+              "id": "d7615e74-132e-4133-9662-03fcc588fdaa",
               "name": "dc1",
               "location_type": {
-                "id": "8abb2a61-b925-4c70-9f36-cec72764a027",
+                "id": "52a0177e-e592-4716-ba90-2a4c1e0c21e6",
                 "name": "Site"
               },
               "parent": {
-                "id": "3fdc6d58-171f-4990-b585-a2851d9471b2",
+                "id": "8fce6762-d468-4841-8dac-2dfc899faba7",
                 "name": "emea"
               }
             },
             "virtual_chassis": {
-              "id": "ef030abd-82f6-4246-9994-4a7da1ab6c6b",
+              "id": "8f9bac73-e327-4b92-a4d0-95c833a8fe3a",
               "name": "stack-1",
               "master": {
-                "id": "152c50b6-2d5b-44c0-a13c-a0b8adf5969c",
+                "id": "e777aadd-88a0-478a-811e-cdf92d6eddbc",
                 "name": "vc-1"
               }
             },
@@ -293,25 +293,25 @@
             }
           },
           {
-            "id": "f3e1b45a-8f77-45d4-8a52-ee07a36dbeea",
+            "id": "6ddd898f-8efc-4f91-a7ec-6db3ac94a3cc",
             "name": "vc-2",
             "location": {
-              "id": "5a8c5824-f040-4444-b61a-65c83b43b35e",
+              "id": "d7615e74-132e-4133-9662-03fcc588fdaa",
               "name": "dc1",
               "location_type": {
-                "id": "8abb2a61-b925-4c70-9f36-cec72764a027",
+                "id": "52a0177e-e592-4716-ba90-2a4c1e0c21e6",
                 "name": "Site"
               },
               "parent": {
-                "id": "3fdc6d58-171f-4990-b585-a2851d9471b2",
+                "id": "8fce6762-d468-4841-8dac-2dfc899faba7",
                 "name": "emea"
               }
             },
             "virtual_chassis": {
-              "id": "ef030abd-82f6-4246-9994-4a7da1ab6c6b",
+              "id": "8f9bac73-e327-4b92-a4d0-95c833a8fe3a",
               "name": "stack-1",
               "master": {
-                "id": "152c50b6-2d5b-44c0-a13c-a0b8adf5969c",
+                "id": "e777aadd-88a0-478a-811e-cdf92d6eddbc",
                 "name": "vc-1"
               }
             },
@@ -320,25 +320,25 @@
             "primary_ip4": null
           },
           {
-            "id": "ad55d0ff-e3bb-46de-8618-c47594c80e2c",
+            "id": "839b798d-6160-4a57-9596-d142a52e20f8",
             "name": "vc-3",
             "location": {
-              "id": "5a8c5824-f040-4444-b61a-65c83b43b35e",
+              "id": "d7615e74-132e-4133-9662-03fcc588fdaa",
               "name": "dc1",
               "location_type": {
-                "id": "8abb2a61-b925-4c70-9f36-cec72764a027",
+                "id": "52a0177e-e592-4716-ba90-2a4c1e0c21e6",
                 "name": "Site"
               },
               "parent": {
-                "id": "3fdc6d58-171f-4990-b585-a2851d9471b2",
+                "id": "8fce6762-d468-4841-8dac-2dfc899faba7",
                 "name": "emea"
               }
             },
             "virtual_chassis": {
-              "id": "ef030abd-82f6-4246-9994-4a7da1ab6c6b",
+              "id": "8f9bac73-e327-4b92-a4d0-95c833a8fe3a",
               "name": "stack-1",
               "master": {
-                "id": "152c50b6-2d5b-44c0-a13c-a0b8adf5969c",
+                "id": "e777aadd-88a0-478a-811e-cdf92d6eddbc",
                 "name": "vc-1"
               }
             },
@@ -375,136 +375,136 @@
       "data": {
         "locations": [
           {
-            "id": "c1679e4e-2377-4502-8922-a91cee24dff8",
+            "id": "0ee0acf1-6754-4f36-bf0e-322287cf42c5",
             "name": "Building A",
             "location_type": {
-              "id": "62f19a9b-14ff-4fd7-9e20-65564c25c7f6",
+              "id": "0b6244b2-7a76-4c3b-8d9d-d2397730c514",
               "name": "Building"
             },
             "parent": {
-              "id": "5a8c5824-f040-4444-b61a-65c83b43b35e",
+              "id": "d7615e74-132e-4133-9662-03fcc588fdaa",
               "name": "dc1"
             }
           },
           {
-            "id": "d302a27c-15ba-47b1-ac7a-9a62b5627596",
+            "id": "675fd4b6-8797-4cfc-97cf-513a8cbb1b34",
             "name": "Building B",
             "location_type": {
-              "id": "62f19a9b-14ff-4fd7-9e20-65564c25c7f6",
+              "id": "0b6244b2-7a76-4c3b-8d9d-d2397730c514",
               "name": "Building"
             },
             "parent": {
-              "id": "e5c77609-67fe-423d-864a-2ad72bd77f3d",
+              "id": "2ada7746-47d5-4948-9068-a8448a9fe4d5",
               "name": "dc2"
             }
           },
           {
-            "id": "fe6884a0-e384-4aa6-9d7e-b6036d00b382",
+            "id": "b4df64c0-6d32-4be9-825a-f5abfd6cf041",
             "name": "Building C",
             "location_type": {
-              "id": "62f19a9b-14ff-4fd7-9e20-65564c25c7f6",
+              "id": "0b6244b2-7a76-4c3b-8d9d-d2397730c514",
               "name": "Building"
             },
             "parent": {
-              "id": "5a8c5824-f040-4444-b61a-65c83b43b35e",
+              "id": "d7615e74-132e-4133-9662-03fcc588fdaa",
               "name": "dc1"
             }
           },
           {
-            "id": "fabc47ce-ea2a-4ee6-8696-2318a09c774f",
+            "id": "08991822-6587-4523-91c0-bb3e29d4ec44",
             "name": "Room 1",
             "location_type": {
-              "id": "88a55efe-591d-4f04-ba9e-9cfe5bea9a0b",
+              "id": "09103c52-38d4-43db-892c-1fd22d7169bb",
               "name": "Room"
             },
             "parent": {
-              "id": "c1679e4e-2377-4502-8922-a91cee24dff8",
+              "id": "0ee0acf1-6754-4f36-bf0e-322287cf42c5",
               "name": "Building A"
             }
           },
           {
-            "id": "1c97936c-ed0d-44fb-b56c-0632198b2ad5",
+            "id": "34be975c-1dfb-4c60-ae71-cbc610c005f0",
             "name": "Room 1",
             "location_type": {
-              "id": "88a55efe-591d-4f04-ba9e-9cfe5bea9a0b",
+              "id": "09103c52-38d4-43db-892c-1fd22d7169bb",
               "name": "Room"
             },
             "parent": {
-              "id": "fe6884a0-e384-4aa6-9d7e-b6036d00b382",
+              "id": "b4df64c0-6d32-4be9-825a-f5abfd6cf041",
               "name": "Building C"
             }
           },
           {
-            "id": "27b5cc38-91a6-4a12-adc1-43c22842f44c",
+            "id": "61b385c0-113b-43bd-ad28-39c8c2db6535",
             "name": "Room 1",
             "location_type": {
-              "id": "88a55efe-591d-4f04-ba9e-9cfe5bea9a0b",
+              "id": "09103c52-38d4-43db-892c-1fd22d7169bb",
               "name": "Room"
             },
             "parent": {
-              "id": "d302a27c-15ba-47b1-ac7a-9a62b5627596",
+              "id": "675fd4b6-8797-4cfc-97cf-513a8cbb1b34",
               "name": "Building B"
             }
           },
           {
-            "id": "31319da6-8b69-42e1-b397-540e2421d6e3",
+            "id": "76748d9a-9ff7-48a9-81c3-c85f47ce2eea",
             "name": "apac",
             "location_type": {
-              "id": "79557d9e-973a-43a5-bbf7-3c037b2f6cc2",
+              "id": "c889b893-7445-472f-8a8b-a24f97ccaf33",
               "name": "Region"
             },
             "parent": null
           },
           {
-            "id": "19f1cba7-d835-48d6-a218-e30c68e581ca",
+            "id": "e53a23cf-e5ac-4968-8637-26dd16f03b8f",
             "name": "dc1",
             "location_type": {
-              "id": "8abb2a61-b925-4c70-9f36-cec72764a027",
+              "id": "52a0177e-e592-4716-ba90-2a4c1e0c21e6",
               "name": "Site"
             },
             "parent": {
-              "id": "31319da6-8b69-42e1-b397-540e2421d6e3",
+              "id": "76748d9a-9ff7-48a9-81c3-c85f47ce2eea",
               "name": "apac"
             }
           },
           {
-            "id": "9ea83b54-60f6-4ce7-b24f-6bb3e5523851",
+            "id": "af0aec86-584a-461f-9833-c561ce1a4db0",
             "name": "dc1",
             "location_type": {
-              "id": "79557d9e-973a-43a5-bbf7-3c037b2f6cc2",
+              "id": "c889b893-7445-472f-8a8b-a24f97ccaf33",
               "name": "Region"
             },
             "parent": null
           },
           {
-            "id": "5a8c5824-f040-4444-b61a-65c83b43b35e",
+            "id": "d7615e74-132e-4133-9662-03fcc588fdaa",
             "name": "dc1",
             "location_type": {
-              "id": "8abb2a61-b925-4c70-9f36-cec72764a027",
+              "id": "52a0177e-e592-4716-ba90-2a4c1e0c21e6",
               "name": "Site"
             },
             "parent": {
-              "id": "3fdc6d58-171f-4990-b585-a2851d9471b2",
+              "id": "8fce6762-d468-4841-8dac-2dfc899faba7",
               "name": "emea"
             }
           },
           {
-            "id": "e5c77609-67fe-423d-864a-2ad72bd77f3d",
+            "id": "2ada7746-47d5-4948-9068-a8448a9fe4d5",
             "name": "dc2",
             "location_type": {
-              "id": "8abb2a61-b925-4c70-9f36-cec72764a027",
+              "id": "52a0177e-e592-4716-ba90-2a4c1e0c21e6",
               "name": "Site"
             },
             "parent": {
-              "id": "3fdc6d58-171f-4990-b585-a2851d9471b2",
+              "id": "8fce6762-d468-4841-8dac-2dfc899faba7",
               "name": "emea"
             }
           },
           {
-            "id": "3fdc6d58-171f-4990-b585-a2851d9471b2",
+            "id": "8fce6762-d468-4841-8dac-2dfc899faba7",
             "name": "emea",
             "location_type": {
-              "id": "79557d9e-973a-43a5-bbf7-3c037b2f6cc2",
+              "id": "c889b893-7445-472f-8a8b-a24f97ccaf33",
               "name": "Region"
             },
             "parent": null
@@ -536,31 +536,31 @@
       "data": {
         "location_types": [
           {
-            "id": "62f19a9b-14ff-4fd7-9e20-65564c25c7f6",
+            "id": "0b6244b2-7a76-4c3b-8d9d-d2397730c514",
             "name": "Building",
             "parent": {
-              "id": "8abb2a61-b925-4c70-9f36-cec72764a027",
+              "id": "52a0177e-e592-4716-ba90-2a4c1e0c21e6",
               "name": "Site"
             }
           },
           {
-            "id": "79557d9e-973a-43a5-bbf7-3c037b2f6cc2",
+            "id": "c889b893-7445-472f-8a8b-a24f97ccaf33",
             "name": "Region",
             "parent": null
           },
           {
-            "id": "88a55efe-591d-4f04-ba9e-9cfe5bea9a0b",
+            "id": "09103c52-38d4-43db-892c-1fd22d7169bb",
             "name": "Room",
             "parent": {
-              "id": "62f19a9b-14ff-4fd7-9e20-65564c25c7f6",
+              "id": "0b6244b2-7a76-4c3b-8d9d-d2397730c514",
               "name": "Building"
             }
           },
           {
-            "id": "8abb2a61-b925-4c70-9f36-cec72764a027",
+            "id": "52a0177e-e592-4716-ba90-2a4c1e0c21e6",
             "name": "Site",
             "parent": {
-              "id": "79557d9e-973a-43a5-bbf7-3c037b2f6cc2",
+              "id": "c889b893-7445-472f-8a8b-a24f97ccaf33",
               "name": "Region"
             }
           }
@@ -591,23 +591,23 @@
       "data": {
         "virtual_chassis": [
           {
-            "id": "ef030abd-82f6-4246-9994-4a7da1ab6c6b",
+            "id": "8f9bac73-e327-4b92-a4d0-95c833a8fe3a",
             "name": "stack-1",
             "master": {
-              "id": "152c50b6-2d5b-44c0-a13c-a0b8adf5969c",
+              "id": "e777aadd-88a0-478a-811e-cdf92d6eddbc",
               "name": "vc-1"
             },
             "members": [
               {
-                "id": "152c50b6-2d5b-44c0-a13c-a0b8adf5969c",
+                "id": "e777aadd-88a0-478a-811e-cdf92d6eddbc",
                 "name": "vc-1"
               },
               {
-                "id": "f3e1b45a-8f77-45d4-8a52-ee07a36dbeea",
+                "id": "6ddd898f-8efc-4f91-a7ec-6db3ac94a3cc",
                 "name": "vc-2"
               },
               {
-                "id": "ad55d0ff-e3bb-46de-8618-c47594c80e2c",
+                "id": "839b798d-6160-4a57-9596-d142a52e20f8",
                 "name": "vc-3"
               }
             ]
@@ -639,18 +639,18 @@
       "data": {
         "virtual_machines": [
           {
-            "id": "a57658d0-c9f4-4939-b4ba-71c0c6ddb171",
+            "id": "ca1b348e-8993-4984-a212-1adf2c89dfd6",
             "name": "fw-01",
             "cluster": {
               "name": "cluster-dc1",
               "location": {
-                "id": "5a8c5824-f040-4444-b61a-65c83b43b35e",
+                "id": "d7615e74-132e-4133-9662-03fcc588fdaa",
                 "name": "dc1"
               }
             }
           },
           {
-            "id": "98ac70e0-feef-4610-a50a-3aae09021cce",
+            "id": "7b5182d5-0115-4efc-9a17-cc734f951da5",
             "name": "fw-02",
             "cluster": {
               "name": "cluster-nowhere",
@@ -658,12 +658,12 @@
             }
           },
           {
-            "id": "a90e7959-d232-4aba-ad81-ba4dd62cfe59",
+            "id": "e265bfd1-473f-450f-8bfc-c428552eb489",
             "name": "leaf-01",
             "cluster": {
               "name": "cluster-dc1",
               "location": {
-                "id": "5a8c5824-f040-4444-b61a-65c83b43b35e",
+                "id": "d7615e74-132e-4133-9662-03fcc588fdaa",
                 "name": "dc1"
               }
             }

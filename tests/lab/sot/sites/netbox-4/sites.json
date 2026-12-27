@@ -16,14 +16,14 @@
         "Content-Length": "311",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
+        "Date": "Sun, 27 Dec 2026 19:15:22 GMT",
         "Location": "http://127.0.0.1:18080/api/users/users/2/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "c3f873a9-7975-48ce-b6a6-fd8c4ba45a56"
+        "X-Request-Id": "28893115-f260-4a7d-a575-44d50b95ce8f"
       },
       "body": {
         "id": 2,
@@ -35,7 +35,7 @@
         "last_name": "",
         "email": "",
         "is_active": true,
-        "date_joined": "2026-12-27T18:39:22.102423Z",
+        "date_joined": "2026-12-27T19:15:21.915972Z",
         "last_login": null,
         "groups": [],
         "permissions": []
@@ -59,15 +59,15 @@
         "Content-Length": "525",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
-        "Etag": "W/\"2026-12-27T18:39:22.278987+00:00\"",
+        "Date": "Sun, 27 Dec 2026 19:15:22 GMT",
+        "Etag": "W/\"2026-12-27T19:15:22.083751+00:00\"",
         "Location": "http://127.0.0.1:18080/api/users/tokens/2/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "03c784f5-86e2-4e05-9b3b-9532c9794df5"
+        "X-Request-Id": "8f06672d-ad63-4ba9-abed-d3422edd8ea1"
       },
       "body": {
         "id": 2,
@@ -83,7 +83,7 @@
           "username": "port49-view"
         },
         "description": "view only",
-        "created": "2026-12-27T18:39:22.278987Z",
+        "created": "2026-12-27T19:15:22.083751Z",
         "expires": null,
         "last_used": null,
         "enabled": true,
@@ -118,14 +118,14 @@
         "Content-Length": "464",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
+        "Date": "Sun, 27 Dec 2026 19:15:22 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/1/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "e2bacbba-71b5-4bcc-b6f4-743b5b25d30b"
+        "X-Request-Id": "5987012b-d863-4237-83d6-19f849fd8c1a"
       },
       "body": {
         "id": 1,
@@ -179,14 +179,14 @@
         "Content-Length": "470",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
+        "Date": "Sun, 27 Dec 2026 19:15:22 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/2/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "ef3bd574-8edc-4714-8e40-a27c7a4ee09d"
+        "X-Request-Id": "712fded8-dc1b-4f4f-9b65-3269d299e1d1"
       },
       "body": {
         "id": 2,
@@ -240,14 +240,14 @@
         "Content-Length": "473",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
+        "Date": "Sun, 27 Dec 2026 19:15:22 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/3/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "02a1ff47-a4d8-4d8b-887d-29a31443c81b"
+        "X-Request-Id": "a9659ad0-cecf-4f82-b257-ad53f9c7e50a"
       },
       "body": {
         "id": 3,
@@ -301,14 +301,14 @@
         "Content-Length": "473",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
+        "Date": "Sun, 27 Dec 2026 19:15:22 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/4/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "8d19630c-8d45-49ee-9003-3dbeda784f1c"
+        "X-Request-Id": "8fa9973b-175e-48c6-8a72-6281036b831d"
       },
       "body": {
         "id": 4,
@@ -362,14 +362,14 @@
         "Content-Length": "461",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
+        "Date": "Sun, 27 Dec 2026 19:15:22 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/5/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "359b692e-0c9e-4cf4-ba52-2dd183fcccf7"
+        "X-Request-Id": "ef34ce5d-f3ff-487f-b731-f03cf346a24f"
       },
       "body": {
         "id": 5,
@@ -423,14 +423,14 @@
         "Content-Length": "473",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
+        "Date": "Sun, 27 Dec 2026 19:15:22 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/6/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "aa822843-e930-44e6-a496-e7150f131ecf"
+        "X-Request-Id": "7eeb7071-3393-49e1-a50c-917acec0fa61"
       },
       "body": {
         "id": 6,
@@ -484,14 +484,14 @@
         "Content-Length": "518",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
+        "Date": "Sun, 27 Dec 2026 19:15:22 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/7/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "d72733cb-cdab-4042-aecd-3426654e97aa"
+        "X-Request-Id": "d298a14a-e584-46ae-a7bf-3dac46ffdd52"
       },
       "body": {
         "id": 7,
@@ -545,14 +545,14 @@
         "Content-Length": "509",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
+        "Date": "Sun, 27 Dec 2026 19:15:22 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/8/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "81de1ab8-1ef1-4e17-838e-f94a9618c870"
+        "X-Request-Id": "dba0c144-6514-492a-afc3-c7d303cfedd7"
       },
       "body": {
         "id": 8,
@@ -606,14 +606,14 @@
         "Content-Length": "497",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
+        "Date": "Sun, 27 Dec 2026 19:15:22 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/9/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "8a27fa54-86a2-4db8-a107-72cfbce87549"
+        "X-Request-Id": "505f3d55-93ff-46b3-bd62-8d19efbd69eb"
       },
       "body": {
         "id": 9,
@@ -667,14 +667,14 @@
         "Content-Length": "479",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
+        "Date": "Sun, 27 Dec 2026 19:15:22 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/10/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "45a03cb7-4110-4e46-a006-919e0437fb53"
+        "X-Request-Id": "0da00f02-5f6e-4048-a1c8-aebf3d1aa66e"
       },
       "body": {
         "id": 10,
@@ -728,14 +728,14 @@
         "Content-Length": "461",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
+        "Date": "Sun, 27 Dec 2026 19:15:22 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/11/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "b3e0c66a-8280-4a5d-b309-5556059c1c5f"
+        "X-Request-Id": "5867648a-c3f9-4c02-83fa-2a402a90e317"
       },
       "body": {
         "id": 11,
@@ -789,14 +789,14 @@
         "Content-Length": "473",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
+        "Date": "Sun, 27 Dec 2026 19:15:22 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/12/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "13e48ad5-f110-4907-8d93-886dd4e3488c"
+        "X-Request-Id": "dbfe2a14-a4f3-49e0-b823-ce4162ac4861"
       },
       "body": {
         "id": 12,
@@ -850,14 +850,14 @@
         "Content-Length": "491",
         "Content-Type": "application/json",
         "Cross-Origin-Opener-Policy": "same-origin",
-        "Date": "Sun, 27 Dec 2026 18:39:22 GMT",
+        "Date": "Sun, 27 Dec 2026 19:15:22 GMT",
         "Location": "http://127.0.0.1:18080/api/users/permissions/13/",
         "Referrer-Policy": "same-origin",
         "Server": "granian",
         "Vary": "HX-Request, Accept-Language, Cookie, origin",
         "X-Content-Type-Options": "nosniff",
         "X-Frame-Options": "SAMEORIGIN",
-        "X-Request-Id": "ba89151e-0b98-4286-bab8-3565d4b989a0"
+        "X-Request-Id": "a949bc50-1659-4971-9ddc-a512a3f969ef"
       },
       "body": {
         "id": 13,
@@ -1407,8 +1407,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:39:21.558097Z",
-                "last_updated": "2026-12-27T18:39:21.759351Z",
+                "created": "2026-12-27T19:15:21.359918Z",
+                "last_updated": "2026-12-27T19:15:21.568404Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -1535,8 +1535,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:39:21.810467Z",
-                "last_updated": "2026-12-27T18:39:22.015732Z",
+                "created": "2026-12-27T19:15:21.625857Z",
+                "last_updated": "2026-12-27T19:15:21.831980Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -1680,8 +1680,8 @@
                 "custom_fields": {
                   "os_version": "4.31.2F"
                 },
-                "created": "2026-12-27T18:39:18.186063Z",
-                "last_updated": "2026-12-27T18:39:18.810043Z",
+                "created": "2026-12-27T19:15:17.837722Z",
+                "last_updated": "2026-12-27T19:15:18.409389Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -1782,8 +1782,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:39:18.887177Z",
-                "last_updated": "2026-12-27T18:39:18.887186Z",
+                "created": "2026-12-27T19:15:18.465415Z",
+                "last_updated": "2026-12-27T19:15:18.465428Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -1910,8 +1910,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:39:21.138329Z",
-                "last_updated": "2026-12-27T18:39:21.349897Z",
+                "created": "2026-12-27T19:15:20.963319Z",
+                "last_updated": "2026-12-27T19:15:21.164351Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -2002,8 +2002,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:39:18.964698Z",
-                "last_updated": "2026-12-27T18:39:18.964707Z",
+                "created": "2026-12-27T19:15:18.539944Z",
+                "last_updated": "2026-12-27T19:15:18.539953Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -2104,8 +2104,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:39:19.995543Z",
-                "last_updated": "2026-12-27T18:39:19.995552Z",
+                "created": "2026-12-27T19:15:19.771764Z",
+                "last_updated": "2026-12-27T19:15:19.771773Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -2215,8 +2215,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:39:19.762696Z",
-                "last_updated": "2026-12-27T18:39:19.762706Z",
+                "created": "2026-12-27T19:15:19.514888Z",
+                "last_updated": "2026-12-27T19:15:19.514898Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -2326,8 +2326,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:39:19.842694Z",
-                "last_updated": "2026-12-27T18:39:19.842704Z",
+                "created": "2026-12-27T19:15:19.591040Z",
+                "last_updated": "2026-12-27T19:15:19.591051Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -2437,8 +2437,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:39:19.922590Z",
-                "last_updated": "2026-12-27T18:39:19.922600Z",
+                "created": "2026-12-27T19:15:19.677779Z",
+                "last_updated": "2026-12-27T19:15:19.677788Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -2579,8 +2579,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:39:20.071338Z",
-                "last_updated": "2026-12-27T18:39:20.907804Z",
+                "created": "2026-12-27T19:15:19.846778Z",
+                "last_updated": "2026-12-27T19:15:20.726962Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -2695,8 +2695,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:39:20.186651Z",
-                "last_updated": "2026-12-27T18:39:21.084138Z",
+                "created": "2026-12-27T19:15:19.966132Z",
+                "last_updated": "2026-12-27T19:15:20.908605Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -2837,8 +2837,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:39:20.304830Z",
-                "last_updated": "2026-12-27T18:39:21.498249Z",
+                "created": "2026-12-27T19:15:20.094341Z",
+                "last_updated": "2026-12-27T19:15:21.301510Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -2979,8 +2979,8 @@
                 "custom_fields": {
                   "os_version": "10.2"
                 },
-                "created": "2026-12-27T18:39:19.121900Z",
-                "last_updated": "2026-12-27T18:39:19.484371Z",
+                "created": "2026-12-27T19:15:18.697828Z",
+                "last_updated": "2026-12-27T19:15:19.147652Z",
                 "interface_count": 2,
                 "virtual_disk_count": 0,
                 "config_context": {}
@@ -3028,8 +3028,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:39:19.179993Z",
-                "last_updated": "2026-12-27T18:39:19.180003Z",
+                "created": "2026-12-27T19:15:18.753876Z",
+                "last_updated": "2026-12-27T19:15:18.753885Z",
                 "interface_count": 0,
                 "virtual_disk_count": 0,
                 "config_context": {}
@@ -3078,8 +3078,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:39:19.272358Z",
-                "last_updated": "2026-12-27T18:39:19.272368Z",
+                "created": "2026-12-27T19:15:18.845844Z",
+                "last_updated": "2026-12-27T19:15:18.845854Z",
                 "interface_count": 0,
                 "virtual_disk_count": 0,
                 "config_context": {}
@@ -3144,8 +3144,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:39:19.226067Z",
-                "last_updated": "2026-12-27T18:39:19.226077Z",
+                "created": "2026-12-27T19:15:18.801210Z",
+                "last_updated": "2026-12-27T19:15:18.801220Z",
                 "interface_count": 0,
                 "virtual_disk_count": 0,
                 "config_context": {}
@@ -3189,8 +3189,8 @@
                 "description": "",
                 "tags": [],
                 "custom_fields": {},
-                "created": "2026-12-27T18:39:19.618520Z",
-                "last_updated": "2026-12-27T18:39:19.618528Z",
+                "created": "2026-12-27T19:15:19.320466Z",
+                "last_updated": "2026-12-27T19:15:19.320475Z",
                 "rack_count": 0,
                 "device_count": 1,
                 "prefix_count": 0,
@@ -3231,8 +3231,8 @@
                 "description": "",
                 "tags": [],
                 "custom_fields": {},
-                "created": "2026-12-27T18:39:19.674474Z",
-                "last_updated": "2026-12-27T18:39:19.674482Z",
+                "created": "2026-12-27T19:15:19.407325Z",
+                "last_updated": "2026-12-27T19:15:19.407333Z",
                 "rack_count": 0,
                 "device_count": 1,
                 "prefix_count": 0,
@@ -3265,8 +3265,8 @@
                 "description": "",
                 "tags": [],
                 "custom_fields": {},
-                "created": "2026-12-27T18:39:19.646264Z",
-                "last_updated": "2026-12-27T18:39:19.646272Z",
+                "created": "2026-12-27T19:15:19.372645Z",
+                "last_updated": "2026-12-27T19:15:19.372654Z",
                 "rack_count": 0,
                 "device_count": 1,
                 "prefix_count": 0,
@@ -3307,8 +3307,8 @@
                 "description": "",
                 "tags": [],
                 "custom_fields": {},
-                "created": "2026-12-27T18:39:19.703389Z",
-                "last_updated": "2026-12-27T18:39:19.703398Z",
+                "created": "2026-12-27T19:15:19.440189Z",
+                "last_updated": "2026-12-27T19:15:19.440198Z",
                 "rack_count": 0,
                 "device_count": 1,
                 "prefix_count": 0,
@@ -3341,8 +3341,8 @@
                 "description": "",
                 "tags": [],
                 "custom_fields": {},
-                "created": "2026-12-27T18:39:19.730640Z",
-                "last_updated": "2026-12-27T18:39:19.730649Z",
+                "created": "2026-12-27T19:15:19.477111Z",
+                "last_updated": "2026-12-27T19:15:19.477120Z",
                 "rack_count": 0,
                 "device_count": 1,
                 "prefix_count": 0,
@@ -3383,8 +3383,8 @@
                 "comments": "",
                 "tags": [],
                 "custom_fields": {},
-                "created": "2026-12-27T18:39:20.446660Z",
-                "last_updated": "2026-12-27T18:39:20.812738Z",
+                "created": "2026-12-27T19:15:20.242170Z",
+                "last_updated": "2026-12-27T19:15:20.629582Z",
                 "member_count": 3,
                 "members": [
                   {
@@ -3537,8 +3537,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:39:21.558097Z",
-                "last_updated": "2026-12-27T18:39:21.759351Z",
+                "created": "2026-12-27T19:15:21.359918Z",
+                "last_updated": "2026-12-27T19:15:21.568404Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -3662,8 +3662,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:39:19.762696Z",
-                "last_updated": "2026-12-27T18:39:19.762706Z",
+                "created": "2026-12-27T19:15:19.514888Z",
+                "last_updated": "2026-12-27T19:15:19.514898Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -3804,8 +3804,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:39:21.558097Z",
-                "last_updated": "2026-12-27T18:39:21.759351Z",
+                "created": "2026-12-27T19:15:21.359918Z",
+                "last_updated": "2026-12-27T19:15:21.568404Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -3929,8 +3929,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:39:19.762696Z",
-                "last_updated": "2026-12-27T18:39:19.762706Z",
+                "created": "2026-12-27T19:15:19.514888Z",
+                "last_updated": "2026-12-27T19:15:19.514898Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -4071,8 +4071,8 @@
                 "custom_fields": {
                   "os_version": null
                 },
-                "created": "2026-12-27T18:39:21.558097Z",
-                "last_updated": "2026-12-27T18:39:21.759351Z",
+                "created": "2026-12-27T19:15:21.359918Z",
+                "last_updated": "2026-12-27T19:15:21.568404Z",
                 "console_port_count": 0,
                 "console_server_port_count": 0,
                 "power_port_count": 0,
@@ -4213,8 +4213,8 @@
                 "custom_fields": {
                   "os_version": "10.2"
                 },
-                "created": "2026-12-27T18:39:19.121900Z",
-                "last_updated": "2026-12-27T18:39:19.484371Z",
+                "created": "2026-12-27T19:15:18.697828Z",
+                "last_updated": "2026-12-27T19:15:19.147652Z",
                 "interface_count": 2,
                 "virtual_disk_count": 0,
                 "config_context": {}
@@ -4951,8 +4951,8 @@
                 "description": "",
                 "tags": [],
                 "custom_fields": {},
-                "created": "2026-12-27T18:39:19.618520Z",
-                "last_updated": "2026-12-27T18:39:19.618528Z",
+                "created": "2026-12-27T19:15:19.320466Z",
+                "last_updated": "2026-12-27T19:15:19.320475Z",
                 "rack_count": 0,
                 "device_count": 1,
                 "prefix_count": 0,
