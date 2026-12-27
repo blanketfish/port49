@@ -388,3 +388,20 @@ func TestTheEtcdExampleHasOneAccessModesLineForTheLocalClassRewrite(t *testing.T
 		t.Fatalf("the etcd example has %d accessModes lines, want 1", n)
 	}
 }
+
+// The smoke's group eso installs the operator from the pinned chart, so the smoke target must build it and name it. make expands a
+// target's prerequisites when it reads the line, so ESO_VERSION must be defined above kind-smoke, or the prerequisite is
+// `bin/external-secrets-.tgz` and nothing downloads the chart.
+func TestKindSmokeBuildsAndNamesTheOperatorChart(t *testing.T) {
+	mk := read(t, "Makefile")
+	at, smoke := strings.Index(mk, "\nESO_VERSION ?="), strings.Index(mk, "\nkind-smoke:")
+	if at < 0 || smoke < 0 || at > smoke {
+		t.Errorf("ESO_VERSION is defined at %d and kind-smoke at %d: the variable must come first", at, smoke)
+	}
+	if !strings.Contains(mk[smoke:smoke+400], "bin/external-secrets-$(ESO_VERSION).tgz") {
+		t.Error("kind-smoke does not depend on the operator's chart")
+	}
+	if r := recipe(t, "kind-smoke"); !strings.Contains(r, "ESO_CHART=$(CURDIR)/bin/external-secrets-$(ESO_VERSION).tgz") {
+		t.Errorf("kind-smoke does not give the test ESO_CHART:\n%s", r)
+	}
+}
