@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/blanketfish/port49/internal/panicsafe"
@@ -40,6 +41,7 @@ type LoginOptions struct {
 	// /v1/config names for an idp_mfa proof.
 	ACRValues string
 	// Port is the loopback listener's; 0 is an ephemeral one (RFC 8252 §7.3).
+	// A port that is taken is an error: no other port is tried.
 	Port int
 	// Browser opens the authorization URL; nil, or an error, means no
 	// browser opened.
@@ -80,6 +82,12 @@ func Login(ctx context.Context, p Provider, e Endpoints, o LoginOptions) (Tokens
 		nonce = opaque()
 	}
 	ln, err := net.Listen("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(o.Port)))
+	if errors.Is(err, syscall.EADDRINUSE) {
+		return Tokens{}, fmt.Errorf("the sign-in cannot start: port %d on this computer is already in use. Another "+
+			"program, or another person's sign-in on this computer, may hold it. Wait for that to finish and run the "+
+			"command again; or, if your identity provider accepts any port, set oidc_redirect_port: 0 in your config "+
+			"file (or pass --redirect-port 0) to use a free one", o.Port)
+	}
 	if err != nil {
 		return Tokens{}, fmt.Errorf("listening on 127.0.0.1:%d for the sign-in's answer: %w", o.Port, err)
 	}

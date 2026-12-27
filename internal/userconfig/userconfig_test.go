@@ -568,7 +568,7 @@ func TestTheOIDCKeysAreRead(t *testing.T) {
 	}
 	f, ok, err := Load(p)
 	if err != nil || !ok || f.Method != "oidc" || f.OIDCIssuer != "https://kc.example/r" || f.OIDCCA != ca ||
-		string(f.OIDCCAPEM) != "PEM" || f.OIDCRedirectPort != 18749 {
+		string(f.OIDCCAPEM) != "PEM" || f.OIDCRedirectPort == nil || *f.OIDCRedirectPort != 18749 {
 		t.Fatalf("%+v %v %v", f, ok, err)
 	}
 	if f, _, err := Load(p, WithoutOIDCCA()); err != nil || f.OIDCCAPEM != nil {
@@ -763,7 +763,7 @@ func TestLoadAllLayersYoursOverTheSystemFile(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", privateDir(t))
 	mine := private(t, "config.yaml", "broker: https://mine.example:8443\noidc_redirect_port: 18001\n")
 	f, ok, err := LoadAll(mine, false)
-	if err != nil || !ok || f.Broker != "https://mine.example:8443" || f.OIDCRedirectPort != 18001 ||
+	if err != nil || !ok || f.Broker != "https://mine.example:8443" || f.OIDCRedirectPort == nil || *f.OIDCRedirectPort != 18001 ||
 		f.Method != "oidc" || f.OIDCIssuer != "https://idp.example" ||
 		f.BrokerCA != filepath.Join(filepath.Dir(sys), "ca.pem") || string(f.BrokerCAPEM) != "SYSTEM CA" {
 		t.Fatalf("%+v %v %v", f, ok, err)
@@ -1102,5 +1102,29 @@ func TestOwnedAloneGroupTrustIsExplicit(t *testing.T) {
 		if (c.want == "") != (got == nil) || (got != nil && !strings.Contains(got.Error(), c.want)) {
 			t.Errorf("mode %04o trust=%v: %v, want %q", c.mode, c.trust != nil, got, c.want)
 		}
+	}
+}
+
+// An absent oidc_redirect_port is told apart from 0 (a free port): in one
+// file, and when the personal file is laid over the system one.
+func TestRedirectPortAbsentAndZeroDiffer(t *testing.T) {
+	f, ok, err := Load(private(t, "config.yaml", "broker: https://b.example:8443\n"))
+	if err != nil || !ok || f.OIDCRedirectPort != nil {
+		t.Fatalf("absent: %v %v %v", f.OIDCRedirectPort, ok, err)
+	}
+	f, ok, err = Load(private(t, "config.yaml", "oidc_redirect_port: 0\n"))
+	if err != nil || !ok || f.OIDCRedirectPort == nil || *f.OIDCRedirectPort != 0 {
+		t.Fatalf("zero: %v %v %v", f.OIDCRedirectPort, ok, err)
+	}
+	sys := private(t, "config.yaml", "broker: https://sys.example:8443\noidc_redirect_port: 18000\n")
+	asSystem(t, sys, uint32(os.Getuid()))
+	t.Setenv("XDG_CONFIG_HOME", privateDir(t))
+	silent := private(t, "config.yaml", "broker: https://mine.example:8443\n")
+	if f, _, err := LoadAll(silent, false); err != nil || f.OIDCRedirectPort == nil || *f.OIDCRedirectPort != 18000 {
+		t.Fatalf("a personal file that is silent keeps the system's: %v %v", f.OIDCRedirectPort, err)
+	}
+	zero := private(t, "config.yaml", "oidc_redirect_port: 0\n")
+	if f, _, err := LoadAll(zero, false); err != nil || f.OIDCRedirectPort == nil || *f.OIDCRedirectPort != 0 {
+		t.Fatalf("a personal 0 over the system's 18000: %v %v", f.OIDCRedirectPort, err)
 	}
 }

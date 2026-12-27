@@ -117,6 +117,7 @@ func goRenderErr(t *testing.T, valuesFiles ...string) ([]doc, error) {
 		"Files":    chartFiles{},
 	}
 	root := template.New("port49").Option("missingkey=error")
+	tpls := 0
 	root.Funcs(template.FuncMap{
 		"include": func(name string, d any) (string, error) {
 			var b bytes.Buffer
@@ -124,6 +125,18 @@ func goRenderErr(t *testing.T, valuesFiles ...string) ([]doc, error) {
 			return b.String(), err
 		},
 		"toYaml": toYAML,
+		// tpl renders a string as a template with the same functions, as helm's does
+		"tpl": func(text string, d any) (string, error) {
+			tpls++
+			var b bytes.Buffer
+			t2, err := root.New(fmt.Sprintf("tpl-%d", tpls)).Parse(text)
+			if err != nil {
+				return "", err
+			}
+			err = t2.Execute(&b, d)
+			return b.String(), err
+		},
+		"typeIs": func(kind string, v any) bool { _, ok := v.(string); return ok && kind == "string" },
 		"toJson": func(v any) string { b, _ := json.Marshal(v); return string(b) },
 		"fromYaml": func(s string) map[string]any {
 			m := map[string]any{}

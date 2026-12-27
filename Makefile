@@ -783,6 +783,11 @@ KIND_VERSION ?= 0.29.0
 KIND_SHA256_LINUX_AMD64 = c72eda46430f065fb45c5f70e7c957cc9209402ef309294821978677c8fb3284
 KUBECTL_VERSION ?= 1.33.1
 KUBECTL_SHA256_LINUX_AMD64 = 5de4e9f2266738fd112b721265a0c1cd7f4e5208b670f811861f699474a100a3
+# The External Secrets Operator's chart, pinned by sha256 like helm: the kind smoke's group eso and lab L82 install it.
+# Defined here, above kind-smoke, because a target's prerequisites are expanded when make reads the line.
+ESO_VERSION ?= 2.12.0
+ESO_APP_VERSION ?= v2.12.0
+ESO_CHART_SHA256 = 4b584136b7311c0af8c8719d377cc5b1a7ef12c2de18f1fdb30614eab75bdeb3
 
 bin/kind-v$(KIND_VERSION):
 	@test "$$(uname -sm)" = "Linux x86_64" || { echo "install kind v$(KIND_VERSION) yourself and put it at bin/kind-v$(KIND_VERSION)"; exit 2; }
@@ -805,11 +810,12 @@ bin/kubectl-$(KUBECTL_VERSION):
 # `bin/kind-v$(KIND_VERSION) delete cluster --name port49smoke`, then `kind get clusters` is empty.
 # `make kind-smoke` runs every cell on one cluster. `make kind-smoke KIND_GROUP=<group>` runs one group of
 # them (tests/kind/groups.go); CI runs one job per group, at the same time.
-kind-smoke: smoke-keyhost image build bin/kind-v$(KIND_VERSION) bin/kubectl-$(KUBECTL_VERSION) bin/helm-$(HELM_VERSION)
+kind-smoke: smoke-keyhost image build bin/kind-v$(KIND_VERSION) bin/kubectl-$(KUBECTL_VERSION) bin/helm-$(HELM_VERSION) bin/external-secrets-$(ESO_VERSION).tgz
 	docker build --target setup -t port49-setup:dev .
 	go build -o bin/oldroot ./tests/kind/cmd/oldroot
 	rc=0; KIND_BIN=$(CURDIR)/bin/kind-v$(KIND_VERSION) KUBECTL_BIN=$(CURDIR)/bin/kubectl-$(KUBECTL_VERSION) \
 	  HELM_BIN=$(CURDIR)/bin/helm-$(HELM_VERSION) OLDROOT_BIN=$(CURDIR)/bin/oldroot KIND_GROUP=$(KIND_GROUP) \
+	  ESO_CHART=$(CURDIR)/bin/external-secrets-$(ESO_VERSION).tgz \
 	  go test -tags kind ./tests/kind/ -skip '^TestEnrollmentsExportRuns$$' -count=1 -v -timeout $(if $(KIND_GROUP),40m,55m) || rc=$$?; \
 	  $(CURDIR)/bin/kind-v$(KIND_VERSION) delete cluster --name port49smoke; exit $$rc
 
@@ -867,9 +873,6 @@ kind-smoke-red: smoke-keyhost image build bin/kind-v$(KIND_VERSION) bin/kubectl-
 # The harness writes its results to $(LAB_OUT)/l82, which the workflow uploads as an artifact; the
 # results note tests/lab/results/L82-kind.md is written from that artifact. The cluster is deleted
 # afterwards whatever the result, as kind-smoke does.
-ESO_VERSION ?= 2.12.0
-ESO_APP_VERSION ?= v2.12.0
-ESO_CHART_SHA256 = 4b584136b7311c0af8c8719d377cc5b1a7ef12c2de18f1fdb30614eab75bdeb3
 LAB_OUT ?= $(CURDIR)/bin/lab-out
 
 bin/external-secrets-$(ESO_VERSION).tgz:

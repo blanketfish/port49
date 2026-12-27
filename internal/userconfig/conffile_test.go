@@ -29,7 +29,7 @@ func TestTheClientConffileSetsNothing(t *testing.T) {
 	}
 	if f.Broker != "" || f.BrokerCA != "" || f.Cert != "" || f.Key != "" || f.Method != "" || f.BrokerCRL != "" ||
 		f.TouchKey != "" || f.IssuedKeyStore != "" || f.IssuedKey != "" || f.OIDCIssuer != "" || f.OIDCCA != "" ||
-		f.SignInName != "" || f.OIDCRedirectPort != 0 {
+		f.SignInName != "" || f.OIDCRedirectPort != nil {
 		t.Errorf("the conffile sets something: %+v", f)
 	}
 	for _, key := range []string{"broker", "broker_ca", "broker_crl", "touch_key", "key", "issued_key_store"} {

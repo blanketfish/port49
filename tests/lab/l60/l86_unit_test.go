@@ -365,7 +365,7 @@ func TestL86ConfigLoads(t *testing.T) {
 		t.Fatalf("the config does not load: ok %v, %v", ok, err)
 	}
 	if f.Method != "oidc" || f.IssuedKeyStore != "pkcs11" || f.IssuedKey != cfg.issuedKey || f.TouchKey != cfg.touchKey ||
-		f.OIDCRedirectPort != kcRedirectPort || f.Broker != cfg.broker {
+		f.OIDCRedirectPort == nil || *f.OIDCRedirectPort != kcRedirectPort || f.Broker != cfg.broker {
 		t.Errorf("read back %+v", f)
 	}
 	if !strings.Contains(l86OIDCPolicy(true), "user:"+l86OIDCEmail) || strings.Contains(l86OIDCPolicy(true), labEmail) {
