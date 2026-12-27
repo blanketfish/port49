@@ -15,7 +15,7 @@ Do this after [step 4 of From NetBox or Nautobot](netbox-nautobot.md#4-start-it)
 
     - A device's `key_ref`, and `key_groups:` in the file, go into the policy's
       [`key_groups`](../../reference/config/policy.md#key_groups-match-name).
-    - For a device with `transport: tls`, [set the TLS field](../../operate/devices/move-to-tls.md#synced-transport). Otherwise it goes back to its shared key, and its
+    - For a device with `transport: tls`, [set the TLS field](../../operate/devices/move-to-tls.md#synced-transport). Otherwise it goes back to its TACACS+ key, and its
       logins fail.
 
 2. Compare the two lists:

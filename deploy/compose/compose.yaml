@@ -156,7 +156,7 @@ services:
       - 127.0.0.1:9049:9049
     volumes:
       - port49d-etc:/etc/port49:ro
-      # the device keys, one file per version (root:65532, 0440); a new
+      # the TACACS+ keys, one file per version (root:65532, 0440); a new
       # version is a new file here and a line in the policy, with no restart
       - port49d-keys:/run/port49/keys:ro
       # the accounting spool: on an ephemeral layer a record acknowledged to

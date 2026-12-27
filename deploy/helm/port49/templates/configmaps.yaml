@@ -4,7 +4,7 @@ Each component's config, built from the values and merged with config.port49d / 
 mount, and every secret_ref is a file: reference.
 */}}
 {{/*
-The sealing keys. `current` is encryption.key in the Secret; during a rotation `previous` is the old key's
+The encryption keys. `current` is encryption.key in the Secret; during a rotation `previous` is the old key's
 file in the same Secret (spec decision 54 ruling 13). Both components get the same.
 */}}
 {{- define "port49.encryption" -}}

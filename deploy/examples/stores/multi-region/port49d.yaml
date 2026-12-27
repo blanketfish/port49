@@ -13,7 +13,7 @@ policy: {file: /etc/port49/policy.yaml, watch_interval: 5s}
 # encryption key").
 encryption:
   current: {id: e1, secret_ref: file:/etc/port49/secrets/encryption.key}
-# Where a policy's device keys may be read from: a root-owned 0750 directory, group
+# Where a policy's TACACS+ keys may be read from: a root-owned 0750 directory, group
 # port49d, each key a 0440 file. Not /run: a reboot clears it.
 key_secret_refs: {file_dir: /etc/port49/keys}
 accounting:

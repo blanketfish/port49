@@ -7,9 +7,9 @@ description: What port49 does with each key and certificate in every case, what 
 
 This page is for AI agents and for anyone who needs every case. For a task, use the menu.
 
-## Device keys {#device-keys}
+## TACACS+ keys {#device-keys}
 
-The steps are on [Rotate a device key](../operate/keys/device-key.md).
+The steps are on [Rotate a TACACS+ key](../operate/keys/device-key.md).
 
 ### What port49d does with a key version
 

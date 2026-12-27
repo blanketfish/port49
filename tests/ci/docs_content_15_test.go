@@ -14,7 +14,7 @@ func init() {
 	)
 	mustSay["install/tls.md"] = append(mustSay["install/tls.md"],
 		"identity_mismatch", "tls mutual-authentication certificate-id", "no_client_certificate", "listen: none",
-		"Put every name in port49d's certificate", "Devices that still use the shared key lose port49",
+		"Put every name in port49d's certificate", "Devices that still use port 49 lose their logins",
 	)
 	// The "Change the policy or the inventory" sections left the three upgrade guides for this page.
 	mustSay["operate/policy/put-in-place.md"] = append(mustSay["operate/policy/put-in-place.md"],

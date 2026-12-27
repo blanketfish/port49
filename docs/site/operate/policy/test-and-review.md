@@ -28,7 +28,7 @@ Both exit with code 1 if something needs you.
 
 !!! warning "A passing diff still needs a reader"
     `policy diff` fails when a protection gets weaker. It passes when someone gets a new grant or a new command, and when someone loses access,
-    you too. It also passes when a shared key stops working. It opens with `NO ACCESS LEFT` if nobody keeps a grant. Read every `access:`, `widens:`, `narrows:` and `keys:` line:
+    you too. It also passes when you take away a TACACS+ key. It opens with `NO ACCESS LEFT` if nobody keeps a grant. Read every `access:`, `widens:`, `narrows:` and `keys:` line:
 
     ```text title="You should see"
     access: bob gains every grant on leaf1
@@ -74,7 +74,7 @@ If the change is right, put that line under `tests:` and run both commands again
 | `per_login_mfa_weakened` | a second factor is asked less often, or not at all | add a test with the new `per_login_mfa:` |
 | `REGEX-CONSTRAINED` | a rule with a regular expression changed | add a test with a command it now allows, or [acknowledge it](#acknowledge) |
 | `ADAPTER` | port49's settings for a platform changed | [acknowledge it](#acknowledge) |
-| `KEYS` | many devices get another shared key | [see below](#many-devices-get-another-shared-key) |
+| `KEYS` | many devices get another TACACS+ key | [see below](#many-devices-get-another-shared-key) |
 | `QUARANTINES`, `REFUSED`, `UNRESOLVED` | port49 would stop serving a device or a person | correct the policy. No test clears it |
 
 If your test clears nothing, [every case](../../agents/policy.md#what-clears-a-policy-diff-label) has the exact rules.
@@ -89,7 +89,7 @@ acknowledge:
   - {role: guard, rule: "/^(wri|rel)/ **", reason: "rel* commands are allowed on purpose"}
 ```
 
-### Many devices get another shared key
+### Many devices get another TACACS+ key {#many-devices-get-another-shared-key}
 
 If you edit `key_groups:`, devices may get another key, and nobody can log in to them until you change the key on the device too. For more than 3
 devices the diff fails. Usually it is better to [let both keys work for a while](../keys/device-key.md). If you

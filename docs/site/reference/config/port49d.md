@@ -13,7 +13,7 @@ port49d reads `port49d.yaml`, and the broker reads `port49-broker.yaml`. Both ha
 
 - **Times** need a unit: `30s`, `15m`, `12h`.
 - **Secrets** are never in the file. A `secret_ref` says where one is.
-- **A device key is read once.** To change one, put the new secret in a new file under a new version.
+- **A TACACS+ key is read once.** To change one, put the new secret in a new file under a new version.
 - **An unknown key** stops the start. The error names its line.
 
 ## Checking a config before a restart {#checking-a-config-before-a-restart}
@@ -97,12 +97,12 @@ tls_listener:
 
 ## `keys`
 
-Device keys for a port49d without a policy. With a policy, the keys are in the [policy file](policy.md#keys-name-current-version).
+TACACS+ keys for a port49d without a policy. With a policy, the keys are in the [policy file](policy.md#keys-name-current-version).
 
 | Key | Type | Default | What it is for |
 |---|---|---|---|
 | <a id="keys-name-current-version"></a>`keys.<name>.current.version` | integer |  | The number of this key version, `1` or greater. Only for a port49d with no policy: with one, the keys are in the [policy file](policy.md#keys-name-current-version). |
-| <a id="keys-name-current-secret_ref"></a>`keys.<name>.current.secret_ref` | secret reference | required | Where the shared secret is: `env:NAME` or `file:/absolute/path`. Never the secret itself. |
+| <a id="keys-name-current-secret_ref"></a>`keys.<name>.current.secret_ref` | secret reference | required | Where the TACACS+ key is: `env:NAME` or `file:/absolute/path`. Never the secret itself. |
 | <a id="keys-name-current-retire_after"></a>`keys.<name>.current.retire_after` | string |  | Not allowed on the current version. To retire it, make another version current first. |
 | <a id="keys-name-accept-version"></a>`keys.<name>.accept.[].version` | integer |  | The number of an older or newer version that devices may also use. |
 | <a id="keys-name-accept-secret_ref"></a>`keys.<name>.accept.[].secret_ref` | secret reference | required | Where that version's secret is, as `env:NAME` or `file:/absolute/path`. |
@@ -568,7 +568,7 @@ policy:
 
 ## `key_secret_refs`
 
-Which secrets of the host the policy may use as device keys.
+Which secrets of the host the policy may use as TACACS+ keys.
 
 ```yaml title="port49d.yaml"
 key_secret_refs:
@@ -577,18 +577,18 @@ key_secret_refs:
 
 | Key | Type | Default | What it is for |
 |---|---|---|---|
-| <a id="key_secret_refs-env_prefix"></a>`key_secret_refs.env_prefix` | string | `PORT49_KEY_` | What the name of an `env:` device key in the policy must start with, so that a policy writer can't use another secret of the host as a key. |
-| <a id="key_secret_refs-file_dir"></a>`key_secret_refs.file_dir` | string | `/run/port49/keys` | The only folder the policy's `file:` device keys may be in. |
+| <a id="key_secret_refs-env_prefix"></a>`key_secret_refs.env_prefix` | string | `PORT49_KEY_` | What the name of an `env:` TACACS+ key in the policy must start with, so that a policy writer can't use another secret of the host as a key. |
+| <a id="key_secret_refs-file_dir"></a>`key_secret_refs.file_dir` | string | `/run/port49/keys` | The only folder the policy's `file:` TACACS+ keys may be in. |
 
 ## port49-broker.yaml
 
-The broker never speaks TACACS+ and never holds a device key. So `port49-broker.yaml` can't have the keys below: with one of them, the broker doesn't start, and the error names it. The entries above say which other keys are only for `port49d.yaml`.
+The broker never speaks TACACS+ and never holds a TACACS+ key. So `port49-broker.yaml` can't have the keys below: with one of them, the broker doesn't start, and the error names it. The entries above say which other keys are only for `port49d.yaml`.
 
 | Refused key | Why |
 |---|---|
 | `listen` | port49-broker never speaks TACACS+; that is port49d's |
 | `tls_listener` | port49-broker never speaks TACACS+; that is port49d's |
-| `keys` | device keys are the policy file's keys: block |
+| `keys` | TACACS+ keys are the policy file's keys: block |
 | `key_secret_refs` | port49-broker reads key names, never a key's secret |
 | `accounting` | accounting is port49d's |
 | `decision_log` | port49-broker never logs a username as it was typed |

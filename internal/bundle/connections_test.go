@@ -52,8 +52,8 @@ func TestConnectionChanges(t *testing.T) {
 	old := sites(t, bySite, "sw1=room", "sw2=room", "sw3=tls", "sw4=room", "sw5=room", "sw6=nowhere", "sw7=room", "sw8=room")
 	new := sites(t, bySite, "sw8=tls", "sw1=core", "sw2=next", "sw3=room", "sw4=room", "sw5=nowhere", "sw6=core", "sw9=core")
 	text := func(cs []ConnectionChange) string { return ChangesText(cs) }
-	if got := text(ConnectionChanges(old, new, before)); got != "from TLS to the shared key, which is less secure: 1 device (sw3); "+
-		"key room → core: 1 device (sw1); from the shared key to TLS: 1 device (sw8)" {
+	if got := text(ConnectionChanges(old, new, before)); got != "from TLS to the TACACS+ key, which is less secure: 1 device (sw3); "+
+		"key room → core: 1 device (sw1); from the TACACS+ key to TLS: 1 device (sw8)" {
 		t.Errorf("before the old key's end: %s", got)
 	}
 	// Once room's key has retired from next, a device that moves there can't log in with it.

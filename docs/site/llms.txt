@@ -89,7 +89,7 @@
 - [Turn on backups](https://blanketfish.github.io/port49/latest/install/backups/): Schedule the etcd and enrollment backups, and keep the other things a restore needs, for systemd, containers and Helm.
 - [Turn on monitoring](https://blanketfish.github.io/port49/latest/install/monitoring/): Scrape port49's metrics with Prometheus and load its alert rules, for systemd, containers and Helm.
 - [A second server](https://blanketfish.github.io/port49/latest/install/second-server/): Run a second port49d and broker on the same etcd, so that logins go on when one server is down.
-- [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/install/tls/): Let devices reach port49d over TLS with a certificate in place of a shared key, beside the port they use today.
+- [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/install/tls/): Let devices reach port49d over TLS with a certificate in place of a TACACS+ key, beside the port they use today.
 - [Several regions](https://blanketfish.github.io/port49/latest/install/several-regions/): Run port49 in more than one region, with one directory etcd stretched across them and a session etcd in each region.
 - [A second factor at each device login](https://blanketfish.github.io/port49/latest/install/second-factor-per-login/): Require a touch on a hardware key or a fresh sign-in at your identity provider each time someone logs in to chosen devices.
 - [Secrets in a secrets manager](https://blanketfish.github.io/port49/latest/install/secret-managers/): Put port49's keys in a systemd credential, a Compose secret, Vault or External Secrets, and which of these port49 accepts.
@@ -112,7 +112,7 @@
 - [A sync is held or refused](https://blanketfish.github.io/port49/latest/operate/devices/held-changes/): What to do when port49 holds or refuses a change that gives many devices another key, address or transport.
 - [Remove many devices](https://blanketfish.github.io/port49/latest/operate/devices/remove-many/): Raise port49's limit on removed devices for one planned change, and put it back afterwards.
 - [Protect your most important devices](https://blanketfish.github.io/port49/latest/operate/devices/protect/): Give a device a key of its own, so that an edit in NetBox or a reused address can't open it to the wrong people.
-- [Move devices to TLS](https://blanketfish.github.io/port49/latest/operate/devices/move-to-tls/): Move devices from the shared key to TLS one at a time, with the old server left on the device until the new one works.
+- [Move devices to TLS](https://blanketfish.github.io/port49/latest/operate/devices/move-to-tls/): Move devices from the TACACS+ key to TLS one at a time, with the old server left on the device until the new one works.
 - [Start a sync by hand](https://blanketfish.github.io/port49/latest/operate/devices/start-a-sync/): Have port49 read NetBox or Nautobot now, or let a webhook do it at every change.
 - [Give someone access](https://blanketfish.github.io/port49/latest/operate/people/give-access/): Give a person access to devices, through a directory group or in the policy, and check that it works.
 - [Someone left the company or lost a laptop](https://blanketfish.github.io/port49/latest/operate/people/revoke/): Take someone's access away at once, close the device sessions port49 can't reach, and give access back.
@@ -124,7 +124,7 @@
 - [Put a policy in place](https://blanketfish.github.io/port49/latest/operate/policy/put-in-place/): Test a change to the policy, put it in place for each install method, and check that every port49d and broker has it.
 - [Move to a newer platform set](https://blanketfish.github.io/port49/latest/operate/policy/platform-sets/): See what a newer platform set changes for your devices, and move your policy to it as a reviewed change.
 - [What you have and when it expires](https://blanketfish.github.io/port49/latest/operate/keys/): Every key and certificate port49 uses, how long each lasts, what warns you before it ends, and how to replace it.
-- [Rotate a device key](https://blanketfish.github.io/port49/latest/operate/keys/device-key/): Add a new shared key for your devices, move the devices to it, and take the old one away, without locking any device out.
+- [Rotate a TACACS+ key](https://blanketfish.github.io/port49/latest/operate/keys/device-key/): Add a new key for your devices, move the devices to it, and take the old one away, without locking any device out.
 - [Rotate the encryption key](https://blanketfish.github.io/port49/latest/operate/keys/encryption-key/): Replace the key that encrypts port49's stored records, in three steps, without losing a record.
 - [Rotate the issuing CA](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/): Replace the certificate authority inside the broker, with an overlap so that people stay signed in.
 - [Rotate the inventory signing key](https://blanketfish.github.io/port49/latest/operate/keys/inventory-signing-key/): Give port49-inventory a new signing key, while port49d and the broker accept both until the switch is done.

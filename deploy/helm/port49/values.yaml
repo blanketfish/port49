@@ -41,11 +41,11 @@ broker:
   # A Secret holding the directory bind keytab and krb5.conf; mounted at /etc/port49/directory.
   directory: {keytabSecret: ""}
 
-# The device keys: one key per version in this Secret, named <ref>_v<N> (examples/external-secret.yaml).
+# The TACACS+ keys: one key per version in this Secret, named <ref>_v<N> (examples/external-secret.yaml).
 # Mounted whole at /run/port49/keys in port49d's pod only, never by subPath. Required.
 keys: {existingSecret: ""}
 
-# The sealing key (encryption.key), the same 32 bytes in both pods. Required.
+# The encryption key (encryption.key), the same 32 bytes in both pods. Required.
 encryption:
   id: c1
   key: encryption.key       # the current key's file in the Secret

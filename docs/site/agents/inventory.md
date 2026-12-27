@@ -140,7 +140,7 @@ If Nautobot has no location type of that name, the sync fails and the log lists 
 ### Change what `site` means on a running system {#change-site}
 
 If you change `site` in place, scopes and key groups that match the old values stop matching. People lose access, a deny on such a scope no longer holds,
-and devices can get another shared key, so that their logins fail. The same goes for changing `region` from `top` to `path`. Do this instead:
+and devices can get another TACACS+ key, so that their logins fail. The same goes for changing `region` from `top` to `path`. Do this instead:
 
 1. Add the new value under another name, such as `main_site: location_type.Site`, and keep `site` as it is. Restart port49-inventory.
 2. [Start a sync](../operate/devices/start-a-sync.md), and wait until every port49d has that bundle
@@ -156,7 +156,7 @@ and devices can get another shared key, so that their logins fail. The same goes
     ```
 
     The first lists who gains or loses access. A site is wider than a room, so people can gain devices. Read the lines that begin with `access:`, because a
-    gain there doesn't make the command fail. The second must not say `key_ref_changed`: such a device would get another shared key.
+    gain there doesn't make the command fail. The second must not say `key_ref_changed`: such a device would get another TACACS+ key.
 
 Commands: [`port49 policy diff`](../reference/commands/port49.md#port49-policy-diff),
 [`port49 inventory diff`](../reference/commands/port49.md#port49-inventory-diff).
@@ -239,7 +239,7 @@ The service lets 3 devices through in an hour
 applies. Later changes to it are held with it. The alert
 [`port49_inventory_changes_held`](../reference/alerts.md#port49_inventory_changes_held) fires after 10 minutes.
 
-**What counts as a change:** another shared key, a move between TCP and TLS, and an address change where a device had IPv4 addresses and keeps none of them, or the
+**What counts as a change:** another TACACS+ key, a move between TCP and TLS, and an address change where a device had IPv4 addresses and keeps none of them, or the
 same for IPv6. Taking wrong IPv6 addresses away again counts too.
 
 **What doesn't count:**
@@ -335,7 +335,7 @@ port49 compares with the last list it published. In these cases it can't tell th
 The steps are on [A lost or leaked inventory key](../troubleshoot/inventory-key.md).
 
 - **An attacker needs both keys and the service's address.** port49d and the broker take a list only from a server with the service's certificate, and only if it is
-  signed. With both, somebody can take devices away, or change their addresses, sites and roles. They can't read or set shared keys.
+  signed. With both, somebody can take devices away, or change their addresses, sites and roles. They can't read or set TACACS+ keys.
 - **How long a leaked signing key is accepted.** With systemd and containers, until the reload in which port49d and the broker lose the old public key. With Helm, until
   the restarts of the step that sets `signingPublicKey` are through, because the pods can't be reloaded.
 - **With Helm and NetBox or Nautobot down there is no quicker way.** Setting the new public key earlier doesn't help: the first restarted pod waits for devices, and

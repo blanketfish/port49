@@ -174,7 +174,7 @@ nav:
           - "Move to a newer platform set": operate/policy/platform-sets.md
       - "Keys and certificates":
           - "What you have and when it expires": operate/keys/index.md
-          - "Rotate a device key": operate/keys/device-key.md
+          - "Rotate a TACACS+ key": operate/keys/device-key.md
           - "Rotate the encryption key": operate/keys/encryption-key.md
           - "Rotate the issuing CA": operate/keys/issuing-ca.md
           - "Rotate the inventory signing key": operate/keys/inventory-signing-key.md

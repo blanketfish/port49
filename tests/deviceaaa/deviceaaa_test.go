@@ -125,7 +125,7 @@ func TestRenderNeverReturnsTheKeyInAnError(t *testing.T) {
 var placeholder = regexp.MustCompile(`<[A-Z0-9_]+>`)
 
 func TestOnlyClosedPlaceholders(t *testing.T) {
-	want := []string{"<PORT49_1>", "<PORT49_2>", "<KEY>", "<SOURCE_INTERFACE>", "<SOURCE_ADDRESS>", "<MGMT_VRF>",
+	want := []string{"<PORT49_1>", "<PORT49_2>", "<TACACS_KEY>", "<SOURCE_INTERFACE>", "<SOURCE_ADDRESS>", "<MGMT_VRF>",
 		"<BREAKGLASS_USER>", "<TLS_PORT>", "<SERVER_NAME>", "<CERT_ID>"}
 	got := Placeholders()
 	slices.Sort(got)
@@ -149,13 +149,13 @@ var secretForms = []*regexp.Regexp{
 
 var secretValue = regexp.MustCompile(`(?i)\b(?:key|secret|secret-key|password|encrypted-password)\s+(?:0\s+)?(\S+)`)
 
-// literalSecret reports a key, secret or password word followed by anything but the <KEY> placeholder
+// literalSecret reports a key, secret or password word followed by anything but the <TACACS_KEY> placeholder
 // (after an optional cleartext type digit 0).
 func literalSecret(l string) bool {
 	if strings.HasPrefix(strings.TrimSpace(l), "certificate ") { // EOS: a file name, not a secret
 		return false
 	}
-	l = strings.NewReplacer("<KEY>", "@K@", `"`, "").Replace(l)
+	l = strings.NewReplacer("<TACACS_KEY>", "@K@", `"`, "").Replace(l)
 	for _, m := range secretValue.FindAllStringSubmatch(l, -1) {
 		if m[1] != "@K@" {
 			return true
@@ -177,11 +177,11 @@ func TestNoReferenceCarriesAKey(t *testing.T) {
 			}
 		}
 	})
-	// The key is on every plain server and appears as <KEY> alone; an RFC 9887 server carries none.
+	// The key is on every plain server and appears as <TACACS_KEY> alone; an RFC 9887 server carries none.
 	each(t, func(t *testing.T, name, transport, ext string) {
-		has := strings.Contains(raw(t, name, transport, ext), "<KEY>")
+		has := strings.Contains(raw(t, name, transport, ext), "<TACACS_KEY>")
 		if has == (transport == "tls") {
-			t.Errorf("<KEY> present = %v on a %s reference", has, transport)
+			t.Errorf("<TACACS_KEY> present = %v on a %s reference", has, transport)
 		}
 	})
 }
@@ -305,8 +305,8 @@ func TestTLSReferencesFollowL73(t *testing.T) {
 		// proves no TLS reference holds one. A TLS server never carries a key line either.
 		for _, l := range commands(t, name, transport, ext) {
 			l = strings.TrimSpace(l)
-			if strings.Contains(l, "<KEY>") || strings.Contains(l, "secret") {
-				t.Errorf("a TLS reference carries a shared key: %q", l)
+			if strings.Contains(l, "<TACACS_KEY>") || strings.Contains(l, "secret") {
+				t.Errorf("a TLS reference carries a TACACS+ key: %q", l)
 			}
 		}
 	})

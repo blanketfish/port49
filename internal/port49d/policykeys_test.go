@@ -76,7 +76,7 @@ func TestAPolicyThatGivesManyDevicesAnotherKeyIsRefused(t *testing.T) {
 	if n := strings.Count(out, "The new one gives"); n != 1 {
 		t.Fatalf("said %d times: %s", n, out)
 	}
-	inOrder(t, out, "refused; still serving", "Logins go on with the previous policy", "gives 20 devices another shared key, more than inventory.max_connection_changes (3): "+
+	inOrder(t, out, "refused; still serving", "Logins go on with the previous policy", "gives 20 devices another TACACS+ key, more than inventory.max_connection_changes (3): "+
 		"k → core (sw1, sw10, sw11, sw12, sw13 and 15 more)", "ends anyway once port49-broker has loaded it, but for a session that is open on Junos only at logout. ", "undo the edit of key_groups",
 		"itself an undo",
 		`add {key_from: k, key_to: core, devices: 20, reason: "..."} under acknowledge: in the same edit`, "a restart of port49d")
@@ -90,7 +90,7 @@ func TestAPolicyThatGivesManyDevicesAnotherKeyIsRefused(t *testing.T) {
 	if rig.keyOf("sw1") != "core" || testutil.ToFloat64(rig.m.PolicyFileRefused) != 0 {
 		t.Fatalf("the entry did not let it through: %s", rig.out.String())
 	}
-	inOrder(t, rig.out.String(), "policy reloaded", "20 devices have another shared key now: key k → core: 20 devices", "for 24 hours")
+	inOrder(t, rig.out.String(), "policy reloaded", "20 devices have another TACACS+ key now", "key k → core: 20 devices", "for 24 hours")
 }
 
 func TestAnEntryThatDoesNotFitIsNamed(t *testing.T) {
@@ -129,7 +129,7 @@ func TestTheRefusalNamesTheDevicesThatThePolicyQuarantines(t *testing.T) {
 	rig := splitRig(t, sitePolicy, 20)
 	rig.write(t, lower)
 	rig.pollTwice()
-	inOrder(t, rig.out.String(), "The new one gives 20 devices another shared key", "ends anyway once port49-broker has loaded it", "The "+
+	inOrder(t, rig.out.String(), "The new one gives 20 devices another TACACS+ key", "ends anyway once port49-broker has loaded it", "The "+
 		"devices that it quarantines are an exception", "also quarantines 1 device (sw3)", "keep their old rights: end them with `port49 revoke --principal`")
 }
 
@@ -161,7 +161,7 @@ func TestTheOldKeyComesBackWithoutLeaveForADay(t *testing.T) {
 		if !c.back {
 			continue
 		}
-		if !strings.Contains(rig.out.String(), "20 devices have the shared key, transport or address from before again") {
+		if !strings.Contains(rig.out.String(), "20 devices have the TACACS+ key, transport or address from before again") {
 			t.Errorf("%s: not said: %s", name, rig.out.String())
 		}
 		// Once undone, the same edit needs leave again.
@@ -180,7 +180,7 @@ func TestAStartOnAWrongPolicyIsSaidAndUndoneWithoutLeave(t *testing.T) {
 	if rig.keyOf("sw1") != "core" || unconfirmed(rig) != 20 {
 		t.Fatalf("gauge %v: %s", unconfirmed(rig), rig.out.String())
 	}
-	inOrder(t, rig.out.String(), "keys: at a start of port49d, 20 devices got another shared key, transport or address: key k → core: 20 devices",
+	inOrder(t, rig.out.String(), "keys: at a start of port49d, 20 devices got another TACACS+ key, transport or address: key k → core: 20 devices",
 		"undo the edit: for 24 hours after it, port49d takes the old keys and addresses back without asking", "inventory.allow_changes: ", "send SIGHUP")
 	rig.write(t, sitePolicy)
 	rig.pollTwice()
@@ -277,7 +277,7 @@ func TestThePolicysAndTheInventorysChangesAreOneCount(t *testing.T) {
 	if rig.keyOf("sw1") != "k" || rig.keyOf("sw3") != "core" {
 		t.Fatalf("four changes went through: %s", rig.out.String())
 	}
-	inOrder(t, rig.out.String(), "refused together", "The new one and the new inventory together give 4 devices another shared key, transport or address, "+
+	inOrder(t, rig.out.String(), "refused together", "The new one and the new inventory together give 4 devices another TACACS+ key, transport or address, "+
 		"more than inventory.max_connection_changes (3). The policy: k → core (sw1, sw2). The inventory: key core → k: 2 devices",
 		"add {key_from: k, key_to: core, devices: 2,")
 	if strings.Contains(rig.out.String(), "allow_changes") {
@@ -327,7 +327,7 @@ func TestAnUndoneChangeIsSaidAndAlerted(t *testing.T) {
 		if rig.keyOf("sw1") != "k" || unconfirmed(rig) != 20 {
 			t.Fatalf("down %t: gauge %v: %s", down, unconfirmed(rig), rig.out.String())
 		}
-		inOrder(t, rig.out.String(), "policy: 20 devices have the shared key, transport or address from before again: key core → k: 20 devices",
+		inOrder(t, rig.out.String(), "policy: 20 devices have the TACACS+ key, transport or address from before again", "key core → k: 20 devices",
 			"their logins fail now", "put the policy file from before this one back", `add {key_from: k, key_to: core, devices: 20, reason: "..."}`,
 			"set inventory.allow_changes: ")
 		return rig
@@ -367,9 +367,9 @@ func TestARestoredServicesInventoryIsRefusedInItsOwnWords(t *testing.T) {
 		tmp, old int // devices that the policy moves, and that the inventory gives the old key
 		says     []string
 	}{
-		"the inventory alone is over": {1, 50, []string{"gives 50 devices another shared key", "restored from an older copy", "`port49-inventory sync --dry-run`",
-			"Only if it holds nothing", "inventory.allow_changes", "The new policy, which was tried with this inventory, gives 1 device another shared key too"}},
-		"the policy alone is over": {4, 2, []string{"The new one gives 4 devices another shared key", "restored from an older copy",
+		"the inventory alone is over": {1, 50, []string{"gives 50 devices another TACACS+ key", "restored from an older copy", "`port49-inventory sync --dry-run`",
+			"Only if it holds nothing", "inventory.allow_changes", "The new policy, which was tried with this inventory, also gives 1 device another TACACS+ key"}},
+		"the policy alone is over": {4, 2, []string{"The new one gives 4 devices another TACACS+ key", "restored from an older copy",
 			"`port49-inventory sync --dry-run` there before"}},
 		"only both together are": {2, 2, []string{"together give 4 devices", "restored from an older copy", "`port49-inventory sync --dry-run` there before"}},
 	} {
@@ -524,7 +524,7 @@ func TestARenamedSiteWithTheWrongKeyIsThePolicys(t *testing.T) {
 			t.Errorf("%s: %s, want %s: %s", name, got, c.want, rig.out.String())
 		}
 		if c.want == "k room" {
-			inOrder(t, rig.out.String(), "refused together", "gives 50 devices another shared key", "add {key_from: k, key_to: core, devices: 50,")
+			inOrder(t, rig.out.String(), "refused together", "gives 50 devices another TACACS+ key", "add {key_from: k, key_to: core, devices: 50,")
 		}
 	}
 

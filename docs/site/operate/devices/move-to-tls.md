@@ -1,11 +1,11 @@
 ---
 title: Move devices to TLS
-description: Move devices from the shared key to TLS one at a time, with the old server left on the device until the new one works.
+description: Move devices from the TACACS+ key to TLS one at a time, with the old server left on the device until the new one works.
 ---
 
 # Move devices to TLS
 
-You move one device at a time from a shared key to TLS. At the end it logs in with its certificate, and the shared key is gone from it.
+You move one device at a time from a TACACS+ key to TLS. At the end it logs in with its certificate, and the TACACS+ key is gone from it.
 
 You need:
 
@@ -39,7 +39,7 @@ You do this once. port49 can't see in NetBox or Nautobot which devices use TLS, 
         transport_field: custom_fields.tacacs_transport
     ```
 
-The log says `no device has a value in custom_fields.tacacs_transport`. That is right for now: a device with an empty field keeps its shared key.
+The log says `no device has a value in custom_fields.tacacs_transport`. That is right for now: a device with an empty field keeps its TACACS+ key.
 
 ## Move one device {#move-one-device}
 
@@ -49,7 +49,7 @@ The log says `no device has a value in custom_fields.tacacs_transport`. That is 
    [`tls_listener.listen`](../../reference/config/port49d.md#tls_listener-listen). Some platforms use another port if you don't.
 
     !!! warning "After step 3 the device can log in over TLS only"
-        port49d stops answering its shared key. We haven't tested whether each platform then tries its other server. If logins fail,
+        port49d stops answering its TACACS+ key. We haven't tested whether each platform then tries its other server. If logins fail,
         write `tcp` in place of `tls`, and the old server works again.
 
 3. Tell port49:
@@ -78,7 +78,7 @@ More than three devices in an hour are [held until you allow them](held-changes.
 - **`identity_mismatch`:** the certificate doesn't have the device's name. For `leaf-01.example.com` on a device named `leaf-01`, set
   [`dns_suffixes`](../../reference/config/port49d.md#tls_listener-device_identity-dns_suffixes).
 - **Nothing in port49d's log:** check the firewall and the port on the device.
-- **The device still uses its shared key:** check the field's name in `transport_field`.
+- **The device still uses its TACACS+ key:** check the field's name in `transport_field`.
 - **Another reason:** see the [`tls_outcome` table](../../reference/decision-log.md#tls_outcome).
 
 ## What the field does {#transport-field-values}
@@ -91,14 +91,14 @@ More than three devices in an hour are [held until you allow them](held-changes.
 | anything else, such as `TLS` | is refused, and its logins fail |
 
 !!! warning "Don't empty the field of a device on TLS"
-    To move it back to its shared key, write `tcp`. After a rename, or when you add the device anew, port49 doesn't know that it was on
-    TLS, and an empty field gives it the shared key. So does an inventory file, for a device without `transport: tls`.
+    To move it back to its TACACS+ key, write `tcp`. After a rename, or when you add the device anew, port49 doesn't know that it was on
+    TLS, and an empty field gives it the TACACS+ key. So does an inventory file, for a device without `transport: tls`.
 
 ## When nearly all devices are on TLS
 
 Set `transport: tls` on the source, so that an empty field means TLS.
 
-1. Write `tcp` on every device that must keep its shared key. Without it, the device loses its logins in step 2.
+1. Write `tcp` on every device that must keep its TACACS+ key. Without it, the device loses its logins in step 2.
 2. Add `transport: tls` under your source, and restart the service. From then on a new device needs a certificate before you add it.
 
 What each platform does with its two servers and without a port, and every rare case, is in

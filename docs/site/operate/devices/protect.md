@@ -47,14 +47,14 @@ You need the device's console, or a session you keep open, and its local account
 5. Put the new key on the device. Keep that session open.
 6. Log in from another terminal with [`port49 ssh`](../../reference/commands/port49.md#port49-ssh). If it fails, put the old key back on the device. A log line
    `no_known_key_matches` means that the key on the device isn't the one in the file.
-7. Remove the `accept:` lines from the policy. Until then the shared key still works for this device.
+7. Remove the `accept:` lines from the policy. Until then this device still accepts the old TACACS+ key.
 
 Reference: [`port49 keys show`](../../reference/commands/port49.md#port49-keys-show). With NetBox or Nautobot, get `inventory.yaml` with
 [`port49 inventory export`](../../reference/commands/port49.md#port49-inventory-export).
 
 ## If the device is renamed {#renamed}
 
-The group matches the name. After a rename in NetBox, the device falls back to the shared key and port49d stops answering it. Add the new
+The group matches the name. After a rename in NetBox, the device falls back to the TACACS+ key and port49d stops answering it. Add the new
 name to the policy before the rename.
 
 !!! warning "Set the key in the policy, not on the device's inventory entry"

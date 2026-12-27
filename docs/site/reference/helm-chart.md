@@ -123,7 +123,7 @@ deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:b
 
 | Value | Default | What it does |
 |---|---|---|
-| <a id="value-keys-existingSecret"></a>`keys.existingSecret` | `""` | Required. The Secret with your device keys, one entry for each version, named `<name>_v<N>`. A version you add needs no restart. |
+| <a id="value-keys-existingSecret"></a>`keys.existingSecret` | `""` | Required. The Secret with your TACACS+ keys, one entry for each version, named `<name>_v<N>`. A version you add needs no restart. |
 
 ### `encryption`
 

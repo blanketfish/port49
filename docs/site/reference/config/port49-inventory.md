@@ -110,5 +110,5 @@ sync:
 | <a id="sync-addresses-interfaces"></a>`sync.[].addresses.interfaces` | list of string |  | Interfaces whose addresses also count, by name. |
 | <a id="sync-addresses-all_interfaces"></a>`sync.[].addresses.all_interfaces` | boolean |  | `true` takes the addresses of every interface, except loopback, link-local and multicast ones. |
 | <a id="sync-platform_aliases"></a>`sync.[].platform_aliases` | map of string |  | The policy's name for a platform slug, as `slug: platform_name`. port49 already knows the usual ones. |
-| <a id="sync-transport"></a>`sync.[].transport` | string | `tcp` | How this source's devices speak TACACS+: `tcp` with a shared key, or `tls`. Changing it moves all of them, so the service [holds the change](../../operate/devices/held-changes.md#held-changes) until someone allows it. |
+| <a id="sync-transport"></a>`sync.[].transport` | string | `tcp` | How this source's devices speak TACACS+: `tcp` with a TACACS+ key, or `tls`. Changing it moves all of them, so the service [holds the change](../../operate/devices/held-changes.md#held-changes) until someone allows it. |
 | <a id="sync-transport_field"></a>`sync.[].transport_field` | string |  | A custom field with one device's own transport, as `custom_fields.<key>`: `tcp`, `tls` or empty. [Move devices to TLS](../../operate/devices/move-to-tls.md#synced-transport). |

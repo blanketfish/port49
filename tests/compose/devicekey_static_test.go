@@ -37,7 +37,7 @@ func newDeviceKeyCommands(t *testing.T) (makeKey, saveKey string) {
 			blocks = append(blocks, strings.Join(lines, "\n"))
 		}
 		if len(blocks) != 2 {
-			t.Fatalf("%s: the Containers tab that makes a device key has %d shell blocks, want 2: one that makes "+
+			t.Fatalf("%s: the Containers tab that makes a TACACS+ key has %d shell blocks, want 2: one that makes "+
 				"the key and one that saves a copy of it off the stack, as the systemd and Helm tabs offer",
 				keyRotationPage, len(blocks))
 		}

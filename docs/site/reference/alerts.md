@@ -119,7 +119,7 @@ increase(port49_unvalidated_packets_total{diagnosis="unadmitted_source"}[10m]) >
 
 ### port49_key_secret_files_changed {#port49_key_secret_files_changed}
 
-**ticket**, after 10m. A device key file has changed, or can't be read any more. Logins still work, because port49d uses the key it read before.
+**ticket**, after 10m. The file of a TACACS+ key has changed, or can't be read any more. Logins still work, because port49d uses the key it read before.
 
 **Do:** Put the original file back before the next restart. For a new key, add a new file and a new version in the policy.
 
@@ -153,7 +153,7 @@ port49_issuing_ca_not_after_timestamp_seconds <= time() and on(instance) port49_
 
 ### port49_key_retirement_within_7d {#port49_key_retirement_within_7d}
 
-**ticket**, at once. An old device key stops working within 7 days, and some devices still use it.
+**ticket**, at once. An old TACACS+ key is about to stop working, within 7 days, and some devices still use it.
 
 **Do:** List them with [`port49 keys status`](commands/port49.md#port49-keys-status), and put the current key on each.
 
@@ -163,7 +163,7 @@ port49_issuing_ca_not_after_timestamp_seconds <= time() and on(instance) port49_
 
 ### port49_key_retirement_within_1d {#port49_key_retirement_within_1d}
 
-**page**, at once. An old device key stops working within a day, or already has, and some devices still use it. Logins on them then fail.
+**page**, at once. An old TACACS+ key is about to stop working, within a day, or already has, and some devices still use it. Logins on them then fail.
 
 **Do:** List them with [`port49 keys status`](commands/port49.md#port49-keys-status), and put the current key on each. For more time, if the key has not leaked, set a later `retire_after` in the policy.
 

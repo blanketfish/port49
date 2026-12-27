@@ -1,12 +1,12 @@
 ---
 title: TACACS+ over TLS
-description: Let devices reach port49d over TLS with a certificate in place of a shared key, beside the port they use today.
+description: Let devices reach port49d over TLS with a certificate in place of a TACACS+ key, beside the port they use today.
 ---
 
 # TACACS+ over TLS
 
 At the end, port49d also listens on port 300 for devices that connect over TLS (RFC 9887). Such a device proves who it is with
-a certificate, so it has no shared key to leak or rotate. Port 49 stays as it is, and you move devices one by one afterwards.
+a certificate, so it has no TACACS+ key to leak or rotate. Port 49 stays as it is, and you move devices one by one afterwards.
 
 You need:
 
@@ -118,7 +118,7 @@ On Junos you must also name the certificate on the device (`tls mutual-authentic
 
 ## Close port 49 {#tls-only}
 
-!!! warning "Devices that still use the shared key lose port49"
+!!! warning "Devices that still use port 49 lose their logins"
     They find nothing on port 49 and use their local account at once. Do this only when every device has `transport: tls` and you have
     tested a login on each.
 

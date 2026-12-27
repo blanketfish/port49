@@ -31,7 +31,7 @@ func secretsApart(c Config) error {
 			continue // its own check refuses it
 		}
 		if allow.Allows(ref) || ref.Scheme == secretref.SchemeFile && pathWithin(ref.Name, allow.FileDir) {
-			return fmt.Errorf("config: %s %s is inside key_secret_refs (%s), where policies keep device "+
+			return fmt.Errorf("config: %s %s is inside key_secret_refs (%s), where policies keep TACACS+ "+
 				"keys, so anyone who edits the policy could use it as one; keep it somewhere else", at, text, allow)
 		}
 	}
@@ -40,7 +40,7 @@ func secretsApart(c Config) error {
 		p := paths[at]
 		if pathWithin(p.path, allow.FileDir) || p.dir && pathWithin(allow.FileDir, p.path) {
 			return fmt.Errorf("config: %s %s overlaps key_secret_refs.file_dir %s, where policies keep "+
-				"device keys, so anyone who edits the policy could use the server's own keys as one; put one of them in "+
+				"TACACS+ keys, so anyone who edits the policy could use the server's own keys as one; put one of them in "+
 				"another directory", at, p.path, allow.FileDir)
 		}
 	}

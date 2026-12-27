@@ -21,7 +21,7 @@ port49d reads `port49d.yaml` once, at start. `port49-broker.yaml` is the same sc
 
 A port49d with no `broker:` or `policy:` block re-reads only the `tls_listener` files. Everything else needs a restart.
 
-**port49d reads a device key's secret file (`secret_ref`) once**: at start, or when a policy reload adds that key version. Later reads, at SIGHUP and every 30s, only report a file that has changed or can no longer be read.
+**port49d reads a TACACS+ key's secret file (`secret_ref`) once**: at start, or when a policy reload adds that key version. Later reads, at SIGHUP and every 30s, only report a file that has changed or can no longer be read.
 
 Without a `broker:` or `policy:` block there are no later reads. port49d keeps the secret it read, so a changed secret goes in a new file under a new version.
 
@@ -70,7 +70,7 @@ What the check cannot see, because it reads no secret:
 
 - a TLS certificate and key that do not match
 - an encryption key file of 33 or 34 bytes that is not 32 bytes and a newline
-- a device key file that holds only a newline (`\n` or `\r\n`); an encryption key file of one newline is refused, in different words from the start's
+- a newline alone (`\n` or `\r\n`) in the file of a TACACS+ key. For the encryption key, such a file is refused, in different words from the start's
 - a keytab's contents, the issuing CA, and anything behind an `env:` reference
 
 If a store outage ends a run and a key or policy fault stops the next one, port49d retries every 5 s, and its metrics endpoint is down between tries: expect a scrape-down alert and no store alert.
@@ -140,18 +140,18 @@ tls_listener:
 
 ## `keys`
 
-Device keys for a port49d without a policy. With a policy, the keys are in the [policy file](policy.md#keys-name-current-version).
+TACACS+ keys for a port49d without a policy. With a policy, the keys are in the [policy file](policy.md#keys-name-current-version).
 
 | Key | Type | Description |
 |---|---|---|
 | <a id="keys-name-current-version"></a>`keys.<name>.current.version` | integer | Version number of this key, `1` or greater and unique within the key. The key name must be lowercase letters, digits and `_`, starting with a letter, at most 64. This `keys:` block is for a port49d with no policy; with a policy, the policy file's `keys:` block replaces it and this one is refused. Needs a restart. |
-| <a id="keys-name-current-secret_ref"></a>`keys.<name>.current.secret_ref` | secret reference | Where the shared secret is read from: `env:NAME` or `file:/absolute/path`. Required. The secret itself never appears in this file. |
+| <a id="keys-name-current-secret_ref"></a>`keys.<name>.current.secret_ref` | secret reference | Where the TACACS+ key is read from: `env:NAME` or `file:/absolute/path`. Required. The secret itself never appears in this file. |
 | <a id="keys-name-current-retire_after"></a>`keys.<name>.current.retire_after` | string | Only for an `accept` version: the last day (UTC, `YYYY-MM-DD`) devices may still use it. port49d refuses it from midnight after that day. Not allowed on the current version or on a `retired` one. To retire the current version, make another version current. |
 | <a id="keys-name-accept-version"></a>`keys.<name>.accept.[].version` | integer | Version number of this key, `1` or greater and unique within the key. The key name must be lowercase letters, digits and `_`, starting with a letter, at most 64. This `keys:` block is for a port49d with no policy; with a policy, the policy file's `keys:` block replaces it and this one is refused. Needs a restart. |
-| <a id="keys-name-accept-secret_ref"></a>`keys.<name>.accept.[].secret_ref` | secret reference | Where the shared secret is read from: `env:NAME` or `file:/absolute/path`. Required. The secret itself never appears in this file. |
+| <a id="keys-name-accept-secret_ref"></a>`keys.<name>.accept.[].secret_ref` | secret reference | Where the TACACS+ key is read from: `env:NAME` or `file:/absolute/path`. Required. The secret itself never appears in this file. |
 | <a id="keys-name-accept-retire_after"></a>`keys.<name>.accept.[].retire_after` | string | Only for an `accept` version: the last day (UTC, `YYYY-MM-DD`) devices may still use it. port49d refuses it from midnight after that day. Not allowed on the current version or on a `retired` one. To retire the current version, make another version current. |
 | <a id="keys-name-retired-version"></a>`keys.<name>.retired.[].version` | integer | Version number of this key, `1` or greater and unique within the key. The key name must be lowercase letters, digits and `_`, starting with a letter, at most 64. This `keys:` block is for a port49d with no policy; with a policy, the policy file's `keys:` block replaces it and this one is refused. Needs a restart. |
-| <a id="keys-name-retired-secret_ref"></a>`keys.<name>.retired.[].secret_ref` | secret reference | Where the shared secret is read from: `env:NAME` or `file:/absolute/path`. Required. The secret itself never appears in this file. |
+| <a id="keys-name-retired-secret_ref"></a>`keys.<name>.retired.[].secret_ref` | secret reference | Where the TACACS+ key is read from: `env:NAME` or `file:/absolute/path`. Required. The secret itself never appears in this file. |
 | <a id="keys-name-retired-retire_after"></a>`keys.<name>.retired.[].retire_after` | string | Only for an `accept` version: the last day (UTC, `YYYY-MM-DD`) devices may still use it. port49d refuses it from midnight after that day. Not allowed on the current version or on a `retired` one. To retire the current version, make another version current. |
 
 ## `limits`
@@ -490,7 +490,7 @@ inventory:
 | Key | Type | Description |
 |---|---|---|
 | <a id="inventory-max_removed_percent"></a>`inventory.max_removed_percent` | integer | The largest share of your devices, in percent, that one inventory reload may take out of service, by removing them or by making port49d refuse them. port49d refuses a reload that takes more, and keeps the previous inventory. Default `10`; `0` refuses every removal; `100` turns the limit off.<br><br>When port49d reads `inventory_file`, one device may go in a reload while another stays, so a fleet of fewer than ten devices can still remove one; from two devices on, the percentage decides. The inventory service's document gets no such exception.<br><br>An empty inventory is always refused: to take the last device off port49, stop port49d, and the device uses its local account. SIGHUP re-reads this key, so a deliberate large removal needs no restart: raise it, send SIGHUP, lower it again. Without a `broker:` or `policy:` block port49d never reloads the inventory, and this key does nothing. |
-| <a id="inventory-max_connection_changes"></a>`inventory.max_connection_changes` | integer | How many devices one reload of `inventory_file` may give another shared key or address, or move between TCP and TLS. Such a device can't log in until someone changes it too. port49d refuses a reload that changes more, and keeps the previous inventory. With `inventory.service` the limit applies only when port49d [can't rely on the service's own count](../../../operate/devices/held-changes.md#changed-keys).<br><br>It applies to a reload of the policy too, where [an entry in the policy](../../../operate/devices/held-changes.md#policy-key-changes) lets a planned change through. Default `3`; `0` refuses every such change. SIGHUP re-reads this key. Without a `broker:` or `policy:` block this key does nothing. `port49-broker` uses it only for the first inventory after a move from `inventory_file` to the service. |
+| <a id="inventory-max_connection_changes"></a>`inventory.max_connection_changes` | integer | How many devices one reload of `inventory_file` may give another TACACS+ key or address, or move between TCP and TLS. Such a device can't log in until someone changes it too. port49d refuses a reload that changes more, and keeps the previous inventory. With `inventory.service` the limit applies only when port49d [can't rely on the service's own count](../../../operate/devices/held-changes.md#changed-keys).<br><br>It applies to a reload of the policy too, where [an entry in the policy](../../../operate/devices/held-changes.md#policy-key-changes) lets a planned change through. Default `3`; `0` refuses every such change. SIGHUP re-reads this key. Without a `broker:` or `policy:` block this key does nothing. `port49-broker` uses it only for the first inventory after a move from `inventory_file` to the service. |
 | <a id="inventory-allow_changes"></a>`inventory.allow_changes` | string | The ID of one change that `inventory.max_connection_changes` refused, from port49d's log or from `port49 inventory diff`. It lets through exactly that list of devices, so it does no harm if you leave it in the file.<br><br>With `inventory.service`, [look at the service first](../../../operate/devices/held-changes.md#changed-keys): after a restore from an old copy, the list can give devices a key or an address they no longer have. SIGHUP re-reads this key. Without a `broker:` or `policy:` block this key does nothing. `port49-broker` uses it only for the first inventory after a move from `inventory_file` to the service. |
 
 ## `inventory.service`
@@ -611,7 +611,7 @@ policy:
 
 ## `key_secret_refs`
 
-Which secrets of the host the policy may use as device keys.
+Which secrets of the host the policy may use as TACACS+ keys.
 
 ```yaml title="port49d.yaml"
 key_secret_refs:
@@ -625,13 +625,13 @@ key_secret_refs:
 
 ## port49-broker.yaml
 
-The broker never speaks TACACS+ and never holds a device key. So `port49-broker.yaml` can't have the keys below: with one of them, the broker doesn't start, and the error names it. The entries above say which other keys are only for `port49d.yaml`.
+The broker never speaks TACACS+ and never holds a TACACS+ key. So `port49-broker.yaml` can't have the keys below: with one of them, the broker doesn't start, and the error names it. The entries above say which other keys are only for `port49d.yaml`.
 
 | Refused key | Why |
 |---|---|
 | `listen` | port49-broker never speaks TACACS+; that is port49d's |
 | `tls_listener` | port49-broker never speaks TACACS+; that is port49d's |
-| `keys` | device keys are the policy file's keys: block |
+| `keys` | TACACS+ keys are the policy file's keys: block |
 | `key_secret_refs` | port49-broker reads key names, never a key's secret |
 | `accounting` | accounting is port49d's |
 | `decision_log` | port49-broker never logs a username as it was typed |

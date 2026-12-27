@@ -556,7 +556,7 @@ func checkEtcdIdentities(t *testing.T, r renderer) {
 		}
 	}
 	if !d["port49-device-keys"] || b["port49-device-keys"] {
-		t.Errorf("the device keys must be mounted in port49d's pod alone: port49d %v, broker %v", d["port49-device-keys"], b["port49-device-keys"])
+		t.Errorf("the TACACS+ keys must be mounted in port49d's pod alone: port49d %v, broker %v", d["port49-device-keys"], b["port49-device-keys"])
 	}
 }
 

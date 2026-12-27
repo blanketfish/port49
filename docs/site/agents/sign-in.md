@@ -442,7 +442,7 @@ name in mixed case, such as `NightlyBackupCoreRouters`, looks like a token and i
 
 | Listener | Config key | Default | Device record |
 |---|---|---|---|
-| RFC 8907, a shared key | `listen` | `:49` | `transport: tcp` (the default) |
+| RFC 8907, a TACACS+ key | `listen` | `:49` | `transport: tcp` (the default) |
 | RFC 9887, TLS 1.3 with certificates on both sides | `tls_listener.listen` | `:300` | `transport: tls` |
 
 - The two listeners may not use one address. A file with neither is refused. An edit to a `tls_listener:` key needs a restart.

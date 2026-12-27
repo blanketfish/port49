@@ -32,7 +32,7 @@ to these steps when a [device page](../device/index.md) tells you to add its dev
       such as `site` or `role`.
 
 2. Check that [`key_groups`](../../reference/config/policy.md#key_groups-match-cidr) in your policy covers each address. It says
-   which shared key a device has. The policy that came with port49 covers only an example network. port49d can't serve a device
+   which TACACS+ key a device has. The policy that came with port49 covers only an example network. port49d can't serve a device
    without a key, and refuses a file in which no device has one.
 
 3. Put the file on every port49d and broker server:

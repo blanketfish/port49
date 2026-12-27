@@ -426,7 +426,7 @@ func TestEveryAdviceForAFullEtcdLinksTheMakeRoomBlock(t *testing.T) {
 		{"../../docs/site/reference/alerts.md", "troubleshoot/etcd.md#etcd-make-room"},
 		{"../../deploy/alerts/port49.rules.yaml", "troubleshoot/etcd/#etcd-make-room"},
 		{"writable.go", `etcdPage + "#etcd-make-room."`}, // what port49d says on stderr
-		{"store.go", `etcdPage)`},                        // what the broker's start says
+		{"store.go", `etcdPage)`}, // what the broker's start says
 	} {
 		raw, err := os.ReadFile(p.file)
 		if err != nil {

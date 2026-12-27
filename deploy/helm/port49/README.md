@@ -348,7 +348,7 @@ When you need it: [a second server](https://blanketfish.github.io/port49/latest/
 
 ## Key versions
 
-Adding a version of the TACACS+ keys, and the order that avoids a crash-loop: [Rotate a device key](https://blanketfish.github.io/port49/latest/operate/keys/device-key/).
+Adding a version of the TACACS+ keys, and the order that avoids a crash-loop: [Rotate a TACACS+ key](https://blanketfish.github.io/port49/latest/operate/keys/device-key/).
 
 Rotating the `encryption:` key: [Rotate the encryption key](https://blanketfish.github.io/port49/latest/operate/keys/encryption-key/).
 
@@ -509,7 +509,7 @@ Use this page when a `port49d` or `port49-broker` pod won't start or doesn't bec
 config: keys.k version 2 secret_ref file:...: lstat ...: no such file
 ```
 
-The Secret `port49-device-keys` has no entry with that name. Make it again with one entry for every version the policy names ([Rotate a device key](https://blanketfish.github.io/port49/latest/operate/keys/device-key/)), or take the policy line that names it out.
+The Secret `port49-device-keys` has no entry with that name. Make it again with one entry for every version the policy names ([Rotate a TACACS+ key](https://blanketfish.github.io/port49/latest/operate/keys/device-key/)), or take the policy line that names it out.
 
 A pod that stays in `ContainerCreating` misses a whole Secret or ConfigMap. `kubectl describe pod` names it. [Make it as in the install](https://blanketfish.github.io/port49/latest/install/helm/#3-make-the-secrets).
 

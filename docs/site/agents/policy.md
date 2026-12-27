@@ -117,7 +117,7 @@ A cleared change still prints, in lowercase and marked: `expands (a policy test 
 An `acknowledge:` entry with `platform`, `field` and `sha256` names the digest `policy diff` prints for the key's new value, so it covers that edit and no later
 one. A key that a move to a newer platform set changes, on a platform no device in the inventory has, needs no entry. An entry that matches nothing is reported as `acknowledge_stale`; delete it. Don't use an entry for an ordinary expansion: a test clears those.
 
-For a move of devices to another shared key: the entry counts only in the edit that adds it. For a later move between the same keys, change the entry, for
+For a move of devices to another TACACS+ key: the entry counts only in the edit that adds it. For a later move between the same keys, change the entry, for
 example its reason. An entry that stays in the file does no harm; delete it only once every port49d has the edit. The limit without an entry is 3 devices, or
 `inventory.max_connection_changes` of the file given with `--config`. port49d refuses the policy above that limit too.
 An edit that undoes one of the last 24 hours needs no entry in port49d; `policy diff` can't know that and still fails.

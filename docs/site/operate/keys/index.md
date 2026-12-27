@@ -33,11 +33,11 @@ These have no end date. Replace one when it leaked, or as often as your own rule
 
 | Key | What it does | Replace it |
 |---|---|---|
-| Device keys | the TACACS+ secret that port49d shares with your devices | [Rotate a device key](device-key.md) |
+| TACACS+ keys | the TACACS+ secret that port49d shares with your devices | [Rotate a TACACS+ key](device-key.md) |
 | Encryption key | encrypts what port49 stores in etcd | [Rotate the encryption key](encryption-key.md) |
 | Inventory signing key, if you run port49-inventory | proves that a device list comes from it | [Rotate the inventory signing key](inventory-signing-key.md) |
 
-An old device key can have a last day, which you set yourself (`retire_after`). Two
+An old TACACS+ key can have a last day, which you set yourself (`retire_after`). Two
 [alerts](../../reference/alerts.md#port49_key_retirement_within_7d) warn before it.
 
 !!! warning "Keep each page's order, and finish one before you start the next"

@@ -37,8 +37,8 @@ A script should read a command's exit code, not its text: the words are for a pe
 | [`port49 platform upgrade`](#port49-platform-upgrade) | Show what a newer platform set would change, and switch to it with --write. |
 | [`port49 devices check-config`](#port49-devices-check-config) | Check a device's saved configuration against what port49 needs on it. |
 | [`port49 devices capabilities`](#port49-devices-capabilities) | Find devices whose logs contradict what the inventory says they support. |
-| [`port49 keys status`](#port49-keys-status) | Show which devices still use an old version of their shared key. |
-| [`port49 keys show`](#port49-keys-show) | Show which shared key, and which version, to put on a device. |
+| [`port49 keys status`](#port49-keys-status) | Show which devices still use an old version of their TACACS+ key. |
+| [`port49 keys show`](#port49-keys-show) | Show which TACACS+ key, and which version, to put on a device. |
 | [`port49 hwkey setup`](#port49-hwkey-setup) | Check your security key, and save its two keys in your config file. |
 | [`port49 hwkey status`](#port49-hwkey-status) | Check that your security key is ready for port49. It changes nothing. |
 | [`port49 revoke`](#port49-revoke) | End access now: a person's, a certificate's or one session's. Or undo that. |
@@ -446,11 +446,11 @@ port49 policy diff --old FILE --new FILE --inventory FILE [--config PORT49D_YAML
 
 It fails on new access that no test in the new policy expects. Run it in CI on every policy change.
 
-It also fails if many devices would get another shared key, because their logins fail until you change the devices. If that is planned, it prints the line to add to the policy.
+It also fails if many devices would get another TACACS+ key, because their logins fail until you change the devices. If that is planned, it prints the line to add to the policy.
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--config` | `PORT49D_YAML` | Read from this port49d.yaml how many devices may get another shared key (inventory.max_connection_changes). Default: 3 devices. No secret is read. |
+| `--config` | `PORT49D_YAML` | Read from this port49d.yaml how many devices may get another TACACS+ key (inventory.max_connection_changes). Default: 3 devices. No secret is read. |
 | `--inventory` | `FILE` | The inventory file to check both with. If you run the inventory service, save one with `port49 inventory export`. |
 | `--new` | `FILE` | The policy file after the change. |
 | `--old` | `FILE` | The policy file before the change. |
@@ -489,7 +489,7 @@ Give two files, or use --service to compare an older published inventory with th
 | `--config` | `PORT49D_YAML` | Read both limits and inventory.allow_changes from this port49d.yaml instead. No secret is read. |
 | `--from` | `SEQUENCE` | With --service: the number of the older published inventory to compare with, 1 or more. |
 | `--key` | `FILE` | The private key of --cert, a PEM file. It is refused if every user on this computer can read it. |
-| `--max-connection-changes` | `N` | Refuse a new inventory that gives more than this many devices another shared key, transport or address. port49d does the same, so use the number in your port49d.yaml (inventory.max_connection_changes). Default: 3. |
+| `--max-connection-changes` | `N` | Refuse a new inventory that gives more than this many devices another TACACS+ key, transport or address. port49d does the same, so use the number in your port49d.yaml (inventory.max_connection_changes). Default: 3. |
 | `--max-removed-percent` | `N` | Refuse a new inventory that takes more than this percent of the devices out of service, except that one device always goes while another stays (0 refuses even one). port49d does the same for an inventory file, so use the number in your port49d.yaml (inventory.max_removed_percent). Default: 10. |
 | `--new-policy` | `FILE` | The policy file to check the new inventory with, when the policy changes too. Default: --policy. |
 | `--policy` | `FILE` | The policy file to check the inventories with. |
@@ -514,7 +514,7 @@ port49 inventory sync --service URL --ca FILE --cert FILE --key FILE [--show-lef
 
 It waits up to 6 minutes. The service must list your certificate's name under syncers. On the service's own host, use `port49-inventory sync`, which needs no certificate.
 
-If many devices would get another shared key or address, or move between TCP and TLS, the service holds that back and prints an ID. Look at the devices with --dry-run, and let them through with --allow-changes and the ID.
+If many devices would get another TACACS+ key or address, or move between TCP and TLS, the service holds that back and prints an ID. Look at the devices with --dry-run, and let them through with --allow-changes and the ID.
 
 | Flag | Takes | Meaning |
 |---|---|---|
@@ -522,7 +522,7 @@ If many devices would get another shared key or address, or move between TCP and
 | `--ca` | `FILE` | A PEM file with the CA that issued the service's certificate. Needed even for a public CA. |
 | `--cert` | `FILE` | Your client certificate, a PEM file. The service must list its name: under syncers for `port49 inventory sync`, under readers or syncers for the other commands. |
 | `--device` | `NAME` | With --allow-changes: let through only this device's change. Give the flag again for each further device. |
-| `--dry-run` | nothing | Publish nothing. Show what a sync would change, and which new shared keys, transports and addresses it would hold back. |
+| `--dry-run` | nothing | Publish nothing. Show what a sync would change, and which new TACACS+ keys, transports and addresses it would hold back. |
 | `--json` | nothing | Print the service's whole answer as JSON. `allow_id` in it is the ID for --allow-changes. |
 | `--key` | `FILE` | The private key of --cert, a PEM file. It is refused if every user on this computer can read it. |
 | `--service` | `URL` | The inventory service's address, https://HOST[:PORT]. |
@@ -787,7 +787,7 @@ Exit codes:
 
 ## port49 keys status {#port49-keys-status}
 
-Show which devices still use an old version of their shared key.
+Show which devices still use an old version of their TACACS+ key.
 
 Run it on: your policy repository.
 
@@ -812,7 +812,7 @@ port49 keys status --policy policy.yaml --inventory inventory.yaml decisions.jso
 
 ## port49 keys show {#port49-keys-show}
 
-Show which shared key, and which version, to put on a device.
+Show which TACACS+ key, and which version, to put on a device.
 
 Run it on: your policy repository.
 

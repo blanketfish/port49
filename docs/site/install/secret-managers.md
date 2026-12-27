@@ -90,7 +90,7 @@ owner` means: run `chmod go-w /etc/port49`, and restart port49d.
 Put the new file in place first, then add the policy line that names it. Never change a file that is in use: port49d keeps the old key, and the alert
 [`port49_key_secret_files_changed`](../reference/alerts.md#port49_key_secret_files_changed) fires.
 
-**Next:** [Rotate a device key](../operate/keys/device-key.md).
+**Next:** [Rotate a TACACS+ key](../operate/keys/device-key.md).
 
 When you need it: [every check on a secret file](../agents/servers.md#secret-file-checks), and how we tested [systemd and Compose](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L84-systemd-docker.md),
 [External Secrets and `subPath`](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L82-kind.md), and

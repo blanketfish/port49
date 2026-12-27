@@ -36,8 +36,8 @@ devices:
 | <a id="devices-platform"></a>`devices.[].platform` | string | The device's platform, lowercase letters, digits and `_`, for example `cisco_iosxe`. `port49 platform list` prints the ones port49 ships. A platform that neither port49 nor your policy file knows gets generic settings. |
 | <a id="devices-addresses"></a>`devices.[].addresses` | list of string | The IP addresses the device's connections come from, as a list. A connection is matched to its device by source address. |
 | <a id="devices-attributes"></a>`devices.[].attributes` | map of string | Free key and value pairs, such as `site`, `role` and `os_version`, that scopes match on and key groups can match on. |
-| <a id="devices-key_ref"></a>`devices.[].key_ref` | string | The name of the shared key this device uses. It wins over a key group that matches by `cidr` or `attributes`. If a key group matches the device by `name` with another key, port49d refuses the device. Ignored with `transport: tls`. The name must be in the policy file's `keys:` block (or port49d's). Never put the secret itself here. |
-| <a id="devices-transport"></a>`devices.[].transport` | string | How the device speaks TACACS+: `tcp` (default), obfuscated under a shared key, or `tls`, mutual TLS with no shared key. With any other value, port49d refuses that device and loads the rest of the file. |
+| <a id="devices-key_ref"></a>`devices.[].key_ref` | string | The name of this device's TACACS+ key. It wins over a group that matches by `cidr` or `attributes`. If a group matches the device by `name` with another key, port49d refuses the device. Ignored with `transport: tls`. The name must be in the policy file's `keys:` block (or port49d's). Never put the secret itself here. |
+| <a id="devices-transport"></a>`devices.[].transport` | string | How the device speaks TACACS+: `tcp` (default), obfuscated under a TACACS+ key, or `tls`, mutual TLS with no TACACS+ key. With any other value, port49d refuses that device and loads the rest of the file. |
 
 ## `key_groups`
 

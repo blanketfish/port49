@@ -311,7 +311,7 @@ func (m Mapping) device(p Profile, api string, raw map[string]any) (admission.De
 		notes = append(notes, fmt.Sprintf(p.kind().one+" %s was on TLS, and its source in port49-inventory.yaml has no transport "+
 			"or transport_field now, so port49d will refuse it once this is published: put those lines back as they "+
 			"were, and restart port49-inventory. Don't guess: transport: tcp would move every device of the source to the "+
-			"shared key, and transport: tls would move every one to TLS", label))
+			"TACACS+ key, and transport: tls would move every one to TLS", label))
 	}
 	if m.TransportField != "" {
 		var note string
@@ -357,7 +357,7 @@ func (m Mapping) transport(name string, v any) (transport, note string) {
 	case m.onTLS[name]:
 		return admission.TransportTLSUnconfirmed, fmt.Sprintf("was on TLS, and its custom field %s doesn't say tls or "+
 			"tcp, so port49d will refuse it once this is published: if transport in port49-inventory.yaml changed, put it "+
-			"back and restart port49-inventory; otherwise write tls in the field, or tcp to move the device to the shared "+
+			"back and restart port49-inventory; otherwise write tls in the field, or tcp to move the device to the TACACS+ "+
 			"key", key)
 	default:
 		return admission.TransportInvalid, fmt.Sprintf("has no usable transport: its custom field %s holds something "+

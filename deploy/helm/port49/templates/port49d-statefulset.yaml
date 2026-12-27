@@ -38,7 +38,7 @@ spec:
       securityContext:
         runAsUser: 65532
         runAsGroup: 65532
-        # The device keys and the sealing key are root-owned Secret files: fsGroup makes them
+        # The TACACS+ keys and the encryption key are root-owned Secret files: fsGroup makes them
         # 0440 group 65532, readable by port49d and by nobody else. OnRootMismatch leaves the
         # spool alone once its root matches (the default, Always, would walk it at every mount).
         fsGroup: 65532

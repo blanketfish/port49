@@ -26,9 +26,9 @@ This page is written from the program's code. A command or flag that is not here
 | [`port49d init-revocations`](#port49d-init-revocations) | Create the file where port49d keeps revocations. Run it once, on a new install. |
 | [`port49d key`](#port49d-key) | Make the key files port49 needs. It prints no key. |
 | [`port49d key sealing`](#port49d-key-sealing) | Make the key that port49d and the broker encrypt their stored records with. |
-| [`port49d key device`](#port49d-key-device) | Make a shared key for your devices, in a file of its own. |
+| [`port49d key device`](#port49d-key-device) | Make a TACACS+ key for your devices, in a file of its own. |
 | [`port49d key inventory`](#port49d-key-inventory) | Make the key pair the inventory service signs its inventory with. |
-| [`port49d keys-diagnose`](#port49d-keys-diagnose) | Find which shared key a device is using, from a packet capture. |
+| [`port49d keys-diagnose`](#port49d-keys-diagnose) | Find which TACACS+ key a device is using, from a packet capture. |
 | [`port49d revoke`](#port49d-revoke) | Lock someone out, or undo that, while port49d is stopped. |
 | [`port49d rotate-issuer`](#port49d-rotate-issuer) | Replace the CA the broker signs people's certificates with, in two steps. |
 | [`port49d store-roles`](#port49d-store-roles) | Print the commands that create port49's users and roles in etcd. |
@@ -281,7 +281,7 @@ Exit codes:
 
 ## port49d key device {#port49d-key-device}
 
-Make a shared key for your devices, in a file of its own.
+Make a TACACS+ key for your devices, in a file of its own.
 
 Run it on: the port49d server (the machine where you run kubectl and helm, for a Helm install).
 
@@ -343,7 +343,7 @@ Exit codes:
 
 ## port49d keys-diagnose {#port49d-keys-diagnose}
 
-Find which shared key a device is using, from a packet capture.
+Find which TACACS+ key a device is using, from a packet capture.
 
 Run it on: the port49d server.
 

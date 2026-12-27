@@ -118,14 +118,14 @@ port49-inventory sync --allow-changes ID [--device NAME] [--config FILE] [--json
 
 Run it on the service's host, as root or as the user the service runs as. It needs no certificate. To do the same from another computer, use `port49 inventory sync`. It waits up to 6 minutes.
 
-If many devices would get another shared key or address, or move between TCP and TLS, the service holds that back and prints an ID. Look at the devices with --dry-run, and let them through with --allow-changes and the ID.
+If many devices would get another TACACS+ key or address, or move between TCP and TLS, the service holds that back and prints an ID. Look at the devices with --dry-run, and let them through with --allow-changes and the ID.
 
 | Flag | Takes | Meaning |
 |---|---|---|
 | `--allow-changes` | `ID` | The ID of the held changes you looked at: sync, and let the ones on that list through. Change the devices right after, because their logins fail until they match. |
 | `--config` | `FILE` | The service's config file. Only state_dir is read from it. Default: /etc/port49-inventory/port49-inventory.yaml. |
 | `--device` | `NAME` | With --allow-changes: let through only this device's change. Give the flag again for each further device. |
-| `--dry-run` | nothing | Publish nothing. Show what a sync would change, and which new shared keys, transports and addresses it would hold back. |
+| `--dry-run` | nothing | Publish nothing. Show what a sync would change, and which new TACACS+ keys, transports and addresses it would hold back. |
 | `--json` | nothing | Print the service's whole answer as JSON. `allow_id` in it is the ID for --allow-changes. |
 | `--show-left-out` | nothing | Also list every device that port49 can't serve: the ones it left out, with the reason, and the ones with no address. If the sync is refused because a name or an address is there more than once, list each device that has it. Nothing is listed for another refusal. |
 

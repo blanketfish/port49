@@ -124,7 +124,7 @@ checkout, run `docker compose -f deploy/compose/compose.yaml down -v`.
     - Use the plain TCP file, not TLS.
     - `<PORT49_1>` is the host's address from `.env`. You have one port49d, so delete the lines for `<PORT49_2>`,
       as the [placeholders table](../install/device/index.md#placeholders) says.
-    - `<KEY>` is the switch's key. Read it where nobody can see your screen, and clear the terminal afterwards:
+    - `<TACACS_KEY>` is the switch's key. Read it where nobody can see your screen, and clear the terminal afterwards:
 
         ```sh title="On the port49d server, in the Compose folder"
         cat local/keys/tacacs_v1

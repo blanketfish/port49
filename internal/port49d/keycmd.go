@@ -446,11 +446,11 @@ func (k keyRun) sealing(args []string) int {
 	defer p.close()
 	t1, err := k.temp(p, d, key, dOwner, 0o400)
 	if err != nil {
-		return k.fail("the sealing key was not made: %v", err)
+		return k.fail("the encryption key was not made: %v", err)
 	}
 	t2, err := k.temp(p, bd, key, bOwner, 0o400)
 	if err != nil {
-		return k.fail("the sealing key was not made: %v", err)
+		return k.fail("the encryption key was not made: %v", err)
 	}
 	if code := k.install(p, [][2]string{{t1, dPath}, {t2, bPath}}); code != 0 {
 		return code
@@ -569,7 +569,7 @@ func (k keyRun) device(args []string) int {
 	raw := make([]byte, 16)
 	defer clear(raw)
 	if _, err := io.ReadFull(k.env.rand, raw); err != nil {
-		return k.fail("the device key was not made: %v", err)
+		return k.fail("the TACACS+ key was not made: %v", err)
 	}
 	content := []byte(hex.EncodeToString(raw) + "\n")
 	defer clear(content)
@@ -578,7 +578,7 @@ func (k keyRun) device(args []string) int {
 	defer p.close()
 	t, err := k.temp(p, d, content, o, 0o440)
 	if err != nil {
-		return k.fail("the device key was not made: %v", err)
+		return k.fail("the TACACS+ key was not made: %v", err)
 	}
 	if code := k.install(p, [][2]string{{t, path}}); code != 0 {
 		return code

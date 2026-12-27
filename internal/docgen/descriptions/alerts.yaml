@@ -35,7 +35,7 @@ port49_token_clock_skew:
   do: "Check NTP on every broker and port49d host, for example with `chronyc tracking`. The alert can't see a clock that is behind."
 port49_key_secret_files_changed:
   family: keys-and-the-issuing-ca
-  short: "A device key file has changed, or can't be read any more. Logins still work, because port49d uses the key it read before."
+  short: "The file of a TACACS+ key has changed, or can't be read any more. Logins still work, because port49d uses the key it read before."
   do: "Put the original file back before the next restart. For a new key, add a new file and a new version in the policy."
   dont: "Restart port49d first: it would use the changed key, or not start."
 port49_issuing_ca_missing:
@@ -49,11 +49,11 @@ port49_issuing_ca_expiring:
   do: "[Replace it](../operate/keys/issuing-ca.md#rotate-issuer) with `port49-broker rotate-issuer`. The order matters."
 port49_key_retirement_within_7d:
   family: keys-and-the-issuing-ca
-  short: "An old device key stops working within 7 days, and some devices still use it."
+  short: "An old TACACS+ key is about to stop working, within 7 days, and some devices still use it."
   do: "List them with [`port49 keys status`](commands/port49.md#port49-keys-status), and put the current key on each."
 port49_key_retirement_within_1d:
   family: keys-and-the-issuing-ca
-  short: "An old device key stops working within a day, or already has, and some devices still use it. Logins on them then fail."
+  short: "An old TACACS+ key is about to stop working, within a day, or already has, and some devices still use it. Logins on them then fail."
   do: "List them with [`port49 keys status`](commands/port49.md#port49-keys-status), and put the current key on each. For more time, if the key has not leaked, set a later `retire_after` in the policy."
   dont: "Take a count that dropped after a restart as proof. A restart clears it."
 port49_admin_touch_refused:

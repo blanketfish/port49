@@ -61,7 +61,7 @@ system {
                 network-instance <MGMT_VRF>
                 tacacs {
                     port 49
-                    secret-key <KEY>
+                    secret-key <TACACS_KEY>
                     # source-address must be an address configured on an interface of the network
                     # instance: the commit refuses a DHCP-learned one (L88 measured it so).
                     source-address <SOURCE_ADDRESS>
@@ -71,7 +71,7 @@ system {
                 network-instance <MGMT_VRF>
                 tacacs {
                     port 49
-                    secret-key <KEY>
+                    secret-key <TACACS_KEY>
                     # source-address must be an address configured on an interface of the network
                     # instance: the commit refuses a DHCP-learned one (L88 measured it so).
                     source-address <SOURCE_ADDRESS>

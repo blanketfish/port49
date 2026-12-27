@@ -24,7 +24,7 @@ a change (with Helm, `helm upgrade` does it). Try a change with
 | Region, or the site above a room | [`site.region.top`](#site-region-and-room) | [`location_type.Site`](#site-region-and-room) | No, add it to `map` |
 | Anything else your policy uses, such as `pci` | `custom_fields.pci` | `custom_fields.pci` | [**Yes**](#own-field) |
 | TLS for one device | [`transport_field`](../../operate/devices/move-to-tls.md#synced-transport) | the same | **Yes**, a text field |
-| Shared key | never read | never read | No. Set it in the policy's [`key_groups`](../../reference/config/policy.md#key_groups-match-name). |
+| TACACS+ key | never read | never read | No. Set it in the policy's [`key_groups`](../../reference/config/policy.md#key_groups-match-name). |
 
 If a device connects from another address, such as a loopback, name that interface in
 [`addresses.interfaces`](../../reference/config/port49-inventory.md#sync-addresses-interfaces). For a device behind NAT, see
@@ -101,7 +101,7 @@ Reference: [`platform_aliases`](../../reference/config/port49-inventory.md#sync-
 ## Site, region and room {#site-region-and-room}
 
 !!! warning "Don't change where `site` comes from on a running port49"
-    Your policy still has the old values, so people lose access and devices can get another shared key. Add the new value under a name of
+    Your policy still has the old values, so people lose access and devices can get another TACACS+ key. Add the new value under a name of
     its own, as below, and move your scopes to it. [The safe order](../../agents/inventory.md#change-site).
 
 === "NetBox"

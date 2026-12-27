@@ -355,7 +355,7 @@ increase(port49_token_minted_ahead_total[15m]) > 0
 
 **Severity:** ticket. **For:** 10m. **Family:** [Keys and the issuing CA](#keys-and-the-issuing-ca).
 
-A device key file that port49d uses was changed or can no longer be read. port49d keeps the key it already loaded, so logins still work. After a restart it would use the changed key, or refuse to start if it cannot read the file. Before you restart it, put the original file back.
+The file of a TACACS+ key was changed or can no longer be read. port49d keeps the key it already loaded, so logins still work. After a restart it would use the changed key, or refuse to start if it cannot read the file. Before you restart it, put the original file back.
 
 To change a key, add a new file and a new key version in the policy.
 
@@ -405,7 +405,7 @@ The certificate authority (CA) that port49 uses for sign-in certificates expires
 
 **Severity:** ticket. **For:** none. **Family:** [Keys and the issuing CA](#keys-and-the-issuing-ca).
 
-An old device key stops working within 7 days, and some devices still use it. After that, port49 logins on those devices fail. Run `port49 keys status` with your policy, inventory and port49d log to list them, then put the current key on each one.
+An old TACACS+ key is about to stop working, within 7 days, and some devices still use it. After that, port49 logins on those devices fail. Run `port49 keys status` with your policy, inventory and port49d log to list them, then put the current key on each one.
 
 **Do:** List them with [`port49 keys status`](commands/port49.md#port49-keys-status), and put the current key on each.
 
@@ -419,7 +419,7 @@ An old device key stops working within 7 days, and some devices still use it. Af
 
 **Severity:** page. **For:** none. **Family:** [Keys and the issuing CA](#keys-and-the-issuing-ca).
 
-An old device key stops working within a day, or already has, and some devices still use it. Once it stops, port49 logins on those devices fail. Run `port49 keys status` with your policy, inventory and port49d log to list them, then put the current key on each one.
+An old TACACS+ key is about to stop working, within a day, or already has, and some devices still use it. Once it stops, port49 logins on those devices fail. Run `port49 keys status` with your policy, inventory and port49d log to list them, then put the current key on each one.
 
 If you need more time and the old key has not leaked, set a later `retire_after` for it in the policy.
 
@@ -1395,7 +1395,7 @@ port49_inventory_sync_refused == 1
 
 **Severity:** ticket. **For:** 10m. **Family:** [Inventory](#inventory).
 
-The inventory service holds back a change of the shared key, the transport (TCP or TLS) or the address of some devices, because too many changed within an hour. Their logins go on. They keep their old key, transport and address, and the same people may log in to them. On port49-inventory's host, `port49-inventory sync --dry-run` lists the devices.
+The inventory service holds back a change of the TACACS+ key, the transport (TCP or TLS) or the address of some devices, because too many changed within an hour. Their logins go on. They keep their old key, transport and address, and the same people may log in to them. On port49-inventory's host, `port49-inventory sync --dry-run` lists the devices.
 
 If nobody planned the change, undo it in your source of truth. If someone did, allow it with `port49-inventory sync --allow-changes`, and then change the devices.
 
@@ -1463,7 +1463,7 @@ port49_inventory_file_refused == 1
 
 **Severity:** ticket. **For:** 5m. **Family:** [Inventory](#inventory).
 
-Many devices got another shared key or address, or moved between TCP and TLS, and nobody has confirmed it. Either port49d started with a changed policy or inventory, or someone undid a change. Logins through port49 fail on every device that does not match. The log says which devices and how to go back or forward.
+Many devices got another TACACS+ key or address, or moved between TCP and TLS, and nobody has confirmed it. Either port49d started with a changed policy or inventory, or someone undid a change. Logins through port49 fail on every device that does not match. The log says which devices and how to go back or forward.
 
 If the new state is right, set `inventory.allow_changes` in port49d.yaml to the ID in the log and send SIGHUP. That ends this alert. After an undone change it also ends by itself after 24 hours.
 

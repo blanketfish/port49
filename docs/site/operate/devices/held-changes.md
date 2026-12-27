@@ -5,7 +5,7 @@ description: What to do when port49 holds or refuses a change that gives many de
 
 # A sync is held or refused {#held-changes}
 
-A device that gets another shared key or another address in port49, or moves between TCP and TLS, can't log anyone in until you change the
+A device that gets another TACACS+ key or another address in port49, or moves between TCP and TLS, can't log anyone in until you change the
 device too. One edit can do that to many devices, so port49 stops when it is more than three in an hour. Nobody loses a login while it waits.
 
 | The log or the sync says | Go to |

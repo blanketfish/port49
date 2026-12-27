@@ -21,19 +21,19 @@ set system authentication-order tacplus
 #
 # source-address must be an address the box holds on the routing instance (in the lab, fxp0's own:
 # vrnetlab NATs the VM's address). An address the box does not hold never leaves it (L88).
-set system tacplus-server <PORT49_1> secret "<KEY>"
+set system tacplus-server <PORT49_1> secret "<TACACS_KEY>"
 set system tacplus-server <PORT49_1> routing-instance <MGMT_VRF>
 set system tacplus-server <PORT49_1> source-address <SOURCE_ADDRESS>
-set system tacplus-server <PORT49_2> secret "<KEY>"
+set system tacplus-server <PORT49_2> secret "<TACACS_KEY>"
 set system tacplus-server <PORT49_2> routing-instance <MGMT_VRF>
 set system tacplus-server <PORT49_2> source-address <SOURCE_ADDRESS>
 #
 # Accounting: the destination needs the routing instance too, or the records never leave.
 set system accounting events [ login change-log interactive-commands ]
-set system accounting destination tacplus server <PORT49_1> secret "<KEY>"
+set system accounting destination tacplus server <PORT49_1> secret "<TACACS_KEY>"
 set system accounting destination tacplus server <PORT49_1> routing-instance <MGMT_VRF>
 set system accounting destination tacplus server <PORT49_1> source-address <SOURCE_ADDRESS>
-set system accounting destination tacplus server <PORT49_2> secret "<KEY>"
+set system accounting destination tacplus server <PORT49_2> secret "<TACACS_KEY>"
 set system accounting destination tacplus server <PORT49_2> routing-instance <MGMT_VRF>
 set system accounting destination tacplus server <PORT49_2> source-address <SOURCE_ADDRESS>
 #

@@ -46,7 +46,7 @@ Then look up the last word in the [reason codes](reason-codes.md).
 | `task_id` | On an `account` record, the device's own number for it. [Not unique](#accounting-at-least-once). |
 | `auth.credential_sha256` | The hash of the token that was used. |
 | `unvalidated.source` | The address a refused packet or connection came from. |
-| `unvalidated.diagnosis` | Why it was refused. `unadmitted_source`: the address is not in the inventory. `no_known_key_matches`: the device has another shared key. `matches_retired`: it still has a retired key. `admission_refused` and `device_quarantined`: port49d refuses this device, and its log says why. `transport_mismatch`: TLS on one side and TCP on the other. `tls_refused`: see [below](#tls_outcome). |
+| `unvalidated.diagnosis` | Why it was refused. `unadmitted_source`: the address is not in the inventory. `no_known_key_matches`: the device has another TACACS+ key. `matches_retired`: it still has a retired key. `admission_refused` and `device_quarantined`: port49d refuses this device, and its log says why. `transport_mismatch`: TLS on one side and TCP on the other. `tls_refused`: see [below](#tls_outcome). |
 | `change.kind` | What changed, for example `address_moved`, `key_ref_changed` or `scope_joined`. |
 
 ## Events

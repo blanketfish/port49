@@ -2356,7 +2356,7 @@ func TestPolicyDiffFailsOnManyDevicesWithAnotherKey(t *testing.T) {
 		code    int
 		want    string
 	}{
-		"three devices": {moved, 3, nil, 0, "keys: 3 devices get another shared key: prod_key → core_key (leaf-01, leaf-02, leaf-03). " +
+		"three devices": {moved, 3, nil, 0, "keys: 3 devices get another TACACS+ key: prod_key → core_key (leaf-01, leaf-02, leaf-03). " +
 			"Their logins fail until you change the devices\n"},
 		"four devices": {moved, 4, nil, 1, `If it is meant, add {key_from: prod_key, key_to: core_key, devices: 4, reason: "..."} under acknowledge: in the ` +
 			"same edit. If this undoes an edit of the last 24 hours, port49d takes it without an entry. If the devices already have the new key, their logins fail\n"},

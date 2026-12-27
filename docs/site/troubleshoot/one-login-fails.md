@@ -58,7 +58,7 @@ Look at `reason`, or at `unvalidated.diagnosis`:
 | `token_not_found` or `token_spent` | The token expired, was used before, or is for another device. | Get a new one with [`port49 token`](../reference/commands/port49.md#port49-token). |
 | `identity_unmapped` | Their directory entry is missing, or was deleted and made again. | [A directory entry was re-created](../operate/people/recreated-directory-entry.md) |
 | `sign_in_throttled` or `enrollment_closed` | Too many wrong tries, or no authenticator yet. | [Reset a second factor](../operate/people/reset-second-factor.md) |
-| `no_known_key_matches` or `matches_retired` | The device has a wrong or old shared key. | [Put the current key on it](../operate/keys/device-key.md). |
+| `no_known_key_matches` or `matches_retired` | The device has a wrong or old TACACS+ key. | [Put the current key on it](../operate/keys/device-key.md). |
 | `unadmitted_source` | The device connects from an address port49 doesn't know. `unvalidated.source` shows it. | Correct [the address](../operate/devices/change.md) in the inventory, or set the source interface on the device. |
 | `transport_mismatch` | The device uses the TCP port and should use the TLS one, or the other way round. | Correct the port on the device. |
 | `tls_refused` | The TLS connection failed. | [TLS problems](tls.md). |

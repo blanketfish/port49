@@ -16,11 +16,11 @@ Look up a word here. To see them in use, read [How a login works](../start/how-a
 | device | A router, switch or firewall. port49d knows it by the address it connects from. In logs it is also called `nas`. |
 | directory | Your LDAP server or Active Directory, where people's groups are. |
 | directory store | The etcd that keeps what must be the same everywhere, such as revocations. All regions share one. |
-| encryption key, sealing key | The key that encrypts what port49 keeps in etcd. Every port49d and broker has the same one. You make it once, with [`port49d key sealing`](commands/port49d.md#port49d-key-sealing). |
+| encryption key | The key that encrypts what port49 keeps in etcd. Every port49d and broker has the same one. You make it once, with [`port49d key sealing`](commands/port49d.md#port49d-key-sealing). |
 | enrollment store | Where the broker keeps each person's authenticator (second factor) for directory password sign-in. You make it once, with [`port49-broker init-enrollments`](commands/port49-broker.md#port49-broker-init-enrollments). |
 | etcd | The database port49 uses. It is a separate program that you install and look after. |
 | grant | A line in the policy that gives someone (a subject) some roles on some devices (a scope). |
-| hardware key, security key | A small USB key that holds your sign-in key and must be touched, such as a YubiKey. [Set one up](../use/hardware-keys.md). |
+| security key | A small USB key, such as a YubiKey. port49 uses two keys on it: the **sign-in key**, which says who you are, and the **touch key**, which works only while you touch it. [Set one up](../use/hardware-keys.md). |
 | identity provider | Your company's sign-in service, such as Keycloak. port49 talks to it with OIDC, a common standard for signing in through the browser. |
 | inventory | The list of devices port49 knows, from a file, NetBox or Nautobot. |
 | issuing CA | The broker's own certificate authority. It signs the certificate you get after an OIDC or directory password sign-in. You make it once, with [`port49-broker init-issuer`](commands/port49-broker.md#port49-broker-init-issuer). |
@@ -37,7 +37,7 @@ Look up a word here. To see them in use, read [How a login works](../start/how-a
 | session | Your sign-in, held by the agent: 12 hours, unless the policy sets another [`max_session_age`](config/policy.md#roles-max_session_age). |
 | session store | The etcd that keeps tokens and logins. Each region has its own. With one region, it is usually the same etcd as the directory store. |
 | subject | Who, in the policy: a group, or people or scripts by name. |
-| TACACS+ key, shared key, device key | The shared secret between a device and port49d. You type it into the device. You make it with [`port49d key device`](commands/port49d.md#port49d-key-device). |
+| TACACS+ key | The secret that a device and port49d share. Vendors call it the shared secret. You type it into the device. You make it with [`port49d key device`](commands/port49d.md#port49d-key-device), and [replace it](../operate/keys/device-key.md) when it leaks. |
 | token | A temporary password for one device and one username. The policy says how long it lasts unused, from 30 seconds to 15 minutes. |
 | trust domain | People or scripts: which of the two a credential belongs to. [Why it matters](../start/background/identities.md#trust-domains). |
 | verifier | One way the broker checks a credential, such as your CA's certificates. You list them in the broker's config. |

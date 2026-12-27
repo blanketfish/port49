@@ -1,12 +1,12 @@
 ---
-title: Rotate a device key
-description: Add a new shared key for your devices, move the devices to it, and take the old one away, without locking any device out.
+title: "Rotate a TACACS+ key"
+description: "Add a new key for your devices, move the devices to it, and take the old one away, without locking any device out."
 ---
 
-# Rotate a device key {#device-keys}
+# Rotate a TACACS+ key {#device-keys}
 
 This page replaces the shared TACACS+ secret of port49d and your devices. At the end port49d
-refuses the old key. Nothing restarts. A device on [TLS](../../install/tls.md) has no shared key.
+refuses the old key. Nothing restarts. A device on [TLS](../../install/tls.md) has no TACACS+ key.
 
 ## If the key leaked {#leaked}
 

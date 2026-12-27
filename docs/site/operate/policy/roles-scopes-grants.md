@@ -31,7 +31,7 @@ grants:
 | [`roles`](../../reference/config/policy.md#roles-name) | what: the commands, the privilege and how long a session lasts |
 | [`grants`](../../reference/config/policy.md#grants-subject) | who gets which roles where |
 | [`platform_set`](../../reference/config/policy.md#platform_set) | the version of port49's settings for each platform. Required ([more](platform-sets.md)) |
-| [`key_groups`](../../reference/config/policy.md#key_groups-key_ref), [`keys`](../../reference/config/policy.md#keys-name-current-version) | which shared key each device uses ([more](../keys/device-key.md)) |
+| [`key_groups`](../../reference/config/policy.md#key_groups-key_ref), [`keys`](../../reference/config/policy.md#keys-name-current-version) | each device's TACACS+ key ([more](../keys/device-key.md)) |
 | [`tests`](../../reference/config/policy.md#tests-subject) | what the policy must decide ([more](test-and-review.md)) |
 
 Anything you don't permit is denied. Every setting is in the [policy reference](../../reference/config/policy.md).
