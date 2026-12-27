@@ -27,7 +27,7 @@ type overBound struct {
 // since its devices are leaving. prev nil, the first sync the service
 // remembers, is bounded by nothing else: each port49d bounds it again.
 func checkSafety(prev *Published, prevPol, next *policy.Policy, present map[string]bool, bounds map[string]int, def int,
-	policyFile string, at time.Time) error {
+	policyFile string, at time.Time, fresh []deviceAttrs) error {
 	n := len(next.Devices())
 	if n == 0 {
 		return errors.New("the sources name no device; an empty inventory admits nothing, so it is never published")
@@ -43,6 +43,9 @@ func checkSafety(prev *Published, prevPol, next *policy.Policy, present map[stri
 	}
 	if prev == nil {
 		return nil
+	}
+	if src, why := lostAttribute(prev, next, fresh, bounds, def); why != "" {
+		return overBound{src, errors.New(why)}
 	}
 	newly, reason := map[string]bool{}, map[string]string{}
 	for _, r := range bundle.NewlyRefused(prevPol, next) {

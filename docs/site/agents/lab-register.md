@@ -666,6 +666,12 @@ Results notes: [L105-ser8.md](https://github.com/blanketfish/port49/blob/main/te
 
 Results notes: [L106-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L106-juniper_vjunos-router.md), [L106-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L106-juniper_vsrx.md), [L106-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L106-nokia_srlinux.md)
 
+### [L107](#l107): Sites, rooms and stacks on NetBox and Nautobot {#l107}
+
+**Closed**, measured 2026-12-27. Where a device is, on NetBox and Nautobot: a Region named like a site; two sites of one name; `Room 1` in two sites and in two buildings of one site; a device's `location` over REST and GraphQL with a full token, without view on locations or on location …
+
+Results notes: [L107-nautobot.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L107-nautobot.md), [L107-netbox.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L107-netbox.md)
+
 ### [L108](#l108): A key with no certificate on a real YubiKey {#l108}
 
 **Closed**, measured 2026-12-27. What port49 and ykman show of a key with no certificate, and the key port49's own printed line makes, on a real YubiKey, in slot 95 (a retired slot, CKA_ID `0x18`).

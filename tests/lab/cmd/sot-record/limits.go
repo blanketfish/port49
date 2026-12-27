@@ -24,6 +24,8 @@ type limitCase struct {
 	Case    string        `json:"case"`
 	Changes []int         `json:"permission_change_statuses,omitempty"`
 	Answers []limitAnswer `json:"answers"`
+	// Connector is what the connector of this checkout read with this token, when the session asks for it (sites).
+	Connector any `json:"connector,omitempty"`
 }
 
 type limitAnswer struct {
@@ -350,6 +352,9 @@ func (r *recorder) limited(gqlPath string, reads []read, types []string, limits 
 				}
 			}
 			c.Answers = append(c.Answers, a)
+		}
+		if r.probe != nil {
+			c.Connector = r.probe(auth)
 		}
 		fmt.Printf("sot-record: %s: recorded\n", name)
 		return c

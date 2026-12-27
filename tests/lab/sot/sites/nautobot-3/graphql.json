@@ -1,0 +1,675 @@
+[
+  {
+    "step": "devices_places_0",
+    "method": "POST",
+    "path": "/api/graphql/",
+    "request": {
+      "query": "{ devices(limit: 200, offset: 0) { id name location { id name location_type { id name } parent { id name } } virtual_chassis { id name master { id name } } vc_position vc_priority primary_ip4 { address } } }"
+    },
+    "status": 200,
+    "headers": {
+      "Allow": "POST, OPTIONS",
+      "Api-Version": "3.2",
+      "Content-Length": "5804",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "data": {
+        "devices": [
+          {
+            "id": "fe616043-3104-42b0-98a7-e00044b06460",
+            "name": "dup-dc1",
+            "location": {
+              "id": "c328c369-b068-4a4d-abc5-7c5c006c6723",
+              "name": "dc1",
+              "location_type": {
+                "id": "73edf967-4245-41dc-8fb3-7043f368d03b",
+                "name": "Site"
+              },
+              "parent": {
+                "id": "46e3fa98-fc66-4191-a6d4-9a8b0db2a4c6",
+                "name": "apac"
+              }
+            },
+            "virtual_chassis": null,
+            "vc_position": null,
+            "vc_priority": null,
+            "primary_ip4": null
+          },
+          {
+            "id": "be6e9a3c-4495-40b9-abfe-edbeab80937b",
+            "name": "fw-pair-a",
+            "location": {
+              "id": "65649aaf-4dfc-4151-a123-2585a59bda59",
+              "name": "dc1",
+              "location_type": {
+                "id": "73edf967-4245-41dc-8fb3-7043f368d03b",
+                "name": "Site"
+              },
+              "parent": {
+                "id": "3774a9f4-0eaf-46cb-9890-f33e03b38fc2",
+                "name": "emea"
+              }
+            },
+            "virtual_chassis": null,
+            "vc_position": null,
+            "vc_priority": null,
+            "primary_ip4": {
+              "address": "10.9.1.1/32"
+            }
+          },
+          {
+            "id": "c641f59e-27a6-41a8-a71e-d0974a7258b1",
+            "name": "fw-pair-b",
+            "location": {
+              "id": "65649aaf-4dfc-4151-a123-2585a59bda59",
+              "name": "dc1",
+              "location_type": {
+                "id": "73edf967-4245-41dc-8fb3-7043f368d03b",
+                "name": "Site"
+              },
+              "parent": {
+                "id": "3774a9f4-0eaf-46cb-9890-f33e03b38fc2",
+                "name": "emea"
+              }
+            },
+            "virtual_chassis": null,
+            "vc_position": null,
+            "vc_priority": null,
+            "primary_ip4": {
+              "address": "10.9.1.2/32"
+            }
+          },
+          {
+            "id": "7970480c-bccf-428b-8f1f-7ad622dfdfaf",
+            "name": "leaf-01",
+            "location": {
+              "id": "65649aaf-4dfc-4151-a123-2585a59bda59",
+              "name": "dc1",
+              "location_type": {
+                "id": "73edf967-4245-41dc-8fb3-7043f368d03b",
+                "name": "Site"
+              },
+              "parent": {
+                "id": "3774a9f4-0eaf-46cb-9890-f33e03b38fc2",
+                "name": "emea"
+              }
+            },
+            "virtual_chassis": null,
+            "vc_position": null,
+            "vc_priority": null,
+            "primary_ip4": {
+              "address": "10.0.1.5/32"
+            }
+          },
+          {
+            "id": "353ac828-16b2-4444-a15a-142a94e8f6a6",
+            "name": "leaf-02",
+            "location": {
+              "id": "65649aaf-4dfc-4151-a123-2585a59bda59",
+              "name": "dc1",
+              "location_type": {
+                "id": "73edf967-4245-41dc-8fb3-7043f368d03b",
+                "name": "Site"
+              },
+              "parent": {
+                "id": "3774a9f4-0eaf-46cb-9890-f33e03b38fc2",
+                "name": "emea"
+              }
+            },
+            "virtual_chassis": null,
+            "vc_position": null,
+            "vc_priority": null,
+            "primary_ip4": null
+          },
+          {
+            "id": "0cc16c82-87df-4629-ae54-94b86ddc1698",
+            "name": "leaf-dc2",
+            "location": {
+              "id": "4eb6e046-c4e2-48cc-9e12-5d07bb370f14",
+              "name": "dc2",
+              "location_type": {
+                "id": "73edf967-4245-41dc-8fb3-7043f368d03b",
+                "name": "Site"
+              },
+              "parent": {
+                "id": "3774a9f4-0eaf-46cb-9890-f33e03b38fc2",
+                "name": "emea"
+              }
+            },
+            "virtual_chassis": null,
+            "vc_position": null,
+            "vc_priority": null,
+            "primary_ip4": {
+              "address": "10.9.2.1/32"
+            }
+          },
+          {
+            "id": "aff36b17-c8ef-47ba-abf3-d357f987ab8f",
+            "name": "pdu-01",
+            "location": {
+              "id": "65649aaf-4dfc-4151-a123-2585a59bda59",
+              "name": "dc1",
+              "location_type": {
+                "id": "73edf967-4245-41dc-8fb3-7043f368d03b",
+                "name": "Site"
+              },
+              "parent": {
+                "id": "3774a9f4-0eaf-46cb-9890-f33e03b38fc2",
+                "name": "emea"
+              }
+            },
+            "virtual_chassis": null,
+            "vc_position": null,
+            "vc_priority": null,
+            "primary_ip4": null
+          },
+          {
+            "id": "f67269b8-7b67-4ae5-b72c-b99fade79819",
+            "name": "region-a",
+            "location": {
+              "id": "3774a9f4-0eaf-46cb-9890-f33e03b38fc2",
+              "name": "emea",
+              "location_type": {
+                "id": "e3ccf38f-51b1-4c05-be2c-e4c4a641b23b",
+                "name": "Region"
+              },
+              "parent": null
+            },
+            "virtual_chassis": null,
+            "vc_position": null,
+            "vc_priority": null,
+            "primary_ip4": null
+          },
+          {
+            "id": "390510ac-4583-41be-8ebf-a02bf0430dc5",
+            "name": "region-dc1",
+            "location": {
+              "id": "b763ccf1-a0ab-4406-bf86-208ec8e24bf4",
+              "name": "dc1",
+              "location_type": {
+                "id": "e3ccf38f-51b1-4c05-be2c-e4c4a641b23b",
+                "name": "Region"
+              },
+              "parent": null
+            },
+            "virtual_chassis": null,
+            "vc_position": null,
+            "vc_priority": null,
+            "primary_ip4": null
+          },
+          {
+            "id": "396b7cd2-8ec5-4bf7-8758-49b8c96b531f",
+            "name": "room-a",
+            "location": {
+              "id": "87258e32-cc92-4ae0-a4ed-c3672c4ed057",
+              "name": "Room 1",
+              "location_type": {
+                "id": "94abf131-c777-4331-b3c5-c5d316c3c49e",
+                "name": "Room"
+              },
+              "parent": {
+                "id": "c2fbd3a1-4d41-4e97-869a-5dacf1c11c4f",
+                "name": "Building A"
+              }
+            },
+            "virtual_chassis": null,
+            "vc_position": null,
+            "vc_priority": null,
+            "primary_ip4": null
+          },
+          {
+            "id": "4d6ad0d5-8710-4b78-bc64-1772f0a7b88d",
+            "name": "room-b",
+            "location": {
+              "id": "9d778bc6-2f0e-4e60-8fdd-e9840cc90866",
+              "name": "Room 1",
+              "location_type": {
+                "id": "94abf131-c777-4331-b3c5-c5d316c3c49e",
+                "name": "Room"
+              },
+              "parent": {
+                "id": "441d22df-53d1-4014-af1d-b2588f39896f",
+                "name": "Building B"
+              }
+            },
+            "virtual_chassis": null,
+            "vc_position": null,
+            "vc_priority": null,
+            "primary_ip4": null
+          },
+          {
+            "id": "318a72a2-d873-4542-b957-bafcb54d6c6c",
+            "name": "room-c",
+            "location": {
+              "id": "be685ec6-6315-478e-a803-e8ce23a5a9e6",
+              "name": "Room 1",
+              "location_type": {
+                "id": "94abf131-c777-4331-b3c5-c5d316c3c49e",
+                "name": "Room"
+              },
+              "parent": {
+                "id": "47a4e73e-3d1a-4d76-9511-2f46fd5f5ce9",
+                "name": "Building C"
+              }
+            },
+            "virtual_chassis": null,
+            "vc_position": null,
+            "vc_priority": null,
+            "primary_ip4": null
+          },
+          {
+            "id": "2b3f46fe-6649-420b-89a9-4504b7823d38",
+            "name": "vc-1",
+            "location": {
+              "id": "65649aaf-4dfc-4151-a123-2585a59bda59",
+              "name": "dc1",
+              "location_type": {
+                "id": "73edf967-4245-41dc-8fb3-7043f368d03b",
+                "name": "Site"
+              },
+              "parent": {
+                "id": "3774a9f4-0eaf-46cb-9890-f33e03b38fc2",
+                "name": "emea"
+              }
+            },
+            "virtual_chassis": {
+              "id": "46370b2e-56b0-46f3-b39c-97e6e5b42e58",
+              "name": "stack-1",
+              "master": {
+                "id": "2b3f46fe-6649-420b-89a9-4504b7823d38",
+                "name": "vc-1"
+              }
+            },
+            "vc_position": 1,
+            "vc_priority": 255,
+            "primary_ip4": {
+              "address": "10.9.0.1/32"
+            }
+          },
+          {
+            "id": "f1783632-ece7-4b0f-a2f2-eea0b137c585",
+            "name": "vc-2",
+            "location": {
+              "id": "65649aaf-4dfc-4151-a123-2585a59bda59",
+              "name": "dc1",
+              "location_type": {
+                "id": "73edf967-4245-41dc-8fb3-7043f368d03b",
+                "name": "Site"
+              },
+              "parent": {
+                "id": "3774a9f4-0eaf-46cb-9890-f33e03b38fc2",
+                "name": "emea"
+              }
+            },
+            "virtual_chassis": {
+              "id": "46370b2e-56b0-46f3-b39c-97e6e5b42e58",
+              "name": "stack-1",
+              "master": {
+                "id": "2b3f46fe-6649-420b-89a9-4504b7823d38",
+                "name": "vc-1"
+              }
+            },
+            "vc_position": 2,
+            "vc_priority": 100,
+            "primary_ip4": null
+          },
+          {
+            "id": "a61ee033-6447-45d1-b5f4-ca5d20ec588a",
+            "name": "vc-3",
+            "location": {
+              "id": "65649aaf-4dfc-4151-a123-2585a59bda59",
+              "name": "dc1",
+              "location_type": {
+                "id": "73edf967-4245-41dc-8fb3-7043f368d03b",
+                "name": "Site"
+              },
+              "parent": {
+                "id": "3774a9f4-0eaf-46cb-9890-f33e03b38fc2",
+                "name": "emea"
+              }
+            },
+            "virtual_chassis": {
+              "id": "46370b2e-56b0-46f3-b39c-97e6e5b42e58",
+              "name": "stack-1",
+              "master": {
+                "id": "2b3f46fe-6649-420b-89a9-4504b7823d38",
+                "name": "vc-1"
+              }
+            },
+            "vc_position": 3,
+            "vc_priority": 50,
+            "primary_ip4": {
+              "address": "10.9.0.3/32"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "step": "locations_0",
+    "method": "POST",
+    "path": "/api/graphql/",
+    "request": {
+      "query": "{ locations(limit: 200, offset: 0) { id name location_type { id name } parent { id name } } }"
+    },
+    "status": 200,
+    "headers": {
+      "Allow": "POST, OPTIONS",
+      "Api-Version": "3.2",
+      "Content-Length": "2372",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "data": {
+        "locations": [
+          {
+            "id": "c2fbd3a1-4d41-4e97-869a-5dacf1c11c4f",
+            "name": "Building A",
+            "location_type": {
+              "id": "46d89872-ded9-4e3a-88c0-226737210104",
+              "name": "Building"
+            },
+            "parent": {
+              "id": "65649aaf-4dfc-4151-a123-2585a59bda59",
+              "name": "dc1"
+            }
+          },
+          {
+            "id": "441d22df-53d1-4014-af1d-b2588f39896f",
+            "name": "Building B",
+            "location_type": {
+              "id": "46d89872-ded9-4e3a-88c0-226737210104",
+              "name": "Building"
+            },
+            "parent": {
+              "id": "4eb6e046-c4e2-48cc-9e12-5d07bb370f14",
+              "name": "dc2"
+            }
+          },
+          {
+            "id": "47a4e73e-3d1a-4d76-9511-2f46fd5f5ce9",
+            "name": "Building C",
+            "location_type": {
+              "id": "46d89872-ded9-4e3a-88c0-226737210104",
+              "name": "Building"
+            },
+            "parent": {
+              "id": "65649aaf-4dfc-4151-a123-2585a59bda59",
+              "name": "dc1"
+            }
+          },
+          {
+            "id": "87258e32-cc92-4ae0-a4ed-c3672c4ed057",
+            "name": "Room 1",
+            "location_type": {
+              "id": "94abf131-c777-4331-b3c5-c5d316c3c49e",
+              "name": "Room"
+            },
+            "parent": {
+              "id": "c2fbd3a1-4d41-4e97-869a-5dacf1c11c4f",
+              "name": "Building A"
+            }
+          },
+          {
+            "id": "be685ec6-6315-478e-a803-e8ce23a5a9e6",
+            "name": "Room 1",
+            "location_type": {
+              "id": "94abf131-c777-4331-b3c5-c5d316c3c49e",
+              "name": "Room"
+            },
+            "parent": {
+              "id": "47a4e73e-3d1a-4d76-9511-2f46fd5f5ce9",
+              "name": "Building C"
+            }
+          },
+          {
+            "id": "9d778bc6-2f0e-4e60-8fdd-e9840cc90866",
+            "name": "Room 1",
+            "location_type": {
+              "id": "94abf131-c777-4331-b3c5-c5d316c3c49e",
+              "name": "Room"
+            },
+            "parent": {
+              "id": "441d22df-53d1-4014-af1d-b2588f39896f",
+              "name": "Building B"
+            }
+          },
+          {
+            "id": "46e3fa98-fc66-4191-a6d4-9a8b0db2a4c6",
+            "name": "apac",
+            "location_type": {
+              "id": "e3ccf38f-51b1-4c05-be2c-e4c4a641b23b",
+              "name": "Region"
+            },
+            "parent": null
+          },
+          {
+            "id": "c328c369-b068-4a4d-abc5-7c5c006c6723",
+            "name": "dc1",
+            "location_type": {
+              "id": "73edf967-4245-41dc-8fb3-7043f368d03b",
+              "name": "Site"
+            },
+            "parent": {
+              "id": "46e3fa98-fc66-4191-a6d4-9a8b0db2a4c6",
+              "name": "apac"
+            }
+          },
+          {
+            "id": "b763ccf1-a0ab-4406-bf86-208ec8e24bf4",
+            "name": "dc1",
+            "location_type": {
+              "id": "e3ccf38f-51b1-4c05-be2c-e4c4a641b23b",
+              "name": "Region"
+            },
+            "parent": null
+          },
+          {
+            "id": "65649aaf-4dfc-4151-a123-2585a59bda59",
+            "name": "dc1",
+            "location_type": {
+              "id": "73edf967-4245-41dc-8fb3-7043f368d03b",
+              "name": "Site"
+            },
+            "parent": {
+              "id": "3774a9f4-0eaf-46cb-9890-f33e03b38fc2",
+              "name": "emea"
+            }
+          },
+          {
+            "id": "4eb6e046-c4e2-48cc-9e12-5d07bb370f14",
+            "name": "dc2",
+            "location_type": {
+              "id": "73edf967-4245-41dc-8fb3-7043f368d03b",
+              "name": "Site"
+            },
+            "parent": {
+              "id": "3774a9f4-0eaf-46cb-9890-f33e03b38fc2",
+              "name": "emea"
+            }
+          },
+          {
+            "id": "3774a9f4-0eaf-46cb-9890-f33e03b38fc2",
+            "name": "emea",
+            "location_type": {
+              "id": "e3ccf38f-51b1-4c05-be2c-e4c4a641b23b",
+              "name": "Region"
+            },
+            "parent": null
+          }
+        ]
+      }
+    }
+  },
+  {
+    "step": "location_types_0",
+    "method": "POST",
+    "path": "/api/graphql/",
+    "request": {
+      "query": "{ location_types { id name parent { id name } } }"
+    },
+    "status": 200,
+    "headers": {
+      "Allow": "POST, OPTIONS",
+      "Api-Version": "3.2",
+      "Content-Length": "502",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "data": {
+        "location_types": [
+          {
+            "id": "46d89872-ded9-4e3a-88c0-226737210104",
+            "name": "Building",
+            "parent": {
+              "id": "73edf967-4245-41dc-8fb3-7043f368d03b",
+              "name": "Site"
+            }
+          },
+          {
+            "id": "e3ccf38f-51b1-4c05-be2c-e4c4a641b23b",
+            "name": "Region",
+            "parent": null
+          },
+          {
+            "id": "94abf131-c777-4331-b3c5-c5d316c3c49e",
+            "name": "Room",
+            "parent": {
+              "id": "46d89872-ded9-4e3a-88c0-226737210104",
+              "name": "Building"
+            }
+          },
+          {
+            "id": "73edf967-4245-41dc-8fb3-7043f368d03b",
+            "name": "Site",
+            "parent": {
+              "id": "e3ccf38f-51b1-4c05-be2c-e4c4a641b23b",
+              "name": "Region"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "step": "virtual_chassis_0",
+    "method": "POST",
+    "path": "/api/graphql/",
+    "request": {
+      "query": "{ virtual_chassis { id name master { id name } members { id name } } }"
+    },
+    "status": 200,
+    "headers": {
+      "Allow": "POST, OPTIONS",
+      "Api-Version": "3.2",
+      "Content-Length": "354",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "data": {
+        "virtual_chassis": [
+          {
+            "id": "46370b2e-56b0-46f3-b39c-97e6e5b42e58",
+            "name": "stack-1",
+            "master": {
+              "id": "2b3f46fe-6649-420b-89a9-4504b7823d38",
+              "name": "vc-1"
+            },
+            "members": [
+              {
+                "id": "2b3f46fe-6649-420b-89a9-4504b7823d38",
+                "name": "vc-1"
+              },
+              {
+                "id": "f1783632-ece7-4b0f-a2f2-eea0b137c585",
+                "name": "vc-2"
+              },
+              {
+                "id": "a61ee033-6447-45d1-b5f4-ca5d20ec588a",
+                "name": "vc-3"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "step": "virtual_machines_places_0",
+    "method": "POST",
+    "path": "/api/graphql/",
+    "request": {
+      "query": "{ virtual_machines(limit: 50, offset: 0) { id name cluster { name location { id name } } } }"
+    },
+    "status": 200,
+    "headers": {
+      "Allow": "POST, OPTIONS",
+      "Api-Version": "3.2",
+      "Content-Length": "475",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Referrer-Policy": "same-origin",
+      "Vary": "Accept, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY"
+    },
+    "body": {
+      "data": {
+        "virtual_machines": [
+          {
+            "id": "da94d3f4-4058-44ef-8df8-6298567ef491",
+            "name": "fw-01",
+            "cluster": {
+              "name": "cluster-dc1",
+              "location": {
+                "id": "65649aaf-4dfc-4151-a123-2585a59bda59",
+                "name": "dc1"
+              }
+            }
+          },
+          {
+            "id": "71ef9e0d-3f9e-4b1c-a885-3916b5da502b",
+            "name": "fw-02",
+            "cluster": {
+              "name": "cluster-nowhere",
+              "location": null
+            }
+          },
+          {
+            "id": "422d9bc9-a4db-48ea-a333-71527976fe07",
+            "name": "leaf-01",
+            "cluster": {
+              "name": "cluster-dc1",
+              "location": {
+                "id": "65649aaf-4dfc-4151-a123-2585a59bda59",
+                "name": "dc1"
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+]

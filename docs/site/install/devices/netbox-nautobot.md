@@ -5,7 +5,7 @@ description: Set up port49-inventory, so that port49 takes its devices from NetB
 
 # From NetBox or Nautobot
 
-At the end, port49 knows a device within ten minutes after you add it in NetBox or Nautobot. `port49-inventory`
+At the end, port49 knows a new NetBox or Nautobot device within ten minutes. `port49-inventory`
 gives port49d and the broker a signed device list. While it is down, logins go on
 with the last list.
 
@@ -19,9 +19,10 @@ Only one host runs it. With containers, work in `deploy/compose/`, and with Helm
 ## 1. Prepare NetBox or Nautobot
 
 1. Make a user that can only **view** [these objects](what-the-sync-reads.md#token-permissions), and a token for it.
-2. Make a tag `port49` for devices. port49 will read only devices with it. On a new install, tag no device yet
-   ([why](index.md#set-up-later)). On a running one, tag every device port49 serves now.
-3. Give each device its own name without spaces, its own primary IP (the address it connects to port49d from), and a
+2. Make the tag `port49`. Only tagged devices are read. On a new install, tag no device yet
+   ([why](index.md#set-up-later)). On a running one, tag every served device.
+3. In Nautobot, [have a type `Site`, one name per site](what-the-sync-reads.md#custom-fields).
+4. Give each device its own name without spaces, its own primary IP (the address it connects from), and a
    [platform port49 knows](what-the-sync-reads.md#platform-aliases).
 
 ## 2. Put the files in place
