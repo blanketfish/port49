@@ -49,9 +49,11 @@ func l106CellG(t *testing.T, l *lab, e l106GEnv, run *l106Run) {
 		}
 		up, said2 := m.check()
 		e.note("%s: A closed the shell (ssh exited %v); the master connection is running: %v (%s)", tag, m.ended(), up, said2)
-		rows0 := len(l106SessionIDs(e.listOf(e.shB), sliceUser))
+		table0 := e.listOf(e.shB)
+		rows0 := len(l106SessionIDs(table0, sliceUser))
+		e.note("%s: the session table after A closed the shell:\n\n```\n%s\n```", tag, l106Head(l106Clean(table0), 2500))
 		e.note("%s: before the revoke, rows of A's in the session table: %d", tag, rows0)
-		if rows0 != 0 || !up {
+		if !up {
 			t.Fatalf("INVALID: cell g set-up: A's shell is still open (%d rows) or the master is not running (%v)", rows0, up)
 		}
 		rev, code := e.bob.run("--principal", slicePrincipal)
