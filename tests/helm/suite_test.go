@@ -1012,4 +1012,5 @@ var checks = []struct {
 	{"TestTheExtraObjectsExampleRenders", checkExtraObjectsExample},
 	{"TestTheBrokersGetTheIssuingCAFromASecretWhenTheyIssue", checkIssuingCASecret},
 	{"TestTheIssuingCAFolderLoads", checkIssuingCAConfigLoads},
+	{"TestTheInventoryServiceIsOnPort8445", checkInventoryPort},
 }

@@ -45,7 +45,7 @@ spec:
           command: [/usr/local/bin/port49-inventory]
           args: [--config, /etc/port49-inventory/port49-inventory.yaml]
           ports:
-            - {name: api, containerPort: 8443}
+            - {name: api, containerPort: 8445}
             - {name: metrics, containerPort: 9051}
           {{- include "port49.probes" . | nindent 10 }}
           securityContext:
@@ -95,7 +95,7 @@ spec:
   selector:
     {{- include "port49.selector" $c | nindent 4 }}
   ports:
-    - {name: api, port: 8443, targetPort: api, protocol: TCP}
+    - {name: api, port: 8445, targetPort: api, protocol: TCP}
 ---
 apiVersion: v1
 kind: ServiceAccount

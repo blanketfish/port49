@@ -159,7 +159,7 @@ inventoryService.backupSigningPublicKey:
   full: "The text of the `signing.pub` from before, while you replace the signing key, or after the service's volume came back from a backup. Only the service accepts it, for its saved inventory. port49d and the brokers don't get it."
 inventoryService.url:
   short: "Where port49d and the brokers ask the service. Leave it empty unless the service needs another name."
-  full: "Where port49d and the brokers ask the service. Empty means `https://<release>-inventory.<namespace>.svc:8443`. Set it when the service needs another name, for example because the private key of its certificate leaked. It must start with `https://`."
+  full: "Where port49d and the brokers ask the service. Empty means `https://<release>-inventory.<namespace>.svc:8445`. Set it when the service needs another name, for example because the private key of its certificate leaked. It must start with `https://`."
 inventoryService.resources: "CPU and memory requests and limits of the inventory service container. Empty sets none."
 inventoryService.state.size: "The size of the volume that holds the service's saved inventory and its record of changes."
 inventoryService.state.storageClassName: "The storage class of that volume. Empty uses the cluster's default."

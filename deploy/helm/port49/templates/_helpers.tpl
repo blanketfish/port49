@@ -143,7 +143,7 @@ port49-inventory, on with inventoryService.sync. Each value that is missing or w
 {{- range $name, $key := dict "signingPublicKey" $s.signingPublicKey "backupSigningPublicKey" $s.backupSigningPublicKey }}
 {{- if and $key (or (contains "PRIVATE" $key) (not (contains "BEGIN PUBLIC KEY" $key))) }}{{ fail (printf "inventoryService.%s isn't a public key. Give it the text of signing.pub. signing.key belongs only into inventoryService.existingSecret" $name) }}{{ end }}
 {{- end }}
-{{- if and $s.url (not (hasPrefix "https://" $s.url)) }}{{ fail "inventoryService.url has to begin with https://, as in https://port49-inventory.port49.svc.cluster.local:8443. Without it, port49d and the brokers don't start" }}{{ end }}
+{{- if and $s.url (not (hasPrefix "https://" $s.url)) }}{{ fail "inventoryService.url has to begin with https://, as in https://port49-inventory.port49.svc.cluster.local:8445. Without it, port49d and the brokers don't start" }}{{ end }}
 {{- if and (not $s.startOnly) (or (index .Values.config.port49d "inventory_file") (index .Values.config.broker "inventory_file")) }}{{ fail "inventoryService.sync is on, so config.port49d and config.broker can't name an inventory_file: remove it" }}{{ end }}
 {{- end }}
 {{- end }}
@@ -161,7 +161,7 @@ port49-inventory, on with inventoryService.sync. Each value that is missing or w
 {{- $url := (include "port49.inventoryValues" .root | fromYaml).url -}}
 inventory:
   service:
-    url: {{ $url | default (printf "https://%s-inventory.%s.svc:8443" .root.Release.Name .root.Release.Namespace) | toJson }}
+    url: {{ $url | default (printf "https://%s-inventory.%s.svc:8445" .root.Release.Name .root.Release.Namespace) | toJson }}
     verify_key_files:
       - /etc/port49/config/inventory-signing.pub
     {{- if .stateDir }}

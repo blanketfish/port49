@@ -88,7 +88,7 @@ stores:
 
 {{- define "port49.inventoryConfig" -}}
 {{- $s := include "port49.inventoryValues" . | fromYaml -}}
-listen: ":8443"
+listen: ":8445"
 metrics_listen: ":9051"
 tls_cert_file: /etc/port49/inventory-tls/tls.crt
 tls_key_file: /etc/port49/inventory-tls/tls.key

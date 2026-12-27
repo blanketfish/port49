@@ -260,7 +260,7 @@ The stolen certificate works until it expires, but only for the names in it. So 
 
         ```sh title="Where you run kubectl and helm"
         helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
-          --set inventoryService.url=https://port49-inventory.port49.svc.cluster.local:8443
+          --set inventoryService.url=https://port49-inventory.port49.svc.cluster.local:8445
         kubectl -n port49 rollout status statefulset/port49-port49d
         kubectl -n port49 rollout status statefulset/port49-broker
         ```
