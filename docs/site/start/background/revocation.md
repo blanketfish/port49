@@ -25,7 +25,7 @@ the stolen laptop would just connect again.
 
 !!! warning "Junos and SR Linux: an open session goes on"
     TACACS+ gives a server no way to close a session. port49 can only say no when the device asks, and these two don't ask about
-    each command. Close the session on the device. Junos asks once more if you set `authorization-time-interval`, but in our
+    each command. Close the session on the device ([how](../../operate/people/revoke.md)). Junos asks once more if you set `authorization-time-interval`, but in our
     tests its session stayed open after the no.
 
 On Arista EOS and Cisco devices the session also stays open, but each command in it is refused. A change that is being committed is not stopped.

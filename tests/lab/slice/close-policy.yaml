@@ -1,0 +1,50 @@
+# TestL106's lab policy: api-policy.yaml with a grant for the on-call (the admin who closes a
+# session on the device) and for the peer (the unrelated user whose session must stay open).
+# The vertical slice's lab policy (plan 3). One subject: the client certificate
+# `go run ./tests/lab/cmd/slice-pki` cuts. It may do everything on every device
+# except one command, so the end-to-end run can show a permit and a denial that
+# only the compiled blob could have made: `show hostname` (and `show users`, the
+# IOS-XE stand-in, which has no `show hostname`) is in no deny list in
+# port49d-lab.yaml, so a denial of it cannot have come from the lab authorizer.
+#
+# `slice01` is a username no seed uses, so nothing but a broker-minted token can
+# log in under it.
+#
+# `all_devices` is declared: since plan 4 it is an ordinary scope (spec §5.5).
+# The set this policy was read with before the line was required.
+platform_set: 1.0.0
+scopes:
+  - {name: all_devices, match: {}}
+roles:
+  - {name: network_admin, privilege: admin, permit: ["**"]}
+  - {name: slice_denies, deny: ["show hostname", "show users"]}
+subjects:
+  - {name: slice_operator, identity: ["user:alice@slice.port49.test"], username: slice01,
+     enable: token, token_ttl: 60s}
+  # The on-call: no grant on any device, and the rights to revoke others and to lift (spec §2).
+  - {name: slice_oncall, identity: ["user:bob@slice.port49.test"], username: slice02, token_ttl: 60s,
+     api: [revoke_others, lift_revocations]}
+  # A peer: no right. What it asks of anyone else is refused.
+  - {name: slice_peer, identity: ["user:carol@slice.port49.test"], username: slice03, token_ttl: 60s}
+  # A fourth person whose login name starts with the operator's (slice01 and slice012): a command that
+  # names the first must leave this one alone.
+  - {name: slice_similar, identity: ["user:dave@slice.port49.test"], username: slice012, token_ttl: 60s}
+grants:
+  - {subject: slice_operator, scope: all_devices, roles: [network_admin, slice_denies], max_privilege: admin}
+  - {subject: slice_oncall, scope: all_devices, roles: [network_admin], max_privilege: admin}
+  - {subject: slice_peer, scope: all_devices, roles: [network_admin], max_privilege: admin}
+  - {subject: slice_similar, scope: all_devices, roles: [network_admin], max_privilege: admin}
+# The device key sets live in the policy (decision 53 ruling 3); the lab
+# harness sets the secret for port49d.
+# SR Linux has no shipped adapter, so without this port49 sends it no priv-lvl and the device refuses
+# the login (its server group has priv-lvl-authorization on). The lab's config sends priv-lvl=15.
+platforms:
+  nokia_srlinux:
+    supports: [session]
+    privilege:
+      readonly: ["priv-lvl=1"]
+      operator: ["priv-lvl=1"]
+      admin: ["priv-lvl=15"]
+keys:
+  lab_key:
+    current: {version: 1, secret_ref: env:PORT49_KEY_LAB}

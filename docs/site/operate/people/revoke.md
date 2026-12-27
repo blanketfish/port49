@@ -9,15 +9,13 @@ This page takes someone's access away everywhere. port49 calls that [revoking](.
 and you know which open sessions to close by hand.
 
 You need the `revoke_others` right and your security key ([admin access](../../install/admin-access.md)), after
-[`port49 login`](../../reference/commands/port49.md#port49-login). If the laptop is your own, ask another admin: for your own name port49
-only ends the sessions. If
-you are the only admin, [revoke the certificate](#one-certificate) that is on it.
+[`port49 login`](../../reference/commands/port49.md#port49-login). For your own name port49 only ends the sessions, so ask another admin. If you are the only admin, [revoke the certificate](#one-certificate) on the laptop.
 
 ## Take the access away
 
 !!! warning "A misspelt name locks nobody out"
-    port49 accepts any name. Check the first line of the answer: `no subject in the policy in force names it` means that you may have locked out nobody. Then
-    look the name up in the log, and run the command again.
+    port49 accepts any name. Check the first line of the answer: `no subject in the policy in force names it` means that you may have locked out nobody. Look
+    the name up in the log and run the command again.
 
 1. Revoke the person. The command is [`port49 revoke`](../../reference/commands/port49.md#port49-revoke), and it asks before it does anything:
 
@@ -28,13 +26,37 @@ you are the only admin, [revoke the certificate](#one-certificate) that is on it
     From now on they get no token and no login, and devices that ask port49 about each command refuse the next one. The exit code is 0 when all of it
     worked. [What the others mean](../../reference/commands/port49.md#exit-codes-revoke).
 
-2. Close the sessions that port49 can't end. A device that asks only at login, such as Junos, lets an open session go on. The answer names them:
+2. Close the sessions that port49 can't end. A device that asks only at login, such as Junos or SR Linux, lets an open session go on. The answer names them:
 
     ```text title="You should see"
     not reached, on a platform that never asks port49 about a command (close these on the device): leaf1 (alice), srx2 (alice)
     ```
 
-    Close each one on the device. On Junos that is `request system logout user alice`, which we haven't tested.
+    Close each one on the device, with the login name the answer shows (`alice`), not a template user such as `remote`. Use an admin account whose class allows these commands (on Junos we tested `super-user`) or [break-glass](../../reference/words-we-use.md), which works while port49d is stopped.
+
+    `request system logout` on Junos and `disconnect` on SR Linux leave the SSH connection open, so the person can start a new session.
+
+    === "Junos"
+
+        ```text title="On the Junos device"
+        show system processes | match "sshd: alice \[priv"
+        request system process terminate 15649
+        show system processes | match "sshd: alice \[priv"
+        ```
+
+        The first command lists alice's login processes, one process number per line. Run the second command for each number. Then run the first command again. No line of alice's may be left.
+
+    === "SR Linux"
+
+        ```text title="On the SR Linux device"
+        show system aaa authentication session
+        tools system aaa authentication session 17 stop
+        show system aaa authentication session
+        ```
+
+        Use the id on alice's `sshd` row, here 17, and run the second command for each such row. Then run the first command again.
+
+        The list shows only open sessions. A person who closed their shell but kept the SSH connection has no row and can open new sessions. [We found no command that ends it](../../agents/platforms/nokia-sr-linux.md#closing-an-open-session); reloading the device should.
 
 3. Take the person out of your directory or identity provider too, and revoke their certificate at your CA if they had one.
 
@@ -44,7 +66,7 @@ you are the only admin, [revoke the certificate](#one-certificate) that is on it
     port49 revoke --list
     ```
 
-A revocation never ends by itself. Someone who left the company stays on the list.
+A revocation never ends by itself.
 
 ## They got a new laptop {#lifting}
 
@@ -62,7 +84,7 @@ Then give access back. It needs the `lift_revocations` right:
 port49 revoke --lift --principal user:alice@example.com
 ```
 
-Device sessions that the revocation ended stay ended. The person logs in again.
+Sessions the revocation ended stay ended.
 
 If the list says `crl` or `ocsp` beside a certificate, your CA revoked it. Lifting that doesn't help, because port49 asks the CA again. Give the person a
 new certificate.
@@ -110,8 +132,7 @@ You can also revoke on a broker server, straight into etcd. etcd must be up.
 
 === "Helm"
 
-    If Argo CD, Flux or an autoscaler manages the release, pause it first, or it starts the brokers again too early. The script stops the brokers and
-    starts them again. Run it from a checkout of your release:
+    If Argo CD, Flux or an autoscaler manages the release, pause it first, or it starts the brokers again too early. Run it from a checkout of your release:
 
     ```sh title="Where you run kubectl and helm"
     deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:bob@example.com
