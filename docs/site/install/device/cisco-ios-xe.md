@@ -24,25 +24,33 @@ You need:
 
 ## Load the configuration
 
-Take one file and replace every [placeholder](index.md#placeholders):
+Copy the configuration and replace every [placeholder](index.md#placeholders).
 
-- [`cisco_iosxe.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxe.cfg) uses TACACS+ on port 49.
-- [`cisco_iosxe-tls.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxe-tls.cfg) uses TLS.
+=== "TCP (port 49)"
 
-What the file does:
+    ```text title="On the device"
+    --8<-- "deploy/device-aaa/cisco_iosxe.cfg"
+    ```
+
+=== "TLS"
+
+    ```text title="On the device"
+    --8<-- "deploy/device-aaa/cisco_iosxe-tls.cfg"
+    ```
+
+What it does:
 
 - **Who may log in:** port49 decides. Local accounts count only when no port49d answers.
 - **What they may run:** port49 is asked about every command at levels 1, 7 and 15. `enable` asks port49 alone.
 - **What port49 records:** every login and command.
-- **The console** asks port49 too. Leave the twelve commented-out lines off: with them on, any local password works there.
-  [How to turn them on](../../agents/platforms/cisco-ios-xe.md#console-lists).
+- **The console** asks port49 too, unless you add the [optional console lines](#console-lines).
 
-Keep the file's order: after its last line, port49 refuses break-glass's commands over SSH. Never add `if-authenticated`, which permits
+Keep the order: after its last line, port49 refuses break-glass's commands over SSH. Never add `if-authenticated`, which permits
 every command when port49d reports an error.
 
 ### If you use TLS, do this first
 
-1. Set `tls port` in the file to port49d's TLS port. Without it the router dials 6049.
+1. Set `tls port` in the configuration to port49d's TLS port. Without it the router dials 6049.
 2. Set `revocation-check` in the two `crypto pki trustpoint` blocks to match what your CA publishes. In configuration mode, make the key,
    then paste only those two blocks.
 
@@ -62,6 +70,30 @@ every command when port49d reports an error.
 
 In step 3 of the paste, start at `aaa new-model`. IOS XE doesn't check the name in port49d's certificate, so trust only your own CA.
 
+### Optional: let break-glass in on the console {#console-lines}
+
+Leave these lines out unless you need them. With them, the console doesn't ask port49: any local password works there.
+
+Set the enable secret first. Then put the lines into your copy of the configuration, right above `aaa authorization console`, and paste the whole
+configuration again:
+
+```text title="On the device"
+aaa authentication login CONSOLE local
+aaa authorization exec CONSOLE local
+aaa authorization commands 1 CONSOLE local
+aaa authorization commands 7 CONSOLE local
+aaa authorization commands 15 CONSOLE local
+line con 0
+ login authentication CONSOLE
+ authorization exec CONSOLE
+ authorization commands 1 CONSOLE
+ authorization commands 7 CONSOLE
+ authorization commands 15 CONSOLE
+exit
+```
+
+[All about these lines](../../agents/platforms/cisco-ios-xe.md#console-lists).
+
 ## Paste it, step by step
 
 !!! warning "Set the enable secret first, and paste without a pause"
@@ -78,7 +110,7 @@ In step 3 of the paste, start at `aaa new-model`. IOS XE doesn't check the name 
     ```
 
 2. Log in over SSH with break-glass from a second window, and keep that session open until the end.
-3. Type `configure terminal`. Paste the whole file, in its order and without a pause. A security warning for each server is normal over TCP.
+3. Type `configure terminal`. Paste the whole configuration, in its order and without a pause. A security warning for each server is normal over TCP.
    Then look for refused lines:
     - `port49: this session was not authenticated by port49`: go to [Locked out partway](#locked-out-partway).
     - `% Invalid input detected`: probably a placeholder wasn't replaced. Correct it and paste again.
@@ -94,6 +126,8 @@ We tested these steps over plain TCP only. On a router that uses port49 already,
 
 1. In the port49 session, type `show privilege`. An admin sees `Current privilege level is 15`.
 2. Find the login in port49's log: a line with `"verdict":"permit"` and your router's name.
+
+    On **the port49d server**:
 
     ```sh title="On the port49d server"
     sudo journalctl -u port49d -b | grep '"event":"redeem"'
@@ -119,8 +153,7 @@ We tested these steps over plain TCP only. On a router that uses port49 already,
 
 **Can you log in with a port49 account that may configure this router?**
 
-**Yes.** Log in with it over SSH. If the prompt ends in `>`, type `enable`. It asks for the router's own secret, until the file's enable
-line is in. Then type `configure terminal` and paste the whole file again, the TLS file from `aaa new-model` on.
+**Yes.** Log in with it over SSH. If the prompt ends in `>`, type `enable`. It asks for the router's own secret, until the enable line of the configuration is in. Then type `configure terminal` and paste the whole configuration again, for TLS from `aaa new-model` on.
 
 **No.** Use break-glass:
 
@@ -129,7 +162,7 @@ line is in. Then type `configure terminal` and paste the whole file again, the T
 2. Check that each port49d has loaded the change: its log says `inventory reloaded`. If it refuses to remove that many devices, or you have fewer than ten from NetBox or Nautobot,
    [raise the limit for this change](../../operate/devices/remove-many.md#a-deliberate-large-removal). Then wait 1 minute over TCP, or 2
    minutes over TLS.
-3. Log in over SSH with break-glass, type `configure terminal`, and paste the whole file again. If SSH gives you no session, try again: once
+3. Log in over SSH with break-glass, type `configure terminal`, and paste the whole configuration again. If SSH gives you no session, try again: once
    that lasted four minutes.
 4. Put the router back in the inventory, and lower the limit again if you raised it. Go on with step 4 of the paste.
 
@@ -189,9 +222,9 @@ After the paste, type `end` and save with `write memory` in that session before 
 ## What we haven't tested
 
 - Hardware. We ran a Catalyst 8000V on 17.13.01a over TCP, and on 17.18.02 over TCP and TLS.
-- Pasting over a finished file, or the TLS file in two parts.
+- Pasting over a finished configuration, or the TLS configuration in two parts.
 - The console over TLS, and saving while port49d is stopped.
-- Turning port49 off with the TLS file, or a save or reload after it.
+- Turning port49 off with the TLS configuration, or a save or reload after it.
 
 [Every measurement for Cisco IOS XE](../../agents/platforms/cisco-ios-xe.md). The [lab register](../../agents/lab-register.md) says what each L-number tested.
 

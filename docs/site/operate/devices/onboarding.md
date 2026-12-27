@@ -28,7 +28,7 @@ account is refused.
     ```
 
     [`port49 explain`](../../reference/commands/port49.md#port49-explain) names the grant that lets you in.
-5. Log in through port49, and check that you may do what you should:
+5. Log in through port49 with [`port49 ssh`](../../reference/commands/port49.md#port49-ssh), and check that you may do what you should:
 
     ```sh title="On your computer"
     port49 ssh <device>

@@ -249,6 +249,8 @@ func DocSources(root string) (map[string][]byte, error) {
 var (
 	htmlBlocks = regexp.MustCompile(`(?is)<(script|style)\b.*?</(script|style)>`)
 	htmlTags   = regexp.MustCompile(`(?s)<[^>]*>`)
+	// htmlEnds ends a link, a heading, a table cell or a paragraph. The next text isn't part of it: a menu title isn't followed by its value.
+	htmlEnds = regexp.MustCompile(`(?i)</(?:a|h[1-6]|li|title|td|th|label|div|p)>`)
 )
 
 // BuiltSite reads every *.html under dir (a built site, which holds each snippet expanded), drops
@@ -268,7 +270,7 @@ func BuiltSite(dir string) (map[string][]byte, error) {
 			return err
 		}
 		text := htmlBlocks.ReplaceAll(b, nil)
-		text = htmlTags.ReplaceAll(text, nil)
+		text = htmlTags.ReplaceAll(htmlEnds.ReplaceAll(text, []byte("\u00b6")), nil)
 		rel, err := filepath.Rel(dir, p)
 		if err != nil {
 			return err

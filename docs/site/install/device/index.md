@@ -54,7 +54,7 @@ The platform page sends you here at the right step. Until then the device stays 
 
     1. Add the device to your `inventory.yaml` ([the format](../devices/file.md#set-it-up)), and put the file on every port49d and broker
        server.
-    2. Wait for `inventory reloaded` in each log. For systemd:
+    2. Wait for `inventory reloaded` in each log. With systemd, on **every port49d and broker server**:
 
         ```sh title="On the port49d and broker servers"
         sudo journalctl -u port49d -b | grep 'inventory reloaded'
@@ -65,7 +65,7 @@ The platform page sends you here at the right step. Until then the device stays 
 
     1. Give the device the tag from [`filter.tags`](../../reference/config/port49-inventory.md#sync-filter-tags).
     2. Start a read now with [`port49-inventory sync`](../../reference/commands/port49-inventory.md#port49-inventory-sync), or wait up to 10
-       minutes. For systemd (containers and Helm: [step 4](../devices/netbox-nautobot.md#4-start-it)):
+       minutes. With systemd, on **the inventory server** (containers and Helm: [step 4](../devices/netbox-nautobot.md#4-start-it)):
 
         ```sh title="On the inventory server"
         sudo port49-inventory sync

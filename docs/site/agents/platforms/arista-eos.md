@@ -35,7 +35,7 @@ This page holds the measurements behind the [Arista EOS setup page](../../instal
 
 - The reference's enable list is `aaa authentication enable default group port49`, with no local method. With one, a port49 user who knew the switch's enable password reached privileged mode when port49d started answering with errors at the password prompt ([L96-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md)).
 - The enable line comes after the login and exec lists: ahead of them, a paste that stops there leaves break-glass at level 1 over SSH, whatever port49d is doing ([L98-stops-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-arista_eos.md)).
-- The reference carries two console lines, commented out. With them off, break-glass on the console can't reach full control. With port49d stopped or unable to reach its store, it logs in at level 1 and `enable` is refused. With port49d running, it can't log in on the console at all ([L96-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md)).
+- The two optional console lines aren't in the file. Without them, break-glass on the console can't reach full control. With port49d stopped or unable to reach its store, it logs in at level 1 and `enable` is refused. With port49d running, it can't log in on the console at all ([L96-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md)).
 - While port49d can't reach its store, break-glass has full access neither over SSH nor on the console without the two console lines ([L96-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md)).
 
 ### Pasting the file
@@ -76,15 +76,32 @@ This page holds the measurements behind the [Arista EOS setup page](../../instal
 !!! warning "Unmeasured: a header on the wire"
     Whether a device that reset the connection would have sent a header had the server stayed up was not measured. port49 refuses a `tls` device's packet on the RFC 8907 listener, so a device that falls back is not served, but a header on the wire is still one.
 
+## Why the file looks as it does {#why-the-file}
+
+- The break-glass account needs `role network-admin`. When port49 can't be reached, EOS falls back to the local role, and a privilege-15 account without one can't configure anything ([L4-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-arista_eos.md)).
+- `enable` has no `local` after `group port49`. With it, a port49 user who knew the switch's own enable password reached privileged mode without port49's check, once port49d answered with errors at the password prompt ([L96-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md)).
+- The enable line comes after the login and exec lists. Ahead of them, a paste that stops there leaves break-glass at level 1 over SSH ([L98-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-arista_eos.md)).
+- In the TLS file, `tls` comes right after the address, and each group member names `tls` and the port. A bare member means port 49 over plain TCP and matches no TLS host ([L73-arista_ceos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md)).
+
 ## Turn on the console lines {#turn-on-the-console-lines}
 
 port49 [doesn't recommend this](../../install/device/index.md#break-glass): break-glass is for when port49 can't answer. The cost is that any local account's password gets in on the console while port49 works, and port49 decides nothing there. With both lines on and port49d running, break-glass logged in on the console, typed `enable` with the password and went to configuration mode, and the lab's list of port49's records for it is empty ([L97-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-arista_eos.md), cell k-bg-up). The note does not say whether that list would show accounting records. What port49's log gets for commands typed after that on the console was not measured.
 
-The file carries two console lines, commented out. While port49d can't reach its store, break-glass has full access neither over SSH nor on the console without them. They ship off because they need the switch's own enable password: without it, anyone who can log in on the console can type `enable` and get full control without being asked for a password.
+The two console lines are on the [setup page](../../install/device/arista-eos.md#console-lines), not in the file. While port49d can't reach its store, break-glass has full access neither over SSH nor on the console without them. They ship off because they need the switch's own enable password: without it, anyone who can log in on the console can type `enable` and get full control without being asked for a password.
 
 1. Check that the enable password is set: `show running-config | include ^enable password` must print a line. `show running-config sanitized` shows it too, without its value.
-2. Log in over SSH, not on the console, and keep that session open. Type `enable` if the prompt ends in `>`, then `configure`. Paste the two lines: `aaa authentication login console local` first, then `aaa authentication enable console local`. Use a port49 login that may configure the switch, or break-glass after steps 1 and 2 of [Locked out partway](../../install/device/arista-eos.md#locked-out-partway). If the paste stops after the login line, the console is not open: break-glass logs in at level 1 and `enable` is refused.
-3. On the console, log in as break-glass and type `enable`. It must ask for a password, and it must refuse a wrong one. If it asks for nothing, take both lines off at once from the SSH session, the enable line first: `no aaa authentication enable console local`, then `no aaa authentication login console local`.
+2. Log in over SSH, not on the console, and keep that session open. Type `enable` if the prompt ends in `>`, then `configure`. Paste the two lines below, in this order. Use a port49 login that may configure the switch, or break-glass after steps 1 and 2 of [Locked out partway](../../install/device/arista-eos.md#locked-out-partway). If the paste stops after the login line, the console is not open: break-glass logs in at level 1 and `enable` is refused.
+3. On the console, log in as break-glass and type `enable`. It must ask for a password, and it must refuse a wrong one. If it asks for nothing, take both lines off at once from the SSH session, the enable line first.
+
+```text title="The two lines"
+aaa authentication login console local
+aaa authentication enable console local
+```
+
+```text title="Take them off"
+no aaa authentication enable console local
+no aaa authentication login console local
+```
 
 Break-glass then logs in on the console, types `enable` and the password, and gets full control with port49d running, stopped, or unable to reach its store.
 

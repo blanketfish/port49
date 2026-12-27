@@ -24,20 +24,28 @@ You need:
 
 ## Load the configuration
 
-Take one file and replace every [placeholder](index.md#placeholders):
+Copy the configuration and replace every [placeholder](index.md#placeholders).
 
-- [`arista_eos.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/arista_eos.cfg) uses TACACS+ on port 49.
-- [`arista_eos-tls.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/arista_eos-tls.cfg) uses TLS.
+=== "TCP (port 49)"
 
-What the file does:
+    ```text title="On the device"
+    --8<-- "deploy/device-aaa/arista_eos.cfg"
+    ```
+
+=== "TLS"
+
+    ```text title="On the device"
+    --8<-- "deploy/device-aaa/arista_eos-tls.cfg"
+    ```
+
+What it does:
 
 - **Who may log in:** port49 decides. Local accounts count only when no port49d answers.
 - **What they may run:** port49 is asked about every command. `enable` asks port49 alone.
 - **What port49 records:** every login and command.
-- **The console** asks port49 too. Leave the two commented-out lines off: with them on, any local password works there, and without an
-  enable password `enable` asks for nothing. [How to turn them on](../../agents/platforms/arista-eos.md#turn-on-the-console-lines).
+- **The console** asks port49 too, unless you add the [optional console lines](#console-lines).
 
-Keep the file's order. From its last line on, port49 refuses break-glass's commands, so nothing may come after it.
+Keep the order. From its last line on, port49 refuses break-glass's commands, so nothing may come after it.
 
 ### If you use TLS, do this first
 
@@ -50,10 +58,23 @@ Keep the file's order. From its last line on, port49 refuses break-glass's comma
 
 2. Have your CA sign the request. Copy the signed certificate, the intermediate and the root into `certificate:`, under the names in the
    file's ssl profile.
-3. Set `port` in the file to port49d's TLS port. Without it EOS dials 300.
+3. Set `port` in the configuration to port49d's TLS port. Without it EOS dials 300.
 4. Use a server address that port49d's certificate names, or EOS refuses it.
 5. Set [`tls_listener.intermediates_file`](../../reference/config/port49d.md#tls_listener-intermediates_file) in `port49d.yaml`, because EOS
    sends only its own certificate.
+
+### Optional: let break-glass in on the console {#console-lines}
+
+Leave these lines out unless you need them. With them, the console doesn't ask port49: any local password works there, and without an enable password `enable` asks for nothing.
+
+Set the switch's own enable password first. Then paste the lines over SSH, in this order:
+
+```text title="On the device"
+aaa authentication login console local
+aaa authentication enable console local
+```
+
+Check on the console that `enable` asks for the password. [All about these lines](../../agents/platforms/arista-eos.md#turn-on-the-console-lines).
 
 ## Paste it, step by step
 
@@ -71,9 +92,9 @@ Keep the file's order. From its last line on, port49 refuses break-glass's comma
     The last command must print a line.
 
 2. Log in over SSH with break-glass from a second window, and keep that session open until the end.
-3. Type `enable`, then `configure`. Paste the whole file, in its order and without a pause. Then look for refused lines:
+3. Type `enable`, then `configure`. Paste the whole configuration, in its order and without a pause. Then look for refused lines:
     - `port49: this session was not authenticated by port49`: go to [Locked out partway](#locked-out-partway).
-    - `% Invalid input`: probably a placeholder wasn't replaced. Correct it and paste the whole file again.
+    - `% Invalid input`: probably a placeholder wasn't replaced. Correct it and paste the whole configuration again.
 4. If the switch isn't in the inventory yet, add it on every port49d it uses ([how](index.md#add-to-the-inventory)). Then wait 1 minute over
    TCP, or 2 minutes over TLS, because the switch may still answer by itself.
 5. Log in as a port49 user, and save: run [`port49 login`](../../reference/commands/port49.md#port49-login) and
@@ -86,6 +107,8 @@ We tested these steps over plain TCP only. On a switch that uses port49 already,
 
 1. In the port49 session, type `show privilege`. An admin sees `Current privilege level is 15`.
 2. Find the login in port49's log: a line with `"verdict":"permit"` and your switch's name.
+
+    On **the port49d server**:
 
     ```sh title="On the port49d server"
     sudo journalctl -u port49d -b | grep '"event":"redeem"'
@@ -110,8 +133,7 @@ We tested these steps over plain TCP only. On a switch that uses port49 already,
 
 **Can you log in with a port49 account that may configure this switch?**
 
-**Yes.** Log in with it over SSH. If the prompt ends in `>`, type `enable`. It asks for the switch's own enable password, until the file's
-enable line is in. Then type `configure` and paste the whole file again.
+**Yes.** Log in with it over SSH. If the prompt ends in `>`, type `enable`. It asks for the switch's own enable password, until the enable line of the configuration is in. Then type `configure` and paste the whole configuration again.
 
 **No.** Use break-glass:
 
@@ -120,7 +142,7 @@ enable line is in. Then type `configure` and paste the whole file again.
 2. Check that each port49d has loaded the change: its log says `inventory reloaded`. If it refuses to remove that many devices, or you have fewer than ten from NetBox or Nautobot,
    [raise the limit for this change](../../operate/devices/remove-many.md#a-deliberate-large-removal). Then wait 1 minute over TCP, or 2
    minutes over TLS.
-3. Log in over SSH with break-glass. Type `enable`, then `configure`, and paste the whole file again.
+3. Log in over SSH with break-glass. Type `enable`, then `configure`, and paste the whole configuration again.
 4. Put the switch back in the inventory, and lower the limit again if you raised it. Go on with step 4 of the paste.
 
 ### If you can't take it out of the inventory
@@ -161,8 +183,8 @@ After the paste, type `end` and save with `write memory` in that session before 
 ## What we haven't tested
 
 - Hardware. We ran vEOS-lab 4.31.2F over plain TCP, and cEOS-lab 4.36.3M over TCP and TLS.
-- Pasting over a finished file, or over TLS. Saving while port49d is stopped.
-- Your old AAA lines after turning port49 off, saving then, a reload, and turning off the TLS file.
+- Pasting over a finished configuration, or over TLS. Saving while port49d is stopped.
+- Your old AAA lines after turning port49 off, saving then, a reload, and turning off the TLS configuration.
 - A `timeout` or dead-time line.
 
 [Every measurement for Arista EOS](../../agents/platforms/arista-eos.md). The [lab register](../../agents/lab-register.md) says what each L-number tested.

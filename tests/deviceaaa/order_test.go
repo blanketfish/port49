@@ -15,8 +15,8 @@ import (
 // that was added; this list can. The TLS files carry the same order after their TLS setup lines, which were not measured.
 //
 // The IOS XE lists were measured with the console's own lists in them (iosxeConsoleLists, twelve lines ahead of `aaa authorization
-// console`). The files ship those twelve commented out (decision 74), and TestTheIOSXEConsoleListsShipOff holds them to the
-// measured place. The file without them is measured by the same two lab tests.
+// console`). The files don't have those twelve (decision 74): the setup page does, and TestTheIOSXEConsoleListsShipOff holds them to the
+// measured order. The file without them is measured by the same two lab tests.
 //
 // Change a list only with the file, and run the L98 lab tests again for it: TestL98 on each image, and TestL98StopPass.
 var measuredLines = map[string][]string{

@@ -41,7 +41,7 @@ func Placeholders() []string {
 
 // omitWhenDefaultVRF is a comment line that tells Render to drop the command line after it
 // when the management VRF is "default": the form a device managing in the default VRF uses.
-const omitWhenDefaultVRF = "!render: omit when the management vrf is default"
+const omitWhenDefaultVRF = "! Leave the next line out if your management VRF is `default`"
 
 var leftover = regexp.MustCompile(`<[^<>\s]*>`)
 

@@ -1,9 +1,8 @@
 # Reference AAA configurations
 
 <!-- --8<-- [start:reference] -->
-One file per platform and transport. The files are in the repository, not in the packages: take them
-from the tag of the release you installed. No file holds a password. Each setup page says when to create
-the break-glass account by hand.
+The setup page of each platform shows its whole configuration. The same files are in the repository, one per platform and
+transport. None of them holds a password.
 
 | Platform | TCP (RFC 8907) | TLS (RFC 9887) |
 |---|---|---|

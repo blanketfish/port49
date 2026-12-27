@@ -27,7 +27,7 @@ host. Three files fit together:
 Oxidized and `port49-oxidized-run` run on one host, under one user. The workload certificate and
 its key are that user's files. Cron runs the wrapper once per backup window:
 
-```
+```text title="crontab"
 17 2 * * *  PORT49_BROKER=https://port49-broker.example.com:8443 PORT49_BROKER_CA=... \
             PORT49_CERT=... PORT49_KEY=... /usr/local/bin/port49-oxidized-run
 ```
@@ -79,7 +79,7 @@ per certificate a day. Alert on its increase.
 
 ## 5. The broker
 
-```yaml
+```yaml title="port49-broker.yaml"
 broker:
   identity:
     machines:
@@ -151,7 +151,7 @@ device any other platform, such as one of your own from `platforms:` in your pol
 device and it isn't backed up**. The run says so in one line for each device and exits 1. When it
 reaches its end, its last line gives the number of devices skipped this way:
 
-```
+```text title="You should see"
 port49-oxidized-run: srx1 is NOT backed up: this script has no Oxidized model for platform junos_trial. Add junos_trial=<model> to OXIDIZED_MODELS
 port49-oxidized-run: 1 device(s) skipped and NOT backed up (no Oxidized model, or an unsafe name): see the lines above. Other lines may name more
 ```
@@ -160,7 +160,7 @@ So before you change a device's platform, set `OXIDIZED_MODELS` in the cron job'
 `PORT49_BROKER`. It is a list of `platform=model` entries, split by spaces, commas or lines. For a platform
 `junos_trial` based on `juniper_junos`:
 
-```
+```text title="The environment of the wrapper"
 OXIDIZED_MODELS="junos_trial=junos"
 ```
 
@@ -175,7 +175,9 @@ there, and add the same name here.
 
 ## 6. Check before cron
 
-```
+[`port49 workload identity`](../reference/commands/port49.md#port49-workload-identity) says whether port49 knows the job:
+
+```sh title="Where your job runs"
 port49 workload identity --broker https://port49-broker.example.com:8443 \
   --broker-ca ca.pem --cert w.pem --key w-key.pem
 ```

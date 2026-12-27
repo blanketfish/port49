@@ -71,6 +71,13 @@ This page holds the measurements behind the [Juniper Junos setup page](../../ins
 !!! warning "Unmeasured: a header on the wire"
     Whether a device that reset the connection would have sent a header had the server stayed up was not measured. port49 refuses a `tls` device's packet on the RFC 8907 listener, so a device that falls back is not served, but a header on the wire is still one.
 
+## Why the file looks as it does {#why-the-file}
+
+- `authentication-order` is `tacplus` alone. With `password` in it, someone port49 refuses can use a local password ([L4-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-juniper_vsrx.md)).
+- `set` adds to a list. So the file deletes `authentication-order` first, or a device that had `[ tacplus password ]` keeps `password` ([L88-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-juniper_vjunos-router.md)).
+- The accounting servers need the routing instance too, or the records never leave the device.
+- For the TLS runs, the lab put the CA files under `/var/db/aaa_certs/tacplus_tls/port49`, and the device's key and certificate, through a root shell. The way with the PKI commands isn't tested ([L73-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-juniper_vjunos-router.md)).
+
 ## The size a policy test prints
 
 [`port49 policy test`](../../reference/commands/port49.md#port49-policy-test) prints the size of each reply to a device that gets its rules at login. It counts the whole body: 6 bytes, 1 for each attribute, and the attributes. The production report behind the limit does not say which total counts. port49 does not cap the total: it warns over 255 bytes and sends the reply.

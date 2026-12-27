@@ -108,6 +108,11 @@ Our file ships without a `deadtime` line. You can add `deadtime 1` to the group 
 !!! warning "Unmeasured: a header on the wire"
     Whether a device that reset the connection would have sent a header had the server stayed up was not measured. port49 refuses a `tls` device's packet on the RFC 8907 listener, so a device that falls back is not served, but a header on the wire is still one.
 
+## Why the file looks as it does {#why-the-file}
+
+- For commands, NX-OS falls back to a local role, not to a privilege level. So the break-glass account has `role network-admin` ([L4-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-cisco_nxos.md)).
+- The file has no `deadtime` line ([why](#deadtime)).
+
 ## Traps
 
 - `deadtime` is a trade, not a fix: it saves the wait per command, and after an outage of every port49d in the list it costs a minute of refused logins ([L103-first-silent-cisco_nxos-deadtime1.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_nxos-deadtime1.md)): [The `deadtime` line](#deadtime).

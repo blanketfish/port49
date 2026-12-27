@@ -140,8 +140,8 @@ func TestBuiltSiteStripsTagsAndEntities(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := string(site["index.html"])
-	if got != "ab <c> & d" {
-		t.Errorf("BuiltSite = %q, want %q", got, "ab <c> & d")
+	if want := "ab <c> & d\u00b6"; got != want {
+		t.Errorf("BuiltSite = %q, want %q", got, want)
 	}
 }
 

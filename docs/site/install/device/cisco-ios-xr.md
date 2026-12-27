@@ -32,6 +32,8 @@ You need:
 Add this block to `policy.yaml` and [put the policy in place](../../operate/policy/put-in-place.md) before the paste. We tested only level
 15.
 
+On **your computer**:
+
 ```yaml title="policy.yaml"
 platforms:
   cisco_iosxr:
@@ -41,30 +43,37 @@ platforms:
       admin: ["priv-lvl=15"]
 ```
 
-[`platforms`](../../reference/config/policy.md#platforms) says which level each role gets. The block is also in
-[`policy-platforms.yaml`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/policy-platforms.yaml).
+[`platforms`](../../reference/config/policy.md#platforms) says which level each role gets. 
 
-### Take the file
+### The configuration
 
-Take one file and replace every [placeholder](index.md#placeholders). If you manage the router in the default VRF, delete the `vrf` line
+Copy the configuration and replace every [placeholder](index.md#placeholders). If you manage the router in the default VRF, delete the `vrf` line
 under the server group.
 
-- [`cisco_iosxr.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxr.cfg) uses TACACS+ on port 49.
-- [`cisco_iosxr-tls.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_iosxr-tls.cfg) uses TLS.
+=== "TCP (port 49)"
 
-What the file does:
+    ```text title="On the device"
+    --8<-- "deploy/device-aaa/cisco_iosxr.cfg"
+    ```
+
+=== "TLS"
+
+    ```text title="On the device"
+    --8<-- "deploy/device-aaa/cisco_iosxr-tls.cfg"
+    ```
+
+What it does:
 
 - **Who may log in:** port49 decides. Local accounts count only when no port49d answers.
 - **What they may run:** port49 is asked about every command. Without the line `aaa authorization commands` your policy's command rules do
   nothing.
 - **What port49 records:** every login and command.
-- **The console** asks port49 too. Leave the seven commented-out lines off: with them on, any local password works there and port49 users
-  can't log in there. [How to turn them on](../../agents/platforms/cisco-ios-xr.md#console-lines).
+- **The console** asks port49 too, unless you add the [optional console lines](#console-lines).
 
 ### If you use TLS, do this first
 
-1. Set each server's `port` in the file to port49d's TLS port. Without it XR dials 49. Keep each TLS option on a line of its own.
-2. Set a domain name of your own, because XR asks for no certificate without one. Paste the file's two `crypto ca trustpoint` blocks after
+1. Set each server's `port` in the configuration to port49d's TLS port. Without it XR dials 49. Keep each TLS option on a line of its own.
+2. Set a domain name of your own, because XR asks for no certificate without one. Paste the two `crypto ca trustpoint` blocks after
    it, then commit.
 
     ```text title="On the device"
@@ -82,11 +91,27 @@ What the file does:
     crypto ca import <CERT_ID> certificate
     ```
 
+### Optional: let break-glass in on the console {#console-lines}
+
+Leave these lines out unless you need them. With them, the console doesn't ask port49: any local password works there, and port49 users can't log in there.
+
+```text title="On the device"
+aaa authentication login CONSOLE local
+aaa authorization exec CONSOLE local
+aaa authorization commands CONSOLE local
+line console
+ login authentication CONSOLE
+ authorization exec CONSOLE
+ authorization commands CONSOLE
+```
+
+Put them at the end of the configuration, and `commit` everything together. [All about these lines](../../agents/platforms/cisco-ios-xr.md#console-lines).
+
 ## Paste it, step by step
 
 !!! warning "Read the paste before you commit"
     XR accepts a `commit` even if it refused one of the lines, and says nothing. After the `commit`, once port49 serves the router, the
-    session you pasted in can do nothing more. Don't use `commit confirmed`: in all four of our runs the file was gone after the timer, even
+    session you pasted in can do nothing more. Don't use `commit confirmed`: in all four of our runs the configuration was gone after the timer, even
     when we tried to confirm it.
 
 1. Create the break-glass account. XR refuses it on one line.
@@ -103,9 +128,9 @@ What the file does:
     ```
 
 2. Log in over SSH with break-glass from a second window, and keep that session open until the end.
-3. Type `configure` and paste the whole file.
-4. Look for `% Invalid input`. If a line was refused, type `abort`, correct the file and go back to step 3. Nothing has changed yet.
-5. Commit, and check that every line of the file is there, also the `tacacs source-interface` line and the group's `vrf` line.
+3. Type `configure` and paste the whole configuration.
+4. Look for `% Invalid input`. If a line was refused, type `abort`, correct it and go back to step 3. Nothing has changed yet.
+5. Commit, and check that every line of the configuration is there, also the `tacacs source-interface` line and the group's `vrf` line.
 
     ```text title="On the device"
     commit
@@ -118,13 +143,15 @@ What the file does:
    [`port49 ssh <ROUTER>`](../../reference/commands/port49.md#port49-ssh). If the router refuses you, wait a minute and try again. There is
    nothing to save: the `commit` did that.
 
-We tested these steps over plain TCP only. On a router that uses port49 already, a port49 user who may configure it pastes the file and
+We tested these steps over plain TCP only. On a router that uses port49 already, a port49 user who may configure it pastes the configuration and
 commits.
 
 ## Check that it works
 
 1. In the port49 session, type a command your policy allows, such as `show version`. It must print its output.
 2. Find the login in port49's log: a line with `"verdict":"permit"` and your router's name.
+
+    On **the port49d server**:
 
     ```sh title="On the port49d server"
     sudo journalctl -u port49d -b | grep '"event":"redeem"'
@@ -167,7 +194,7 @@ commits.
     commit
     ```
 
-4. Correct the file, and paste and commit it again. Put the router back in the inventory, and lower the limit again if you raised it.
+4. Correct the configuration, and paste and commit it again. Put the router back in the inventory, and lower the limit again if you raised it.
 
 ### If you can't take it out of the inventory
 
@@ -181,14 +208,14 @@ can't reach its store, or if the router is the only device in the inventory: por
 
 1. Do steps 1 to 3 of the "No" list in [Locked out partway](#locked-out-partway). We tested these: break-glass logs in, and command
    authorization is off.
-2. Remove the file's other AAA and TACACS+ lines, and put your old ones back from the copy you saved. Read `show configuration` before you
+2. Remove the other AAA and TACACS+ lines, and put your old ones back from the copy you saved. Read `show configuration` before you
    `commit`.
 3. Check that break-glass and your old login work over SSH and on the console.
 
 ## What we haven't tested
 
 - Hardware, its console included. We ran XRd 26.1.1, a container, over TCP and TLS.
-- Pasting the TLS file step by step.
+- Pasting the TLS configuration step by step.
 - What an open session may do once port49d has stopped.
 - Turning port49 off, beyond the one line above.
 - A `timeout` or `holddown-time` line.
