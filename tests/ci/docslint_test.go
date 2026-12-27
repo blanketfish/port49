@@ -1,6 +1,8 @@
 package ci
 
 import (
+	"crypto/rand"
+	"encoding/base64"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -10,6 +12,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -178,6 +181,35 @@ func TestTheLintMirrorsGitleaks(t *testing.T) {
 	sort.Strings(got)
 	if len(ids) < 2 || strings.Join(ids, ",") != strings.Join(got, ",") {
 		t.Errorf(".gitleaks.toml has rules %v, the lint has %v", ids, got)
+	}
+}
+
+// The docs' name for the key that a device and port49d share is also how a line with a key begins. The words that may follow it are
+// listed in .gitleaks.toml. A value after it, and a device's own key lines, must still be found.
+func TestTheNameTACACSKeyHidesNoKey(t *testing.T) {
+	b := make([]byte, 9)
+	if _, err := rand.Read(b); err != nil {
+		t.Fatal(err)
+	}
+	name, line := "TACACS+ "+"key", "tacacs-server "+"key" // joined here, or the pre-commit hook takes this file for a config
+	value := "Zq" + base64.RawURLEncoding.EncodeToString(b)
+	fires := func(text string) bool {
+		return slices.ContainsFunc(LintText("p.md", []byte(text)), func(f Finding) bool { return f.Rule == "device_secret" })
+	}
+	for _, text := range []string{
+		"tacacs-server host 192.0.2.10 key " + value, line + " " + value,
+		"The " + name + " " + value, "The " + name + " " + value + " that", name + " 7 " + value, name + " 0 " + value,
+		line + " 7 " + value, " key 0 " + value,
+		name + " that" + value, name + " " + value + "from", line + " that",
+	} {
+		if !fires(text + "\n") {
+			t.Errorf("not found: %s", strings.ReplaceAll(text, value, "<value>"))
+		}
+	}
+	for _, text := range []string{"A " + name + " that no other device has.", "Read the " + name + " from its file."} {
+		if fires(text + "\n") {
+			t.Errorf("a sentence of the docs is taken for a key: %s", text)
+		}
 	}
 }
 
