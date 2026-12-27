@@ -277,3 +277,17 @@ func TestChooseTouch(t *testing.T) {
 	}
 	_ = fmt.Sprint
 }
+
+// A check that did not run because a key is missing says nothing about the keys that are there.
+func TestAMissingKeyDoesNotBlameTheOthers(t *testing.T) {
+	r, _ := missingBoth(t)
+	now := time.Now()
+	tok := newToken(t, now, pivattest.TouchAlways, fakeSerial)
+	k := tok.keys()
+	k.Touch = nil
+	r = Inspect(k, anchorsOf(t, tok.piv), now)
+	text := strings.Join(Advice(r, Slots{Session: "9a", Touch: "9c", Holds: map[string]bool{"9a": true}}), "\n")
+	if strings.Contains(text, "sign-in key (see above)") || strings.Contains(text, "never replaces") {
+		t.Errorf("a key that is fine is blamed:\n%s", text)
+	}
+}

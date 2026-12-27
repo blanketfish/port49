@@ -125,6 +125,16 @@ func (r Report) Failed(name string) bool {
 	return false
 }
 
+// failedForReal is Failed, except a check that was only not made because an earlier one failed.
+func (r Report) failedForReal(name string) bool {
+	for _, c := range r.Checks {
+		if c.Name == name && !c.OK && !strings.HasPrefix(c.Why, "not checked") {
+			return true
+		}
+	}
+	return false
+}
+
 // FirstFailure is the first failed check that was made: one whose reason says "not checked" only follows
 // from an earlier failure and is never the cause.
 func (r Report) FirstFailure() (Check, bool) {

@@ -61,6 +61,9 @@ func TestSetup9cEmptyLooksFirstThenGenerates(t *testing.T) {
 	l := newHWLab(t, pivattest.TouchAlways)
 	l.empty("9c")
 	code, out, _ := hwRun("setup", "--roots", l.roots())
+	if strings.Contains(out, "sign-in key") {
+		t.Errorf("the sign-in key is fine and is blamed:\n%s", out)
+	}
 	if code != 1 || len(generated(out)) != 0 || !strings.Contains(out, "ykman piv info") ||
 		!strings.Contains(out, "port49 hwkey setup --slot-is-empty 9c") {
 		t.Fatalf("exit %d\n%s", code, out)

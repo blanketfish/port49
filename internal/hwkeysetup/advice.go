@@ -40,8 +40,9 @@ func Advice(r Report, s Slots) []string {
 		s.Touch = "9c"
 	}
 	sessionMissing, touchMissing := r.Failed(CheckSessionSlot), r.Failed(CheckTouchSlot)
-	sessionBad := !sessionMissing && r.Failed(CheckSessionAttested) && s.Holds[s.Session]
-	touchBad := !touchMissing && (r.Failed(CheckTouchAttested) || r.Failed(CheckTouchPolicy)) && s.Holds[s.Touch]
+	// "not checked" is a check that never ran because another failed: it says nothing about the key.
+	sessionBad := !sessionMissing && r.failedForReal(CheckSessionAttested) && s.Holds[s.Session]
+	touchBad := !touchMissing && (r.failedForReal(CheckTouchAttested) || r.failedForReal(CheckTouchPolicy)) && s.Holds[s.Touch]
 	if !sessionMissing && !touchMissing && !sessionBad && !touchBad {
 		return nil
 	}
