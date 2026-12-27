@@ -441,7 +441,7 @@ func inventoryExport(args []string, stdout, stderr io.Writer) int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), diffWait)
 	defer cancel()
-	doc, inv, err := invcompare.Fetch(ctx, c, keys, *from)
+	got, err := invcompare.Fetch(ctx, c, keys, *from)
 	var open *invcompare.OpenError
 	var wrong *invcompare.SequenceError
 	switch {
@@ -458,6 +458,7 @@ func inventoryExport(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "port49 inventory export:", err)
 		return 1
 	}
+	doc, inv := got.Doc, got.Inv
 	body, err := admission.EncodeFile(inv)
 	if err != nil {
 		fmt.Fprintln(stderr, "port49 inventory export:", err)

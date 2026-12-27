@@ -52,12 +52,12 @@ func TestCheckRefusesWhatReloadRefuses(t *testing.T) {
 
 func TestFetchErrorsKeepTheirKind(t *testing.T) {
 	// A client with nothing behind it fails to fetch, and says so by type.
-	_, _, err := Fetch(context.Background(), refuses{}, nil, 0)
+	_, err := Fetch(context.Background(), refuses{}, nil, 0)
 	var fe *FetchError
 	if !errors.As(err, &fe) || !strings.Contains(err.Error(), "down") {
 		t.Fatalf("%v", err)
 	}
-	_, _, err = Fetch(context.Background(), bytesOf("not a bundle"), nil, 0)
+	_, err = Fetch(context.Background(), bytesOf("not a bundle"), nil, 0)
 	var oe *OpenError
 	if !errors.As(err, &oe) {
 		t.Fatalf("%v", err)

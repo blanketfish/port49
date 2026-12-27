@@ -57,10 +57,17 @@ func (e *SequenceError) Error() string {
 	return fmt.Sprintf("the service answered bundle %d for bundle %d", e.Got, e.Want)
 }
 
+// Fetched is a bundle the service sent, as it sent it and as it opens.
+type Fetched struct {
+	Raw []byte
+	Doc bundle.Document
+	Inv admission.Inventory
+}
+
 // Fetch is the bundle the service publishes, or bundle from from its history when from is 1 or
 // more, opened against keys as port49d opens it: nothing in it is used before the signature
 // verifies.
-func Fetch(ctx context.Context, c Service, keys []ed25519.PublicKey, from int64) (bundle.Document, admission.Inventory, error) {
+func Fetch(ctx context.Context, c Service, keys []ed25519.PublicKey, from int64) (Fetched, error) {
 	var raw []byte
 	var err error
 	if from > 0 {
@@ -69,14 +76,14 @@ func Fetch(ctx context.Context, c Service, keys []ed25519.PublicKey, from int64)
 		raw, _, _, err = c.Bundle(ctx, "")
 	}
 	if err != nil {
-		return bundle.Document{}, admission.Inventory{}, &FetchError{err}
+		return Fetched{}, &FetchError{err}
 	}
 	doc, inv, err := bundle.Open(raw, keys)
 	if err != nil {
-		return bundle.Document{}, admission.Inventory{}, &OpenError{err}
+		return Fetched{}, &OpenError{err}
 	}
 	if from > 0 && doc.Sequence != from {
-		return bundle.Document{}, admission.Inventory{}, &SequenceError{Got: doc.Sequence, Want: from}
+		return Fetched{}, &SequenceError{Got: doc.Sequence, Want: from}
 	}
-	return doc, inv, nil
+	return Fetched{Raw: raw, Doc: doc, Inv: inv}, nil
 }

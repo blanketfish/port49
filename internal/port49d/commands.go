@@ -51,7 +51,7 @@ var commandUsage = map[string]string{
 	"port49d key device":               "port49d key device NAME [--dir DIR] [--device-owner USER] [--device-group GROUP]",
 	"port49d key inventory":            "port49d key inventory --dir DIR",
 	"port49d inventory":                "port49d inventory compare [FLAGS] URL",
-	"port49d inventory compare":        "port49d inventory compare [--config FILE] [--verify-key FILE] [--all] [--json] URL",
+	"port49d inventory compare":        "port49d inventory compare [--config FILE] [--verify-key FILE] [--all] [--json] [--as-root] URL",
 	"port49d keys-diagnose":            "port49d keys-diagnose --device NAME --capture FILE|- [--config FILE]",
 	"port49d store-roles":              "port49d store-roles [--config FILE] [--broker-config FILE]",
 	"port49d store-status":             "port49d store-status [--metrics HOST:PORT]",
@@ -102,14 +102,21 @@ var commandNotes = map[string]string{
 		"(inventory.service.verify_key_files). Only the user who runs this can read signing.key. Use the user your " +
 		"service runs as, who must be able to write to the directory. It never replaces a file.\n\nIf you make a new pair, give port49d the new " +
 		"signing.pub before the service uses the new key, or port49d refuses new inventories.",
-	"port49d inventory compare": "URL is the address of the inventory service, https://HOST:8445. It asks the service for its list, " +
-		"checks the signature with the inventory signing key's public file, and says how many devices each side has, which devices the new list leaves out (their logins would " +
-		"stop), which would change key, transport, address or platform, which are new, and whether port49d would accept the list. " +
-		"It reads port49d.yaml for the policy, the inventory file, the limits, and the certificate and CA that port49d uses for etcd; " +
-		"the service must list that certificate under readers. Nothing is written and nothing is switched.\n\n" +
-		"Run it as root or the user port49d runs as, because it reads the certificate's private key file. With an inventory service already in " +
-		"port49d.yaml, it compares with the list port49d stored from that service. Each list is cut after 20 devices; --all prints " +
-		"every one. Color shows only in a terminal. The signature is always checked, and a list that does not verify is not shown.",
+	"port49d inventory compare": "URL is the address of the inventory service, https://HOST:8445. It asks the service for its list and gives it to " +
+		"the code that port49d's reload runs on a list from the service, so the first line says what port49d would do: \"Safe to switch\", " +
+		"\"Don't switch yet: logins would stop on N devices\" (N counts every device on which a login would stop, for any reason), or " +
+		"\"port49d would refuse this list\" with the reason. Below it are the devices in each group, the new devices, and one line for " +
+		"what to do next.\n\n" +
+		"It compares with the inventory file's copy from port49d's last run, which is what a switch starts from, and says when the file on " +
+		"disk is another. With an inventory service already in port49d.yaml, it compares with the list port49d stored from that " +
+		"service. It reads port49d.yaml for the policy, the inventory file, the limits, and the certificate and CA that port49d uses for " +
+		"etcd; the service must list that certificate under readers. It reads no device key, and it checks the signature with the " +
+		"inventory signing key's public file (signing.pub): a list that does not verify is not shown. Nothing is written and nothing is " +
+		"switched.\n\n" +
+		"Run it as the user port49d runs as, because it reads that user's key files: sudo -u port49d port49d inventory compare URL. As " +
+		"root it refuses and prints that command; --as-root is for a port49d that runs as root. Each list is cut after 20 devices; --all " +
+		"prints every one, and --json always does. Color shows only in a terminal. On exit 1 nothing is printed on standard output, and " +
+		"the reason is on standard error.",
 	"port49d keys-diagnose": "Make the capture near the device, with whole packets: tcpdump -s 0 -w leaf1.pcap 'tcp dst port " +
 		"49'. It prints the key's name and version, never the key or the packet.",
 	"port49d store-roles": "It changes nothing and doesn't contact etcd. Read what it prints, then run it as etcd's root user. " +
@@ -168,7 +175,7 @@ var commandExamples = map[string]string{
 	"port49d key sealing":              "sudo port49d key sealing",
 	"port49d key device":               "sudo port49d key device leafs-v1",
 	"port49d key inventory":            "sudo -u port49-inventory port49d key inventory --dir /etc/port49-inventory/signing",
-	"port49d inventory compare":        "sudo port49d inventory compare https://port49-inventory.example.com:8445",
+	"port49d inventory compare":        "sudo -u port49d port49d inventory compare https://port49-inventory.example.com:8445",
 	"port49d keys-diagnose":            "sudo -u port49d port49d keys-diagnose --device leaf1 --capture - < leaf1.pcap",
 	"port49d store-roles":              "port49d store-roles",
 	"port49d store-status":             "port49d store-status",
@@ -197,7 +204,7 @@ var commandExits = map[string]string{
 	"port49d key sealing":              "0 done; 1 nothing was made, and it says why; 2 the flags are wrong.",
 	"port49d key device":               "0 done; 1 nothing was made, and it says why; 2 the flags are wrong.",
 	"port49d key inventory":            "0 done; 1 nothing was made, and it says why; 2 the flags are wrong.",
-	"port49d inventory compare":        "0 nothing would stop and port49d would accept the list; 1 the lists could not be compared, and it says why; 2 the flags are wrong; 3 logins would stop, or port49d would refuse the list.",
+	"port49d inventory compare":        "0 port49d would accept the list and no login stops; 1 the lists could not be compared, and it says why; 2 the flags are wrong; 3 a login would stop, or port49d would refuse the list.",
 	"port49d keys-diagnose":            "0 a key matches; 1 none does, or the capture has no packet from the device; 2 the flags are wrong.",
 	"port49d store-status":             "0 every store answers; 3 a store does not answer, or is not open yet; 1 port49d did not answer, or is busy with another store-status; 2 the flags are wrong.",
 	"port49-broker store-status":       "0 every store answers; 3 a store does not answer, or is not open yet; 1 the broker did not answer, or is busy with another store-status; 2 the flags are wrong.",

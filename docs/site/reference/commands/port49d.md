@@ -244,38 +244,45 @@ Compare the list from NetBox or Nautobot with the one port49d uses now, before y
 Run it on: the port49d server.
 
 ```text title="Usage"
-port49d inventory compare [--config FILE] [--verify-key FILE] [--all] [--json] URL
+port49d inventory compare [--config FILE] [--verify-key FILE] [--all] [--json] [--as-root] URL
 ```
 
 URL is the address of the inventory service, https://HOST:8445.
 
-It asks the service for its list, checks the signature with the inventory signing key's public file, and says how many devices each side has, which devices the new list leaves out (their logins would stop), which would change key, transport, address or platform, which are new, and whether port49d would accept the list.
+It asks the service for its list and gives it to the code that port49d's reload runs on a list from the service, so the first line says what port49d would do: "Safe to switch", "Don't switch yet: logins would stop on N devices" (N counts every device on which a login would stop, for any reason), or "port49d would refuse this list" with the reason.
 
-It reads port49d.yaml for the policy, the inventory file, the limits, and the certificate and CA that port49d uses for etcd; the service must list that certificate under readers. Nothing is written and nothing is switched.
+Below it are the devices in each group, the new devices, and one line for what to do next.
 
-Run it as root or the user port49d runs as, because it reads the certificate's private key file. With an inventory service already in port49d.yaml, it compares with the list port49d stored from that service. Each list is cut after 20 devices; --all prints every one. Color shows only in a terminal.
+It compares with the inventory file's copy from port49d's last run, which is what a switch starts from, and says when the file on disk is another. With an inventory service already in port49d.yaml, it compares with the list port49d stored from that service.
 
-The signature is always checked, and a list that does not verify is not shown.
+It reads port49d.yaml for the policy, the inventory file, the limits, and the certificate and CA that port49d uses for etcd; the service must list that certificate under readers. It reads no device key, and it checks the signature with the inventory signing key's public file (signing.pub): a list that does not verify is not shown.
+
+Nothing is written and nothing is switched.
+
+Run it as the user port49d runs as, because it reads that user's key files: sudo -u port49d port49d inventory compare URL. As root it refuses and prints that command; --as-root is for a port49d that runs as root. Each list is cut after 20 devices; --all prints every one, and --json always does. Color shows only in a terminal.
+
+On exit 1 nothing is printed on standard output, and the reason is on standard error.
 
 | Flag | Takes | Meaning |
 |---|---|---|
 | `--all` | nothing | Print every device. Without it each list is cut after 20 devices, with the count that is left. |
+| `--as-root` | nothing | Allow this to run as root. Use it only if port49d itself runs as root: root is refused files that another user owns. |
 | `--config` | `FILE` | The config file port49d starts with. It names the policy, the inventory file, the limits, and the certificate and CA that port49d uses for etcd. Default: /etc/port49/port49d.yaml. |
 | `--json` | nothing | Print the result as JSON with snake_case keys, for a script. |
-| `--verify-key` | `FILE` | The inventory signing key's public file, signing.pub, to check the list with. Give the flag again for each further file. Default: /etc/port49/inventory-signing.pub, or the keys in inventory.service.verify_key_files. |
+| `--verify-key` | `FILE` | The inventory signing key's public file, signing.pub, to check the list with. Give the flag again for each further file. Default: /etc/port49/inventory-signing.pub, or the files in inventory.service.verify_key_files. |
 
 Example:
 
 ```sh title="On the port49d server"
-sudo port49d inventory compare https://port49-inventory.example.com:8445
+sudo -u port49d port49d inventory compare https://port49-inventory.example.com:8445
 ```
 
 Exit codes:
 
-- `0`: nothing would stop and port49d would accept the list
+- `0`: port49d would accept the list and no login stops
 - `1`: the lists could not be compared, and it says why
 - `2`: the flags are wrong
-- `3`: logins would stop, or port49d would refuse the list.
+- `3`: a login would stop, or port49d would refuse the list.
 
 ## port49d key {#port49d-key}
 

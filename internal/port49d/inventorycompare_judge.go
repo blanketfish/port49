@@ -1,0 +1,62 @@
+package port49d
+
+import (
+	"crypto/ed25519"
+	"io"
+	"time"
+
+	"github.com/prometheus/client_golang/prometheus"
+
+	"github.com/blanketfish/port49/internal/bundle"
+	"github.com/blanketfish/port49/internal/config"
+	"github.com/blanketfish/port49/internal/daemon/metrics"
+	"github.com/blanketfish/port49/internal/decision"
+	"github.com/blanketfish/port49/internal/inventory"
+	"github.com/blanketfish/port49/internal/policy"
+)
+
+// compareHave is what port49d has now, and how it came to have it: the policy in force, and for a list from the service the
+// list in force, which a reload judges the next one against.
+type compareHave struct {
+	old *policy.Policy
+	// inForce is the list from the service that port49d took last, nil with an inventory file.
+	inForce *inventory.Published
+	// wentBack is the sequence that the service's fell back to or below (readWentBack), 0 for none.
+	wentBack int64
+	// firstFile is set for the first list from the service after an inventory file, as a reload sees it (reloader.onFile).
+	firstFile bool
+}
+
+// compareJudged is what port49d's reload says of a list from the service.
+type compareJudged struct {
+	pub  *inventory.Published
+	next *policy.Policy
+	// refusal is why a reload would not take the list; nil if it would.
+	refusal error
+	taken   keyChangesTaken
+}
+
+// judgeCompare gives the list raw to the code a reload runs on a list from the service: openDocument (its date, and whether it
+// is later than the one in force) and judgeList (the policy in force over the new devices, the limit on removed devices, and
+// the limits on changed keys, transports and addresses). It reads no key and writes nothing (reloader.dry). What a reload does
+// after these, put the device keys in force, is the one step it doesn't take.
+func judgeCompare(cfg config.Config, have compareHave, keys []ed25519.PublicKey, raw []byte, now time.Time) compareJudged {
+	r := newReloader(cfg, policy.NewLive(have.old), decision.NewJSONLines(io.Discard), nil,
+		metrics.New(prometheus.NewRegistry()), func() time.Time { return now })
+	r.dry, r.onFile = true, have.firstFile
+	r.verifyKeys.Store(&keys)
+	if p := have.inForce; p != nil {
+		r.inForce, r.seq, r.inForceAt, r.latestRaw = bundle.ETag(p.Raw), p.Doc.Sequence, p.Doc.PublishedAt, p.Raw
+		r.docPolicy = p.Doc.PolicySHA256
+		r.wentBack = have.wentBack
+	}
+	var j compareJudged
+	pub, err := r.openDocument(raw)
+	j.pub = pub
+	if err != nil {
+		j.refusal = err
+		return j
+	}
+	j.next, j.taken, j.refusal = r.judgeList(have.old, pub)
+	return j
+}

@@ -5,7 +5,9 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/x509"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -21,8 +23,12 @@ import (
 	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/blanketfish/port49/internal/broker"
+	"github.com/blanketfish/port49/internal/bundle"
 	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/edkey"
+	"github.com/blanketfish/port49/internal/engine"
+	"github.com/blanketfish/port49/internal/fence"
+	"github.com/blanketfish/port49/internal/invcompare"
 	"github.com/blanketfish/port49/internal/inventory"
 	"github.com/blanketfish/port49/internal/termstyle"
 	"github.com/blanketfish/port49/internal/testpki"
@@ -54,6 +60,15 @@ func cmpDev(name, platform, addr string) string {
 	return fmt.Sprintf("  - {name: %s, platform: %s, addresses: [%s]}\n", name, platform, addr)
 }
 
+// cmpRange is the devices leaf-FROM to leaf-TO at 10.0.0.i, with extra attributes in each line.
+func cmpRange(from, to int) []string {
+	var out []string
+	for i := from; i <= to; i++ {
+		out = append(out, cmpDev(fmt.Sprintf("leaf-%02d", i), "arista_eos", fmt.Sprintf("10.0.0.%d", i)))
+	}
+	return out
+}
+
 func cmpPinned(name, platform, addr, extra string) string {
 	return fmt.Sprintf("  - {name: %s, platform: %s, addresses: [%s], %s}\n", name, platform, addr, extra)
 }
@@ -71,6 +86,12 @@ type cmpFixture struct {
 
 // newCmpFixture is a port49d.yaml that reads inventory_file (current), and a service that publishes next.
 func newCmpFixture(t *testing.T, current, next string, readers bool) *cmpFixture {
+	t.Helper()
+	return newCmpFixtureWith(t, comparePolicy, current, next, readers)
+}
+
+// newCmpFixtureWith is newCmpFixture with the policy of port49d and of the service.
+func newCmpFixtureWith(t *testing.T, policyBody, current, next string, readers bool) *cmpFixture {
 	t.Helper()
 	t.Setenv("COMPARE_LAB_KEY", secretWord)
 	t.Setenv("COMPARE_PROD_KEY", secretWord)
@@ -92,7 +113,7 @@ func newCmpFixture(t *testing.T, current, next string, readers bool) *cmpFixture
 	}
 	f.pub = filepath.Join(f.dir, "signing.pub")
 	f.write(f.pub, string(pubPEM), 0o644)
-	f.write(filepath.Join(f.dir, "policy.yaml"), comparePolicy, 0o600)
+	f.write(filepath.Join(f.dir, "policy.yaml"), policyBody, 0o600)
 	f.inv = filepath.Join(f.dir, "inventory.yaml")
 	f.write(f.inv, current, 0o600)
 	f.state = filepath.Join(f.dir, "state")
@@ -101,7 +122,7 @@ func newCmpFixture(t *testing.T, current, next string, readers bool) *cmpFixture
 	}
 
 	// The service: its policy is its own, as a real one's is a copy.
-	f.write(filepath.Join(f.dir, "svc-policy.yaml"), comparePolicy, 0o600)
+	f.write(filepath.Join(f.dir, "svc-policy.yaml"), policyBody, 0o600)
 	f.src = filepath.Join(f.dir, "source.yaml")
 	f.write(f.src, next, 0o644)
 	m := inventory.NewMetrics(prometheus.NewRegistry())
@@ -194,7 +215,10 @@ func TestCompareSameListExitsZeroAndWritesNothing(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit %d\n%s%s", code, out, errOut)
 	}
-	for _, want := range []string{"2 devices", "same", "port49d would accept"} {
+	if first, _, _ := strings.Cut(out, "\n"); first != "Safe to switch: port49d would accept this list, and no login stops." {
+		t.Errorf("the first line is not the answer: %q", first)
+	}
+	for _, want := range []string{"2 devices", "same"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("no %q in:\n%s", want, out)
 		}
@@ -206,28 +230,32 @@ func TestCompareSameListExitsZeroAndWritesNothing(t *testing.T) {
 
 // A device the new list leaves out: its logins stop, and the exit says so.
 func TestCompareNamesTheDevicesThatLoginsWouldStopOn(t *testing.T) {
-	f := newCmpFixture(t, cmpDevices(cmpDev("leaf-01", "arista_eos", "10.0.0.1"), cmpDev("leaf-02", "arista_eos", "10.0.0.2"),
-		cmpDev("leaf-03", "arista_eos", "10.0.0.3")), cmpDevices(cmpDev("leaf-01", "arista_eos", "10.0.0.1"),
-		cmpDev("leaf-02", "arista_eos", "10.0.0.2")), true)
+	f := newCmpFixture(t, cmpDevices(cmpRange(1, 20)...), cmpDevices(cmpRange(1, 19)...), true)
 	code, out, _ := f.compare()
 	if code != 3 {
 		t.Fatalf("exit %d\n%s", code, out)
 	}
-	for _, want := range []string{"Logins would stop on 1 device", "leaf-03", "3 devices", "2 devices", "Add the missing devices"} {
+	if first, _, _ := strings.Cut(out, "\n"); first != "Don't switch yet: logins would stop on 1 device." {
+		t.Errorf("the first line is not the answer: %q", first)
+	}
+	for _, want := range []string{"missing from the new list", "leaf-20", "20 devices", "19 devices", "Add the 1 device that the list leaves out"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("no %q in:\n%s", want, out)
 		}
 	}
 }
 
-// Too many devices gone at once is what port49d would refuse, whatever the exit says about logins.
+// Too many devices gone at once is what port49d would refuse; a small fleet loses no device free, as for the service's list.
 func TestCompareRefusesAListThatDropsTooMuch(t *testing.T) {
-	f := newCmpFixture(t, cmpDevices(cmpDev("a", "arista_eos", "10.0.0.1"), cmpDev("b", "arista_eos", "10.0.0.2"),
-		cmpDev("c", "arista_eos", "10.0.0.3"), cmpDev("d", "arista_eos", "10.0.0.4")),
-		cmpDevices(cmpDev("a", "arista_eos", "10.0.0.1"), cmpDev("b", "arista_eos", "10.0.0.2")), true)
+	f := newCmpFixture(t, cmpDevices(cmpRange(1, 4)...), cmpDevices(cmpRange(1, 2)...), true)
 	code, out, _ := f.compare()
-	if code != 3 || !strings.Contains(out, "port49d would refuse this list") || !strings.Contains(out, "inventory.max_removed_percent") {
+	if first, _, _ := strings.Cut(out, "\n"); code != 3 || !strings.HasPrefix(first, "port49d would refuse this list: ") || !strings.Contains(out, "inventory.max_removed_percent") {
 		t.Fatalf("exit %d\n%s", code, out)
+	}
+	f = newCmpFixture(t, cmpDevices(cmpRange(1, 5)...), cmpDevices(cmpRange(1, 4)...), true)
+	code, out, _ = f.compare("--json")
+	if code != 3 || !strings.Contains(out, `"accepted": false`) {
+		t.Fatalf("one of five devices is a fifth, and a reload of the service's list refuses that: exit %d\n%s", code, out)
 	}
 }
 
@@ -246,9 +274,13 @@ func TestCompareSaysWhatEachChangeDoes(t *testing.T) {
 	if code != 3 {
 		t.Fatalf("exit %d\n%s", code, out)
 	}
+	if first, _, _ := strings.Cut(out, "\n"); first != "Don't switch yet: logins would stop on 3 devices." {
+		t.Errorf("the first line is not the answer, or does not count a device with another key or address: %q", first)
+	}
 	tk := "TACACS+ " + "key "
 	for _, want := range []string{"leaf-01", tk + "prod_key → " + tk + "lab_key", "leaf-02", "tls → " + tk + "lab_key", "leaf-03",
-		"address 10.0.0.3 → 10.0.0.33", "leaf-04", "platform arista_eos → cisco_nxos", "can't log in until"} {
+		"address 10.0.0.3 → 10.0.0.33", "leaf-04", "platform arista_eos → cisco_nxos", "Also changed, and nothing stops: 1 device",
+		"Change the TACACS+ key, transport or address"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("no %q in:\n%s", want, out)
 		}
@@ -280,12 +312,12 @@ func TestCompareRefusesWhatPort49dWouldRefuse(t *testing.T) {
 	}
 	f := newCmpFixture(t, cmpDevices(cur...), cmpDevices(next...), true)
 	code, out, _ := f.compare("--all")
-	if code != 3 || !strings.Contains(out, "port49d would refuse this list") || !strings.Contains(out, "inventory.max_connection_changes (3)") {
+	if first, _, _ := strings.Cut(out, "\n"); code != 3 || !strings.HasPrefix(first, "port49d would refuse this list: ") || !strings.Contains(out, "inventory.max_connection_changes (3)") {
 		t.Fatalf("exit %d\n%s", code, out)
 	}
 	// The limit is port49d.yaml's.
 	f.write(f.cfg, f.config("inventory_file: "+f.inv+"\ninventory: {max_connection_changes: 5}\n"), 0o600)
-	if code, out, _ := f.compare("--all"); strings.Contains(out, "would refuse this list") {
+	if code, out, _ := f.compare("--all"); strings.Contains(out, "port49d would refuse this list") {
 		t.Fatalf("exit %d: the limit in port49d.yaml is not used\n%s", code, out)
 	}
 }
@@ -312,13 +344,13 @@ func TestCompareCutsLongListsUnlessAll(t *testing.T) {
 func TestCompareChecksTheSignature(t *testing.T) {
 	f := newCmpFixture(t, cmpDevices(cmpDev("leaf-01", "arista_eos", "10.0.0.1")),
 		cmpDevices(cmpDev("leaf-01", "arista_eos", "10.0.0.1"), cmpDev("leaf-99", "arista_eos", "10.0.0.99")), true)
-	_, other, _ := ed25519.GenerateKey(rand.Reader)
+	_, other, _ := ed25519.GenerateKey(rand.Reader) // another key
 	_, otherPub, _ := edkey.EncodeEd25519(other)
 	wrong := filepath.Join(f.dir, "other.pub")
 	f.write(wrong, string(otherPub), 0o644)
 	var out, errOut bytes.Buffer
 	code := inventoryCompare([]string{"--config", f.cfg, "--verify-key", wrong, f.url}, compareEnv{out: &out, err: &errOut, style: plain, now: time.Now})
-	if code != 1 || !strings.Contains(errOut.String(), "does not match") || !strings.Contains(errOut.String(), "signing.pub") {
+	if code != 1 || !strings.Contains(errOut.String(), "signed by another inventory signing key") || !strings.Contains(errOut.String(), "signing.pub") {
 		t.Fatalf("exit %d\n%s%s", code, out.String(), errOut.String())
 	}
 	if strings.Contains(out.String()+errOut.String(), "leaf-99") {
@@ -376,7 +408,8 @@ func TestCompareRefusalsSayWhatToDo(t *testing.T) {
 			t.Fatal(err)
 		}
 		code, _, errOut := f.compare()
-		if code != 1 || !strings.Contains(errOut, "sudo port49d inventory compare") || !strings.Contains(errOut, "root or the user port49d runs as") {
+		if code != 1 || !strings.Contains(errOut, "sudo -u port49d port49d inventory compare") || !strings.Contains(errOut, "the user port49d runs as") ||
+			strings.Contains(errOut, "chown") {
 			t.Fatalf("exit %d: %s", code, errOut)
 		}
 	})
@@ -413,10 +446,8 @@ func TestCompareRefusalsSayWhatToDo(t *testing.T) {
 
 // With inventory.service in port49d.yaml the list port49d has now is the one it stored, and the output says so.
 func TestCompareWithAnInventoryServiceUsesTheListPort49dHas(t *testing.T) {
-	f := newCmpFixture(t, cmpDevices(cmpDev("leaf-01", "arista_eos", "10.0.0.1")),
-		cmpDevices(cmpDev("leaf-01", "arista_eos", "10.0.0.1"), cmpDev("leaf-02", "arista_eos", "10.0.0.2")), true)
+	f := newCmpFixture(t, cmpDevices(cmpRange(1, 20)...), cmpDevices(cmpRange(1, 20)...), true)
 	// What port49d stored the last time it took a list: the service's first one.
-	f.source(cmpDevices(cmpDev("leaf-01", "arista_eos", "10.0.0.1"), cmpDev("leaf-02", "arista_eos", "10.0.0.2"), cmpDev("leaf-03", "arista_eos", "10.0.0.3")))
 	c, err := inventory.NewClient(f.url, f.ca, f.cert, f.key)
 	if err != nil {
 		t.Fatal(err)
@@ -426,12 +457,12 @@ func TestCompareWithAnInventoryServiceUsesTheListPort49dHas(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.write(filepath.Join(f.state, "bundle.json"), string(raw), 0o600)
-	f.source(cmpDevices(cmpDev("leaf-01", "arista_eos", "10.0.0.1"), cmpDev("leaf-02", "arista_eos", "10.0.0.2")))
+	f.source(cmpDevices(cmpRange(1, 19)...))
 	f.write(f.cfg, f.config("inventory:\n  service:\n    url: "+f.url+"\n    ca_file: "+f.ca+"\n    tls_cert_file: "+f.cert+
 		"\n    tls_key_file: "+f.key+"\n    verify_key_files: ["+f.pub+"]\n    state_dir: "+f.state+"\n"), 0o600)
 	code, out, errOut := f.compare()
 	if code != 3 || !strings.Contains(out, "already takes its devices from the inventory service") ||
-		!strings.Contains(out, "leaf-03") || !strings.Contains(out, "Logins would stop") {
+		!strings.Contains(out, "leaf-20") || !strings.HasPrefix(out, "Don't switch yet: logins would stop on 1 device.") {
 		t.Fatalf("exit %d\n%s%s", code, out, errOut)
 	}
 	// With nothing stored there is nothing to compare with, and the output says what to do.
@@ -446,17 +477,16 @@ func TestCompareWithAnInventoryServiceUsesTheListPort49dHas(t *testing.T) {
 
 // --json is for a script: snake_case keys, no colour, and the same exit code.
 func TestCompareJSON(t *testing.T) {
-	f := newCmpFixture(t, cmpDevices(cmpDev("leaf-01", "arista_eos", "10.0.0.1"), cmpDev("leaf-02", "arista_eos", "10.0.0.2")),
-		cmpDevices(cmpDev("leaf-01", "arista_eos", "10.0.0.1"), cmpDev("leaf-09", "arista_eos", "10.0.0.9")), true)
+	f := newCmpFixture(t, cmpDevices(cmpRange(1, 20)...), cmpDevices(append(cmpRange(1, 19), cmpDev("leaf-99", "arista_eos", "10.0.0.99"))...), true)
 	code, out, _ := f.run(termstyle.Style{Terminal: true, Color: true}, "--json", f.url)
-	if code != 3 || strings.Contains(out, "\x1b[") {
+	if code != 3 || strings.Contains(out, "\x1b[") || !strings.Contains(out, `"devices_stopping": 1`) {
 		t.Fatalf("exit %d\n%s", code, out)
 	}
 	var got map[string]any
 	if err := json.Unmarshal([]byte(out), &got); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	for _, k := range []string{"current", "new", "missing", "changed", "added", "accepted", "logins_would_stop", "next"} {
+	for _, k := range []string{"verdict", "answer", "current", "new", "stops", "changes", "added", "accepted", "logins_would_stop", "devices_stopping", "next"} {
 		if _, ok := got[k]; !ok {
 			t.Errorf("no key %q in %s", k, out)
 		}
@@ -468,8 +498,7 @@ func TestCompareJSON(t *testing.T) {
 
 // Colour only in a terminal.
 func TestCompareColourOnlyInATerminal(t *testing.T) {
-	f := newCmpFixture(t, cmpDevices(cmpDev("leaf-01", "arista_eos", "10.0.0.1"), cmpDev("leaf-02", "arista_eos", "10.0.0.2")),
-		cmpDevices(cmpDev("leaf-01", "arista_eos", "10.0.0.1")), true)
+	f := newCmpFixture(t, cmpDevices(cmpRange(1, 20)...), cmpDevices(cmpRange(1, 19)...), true)
 	_, out, _ := f.run(termstyle.Style{Terminal: true, Color: true, UTF8: true}, f.url)
 	if !strings.Contains(out, "\x1b[") {
 		t.Errorf("no colour in a terminal:\n%s", out)
@@ -515,3 +544,215 @@ func cmpTree(t *testing.T, dir string) string {
 }
 
 var _ http.Handler
+
+// cmpKeys is the keys and key groups of comparePolicy, for policies that differ in their scopes.
+const cmpKeys = `keys:
+  lab_key:
+    current: {version: 1, secret_ref: env:COMPARE_LAB_KEY}
+  prod_key:
+    current: {version: 1, secret_ref: env:COMPARE_PROD_KEY}
+key_groups:
+  - {match: {cidr: 10.0.0.0/8}, key_ref: lab_key}
+  - {match: {cidr: 192.168.0.0/16}, key_ref: prod_key}
+  - {match: {attributes: {site: lab}}, key_ref: lab_key}
+`
+
+// cmpPol is a policy of alice and bob with the scopes and grants given.
+func cmpPol(extra, scopes, grants string) string {
+	roles := "{name: r, privilege: admin, permit: [\"**\"]}"
+	if extra != "" {
+		roles += ", {name: bad, privilege: unmapped, permit: [\"**\"]}"
+	}
+	return "platform_set: 1.0.0\n" + extra + "scopes: " + scopes + "\nroles: [" + roles + "]\n" +
+		"subjects: [{name: s, identity: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}, " +
+		"{name: t, identity: [\"user:bob@example.com\"], username: bob, token_ttl: 60s}]\ngrants: " + grants + "\n" + cmpKeys
+}
+
+// at is the devices leaf-FROM to leaf-TO with an attribute and a platform.
+func cmpAt(from, to int, platform, attrs string) []string {
+	var out []string
+	for i := from; i <= to; i++ {
+		out = append(out, cmpPinned(fmt.Sprintf("leaf-%02d", i), platform, fmt.Sprintf("10.0.0.%d", i), "attributes: {"+attrs+"}"))
+	}
+	return out
+}
+
+// Each way a login can stop, said in plain words, counted as a device, and an exit of 3.
+func TestCompareCountsEveryLoginThatWouldStop(t *testing.T) {
+	scopeLab := "[{name: lab, match: {site: lab}}]"
+	partial := "[{name: lab, match: {site: lab}}, {name: everyone, match: {}}]"
+	nxosEos := "[{name: eos, match: {platform: arista_eos}}, {name: nxos, match: {platform: cisco_nxos}}]"
+	for _, c := range []struct {
+		name, policy, cur, next, config string
+		reason, text                    string
+	}{
+		{"nobody can log in any more", cmpPol("", scopeLab, "[{subject: s, scope: lab, roles: [r]}]"),
+			cmpDevices(cmpAt(1, 20, "arista_eos", "site: lab")...), cmpDevices(append(cmpAt(1, 1, "arista_eos", "site: hq"), cmpAt(2, 20, "arista_eos", "site: lab")...)...),
+			"", stopNoAccess, "no scope with a grant selects them any more"},
+		{"some people lose it", cmpPol("", partial, "[{subject: s, scope: lab, roles: [r]}, {subject: t, scope: everyone, roles: [r]}]"),
+			cmpDevices(cmpAt(1, 20, "arista_eos", "site: lab")...), cmpDevices(append(cmpAt(1, 1, "arista_eos", "site: hq"), cmpAt(2, 20, "arista_eos", "site: lab")...)...),
+			"", stopScope, "some people would lose them"},
+		{"the policy would not serve it", comparePolicy, cmpDevices(cmpRange(1, 20)...),
+			cmpDevices(append(cmpRange(2, 20), cmpDev("leaf-01", "arista_eos", "172.16.0.1"))...), "inventory: {max_removed_percent: 100}\n",
+			stopNotServed, "port49d would not serve them"},
+		{"no address left", cmpPol("", "[{name: all_devices, match: {}}]", "[{subject: s, scope: all_devices, roles: [r]}]"), cmpDevices(cmpRange(1, 20)...),
+			cmpDevices(append(cmpRange(2, 20), "  - {name: leaf-01, platform: arista_eos, attributes: {site: lab}}\n")...), "inventory: {max_removed_percent: 100}\n",
+			stopNoAddress, "with no address"},
+		{"one of two addresses goes", comparePolicy,
+			cmpDevices(append(cmpRange(2, 20), "  - {name: leaf-01, platform: arista_eos, addresses: [10.0.0.1, 10.1.0.1]}\n")...),
+			cmpDevices(cmpRange(1, 20)...), "", stopAddress, "logins from that address stop"},
+		{"the policy would quarantine it", cmpPol("privilege_levels: [{name: readonly}, {name: operator}, {name: unmapped}, {name: admin}]\n", nxosEos,
+			"[{subject: s, scope: eos, roles: [bad]}, {subject: s, scope: nxos, roles: [r]}]"),
+			cmpDevices(cmpAt(1, 20, "cisco_nxos", "site: lab")...), cmpDevices(append(cmpAt(2, 20, "cisco_nxos", "site: lab"), cmpAt(1, 1, "arista_eos", "site: lab")...)...),
+			"inventory: {max_removed_percent: 100}\n", stopQuarantine, "quarantine"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newCmpFixtureWith(t, c.policy, c.cur, c.next, true)
+			if c.config != "" {
+				f.write(f.cfg, f.config("inventory_file: "+f.inv+"\n"+c.config), 0o600)
+			}
+			code, out, _ := f.compare()
+			if code != 3 || !strings.HasPrefix(out, "Don't switch yet: logins would stop on 1 device.") || !strings.Contains(out, c.text) ||
+				strings.Contains(out, "Safe to switch") {
+				t.Fatalf("exit %d\n%s", code, out)
+			}
+			_, js, _ := f.compare("--json")
+			if !strings.Contains(js, `"reason": "`+c.reason+`"`) || !strings.Contains(js, `"devices_stopping": 1`) {
+				t.Fatalf("the reason is not %s in:\n%s", c.reason, js)
+			}
+			for _, jargon := range []string{"admission_changed", "attributes_changed", "scope_joined", "scope_left"} {
+				if strings.Contains(out, jargon) {
+					t.Errorf("the text says %s:\n%s", jargon, out)
+				}
+			}
+		})
+	}
+}
+
+// A name in port49d's own inventory file is printed as one line, never as a terminal's escape code.
+func TestCompareNeverPrintsAnEscapeCodeFromAName(t *testing.T) {
+	evil := "  - {name: \"leaf-\\e[31mred\", platform: arista_eos, addresses: [10.0.0.99]}\n"
+	f := newCmpFixture(t, cmpDevices(append(cmpRange(1, 19), evil)...), cmpDevices(cmpRange(1, 19)...), true)
+	code, out, errOut := f.compare()
+	if strings.Contains(out+errOut, "\x1b") {
+		t.Fatalf("an escape code is printed (exit %d):\n%q", code, out+errOut)
+	}
+	if code != 3 || !strings.Contains(out, "leaf-?[31mred") {
+		t.Fatalf("exit %d\n%s", code, out)
+	}
+}
+
+// inventory.allow_changes lets exactly the changes it names through, as a reload does.
+func TestCompareReadsAllowChanges(t *testing.T) {
+	var cur, next []string
+	for i := 1; i <= 5; i++ {
+		a := fmt.Sprintf("10.0.0.%d", i)
+		cur = append(cur, cmpPinned(fmt.Sprintf("sw%d", i), "arista_eos", a, "key_ref: prod_key"))
+		next = append(next, cmpDev(fmt.Sprintf("sw%d", i), "arista_eos", a))
+	}
+	f := newCmpFixture(t, cmpDevices(cur...), cmpDevices(next...), true)
+	_, out, _ := f.compare()
+	m := regexp.MustCompile(`inventory\.allow_changes: ([0-9a-f]{16})`).FindStringSubmatch(out)
+	if m == nil || !strings.HasPrefix(out, "port49d would refuse this list: ") {
+		t.Fatalf("not refused with an ID:\n%s", out)
+	}
+	f.write(f.cfg, f.config("inventory_file: "+f.inv+"\ninventory: {allow_changes: "+m[1]+"}\n"), 0o600)
+	code, out, _ := f.compare()
+	if strings.Contains(out, "would refuse") || !strings.HasPrefix(out, "Don't switch yet: logins would stop on 5 devices.") || code != 3 {
+		t.Fatalf("the ID is not read, or the logins are not counted: exit %d\n%s", code, out)
+	}
+	f.write(f.cfg, f.config("inventory_file: "+f.inv+"\ninventory: {allow_changes: 0000000000000000}\n"), 0o600)
+	if _, out, _ := f.compare(); !strings.HasPrefix(out, "port49d would refuse this list: ") {
+		t.Fatalf("another ID lets it through:\n%s", out)
+	}
+}
+
+// A list dated ahead of this clock is refused, as a reload refuses it.
+func TestCompareRefusesAListDatedInTheFuture(t *testing.T) {
+	f := newCmpFixture(t, cmpDevices(cmpRange(1, 20)...), cmpDevices(cmpRange(1, 20)...), true)
+	f.syncer.Now = func() time.Time { return time.Now().Add(24 * time.Hour) }
+	f.source(cmpDevices(cmpRange(1, 21)...))
+	code, out, _ := f.compare()
+	if code != 3 || !strings.HasPrefix(out, "port49d would refuse this list: ") || !strings.Contains(out, "clock") {
+		t.Fatalf("exit %d\n%s", code, out)
+	}
+}
+
+// With port49d run as root, it says which user to run as and never tells anyone to give a key file to root.
+func TestCompareAsRootSaysWhichUserToRunAs(t *testing.T) {
+	f := newCmpFixture(t, cmpDevices(cmpRange(1, 2)...), cmpDevices(cmpRange(1, 2)...), true)
+	defer func(g func() int) { fence.Geteuid = g }(fence.Geteuid)
+	fence.Geteuid = func() int { return 0 }
+	code, out, errOut := f.compare("--all")
+	if code != 1 || out != "" || !strings.Contains(errOut, "sudo -u port49d port49d inventory compare --config "+f.cfg+" --verify-key "+f.pub+
+		" --all "+f.url) || strings.Contains(errOut, "sudo port49d") || strings.Contains(errOut, "chown") ||
+		!strings.Contains(errOut, "Do not change who owns the files") {
+		t.Fatalf("exit %d\n%s%s", code, out, errOut)
+	}
+	var o, e bytes.Buffer
+	code = inventoryCompare([]string{"--as-root", "--config", f.cfg, "--verify-key", f.pub, f.url}, compareEnv{out: &o, err: &e, style: plain, now: time.Now})
+	if strings.Contains(e.String(), "running this as root") {
+		t.Fatalf("--as-root is refused as root: exit %d\n%s%s", code, o.String(), e.String())
+	}
+}
+
+// Each fault of the ask says what is wrong and what to do, not the nearest cause.
+func TestCompareFaultsNameTheirOwnCause(t *testing.T) {
+	cr := credentials{ca: "/etc/port49/etcd/ca.pem", cert: "/etc/port49/etcd/port49d.pem", key: "/etc/port49/etcd/port49d-key.pem"}
+	opened := func(msg string) error { return &invcompare.OpenError{Err: errors.New(msg)} }
+	for _, c := range []struct {
+		name string
+		err  error
+		want []string
+		not  []string
+	}{
+		{"unknown signing key", &invcompare.OpenError{Err: fmt.Errorf("%w: signed by x", bundle.ErrUnknownKey)}, []string{"another inventory signing key", "--verify-key"}, nil},
+		{"signature", opened("bundle: the document's signature by x does not verify"), []string{"signature does not match", "changed on the way"}, nil},
+		{"not a list", opened("bundle: the sealed document does not parse"), []string{"not an inventory list", "proxy"}, []string{"signing.pub"}},
+		{"newer format", opened("bundle: the document is not in format port49-bundle/9"), []string{"different versions", "Update port49d"}, []string{"signing.pub"}},
+		{"wrong host name", &invcompare.FetchError{Err: x509.HostnameError{Certificate: &x509.Certificate{DNSNames: []string{"inv.example.com"}}, Host: "10.1.1.1"}},
+			[]string{"certificate for other names", "The CA is right"}, []string{"not issued by the CA"}},
+		{"expired", &invcompare.FetchError{Err: x509.CertificateInvalidError{Reason: x509.Expired}}, []string{"has expired", "clock"}, []string{"not issued by the CA"}},
+		{"wrong CA", &invcompare.FetchError{Err: x509.UnknownAuthorityError{}}, []string{"not issued by the CA in /etc/port49/etcd/ca.pem"}, nil},
+		{"our certificate expired", &invcompare.FetchError{Err: errors.New("remote error: tls: expired certificate")}, []string{"has expired", cr.cert}, []string{"not issued by"}},
+		{"timeout", &invcompare.FetchError{Err: context.DeadlineExceeded}, []string{"did not answer within 1m0s", "firewall"}, nil},
+		{"not found", &invcompare.FetchError{Err: errors.New("the inventory service answered 404 (not_found)")}, []string{"not the inventory service's API", "8445"}, nil},
+		{"redirect", &invcompare.FetchError{Err: errors.New("the inventory service answered 302 (an unreadable error)")}, []string{"redirect", "not a proxy"}, nil},
+		{"server error", &invcompare.FetchError{Err: errors.New("the inventory service answered 500 (internal)")}, []string{"failed", "its log"}, nil},
+		{"too big", &invcompare.FetchError{Err: errors.New("the inventory service sent more than 67108864 bytes")}, []string{"more than a list can be"}, nil},
+		{"not listed", &invcompare.FetchError{Err: errors.New("the inventory service answered 403 (forbidden)")}, []string{"does not list this certificate", "readers"}, nil},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			cmp := &comparison{rawURL: "https://inv.example.com:8445", verifyFrom: "--verify-key"}
+			got := cmp.serviceFault(c.err, cr)
+			for _, w := range c.want {
+				if !strings.Contains(got, w) {
+					t.Errorf("no %q in: %s", w, got)
+				}
+			}
+			for _, n := range c.not {
+				if strings.Contains(got, n) {
+					t.Errorf("says %q, which is not the cause: %s", n, got)
+				}
+			}
+		})
+	}
+	// The key is named where it came from.
+	cmp := &comparison{rawURL: "https://inv.example.com:8445", verifyFrom: "inventory.service.verify_key_files in port49d.yaml"}
+	if got := cmp.serviceFault(opened("bundle: the document's signature by x does not verify"), cr); !strings.Contains(got, "inventory.service.verify_key_files") {
+		t.Errorf("the key's origin is not said: %s", got)
+	}
+}
+
+func containsAll(s string, parts ...string) bool {
+	for _, p := range parts {
+		if !strings.Contains(s, p) {
+			return false
+		}
+	}
+	return true
+}
+
+func engineHash(s string) string { return engine.HashOf([]byte(s)) }
+
+func removeFile(p string) error { return os.Remove(p) }

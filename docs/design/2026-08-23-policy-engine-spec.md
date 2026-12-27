@@ -7796,30 +7796,37 @@ keep an `--inventory` when no source is a file. The file carries no key assignme
 document can. A document that does not open, or whose sequence is not `<sequence>`, is refused and
 nothing is written.
 
-**`port49d inventory compare <url> [--config <file>] [--verify-key <file>]… [--all] [--json]`** (the
+**`port49d inventory compare <url> [--config <file>] [--verify-key <file>]… [--all] [--json] [--as-root]`** (the
 owner's ruling of 2026-12-27: moving from a file to the service took two long commands, `inventory
-export` with five flags and then `inventory diff`) runs on a port49d server, or in its container as
-the user the container runs as, and does both from what port49d already knows. It reads
-`port49d.yaml` without reading a secret: the policy, `inventory_file`, `inventory.max_removed_percent`,
-`inventory.max_connection_changes` and `inventory.allow_changes`, and the CA and client certificate
-that `stores.directory.etcd` names (the same pair port49d shows the service, which lists it under
-`readers`). `--verify-key` defaults to `/etc/port49/inventory-signing.pub`; the signature is always
-checked, and a list that does not open is not shown. It asks the service for its list, loads it
-against the policy as port49d does, and judges it with the code `inventory diff` uses
-(`internal/invcompare`). It prints, in this order: the number of devices on each side; the devices the
-new list leaves out or the policy would no longer admit (logins would stop); the devices whose
-TACACS+ key, transport, address or platform would change, and what that does; the new devices;
-whether port49d would accept the list; and one line saying what to do next. A list is cut after 20
-devices with the count left, and `--all` prints every one. Color shows only on a terminal; a pipe,
-`NO_COLOR` and `--json` (snake_case keys) get none. It prints key names, never a key. Nothing is written
-and nothing is switched, and no file is left behind. Exit 0: nothing would stop and port49d would accept the
-list; 1: the lists could not be compared (the service is not reachable, its certificate is not from
-the CA, it does not list port49d's certificate, the signature does not match, there is no inventory
-file or key, or the user cannot read the certificate's private key file), and the line says what to do; 2:
-the flags are wrong; 3: logins would stop, or port49d would refuse the list. When `port49d.yaml`
-already names `inventory.service`, it says so and compares with the list port49d stored from that
-service (`state_dir`), which is the list port49d has now; with none stored it refuses and says to
-start port49d first.
+export` with five flags and then `inventory diff`) runs on a port49d server as the user port49d runs as
+(`sudo -u port49d port49d inventory compare <url>`), or in its container as the user the container runs as. It
+judges nothing by itself: it gives the service's list to the code that port49d's reload runs on a list from the
+service, `reloader.openDocument` (the signature, a `published_at` more than five minutes ahead of this clock, a list not
+later than the one in force) and `reloader.judgeList` (the policy in force over the new devices, `bundle.CheckFrom`'s limit on
+removed devices, which lets no device go for free, and the limits on changed keys, transports and addresses with
+`inventory.allow_changes`), with `reloader.dry` set so that nothing is written. A test runs it and a real reload over the
+same pairs of lists and fails when they disagree. It reads `port49d.yaml` without reading a secret, and the CA and client
+certificate that `stores.directory.etcd` names (or `inventory.service`'s), which the service lists under `readers`.
+`--verify-key` defaults to `/etc/port49/inventory-signing.pub`; the signature is always checked, and a list that does not
+open is not shown. What port49d has now is, after an `inventory_file`, the copy of it from port49d's last run (`lastFile`), the
+one the switch starts from, and the output says when the file on disk is another or when there is no copy, where port49d takes
+the first list unchecked; with `inventory.service` already named, it is the list port49d stored in `state_dir`. As root it
+refuses before reading anything, with the command to copy; `--as-root` is for a port49d that runs as root. Nothing says to
+give a key file to root.
+
+The first line is the answer: "Safe to switch: port49d would accept this list, and no login stops.", "Don't switch yet:
+logins would stop on N devices.", or "port49d would refuse this list: REASON." N counts every device on which a login would
+stop, once, under the first reason that fits: left out of the list, newly refused by the policy, left with no address,
+quarantined, selected by no scope with a grant, given another TACACS+ key, transport or address, losing an address, or
+leaving a scope that a grant uses. Below it are the devices of each group in plain words (the lists are cut after 20 devices,
+`--all` prints every one), the platform changes and the other changes that stop nothing, the new devices, and the next step
+that fits the largest group. Color shows only on a terminal; a pipe, `NO_COLOR` and `--json` (snake_case keys, never cut) get
+none. It prints key names, never a key. Exit 0: port49d would accept the list and no login stops; 1: the lists could not be
+compared, with the cause and what to do on standard error and nothing on standard output (the service is not reachable, its
+certificate is for other names, has expired or is not from the CA, it does not list port49d's certificate, the list is not
+signed by the key given or was changed, is in another format or is not a list, there is no inventory file or key, or this
+user cannot read the certificate's private key file); 2: the flags are wrong; 3: a login would stop, or port49d would refuse
+the list. The broker checks the first list against its own limits, which this does not read.
 
 **`port49 policy test`** makes the key checks §10 requires of CI from the policy's own `keys:`
 block: it fails on a policy with no `keys:` block, which port49d and port49-broker refuse
