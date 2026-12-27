@@ -5391,7 +5391,7 @@ one used up <a href="../../reference/config/port49-inventory/#sync_timeout"><cod
 <h2 id="what-is-read">What is read<a class="headerlink" href="#what-is-read" title="Permanent link">&para;</a></h2>
 <ul>
 <li>The built-in <code>map</code> is <code>platform.slug</code>, <code>site.slug</code>, <code>role.slug</code> for NetBox, and <code>platform.network_driver</code>, <code>location.name</code>, <code>role.name</code> for Nautobot. A
-  <code>map</code> of your own replaces it, and must have <code>platform</code>.</li>
+  <code>map</code> of your own adds to it: a line for <code>site</code> or <code>role</code> replaces that one, and <code>role: none</code> leaves it out.</li>
 <li>NetBox tags are matched by slug, Nautobot tags by name. Without <a href="../../reference/config/port49-inventory/#sync-filter-status"><code>filter.status</code></a>, only active
   devices are read.</li>
 <li>A custom field is named by its key. NetBox calls the key "Name" and Nautobot "Key". Text, numbers and true/false work, lists and links to other records

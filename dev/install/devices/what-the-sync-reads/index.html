@@ -5387,16 +5387,13 @@ would go, and that must be only the ones you mean.</p>
 <p>Text, numbers and true/false work. Lists and links to other objects don't.</p>
 </li>
 <li>
-<p>Name it in <a href="../../../reference/config/port49-inventory/#sync-map"><code>map</code></a>. Your <code>map</code> replaces the built-in one, so write all four lines:</p>
+<p>Name it in <a href="../../../reference/config/port49-inventory/#sync-map"><code>map</code></a>. Your <code>map</code> adds to the built-in one, so write only this line:</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">NetBox</label><label for="__tabbed_2_2">Nautobot</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <div class="highlight"><span class="filename">port49-inventory.yaml</span><pre><span></span><code><span class="nt">sync</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">netbox</span>
 <span class="w">    </span><span class="nt">map</span><span class="p">:</span>
-<span class="w">      </span><span class="nt">platform</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">platform.slug</span>
-<span class="w">      </span><span class="nt">site</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">site.slug</span>
-<span class="w">      </span><span class="nt">role</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">role.slug</span>
 <span class="w">      </span><span class="nt">pci</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom_fields.pci</span>
 </code></pre></div>
 </div>
@@ -5404,9 +5401,6 @@ would go, and that must be only the ones you mean.</p>
 <div class="highlight"><span class="filename">port49-inventory.yaml</span><pre><span></span><code><span class="nt">sync</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">nautobot</span>
 <span class="w">    </span><span class="nt">map</span><span class="p">:</span>
-<span class="w">      </span><span class="nt">platform</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">platform.network_driver</span>
-<span class="w">      </span><span class="nt">site</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">location.name</span>
-<span class="w">      </span><span class="nt">role</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">role.name</span>
 <span class="w">      </span><span class="nt">pci</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom_fields.pci</span>
 </code></pre></div>
 </div>
