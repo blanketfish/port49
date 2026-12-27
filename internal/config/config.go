@@ -781,8 +781,16 @@ func RevocationsFile(raw []byte) (string, error) {
 	return f.Broker.RevocationsFile, nil
 }
 
-// defaultSpoolPath is accounting.spool_path when port49d.yaml names none.
-const defaultSpoolPath = "/var/lib/port49/acct.jsonl"
+// The metrics defaults bind the loopback: a scraper on the host reaches them, nothing else does. A
+// container writes metrics_listen itself, because a published port needs the container's own address.
+const (
+	DefaultDaemonMetricsListen = "127.0.0.1:9049"
+	DefaultBrokerMetricsListen = "127.0.0.1:9050"
+)
+
+// defaultSpoolPath is accounting.spool_path when port49d.yaml names none: where the package and the
+// image create the spool folder.
+const defaultSpoolPath = "/var/spool/port49d/acct.jsonl"
 
 // MaxConfigSize bounds a read of port49d.yaml, a file of a few kilobytes.
 const MaxConfigSize = 1 << 20
@@ -862,7 +870,7 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 
 	c := Config{
 		Role:           role,
-		MetricsListen:  or(f.MetricsListen, ":9049"),
+		MetricsListen:  or(f.MetricsListen, DefaultDaemonMetricsListen),
 		InventoryFile:  f.InventoryFile,
 		Keys:           f.Keys,
 		ContextIdleTTL: orD(f.ContextIdleTTL, 12*time.Hour),
@@ -886,7 +894,7 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 	case RoleBroker:
 		// The broker speaks no TACACS+: no listener, receipt or limit, and
 		// metrics beside port49d's on one host.
-		c.MetricsListen = or(f.MetricsListen, ":9050")
+		c.MetricsListen = or(f.MetricsListen, DefaultBrokerMetricsListen)
 	default:
 		if err := daemonDefaults(&c, f); err != nil {
 			return Config{}, err

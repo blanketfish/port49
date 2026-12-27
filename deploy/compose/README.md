@@ -128,7 +128,7 @@ Every secret is a file under `local/`, which git ignores. Step 6 copies each int
 
     You type this key into each device later. `cat local/keys/tacacs_v1` shows it: do that where nobody else sees your screen.
 
-Both commands also print advice for a systemd install. Ignore it: here the policy names the key `/run/port49/keys/tacacs_v1`.
+Both commands also print advice for a systemd install. Ignore it: here the policy names the key `/etc/port49/keys/tacacs_v1`.
 
 To check, list the files:
 
@@ -298,7 +298,7 @@ When you need it: [a second server](https://blanketfish.github.io/port49/latest/
 | Volume | Holds | Mounted in |
 |---|---|---|
 | `port49d-etc` | `port49d.yaml`, policy, inventory, etcd CA, port49d's etcd certificate and key, `secrets/encryption.key` | port49d, read-only |
-| `port49d-keys` | the TACACS+ keys, one file per version; the directory `root:65532` 0750, each file `root:65532` 0440 | port49d, read-only at `/run/port49/keys` |
+| `port49d-keys` | the TACACS+ keys, one file per version; the directory `root:65532` 0750, each file `root:65532` 0440 | port49d, read-only at `/etc/port49/keys` |
 | `broker-etc` | `port49-broker.yaml`, policy, inventory, etcd CA, the broker's etcd and TLS files, `secrets/broker-encryption.key` | port49-broker, read-only |
 | `etcd-pki` | the CA and the three members' certificates and keys | etcd-1..3, read-only |
 | `etcd-root` | etcd's root certificate and key, and `store-roles`' output | etcd-init only |
@@ -430,7 +430,7 @@ command here on the Docker host, in the Compose folder.
 
 ```text title="What the log says"
 config: encryption.current.secret_ref (id "c1") file:/etc/port49/secrets/encryption.key: open ...: permission denied
-config: keys.k version 1 secret_ref file:/run/port49/keys/tacacs_v1: ...
+config: keys.k version 1 secret_ref file:/etc/port49/keys/tacacs_v1: ...
 ```
 
 `lstat` means the file is missing, and `open` means the service can't read it. A line with `keys.` names a device's key.

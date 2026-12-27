@@ -70,7 +70,7 @@ const (
 	composeEncKeyPath = "/etc/port49/secrets/encryption.key"
 	// the broker's own name, as in the product's compose and port49d key sealing
 	composeBrokerEncKeyPath = "/etc/port49/secrets/broker-encryption.key"
-	composeDeviceKeyPath    = "/run/port49/keys/lab_key_v1"
+	composeDeviceKeyPath    = "/etc/port49/keys/lab_key_v1"
 )
 
 // composeLabFiles is the lab's version of deploy/compose's four YAML files

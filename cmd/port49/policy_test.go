@@ -2112,7 +2112,7 @@ func TestPolicyTestSaysWhichAllowanceItChecked(t *testing.T) {
 		"key_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: k}]\n" + testRow
 	keyed := head + "keys:\n  k:\n    current: {version: 3, secret_ref: env:PORT49_KEY_NEW}\n"
 	cfg := write("port49d.yaml", "key_secret_refs: {env_prefix: PORT49_KEY_}\n")
-	const line = "keys: checked against the default key_secret_refs (env: variables starting PORT49_KEY_, file: under /run/port49/keys); " +
+	const line = "keys: checked against the default key_secret_refs (env: variables starting PORT49_KEY_, file: under /etc/port49/keys); " +
 		"pass --config to check port49d.yaml's"
 	for name, c := range map[string]struct {
 		policy string

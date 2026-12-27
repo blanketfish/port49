@@ -23,7 +23,7 @@ func TestTheOxidizedExampleBacksUpJunos(t *testing.T) {
 		t.Fatal(err)
 	}
 	const keys = "key_groups: [{match: {cidr: 192.0.2.0/24}, key_ref: k}]\n" +
-		"keys: {k: {current: {version: 1, secret_ref: \"file:/run/port49/keys/k\"}}}\n"
+		"keys: {k: {current: {version: 1, secret_ref: \"file:/etc/port49/keys/k\"}}}\n"
 	for set, report := range map[string]string{
 		platform.DefaultSet: "narrow shape, bits view view-configuration; deny-commands: everything; allow-commands: show **; the reply is 94 bytes\n",
 		platform.OldestSet:  "report: unenforced_rules: ",

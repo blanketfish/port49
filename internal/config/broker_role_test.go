@@ -67,14 +67,14 @@ func loadDaemonRole(t *testing.T, raw string) (Config, error) {
 }
 
 // A port49-broker.yaml loads under the broker's role: its policy is
-// broker.policy_file, and metrics default to :9050. It names no key: the
+// broker.policy_file, and metrics default to 127.0.0.1:9050. It names no key: the
 // policy's keys: block does.
 func TestABrokerConfigLoads(t *testing.T) {
 	c, err := loadBrokerRole(t, brokerRoleYAML(t))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Role != RoleBroker || c.Policy == nil || c.MetricsListen != ":9050" || c.Broker.StateDir == "" {
+	if c.Role != RoleBroker || c.Policy == nil || c.MetricsListen != "127.0.0.1:9050" || c.Broker.StateDir == "" {
 		t.Fatalf("%+v", c)
 	}
 }

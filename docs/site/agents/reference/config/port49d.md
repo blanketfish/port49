@@ -54,7 +54,7 @@ port49d: policy.file /etc/port49/policy.yaml: keys.example version 1 secret_ref 
 port49d check-config: not checked (an env: reference; the service reads it from its own environment, which this shell can't see): encryption.current.secret_ref (id "v1")
 port49d check-config: not checked (needs etcd): etcd's version, etcd's size limit and how full it is, the etcd users' permissions (port49d store-roles), the stored revocations, whether the store was restored from a backup, and this policy against the last one accepted
 port49d check-config: not checked (only a running port49d knows): its open-file limit, its HTTPS_PROXY, its saved revocation lists, and what changed since its last run
-port49d check-config: not checked (needs to open the port): metrics_listen :9049, listen :49
+port49d check-config: not checked (needs to open the port): metrics_listen 127.0.0.1:9049, listen :49
 port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each refusal above
 ```
 
@@ -88,7 +88,7 @@ inventory_file: /etc/port49/inventory.yaml
 | Key | Type | Description |
 |---|---|---|
 | <a id="listen"></a>`listen` | string | Address of the TACACS+ listener (RFC 8907), `host:port`. Default `:49`. The value `none` turns the listener off, which needs `tls_listener`: a file with neither listener is refused. Needs a restart. |
-| <a id="metrics_listen"></a>`metrics_listen` | string | Address of the metrics, `/healthz` and `/readyz` listener. Default `:9049`. Needs a restart. |
+| <a id="metrics_listen"></a>`metrics_listen` | string | Address of the metrics, `/healthz` and `/readyz` listener. Default `127.0.0.1:9049`: only this host can scrape it. Write `:9049` for a Prometheus on another host, or in a container. Needs a restart. |
 | <a id="inventory_file"></a>`inventory_file` | string | Path of the device inventory. Exactly one of `inventory_file` and `inventory.service` is required. Without a `broker:` or `policy:` block, the file is read only at start, so a removed device is still answered until a restart.<br><br>With one, port49d re-reads it as often as the policy file and at SIGHUP, and keeps the previous inventory if the new file does not load. A relative path resolves against port49d's working directory. |
 | <a id="receipt_idle_ttl"></a>`receipt_idle_ttl` | duration | A receipt lets a device send the same token again and still get in. This is how long it stays good after its last use; each use starts the time again. Default `15m`; must be greater than zero and not longer than `receipt_max_age`. After either limit the login fails, with `token_spent` in the log. Needs a restart. |
 | <a id="receipt_max_age"></a>`receipt_max_age` | duration | The longest a receipt lives after the token's first login, however often it is used. Default `2h`; must be greater than zero. Needs a restart. |
@@ -103,7 +103,7 @@ tls_listener:
   cert_file: /etc/port49/tls/server.pem
   key_file: /etc/port49/tls/server-key.pem
   client_ca_file: /etc/port49/tls/devices-ca.pem
-  state_dir: /var/lib/port49/tls
+  state_dir: /var/spool/port49d/tls
   certificate_status:
     crls:
       - name: devices
@@ -187,7 +187,7 @@ accounting:
 | Key | Type | Description |
 |---|---|---|
 | <a id="accounting-spool_capacity"></a>`accounting.spool_capacity` | integer | Has no effect today: the spool file can grow past it. Must be at least `1`. Default `10000`. Needs a restart. |
-| <a id="accounting-spool_path"></a>`accounting.spool_path` | string | Path of the accounting spool file. Default `/var/lib/port49/acct.jsonl`. It may not be the same file as `broker.revocations_file`. Needs a restart. |
+| <a id="accounting-spool_path"></a>`accounting.spool_path` | string | Path of the accounting spool file. Default `/var/spool/port49d/acct.jsonl`, the folder the package and the image create. It may not be the same file as `broker.revocations_file`. Needs a restart. |
 
 ## `decision_log`
 
@@ -512,7 +512,7 @@ inventory:
 | <a id="inventory-service-tls_key_file"></a>`inventory.service.tls_key_file` | string | Absolute path of the client certificate's key. Default: the key of the certificate shown to etcd. Required if the stores are in memory. The file must be owned by port49's user or root, no group or other mode bit. Needs a restart. |
 | <a id="inventory-service-verify_key_files"></a>`inventory.service.verify_key_files` | list of string | Absolute paths of the service's signing public keys: two while its key rotates. At least one is required. port49d checks every inventory against them, whether it comes from the service or from disk. Add a key only if you know who made it. SIGHUP re-reads the list. |
 | <a id="inventory-service-poll_interval"></a>`inventory.service.poll_interval` | duration | How often port49d asks the service whether the inventory has changed. Default `30s`; `5s` to `10m`. Needs a restart. |
-| <a id="inventory-service-state_dir"></a>`inventory.service.state_dir` | string | Absolute directory where port49d saves the inventory it uses, so that it can restart while the service is down. Default for port49d: `inventory` in the directory of `accounting.spool_path`, so `/var/lib/port49/inventory` if you don't set that either. Default for the broker: `broker.state_dir` with `-inventory` at its end, so `/var/lib/port49-broker-inventory` for `/var/lib/port49-broker`. It must be outside `mirror_dir`. Needs a restart. |
+| <a id="inventory-service-state_dir"></a>`inventory.service.state_dir` | string | Absolute directory where port49d saves the inventory it uses, so that it can restart while the service is down. Default for port49d: `inventory` in the directory of `accounting.spool_path`, so `/var/spool/port49d/inventory` if you don't set that either. Default for the broker: `broker.state_dir` with `-inventory` at its end, so `/var/lib/port49-broker-inventory` for `/var/lib/port49-broker`. It must be outside `mirror_dir`. Needs a restart. |
 | <a id="inventory-service-mirror_dir"></a>`inventory.service.mirror_dir` | string | Optional absolute directory of the copy that the service writes. port49d reads it at start when `state_dir` is empty. It must be outside `state_dir`. Needs a restart. |
 
 ## `stores.directory` {#stores}
@@ -621,7 +621,7 @@ key_secret_refs:
 | Key | Type | Description |
 |---|---|---|
 | <a id="key_secret_refs-env_prefix"></a>`key_secret_refs.env_prefix` | string | A policy's key `secret_ref: env:NAME` may name only variables that begin with this prefix, so a policy writer cannot pick which of the host's secrets becomes a TACACS+ key. Default `PORT49_KEY_`; at least 4 characters of a variable name, ending in `_`. Needs a restart. |
-| <a id="key_secret_refs-file_dir"></a>`key_secret_refs.file_dir` | string | A policy's key `secret_ref: file:/path` may name only files under this directory. Default `/run/port49/keys`; an absolute, clean path below `/`. Needs a restart. |
+| <a id="key_secret_refs-file_dir"></a>`key_secret_refs.file_dir` | string | A policy's key `secret_ref: file:/path` may name only files under this directory. Default `/etc/port49/keys`; an absolute, clean path below `/`. Needs a restart. |
 
 ## port49-broker.yaml
 

@@ -66,7 +66,7 @@ _intro:
     port49d check-config: not checked (an env: reference; the service reads it from its own environment, which this shell can't see): encryption.current.secret_ref (id "v1")
     port49d check-config: not checked (needs etcd): etcd's version, etcd's size limit and how full it is, the etcd users' permissions (port49d store-roles), the stored revocations, whether the store was restored from a backup, and this policy against the last one accepted
     port49d check-config: not checked (only a running port49d knows): its open-file limit, its HTTPS_PROXY, its saved revocation lists, and what changed since its last run
-    port49d check-config: not checked (needs to open the port): metrics_listen :9049, listen :49
+    port49d check-config: not checked (needs to open the port): metrics_listen 127.0.0.1:9049, listen :49
     port49d check-config: 1 refusal, 4 not checked; a start would fail: fix each refusal above
     ```
 
@@ -88,7 +88,7 @@ listen:
   full: "Address of the TACACS+ listener (RFC 8907), `host:port`. Default `:49`. The value `none` turns the listener off, which needs `tls_listener`: a file with neither listener is refused. Needs a restart."
 metrics_listen:
   short: "Where `/metrics`, `/healthz` and `/readyz` answer."
-  full: "Address of the metrics, `/healthz` and `/readyz` listener. Default `:9049`. Needs a restart."
+  full: "Address of the metrics, `/healthz` and `/readyz` listener. Default `127.0.0.1:9049`: only this host can scrape it. Write `:9049` for a Prometheus on another host, or in a container. Needs a restart."
 inventory_file:
   short: "The file that lists your devices. Set this or `inventory.service`. port49d re-reads it by itself and keeps the old list if the new one doesn't load. Without a `broker:` or `policy:` block it reads the file only at start."
   full: "Path of the device inventory. Exactly one of `inventory_file` and `inventory.service` is required. Without a `broker:` or `policy:` block, the file is read only at start, so a removed device is still answered until a restart. With one, port49d re-reads it as often as the policy file and at SIGHUP, and keeps the previous inventory if the new file does not load. A relative path resolves against port49d's working directory."
@@ -237,7 +237,7 @@ accounting.spool_capacity:
   full: "Has no effect today: the spool file can grow past it. Must be at least `1`. Default `10000`. Needs a restart."
 accounting.spool_path:
   short: "The file where port49d keeps accounting records until they are in the decision log."
-  full: "Path of the accounting spool file. Default `/var/lib/port49/acct.jsonl`. It may not be the same file as `broker.revocations_file`. Needs a restart."
+  full: "Path of the accounting spool file. Default `/var/spool/port49d/acct.jsonl`, the folder the package and the image create. It may not be the same file as `broker.revocations_file`. Needs a restart."
 
 decision_log.local_usernames:
   short: "The accounts that exist on the devices themselves, such as break-glass. Their names stay readable in the log; `admin` and `root` always do. [Why other names are left out](../decision-log.md#usernames-port49d-doesnt-know). SIGHUP re-reads it."
@@ -683,7 +683,7 @@ inventory.service.poll_interval:
   full: "How often port49d asks the service whether the inventory has changed. Default `30s`; `5s` to `10m`. Needs a restart."
 inventory.service.state_dir:
   short: "Where port49d saves the inventory, so that it can start while the service is down."
-  full: "Absolute directory where port49d saves the inventory it uses, so that it can restart while the service is down. Default for port49d: `inventory` in the directory of `accounting.spool_path`, so `/var/lib/port49/inventory` if you don't set that either. Default for the broker: `broker.state_dir` with `-inventory` at its end, so `/var/lib/port49-broker-inventory` for `/var/lib/port49-broker`. It must be outside `mirror_dir`. Needs a restart."
+  full: "Absolute directory where port49d saves the inventory it uses, so that it can restart while the service is down. Default for port49d: `inventory` in the directory of `accounting.spool_path`, so `/var/spool/port49d/inventory` if you don't set that either. Default for the broker: `broker.state_dir` with `-inventory` at its end, so `/var/lib/port49-broker-inventory` for `/var/lib/port49-broker`. It must be outside `mirror_dir`. Needs a restart."
 inventory.service.mirror_dir:
   short: "A folder with the service's second copy. port49d reads it at start when `state_dir` is empty."
   full: "Optional absolute directory of the copy that the service writes. port49d reads it at start when `state_dir` is empty. It must be outside `state_dir`. Needs a restart."
@@ -863,7 +863,7 @@ key_secret_refs.env_prefix:
   full: "A policy's key `secret_ref: env:NAME` may name only variables that begin with this prefix, so a policy writer cannot pick which of the host's secrets becomes a TACACS+ key. Default `PORT49_KEY_`; at least 4 characters of a variable name, ending in `_`. Needs a restart."
 key_secret_refs.file_dir:
   short: "The only folder the policy's `file:` device keys may be in."
-  full: "A policy's key `secret_ref: file:/path` may name only files under this directory. Default `/run/port49/keys`; an absolute, clean path below `/`. Needs a restart."
+  full: "A policy's key `secret_ref: file:/path` may name only files under this directory. Default `/etc/port49/keys`; an absolute, clean path below `/`. Needs a restart."
 
 # What a page shows under the heading of a group: what it is for, where to read on, and an example.
 _group.: |
@@ -882,7 +882,7 @@ _group.tls_listener: |
     cert_file: /etc/port49/tls/server.pem
     key_file: /etc/port49/tls/server-key.pem
     client_ca_file: /etc/port49/tls/devices-ca.pem
-    state_dir: /var/lib/port49/tls
+    state_dir: /var/spool/port49d/tls
     certificate_status:
       crls:
         - name: devices

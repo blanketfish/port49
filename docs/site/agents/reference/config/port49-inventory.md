@@ -37,7 +37,7 @@ interval: 10m
 | Key | Type | Description |
 |---|---|---|
 | <a id="listen"></a>`listen` | string | Required. The API address, `host:port`, such as `127.0.0.1:8443` or `:8443`. Mutual TLS on every path. |
-| <a id="metrics_listen"></a>`metrics_listen` | string | Address of `/metrics`, `/healthz` and `/readyz`, plain HTTP, carrying no fleet data. Default `:9051`, beside port49d's 9049 and port49-broker's 9050. |
+| <a id="metrics_listen"></a>`metrics_listen` | string | Address of `/metrics`, `/healthz` and `/readyz`, plain HTTP, carrying no fleet data. Default `127.0.0.1:9051`, beside port49d's 9049 and port49-broker's 9050. |
 | <a id="webhook_listen"></a>`webhook_listen` | string | Address that takes NetBox and Nautobot deliveries, `host:port`, TLS and no client certificate. Set it only if a source has `webhook_secret_ref`, and a source with `webhook_secret_ref` needs it. Unset means no webhook. |
 | <a id="webhook_tls_cert_file"></a>`webhook_tls_cert_file` | string | Certificate for the webhook listener. Default: the API's. Set with `webhook_tls_key_file`. |
 | <a id="webhook_tls_key_file"></a>`webhook_tls_key_file` | string | Private key for the webhook listener. Set with `webhook_tls_cert_file`. |

@@ -258,7 +258,7 @@ type Allowance struct {
 }
 
 // DefaultAllowance is the allowance a port49d.yaml that names none gets.
-var DefaultAllowance = Allowance{EnvPrefix: "PORT49_KEY_", FileDir: "/run/port49/keys"}
+var DefaultAllowance = Allowance{EnvPrefix: "PORT49_KEY_", FileDir: "/etc/port49/keys"}
 
 // WithDefaults fills what a is missing from DefaultAllowance.
 func (a Allowance) WithDefaults() Allowance {

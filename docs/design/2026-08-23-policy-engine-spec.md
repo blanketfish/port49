@@ -12240,7 +12240,9 @@ checks (plan 12a; Ryan and the team lead, 2026-10-24 and 2026-10-25).**
   which of the host's secrets becomes a TACACS+ key: put in force for a device the writer
   controls, the encryption key, the bind password, the TLS key or the keytab would answer
   "validated or not" to guesses. `key_secret_refs` declares the allowance, with defaults
-  `env_prefix: PORT49_KEY_` and `file_dir: /run/port49/keys`. A policy reference outside it is
+  `env_prefix: PORT49_KEY_` and `file_dir: /etc/port49/keys` (the owner's ruling of 2026-12-27: it was `/run/port49/keys`,
+  which no package or image used except Compose and the chart; the default is now the folder `port49d key device` writes to,
+  and Compose moves to it; the chart writes its own `file_dir`). A policy reference outside it is
   refused at start and at reload, naming the reference and the allowance, before anything is read,
   and is not retried. A port49d.yaml secret, key file or keytab inside the allowance, or a broker
   state directory overlapping `file_dir`, is refused at load, compared with links resolved.
@@ -12255,7 +12257,9 @@ shapes; Kubernetes is native and never required.
   Container: `Dockerfile` and `deploy/compose/`, smokes `make compose-smoke` and `make
   image-check`. Kubernetes: `deploy/helm/port49/`, smoke `make kind-smoke`. A shape whose smoke
   does not pass in CI is not shipped.
-- **2. Where each shape keeps its secrets** (L82 and L83 closed 2026-10-31; L84 closed 2026-11-04: `LoadCredential=` reads under the fence but a credential is added only by a restart, so it is named for the encryption key only (ruling 2's rule)).
+- **2. Where each shape keeps its secrets** (the owner's ruling of 2026-12-27 overrules the Compose path below: Compose mounts
+  `port49d-keys` read-only at `/etc/port49/keys`, the systemd path, so `key_secret_refs.file_dir` needs no line there; Kubernetes
+  keeps `/run/port49/keys` and writes `file_dir` itself) (L82 and L83 closed 2026-10-31; L84 closed 2026-11-04: `LoadCredential=` reads under the fence but a credential is added only by a restart, so it is named for the encryption key only (ruling 2's rule)).
   systemd: `key_secret_refs.file_dir: /etc/port49/keys` (`/run` is cleared at reboot and
   `RuntimeDirectory=` at every stop), the directory `root:port49d 0750` and each key file
   `root:port49d 0440`; the encryption key is `/etc/port49/secrets/encryption.key`,

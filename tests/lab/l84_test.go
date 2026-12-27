@@ -172,7 +172,7 @@ func newL84Stack(t *testing.T) *l84Stack {
 			}
 			b = append(b, []byte("\nkey_secret_refs: {file_dir: "+l84.MountDir+"}\n")...)
 		case "policy.yaml":
-			const old = "file:/run/port49/keys/tacacs_v1"
+			const old = "file:/etc/port49/keys/tacacs_v1"
 			if !strings.Contains(string(b), old) {
 				t.Fatalf("INVALID: the shipped policy no longer names %s", old)
 			}

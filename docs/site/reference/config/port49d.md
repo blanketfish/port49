@@ -45,7 +45,7 @@ inventory_file: /etc/port49/inventory.yaml
 | Key | Type | Default | What it is for |
 |---|---|---|---|
 | <a id="listen"></a>`listen` | string | `:49` | Where port49d listens for TACACS+. `none` turns it off, and then `tls_listener` is needed. |
-| <a id="metrics_listen"></a>`metrics_listen` | string | `:9049` | Where `/metrics`, `/healthz` and `/readyz` answer. |
+| <a id="metrics_listen"></a>`metrics_listen` | string |  | Where `/metrics`, `/healthz` and `/readyz` answer. |
 | <a id="inventory_file"></a>`inventory_file` | string |  | The file that lists your devices. Set this or `inventory.service`. port49d re-reads it by itself and keeps the old list if the new one doesn't load. Without a `broker:` or `policy:` block it reads the file only at start. |
 | <a id="receipt_idle_ttl"></a>`receipt_idle_ttl` | duration | `15m` | A device may send the same token again and still get in, for this long after the last use. Not longer than `receipt_max_age`. After that the login fails with `token_spent`. |
 | <a id="receipt_max_age"></a>`receipt_max_age` | duration | `2h` | The longest a used token can be sent again, counted from its first login. |
@@ -60,7 +60,7 @@ tls_listener:
   cert_file: /etc/port49/tls/server.pem
   key_file: /etc/port49/tls/server-key.pem
   client_ca_file: /etc/port49/tls/devices-ca.pem
-  state_dir: /var/lib/port49/tls
+  state_dir: /var/spool/port49d/tls
   certificate_status:
     crls:
       - name: devices
@@ -144,7 +144,7 @@ accounting:
 | Key | Type | Default | What it is for |
 |---|---|---|---|
 | <a id="accounting-spool_capacity"></a>`accounting.spool_capacity` | integer | `10000` | Has no effect today: the spool file can grow past it. |
-| <a id="accounting-spool_path"></a>`accounting.spool_path` | string | `/var/lib/port49/acct.jsonl` | The file where port49d keeps accounting records until they are in the decision log. |
+| <a id="accounting-spool_path"></a>`accounting.spool_path` | string | `/var/spool/port49d/acct.jsonl` | The file where port49d keeps accounting records until they are in the decision log. |
 
 ## `decision_log`
 
@@ -578,7 +578,7 @@ key_secret_refs:
 | Key | Type | Default | What it is for |
 |---|---|---|---|
 | <a id="key_secret_refs-env_prefix"></a>`key_secret_refs.env_prefix` | string | `PORT49_KEY_` | What the name of an `env:` device key in the policy must start with, so that a policy writer can't use another secret of the host as a key. |
-| <a id="key_secret_refs-file_dir"></a>`key_secret_refs.file_dir` | string | `/run/port49/keys` | The only folder the policy's `file:` device keys may be in. |
+| <a id="key_secret_refs-file_dir"></a>`key_secret_refs.file_dir` | string | `/etc/port49/keys` | The only folder the policy's `file:` device keys may be in. |
 
 ## port49-broker.yaml
 

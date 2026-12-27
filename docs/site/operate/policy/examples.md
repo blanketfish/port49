@@ -45,7 +45,7 @@ grants:
 key_groups: [{match: {cidr: 192.0.2.0/24}, key_ref: example}]   # keep your own
 keys:
   example:
-    current: {version: 1, secret_ref: "file:/run/port49/keys/example-v1"}
+    current: {version: 1, secret_ref: "file:/etc/port49/keys/example-v1"}
 
 tests:
   - {principal: "user:alice@example.com", device: core1, level: admin}
@@ -117,7 +117,7 @@ grants:
 key_groups: [{match: {cidr: 192.0.2.0/24}, key_ref: example}]   # keep your own
 keys:
   example:
-    current: {version: 1, secret_ref: "file:/run/port49/keys/example-v1"}
+    current: {version: 1, secret_ref: "file:/etc/port49/keys/example-v1"}
 
 tests:                           # core1 is in Amsterdam, leaf2 in Dublin
   - {subject: amsterdam_team, device: core1, level: admin}
@@ -179,7 +179,7 @@ grants:
 key_groups: [{match: {cidr: 192.0.2.0/24}, key_ref: example}]   # keep your own
 keys:
   example:
-    current: {version: 1, secret_ref: "file:/run/port49/keys/example-v1"}
+    current: {version: 1, secret_ref: "file:/etc/port49/keys/example-v1"}
 
 tests:
   - {principal: "spiffe://example.com/host/backup-01", device: core1, level: admin}

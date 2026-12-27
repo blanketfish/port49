@@ -26,7 +26,7 @@ The agent may run three commands on the leaf switches of `dc1`. If your policy h
 platform_set: 1.4.0
 keys:
   core:
-    current: {version: 1, secret_ref: "file:/run/port49/keys/core-v1"}
+    current: {version: 1, secret_ref: "file:/etc/port49/keys/core-v1"}
 key_groups:
   - {match: {cidr: 192.0.2.0/24}, key_ref: core}
 

@@ -79,7 +79,7 @@ var daemonSubcommands = map[string]func(args []string) int{
 		return enrollmentsCmd("port49d", "export-enrollments", a, os.Stdout, os.Stderr)
 	},
 	"healthcheck": func(a []string) int {
-		return healthcheck.Command(helpFor("port49d healthcheck"), "/etc/port49/port49d.yaml", ":9049", a, os.Stderr)
+		return healthcheck.Command(helpFor("port49d healthcheck"), "/etc/port49/port49d.yaml", config.DefaultDaemonMetricsListen, a, os.Stderr)
 	},
 	"check-config": func(a []string) int {
 		return checkConfigCmd("port49d", config.RoleDaemon, "/etc/port49/port49d.yaml", a, os.Stdout, os.Stderr)

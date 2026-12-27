@@ -174,7 +174,7 @@ type fileConfig struct {
 }
 
 // DefaultMetricsListen is metrics_listen where the file has none: 9049 is port49d's, and 9050 the broker's.
-const DefaultMetricsListen = ":9051"
+const DefaultMetricsListen = "127.0.0.1:9051"
 
 // DefaultReaders is port49d and port49-broker, by the common names of the certificates they have for etcd.
 var DefaultReaders = []string{"cn:port49d", "cn:port49-broker"}

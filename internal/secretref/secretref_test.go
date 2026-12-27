@@ -151,8 +151,8 @@ func TestAllowance(t *testing.T) {
 	a := Allowance{}.WithDefaults()
 	for text, want := range map[string]bool{
 		"env:PORT49_KEY_PROD_V3": true, "env:PORT49_ENC_V2": false, "env:PORT49_KEY": false,
-		"file:/run/port49/keys/prod_v3": true, "file:/run/port49/keys/a/b": true, "file:/run/port49/keysx/k": false,
-		"file:/run/port49/keys": false, "file:/etc/port49/tls-key.pem": false,
+		"file:/etc/port49/keys/prod_v3": true, "file:/etc/port49/keys/a/b": true, "file:/etc/port49/keysx/k": false,
+		"file:/run/port49/keys/prod_v3": false, "file:/etc/port49/keys": false, "file:/etc/port49/tls-key.pem": false,
 	} {
 		ref, err := Parse(text)
 		if err != nil || a.Allows(ref) != want {

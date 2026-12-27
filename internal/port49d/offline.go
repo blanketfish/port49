@@ -114,7 +114,7 @@ func offlineRevoke(args []string, log, out io.Writer) int {
 		// config that fails to load for another reason does not hide this line.
 		listen, lerr := offlineMetricsListenOf(*cfgPath)
 		if lerr != nil {
-			listen = ":9050"
+			listen = config.DefaultBrokerMetricsListen
 		}
 		if err := answeringOn(ctx, listen, "port49-broker", "broker.state_dir"); err != nil {
 			fmt.Fprintf(out, "%s%v\n", offlineSay, err)
@@ -281,7 +281,7 @@ func offlineStateDirOf(cfgPath string) (string, bool) {
 // names none, and an error when the file does not read or parse (healthcheck exits 1 on it; the offline
 // caller falls back to the default, since the load then says what is wrong).
 func offlineMetricsListenOf(cfgPath string) (string, error) {
-	return healthcheck.MetricsListen(cfgPath, ":9050")
+	return healthcheck.MetricsListen(cfgPath, config.DefaultBrokerMetricsListen)
 }
 
 // offlineOwnerHint is the refusal of a state path another user owns, in the

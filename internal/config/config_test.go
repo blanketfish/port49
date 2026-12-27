@@ -116,7 +116,7 @@ func TestLoadAppliesDefaultsAndResolvesKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Listen != ":4949" || c.MetricsListen != ":9049" || c.Limits.PerNASConnections != 4 ||
+	if c.Listen != ":4949" || c.MetricsListen != "127.0.0.1:9049" || c.Limits.PerNASConnections != 4 ||
 		c.Limits.IdleTimeout == 0 || c.ReceiptIdleTTL == 0 || c.ReceiptMaxAge == 0 || c.ContextIdleTTL == 0 {
 		t.Fatalf("%+v", c)
 	}
@@ -125,7 +125,7 @@ func TestLoadAppliesDefaultsAndResolvesKeys(t *testing.T) {
 	if c.Limits.MalformedWindow != 10*time.Minute || c.Limits.AuthFailureWindow != 10*time.Minute {
 		t.Fatalf("windows: %v %v", c.Limits.MalformedWindow, c.Limits.AuthFailureWindow)
 	}
-	if c.Accounting.SpoolCapacity == 0 || c.Accounting.SpoolPath == "" {
+	if c.Accounting.SpoolCapacity == 0 || c.Accounting.SpoolPath != "/var/spool/port49d/acct.jsonl" {
 		t.Fatalf("%+v", c.Accounting)
 	}
 	ks := c.Keyring()["prod_key"]
