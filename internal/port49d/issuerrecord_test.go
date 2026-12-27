@@ -222,3 +222,61 @@ func TestARotatedExpiredCAStillMustBeTheRecordedOne(t *testing.T) {
 		t.Fatalf("the record was changed: %+v", rec.rec)
 	}
 }
+
+// The neighbours of an expired CA's rotation: the second step never run, and
+// two brokers restarted one after the other, in either order.
+func TestRotatingAnExpiredCAOnSeveralBrokers(t *testing.T) {
+	now := time.Now()
+	a, b := stateDir(t), stateDir(t)
+	if _, _, err := initIssuer(a, now.AddDate(-6, 0, 0)); err != nil {
+		t.Fatal(err)
+	}
+	cfgFor := func(dir string) config.Config {
+		cfg := config.Config{Role: config.RoleBroker, Broker: &config.BrokerConfig{StateDir: dir,
+			Identity: &oidc.Config{Issuance: &oidc.Issuance{CertificateLifetime: time.Hour}}}}
+		cfg.Stores.Session.Backend = config.BackendEtcd
+		return cfg
+	}
+	cp := func(name string) {
+		raw, err := os.ReadFile(filepath.Join(a, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(b, name), raw, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cp(issuer.CertFile)
+	cp(issuer.KeyFile)
+	oldPEM, _ := os.ReadFile(filepath.Join(a, issuer.CertFile))
+	rec := &memRecorder{rec: etcdstore.IssuerRecord{Current: fingerprintOf(oldPEM)}, rev: 1}
+	check := func(dir string) error {
+		held, ok := loadIssuer(cfgFor(dir), now).held()
+		if !ok {
+			return errors.New("no usable CA")
+		}
+		return checkIssuerRecord(context.Background(), rec, held, "x", &bytes.Buffer{})
+	}
+	// Staged, not promoted: the CA is expired, nobody issues, and it says so.
+	if _, err := rotateIssuer(a, now); err != nil {
+		t.Fatal(err)
+	}
+	cp(issuer.NextCertFile)
+	l := loadIssuer(cfgFor(a), now)
+	if _, ok := l.held(); ok || !strings.Contains(strings.Join(l.lines, "\n"), "expired") {
+		t.Fatalf("an expired CA with the second step not run: %v", l.lines)
+	}
+	if _, err := rotateIssuer(a, now); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []string{issuer.CertFile, issuer.KeyFile, issuer.PreviousCertFile} {
+		cp(n)
+	}
+	// The second broker first, then the one that promoted.
+	if err := check(b); err != nil {
+		t.Fatalf("second broker: %v", err)
+	}
+	if err := check(a); err != nil {
+		t.Fatalf("promoting broker: %v", err)
+	}
+}
