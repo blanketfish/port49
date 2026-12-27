@@ -643,9 +643,9 @@ func secretKeysTheChartReads(t *testing.T) map[string]map[string]bool {
 	}
 	_, pub := signingKey(t)
 	files := map[string]string{"1-readme.yaml": readmeValues(t), "2-policy.yaml": string(policy),
-		"3-inventory.yaml": inventoryValues(t, map[string]any{"signingPublicKey": pub})}
+		"3-inventory.yaml": inventoryValues(t, map[string]any{"signingPublicKey": pub}), "4-issuance.yaml": withIssuance("{}")}
 	var paths []string
-	for _, n := range []string{"1-readme.yaml", "2-policy.yaml", "3-inventory.yaml"} {
+	for _, n := range []string{"1-readme.yaml", "2-policy.yaml", "3-inventory.yaml", "4-issuance.yaml"} {
 		p := filepath.Join(dir, n)
 		if err := os.WriteFile(p, []byte(files[n]), 0o600); err != nil {
 			t.Fatal(err)
@@ -684,8 +684,18 @@ func secretKeysTheChartReads(t *testing.T) map[string]map[string]bool {
 			}
 		}
 	}
+	// The config names the issuing CA's folder and no file in it: the broker reads two files there (and, in a rotation,
+	// three more), which the Secret needs.
+	if out["port49-issuing-ca"] == nil {
+		t.Fatal("the brokers don't mount the issuing CA's Secret with issuance on")
+	}
+	out["port49-issuing-ca"]["issuing-ca.pem"], out["port49-issuing-ca"]["issuing-ca.key"] = true, true
 	return out
 }
+
+// anyKey stands in a Secret's keys for an ExternalSecret that takes every entry of one secret in the manager (dataFrom, extract): the
+// files are whatever that secret holds.
+const anyKey = "*"
 
 // secretsExamplesMake is Secret name -> keys, from the ExternalSecrets of the given files.
 func secretsExamplesMake(t *testing.T, files ...string) map[string]map[string]bool {
@@ -705,6 +715,9 @@ func secretsExamplesMake(t *testing.T, files ...string) map[string]map[string]bo
 			}
 			for _, e := range list(at(d, "spec", "data")) {
 				out[name][str(at(e, "secretKey"))] = true
+			}
+			if len(list(at(d, "spec", "dataFrom"))) > 0 {
+				out[name][anyKey] = true
 			}
 		}
 	}
@@ -727,7 +740,7 @@ func TestEveryChartSecretHasAnExternalSecretExample(t *testing.T) {
 			continue // its keys are the policy's versions; checked below
 		}
 		for k := range keys {
-			if !got[s][k] {
+			if !got[s][k] && !got[s][anyKey] {
 				t.Errorf("no ExternalSecret makes %s with the file %s that the chart reads", s, k)
 			}
 		}
@@ -741,6 +754,14 @@ func TestEveryChartSecretHasAnExternalSecretExample(t *testing.T) {
 			continue
 		}
 		for k := range keys {
+			if k == anyKey {
+				// every entry of one secret in the manager: only the issuing CA's Secret takes them so, since its files
+				// (the next and the previous too) come and go with a rotation, without an edit of the ExternalSecret
+				if s != "port49-issuing-ca" {
+					t.Errorf("an ExternalSecret takes every entry of one secret into %s: only port49-issuing-ca does that", s)
+				}
+				continue
+			}
 			if s == "port49-device-keys" {
 				if !versionedKey.MatchString(k) {
 					t.Errorf("%s has the key %s, which is not <ref>_v<N>", s, k)
@@ -790,6 +811,20 @@ func TestEveryExternalSecretExampleIsSafe(t *testing.T) {
 					t.Errorf("%s/%s names a namespace: the example is applied with kubectl -n", f, name)
 				}
 				pairKey := map[string]string{}
+				if from := list(at(d, "spec", "dataFrom")); len(from) > 0 {
+					// The issuing CA's files are the fields of one secret in the manager, all of them at once, so a refresh can't mix two
+					// versions, and next and previous come and go with a rotation without an edit of this ExternalSecret.
+					ex, _ := at(from[0], "extract").(map[string]any)
+					if str(at(d, "spec", "target", "name")) != "port49-issuing-ca" || len(from) != 1 || len(list(at(d, "spec", "data"))) != 0 ||
+						str(ex["key"]) == "" || ex["rewrite"] != nil || ex["decodingStrategy"] != nil || ex["property"] != nil || ex["version"] != nil {
+						t.Errorf("%s/%s: dataFrom is for port49-issuing-ca alone, as one extract of one key, with no rewrite, decodingStrategy, property or version: %v", f, name, from)
+					}
+					if k := str(ex["key"]); seen[k+"#*"] != "" {
+						t.Errorf("%s/%s: reads %s, which %s reads too", f, name, k, seen[k+"#*"])
+					} else {
+						seen[k+"#*"] = name
+					}
+				}
 				for _, e := range list(at(d, "spec", "data")) {
 					if str(at(e, "remoteRef", "key")) == "" {
 						t.Errorf("%s/%s: entry %v has no remote key", f, name, at(e, "secretKey"))
@@ -842,8 +877,8 @@ func TestEveryExternalSecretExampleIsSafe(t *testing.T) {
 			}
 		}
 	}
-	if n < 8 {
-		t.Errorf("the examples hold %d ExternalSecrets, want one for each of the 8 Secrets", n)
+	if n < 9 {
+		t.Errorf("the examples hold %d ExternalSecrets, want one for each of the 9 Secrets", n)
 	}
 	// the cluster-wide option can serve any of them: its ExternalSecret names a ClusterSecretStore with conditions (checked above)
 }
