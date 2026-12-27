@@ -47,7 +47,7 @@ entries:
      notes: [tests/lab/results/L73-cisco_xrd.md, tests/lab/results/L71-cisco_xrd.md]}
   - {id: L76-srlinux,measured_minutes: 3.0, run: '^TestL76$', platforms: srlinux, rows: [L76], env: {PORT49_LAB_REMEASURE: L76},
      notes: [tests/lab/results/L76-nokia_srlinux.md]}
-  - {id: L106-junos, measured_minutes: 12.0, run: '^TestL106$', platforms: "vjunos,vsrx", rows: [L106], env: {PORT49_LAB_REMEASURE: L106},
+  - {id: L106-junos, measured_minutes: 28.9, run: '^TestL106$', platforms: "vjunos,vsrx", rows: [L106], env: {PORT49_LAB_REMEASURE: L106},
      notes: [tests/lab/results/L106-juniper_vjunos-router.md, tests/lab/results/L106-juniper_vsrx.md]}
   - {id: L106-srlinux, measured_minutes: 4.3, run: '^TestL106$', platforms: srlinux, rows: [L106], env: {PORT49_LAB_REMEASURE: L106},
      notes: [tests/lab/results/L106-nokia_srlinux.md]}

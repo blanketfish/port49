@@ -6,4 +6,4 @@
 | [L87 (closed)](../lab-register.md#l87) | nokia_srlinux | SR Linux 26.7.2-519 | 2026-11-04 | [L87-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L87-nokia_srlinux.md) |
 | [L88 (closed)](../lab-register.md#l88) | nokia_srlinux | SR Linux 26.7.2-519 | 2026-11-04 | [L88-nokia_srlinux-tls.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-nokia_srlinux-tls.md) |
 | [L88 (closed)](../lab-register.md#l88) | nokia_srlinux | SR Linux 26.7.2-519 | 2026-11-04 | [L88-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-nokia_srlinux.md) |
-| [L106 (closed)](../lab-register.md#l106) | nokia_srlinux | SR Linux 26.7.2-519 | 2026-12-26 | [L106-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L106-nokia_srlinux.md) |
+| [L106 (closed)](../lab-register.md#l106) | nokia_srlinux | SR Linux 26.7.2-519 | 2026-12-27 | [L106-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L106-nokia_srlinux.md) |
