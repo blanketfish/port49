@@ -222,12 +222,6 @@ func TestSitesEndToEnd(t *testing.T) {
 		t.Fatalf("%+v", res)
 	}
 
-	if raw, err := os.ReadFile(filepath.Join(dir, "state", "place_types.json")); err == nil {
-		say("-- state_dir/place_types.json, kept with the list: %s", strings.TrimSpace(string(raw)))
-	} else {
-		say("-- state_dir/place_types.json: %v", err)
-	}
-
 	// What port49d decides from the document, which it reads itself.
 	cur := s.Current()
 	_, opened, err := bundle.Open(cur.Raw, []ed25519.PublicKey{pub})
@@ -262,31 +256,52 @@ func TestSitesEndToEnd(t *testing.T) {
 		say("-- the bundle in force is still %d", s.Current().Doc.Sequence)
 		sitesRename(t, url, "dc1", "apac", "dc1-apac")
 
-		// The type Site is renamed and the service restarts: a new process over the same state_dir.
+		// The type Site is renamed. The running service and a restarted one both stop, the same way: nothing is remembered.
 		sitesRenameType(t, url, "Site", "Campus")
-		say("\n== 4. the location type Site is renamed Campus, and port49-inventory restarts")
-		fresh, err := sot.New(sot.Config{Name: "lab", Product: product, URL: url, CAFile: ca, Token: sot.NewSecret(token), API: "auto", PageSize: 50,
-			Mapping: sot.Mapping{Addresses: sot.Addresses{Primary: true}, Aliases: map[string]string{"eos": "arista_eos"}}, Log: &bytes.Buffer{}})
-		if err != nil {
-			t.Fatal(err)
+		say("\n== 4. the location type Site is renamed Campus in Nautobot")
+		restart := func(m sot.Mapping) *inventory.Syncer {
+			fresh, err := sot.New(sot.Config{Name: "lab", Product: product, URL: url, CAFile: ca, Token: sot.NewSecret(token), API: "auto", PageSize: 50,
+				Mapping: m, Log: &bytes.Buffer{}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			r := &inventory.Syncer{Sources: []inventory.Source{fresh}, Bounds: map[string]int{"lab": 50}, Default: 50, MaxConnectionChanges: 50,
+				PolicyFile: pol, Key: key, State: s.State, Metrics: inventory.NewMetrics(prometheus.NewRegistry()), Now: time.Now, Log: out}
+			if err := r.Restore(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			return r
 		}
-		restarted := &inventory.Syncer{Sources: []inventory.Source{fresh}, Bounds: map[string]int{"lab": 50}, Default: 50, MaxConnectionChanges: 50,
-			PolicyFile: pol, Key: key, State: s.State, Metrics: inventory.NewMetrics(prometheus.NewRegistry()), Now: time.Now, Log: out}
-		if err := restarted.Restore(context.Background()); err != nil {
-			t.Fatal(err)
+		try := func(r *inventory.Syncer, label string, want string) inventory.Result {
+			var printed bytes.Buffer
+			say("-- %s: port49-inventory sync --dry-run", label)
+			synccmd.PrintResult(&printed, r.Preview(context.Background()), true)
+			say("%s", strings.TrimSpace(printed.String()))
+			printed.Reset()
+			say("-- %s: a real sync", label)
+			res := r.Sync(context.Background(), "e2e")
+			synccmd.PrintResult(&printed, res, false)
+			say("%s", strings.TrimSpace(printed.String()))
+			if want != "" && res.Outcome != want {
+				t.Errorf("%s: %+v", label, res)
+			}
+			return res
 		}
-		var printed bytes.Buffer
-		say("-- port49-inventory sync --dry-run")
-		synccmd.PrintResult(&printed, restarted.Preview(context.Background()), true)
-		say("%s", strings.TrimSpace(printed.String()))
-		printed.Reset()
-		say("-- a real sync")
-		res := restarted.Sync(context.Background(), "restart")
-		synccmd.PrintResult(&printed, res, false)
-		say("%s", strings.TrimSpace(printed.String()))
-		if res.Outcome != inventory.OutcomeFailed || !strings.Contains(res.Reason, "that it saw before") {
-			t.Errorf("a renamed type after a restart: %+v", res)
-		}
+		base := sot.Mapping{Addresses: sot.Addresses{Primary: true}, Aliases: map[string]string{"eos": "arista_eos"}}
+		try(s, "the running service", inventory.OutcomeFailed)
+		try(restart(base), "after a restart", inventory.OutcomeFailed)
+		say("-- the bundle in force is still %d", s.Current().Doc.Sequence)
+
+		// The line the message gives, written, and then the other one.
+		written := base
+		written.Map = map[string]string{"site": "location_type.Campus"}
+		say("\n== 5. the line from the message is written: site: location_type.Campus")
+		w := restart(written)
+		try(w, "site: location_type.Campus", "")
+		none := base
+		none.Map = map[string]string{"site": sot.NoAttribute}
+		say("\n== 6. the other line, for a policy that names no site: site: none")
+		try(restart(none), "site: none", "")
 		sitesRenameType(t, url, "Campus", "Site")
 	}
 }
