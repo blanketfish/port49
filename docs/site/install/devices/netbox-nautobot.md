@@ -30,7 +30,7 @@ You need a working port49 and an admin account in NetBox 4.x, or Nautobot 2.x or
 
 !!! warning "A device that is no longer active loses its port49 logins"
     That happens at the next sync, also when your team sets a broken device to `failed` or `offline`. To keep those logins, add the status to
-    [`filter.status`](../../reference/config/port49-inventory.md#sync-filter-status) in step 3: `filter: {status: [active, offline, failed], tags: [port49]}`.
+    [`filter.status`](../../reference/config/port49-inventory.md#sync-filter-status) in step 3: `filter: {status: [active, offline, failed]}`.
 
 ## 2. Put the files in place
 

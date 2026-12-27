@@ -44,6 +44,8 @@ releases, and each such change is called out in the release notes. See
 The site is at <https://blanketfish.github.io/port49/>. Deploy it with systemd, a container or Helm;
 see the site. To contribute, start with [Contributing](CONTRIBUTING.md).
 
+AI agents start at [For AI agents](https://blanketfish.github.io/port49/latest/agents/).
+
 ## License
 
 Apache-2.0; see [`LICENSE`](LICENSE).

@@ -10,4 +10,3 @@ inventoryService:
       url: https://netbox.example.com
       ca_file: /etc/port49/inventory/source-ca.pem
       token_secret_ref: file:/etc/port49/inventory/source-token
-      filter: {tags: [port49]}     # only active devices with this tag

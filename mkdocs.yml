@@ -8,7 +8,7 @@ docs_dir: docs/site
 # The evidence tables are included into the device pages; they are not pages of their own.
 exclude_docs: |
   _snippets/
-# The area for AI agents: every case and every measurement. The menu leaves it out; the search and llms.txt have it.
+# The area for AI agents: every case and every measurement. The menu has its index and the lab register, at the end of Reference. The index leads to the rest.
 not_in_nav: |
   /agents/
 strict: true

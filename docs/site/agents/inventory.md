@@ -98,11 +98,11 @@ They work only if each one has a fixed address of its own that port49 sees. If N
 `type: file` source with it, and keep it out of the synced source with a tag filter, because one name in two sources stops the sync.
 [`port49 ssh`](../reference/commands/port49.md#port49-ssh) connects to the same address, so the device must accept SSH there.
 
-### Add a tag filter to a running service {#tag-filter}
+### Change the tag filter of a running service {#tag-filter}
 
 A working device without the tag is removed and loses its logins, and the log doesn't name it.
 
-1. Tag the devices, set `filter.tags`, and restart the service with the limits as they are.
+1. Tag the devices with the new tag, set `filter.tags`, and restart the service with the limits as they are.
 2. If the sync is refused, the log says how many devices the filter would remove, such as `removes 500 of 2500 devices`. If that is more than you want
    out, some lack the tag. Find them before you go on. Logins go on, but no other change arrives.
 3. [Raise both limits](../operate/devices/remove-many.md#a-deliberate-large-removal), and lower them again after the sync.

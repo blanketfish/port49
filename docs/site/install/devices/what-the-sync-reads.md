@@ -38,12 +38,16 @@ If a device connects from another address, such as a loopback, name that interfa
 
 ## Choose the devices {#filter-devices}
 
-port49 reads active devices that have every tag in
-[`filter.tags`](../../reference/config/port49-inventory.md#sync-filter-tags), which is `[port49]` unless you write it. Write a tag's
-slug, or its name in Nautobot. `tags: []` reads every active device.
+port49 reads devices that are **active** and have the tag **`port49`**.
+
+| To read | Set in `port49-inventory.yaml` |
+|---|---|
+| active devices with the tag `port49` | nothing |
+| active devices with another tag | [`filter: {tags: [your-tag]}`](../../reference/config/port49-inventory.md#sync-filter-tags). Write the tag's slug, or its name in Nautobot. With several tags, a device needs them all. |
+| every active device | `filter: {tags: []}` |
 
 !!! warning "A working device without the tag loses its logins"
-    Before you add a tag to the filter of a running port49, tag every device port49 serves. Then do a dry run. It says how many devices
+    Before you change the tag on a running port49, tag every device port49 serves. Then do a dry run. It says how many devices
     would go, and that must be only the ones you mean.
 
 Don't set `has_primary_ip: true`. A device that loses its address would then disappear without an alert.
