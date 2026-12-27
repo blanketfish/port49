@@ -16,7 +16,7 @@ func tagSource(t *testing.T, stack string, n int, isDefault bool) (*Source, *sot
 	m := Mapping{Filter: Filter{Status: []string{"active"}, Tags: []string{"port49"}}, Addresses: Addresses{Primary: true}}
 	log := &bytes.Buffer{}
 	src, err := New(Config{Name: "dflt", Product: strings.SplitN(stack, "-", 2)[0], URL: s.URL, CAFile: s.CAFile, Token: NewSecret(token),
-		API: "graphql", PageSize: 50, Mapping: m, TagIsDefault: isDefault, Log: log})
+		API: "graphql", PageSize: 50, Mapping: asRecorded(strings.SplitN(stack, "-", 2)[0], m), TagIsDefault: isDefault, Log: log})
 	if err != nil {
 		t.Fatal(err)
 	}
