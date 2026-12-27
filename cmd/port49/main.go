@@ -323,8 +323,9 @@ func (s *sessionFlags) register(fs *flag.FlagSet) {
 		"the broker lists more than one.")
 	fs.StringVar(&s.oidcCA, "oidc-ca", "", "With --oidc: a PEM file with the CA that issued the identity provider's "+
 		"certificate. Needed only when this computer doesn't already trust it.")
-	fs.IntVar(&s.redirectPort, "redirect-port", 0, "With --oidc: the port on this computer that the browser returns to. "+
-		"Set it if your identity provider accepts only one. Default: any free port.")
+	fs.IntVar(&s.redirectPort, "redirect-port", defaultRedirectPort, "With --oidc: the port on this computer that the "+
+		"browser returns to. Default: 18749, the port the guides register. 0 picks any free port, for an identity "+
+		"provider that accepts any.")
 	fs.BoolVar(&s.noBrowser, "no-browser", false, "With --oidc: print the address to sign in at, and open no browser.")
 	fs.BoolVar(&s.signIn, "sign-in", false, "With --oidc or --directory: sign in again even if your certificate is still "+
 		"good. Run `port49 logout` first, which stops the running agent.")
@@ -345,6 +346,11 @@ func (s *sessionFlags) register(fs *flag.FlagSet) {
 	fs.StringVar(&s.configFile, "config", userconfig.Path(), "Your config file. Default: the file $PORT49_CONFIG names, "+
 		"or ~/.port49/config.yaml.")
 }
+
+// defaultRedirectPort is the loopback port the sign-in returns to unless
+// --redirect-port or oidc_redirect_port says otherwise: the one the guides
+// tell the provider's administrator to register.
+const defaultRedirectPort = 18749
 
 // fill takes from the config files each value the command line left out
 // (decision 42 ruling 6; decision 43 rulings 19 and 24): the personal one
@@ -386,8 +392,8 @@ func (s *sessionFlags) fill(fs *flag.FlagSet) error {
 	s.brokerCRL = cmp.Or(s.brokerCRL, f.BrokerCRL)
 	s.touchKey = cmp.Or(s.touchKey, f.TouchKey)
 	s.issuedKeyStore, s.issuedKey = f.IssuedKeyStore, f.IssuedKey
-	if !set["redirect-port"] {
-		s.redirectPort = f.OIDCRedirectPort
+	if !set["redirect-port"] && f.OIDCRedirectPort != nil {
+		s.redirectPort = *f.OIDCRedirectPort
 	}
 	return nil
 }
