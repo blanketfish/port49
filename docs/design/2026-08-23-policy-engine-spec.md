@@ -6181,7 +6181,7 @@ section says what still works and what waits: the list in force stays, so everyo
 don't arrive, and a device removed from the product, such as a stolen one, stays in port49 until this is fixed; and, apart, that on
 a first install there is no list yet and no device is served.
 
-**A source that loses an attribute the policy names.** *Owner's ruling of 2026-12-27.* The service counts the devices that are in the list
+**A source that loses an attribute the policy names.** *Owner's ruling of 2026-12-27.* The limit is the one the other limits have: one device may go while another stays, and a limit of 0 or a source of one device allows none. The service counts the devices that are in the list
 in force and in the new one (as the sources gave it, before devices are held, since a held device keeps its old attributes), and that had
 an attribute set which a scope's `match` or a key group names and have it unset now (`site: none`, `role: none`, a wrong custom field). A
 changed value is no loss, and a removed device is a removal. Each device counts for the source that had it in the list in force, so
@@ -6191,7 +6191,8 @@ attribute, so one cleared flag passes. Those scopes and key groups would select 
 factor on them stops applying, which no other limit sees. The list in force stays. The message names the likely cause first (`site: none`, or a
 wrong field in `map`), every lost attribute with its number of devices, the scopes and key groups (cut after three), and the way out,
 `safety.max_removed_percent: 100` for the source. One function returns the reason, so that an approval can replace the way out. *Not covered:*
-a service with no list in force (a lost `state_dir` is a first sync), an inventory file that port49d reads itself, and a policy edited in the
+a wrong value that is set on every device (`site: location_type.Region`, or any field that has a value) loses nothing, so it passes, and all the
+devices leave a deny or a second factor just the same (a later check could count the devices that leave a scope that carries one); a service with no list in force (a lost `state_dir` is a first sync), an inventory file that port49d reads itself, and a policy edited in the
 same step to name an attribute that nothing has (port49d warns after it loads). With `site` left out or read from a custom field, a device
 that sits directly at its site has the site's name as its `location`, always: nothing else is read to tell it.
 

@@ -36,7 +36,7 @@ If a device connects from another address, such as a loopback, name that interfa
     `site: none` while a scope or key group names `site`: a sync in which many devices lose an attribute the policy names is refused.
     The list in force stays, new devices don't arrive, and a device removed from Nautobot stays until this is fixed. On a first install
     no device is served until then. A device that sits directly at its site has the site's name as its `location` with `site` left out.
-    Two sites with one name stop the sync the same way: rename one. [Details](#site-region-and-room).
+    Run `sync --dry-run` before you change `site`. Two sites with one name stop the sync the same way: rename one. [Details](#site-region-and-room).
 
 ## Choose the devices {#filter-devices}
 
