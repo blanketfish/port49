@@ -81,8 +81,6 @@ func TestTheInventoryServiceBlockIsRefusedWhereItCannotWork(t *testing.T) {
 	}{
 		"both sources": {func() (Config, error) { return loadService(t, true, true, block) },
 			"name inventory_file or inventory.service, not both"},
-		"neither": {func() (Config, error) { return loadService(t, false, true, "") },
-			"inventory_file or inventory.service is required"},
 		"no broker": {func() (Config, error) { return loadService(t, false, false, block) },
 			"set policy.file, or broker.policy_file with a broker: block"},
 		"plain http": {func() (Config, error) {
@@ -247,9 +245,9 @@ func TestTheServicesDefaults(t *testing.T) {
 		err  string
 	}{
 		"port49d": {RoleDaemon, "stores: {directory: " + dir + "}\n" + url,
-			[4]string{"/dir-ca.pem", "/d.pem", "/d-key.pem", "/var/lib/port49/inventory"}, ""},
+			[4]string{"/dir-ca.pem", "/d.pem", "/d-key.pem", "/var/spool/port49d/inventory"}, ""},
 		"the session store": {RoleDaemon, "stores: {directory: " + dir + ", session: " + ses + "}\n" + url,
-			[4]string{"/ses-ca.pem", "/d.pem", "/d-key.pem", "/var/lib/port49/inventory"}, ""},
+			[4]string{"/ses-ca.pem", "/d.pem", "/d-key.pem", "/var/spool/port49d/inventory"}, ""},
 		"beside the spool": {RoleDaemon, "accounting: {spool_path: /data/p49/acct.jsonl}\nstores: {directory: " + dir + "}\n" + url,
 			[4]string{"/dir-ca.pem", "/d.pem", "/d-key.pem", "/data/p49/inventory"}, ""},
 		"the broker": {RoleBroker, "broker: {state_dir: /var/lib/port49-broker/}\nstores: {directory: " + dir + "}\n" + url,

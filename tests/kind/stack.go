@@ -214,14 +214,14 @@ func (s *smoke) applyRoles() {
 "volumeMounts":[{"name":"d","mountPath":"/etc/port49/config"},{"name":"b","mountPath":"/etc/port49/broker-config"},{"name":"eb","mountPath":"/etc/port49/etcd-broker"},
 {"name":"enc","mountPath":"/etc/port49/secrets"},{"name":"ca","mountPath":"/etc/port49/etcd-ca"},
 {"name":"ep","mountPath":"/etc/port49/etcd"},{"name":"tls","mountPath":"/etc/port49/broker"},{"name":"att","mountPath":"/etc/port49/attestation"},
-{"name":"keys","mountPath":"/run/port49/keys"}]}],
+{"name":"keys","mountPath":"/etc/port49/keys"}]}],
 "volumes":[{"name":"d","configMap":{"name":"t-port49d"}},{"name":"b","configMap":{"name":"store-roles-broker"}},{"name":"eb","secret":{"secretName":"port49-etcd-broker","defaultMode":288}},
 {"name":"enc","secret":{"secretName":"port49-encryption","defaultMode":288}},{"name":"ca","secret":{"secretName":"port49-etcd-ca","defaultMode":288}},
 {"name":"ep","secret":{"secretName":"port49-etcd-port49d","defaultMode":288}},{"name":"tls","secret":{"secretName":"port49-broker-tls","defaultMode":288}},
 {"name":"att","configMap":{"name":"port49-attestation"}},{"name":"keys","secret":{"secretName":"port49-device-keys","defaultMode":288}}]}}`
 	if s.rolesSecret != "" {
-		pod = strings.Replace(pod, `{"name":"keys","mountPath":"/run/port49/keys"}]`,
-			`{"name":"keys","mountPath":"/run/port49/keys"},{"name":"dir","mountPath":"/etc/port49/directory"}]`, 1)
+		pod = strings.Replace(pod, `{"name":"keys","mountPath":"/etc/port49/keys"}]`,
+			`{"name":"keys","mountPath":"/etc/port49/keys"},{"name":"dir","mountPath":"/etc/port49/directory"}]`, 1)
 		pod = strings.Replace(pod, `{"name":"keys","secret":{"secretName":"port49-device-keys","defaultMode":288}}]`,
 			`{"name":"keys","secret":{"secretName":"port49-device-keys","defaultMode":288}},{"name":"dir","secret":{"secretName":"`+s.rolesSecret+`","defaultMode":288}}]`, 1)
 		if strings.Count(pod, `"name":"dir"`) != 2 {

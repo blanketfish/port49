@@ -17,7 +17,7 @@ func TestSessionWarningOfReadsTheSettingsAlone(t *testing.T) {
 		"listen: \":49\"\n": {30 * time.Minute, nil},
 		"session: {ceiling_warning_platforms: [juniper_junos]}\n": {30 * time.Minute, []string{"juniper_junos"}},
 		"session: {ceiling_warning: 0s}\n":                        {0, nil},
-		"session: {ceiling_warning: 24h, index_ttl: 1h}\n":        {24 * time.Hour, nil},
+		"session: {ceiling_warning: 24h}\n":                       {24 * time.Hour, nil},
 	} {
 		within, platforms, err := SessionWarningOf([]byte(body))
 		if err != nil || within != want.within || !slices.Equal(platforms, want.platforms) {

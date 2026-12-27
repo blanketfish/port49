@@ -2,6 +2,8 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"github.com/blanketfish/port49/internal/config"
 	"os"
 	"path/filepath"
 	"strings"
@@ -87,6 +89,16 @@ func TestCheckConfig(t *testing.T) {
 		}, 1, []string{"token_secret_ref names a secret that is not "}},
 		"a token of the service's environment": {netbox("env:PORT49_NETBOX_TOKEN_NOT_SET"), 0,
 			[]string{"an env: reference", "sync[1]", "0 refusals, 3 not checked"}},
+		"the default tag": {netbox("env:PORT49_NETBOX_TOKEN_NOT_SET"), 0,
+			[]string{`check-config: source nb reads the devices that have the tag "port49" (the default; filter.tags changes it)`}},
+		"a written tag list": {func(t *testing.T, f fixture) {
+			netbox("env:PORT49_NETBOX_TOKEN_NOT_SET")(t, f)
+			replace(`type: netbox,`, `type: netbox, filter: {tags: [edge]},`)(t, f)
+		}, 0, []string{`check-config: source nb reads the devices that have the tags "edge"`}},
+		"an empty tag list": {func(t *testing.T, f fixture) {
+			netbox("env:PORT49_NETBOX_TOKEN_NOT_SET")(t, f)
+			replace(`type: netbox,`, `type: netbox, filter: {tags: []},`)(t, f)
+		}, 0, []string{`check-config: source nb reads every device (filter.tags is [])`}},
 		"a mirror": {replace("state_dir:", "mirror_dir: /nowhere\nstate_dir:"), 0, []string{"mirror_dir /nowhere"}},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -140,5 +152,69 @@ func TestCheckConfigReadsNoSecret(t *testing.T) {
 	var out strings.Builder
 	if n := checkConfig(f.cfg, &out); n != 0 || strings.Contains(out.String(), "garbage") {
 		t.Fatalf("%d: %s", n, out.String())
+	}
+}
+
+// dropLine takes the config line that starts with prefix out of the fixture's file.
+func dropLine(t *testing.T, f fixture, prefix string) {
+	t.Helper()
+	raw, err := os.ReadFile(f.cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var kept []string
+	n := 0
+	for _, l := range strings.Split(string(raw), "\n") {
+		if strings.HasPrefix(l, prefix) {
+			n++
+			continue
+		}
+		kept = append(kept, l)
+	}
+	if n != 1 {
+		t.Fatalf("%d lines start with %q", n, prefix)
+	}
+	if err := os.WriteFile(f.cfg, []byte(strings.Join(kept, "\n")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// check-config prints every path in use, and marks the ones the config left to a default.
+func TestCheckConfigMarksThePathsItTookFromTheLayout(t *testing.T) {
+	f := newFixture(t, 0o600)
+	dropLine(t, f, "policy_file:")
+	l := config.Layout
+	l.Etc = f.dir // policy.yaml is there
+	defer config.UseLayout(l)()
+	var out strings.Builder
+	if n := checkConfig(f.cfg, &out); n != 0 {
+		t.Fatalf("%d refusals: %s", n, out.String())
+	}
+	for _, want := range []string{
+		"port49-inventory check-config: path policy_file: " + filepath.Join(f.dir, "policy.yaml") + " (default)\n",
+		"port49-inventory check-config: path signing_key_file: " + filepath.Join(f.dir, "signing.key") + "\n",
+	} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("missing %q in:\n%s", want, out.String())
+		}
+	}
+}
+
+// A default with nothing at it is a refusal that says so, in check-config and at the start.
+func TestAMissingDefaultFileIsRefusedByCheckConfigAndTheStart(t *testing.T) {
+	f := newFixture(t, 0o600)
+	dropLine(t, f, "policy_file:")
+	l := config.Layout
+	l.Etc = filepath.Join(f.dir, "no-etc")
+	defer config.UseLayout(l)()
+	want := "policy_file is not set, so the default " + filepath.Join(l.Etc, "policy.yaml") + " is used"
+	var out strings.Builder
+	if n := checkConfig(f.cfg, &out); n == 0 || !strings.Contains(out.String(), want) ||
+		!strings.Contains(out.String(), "or set policy_file to the one you use") {
+		t.Fatalf("%d refusals:\n%s", n, out.String())
+	}
+	err := run(context.Background(), f.cfg, make(chan os.Signal))
+	if err == nil || !strings.Contains(err.Error(), want) {
+		t.Fatalf("the start: %v", err)
 	}
 }

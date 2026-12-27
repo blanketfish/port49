@@ -72,7 +72,6 @@ func enumKeys() []enumKey {
 			accept: []string{platform.BitDeliveryUserPermissions, platform.BitDeliveryLocalUserName},
 			others: []string{"local_user_names", "bit_delivery"}},
 		{file: "policy.yaml", key: "platforms.<name>.command_projection", accept: []string{platform.ProjectionJunosRegex}},
-		{file: "policy.yaml", key: "platforms.<name>.enable_username", accept: []string{platform.EnablePrincipal}},
 		{file: "policy.yaml", key: "scopes.[].on_missing", accept: []string{"include", "exclude"},
 			others: []string{"per_login_mfa"},
 			loads: func(t *testing.T, v string) bool {
@@ -91,7 +90,7 @@ func enumKeys() []enumKey {
 		{file: "policy.yaml", key: "subjects.[].api",
 			accept: []string{policy.RightRevokeOthers, policy.RightExplainOthers, policy.RightLiftRevocations,
 				policy.RightForgetPrincipals, policy.RightResetSecondFactor, policy.RightUnlockSignIn,
-				policy.RightImportEnrollments, policy.RightSync, policy.RightKeysShow, policy.RightReplay}},
+				policy.RightImportEnrollments}},
 		{file: "policy.yaml", key: "defaults.per_login_mfa.accept", accept: mfa,
 			others: []string{"per_login_mfa"}, loads: mfaLoads},
 		{file: "config.yaml", key: "method", accept: []string{"x509", "oidc", "directory"}, loads: userconfigKey("method")},

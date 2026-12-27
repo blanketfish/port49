@@ -71,7 +71,7 @@ subjects:
   - {name: netops_admins, group: "CN=netops-admins,OU=Groups,DC=example,DC=com", enable: token, token_ttl: 60s}
   - {name: alice, identity: "user:alice@example.com", username: alice, enable: token, token_ttl: 60s}
   - {name: svc_oxidized, identity: ["system:serviceaccount:netops:oxidized", "spiffe://port49/host/oxidized-01"],
-     username: svc-config-backup, token_ttl: 900s, api: [sync]}
+     username: svc-config-backup, token_ttl: 900s, api: [explain_others]}
 grants:
   - {subject: netops_admins, scope: all_devices, roles: [network_admin], max_privilege: admin}
   - {subject: alice, scope: all_devices, roles: [read_only, no_disruptive], expires: 2026-12-01}
@@ -292,9 +292,9 @@ subjects:
     api: [revoke_others, explain_others]
   - name: ci_policy_bot
     identity: ["app:port49-ci"]
-    api: [sync, replay]
+    api: [explain_others]
 `)
-	if s, _ := p.Subject("ci_policy_bot"); s.Domain != "machines" || len(s.API) != 2 {
+	if s, _ := p.Subject("ci_policy_bot"); s.Domain != "machines" || len(s.API) != 1 {
 		t.Fatalf("ci_policy_bot: %+v", s)
 	}
 }

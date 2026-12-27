@@ -33,7 +33,7 @@ Do this after [step 4 of From NetBox or Nautobot](netbox-nautobot.md#4-start-it)
     === "Containers"
 
         ```sh title="On the port49d server, in the Compose folder"
-        docker compose exec -T port49d port49 inventory export --service https://port49-inventory:8443 \
+        docker compose exec -T port49d port49 inventory export --service https://port49-inventory:8445 \
           --ca /etc/port49/etcd/ca.pem --cert /etc/port49/etcd/port49d.pem --key /etc/port49/etcd/port49d-key.pem \
           --verify-key /etc/port49/inventory-signing.pub > local/netbox.yaml
         docker compose exec -T port49d port49 inventory diff --policy /etc/port49/policy.yaml --config /etc/port49/port49d.yaml \
@@ -64,8 +64,7 @@ If devices changed since the move, export the list again as above, and use it as
 
 === "systemd"
 
-    Put the file at `/etc/port49/inventory.yaml` on each port49d and broker host. In both configs, replace the `service:` block with
-    `inventory_file: /etc/port49/inventory.yaml`. Restart both, one host after the other. Then stop the service with
+    Put the file at `/etc/port49/inventory.yaml` on each port49d and broker host. In both configs, delete the `inventory:` block: without it, `/etc/port49/inventory.yaml` is read. Restart both, one host after the other. Then stop the service with
     `sudo systemctl disable --now port49-inventory`.
 
 === "Containers"

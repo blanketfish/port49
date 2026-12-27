@@ -12,7 +12,7 @@ roles: [{name: r, privilege: readonly, permit: [show **]}]
 subjects:
   - {name: oncall, identity: ["user:bob@example.com"], username: bob, token_ttl: 60s, api: [lift_revocations, explain_others]}
   - {name: dirs, identity: ["user:dan@example.com"], username: dan, token_ttl: 60s, api: [forget_principals, reset_second_factor, unlock_sign_in, import_enrollments]}
-  - {name: ops, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s, api: [explain_others, sync]}
+  - {name: ops, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s, api: [explain_others]}
   - {name: g, group: "CN=g,OU=Groups,DC=example,DC=com", token_ttl: 60s, api: [revoke_others]}
   - {name: plain, identity: ["user:eve@example.com"], username: eve, token_ttl: 60s}
 grants: [{subject: ops, scope: all_devices, roles: [r]}]`
@@ -72,7 +72,7 @@ func TestAdminRightHoldersAreTheSubjectsWithAnAdminRight(t *testing.T) {
 	}
 	none := mustParse(t, strings.Replace(strings.Replace(strings.Replace(adminRightsPolicy,
 		"lift_revocations, ", "", 1), "forget_principals, reset_second_factor, unlock_sign_in, import_enrollments",
-		"sync", 1), "api: [revoke_others]", "api: [replay]", 1))
+		"explain_others", 1), "api: [revoke_others]", "api: [explain_others]", 1))
 	if got := none.AdminRightHolders(); len(got) != 0 {
 		t.Fatalf("a policy with no admin-level right has holders %v", got)
 	}

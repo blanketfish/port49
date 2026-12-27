@@ -62,7 +62,6 @@
     "port49d store-status": "reference/commands/port49d.md#port49d-store-status"
   },
   "keys": {
-    "accounting.spool_capacity": "reference/config/port49d.md#accounting-spool_capacity",
     "accounting.spool_path": "reference/config/port49d.md#accounting-spool_path",
     "acknowledge.[].devices": "reference/config/policy.md#acknowledge-devices",
     "acknowledge.[].field": "reference/config/policy.md#acknowledge-field",
@@ -121,7 +120,6 @@
     "broker.directory.servers.[].start_tls": "reference/config/port49d.md#broker-directory-servers-start_tls",
     "broker.directory.servers.[].uri": "reference/config/port49d.md#broker-directory-servers-uri",
     "broker.directory.site": "reference/config/port49d.md#broker-directory-site",
-    "broker.directory.site_env": "reference/config/port49d.md#broker-directory-site_env",
     "broker.directory.user_filter": "reference/config/port49d.md#broker-directory-user_filter",
     "broker.directory.username_attribute": "reference/config/port49d.md#broker-directory-username_attribute",
     "broker.identity": "reference/config/port49d.md#broker-identity",
@@ -229,7 +227,6 @@
     "key_groups.[].match.name": "reference/config/policy.md#key_groups-match-name",
     "key_secret_refs.env_prefix": "reference/config/port49d.md#key_secret_refs-env_prefix",
     "key_secret_refs.file_dir": "reference/config/port49d.md#key_secret_refs-file_dir",
-    "keys_show": "reference/config/policy.md#subjects-api-keys_show",
     "lab.command_attributes": "reference/config/port49d.md#lab-command_attributes",
     "lab.deny_message_length": "reference/config/port49d.md#lab-deny_message_length",
     "lab.deny_prefixes": "reference/config/port49d.md#lab-deny_prefixes",
@@ -327,7 +324,6 @@
     "session.ceiling_warning": "reference/config/port49d.md#session-ceiling_warning",
     "session.ceiling_warning_platforms": "reference/config/port49d.md#session-ceiling_warning_platforms",
     "session.grace_window": "reference/config/port49d.md#session-grace_window",
-    "session.index_ttl": "reference/config/port49d.md#session-index_ttl",
     "session.max_session_age_default": "reference/config/port49d.md#session-max_session_age_default",
     "session.staleness_ceiling": "reference/config/port49d.md#session-staleness_ceiling",
     "sign_in_name": "reference/config/client.md#sign_in_name",

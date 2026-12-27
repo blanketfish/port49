@@ -161,7 +161,7 @@ grants: [{subject: s, scope: all_devices, roles: [r]}]
 	brk := &broker.Broker{Policy: policy.NewLive(pol),
 		Minter: token.NewMinter(st, log, rand.Reader, token.TagKey([]byte("k")), time.Now, 8),
 		Store:  st, Log: log, Metrics: metrics.New(prometheus.NewRegistry()), Now: time.Now,
-		MaxSessionAge: time.Hour, BatchMax: 4, Sessions: session.New(st, time.Now, time.Hour, time.Hour)}
+		MaxSessionAge: time.Hour, BatchMax: 4, Sessions: session.New(st, time.Now, time.Hour)}
 	newAdminStub(t, func(req agent.AdminRequest) (int, any) {
 		var op api.RevokeRequest
 		_ = json.Unmarshal(req.Body, &op)

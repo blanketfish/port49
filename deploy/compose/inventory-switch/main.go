@@ -11,7 +11,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-const serviceURL = "https://port49-inventory:8443"
+const serviceURL = "https://port49-inventory:8445"
 
 // setup.sh writes both: the current key, and the one before while the key is being replaced.
 var verifyKeys = []string{"/etc/port49/inventory-signing.pub", "/etc/port49/inventory-signing-old.pub"}

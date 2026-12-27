@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/fence"
 )
 
@@ -170,5 +171,38 @@ func TestAnOfflineRevokeAsAnotherUserSaysTheOwnerWhateverElseIsWrongWithTheConfi
 		if code != 1 || !strings.Contains(say, "run it as the user that owns") || !strings.Contains(say, "do not chown the directory") {
 			t.Fatalf("%v: exit %d, want 1 with the owner hint:\n%s", extra, code, say)
 		}
+	}
+}
+
+// The shipped broker config leaves state_dir out, so the folder is the package's: the owner check is the same, for a revoke and for a
+// lift, and never skipped because the file names no folder.
+func TestAnOfflineRevokeAndLiftAsAnotherUserRefuseWhenStateDirIsLeftOut(t *testing.T) {
+	f := splitFleet(t)
+	const alice = "user:alice@example.com"
+	l := config.Layout
+	l.BrokerState = f.stateDir(t)
+	defer config.UseLayout(l)()
+	var rout, rerr bytes.Buffer
+	if code := offlineRevoke([]string{"--offline", "--config", f.broker, "--principal", alice}, &rout, &rerr); code != 0 {
+		t.Fatalf("control: exit %d: %s", code, rerr.String())
+	}
+	asAnotherUser(t, f)
+	withoutLine(t, f.broker, "  state_dir:")
+	for _, c := range []struct {
+		name string
+		args []string
+		said string
+	}{
+		{"revoke", []string{"--principal", "user:bob@example.com"}, "nothing was revoked"},
+		{"lift", []string{"--principal", alice, "--lift"}, "nothing was lifted"},
+	} {
+		rerr.Reset()
+		code := offlineRevoke(append([]string{"--offline", "--config", f.broker}, c.args...), &rout, &rerr)
+		if code != 1 || !strings.Contains(rerr.String(), c.said) || !strings.Contains(rerr.String(), "run it as the user that owns") {
+			t.Errorf("%s: exit %d, want 1 with the refusal:\n%s", c.name, code, rerr.String())
+		}
+	}
+	if markInStore(t, f, "user:bob@example.com") || !markInStore(t, f, alice) {
+		t.Error("a refused command changed the store")
 	}
 }

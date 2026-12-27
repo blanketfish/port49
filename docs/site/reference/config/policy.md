@@ -79,7 +79,6 @@ platforms:
 | <a id="platforms-name-accepted_attributes"></a>`platforms.<name>.accepted_attributes` | list of string |  | The only attributes this platform takes at login. If the policy would send another one, port49 stops serving the device. |
 | <a id="platforms-name-role_order"></a>`platforms.<name>.role_order` | map of list of string |  | For an attribute that names a role on the device: its values from least access to most. |
 | <a id="platforms-name-device_config"></a>`platforms.<name>.device_config` | list of string |  | The configuration the device needs. `port49 platform show` prints it. |
-| <a id="platforms-name-enable_username"></a>`platforms.<name>.enable_username` | string |  | The username the device sends with `enable`. Only `principal`, the person's own username. |
 | <a id="platforms-name-redact-match"></a>`platforms.<name>.redact.[].match` | list of string |  | Which commands hold a secret to hide in the log, as words: `*` for one word, `**` for any number. |
 | <a id="platforms-name-redact-after"></a>`platforms.<name>.redact.[].after` | string |  | Hide everything after this word. Set this or `from`. |
 | <a id="platforms-name-redact-from"></a>`platforms.<name>.redact.[].from` | integer |  | Hide everything from this position on, counted from `1`. Set this or `after`. |
@@ -193,9 +192,6 @@ subjects:
 | <a id="subjects-api-reset_second_factor"></a>`reset_second_factor` | right in `api` |  | Run `port49 directory reset-second-factor` for someone who lost their authenticator. |
 | <a id="subjects-api-unlock_sign_in"></a>`unlock_sign_in` | right in `api` |  | Run `port49 directory unlock` after too many failed sign-ins. |
 | <a id="subjects-api-import_enrollments"></a>`import_enrollments` | right in `api` |  | Run `port49 directory import`, which replaces everyone's second factors. |
-| <a id="subjects-api-sync"></a>`sync` | right in `api` |  | Does nothing yet. Who may start a sync is in the inventory service's `syncers`. |
-| <a id="subjects-api-keys_show"></a>`keys_show` | right in `api` |  | Does nothing yet. |
-| <a id="subjects-api-replay"></a>`replay` | right in `api` |  | Does nothing yet. |
 
 ## `grants`
 

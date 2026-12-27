@@ -161,9 +161,11 @@ type Config struct {
 // IdPMFA is whether idp_mfa is written at all.
 type PerLoginMFA struct {
 	AttestationRootsFile string
-	IdPMFA               bool
-	AMR                  []string
-	ACRValues            string
+	// RootsDefault is whether the config left the roots file out, so it is the one the package ships.
+	RootsDefault bool
+	IdPMFA       bool
+	AMR          []string
+	ACRValues    string
 }
 
 // PasswordSignIn is a type: directory_password human verifier resolved

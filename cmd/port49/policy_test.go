@@ -574,17 +574,17 @@ func TestGrantsRemoveFailsWhenStdoutFails(t *testing.T) {
 }
 
 // The offline tools load a policy as port49d does: the inventory, and every
-// adapter fact from the policy file itself, so an enable-username the file
-// declares refuses the load in CI exactly as it refuses port49d's start.
+// adapter fact from the policy file itself, so a platforms key the file
+// declares that port49 does not know refuses the load in CI exactly as it refuses port49d's start.
 func TestOfflineToolsReadTheAdaptersFromThePolicyFile(t *testing.T) {
 	pol, inv := policyFixture(t)
 	raw := readFile(t, pol)
-	if err := os.WriteFile(pol, append([]byte("platforms: {arista_eos: {enable_username: enab}}\n"), raw...), 0o600); err != nil {
+	if err := os.WriteFile(pol, append([]byte("platforms: {arista_eos: {enable_username: principal}}\n"), raw...), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var out, errb bytes.Buffer
 	if code := run([]string{"policy", "test", "--policy", pol, "--inventory", inv}, &out, &errb); code != 1 ||
-		!strings.Contains(errb.String(), "platforms.arista_eos.enable_username") {
+		!strings.Contains(errb.String(), "an unknown field") {
 		t.Fatalf("code %d\n%s%s", code, out.String(), errb.String())
 	}
 }
@@ -2085,9 +2085,9 @@ func TestPolicyDiffRefusesARekeyedVersion(t *testing.T) {
 	}
 	out.Reset()
 	errOut.Reset()
-	code = run([]string{"policy", "diff", "--old", write("of.yaml", policyWith("file:/run/port49/keys/a")),
-		"--new", write("nf.yaml", policyWith("file:/run/port49/keys/b")), "--inventory", inv}, &out, &errOut)
-	if code != 1 || !strings.Contains(out.String(), "secret_ref file:/run/port49/keys/b, and the old policy file:/run/port49/keys/a") {
+	code = run([]string{"policy", "diff", "--old", write("of.yaml", policyWith("file:/etc/port49/keys/a")),
+		"--new", write("nf.yaml", policyWith("file:/etc/port49/keys/b")), "--inventory", inv}, &out, &errOut)
+	if code != 1 || !strings.Contains(out.String(), "secret_ref file:/etc/port49/keys/b, and the old policy file:/etc/port49/keys/a") {
 		t.Fatalf("a file: re-key: exit %d:\n%s", code, out.String())
 	}
 	out.Reset()
@@ -2112,7 +2112,7 @@ func TestPolicyTestSaysWhichAllowanceItChecked(t *testing.T) {
 		"key_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: k}]\n" + testRow
 	keyed := head + "keys:\n  k:\n    current: {version: 3, secret_ref: env:PORT49_KEY_NEW}\n"
 	cfg := write("port49d.yaml", "key_secret_refs: {env_prefix: PORT49_KEY_}\n")
-	const line = "keys: checked against the default key_secret_refs (env: variables starting PORT49_KEY_, file: under /run/port49/keys); " +
+	const line = "keys: checked against the default key_secret_refs (env: variables starting PORT49_KEY_, file: under /etc/port49/keys); " +
 		"pass --config to check port49d.yaml's"
 	for name, c := range map[string]struct {
 		policy string

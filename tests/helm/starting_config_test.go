@@ -35,13 +35,10 @@ func TestTheChartsStartingPolicyAndInventoryLoadAsShipped(t *testing.T) {
 	if p == nil {
 		t.Fatal("policy.yaml loaded as nothing")
 	}
-	for _, want := range []string{"platform_set: " + platform.DefaultSet, `"file:/run/port49/keys/core_v1"`} {
+	for _, want := range []string{"platform_set: " + platform.DefaultSet, `"file:/etc/port49/keys/core_v1"`} {
 		if !strings.Contains(pol, want) {
 			t.Errorf("policy.yaml lacks %s", want)
 		}
-	}
-	if strings.Contains(pol, "/etc/port49/keys") {
-		t.Error("policy.yaml names a key under /etc/port49/keys, which is where systemd keeps them, not the chart")
 	}
 	readme := read(t, "deploy/helm/port49/README.md")
 	for _, want := range []string{"cp deploy/helm/port49/examples/policy.yaml deploy/helm/port49/examples/inventory.yaml ."} {

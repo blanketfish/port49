@@ -126,13 +126,11 @@ func TestALabBlockIsAnnouncedAtStart(t *testing.T) {
 	}
 }
 
-// The start says what the configuration file itself carries that moved:
-// `enable_username: principal` in port49d.yaml loads, and the start tells
-// the operator the key lives in the policy file now (task 8 review minor 2).
-func TestTheStartSaysAKeyMoved(t *testing.T) {
+// The start says what the configuration file itself carries that the operator should know.
+func TestTheStartSaysWhatTheConfigNotices(t *testing.T) {
 	var out bytes.Buffer
-	announce(&out, &config.Config{Notices: []string{"platforms.cisco_iosxe.enable_username moved to the policy file"}})
-	if out.String() != "port49d: platforms.cisco_iosxe.enable_username moved to the policy file\n" {
+	announce(&out, &config.Config{Notices: []string{"key prod_key version 2 has no retire_after"}})
+	if out.String() != "port49d: key prod_key version 2 has no retire_after\n" {
 		t.Fatalf("%q", out.String())
 	}
 }

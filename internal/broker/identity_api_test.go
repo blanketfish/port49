@@ -117,7 +117,7 @@ func TestIdentityIsRefusedAsAMintIs(t *testing.T) {
 // this plan's rights code.
 func TestNoRightWidensAMintOrARefresh(t *testing.T) {
 	f := newFixtureWithPolicy(t, 8, strings.Replace(testPolicy, "enable: token, token_ttl: 60s}",
-		"enable: token, token_ttl: 60s, api: [revoke_others, explain_others, sync, keys_show, replay]}", 1))
+		"enable: token, token_ttl: 60s, api: [revoke_others, explain_others]}", 1))
 	ctx := context.Background()
 	if w := f.post(ctx, f.state(f.alice), `{"devices":["leaf1"],"principal":"user:carol@example.com"}`, ""); w.Code != 400 {
 		t.Fatalf("a mint naming another principal: %d %s", w.Code, w.Body)

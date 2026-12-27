@@ -59,7 +59,7 @@ var brokerSubcommands = map[string]func(args []string) int{
 	},
 	"forget-issuer": func(a []string) int { return forgetIssuer(a, os.Stdout, os.Stderr) },
 	"healthcheck": func(a []string) int {
-		return healthcheck.Command(helpFor("port49-broker healthcheck"), "/etc/port49/port49-broker.yaml", ":9050", a, os.Stderr)
+		return healthcheck.Command(helpFor("port49-broker healthcheck"), "/etc/port49/port49-broker.yaml", config.DefaultBrokerMetricsListen, a, os.Stderr)
 	},
 	"store-status": func(a []string) int {
 		return storeStatusCmd("port49-broker", "127.0.0.1:9050", a, os.Stdout, os.Stderr)
@@ -472,6 +472,9 @@ func runBroker(parent context.Context, cfgPath string) error {
 	if err != nil {
 		return err
 	}
+	if err := firstOf(config.MissingDefaults(cfg.Paths)); err != nil {
+		return err
+	}
 	hideConfigValues(cfg)
 	ledger := crypt.NewLedger()
 	// A mark outlives any grace window a context is kept past its ceiling
@@ -656,7 +659,7 @@ func runBroker(parent context.Context, cfgPath string) error {
 	go func() { defer wg.Done(); runPool(ctx, brk.Directory) }()
 	wg.Add(1)
 	go func() { defer wg.Done(); runKeySets(ctx, brk.Identity) }()
-	brk.Sessions = session.New(bs.st, time.Now, cfg.ContextIdleTTL, cfg.Session.IndexTTL)
+	brk.Sessions = session.New(bs.st, time.Now, cfg.ContextIdleTTL)
 	brk.Marks = marks
 	brk.RevokeTimeout = revokeRunTimeout
 	brk.Proc = "port49-broker"
