@@ -365,7 +365,7 @@ func l106Run1(t *testing.T, l *lab) {
 	// (f) The connection that outlived the closed session: can A open a new channel on it? Each
 	// round logs A in twice (this client, and a real OpenSSH with ControlMaster), revokes, closes
 	// every session of A's with the documented command, and then tries new channels.
-	fRound := func(tag string, only func(listed string) []string) l106NewChan {
+	fRound := func(tag string, only func(listed, procs string) []string) l106NewChan {
 		n := l106NewChan{Tried: true}
 		bobAdmin.cli("--lift", "--principal", slicePrincipal)
 		sock, _, stopSock := personAgent(t, testpki.LabClientCert, testpki.LabClientKey)
@@ -380,10 +380,17 @@ func l106Run1(t *testing.T, l *lab) {
 			t.Fatalf("INVALID: the OpenSSH login: %s", l106Err(err))
 		}
 		listed := listOf(shB)
+		procs := ""
+		if junos {
+			procs, _, _, _ = l106Cmd(l, shB, l106ProcsQuery, 60*time.Second)
+		}
 		note("%s: sessions with A's two new logins (this client and OpenSSH):\n\n```\n%s\n```", tag, l106Clean(listed))
 		if junos {
+			for _, h := range []string{"request system process", "show system processes"} {
+				note("%s: Junos help, B typed `%s ?`:\n\n```\n%s\n```", tag, h, l106Help(shB, h))
+			}
 			note("%s: Junos help, B typed `start shell ?`:\n\n```\n%s\n```", tag, l106Help(shB, "start shell"))
-			for _, q := range []string{`start shell command "ps -axo pid,ppid,user,command | grep -i sshd | grep -v grep"`, "show system connections | match 172.100.100.1"} {
+			for _, q := range []string{l106ProcsQuery, `start shell command "ps -axo pid,ppid,user,command | grep -i sshd | grep -v grep"`, "show system connections | match 172.100.100.1"} {
 				ps, _, _, _ := l106Cmd(l, shB, q, 60*time.Second)
 				note("%s: `%s`:\n\n```\n%s\n```", tag, q, l106Clean(ps))
 			}
@@ -401,7 +408,7 @@ func l106Run1(t *testing.T, l *lab) {
 			}
 		}
 		if only != nil { // a fix plan replaces the documented command with its own
-			cmds = only(listed)
+			cmds = only(listed, procs)
 		}
 		for _, cmd := range cmds {
 			out, took, _, err := l106Cmd(l, shB, cmd, 60*time.Second)
@@ -433,10 +440,11 @@ func l106Run1(t *testing.T, l *lab) {
 		note("%s: %s", tag, n.Summary())
 		return n
 	}
+	var winner *l106FixPlan
 	run.F = fRound("(f)", nil)
 	if !junos {
 		// The weaker command, for the note: it ends the CLI session and leaves the connection.
-		fRound("(f) with disconnect on the srlinux-cli row only", func(listed string) (c []string) {
+		fRound("(f) with disconnect on the srlinux-cli row only", func(listed, _ string) (c []string) {
 			for _, id := range l106Rows(listed, sliceUser, "srlinux-cli") {
 				c = append(c, l106StepCmd(l106Step{"srlinux-cli", "disconnect"}, id))
 			}
@@ -448,6 +456,8 @@ func l106Run1(t *testing.T, l *lab) {
 			n := fRound("(f) with "+fp.desc, fp.cmds)
 			run.FFix, run.FFixed = fp.desc, n
 			if !n.Open() && !n.Ran() {
+				fpw := fp
+				winner = &fpw
 				break
 			}
 			run.FFix = ""
@@ -468,7 +478,18 @@ func l106Run1(t *testing.T, l *lab) {
 		note("(e) break-glass login with port49d stopped failed: %s", l106Err(bgErr))
 	} else {
 		run.EUsed = "break-glass"
-		_, run.E = closeA(bg, shE, eList, -1, "(e)")
+		if junos && winner != nil {
+			procs, _, _, _ := l106Cmd(l, bg, l106ProcsQuery, 60*time.Second)
+			t0 := time.Now()
+			for _, cmd := range winner.cmds(eList, procs) {
+				out, took, _, err := l106Cmd(l, bg, cmd, 60*time.Second)
+				note("(e): break-glass typed `%s`: back after %s (err %v):\n\n```\n%s\n```", cmd, took.Round(10*time.Millisecond), err, l106Clean(out))
+			}
+			run.E = l106Watch(shE, t0, 30*time.Second)
+			note("(e) after the winning form (%s): A's session ended %v, the connection gone %v", winner.desc, run.E.Ended, run.E.TransportDown)
+		} else {
+			_, run.E = closeA(bg, shE, eList, -1, "(e)")
+		}
 		bgAlive, bgSaid := l106Alive(l, bg)
 		note("(e) A's session: %+v; the break-glass session still runs `show version`: %v (%s)", run.E, bgAlive, bgSaid)
 		bg.Close()

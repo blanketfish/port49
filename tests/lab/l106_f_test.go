@@ -221,12 +221,12 @@ func l106PtySSH(cfg string) *exec.Cmd {
 // documented command left. cmds are the commands B types for the sessions listed, instead of the documented one.
 type l106FixPlan struct {
 	desc string
-	cmds func(listed string) []string
+	cmds func(listed, procs string) []string
 }
 
 func l106FixPlans(platform string) []l106FixPlan {
 	if platform == "nokia_srlinux" {
-		return []l106FixPlan{{"tools system aaa authentication session <id> stop on the sshd row, then disconnect on the srlinux-cli row", func(listed string) (c []string) {
+		return []l106FixPlan{{"tools system aaa authentication session <id> stop on the sshd row, then disconnect on the srlinux-cli row", func(listed, _ string) (c []string) {
 			for _, st := range l106Steps {
 				for _, id := range l106Rows(listed, sliceUser, st.Service) {
 					c = append(c, l106StepCmd(st, id))
@@ -236,19 +236,44 @@ func l106FixPlans(platform string) []l106FixPlan {
 		}}}
 	}
 	if strings.HasPrefix(platform, "juniper_") {
-		// The user's sshd runs twice: as root, titled with the login name ("sshd: alice [priv]"), and
-		// as the template user under it ("sshd: remote@2"), which a super-user's shell may kill. The
-		// one-liner kills the children of every sshd titled with the name; [s] keeps awk from
-		// matching its own command line.
+		priv := func(_, procs string) []string {
+			return l106PidCmds("request system logout pid ", l106PrivPids(procs, sliceUser))
+		}
+		child := func(listed, procs string) []string {
+			return l106PidCmds("request system logout pid ", l106ChildPids(procs, l106JunosTTYs(listed, sliceUser)))
+		}
+		all := "request system logout user " + sliceUser + " all"
+		withAll := func(f func(string, string) []string) func(string, string) []string {
+			return func(l, p string) []string { return append([]string{all}, f(l, p)...) }
+		}
+		killChild := func(listed, procs string) []string {
+			pids := l106ChildPids(procs, l106JunosTTYs(listed, sliceUser))
+			if len(pids) == 0 {
+				return nil
+			}
+			return []string{`start shell command "kill ` + strings.Join(pids, " ") + `"`}
+		}
 		pat := `for p in $(ps -axo pid,command | awk '/[s]shd: ` + sliceUser + ` .priv/{print $1}'); do kill $(ps -axo pid,ppid | awk -v p=$p '$2==p{print $1}'); done`
-		kill := `start shell sh command "` + pat + `"`
-		const desc = `start shell sh command "for p in $(ps -axo pid,command | awk '/[s]shd: <name> .priv/{print $1}'); do kill $(ps -axo pid,ppid | awk -v p=$p '$2==p{print $1}'); done"`
 		return []l106FixPlan{
-			{desc, func(string) []string { return []string{kill} }},
-			{`request system logout user <name> all, then ` + desc, func(string) []string {
-				return []string{"request system logout user " + sliceUser + " all", kill}
-			}},
+			{"request system logout pid <pid of `sshd: <name> [priv]`>", priv},
+			{"request system logout pid <pid of the `sshd: remote@N` child>", child},
+			{"request system logout user <name> all, then request system logout pid <pid of `sshd: <name> [priv]`>", withAll(priv)},
+			{"request system logout user <name> all, then request system logout pid <pid of the `sshd: remote@N` child>", withAll(child)},
+			{`start shell command "kill <pids of the sshd: remote@N children>"`, killChild},
+			{`start shell sh command "for p in $(ps -axo pid,command | awk '/[s]shd: <name> .priv/{print $1}'); do kill $(ps -axo pid,ppid | awk -v p=$p '$2==p{print $1}'); done"`,
+				func(string, string) []string { return []string{`start shell sh command "` + pat + `"`} }},
 		}
 	}
 	return nil
 }
+
+// l106PidCmds is prefix + each pid, one command per pid.
+func l106PidCmds(prefix string, pids []string) (c []string) {
+	for _, p := range pids {
+		c = append(c, prefix+p)
+	}
+	return c
+}
+
+// l106ProcsQuery is the CLI form that lists the sshd processes with their pids.
+const l106ProcsQuery = `show system processes | match "sshd: " | no-more`

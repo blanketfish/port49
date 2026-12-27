@@ -191,6 +191,9 @@ func l106Grade(r l106Run) []string {
 	case r.F.Ran() && (r.FFixed.Open() || r.FFixed.Ran()):
 		add("(f) a new channel still opened on A's connection after `%s`", r.FFix)
 	}
+	if r.F.Ran() && r.FFix != "" && r.E.Ended && !r.E.TransportDown {
+		add("(e) break-glass ended A's session but not the SSH connection")
+	}
 	return f
 }
 
@@ -281,4 +284,35 @@ func l106Shape(cmd string) string {
 		}
 	}
 	return strings.Join(f, " ")
+}
+
+// l106PrivPids are the pids on lines of `show system processes` titled "sshd: <user> ": the root
+// process that holds a login, named for the login.
+func l106PrivPids(out, user string) []string {
+	var pids []string
+	for _, ln := range strings.Split(strings.ReplaceAll(out, "\r", ""), "\n") {
+		if strings.Contains(ln, "sshd: "+user+" ") {
+			if f := strings.Fields(ln); len(f) > 0 && strings.Trim(f[0], "0123456789") == "" {
+				pids = append(pids, f[0])
+			}
+		}
+	}
+	return pids
+}
+
+// l106ChildPids are the pids of "sshd: remote@N" lines for the terminals ttys ("pts/N"): the
+// template user's process that serves a session on that terminal.
+func l106ChildPids(out string, ttys []string) []string {
+	var pids []string
+	for _, tty := range ttys {
+		n := strings.TrimPrefix(tty, "pts/")
+		for _, ln := range strings.Split(strings.ReplaceAll(out, "\r", ""), "\n") {
+			if strings.Contains(ln, "@"+n+" ") {
+				if f := strings.Fields(ln); len(f) > 0 && strings.Trim(f[0], "0123456789") == "" && strings.Contains(ln, "sshd: ") {
+					pids = append(pids, f[0])
+				}
+			}
+		}
+	}
+	return pids
 }

@@ -222,3 +222,37 @@ func TestL106RecordLines(t *testing.T) {
 		t.Errorf("lines: %v", got)
 	}
 }
+
+func TestL106ProcessPids(t *testing.T) {
+	out := "show system processes | match \"sshd: \" \n" +
+		"14918 -  Ss     0:00.05 sshd: slice02 [priv] (sshd)\n" +
+		"14920 -  S      0:00.03 sshd: remote@0 (sshd)\n" +
+		"15638 -  Ss     0:00.04 sshd: slice01 [priv] (sshd)\n" +
+		"15640 -  I      0:00.02 sshd: remote@notty (sshd)\n" +
+		"15991 -  Ss     0:00.05 sshd: slice01 [priv] (sshd)\n" +
+		"15993 -  I      0:00.01 sshd: remote@2 (sshd)\n" +
+		"slice02@srx1> \n"
+	if got := l106PrivPids(out, "slice01"); len(got) != 2 || got[0] != "15638" || got[1] != "15991" {
+		t.Errorf("priv pids: %v", got)
+	}
+	if got := l106ChildPids(out, []string{"pts/2", "pts/3"}); len(got) != 1 || got[0] != "15993" {
+		t.Errorf("child pids: %v", got)
+	}
+	if got := l106PrivPids(out, "nobody"); len(got) != 0 {
+		t.Errorf("pids for nobody: %v", got)
+	}
+}
+
+func TestL106GradeConnectionInCellE(t *testing.T) {
+	r := goodRun()
+	r.F = l106NewChan{Tried: true, PtyOpened: true, PtyRan: true}
+	r.FFix, r.FFixed = "request system logout pid <pid>", l106NewChan{Tried: true}
+	r.E = l106Closed{Ended: true, TransportDown: false}
+	if f := strings.Join(l106Grade(r), ";"); !strings.Contains(f, "(e)") || !strings.Contains(f, "connection") {
+		t.Errorf("break-glass leaving the connection passed: %q", f)
+	}
+	r.E.TransportDown = true
+	if f := l106Grade(r); len(f) != 0 {
+		t.Errorf("failed: %v", f)
+	}
+}
