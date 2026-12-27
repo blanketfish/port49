@@ -5431,6 +5431,11 @@
 <td><code>""</code></td>
 <td>The text of the inventory file, passed the same way. It isn't used while the inventory service is on, though you can leave it in for the way back.</td>
 </tr>
+<tr>
+<td><a id="value-extraObjects"></a><code>extraObjects</code></td>
+<td><code>[]</code></td>
+<td>A list of manifests that Helm creates with the rest of the release. An item is a map, which goes in as written, or a string that holds a whole manifest, which is a Helm template. Each needs <code>apiVersion</code> and <code>kind</code>. Use it for the ExternalSecrets and the SecretStore that make the Secrets above (<code>deploy/helm/port49/examples/values-external-secrets.yaml</code>).<br><br>Put no secret value in <code>values.yaml</code>, only where the value is kept. In a string item your own <code>{{ }}</code>, such as an External Secrets template, is written <code>{{`{{ .password }}`}}</code>: Helm puts in an empty value for a bare one and gives no error. The operator's CRDs must be installed first.<br><br>The pods wait for a Secret that isn't there yet and start when it appears.</td>
+</tr>
 </tbody>
 </table>
 <h3 id="port49d"><code>port49d</code><a class="headerlink" href="#port49d" title="Permanent link">&para;</a></h3>

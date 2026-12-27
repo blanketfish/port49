@@ -5724,6 +5724,11 @@
 <td><code>""</code></td>
 <td>The inventory file, passed the same way. Not used while the inventory service is on.</td>
 </tr>
+<tr>
+<td><a id="value-extraObjects"></a><code>extraObjects</code></td>
+<td><code>[]</code></td>
+<td>More manifests that this release creates: an ExternalSecret or a SecretStore that makes the Secrets above, so that they live in <code>values.yaml</code> under Argo CD or Flux. No secret value goes in <code>values.yaml</code>. In a string item, write your own <code>{{ }}</code> as <code>{{`{{ x }}`}}</code>.</td>
+</tr>
 </tbody>
 </table>
 <h3 id="port49d"><code>port49d</code><a class="headerlink" href="#port49d" title="Permanent link">&para;</a></h3>
