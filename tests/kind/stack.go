@@ -47,6 +47,8 @@ type smoke struct {
 	brokerDir string // testpki.WriteKind's broker/ directory: the lab CA and the people's certificates
 	// rolesSecret is a Secret store-roles' pod mounts at /etc/port49/directory (Options.StoreRolesSecret).
 	rolesSecret string
+	// esoData is the fake store's data, remote key -> value (eso.go); it holds secrets, and is never printed.
+	esoData map[string]string
 }
 
 // oldRoot is the red run of the fsGroup cell: KIND_OLD_ROOT=1 installs the first design's chart.
@@ -353,13 +355,24 @@ reclaimPolicy: Delete
 		etcdTLS[fmt.Sprintf("etcd-%d.key", i)] = s.pkiFile(fmt.Sprintf("etcd/etcd-%d-key.pem", i))
 	}
 	s.secretFrom("etcd-tls", etcdTLS)
-	s.secretFrom("port49-etcd-ca", map[string]string{"ca.crt": s.pkiFile("etcd/ca.pem")})
-	s.secretFrom("port49-etcd-port49d", map[string]string{"tls.crt": s.pkiFile("etcd/port49d.pem"), "tls.key": s.pkiFile("etcd/port49d-key.pem")})
-	s.secretFrom("port49-etcd-broker", map[string]string{"tls.crt": s.pkiFile("etcd/port49-broker.pem"), "tls.key": s.pkiFile("etcd/port49-broker-key.pem")})
 	s.secretFrom("port49-etcd-root", map[string]string{"ca.crt": s.pkiFile("etcd/ca.pem"), "tls.crt": s.pkiFile("etcd/root.pem"), "tls.key": s.pkiFile("etcd/root-key.pem")})
-	if o.KeysFrom == nil {
+	chartSecrets := map[string]map[string]string{
+		"port49-etcd-ca":      {"ca.crt": s.pkiFile("etcd/ca.pem")},
+		"port49-etcd-port49d": {"tls.crt": s.pkiFile("etcd/port49d.pem"), "tls.key": s.pkiFile("etcd/port49d-key.pem")},
+		"port49-etcd-broker":  {"tls.crt": s.pkiFile("etcd/port49-broker.pem"), "tls.key": s.pkiFile("etcd/port49-broker-key.pem")},
+		"port49-encryption":   {"encryption.key": s.pkiFile("secrets/encryption.key")},
+		"port49-broker-tls": {"tls.crt": filepath.Join(brokerDir, testpki.LabServerCert),
+			"tls.key": filepath.Join(brokerDir, testpki.LabServerKey), "ca.crt": filepath.Join(brokerDir, testpki.LabCA)},
+	}
+	switch {
+	case o.SecretsFromExamples:
+		// Every Secret of the chart, the device keys too, is made by the shipped External Secrets examples (eso.go).
+		chartSecrets["port49-device-keys"] = map[string]string{"core_v1": s.pkiFile("keys/tacacs_v1")}
+		s.installESO()
+		s.fillFromExamples(chartSecrets, "external-secret.yaml", "external-secret-install.yaml")
+	case o.KeysFrom == nil:
 		s.secretFrom("port49-device-keys", map[string]string{"tacacs_v1": s.pkiFile("keys/tacacs_v1")})
-	} else {
+	default:
 		v1, err := os.ReadFile(s.pkiFile("keys/tacacs_v1"))
 		if err != nil {
 			t.Fatal(err)
@@ -369,9 +382,11 @@ reclaimPolicy: Delete
 			t.Fatalf("KeysFrom returned and the Secret port49-device-keys does not exist: %v", err)
 		}
 	}
-	s.secretFrom("port49-encryption", map[string]string{"encryption.key": s.pkiFile("secrets/encryption.key")})
-	s.secretFrom("port49-broker-tls", map[string]string{"tls.crt": filepath.Join(brokerDir, testpki.LabServerCert),
-		"tls.key": filepath.Join(brokerDir, testpki.LabServerKey), "ca.crt": filepath.Join(brokerDir, testpki.LabCA)})
+	if !o.SecretsFromExamples {
+		for name, files := range chartSecrets {
+			s.secretFrom(name, files)
+		}
+	}
 
 	// The cluster's CA beside the attestation roots, in the one ConfigMap the chart mounts: the
 	// broker's k8s verifier reads the API server's keys over it (cell 8).
@@ -402,7 +417,7 @@ reclaimPolicy: Delete
 	}
 	pol = strings.ReplaceAll(pol, "172.30.49.0/24", deviceNet)
 	pol = shapetest.AdminPolicy(t, pol, subject+"\n  - {name: svc_backup, identity: [\"system:serviceaccount:"+ns+":oxidized\"], username: svc-backup, token_ttl: 900s}")
-	if o.KeysFrom != nil {
+	if o.KeysFrom != nil || o.SecretsFromExamples {
 		// the shipped ESO example names its key files core_v1 and core_v2
 		pol = strings.ReplaceAll(pol, "keys/tacacs_v1", "keys/core_v1")
 	}
@@ -529,6 +544,10 @@ type Options struct {
 	// as in the shipped External Secrets example, and the policy names that. Version 1's bytes are
 	// never printed.
 	KeysFrom func(c *kindtest.Cluster, ns string, v1 []byte)
+	// SecretsFromExamples makes every Secret the chart reads (the device keys too) from the shipped External
+	// Secrets examples, through the operator's fake provider (eso.go), in place of kubectl create secret. The
+	// operator needs ESO_CHART. KeysFrom must be nil: the examples make the device keys.
+	SecretsFromExamples bool
 	// Before runs once the cluster is up and the namespace exists, before anything is installed in
 	// it, with the kind network's subnet and gateway: a LoadBalancer Service needs its address
 	// provider in place first, or helm's wait never ends.
