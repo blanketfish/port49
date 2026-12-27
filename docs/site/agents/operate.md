@@ -88,7 +88,7 @@ There is one `previous` slot, so step 1 of the next rotation drops the key it he
 ## The issuing CA
 
 The steps are on [Rotate the issuing CA](../operate/keys/issuing-ca.md). A broker reads these files in `broker.state_dir` only when it starts. With Helm they are
-the keys of the Secret `port49-issuing-ca`, which every broker reads in place from [`broker.issuing_ca_dir`](../reference/config/port49-broker.md#broker-issuing_ca_dir)
+the keys of the Secret `port49-issuing-ca`, which every broker reads in place from [`broker.issuing_ca_dir`](../reference/config/port49d.md#broker-issuing_ca_dir)
 (five files, read twice until both reads agree), and `port49d key issuing-ca stage`, `switch` and `finish` replace the second `rotate-issuing-ca`:
 
 | File | What it is |

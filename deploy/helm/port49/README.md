@@ -291,7 +291,7 @@ kubectl -n port49 logs port49-broker-1 | grep 'issuing as'
 ```
 
 **You should see:** a line `issuing as ... (sha256:...)` for each broker, with the same fingerprint. If a broker refuses its CA, see
-[the broker refuses its issuing CA](#the-broker-refuses-its-issuing-ca).
+[the broker refuses its issuing CA](https://blanketfish.github.io/port49/latest/fix/wont-start-helm/#the-broker-refuses-its-issuing-ca).
 
 ## 8. Create the enrollment store
 
