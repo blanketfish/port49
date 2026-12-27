@@ -19,7 +19,17 @@
 (function () {
   var base = "/port49/", path = location.pathname;
   if (path.indexOf(base) !== 0) return;
-  var rest = path.slice(base.length), first = rest.split("/")[0];
+  // Pages with a new name: a link to the old one goes to the new one, in the same version.
+  var renamed = [
+    [/^([^/]+\/)?fix\//, "troubleshoot/"],
+    [/^([^/]+\/)?reference\/words-we-use\//, "reference/glossary/"],
+    [/^([^/]+\/)?install\/second-server\//, "install/scaling/"],
+    [/^([^/]+\/)?install\/scripts-and-services\//, "install/script-identities/"]
+  ];
+  var rest = path.slice(base.length), old = rest;
+  renamed.forEach(function (r) { rest = rest.replace(r[0], function (m, version) { return (version || "") + r[1]; }); });
+  if (rest !== old) { location.replace(base + rest + location.search + location.hash); return; }
+  var first = rest.split("/")[0];
   function go() { location.replace(base + "latest/" + rest + location.search + location.hash); }
   fetch(base + "versions.json").then(function (r) { return r.json(); }).then(function (list) {
     var names = {};
