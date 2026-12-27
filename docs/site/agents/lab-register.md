@@ -668,6 +668,6 @@ Results notes: [L106-juniper_vjunos-router.md](https://github.com/blanketfish/po
 
 ### [L108](#l108): A key with no certificate on a real YubiKey {#l108}
 
-**Open.** What port49 and ykman show of a key with no certificate, and the key port49's own printed line makes, on a real YubiKey, in slot 95 (a retired slot, CKA_ID `0x18`).
+**Closed**, measured 2026-12-27. What port49 and ykman show of a key with no certificate, and the key port49's own printed line makes, on a real YubiKey, in slot 95 (a retired slot, CKA_ID `0x18`).
 
 Results notes: [L108-yubikey-5c-nfc.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L108-yubikey-5c-nfc.md)

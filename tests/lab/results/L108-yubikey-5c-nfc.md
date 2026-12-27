@@ -1,6 +1,6 @@
 # L108 — yubikey-5c-nfc
 
-**Run by hand on a real key, not by the lab harness. Every cell passed or found its cause; the second run's undo result is added when it is reported.**
+**One run by hand on one real key, not by the lab harness. Every cell that ran passed or found its cause. The second run's undo ran, but its output was not kept: the person reported that the key is clean and they are done.**
 A person ran two hand-written tests on a YubiKey 5C NFC and reported what they saw: first the first five steps of a test and its undo, then a second
 test whose nine steps all passed.
 
@@ -29,6 +29,7 @@ test whose nine steps all passed.
 | certificate | `ykman piv certificates generate` with the PIN and one touch | Made |
 | setup, status | `port49 hwkey setup --touch-slot 95` into a private empty config, then `status` | Wrote `issued_key` and `touch_key`; both ended with `Ready.`, every line checked |
 | nothing else | `ykman piv info` before and after | The only difference is slot 95 |
+| undo of the second run | the script's undo | Ran; its output was not kept. The person reported the key is clean. Not shown by a saved `ykman piv info` |
 
 ## What this shows
 
