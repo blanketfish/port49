@@ -910,7 +910,7 @@ port49_inventory_sync_refused == 1
 
 **ticket**, after 10m. Too many devices would get another key, address or transport in one hour. The service holds the change back, and those devices go on working.
 
-**Do:** List them with `port49-inventory sync --dry-run` on its host. [Allow the change or undo it](../operate/devices/held-changes.md#held-changes).
+**Do:** List them with `port49-inventory sync --dry-run` on its host. [Approve the change or undo it](../operate/devices/held-changes.md#held-changes).
 
 ```promql title="expr in port49.rules.yaml"
 port49_inventory_devices_held > 0
@@ -918,9 +918,9 @@ port49_inventory_devices_held > 0
 
 ### port49_inventory_held_address_claimed {#port49_inventory_held_address_claimed}
 
-**page**, at once. A held change gives one device's address to another. port49 still takes whoever connects from it for the old device. If they share a key, people get into the other one with the old one's rights.
+**page**, at once. A change that waits for approval gives one device's address to another. port49 still takes whoever connects from it for the old device. If they share a key, people get into the other one with the old one's rights.
 
-**Do:** The log names both devices. [Allow the change or undo it](../operate/devices/held-changes.md#held-changes), before other held changes.
+**Do:** The log names both devices. [Approve the change or undo it](../operate/devices/held-changes.md#held-changes) before any other.
 
 ```promql title="expr in port49.rules.yaml"
 port49_inventory_held_addresses_claimed > 0

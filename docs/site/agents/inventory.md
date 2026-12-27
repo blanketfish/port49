@@ -150,7 +150,7 @@ and devices can get another TACACS+ key, so that their logins fail. The same goe
    `key_groups:` as they are. They go on matching `site`, and the devices keep their keys.
 4. Check the copy before you use it:
 
-    ```sh title="In your policy repository"
+    ```sh title="On your computer, in your policy folder"
     port49 policy diff --old policy.yaml --new policy-new.yaml --inventory inventory.yaml
     port49 inventory diff --policy policy.yaml --new-policy policy-new.yaml inventory.yaml inventory.yaml
     ```

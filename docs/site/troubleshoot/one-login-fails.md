@@ -5,14 +5,14 @@ description: Read the decision log to find why one person or one device is refus
 
 # One person or one device cannot log in
 
-Use this page when most logins work. You will find the reason port49 gives for this one, and its fix.
+Most logins work, and this one doesn't. Find the reason port49 gives, and its fix.
 
-## Ask port49 first
+## Check their access
 
 Have the person run [`port49 explain`](../reference/commands/port49.md#port49-explain). It says which rule lets them in, or why
 none does:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 port49 explain --device <device>
 ```
 
@@ -86,13 +86,13 @@ last `refresh` or `revoke` record.
 
 1. List the revocations with [`port49 revoke`](../reference/commands/port49.md#port49-revoke):
 
-    ```sh title="On your workstation"
+    ```sh title="On your computer"
     port49 revoke --list
     ```
 2. Find out why it was made, before you lift it.
 3. If it was a mistake, [lift it](../operate/people/revoke.md):
 
-    ```sh title="On your workstation"
+    ```sh title="On your computer"
     port49 revoke --principal user:alice@example.com --lift
     ```
 
@@ -102,7 +102,7 @@ If the message says `this certificate was revoked at its CA`, a lift doesn't hel
 
 `ssh` can't run `port49` as its password helper if the program is setgid or has file capabilities. Check it:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 ls -l $(command -v port49)
 getcap $(command -v port49)
 ```

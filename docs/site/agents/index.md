@@ -5,8 +5,8 @@ description: Where an AI agent starts, and the pages that hold every case and ev
 
 # For AI agents
 
-The pages in the menu are short, so a person can read them. This area holds the rest: every case, every measurement
-and the rules an agent follows. It is not in the menu. The search finds it, and
+The pages for people are short. The pages listed here hold the rest: every case, every measurement
+and the rules an agent follows. The search finds them, and
 [`llms.txt`](https://blanketfish.github.io/port49/latest/llms.txt) lists it first.
 
 A warning about a lockout, lost data or a security hole is always on the page a person reads too. If this area is the only place
@@ -26,6 +26,7 @@ you find one, tell the person who asked you.
 
 ## Every case
 
+- [Oxidized: every case](oxidized.md)
 - [Device list: every case](inventory.md)
 - [Sign-in and TLS: every case](sign-in.md)
 - [Servers: every case](servers.md)

@@ -5,7 +5,7 @@ description: Back up a Helm release of port49 with Velero, without losing the ke
 
 # Back up with Velero
 
-At the end of this page Velero, a backup tool for Kubernetes, copies port49's volumes every night. You need a [Helm install](helm.md) and a storage
+Copy port49's volumes every night with Velero, a backup tool for Kubernetes. You need a [Helm install](helm.md) and a storage
 bucket. Keep the [etcd snapshots](backups.md) too: they are the better way to restore etcd.
 
 ## 1. Protect the bucket

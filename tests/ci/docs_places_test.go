@@ -128,7 +128,7 @@ func TestEveryCommandInABlockLinksItsReferenceEntry(t *testing.T) {
 }
 
 func TestThePlaceAndLinkChecksFindEachMistake(t *testing.T) {
-	places, commands := []string{"On your workstation"}, []string{"port49 policy test", "port49d"}
+	places, commands := []string{"On your computer"}, []string{"port49 policy test", "port49d"}
 	bad := "```sh\nls\n```\n\n    ```text\n    out\n    ```\n\n```sh title=\"Somewhere\"\nsudo port49 policy test --policy p\n```\n"
 	if got := placeFindings("p.md", bad, places); len(got) != 3 {
 		t.Errorf("placeFindings: %q, want three", got)
@@ -136,7 +136,7 @@ func TestThePlaceAndLinkChecksFindEachMistake(t *testing.T) {
 	if got := commandLinkFindings("p.md", bad, commands); len(got) != 1 {
 		t.Errorf("commandLinkFindings: %q, want one", got)
 	}
-	good := "[x](reference/commands/port49.md#port49-policy-test)\n```sh title=\"On your workstation, as root\"\nport49 policy test\n```\n"
+	good := "[x](reference/commands/port49.md#port49-policy-test)\n```sh title=\"On your computer, as root\"\nport49 policy test\n```\n"
 	if got := append(placeFindings("p.md", good, places), commandLinkFindings("p.md", good, commands)...); len(got) != 0 {
 		t.Errorf("a good page: %q", got)
 	}

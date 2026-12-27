@@ -51,7 +51,7 @@ port49d's log has the logins and commands. The broker's log has the tokens and r
     sudo journalctl -u port49-broker -b -n 100 --no-pager
     ```
 
-    ```sh title="On the inventory sync server"
+    ```sh title="On the inventory server"
     sudo journalctl -u port49-inventory -b -n 100 --no-pager
     ```
 

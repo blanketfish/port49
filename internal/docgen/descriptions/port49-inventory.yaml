@@ -54,8 +54,8 @@ readers:
   short: "Who may read the inventory, by the name in their certificate, such as `cn:port49d`. Your list replaces the default, `cn:port49d` and `cn:port49-broker`."
   full: "Who may read the inventory, by the name in the certificate: `cn:` and the common name, a URI SAN such as `spiffe://...`, or `user:<email>` in lowercase. `user:` needs `syncer_ca_file`. Default: `cn:port49d` and `cn:port49-broker`. A list of your own replaces the default. Needs a restart."
 syncers:
-  short: "Who may start a sync and [allow a held change](../../operate/devices/held-changes.md#held-changes), as `user:<email>` or a URI SAN. The default is nobody. Needs `syncer_ca_file`."
-  full: "Who may read the inventory, start a sync (`POST /v1/sync`), and [allow a held change](../../operate/devices/held-changes.md#held-changes) of a device's key, transport or address. Check which automation accounts are in the list. Names are `user:<email>` in lowercase or a URI SAN, and their certificates must come from `syncer_ca_file`, which this key needs. Default: nobody. Needs a restart."
+  short: "Who may start a sync and [approve a change](../../operate/devices/held-changes.md#held-changes), as `user:<email>` or a URI SAN. The default is nobody. Needs `syncer_ca_file`."
+  full: "Who may read the inventory, start a sync (`POST /v1/sync`), and [approve a change](../../operate/devices/held-changes.md#held-changes) of a device's key, transport or address. Check which automation accounts are in the list. Names are `user:<email>` in lowercase or a URI SAN, and their certificates must come from `syncer_ca_file`, which this key needs. Default: nobody. Needs a restart."
 signing_key_file:
   short: "The private key that signs the inventory. Whoever has it can make an inventory that port49d accepts."
   full: "Required. The private key that signs the bundle. Whoever has it can make an inventory that port49d accepts, so only the service may read it."
@@ -82,7 +82,7 @@ safety.max_removed_percent:
   full: "The largest share of one source's devices, in percent (`0` to `100`), that a sync may take out of service: removed, newly refused by the policy, or left with no address. The service refuses a sync that takes more. Default `10`; `100` turns the limit off. There is no exception for one device, so with fewer than ten devices a source can remove none until you raise the limit; a sync runs unattended, and one device per sync would empty a fleet step by step. A sync that leaves no device, or none the policy accepts, is always refused. It applies to every source without a limit of its own."
 safety.max_connection_changes:
   short: "How many devices may get another key or address, or move between TCP and TLS, in one hour. The service holds back more than that until someone [allows or undoes it](../../operate/devices/held-changes.md#held-changes); those devices go on working. `0` holds every change."
-  full: "How many devices may get another TACACS+ key or address, or move between TCP and TLS, in one hour, for all sources together. Such a device can't log in until someone changes it too. The service holds back more than that: the devices keep their old record and go on working, until someone [allows or undoes the change](../../operate/devices/held-changes.md#held-changes). Default `3`; `0` holds every change."
+  full: "How many devices may get another TACACS+ key or address, or move between TCP and TLS, in one hour, for all sources together. Such a device can't log in until someone changes it too. The service holds back more than that: the devices keep their old record and go on working, until someone [approves or undoes the change](../../operate/devices/held-changes.md#held-changes). Default `3`; `0` holds every change."
 sync.[].name:
   short: "A name for the source: lowercase letters, digits and `_`."
   full: "Required. The source's name: lowercase letters, digits and `_`, starting with a letter, unique. At least one source is required."

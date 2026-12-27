@@ -5,8 +5,7 @@ description: Scrape port49's metrics with Prometheus and load its alert rules, f
 
 # Turn on monitoring
 
-At the end of this page Prometheus reads port49's metrics, and its alerts tell you when port49 or etcd is in trouble. You need a running
-Prometheus.
+Let Prometheus read port49's metrics, and load the alerts that tell you when port49 or etcd is in trouble. You need a running Prometheus.
 
 ## 1. Let Prometheus scrape port49
 

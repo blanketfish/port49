@@ -5,7 +5,7 @@ description: What port49d says when a device's TLS connection fails, what it mea
 
 # TLS problems
 
-Use this page when a device that uses [TACACS+ over TLS](../install/tls.md) can't log in. port49d's log says why it refused the
+A device that uses [TACACS+ over TLS](../install/tls.md) can't log in. port49d's log says why it refused the
 connection.
 
 ## Find the reason

@@ -46,7 +46,7 @@ interval: 10m
 | <a id="client_ca_file"></a>`client_ca_file` | string | required | The CA of port49d's and the broker's etcd certificates. With such a certificate they may read the inventory. |
 | <a id="syncer_ca_file"></a>`syncer_ca_file` | string |  | The CA of the people and automation that may start a sync from another computer. Never etcd's CA. Without it, only [`port49-inventory sync`](../commands/port49-inventory.md#port49-inventory-sync) on the service's host works. |
 | <a id="readers"></a>`readers` | list of string |  | Who may read the inventory, by the name in their certificate, such as `cn:port49d`. Your list replaces the default, `cn:port49d` and `cn:port49-broker`. |
-| <a id="syncers"></a>`syncers` | list of string |  | Who may start a sync and [allow a held change](../../operate/devices/held-changes.md#held-changes), as `user:<email>` or a URI SAN. The default is nobody. Needs `syncer_ca_file`. |
+| <a id="syncers"></a>`syncers` | list of string |  | Who may start a sync and [approve a change](../../operate/devices/held-changes.md#held-changes), as `user:<email>` or a URI SAN. The default is nobody. Needs `syncer_ca_file`. |
 | <a id="signing_key_file"></a>`signing_key_file` | string | required | The private key that signs the inventory. Whoever has it can make an inventory that port49d accepts. |
 | <a id="verify_key_files"></a>`verify_key_files` | list of string |  | The old public key, while you replace the signing key, so that the service can still read what it saved. SIGHUP does not re-read it. |
 | <a id="sync_timeout"></a>`sync_timeout` | duration | `5m` | How long one sync may run, `10s` to `1h`. |

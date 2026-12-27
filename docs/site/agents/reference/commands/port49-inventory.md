@@ -26,7 +26,7 @@ This page is written from the program's code. A command or flag that is not here
 
 The inventory service, which collects your devices and publishes one signed inventory.
 
-Run it on: the inventory sync server.
+Run it on: the inventory server.
 
 ```text title="Usage"
 port49-inventory [--config FILE]
@@ -45,7 +45,7 @@ It runs until you stop it. Make its signing key once with `port49d key inventory
 
 Example:
 
-```sh title="On the inventory sync server"
+```sh title="On the inventory server"
 port49-inventory --config /etc/port49-inventory/port49-inventory.yaml
 ```
 
@@ -53,7 +53,7 @@ port49-inventory --config /etc/port49-inventory/port49-inventory.yaml
 
 Check that the inventory service could start with this config. It starts nothing.
 
-Run it on: the inventory sync server.
+Run it on: the inventory server.
 
 ```text title="Usage"
 port49-inventory check-config [--config FILE] [--as-root]
@@ -68,7 +68,7 @@ Run it after an edit and before a restart, as the user the service runs as, beca
 
 Example:
 
-```sh title="On the inventory sync server"
+```sh title="On the inventory server"
 sudo -u port49-inventory port49-inventory check-config
 ```
 
@@ -82,7 +82,7 @@ Exit codes:
 
 Check that the inventory service is running, for a container's health check.
 
-Run it on: the inventory sync server.
+Run it on: the inventory server.
 
 ```text title="Usage"
 port49-inventory healthcheck [--ready] [--config FILE]
@@ -95,7 +95,7 @@ port49-inventory healthcheck [--ready] [--config FILE]
 
 Example:
 
-```sh title="On the inventory sync server"
+```sh title="On the inventory server"
 port49-inventory healthcheck --ready
 ```
 
@@ -108,7 +108,7 @@ Exit codes:
 
 Make the inventory service on this host read its sources now, or let a held change through.
 
-Run it on: the inventory sync server.
+Run it on: the inventory server.
 
 ```text title="Usage"
 port49-inventory sync [--config FILE] [--show-left-out] [--json]
@@ -131,7 +131,7 @@ If many devices would get another TACACS+ key or address, or move between TCP an
 
 Example:
 
-```sh title="On the inventory sync server"
+```sh title="On the inventory server"
 port49-inventory sync --dry-run
 ```
 

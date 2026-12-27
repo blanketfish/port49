@@ -17,8 +17,8 @@ into your context. On any refusal, stop, report the device and the code, and ask
 2. **The agent has a subject of its own, with the narrowest roles.** The subject names the agent's one
    identity: a workload certificate (`spiffe://<trust domain>/<path>`), a Kubernetes service account
    (`system:serviceaccount:<namespace>:<name>`) or a machine OIDC client (`app:<client_id>`). Give it a
-   read-only role first, and widen it only when a human decides to ([Scripts and services](../install/scripts-and-services.md),
-   [Roles, scopes and grants](../operate/policy/roles-scopes-grants.md#machine_group)).
+   read-only role first, and widen it only when a human decides to ([Script and machine identities](../install/script-identities.md),
+   [How to write a policy](../operate/policy/roles-scopes-grants.md#machine_group)).
 
 3. **The tooling [mints](../reference/glossary.md) and presents the token. The token never enters the
    agent's context.** Use one of these two, each of which hands the token to the connection and nowhere
@@ -131,7 +131,7 @@ The examples use the policy from [Let an AI agent run commands](../use/ai-agents
 To see which rule answers one command, run [`port49 explain`](../reference/commands/port49.md#port49-explain) in the same place. Read the first line of the output:
 `permit` or `deny`, then the reason code.
 
-```sh title="In your policy repository"
+```sh title="On your computer, in your policy folder"
 port49 explain --policy policy.yaml --inventory inventory.yaml --subject agent_readonly \
   --device leaf1 --command "show version"
 ```
@@ -199,7 +199,7 @@ table above says where the code is on each ansible-core version.
 
 **Always give all four of `broker`, `broker_ca`, `cert` and `key`.** Leave out any one, and the lookup
 would use a person's agent instead of the agent's certificate. A Kubernetes service-account agent is a
-human's setup ([Scripts and services](../install/scripts-and-services.md#kubernetes-service-accounts)).
+human's setup ([Script and machine identities](../install/script-identities.md#kubernetes-service-accounts)).
 
 ### Or run it from Python
 

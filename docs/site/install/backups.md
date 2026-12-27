@@ -5,8 +5,8 @@ description: Schedule the etcd and enrollment backups, and keep the other things
 
 # Turn on backups
 
-At the end of this page your backups run by themselves, and you know what else to keep. If you lose etcd without
-them, people whose access you revoked can get back in, and everyone's second factor is gone. You need a working [install](index.md).
+Set up backups that run by themselves, and save the files they don't cover. If you lose etcd without a backup, people whose access you
+revoked can get back in, and everyone's second factor is gone. You need a working [install](index.md).
 
 !!! warning "What warns you when a backup fails"
     With [monitoring](monitoring.md) on, a failed backup raises a ticket alert on Helm and on systemd, not on containers. No alert
@@ -129,7 +129,7 @@ enrolled people in the store, so try a restore first.
 
 === "Helm"
 
-    1. Add this to `values.yaml`, and run `helm upgrade` with the same options as in [step 6 of the install](helm.md#6-start-port49):
+    1. Add this to `values.yaml`, and run `helm upgrade` as in [step 6 of the install](helm.md#6-start-port49):
 
         ```yaml title="values.yaml"
         backup:

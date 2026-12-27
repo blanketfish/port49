@@ -7,7 +7,7 @@ description: "Every key of the policy file: platform set, platforms, privilege l
 
 # Policy file
 
-The policy file says who may do what on which devices. [Roles, scopes and grants](../../operate/policy/roles-scopes-grants.md) explains how its parts work together. Check it with [`port49 policy test`](../commands/port49.md#port49-policy-test) after every edit.
+The policy file says who may do what on which devices. [How to write a policy](../../operate/policy/roles-scopes-grants.md) explains how its parts work together. Check it with [`port49 policy test`](../commands/port49.md#port49-policy-test) after every edit.
 
 - `[]` is an item of a list, and `<name>` is a name you choose.
 - Times need a unit, for example `60s`.

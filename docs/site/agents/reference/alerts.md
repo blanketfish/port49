@@ -213,7 +213,7 @@ Nothing tells you about any other new device that someone added without permissi
 
 For the page `port49_inventory_held_address_claimed`, look at the `job` label. For port49-inventory, run `port49-inventory sync --dry-run` on its host. It lists each address with both devices. For port49d, the line about the refused inventory names the first address, and with `inventory_file`, `port49 inventory diff` shows them all. If someone planned the change, allow it and change the devices.
 
-If not, undo it. Do this before other held changes ([A sync is held or refused](https://blanketfish.github.io/port49/latest/operate/devices/held-changes/#held-changes)).
+If not, undo it. Do this before you approve other changes ([When port49 needs your approval](https://blanketfish.github.io/port49/latest/operate/devices/held-changes/#held-changes)).
 
 For the page `port49_inventory_address_moved`, an address moved from one device to another in a single change or restart. Find the `inventory_change` record with `change.kind: address_moved`: `change.address` is the address, `change.from` the device that held it and `change.to` the device that holds it now.
 
@@ -1399,7 +1399,7 @@ The inventory service holds back a change of the TACACS+ key, the transport (TCP
 
 If nobody planned the change, undo it in your source of truth. If someone did, allow it with `port49-inventory sync --allow-changes`, and then change the devices.
 
-**Do:** List them with `port49-inventory sync --dry-run` on its host. [Allow the change or undo it](../../operate/devices/held-changes.md#held-changes).
+**Do:** List them with `port49-inventory sync --dry-run` on its host. [Approve the change or undo it](../../operate/devices/held-changes.md#held-changes).
 
 **Why this threshold:** The devices go on working, so it can wait for working hours. An edit undone at once clears within ten minutes.
 
@@ -1415,7 +1415,7 @@ The latest device data gives the address of one device to another, and port49 ho
 
 The log names both: the job label says whether it is port49-inventory's or port49d's. If someone planned the change, allow it with the ID in the log. If not, undo the edit.
 
-**Do:** The log names both devices. [Allow the change or undo it](../../operate/devices/held-changes.md#held-changes), before other held changes.
+**Do:** The log names both devices. [Approve the change or undo it](../../operate/devices/held-changes.md#held-changes) before any other.
 
 **Why this threshold:** A page, because port49 takes the other device for the held one until someone allows or undoes the change. A swap of two devices doesn't raise it, unless a change is held already.
 

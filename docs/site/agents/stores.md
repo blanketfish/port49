@@ -273,7 +273,7 @@ A workload certificate renews under the same SPIFFE ID, so a mark on one certifi
 renewal. Revoke the workload's principal ([`port49 revoke --principal spiffe://…`](../reference/commands/port49.md#port49-revoke)). Also revoke the
 certificate at its CA, so it can't renew.
 
-Who may revoke is policy. See [Roles, scopes and grants](../operate/policy/roles-scopes-grants.md).
+Who may revoke is policy. See [How to write a policy](../operate/policy/roles-scopes-grants.md).
 
 ## Run a trial without etcd
 

@@ -51,7 +51,7 @@ A script should read a command's exit code, not its text: the words are for a pe
 
 Print this program's version.
 
-Run it on: your workstation.
+Run it on: your computer.
 
 ```text title="Usage"
 port49 version
@@ -59,7 +59,7 @@ port49 version
 
 Example:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 port49 version
 ```
 
@@ -67,7 +67,7 @@ port49 version
 
 Sign in to the broker, and start the agent that keeps you signed in.
 
-Run it on: your workstation.
+Run it on: your computer.
 
 ```text title="Usage"
 port49 login [--config FILE] [--broker URL] [--broker-ca FILE] [--broker-crl check|require|off]
@@ -103,7 +103,7 @@ If an agent is already running for the same broker and certificate, this refresh
 
 Example:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 port49 login --oidc
 ```
 
@@ -119,7 +119,7 @@ More on its exit codes and output: [Exit codes and JSON](#exit-codes).
 
 Get a single-use login token for one device.
 
-Run it on: your workstation.
+Run it on: your computer.
 
 ```text title="Usage"
 port49 token [--enable] [--ttl DURATION] [--json] DEVICE
@@ -135,7 +135,7 @@ Needs `port49 login` first. The token is printed on standard output and works as
 
 Example:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 port49 token --ttl 2m leaf1
 ```
 
@@ -151,7 +151,7 @@ More on its exit codes and output: [Exit codes and JSON](#port49-token-json).
 
 Extend your signed-in session, and the device sessions you have open.
 
-Run it on: your workstation.
+Run it on: your computer.
 
 ```text title="Usage"
 port49 refresh
@@ -161,7 +161,7 @@ Needs `port49 login` first. A device session is extended only if your policy sti
 
 Example:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 port49 refresh
 ```
 
@@ -169,7 +169,7 @@ port49 refresh
 
 Sign out: stop the agent that keeps you signed in, and delete the certificate port49 issued you.
 
-Run it on: your workstation.
+Run it on: your computer.
 
 ```text title="Usage"
 port49 logout [--config FILE] [--broker URL]
@@ -190,7 +190,7 @@ If the agent's broker is not known, it says a certificate may be left: run it ag
 
 Example:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 port49 logout
 ```
 
@@ -204,7 +204,7 @@ Exit codes:
 
 Show who the broker says you are.
 
-Run it on: your workstation.
+Run it on: your computer.
 
 ```text title="Usage"
 port49 identity [--json]
@@ -218,7 +218,7 @@ Needs `port49 login` first.
 
 Example:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 port49 identity
 ```
 
@@ -226,7 +226,7 @@ port49 identity
 
 Connect to a device with ssh, with a token as the password.
 
-Run it on: your workstation.
+Run it on: your computer.
 
 ```text title="Usage"
 port49 ssh [--ttl DURATION] [--port N] [--ssh PATH] [--ssh-config FILE] [-v]
@@ -245,7 +245,7 @@ Needs `port49 login` first, and OpenSSH 8.5 or later. A device's host key is sav
 
 Example:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 port49 ssh leaf1 -- show version
 ```
 
@@ -262,7 +262,7 @@ More on its exit codes and output: [Exit codes and JSON](#exit-codes-ssh).
 
 Get login tokens for devices from a script or a job, with no person signed in.
 
-Run it on: the machine your agent or job runs on.
+Run it on: the machine your job runs on.
 
 ```text title="Usage"
 port49 workload token --broker URL --broker-ca FILE (--cert FILE --key FILE [--touch-key REF] | --token-file FILE)
@@ -293,7 +293,7 @@ Each output line holds a password. Under cron, use --out, because cron mails wha
 
 Example:
 
-```sh title="Where your agent runs"
+```sh title="Where your job runs"
 port49 workload token --broker https://broker.example.com:8443 --broker-ca ca.pem \
   --cert backup.pem --key backup-key.pem --out ~/tokens.tsv leaf1 leaf2
 ```
@@ -310,7 +310,7 @@ Exit codes:
 
 Show who the broker says a script or a job is.
 
-Run it on: the machine your agent or job runs on.
+Run it on: the machine your job runs on.
 
 ```text title="Usage"
 port49 workload identity --broker URL --broker-ca FILE (--cert FILE --key FILE | --token-file FILE)
@@ -330,7 +330,7 @@ port49 workload identity --broker URL --broker-ca FILE (--cert FILE --key FILE |
 
 Example:
 
-```sh title="Where your agent runs"
+```sh title="Where your job runs"
 port49 workload identity --broker https://broker.example.com:8443 --broker-ca ca.pem \
   --cert backup.pem --key backup-key.pem
 ```
@@ -339,7 +339,7 @@ port49 workload identity --broker https://broker.example.com:8443 --broker-ca ca
 
 Show whether someone may use a device, or run one command on it, and why.
 
-Run it on: your policy repository (your workstation, without --policy and --inventory, to ask the broker).
+Run it on: your computer, in your policy folder (your computer, without --policy and --inventory, to ask the broker).
 
 ```text title="Usage"
 port49 explain --policy FILE --inventory FILE (--subject NAME | --principal ID) --device NAME
@@ -361,7 +361,7 @@ With --policy and --inventory it reads those files and needs no broker. Without 
 
 Example:
 
-```sh title="In your policy repository"
+```sh title="On your computer, in your policy folder"
 port49 explain --policy policy.yaml --inventory inventory.yaml \
   --principal user:alice@example.com --device leaf1 --command "show version"
 ```
@@ -376,7 +376,7 @@ Exit codes:
 
 Check a policy file, and run the tests written in it.
 
-Run it on: your policy repository.
+Run it on: your computer, in your policy folder.
 
 ```text title="Usage"
 port49 policy test --policy FILE --inventory FILE [--config PORT49D_YAML]
@@ -392,7 +392,7 @@ It also fails on problems no test covers, such as a device port49d would refuse 
 
 Example:
 
-```sh title="In your policy repository"
+```sh title="On your computer, in your policy folder"
 port49 policy test --policy policy.yaml --inventory inventory.yaml
 ```
 
@@ -406,7 +406,7 @@ Exit codes:
 
 Decide logged commands again, and list any that now come out differently.
 
-Run it on: your policy repository.
+Run it on: your computer, in your policy folder.
 
 ```text title="Usage"
 port49 policy replay [--line N] [--policy FILE --inventory FILE] LOGFILE|-
@@ -424,7 +424,7 @@ Give --policy and --inventory only when a record can't be checked because the lo
 
 Example:
 
-```sh title="In your policy repository"
+```sh title="On your computer, in your policy folder"
 port49 policy replay decisions.jsonl
 ```
 
@@ -438,7 +438,7 @@ Exit codes:
 
 Compare two versions of a policy, and list who gains or loses what.
 
-Run it on: your policy repository.
+Run it on: your computer, in your policy folder.
 
 ```text title="Usage"
 port49 policy diff --old FILE --new FILE --inventory FILE [--config PORT49D_YAML]
@@ -457,7 +457,7 @@ It also fails if many devices would get another TACACS+ key, because their login
 
 Example:
 
-```sh title="In your policy repository"
+```sh title="On your computer, in your policy folder"
 port49 policy diff --old policy.yaml --new policy-new.yaml --inventory inventory.yaml
 ```
 
@@ -471,7 +471,7 @@ Exit codes:
 
 Show what a new inventory changes, and whether port49d would accept it.
 
-Run it on: your policy repository (your workstation, with --service).
+Run it on: your computer, in your policy folder (your computer, with --service).
 
 ```text title="Usage"
 port49 inventory diff --policy FILE [--new-policy FILE]
@@ -497,7 +497,7 @@ Give two files, or use --service to compare an older published inventory with th
 
 Example:
 
-```sh title="In your policy repository"
+```sh title="On your computer, in your policy folder"
 port49 inventory diff --policy policy.yaml inventory.yaml inventory-new.yaml
 ```
 
@@ -505,7 +505,7 @@ port49 inventory diff --policy policy.yaml inventory.yaml inventory-new.yaml
 
 Make the inventory service read its sources now.
 
-Run it on: your workstation.
+Run it on: your computer.
 
 ```text title="Usage"
 port49 inventory sync --service URL --ca FILE --cert FILE --key FILE [--show-left-out] [--json]
@@ -530,7 +530,7 @@ If many devices would get another TACACS+ key or address, or move between TCP an
 
 Example:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 port49 inventory sync --service https://port49-inventory.example.com:8445 \
   --ca ca.pem --cert alice.pem --key alice-key.pem
 ```
@@ -546,7 +546,7 @@ Exit codes:
 
 Save what the inventory service publishes as an inventory file.
 
-Run it on: your workstation.
+Run it on: your computer.
 
 ```text title="Usage"
 port49 inventory export --service URL --ca FILE --cert FILE --key FILE --verify-key FILE
@@ -567,7 +567,7 @@ The other commands can then use the file as --inventory. Nothing is written if t
 
 Example:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 port49 inventory export --service https://port49-inventory.example.com:8445 \
   --ca ca.pem --cert alice.pem --key alice-key.pem \
   --verify-key signing.pub --out inventory.yaml
@@ -577,7 +577,7 @@ port49 inventory export --service https://port49-inventory.example.com:8445 \
 
 List everything the policy grants one subject.
 
-Run it on: your policy repository.
+Run it on: your computer, in your policy folder.
 
 ```text title="Usage"
 port49 access review --policy FILE --inventory FILE --subject NAME
@@ -591,7 +591,7 @@ port49 access review --policy FILE --inventory FILE --subject NAME
 
 Example:
 
-```sh title="In your policy repository"
+```sh title="On your computer, in your policy folder"
 port49 access review --policy policy.yaml --inventory inventory.yaml --subject netops
 ```
 
@@ -599,7 +599,7 @@ port49 access review --policy policy.yaml --inventory inventory.yaml --subject n
 
 Remove a subject, and everything it is granted, from the policy.
 
-Run it on: your policy repository.
+Run it on: your computer, in your policy folder.
 
 ```text title="Usage"
 port49 grants remove --policy FILE --inventory FILE --subject NAME [--write | --pr [--remote R] [--base B]]
@@ -619,7 +619,7 @@ By default this changes nothing: it prints the new policy. It removes every gran
 
 Example:
 
-```sh title="In your policy repository"
+```sh title="On your computer, in your policy folder"
 port49 grants remove --policy policy.yaml --inventory inventory.yaml \
   --subject backup-job > policy-new.yaml
 ```
@@ -628,7 +628,7 @@ port49 grants remove --policy policy.yaml --inventory inventory.yaml \
 
 List the device platforms port49 knows, and how each was tested.
 
-Run it on: your policy repository.
+Run it on: your computer, in your policy folder.
 
 ```text title="Usage"
 port49 platform list [--set VERSION | --policy FILE --inventory FILE]
@@ -642,7 +642,7 @@ port49 platform list [--set VERSION | --policy FILE --inventory FILE]
 
 Example:
 
-```sh title="In your policy repository"
+```sh title="On your computer, in your policy folder"
 port49 platform list
 ```
 
@@ -650,7 +650,7 @@ port49 platform list
 
 Print how port49 handles one platform.
 
-Run it on: your policy repository.
+Run it on: your computer, in your policy folder.
 
 ```text title="Usage"
 port49 platform show [--set VERSION | --policy FILE --inventory FILE] PLATFORM
@@ -664,7 +664,7 @@ port49 platform show [--set VERSION | --policy FILE --inventory FILE] PLATFORM
 
 Example:
 
-```sh title="In your policy repository"
+```sh title="On your computer, in your policy folder"
 port49 platform show arista_eos
 ```
 
@@ -672,7 +672,7 @@ port49 platform show arista_eos
 
 Write platform definitions as files, or the login classes a device needs.
 
-Run it on: your policy repository.
+Run it on: your computer, in your policy folder.
 
 ```text title="Usage"
 port49 platform export [--set VERSION | --policy FILE --inventory FILE] (PLATFORM | --all --dir EMPTY_DIR |
@@ -691,7 +691,7 @@ port49 platform export [--set VERSION | --policy FILE --inventory FILE] (PLATFOR
 
 Example:
 
-```sh title="In your policy repository"
+```sh title="On your computer, in your policy folder"
 port49 platform export arista_eos > arista_eos.yaml
 ```
 
@@ -699,7 +699,7 @@ port49 platform export arista_eos > arista_eos.yaml
 
 Show what a newer platform set would change, and switch to it with --write.
 
-Run it on: your policy repository.
+Run it on: your computer, in your policy folder.
 
 ```text title="Usage"
 port49 platform upgrade --policy FILE --inventory FILE --to VERSION [--write]
@@ -716,7 +716,7 @@ Without --write it changes nothing. Read the report first: a new set can change 
 
 Example:
 
-```sh title="In your policy repository"
+```sh title="On your computer, in your policy folder"
 port49 platform upgrade --policy policy.yaml --inventory inventory.yaml --to 1.4.0
 ```
 
@@ -724,7 +724,7 @@ port49 platform upgrade --policy policy.yaml --inventory inventory.yaml --to 1.4
 
 Check a device's saved configuration against what port49 needs on it.
 
-Run it on: your policy repository.
+Run it on: your computer, in your policy folder.
 
 ```text title="Usage"
 port49 devices check-config --policy FILE --inventory FILE [--config PORT49D_YAML]
@@ -743,7 +743,7 @@ It reads the file and never contacts the device. Passwords and keys in the file 
 
 Example:
 
-```sh title="In your policy repository"
+```sh title="On your computer, in your policy folder"
 port49 devices check-config --policy policy.yaml --inventory inventory.yaml \
   --device leaf1 leaf1.conf
 ```
@@ -758,7 +758,7 @@ Exit codes:
 
 Find devices whose logs contradict what the inventory says they support.
 
-Run it on: your policy repository.
+Run it on: your computer, in your policy folder.
 
 ```text title="Usage"
 port49 devices capabilities --policy FILE --inventory FILE [--since DURATION] LOGFILE...|-
@@ -774,7 +774,7 @@ It reads the log and never contacts a device.
 
 Example:
 
-```sh title="In your policy repository"
+```sh title="On your computer, in your policy folder"
 port49 devices capabilities --policy policy.yaml --inventory inventory.yaml \
   --since 168h decisions.jsonl
 ```
@@ -789,7 +789,7 @@ Exit codes:
 
 Show which devices still use an old version of their TACACS+ key.
 
-Run it on: your policy repository.
+Run it on: your computer, in your policy folder.
 
 ```text title="Usage"
 port49 keys status --policy FILE --inventory FILE [--since DURATION] [--list] LOGFILE...|-
@@ -806,7 +806,7 @@ Read this before you remove an old key version. A device still on that version w
 
 Example:
 
-```sh title="In your policy repository"
+```sh title="On your computer, in your policy folder"
 port49 keys status --policy policy.yaml --inventory inventory.yaml decisions.jsonl
 ```
 
@@ -814,7 +814,7 @@ port49 keys status --policy policy.yaml --inventory inventory.yaml decisions.jso
 
 Show which TACACS+ key, and which version, to put on a device.
 
-Run it on: your policy repository.
+Run it on: your computer, in your policy folder.
 
 ```text title="Usage"
 port49 keys show --policy FILE --inventory FILE DEVICE
@@ -829,7 +829,7 @@ It never prints the key itself.
 
 Example:
 
-```sh title="In your policy repository"
+```sh title="On your computer, in your policy folder"
 port49 keys show --policy policy.yaml --inventory inventory.yaml leaf1
 ```
 
@@ -837,7 +837,7 @@ port49 keys show --policy policy.yaml --inventory inventory.yaml leaf1
 
 Check your security key, and save its two keys in your config file.
 
-Run it on: your workstation.
+Run it on: your computer.
 
 ```text title="Usage"
 port49 hwkey setup [--module PATH] [--token N] [--session-slot 9a|9e] [--roots FILE] [--broker URL]
@@ -849,13 +849,13 @@ It changes nothing on the security key. If something is missing there, it prints
 |---|---|---|
 | `--broker` | `URL` | The broker to get those CA certificates from, https://HOST:PORT. Default: the broker in your config file. |
 | `--module` | `PATH` | The PKCS#11 library that talks to your security key (libykcs11). Default: the one your config file's keys name, or one found on this computer. |
-| `--roots` | `FILE` | A PEM file with the security key maker's CA certificates, used to check that the keys were made on the device. Default: the broker's copy. |
+| `--roots` | `FILE` | A PEM file with Yubico's CA certificates, used to check that the keys were made on the device. Default: the broker's copy. |
 | `--session-slot` | `9a\|9e` | The slot on the security key that holds the key you sign in with. The key you touch is always in slot 9c. Default: 9a. |
 | `--token` | `N` | Which security key to check, when more than one is plugged in. Run without it to see their numbers. |
 
 Example:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 port49 hwkey setup
 ```
 
@@ -871,7 +871,7 @@ More on its exit codes and output: [Exit codes and JSON](#exit-codes-hwkey).
 
 Check that your security key is ready for port49. It changes nothing.
 
-Run it on: your workstation.
+Run it on: your computer.
 
 ```text title="Usage"
 port49 hwkey status [--module PATH] [--token N] [--session-slot 9a|9e] [--roots FILE] [--broker URL] [--json]
@@ -882,13 +882,13 @@ port49 hwkey status [--module PATH] [--token N] [--session-slot 9a|9e] [--roots 
 | `--broker` | `URL` | The broker to get those CA certificates from, https://HOST:PORT. Default: the broker in your config file. |
 | `--json` | nothing | Print the result as JSON. |
 | `--module` | `PATH` | The PKCS#11 library that talks to your security key (libykcs11). Default: the one your config file's keys name, or one found on this computer. |
-| `--roots` | `FILE` | A PEM file with the security key maker's CA certificates, used to check that the keys were made on the device. Default: the broker's copy. |
+| `--roots` | `FILE` | A PEM file with Yubico's CA certificates, used to check that the keys were made on the device. Default: the broker's copy. |
 | `--session-slot` | `9a\|9e` | The slot on the security key that holds the key you sign in with. The key you touch is always in slot 9c. Default: 9a. |
 | `--token` | `N` | Which security key to check, when more than one is plugged in. Run without it to see their numbers. |
 
 Example:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 port49 hwkey status
 ```
 
@@ -904,7 +904,7 @@ More on its exit codes and output: [Exit codes and JSON](#exit-codes-hwkey).
 
 End access now: a person's, a certificate's or one session's. Or undo that.
 
-Run it on: your workstation.
+Run it on: your computer.
 
 ```text title="Usage"
 port49 revoke --principal PRINCIPAL [--yes]
@@ -941,7 +941,7 @@ If every broker is down, use `port49-broker revoke --offline` on the broker's ho
 
 Example:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 port49 revoke --principal user:alice@example.com
 port49 revoke --lift --principal user:alice@example.com
 ```
@@ -959,7 +959,7 @@ More on its exit codes and output: [Exit codes and JSON](#exit-codes-revoke).
 
 Forget which directory entry belongs to a person or workload.
 
-Run it on: your workstation.
+Run it on: your computer.
 
 ```text title="Usage"
 port49 directory forget PRINCIPAL
@@ -969,7 +969,7 @@ Use it when someone's directory entry was deleted and made again, so port49 refu
 
 Example:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 port49 directory forget user:alice@example.com
 ```
 
@@ -977,7 +977,7 @@ port49 directory forget user:alice@example.com
 
 Let someone who lost their authenticator set up a new one.
 
-Run it on: your workstation.
+Run it on: your computer.
 
 ```text title="Usage"
 port49 directory reset-second-factor (PRINCIPAL | --all)
@@ -991,7 +991,7 @@ Their old authenticator stops working at once. Until they set up a new one, or t
 
 Example:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 port49 directory reset-second-factor user:alice@example.com
 ```
 
@@ -999,7 +999,7 @@ port49 directory reset-second-factor user:alice@example.com
 
 Clear someone's failed password sign-ins, so they can try again.
 
-Run it on: your workstation.
+Run it on: your computer.
 
 ```text title="Usage"
 port49 directory unlock PRINCIPAL
@@ -1009,7 +1009,7 @@ Needs the unlock_sign_in right and a press of your security key.
 
 Example:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 port49 directory unlock user:alice@example.com
 ```
 
@@ -1017,7 +1017,7 @@ port49 directory unlock user:alice@example.com
 
 Restore people's second factors from an export.
 
-Run it on: your workstation.
+Run it on: your computer.
 
 ```text title="Usage"
 port49 directory import [--replace] < FILE
@@ -1031,7 +1031,7 @@ It replaces every second factor the broker holds with those in the export. Make 
 
 Example:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 port49 directory import < enrollments.sealed
 ```
 

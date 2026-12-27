@@ -5,8 +5,8 @@ description: The steps to restore etcd from a snapshot without letting a revoked
 
 # Restore from a backup
 
-This page puts etcd back from a snapshot. At the end port49 works again, everyone you [revoked](../people/revoke.md) is still locked out, and no old token
-works.
+Put etcd back from a snapshot. Follow every step: without them, people you [revoked](../people/revoke.md) could get back in, and old tokens would work
+again.
 
 !!! danger "Do the steps in order, and stop when a check fails"
     A snapshot is older than your last revocations. Until step 4 is done, someone you locked out since then could get back in. Steps 1 to 4 keep port49 away
@@ -192,7 +192,7 @@ Tokens that were used since the snapshot are unused again in it. Delete them bef
 
 === "Helm"
 
-    A Job does it. Run it from a checkout of your release:
+    A Job does it. In the `port49` folder, run:
 
     ```sh title="Where you run kubectl and helm"
     kubectl apply -f deploy/helm/port49/examples/velero/restore-unspent.yaml
@@ -287,7 +287,7 @@ We ran the container steps on a test stack, and the systemd tab's etcd commands 
 Use this only if people sign in with a directory password, their second factors are lost, and you have an export from
 [`port49-broker export-enrollments`](../../reference/commands/port49-broker.md#port49-broker-export-enrollments).
 
-```sh title="On your workstation"
+```sh title="On your computer"
 port49 directory import < enrollments-<date>.json
 ```
 

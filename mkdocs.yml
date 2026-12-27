@@ -116,6 +116,8 @@ nav:
           - "OIDC": install/sign-in/oidc.md
           - "Client certificate": install/sign-in/client-certificate.md
           - "Directory password": install/sign-in/directory-password.md
+          - "Require a security key": install/sign-in/security-key.md
+      - "Where their groups come from":
           - "Groups from your directory": install/sign-in/groups.md
       - "Set up your own client": install/your-client.md
       - "Tell port49 about your devices":
@@ -134,17 +136,18 @@ nav:
           - "Juniper Junos": install/device/juniper-junos.md
           - "Nokia SR Linux": install/device/nokia-sr-linux.md
           - "Other platforms": install/device/other-platforms.md
+          - "Test a new platform": install/device/test-a-platform.md
       - "Set up admin access": install/admin-access.md
       - "Turn on backups": install/backups.md
       - "Turn on monitoring": install/monitoring.md
       - "Optional":
-          - "A second server": install/second-server.md
+          - "Scaling the service": install/scaling.md
           - "TACACS+ over TLS": install/tls.md
           - "Several regions": install/several-regions.md
           - "A second factor at each device login": install/second-factor-per-login.md
           - "Secrets in a secrets manager": install/secret-managers.md
           - "Back up with Velero": install/velero.md
-          - "Scripts and services": install/scripts-and-services.md
+          - "Script and machine identities": install/script-identities.md
   - "Use":
       - "Log in to a device": use/log-in.md
       - "Install the client": use/install-client.md
@@ -156,7 +159,8 @@ nav:
       - "Check that everything is healthy": operate/check-health.md
       - "Devices":
           - "Add, change or remove a device": operate/devices/change.md
-          - "A sync is held or refused": operate/devices/held-changes.md
+          - "Recommended onboarding for NetBox and Nautobot": operate/devices/onboarding.md
+          - "When port49 needs your approval": operate/devices/held-changes.md
           - "Remove many devices": operate/devices/remove-many.md
           - "Protect your most important devices": operate/devices/protect.md
           - "Move devices to TLS": operate/devices/move-to-tls.md
@@ -167,8 +171,8 @@ nav:
           - "Reset a second factor": operate/people/reset-second-factor.md
           - "A directory entry was re-created": operate/people/recreated-directory-entry.md
       - "Policy":
+          - "How to write a policy": operate/policy/roles-scopes-grants.md
           - "Example policies": operate/policy/examples.md
-          - "Roles, scopes and grants": operate/policy/roles-scopes-grants.md
           - "Test and review a change": operate/policy/test-and-review.md
           - "Put a policy in place": operate/policy/put-in-place.md
           - "Move to a newer platform set": operate/policy/platform-sets.md
@@ -226,3 +230,5 @@ nav:
       - "Requirements": reference/requirements.md
       - "Versions": reference/versions.md
       - "Glossary": reference/glossary.md
+      - "For AI agents": agents/index.md
+      - "Lab register": agents/lab-register.md

@@ -15,7 +15,7 @@ func init() {
 		"on_missing: exclude", "on_missing: include", "Denies on Junos", "or asks for a second factor, nobody notices", "security_log: false",
 	)
 	mustSay["operate/policy/test-and-review.md"] = append(mustSay["operate/policy/test-and-review.md"],
-		"acknowledge:", "reason: no_permit_dominates_deny", "per_login_mfa_weakened", "new `group:` or `machine_group:` subject",
+		"acknowledge:", "reason: no_rule_matched", "per_login_mfa_weakened", "new `group:` or `machine_group:` subject",
 		"A passing diff still needs a reader",
 	)
 	mustSay["operate/policy/platform-sets.md"] = append(mustSay["operate/policy/platform-sets.md"],
@@ -28,7 +28,7 @@ func init() {
 		"rpc_entry_denies", "view-configuration", "First the login classes on every device, then the policy",
 	)
 	mustSay["install/second-factor-per-login.md"] = append(mustSay["install/second-factor-per-login.md"],
-		"Someone without the proof can't log in", "on_missing: include", "would switch the proof off", "port49 refuses a grant on an `include` scope",
+		"Someone without the proof can't log in", "on_missing: include", "a device with no role also asks for a touch", "port49 refuses a grant on an `include` scope",
 	)
 	mustSay["operate/people/revoke.md"] = append(mustSay["operate/people/revoke.md"],
 		"--cert-serial", "reference/commands/port49.md#exit-codes-revoke",

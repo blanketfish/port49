@@ -14,7 +14,7 @@ description: Which health check to use for port49d and the broker in each deploy
 | `/healthz` | Everything that restarts a container or waits for it: a Kubernetes liveness probe, Docker Swarm, Nomad, ECS, an autoheal sidecar, and `depends_on` with `condition: service_healthy` in Compose. |
 | `/readyz` | Everything that only shows the state or sends traffic: a load balancer, a Kubernetes readiness probe, `docker compose ps`. |
 
-## Ask for the state
+## Check the state
 
 The images have no shell and no curl, so each program has its own check. It exits 0 when all is well and 1 when it is not:
 

@@ -4,11 +4,11 @@ port49 runs as two systemd units, `port49d` and `port49-broker`, on your own etc
 package installs them.
 
 <!-- --8<-- [start:install] -->
-At the end of this page port49d (the TACACS+ server) and the broker (the program that signs people in) run on one Linux
+Install port49d (the TACACS+ server) and the broker (the program that signs people in) on one Linux
 server, with their own etcd on three more.
 
-You need everything on [Before you start](https://blanketfish.github.io/port49/latest/install/), above all [the certificates](https://blanketfish.github.io/port49/latest/install/#the-certificates). A second port49d
-and broker server comes later, on [its own page](https://blanketfish.github.io/port49/latest/install/second-server/).
+You need everything on [Before you start](https://blanketfish.github.io/port49/latest/install/), above all [the certificates](https://blanketfish.github.io/port49/latest/install/#the-certificates). For logins that keep working when
+a server fails, add [another server](https://blanketfish.github.io/port49/latest/install/scaling/) afterwards.
 
 ## 1. Get the software
 
@@ -18,7 +18,7 @@ uses its example files. Nothing starts by itself.
 1. Download the `.deb` or `.rpm` from the [GitHub release](https://github.com/blanketfish/port49/releases).
 2. Check that port49's release workflow built it. This needs the `gh` CLI, logged in to GitHub. You can run it on any computer:
 
-    ```sh title="On your workstation"
+    ```sh title="On your computer"
     gh attestation verify port49-server_<version>_amd64.deb --repo blanketfish/port49
     ```
 
@@ -153,7 +153,8 @@ sudo ls -l /etc/port49/secrets /etc/port49/keys /etc/port49/etcd /etc/port49/bro
 
 ### How people sign in
 
-Set up one of these in `port49-broker.yaml` now: the broker doesn't start with a half-made choice. Not sure? See
+Set up one of these in `port49-broker.yaml` now: the broker doesn't start with a half-made choice. To give access by group, connect your
+[directory](https://blanketfish.github.io/port49/latest/install/sign-in/groups/) too, now or later. Not sure? See
 [Which one is yours?](https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/)
 
 **Client certificates.** The shipped file is right if your CA runs an OCSP responder, a service that says whether a certificate was
@@ -165,7 +166,7 @@ revoked. Many don't, AD CS and step-ca among them. Then set `certificate_status`
 
 !!! tip "Highly recommended with OIDC or a directory password: require a YubiKey touch"
     Write `issuance: {require_hardware_key_touch: true}` in place of `issuance: {}` below. A stolen password or laptop alone then can't create a
-    certificate. Everyone needs a YubiKey first ([how it works](https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/#security-key)).
+    certificate. Everyone needs a YubiKey first ([how it works](https://blanketfish.github.io/port49/latest/install/sign-in/security-key/)).
 
 **OIDC.** Replace the whole `humans:` list with this one, add `issuance: {}`, and delete the `certificate_status` line. Keep `per_login_mfa:`.
 
@@ -295,13 +296,12 @@ Only for a directory password. It holds each person's authenticator.
 
 **Next:** [Choose how people sign in](https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/) has the provider's side of the choice you made in step 4.
 
-When you need it: [a second server](https://blanketfish.github.io/port49/latest/install/second-server/), [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/install/tls/),
+When you need it: [more servers](https://blanketfish.github.io/port49/latest/install/scaling/), [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/install/tls/),
 [several regions](https://blanketfish.github.io/port49/latest/install/several-regions/), [secrets in a secrets manager](https://blanketfish.github.io/port49/latest/install/secret-managers/).
 <!-- --8<-- [end:install] -->
 
 <!-- --8<-- [start:upgrade] -->
-This page upgrades port49 on systemd, one server at a time. At the end every server runs the new version. Devices that list a second port49d use it while the
-first restarts.
+Upgrade port49 on systemd, one server at a time. Devices that list a second port49d use it while the first restarts.
 
 !!! warning "With only one port49d server, nobody can log in while it restarts"
     Have the [break-glass](https://blanketfish.github.io/port49/latest/troubleshoot/break-glass/) password at hand.
@@ -360,7 +360,7 @@ You should see the new version, and no error. Then do the next server.
 If you run port49-inventory, install the package on its server too, then
 [check](https://blanketfish.github.io/port49/latest/reference/commands/port49-inventory/#port49-inventory-check-config) and restart it. Logins go on meanwhile:
 
-```sh title="On the inventory sync server"
+```sh title="On the inventory server"
 sudo -u port49-inventory port49-inventory check-config
 sudo systemctl restart port49-inventory
 port49-inventory --version
@@ -387,7 +387,7 @@ If you run two separate groups, for example a lab and production, upgrade one gr
 <!-- --8<-- [end:upgrade] -->
 
 <!-- --8<-- [start:troubleshoot] -->
-Use this page when `port49d` or `port49-broker` won't start. While port49d is down, devices use [break-glass](https://blanketfish.github.io/port49/latest/troubleshoot/break-glass/). Run every
+Find out why `port49d` or `port49-broker` doesn't start, and fix it. While port49d is down, devices use [break-glass](https://blanketfish.github.io/port49/latest/troubleshoot/break-glass/). Run every
 command here on the server that fails.
 
 ## Find the cause

@@ -217,6 +217,7 @@ func TestEveryMetricTheDocsNameIsRegistered(t *testing.T) {
 	// The two etcd role names `port49d store-roles` prints. They are not metrics, but the install page shows
 	// that output as it is.
 	known["port49_daemon"], known["port49_broker"] = true, true
+	known["port49_admins"] = true // the example subject of the admin pages
 	if len(known) < 10 {
 		t.Fatalf("only %d registered names: the list is broken", len(known))
 	}
@@ -584,8 +585,8 @@ func TestTheConfigExamplesAreHeldToTheirFilesRole(t *testing.T) {
 }
 
 // notPort49Config are files an example may be titled with that are not one of port49's config files, so
-// there is no loader to decode them with: the Helm chart's values and Prometheus's own config.
-var notPort49Config = map[string]bool{"values.yaml": true, "prometheus.yml": true}
+// there is no loader to decode them with: the Helm chart's values, Prometheus's own config and a Compose file.
+var notPort49Config = map[string]bool{"values.yaml": true, "prometheus.yml": true, "compose.override.yaml": true}
 
 func TestEveryConfigExampleDecodes(t *testing.T) {
 	pages, err := DocSources(repoRoot)

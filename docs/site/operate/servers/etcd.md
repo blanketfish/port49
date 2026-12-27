@@ -5,7 +5,7 @@ description: Keep port49's etcd from filling up, and know what else it needs fro
 
 # Look after etcd
 
-port49 keeps everything in etcd. When etcd is full or gone, nobody can log in through port49. This page has the few things to set and to watch. If
+port49 keeps everything in etcd. When etcd is full or gone, nobody can log in through port49, so set and watch these few things. If
 etcd is full now, go to [Make room in a full etcd](../../troubleshoot/etcd.md#etcd-make-room).
 
 ## Keep it from filling up {#your-own-etcd}

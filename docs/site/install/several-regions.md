@@ -5,7 +5,7 @@ description: Run port49 in more than one region, with one directory etcd stretch
 
 # Several regions
 
-At the end of this page each region has its own port49d and broker, and a region that is cut off from the others keeps logging people in. You
+Give each region its own port49d and broker, so that a region that is cut off from the others keeps logging people in. You
 need a working [install](index.md) in one region, and servers for etcd in each. We tested this with three simulated regions, never with real ones.
 
 There are two kinds of etcd here:

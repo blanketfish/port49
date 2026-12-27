@@ -14,7 +14,7 @@ port49 uses [Semantic Versioning](https://semver.org/).
 | `1.0.0` | The compatibility promise. From here on, only a new first number may break your setup. |
 
 Everything in a release has the same version: the packages, the container image, the Helm chart, the Python package and the Ansible collection. Keep the
-`port49` on your workstations at the version of your servers. We haven't tested a mix.
+`port49` on your computers at the version of your servers. We haven't tested a mix.
 
 ## Which version of these docs you are reading
 
@@ -28,7 +28,7 @@ Pick yours with the version selector at the top of the page. If your server says
 
 ## See which version you have
 
-```sh title="On your workstation"
+```sh title="On your computer"
 port49 --version
 ```
 
@@ -37,7 +37,7 @@ port49d --version
 port49-broker --version
 ```
 
-```sh title="On the inventory sync server"
+```sh title="On the inventory server"
 port49-inventory --version
 ```
 

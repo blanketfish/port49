@@ -309,7 +309,7 @@ Exit codes:
 
 Make the key pair the inventory service signs its inventory with.
 
-Run it on: the inventory sync server (the machine where you run kubectl and helm, for a Helm install).
+Run it on: the inventory server (the machine where you run kubectl and helm, for a Helm install).
 
 ```text title="Usage"
 port49d key inventory --dir DIR
@@ -325,7 +325,7 @@ If you make a new pair, give port49d the new signing.pub before the service uses
 
 Example:
 
-```sh title="On the inventory sync server"
+```sh title="On the inventory server"
 sudo -u port49-inventory port49d key inventory --dir /etc/port49-inventory/signing
 ```
 

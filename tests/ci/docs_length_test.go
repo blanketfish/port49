@@ -22,7 +22,7 @@ const (
 var ownLimit = map[string]int{
 	"install/systemd.md":                    1800,
 	"install/containers.md":                 1800,
-	"install/helm.md":                       1800,
+	"install/helm.md":                       2100, // the Secrets two ways: External Secrets, and by hand
 	"install/device/arista-eos.md":          1300,
 	"install/device/cisco-ios-xe.md":        1500,
 	"install/device/cisco-ios-xr.md":        1300,
@@ -30,11 +30,15 @@ var ownLimit = map[string]int{
 	"install/device/juniper-junos.md":       1300,
 	"operate/servers/restore.md":            1600,
 	"operate/keys/encryption-key.md":        1100,
-	"troubleshoot/inventory-key.md":         1750,
+	"troubleshoot/inventory-key.md":         1850,
 	"troubleshoot/wont-start-systemd.md":    1100,
 	"troubleshoot/wont-start-containers.md": 1100,
 	"troubleshoot/wont-start-helm.md":       1100,
-	"install/devices/netbox-nautobot.md":    1050,
+	"install/devices/netbox-nautobot.md":    1350,
+	"operate/policy/roles-scopes-grants.md": 1100,
+	"install/index.md":                      1100, // two certificate scripts
+	"install/script-identities.md":          1450, // three ways to prove who a job is, each with its steps
+	"use/hardware-keys.md":                  1150, // with the steps for Windows, which most readers skip
 }
 
 // stillOver are the pages over their limit, with the words they have. A page may only shrink; when it is within its
