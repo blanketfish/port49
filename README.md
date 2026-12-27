@@ -23,9 +23,9 @@ It works with Arista EOS, Cisco IOS XE, IOS XR and NX-OS, Juniper Junos and Noki
 
 ## One login
 
-Run these on your workstation:
+Run these on your computer:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 port49 login --oidc                      # sign in once at your identity provider
 port49 ssh <device>                      # a shell; the token never reaches your screen
 port49 ssh <device> -- show version      # one command

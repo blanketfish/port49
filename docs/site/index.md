@@ -13,17 +13,17 @@ need nothing new installed. They get the normal TACACS+ configuration you alread
 
 ## What it looks like
 
-An engineer types this on their laptop:
+Sign in once, then connect:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 port49 login --oidc                      # once, in the browser
 port49 ssh edge-rtr-1                    # a shell on the router
 port49 ssh edge-rtr-1 -- show version    # or one command
 ```
 
-[`port49 login`](reference/commands/port49.md#port49-login) signs them in for the day.
+[`port49 login`](reference/commands/port49.md#port49-login) signs you in for the day.
 [`port49 ssh`](reference/commands/port49.md#port49-ssh) gets a temporary password that is good for that one device, and
-types it for them.
+types it for you.
 
 [How a login works](start/how-a-login-works.md) shows it step by step.
 
@@ -33,7 +33,7 @@ types it for them.
 - **YubiKey touch, where you want it.** Ask for [a touch](install/second-factor-per-login.md) before a login to your most important
   devices, or all of them.
 - **Automation without saved passwords.** [Ansible](use/ansible.md), [Python](use/python.md) and
-  [backup jobs](install/scripts-and-services.md) sign in as themselves and get a temporary password for each device.
+  [backup jobs](install/script-identities.md) sign in as themselves and get a temporary password for each device.
 - **Policy you can test.** [See who gains or loses access](operate/policy/test-and-review.md) before a change goes live.
 - **A log that says why.** See who logged in, what they ran, and [which rule allowed or refused it](reference/decision-log.md).
 
@@ -47,7 +47,7 @@ types it for them.
 ## What you need
 
 - Linux servers with systemd, one Docker host, or Kubernetes with Helm.
-- A way people already sign in: an identity provider such as Keycloak, a certificate authority, or an LDAP directory.
+- A way your people already sign in: an identity provider such as Keycloak, certificates from your CA, or a directory password.
 - A list of your devices, from NetBox, Nautobot or a file.
 
 [What you need](start/is-it-for-you.md) has the details.

@@ -9,53 +9,65 @@ protect nothing real and end after 24 hours, so never use this setup for product
 
 ## 1. Start it
 
-```sh title="In a checkout of the port49 repository"
+The third command adds a pretend switch, `sw1`, to port49's list of devices:
+
+```sh title="On your computer"
 git clone https://github.com/blanketfish/port49.git && cd port49
 go run ./tests/compose/cmd/compose-pki      # makes the certificates and keys, in deploy/compose/local/
+echo 'devices: [{name: sw1, platform: arista_eos, addresses: [172.30.49.200]}]' > deploy/compose/config/inventory.yaml
 go build -o port49 ./cmd/port49             # builds the client
 docker compose -f deploy/compose/compose.yaml up -d --build
 ```
 
 Wait half a minute, then check:
 
-```sh title="On the port49d server"
+```sh title="On your computer"
 docker compose -f deploy/compose/compose.yaml ps
 curl 127.0.0.1:9049/readyz
 ```
 
 **You should see** `port49d` and `port49-broker` as `healthy`, and `serving`. Everything listens on `127.0.0.1` only.
 
-## 2. Sign in
+## 2. Sign in and get a password
 
-You are `alice@example.com`, the trial's person. Stay in the same folder and run
-[`port49 login`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-login) and
-[`port49 identity`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-identity):
+You sign in as a test user, `alice@example.com`. Stay in the same folder and run
+[`port49 login`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-login),
+[`port49 identity`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-identity) and
+[`port49 token`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-token):
 
-```sh title="On your workstation"
+```sh title="On your computer"
 ./port49 login --broker https://127.0.0.1:8443 \
   --cert deploy/compose/local/broker/client.pem --key deploy/compose/local/broker/client-key.pem \
   --broker-ca deploy/compose/local/broker/broker-ca.pem
 ./port49 identity
+./port49 token sw1
 ```
 
-**You should see** `Signed in as <you> until <time> (<hours>)`, then who port49 thinks you are:
-`user:alice@example.com`, with the role `network_admin` on `all_devices`.
+**You should see** three things:
+
+- `Signed in as <you> until <time> (<hours>)`
+- who port49 thinks you are: `user:alice@example.com`, with the role `network_admin` on `all_devices`
+- a one-time password for `sw1`. A real switch would send it to port49 to check. With a real one,
+  [`port49 ssh`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-ssh) types it for you.
 
 ## 3. Remove it
 
-Stop the client with `port49 logout`. Then remove the containers and their data:
+Sign out with [`port49 logout`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-logout), remove the containers and their
+data, and put the device list back:
 
-```sh title="On the port49d server"
+```sh title="On your computer"
+./port49 logout
 docker compose -f deploy/compose/compose.yaml down -v
+git checkout deploy/compose/config/inventory.yaml
 ```
 <!-- --8<-- [end:trial] -->
 
 <!-- --8<-- [start:install] -->
-At the end of this page port49d (the TACACS+ server), the broker (the program that signs people in) and a three-member etcd run
-on one Docker host.
+Run port49d (the TACACS+ server), the broker (the program that signs people in) and a three-member etcd on one Docker host.
+**This runs on one machine.** If you need logins to keep working when a server fails, use systemd or Helm.
 
 You need everything on [Before you start](https://blanketfish.github.io/port49/latest/install/), above all [the certificates](https://blanketfish.github.io/port49/latest/install/#the-certificates). To try port49 with
-throwaway certificates, use [Try it on your laptop](https://blanketfish.github.io/port49/latest/start/try-it/) instead. This stack is one host: a second server needs systemd or Helm.
+throwaway certificates, use [Try it on your laptop](https://blanketfish.github.io/port49/latest/start/try-it/) instead.
 
 Run every command on the Docker host, in `deploy/compose/`.
 
@@ -176,7 +188,7 @@ and step-ca among them. Then use `crls:`, or every sign-in is refused ([how](htt
 
 !!! tip "Highly recommended with OIDC or a directory password: require a YubiKey touch"
     Write `issuance: {require_hardware_key_touch: true}` in place of `issuance: {}` below. A stolen password or laptop alone then can't create a
-    certificate. Everyone needs a YubiKey first ([how it works](https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/#security-key)).
+    certificate. Everyone needs a YubiKey first ([how it works](https://blanketfish.github.io/port49/latest/install/sign-in/security-key/)).
 
 **OIDC.** Replace the whole `humans:` list with this one, add `issuance: {}`, and delete the `certificate_status` line. Keep `per_login_mfa:`.
 
@@ -287,7 +299,7 @@ Only for a directory password. It holds each person's authenticator.
 
 **Next:** [Choose how people sign in](https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/) has the provider's side of the choice you made in step 4.
 
-When you need it: [a second server](https://blanketfish.github.io/port49/latest/install/second-server/), [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/install/tls/),
+When you need it: [more servers](https://blanketfish.github.io/port49/latest/install/scaling/), [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/install/tls/),
 [several regions](https://blanketfish.github.io/port49/latest/install/several-regions/), [secrets in a secrets manager](https://blanketfish.github.io/port49/latest/install/secret-managers/).
 <!-- --8<-- [end:install] -->
 
@@ -310,7 +322,7 @@ With `port49-inventory` there are three more: `inventory-etc` (its config, certi
 `broker-inventory` (the broker's copy of the devices). port49d keeps its copy in `port49d-spool`.
 
 <!-- --8<-- [start:upgrade] -->
-This page upgrades a Docker Compose install of port49. At the end the containers run the new version.
+Upgrade port49 where it runs in containers.
 
 !!! warning "Nobody can log in on this host while port49d restarts"
     Have the [break-glass](https://blanketfish.github.io/port49/latest/troubleshoot/break-glass/) password at hand.
@@ -379,7 +391,7 @@ You should see `healthy` for both, and the new version.
 If you run port49-inventory, the same `up -d` restarts it. [Check](https://blanketfish.github.io/port49/latest/reference/commands/port49-inventory/#port49-inventory-check-config) its config before, and its version
 after. Logins go on meanwhile:
 
-```sh title="On the inventory sync server, in the Compose folder"
+```sh title="On the inventory server, in the Compose folder"
 docker compose run --rm --no-deps port49-inventory check-config
 docker compose exec port49-inventory port49-inventory --version
 ```
@@ -407,7 +419,7 @@ If you run two separate stacks, for example a lab and production, upgrade one, c
 <!-- --8<-- [end:upgrade] -->
 
 <!-- --8<-- [start:troubleshoot] -->
-Use this page when `port49d` or `port49-broker` won't start. While port49d is down, devices use [break-glass](https://blanketfish.github.io/port49/latest/troubleshoot/break-glass/). Run every
+Find out why `port49d` or `port49-broker` doesn't start, and fix it. While port49d is down, devices use [break-glass](https://blanketfish.github.io/port49/latest/troubleshoot/break-glass/). Run every
 command here on the Docker host, in the Compose folder.
 
 ## Find the cause
