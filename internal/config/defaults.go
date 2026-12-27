@@ -206,6 +206,7 @@ func applyDefaults(f *fileConfig, role Role, uses *PathUses) {
 		}
 		uses.Fill("broker.policy_file", &b.PolicyFile, l.PolicyFile(), PathFile)
 	}
+	attestationRoots(f, uses)
 	who := "port49d"
 	if role == RoleBroker {
 		who = "port49-broker"
@@ -263,4 +264,42 @@ func etcdDefaultFault(uses *PathUses) error {
 		}
 	}
 	return nil
+}
+
+const rootsSetting = "broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file"
+
+// attestationRoots gives a broker the Yubico roots the package ships, when the config names none: every broker
+// takes admin calls and touches, so the file is the same everywhere. The default is a fault only where something
+// needs the file: a hardware_key_touch block written out, or require_hardware_key_touch. Without it admin calls and
+// touches are refused, as they always were when no roots were set.
+func attestationRoots(f *fileConfig, uses *PathUses) {
+	b := f.Broker
+	if b == nil || b.IdentitySet == nil {
+		return
+	}
+	id := b.IdentitySet
+	m := id.PerLoginMFA
+	if m != nil && m.HardwareKeyTouch == nil && m.IdPMFA == nil {
+		return // an empty per_login_mfa is refused as it is written
+	}
+	needed := id.Issuance != nil && id.Issuance.RequireHardwareKeyTouch
+	if m == nil {
+		m = &perLoginMFAYAML{}
+		id.PerLoginMFA = m
+	}
+	if m.HardwareKeyTouch != nil {
+		needed = true
+	} else {
+		m.HardwareKeyTouch = &struct {
+			AttestationRootsFile string `yaml:"attestation_roots_file"`
+		}{}
+	}
+	kind := PathNote
+	if needed {
+		kind = PathFile
+	}
+	if m.HardwareKeyTouch.AttestationRootsFile == "" {
+		m.rootsDefault = true
+	}
+	uses.Fill(rootsSetting, &m.HardwareKeyTouch.AttestationRootsFile, Layout.AttestationRoots(), kind)
 }
