@@ -126,9 +126,10 @@ If two different locations have the name that `site` would get, even one with no
 and `port49-inventory sync --dry-run` say which. Rename one in Nautobot, or write another type for `site` in `map`. Two sources that each have a site of one name give the policy one `site`.
 If Nautobot has no location type called `Site`, or the token can't see it, the sync fails on every start, lists the types it does see, and gives the pattern
 `site: location_type.<type>` to write with the type of your sites; it picks none for you. If the token sees no location type, give it view permission on
-`dcim.locationtype`. `site: none` leaves `site` out, for a policy that names no site; the sync refuses a change in which a source loses an attribute that a scope or
-key group names (`site: none`, `role: none`, a mistyped custom field), and says which, since a deny or a second factor on that scope would stop applying. Its way out is
-`safety.max_removed_percent: 100` for the source, and back after the sync. With `site` left out or read from a custom field, a device that sits directly at its site has the site's name as its `location`.
+`dcim.locationtype`. `site: none` leaves `site` out, for a policy that names no site. The sync refuses a change in which more than one device of a source, and more than the
+source's `safety.max_removed_percent`, loses an attribute that a scope or key group names (`site: none`, `role: none`, a wrong custom field), since a deny or a second
+factor on that scope would stop applying. The list in force stays, and the message says which attributes and scopes. Its way out is
+`safety.max_removed_percent: 100` for the source, and back after the sync. One cleared flag on a device passes. With `site` left out or read from a custom field, a device that sits directly at its site has the site's name as its `location`.
 Each of these stops leaves the list in force: everyone on it keeps their access, new devices don't arrive, and a device removed from Nautobot, such as a stolen one, stays in port49
 until it is fixed. On a first install there is no list yet, and no device is served until then. `location_type.Region` is the nearest region above the device, the innermost one.
 

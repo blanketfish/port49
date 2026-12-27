@@ -77,10 +77,12 @@ The same six steps on 2.4.43 and 3.2.6.
    and `location` is now the site's name on the devices at a site (`location: dc1`, `location: dc1-apac`; the change lines show it, as the docs say for a device that sits at its site).
    `leaf-02`, `room-a`, `room-c` and `vc-2` are refused (no key group matches), `key_ref_changed` lines marked `!` list `leaf-01`,
    `fw-pair-a`, `fw-pair-b`, `vc-1` and `vc-3` going from key `dc1` to `net`, and `scope dc1_room: room-a left` and `room-c left`.
-   This run used limits of 50 percent and 50 connection changes (`sites_e2e_test.go`). With the default limits, 10 percent and 3, the sync
-   would be refused, by reading: 4 of 14 devices become refused, and five key changes are held. That is not measured. The recorded
-   policy has a key group and a scope on `site`, and no deny and no second factor, so this run shows what a change of `site` does to
-   that policy only; it does not show a deny or a second factor falling away.
+   This run was made before the check for a lost attribute, with limits of 50 percent and 50 connection changes (`sites_e2e_test.go`). That check
+   refuses this change now, by reading: every device that has a `site` loses it, over the limit of 50, and the policy has a key group and a
+   scope on `site`. The end-to-end test now expects the refusal, and then the publish with the limit at 100; this note was not re-measured.
+   With the default limits (10 percent and 3 connection changes) the sync would be refused too, also by reading. The recorded policy has no
+   deny and no second factor, so this run shows what a change of `site` does to that policy only; it does not show a deny or a second factor
+   falling away.
    The type is then renamed back.
 
 ### This branch's connector with tokens that lack permissions (`sites.json`, `connector` in each case)

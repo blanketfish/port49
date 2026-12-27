@@ -6182,14 +6182,19 @@ section says what still works and what waits: the list in force stays, so everyo
 don't arrive, and a device removed from the product, such as a stolen one, stays in port49 until this is fixed; and, apart, that on
 a first install there is no list yet and no device is served.
 
-**A source that loses an attribute the policy names.** *Owner's ruling of 2026-12-27.* The service refuses a sync in which an
-attribute named by a scope's `match` or a key group was set on some devices of a source in the list in force and is set on none of
-that source's devices now (`site: none`, `role: none`, a mistyped custom field). Those scopes and key groups would select no device
-of the source: grants stop, and a deny or a second factor on them stops applying, which no other limit sees. The reason names the
-attribute, the source, and the scopes and key groups, and what would happen. The way out is the limit that the other checks have,
-`safety.max_removed_percent: 100` for the source. One function returns the reason, so that an approval can replace the way out. A
-first sync has no list in force and passes; an attribute that the policy doesn't name passes. With `site` left out or read from a
-custom field, a device that sits directly at its site has the site's name as its `location`, always: nothing else is read to tell it.
+**A source that loses an attribute the policy names.** *Owner's ruling of 2026-12-27.* The service counts the devices that are in the list
+in force and in the new one (as the sources gave it, before devices are held, since a held device keeps its old attributes), and that had
+an attribute set which a scope's `match` or a key group names and have it unset now (`site: none`, `role: none`, a wrong custom field). A
+changed value is no loss, and a removed device is a removal. Each device counts for the source that had it in the list in force, so
+renaming a source hides nothing; every source is judged by its own `safety.max_removed_percent`, and a renamed or unknown source by the
+default. A source is refused when the count is over its limit by the rule of the other limits and more than one device lost the
+attribute, so one cleared flag passes. Those scopes and key groups would select these devices no more: grants stop, and a deny or a second
+factor on them stops applying, which no other limit sees. The list in force stays. The message names the likely cause first (`site: none`, or a
+wrong field in `map`), every lost attribute with its number of devices, the scopes and key groups (cut after three), and the way out,
+`safety.max_removed_percent: 100` for the source. One function returns the reason, so that an approval can replace the way out. *Not covered:*
+a service with no list in force (a lost `state_dir` is a first sync), an inventory file that port49d reads itself, and a policy edited in the
+same step to name an attribute that nothing has (port49d warns after it loads). With `site` left out or read from a custom field, a device
+that sits directly at its site has the site's name as its `location`, always: nothing else is read to tell it.
 
 A device with no such location above it leaves the attribute
 unset, one line counts these devices when they change, and it never takes its own location's name instead: that name may be a

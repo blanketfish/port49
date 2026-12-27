@@ -301,7 +301,10 @@ func TestSitesEndToEnd(t *testing.T) {
 		none := base
 		none.Map = map[string]string{"site": sot.NoAttribute}
 		say("\n== 6. the other line, for a policy that names no site: site: none")
-		try(restart(none), "site: none", "")
+		rn := restart(none)
+		try(rn, "site: none", inventory.OutcomeRefused)
+		rn.Bounds["lab"] = 100
+		try(rn, "site: none, the limit at 100", inventory.OutcomePublished)
 		sitesRenameType(t, url, "Campus", "Site")
 	}
 }
