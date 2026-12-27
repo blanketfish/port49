@@ -39,10 +39,6 @@ type Device struct {
 	// SourceID is the device's ID in NetBox or Nautobot, so that a line can say which record it means where the name
 	// doesn't. It is never in a bundle.
 	SourceID string
-	// Ambiguous is the attributes the inventory left unset because two places have the one name that they would have
-	// got (spec §10, "Names that two places share"), sorted. It is in the bundle: port49d chooses keys itself, and an
-	// attribute that is merely absent would send the device to a key group for its address (Assign).
-	Ambiguous []string
 }
 
 // EffectiveTransport is the device's transport with the default applied:
@@ -250,9 +246,6 @@ func Assign(d Device, groups []KeyGroup) (Assignment, error) {
 	}
 	if len(named) == 1 {
 		return Assignment{KeyRef: named[0].KeyRef, Tier: TierPin, Group: named[0].String()}, nil
-	}
-	if err := ambiguousGroup(d, groups); err != nil {
-		return Assignment{}, err
 	}
 	var attrHits []KeyGroup
 	for _, g := range groups {
@@ -490,7 +483,6 @@ type fileInventory struct {
 		Attributes map[string]string `yaml:"attributes"`
 		KeyRef     string            `yaml:"key_ref"`
 		Transport  string            `yaml:"transport"`
-		Ambiguous  []string          `yaml:"ambiguous"`
 	} `yaml:"devices"`
 	KeyGroups []struct {
 		Match struct {
@@ -559,8 +551,7 @@ func ParseFile(raw []byte, path string) (Inventory, error) {
 		if d.Transport == "" {
 			d.Transport = TransportTCP
 		}
-		dev := Device{Name: d.Name, Platform: d.Platform, Attributes: d.Attributes, KeyRef: d.KeyRef, Transport: d.Transport,
-			Ambiguous: d.Ambiguous}
+		dev := Device{Name: d.Name, Platform: d.Platform, Attributes: d.Attributes, KeyRef: d.KeyRef, Transport: d.Transport}
 		for i, s := range d.Addresses {
 			// netip's error quotes the value, and the name has passed no
 			// shape check: positions say where it is.

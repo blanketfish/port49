@@ -317,7 +317,6 @@ func TestTheSiteAboveARoom(t *testing.T) {
 			for typeName, c := range map[string]string{
 				"Site":     "leaf-01=dc1 leaf-02=dc1 pdu-01=dc1 region-a= room-a=dc1 room-b=dc2",
 				"Building": "leaf-01= leaf-02= pdu-01= region-a= room-a=Building A room-b=Building B",
-				"Room":     "leaf-01= leaf-02= pdu-01= region-a= room-a= room-b=", // two rooms of a name are unset for the site
 				"Region":   "leaf-01=emea leaf-02=emea pdu-01=emea region-a=emea room-a=emea room-b=emea",
 			} {
 				f := readFields(t, stack)
@@ -368,7 +367,7 @@ func TestTheDevicesWithoutASiteAreSaidOnChange(t *testing.T) {
 func TestLocationsAreReadOnlyWhenMapped(t *testing.T) {
 	f := readFields(t, "nautobot-2")
 	f.refused = []string{"/api/dcim/location-types/"}
-	src, _ := f.source(t, "graphql", 50, Mapping{Map: map[string]string{"site": "location.name"}, Addresses: Addresses{Primary: true}})
+	src, _ := f.source(t, "graphql", 50, Mapping{Map: map[string]string{"site": NoAttribute}, Addresses: Addresses{Primary: true}})
 	if n, err := fetch(src); n != 6 || err != nil || slices.ContainsFunc(f.asked, func(p string) bool { return strings.Contains(p, "location-types") }) {
 		t.Errorf("%d, %v, %v", n, err, f.asked)
 	}
@@ -431,7 +430,7 @@ func TestLocationsInACircleEndTheSearch(t *testing.T) {
 		byName[fmt.Sprint(l["name"])] = l
 	}
 	byName["emea"]["parent"] = map[string]any{"id": byName["dc1"]["id"]}
-	src, _ := f.source(t, "graphql", 50, siteMap("Room"))
+	src, _ := f.source(t, "graphql", 50, siteMap("Region"))
 	if n, err := fetch(src); n != 6 || err != nil {
 		t.Errorf("%d, %v", n, err)
 	}

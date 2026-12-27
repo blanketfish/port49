@@ -382,10 +382,6 @@ port49_inventory_devices_hidden:
   family: inventory
   short: "The inventory service leaves devices out, because its token can't see one of their fields. Logins on them fail."
   do: "Its log names them and the missing permission. `port49-inventory sync --show-left-out` lists them. [The token's permissions](../install/devices/what-the-sync-reads.md#token-permissions)."
-port49_inventory_site_shared:
-  family: inventory
-  short: "Devices have no site, because two places in NetBox or Nautobot have the same name for it. Scopes on site skip them, and a key group on site gives them no key."
-  do: "Its log names the shared name, the places and the devices. Give the places different names in the source of truth, or map `site` to another location type. `port49-inventory sync --dry-run` shows the line before a sync."
 port49_inventory_served_device_lost:
   family: inventory
   short: "A device that worked before lost its address or was left out. Logins on it fail."

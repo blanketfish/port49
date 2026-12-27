@@ -1,7 +1,6 @@
 package sot
 
 import (
-	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -23,6 +22,26 @@ func locationNamed(t *testing.T, f *recordedFields, name string) map[string]any 
 		t.Fatalf("no location %s", name)
 	}
 	return f.locations[i]
+}
+
+// withoutSiteType is a Nautobot that never had the type Site: no such type, and what were sites are regions.
+func withoutSiteType(t *testing.T, f *recordedFields) {
+	t.Helper()
+	var site, region any
+	for _, ty := range f.types {
+		switch ty["name"] {
+		case "Site":
+			site = ty["id"]
+		case "Region":
+			region = ty["id"]
+		}
+	}
+	for _, l := range f.locations {
+		if ty, ok := l["location_type"].(map[string]any); ok && ty["id"] == site {
+			l["location_type"] = map[string]any{"id": region}
+		}
+	}
+	f.types = drop(f.types, "Site")
 }
 
 // The built-in site on Nautobot is the site above the room, not the room. A device with no site above it has none: its own
@@ -64,135 +83,114 @@ func TestADeviceWithoutASiteIsNotGivenItsLocationsName(t *testing.T) {
 	}
 }
 
-// Two locations of one name are one place to nothing that is written in a policy, so the attribute isn't set on the devices in
-// either, and the line says which they are, how they differ and what to do. REST and GraphQL say the same.
-func TestTwoLocationsOfOneNameLeaveTheAttributeUnset(t *testing.T) {
-	type edit func(*testing.T, *recordedFields)
-	sites := func(t *testing.T, f *recordedFields) { locationNamed(t, f, "dc2")["name"] = "dc1" }
-	for name, c := range map[string]struct {
-		m     Mapping
-		edit  edit
-		attr  string
-		want  string
-		lines []string
-	}{
-		"two rooms, by their name": {
-			Mapping{Map: map[string]string{"platform": "platform.name", "site": "location.name"}, Addresses: Addresses{Primary: true}},
-			func(*testing.T, *recordedFields) {}, "site",
-			"leaf-01=dc1 leaf-02=dc1 pdu-01=dc1 region-a=emea room-a= room-b=",
-			[]string{`the name "Room 1" is used by 2 locations (one in Building A, one in Building B), so site is not set on 2 devices ` +
-				`(room-a, room-b)`, "a policy scope's on_missing decides about them", "Give the locations different names in Nautobot"},
-		},
-		"two rooms, by their type": {
-			Mapping{Map: map[string]string{"platform": "platform.name", "site": "location_type.Room"}, Addresses: Addresses{Primary: true}},
-			func(*testing.T, *recordedFields) {}, "site",
-			"leaf-01= leaf-02= pdu-01= region-a= room-a= room-b=",
-			[]string{`the name "Room 1" is used by 2 locations (one in Building A, one in Building B), so site is not set on 2 devices ` +
-				`(room-a, room-b)`},
-		},
-		"two sites, the built-in site": {
-			builtIn(""), sites, "site",
-			"leaf-01= leaf-02= pdu-01= region-a= room-a= room-b=",
-			[]string{`the name "dc1" is used by 2 locations (one in emea, id `, "one in emea, id ", `so site is not set on 5 devices (leaf-01, leaf-02, pdu-01 and 2 more)`},
-		},
-	} {
-		var outs, results []string
-		for _, api := range []string{"graphql", "rest"} {
-			f := readFields(t, "nautobot-2")
-			c.edit(t, f)
-			src, out := f.source(t, api, 3, c.m)
-			inv, err := src.Fetch(t.Context())
-			if err != nil {
-				t.Fatalf("%s %s: %v", name, api, err)
-			}
-			results = append(results, attribute(inv, c.attr))
-			outs = append(outs, strings.NewReplacer("over GraphQL", "over API", "over REST", "over API").Replace(out.String()))
-			for _, w := range c.lines {
-				if !strings.Contains(out.String(), w) {
-					t.Errorf("%s %s: want %q in %q", name, api, w, out)
-				}
-			}
-		}
-		if results[0] != c.want {
-			t.Errorf("%s: %q, want %q", name, results[0], c.want)
-		}
-		if results[0] != results[1] || outs[0] != outs[1] {
-			t.Errorf("%s: GraphQL and REST differ:\n%q\n%q\n%q\n%q", name, results[0], results[1], outs[0], outs[1])
-		}
-	}
-}
-
-// The attribute is unset on each device in either place, and on no other.
-func TestOnlyTheDevicesInTheSharedPlacesLoseTheAttribute(t *testing.T) {
+// Two sites of one name stop the sync, whatever the token sees, with the name, both places and what to do. Nothing is read from it:
+// the last good list stays in force. REST and GraphQL say the same.
+func TestTwoSitesOfOneNameStopTheSync(t *testing.T) {
+	var said []string
 	for _, api := range []string{"graphql", "rest"} {
 		f := readFields(t, "nautobot-2")
-		src, _ := f.source(t, api, 50, Mapping{Map: map[string]string{"platform": "platform.name", "site": "location.name"},
-			Addresses: Addresses{Primary: true}})
+		locationNamed(t, f, "dc2")["name"] = "dc1"
+		src, _ := f.source(t, api, 3, builtIn(""))
 		inv, err := src.Fetch(t.Context())
-		if got := attribute(inv, "site"); err != nil || got != "leaf-01=dc1 leaf-02=dc1 pdu-01=dc1 region-a=emea room-a= room-b=" {
-			t.Errorf("%s: %q, %v", api, got, err)
+		if err == nil || len(inv.Devices) != 0 {
+			t.Fatalf("%s: %d devices, %v", api, len(inv.Devices), err)
 		}
+		want(t, api, err, `map.site: the name of more than one place in Nautobot is the same, "dc1" (2 places: in emea, id `,
+			"this sync changed nothing, so nobody gains or loses access", "rename all but one of them, or map site to another location type")
+		said = append(said, err.Error())
+	}
+	if said[0] != said[1] {
+		t.Errorf("GraphQL and REST differ:\n%s\n%s", said[0], said[1])
 	}
 }
 
-// A name that two locations have is said when it begins, when it changes, and when it ends, and not on a sync that changes nothing.
-func TestASharedNameIsSaidOnChange(t *testing.T) {
+// A second site of the name with no device in it, and the first with none either, are still two sites: the name goes to neither.
+// Else the second would take the first one's people and key when the devices of the first are filtered out.
+func TestASiteWithNoDeviceCountsAsAPlace(t *testing.T) {
 	f := readFields(t, "nautobot-2")
-	m := Mapping{Map: map[string]string{"platform": "platform.name", "site": "location_type.Room"}, Addresses: Addresses{Primary: true}}
-	src, out := f.source(t, "graphql", 50, m)
-	n := func() int { return strings.Count(out.String(), `the name "Room 1"`) }
-	for range 3 {
-		if _, err := fetch(src); err != nil {
-			t.Fatal(err)
+	locationNamed(t, f, "dc2")["name"] = "dc1"
+	f.graphql, f.rest, f.depth1 = drop(f.graphql, "room-b"), drop(f.rest, "room-b"), drop(f.depth1, "room-b")
+	for _, api := range []string{"graphql", "rest"} {
+		src, _ := f.source(t, api, 50, builtIn(""))
+		if _, err := fetch(src); err == nil {
+			t.Errorf("%s: the second dc1 has no device, and the first one's devices would be given its name", api)
 		}
 	}
-	if n() != 1 {
-		t.Fatalf("said %d times: %s", n(), out)
+	// And the other way: the devices of the first are gone, those of the second stay.
+	f = readFields(t, "nautobot-2")
+	locationNamed(t, f, "dc2")["name"] = "dc1"
+	for _, n := range []string{"leaf-01", "leaf-02", "pdu-01", "room-a"} {
+		f.graphql, f.rest, f.depth1 = drop(f.graphql, n), drop(f.rest, n), drop(f.depth1, n)
 	}
-
-	// A third room of the name: the line is said again, with three.
-	third := maps.Clone(locationNamed(t, f, "Room 1"))
-	third["id"] = "11111111-2222-3333-4444-555555555555"
-	f.locations = append(f.locations, third)
-	extra := maps.Clone(f.graphql[slices.IndexFunc(f.graphql, func(d map[string]any) bool { return d["name"] == "room-a" })])
-	extra["name"], extra["id"], extra["location"] = "room-c", "99999999-0000-0000-0000-000000000001", map[string]any{"id": third["id"], "name": "Room 1"}
-	for _, l := range []*[]map[string]any{&f.graphql, &f.rest, &f.depth1} {
-		*l = append(*l, extra)
-	}
-	if _, err := fetch(src); err != nil {
-		t.Fatal(err)
-	}
-	if n() != 2 || !strings.Contains(out.String(), `the name "Room 1" is used by 3 locations`) {
-		t.Errorf("a third: %s", out)
-	}
-	if _, err := fetch(src); err != nil || n() != 2 {
-		t.Errorf("nothing changed: %s", out)
-	}
-
-	// Both others renamed: it is one place again, and the line says the devices have it back.
-	f.locations = f.locations[:len(f.locations)-1]
-	f.graphql, f.rest, f.depth1 = f.graphql[:len(f.graphql)-1], f.rest[:len(f.rest)-1], f.depth1[:len(f.depth1)-1]
-	locationNamed(t, f, "Room 1")["name"] = "Room 2"
-	inv, err := src.Fetch(t.Context())
-	if err != nil || attribute(inv, "site") != "leaf-01= leaf-02= pdu-01= region-a= room-a=Room 1 room-b=Room 2" && !strings.Contains(attribute(inv, "site"), "room-b=Room") {
-		t.Errorf("%q, %v", attribute(inv, "site"), err)
-	}
-	if !strings.Contains(out.String(), `the name "Room 1" is no longer used by more than one location, so site is set on its devices again`) {
-		t.Errorf("not said that it ended: %s", out)
+	src, _ := f.source(t, "graphql", 50, builtIn(""))
+	if inv, err := src.Fetch(t.Context()); err == nil {
+		t.Errorf("room-b is given %q", attribute(inv, "site"))
 	}
 }
 
-// With no location type named Site the built-in site is the device's own location, once, and two of one name are still unset.
-// A site written in map has no such way out.
+// Rooms of one name are ordinary, and so is the same name in two sites; only what the site is built from can be shared.
+func TestRoomsOfOneNameDoNotStopTheSync(t *testing.T) {
+	for _, api := range []string{"graphql", "rest"} {
+		f := readFields(t, "nautobot-2")
+		src, _ := f.source(t, api, 50, builtIn(""))
+		if _, err := fetch(src); err != nil {
+			t.Errorf("%s: %v", api, err)
+		}
+		// Not the site: an attribute other than site that reads the room.
+		m := builtIn("")
+		m.Map["room"] = "location_type.Room"
+		src, _ = f.source(t, api, 50, m)
+		if inv, err := src.Fetch(t.Context()); err != nil || attribute(inv, "room") != "leaf-01= leaf-02= pdu-01= region-a= room-a=Room 1 room-b=Room 1" {
+			t.Errorf("%s: %v %q", api, err, attribute(inv, "room"))
+		}
+	}
+}
+
+// The site is built from whatever map says: a room by its type or its name, the device's own location, and any attribute that
+// reads the type Site.
+func TestEverySiteMappingIsJudgedByEveryLocation(t *testing.T) {
+	for name, c := range map[string]struct {
+		set  map[string]string
+		edit func(*recordedFields)
+		in   string
+	}{
+		"site is a room by type":     {map[string]string{"site": "location_type.Room"}, nil, `"Room 1" (2 places: in Building A, in Building B)`},
+		"site is a location's name":  {map[string]string{"site": "location.name"}, nil, `"Room 1" (2 places: in Building A, in Building B)`},
+		"another name for the sites": {map[string]string{"site": NoAttribute, "main_site": "location_type.Site"}, func(f *recordedFields) { locationNamed(t, f, "dc2")["name"] = "dc1" }, `"dc1" (2 places`},
+		"a Nautobot with no Site":    {nil, func(f *recordedFields) { withoutSiteType(t, f) }, `"Room 1" (2 places: in Building A, in Building B)`},
+	} {
+		for _, api := range []string{"graphql", "rest"} {
+			f := readFields(t, "nautobot-2")
+			if c.edit != nil {
+				c.edit(f)
+			}
+			m := builtIn("")
+			for k, v := range c.set {
+				m.Map[k] = v
+			}
+			src, _ := f.source(t, api, 50, m)
+			_, err := fetch(src)
+			want(t, name+" "+api, err, c.in, "this sync changed nothing")
+		}
+	}
+}
+
+// With no location type named Site the built-in site is the device's own location, once, and the same stop applies to it: two Room 1
+// are two places with one name. A site written in map has no such way out.
 func TestWithoutATypeNamedSiteTheBuiltInSiteIsTheLocation(t *testing.T) {
 	for _, api := range []string{"graphql", "rest"} {
 		f := readFields(t, "nautobot-2")
-		f.types = drop(f.types, "Site")
+		withoutSiteType(t, f)
+		first := locationNamed(t, f, "Room 1")["id"]
+		for _, l := range f.locations {
+			if l["name"] == "Room 1" && l["id"] != first {
+				l["name"] = "Room 2"
+			}
+		}
 		src, out := f.source(t, api, 50, builtIn("nautobot-2"))
 		for range 2 {
-			inv, err := src.Fetch(t.Context())
-			if got := attribute(inv, "site"); err != nil || got != "leaf-01=dc1 leaf-02=dc1 pdu-01=dc1 region-a=emea room-a= room-b=" {
-				t.Fatalf("%s: %q, %v", api, got, err)
+			if _, err := fetch(src); err != nil {
+				t.Fatalf("%s: %v", api, err)
 			}
 		}
 		if n := strings.Count(out.String(), `this Nautobot has no location type "Site"`); n != 1 ||
@@ -202,7 +200,7 @@ func TestWithoutATypeNamedSiteTheBuiltInSiteIsTheLocation(t *testing.T) {
 	}
 
 	f := readFields(t, "nautobot-2")
-	f.types = drop(f.types, "Site")
+	withoutSiteType(t, f)
 	m := builtIn("nautobot-2")
 	m.Map["site"] = "location_type.Site"
 	src, _ := f.source(t, "graphql", 50, m)
@@ -210,7 +208,9 @@ func TestWithoutATypeNamedSiteTheBuiltInSiteIsTheLocation(t *testing.T) {
 	want(t, "written", err, `map.site: Nautobot has no location type "Site"`, "Building, Region, Room")
 }
 
-// A token that sees no location type at all is no token that sees none called Site: the sync stops, whatever map says.
+// A token that sees no location type at all is no token that sees none called Site: the sync stops, whatever map says. The same for
+// a token that sees some types and not the one that locations have, and for a type that is gone after it was seen: the site would
+// fall to a place of another kind, whose name may be a site's.
 func TestATokenThatSeesNoLocationTypeStopsTheSync(t *testing.T) {
 	for name, edit := range map[string]func(*recordedFields){
 		"none given":    func(f *recordedFields) { f.types = nil },
@@ -231,9 +231,38 @@ func TestATokenThatSeesNoLocationTypeStopsTheSync(t *testing.T) {
 				"dcim.locationtype")
 		}
 	}
+
+	// The token sees the types of Building and Room only: the sites are locations of a type it can't see. Falling back to the
+	// device's own location would give a room the name of a site.
+	for _, api := range []string{"graphql", "rest"} {
+		f := readFields(t, "nautobot-2")
+		f.types = drop(f.types, "Site")
+		src, _ := f.source(t, api, 50, builtIn("nautobot-2"))
+		inv, err := src.Fetch(t.Context())
+		want(t, api, err, "the token can't see the type of 2 of the locations in Nautobot", "this sync changed nothing", "dcim.locationtype")
+		if len(inv.Devices) != 0 {
+			t.Errorf("%s: %d devices", api, len(inv.Devices))
+		}
+	}
 }
 
-// The lists are read once, whatever the number of devices, and not at all where nothing needs them.
+// A location type that was there and is gone stops the sync, where a Nautobot that never had one falls back.
+func TestATypeThatWasSeenAndIsGoneStopsTheSync(t *testing.T) {
+	f := readFields(t, "nautobot-2")
+	src, _ := f.source(t, "graphql", 50, builtIn("nautobot-2"))
+	if _, err := fetch(src); err != nil {
+		t.Fatal(err)
+	}
+	f.types = drop(f.types, "Site")
+	inv, err := src.Fetch(t.Context())
+	want(t, "gone", err, `map.site: this sync can't see the location type "Site" that it saw before`, "every device keeps the access it had",
+		"dcim.locationtype", "write site in map")
+	if len(inv.Devices) != 0 {
+		t.Errorf("%d devices", len(inv.Devices))
+	}
+}
+
+// The locations are read once, and the types once.
 func TestLocationsAreReadOnce(t *testing.T) {
 	count := func(f *recordedFields, part string) int {
 		n := 0
@@ -252,68 +281,51 @@ func TestLocationsAreReadOnce(t *testing.T) {
 	if types, locs := count(f, "/api/dcim/location-types/"), count(f, "/api/dcim/locations/"); types != 2 || locs != 3 {
 		t.Errorf("%d reads of types and %d of locations: %v", types, locs, f.asked)
 	}
+}
 
-	// By its name, with no place shared, no list of locations at all.
-	f = readFields(t, "nautobot-2")
-	f.graphql, f.rest, f.depth1 = drop(f.graphql, "room-b"), drop(f.rest, "room-b"), drop(f.depth1, "room-b")
-	src, _ = f.source(t, "graphql", 50, Mapping{Map: map[string]string{"platform": "platform.name", "site": "location.name"},
-		Addresses: Addresses{Primary: true}})
+// REST gives a machine's location by id, so its name comes from the list, and a list that can't be read is no reason to leave the
+// attribute unset: the sync stops.
+func TestAFailedListOfLocationsStopsTheReadOfAMachinesLocation(t *testing.T) {
+	f := readFields(t, "nautobot-2")
+	f.only = tagged49()
+	f.failing = []string{"/api/dcim/locations/"}
+	m := vmMap("nautobot-2")
+	m.Map["site"] = NoAttribute
+	src, _ := f.source(t, "rest", 50, m)
 	inv, err := src.Fetch(t.Context())
-	if err != nil || attribute(inv, "site") != "leaf-01=dc1 leaf-02=dc1 pdu-01=dc1 region-a=emea room-a=Room 1" || askedFor(f, "location") {
-		t.Errorf("%q, %v, %v", attribute(inv, "site"), err, f.asked)
+	if err == nil || len(inv.Devices) != 0 {
+		t.Errorf("%d devices, %v", len(inv.Devices), err)
 	}
 }
 
-// A machine's cluster is in a place too: one name for two places is one for the devices and the machines together.
-func TestAPlaceSharedByADeviceAndAMachineIsUnsetOnBoth(t *testing.T) {
+// A machine's cluster is in a place too: a second site with the machine's site's name stops the sync, though no device is in it.
+func TestASiteOfTheNameOfAMachinesSiteStopsTheSync(t *testing.T) {
 	for _, api := range []string{"graphql", "rest"} {
 		f := readFields(t, "nautobot-2")
 		f.only = tagged49()
 		dc2 := locationNamed(t, f, "dc2")
 		dc2["name"] = "dc1"
 		f.graphql, f.rest, f.depth1 = drop(f.graphql, "room-b"), drop(f.rest, "room-b"), drop(f.depth1, "room-b")
-		for _, vms := range [][]map[string]any{f.vms, f.restVMs, f.vmsDepth1} {
-			for _, vm := range vms {
-				if vm["name"] != "fw-01" {
-					continue
-				}
-				if loc, ok := lookup(vm, []string{"cluster", "location"}).(map[string]any); ok {
-					loc["id"] = dc2["id"]
-				}
-			}
-		}
-		for _, o := range f.truth {
-			if loc, ok := lookup(o, []string{"cluster", "location"}).(map[string]any); ok && o["name"] == "fw-01" {
-				loc["id"] = dc2["id"]
-			}
-		}
-		src, out := f.source(t, api, 50, builtIn("nautobot-2"))
-		inv, err := src.Fetch(t.Context())
-		if err != nil || len(named2(inv, "fw-01")) != 1 {
-			t.Fatalf("%s: %v", api, err)
-		}
-		if got := attribute(inv, "site"); strings.Contains(got, "leaf-01=dc1") || strings.Contains(got, "fw-01=dc1") ||
-			!strings.Contains(got, "fw-01=") || strings.Contains(got, "room-a=dc1") {
-			t.Errorf("%s: %q", api, got)
-		}
-		if !strings.Contains(out.String(), `the name "dc1" is used by 2 locations`) || !strings.Contains(out.String(), "virtual machine") {
-			t.Errorf("%s: said %q", api, out)
-		}
+		src, _ := f.source(t, api, 50, builtIn("nautobot-2"))
+		_, err := fetch(src)
+		want(t, api, err, `"dc1" (2 places`)
 	}
 }
 
+// A line break in a name is not printed.
 func TestNoPlaceNameIsSaidForADevicePrintedWithControlCharacters(t *testing.T) {
 	f := readFields(t, "nautobot-2")
-	locationNamed(t, f, "Room 1")["name"] = "Room\n1"
-	src, out := f.source(t, "graphql", 50, Mapping{Map: map[string]string{"platform": "platform.name", "site": "location_type.Room"},
+	for _, l := range f.locations {
+		if l["name"] == "Room 1" {
+			l["name"] = "Room\n1"
+		}
+	}
+	src, _ := f.source(t, "graphql", 50, Mapping{Map: map[string]string{"platform": "platform.name", "site": "location_type.Room"},
 		Addresses: Addresses{Primary: true}})
-	if _, err := fetch(src); err != nil {
-		t.Fatal(err)
+	_, err := fetch(src)
+	if err == nil || strings.Contains(err.Error(), "\n") || !strings.Contains(err.Error(), "Room") {
+		t.Errorf("%q", err)
 	}
-	if strings.Count(out.String(), "\n") != strings.Count(strings.TrimRight(out.String(), "\n"), "\n")+1 {
-		t.Errorf("a line break in %q", out)
-	}
-	_ = fmt.Sprint
 }
 
 // asRecorded is m with the site written out as the built-in map read it when the lab runs a test replays were recorded, which
@@ -331,8 +343,7 @@ func asRecorded(product string, m Mapping) Mapping {
 	if m.Map["site"] != "" {
 		return m
 	}
-	out["location"] = NoAttribute
-	out["site"] = "location.name"
+	out["site"] = NoAttribute
 	m.Map = out
 	return m
 }
@@ -352,36 +363,6 @@ func TestTheBuiltInLocationIsThePlaceInsideTheSite(t *testing.T) {
 			if strings.Contains(out.String(), `"Room 1"`) {
 				t.Errorf("%s %s: a repeated room is no fault of the site: %s", stack, api, out)
 			}
-		}
-	}
-}
-
-// Only a site that two places share is marked, so that a key group is not given the key of the network instead.
-func TestOnlyASharedSiteIsMarked(t *testing.T) {
-	f := readFields(t, "nautobot-2")
-	locationNamed(t, f, "dc2")["name"] = "dc1"
-	src, _ := f.source(t, "graphql", 50, builtIn("nautobot-2"))
-	inv, err := src.Fetch(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, d := range inv.Devices {
-		// Whether or not the site could be named, a device that sits at it has no location inside it.
-		if d.Name == "leaf-01" && d.Attributes["location"] != "" {
-			t.Errorf("leaf-01 is at its site, and has location %q", d.Attributes["location"])
-		}
-		marked := slices.Equal(d.Ambiguous, []string{"site"})
-		if want := d.Name != "region-a"; marked != want || (!marked && len(d.Ambiguous) != 0) {
-			t.Errorf("%s: %v", d.Name, d.Ambiguous)
-		}
-	}
-	// Rooms of one name aren't marked: the location may repeat.
-	f = readFields(t, "nautobot-2")
-	src, _ = f.source(t, "graphql", 50, builtIn("nautobot-2"))
-	inv, _ = src.Fetch(t.Context())
-	for _, d := range inv.Devices {
-		if len(d.Ambiguous) != 0 {
-			t.Errorf("%s: %v", d.Name, d.Ambiguous)
 		}
 	}
 }
@@ -415,16 +396,77 @@ func TestARoomNameRepeatedInsideASiteIsSaidOnce(t *testing.T) {
 	}
 }
 
+// Devices that have no site above them are in no site: the same room name there is not a repeat inside a site. The location a
+// device is read by is the one that gave the value: rooms of two buildings are told by their building when location is the building.
+func TestTheRepeatedRoomLineSkipsNoSiteAndComparesTheLocationThatGaveTheValue(t *testing.T) {
+	f := readFields(t, "nautobot-2")
+	// Both rooms under the region, with no site above: nothing is said.
+	locationNamed(t, f, "Building A")["parent"] = map[string]any{"id": locationNamed(t, f, "emea")["id"]}
+	locationNamed(t, f, "Building B")["parent"] = map[string]any{"id": locationNamed(t, f, "emea")["id"]}
+	src, out := f.source(t, "graphql", 50, builtIn("nautobot-2"))
+	if _, err := fetch(src); err != nil || strings.Contains(out.String(), "inside one site") {
+		t.Errorf("%v: %s", err, out)
+	}
+
+	// location is the building: two rooms of one building are one place, and say nothing.
+	f = readFields(t, "nautobot-2")
+	for _, l := range f.locations {
+		if l["name"] == "Room 1" {
+			l["parent"] = map[string]any{"id": locationNamed(t, f, "Building A")["id"]}
+		}
+	}
+	m := builtIn("nautobot-2")
+	m.Map["location"] = "location_type.Building"
+	src, out = f.source(t, "graphql", 50, m)
+	inv, err := src.Fetch(t.Context())
+	if err != nil || strings.Contains(out.String(), "inside one site") || !strings.Contains(attribute(inv, "location"), "room-a=Building A room-b=Building A") {
+		t.Errorf("%v: %q %s", err, attribute(inv, "location"), out)
+	}
+}
+
 // What a dry run's copy says goes to the log it was given, and the source itself says it again after.
 func TestADryRunCopySaysItsNotesToItsOwnLog(t *testing.T) {
 	f := readFields(t, "nautobot-2")
-	locationNamed(t, f, "dc2")["name"] = "dc1"
+	locationNamed(t, f, "Building B")["parent"] = map[string]any{"id": locationNamed(t, f, "dc1")["id"]}
 	src, out := f.source(t, "graphql", 50, builtIn("nautobot-2"))
+	const said = "used by more than one place inside one site"
 	var dry strings.Builder
-	if _, err := src.Copy(&dry).Fetch(t.Context()); err != nil || out.Len() != 0 || !strings.Contains(dry.String(), `the name "dc1" is used by 2 locations`) {
+	if _, err := src.Copy(&dry).Fetch(t.Context()); err != nil || out.Len() != 0 || !strings.Contains(dry.String(), said) {
 		t.Fatalf("%v, source: %q, copy: %q", err, out, dry.String())
 	}
-	if _, err := fetch(src); err != nil || !strings.Contains(out.String(), `the name "dc1" is used by 2 locations`) {
+	if _, err := fetch(src); err != nil || !strings.Contains(out.String(), said) {
 		t.Errorf("%s", out)
+	}
+}
+
+// A device directly at its site has no location, and the shared-site stop leaves no way to read one.
+func TestNetBoxsLocationSlugsOfTwoPlacesStopASiteMappedToThem(t *testing.T) {
+	p := profiles[NetBox4]
+	s := &Source{cfg: Config{Name: "lab", Log: &strings.Builder{}}}
+	err := s.refuseShared(p, placeRead{attr: "site", path: "location.slug", raw: true},
+		[]nameAt{{"room-1", "7"}, {"room-1", "9"}, {"lab", "3"}}, nil)
+	want(t, "slugs", err, "map.site: the slug of more than one place in NetBox is the same", `"room-1" (2 places: id 7, id 9)`)
+	if err := s.refuseShared(p, placeRead{attr: "site", path: "location.slug", raw: true}, []nameAt{{"room-1", "7"}, {"room-1", "7"}}, nil); err != nil {
+		t.Errorf("one place: %v", err)
+	}
+}
+
+// The line about devices with no site above them is said once for the devices and once for the machines, naming each.
+func TestTheLineAboutNoSiteIsSaidOncePerKind(t *testing.T) {
+	f := readFields(t, "nautobot-2")
+	f.only = tagged49()
+	src, out := f.source(t, "graphql", 50, vmMap("nautobot-2"))
+	for range 2 {
+		if _, err := fetch(src); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := strings.Count(out.String(), "no location of the type"); n > 2 {
+		t.Errorf("said %d times: %s", n, out)
+	}
+	for _, l := range strings.Split(out.String(), "\n") {
+		if strings.Contains(l, "no location of the type") && strings.Count(out.String(), l) != 1 {
+			t.Errorf("said twice: %s", l)
+		}
 	}
 }

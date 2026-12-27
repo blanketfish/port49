@@ -53,8 +53,6 @@ type Metrics struct {
 	// SourceHung is 1 while a source's fetch, abandoned past sync_timeout,
 	// has not returned (spec §10): that source is not asked meanwhile.
 	SourceHung *prometheus.GaugeVec
-	// SiteShared is, by source, the devices whose site the source left unset because two places have its name.
-	SiteShared *prometheus.GaugeVec
 	// GenericDevices is how many devices the last good sync's bundle serves
 	// with the generic adapter (spec §8, "Unknown platforms").
 	GenericDevices prometheus.Gauge
@@ -95,8 +93,6 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 	}
 	m.SourceHung = prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "port49_inventory_source_hung",
 		Help: "1 while a fetch from this source is still stuck after the service gave up on it at sync_timeout."}, []string{"source"})
-	m.SiteShared = prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "port49_inventory_devices_site_shared",
-		Help: "Devices in the last sync whose site is not set, because two places in the source have the same name for it. A scope that matches site does not select them, and a key group that names the site does not choose a key for them."}, []string{"source"})
 	m.ServerCertExpiry = prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "port49_inventory_server_cert_expiry_timestamp_seconds",
 		Help: "The Unix time when the inventory service's own certificate expires, by listener (api, webhook)."}, []string{"listener"})
 	m.GenericDevices = prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_generic_platform_devices",
@@ -117,7 +113,7 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 	// so port49_inventory_served_device_lost reads the uptime too.
 	reg.MustRegister(collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 	reg.MustRegister(m.Syncs, m.SyncRefused, m.SyncFailing, m.SourceErrors, m.LeftOut, m.Published, m.PublishedAt,
-		m.Devices, m.LastGood, m.MirrorFailures, m.MirrorBehind, m.APIRefused, m.ServerCertExpiry, m.SourceHung, m.SiteShared, m.GenericDevices,
+		m.Devices, m.LastGood, m.MirrorFailures, m.MirrorBehind, m.APIRefused, m.ServerCertExpiry, m.SourceHung, m.GenericDevices,
 		m.WithoutAddress, m.DevicesHeld, m.AddressesClaimed, m.DevicesHidden, m.ServedLost, m.Webhooks)
 	return m
 }

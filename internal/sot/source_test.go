@@ -37,7 +37,9 @@ func TestEveryRecordedReleaseReadsToTheSameFacts(t *testing.T) {
 				t.Fatalf("%s %s: %d devices, %v\n%s", stack, api, len(inv.Devices), err, out)
 			}
 			d := inv.Devices[119]
-			if d.Name != sottest.Name(120) || d.Platform != "arista_eos" || d.Attributes["site"] != "dc1" ||
+			// The recordings of Nautobot have no location types, so what they read is the location, which is dc1 (asRecorded).
+			place := map[bool]string{true: "site", false: "location"}[strings.HasPrefix(stack, "netbox")]
+			if d.Name != sottest.Name(120) || d.Platform != "arista_eos" || d.Attributes[place] != "dc1" ||
 				d.Attributes["role"] != "leaf" || addrs(d.Addresses) != strings.TrimSuffix(sottest.Addr(120, 5), "/32") ||
 				d.KeyRef != "" {
 				t.Errorf("%s %s: %+v", stack, api, d)

@@ -190,7 +190,6 @@ func PrintResult(w io.Writer, res inventory.Result, full bool) int {
 				inventory.Printable(res.Summary), len(res.Quarantined))
 		}
 		printUnread(w, res)
-		printNotes(w, res)
 		printHeld(w, res)
 		for _, c := range res.Changes {
 			fmt.Fprintln(w, inventory.Printable(c.Line("")))

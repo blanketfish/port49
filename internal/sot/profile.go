@@ -104,7 +104,7 @@ var netboxFields = map[string]field{
 	"role.slug":     both("role", "slug"),
 	"platform.slug": both("platform", "slug"),
 	"tenant.slug":   both("tenant", "slug"),
-	// A device's Location, below its site and optional. Not measured: see the list of what to measure in the plan's notes.
+	// A device's Location, below its site and optional (L107, proposed: a slug may repeat under two parents of one site).
 	"location.slug": both("location", "slug"),
 }
 

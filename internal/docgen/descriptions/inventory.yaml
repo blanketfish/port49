@@ -30,9 +30,6 @@ devices.[].key_ref:
 devices.[].transport:
   short: "`tcp` with a shared key, or `tls` with certificates."
   full: "How the device speaks TACACS+: `tcp` (default), obfuscated under a shared key, or `tls`, mutual TLS with no shared key. With any other value, port49d refuses that device and loads the rest of the file."
-devices.[].ambiguous:
-  short: "Attributes the inventory service left unset because two places have their name. Written by `port49 inventory export`; don't write it."
-  full: "The attributes (so far only `site`) that the inventory service left unset on this device because two different places in NetBox or Nautobot have the name it would have got. With one named here, port49 refuses the device rather than give it the key of its network when a key group names that attribute, unless the device is pinned by `key_ref` or by name. `port49 inventory export` writes it, and a bundle carries it. Leave it out of a file you write."
 key_groups.[].match.cidr:
   short: "The devices with an address in this range."
   full: "Matches the devices whose address is in this prefix, written without host bits. A group needs `cidr` or `attributes`; one with neither is refused."

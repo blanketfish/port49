@@ -192,7 +192,7 @@ func TestNetBoxDevicesOfOneNameAreFoundByTheirIDs(t *testing.T) {
 			m := sot.Mapping{Addresses: sot.Addresses{Primary: true}}
 			if product == "nautobot" {
 				// As the recording was read: it has no list of location types.
-				m.Map = map[string]string{"site": "location.name"}
+				m.Map = map[string]string{"site": "role.name"} // a name the line can show, with no list of locations
 			}
 			src, err := sot.New(sot.Config{Name: "a", Product: product, URL: nb.URL, CAFile: nb.CAFile, Token: sot.NewSecret("t"), API: "auto",
 				PageSize: 50, Log: rig.out, Mapping: m})

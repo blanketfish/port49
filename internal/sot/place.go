@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
-	"maps"
 	"net/url"
 	"slices"
 	"strconv"
@@ -78,61 +77,36 @@ type placeRead struct {
 	any bool
 }
 
-// sharedName is one name that some location has among the devices and machines of a source, and the places that have it.
-type sharedName struct {
-	// ids is each location of that name, with how it differs from the others ("in Building A"), "" if that isn't known.
-	ids       map[string]string
-	devs, vms []map[string]any
-}
-
-// seenNames is, by attribute, each name a place gave to a device or machine of the source, and whose it is.
-type nameSet map[string]*sharedName
-
-type seenNames map[string]nameSet
-
-func (s seenNames) clone() seenNames {
-	out := seenNames{}
-	for attr, names := range s {
-		out[attr] = nameSet{}
-		for name, n := range names {
-			out[attr][name] = &sharedName{ids: maps.Clone(n.ids), devs: slices.Clone(n.devs), vms: slices.Clone(n.vms)}
-		}
-	}
-	return out
-}
-
-// shared is the names that two or more locations have.
-func (n nameSet) shared() []string {
-	var out []string
-	for name, s := range n {
-		if len(s.ids) > 1 {
-			out = append(out, name)
-		}
-	}
-	slices.Sort(out)
-	return out
-}
-
 // noTypeSite is the key the line about a Nautobot without the type Site is said under.
 func noTypeSite(attr string) string { return "no location type for " + attr }
 
-// places is, for each location_type path and each location.name in the map, the name each device location has for it: path →
-// the id of the device's own location → name. A name that two or more locations have, among these devices and prior (the
-// devices the source read before its machines), is given to none. The lists of types and locations are read once, only
-// if the map names a type, and after the devices, so a location that is missing is asked for by its id before the token is
-// said not to see it. location.name needs no list, unless two places share a name and the line should say how they differ.
-func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[string]any, prior seenNames) (map[string]map[string]string, map[string]map[string]bool, seenNames, error) {
+// placed is what places found: by attribute, the name each device's own location has for it, and, for the repeated-room line,
+// the id of the site above each own location and of the location that gave the value of location.
+type placed struct {
+	names     map[string]map[string]string
+	site, loc map[string]string
+	locations map[string]location
+}
+
+// places is, for each location_type path and each location.name in the map, the name each device location has for it: attribute
+// → the id of the device's own location → name. The lists of types and locations are read once, only if the map names a type
+// or a location read by name, and after the devices, so a location that is missing is asked for by its id before the token is
+// said not to see it.
+//
+// A name that site would get, and that two locations of the type have, whether or not a device is in each, stops the sync: a
+// policy that names the site would give the second one the first one's people and key (spec §10, "Names that two places share").
+func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[string]any) (*placed, error) {
 	mp := s.cfg.Mapping.mapOf(p)
 	var reads []placeRead
 	for _, attr := range sortedKeys(mp) {
 		if _, ok := typeOf(mp[attr]); ok {
 			reads = append(reads, placeRead{attr: attr, path: mp[attr]})
-		} else if mp[attr] == "location.name" && p.locations {
+		} else if mp[attr] == "location.name" && p.locations || mp[attr] == "location.slug" {
 			reads = append(reads, placeRead{attr: attr, path: mp[attr], raw: true})
 		}
 	}
 	if len(reads) == 0 {
-		return nil, nil, nil, nil
+		return nil, nil
 	}
 	slices.SortStableFunc(reads, func(a, b placeRead) int { // the site first: the location is judged against it
 		first := func(r placeRead) string {
@@ -144,15 +118,25 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 		return strings.Compare(first(a), first(b))
 	})
 	var locations map[string]location
+	var typeIDs map[string]bool
+	needList := slices.ContainsFunc(reads, func(r placeRead) bool {
+		return p.locations && (!r.raw || watched(r) || p.fields[r.path].over(api) == nil)
+	})
 	if i := slices.IndexFunc(reads, func(r placeRead) bool { return !r.raw }); i >= 0 {
 		types, _, err := s.c.restAll(ctx, restList{path: "/api/dcim/location-types/", one: "location type", many: "location types"}, s.cfg.PageSize)
 		if err != nil {
-			return nil, nil, nil, err
+			return nil, err
 		}
 		if len(types) == 0 {
-			return nil, nil, nil, fmt.Errorf("map.%s: the token sees no location type in %s, so this sync changed nothing. In %[2]s, give "+
+			return nil, fmt.Errorf("map.%s: the token sees no location type in %s, so this sync changed nothing. In %[2]s, give "+
 				"the token's user view permission on dcim.locationtype. If %[2]s has none, map site to a custom field or to "+
 				"location.name", reads[i].attr, productName(p.Product))
+		}
+		typeIDs = map[string]bool{}
+		names := map[string]bool{}
+		for _, t := range types {
+			typeIDs[keyOf(t, "id")] = true
+			names[printable(str(t["name"]))] = true
 		}
 		for i := range reads {
 			r := &reads[i]
@@ -161,22 +145,28 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 			}
 			name, _ := typeOf(r.path)
 			r.ids = map[string]bool{}
-			names := map[string]bool{}
 			for _, t := range types {
-				names[printable(str(t["name"]))] = true
 				if str(t["name"]) == name {
 					r.ids[keyOf(t, "id")] = true
 				}
 			}
 			if len(r.ids) > 0 {
 				s.forget(noTypeSite(r.attr))
+				s.hadType(r.attr, true)
 				continue
 			}
 			if _, written := s.cfg.Mapping.Map[r.attr]; written {
-				return nil, nil, nil, fmt.Errorf("map.%s: %s has no location type %s, so this sync changed nothing. The token can see %s. "+
+				return nil, fmt.Errorf("map.%s: %s has no location type %s, so this sync changed nothing. The token can see %s. "+
 					"Correct map in port49-inventory.yaml, in the same upper and lower case, and restart port49-inventory. If the "+
 					"type is there, give the token's user view permission on dcim.locationtype", r.attr, productName(p.Product),
 					strconv.Quote(name), someOf(sortedKeys(names)))
+			}
+			if s.hadType(r.attr, false) {
+				return nil, fmt.Errorf("map.%s: this sync can't see the location type %s that it saw before, so it changed nothing and "+
+					"every device keeps the access it had. The token can see %s. If the type was renamed or removed in %s, undo that; "+
+					"if the token lost its permission, give its user view permission on dcim.locationtype. To read a site of another "+
+					"type, write %s in map in port49-inventory.yaml", r.attr, strconv.Quote(name), someOf(sortedKeys(names)),
+					productName(p.Product), r.attr)
 			}
 			// The built-in site: this Nautobot has no site, so the nearest place of any type is the device's own.
 			r.ids, r.any = nil, true
@@ -184,29 +174,30 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 				"location. To read the site above a room, add a location type %[2]s in %[1]s, or map %[4]s to another type",
 				productName(p.Product), strconv.Quote(name), someOf(sortedKeys(names)), r.attr))
 		}
-		list, _, err := s.c.restAll(ctx, restList{path: "/api/dcim/locations/", one: "location", many: "locations"}, s.cfg.PageSize)
-		if err != nil {
-			return nil, nil, nil, err
+	}
+	if needList {
+		var err error
+		if locations, err = s.allLocations(ctx); err != nil {
+			return nil, err
 		}
-		locations = make(map[string]location, len(list))
-		locationsOf(list, locations)
+		if typeIDs != nil {
+			// A type the list of types doesn't have is one the token can't see: the site would then fall to a place of another kind.
+			var hidden int
+			for _, l := range locations {
+				if l.typ != "" && !typeIDs[l.typ] {
+					hidden++
+				}
+			}
+			if hidden > 0 {
+				return nil, fmt.Errorf("the token can't see the type of %d of the locations in %s, so port49 can't tell the sites from the "+
+					"rooms and this sync changed nothing. In %[2]s, give the token's user view permission on dcim.locationtype, "+
+					"for every type", hidden, productName(p.Product))
+			}
+		}
 	}
 
 	kept := slices.DeleteFunc(slices.Clone(raws), func(raw map[string]any) bool { return !s.cfg.Mapping.keeps(p, api, raw) })
-	loaded := locations != nil
-	known := func(ctx context.Context) map[string]location {
-		if !loaded {
-			loaded = true
-			if list, _, err := s.c.restAll(ctx, restList{path: "/api/dcim/locations/", one: "location", many: "locations"}, s.cfg.PageSize); err == nil {
-				locations = make(map[string]location, len(list))
-				locationsOf(list, locations)
-			}
-		}
-		return locations
-	}
-	seen := prior.clone()
-	out, dropped := map[string]map[string]string{}, map[string]map[string]bool{}
-	siteOf := map[string]string{} // own location → the site above it, of devices that have one
+	out := &placed{names: map[string]map[string]string{}, site: map[string]string{}, loc: map[string]string{}, locations: locations}
 	for _, r := range reads {
 		type entry struct {
 			raw       map[string]any
@@ -220,7 +211,7 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 				own, name := p.placeKey(api, r.path, raw), str(lookup(raw, at))
 				if at == nil {
 					// REST gives a machine's cluster's location by its id alone: the name is in the list.
-					name = known(ctx)[own].name
+					name = locations[own].name
 				}
 				if own != "" && name != "" {
 					ents = append(ents, entry{raw, own, name, own})
@@ -251,65 +242,152 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 					break
 				}
 				if err := s.askLocations(ctx, p, r.attr, missing, locations); err != nil {
-					return nil, nil, nil, err
+					return nil, err
 				}
 			}
 		}
-		found, lost := map[string]string{}, map[string]bool{}
 		if r.attr == "location" && r.raw {
 			// A device that sits directly at its site has no location inside it.
-			ents = slices.DeleteFunc(ents, func(e entry) bool { return siteOf[e.own] == e.own })
+			ents = slices.DeleteFunc(ents, func(e entry) bool { return out.site[e.own] == e.own })
 		}
-		if r.attr != "site" {
-			// Only the site must be one place: a policy can say site with location, and "Room 1" is a room in many.
+		if watched(r) {
+			var got []nameAt
 			for _, e := range ents {
-				found[e.own] = e.name
+				got = append(got, nameAt{e.name, e.loc})
 			}
-			out[r.attr], dropped[r.attr] = found, lost
-			continue
+			if err := s.refuseShared(p, r, got, locations); err != nil {
+				return nil, err
+			}
 		}
-		if seen[r.attr] == nil {
-			seen[r.attr] = nameSet{}
-		}
-		names := seen[r.attr]
+		found := map[string]string{}
 		for _, e := range ents {
-			n := names[e.name]
-			if n == nil {
-				n = &sharedName{ids: map[string]string{}}
-				names[e.name] = n
-			}
-			n.ids[e.loc] = ""
-			if p.machines {
-				n.vms = append(n.vms, e.raw)
-			} else {
-				n.devs = append(n.devs, e.raw)
+			found[e.own] = e.name
+			switch {
+			case r.attr == "site" && !r.raw:
+				out.site[e.own] = e.loc
+			case r.attr == "location":
+				out.loc[e.own] = e.loc
 			}
 		}
-		for _, e := range ents {
-			if !r.raw {
-				siteOf[e.own] = e.loc // also when its name is shared: it is still the device's site
-			}
-			if len(names[e.name].ids) == 1 {
-				found[e.own] = e.name
-			} else {
-				lost[e.own] = true
-			}
-		}
-		for _, name := range names.shared() {
-			for id, how := range names[name].ids {
-				if l, ok := known(ctx)[id]; how == "" && ok {
-					names[name].ids[id] = l.how(locations)
-				}
-			}
-		}
-		out[r.attr], dropped[r.attr] = found, lost
+		out.names[r.attr] = found
 	}
-	out[siteKey] = siteOf
-	return out, dropped, seen, nil
+	return out, nil
 }
 
-// siteKey is where places leaves each own location's site, by id, in the map it returns: not an attribute's name.
-const siteKey = "\x00site"
+// watched is whether the attribute r fills must not be a name that two places share: the site, and any attribute that reads the
+// location type Site.
+func watched(r placeRead) bool {
+	name, _ := typeOf(r.path)
+	return r.attr == "site" || name == "Site"
+}
+
+// id is the id of the location that gave the value of location to the device whose own location is own.
+func (pl *placed) id(own string) string {
+	if id, ok := pl.loc[own]; ok {
+		return id
+	}
+	return own
+}
+
+// nameAt is a name a device got, and the id of the location it came from.
+type nameAt struct{ name, id string }
+
+// hadType remembers, or says, whether this source has seen the location type for attr.
+func (s *Source) hadType(attr string, set bool) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if set {
+		if s.typed == nil {
+			s.typed = map[string]bool{}
+		}
+		s.typed[attr] = true
+	}
+	return s.typed[attr]
+}
+
+// allLocations is every location the token sees.
+func (s *Source) allLocations(ctx context.Context) (map[string]location, error) {
+	list, _, err := s.c.restAll(ctx, restList{path: "/api/dcim/locations/", one: "location", many: "locations"}, s.cfg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	locations := make(map[string]location, len(list))
+	locationsOf(list, locations)
+	return locations, nil
+}
+
+// refuseShared is the error for a name that the devices get for r, and that more than one location of the type has, or, where the
+// locations are not listed (NetBox's location.slug), that more than one of the devices' own locations has.
+func (s *Source) refuseShared(p Profile, r placeRead, got []nameAt, locations map[string]location) error {
+	have := map[string]map[string]bool{} // name → ids
+	for _, g := range got {
+		have[g.name] = map[string]bool{g.id: true}
+	}
+	if locations != nil {
+		for id, l := range locations {
+			if have[l.name] != nil && (r.any || r.raw || r.ids[l.typ]) {
+				have[l.name][id] = true
+			}
+		}
+	} else {
+		for _, g := range got {
+			have[g.name][g.id] = true
+		}
+	}
+	var shared []string
+	for name, ids := range have {
+		if len(ids) > 1 {
+			shared = append(shared, name)
+		}
+	}
+	if len(shared) == 0 {
+		return nil
+	}
+	slices.Sort(shared)
+	var lines []string
+	for _, name := range shared[:min(len(shared), 3)] {
+		var where []string
+		hows := map[string]string{}
+		count := map[string]int{}
+		for _, id := range sortedKeys(have[name]) {
+			if l, ok := locations[id]; ok {
+				hows[id] = l.how(locations)
+			}
+			count[hows[id]]++
+		}
+		for _, id := range sortedKeys(have[name]) {
+			// Two places in one parent, or none known: the id is what tells them apart.
+			if how := hows[id]; how != "" && count[how] == 1 {
+				where = append(where, how)
+			} else if how != "" {
+				where = append(where, how+", id "+printable(id))
+			} else {
+				where = append(where, "id "+printable(id))
+			}
+		}
+		slices.Sort(where)
+		text := strings.Join(where[:min(len(where), 3)], ", ")
+		if more := len(where) - 3; more > 0 {
+			text += fmt.Sprintf(" and %d more", more)
+		}
+		lines = append(lines, fmt.Sprintf("%s (%d places: %s)", strconv.Quote(printable(name)), len(where), text))
+	}
+	list := strings.Join(lines, "; ")
+	if more := len(shared) - 3; more > 0 {
+		list += fmt.Sprintf("; and %d more names", more)
+	}
+	return fmt.Errorf("map.%s: the %s of more than one place in %s is the same, %s, so port49 can't tell which one a device is in, "+
+		"and this sync changed nothing, so nobody gains or loses access. In %[3]s, rename all but one of them, or map %[1]s to "+
+		"another location type in port49-inventory.yaml", r.attr, nameWord(r.path), productName(p.Product), list)
+}
+
+// nameWord is what a path's value is called in a line.
+func nameWord(path string) string {
+	if path == "location.slug" {
+		return "slug"
+	}
+	return "name"
+}
 
 // how is where l is, as a line says it to tell it from a place of its name.
 func (l location) how(locations map[string]location) string {
@@ -435,79 +513,6 @@ func (s *Source) sayUnknownFields(p Profile, api string, raws []map[string]any) 
 	}
 }
 
-// maxSharedSaid is the most shared names one change says one by one.
-const maxSharedSaid = 10
-
-// sharedState is what was last said about the names an attribute can't take: what they were, and a hash of the places and
-// devices, so that a change in either is said and a sync that changes nothing is not.
-type sharedState struct {
-	sig   string
-	names []string
-}
-
-// sayShared says each name that two or more locations have, when they or their devices are not what was last said, and each
-// that is not shared any longer. A sync that changes nothing says nothing.
-func (s *Source) sayShared(p Profile, seen seenNames) {
-	s.mu.Lock()
-	attrs := sortedKeys(s.shared)
-	s.mu.Unlock()
-	for attr := range seen {
-		if !slices.Contains(attrs, attr) {
-			attrs = append(attrs, attr)
-		}
-	}
-	slices.Sort(attrs)
-	for _, attr := range attrs {
-		names := seen[attr].shared()
-		h := sha256.New()
-		for _, name := range names {
-			n := seen[attr][name]
-			fmt.Fprintf(h, "%q", name)
-			for _, id := range sortedKeys(n.ids) {
-				fmt.Fprintf(h, "|%s", id)
-			}
-			for _, list := range [][]map[string]any{n.devs, n.vms} {
-				for _, d := range list {
-					fmt.Fprintf(h, "|%s", keyOf(d, "id"))
-				}
-				fmt.Fprint(h, "/")
-			}
-		}
-		now := sharedState{sig: hex.EncodeToString(h.Sum(nil)), names: names}
-		s.mu.Lock()
-		old := s.shared[attr]
-		if len(names) == 0 {
-			delete(s.shared, attr)
-		} else {
-			if s.shared == nil {
-				s.shared = map[string]sharedState{}
-			}
-			s.shared[attr] = now
-		}
-		s.mu.Unlock()
-		if len(names) > 0 && old.sig == now.sig {
-			continue
-		}
-		var lines []string
-		for _, name := range names {
-			lines = append(lines, sharedLine(p, attr, name, seen[attr][name]))
-		}
-		for _, name := range old.names {
-			if !slices.Contains(names, name) {
-				lines = append(lines, fmt.Sprintf("the name %s is no longer used by more than one location, so %s is set on its devices again",
-					strconv.Quote(printable(name)), attr))
-			}
-		}
-		for i, line := range lines {
-			if i == maxSharedSaid {
-				s.say(fmt.Sprintf("and %d more names are shared by locations, so %s is not set on their devices either", len(lines)-i, attr))
-				break
-			}
-			s.say(line)
-		}
-	}
-}
-
 // say says text, once for each time it is called.
 func (s *Source) say(text string) {
 	s.mu.Lock()
@@ -515,46 +520,11 @@ func (s *Source) say(text string) {
 	fmt.Fprintf(s.cfg.Log, "port49-inventory: source %s: %s\n", s.cfg.Name, text)
 }
 
-// sharedLine is what is said of one shared name: which places have it, which devices lose the attribute, and what to do.
-func sharedLine(p Profile, attr, name string, n *sharedName) string {
-	var how []string
-	count := map[string]int{}
-	for _, d := range n.ids {
-		count[d]++
-	}
-	withID := false
-	for _, id := range sortedKeys(n.ids) {
-		d := n.ids[id]
-		switch {
-		case d == "":
-			how = append(how, "one with id "+printable(id))
-			withID = true
-		case count[d] > 1:
-			how = append(how, "one "+d+", id "+printable(id))
-			withID = true
-		default:
-			how = append(how, "one "+d)
-		}
-	}
-	slices.Sort(how)
-	sep := ", "
-	if withID {
-		sep = "; "
-	}
-	text := strings.Join(how[:min(len(how), 3)], sep)
-	if more := len(how) - 3; more > 0 {
-		text += fmt.Sprintf(" and %d more", more)
-	}
-	var who []string
-	if len(n.devs) > 0 {
-		who = append(who, devicesText(p, n.devs, len(n.devs)))
-	}
-	if len(n.vms) > 0 {
-		who = append(who, devicesText(p.virtualMachines(), n.vms, len(n.vms)))
-	}
-	return fmt.Sprintf("the name %s is used by %d locations (%s), so %s is not set on %s, and a policy scope's on_missing decides about "+
-		"them. Give the locations different names in %s", strconv.Quote(printable(name)), len(n.ids), text, attr,
-		strings.Join(who, " and "), productName(p.Product))
+// sharedState is what was last said about the location names that repeat inside a site: a hash of the places, and one entry
+// for each name.
+type sharedState struct {
+	sig   string
+	names []string
 }
 
 // placeUse is where a device is, for the line about names that two places inside one site have.
@@ -574,6 +544,9 @@ func (s *Source) sayRepeats(ctx context.Context, p Profile, uses []placeUse) {
 	siteName := map[string]string{}
 	ids := map[key]map[string]bool{}
 	for _, u := range uses {
+		if u.site == "" && u.siteID == "" {
+			continue // a device with no site above it is in no site
+		}
 		k := key{u.siteID, u.name}
 		if u.siteID == "" {
 			k.site = u.site
@@ -629,11 +602,12 @@ func (s *Source) sayRepeats(ctx context.Context, p Profile, uses []placeUse) {
 			how = append(how, d)
 		}
 		slices.Sort(how)
-		site := printable(siteName[k.site])
-		if site == "" {
-			site = "a site whose name is shared"
+		extra := ""
+		if more := len(how) - 3; more > 0 {
+			how, extra = how[:3], fmt.Sprintf(" and %d more", more)
 		}
-		shown = append(shown, fmt.Sprintf("%s in %s (%s)", strconv.Quote(printable(k.name)), site, strings.Join(how, "; ")))
+		shown = append(shown, fmt.Sprintf("%s in %s (%s%s)", strconv.Quote(printable(k.name)), printable(siteName[k.site]),
+			strings.Join(how, "; "), extra))
 	}
 	text := strings.Join(shown, ", ")
 	if more := len(repeated) - len(shown); more > 0 {

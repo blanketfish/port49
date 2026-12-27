@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"net/netip"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -296,23 +295,5 @@ func TestUnreadSourcesAreReadBackAndCheckedForShape(t *testing.T) {
 		if (err == nil) != ok || ok && len(got.UnreadSources) != 1 || err != nil && strings.Contains(err.Error(), "INJECTED") {
 			t.Errorf("%q: %v, %v", name, got.UnreadSources, err)
 		}
-	}
-}
-
-// The mark that a site was left unset because two places share its name is in the document, in one spelling.
-func TestTheAmbiguousMarkTravelsInTheCanonicalForm(t *testing.T) {
-	inv := admission.Inventory{Devices: []admission.Device{{Name: "a", Platform: "arista_eos", Transport: admission.TransportTCP,
-		Addresses: []netip.Addr{netip.MustParseAddr("10.0.0.1")}, Ambiguous: []string{"site", "site"}}}}
-	raw := Canonical(inv)
-	if !strings.Contains(string(raw), `"ambiguous":["site"]`) {
-		t.Fatalf("%s", raw)
-	}
-	back, err := inventoryOf(raw)
-	if err != nil || len(back.Devices) != 1 || !slices.Equal(back.Devices[0].Ambiguous, []string{"site"}) {
-		t.Errorf("%+v %v", back, err)
-	}
-	inv.Devices[0].Ambiguous = nil
-	if strings.Contains(string(Canonical(inv)), "ambiguous") {
-		t.Errorf("%s", Canonical(inv))
 	}
 }

@@ -685,10 +685,8 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		lists[i] = got
 	}
 	bareTwins := twinsWithoutAddress(lists)
-	siteShared := map[string]int{}
 	for n, src := range s.Sources {
 		got := lists[n]
-		siteShared[src.Name()] = 0
 		_, readNow := s.fetched[src.Name()]
 		for i, d := range got.Devices {
 			// The one rule port49d's Open applies (pre-flight M2).
@@ -728,9 +726,6 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 				place = -1
 			}
 			kept = append(kept, owned{src: src.Name(), d: d, place: place})
-			if slices.Contains(d.Ambiguous, "site") {
-				siteShared[src.Name()]++
-			}
 		}
 		for i, w := range got.Withheld {
 			hidden++
@@ -752,9 +747,6 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 	// Counted once every source is read, before any refusal below.
 	s.Metrics.LeftOut.Set(float64(len(leftOut)))
 	s.Metrics.WithoutAddress.Set(float64(len(bare)))
-	for name, n := range siteShared {
-		s.Metrics.SiteShared.WithLabelValues(name).Set(float64(n))
-	}
 	s.Metrics.DevicesHidden.Set(float64(hidden))
 	for i := range groups {
 		groups[i].blind = prev == nil
@@ -1487,7 +1479,6 @@ type DeviceView struct {
 	Addresses  []string          `json:"addresses"`
 	Attributes map[string]string `json:"attributes,omitempty"`
 	Transport  string            `json:"transport"`
-	Ambiguous  []string          `json:"ambiguous,omitempty"`
 	Admission  string            `json:"admission"`
 }
 
@@ -1502,7 +1493,7 @@ func (s *Syncer) Describe(addr netip.Addr) (DeviceView, bool) {
 		if !slices.Contains(d.Addresses, addr) {
 			continue
 		}
-		v := DeviceView{Name: d.Name, Platform: d.Platform, Attributes: d.Attributes, Transport: d.Transport, Ambiguous: d.Ambiguous,
+		v := DeviceView{Name: d.Name, Platform: d.Platform, Attributes: d.Attributes, Transport: d.Transport,
 			Admission: "unknown: policy_file does not load"}
 		for _, a := range d.Addresses {
 			v.Addresses = append(v.Addresses, a.String())

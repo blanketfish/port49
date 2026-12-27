@@ -59,10 +59,8 @@ type Source struct {
 	fleet     *fleet // PublishedAnywhere
 	// without is the devices last said to have no location of a type, by attribute (sayWithout).
 	without map[string]string
-	// shared is, by attribute, the names that locations share, as last said (sayShared).
-	shared map[string]sharedState
-	// prior is the places the devices of the source gave names, for its machines' read to add to.
-	prior seenNames
+	// typed is, by attribute, whether the location type it reads was seen, so that a type that goes missing stops the sync.
+	typed map[string]bool
 	// inSite is the location names said to repeat inside a site (sayRepeats).
 	inSite sharedState
 	// hadInterfaces is whether a read gave a kept device an interface address.
@@ -96,7 +94,7 @@ func (s *Source) Copy(log io.Writer) *Source {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := &Source{cfg: s.cfg, c: s.c, said: maps.Clone(s.said), saidDevice: maps.Clone(s.saidDevice), shown: s.shown,
-		last: maps.Clone(s.last), onTLS: maps.Clone(s.onTLS), published: maps.Clone(s.published), without: maps.Clone(s.without), shared: maps.Clone(s.shared), inSite: s.inSite,
+		last: maps.Clone(s.last), onTLS: maps.Clone(s.onTLS), published: maps.Clone(s.published), without: maps.Clone(s.without), typed: maps.Clone(s.typed), inSite: s.inSite,
 		hadInterfaces: s.hadInterfaces, fleet: s.fleet}
 	out.cfg.Log = log
 	if s.stuckOn != nil {
@@ -133,8 +131,6 @@ type listing struct {
 	parts []part
 	// fail is the error for the devices left out of each list for a hidden field, if they may not be.
 	fail []func() error
-	// seen is the names the places gave, of the devices and the machines both.
-	seen seenNames
 }
 
 // maxConfirm is the most absent names a read confirms one by one. Past it,
@@ -322,7 +318,6 @@ func (s *Source) read(ctx context.Context) (listing, error) {
 	if err != nil {
 		return listing{}, err
 	}
-	s.sayShared(p, l.seen)
 	s.show(v, p, api)
 	return l, nil
 }
@@ -366,10 +361,7 @@ func (s *Source) readList(ctx context.Context, p Profile, api string) (listing, 
 		id := keyOf(raw, "id")
 		return len(out.hidden[id])+len(out.unchecked[id]) > 0
 	})
-	s.mu.Lock()
-	prior := s.prior
-	s.mu.Unlock()
-	if m.placed, m.dropped, l.seen, err = s.places(ctx, p, api, in, prior); err != nil {
+	if m.placed, err = s.places(ctx, p, api, in); err != nil {
 		return listing{}, err
 	}
 	regions, err := s.regions(ctx, p, api, in)
@@ -404,8 +396,9 @@ func (s *Source) readList(ctx context.Context, p Profile, api string) (listing, 
 			s.deviceNote(n)
 		}
 		if keep {
-			if name := d.Attributes["location"]; name != "" && m.mapOf(p)["location"] != "" {
-				uses = append(uses, placeUse{site: d.Attributes["site"], siteID: m.placed[siteKey][p.placeKey(api, m.mapOf(p)["location"], raw)], name: name, id: p.placeKey(api, m.mapOf(p)["location"], raw)})
+			if name := d.Attributes["location"]; name != "" && m.placed != nil {
+				own := p.placeKey(api, m.mapOf(p)["location"], raw)
+				uses = append(uses, placeUse{site: d.Attributes["site"], siteID: m.placed.site[own], name: name, id: m.placed.id(own)})
 			}
 			l.inv.Devices = append(l.inv.Devices, d)
 			filled = filled || !blank(m.transportValue(p, api, raw))

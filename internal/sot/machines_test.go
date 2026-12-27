@@ -21,7 +21,7 @@ func vmMap(stack string) Mapping {
 	m := Mapping{Map: map[string]string{"platform": "platform.slug", "site": "site.slug", "role": "role.slug", "tenant": "tenant.slug",
 		"os_version": "custom_fields.os_version"}, Filter: Filter{Status: []string{"active"}}, Addresses: Addresses{Primary: true}}
 	if stack == "nautobot-2" || stack == "nautobot-3" {
-		m.Map = map[string]string{"platform": "platform.name", "site": "location.name", "role": "role.name", "tenant": "tenant.name",
+		m.Map = map[string]string{"platform": "platform.name", "site": "location_type.Site", "role": "role.name", "tenant": "tenant.name",
 			"os_version": "custom_fields.os_version"}
 	}
 	return m
@@ -131,7 +131,9 @@ func TestTheSiteAboveAMachinesCluster(t *testing.T) {
 func TestWhatRESTDoesNotGive(t *testing.T) {
 	f := readFields(t, "nautobot-2")
 	f.only = tagged49()
-	src, _ := f.source(t, "rest", 50, vmMap("nautobot-2"))
+	m := vmMap("nautobot-2")
+	m.Map["site"] = "location.name"
+	src, _ := f.source(t, "rest", 50, m)
 	_, err := fetch(src)
 	want(t, "location.name", err, "map.site: location.name is not read over REST for virtual machines", "location_type.<type>")
 }

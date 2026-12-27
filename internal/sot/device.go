@@ -37,9 +37,7 @@ type Mapping struct {
 	// places is what Source.regions found for the map's trees, by path.
 	places map[string]map[string]string
 	// placed is what Source.places found for the places in the map, by attribute: the name each device's own location has for it.
-	// dropped is, by attribute, the own locations whose name two places share, which the attribute is not given.
-	placed  map[string]map[string]string
-	dropped map[string]map[string]bool
+	placed *placed
 }
 
 // Filter keeps a device only when every rule set holds.
@@ -282,14 +280,13 @@ func (m Mapping) device(p Profile, api string, raw map[string]any) (admission.De
 	for _, attr := range sortedKeys(mp) {
 		path := mp[attr]
 		var v string
-		_, placed := m.placed[attr]
+		var placed bool
+		if m.placed != nil {
+			_, placed = m.placed.names[attr]
+		}
 		switch {
 		case placed:
-			key := p.placeKey(api, path, raw)
-			v = m.placed[attr][key]
-			if v == "" && m.dropped[attr][key] {
-				d.Ambiguous = append(d.Ambiguous, attr)
-			}
+			v = m.placed.names[attr][p.placeKey(api, path, raw)]
 		case path == "status":
 			v = status
 		case customKey.MatchString(path):

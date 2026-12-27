@@ -26,7 +26,6 @@ func EncodeFile(inv Inventory) ([]byte, error) {
 		Attributes map[string]string `yaml:"attributes,omitempty"`
 		KeyRef     string            `yaml:"key_ref,omitempty"`
 		Transport  string            `yaml:"transport,omitempty"`
-		Ambiguous  []string          `yaml:"ambiguous,omitempty"`
 	}
 	out := struct {
 		Devices []device `yaml:"devices"`
@@ -34,7 +33,7 @@ func EncodeFile(inv Inventory) ([]byte, error) {
 	devs := slices.Clone(inv.Devices)
 	slices.SortFunc(devs, func(a, b Device) int { return strings.Compare(a.Name, b.Name) })
 	for _, d := range devs {
-		e := device{Name: d.Name, Platform: d.Platform, Addresses: []string{}, Attributes: d.Attributes, KeyRef: d.KeyRef, Ambiguous: sortedCopy(d.Ambiguous)}
+		e := device{Name: d.Name, Platform: d.Platform, Addresses: []string{}, Attributes: d.Attributes, KeyRef: d.KeyRef}
 		if d.Transport != "" && d.Transport != TransportTCP {
 			e.Transport = d.Transport
 		}

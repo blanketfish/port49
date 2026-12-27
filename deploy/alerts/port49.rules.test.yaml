@@ -2055,20 +2055,6 @@ tests:
               summary: "The inventory service leaves out devices, because the token for NetBox or Nautobot can't see a field that port49 needs, or because port49 couldn't check whether it can. Logins through port49 fail on these devices. Usually these are new devices. After a lost state_dir they can be devices that worked before. All others go on as usual. The inventory service's log names the devices and what to do. `port49-inventory sync --show-left-out` lists them."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_devices_hidden"
       - {eval_time: 25m, alertname: port49_inventory_devices_hidden, exp_alerts: []}
-  # port49_inventory_site_shared
-  - interval: 1m
-    input_series:
-      - {series: "port49_inventory_devices_site_shared{instance=\"a\", source=\"nautobot\"}", values: "2+0x20 0+0x10"}
-    alert_rule_test:
-      - {eval_time: 5m, alertname: port49_inventory_site_shared, exp_alerts: []}
-      - eval_time: 15m
-        alertname: port49_inventory_site_shared
-        exp_alerts:
-          - exp_labels: {instance: "a", source: "nautobot", severity: "ticket"}
-            exp_annotations:
-              summary: "A source has devices whose site is not set, because two places in NetBox or Nautobot have the same name for it. A scope that matches site does not select them, so people lose access there, and a key group that names the site gets no key for them, so their logins fail. The inventory service's log names the shared name, the places, and the devices. Give the places different names in the source of truth, or map the site to another location type. `port49-inventory sync --dry-run` shows the line before a sync."
-              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_site_shared"
-      - {eval_time: 25m, alertname: port49_inventory_site_shared, exp_alerts: []}
   # port49_inventory_served_device_lost
   - interval: 1m
     input_series:

@@ -30,7 +30,7 @@ func TestADryRunPrintsWhatTheSourcesWouldSay(t *testing.T) {
 		res := inventory.Result{Outcome: outcome, DryRun: true, Summary: "s", SourceNotes: []string{"source a: the name \"dc1\" is used by 2 locations"}}
 		var out strings.Builder
 		PrintResult(&out, res, false)
-		if !strings.Contains(out.String(), "  source a: the name \"dc1\" is used by 2 locations\n") {
+		if n := strings.Count(out.String(), "  source a: the name \"dc1\" is used by 2 locations\n"); n != 1 {
 			t.Errorf("%s: %q", outcome, out.String())
 		}
 	}
