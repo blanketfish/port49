@@ -110,7 +110,8 @@ type CA struct {
 	// previous, those present (decision 43 ruling 14).
 	Trusted []*x509.Certificate
 	// Previous is the previous CA, from PreviousCertFile, when present and
-	// valid: the store's record of the issuing CA follows a promotion by it.
+	// readable, expired or not: the store's record of the issuing CA follows
+	// a promotion by it. Only a valid one is also in Trusted.
 	Previous *x509.Certificate
 	// Unavailable is why Issue refuses: nil when it issues.
 	Unavailable error
@@ -178,6 +179,11 @@ func Load(f Files, now time.Time) (*CA, []string) {
 		case err != nil:
 			lines = append(lines, fmt.Sprintf("%s is not usable (%v), so %s is not trusted", o.name, err, o.what))
 		case cert != nil && !now.Before(cert.NotAfter):
+			if o.name == PreviousCertFile {
+				// Not trusted, but the store's record still names it after a
+				// rotation away from an expired CA.
+				c.Previous = cert
+			}
 			lines = append(lines, fmt.Sprintf("%s has expired (%s), so %s is not trusted; remove it and restart "+
 				advice.StoreFirst, o.name, rfc(cert.NotAfter), o.what))
 		case cert != nil:

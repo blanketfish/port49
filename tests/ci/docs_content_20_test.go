@@ -14,7 +14,7 @@ func init() {
 		`outcome="refused"`,
 	)
 	mustSay["install/sign-in/directory-password.md"] = append(mustSay["install/sign-in/directory-password.md"],
-		"enrollment_closed", "the password alone is enough", "lockout limit above 9", "reset-second-factor --all",
+		"enrollment_closed", "the password alone is enough", "**Wrong passwords.**", "reset-second-factor --all",
 	)
 	mustSay["install/admin-access.md"] = append(mustSay["install/admin-access.md"],
 		"attestation_roots_file", "revoke_others", "lift_revocations", "Name at least two admins by `identity:`", "`group:`",

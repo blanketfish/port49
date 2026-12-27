@@ -218,8 +218,8 @@ func TestExternalSecretIsTheExampleExceptTheStoreName(t *testing.T) {
 		t.Errorf("the ExternalSecret differs from the example in more than the store name:\n%s", b)
 	}
 	spec := want["spec"].(map[string]any)
-	if r := spec["target"].(map[string]any)["creationPolicy"]; r != "Owner" {
-		t.Errorf("the example's creationPolicy is %v: L82 must measure Owner", r)
+	if r := spec["target"].(map[string]any)["creationPolicy"]; r != "CreateOrMerge" {
+		t.Errorf("the example's creationPolicy is %v: L82 must measure CreateOrMerge", r)
 	}
 }
 

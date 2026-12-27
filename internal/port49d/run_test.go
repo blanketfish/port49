@@ -49,7 +49,7 @@ func (c tacacsClient) exchange(typ wire.Type, body []byte) []byte {
 	conn.SetReadDeadline(time.Now().Add(5 * time.Second))
 	hb := make([]byte, wire.HeaderLen)
 	if _, err := io.ReadFull(conn, hb); err != nil {
-		c.t.Fatal(err)
+		c.t.Fatalf("%v; port49d said last:\n%s", err, lastSaid())
 	}
 	rh, _ := wire.DecodeHeader(hb)
 	rb := make([]byte, rh.Length)
@@ -57,6 +57,16 @@ func (c tacacsClient) exchange(typ wire.Type, body []byte) []byte {
 		c.t.Fatal(err)
 	}
 	return wire.Obfuscate(rh, c.key, rb)
+}
+
+// lastSaid is the end of what the daemons of a test wrote, when the test keeps it: why a connection was dropped is there.
+func lastSaid() string {
+	b, ok := stderr.(*syncBuffer)
+	if !ok {
+		return "(not kept by this test)"
+	}
+	s := b.String()
+	return s[max(0, len(s)-4000):]
 }
 
 func (c tacacsClient) login(user, password string) uint8 {

@@ -28,7 +28,7 @@ port49 refuses a person's ID token unless all of this is true (`internal/oidc/ve
 
 The client asks for the scope `openid` and whatever [`scopes`](../reference/config/port49d.md#broker-identity-humans-scopes) adds. It uses the
 authorization code flow with PKCE (`S256`) and `prompt=login`, and listens on `http://127.0.0.1:<port>/callback`. With
-[`oidc_redirect_port`](../reference/config/client.md#oidc_redirect_port) unset it takes a free port.
+[`oidc_redirect_port`](../reference/config/client.md#oidc_redirect_port) unset it takes port 18749, and stops with an error if that port is in use. `0` takes a free port.
 
 The config refuses an `oidc` entry under `humans` with no `issuance`, unless an `x509` entry and `per_login_mfa.idp_mfa` are both there.
 
@@ -195,10 +195,10 @@ spray never reaches the directory for someone who has a code. Service accounts a
 
 Limits ([`rate_limits`](../reference/config/port49d.md#broker-identity-humans-rate_limits-window)):
 
-1. Each person gets 5 failures and each source address 50, in 15 minutes. Past either, the answer is `429 sign_in_throttled`.
-2. Each attempt counts when it arrives, before it is checked, so parallel attempts can't slip past.
-3. A successful sign-in clears that person's count. [`port49 directory unlock <principal>`](../reference/commands/port49.md#port49-directory-unlock) does too.
-4. The windows are fixed, so up to 9 failures can land across a boundary. Keep the directory's lockout threshold above 9.
+1. Each person gets 5 tries judged. The 5th wrong one starts a wait of 1 minute, the 6th 5 minutes, the 7th 15 minutes, and the 8th and every later one 1 hour. After each wait one try is judged. The schedule is fixed. Each source address gets 50 failures in a fixed 15 minutes (`window` is for the source only). Inside a wait, or past the source's limit, the answer is `429 sign_in_throttled` with `Retry-After`.
+2. Each try counts when it arrives, before it is checked, so parallel tries can't slip past. A try inside a wait is refused first: it is not counted, uses no code, and asks the directory nothing. A right code and a wrong one get the same answer. A broker or directory fault that judged nothing gives the try back and leaves no wait.
+3. A successful sign-in clears that person's count and wait. [`port49 directory unlock <principal>`](../reference/commands/port49.md#port49-directory-unlock) does too. Otherwise the count ends 24 hours after the last counted try.
+4. The count is per region, so N regions allow N times as many tries. port49 does not stay under your directory's own lockout: a wrong password counts there as it does anywhere else.
 
 A person with no authenticator enrolls at a sign-in whose password is right, only while a window is open:
 

@@ -60,7 +60,7 @@ func TestAnUnlockReachesEveryRegionsCount(t *testing.T) {
 	a, b := twoRegions(t)
 	secret := a.enrolled(t, alicePrincipal, "uuid:alice")
 	for range 5 {
-		if _, _, err := b.b.Store.NoteSignInAttempt(ctx, alicePrincipalKey, b.b.PasswordSignIn.Window); err != nil {
+		if _, err := b.b.Store.NoteSignInTry(ctx, alicePrincipalKey, b.b.PasswordSignIn.FailuresPerPrincipal); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -123,8 +123,8 @@ func TestTheConfirmCountsUnderTheUnlockedKey(t *testing.T) {
 	if w := f.confirm(t, api.ConfirmRequest{Handle: e.Handle, Code: "000000", CSR: csrOf(t, newECKey(t))}); w.Code == http.StatusOK {
 		t.Fatalf("a wrong code confirmed: %s", shown(w))
 	}
-	if n := f.counted(t, key); n != 2 {
-		t.Fatalf("the begin and the confirm held %d under the unlocked key, want 2", n)
+	if n := f.counted(t, key); n != 1 {
+		t.Fatalf("the confirm held %d under the unlocked key, want 1 (the begin's right password was given back)", n)
 	}
 	if n := f.counted(t, alicePrincipalKey); n != 0 {
 		t.Fatalf("%d held under the key before the unlock", n)
@@ -155,6 +155,10 @@ func TestUnlockOnALostStoreSaysSo(t *testing.T) {
 type failingClears struct{ store.Store }
 
 func (failingClears) ClearSignInAttempts(context.Context, string) (int, error) {
+	return 0, store.ErrUnavailable
+}
+
+func (failingClears) ClearSignInTries(context.Context, string) (int, error) {
 	return 0, store.ErrUnavailable
 }
 

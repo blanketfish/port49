@@ -249,7 +249,11 @@ func (f *fixture) outcome(o string) float64 {
 // counted is the attempts held under key, cleared as it is read.
 func (f *fixture) counted(t *testing.T, key string) int {
 	t.Helper()
-	n, err := f.b.Store.ClearSignInAttempts(context.Background(), key)
+	clear := f.b.Store.ClearSignInAttempts
+	if strings.HasPrefix(key, "principal:") {
+		clear = f.b.Store.ClearSignInTries
+	}
+	n, err := clear(context.Background(), key)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -683,7 +687,7 @@ func TestASecondFactorOfAnotherEntryRefuses(t *testing.T) {
 // code it is never reached.
 func TestTheDirectoryStateIsSaidPastTheCode(t *testing.T) {
 	for data, words := range map[string]string{"532": "expired", "773": "must be changed", "533": "disabled",
-		"775": "locked"} {
+		"775": "is locked"} {
 		f, dir := newSignInFixture(t)
 		secret := f.enrolled(t, alicePrincipal, "uuid:alice")
 		dir.state = data
@@ -717,7 +721,7 @@ func TestAnEnrollingPersonIsNotToldAnUnprovenState(t *testing.T) {
 		w := f.signIn(t, api.SignInRequest{Name: "alice", Password: "not-the-password", CSR: csrOf(t, newECKey(t))})
 		rec := signInOf(f.lastIssue(t))
 		if w.Code != 401 || apiError(w) != "sign_in_refused" || !strings.Contains(shown(w), refusedText) ||
-			strings.Contains(shown(w), "locked") || strings.Contains(shown(w), "refuses this account") {
+			strings.Contains(shown(w), "is locked") || strings.Contains(shown(w), "refuses this account") {
 			t.Fatalf("%q/%d: %s", tc.data, tc.result, shown(w))
 		}
 		wantData := any(tc.data)
@@ -883,7 +887,7 @@ func TestAThrottledConfirmKeepsTheHandle(t *testing.T) {
 	f.b.PasswordSignIn.OpenUntil = f.now.Add(time.Hour)
 	e, secret := enrollAlice(t, f)
 	for range 5 {
-		if _, _, err := f.b.Store.NoteSignInAttempt(ctx, "principal:"+alicePrincipal, f.b.PasswordSignIn.Window); err != nil {
+		if _, err := f.b.Store.NoteSignInTry(ctx, "principal:"+alicePrincipal, f.b.PasswordSignIn.FailuresPerPrincipal); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -460,7 +460,23 @@ func TestLoadSetsThePreviousCA(t *testing.T) {
 		t.Fatal("an unusable previous CA was kept")
 	}
 	m[PreviousCertFile] = prev[CertFile]
-	if c, _ = Load(Mem(m), now.Add(caLife+time.Hour)); c.Previous != nil {
-		t.Fatal("an expired previous CA was kept")
+}
+
+// An expired previous CA is for the record only: Previous is set, because the
+// store's record names it after a rotation away from an expired CA, but it is
+// not in Trusted, so no certificate it issued is accepted again.
+func TestAnExpiredPreviousCAIsForTheRecordOnly(t *testing.T) {
+	now := time.Now()
+	m := files(t, now)
+	m[PreviousCertFile] = files(t, now.Add(-caLife-2*time.Hour))[CertFile]
+	c, lines := Load(Mem(m), now)
+	if c.Previous == nil || Fingerprint(c.Previous) == Fingerprint(c.Cert) {
+		t.Fatalf("previous %v", c.Previous)
+	}
+	if len(c.Trusted) != 1 || c.Trusted[0] != c.Cert {
+		t.Fatalf("%d CAs trusted, want only the current", len(c.Trusted))
+	}
+	if !strings.Contains(strings.Join(lines, "\n"), "has expired") {
+		t.Fatalf("not said: %v", lines)
 	}
 }

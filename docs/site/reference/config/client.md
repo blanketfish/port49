@@ -35,7 +35,7 @@ method: oidc
 | <a id="sign_in_name"></a>`sign_in_name` | string |  | The name to offer at the directory sign-in. Without it, your user name on this computer. |
 | <a id="oidc_issuer"></a>`oidc_issuer` | string |  | Which identity provider to sign in at, when the broker lists several. |
 | <a id="oidc_ca"></a>`oidc_ca` | string |  | The CA that issued the identity provider's TLS certificate. Unset means the system roots. |
-| <a id="oidc_redirect_port"></a>`oidc_redirect_port` | integer |  | The loopback port the sign-in returns to, `0` to `65535`. `0` picks a free one. |
+| <a id="oidc_redirect_port"></a>`oidc_redirect_port` | integer | `18749` | The loopback port the sign-in returns to, `0` to `65535`. Default: `18749`. `0` picks a free one, for a provider that accepts any. |
 | <a id="broker_crl"></a>`broker_crl` | string | `check` | Whether to check that the broker's certificate is not revoked: `check` refuses a revoked one, `require` also refuses when it can't tell, `off` doesn't check. |
 | <a id="touch_key"></a>`touch_key` | string |  | The key to touch when a device or an admin command asks for it, as a `pkcs11:` reference on the same security key. `port49 hwkey setup` finds it. |
 | <a id="issued_key_store"></a>`issued_key_store` | string |  | Where the key of a certificate the broker issues lives: `auto`, `file`, `tpm`, `secure_enclave` or `pkcs11`. |

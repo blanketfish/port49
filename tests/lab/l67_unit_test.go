@@ -190,9 +190,13 @@ func TestL67CodeForAStepIsTheBrokersToCheck(t *testing.T) {
 	}
 }
 
-// Nine wrong passwords straddling a window boundary reach the directory, four
-// before it and five after it, each side within port49's per-principal limit,
-// one under the directories' lockout threshold of ten (I11).
+// Nine wrong passwords straddling a window boundary reached the directory in
+// the first measurement (2026-10-15), under the fixed per-principal windows port49
+// had then: four before the boundary and five after, each side within the limit,
+// one under the directories' lockout threshold of ten (I11). The limit is now a
+// schedule of waits, so the nine no longer reach the directory back to back: the cell
+// sends nine and expects five judged and four refused (see cell d, and
+// signin_backoff_unit_test.go). These constants keep the first measurement's numbers.
 func TestL67TheStraddleStaysUnderTheThresholdByOne(t *testing.T) {
 	if l67Before+l67After != l67Threshold-1 {
 		t.Fatalf("%d + %d wrong passwords against a threshold of %d: the margin the plan records is one", l67Before, l67After, l67Threshold)

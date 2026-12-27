@@ -74,7 +74,7 @@ With `--json`, the ID of a held change is in `allow_id`, and devices that nobody
 ## What is read {#what-is-read}
 
 - The built-in `map` is `platform.slug`, `site.slug`, `role.slug` for NetBox, and `platform.network_driver`, `location.name`, `role.name` for Nautobot. A
-  `map` of your own replaces it, and must have `platform`.
+  `map` of your own adds to it: a line for `site` or `role` replaces that one, and `role: none` leaves it out.
 - NetBox tags are matched by slug, Nautobot tags by name. Without [`filter.status`](../reference/config/port49-inventory.md#sync-filter-status), only active
   devices are read.
 - A custom field is named by its key. NetBox calls the key "Name" and Nautobot "Key". Text, numbers and true/false work, lists and links to other records

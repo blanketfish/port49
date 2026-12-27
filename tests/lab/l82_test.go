@@ -32,9 +32,9 @@ import (
 //	    with the chart's securityContext; PASS iff port49d starts with the key
 //	(b) the delay from a Secret update that adds a key to its appearance in a whole-volume mount
 //	(c) a subPath mount of the same Secret after the update, 180 s later
-//	(d) the shipped ExternalSecret example (creationPolicy: Owner, only its store's name changed, fake
+//	(d) the shipped ExternalSecret example (creationPolicy: CreateOrMerge, only its store's name changed, fake
 //	    provider) gains core_v2: the delay to a login keyed with it, with the policy naming it and no
-//	    restart; the operator has made and owns the key Secret since before port49d started
+//	    restart; the operator has made the key Secret since before port49d started
 //
 // Every cell ends PASS or FAIL against the register's condition, and a FAIL is a measured answer,
 // not a test failure. A cell that could not be measured is NOT RUN and fails the test. The results
@@ -306,6 +306,17 @@ func l82Manifest(t *testing.T, doc any) string {
 
 const l82Store = "l82-fake"
 
+// l82Value is what the fake provider holds for one Vault secret: the field `value`, as JSON, because the shipped example reads it with
+// `property: value` and the provider looks the property up in the value (gjson), as the Vault provider does in a secret's fields.
+func l82Value(t *testing.T, v string) string {
+	t.Helper()
+	b, err := json.Marshal(map[string]string{"value": v})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
 // l82Example is the shipped External Secrets example, which cell (d) applies as an operator would.
 func l82Example(t *testing.T) []byte {
 	t.Helper()
@@ -319,7 +330,7 @@ func l82Example(t *testing.T) []byte {
 // l82KeysFromESO is the stack's KeysFrom: the operator installed from the pinned chart, a namespaced
 // SecretStore with the fake provider holding port49/devices/core-v1 (the stack's version 1 key) and
 // core-v2 (random per run), and the shipped example's ExternalSecret less its core_v2 entry, which
-// creates and owns port49-device-keys (creationPolicy: Owner) before anything mounts it. The
+// creates port49-device-keys (creationPolicy: CreateOrMerge) before anything mounts it. The
 // operator's image tag is returned through image.
 func l82KeysFromESO(t *testing.T, v2 string, image *string) func(*kindtest.Cluster, string, []byte) {
 	return func(cl *kindtest.Cluster, ns string, v1 []byte) {
@@ -337,8 +348,8 @@ func l82KeysFromESO(t *testing.T, v2 string, image *string) func(*kindtest.Clust
 		store := l82Manifest(t, map[string]any{"apiVersion": "external-secrets.io/v1", "kind": "SecretStore",
 			"metadata": map[string]any{"name": l82Store, "namespace": ns},
 			"spec": map[string]any{"provider": map[string]any{"fake": map[string]any{"data": []map[string]any{
-				{"key": "port49/devices/core-v1", "value": string(v1)},
-				{"key": "port49/devices/core-v2", "value": v2}}}}}})
+				{"key": "port49/devices/core-v1", "value": l82Value(t, string(v1))},
+				{"key": "port49/devices/core-v2", "value": l82Value(t, v2)}}}}}})
 		// The operator's webhook takes a moment after its pods are Ready.
 		shapetest.WaitFor(t, "the SecretStore to be accepted", 3*time.Minute, func() bool {
 			_, err := cl.KubectlTry(store, "apply", "-f", "-")
@@ -361,7 +372,7 @@ func l82ApplyES(t *testing.T, cl *kindtest.Cluster, ns string, withV2 bool) {
 	}
 }
 
-// Cell (d): the shipped example, creationPolicy: Owner as shipped, has made and owns the key Secret
+// Cell (d): the shipped example, creationPolicy: CreateOrMerge as shipped, has made the key Secret
 // since before the pods started (l82KeysFromESO), so port49d started on it. The policy names
 // version 2 while its file is absent; then the whole example is applied, which adds core_v2. The
 // delay runs from that edit to a login keyed with version 2, with port49d's container neither
@@ -372,7 +383,7 @@ func l82CellD(t *testing.T, stack *kindstack.Stack, v2, image string, cell *l82.
 	if image != "" {
 		l82Row(cell, "the operator's image tag", image)
 	}
-	l82Row(cell, "the key Secret's creationPolicy, as the example ships it", "Owner")
+	l82Row(cell, "the key Secret's creationPolicy, as the example ships it", "CreateOrMerge")
 	next, err := shapetest.WithAcceptV2(stack.Policy(), "/run/port49/keys")
 	if err != nil {
 		t.Fatal(err)

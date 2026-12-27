@@ -615,9 +615,6 @@ func sotSource(res *secretref.Resolver, i int, s sourceYAML) (SourceConfig, erro
 		c.VirtualMachines = &f
 	}
 	if s.Map != nil {
-		if _, ok := s.Map["platform"]; !ok {
-			return fail("map must name platform: the path the device's platform is read from")
-		}
 		keys := make([]string, 0, len(s.Map))
 		for k := range s.Map {
 			keys = append(keys, k)
@@ -631,6 +628,17 @@ func sotSource(res *secretref.Resolver, i int, s sourceYAML) (SourceConfig, erro
 			if !attrShape.MatchString(attr) || attr == "name" {
 				return fail("map has a key that is not an attribute name (lowercase letters, digits and _, starting " +
 					"with a letter; not name)")
+			}
+			if s.Map[attr] == sot.NoAttribute {
+				if attr == "platform" {
+					return fail("map.platform: platform can't be left out: port49 reads the device's platform from it. " +
+						"Give the path to read it from, or remove the line to keep the built-in one")
+				}
+				if !sot.BuiltIn(attr) {
+					return fail("map.%s: none leaves out a built-in attribute, and %s is not one (site, role): remove the line",
+						attr, attr)
+				}
+				continue
 			}
 			if why := sot.RefusedPath(s.Map[attr]); why != "" {
 				return fail("map.%s: %s", attr, why)

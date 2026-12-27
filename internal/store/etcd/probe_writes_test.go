@@ -33,13 +33,22 @@ func provisionedSmall(t *testing.T, prefix string) *etcdtest.Server {
 	return srv
 }
 
-// fillToQuota writes records outside port49's keyspace until etcd refuses one
-// for space, which raises its NOSPACE alarm.
+// fillToQuota writes records outside port49's keyspace until etcd refuses even
+// an empty one for space, which raises its NOSPACE alarm. etcd judges each
+// write by its size: after refusing only a 4 KiB one, it may still have room
+// for the probe.
 func fillToQuota(t *testing.T, srv *etcdtest.Server) {
 	t.Helper()
-	root, val := srv.Client(t, "root"), strings.Repeat("x", 4096)
+	fillUntilRefused(t, srv, "/fill/", strings.Repeat("x", 4096))
+	disarm(t, srv)
+	fillUntilRefused(t, srv, "/fill/s", "")
+}
+
+func fillUntilRefused(t *testing.T, srv *etcdtest.Server, prefix, val string) {
+	t.Helper()
+	root := srv.Client(t, "root")
 	for i := 0; i < 5000; i++ {
-		_, err := root.Put(context.Background(), fmt.Sprintf("/fill/%d", i), val)
+		_, err := root.Put(context.Background(), fmt.Sprintf("%s%d", prefix, i), val)
 		if err == nil {
 			continue
 		}
@@ -48,7 +57,7 @@ func fillToQuota(t *testing.T, srv *etcdtest.Server) {
 		}
 		return
 	}
-	t.Fatal("etcd took 5000 records of 4 KiB under a 2 MiB quota")
+	t.Fatalf("etcd took 5000 records of %d bytes under a 2 MiB quota", len(val))
 }
 
 // makeRoom deletes what fillToQuota wrote, compacts and defragments: what an

@@ -19,8 +19,9 @@ import (
 
 const alicePrincipalKey = "principal:" + alicePrincipal
 
-// A 202 gives its own source attempt back, not the principal's: fifty people
-// enrolling through one office address must not use up the office's count (I1).
+// A 202 gives back its own source attempt and the person's try: the password was right, and the
+// confirm that follows must not meet the wait that try would start (B1). Fifty people enrolling
+// through one office address must not use up the office's count (I1).
 func TestAnEnrollmentStartGivesItsSourceAttemptBack(t *testing.T) {
 	f, _ := newSignInFixture(t)
 	f.b.PasswordSignIn.OpenUntil = f.now.Add(time.Hour)
@@ -28,8 +29,8 @@ func TestAnEnrollmentStartGivesItsSourceAttemptBack(t *testing.T) {
 	if n := f.counted(t, aliceSource); n != 0 {
 		t.Fatalf("the source's count holds %d after a 202", n)
 	}
-	if n := f.counted(t, alicePrincipalKey); n != 1 {
-		t.Fatalf("the principal's count holds %d after a 202", n)
+	if n := f.counted(t, alicePrincipalKey); n != 0 {
+		t.Fatalf("the principal's count holds %d after a 202: the right password's try goes back (B1)", n)
 	}
 }
 
@@ -92,7 +93,7 @@ func TestTheConfirmsRefusalsAreEnrollDenies(t *testing.T) {
 	f.confirm(t, api.ConfirmRequest{Handle: e.Handle, Code: wrongCode(t, secret, f.now), CSR: csrOf(t, newECKey(t))})
 	f.confirm(t, api.ConfirmRequest{Handle: "no-such-handle", Code: "123456", CSR: csrOf(t, newECKey(t))})
 	for i := range 5 {
-		if _, _, err := f.b.Store.NoteSignInAttempt(context.Background(), alicePrincipalKey, f.b.PasswordSignIn.Window); err != nil {
+		if _, err := f.b.Store.NoteSignInTry(context.Background(), alicePrincipalKey, f.b.PasswordSignIn.FailuresPerPrincipal); err != nil {
 			t.Fatal(i, err)
 		}
 	}
@@ -281,8 +282,13 @@ func TestAJudgedFailureKeepsBothCounts(t *testing.T) {
 		if n := f.counted(t, aliceSource); n != 1 {
 			t.Fatalf("%s: the source holds %d", name, n)
 		}
-		if n := f.counted(t, alicePrincipalKey); n != 1 {
-			t.Fatalf("%s: the principal holds %d", name, n)
+		// Enrollment closed judged no password or code: the person's try goes back (S4).
+		want := 1
+		if name == "enrollment closed" {
+			want = 0
+		}
+		if n := f.counted(t, alicePrincipalKey); n != want {
+			t.Fatalf("%s: the principal holds %d, want %d", name, n, want)
 		}
 	}
 }
