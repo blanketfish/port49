@@ -45,8 +45,7 @@ If you sign in with a certificate of your own that is already on the key, skip t
     factory PIN, and it never tries it.
 
 port49 uses two keys on the YubiKey. The one in slot `9a` is who you are, and port49 uses it all day. The one in slot `9c` is that you are
-there now, and it needs a touch each time. If `9c` already holds another key, such as one for signing mail, port49 leaves it alone and
-uses a spare slot (`82` to `95`) for the touch key.
+there now, and it needs a touch each time. If `9c` holds another key, port49 uses a spare slot, `82` to `95`.
 
 Plug the YubiKey in and run [`port49 hwkey setup`](../reference/commands/port49.md#port49-hwkey-setup). It changes nothing on the
 YubiKey:
@@ -57,15 +56,12 @@ port49 hwkey setup
 
 - **If both keys are there,** it writes them to your config file, as [`issued_key`](../reference/config/client.md#issued_key) and
   [`touch_key`](../reference/config/client.md#touch_key).
-- **If a key is missing,** port49 can't tell an empty slot from one that holds a key it can't see. It tells you to run `ykman piv info`
-  and look at the slot. If the slot is not listed, run the `port49 hwkey setup ... --slot-is-empty` line it prints. That prints the
-  `ykman` commands that make the key: first `keys generate`, then `certificates generate`. The last one needs a touch. Run them, then run
-  `port49 hwkey setup` again.
+- **If a key is missing,** it first tells you to run `ykman piv info` and look at the slot, because it can't see a key made without a
+  certificate. If the slot is empty, it prints the `ykman` commands that make the key. Run them, then run `port49 hwkey setup` again.
 
 !!! warning "`ykman piv keys generate` replaces the key in the slot"
-    The old key is gone for good, with everything that used it. port49 prints a `keys generate` line only for a slot you said is empty,
-    and never for a slot where it can see a key. If `ykman piv info` shows that a slot already holds a key, skip its `keys generate`
-    line and run only its `certificates generate` line.
+    The old key is gone for good. port49 prints that line only for a slot you said is empty. If a slot holds a key, run only its
+    `certificates generate` line.
 
 ## 2. Check it
 
@@ -73,7 +69,7 @@ port49 hwkey setup
 port49 hwkey status
 ```
 
-**You should see** a short head (which key, where the roots came from), one line for each check with a green check mark or a red cross and, under a cross, what to do, and `Ready.` at the end. Piped, or with `--json`, it prints the check ids as before.
+**You should see** a short head, one line for each check with a green check mark or a red cross and, under a cross, what to do, and `Ready.` at the end.
 
 To check that the keys were made on a real YubiKey, port49 gets Yubico's certificates from your broker. If it can't, the message
 offers `--roots FILE`. Take that file only from whoever runs port49.
