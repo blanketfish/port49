@@ -34,15 +34,18 @@ you are the only admin, [revoke the certificate](#one-certificate) that is on it
     not reached, on a platform that never asks port49 about a command (close these on the device): leaf1 (alice), srx2 (alice)
     ```
 
-    Close each one on the device, logged in as an admin or with the [break-glass](../../reference/words-we-use.md) account. The break-glass account works while port49d is stopped. Use the login name the answer shows (`alice`), not a template user such as `remote`.
+    Close each one on the device. Log in as an admin or with the [break-glass](../../reference/words-we-use.md) account, which works while port49d is stopped. Use the login name the answer shows (`alice`), not a template user such as `remote`.
+
+    Do not stop at `request system logout` on Junos or `disconnect` on SR Linux: they leave the SSH connection open, and the person can start a new session on it.
 
     === "Junos"
 
         ```text title="On the Junos device"
-        start shell sh command "for p in $(ps -axo pid,command | awk '/[s]shd: alice .priv/{print $1}'); do kill $(ps -axo pid,ppid | awk -v p=$p '$2==p{print $1}'); done"
+        show system processes | match "sshd: alice"
+        request system process terminate 15649
         ```
 
-        This ends all of alice's sessions and their SSH connections. Replace `alice` with the name. Your login class needs the `shell` permission. `request system logout user alice all` leaves the connections, and a new session can start on one.
+        The first command lists alice's login processes. Each line starts with a process number. Run the second command once for each number. It ends the session and the SSH connection.
 
     === "SR Linux"
 
@@ -51,7 +54,7 @@ you are the only admin, [revoke the certificate](#one-certificate) that is on it
         tools system aaa authentication session 17 stop
         ```
 
-        Use the id on alice's `sshd` row, here 17. The session and its connection end within a few seconds. Repeat for each `sshd` row of alice's. `disconnect` leaves the connection.
+        The first command lists the sessions. Each login has two rows. Use the id on alice's `sshd` row, here 17. Run the second command once for each `sshd` row of alice's. It ends the session and the SSH connection within a few seconds.
 
 3. Take the person out of your directory or identity provider too, and revoke their certificate at your CA if they had one.
 
