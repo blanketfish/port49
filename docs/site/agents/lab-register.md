@@ -666,8 +666,8 @@ Results notes: [L105-ser8.md](https://github.com/blanketfish/port49/blob/main/te
 
 Results notes: [L106-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L106-juniper_vjunos-router.md), [L106-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L106-juniper_vsrx.md), [L106-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L106-nokia_srlinux.md)
 
-### [L107](#l107): A key with no certificate on a real YubiKey {#l107}
+### [L108](#l108): A key with no certificate on a real YubiKey {#l108}
 
 **Open.** What port49 and ykman show of a key with no certificate, and the key port49's own printed line makes, on a real YubiKey, in slot 95 (a retired slot, CKA_ID `0x18`).
 
-Results notes: [L107-yubikey-5c-nfc.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L107-yubikey-5c-nfc.md)
+Results notes: [L108-yubikey-5c-nfc.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L108-yubikey-5c-nfc.md)
