@@ -431,33 +431,19 @@ func checkFrom(old, new *policy.Policy, maxRemovedPercent int, fix string, appro
 	if was == 0 || maxRemovedPercent >= 100 {
 		return nil
 	}
-	after := byName(new.Devices())
-	removed, excused := 0, 0
-	for _, d := range old.Devices() {
-		if _, ok := after[d.Name]; ok {
-			continue
-		}
-		if approved[d.Name] == Removed {
-			excused++
-		} else {
-			removed++
-		}
-	}
-	// A device counts under one reason, and is excused only under the reason its approval names.
-	refused := NewlyRefused(old, new)
-	bare := Unaddressed(old, new)
-	lost := withoutCounted(NoAccess(old, new, now), refused, bare)
-	n := len(refused)
+	l := lossesOf(old, new, now)
+	// What was approved stays in was: a list that takes out 80 of 100 with approval and 10 more without is judged at 10 of 100,
+	// never above what the limit allows without any approval. Counting the rest against the unapproved devices alone would
+	// refuse good lists after a missed one (2 of 20 unapproved, then 10 approved: 2 of 10).
+	removed, refused, bare, lost := l.removed, l.refused, l.bare, l.lost
+	excused := len(removed) + len(refused) + len(bare) + len(lost)
+	removed = notApproved(removed, approved, Removed)
 	refused = slices.DeleteFunc(slices.Clone(refused), func(r admission.Resolved) bool { return approved[r.Device.Name] == Refused })
-	excused += n - len(refused)
-	n = len(bare)
 	bare = notApproved(bare, approved, NoAddress)
-	excused += n - len(bare)
-	n = len(lost)
 	lost = notApproved(lost, approved, NoLogin)
-	excused += n - len(lost)
-	if gone := removed + len(refused) + len(bare) + len(lost); OverLimit(gone, was, maxRemovedPercent, oneFree) {
-		msg := fmt.Sprintf("the new inventory removes %d of %d devices and refuses %d more", removed, was, len(refused))
+	excused -= len(removed) + len(refused) + len(bare) + len(lost)
+	if gone := len(removed) + len(refused) + len(bare) + len(lost); OverLimit(gone, was, maxRemovedPercent, oneFree) {
+		msg := fmt.Sprintf("the new inventory removes %d of %d devices and refuses %d more", len(removed), was, len(refused))
 		if len(bare) > 0 {
 			msg += fmt.Sprintf(" and leaves %d more with no address", len(bare))
 		}
@@ -467,6 +453,9 @@ func checkFrom(old, new *policy.Policy, maxRemovedPercent int, fix string, appro
 		msg += fmt.Sprintf(" (%d%%), more than inventory.max_removed_percent (%d%%)", share(gone, was), maxRemovedPercent)
 		if excused > 0 {
 			msg += fmt.Sprintf(" (%d more were approved and are not counted)", excused)
+			if len(removed) > 0 {
+				msg += "; removed and not approved: " + nameList(removed)
+			}
 		}
 		if len(bare) > 0 {
 			msg += "; left with no address: " + nameList(bare)
@@ -483,6 +472,60 @@ func checkFrom(old, new *policy.Policy, maxRemovedPercent int, fix string, appro
 		return errors.New(msg + "; " + fix + ", or, if the change is meant, " + RaiseBound)
 	}
 	return nil
+}
+
+// losses is what takes devices of old out of service in new, each device under one reason.
+type losses struct {
+	removed []string
+	refused []admission.Resolved
+	bare    []string
+	lost    []string
+}
+
+func lossesOf(old, new *policy.Policy, now time.Time) losses {
+	after := byName(new.Devices())
+	var l losses
+	for _, d := range old.Devices() {
+		if _, ok := after[d.Name]; !ok {
+			l.removed = append(l.removed, d.Name)
+		}
+	}
+	l.refused = NewlyRefused(old, new)
+	l.bare = Unaddressed(old, new)
+	l.lost = withoutCounted(NoAccess(old, new, now), l.refused, l.bare)
+	return l
+}
+
+// ApprovedUsed is the devices of old that new takes out of service the way approved says, sorted: what CheckFrom leaves out of
+// its limit for this pair.
+func ApprovedUsed(old, new *policy.Policy, approved map[string]string, now time.Time) []string {
+	if len(approved) == 0 {
+		return nil
+	}
+	l := lossesOf(old, new, now)
+	var out []string
+	for _, n := range l.removed {
+		if approved[n] == Removed {
+			out = append(out, n)
+		}
+	}
+	for _, r := range l.refused {
+		if approved[r.Device.Name] == Refused {
+			out = append(out, r.Device.Name)
+		}
+	}
+	for _, n := range l.bare {
+		if approved[n] == NoAddress {
+			out = append(out, n)
+		}
+	}
+	for _, n := range l.lost {
+		if approved[n] == NoLogin {
+			out = append(out, n)
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // notApproved is names without the devices approved as how.

@@ -6511,7 +6511,20 @@ may change so.
   removed since the backup may be in it again. The mirror's copy is judged so at a start too. The line names the sources, and
   the next document without them ends it. Otherwise such an inventory is taken as any other. Not covered, as above: a port49d
   that was down during the restore or starts without a persisted copy.
-- `port49-broker` serves no device and counts nothing.
+- **Approved removals** (owner's ruling of 2026-12-27). The signed document may name `approved_removals` (device, `how`, `at`) and
+  `held_removals`. port49d and `port49-broker` leave a device out of their own `inventory.max_removed_percent` only if the list
+  names it with the same `how` (`removed`, `refused`, `no_address`, `no_login`) **and** its `at` is later than the `published_at` of
+  the list in force. So an old list played back, a later or larger loss, a device approved once and lost again, and a service
+  restored from a backup excuse nothing, and nothing is excused for the first list after an `inventory_file`. An approved device
+  stays in the total, not only in the count: 80 approved of 100 and 10 more lost is 10 of 100, as much as the limit allows with no
+  approval, and judging the other 20 alone would refuse good lists after a missed one. A refusal names the devices that were
+  not approved. A list that takes out approved devices is said once in the log, with its sequence and the names.
+- **A held removal is refused whole after a restore** when it names a device that the list in force doesn't have, or has with another
+  record: the restored service has forgotten the approval and brings the device back. An ordinary hold keeps the device as port49d
+  has it, so it stops nothing. The list may name a device as approved and held at once, for a device that is removed again later.
+- `port49-broker` serves no device and counts no changes of keys. It does note that the service's `sequence` went back, in its own
+  `state_dir`, and refuses a document with `unread_sources` or a held removal as port49d does, so that it doesn't send a token to a
+  device that port49d took out.
 
 **With `inventory.service`, the snapshot is the service's document**, and `inventory_file` is
 absent: port49d.yaml naming both is refused, as is `inventory.service` without a `broker:` block.

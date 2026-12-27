@@ -205,40 +205,103 @@ func TestTheFirstListAfterAFileExcusesNothing(t *testing.T) {
 	}
 }
 
-// 7. A restored service that holds a removal again is not taken, until it publishes a list without it.
-func TestARestoredServiceThatHoldsARemovalAgainIsRefused(t *testing.T) {
+// restoredRig is a rig with leaf1 to leaf7 in force, and leaf8 taken out by an approval at list 42. The service is restored after
+// that: its next list is again number 42 or lower, and has leaf8 back, held.
+func restoredRig(t *testing.T, role config.Role) *serviceRig {
+	t.Helper()
 	rig := newServiceRig(t, groupedPolicy)
+	rig.asRole(role)
 	rig.receiveAt(0, rig.docOf(t, 41, rig.at(0), groupedPolicy, leaves(8), nil, nil))
-	held := func(seq int64, step int) received {
-		return rig.docOf(t, seq, rig.at(step), groupedPolicy, leaves(8), nil, []string{"leaf1"})
+	rig.receiveAt(1, rig.docOf(t, 42, rig.at(1), groupedPolicy, leaves(7), gone(rig.at(1), bundle.Removed, "leaf8"), nil))
+	if rig.devices() != 7 || rig.r.seq != 42 {
+		t.Fatalf("%v: the setup: %s", role, rig.out.String())
 	}
-	rig.receiveAt(1, held(41, 1)) // the number did not go up: the service lost its state or was restored
-	out := rig.out.String()
-	if rig.r.seq != 41 || testutil.ToFloat64(rig.m.InventoryBundleRefused) != 1 ||
-		!strings.Contains(out, "restored from an older copy and still has devices that were removed since") ||
-		!strings.Contains(out, "leaf1") || !strings.Contains(out, "port49-inventory sync --dry-run") {
-		t.Fatalf("held and restored, not refused: %s", out)
+	return rig
+}
+
+// 7. A restored service that brings back a device that was taken out is not taken, until it publishes a list without it.
+func TestARestoredServiceThatBringsBackATakenOutDeviceIsRefused(t *testing.T) {
+	for _, role := range bothRoles {
+		rig := restoredRig(t, role)
+		back := func(seq int64, step int) received {
+			return rig.docOf(t, seq, rig.at(step), groupedPolicy, leaves(8), nil, []string{"leaf8"})
+		}
+		rig.receiveAt(2, back(42, 2)) // the number did not go up: the service lost its state or was restored
+		out := rig.out.String()
+		if rig.devices() != 7 || rig.r.seq != 42 || testutil.ToFloat64(rig.m.InventoryBundleRefused) != 1 ||
+			!strings.Contains(out, "restored from an older copy, and its inventory brings back 1 device that "+procOf(rig.r.cfg)) ||
+			!strings.Contains(out, "leaf8") || !strings.Contains(out, "Nothing else from your source of truth reaches") ||
+			!strings.Contains(out, "First check that these devices should really go") {
+			t.Fatalf("%v: restored, leaf8 back, not refused: %s", role, out)
+		}
+		// Also after a restart, and with a number that is higher again.
+		rig.restart(t)
+		rig.receiveAt(3, back(43, 3))
+		if rig.devices() != 7 || rig.r.seq != 42 || testutil.ToFloat64(rig.m.InventoryBundleRefused) != 1 {
+			t.Fatalf("%v: applied after a restart: %s", role, rig.out.String())
+		}
+		// A list that no longer has it ends it.
+		rig.receiveAt(4, rig.docOf(t, 44, rig.at(4), groupedPolicy, leaves(7), nil, nil))
+		if rig.r.seq != 44 || rig.r.wentBack != 0 || testutil.ToFloat64(rig.m.InventoryBundleRefused) != 0 {
+			t.Fatalf("%v: a list with no hold is still refused: %s", role, rig.out.String())
+		}
 	}
-	// Also after port49d is restarted, and with a number that is higher again.
-	rig.restart(t)
-	rig.receiveAt(2, held(42, 2))
-	if rig.r.seq != 41 || testutil.ToFloat64(rig.m.InventoryBundleRefused) != 1 {
-		t.Fatalf("applied after a restart: %s", rig.out.String())
+}
+
+// An ordinary hold keeps the device as port49d has it, and a restore doesn't make it a reason to refuse: the stolen device
+// that went out beside it must go.
+func TestAnOrdinaryHoldAfterARestoreDoesNotStopTheList(t *testing.T) {
+	for _, role := range bothRoles {
+		rig := newServiceRig(t, groupedPolicy)
+		rig.asRole(role)
+		rig.receiveAt(0, rig.docOf(t, 41, rig.at(0), groupedPolicy, leaves(20), nil, nil))
+		rig.receiveAt(1, rig.docOf(t, 41, rig.at(1), groupedPolicy, leaves(19), nil, []string{"leaf1"})) // leaf20 was stolen
+		out := rig.out.String()
+		if rig.devices() != 19 || rig.r.wentBack != 0 || testutil.ToFloat64(rig.m.InventoryBundleRefused) != 0 ||
+			strings.Contains(out, "approve their removal") {
+			t.Fatalf("%v: an ordinary hold stopped the list: %s", role, out)
+		}
 	}
-	// A list that holds nothing ends it.
-	rig.receiveAt(3, rig.docOf(t, 43, rig.at(3), groupedPolicy, leaves(8), nil, nil))
-	if rig.r.seq != 43 || rig.r.wentBack != 0 || testutil.ToFloat64(rig.m.InventoryBundleRefused) != 0 {
-		t.Fatalf("a list with no hold is still refused: %s", rig.out.String())
+}
+
+// A held device that port49d has with another record is not an ordinary hold either.
+func TestAHeldDeviceWithAnotherRecordAfterARestoreIsRefused(t *testing.T) {
+	for _, role := range bothRoles {
+		rig := newServiceRig(t, groupedPolicy)
+		rig.asRole(role)
+		rig.receiveAt(0, rig.docOf(t, 41, rig.at(0), groupedPolicy, leaves(8), nil, nil))
+		old := append([]admission.Device{deviceAt("leaf1", "10.0.0.101")}, leaves(8)[1:]...)
+		rig.receiveAt(1, rig.docOf(t, 41, rig.at(1), groupedPolicy, old, nil, []string{"leaf1"}))
+		if rig.r.seq != 41 || testutil.ToFloat64(rig.m.InventoryBundleRefused) != 1 || !strings.Contains(rig.out.String(), "leaf1") ||
+			leaf1Address(rig) == "10.0.0.101" {
+			t.Fatalf("%v: %s", role, rig.out.String())
+		}
+	}
+}
+
+// A person's approval counts after a restore too: it is what takes the stolen device out.
+func TestAnApprovalCountsAfterARestore(t *testing.T) {
+	for _, role := range bothRoles {
+		rig := newServiceRig(t, groupedPolicy)
+		rig.asRole(role)
+		rig.receiveAt(0, rig.docOf(t, 41, rig.at(0), groupedPolicy, leaves(8), nil, nil))
+		rig.receiveAt(1, rig.docOf(t, 41, rig.at(1), groupedPolicy, leaves(5), gone(rig.at(1), bundle.Removed, "leaf6", "leaf7", "leaf8"), nil))
+		if rig.devices() != 5 || testutil.ToFloat64(rig.m.InventoryBundleRefused) != 0 {
+			t.Fatalf("%v: %s", role, rig.out.String())
+		}
 	}
 }
 
 // A hold on a service that was not restored is a normal list.
 func TestAHeldRemovalWithNoRestoreIsApplied(t *testing.T) {
-	rig := newServiceRig(t, groupedPolicy)
-	rig.receiveAt(0, rig.docOf(t, 1, rig.at(0), groupedPolicy, leaves(8), nil, nil))
-	rig.receiveAt(1, rig.docOf(t, 2, rig.at(1), groupedPolicy, leaves(8), nil, []string{"leaf1", "leaf2"}))
-	if rig.r.seq != 2 || rig.r.wentBack != 0 || testutil.ToFloat64(rig.m.InventoryBundleRefused) != 0 {
-		t.Fatalf("a normal hold was refused: %s", rig.out.String())
+	for _, role := range bothRoles {
+		rig := newServiceRig(t, groupedPolicy)
+		rig.asRole(role)
+		rig.receiveAt(0, rig.docOf(t, 1, rig.at(0), groupedPolicy, leaves(8), nil, nil))
+		rig.receiveAt(1, rig.docOf(t, 2, rig.at(1), groupedPolicy, leaves(8), nil, []string{"leaf8"}))
+		if rig.r.seq != 2 || rig.r.wentBack != 0 || testutil.ToFloat64(rig.m.InventoryBundleRefused) != 0 {
+			t.Fatalf("%v: a normal hold was refused: %s", role, rig.out.String())
+		}
 	}
 }
 
@@ -246,34 +309,73 @@ func TestAHeldRemovalWithNoRestoreIsApplied(t *testing.T) {
 func TestAHeldRemovalWithAnotherPolicyAndNoRestoreIsApplied(t *testing.T) {
 	rig := newServiceRig(t, groupedPolicy)
 	rig.receiveAt(0, rig.docOf(t, 1, rig.at(0), groupedPolicy, leaves(8), nil, nil))
-	rig.receiveAt(1, rig.docOf(t, 2, rig.at(1), groupedPolicy+"# the service's copy\n", leaves(8), nil, []string{"leaf1"}))
+	rig.receiveAt(1, rig.docOf(t, 2, rig.at(1), groupedPolicy+"# the service's copy\n", leaves(8), nil, []string{"leaf8"}))
 	if rig.r.seq != 2 || rig.r.wentBack != 0 || testutil.ToFloat64(rig.m.InventoryBundleRefused) != 0 {
 		t.Fatalf("a hold, with no restore, was refused: %s", rig.out.String())
 	}
 }
 
-// The mirror at a start: the same rule as for a document.
-func TestAMirrorThatHoldsARemovalAgainIsNotTakenAfterARestore(t *testing.T) {
-	for name, c := range map[string]struct {
-		seq   int64
-		held  []string
-		taken bool
-	}{
-		"held, the sequence went back": {41, []string{"leaf1"}, false},
-		"held, a normal hold":          {42, []string{"leaf1"}, true},
-		"nothing held, went back":      {41, nil, true},
-	} {
+// The mirror at a start: the same rule as for a document, for port49d and for the broker.
+func TestAMirrorThatBringsBackATakenOutDeviceIsNotTakenAfterARestore(t *testing.T) {
+	for _, role := range bothRoles {
+		for name, c := range map[string]struct {
+			seq   int64
+			devs  int
+			held  []string
+			taken bool
+		}{
+			"leaf8 back and held, the sequence went back": {42, 8, []string{"leaf8"}, false},
+			"leaf8 back and held, a normal hold":          {43, 8, []string{"leaf8"}, true},
+			"leaf1 held as it is, the sequence went back": {42, 7, []string{"leaf1"}, true},
+			"nothing held, the sequence went back":        {42, 7, nil, true},
+		} {
+			rig := newServiceRig(t, groupedPolicy)
+			persisted := rig.docOf(t, 42, rig.at(0), groupedPolicy, leaves(7), nil, nil)
+			mirror := rig.docOf(t, c.seq, rig.at(1), groupedPolicy, leaves(c.devs), nil, c.held)
+			rig.now = rig.at(2)
+			cfg := rig.cfg
+			cfg.Role = role
+			var got coldPick
+			var err error
+			rig.with(func() {
+				got, err = startCopy(cfg, []coldPick{{p: mirror.pub, from: "the mirror's copy"}, {p: persisted.pub, from: "the persisted copy"}}, rig.m)
+			})
+			if err != nil || (got.from == "the mirror's copy") != c.taken {
+				t.Errorf("%v, %s: started from %q: %v", role, name, got.from, err)
+			}
+		}
+	}
+}
+
+// After a start from the persisted copy, the broker too remembers that the service went back.
+func TestTheBrokerRemembersThatTheServiceWentBack(t *testing.T) {
+	rig := restoredRig(t, config.RoleBroker)
+	rig.receiveAt(2, rig.docOf(t, 42, rig.at(2), groupedPolicy, leaves(7), nil, nil))
+	if rig.r.wentBack != 0 {
+		t.Fatalf("a list that holds nothing: %d", rig.r.wentBack)
+	}
+	rig.receiveAt(3, rig.docOf(t, 42, rig.at(3), groupedPolicy, leaves(8), nil, []string{"leaf8"}))
+	if rig.r.wentBack != 42 {
+		t.Fatalf("the broker did not note that the sequence went back: %d, %s", rig.r.wentBack, rig.out.String())
+	}
+	if back, _ := readWentBack(rig.cfg.InventoryService.StateDir, 1); back != 42 {
+		t.Fatalf("not in its state_dir: %d", back)
+	}
+}
+
+// The log says which devices a list took out that were approved.
+func TestTheLogNamesTheDevicesAListTookOutThatWereApproved(t *testing.T) {
+	for _, role := range bothRoles {
 		rig := newServiceRig(t, groupedPolicy)
-		persisted := rig.docOf(t, 41, rig.at(0), groupedPolicy, leaves(8), nil, nil)
-		mirror := rig.docOf(t, c.seq, rig.at(1), groupedPolicy, leaves(8), nil, c.held)
-		rig.now = rig.at(2)
-		var got coldPick
-		var err error
-		rig.with(func() {
-			got, err = startCopy(rig.cfg, []coldPick{{p: mirror.pub, from: "the mirror's copy"}, {p: persisted.pub, from: "the persisted copy"}}, rig.m)
-		})
-		if err != nil || (got.from == "the mirror's copy") != c.taken {
-			t.Errorf("%s: started from %q: %v", name, got.from, err)
+		rig.asRole(role)
+		rig.receiveAt(0, rig.docOf(t, 1, rig.at(0), groupedPolicy, leaves(8), nil, nil))
+		rig.receiveAt(1, rig.docOf(t, 2, rig.at(1), groupedPolicy, leaves(5), gone(rig.at(1), bundle.Removed, "leaf6", "leaf7", "leaf8"), nil))
+		if !strings.Contains(rig.out.String(), "bundle 2 took out 3 devices that a person approved: leaf6, leaf7, leaf8") {
+			t.Fatalf("%v: %s", role, rig.out.String())
+		}
+		rig.receiveAt(2, rig.docOf(t, 3, rig.at(2), groupedPolicy, leaves(5), nil, nil))
+		if strings.Count(rig.out.String(), "that a person approved") != 1 {
+			t.Fatalf("%v: said again for a list that took out nothing: %s", role, rig.out.String())
 		}
 	}
 }
@@ -311,8 +413,19 @@ func TestApprovedRemovalsAreLeftOutWhenAPolicyAndAListLoadTogether(t *testing.T)
 		rig.write(t, readdressed)
 		rig.pollTwice()
 		together := strings.Contains(rig.out.String(), "port49d: policy and inventory reloaded together")
+		if approved && !strings.Contains(rig.out.String(), "bundle 2 took out 8 devices that a person approved") {
+			t.Fatalf("a list loaded with its policy doesn't say what was approved: %s", rig.out.String())
+		}
 		if together != approved || (rig.r.seq == 2) != approved {
 			t.Fatalf("%v: loaded together %v, sequence %d: %s", name, together, rig.r.seq, rig.out.String())
 		}
 	}
+}
+
+func leaf1Address(rig *serviceRig) string {
+	r, _ := rig.b.Policy.Load().Admitted("leaf1")
+	if len(r.Device.Addresses) == 0 {
+		return ""
+	}
+	return r.Device.Addresses[0].String()
 }

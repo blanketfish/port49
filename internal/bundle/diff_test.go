@@ -1048,3 +1048,59 @@ func TestCheckFromExcusesOnlyWhatWasApproved(t *testing.T) {
 		counts(t, CheckFrom(old, mustBundle(t), 10, fix, all, now), "names no device")
 	})
 }
+
+// Approved devices stay in the total: 80 approved of 100 and 10 more lost is 10 of 100, as much as the limit allows with no
+// approval at all. Judged by the other 20 alone it would be 10 of 20.
+func TestApprovedDevicesStayInTheTotal(t *testing.T) {
+	old, new := checkPair(t, 100, 10)
+	approved := map[string]string{}
+	for i := 20; i < 100; i++ {
+		approved[fmt.Sprint("d", i)] = Removed
+	}
+	// d10..d19 are gone and not approved: 10 of 100.
+	if err := CheckFrom(old, new, 10, "fix the source of truth", approved, time.Now()); err != nil {
+		t.Fatalf("10 of 100 not approved, with 80 approved: %v", err)
+	}
+	approved["d99"] = "no_login" // not an approval of this loss
+	delete(approved, "d98")
+	err := CheckFrom(old, new, 10, "fix the source of truth", approved, time.Now())
+	if err == nil || !strings.Contains(err.Error(), "removes 12 of 100") || !strings.Contains(err.Error(), "removed and not approved: d10, d11, d12, d13, d14 and 7 more") {
+		t.Fatalf("12 of 100: %v", err)
+	}
+}
+
+// A device that is refused and also has no access counts once, under refused: an approval as refused covers it whole.
+func TestADeviceRefusedAndWithoutAccessIsExcusedByTheApprovalForRefused(t *testing.T) {
+	var was, now2 []admission.Device
+	for i := 0; i < 10; i++ {
+		was = append(was, dev(fmt.Sprintf("d%d", i), fmt.Sprintf("10.0.2.%d", i+1), map[string]string{"site": "dc1"}))
+		d := dev(fmt.Sprintf("d%d", i), fmt.Sprintf("10.0.2.%d", i+1), map[string]string{"site": "dc1"})
+		if i < 3 {
+			d.Addresses = []netip.Addr{netip.MustParseAddr(fmt.Sprintf("192.0.2.%d", i+1))} // no key group admits it
+			d.Attributes = map[string]string{"site": "lab"}                                 // and no grant reaches it
+		}
+		now2 = append(now2, d)
+	}
+	old, next := accessBundle(t, accessPolicy, was...), accessBundle(t, accessPolicy, now2...)
+	l := lossesOf(old, next, time.Now())
+	if len(l.refused) != 3 || len(l.lost) != 0 {
+		t.Fatalf("the fixture is not the case: refused %d, lost %d", len(l.refused), len(l.lost))
+	}
+	if err := CheckFrom(old, next, 10, "fix", map[string]string{"d0": Refused, "d1": Refused, "d2": Refused}, time.Now()); err != nil {
+		t.Fatalf("approved as refused: %v", err)
+	}
+	if err := CheckFrom(old, next, 10, "fix", map[string]string{"d0": NoLogin, "d1": NoLogin, "d2": NoLogin}, time.Now()); err == nil {
+		t.Fatal("approved as no_login, but counted as refused")
+	}
+}
+
+func TestApprovedUsedNamesWhatTheLimitLeftOut(t *testing.T) {
+	old, new := checkPair(t, 10, 5)
+	got := ApprovedUsed(old, new, map[string]string{"d5": Removed, "d7": Removed, "d8": NoLogin, "d0": Removed, "x": Removed}, time.Now())
+	if strings.Join(got, ",") != "d5,d7" {
+		t.Fatalf("got %v", got)
+	}
+	if ApprovedUsed(old, new, nil, time.Now()) != nil {
+		t.Fatal("nothing approved, something used")
+	}
+}

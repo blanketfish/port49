@@ -730,11 +730,15 @@ func (r *reloader) loadBoth(ctx context.Context, trigger string, from combinedFr
 	if d != nil {
 		fix = "fix the source of truth"
 	}
+	var approved map[string]string
+	if d != nil {
+		approved = r.approvedFor(d.pub) // before this list is in force: its time is the reference
+	}
 	pol, err := parseBundle(r.cfg, raw, inv)
 	if err == nil && d == nil {
 		err = bundle.Check(old, pol, r.cfg.MaxRemovedPercent, r.now())
 	} else if err == nil {
-		err = bundle.CheckFrom(old, pol, r.cfg.MaxRemovedPercent, fix, r.approvedFor(d.pub), r.now())
+		err = bundle.CheckFrom(old, pol, r.cfg.MaxRemovedPercent, fix, approved, r.now())
 	}
 	var taken keyChangesTaken
 	if err == nil {
@@ -832,6 +836,9 @@ func (r *reloader) loadBoth(ctx context.Context, trigger string, from combinedFr
 	r.sayf("policy and inventory reloaded together (%s): %s replaces %s; %s; %d device(s) "+
 		"quarantined now, %d before; %d refused admission\n", trigger, pol.Source, old.Source, rep.Summary(),
 		quarantinedAt(pol, now), quarantinedAt(old, now), len(pol.AdmissionRefusals()))
+	if d != nil {
+		r.sayApproved(old, pol, approved, d.pub.Doc.Sequence, now)
+	}
 	r.tookConnections(taken, old, pol, now)
 	r.after(ctx, "policy and inventory", rep, base, old, pol, now)
 	r.sayPolicyMatch()
@@ -1036,6 +1043,10 @@ func (r *reloader) loadDocument(ctx context.Context, trigger string, d received)
 	if pub != nil {
 		label = fmt.Sprintf("%s, bundle %d", trigger, pub.Doc.Sequence)
 	}
+	var approved map[string]string
+	if pub != nil {
+		approved = r.approvedFor(pub) // before this list is in force: its time is the reference
+	}
 	var pa *publishedAhead
 	ahead := errors.As(err, &pa)
 	stillAhead := ahead && r.latestAhead && d.etag == r.docRefused
@@ -1045,7 +1056,7 @@ func (r *reloader) loadDocument(ctx context.Context, trigger string, d received)
 		pol, err = bundle.Parse(old.Raw(), pub.Inv, policyEnv(r.cfg))
 	}
 	if err == nil {
-		err = bundle.CheckFrom(old, pol, r.cfg.MaxRemovedPercent, "fix the source of truth", r.approvedFor(pub), r.now())
+		err = bundle.CheckFrom(old, pol, r.cfg.MaxRemovedPercent, "fix the source of truth", approved, r.now())
 	}
 	var taken keyChangesTaken
 	if err == nil {
@@ -1109,6 +1120,7 @@ func (r *reloader) loadDocument(ctx context.Context, trigger string, d received)
 	rep, base := r.swapDiff(old, pol, now)
 	r.sayf("inventory reloaded (%s): %s; %d device(s) quarantined now, %d before; %d refused "+
 		"admission\n", label, rep.Summary(), quarantinedAt(pol, now), quarantinedAt(old, now), len(pol.AdmissionRefusals()))
+	r.sayApproved(old, pol, approved, pub.Doc.Sequence, now)
 	r.tookConnections(taken, old, pol, now)
 	r.after(ctx, "inventory", rep, base, old, pol, now)
 	r.sayPolicyMatch()

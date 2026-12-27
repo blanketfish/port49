@@ -60,7 +60,8 @@ const (
 	NoLogin   = "no_login"   // no scope with a grant selects it any more
 )
 
-// MaxRemovals bounds ApprovedRemovals and HeldRemovals, as port49d bounds its own memory of removed devices.
+// MaxRemovals bounds ApprovedRemovals, as port49d bounds its own memory of removed devices. A device may be approved under one
+// reason and held again later, so a device in both lists is legal.
 const MaxRemovals = 20000
 
 // ApprovedRemoval is one device whose removal a person approved.
@@ -92,8 +93,9 @@ func (d Document) ApprovedSince(t time.Time) map[string]string {
 // removalsProblem says why d's approved and held removals are not the service's, or "" when they are. inv is the
 // document's inventory. It never quotes a value.
 func removalsProblem(d Document, inv admission.Inventory) string {
-	if len(d.ApprovedRemovals) > MaxRemovals || len(d.HeldRemovals) > MaxRemovals {
-		return fmt.Sprintf("names more than %d approved or held removals", MaxRemovals)
+	// Held removals have no cap of their own: each is a device of the inventory, and MaxDocument bounds that.
+	if len(d.ApprovedRemovals) > MaxRemovals {
+		return fmt.Sprintf("names more than %d approved removals", MaxRemovals)
 	}
 	in := map[string]bool{}
 	for _, dev := range inv.Devices {
@@ -124,8 +126,6 @@ func removalsProblem(d Document, inv admission.Inventory) string {
 			return "holds a removal of a device that is not in the inventory"
 		case held[n]:
 			return "names a device twice among the held removals"
-		case approved[n]:
-			return "names a device as both approved and held"
 		}
 		held[n] = true
 	}

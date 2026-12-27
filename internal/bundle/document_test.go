@@ -348,10 +348,6 @@ func TestARemovalFieldThatIsNotTheServicesIsRefused(t *testing.T) {
 	for i := range many {
 		many[i] = ApprovedRemoval{Device: fmt.Sprint("gone-", i), How: Removed, At: before}
 	}
-	manyHeld := make([]string, MaxRemovals+1)
-	for i := range manyHeld {
-		manyHeld[i] = fmt.Sprint("h-", i)
-	}
 	ok := ApprovedRemoval{Device: "gone-1", How: Removed, At: before}
 	cases := map[string]Document{
 		"a name with a space":                       removalsDoc([]ApprovedRemoval{{Device: "gone 1", How: Removed, At: before}}, nil),
@@ -363,12 +359,10 @@ func TestARemovalFieldThatIsNotTheServicesIsRefused(t *testing.T) {
 		"an at after published_at":                  removalsDoc([]ApprovedRemoval{{Device: "gone-1", How: Removed, At: time.Date(2026, 10, 1, 2, 0, 1, 0, time.UTC)}}, nil),
 		"a device named twice":                      removalsDoc([]ApprovedRemoval{ok, {Device: "gone-1", How: NoLogin, At: before}}, nil),
 		"too many approvals":                        removalsDoc(many, nil),
-		"too many holds":                            removalsDoc(nil, manyHeld),
 		"a removed device that is in the inventory": removalsDoc([]ApprovedRemoval{{Device: "leaf-01", How: Removed, At: before}}, nil),
 		"a held name that is not in it":             removalsDoc(nil, []string{"gone-1"}),
 		"a held name with a space":                  removalsDoc(nil, []string{"leaf 01"}),
 		"a held name twice":                         removalsDoc(nil, []string{"leaf-01", "leaf-01"}),
-		"a device both approved and held":           removalsDoc([]ApprovedRemoval{{Device: "leaf-01", How: NoLogin, At: before}}, []string{"leaf-01"}),
 	}
 	for name, d := range cases {
 		raw, err := Seal(d, key)
@@ -389,6 +383,8 @@ func TestARemovalFieldThatIsNotTheServicesIsRefused(t *testing.T) {
 	// The same rules, each one satisfied, open.
 	good := removalsDoc([]ApprovedRemoval{ok, {Device: "leaf-01", How: Refused, At: before},
 		{Device: "leaf-02", How: NoAddress, At: d0()}}, nil)
+	// A device approved under one reason and held again later is in both, and that is legal: refusing it would stop every list.
+	good.HeldRemovals = []string{"leaf-01"}
 	raw, _ := Seal(good, key)
 	if _, _, err := Open(raw, []ed25519.PublicKey{pub}); err != nil {
 		t.Fatal(err)
