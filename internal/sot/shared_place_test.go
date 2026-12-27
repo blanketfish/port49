@@ -366,6 +366,10 @@ func TestOnlyASharedSiteIsMarked(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, d := range inv.Devices {
+		// Whether or not the site could be named, a device that sits at it has no location inside it.
+		if d.Name == "leaf-01" && d.Attributes["location"] != "" {
+			t.Errorf("leaf-01 is at its site, and has location %q", d.Attributes["location"])
+		}
 		marked := slices.Equal(d.Ambiguous, []string{"site"})
 		if want := d.Name != "region-a"; marked != want || (!marked && len(d.Ambiguous) != 0) {
 			t.Errorf("%s: %v", d.Name, d.Ambiguous)

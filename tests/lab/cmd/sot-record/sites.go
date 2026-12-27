@@ -110,6 +110,11 @@ func sitesSeed(kind string, base []step) []step {
 	out = append(out, dup...)
 	out = append(out, step{"vc_primary_dup", "PATCH", "/api/dcim/devices/@vc_2.id/", map[string]any{"primary_ip4": "@vc_ip_dup.id"}})
 
+	// A device at the other site, with an address: it keeps its site when the first one's name is shared.
+	out = append(out, device("leaf_dc2", "leaf-dc2", "@site_2.id", nil), nic("leaf_dc2_nic", "leaf_dc2"))
+	out = append(out, address("leaf_dc2_ip", "10.9.2.1/32", "leaf_dc2_nic")...)
+	out = append(out, step{"leaf_dc2_primary", "PATCH", "/api/dcim/devices/@leaf_dc2.id/", map[string]any{"primary_ip4": "@leaf_dc2_ip.id"}})
+
 	// A firewall pair is two devices with an address each.
 	for i, n := range []string{"a", "b"} {
 		d := "fw_pair_" + n

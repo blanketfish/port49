@@ -286,11 +286,11 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 			}
 		}
 		for _, e := range ents {
+			if !r.raw {
+				siteOf[e.own] = e.loc // also when its name is shared: it is still the device's site
+			}
 			if len(names[e.name].ids) == 1 {
 				found[e.own] = e.name
-				if !r.raw {
-					siteOf[e.own] = e.loc
-				}
 			} else {
 				lost[e.own] = true
 			}
@@ -304,8 +304,12 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 		}
 		out[r.attr], dropped[r.attr] = found, lost
 	}
+	out[siteKey] = siteOf
 	return out, dropped, seen, nil
 }
+
+// siteKey is where places leaves each own location's site, by id, in the map it returns: not an attribute's name.
+const siteKey = "\x00site"
 
 // how is where l is, as a line says it to tell it from a place of its name.
 func (l location) how(locations map[string]location) string {
@@ -555,7 +559,8 @@ func sharedLine(p Profile, attr, name string, n *sharedName) string {
 
 // placeUse is where a device is, for the line about names that two places inside one site have.
 type placeUse struct {
-	site, name, id string
+	// site is the site's name, "" for none, and siteID what tells it from another site of its name, "" where its name is that.
+	site, siteID, name, id string
 }
 
 // sayRepeats says, in one line, the location names that more than one place has inside one site. The location may repeat, and a
@@ -566,9 +571,14 @@ func (s *Source) sayRepeats(ctx context.Context, p Profile, uses []placeUse) {
 		return
 	}
 	type key struct{ site, name string }
+	siteName := map[string]string{}
 	ids := map[key]map[string]bool{}
 	for _, u := range uses {
-		k := key{u.site, u.name}
+		k := key{u.siteID, u.name}
+		if u.siteID == "" {
+			k.site = u.site
+		}
+		siteName[k.site] = u.site
 		if ids[k] == nil {
 			ids[k] = map[string]bool{}
 		}
@@ -619,9 +629,9 @@ func (s *Source) sayRepeats(ctx context.Context, p Profile, uses []placeUse) {
 			how = append(how, d)
 		}
 		slices.Sort(how)
-		site := printable(k.site)
+		site := printable(siteName[k.site])
 		if site == "" {
-			site = "no site"
+			site = "a site whose name is shared"
 		}
 		shown = append(shown, fmt.Sprintf("%s in %s (%s)", strconv.Quote(printable(k.name)), site, strings.Join(how, "; ")))
 	}

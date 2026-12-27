@@ -405,7 +405,7 @@ func (s *Source) readList(ctx context.Context, p Profile, api string) (listing, 
 		}
 		if keep {
 			if name := d.Attributes["location"]; name != "" && m.mapOf(p)["location"] != "" {
-				uses = append(uses, placeUse{site: d.Attributes["site"], name: name, id: p.placeKey(api, m.mapOf(p)["location"], raw)})
+				uses = append(uses, placeUse{site: d.Attributes["site"], siteID: m.placed[siteKey][p.placeKey(api, m.mapOf(p)["location"], raw)], name: name, id: p.placeKey(api, m.mapOf(p)["location"], raw)})
 			}
 			l.inv.Devices = append(l.inv.Devices, d)
 			filled = filled || !blank(m.transportValue(p, api, raw))
