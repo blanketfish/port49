@@ -358,9 +358,33 @@ var errLate = errors.New("it was added or changed while port49 was reading")
 // noSuchTag is a tag of filter.tags that the source refuses to filter by, because it doesn't have it. Nautobot 2 and 3 answer
 // a tag made for other objects with an empty list (limits/nautobot-2). elsewhere is what isn't recorded of the other releases:
 // the objects that the tag may not be made for, or "".
-type noSuchTag struct{ product, tag, key, elsewhere string }
+type noSuchTag struct {
+	product, tag, key, elsewhere string
+	isDefault                    bool // the config wrote no filter.tags: the tag is the default
+}
+
+// noDeviceWithTag is a read that kept no device, where the tag a device needs is the default one the config never wrote.
+type noDeviceWithTag struct {
+	product string
+	filter  Filter
+}
+
+func (e *noDeviceWithTag) Error() string {
+	who := "device"
+	if len(e.filter.Status) > 0 {
+		who = strings.Join(e.filter.Status, " or ") + " device"
+	}
+	return fmt.Sprintf("no %s has the tag %s in %s, which port49 reads by default: make the tag in %[3]s and put it on the devices "+
+		"port49 should know, or set filter.tags in port49-inventory.yaml (filter.tags: [] reads every device that is active); nothing was changed",
+		who, strconv.Quote(e.filter.Tags[0]), e.product)
+}
 
 func (e *noSuchTag) Error() string {
+	if e.isDefault {
+		return fmt.Sprintf("%s has no tag %s, which port49 reads by default: make the tag in %[2]s and put it on the devices port49 "+
+			"should know, or set filter.tags in port49-inventory.yaml (filter.tags: [] reads every device); nothing was changed",
+			e.product, strconv.Quote(e.tag))
+	}
 	or, create := "", "create"
 	if e.elsewhere != "" {
 		or, create = ", or doesn't allow it for "+e.elsewhere, "create or allow"
@@ -392,7 +416,8 @@ func (s *Source) look(ctx context.Context, p Profile, w wanted, raws []map[strin
 		f.n, f.devices, err = s.c.restListAt(ctx, p.kind().path, url.Values{p.tagFilter: {w.tag}, "limit": {"3"}})
 		var bad *statusErr
 		if errors.As(err, &bad) && bad.status == http.StatusBadRequest {
-			gone := &noSuchTag{productName(p.Product), w.tag, p.kind().filter + ".tags", p.kind().many}
+			gone := &noSuchTag{productName(p.Product), w.tag, p.kind().filter + ".tags", p.kind().many,
+				s.cfg.TagIsDefault && !p.machines || s.cfg.VMTagIsDefault && p.machines}
 			if p.Name == Nautobot2 {
 				gone.elsewhere = ""
 			}

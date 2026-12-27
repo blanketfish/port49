@@ -86,6 +86,8 @@ type Result struct {
 	Unread []UnreadSource `json:"unread_sources,omitempty"`
 	// DryRun is whether this is what a sync would do: nothing was published.
 	DryRun bool `json:"dry_run,omitempty"`
+	// Filters is a line for each source that reads by tag, saying which tag is in force. Only a dry run has them.
+	Filters []string `json:"filters,omitempty"`
 	// nothingRead is whether every read of this sync failed, though it went on with the devices published before.
 	nothingRead bool
 	// faults is each source that failed in this sync, though it answered since the start, or that ended it. sourced is whether
@@ -152,8 +154,10 @@ func genericIn(p *policy.Policy) []GenericPlatform {
 // that arrives during a sync waits for it and then runs its own.
 type Syncer struct {
 	Sources []Source
-	Bounds  map[string]int
-	Default int
+	// FilterLines is what each source reads by tag (SourceConfig.TagLines), for a dry run to say.
+	FilterLines []string
+	Bounds      map[string]int
+	Default     int
 	// MaxConnectionChanges is how many devices may get another key, transport or address in an hour; more are held.
 	MaxConnectionChanges int
 	PolicyFile           string

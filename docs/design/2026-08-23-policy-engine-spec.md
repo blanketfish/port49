@@ -6154,7 +6154,7 @@ list — is left unset, never invented, and §5.5's `on_missing` decides what th
 returns no key assignment: nothing it reads can carry one (§13, decision 30).
 
 **Virtual machines.** A `netbox` or `nautobot` source reads its virtual machines only with `virtual_machines:`, whose
-`filter.tags` must be written (`[]` is every one); `status` defaults to `[active]`. `map`, `addresses`, `platform_aliases`
+`filter.tags` defaults to `[port49]` as the source's own does (`[]` is every one; `virtual_machines: {}` is valid); `status` defaults to `[active]`. `map`, `addresses`, `platform_aliases`
 and the transport keys are the source's. A virtual machine is published as a device. Its `site` is NetBox's own field, and the
 cluster's location on Nautobot (L99). The two lists are one read: if either
 fails the source fails, and a name that the filters keep in both fails the sync. A published name that is gone is
@@ -6299,7 +6299,7 @@ sync:
     # page_size: 500
     interval: 10m
     safety: {max_removed_percent: 10}
-    filter: {status: [active], tags: [port49], has_primary_ip: true}
+    filter: {has_primary_ip: true}   # status [active] and tags [port49] are the defaults
     map: {platform: platform.slug, site: site.slug, role: role.slug, os_version: custom_fields.os_version}
     addresses: {primary: true, interfaces: [Loopback0]}
     platform_aliases: {eos-lab: arista_eos}
@@ -13410,7 +13410,14 @@ given `context_idle_ttl`, so a session idle for just under it is still found by 
 `platforms.<name>.enable_username` in port49d.yaml and in the policy file (one accepted value), `broker.directory.site_env` (`site` and `PORT49_SITE`
 cover both uses), and the rights `sync`, `keys_show` and `replay` (they granted nothing; a right comes back with an endpoint it guards, which overrules
 decision 34's reservation). `key_groups` stays in the inventory file: a port49d with `keys:` and no policy, which is the lab's mode, takes its devices'
-keys from it. A removed key is refused as an unknown key, with the decoder's own error.
+keys from it. A removed key is refused as an unknown key, with the decoder's own error. Ruling 6 (the owner, 2026-12-27):
+`sync[].filter.tags` defaults to `[port49]` for a NetBox or Nautobot source, and so does `virtual_machines.filter.tags`
+(which overrules decision 31's rule that a virtual machine's tags are written). Absent, or `filter` without `tags`, is
+`[port49]`; a list replaces it; an explicit `tags: []` reads every active device, and an absent list and an empty one are
+told apart. NetBox matches the tag's slug and Nautobot its name; each answers a filter by a tag it doesn't have with 400
+(L99), so a tag that is not there and a tag that no device carries both end the sync with a plain line and nothing
+published: no device has the tag `port49`, make the tag and put it on the devices, or set `filter.tags`. A running install
+keeps the list it has, as for any source that fails. `check-config` and a dry run say which tag is in force.
 
 ## 14. Required test assertions
 

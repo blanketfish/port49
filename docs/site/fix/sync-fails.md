@@ -16,7 +16,7 @@ Logins go on with the last good device list, so you have time. But no change arr
     | The log says | What to do |
     |---|---|
     | `connection refused`, a timeout, a certificate error, `401` or `403` | Fix the address, the firewall, the CA file or the token in [`port49-inventory.yaml`](../reference/config/port49-inventory.md). |
-    | `has no such tag` | Make the tag, or correct [`filter.tags`](../reference/config/port49-inventory.md#sync-filter-tags). |
+    | `has no such tag`, `has no tag "port49"` or `no active device has the tag` | Make the tag and put it on the devices, or set [`filter.tags`](../reference/config/port49-inventory.md#sync-filter-tags). |
     | `the token can't see ...` | [Give the token that permission](#token-cant-see). |
     | `the sources name no device` | No active device has your tag. Tag one. |
     | `removes N of M devices` | If it's a mistake, undo the edit in NetBox or Nautobot. If you meant it, [raise the limit](../operate/devices/remove-many.md). |

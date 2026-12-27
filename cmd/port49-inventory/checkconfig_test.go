@@ -89,6 +89,16 @@ func TestCheckConfig(t *testing.T) {
 		}, 1, []string{"token_secret_ref names a secret that is not "}},
 		"a token of the service's environment": {netbox("env:PORT49_NETBOX_TOKEN_NOT_SET"), 0,
 			[]string{"an env: reference", "sync[1]", "0 refusals, 3 not checked"}},
+		"the default tag": {netbox("env:PORT49_NETBOX_TOKEN_NOT_SET"), 0,
+			[]string{`check-config: source nb reads the devices that have the tag "port49" (the default; filter.tags changes it)`}},
+		"a written tag list": {func(t *testing.T, f fixture) {
+			netbox("env:PORT49_NETBOX_TOKEN_NOT_SET")(t, f)
+			replace(`type: netbox,`, `type: netbox, filter: {tags: [edge]},`)(t, f)
+		}, 0, []string{`check-config: source nb reads the devices that have the tags "edge"`}},
+		"an empty tag list": {func(t *testing.T, f fixture) {
+			netbox("env:PORT49_NETBOX_TOKEN_NOT_SET")(t, f)
+			replace(`type: netbox,`, `type: netbox, filter: {tags: []},`)(t, f)
+		}, 0, []string{`check-config: source nb reads every device (filter.tags is [])`}},
 		"a mirror": {replace("state_dir:", "mirror_dir: /nowhere\nstate_dir:"), 0, []string{"mirror_dir /nowhere"}},
 	} {
 		t.Run(name, func(t *testing.T) {

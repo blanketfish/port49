@@ -83,6 +83,13 @@ func checkConfig(path string, out io.Writer) int {
 			fmt.Fprintf(out, "%s check-config: %s\n", bin, l)
 		}
 	}
+	if err == nil {
+		for _, c := range cfg.Sync {
+			for _, l := range c.TagLines() {
+				fmt.Fprintf(out, "%s check-config: %s\n", bin, l)
+			}
+		}
+	}
 	for _, w := range warnings {
 		fmt.Fprintf(out, "%s check-config: warning: %s\n", bin, w)
 	}

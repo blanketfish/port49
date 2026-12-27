@@ -641,6 +641,7 @@ func (s *Syncer) Preview(ctx context.Context) Result {
 	res := dry.sync(bounded, ctx, "api", nil, nil)
 	dry.mu.Unlock()
 	res.DryRun = true
+	res.Filters = s.FilterLines
 	if len(res.Held) > 0 {
 		if err := s.saveChanges(s.changes.at(s.Now()).showing(res.HeldID, res.Held, s.Now())); err != nil {
 			res.Outcome, res.Reason = OutcomeFailed, "state_dir "+s.State.Dir+": "+oneLine(err)

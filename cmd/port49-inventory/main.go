@@ -228,7 +228,11 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 	}
 	reg := prometheus.NewRegistry()
 	m := inventory.NewMetrics(reg)
-	s := &inventory.Syncer{Sources: sources, Bounds: cfg.Bounds(), Default: cfg.MaxRemovedPercent,
+	var filterLines []string
+	for _, c := range cfg.Sync {
+		filterLines = append(filterLines, c.TagLines()...)
+	}
+	s := &inventory.Syncer{Sources: sources, FilterLines: filterLines, Bounds: cfg.Bounds(), Default: cfg.MaxRemovedPercent,
 		MaxConnectionChanges: cfg.MaxConnectionChanges,
 		PolicyFile:           cfg.PolicyFile, Key: key, VerifyKeys: verify, Timeout: cfg.SyncTimeout,
 		Intervals: cfg.Intervals(), RetryEvery: retryEvery,

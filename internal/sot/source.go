@@ -27,6 +27,9 @@ type Config struct {
 	Mapping  Mapping
 	// VirtualMachines, set, reads the source's virtual machines too, with this filter in place of Mapping's.
 	VirtualMachines *Filter
+	// TagIsDefault and VMTagIsDefault are whether the tags of Mapping's filter, and of VirtualMachines', are the default
+	// the config left them to rather than a list it wrote, which changes what a missing tag says.
+	TagIsDefault, VMTagIsDefault bool
 	// Log is where the source says what it found, once each: its release
 	// and profile, a rebuilt next, a fact it could not read.
 	Log io.Writer
@@ -152,6 +155,15 @@ const maxConfirm = 256
 // reads as a removal. Every request is under ctx, which the syncer bounds by
 // sync_timeout. Nothing it reads can assign a key.
 func (s *Source) Fetch(ctx context.Context) (admission.Inventory, error) {
+	inv, err := s.fetch(ctx)
+	if err == nil && len(inv.Devices) == 0 && s.cfg.TagIsDefault && len(s.cfg.Mapping.Filter.Tags) > 0 {
+		// Nothing is published for it, so a running install keeps the list it has.
+		return admission.Inventory{}, &noDeviceWithTag{productName(s.cfg.Product), s.cfg.Mapping.Filter}
+	}
+	return inv, err
+}
+
+func (s *Source) fetch(ctx context.Context) (admission.Inventory, error) {
 	s.mu.Lock()
 	last := s.last
 	s.mu.Unlock()

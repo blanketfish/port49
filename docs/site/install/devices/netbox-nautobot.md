@@ -112,11 +112,10 @@ sync:
   - name: netbox
     type: netbox       # or nautobot
     url: https://netbox.example.com
-    filter: {tags: [port49]}      # new
 ```
 
-Reference: [`type`](../../reference/config/port49-inventory.md#sync-type), [`url`](../../reference/config/port49-inventory.md#sync-url),
-[`filter.tags`](../../reference/config/port49-inventory.md#sync-filter-tags).
+Make the tag `port49` in NetBox or Nautobot and put it on the devices port49 should know ([another tag](../../reference/config/port49-inventory.md#sync-filter-tags)).
+Reference: [`type`](../../reference/config/port49-inventory.md#sync-type), [`url`](../../reference/config/port49-inventory.md#sync-url).
 
 Then put your devices' network in the policy's [`key_groups`](../../reference/config/policy.md#key_groups-match-cidr), in place of the
 example. Nobody can log in to a device that no key group covers.

@@ -24,3 +24,13 @@ func TestPrintResultSaysWhenNobodyCanLogInToADeviceAnyMore(t *testing.T) {
 		t.Fatalf("a sync that left nobody without a grant said it:\n%s", out.String())
 	}
 }
+
+func TestAFailedDryRunStillSaysWhichTagIsInForce(t *testing.T) {
+	var out bytes.Buffer
+	res := inventory.Result{Outcome: "failed", DryRun: true, Reason: "no device",
+		Filters: []string{`source nb reads the devices that have the tag "port49" (the default; filter.tags changes it)`}}
+	PrintResult(&out, res, false)
+	if !strings.HasPrefix(out.String(), `source nb reads the devices that have the tag "port49" (the default`) {
+		t.Fatalf("%s", out.String())
+	}
+}

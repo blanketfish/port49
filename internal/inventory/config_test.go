@@ -544,7 +544,7 @@ func TestAPastedSecretAsAnEnvNameIsNeverPrinted(t *testing.T) {
 	}
 }
 
-// Virtual machines are read only when asked for, with a filter of their own whose tags must be written: [] is every one.
+// Virtual machines are read only when asked for, with a filter of their own whose tags are [port49] unless written: [] is every one.
 func TestTheVirtualMachinesFilter(t *testing.T) {
 	t.Setenv("PORT49_TEST_NETBOX_TOKEN", testToken)
 	if c, err := loadString(t, minimalConfig+netboxSource); err != nil || c.Sync[1].VirtualMachines != nil {
@@ -565,11 +565,7 @@ func TestTheVirtualMachinesFilter(t *testing.T) {
 			t.Errorf("%s: %+v", text, got)
 		}
 	}
-	const needs = "virtual_machines needs filter.tags: the tags a virtual machine must have, or [] to read every one"
 	for text, want := range map[string]string{
-		"{}":                               needs,
-		"{filter: {status: active}}":       needs,
-		"":                                 needs,
 		"{filter: {tags: [\"a\\u001b\"]}}": "virtual_machines.filter.tags[0] is not a tag",
 		"{filter: {tags: [], status: []}}": "virtual_machines.filter.status is empty",
 		"{filter: {tags: []}, map: {}}":    "an unknown field",
@@ -582,6 +578,44 @@ func TestTheVirtualMachinesFilter(t *testing.T) {
 		"path: /etc/i/inventory.yaml, virtual_machines: {filter: {tags: []}}}", 1)); err == nil ||
 		!strings.Contains(err.Error(), "are for netbox and nautobot sources") {
 		t.Errorf("a file source: %v", err)
+	}
+}
+
+// The tag a device must carry is port49 unless the filter says otherwise: a list replaces it, and an empty list reads every
+// active device, which an absent list does not.
+func TestTheTagFilterDefaultsToPort49(t *testing.T) {
+	t.Setenv("PORT49_TEST_NETBOX_TOKEN", testToken)
+	for name, c := range map[string]struct {
+		line      string
+		tags      []string
+		isDefault bool
+	}{
+		"no filter":             {"", []string{"port49"}, true},
+		"a filter, no tags":     {"    filter: {status: [active]}\n", []string{"port49"}, true},
+		"tags with no value":    {"    filter: {tags: }\n", []string{"port49"}, true},
+		"a list replaces it":    {"    filter: {tags: [switch, edge]}\n", []string{"switch", "edge"}, false},
+		"port49 written out":    {"    filter: {tags: [port49]}\n", []string{"port49"}, false},
+		"empty reads every one": {"    filter: {tags: []}\n", []string{}, false},
+	} {
+		got, err := loadString(t, minimalConfig+netboxSource+c.line)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		src := got.Sync[1]
+		if fmt.Sprint(src.Mapping.Filter.Tags) != fmt.Sprint(c.tags) || (src.Mapping.Filter.Tags == nil) || src.TagIsDefault != c.isDefault {
+			t.Errorf("%s: tags %#v, default %v; want %#v, %v", name, src.Mapping.Filter.Tags, src.TagIsDefault, c.tags, c.isDefault)
+		}
+		if st := src.Mapping.Filter.Status; len(st) == 0 || st[0] != "active" {
+			t.Errorf("%s: status %v is not kept at active", name, st)
+		}
+	}
+	// virtual_machines: with nothing written reads them, with the same default.
+	for name, line := range map[string]string{"empty": "    virtual_machines: {}\n", "bare": "    virtual_machines:\n"} {
+		got, err := loadString(t, minimalConfig+netboxSource+line)
+		if err != nil || got.Sync[1].VirtualMachines == nil || fmt.Sprint(got.Sync[1].VirtualMachines.Tags) != "[port49]" {
+			t.Errorf("%s: %+v, %v", name, got.Sync[1].VirtualMachines, err)
+		}
 	}
 }
 
