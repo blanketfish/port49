@@ -317,3 +317,83 @@ func (s *smoke) cellIssuerForget(t *testing.T) {
 	}
 	s.wantMint("t-broker-1", s.signInAt("t-broker-0"), "a certificate of the new CA after forget")
 }
+
+// Cell eso_issuing_ca, on the cluster whose Secrets External Secrets made from the shipped examples: the tool refuses the Secret that the operator fills and
+// leaves it as it was. A certificate is issued, the brokers go from two to three, and the CA is rotated in the store (the fake provider stands for the
+// secrets manager) with the tool on the store's copy: stage, switch, finish, each followed by a sync and a restart. The files of the rotation come
+// and go in the Secret without an edit of the ExternalSecret. Keys are in the test's memory and in pipes, and never printed.
+func (s *smoke) cellESOIssuingCA(t *testing.T) {
+	const remote = "port49/issuing-ca"
+	// the tool on the Secret that the operator fills
+	rv := s.resourceVersion()
+	if err := s.step("stage"); err == nil {
+		t.Fatal("the tool changed a Secret that External Secrets fills")
+	}
+	if s.resourceVersion() != rv {
+		t.Fatal("the refused tool changed the Secret")
+	}
+
+	old := s.fingerprint("t-broker-0")
+	c1 := s.signInAt("t-broker-0")
+	s.install("--set", "broker.replicas=3")
+	s.c.WaitReady(ns, "t-broker-2", 6*time.Minute)
+	s.wantMint("t-broker-0", s.signInAt("t-broker-2"), "a certificate issued at the third broker")
+	if got := s.fingerprint("t-broker-2"); got != old {
+		t.Fatalf("the third broker issues as %s, the others as %s", got, old)
+	}
+	pods := []string{"t-broker-0", "t-broker-1", "t-broker-2"}
+
+	// one step on the store's copy: flat JSON through the tool, back into the store, then a sync of the ExternalSecret
+	step := func(name string) {
+		t.Helper()
+		in, err := json.Marshal(s.esoData[remote])
+		if err != nil {
+			t.Fatal(err)
+		}
+		cmd := s.port49dCmd(name)
+		var out, errb bytes.Buffer
+		cmd.Stdin, cmd.Stdout, cmd.Stderr = bytes.NewReader(in), &out, &errb
+		if err := cmd.Run(); err != nil {
+			t.Fatalf("%s on the store's copy: %v\n%s", name, err, kindtest.Filter(errb.String()))
+		}
+		var fields map[string]string
+		if err := json.Unmarshal(out.Bytes(), &fields); err != nil {
+			t.Fatalf("%s printed no JSON object of text", name)
+		}
+		s.esoData[remote] = fields
+		s.applyStore()
+		s.c.Kubectl("-n", ns, "annotate", "externalsecret", caSecret, "force-sync="+time.Now().Format("150405.000"), "--overwrite")
+		want := map[string]bool{}
+		for k := range fields {
+			want[k] = true
+		}
+		shapetest.WaitFor(t, "the Secret to hold the files of "+name, 3*time.Minute, func() bool {
+			got := strings.Fields(s.caFiles())
+			if len(got) != len(want) {
+				return false
+			}
+			for _, k := range got {
+				if !want[k] {
+					return false
+				}
+			}
+			return true
+		})
+		s.restartBrokers(pods...)
+	}
+
+	step("stage")
+	step("switch")
+	if got := s.fingerprint("t-broker-0"); got == old {
+		t.Fatalf("after switch the brokers still issue as the old CA %s", got)
+	}
+	s.wantMint("t-broker-1", c1, "C1 after the switch")
+	step("finish")
+	if got := s.caFiles(); strings.Contains(got, "next") || strings.Contains(got, "previous") {
+		t.Fatalf("after finish the Secret still has the files %q: External Secrets keeps what the store dropped, so the page needs a kubectl patch to remove them", got)
+	}
+	if status, ok := s.mintAt("t-broker-0", c1); status == 200 && ok {
+		t.Fatal("C1 still gets a token after finish")
+	}
+	s.wantMint("t-broker-2", s.signInAt("t-broker-1"), "a certificate of the new CA")
+}
