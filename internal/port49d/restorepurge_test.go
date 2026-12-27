@@ -52,7 +52,7 @@ func newPurgeRig(t *testing.T) *purgeRig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b.Sessions = session.New(bs.st, time.Now, cfg.ContextIdleTTL, cfg.Session.IndexTTL)
+	b.Sessions = session.New(bs.st, time.Now, cfg.ContextIdleTTL, cfg.ContextIdleTTL)
 	b.Marks = store.NewMarks()
 	w0, err := bs.raw.PutWitness(ctx, "runner-a", 0)
 	if err != nil || w0 == 0 {

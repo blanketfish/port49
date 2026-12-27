@@ -1338,9 +1338,9 @@ func TestTheAdminTouchLineIsSaidWhereASubjectHoldsAnAdminRight(t *testing.T) {
 	if strings.Contains(rig.out.String(), "attestation_roots_file") {
 		t.Fatalf("said with no subject holding an admin-level right:\n%s", rig.out.String())
 	}
-	// explain_others is not admin-level, nor is a reserved right.
+	// explain_others is not admin-level.
 	notAdmin := strings.Replace(policyWithGroups, "username: alice, token_ttl: 60s}",
-		"username: alice, token_ttl: 60s, api: [explain_others, sync]}", 1)
+		"username: alice, token_ttl: 60s, api: [explain_others, revoke_others]}", 1)
 	swapTo(t, rig, notAdmin)
 	if strings.Contains(rig.out.String(), "attestation_roots_file") {
 		t.Fatalf("said for a right that is not admin-level:\n%s", rig.out.String())

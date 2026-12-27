@@ -235,9 +235,6 @@ context_idle_ttl:
   short: "How long port49d keeps the record of an open session that does nothing."
   full: "How long a context with no activity is kept. Default `12h`; must be greater than zero. Needs a restart."
 
-accounting.spool_capacity:
-  short: "Has no effect today: the spool file can grow past it."
-  full: "Has no effect today: the spool file can grow past it. Must be at least `1`. Default `10000`. Needs a restart."
 accounting.spool_path:
   short: "The file where port49d keeps accounting records until they are in the decision log."
   full: "Path of the accounting spool file. Default `/var/spool/port49d/acct.jsonl`, the folder the package and the image create. It may not be the same file as `broker.revocations_file`. Needs a restart."
@@ -252,9 +249,6 @@ decision_log.show_unknown_usernames_until:
 platforms.<name>.session_services:
   short: "The TACACS+ service names a session on this platform may use, in place of port49's list. While you rename the service on your devices, list both names."
   full: "Replaces the built-in list of authorization `service` values a session on this platform may arrive with. `<name>` must be a platform port49 ships settings (an adapter) for, or port49d does not start. If you are renaming the service on your devices, list both names until you are done. Omit the key to take the default; an empty list, or an empty string in it, is refused because it would deny every session on that platform. Needs a restart."
-platforms.<name>.enable_username:
-  short: "Moved to the policy file. Delete the line."
-  full: "Moved to the `platforms:` block of the policy file, where `port49 policy test` reads it as port49d does. `principal`, the default, still loads with a notice; any other value is refused. Delete the line."
 
 encryption.current:
   short: "The key port49 encrypts everything it stores with. Every port49d and broker in every region needs the same one."
@@ -281,9 +275,6 @@ session.grace_window:
 session.ceiling_warning_platforms:
   short: "More platforms that show people a warning before their session ends."
   full: "More platforms that show people a warning before their session ends, added to port49's own list. Each is a platform name: lowercase letters, digits and `_`, starting with a letter. port49 does not check that the platform exists. Needs a restart."
-session.index_ttl:
-  short: "How long port49 keeps the index that a revocation uses to find open sessions."
-  full: "How long port49 keeps the index entries that find a session by person, session id or certificate, counted from their last write. A revocation uses them to find open sessions. Default `12h`; must be greater than zero. Needs a restart."
 session.max_session_age_default:
   short: "How long a session may last when the policy sets no `max_session_age`."
   full: "How long a session may last when the policy sets no `max_session_age`, counted from when the person authenticated. Default `12h`; must be greater than zero. Needs a restart."
@@ -521,11 +512,8 @@ broker.directory.servers.[].start_tls:
   short: "Encrypt an `ldap://` connection with StartTLS. Plain `ldap://` is refused without it."
   full: "Upgrade an `ldap://` connection with StartTLS. Refused on an `ldaps://` URI. Needs a restart."
 broker.directory.site:
-  short: "The site this broker is in. It wins over `site_env`."
-  full: "The site this broker runs in. Overrides `site_env`. Servers whose `site` matches are preferred. Needs a restart."
-broker.directory.site_env:
-  short: "The environment variable that holds the site when `site` is not set."
-  full: "Name of the environment variable that holds the site when `site` is not set. Default `PORT49_SITE`. It may not be the variable `bind.password_secret_ref` reads, because the site is logged. Needs a restart."
+  short: "The site this broker is in. Without it, the `PORT49_SITE` variable."
+  full: "The site this broker runs in. When it is not written, the broker reads it from the `PORT49_SITE` environment variable. Servers whose `site` matches are preferred. Needs a restart."
 broker.directory.ca_file:
   short: "The CA of the directory servers' certificates, PEM."
   full: "PEM CA that verifies the directory servers' certificates. Required, and it must be readable. Needs a restart."

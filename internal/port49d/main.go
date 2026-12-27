@@ -1182,7 +1182,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	minter := token.NewMinter(st, log, rand.Reader, tagKey, time.Now, cfg.Token.CandidateCap)
 	// The broker marks a revoked principal's or certificate's live contexts
 	// through the Manager (plan 7a); Refresh behind /v1/refresh is plan 7b's.
-	sessions := session.New(st, time.Now, cfg.ContextIdleTTL, cfg.Session.IndexTTL)
+	sessions := session.New(st, time.Now, cfg.ContextIdleTTL, cfg.ContextIdleTTL)
 
 	brokerSrv, brk, anchors, err := buildBrokerFrom(cfg, in, st, minter, log, m, nil)
 	if err != nil {
@@ -1418,12 +1418,12 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		"at Accept\n", procOf(cfg), capN, from)
 	deps := server.Deps{Slots: server.NewSlots(capN, time.Now), Admission: admit, Quarantined: watchQuarantine(live, m, time.Now), Keys: keysFor, KeySeen: seen.Mark,
 		// The context indexes are given the context's own idle TTL: they exist
-		// to let revocation reach a live context, so they need to outlast
-		// nothing the context does not.
+		// to let revocation reach a live context, so they must last as long as
+		// the context can sit idle, and no longer.
 		// The context cache is authorization's alone (plan 7f, Ruling 5): a
 		// login's join reads the store.
 		Authen: authen.New(handlerStore, log, lim, m, time.Now, newCtxID, cfg.ReceiptIdleTTL, cfg.ReceiptMaxAge,
-			cfg.ContextIdleTTL, cfg.Session.IndexTTL, tags).WithMarks(authMarks).WithRestoreFloor(floor).WithNames(known.Names).
+			cfg.ContextIdleTTL, cfg.ContextIdleTTL, tags).WithMarks(authMarks).WithRestoreFloor(floor).WithNames(known.Names).
 			// Always "port49d": a broker-role process never reaches this runOnce.
 			WithSkewWatch(newSkewWatch(stderr, time.Now, "port49d")),
 		// `session.staleness_ceiling` defaults to 4h (plan 7g; OR-1): the

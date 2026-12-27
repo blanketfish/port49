@@ -417,7 +417,7 @@ func offlineBroker(ctx context.Context, cfgPath string, log, out io.Writer) (run
 		ContextIdleTTL: cfg.ContextIdleTTL, GraceWindow: cfg.Session.GraceWindow, RevokeTimeout: revokeRunTimeout,
 		Proc: "port49-broker"}
 	brk.Redact = redactorFor(brk.Policy)
-	brk.Sessions = session.New(st, time.Now, cfg.ContextIdleTTL, cfg.Session.IndexTTL)
+	brk.Sessions = session.New(st, time.Now, cfg.ContextIdleTTL, cfg.ContextIdleTTL)
 	brk.Say = func(format string, args ...any) { fmt.Fprintf(out, "port49-broker: "+format+"\n", args...) }
 	run.brk, run.stateDir, run.close = brk, cfg.Broker.StateDir, closeAll
 	return run, nil

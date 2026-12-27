@@ -88,7 +88,7 @@ func TestTheBrokersConfigNeverNamesADeviceKey(t *testing.T) {
 		"listen":                       "listen: :49\n",
 		"stores.directory.etcd.daemon": "", // added under stores.directory.etcd below
 		"stores.session.etcd.daemon":   "", // a split: a session store beside the directory's, below
-		"accounting":                   "accounting: {spool_capacity: 10}\n",
+		"accounting":                   "accounting: {spool_path: /x/acct.jsonl}\n",
 		"limits":                       "limits: {per_nas_connections: 4}\n",
 		"receipt_idle_ttl":             "receipt_idle_ttl: 5m\n",
 		"platforms":                    "platforms: {arista_eos: {session_services: [shell]}}\n",

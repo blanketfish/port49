@@ -574,17 +574,17 @@ func TestGrantsRemoveFailsWhenStdoutFails(t *testing.T) {
 }
 
 // The offline tools load a policy as port49d does: the inventory, and every
-// adapter fact from the policy file itself, so an enable-username the file
-// declares refuses the load in CI exactly as it refuses port49d's start.
+// adapter fact from the policy file itself, so a platforms key the file
+// declares that port49 does not know refuses the load in CI exactly as it refuses port49d's start.
 func TestOfflineToolsReadTheAdaptersFromThePolicyFile(t *testing.T) {
 	pol, inv := policyFixture(t)
 	raw := readFile(t, pol)
-	if err := os.WriteFile(pol, append([]byte("platforms: {arista_eos: {enable_username: enab}}\n"), raw...), 0o600); err != nil {
+	if err := os.WriteFile(pol, append([]byte("platforms: {arista_eos: {enable_username: principal}}\n"), raw...), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var out, errb bytes.Buffer
 	if code := run([]string{"policy", "test", "--policy", pol, "--inventory", inv}, &out, &errb); code != 1 ||
-		!strings.Contains(errb.String(), "platforms.arista_eos.enable_username") {
+		!strings.Contains(errb.String(), "an unknown field") {
 		t.Fatalf("code %d\n%s%s", code, out.String(), errb.String())
 	}
 }

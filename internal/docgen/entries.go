@@ -54,7 +54,7 @@ func blocksOf(page string, paths ...string) []Extra {
 // apiRights are the values of a subject's `api` list, in the order the loader lists them.
 var apiRights = []string{policy.RightRevokeOthers, policy.RightExplainOthers, policy.RightLiftRevocations,
 	policy.RightForgetPrincipals, policy.RightResetSecondFactor, policy.RightUnlockSignIn,
-	policy.RightImportEnrollments, policy.RightSync, policy.RightKeysShow, policy.RightReplay}
+	policy.RightImportEnrollments}
 
 // Extras lists every row a config page has besides its keys.
 func Extras() []Extra { return extraList }
@@ -68,8 +68,6 @@ func buildExtras() []Extra {
 	after := api
 	for _, r := range apiRights {
 		e := Extra{Page: policyPage, Path: api + "." + r, Label: r, Type: "right in `api`", After: after}
-		// sync and replay are words everyone uses; the rest are never anything else.
-		e.NoLink = r == policy.RightSync || r == policy.RightReplay
 		out = append(out, e)
 		after = e.Path
 	}

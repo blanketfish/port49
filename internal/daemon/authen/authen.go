@@ -425,8 +425,8 @@ func (s *Session) redeem(ctx context.Context, method string, presented []byte, m
 			return s.fail(ctx, rec, decision.SessionExpired)
 		}
 		// `auto` PASSes on the context alone, any password accepted (spec §7).
-		// That is only safe because `enable_username: enab` cannot load
-		// (platform.Validate), so this context is always the operator's own and
+		// That is only safe because every platform's enable START carries the
+		// operator's own username (L3), so this context is always theirs and
 		// never a shared `$enab15$` pseudo-user's.
 		if c.Enable == "auto" {
 			return s.escalate(ctx, rec, ck, decision.EscalationGranted)

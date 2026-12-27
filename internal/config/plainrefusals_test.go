@@ -41,8 +41,6 @@ func TestConfigRefusalsAreInPlainWords(t *testing.T) {
 			"remove receipt_ttl, and set those two"},
 		{"secret_env", RoleDaemon, swap(keyLine, "secret_env: X"), "secret_env was replaced by", "write secret_ref: env:NAME"},
 		{"admin_socket", RoleDaemon, add("admin_socket: /x\n"), "admin_socket was removed", "delete the line"},
-		{"enable_username", RoleDaemon, add("platforms: {arista_eos: {enable_username: enab}}\n"),
-			"platforms.arista_eos.enable_username moved to the policy file", "delete the line"},
 		{"no encryption key", RoleDaemon, swap("{id: v2, "+keyLine+"}", "{}"), "encryption.current is required",
 			"If port49 has run before, set the id and secret_ref it used then"},
 		{"a missing encryption key file", RoleDaemon, swap(keyLine, "secret_ref: file:"+gone), gone,

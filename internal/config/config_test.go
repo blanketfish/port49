@@ -125,7 +125,7 @@ func TestLoadAppliesDefaultsAndResolvesKeys(t *testing.T) {
 	if c.Limits.MalformedWindow != 10*time.Minute || c.Limits.AuthFailureWindow != 10*time.Minute {
 		t.Fatalf("windows: %v %v", c.Limits.MalformedWindow, c.Limits.AuthFailureWindow)
 	}
-	if c.Accounting.SpoolCapacity == 0 || c.Accounting.SpoolPath != "/var/spool/port49d/acct.jsonl" {
+	if c.Accounting.SpoolPath != "/var/spool/port49d/acct.jsonl" {
 		t.Fatalf("%+v", c.Accounting)
 	}
 	ks := c.Keyring()["prod_key"]
@@ -459,37 +459,6 @@ platforms:
 	}
 }
 
-// TestEnableUsernameMovedToThePolicyFile: the enable username is an adapter
-// fact, and adapters live in the policy file since plan 5, where the offline
-// tools read it as port49d does (plan 4 pre-flight N5). `principal`, the only
-// value config.Load ever accepted, still starts, with a notice saying where
-// the key went: refusing it would turn the upgrade into an outage for no
-// gain. Any other value is refused and told the same.
-func TestEnableUsernameMovedToThePolicyFile(t *testing.T) {
-	setKeyEnv(t)
-	invPath := write(t, "inventory.yaml", inv)
-	body := fmt.Sprintf(sample, invPath) + "\nplatforms: {cisco_iosxe: {enable_username: principal}}\n"
-	c, err := Load(write(t, "c.yaml", body))
-	// The sample's accept version has no retire_after, which is a notice of its own.
-	if err != nil || len(c.Notices) != 2 ||
-		!strings.Contains(c.Notices[0], "platforms.cisco_iosxe.enable_username moved to the policy file") {
-		t.Fatalf("principal: %q %v", c.Notices, err)
-	}
-	for i, v := range []string{"enab", "princpal"} {
-		body := fmt.Sprintf(sample, invPath) + "\nplatforms: {cisco_iosxe: {enable_username: " + v + "}}\n"
-		_, err := Load(write(t, fmt.Sprintf("c%d.yaml", i), body))
-		if err == nil || !strings.Contains(err.Error(), "platforms.cisco_iosxe.enable_username moved to the policy file") {
-			t.Fatalf("%s: %v", v, err)
-		}
-		// Told to move it, the operator is told too that the value is refused
-		// there, rather than learning it on the second try (task 8 review
-		// minor 1).
-		if refused := strings.Contains(err.Error(), "enab is refused there too"); refused != (v == "enab") {
-			t.Errorf("%s: %v", v, err)
-		}
-	}
-}
-
 // TestLabCommandAttributesParse: `lab.command_attributes` is a declared key, so
 // it loads, and the strict decoder is what proves it is declared -- a key the
 // struct does not carry is refused outright (TestLoadRefusesUnknownKeys), so a
@@ -576,7 +545,7 @@ token: {candidate_cap: 4}
 		t.Fatalf("the previous key must be its own bytes, not a second copy of the current one: %+v", k.Previous)
 	}
 	if c.Session.StalenessCeiling != 5*time.Minute || c.Session.GraceWindow != 10*time.Minute ||
-		c.Session.IndexTTL != 12*time.Hour || c.Session.MaxSessionAgeDefault != 12*time.Hour || c.Token.CandidateCap != 4 {
+		c.Session.MaxSessionAgeDefault != 12*time.Hour || c.Token.CandidateCap != 4 {
 		t.Fatalf("%+v %+v", c.Session, c.Token)
 	}
 }
@@ -743,7 +712,6 @@ func TestSessionAndTokenValuesAreRefusedWhenNotPositive(t *testing.T) {
 	invPath := write(t, "inventory.yaml", inv)
 	for _, bad := range []string{
 		"\nsession: {grace_window: -1m}\n",
-		"\nsession: {index_ttl: -1h}\n",
 		"\nsession: {max_session_age_default: -1h}\n",
 		"\ntoken: {candidate_cap: -1}\n",
 	} {

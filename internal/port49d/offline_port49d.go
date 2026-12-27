@@ -133,7 +133,7 @@ func offlineDaemon(ctx context.Context, cfgPath string, log io.Writer) (*broker.
 		Proc: "port49d", Marks: marks}
 	brk.Persist = persister(st, file, held, marks, m)
 	brk.Redact = redactorFor(brk.Policy)
-	brk.Sessions = session.New(st, time.Now, cfg.ContextIdleTTL, cfg.Session.IndexTTL)
+	brk.Sessions = session.New(st, time.Now, cfg.ContextIdleTTL, cfg.ContextIdleTTL)
 	brk.Say = func(format string, args ...any) {}
 	return brk, file, release, nil
 }

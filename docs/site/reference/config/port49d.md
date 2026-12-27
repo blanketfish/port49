@@ -143,7 +143,6 @@ accounting:
 
 | Key | Type | Default | What it is for |
 |---|---|---|---|
-| <a id="accounting-spool_capacity"></a>`accounting.spool_capacity` | integer | `10000` | Has no effect today: the spool file can grow past it. |
 | <a id="accounting-spool_path"></a>`accounting.spool_path` | string | `/var/spool/port49d/acct.jsonl` | The file where port49d keeps accounting records until they are in the decision log. |
 
 ## `decision_log`
@@ -173,7 +172,6 @@ platforms:
 | Key | Type | Default | What it is for |
 |---|---|---|---|
 | <a id="platforms-name-session_services"></a>`platforms.<name>.session_services` | list of string |  | The TACACS+ service names a session on this platform may use, in place of port49's list. While you rename the service on your devices, list both names. |
-| <a id="platforms-name-enable_username"></a>`platforms.<name>.enable_username` | string |  | Moved to the policy file. Delete the line. |
 
 ## `encryption`
 
@@ -209,7 +207,6 @@ session:
 |---|---|---|---|
 | <a id="session-grace_window"></a>`session.grace_window` | duration | `10m` | After a session ends, how long `port49 refresh` can still bring it back. Commands are denied meanwhile. |
 | <a id="session-ceiling_warning_platforms"></a>`session.ceiling_warning_platforms` | list of string |  | More platforms that show people a warning before their session ends. |
-| <a id="session-index_ttl"></a>`session.index_ttl` | duration | `12h` | How long port49 keeps the index that a revocation uses to find open sessions. |
 | <a id="session-max_session_age_default"></a>`session.max_session_age_default` | duration | `12h` | How long a session may last when the policy sets no `max_session_age`. |
 | <a id="session-ceiling_warning"></a>`session.ceiling_warning` | duration | `30m` | How long before the end port49 starts to warn the person. `0s` turns the warning off; at most `24h`. |
 | <a id="session-staleness_ceiling"></a>`session.staleness_ceiling` | duration | `4h` | How long port49d serves an open session that the broker could not re-check. After that its commands are denied (`context_stale`). `0s` turns the check off; otherwise at least `1m`. |
@@ -382,8 +379,7 @@ broker:
 | <a id="broker-directory-servers-priority"></a>`broker.directory.servers.[].priority` | integer | `0` | Among servers of the preferred site, the higher number is used first. |
 | <a id="broker-directory-servers-site"></a>`broker.directory.servers.[].site` | string |  | The site this server is in. Servers of the broker's own site are tried first. |
 | <a id="broker-directory-servers-start_tls"></a>`broker.directory.servers.[].start_tls` | boolean |  | Encrypt an `ldap://` connection with StartTLS. Plain `ldap://` is refused without it. |
-| <a id="broker-directory-site"></a>`broker.directory.site` | string |  | The site this broker is in. It wins over `site_env`. |
-| <a id="broker-directory-site_env"></a>`broker.directory.site_env` | string | `PORT49_SITE` | The environment variable that holds the site when `site` is not set. |
+| <a id="broker-directory-site"></a>`broker.directory.site` | string |  | The site this broker is in. Without it, the `PORT49_SITE` variable. |
 | <a id="broker-directory-ca_file"></a>`broker.directory.ca_file` | string |  | The CA of the directory servers' certificates, PEM. |
 | <a id="broker-directory-bind-mechanism"></a>`broker.directory.bind.mechanism` | string | required | How the broker logs in to the directory: `external` (certificate), `gssapi` (Kerberos) or `simple` (password). |
 | <a id="broker-directory-bind-tls_cert_file"></a>`broker.directory.bind.tls_cert_file` | string |  | `external`, required: the broker's client certificate. |

@@ -44,9 +44,9 @@ import (
 )
 
 type AccountingConfig struct {
-	// SpoolCapacity is reserved by the spool (it validates `< 1`); the spool is
-	// an append-only durable file, so it does not bound a drain pass today.
-	SpoolCapacity int    `yaml:"spool_capacity"`
+	// SpoolCapacity is the spool's reserved size. It is not a setting: the spool is an append-only durable file,
+	// so it does not bound a drain pass today.
+	SpoolCapacity int    `yaml:"-"`
 	SpoolPath     string `yaml:"spool_path"`
 }
 
@@ -126,11 +126,6 @@ type SessionConfig struct {
 	// Each is a platform name's shape, unchecked against the set: an
 	// operator may name a variant.
 	CeilingWarningPlatforms []string `yaml:"ceiling_warning_platforms"`
-
-	// IndexTTL is how long the context indexes (principal, sid, cert) outlive
-	// a write. They exist so revocation can reach a live context, so they are
-	// given a TTL of their own rather than the context's.
-	IndexTTL time.Duration `yaml:"index_ttl"`
 
 	// MaxSessionAgeDefault is the `max_session_age` a mint uses when policy
 	// names none; `session_expires = auth_time + max_session_age`.
@@ -472,11 +467,6 @@ type PlatformConfig struct {
 	// is a default and not a constant. Setting it replaces the built-in — a
 	// fleet part-way through a rename lists both names.
 	SessionServices []string `yaml:"session_services"`
-
-	// EnableUsername moved to the policy file's `platforms:` block in plan 5,
-	// where the offline tools see it as port49d does (plan 4 pre-flight N5).
-	// It is declared only so config.Load can say where it went.
-	EnableUsername string `yaml:"enable_username"`
 }
 
 // limitsYAML mirrors the limits block. The two reset windows are pointers so
@@ -883,7 +873,6 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 		Session: SessionConfig{
 			StalenessCeiling:        DefaultStalenessCeiling,
 			GraceWindow:             orD(f.Session.GraceWindow, 10*time.Minute),
-			IndexTTL:                orD(f.Session.IndexTTL, 12*time.Hour),
 			MaxSessionAgeDefault:    orD(f.Session.MaxSessionAgeDefault, DefaultMaxSessionAge),
 			CeilingWarning:          defaultCeilingWarning,
 			CeilingWarningPlatforms: f.Session.CeilingWarningPlatforms,
@@ -959,9 +948,6 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 	}
 	if role == RoleDaemon {
 		if err := resolveSessionServices(&c, f.Platforms); err != nil {
-			return Config{}, err
-		}
-		if err := moveEnableUsernames(&c, f.Platforms); err != nil {
 			return Config{}, err
 		}
 	}
@@ -1287,9 +1273,7 @@ func daemonDefaults(c *Config, f fileConfig) error {
 		AuthFailureDelayMax: orD(f.Limits.AuthFailureDelayMax, 2*time.Second),
 		AuthFailureWindow:   authFailureWindow,
 	}
-	if c.Accounting.SpoolCapacity == 0 {
-		c.Accounting.SpoolCapacity = 10000
-	}
+	c.Accounting.SpoolCapacity = 10000
 	if c.Accounting.SpoolPath == "" {
 		c.Accounting.SpoolPath = Layout.SpoolFile()
 	}
@@ -2504,40 +2488,6 @@ func resolveSessionServices(c *Config, overrides map[string]PlatformConfig) erro
 	return nil
 }
 
-// moveEnableUsernames handles platforms.<name>.enable_username, which is an
-// adapter fact: since plan 5 adapters live in the policy file's `platforms:`
-// block, where `port49 policy test` reads it as port49d does, and a key here
-// would be one CI never sees (plan 4 pre-flight N5). `principal`, the default
-// and the only value config.Load ever accepted, still loads with a notice, so
-// the upgrade is not an outage; any other value is refused by name.
-func moveEnableUsernames(c *Config, overrides map[string]PlatformConfig) error {
-	names := make([]string, 0, len(overrides))
-	for name := range overrides {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	for _, name := range names {
-		v := overrides[name].EnableUsername
-		if v == "" {
-			continue
-		}
-		moved := fmt.Sprintf("platforms.%s.enable_username moved to the policy file: write it under "+
-			"`platforms: {%s: {enable_username: ...}}` there, where `port49 policy test` reads it as port49d does",
-			name, name)
-		if v == platform.EnableEnab {
-			// Told only to move it, the operator would learn on the second
-			// try that the policy file refuses it too (task 8 review minor 1).
-			return fmt.Errorf("config: %s; enab is refused there too, because port49 has seen no device send it, so "+
-				"delete the line", moved)
-		}
-		if v != platform.EnablePrincipal {
-			return fmt.Errorf("config: %s", moved)
-		}
-		c.Notices = append(c.Notices, moved+"; principal is the default, so delete the line")
-	}
-	return nil
-}
-
 // window applies the 10m default for an absent key and refuses an explicit zero
 // or negative one: the limiter reads a zero window as "never reset", so a
 // source's strike count would only ever grow.
@@ -2564,7 +2514,6 @@ func checkPositive(c Config) error {
 	}{
 		{"context_idle_ttl", c.ContextIdleTTL},
 		{"session.grace_window", c.Session.GraceWindow},
-		{"session.index_ttl", c.Session.IndexTTL},
 		{"session.max_session_age_default", c.Session.MaxSessionAgeDefault},
 	} {
 		if f.d <= 0 {
@@ -2613,9 +2562,6 @@ func checkPositive(c Config) error {
 	}
 	if c.Limits.PerNASConnections < 1 {
 		return fmt.Errorf("config: limits.per_nas_connections must be at least 1; got %d", c.Limits.PerNASConnections)
-	}
-	if c.Accounting.SpoolCapacity < 1 {
-		return fmt.Errorf("config: accounting.spool_capacity must be at least 1; got %d", c.Accounting.SpoolCapacity)
 	}
 	return nil
 }

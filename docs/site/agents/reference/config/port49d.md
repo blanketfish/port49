@@ -191,7 +191,6 @@ accounting:
 
 | Key | Type | Description |
 |---|---|---|
-| <a id="accounting-spool_capacity"></a>`accounting.spool_capacity` | integer | Has no effect today: the spool file can grow past it. Must be at least `1`. Default `10000`. Needs a restart. |
 | <a id="accounting-spool_path"></a>`accounting.spool_path` | string | Path of the accounting spool file. Default `/var/spool/port49d/acct.jsonl`, the folder the package and the image create. It may not be the same file as `broker.revocations_file`. Needs a restart. |
 
 ## `decision_log`
@@ -221,7 +220,6 @@ platforms:
 | Key | Type | Description |
 |---|---|---|
 | <a id="platforms-name-session_services"></a>`platforms.<name>.session_services` | list of string | Replaces the built-in list of authorization `service` values a session on this platform may arrive with. `<name>` must be a platform port49 ships settings (an adapter) for, or port49d does not start. If you are renaming the service on your devices, list both names until you are done.<br><br>Omit the key to take the default; an empty list, or an empty string in it, is refused because it would deny every session on that platform. Needs a restart. |
-| <a id="platforms-name-enable_username"></a>`platforms.<name>.enable_username` | string | Moved to the `platforms:` block of the policy file, where `port49 policy test` reads it as port49d does. `principal`, the default, still loads with a notice; any other value is refused. Delete the line. |
 
 ## `encryption`
 
@@ -257,7 +255,6 @@ session:
 |---|---|---|
 | <a id="session-grace_window"></a>`session.grace_window` | duration | How long port49 keeps a context after the session ends (`session_expires`). Commands are denied during this time, but `port49 refresh` can still resume the session. After it, port49d deletes the context. Default `10m`; must be greater than zero. Needs a restart. |
 | <a id="session-ceiling_warning_platforms"></a>`session.ceiling_warning_platforms` | list of string | More platforms that show people a warning before their session ends, added to port49's own list. Each is a platform name: lowercase letters, digits and `_`, starting with a letter. port49 does not check that the platform exists. Needs a restart. |
-| <a id="session-index_ttl"></a>`session.index_ttl` | duration | How long port49 keeps the index entries that find a session by person, session id or certificate, counted from their last write. A revocation uses them to find open sessions. Default `12h`; must be greater than zero. Needs a restart. |
 | <a id="session-max_session_age_default"></a>`session.max_session_age_default` | duration | How long a session may last when the policy sets no `max_session_age`, counted from when the person authenticated. Default `12h`; must be greater than zero. Needs a restart. |
 | <a id="session-ceiling_warning"></a>`session.ceiling_warning` | duration | How long before a session ends (`session_expires`) port49 starts to warn the person, in the message a permitted command returns (`server_msg`). Default `30m`; `0s` turns the warning off; at most `24h`. Needs a restart. |
 | <a id="session-staleness_ceiling"></a>`session.staleness_ceiling` | duration | The longest port49 serves a session that the broker has not re-checked (`broker.refresh_interval`). After that, port49d denies its commands with `context_stale`. Default `4h`. `0s` turns the check off, and every start says so; otherwise at least `1m`. With a broker in the same process, `broker.refresh_interval` may not exceed half of it. Needs a restart. |
@@ -430,8 +427,7 @@ broker:
 | <a id="broker-directory-servers-priority"></a>`broker.directory.servers.[].priority` | integer | Among servers of the preferred site, the one with the higher number is preferred. Default `0`. Needs a restart. |
 | <a id="broker-directory-servers-site"></a>`broker.directory.servers.[].site` | string | The site this server belongs to. When the broker's own site is known, servers of that site are tried first. Needs a restart. |
 | <a id="broker-directory-servers-start_tls"></a>`broker.directory.servers.[].start_tls` | boolean | Upgrade an `ldap://` connection with StartTLS. Refused on an `ldaps://` URI. Needs a restart. |
-| <a id="broker-directory-site"></a>`broker.directory.site` | string | The site this broker runs in. Overrides `site_env`. Servers whose `site` matches are preferred. Needs a restart. |
-| <a id="broker-directory-site_env"></a>`broker.directory.site_env` | string | Name of the environment variable that holds the site when `site` is not set. Default `PORT49_SITE`. It may not be the variable `bind.password_secret_ref` reads, because the site is logged. Needs a restart. |
+| <a id="broker-directory-site"></a>`broker.directory.site` | string | The site this broker runs in. When it is not written, the broker reads it from the `PORT49_SITE` environment variable. Servers whose `site` matches are preferred. Needs a restart. |
 | <a id="broker-directory-ca_file"></a>`broker.directory.ca_file` | string | PEM CA that verifies the directory servers' certificates. Required, and it must be readable. Needs a restart. |
 | <a id="broker-directory-bind-mechanism"></a>`broker.directory.bind.mechanism` | string | How the broker authenticates to the directory: `external` (a TLS client certificate), `gssapi` (Kerberos) or `simple` (a DN and password). Required. Needs a restart. |
 | <a id="broker-directory-bind-tls_cert_file"></a>`broker.directory.bind.tls_cert_file` | string | `external` only, required: the client certificate. Needs a restart. |
