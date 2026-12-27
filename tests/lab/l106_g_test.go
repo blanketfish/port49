@@ -4,7 +4,6 @@ package lab
 
 import (
 	"fmt"
-	"os/exec"
 	"regexp"
 	"strings"
 	"testing"
@@ -146,7 +145,6 @@ func l106CellG(t *testing.T, l *lab, e l106GEnv, run *l106Run) {
 			return append(cmds, typed(l, b, say, "sudo -n kill "+m[1], "ps -eo pid,ppid,user,args | grep 'sshd-session: "+sliceUser+" '")...)
 		}},
 		{"disable and enable the mgmt ssh server", func(l *lab, b *labShell, port string, say func(string, ...any)) []string {
-			defer exec.Command("docker", "exec", l76Container, "sr_cli", "-d", "--candidate-mode", "--commit-at-end", "--", "set / system ssh-server mgmt admin-state enable").Run()
 			return typed(l, b, say, "enter candidate", "set / system ssh-server mgmt admin-state disable", "commit now", "enter candidate", "set / system ssh-server mgmt admin-state enable", "commit now")
 		}},
 		{"restart the mgmt ssh server app", func(l *lab, b *labShell, port string, say func(string, ...any)) []string {
