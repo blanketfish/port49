@@ -64,6 +64,11 @@ Two devices with an address each; both served.
 3. The site under `apac` is named `dc1` again. The dry run and the real sync fail with the same line, and the bundle in force is still
    bundle 1.
 
+4. On 3.2.6 the location type `Site` is renamed `Campus` and the service restarts (a new process over the same `state_dir`, which holds
+   `place_types.json`). The dry run and the real sync both fail: `this sync can't see the location type "Site" that it saw before ... The
+   token can see Building, Campus, Region, Room ... If Nautobot really has no such type now, write site in map ... such as site:
+   location.name`. Bundle 1 stays in force. The type is then renamed back.
+
 ### This branch's connector with tokens that lack permissions (`sites.json`, `connector` in each case)
 
 With every permission the connector reads 15 devices once the second `dc1` is renamed, and as seeded it stops on the two `dc1`. With a
@@ -74,9 +79,10 @@ dcim.locationtype`. With no permission, HTTP 403 on devices. No limited token re
 
 ### Notes on the run
 
-- On the last run `look-at.json` holds two lines on both versions: `rest_locations` and `rest_devices_depth1` differ between the first and the
-  last run with every permission, in one `display` value only. The connector's probe renamed the `apac` Site and back; the `display` of that
-  location then differs. Not investigated further.
+- Nautobot's `display` of a location lags a rename: after the `apac` Site was renamed `dc1-apac` and back to `dc1`, a REST list still gave
+  `apac → dc1-apac` for it, with `name` right, until a later read. The probe renames the Site, so `look-at.json` may hold `rest_locations` and
+  `rest_devices_depth1` ("differs between the first run with every permission and the last") from that one value. The connector does not read
+  `display`, and the harness finds the location by its id the second time.
 
 ### Not measured
 

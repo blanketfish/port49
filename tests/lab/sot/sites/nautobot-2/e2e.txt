@@ -52,7 +52,7 @@ port49-inventory: source lab can be read again
 port49-inventory: sync (lab): published bundle 1 (sha256:6af803f1de80ed93f0fd02e1fac9ec5d6a3cb1f959f1397261892683ff50f9e7): first bundle: +14 device(s); 0 quarantined
 port49-inventory: bundle 1: source lab: 8 devices have no address, so port49 can't serve them: dup-dc1, leaf-02, region-a and 5 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
 port49-inventory: bundle 1: source lab: 1 device is left out, so port49 can't serve it, because it has no platform: pdu-01. If nobody needs to log in to it, ignore this. Otherwise give it a platform
--- state_dir/place_types.json, kept with the list: {"sources":{"lab":{"site":"Site"}}}
+-- state_dir/place_types.json, kept with the list: {"sequence":1,"sources":{"lab":{"site":"Site"}}}
 
 == what port49d decides from bundle 1
 dup-dc1        site="dc1-apac"  REFUSED (no_key_group): matches no key group, so port49d has no shared key for it
@@ -78,3 +78,9 @@ failed; still publishing bundle 1: source lab: map.site: the name of more than o
 -- the service's log
 port49-inventory: sync (lab) failed; still publishing bundle 1: source lab: map.site: the name of more than one place in Nautobot is the same, "dc1" (2 places: in apac, in emea), so port49 can't tell which one a device is in, and this sync changed nothing, so nobody gains or loses access. In Nautobot, rename all but one of them, or map site to another location type in port49-inventory.yaml
 -- the bundle in force is still 1
+
+== 4. the location type Site is renamed Campus, and port49-inventory restarts
+-- port49-inventory sync --dry-run
+dry run, nothing was published. The dry run failed; still publishing bundle 1: source lab: map.site: this sync can't see the location type "Site" that it saw before, so it changed nothing and every device keeps the access it had. The token can see Building, Campus, Region, Room. If the type was renamed or removed in Nautobot, undo that; if the token lost its permission, give its user view permission on dcim.locationtype. If Nautobot really has no such type now, write site in map in port49-inventory.yaml, such as site: location.name, and restart port49-inventory; the next sync that works forgets the type. This needs an answer from every source, so nothing was done
+-- a real sync
+failed; still publishing bundle 1: source lab: map.site: this sync can't see the location type "Site" that it saw before, so it changed nothing and every device keeps the access it had. The token can see Building, Campus, Region, Room. If the type was renamed or removed in Nautobot, undo that; if the token lost its permission, give its user view permission on dcim.locationtype. If Nautobot really has no such type now, write site in map in port49-inventory.yaml, such as site: location.name, and restart port49-inventory; the next sync that works forgets the type

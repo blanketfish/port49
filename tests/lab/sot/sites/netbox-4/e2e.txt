@@ -36,7 +36,7 @@ published bundle 1 (sha256:a9a165eb0952e4e1b56e4d29ed543914ab79eb1b264180318e544
 port49-inventory: sync (lab): published bundle 1 (sha256:a9a165eb0952e4e1b56e4d29ed543914ab79eb1b264180318e544724e92ff1a9): first bundle: +12 device(s); 0 quarantined
 port49-inventory: bundle 1: source lab: 6 devices have no address, so port49 can't serve them: leaf-02, region-dc1, room-a and 3 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
 port49-inventory: bundle 1: source lab: 1 device is left out, so port49 can't serve it, because it has no platform: pdu-01. If nobody needs to log in to it, ignore this. Otherwise give it a platform
--- state_dir/place_types.json: open /tmp/TestSitesEndToEnd1844469182/001/state/place_types.json: no such file or directory
+-- state_dir/place_types.json, kept with the list: {"sequence":1,"sources":{"lab":{}}}
 
 == what port49d decides from bundle 1
 fw-pair-a      site="dc1"       key dc1

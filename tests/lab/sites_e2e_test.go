@@ -43,8 +43,9 @@ key_groups:
   - {match: {cidr: 10.0.0.0/8}, key_ref: net}
 `
 
-// sitesRename renames the Nautobot location named from that sits under the parent named under, to name.
-func sitesRename(t *testing.T, base, from, under, name string) {
+// sitesRename renames the Nautobot location named from that sits under the parent named under, to name, and gives its id. The
+// location is found by its id the second time: Nautobot's "display" of a location lags a rename.
+func sitesRename(t *testing.T, base, from, under, name string) (id string) {
 	t.Helper()
 	c := l32Client(t)
 	do := func(method, path string, body io.Reader) []byte {
@@ -74,14 +75,24 @@ func sitesRename(t *testing.T, base, from, under, name string) {
 	if err := json.Unmarshal(do("GET", "/api/dcim/locations/?limit=100&name="+from, nil), &list); err != nil {
 		t.Fatal(err)
 	}
+	if renamed[under+from] != "" {
+		do("PATCH", "/api/dcim/locations/"+renamed[under+from]+"/", strings.NewReader(`{"name": "`+name+`"}`))
+		return renamed[under+from]
+	}
 	for _, l := range list.Results {
 		if l.Display == under+" → "+from {
 			do("PATCH", "/api/dcim/locations/"+l.ID+"/", strings.NewReader(`{"name": "`+name+`"}`))
-			return
+			renamed[under+name] = l.ID
+			renamed[under+from] = l.ID
+			return l.ID
 		}
 	}
 	t.Fatalf("no location %s under %s", from, under)
+	return ""
 }
+
+// renamed is the ids of the locations sitesRename has renamed, by parent and either name.
+var renamed = map[string]string{}
 
 // sitesRenameType renames the Nautobot location type from to name.
 func sitesRenameType(t *testing.T, base, from, name string) {
