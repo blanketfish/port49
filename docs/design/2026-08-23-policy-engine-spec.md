@@ -12752,7 +12752,13 @@ team lead and plan 12c's pre-flight reviews, 2026-11-02).** Each ruling stands. 
     ykman line is printed unless exactly one YubiKey is plugged in and the token is a YubiKey (manufacturer
     Yubico): `--device` would need the serial, which port49 never prints. Every explanation line of the advice
     is plain text with no character a shell acts on, so pasting a block runs only its command lines; the
-    next command repeats the flags the person gave. `certificates generate` runs with `--no-update-chuid`.
+    next command repeats the flags the person gave. Above every generate line the YubiKey itself is asked, in its own step, `ykman piv keys info SLOT`
+    (ykman 5.2.1 and later, firmware 5.3 and later; with an older ykman, `ykman piv info` and go on only if the slot is
+    not listed): even where port49 found the slot empty, one failed read inside libykcs11, which hides its own errors,
+    could make a used slot look empty. The line that makes the key runs it only if that check says "No key stored", so
+    pasting the whole block over a key makes nothing; the advice says to run the lines once, since running them again
+    replaces the key they made. A run holds one session open on the token (`pkcs11.Hold`) so libykcs11 reads the
+    YubiKey once for all its listings. One token's failed listing does not hide a key on another token.
   - **The checks are the broker's own code**: `pivattest.VerifyPair`, which `verifyTouchMessage` calls for
     a per-login proof and for an admin call's touch. It holds the chain of both slots to the roots, the
     same device serial, and touch policy always for 9c, and it returns the broker's fixed words

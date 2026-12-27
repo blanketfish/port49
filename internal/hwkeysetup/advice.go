@@ -124,10 +124,11 @@ func Advice(r Report, s Slots) []string {
 		case !ykmanOK:
 			gated = true
 		case s.Show == PortShows:
-			steps = append(steps, fmt.Sprintf("# port49 found slot %s empty. %s", sl, why), generateLine(sl, touch), certificateLine(sl))
+			steps = append(steps, fmt.Sprintf("# port49 found slot %s empty. %s", sl, why))
+			steps = append(steps, askTheKey(sl, touch)...)
 		case s.Said[sl]:
-			steps = append(steps, fmt.Sprintf("# You said slot %s is empty. If it is not, the key in it is destroyed for good. %s", sl, why),
-				generateLine(sl, touch), certificateLine(sl))
+			steps = append(steps, fmt.Sprintf("# You said slot %s is empty. If it is not, the key in it is destroyed for good. %s", sl, why))
+			steps = append(steps, askTheKey(sl, touch)...)
 		default:
 			asked = append(asked, sl)
 		}
@@ -165,14 +166,22 @@ func Advice(r Report, s Slots) []string {
 	if len(asked) > 0 {
 		out = append(out, askFirst(s, asked)...)
 	}
+	if len(steps) > 0 {
+		out = append(out, "# ykman piv keys info needs ykman 5.2.1 or later. With an older ykman, run ykman piv info and go on only if the slot is not listed.")
+	}
 	out = append(out, steps...)
 	if len(steps) > 0 {
-		out = append(out, "# Then run port49 hwkey setup again.", s.portLine(s.slotFlags()...))
+		out = append(out, "# Run these lines once. Running them again replaces the key they made.",
+			"# Then run port49 hwkey setup again.", s.portLine(s.slotFlags()...))
 	}
 
 	// A key port49 cannot use stays as it is.
 	if touchBad {
-		out = append(out, fmt.Sprintf("# Slot %s holds a key port49 cannot use as the touch key, see above. port49 never replaces a key.", s.Touch))
+		if s.Doubt[s.Touch] {
+			out = append(out, fmt.Sprintf("# port49 could not read slot %s completely, so it does not use it for the touch key. port49 never replaces a key.", s.Touch))
+		} else {
+			out = append(out, fmt.Sprintf("# Slot %s holds a key port49 cannot use as the touch key, see above. port49 never replaces a key.", s.Touch))
+		}
 		if next := nextFree(s.Touch, s.Holds); next != "" {
 			out = append(out, "# Keep it, and put the touch key in another slot. This run reads that slot first.",
 				s.portLine([2]string{"touch-slot", next}))
@@ -191,7 +200,11 @@ func Advice(r Report, s Slots) []string {
 				why = ", because it needs a touch each time it signs and port49 signs with it all day"
 			}
 		}
-		out = append(out, fmt.Sprintf("# Slot %s holds a key port49 cannot use as the sign-in key%s. port49 never replaces a key.", s.Session, why))
+		if s.Doubt[s.Session] {
+			out = append(out, fmt.Sprintf("# port49 could not read slot %s completely, so it does not use it for the sign-in key. port49 never replaces a key.", s.Session))
+		} else {
+			out = append(out, fmt.Sprintf("# Slot %s holds a key port49 cannot use as the sign-in key%s. port49 never replaces a key.", s.Session, why))
+		}
 		other := map[string]string{"9a": "9e", "9e": "9a"}[s.Session]
 		if h, probed := s.Holds[other]; probed && !h {
 			out = append(out, fmt.Sprintf("# Slot %s is the other place for it. This run reads that slot first.", other),
@@ -216,23 +229,30 @@ func (s Slots) slotFlags() [][2]string {
 	return f
 }
 
-func generateLine(sl, touch string) string {
-	return fmt.Sprintf("ykman piv keys generate --algorithm ECCP256 --pin-policy ONCE --touch-policy %s %s port49-%s.pub.pem", touch, sl, sl)
-}
-
-func certificateLine(sl string) string {
-	return fmt.Sprintf("ykman piv certificates generate --no-update-chuid --subject \"CN=port49 %s\" %s port49-%s.pub.pem", sl, sl, sl)
+// askTheKey is the steps that make a key in sl: first the YubiKey itself is asked whether a key is stored there (its
+// own step, which the person sees), then one line that makes the key and its certificate only if the YubiKey says
+// no key is stored there, so that pasting the whole block cannot replace a key. `ykman piv keys info` is in
+// ykman 5.2.1 and later and needs YubiKey firmware 5.3 or later; with an older ykman, use `ykman piv info` and go on
+// only if the slot is not listed.
+func askTheKey(sl, touch string) []string {
+	return []string{
+		"ykman piv keys info " + sl,
+		"# Go on only if it says No key stored in that slot. If it shows a key, stop: the slot is in use.",
+		fmt.Sprintf(`ykman piv keys info %s 2>&1 | grep -q "No key stored in slot %s" && `+
+			"ykman piv keys generate --algorithm ECCP256 --pin-policy ONCE --touch-policy %s %s port49-%s.pub.pem && "+
+			`ykman piv certificates generate --subject "CN=port49 %s" %s port49-%s.pub.pem`, sl, sl, touch, sl, sl, sl, sl, sl),
+	}
 }
 
 // askFirst is what to say for slots that list nothing but are not known empty: the person looks, or vouches.
 func askFirst(s Slots, slots []string) []string {
 	var out []string
-	words := "slot " + strings.Join(slots, " and ")
+	words, isAre := "slot "+strings.Join(slots, " and "), "is"
 	if len(slots) > 1 {
-		words = "slots " + strings.Join(slots, " and ")
+		words, isAre = "slots "+strings.Join(slots, " and "), "are"
 	}
 	if s.Show == YkmanShows {
-		out = append(out, "# port49 cannot be sure "+words+" is empty: its listing may miss a key. Ask the YubiKey itself, one slot at a time.")
+		out = append(out, "# port49 cannot be sure "+words+" "+isAre+" empty: its listing may miss a key. Ask the YubiKey itself, one slot at a time.")
 		for _, sl := range slots {
 			out = append(out, "ykman piv keys info "+sl)
 		}

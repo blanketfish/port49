@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -66,18 +67,25 @@ func TestASessionKeyThatNeedsATouchIsNotReady(t *testing.T) {
 
 // ---- advice ----
 
+// gens is the command lines that make a key: a line that holds a keys generate command, whether it starts one or
+// follows a check in the same line.
 func gens(lines []string) (out []string) {
 	for _, l := range lines {
-		if strings.HasPrefix(l, "ykman piv keys generate") {
+		if !strings.HasPrefix(l, "#") && strings.Contains(l, "ykman piv keys generate") {
 			out = append(out, l)
 		}
 	}
 	return
 }
 
+var genSlot = regexp.MustCompile(`ykman piv keys generate .* (\w+) port49-(\w+)\.pub\.pem`)
+
 func slotOfGen(l string) string {
-	f := strings.Fields(l)
-	return f[len(f)-2]
+	m := genSlot.FindStringSubmatch(l)
+	if m == nil || m[1] != m[2] {
+		return "?" + l
+	}
+	return m[1]
 }
 
 func missingBoth(t *testing.T) (Report, *token) {
@@ -130,7 +138,7 @@ func TestThePersonsOwnWordIsTakenOnlyForASlotNothingIsListedIn(t *testing.T) {
 		t.Fatalf("%q", g)
 	}
 	tx := text(lines)
-	if !strings.Contains(tx, `certificates generate --no-update-chuid --subject "CN=port49 82" 82 port49-82.pub.pem`) ||
+	if !strings.Contains(tx, `ykman piv certificates generate --subject "CN=port49 82" 82 port49-82.pub.pem`) ||
 		!strings.Contains(tx, "port49 hwkey setup --touch-slot 82") || !strings.Contains(tx, "You said slot 82 is empty") {
 		t.Errorf("\n%s", tx)
 	}
@@ -164,8 +172,15 @@ func TestOnFirmware53YkmanIsAskedFirst(t *testing.T) {
 func TestASlotPort49SawEmptyOnAFullListingGetsItsStepsAtOnce(t *testing.T) {
 	r, _ := missingBoth(t)
 	lines := Advice(r, nothing(PortShows, "9a", "9c"))
-	if g := gens(lines); len(g) != 2 || strings.Contains(text(lines), "ykman piv keys info") {
-		t.Fatalf("\n%s", text(lines))
+	// Even where port49 found the slot empty, the YubiKey is asked in its own step first, and the line that makes the
+	// key makes it only if the YubiKey says no key is stored.
+	tx := text(lines)
+	if g := gens(lines); len(g) != 2 || !strings.Contains(tx, "\nykman piv keys info 9a\n") || !strings.Contains(tx, "Go on only if it says No key stored") ||
+		!strings.Contains(g[0], `grep -q "No key stored in slot 9a" && ykman piv keys generate`) || !strings.Contains(tx, "Run these lines once") {
+		t.Fatalf("\n%s", tx)
+	}
+	if strings.Contains(tx, "no-update-chuid") {
+		t.Errorf("an option only ykman 5.8.0 has:\n%s", tx)
 	}
 	s := nothing(PortShows, "9a", "9c")
 	s.Holds["9c"] = true
@@ -317,7 +332,12 @@ func TestOnlyCommandLinesRunWhenABlockIsPasted(t *testing.T) {
 				}
 				continue
 			}
-			want = append(want, strings.Fields(l)[0])
+			// A line may chain commands with && and |: each runs, but grep.
+			for _, seg := range regexp.MustCompile(`&&|\|`).Split(l, -1) {
+				if w := strings.Fields(seg)[0]; w != "grep" {
+					want = append(want, w)
+				}
+			}
 		}
 		for _, sh := range shells {
 			if _, err := exec.LookPath(sh[0]); err != nil {
@@ -332,11 +352,32 @@ func TestOnlyCommandLinesRunWhenABlockIsPasted(t *testing.T) {
 
 // runBlock pastes block into the shell with stub ykman, port49 and every other tool, and says which stubs ran.
 func runBlock(t *testing.T, sh []string, block []string) []string {
+	return firstWords(runBlockWith(t, sh, block, false))
+}
+
+func firstWords(cmds []string) []string {
+	var out []string
+	for _, c := range cmds {
+		if f := strings.Fields(c); len(f) > 0 {
+			out = append(out, f[0])
+		}
+	}
+	return out
+}
+
+// runBlockWith pastes block with a ykman stub that says a key is stored in every slot when keyStored, else none; it
+// returns every stub command run, with its arguments.
+func runBlockWith(t *testing.T, sh []string, block []string, keyStored bool) []string {
 	t.Helper()
 	dir := t.TempDir()
 	log := filepath.Join(dir, "log")
 	for _, name := range []string{"ykman", "port49", "openssl", "cp", "rm", "cat", "echo2"} {
-		stub := "#!/bin/sh\necho " + name + " >> " + log + "\n"
+		// ykman says no key is stored, as it does for an empty slot, so a guarded line goes on.
+		reply := `echo "No key stored in slot $4"`
+		if keyStored {
+			reply = `echo "Algorithm: ECCP256"`
+		}
+		stub := "#!/bin/sh\necho " + name + ` "$@" >> ` + log + "\ncase \"$*\" in *\"keys info\"*) " + reply + ";; esac\n"
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(stub), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -347,7 +388,7 @@ func runBlock(t *testing.T, sh []string, block []string) []string {
 	cmd.Stdin = strings.NewReader(strings.Join(block, "\n") + "\nexit\n")
 	_ = cmd.Run() // "#" is not a command in an interactive zsh: its complaint is not the point
 	b, _ := os.ReadFile(log)
-	return strings.Fields(string(b))
+	return strings.Split(strings.TrimSpace(string(b)), "\n")
 }
 
 // Over randomised listings, versions and errors, no generate line names a slot where anything is listed, a
@@ -408,7 +449,7 @@ func TestNoGenerateLineNamesASlotThatMayHoldAKey(t *testing.T) {
 			if strings.HasPrefix(l, "#") && !SafeProse(l) {
 				t.Fatalf("%q", l)
 			}
-			if !strings.HasPrefix(l, "ykman piv keys generate") {
+			if strings.HasPrefix(l, "#") || !strings.Contains(l, "ykman piv keys generate") {
 				continue
 			}
 			n++
@@ -527,6 +568,27 @@ func TestSafeProseRefusesWhatAShellActsOn(t *testing.T) {
 		"# a > b", "# a < b", "# *", "# ?", `# a\b`, "# a ~ b", "# a #b", "# a !b", "# {a}", "# [a]", "# a = b", "ykman piv info"} {
 		if SafeProse(bad) {
 			t.Errorf("%q accepted", bad)
+		}
+	}
+}
+
+// The line that makes a key runs only if the YubiKey says no key is stored in the slot: pasting the whole block over a
+// slot that holds a key makes nothing.
+func TestAPastedBlockMakesNothingOverAKey(t *testing.T) {
+	r, _ := missingBoth(t)
+	block := Advice(r, nothing(PortShows, "9a", "9c"))
+	for _, sh := range [][]string{{"sh"}, {"zsh", "-f", "-i"}} {
+		if _, err := exec.LookPath(sh[0]); err != nil {
+			continue
+		}
+		ran := runBlockWith(t, sh, block, true)
+		for _, c := range ran {
+			if strings.Contains(c, "generate") {
+				t.Errorf("%v made something over a stored key: %q", sh, ran)
+			}
+		}
+		if ran = runBlockWith(t, sh, block, false); !strings.Contains(strings.Join(ran, "\n"), "keys generate") {
+			t.Errorf("%v made nothing over an empty slot: %q", sh, ran)
 		}
 	}
 }

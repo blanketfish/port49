@@ -199,24 +199,16 @@ func TestAMissingSlotAdvisesItsGenerateLine(t *testing.T) {
 		t.Fatalf("%+v", r.Checks)
 	}
 	lines := Advice(r, Slots{Show: PortShows, Holds: map[string]bool{"9a": true, "9c": false}, Nothing: map[string]bool{"9c": true}})
-	cert, gen := -1, -1
-	for i, l := range lines {
-		if strings.HasPrefix(l, "ykman") && strings.Contains(l, "certificates generate") && strings.Contains(l, " 9c ") {
-			cert = i
-		}
-		if strings.HasPrefix(l, "ykman piv keys generate --algorithm ECCP256 --pin-policy ONCE --touch-policy ALWAYS 9c port49-9c.pub.pem") {
-			gen = i
-		}
-	}
-	if cert < 0 || gen < 0 || gen > cert {
-		t.Errorf("the key line is at %d and its certificate line at %d:\n%s", gen, cert, strings.Join(lines, "\n"))
+	g := gens(lines)
+	if len(g) != 1 || !strings.Contains(g[0], "--touch-policy ALWAYS 9c port49-9c.pub.pem && ykman piv certificates generate") {
+		t.Fatalf("the key line and then its certificate line, in one line that starts with the check:\n%s", strings.Join(lines, "\n"))
 	}
 	// A site that keeps the session key in 9e is told 9e.
 	k = tok.keys()
 	k.Session = nil
 	k.SessionSlot = "9e"
 	for _, l := range Advice(Inspect(k, anchorsOf(t, tok.piv), now), Slots{Session: "9e", Show: PortShows, Holds: map[string]bool{"9e": false}, Nothing: map[string]bool{"9e": true, "9c": true}}) {
-		if strings.HasPrefix(l, "ykman piv keys generate") && !strings.Contains(l, "--touch-policy NEVER 9e port49-9e.pub.pem") {
+		if strings.Contains(l, "ykman piv keys generate") && !strings.Contains(l, "--touch-policy NEVER 9e port49-9e.pub.pem") {
 			t.Errorf("a 9e site is told %q", l)
 		}
 	}
@@ -235,18 +227,19 @@ func TestAnEmptyKeyIsToldTheStepsInTheOrderThatWorks(t *testing.T) {
 			cmds = append(cmds, l)
 		}
 	}
-	wantOrder := []string{"keys generate", " 9a ", "certificates generate", " 9a ", "keys generate", " 9c ", "certificates generate", " 9c "}
+	// Per slot, 9a then 9c: the YubiKey is asked, then one line makes the key and then its certificate.
 	if len(cmds) != 4 {
 		t.Fatalf("%d commands:\n%s", len(cmds), strings.Join(lines, "\n"))
 	}
-	for i, c := range cmds {
-		verb, slot := wantOrder[2*i], wantOrder[2*i+1]
-		if !strings.Contains(c, verb) || !strings.Contains(c, slot) {
-			t.Errorf("command %d is %q, want %q on%s", i+1, c, verb, slot)
+	for i, slot := range []string{"9a", "9c"} {
+		ask, make := cmds[2*i], cmds[2*i+1]
+		kg, cg := strings.Index(make, "keys generate"), strings.Index(make, "certificates generate")
+		if ask != "ykman piv keys info "+slot || kg < 0 || cg < kg || !strings.Contains(make, " "+slot+" port49-"+slot+".pub.pem") {
+			t.Errorf("slot %s: %q then %q", slot, ask, make)
 		}
 	}
 	text := strings.Join(lines, "\n")
-	if i := strings.Index(text, "needs a touch"); i < 0 || i > strings.LastIndex(text, cmds[3]) {
+	if i := strings.Index(text, "touch the key when it blinks"); i < 0 || i > strings.LastIndex(text, cmds[3]) {
 		t.Errorf("the touch is not said before its command:\n%s", text)
 	}
 	if last := lines[len(lines)-1]; last != "port49 hwkey setup" || !strings.Contains(text, "Then run port49 hwkey setup again.") {

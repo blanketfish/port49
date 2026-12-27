@@ -837,3 +837,35 @@ func TestTokensReportTheModulesOwnVersions(t *testing.T) {
 	}
 	t.Fatal("the token is not listed")
 }
+
+// Hold keeps one session open on the token until released, and a key opens beside it.
+func TestHoldKeepsASessionOpenAndReleasesIt(t *testing.T) {
+	module, label := hwtest.SoftHSM(t)
+	u, err := pkcs11.ParseURI("pkcs11:token=" + label + ";id=%01?module-path=" + module)
+	if err != nil {
+		t.Fatal(err)
+	}
+	release, err := pkcs11.Hold(u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := pkcs11.Open(uriFor(t, module, label), nil)
+	if err != nil {
+		release()
+		t.Fatalf("a key does not open beside a held session: %v", err)
+	}
+	s.Close()
+	release()
+	if _, err := pkcs11.Hold(mustURI(t, "pkcs11:token="+label+"-typo;id=%01?module-path="+module)); err == nil {
+		t.Error("held a token that is not there")
+	}
+}
+
+func mustURI(t *testing.T, s string) pkcs11.URI {
+	t.Helper()
+	u, err := pkcs11.ParseURI(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return u
+}

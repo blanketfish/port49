@@ -272,6 +272,7 @@ func open(u URI, pin []byte, unattended bool) (*Signer, error) {
 	present := false // a token the URI's selectors match is in a slot
 	blank := false   // one of them could not be listed because it is blank or gone
 	unverified := false
+	var firstErr error // the first token whose listing failed
 	var others []hwkey.TokenInfo
 	for _, slot := range slots {
 		ti, err := m.tokenInfo(slot)
@@ -298,8 +299,12 @@ func open(u URI, pin []byte, unattended bool) (*Signer, error) {
 			continue // a slot whose token is blank or gone holds no key
 		}
 		if err != nil {
-			closeAll()
-			return nil, err
+			// One token's error must not hide a key on another token: remember it, and return it only if no token
+			// holds the key.
+			if firstErr == nil {
+				firstErr = err
+			}
+			continue
 		}
 		if c != nil {
 			found = append(found, c)
@@ -312,6 +317,9 @@ func open(u URI, pin []byte, unattended bool) (*Signer, error) {
 			// no reason to make a key. The tokens that are present ride along,
 			// so a wrong reference can be told from a token that is out.
 			return nil, fmt.Errorf("pkcs11: no token matching %s is present: %w", u, &hwkey.NoMatchError{Present: others})
+		}
+		if firstErr != nil {
+			return nil, firstErr
 		}
 		if blank {
 			return nil, fmt.Errorf("pkcs11: no token holds a key matching %s (a token in a slot is blank or not recognized)", u)
@@ -963,4 +971,31 @@ func (s *Signer) readyLocked() error {
 		return hwkey.ErrKeyAbsent
 	}
 	return nil
+}
+
+// Hold opens one session, with no login, on the token the URI's token, serial, model and manufacturer fields name
+// (the first one), and keeps it until the returned function is called. libykcs11 reads the whole YubiKey when a
+// session opens and keeps what it read while one is open, so a command that lists many slots opens one of these first
+// and its listings do not each read the token again.
+func Hold(u URI) (release func(), err error) {
+	m, err := Load(u.ModulePath)
+	if err != nil {
+		return nil, err
+	}
+	slots, err := m.slotList()
+	if err != nil {
+		return nil, err
+	}
+	for _, slot := range slots {
+		ti, err := m.tokenInfo(slot)
+		if err != nil || !u.matches(slot, ti) {
+			continue
+		}
+		session, err := m.openSession(slot, false)
+		if err != nil {
+			return nil, err
+		}
+		return func() { m.closeSession(session) }, nil
+	}
+	return nil, fmt.Errorf("pkcs11: no token matching %s is present", u)
 }

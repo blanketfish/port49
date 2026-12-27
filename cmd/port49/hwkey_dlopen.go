@@ -19,3 +19,7 @@ var openToken = func(u pkcs11.URI, pin []byte) (hwkey.Key, error) {
 }
 
 var listTokens = pkcs11.Tokens
+
+// holdToken keeps one session open on the token the key reference names until the returned function is called, so
+// libykcs11 reads the YubiKey once for a run that lists many slots.
+var holdToken = pkcs11.Hold

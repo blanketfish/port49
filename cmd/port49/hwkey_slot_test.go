@@ -4,6 +4,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/x509"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -24,7 +25,11 @@ func (l *hwLab) put(slot string, policy byte) {
 	if err != nil {
 		l.t.Fatal(err)
 	}
-	certs, _ := l.keys[0x01].Certificates()
+	var certs []*x509.Certificate
+	for _, o := range l.keys {
+		certs, _ = o.Certificates()
+		break
+	}
 	fk := hwfake.New(k, l.module, hwSerial)
 	fk.SetCertificates(append(certs, c)...)
 	// the other keys list it too, as a token lists every object
@@ -40,7 +45,7 @@ func (l *hwLab) empty(slot string) { delete(l.keys, hwkeysetup.SlotIDs[slot]) }
 func generated(out string) []string {
 	var g []string
 	for _, ln := range strings.Split(out, "\n") {
-		if strings.HasPrefix(ln, "ykman piv keys generate") {
+		if !strings.HasPrefix(ln, "#") && strings.Contains(ln, "ykman piv keys generate") {
 			g = append(g, ln)
 		}
 	}
@@ -211,7 +216,7 @@ func TestAnEmptySlotOnANewKeyGetsItsStepsAtOnce(t *testing.T) {
 	l.versions([2]int{5, 43}, [2]int{2, 72}) // 5.4.3 and 2.7.2 as libykcs11 packs them
 	code, out, _ := hwRun("setup", "--roots", l.roots())
 	g := generated(out)
-	if code != 1 || len(g) != 1 || !strings.Contains(g[0], " 9c port49-9c.pub.pem") || strings.Contains(out, "ykman piv keys info") ||
+	if code != 1 || len(g) != 1 || !strings.Contains(g[0], " 9c port49-9c.pub.pem") || !strings.Contains(out, "\nykman piv keys info 9c\n") ||
 		!strings.Contains(out, "port49 found slot 9c empty") {
 		t.Fatalf("exit %d\n%s", code, out)
 	}
@@ -301,5 +306,18 @@ func TestASlotThatCouldNotBeReadSendsTheKeyToTheNextSlot(t *testing.T) {
 	g := generated(out)
 	if slot != "82" || len(g) != 1 || !strings.Contains(g[0], " 82 port49-82.pub.pem") {
 		t.Fatalf("slot %s\n%s", slot, out)
+	}
+}
+
+// One session is held open for the whole run, however many slots are listed, and let go at the end.
+func TestOneSessionIsHeldForTheWholeRun(t *testing.T) {
+	l := newHWLab(t, pivattest.TouchCached)
+	l.empty("9a")
+	for _, s := range hwkeysetup.RetiredSlots[:6] {
+		l.put(s, pivattest.TouchCached)
+	}
+	hwRun("setup", "--roots", l.roots())
+	if l.held != 1 || l.released != 1 || l.opened < 10 {
+		t.Errorf("held %d, released %d, opens %d", l.held, l.released, l.opened)
 	}
 }

@@ -54,8 +54,9 @@ type hwLab struct {
 	listed   int
 	tokens   []pkcs11.Token
 	// failListing makes a slot with no key fail to list instead of showing nothing.
-	failListing bool
-	failSlots   map[byte]bool // slots whose listing fails
+	failListing    bool
+	held, released int           // sessions held open for the run, and let go
+	failSlots      map[byte]bool // slots whose listing fails
 }
 
 func newHWLab(t *testing.T, touchPolicy byte) *hwLab {
@@ -117,7 +118,9 @@ func newHWLab(t *testing.T, touchPolicy byte) *hwLab {
 		return l.keys[u.ID[0]], nil
 	}
 	listTokens = func(string) ([]pkcs11.Token, error) { l.listed++; return l.tokens, nil }
-	t.Cleanup(func() { openToken, listTokens = savedOpen, savedList })
+	savedHold := holdToken
+	holdToken = func(pkcs11.URI) (func(), error) { l.held++; return func() { l.released++ }, nil }
+	t.Cleanup(func() { openToken, listTokens, holdToken = savedOpen, savedList, savedHold })
 	return l
 }
 

@@ -197,6 +197,15 @@ func hwkeyCmd(args []string, stdout, stderr io.Writer) int {
 		tok = tokens[*tokenN-1]
 	}
 
+	// One session stays open for the whole run: libykcs11 reads the whole YubiKey when a session opens, and with the
+	// session slot empty none of the listings below would hold one.
+	if hu, err := hwkeysetup.SlotURI(path, tok.Label, h.slot); err == nil {
+		if pu, err := pkcs11.ParseURI(hu); err == nil {
+			if release, err := holdToken(pu); err == nil {
+				defer release()
+			}
+		}
+	}
 	keys := hwkeysetup.Keys{SessionSlot: h.slot, RootsFrom: roots.Source}
 	// What port49 and ykman can show of this token decides what "nothing listed" means.
 	switch {
