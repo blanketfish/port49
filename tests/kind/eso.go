@@ -132,11 +132,13 @@ func (s *smoke) fillFromExamples(have map[string]map[string]string, files ...str
 			}
 		}
 	}
-	// Owner as shipped, except the encryption key's Secret, which has no owner: deleting its ExternalSecret must not delete it.
+	// No owner on any of them (CreateOrMerge): deleting an ExternalSecret must leave its Secret. And the template's one annotation reached the Secret.
 	for name := range want {
-		owner := s.c.Kubectl("-n", ns, "get", "secret", name, "-o", `jsonpath={.metadata.ownerReferences[0].kind}`)
-		if (name == "port49-encryption") != (owner == "") || (owner != "" && owner != "ExternalSecret") {
-			t.Fatalf("the Secret %s is owned by %q: only port49-encryption (CreateOrMerge) has no owner, the rest are owned by their ExternalSecret", name, owner)
+		if owner := s.c.Kubectl("-n", ns, "get", "secret", name, "-o", `jsonpath={.metadata.ownerReferences[0].kind}`); owner != "" {
+			t.Fatalf("the Secret %s is owned by %q: with creationPolicy CreateOrMerge it has no owner", name, owner)
+		}
+		if got := s.c.Kubectl("-n", ns, "get", "secret", name, "-o", `jsonpath={.metadata.annotations.argocd\.argoproj\.io/sync-options}`); got != "Prune=false" {
+			t.Fatalf("the Secret %s has the annotation sync-options %q, want Prune=false from the ExternalSecret's template", name, got)
 		}
 	}
 }

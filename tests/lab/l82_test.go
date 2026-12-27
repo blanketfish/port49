@@ -32,9 +32,9 @@ import (
 //	    with the chart's securityContext; PASS iff port49d starts with the key
 //	(b) the delay from a Secret update that adds a key to its appearance in a whole-volume mount
 //	(c) a subPath mount of the same Secret after the update, 180 s later
-//	(d) the shipped ExternalSecret example (creationPolicy: Owner, only its store's name changed, fake
+//	(d) the shipped ExternalSecret example (creationPolicy: CreateOrMerge, only its store's name changed, fake
 //	    provider) gains core_v2: the delay to a login keyed with it, with the policy naming it and no
-//	    restart; the operator has made and owns the key Secret since before port49d started
+//	    restart; the operator has made the key Secret since before port49d started
 //
 // Every cell ends PASS or FAIL against the register's condition, and a FAIL is a measured answer,
 // not a test failure. A cell that could not be measured is NOT RUN and fails the test. The results
@@ -330,7 +330,7 @@ func l82Example(t *testing.T) []byte {
 // l82KeysFromESO is the stack's KeysFrom: the operator installed from the pinned chart, a namespaced
 // SecretStore with the fake provider holding port49/devices/core-v1 (the stack's version 1 key) and
 // core-v2 (random per run), and the shipped example's ExternalSecret less its core_v2 entry, which
-// creates and owns port49-device-keys (creationPolicy: Owner) before anything mounts it. The
+// creates port49-device-keys (creationPolicy: CreateOrMerge) before anything mounts it. The
 // operator's image tag is returned through image.
 func l82KeysFromESO(t *testing.T, v2 string, image *string) func(*kindtest.Cluster, string, []byte) {
 	return func(cl *kindtest.Cluster, ns string, v1 []byte) {
@@ -372,7 +372,7 @@ func l82ApplyES(t *testing.T, cl *kindtest.Cluster, ns string, withV2 bool) {
 	}
 }
 
-// Cell (d): the shipped example, creationPolicy: Owner as shipped, has made and owns the key Secret
+// Cell (d): the shipped example, creationPolicy: CreateOrMerge as shipped, has made the key Secret
 // since before the pods started (l82KeysFromESO), so port49d started on it. The policy names
 // version 2 while its file is absent; then the whole example is applied, which adds core_v2. The
 // delay runs from that edit to a login keyed with version 2, with port49d's container neither
@@ -383,7 +383,7 @@ func l82CellD(t *testing.T, stack *kindstack.Stack, v2, image string, cell *l82.
 	if image != "" {
 		l82Row(cell, "the operator's image tag", image)
 	}
-	l82Row(cell, "the key Secret's creationPolicy, as the example ships it", "Owner")
+	l82Row(cell, "the key Secret's creationPolicy, as the example ships it", "CreateOrMerge")
 	next, err := shapetest.WithAcceptV2(stack.Policy(), "/run/port49/keys")
 	if err != nil {
 		t.Fatal(err)

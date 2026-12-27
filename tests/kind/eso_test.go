@@ -108,7 +108,7 @@ func (s *smoke) cellESOEncryptionKey(t *testing.T) {
 		t.Fatal("a value changed in the store reached the encryption key's Secret with no edit of its ExternalSecret: OnChange does not hold")
 	}
 
-	// The rotation's edit: the same ExternalSecret with a second entry. The store has the first key's value back,.
+	// The rotation's edit: the same ExternalSecret with a second entry. The store has the first key's value back.
 	s.setStoreValue(encRemote, "value", firstValue)
 	s.esoData[e2Remote] = map[string]string{"value": random()}
 	s.applyStore()
