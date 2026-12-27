@@ -17,35 +17,34 @@ Every case of a value is in the [complete entries](../agents/reference/helm-char
 
 Two scripts come with the chart, in `deploy/helm/port49/scripts/` of the port49 repository.
 
-### copy-issuer.sh {#copy-issuer-sh}
+### forget-issuing-ca.sh {#forget-issuing-ca-sh}
 
-Make the broker's issuing CA once, and copy it to every other broker. It never replaces a CA.
+Let the brokers start with a new issuing CA, after the old one is lost for good.
 
 Run it on: the machine where you run kubectl and helm.
 
 ```text title="Usage"
-copy-issuer.sh NAMESPACE RELEASE --from ORDINAL [--to ORDINAL]...
+forget-issuing-ca.sh NAMESPACE RELEASE --current sha256:FINGERPRINT
 ```
 
 | Argument | Meaning |
 |---|---|
 | `NAMESPACE` | The Kubernetes namespace of the release. |
 | `RELEASE` | The Helm release name. |
-| `--from ORDINAL` | The broker whose CA is the one to keep, by its number: `0` is `<release>-broker-0`. If no broker has a CA yet, the script makes it here with `port49-broker init-issuing-ca`. |
-| `--to ORDINAL` | A broker that gets the CA. Repeat it for more than one. Without it, every other broker gets it. |
+| `--current sha256:FINGERPRINT` | The fingerprint of the old CA, which the log of a broker that can't start prints as the one the store records: `sha256:` and 64 lowercase hex digits. The script checks its form before it stops anything. |
 
-Every broker of a release must hold the same CA, or it refuses to start. The script looks at every broker's volume first, from short-lived read-only pods, so it works while a broker is crash-looping.
+Use it only when no Secret, no secrets manager and no backup has the old CA. Every certificate that CA signed stops working, and people sign in again. Make the new CA first with [`port49d key issuing-ca new`](commands/port49d.md#port49d-key-issuing-ca-new).
 
-Then it copies the CA's files, restarts the brokers and prints each one's issuing CA line.
+The brokers that start with another CA than the store records crash-loop, and the image has no shell, so the script does it for you: it scales the brokers to 0, runs [`port49-broker forget-issuing-ca`](commands/port49-broker.md#port49-broker-forget-issuing-ca) in a one-shot pod on broker-0's volume, and scales them back to the count it found, on every exit.
 
-It stops and says why instead of making a second CA. That happens when the source has no CA and another broker does (it names that broker), and when a broker you copy to holds a different CA (it names both, with their sha256).
+The command never reads the CA, so the pod doesn't wait for the issuing CA's Secret.
 
-It copies a file only where the name is free. Never run `port49-broker init-issuing-ca` again by hand, and not `port49-broker forget-issuing-ca`.
+If a controller (a GitOps tool, an HPA) holds the replica count, it scales the brokers back itself.
 
 Example:
 
 ```sh title="Where you run kubectl and helm"
-deploy/helm/port49/scripts/copy-issuer.sh port49 port49 --from 0
+deploy/helm/port49/scripts/forget-issuing-ca.sh port49 port49 --current sha256:FINGERPRINT
 ```
 
 ### revoke-offline.sh {#revoke-offline-sh}

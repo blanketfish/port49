@@ -266,7 +266,7 @@ func TestTheExamplesDecode(t *testing.T) {
 var secretNameRE = regexp.MustCompile(`(?i)(SECRET|PASSWORD|PASSWD|PASSPHRASE|TOKEN|CREDENTIAL|PRIVATE|KEY)`)
 
 func TestTheScriptsAreSoundBash(t *testing.T) {
-	for _, name := range []string{"lib.sh", "copy-issuer.sh", "revoke-offline.sh"} {
+	for _, name := range []string{"lib.sh", "forget-issuing-ca.sh", "revoke-offline.sh"} {
 		p := filepath.Join(chartDir, "scripts", name)
 		if out, err := exec.Command("bash", "-n", p).CombinedOutput(); err != nil {
 			t.Errorf("bash -n %s: %v\n%s", name, err, out)

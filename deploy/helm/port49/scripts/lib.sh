@@ -1,4 +1,4 @@
-# Shared by copy-issuer.sh and revoke-offline.sh (sourced; sets nothing on its own).
+# Shared by revoke-offline.sh and forget-issuing-ca.sh (sourced; sets nothing on its own).
 # The scripts never use `kubectl exec` into a broker pod (it may be the one crash-looping, and the
 # image has no shell): they start one-shot pods built from the broker StatefulSet's own pod spec,
 # on the node that holds the PVC, and delete every pod they started on every exit.
@@ -52,6 +52,8 @@ broker_pod() { # ordinal name command-json args-json
   if [ -n "$node" ]; then nodefrag="\"nodeName\":\"$node\","; fi
   image=$(sts_field '{.spec.template.spec.containers[0].image}')
   vols=$(sts_field '{.spec.template.spec.volumes}')
+  # The one-shot commands never read the issuing CA, and its Secret may be the thing that is gone: the pod must not wait for it.
+  vols=${vols//\"name\":\"issuing-ca\",\"secret\":\{/\"name\":\"issuing-ca\",\"secret\":\{\"optional\":true,}
   mounts=$(sts_field '{.spec.template.spec.containers[0].volumeMounts}')
   psec=$(sts_field '{.spec.template.spec.securityContext}')
   csec=$(sts_field '{.spec.template.spec.containers[0].securityContext}')
@@ -65,29 +67,6 @@ broker_pod() { # ordinal name command-json args-json
   "containers":[{"name":"run","image":"$image","command":$cmd,"args":$args,
     "securityContext":$csec,"volumeMounts":$mounts}]}}
 JSON
-}
-
-# A root debug pod on broker $1's PVC (alpine, as the chart's initContainers), mounted at $3.
-# $4 is "true" for a read-only claim. It can hold the CA key, so it has a deadline: 300 s is the
-# 180 s the script waits for it to be Ready plus the few seconds a copy of two small files takes, and
-# a script that is SIGKILLed leaves it for five minutes, not an hour. The one-shot broker pod's 420 s is
-# the 360 s `finish` waits plus a minute.
-shell_pod() { # ordinal name mountpath readonly
-  local ord=$1 name=$2 mnt=$3 ro=$4 node nodefrag image
-  node=$(node_of "$ord")
-  nodefrag=""
-  if [ -n "$node" ]; then nodefrag="\"nodeName\":\"$node\","; fi
-  image=$(sts_field '{.spec.template.spec.initContainers[0].image}')
-  started+=("$name")
-  K apply -f - >/dev/null <<JSON
-{"apiVersion":"v1","kind":"Pod","metadata":{"name":"$name","labels":{"app.kubernetes.io/name":"port49-oneshot"}},
- "spec":{"restartPolicy":"Never","activeDeadlineSeconds":300,${nodefrag}"automountServiceAccountToken":false,
-  "volumes":[{"name":"v","persistentVolumeClaim":{"claimName":"data-$sts-$ord","readOnly":$ro}}],
-  "containers":[{"name":"sh","image":"$image","command":["sleep","300"],
-    "securityContext":{"runAsUser":0,"allowPrivilegeEscalation":false,"readOnlyRootFilesystem":true,"seccompProfile":{"type":"RuntimeDefault"},"capabilities":{"drop":["ALL"],"add":["CHOWN","FOWNER","DAC_OVERRIDE"]}},
-    "volumeMounts":[{"name":"v","mountPath":"$mnt","readOnly":$ro}]}]}}
-JSON
-  K wait --for=condition=Ready "pod/$name" --timeout=180s >/dev/null
 }
 
 # Waits until no pod matches selector $1 (a label selector), and does nothing when none do: with no
@@ -114,4 +93,32 @@ finish() { # name
   done
   K logs "$1" -c run || true
   [ "$phase" = Succeeded ]
+}
+
+# Runs `port49-broker ARGS` in a one-shot pod on broker-0's volume and config, with every broker stopped, and starts the
+# brokers again on every exit: success, failure, and a signal. It notes the replica count first and scales back to it. The pod
+# is gone (waited for) before the brokers come back: broker-0 would otherwise restart on the same volume while the command
+# may still be writing there. If a controller (a GitOps tool, an HPA) holds the replica count it scales it back itself.
+# The caller sets rel, sts and ns, and passes the pod's name and the arguments as a JSON list. It ends the script with the
+# command's status, so a caller puts nothing after it.
+run_stopped() { # name args-json
+  local name=$1 args=$2 status=0
+  replicas=$(sts_field '{.spec.replicas}')
+  [ -n "$replicas" ] || die "no StatefulSet $sts in namespace $ns"
+  prime_node 0 # broker-0's node, read before its pod goes
+  scaled=
+  trap restore EXIT
+  echo "stopping the brokers (replicas $replicas -> 0)"
+  scaled=1
+  K scale "statefulset/$sts" --replicas=0 >/dev/null
+  wait_none "app.kubernetes.io/name=port49,app.kubernetes.io/instance=$rel,app.kubernetes.io/component=broker"
+  broker_pod 0 "$name" '["/usr/local/bin/port49-broker"]' "$args"
+  finish "$name" || status=$?
+  echo "starting the brokers (replicas 0 -> $replicas)"
+  exit "$status" # the trap scales them back; no `||` around this function, or set -e would stop applying inside it
+}
+
+restore() {
+  cleanup
+  [ -z "${scaled:-}" ] || K scale "statefulset/$sts" --replicas="$replicas" >/dev/null
 }
