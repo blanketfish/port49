@@ -20,27 +20,28 @@ const (
 // whole configuration with what keeps people from being locked out, and a restore, a lost inventory key or the inventory sync has the commands of three
 // deployments on one page. On a page about a start that fails, a person reads the one entry that has their log line.
 var ownLimit = map[string]int{
-	"install/systemd.md":                    1800,
-	"install/containers.md":                 1800,
-	"install/helm.md":                       2100, // the Secrets two ways: External Secrets, and by hand
-	"install/device/arista-eos.md":          1350,
-	"install/device/cisco-ios-xe.md":        1610,
-	"install/device/cisco-ios-xr.md":        1360,
-	"install/device/cisco-nx-os.md":         1300,
-	"install/device/juniper-junos.md":       1350,
-	"operate/servers/restore.md":            2000, // what to do when a step refuses is beside the step
-	"operate/keys/encryption-key.md":        1160,
-	"operate/keys/issuing-ca.md":            1130,
-	"install/backups.md":                    1030,
-	"troubleshoot/inventory-key.md":         1870,
-	"troubleshoot/wont-start-systemd.md":    1100,
-	"troubleshoot/wont-start-containers.md": 1100,
-	"troubleshoot/wont-start-helm.md":       1100,
-	"install/devices/netbox-nautobot.md":    1350,
-	"operate/policy/roles-scopes-grants.md": 1100,
-	"install/index.md":                      1100, // two certificate scripts
-	"install/script-identities.md":          1470, // three ways to prove who a job is, each with its steps
-	"use/hardware-keys.md":                  1190, // with the steps for Windows, which most readers skip
+	"install/systemd.md":                     1800,
+	"install/containers.md":                  1800,
+	"install/helm.md":                        2100, // the Secrets two ways: External Secrets, and by hand
+	"install/device/arista-eos.md":           1350,
+	"install/device/cisco-ios-xe.md":         1610,
+	"install/device/cisco-ios-xr.md":         1360,
+	"install/device/cisco-nx-os.md":          1300,
+	"install/device/juniper-junos.md":        1350,
+	"operate/servers/restore.md":             2000, // what to do when a step refuses is beside the step
+	"operate/keys/encryption-key.md":         1160,
+	"operate/keys/issuing-ca.md":             1130,
+	"install/backups.md":                     1030,
+	"troubleshoot/inventory-key.md":          1870,
+	"troubleshoot/wont-start-systemd.md":     1100,
+	"troubleshoot/wont-start-containers.md":  1100,
+	"troubleshoot/wont-start-helm.md":        1100,
+	"install/devices/netbox-nautobot.md":     1370,
+	"install/devices/what-the-sync-reads.md": 1350, // four tables to look things up in
+	"operate/policy/roles-scopes-grants.md":  1150,
+	"install/index.md":                       1100, // two certificate scripts
+	"install/script-identities.md":           1470, // three ways to prove who a job is, each with its steps
+	"use/hardware-keys.md":                   1190, // with the steps for Windows, which most readers skip
 }
 
 // stillOver are the pages over their limit, with the words they have. A page may only shrink; when it is within its

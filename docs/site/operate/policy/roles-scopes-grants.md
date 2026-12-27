@@ -70,9 +70,10 @@ Everything that changes something also needs a touch of the person's YubiKey ([S
 |---|---|---|---|
 | `name` | the name | the name | `name` |
 | `platform` | the platform's slug | the platform's network driver | `platform` |
-| `site` | the site's slug | the location's name | `attributes.site` |
+| `site` | the site's slug | the name of the location of the type `Site` | `attributes.site` |
+| `location`, the room, floor or building inside the site | the location's slug | the location's name | `attributes.location` |
 | `role`, the **device role** | the device role's slug | the role's name | `attributes.role` |
-| `tenant`, `region` or a field of your own | one line in the sync's [`map`](../../install/devices/what-the-sync-reads.md#custom-fields) | the same | `attributes` |
+| `tenant`, `region` or a field of your own | one line in the sync's [`map`](../../install/devices/what-the-sync-reads.md#map) | the same | `attributes` |
 
 You can't match on a tag, a manufacturer, a device type or a rack. Put what you need in a [custom field](../../install/devices/what-the-sync-reads.md#own-field).
 
@@ -81,6 +82,7 @@ You can't match on a tag, a manufacturer, a device type or a rack. Put what you 
 | no `match` | every device |
 | `match: {name: [core1, core2]}` | these two devices |
 | `match: {site: [dc1, dc2], role: leaf}` | devices with the device role `leaf` in either site |
+| `match: {site: denver, location: room-1}` | devices in that room of that site. A room name can repeat in another site, so name both |
 | `match: {platform: arista_eos, os_version: {lt: "4.31.2F"}}` | Arista switches older than a version. `os_version` is a field of your own |
 
 ### A device with a missing value {#on_missing}

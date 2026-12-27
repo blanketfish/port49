@@ -2,6 +2,11 @@ package inventory
 
 import (
 	"bytes"
+	"context"
+	"fmt"
+	"io"
+
+	"github.com/blanketfish/port49/internal/admission"
 
 	"github.com/blanketfish/port49/internal/sot/sottest"
 	"strings"
@@ -15,6 +20,19 @@ type untagged struct {
 }
 
 func (u untagged) NoTaggedDevices() string { return u.note }
+
+// DryCopy is what sot.Source gives a dry run: a copy that says the same words to the log it is given, as "source nb: text".
+func (u untagged) DryCopy(log io.Writer) Source { return untaggedLogging{u, log} }
+
+type untaggedLogging struct {
+	untagged
+	log io.Writer
+}
+
+func (u untaggedLogging) Fetch(ctx context.Context) (admission.Inventory, error) {
+	fmt.Fprintln(u.log, "port49-inventory: "+strings.Replace(u.note, "source nb ", "source nb: ", 1))
+	return u.untagged.Fetch(ctx)
+}
 
 const noTagNote = `source nb read no device: a device needs the tag "port49" (the default for filter.tags). If no device has the tag yet, make it in NetBox`
 
@@ -55,6 +73,9 @@ func TestAnEmptyInventoryNamesTheUntaggedSource(t *testing.T) {
 	}
 	if strings.Contains(strings.Join(dry.Filters, "\n"), noTagNote) {
 		t.Errorf("a dry run says it twice: %q", dry.Filters)
+	}
+	if len(dry.SourceNotes) != 0 {
+		t.Errorf("a dry run says it again as a note: %q", dry.SourceNotes)
 	}
 }
 

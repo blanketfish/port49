@@ -18,7 +18,7 @@ var (
 	matchLine = regexp.MustCompile(`\bmatch: *\{((?:[^{}#]|\{[^{}]*\})*)\}`)
 	matchKey  = regexp.MustCompile(`(?:^|[{,]) *([a-z_]+):`)
 	// everyInventory is what a device file, NetBox and Nautobot all fill, and cidr of key_groups.
-	everyInventory = []string{"name", "platform", "site", "role", "cidr"}
+	everyInventory = []string{"name", "platform", "site", "location", "role", "cidr"}
 )
 
 func matchFindings(at, body string) []string {

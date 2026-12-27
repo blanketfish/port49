@@ -210,6 +210,7 @@ func PrintResult(w io.Writer, res inventory.Result, full bool) int {
 		for _, l := range res.LostDevices {
 			fmt.Fprintf(w, "  %s\n", inventory.Printable(l))
 		}
+		printNotes(w, res)
 		printLeftOut(w, res, full)
 		return Code(res)
 	case "unchanged":
@@ -226,6 +227,7 @@ func PrintResult(w io.Writer, res inventory.Result, full bool) int {
 		for _, g := range res.Generic {
 			fmt.Fprintf(w, "  %s\n", inventory.Printable(g.Line()))
 		}
+		printNotes(w, res)
 		printLeftOut(w, res, full)
 		return Code(res)
 	}
@@ -241,12 +243,20 @@ func PrintResult(w io.Writer, res inventory.Result, full bool) int {
 	}
 	fmt.Fprintf(w, "%s; %s: %s\n", inventory.Printable(res.Outcome), still, inventory.Printable(res.Reason))
 	printUnread(w, res)
+	printNotes(w, res)
 	if full {
 		for _, l := range res.Duplicates {
 			fmt.Fprintf(w, "  more than once: %s\n", inventory.Printable(l))
 		}
 	}
 	return 1
+}
+
+// printNotes prints what the sources would say in a sync, which a dry run is the only way to see before it happens.
+func printNotes(w io.Writer, res inventory.Result) {
+	for _, l := range res.SourceNotes {
+		fmt.Fprintf(w, "  %s\n", inventory.Printable(l))
+	}
 }
 
 // printLeftOut prints the lines that sum up the devices port49 can't serve and, with full, each one.

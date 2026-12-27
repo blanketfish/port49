@@ -34,8 +34,10 @@ type Mapping struct {
 	// onTLS is the devices the last bundle published holds on TLS, by name:
 	// neither an emptied field nor a lost configuration line moves one to tcp.
 	onTLS map[string]bool
-	// places is what Source.places found for the map's location types.
+	// places is what Source.regions found for the map's trees, by path.
 	places map[string]map[string]string
+	// placed is what Source.places found for the places in the map, by attribute: the name each device's own location has for it.
+	placed *placed
 }
 
 // Filter keeps a device only when every rule set holds.
@@ -126,7 +128,7 @@ func (m Mapping) check(p Profile, api string) error {
 			return fmt.Errorf("map.%s: %s is not read on profile %s; it reads %s", attr, path, p.Name,
 				strings.Join(p.paths(), ", "))
 		}
-		if f.over(api) == nil {
+		if _, written := m.Map[attr]; f.over(api) == nil && (written || attr != "location") {
 			// Only a virtual machine has such a field (Profile.virtualMachines).
 			return fmt.Errorf("map.%s: %s is not read over REST for %s on profile %s; read GraphQL, or map "+
 				"location_type.<type>", attr, path, p.kind().many, p.Name)
@@ -163,6 +165,10 @@ func (m Mapping) selection(p Profile) selection {
 		default:
 			f, _ := p.fieldOf(path)
 			s.add(f.graphql)
+			if path == "location.name" && p.locations || path == "location.slug" {
+				// Which location it is, so that two of one name can be told apart.
+				s.add(append(slices.Clone(p.kind().place), "id"))
+			}
 		}
 	}
 	return s
@@ -274,7 +280,13 @@ func (m Mapping) device(p Profile, api string, raw map[string]any) (admission.De
 	for _, attr := range sortedKeys(mp) {
 		path := mp[attr]
 		var v string
+		var placed bool
+		if m.placed != nil {
+			_, placed = m.placed.names[attr]
+		}
 		switch {
+		case placed:
+			v = m.placed.names[attr][p.placeKey(api, path, raw)]
 		case path == "status":
 			v = status
 		case customKey.MatchString(path):
@@ -289,7 +301,7 @@ func (m Mapping) device(p Profile, api string, raw map[string]any) (admission.De
 			if _, _, tree := treePath(path); tree {
 				v = m.places[path][p.ownSite(raw)]
 			} else {
-				v = m.places[path][p.ownLocation(raw)]
+				v = m.places[path][p.placeKey(api, path, raw)]
 			}
 		default:
 			v = str(lookup(raw, p.fields[path].over(api)))

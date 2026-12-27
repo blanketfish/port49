@@ -19,6 +19,7 @@ Logins go on with the last good device list, so you have time. But no change arr
     | `has no such tag` or `has no tag "port49"` | Make the tag and put it on the devices, or set [`filter.tags`](../reference/config/port49-inventory.md#sync-filter-tags). |
     | `the token can't see ...` | [Give the token that permission](#token-cant-see). |
     | `the sources name no device` | No active device has your tag. Tag one. |
+    | `has no location type`, two sites with one name, or devices that `would lose an attribute` | [Fix `site`](../install/devices/what-the-sync-reads.md#site-region-and-room). |
     | `removes N of M devices` | If it's a mistake, undo the edit in NetBox or Nautobot. If you meant it, [raise the limit](../operate/devices/remove-many.md). |
     | two devices with one name or address | [Tell them apart](devices-left-out.md#duplicates). |
     | `the service's policy admits none` | Your policy's [`key_groups`](../reference/config/policy.md#key_groups-match-cidr) don't cover the devices' addresses. |

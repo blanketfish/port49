@@ -27,6 +27,8 @@ You need a working port49 and an admin account in NetBox 4.x, or Nautobot 2.x or
 
 1. In **NetBox** or **Nautobot**, make a user that can only **view** [these objects](what-the-sync-reads.md#token-permissions), and a token for it.
 2. Make a tag `port49` for devices. On a new install, tag no device yet ([why](index.md#set-up-later)). On a running one, tag every device port49 serves now.
+3. In **Nautobot**, check that your sites are locations of the type `Site`, each with a name of its own. If they aren't, [add a line in step 3](what-the-sync-reads.md#site-region-and-room), or
+   the sync stops.
 
 !!! warning "A device that is no longer active loses its port49 logins"
     That happens at the next sync, also when your team sets a broken device to `failed` or `offline`. To keep those logins, add the status to

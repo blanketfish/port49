@@ -75,7 +75,7 @@
 - [Set up your own client](https://blanketfish.github.io/port49/latest/install/your-client/): Install the port49 client on your own computer, tell it where the broker is, and sign in once, before you set up devices and policy.
 - [File or NetBox?](https://blanketfish.github.io/port49/latest/install/devices/): Choose where port49 gets its list of devices, from NetBox, Nautobot or a file, and who may change that list.
 - [From NetBox or Nautobot](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/): Set up port49-inventory, so that port49 takes its devices from NetBox or Nautobot, on a new install or a running one.
-- [What the sync reads](https://blanketfish.github.io/port49/latest/install/devices/what-the-sync-reads/): Which fields port49 reads from NetBox or Nautobot, when you need a custom field, and how to read sites, regions and virtual machines.
+- [What the sync reads](https://blanketfish.github.io/port49/latest/install/devices/what-the-sync-reads/): What your policy can use from NetBox or Nautobot, which devices port49 takes, and how to add a field of your own.
 - [From a file](https://blanketfish.github.io/port49/latest/install/devices/file/): List your devices in one YAML file that port49d reads, which suits a lab, a pilot or a small network.
 - [Move from a file](https://blanketfish.github.io/port49/latest/install/devices/move-from-a-file/): Compare your inventory file with the list from NetBox or Nautobot before port49 switches to it, and go back to a file.
 - [Write your first policy](https://blanketfish.github.io/port49/latest/install/first-policy/): Replace the starting policy with a small one of your own, test it, and see port49 use it.
