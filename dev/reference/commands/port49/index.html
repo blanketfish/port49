@@ -2153,6 +2153,8 @@
       
         
       
+        
+      
     
     
     
@@ -2267,6 +2269,34 @@
     
   
     Hardware keys
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../use/old-firmware/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Firmware older than 5.3
   
 
     
@@ -6684,7 +6714,7 @@ port49 explain --device NAME [--command "LINE"] [--principal ID]
 <tr>
 <td><code>--config</code></td>
 <td><code>PORT49D_YAML</code></td>
-<td>Your port49d.yaml. Two settings in it count here: key_secret_refs, which says where key secrets may live (the config file in the packages sets it), and the session warning, which can make a login reply longer. Nothing else in it is checked: use <a href="../port49d/#port49d-check-config"><code>port49d check-config</code></a> for that.</td>
+<td>Your port49d.yaml. Two settings in it count here: key_secret_refs, which says where key secrets may live (left out, it is the folder /etc/port49/keys), and the session warning, which can make a login reply longer. Nothing else in it is checked: use <a href="../port49d/#port49d-check-config"><code>port49d check-config</code></a> for that.</td>
 </tr>
 <tr>
 <td><code>--inventory</code></td>
@@ -7423,7 +7453,7 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <h2 id="port49-hwkey-setup">port49 hwkey setup<a class="headerlink" href="#port49-hwkey-setup" title="Permanent link">&para;</a></h2>
 <p>Check your security key, and save its two keys in your config file.</p>
 <p>Run it on: your workstation.</p>
-<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49 hwkey setup [--module PATH] [--token N] [--session-slot 9a|9e] [--roots FILE] [--broker URL]
+<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49 hwkey setup [--module PATH] [--token N] [--session-slot 9a|9e] [--touch-slot SLOT] [--roots FILE] [--broker URL]
 </code></pre></div>
 <p>It changes nothing on the security key. If something is missing there, it prints the ykman commands that add it. It writes issued_key and touch_key to your config file only when every check passes, and asks before it replaces a key already there.</p>
 <table>
@@ -7453,12 +7483,17 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <tr>
 <td><code>--session-slot</code></td>
 <td><code>9a\|9e</code></td>
-<td>The slot on the security key that holds the key you sign in with. The key you touch is always in slot 9c. Default: 9a.</td>
+<td>The slot on the security key that holds the key you sign in with: 9a, or 9e. Default: 9a.</td>
 </tr>
 <tr>
 <td><code>--token</code></td>
 <td><code>N</code></td>
 <td>Which security key to check, when more than one is plugged in. Run without it to see their numbers.</td>
+</tr>
+<tr>
+<td><code>--touch-slot</code></td>
+<td><code>SLOT</code></td>
+<td>The slot that holds the key you touch: 9c, or 82 to 95. Default: the slot your config file's touch_key names, else 9c if it holds a touch key, else the first slot with no key in it. port49 never replaces a key that is already in a slot.</td>
 </tr>
 </tbody>
 </table>
@@ -7475,7 +7510,7 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <h2 id="port49-hwkey-status">port49 hwkey status<a class="headerlink" href="#port49-hwkey-status" title="Permanent link">&para;</a></h2>
 <p>Check that your security key is ready for port49. It changes nothing.</p>
 <p>Run it on: your workstation.</p>
-<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49 hwkey status [--module PATH] [--token N] [--session-slot 9a|9e] [--roots FILE] [--broker URL] [--json]
+<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49 hwkey status [--module PATH] [--token N] [--session-slot 9a|9e] [--touch-slot SLOT] [--roots FILE] [--broker URL] [--json]
 </code></pre></div>
 <table>
 <thead>
@@ -7509,12 +7544,17 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <tr>
 <td><code>--session-slot</code></td>
 <td><code>9a\|9e</code></td>
-<td>The slot on the security key that holds the key you sign in with. The key you touch is always in slot 9c. Default: 9a.</td>
+<td>The slot on the security key that holds the key you sign in with: 9a, or 9e. Default: 9a.</td>
 </tr>
 <tr>
 <td><code>--token</code></td>
 <td><code>N</code></td>
 <td>Which security key to check, when more than one is plugged in. Run without it to see their numbers.</td>
+</tr>
+<tr>
+<td><code>--touch-slot</code></td>
+<td><code>SLOT</code></td>
+<td>The slot that holds the key you touch: 9c, or 82 to 95. Default: the slot your config file's touch_key names, else 9c if it holds a touch key, else the first slot with no key in it. port49 never replaces a key that is already in a slot.</td>
 </tr>
 </tbody>
 </table>

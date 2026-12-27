@@ -2145,6 +2145,8 @@
       
         
       
+        
+      
     
     
     
@@ -2259,6 +2261,34 @@
     
   
     Hardware keys
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../use/old-firmware/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Firmware older than 5.3
   
 
     
@@ -5255,7 +5285,7 @@ certificate it is refused with <code>already holds the agent</code>, so nobody e
 </tr>
 <tr>
 <td>The touch key, which signs a challenge for each device that asks</td>
-<td><code>9c</code></td>
+<td><code>9c</code>, or <code>82</code> to <code>95</code> with <code>--touch-slot</code></td>
 <td>touch always</td>
 <td><a href="../../reference/config/client/#touch_key"><code>touch_key</code></a></td>
 </tr>
@@ -5282,15 +5312,18 @@ anything, because the broker applies its own roots.</p>
 <li>A wrong PIN typed in another process logs the client's agent off the key. The next refresh says
   <code>your key needs its PIN: run port49 login</code>.</li>
 </ul>
-<p>What was measured, on one YubiKey 5C Nano FIPS (firmware 5.4.3, libykcs11 2.7.2, Linux;
+<p>What was measured, on a YubiKey 5C Nano FIPS (firmware 5.4.3, libykcs11 2.7.2, Linux;
 <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L60-ser8.md">the lab note</a>): the touch timeout, the low-tries
 warnings and the wrong-PIN behavior. An untouched request ended after 14.4 seconds, and a touch right after it signed with no PIN.</p>
+<p>On a YubiKey 5C NFC (firmware 5.8.0, libykcs11 2.2.0, WSL2 on Ubuntu 24.04;
+<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L108-yubikey-5c-nfc.md">the lab note</a>): <a href="../../reference/commands/port49/#port49-hwkey-setup"><code>port49 hwkey setup</code></a> and <code>status</code> with the touch key in slot 95, a key made by the line port49 prints, the
+attestation chain that Yubico gives from firmware 5.7.4 accepted by the shipped roots, and <code>Ready.</code> Also, libykcs11 2.2.0 gives an
+imported key with no certificate a curve that port49 can't read (by Yubico's source, 2.2.1 and 2.3.0 do too, and 2.3.1 fixes it). port49 can't use an imported key in any case, so it counts that slot as in use.</p>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured</p>
 <ul>
-<li>We haven't run <a href="../../reference/commands/port49/#port49-hwkey-status"><code>port49 hwkey status</code></a> and <code>setup</code> on a real YubiKey, and we don't know whether <code>libykcs11</code> lists a slot's key when the
-  slot holds no certificate (<a href="../lab-register/#l91">L91</a>, open).</li>
-<li>We haven't tested other tokens, firmware or libykcs11 versions (<a href="../lab-register/#l60">L60</a>, open).</li>
+<li>We haven't run <a href="../../reference/commands/port49/#port49-hwkey-status"><code>port49 hwkey status</code></a> after <code>setup</code> with a port49 agent logged in (<a href="../lab-register/#l91">L91</a>, open).</li>
+<li>We haven't tested other YubiKey models, other tokens, or other firmware or libykcs11 versions (<a href="../lab-register/#l60">L60</a>, open).</li>
 <li>We haven't tested, after a wrong PIN typed in another process, whether <a href="../../reference/commands/port49/#port49-login"><code>port49 login</code></a> puts the running agent back on the key, or
   whether <a href="../../reference/commands/port49/#port49-token"><code>port49 token</code></a> still mints on the held connection.</li>
 <li>We haven't tested whether parallel forks that share one agent are asked for one touch or several.</li>
