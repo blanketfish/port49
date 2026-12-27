@@ -759,14 +759,14 @@ func (r *compareReport) nextStep(fromFile bool) string {
 
 // stopGroups names each group of devices, in the order they are said.
 var stopGroups = map[string]string{
-	stopMissing:    "missing from the new list",
-	stopNotServed:  "in the new list, but port49d would not serve them",
-	stopNoAddress:  "in the new list with no address, so no connection can be matched to them",
-	stopQuarantine: "in the new list, but the policy would take them out of service (quarantine)",
-	stopNoAccess:   "in the new list, but no scope with a grant selects them any more, so no one could log in",
-	stopConnection: "would need the device changed too: another TACACS+ key, transport or address",
-	stopAddress:    "would lose an address: logins from that address stop",
-	stopScope:      "would leave a scope that a grant uses, so some people would lose them",
+	stopMissing:    "Missing from the new list",
+	stopNotServed:  "In the new list, but port49d would not serve them",
+	stopNoAddress:  "In the new list with no address, so no connection can be matched to them",
+	stopQuarantine: "In the new list, but the policy would take them out of service (quarantine)",
+	stopNoAccess:   "In the new list, but no scope with a grant selects them any more, so no one could log in",
+	stopConnection: "Would need the device changed too (another TACACS+ key, transport or address)",
+	stopAddress:    "Would lose an address, so logins from it stop",
+	stopScope:      "Would leave a scope that a grant uses, so some people would lose them",
 }
 
 func (c *comparison) print(r compareReport) {
@@ -807,7 +807,7 @@ func (c *comparison) print(r compareReport) {
 		if len(group) == 0 {
 			continue
 		}
-		say("%s", st.Bold(fmt.Sprintf("%s, %s:", plural(len(group)), stopGroups[reason])))
+		say("%s", st.Bold(fmt.Sprintf("%s (%s):", stopGroups[reason], plural(len(group)))))
 		show, more := cut(len(group))
 		for _, s := range group[:show] {
 			line := "  " + s.Device

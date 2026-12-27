@@ -238,7 +238,7 @@ func TestCompareNamesTheDevicesThatLoginsWouldStopOn(t *testing.T) {
 	if first, _, _ := strings.Cut(out, "\n"); first != "Don't switch yet: logins would stop on 1 device." {
 		t.Errorf("the first line is not the answer: %q", first)
 	}
-	for _, want := range []string{"missing from the new list", "leaf-20", "20 devices", "19 devices", "Add the 1 device that the list leaves out"} {
+	for _, want := range []string{"Missing from the new list (1 device)", "leaf-20", "20 devices", "19 devices", "Add the 1 device that the list leaves out"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("no %q in:\n%s", want, out)
 		}
@@ -600,7 +600,7 @@ func TestCompareCountsEveryLoginThatWouldStop(t *testing.T) {
 			stopNoAddress, "with no address"},
 		{"one of two addresses goes", comparePolicy,
 			cmpDevices(append(cmpRange(2, 20), "  - {name: leaf-01, platform: arista_eos, addresses: [10.0.0.1, 10.1.0.1]}\n")...),
-			cmpDevices(cmpRange(1, 20)...), "", stopAddress, "logins from that address stop"},
+			cmpDevices(cmpRange(1, 20)...), "", stopAddress, "logins from it stop"},
 		{"the policy would quarantine it", cmpPol("privilege_levels: [{name: readonly}, {name: operator}, {name: unmapped}, {name: admin}]\n", nxosEos,
 			"[{subject: s, scope: eos, roles: [bad]}, {subject: s, scope: nxos, roles: [r]}]"),
 			cmpDevices(cmpAt(1, 20, "cisco_nxos", "site: lab")...), cmpDevices(append(cmpAt(2, 20, "cisco_nxos", "site: lab"), cmpAt(1, 1, "arista_eos", "site: lab")...)...),
