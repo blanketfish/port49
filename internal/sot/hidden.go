@@ -363,31 +363,15 @@ type noSuchTag struct {
 	isDefault                    bool // the config wrote no filter.tags: the tag is the default
 }
 
-// noDeviceWithTag is a read that kept no device, where the tag a device needs is the default one the config never wrote.
-type noDeviceWithTag struct {
-	product string
-	filter  Filter
-}
-
-func (e *noDeviceWithTag) Error() string {
-	who := "device"
-	if len(e.filter.Status) > 0 {
-		who = strings.Join(e.filter.Status, " or ") + " device"
-	}
-	return fmt.Sprintf("no %s has the tag %s in %s, which port49 reads by default: make the tag in %[3]s and put it on the devices "+
-		"port49 should know, or set filter.tags in port49-inventory.yaml (filter.tags: [] reads every device that is active); nothing was changed",
-		who, strconv.Quote(e.filter.Tags[0]), e.product)
-}
-
 func (e *noSuchTag) Error() string {
-	if e.isDefault {
-		return fmt.Sprintf("%s has no tag %s, which port49 reads by default: make the tag in %[2]s and put it on the devices port49 "+
-			"should know, or set filter.tags in port49-inventory.yaml (filter.tags: [] reads every device); nothing was changed",
-			e.product, strconv.Quote(e.tag))
-	}
 	or, create := "", "create"
 	if e.elsewhere != "" {
 		or, create = ", or doesn't allow it for "+e.elsewhere, "create or allow"
+	}
+	if e.isDefault {
+		return fmt.Sprintf("%s has no tag %s, which port49 reads by default, so nothing could be kept%s: %s it in %[1]s and put it on the "+
+			"devices port49 should know, or set %[5]s in port49-inventory.yaml and restart port49-inventory ([] there reads every device "+
+			"with a status that is kept)", e.product, strconv.Quote(e.tag), or, create, e.key)
 	}
 	return fmt.Sprintf("%s has %s, and %s has no such tag%s, so nothing could be kept: correct the tag in "+
 		"port49-inventory.yaml and restart port49-inventory, or %s it in %[3]s", e.key, strconv.Quote(e.tag), e.product, or, create)

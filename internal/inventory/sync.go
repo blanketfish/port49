@@ -843,6 +843,10 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 	}
 	now := s.Now()
 	if err := checkSafety(prev, prevPol, next, present, s.Bounds, s.Default, s.PolicyFile, now); err != nil {
+		if len(next.Devices()) == 0 {
+			// Whoever reads this has no device at all: say which sources read by the default tag, and what to do.
+			err = fmt.Errorf("%w%s", err, noTaggedText(s.Sources))
+		}
 		by := s.names()
 		// Every source, since the devices one lost may be in another now. None when the source left the config:
 		// reading the others doesn't mend that.
@@ -1526,4 +1530,28 @@ func b2f(b bool) float64 {
 // oneLine is err's text on one line.
 func oneLine(err error) string {
 	return strings.Join(strings.Fields(strings.ReplaceAll(err.Error(), "\n", "; ")), " ")
+}
+
+// noTaggedDevices is a source that read no device because none has the tag the config left to its default (sot.Source).
+type noTaggedDevices interface{ NoTaggedDevices() string }
+
+// noTaggedLines is what each of sources says of reading no device by the default tag.
+func noTaggedLines(sources []Source) []string {
+	var out []string
+	for _, src := range sources {
+		if n, ok := src.(noTaggedDevices); ok {
+			if l := n.NoTaggedDevices(); l != "" {
+				out = append(out, l)
+			}
+		}
+	}
+	return out
+}
+
+// noTaggedText is the lines as the end of a refusal, or "".
+func noTaggedText(sources []Source) string {
+	if lines := noTaggedLines(sources); len(lines) > 0 {
+		return ". " + strings.Join(lines, ". ")
+	}
+	return ""
 }

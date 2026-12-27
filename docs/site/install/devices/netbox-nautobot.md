@@ -114,7 +114,7 @@ sync:
     url: https://netbox.example.com
 ```
 
-Make the tag `port49` in NetBox or Nautobot and put it on the devices port49 should know ([another tag](../../reference/config/port49-inventory.md#sync-filter-tags)).
+The tag is `port49` ([another tag](../../reference/config/port49-inventory.md#sync-filter-tags)).
 Reference: [`type`](../../reference/config/port49-inventory.md#sync-type), [`url`](../../reference/config/port49-inventory.md#sync-url).
 
 Then put your devices' network in the policy's [`key_groups`](../../reference/config/policy.md#key_groups-match-cidr), in place of the
@@ -172,7 +172,8 @@ example. Nobody can log in to a device that no key group covers.
 [`check-config`](../../reference/commands/port49-inventory.md#port49-inventory-check-config) must report 0 refusals. The dry run
 ([`port49-inventory sync`](../../reference/commands/port49-inventory.md#port49-inventory-sync)) says:
 
-- **On a new install:** `the sources name no device`. That's right.
+- **On a new install:** `refused; no bundle is published yet: the sources name no device`, then
+  `source netbox read no device: ... That is normal until the first device has the tag`. That's right.
 - **With tagged devices:** `bundle 1 is current`. `--show-left-out` lists
   [devices port49 can't serve](../../fix/devices-left-out.md).
 
