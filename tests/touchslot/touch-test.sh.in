@@ -1,0 +1,336 @@
+#!/usr/bin/env bash
+# The spare-slot key test for port49 hwkey (feature/hwkey-spare-slot), one step at a time:
+#   bash touch-test.sh [--dry-run] 1|2|...|10|undo
+# It writes to slot 95 of ONE YubiKey 5C NFC (firmware 5.7.0 or later) and nowhere else, keeps a private copy of
+# your port49 config, and never prints the key's serial number. PINs and the management key are only ever typed at
+# ykman's own prompt: this script never reads, passes or stores one.
+set -euo pipefail
+
+P49_SHA256="@@P49_SHA256@@"
+ROOTS_SHA256="@@ROOTS_SHA256@@"
+BUILD_VERSION="@@VERSION@@"
+SLOT=95
+
+umask 077
+DRY=0
+if [ "${1:-}" = "--dry-run" ]; then DRY=1; shift; fi
+STEP="${1:-}"
+[ -n "$STEP" ] || { echo "usage: bash touch-test.sh [--dry-run] 1|2|3|4|5|6|7|8|9|10|undo"; exit 2; }
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SELF="$HERE/$(basename "${BASH_SOURCE[0]}")"
+P49="$HERE/port49-touchslot"
+ROOTS="$HERE/yubico-piv-attestation-roots.pem"
+STATE="$HERE/state"
+CONF="$HERE/config.yaml"        # private copy: the one port49 reads and may write
+SERIAL_FILE="$STATE/serial"
+cd "$HERE"
+
+die() { echo "STOP: $*" >&2; exit 1; }
+say() { echo "$*"; }
+done_() { [ -e "$STATE/$1" ]; }
+mark() { [ "$DRY" = 1 ] || : > "$STATE/$1"; }
+
+# ykman always for the one recorded key. In a dry run, nothing runs and the serial is not shown.
+ykm() {
+  if [ "$DRY" = 1 ]; then echo "  would run: ykman --device SERIAL $*"; return 0; fi
+  ykman --device "$(cat "$SERIAL_FILE")" "$@"
+}
+p49() {
+  if [ "$DRY" = 1 ]; then echo "  would run: PORT49_CONFIG=$CONF port49-touchslot $*"; return 0; fi
+  PORT49_CONFIG="$CONF" "$P49" "$@"
+}
+check() { # check "what" command...: the dry run only says it would check
+  local what="$1"; shift
+  if [ "$DRY" = 1 ]; then echo "  would check: $what"; return 0; fi
+  "$@" || die "$what"
+}
+
+ver_ge() { [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n1)" = "$2" ]; }
+
+pin_tries() { ykm piv info 2>/dev/null | sed -n 's/^PIN tries remaining: *//p' | head -n1 || true; }
+
+# Which prompt comes, and how many tries there are.
+announce_prompt() {
+  say "ykman will now ask for the $1."
+  say "  Type it only at ykman's own prompt: this script never sees it. A wrong management key locks nothing;"
+  say "  if your management key is protected by the PIN, ykman asks for the PIN instead: PIN tries left: $(pin_tries || echo '?')."
+  say "  Three wrong PINs block the PIN (the PUK then unblocks it). Stop after one wrong try. The PUK is never asked for."
+}
+
+# The recorded key, alone, is what is plugged in: same serial, a 5C NFC, no Nano, no FIPS.
+assert_key() {
+  [ "$DRY" = 1 ] && { echo "  would check: only the recorded YubiKey 5C NFC is plugged in"; return 0; }
+  [ -s "$SERIAL_FILE" ] || die "step 1 was not done: no key is recorded"
+  local serials list
+  serials="$(ykman list --serials)" || die "ykman list failed"
+  [ "$(printf '%s\n' "$serials" | grep -c .)" = 1 ] || die "not exactly one YubiKey is plugged in; unplug all others"
+  [ "$serials" = "$(cat "$SERIAL_FILE")" ] || die "the plugged-in YubiKey is not the one step 1 recorded; plug that one in, alone"
+  list="$(ykman list)"
+  case "$list" in *"5C NFC"*) ;; *) die "the plugged-in key is not a YubiKey 5C NFC" ;; esac
+  case "$list" in *Nano*|*NANO*|*FIPS*|*fips*) die "the plugged-in key is a Nano or FIPS key" ;; esac
+}
+
+pub95_hash() { # the sha256 of the public key in slot 95, or nothing if there is none
+  local pem
+  pem="$(ykm piv keys export "$SLOT" - 2>/dev/null)" || return 0
+  [ -n "$pem" ] || return 0
+  printf '%s' "$pem" | sha256sum | cut -d' ' -f1
+}
+
+slot95_empty() { # true if ykman says no key is stored in slot 95
+  local out
+  out="$(ykm piv keys info "$SLOT" 2>&1 || true)"
+  case "$out" in *"No key stored in slot $SLOT"*) return 0 ;; *) return 1 ;; esac
+}
+
+json_check() { # json_check NAME -> prints "true" or "false" of that check, "" if absent
+  printf '%s' "$STATUS" | grep -o "\"name\":\"$1\",\"ok\":\(true\|false\)" | sed 's/.*"ok"://' | head -n1
+}
+json_why() { printf '%s' "$STATUS" | grep -o "\"name\":\"$1\",\"ok\":\(true\|false\),\"why\":\"[^\"]*\"" | sed 's/.*"why":"//; s/"$//' | head -n1; }
+
+status95() { # STATUS = port49's own json for slot 95
+  STATUS="$(p49 hwkey status --touch-slot "$SLOT" --json --roots "$ROOTS" 2>/dev/null || true)"
+  case "$STATUS" in *"not on a token"*) die "port49's agent says the session key is not on a token: run $P49 logout, then this step again" ;; esac
+}
+
+# ---- order: a step needs the one before it, and does not run again or after a later one ----
+need_order() {
+  local n="$1" i
+  [ "$DRY" = 1 ] && { echo "  would check: step $((n-1)) was done, and step $n and later were not"; return 0; }
+  if [ "$n" -gt 1 ]; then done_ "step$((n-1))" || die "do step $((n-1)) first"; fi
+  for i in $(seq "$n" 10); do
+    done_ "step$i" && die "step $i was already done: this step does not run again, and not after a later one. To stop: bash touch-test.sh undo"
+  done
+  return 0
+}
+
+case "$STEP" in
+1)
+  if [ "$DRY" != 1 ] && [ -d "$STATE" ]; then die "step 1 was already done here: this step does not run twice. To stop: bash touch-test.sh undo"; fi
+  say "Step 1: checks, and records the key (its serial goes to a private file, never to the screen)."
+  check "ykman, openssl and sha256sum are installed" bash -c 'command -v ykman && command -v openssl && command -v sha256sum' >/dev/null
+  check "port49-touchslot is the build this script was made for" bash -c '[ "$(sha256sum "$1" | cut -d" " -f1)" = "$2" ]' _ "$P49" "$P49_SHA256"
+  check "the roots file is the one this script was made for" bash -c '[ "$(sha256sum "$1" | cut -d" " -f1)" = "$2" ]' _ "$ROOTS" "$ROOTS_SHA256"
+  check "port49-touchslot can run (chmod +x it)" test -x "$P49"
+  if [ "$DRY" != 1 ]; then
+    v="$("$P49" version 2>&1)" || die "port49-touchslot does not run here: $v"
+    case "$v" in *"$BUILD_VERSION"*) say "  port49: $v" ;; *) die "port49-touchslot says '$v', not $BUILD_VERSION" ;; esac
+    yv="$(ykman --version 2>&1 | grep -o '[0-9][0-9.]*' | head -n1 || true)"
+    ver_ge "${yv:-0}" 5.8.0 || die "ykman ${yv:-?} is older than 5.8.0 (the option this test uses, --no-update-chuid, is 5.8.0's): upgrade ykman"
+    serials="$(ykman list --serials)" || die "ykman list failed (is pcscd running, is the key attached to WSL?)"
+    [ "$(printf '%s\n' "$serials" | grep -c .)" = 1 ] || die "not exactly one YubiKey is plugged in; unplug all others"
+    list="$(ykman list)"
+    case "$list" in *"5C NFC"*) ;; *) die "the plugged-in key is not a YubiKey 5C NFC" ;; esac
+    case "$list" in *Nano*|*NANO*|*FIPS*|*fips*) die "that is a Nano or FIPS key: it holds keys you use. Unplug it." ;; esac
+    fw="$(printf '%s' "$list" | sed -n 's/.*(\([0-9][0-9.]*\)).*/\1/p' | head -n1)"
+    ver_ge "${fw:-0}" 5.7.0 || die "firmware ${fw:-?} is older than 5.7.0: slot 95's key could not be deleted again"
+    SERIAL_FILE="$HERE/.serial.new"; printf '%s' "$serials" > "$SERIAL_FILE"
+    say "  one YubiKey 5C NFC, firmware $fw."
+    ykm piv info > before.txt
+    tries="$(grep -o 'PIN tries remaining: *[0-9]*/[0-9]*' before.txt | head -n1 | sed 's/.*: *//' || true)"
+    [ -n "$tries" ] && [ "${tries%/*}" = "${tries#*/}" ] || die "PIN tries are not full (${tries:-unknown}): fix that first"
+    if grep -qi '^ *slot 95\b' before.txt; then die "slot 95 holds something (ykman piv info lists it): this test only uses an empty slot 95"; fi
+    slot95_empty || die "ykman does not say 'No key stored in slot 95': this test only uses an empty slot 95"
+    realconf="${PORT49_CONFIG:-$HOME/.port49/config.yaml}"
+    if [ -f "$realconf" ]; then cp "$realconf" "$CONF"; else : > "$CONF"; fi
+    mkdir -m 700 "$STATE"; mv "$SERIAL_FILE" "$STATE/serial"
+    say "  your port49 config was copied (read only) to a private file; this test only ever writes that copy."
+    say "  'ykman piv info' is saved as before.txt; the test changes no slot but 95."
+  else
+    echo "  would record the one YubiKey 5C NFC (firmware 5.7.0 or later) and save 'ykman piv info' as before.txt"
+  fi
+  mark step1
+  say "Step 1 done. Next: bash touch-test.sh 2"
+  ;;
+2)
+  need_order 2; assert_key
+  say "Step 2: what port49 says about slot $SLOT before anything is made (read only)."
+  status95
+  if [ "$DRY" != 1 ]; then
+    [ "$(json_check touch_slot)" = "false" ] || die "touch_slot should be false here; got '$(json_check touch_slot)'. Output: $STATUS"
+    case "$(json_why touch_slot)" in *"nothing is listed in that slot") say "  touch_slot: nothing is listed in that slot, as expected." ;;
+      *) die "touch_slot's reason is not 'nothing is listed in that slot': $(json_why touch_slot)" ;; esac
+  fi
+  mark step2; say "Step 2 done. Next: bash touch-test.sh 3"
+  ;;
+3)
+  need_order 3; assert_key
+  say "Step 3: what port49 prints for slot $SLOT (read only; nothing printed is run)."
+  OUT="$(p49 hwkey setup --touch-slot "$SLOT" --roots "$ROOTS" 2>&1 || true)"
+  if [ "$DRY" != 1 ]; then
+    { printf '%s\n' "$OUT" | grep -v '^\(ok\|FAIL\)  ' | sed 's/^/  | /'; } || true
+    case "$OUT" in *"cannot show every key"*) die "port49 read firmware 5.8 as too old to show every key: stop and tell me (the version packing is wrong)" ;; esac
+    case "$OUT" in *"ykman piv keys info $SLOT"*) ;; *) die "port49 printed no 'ykman piv keys info $SLOT' step" ;; esac
+  fi
+  mark step3; say "Step 3 done. Next: bash touch-test.sh 4"
+  ;;
+4)
+  need_order 4; assert_key
+  say "Step 4: IMPORT a throwaway key into slot $SLOT (a key with no certificate: the real measurement)."
+  check "slot 95 still holds nothing" slot95_empty
+  announce_prompt "management key (or the PIN)"
+  if [ "$DRY" != 1 ]; then : > "$STATE/made-95"; fi     # before the import: undo may delete only after this
+  [ "$DRY" = 1 ] || openssl ecparam -name prime256v1 -genkey -noout -out throwaway.pem
+  ykm piv keys import --pin-policy ONCE --touch-policy ALWAYS "$SLOT" throwaway.pem
+  rm -f throwaway.pem
+  if [ "$DRY" != 1 ]; then
+    h="$(pub95_hash)"
+    [ -n "$h" ] || die "the key was not imported (nothing in slot 95 to record): run undo"
+    printf '%s' "$h" > "$STATE/pub-imported"
+    say "  imported; its public key is recorded."
+  fi
+  mark step4; say "Step 4 done. Next: bash touch-test.sh 5"
+  ;;
+5)
+  need_order 5; assert_key
+  say "Step 5: does port49 see a key that has no certificate?"
+  if [ "$DRY" != 1 ]; then [ "$(pub95_hash)" = "$(cat "$STATE/pub-imported")" ] || die "the key in slot 95 is not the one step 4 imported"; fi
+  status95
+  OUT="$(p49 hwkey setup --touch-slot "$SLOT" --roots "$ROOTS" 2>&1 || true)"
+  if [ "$DRY" != 1 ]; then
+    case "$(json_why touch_slot)" in
+      *"nothing is listed in that slot")
+        echo "FAILED: port49 shows a slot with a key in it as empty. THE CHANGE DOES NOT SHIP." >&2
+        : > "$STATE/FAILED-seen-empty"; echo "  Tell me, then run: bash touch-test.sh undo" >&2; exit 1 ;;
+    esac
+    printf '%s\n' "$OUT" | grep -q "ykman piv keys generate .* $SLOT port49-$SLOT" && die "port49 printed a generate line for slot 95 although a key is in it"
+    say "  port49 sees the key (touch_slot: $(json_check touch_slot); touch_attested: $(json_check touch_attested), false is right for an imported key), and prints no generate line for slot 95."
+  fi
+  mark step5; say "Step 5 done. Next: bash touch-test.sh 6"
+  ;;
+6)
+  need_order 6; assert_key
+  say "Step 6: MAKE the real test key in slot $SLOT, over the throwaway key from step 4 (once only)."
+  if [ "$DRY" != 1 ]; then
+    done_ made-95 || die "this test did not put the key in slot 95"
+    [ "$(pub95_hash)" = "$(cat "$STATE/pub-imported")" ] || die "the key in slot 95 is not the one step 4 imported: not replacing it"
+  fi
+  announce_prompt "management key (or the PIN)"
+  ykm piv keys generate --algorithm ECCP256 --pin-policy ONCE --touch-policy ALWAYS "$SLOT" port49-95.pub.pem
+  if [ "$DRY" != 1 ]; then
+    h="$(pub95_hash)"; [ -n "$h" ] && [ "$h" != "$(cat "$STATE/pub-imported")" ] || die "the key was not replaced: run undo"
+    printf '%s' "$h" > "$STATE/pub-generated"
+    say "  made; its public key is recorded."
+  fi
+  mark step6; say "Step 6 done. Next: bash touch-test.sh 7"
+  ;;
+7)
+  need_order 7; assert_key
+  say "Step 7: THE ATTESTATION CHAIN Yubico uses from firmware 5.7.4: do the shipped roots accept it?"
+  status95
+  if [ "$DRY" != 1 ]; then
+    [ "$(json_check touch_slot)" = "true" ] || die "port49 does not see the new key: touch_slot $(json_check touch_slot)"
+    SESSION=""
+    if [ "$(json_check touch_attested)" = "true" ] && [ "$(json_check touch_policy)" = "true" ] && [ "$(json_check same_token)" = "true" ]; then
+      say "  PORT49 ACCEPTS IT: touch_attested, touch_policy and same_token are true. The shipped roots accept this chain (the broker makes the same check)."
+      : > "$STATE/chain-ok"
+    else
+      why="$(json_why touch_attested)"
+      case "$why" in
+        *"does not verify against the roots"*)
+          echo "REFUSED: touch_attested is false: $why" >&2
+          echo "  That is the finding: the shipped roots do not accept firmware 5.8's chain. port49 says: update attestation_roots_file. Tell me, then run: bash touch-test.sh undo" >&2
+          : > "$STATE/chain-refused"; exit 1 ;;
+      esac
+      say "  port49 cannot reach the chain check here (no port49 session key in 9a or 9e; this test never makes one: $(json_why touch_attested | cut -c1-80))."
+      say "  Checking the chain with openssl against the same roots instead (openssl's rules, not port49's: weaker evidence)."
+      ykm piv keys attest "$SLOT" attest95.pem
+      ykm piv certificates export f9 f9.pem
+      if openssl verify -CAfile "$ROOTS" -untrusted f9.pem attest95.pem 2>&1 | grep -q '^attest95.pem: OK'; then
+        say "  openssl ACCEPTS IT: attest95.pem: OK."; : > "$STATE/chain-ok-openssl"
+      else
+        echo "REFUSED: openssl does not verify the attestation of slot 95 against the shipped roots." >&2
+        echo "  That is the finding. Tell me, then run: bash touch-test.sh undo" >&2
+        : > "$STATE/chain-refused"; exit 1
+      fi
+    fi
+  else
+    echo "  would check: touch_attested, touch_policy, same_token (or, without a port49 session key, openssl verify against the roots)"
+  fi
+  mark step7; say "Step 7 done. Next: bash touch-test.sh 8"
+  ;;
+8)
+  need_order 8; assert_key
+  say "Step 8: the certificate for the new key (only if a port49 session key exists in 9a or 9e)."
+  if [ "$DRY" != 1 ] && ! done_ chain-ok; then
+    say "  skipped: there is no port49 session key in 9a or 9e, and this test never makes one."
+    : > "$STATE/cert-skipped"; mark step8; say "Step 8 done (skipped). Next: bash touch-test.sh 9"; exit 0
+  fi
+  if [ "$DRY" != 1 ]; then [ "$(pub95_hash)" = "$(cat "$STATE/pub-generated")" ] || die "the key in slot 95 is not the one step 6 made"; fi
+  [ ! -f port49-95.pub.pem ] && [ "$DRY" != 1 ] && die "port49-95.pub.pem from step 6 is missing"
+  announce_prompt "management key and PIN (the key then blinks: touch it)"
+  ykm piv certificates generate --no-update-chuid --subject "CN=port49 95" "$SLOT" port49-95.pub.pem
+  mark cert95; mark step8; say "Step 8 done. Next: bash touch-test.sh 9"
+  ;;
+9)
+  need_order 9; assert_key
+  say "Step 9: port49 hwkey setup, writing the private config copy only (skipped if step 8 made no certificate)."
+  if [ "$DRY" != 1 ] && ! done_ cert95; then
+    say "  skipped."; mark step9; say "Step 9 done (skipped). Next: bash touch-test.sh 10"; exit 0
+  fi
+  p49 hwkey setup --touch-slot "$SLOT" --roots "$ROOTS" || true
+  say "  If it asked 'replace it? [y/N]' about touch_key, answer y; about issued_key, answer n."
+  mark step9; say "Step 9 done. Next: bash touch-test.sh 10"
+  ;;
+10)
+  need_order 10; assert_key
+  say "Step 10: nothing else changed."
+  if [ "$DRY" != 1 ]; then
+    ykm piv info > after.txt
+    say "  diff of ykman piv info, before to after (only slot 95 may be new):"
+    diff before.txt after.txt | sed 's/^/  | /' || true
+  fi
+  mark step10; say "Step 10 done. Last: bash touch-test.sh undo"
+  ;;
+undo)
+  say "Undo: removes only what this test made in slot $SLOT, then checks the YubiKey against the start."
+  cleanup() { # only the files this test makes, then the folder if nothing else is in it
+    cd "$HOME"
+    rm -rf "$STATE"; rm -f "$HERE"/{before.txt,after.txt,now.txt,config.yaml,throwaway.pem,port49-95.pub.pem,attest95.pem,f9.pem,.serial.new} \
+      "$P49" "$ROOTS" "$SELF"
+    rmdir "$HERE" 2>/dev/null || true
+  }
+  if [ ! -s "$SERIAL_FILE" ]; then
+    done_ made-95 && die "a key was made but no key is recorded: leave slot 95 as it is and tell me"
+    say "  Step 1 never completed: nothing was written to any YubiKey. Removing this test's files."
+    [ "$DRY" = 1 ] || cleanup
+    exit 0
+  fi
+  assert_key
+  left=""
+  if slot95_empty; then
+    say "  slot 95 holds no key: nothing to delete."
+  elif ! done_ made-95; then
+    say "  slot 95 holds a key this test did not make (no made-95 marker): left alone."; left=1
+  else
+    cur="$(pub95_hash)"
+    known=0
+    for f in pub-imported pub-generated; do
+      if [ -s "$STATE/$f" ] && [ "$cur" = "$(cat "$STATE/$f")" ]; then known=1; fi
+    done
+    if [ "$known" = 1 ]; then
+      announce_prompt "management key (or the PIN)"
+      if done_ cert95; then ykm piv certificates delete --no-update-chuid "$SLOT"; say "  deleted slot 95's certificate."; fi
+      ykm piv keys delete "$SLOT"
+      say "  deleted slot 95's key (the one this test made)."
+    else
+      say "  the key in slot 95 is not one this test recorded: left alone."; left=1
+    fi
+  fi
+  if [ "$DRY" = 1 ]; then echo "  would check: ykman piv info equals before.txt, then remove this test's files"; exit 0; fi
+  ykm piv info > now.txt
+  if [ -z "$left" ] && diff -q before.txt now.txt >/dev/null && slot95_empty; then
+    say "  ykman piv info matches the start: every slot is as it was, and slot 95 is empty."
+    say "  Removing this test's files (the serial file, the binary, the config copy, every key file)."
+    cleanup
+  else
+    echo "  The YubiKey does not match the start, or a key was left alone; this test's folder is kept. The difference:" >&2
+    diff before.txt now.txt | sed 's/^/  | /' >&2 || true
+    exit 1
+  fi
+  ;;
+*)
+  die "unknown step '$STEP'"
+  ;;
+esac
