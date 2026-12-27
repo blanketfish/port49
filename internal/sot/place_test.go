@@ -317,7 +317,7 @@ func TestTheSiteAboveARoom(t *testing.T) {
 			for typeName, c := range map[string]string{
 				"Site":     "leaf-01=dc1 leaf-02=dc1 pdu-01=dc1 region-a= room-a=dc1 room-b=dc2",
 				"Building": "leaf-01= leaf-02= pdu-01= region-a= room-a=Building A room-b=Building B",
-				"Room":     "leaf-01= leaf-02= pdu-01= region-a= room-a= room-b=", // two rooms of a name are unset
+				"Room":     "leaf-01= leaf-02= pdu-01= region-a= room-a= room-b=", // two rooms of a name are unset for the site
 				"Region":   "leaf-01=emea leaf-02=emea pdu-01=emea region-a=emea room-a=emea room-b=emea",
 			} {
 				f := readFields(t, stack)
@@ -326,7 +326,7 @@ func TestTheSiteAboveARoom(t *testing.T) {
 				if err != nil || attribute(inv, "site") != c {
 					t.Errorf("%s %s %s: %q, %v", stack, api, typeName, attribute(inv, "site"), err)
 				}
-				if room := attribute(inv, "room"); !strings.Contains(room, "room-a= room-b=") {
+				if room := attribute(inv, "room"); !strings.Contains(room, "room-a=Room 1 room-b=Room 1") {
 					t.Errorf("%s: location.name beside it: %q", stack, room)
 				}
 				if typeName == "Site" && !strings.Contains(out.String(), "1 device (region-a) has no location of the type "+

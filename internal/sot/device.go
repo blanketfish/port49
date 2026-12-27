@@ -34,8 +34,12 @@ type Mapping struct {
 	// onTLS is the devices the last bundle published holds on TLS, by name:
 	// neither an emptied field nor a lost configuration line moves one to tcp.
 	onTLS map[string]bool
-	// places is what Source.places found for the map's location types.
+	// places is what Source.regions found for the map's trees, by path.
 	places map[string]map[string]string
+	// placed is what Source.places found for the places in the map, by attribute: the name each device's own location has for it.
+	// dropped is, by attribute, the own locations whose name two places share, which the attribute is not given.
+	placed  map[string]map[string]string
+	dropped map[string]map[string]bool
 }
 
 // Filter keeps a device only when every rule set holds.
@@ -126,7 +130,7 @@ func (m Mapping) check(p Profile, api string) error {
 			return fmt.Errorf("map.%s: %s is not read on profile %s; it reads %s", attr, path, p.Name,
 				strings.Join(p.paths(), ", "))
 		}
-		if f.over(api) == nil {
+		if _, written := m.Map[attr]; f.over(api) == nil && (written || attr != "location") {
 			// Only a virtual machine has such a field (Profile.virtualMachines).
 			return fmt.Errorf("map.%s: %s is not read over REST for %s on profile %s; read GraphQL, or map "+
 				"location_type.<type>", attr, path, p.kind().many, p.Name)
@@ -278,7 +282,14 @@ func (m Mapping) device(p Profile, api string, raw map[string]any) (admission.De
 	for _, attr := range sortedKeys(mp) {
 		path := mp[attr]
 		var v string
+		_, placed := m.placed[attr]
 		switch {
+		case placed:
+			key := p.placeKey(api, path, raw)
+			v = m.placed[attr][key]
+			if v == "" && m.dropped[attr][key] {
+				d.Ambiguous = append(d.Ambiguous, attr)
+			}
 		case path == "status":
 			v = status
 		case customKey.MatchString(path):

@@ -40,6 +40,8 @@ type canonDevice struct {
 	Attributes map[string]string `json:"attributes,omitempty"`
 	KeyRef     string            `json:"key_ref,omitempty"`
 	Transport  string            `json:"transport,omitempty"`
+	// Ambiguous is the attributes left unset because two places share their name (admission.Device.Ambiguous).
+	Ambiguous []string `json:"ambiguous,omitempty"`
 }
 
 type canonGroup struct {
@@ -75,6 +77,11 @@ func Canonical(inv admission.Inventory) []byte {
 		}
 		if d.Transport != admission.TransportTCP {
 			c.Transport = d.Transport
+		}
+		if len(d.Ambiguous) > 0 {
+			c.Ambiguous = slices.Clone(d.Ambiguous)
+			slices.Sort(c.Ambiguous)
+			c.Ambiguous = slices.Compact(c.Ambiguous)
 		}
 		devs = append(devs, c)
 	}

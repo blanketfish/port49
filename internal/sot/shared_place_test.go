@@ -77,17 +77,17 @@ func TestTwoLocationsOfOneNameLeaveTheAttributeUnset(t *testing.T) {
 		lines []string
 	}{
 		"two rooms, by their name": {
-			Mapping{Map: map[string]string{"platform": "platform.name", "room": "location.name"}, Addresses: Addresses{Primary: true}},
-			func(*testing.T, *recordedFields) {}, "room",
+			Mapping{Map: map[string]string{"platform": "platform.name", "site": "location.name"}, Addresses: Addresses{Primary: true}},
+			func(*testing.T, *recordedFields) {}, "site",
 			"leaf-01=dc1 leaf-02=dc1 pdu-01=dc1 region-a=emea room-a= room-b=",
-			[]string{`the name "Room 1" is used by 2 locations (one in Building A, one in Building B), so room is not set on 2 devices ` +
+			[]string{`the name "Room 1" is used by 2 locations (one in Building A, one in Building B), so site is not set on 2 devices ` +
 				`(room-a, room-b)`, "a policy scope's on_missing decides about them", "Give the locations different names in Nautobot"},
 		},
 		"two rooms, by their type": {
-			Mapping{Map: map[string]string{"platform": "platform.name", "room": "location_type.Room"}, Addresses: Addresses{Primary: true}},
-			func(*testing.T, *recordedFields) {}, "room",
+			Mapping{Map: map[string]string{"platform": "platform.name", "site": "location_type.Room"}, Addresses: Addresses{Primary: true}},
+			func(*testing.T, *recordedFields) {}, "site",
 			"leaf-01= leaf-02= pdu-01= region-a= room-a= room-b=",
-			[]string{`the name "Room 1" is used by 2 locations (one in Building A, one in Building B), so room is not set on 2 devices ` +
+			[]string{`the name "Room 1" is used by 2 locations (one in Building A, one in Building B), so site is not set on 2 devices ` +
 				`(room-a, room-b)`},
 		},
 		"two sites, the built-in site": {
@@ -126,10 +126,10 @@ func TestTwoLocationsOfOneNameLeaveTheAttributeUnset(t *testing.T) {
 func TestOnlyTheDevicesInTheSharedPlacesLoseTheAttribute(t *testing.T) {
 	for _, api := range []string{"graphql", "rest"} {
 		f := readFields(t, "nautobot-2")
-		src, _ := f.source(t, api, 50, Mapping{Map: map[string]string{"platform": "platform.name", "room": "location.name"},
+		src, _ := f.source(t, api, 50, Mapping{Map: map[string]string{"platform": "platform.name", "site": "location.name"},
 			Addresses: Addresses{Primary: true}})
 		inv, err := src.Fetch(t.Context())
-		if got := attribute(inv, "room"); err != nil || got != "leaf-01=dc1 leaf-02=dc1 pdu-01=dc1 region-a=emea room-a= room-b=" {
+		if got := attribute(inv, "site"); err != nil || got != "leaf-01=dc1 leaf-02=dc1 pdu-01=dc1 region-a=emea room-a= room-b=" {
 			t.Errorf("%s: %q, %v", api, got, err)
 		}
 	}
@@ -138,7 +138,7 @@ func TestOnlyTheDevicesInTheSharedPlacesLoseTheAttribute(t *testing.T) {
 // A name that two locations have is said when it begins, when it changes, and when it ends, and not on a sync that changes nothing.
 func TestASharedNameIsSaidOnChange(t *testing.T) {
 	f := readFields(t, "nautobot-2")
-	m := Mapping{Map: map[string]string{"platform": "platform.name", "room": "location_type.Room"}, Addresses: Addresses{Primary: true}}
+	m := Mapping{Map: map[string]string{"platform": "platform.name", "site": "location_type.Room"}, Addresses: Addresses{Primary: true}}
 	src, out := f.source(t, "graphql", 50, m)
 	n := func() int { return strings.Count(out.String(), `the name "Room 1"`) }
 	for range 3 {
@@ -174,10 +174,10 @@ func TestASharedNameIsSaidOnChange(t *testing.T) {
 	f.graphql, f.rest, f.depth1 = f.graphql[:len(f.graphql)-1], f.rest[:len(f.rest)-1], f.depth1[:len(f.depth1)-1]
 	locationNamed(t, f, "Room 1")["name"] = "Room 2"
 	inv, err := src.Fetch(t.Context())
-	if err != nil || attribute(inv, "room") != "leaf-01= leaf-02= pdu-01= region-a= room-a=Room 1 room-b=Room 2" && !strings.Contains(attribute(inv, "room"), "room-b=Room") {
-		t.Errorf("%q, %v", attribute(inv, "room"), err)
+	if err != nil || attribute(inv, "site") != "leaf-01= leaf-02= pdu-01= region-a= room-a=Room 1 room-b=Room 2" && !strings.Contains(attribute(inv, "site"), "room-b=Room") {
+		t.Errorf("%q, %v", attribute(inv, "site"), err)
 	}
-	if !strings.Contains(out.String(), `the name "Room 1" is no longer used by more than one location, so room is set on its devices again`) {
+	if !strings.Contains(out.String(), `the name "Room 1" is no longer used by more than one location, so site is set on its devices again`) {
 		t.Errorf("not said that it ended: %s", out)
 	}
 }
@@ -305,7 +305,7 @@ func TestAPlaceSharedByADeviceAndAMachineIsUnsetOnBoth(t *testing.T) {
 func TestNoPlaceNameIsSaidForADevicePrintedWithControlCharacters(t *testing.T) {
 	f := readFields(t, "nautobot-2")
 	locationNamed(t, f, "Room 1")["name"] = "Room\n1"
-	src, out := f.source(t, "graphql", 50, Mapping{Map: map[string]string{"platform": "platform.name", "room": "location_type.Room"},
+	src, out := f.source(t, "graphql", 50, Mapping{Map: map[string]string{"platform": "platform.name", "site": "location_type.Room"},
 		Addresses: Addresses{Primary: true}})
 	if _, err := fetch(src); err != nil {
 		t.Fatal(err)
@@ -319,14 +319,65 @@ func TestNoPlaceNameIsSaidForADevicePrintedWithControlCharacters(t *testing.T) {
 // asRecorded is m with the site written out as the built-in map read it when the lab runs a test replays were recorded, which
 // have no list of location types. Recordings are not edited; this says what they were read with.
 func asRecorded(product string, m Mapping) Mapping {
-	if product != "nautobot" || m.Map["site"] != "" {
-		return m
-	}
 	out := maps.Clone(m.Map)
 	if out == nil {
 		out = map[string]string{}
 	}
+	if product == "netbox" {
+		out["location"] = NoAttribute
+		m.Map = out
+		return m
+	}
+	if m.Map["site"] != "" {
+		return m
+	}
+	out["location"] = NoAttribute
 	out["site"] = "location.name"
 	m.Map = out
 	return m
+}
+
+// location is the place inside the site, and may repeat: Room 1 in two sites is two rooms, and the policy adds site.
+func TestTheBuiltInLocationIsThePlaceInsideTheSite(t *testing.T) {
+	for _, stack := range []string{"nautobot-2", "nautobot-3"} {
+		for _, api := range []string{"graphql", "rest"} {
+			f := readFields(t, stack)
+			src, out := f.source(t, api, 3, builtIn(stack))
+			inv, err := src.Fetch(t.Context())
+			// A device at its site has no location inside it; one with no site above it is in its own.
+			if got := attribute(inv, "location"); err != nil ||
+				got != "leaf-01= leaf-02= pdu-01= region-a=emea room-a=Room 1 room-b=Room 1" {
+				t.Errorf("%s %s: %q, %v", stack, api, got, err)
+			}
+			if strings.Contains(out.String(), `"Room 1"`) {
+				t.Errorf("%s %s: a repeated room is no fault of the site: %s", stack, api, out)
+			}
+		}
+	}
+}
+
+// Only a site that two places share is marked, so that a key group is not given the key of the network instead.
+func TestOnlyASharedSiteIsMarked(t *testing.T) {
+	f := readFields(t, "nautobot-2")
+	locationNamed(t, f, "dc2")["name"] = "dc1"
+	src, _ := f.source(t, "graphql", 50, builtIn("nautobot-2"))
+	inv, err := src.Fetch(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range inv.Devices {
+		marked := slices.Equal(d.Ambiguous, []string{"site"})
+		if want := d.Name != "region-a"; marked != want || (!marked && len(d.Ambiguous) != 0) {
+			t.Errorf("%s: %v", d.Name, d.Ambiguous)
+		}
+	}
+	// Rooms of one name aren't marked: the location may repeat.
+	f = readFields(t, "nautobot-2")
+	src, _ = f.source(t, "graphql", 50, builtIn("nautobot-2"))
+	inv, _ = src.Fetch(t.Context())
+	for _, d := range inv.Devices {
+		if len(d.Ambiguous) != 0 {
+			t.Errorf("%s: %v", d.Name, d.Ambiguous)
+		}
+	}
 }

@@ -367,7 +367,7 @@ func (s *Source) readList(ctx context.Context, p Profile, api string) (listing, 
 	s.mu.Lock()
 	prior := s.prior
 	s.mu.Unlock()
-	if m.places, l.seen, err = s.places(ctx, p, api, in, prior); err != nil {
+	if m.placed, m.dropped, l.seen, err = s.places(ctx, p, api, in, prior); err != nil {
 		return listing{}, err
 	}
 	regions, err := s.regions(ctx, p, api, in)

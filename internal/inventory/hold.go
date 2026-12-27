@@ -366,7 +366,7 @@ func (v *verdict) holdBack(policyRaw []byte, prev *Published, prevPol *policy.Po
 			}
 			old, known := was[d.Name]
 			if record[d.Name] {
-				d.Attributes, d.Platform, d.Transport = old.Attributes, old.Platform, old.Transport
+				d.Attributes, d.Platform, d.Transport, d.Ambiguous = old.Attributes, old.Platform, old.Transport, old.Ambiguous
 			}
 			if address[d.Name] {
 				d.Addresses = old.Addresses

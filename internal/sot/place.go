@@ -121,27 +121,36 @@ func noTypeSite(attr string) string { return "no location type for " + attr }
 // devices the source read before its machines), is given to none. The lists of types and locations are read once, only
 // if the map names a type, and after the devices, so a location that is missing is asked for by its id before the token is
 // said not to see it. location.name needs no list, unless two places share a name and the line should say how they differ.
-func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[string]any, prior seenNames) (map[string]map[string]string, seenNames, error) {
+func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[string]any, prior seenNames) (map[string]map[string]string, map[string]map[string]bool, seenNames, error) {
 	mp := s.cfg.Mapping.mapOf(p)
 	var reads []placeRead
 	for _, attr := range sortedKeys(mp) {
 		if _, ok := typeOf(mp[attr]); ok {
 			reads = append(reads, placeRead{attr: attr, path: mp[attr]})
-		} else if mp[attr] == "location.name" && p.locations && p.fields[mp[attr]].over(api) != nil {
+		} else if mp[attr] == "location.name" && p.locations {
 			reads = append(reads, placeRead{attr: attr, path: mp[attr], raw: true})
 		}
 	}
 	if len(reads) == 0 {
-		return nil, nil, nil
+		return nil, nil, nil, nil
 	}
+	slices.SortStableFunc(reads, func(a, b placeRead) int { // the site first: the location is judged against it
+		first := func(r placeRead) string {
+			if r.attr == "site" {
+				return ""
+			}
+			return "a" + r.attr
+		}
+		return strings.Compare(first(a), first(b))
+	})
 	var locations map[string]location
 	if i := slices.IndexFunc(reads, func(r placeRead) bool { return !r.raw }); i >= 0 {
 		types, _, err := s.c.restAll(ctx, restList{path: "/api/dcim/location-types/", one: "location type", many: "location types"}, s.cfg.PageSize)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		if len(types) == 0 {
-			return nil, nil, fmt.Errorf("map.%s: the token sees no location type in %s, so this sync changed nothing. In %[2]s, give "+
+			return nil, nil, nil, fmt.Errorf("map.%s: the token sees no location type in %s, so this sync changed nothing. In %[2]s, give "+
 				"the token's user view permission on dcim.locationtype. If %[2]s has none, map site to a custom field or to "+
 				"location.name", reads[i].attr, productName(p.Product))
 		}
@@ -164,7 +173,7 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 				continue
 			}
 			if _, written := s.cfg.Mapping.Map[r.attr]; written {
-				return nil, nil, fmt.Errorf("map.%s: %s has no location type %s, so this sync changed nothing. The token can see %s. "+
+				return nil, nil, nil, fmt.Errorf("map.%s: %s has no location type %s, so this sync changed nothing. The token can see %s. "+
 					"Correct map in port49-inventory.yaml, in the same upper and lower case, and restart port49-inventory. If the "+
 					"type is there, give the token's user view permission on dcim.locationtype", r.attr, productName(p.Product),
 					strconv.Quote(name), someOf(sortedKeys(names)))
@@ -177,7 +186,7 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 		}
 		list, _, err := s.c.restAll(ctx, restList{path: "/api/dcim/locations/", one: "location", many: "locations"}, s.cfg.PageSize)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		locations = make(map[string]location, len(list))
 		locationsOf(list, locations)
@@ -196,7 +205,8 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 		return locations
 	}
 	seen := prior.clone()
-	out := map[string]map[string]string{}
+	out, dropped := map[string]map[string]string{}, map[string]map[string]bool{}
+	siteOf := map[string]string{} // own location → the site above it, of devices that have one
 	for _, r := range reads {
 		type entry struct {
 			raw       map[string]any
@@ -208,6 +218,10 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 			at := p.fields[r.path].over(api)
 			for _, raw := range kept {
 				own, name := p.placeKey(api, r.path, raw), str(lookup(raw, at))
+				if at == nil {
+					// REST gives a machine's cluster's location by its id alone: the name is in the list.
+					name = known(ctx)[own].name
+				}
 				if own != "" && name != "" {
 					ents = append(ents, entry{raw, own, name, own})
 				}
@@ -237,9 +251,22 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 					break
 				}
 				if err := s.askLocations(ctx, p, r.attr, missing, locations); err != nil {
-					return nil, nil, err
+					return nil, nil, nil, err
 				}
 			}
+		}
+		found, lost := map[string]string{}, map[string]bool{}
+		if r.attr == "location" && r.raw {
+			// A device that sits directly at its site has no location inside it.
+			ents = slices.DeleteFunc(ents, func(e entry) bool { return siteOf[e.own] == e.own })
+		}
+		if r.attr != "site" {
+			// Only the site must be one place: a policy can say site with location, and "Room 1" is a room in many.
+			for _, e := range ents {
+				found[e.own] = e.name
+			}
+			out[r.attr], dropped[r.attr] = found, lost
+			continue
 		}
 		if seen[r.attr] == nil {
 			seen[r.attr] = nameSet{}
@@ -258,10 +285,14 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 				n.devs = append(n.devs, e.raw)
 			}
 		}
-		found := map[string]string{}
 		for _, e := range ents {
 			if len(names[e.name].ids) == 1 {
 				found[e.own] = e.name
+				if !r.raw {
+					siteOf[e.own] = e.loc
+				}
+			} else {
+				lost[e.own] = true
 			}
 		}
 		for _, name := range names.shared() {
@@ -271,9 +302,9 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 				}
 			}
 		}
-		out[r.path] = found
+		out[r.attr], dropped[r.attr] = found, lost
 	}
-	return out, seen, nil
+	return out, dropped, seen, nil
 }
 
 // how is where l is, as a line says it to tell it from a place of its name.

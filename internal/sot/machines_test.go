@@ -176,7 +176,7 @@ func TestAHiddenFieldOfAVirtualMachine(t *testing.T) {
 			if n != 0 {
 				t.Errorf("%s %s: %d published", stack, field, n)
 			}
-			if field == "cluster" && err != nil && strings.Contains(err.Error(), "location") {
+			if field == "cluster" && err != nil && strings.Contains(err.Error(), "dcim.location") {
 				t.Errorf("%s: a hidden cluster is all that is missing: %v", stack, err)
 			}
 		}

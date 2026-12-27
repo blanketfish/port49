@@ -86,7 +86,7 @@ func TestAPathAProfileDoesNotGiveIsRefused(t *testing.T) {
 	if err := (Mapping{Map: map[string]string{"platform": "platform.slug", "site": "location.name"}}).check(
 		profiles[NetBox4], "graphql"); err == nil ||
 		!strings.Contains(err.Error(), "map.site: location.name is not read on profile netbox_4; it reads "+
-			"platform.slug, role.slug, site.group.path, site.group.top, site.region.path, site.region.top, site.slug, tenant.slug") {
+			"location.slug, platform.slug, role.slug, site.group.path, site.group.top, site.region.path, site.region.top, site.slug, tenant.slug") {
 		t.Fatalf("got %v", err)
 	}
 	if err := (Mapping{Addresses: Addresses{AllInterfaces: true}}).check(profiles[NetBox4], "rest"); err == nil ||
@@ -175,7 +175,7 @@ func TestCustomFieldsAndStatusMapToAttributes(t *testing.T) {
 		!strings.Contains(notes[0], "custom field owner is not a string, number or boolean; attribute owner is left unset") {
 		t.Fatalf("%+v %v", d.Attributes, notes)
 	}
-	if got := m.selection(p).String(); got != "custom_fields id name platform { slug } primary_ip4 { address } "+
+	if got := m.selection(p).String(); got != "custom_fields id location { slug } name platform { slug } primary_ip4 { address } "+
 		"primary_ip6 { address } status" {
 		t.Fatalf("%q", got)
 	}

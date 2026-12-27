@@ -154,7 +154,7 @@ func TestTheVocabularyIsWhatWasRecorded(t *testing.T) {
 			t.Errorf("%s: %v", path, !ok)
 		}
 	}
-	if p := profiles[NetBox4]; strings.Join(p.paths(), ",") != "platform.slug,role.slug,site.group.path,site.group.top,site.region.path,site.region.top,site.slug,tenant.slug" {
+	if p := profiles[NetBox4]; strings.Join(p.paths(), ",") != "location.slug,platform.slug,role.slug,site.group.path,site.group.top,site.region.path,site.region.top,site.slug,tenant.slug" {
 		t.Fatalf("%v", p.paths())
 	}
 	if !KnownProfile("nautobot", Nautobot2) || KnownProfile("netbox", Nautobot2) || KnownProfile("netbox", "netbox_5") {

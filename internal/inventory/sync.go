@@ -1477,6 +1477,7 @@ type DeviceView struct {
 	Addresses  []string          `json:"addresses"`
 	Attributes map[string]string `json:"attributes,omitempty"`
 	Transport  string            `json:"transport"`
+	Ambiguous  []string          `json:"ambiguous,omitempty"`
 	Admission  string            `json:"admission"`
 }
 
@@ -1491,7 +1492,7 @@ func (s *Syncer) Describe(addr netip.Addr) (DeviceView, bool) {
 		if !slices.Contains(d.Addresses, addr) {
 			continue
 		}
-		v := DeviceView{Name: d.Name, Platform: d.Platform, Attributes: d.Attributes, Transport: d.Transport,
+		v := DeviceView{Name: d.Name, Platform: d.Platform, Attributes: d.Attributes, Transport: d.Transport, Ambiguous: d.Ambiguous,
 			Admission: "unknown: policy_file does not load"}
 		for _, a := range d.Addresses {
 			v.Addresses = append(v.Addresses, a.String())

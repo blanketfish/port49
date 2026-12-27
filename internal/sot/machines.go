@@ -80,6 +80,9 @@ func (p Profile) virtualMachines() Profile {
 	switch p.Name {
 	case NetBox4:
 		p.list, p.hides = "virtual_machine_list", netboxMachineHides
+		// A virtual machine has a site and a cluster, and no location of its own.
+		p.defaultMap = maps.Clone(p.defaultMap)
+		delete(p.defaultMap, "location")
 	case Nautobot2:
 		// REST at depth=1 gives the cluster's location by its id alone.
 		p.fields["location.name"] = graphqlOnly("cluster", "location", "name")
@@ -166,6 +169,7 @@ func (s *Source) readMachines(ctx context.Context, p Profile, api string, l list
 			for i, d := range l.inv.Devices {
 				if d.Attributes[attr] == name {
 					delete(l.inv.Devices[i].Attributes, attr)
+					l.inv.Devices[i].Ambiguous = append(l.inv.Devices[i].Ambiguous, attr)
 				}
 			}
 		}

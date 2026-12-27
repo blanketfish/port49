@@ -226,6 +226,7 @@ func inventoryOf(raw []byte) (admission.Inventory, error) {
 		if len(d.Attributes) > 0 {
 			dev.Attributes = d.Attributes
 		}
+		dev.Ambiguous = d.Ambiguous
 		for j, s := range d.Addresses {
 			a, err := netip.ParseAddr(s)
 			if err != nil {
@@ -273,6 +274,11 @@ func DeviceProblem(d admission.Device) string {
 	for k, v := range d.Attributes {
 		if !NameOK(k) || !TextOK(v) {
 			return "has an attribute with a control character or an unusable key"
+		}
+	}
+	for _, k := range d.Ambiguous {
+		if !NameOK(k) {
+			return "has an unusable name among its ambiguous attributes"
 		}
 	}
 	for i, a := range d.Addresses {
