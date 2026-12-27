@@ -262,7 +262,7 @@ func cell(s string) string {
 // ExternalSecretFromExample is the ExternalSecret of the shipped example
 // (deploy/helm/port49/examples/external-secret.yaml) as JSON, with its store's name replaced by
 // store and nothing else changed, so that cell (d) measures what an operator copies, creationPolicy:
-// Owner included. With withV2 false the core_v2 entry is left out: the first phase, which the
+// CreateOrMerge included. With withV2 false the core_v2 entry is left out: the first phase, which the
 // second (the whole example) adds to. It refuses an example that is not a namespaced-store
 // ExternalSecret with core_v1 and core_v2 entries.
 func ExternalSecretFromExample(example []byte, store string, withV2 bool) ([]byte, error) {

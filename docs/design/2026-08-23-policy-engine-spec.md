@@ -10138,13 +10138,17 @@ certificate while the certificate is valid.
   - `prompt=login`: a sign-in is a fresh authentication.
 - **4. The redirect** (data: RFC 8252 §7.3, RFC 9207; measured on Keycloak, L55 closed).
   - **The listener.** `http://127.0.0.1:<port>/callback`, on a listener bound to `127.0.0.1`
-    alone. The port is ephemeral, or `oidc_redirect_port` for a provider that registers one. It
-    answers `GET /callback` and nothing else.
+    alone. The port is 18749, or `oidc_redirect_port` / `--redirect-port` when set; `0` there
+    picks a free one (the owner's ruling of 2026-12-27, beside Keycloak's registration below). A port that is taken stops the sign-in with an error that says so and what to do; no
+    other port is tried. It answers `GET /callback` and nothing else.
   - **Keycloak's registration** (L55, closed). An ephemeral loopback port is admitted only for a
     redirect registered as `http://127.0.0.1/callback` or `http://127.0.0.1/*`. A fixed
     `http://127.0.0.1:<port>/callback` admits that port alone, and `http://127.0.0.1:*/callback`
-    admits none. The client's ephemeral default stands (RFC 8252); a provider registered with a
-    fixed port needs `oidc_redirect_port`.
+    admits none. *Overruled by the owner, 2026-12-27:* the client's default is the fixed port
+    18749, which the guides register as `http://127.0.0.1:18749/callback`, so a provider
+    registered that way works with no setting; a provider registered as
+    `http://127.0.0.1/callback` needs `oidc_redirect_port: 0` (RFC 8252's ephemeral port). An
+    unset key and `0` differ: the personal file's `0` is laid over a system file's port.
   - **Another `state`.** An answer that does not carry this sign-in's `state` is answered 400 and
     waited past: anyone on the host can reach the port.
   - **This sign-in's answer.** The first answer carrying the `state` ends the wait. Its `iss`, when

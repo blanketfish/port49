@@ -160,3 +160,68 @@ func TestValuesOfAnOlderChartStillRenderOnRealHelm(t *testing.T) {
 	docs := helmRender(t, append(old, baseValues(t, inventoryValues(t, map[string]any{"signingPublicKey": pub}))...)...)
 	one(t, docs, "StatefulSet", "t-inventory")
 }
+
+// A key the chart doesn't define is refused by helm, and its message names the key.
+func TestAMisplacedKeyIsRefusedByHelmAndNamed(t *testing.T) {
+	for name, c := range map[string]struct{ body, want string }{
+		"a sync: at the top":       {"sync: [{name: netbox, type: netbox}]\n", "sync"},
+		"a misspelt nested key":    {"etcd: {caSecert: x}\n", "caSecert"},
+		"a misspelt doubly nested": {"broker: {tls: {existingSecrt: x}}\n", "existingSecrt"},
+		"a key in the spool":       {"port49d: {spool: {sise: 1Gi}}\n", "sise"},
+	} {
+		_, out, err := helmTemplate(t, baseValues(t, c.body)...)
+		if err == nil || !strings.Contains(out, "additional properties '"+c.want+"' not allowed") {
+			t.Errorf("%s: helm template (%v) did not name %q:\n%s", name, err, c.want, out)
+		}
+	}
+	// the free-form places still take anything
+	if _, out, err := helmTemplate(t, baseValues(t, "global: {a: 1}\nservice: {annotations: {a/b: c}}\nport49d: {resources: {limits: {cpu: 1}}}\nconfig: {port49d: {anything_at_all: 1}}\n")...); err != nil {
+		t.Errorf("free-form blocks refused: %v\n%s", err, out)
+	}
+}
+
+// Every values file the chart ships, over the CI values, renders on real helm.
+func TestEveryShippedValuesFileRendersOnHelm(t *testing.T) {
+	files, _ := filepath.Glob(filepath.Join(chartDir, "examples", "values-*.yaml"))
+	if len(files) < 3 {
+		t.Fatalf("found %d example values files", len(files))
+	}
+	for _, f := range files {
+		vals := append(baseValues(t, ""), f)
+		if strings.HasSuffix(f, "values-inventory.yaml") {
+			vals = baseValues(t, inventoryOn(t)) // the example's values with a signing public key, which the README passes with --set-file
+		}
+		if _, out, err := helmTemplate(t, vals...); err != nil {
+			t.Errorf("%s: %v\n%s", filepath.Base(f), err, out)
+		}
+	}
+}
+
+// In a string item, an unescaped template is Helm's own: it renders an empty value and says nothing, which is why the text says so.
+func TestAnUnescapedTemplateInAStringItemIsEmptyAndTheEscapeKeepsIt(t *testing.T) {
+	body := "extraObjects:\n  - |\n    apiVersion: v1\n    kind: ConfigMap\n    metadata: {name: x}\n    data:\n      bare: \"user={{ .password }}\"\n      escaped: \"{{`{{ .password }}`}}\"\n"
+	docs, out, err := helmTemplate(t, baseValues(t, body)...)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	cm := one(t, docs, "ConfigMap", "x")
+	if str(at(cm, "data", "bare")) != "user=" || str(at(cm, "data", "escaped")) != "{{ .password }}" {
+		t.Errorf("bare %q, escaped %q: want an empty value for the bare one and the braces kept for the escaped one", str(at(cm, "data", "bare")), str(at(cm, "data", "escaped")))
+	}
+}
+
+// An item that is no manifest is refused, and a parent chart's `enabled` is accepted.
+func TestExtraObjectsItemsMustBeManifestsAndAParentMaySwitchTheChart(t *testing.T) {
+	for name, body := range map[string]string{
+		"an empty map":       "extraObjects: [{}]\n",
+		"a map with no kind": "extraObjects: [{foo: 1}]\n",
+		"an empty string":    "extraObjects: [\"\"]\n",
+	} {
+		if _, out, err := helmTemplate(t, baseValues(t, body)...); err == nil {
+			t.Errorf("%s: helm template succeeded\n%s", name, out)
+		}
+	}
+	if _, out, err := helmTemplate(t, baseValues(t, "enabled: true\n")...); err != nil {
+		t.Errorf("a parent chart's enabled is refused: %v\n%s", err, out)
+	}
+}

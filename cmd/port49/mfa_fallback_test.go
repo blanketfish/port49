@@ -22,6 +22,7 @@ import (
 	"github.com/blanketfish/port49/internal/hwkey"
 	"github.com/blanketfish/port49/internal/mfatouch"
 	"github.com/blanketfish/port49/internal/oidc/oidctest"
+	"github.com/blanketfish/port49/internal/oidcclient"
 	"github.com/blanketfish/port49/internal/testpki"
 	"github.com/blanketfish/port49/internal/userconfig"
 )
@@ -47,7 +48,26 @@ func signInFixture(t *testing.T, m *mfaLab, iss *oidctest.Issuer, brokerLines st
 	t.Setenv(userconfig.EnvConfig, cfg)
 	withTerminal(t, true)
 	stubSignInBrowser(t, iss)
+	askedPorts = recordSignInPorts(t)
 	return as
+}
+
+// askedPorts is the ports the last fixture's sign-ins asked for.
+var askedPorts *[]int
+
+// recordSignInPorts swaps signInFn for one that notes the port it is asked
+// for and signs in on a free one, so a test needs no fixed port to be free.
+func recordSignInPorts(t *testing.T) *[]int {
+	t.Helper()
+	var ports []int
+	saved := signInFn
+	signInFn = func(ctx context.Context, p oidcclient.Provider, e oidcclient.Endpoints, nonce, acr string, port int,
+		noBrowser bool, then string, stderr io.Writer) (oidcclient.Tokens, error) {
+		ports = append(ports, port)
+		return saved(ctx, p, e, nonce, acr, 0, noBrowser, then, stderr)
+	}
+	t.Cleanup(func() { signInFn = saved })
+	return &ports
 }
 
 // stubSignInBrowser makes the sign-in's browser the provider's and its paste an end of input, and puts both back at

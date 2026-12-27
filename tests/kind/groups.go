@@ -20,6 +20,9 @@ import (
 //	inventory         leaves the policy file with the fleet's key group and a restored release. The two stop cells
 //	                  ran after it before the groups existed, and still do.
 //	stop_port49d*     put the replicas and the autoscaler setting back.
+//	eso_*             the group eso has its own cluster whose Secrets, all of them, come from the shipped External
+//	                  Secrets examples (eso.go). The run of every cell on one cluster leaves it out, because that
+//	                  cluster's Secrets are made by hand.
 //	sealing_key       leaves the sealing key at e2 and the old file out of the Secret, so it must be the last
 //	                  cell of its group (GroupProblems checks that).
 //
@@ -32,11 +35,12 @@ type SmokeGroup struct {
 
 // SmokeGroups are in the order of the matrix in .github/workflows/kind.yml; the time they take differs.
 // Estimates, from one CI log, in seconds of cell time (bring-up, the image build and the tools are about
-// 400 more in every job): core ~560, policy ~515, inventory ~645.
+// 400 more in every job): core ~560, policy ~515, inventory ~645; eso is new and unmeasured: bring-up with the operator, the login, one service start.
 var SmokeGroups = []SmokeGroup{
 	{"core", []string{"login", "restart", "rotate", "issuer_copy", "revoke", "backups", "workload_cronjob", "fsgroup_generations", "sealing_key"}},
 	{"policy", []string{"policy_edit", "subpath"}},
 	{"inventory", []string{"inventory", "stop_port49d", "stop_port49d_autoscaling"}},
+	{"eso", []string{"eso_login", "eso_inventory", "eso_encryption_key"}},
 }
 
 // smokeGroupCells is the set of cells KIND_GROUP selects: nil, for every cell, when it is empty.
