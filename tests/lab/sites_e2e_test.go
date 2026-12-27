@@ -178,6 +178,12 @@ func TestSitesEndToEnd(t *testing.T) {
 		t.Fatalf("%+v", res)
 	}
 
+	if raw, err := os.ReadFile(filepath.Join(dir, "state", "place_types.json")); err == nil {
+		say("-- state_dir/place_types.json, kept with the list: %s", strings.TrimSpace(string(raw)))
+	} else {
+		say("-- state_dir/place_types.json: %v", err)
+	}
+
 	// What port49d decides from the document, which it reads itself.
 	cur := s.Current()
 	_, opened, err := bundle.Open(cur.Raw, []ed25519.PublicKey{pub})

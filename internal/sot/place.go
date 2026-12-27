@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"maps"
 	"net/url"
 	"slices"
 	"strconv"
@@ -97,6 +98,7 @@ type placed struct {
 // policy that names the site would give the second one the first one's people and key (spec §10, "Names that two places share").
 func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[string]any) (*placed, error) {
 	mp := s.cfg.Mapping.mapOf(p)
+	s.forgetTypes(mp)
 	var reads []placeRead
 	for _, attr := range sortedKeys(mp) {
 		if _, ok := typeOf(mp[attr]); ok {
@@ -152,7 +154,7 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 			}
 			if len(r.ids) > 0 {
 				s.forget(noTypeSite(r.attr))
-				s.hadType(r.attr, true)
+				s.typeSeen(r.attr, name)
 				continue
 			}
 			if _, written := s.cfg.Mapping.Map[r.attr]; written {
@@ -161,12 +163,19 @@ func (s *Source) places(ctx context.Context, p Profile, api string, raws []map[s
 					"type is there, give the token's user view permission on dcim.locationtype", r.attr, productName(p.Product),
 					strconv.Quote(name), someOf(sortedKeys(names)))
 			}
-			if s.hadType(r.attr, false) {
+			if s.typeSeen(r.attr, "") == name {
 				return nil, fmt.Errorf("map.%s: this sync can't see the location type %s that it saw before, so it changed nothing and "+
 					"every device keeps the access it had. The token can see %s. If the type was renamed or removed in %s, undo that; "+
-					"if the token lost its permission, give its user view permission on dcim.locationtype. To read a site of another "+
-					"type, write %s in map in port49-inventory.yaml", r.attr, strconv.Quote(name), someOf(sortedKeys(names)),
-					productName(p.Product), r.attr)
+					"if the token lost its permission, give its user view permission on dcim.locationtype. If %[4]s really has no such "+
+					"type now, write %[1]s in map in port49-inventory.yaml, such as %[1]s: location.name, and restart port49-inventory; the "+
+					"next sync that works forgets the type", r.attr, strconv.Quote(name), someOf(sortedKeys(names)), productName(p.Product))
+			}
+			if s.typeLost() {
+				return nil, fmt.Errorf("map.%s: %s has no location type %s, and port49 can't tell whether it had one before, because "+
+					"place_types.json in state_dir is missing or can't be read. So this sync changed nothing and every device keeps the "+
+					"access it had: reading %[1]s as the device's own location could give a room a site's name. If %[2]s really never had "+
+					"the type, write %[1]s in map in port49-inventory.yaml, such as %[1]s: location.name; if the file was lost, restore it",
+					r.attr, productName(p.Product), strconv.Quote(name))
 			}
 			// The built-in site: this Nautobot has no site, so the nearest place of any type is the device's own.
 			r.ids, r.any = nil, true
@@ -292,17 +301,67 @@ func (pl *placed) id(own string) string {
 // nameAt is a name a device got, and the id of the location it came from.
 type nameAt struct{ name, id string }
 
-// hadType remembers, or says, whether this source has seen the location type for attr.
-func (s *Source) hadType(attr string, set bool) bool {
+// typeSeen remembers that attr was read from the location type name, or, with no name, says which type it was last read from.
+func (s *Source) typeSeen(attr, name string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if set {
+	if name != "" {
 		if s.typed == nil {
-			s.typed = map[string]bool{}
+			s.typed = map[string]string{}
 		}
-		s.typed[attr] = true
+		s.typed[attr] = name
 	}
 	return s.typed[attr]
+}
+
+// typeLost is whether what was kept of the types can't be told.
+func (s *Source) typeLost() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.typedLost
+}
+
+// forgetTypes drops the memory of an attribute that map no longer reads from a location type: written another way, it is no
+// longer a site read from a type, and a type that is gone then stops no sync.
+func (s *Source) forgetTypes(mp map[string]string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for attr := range s.typed {
+		if _, ok := typeOf(mp[attr]); !ok {
+			delete(s.typed, attr)
+		}
+	}
+}
+
+// SiteTypes gives the source what the service kept with the published list: by attribute, the type it was read from. known is false
+// when that can't be told (the file is missing beside a published list, or unreadable): a Nautobot with no type Site then stops the
+// sync, since it may be one whose type was just renamed.
+func (s *Source) SiteTypes(seen map[string]string, known bool) {
+	for _, src := range []*Source{s, s.machines} {
+		if src == nil {
+			continue
+		}
+		src.mu.Lock()
+		src.typed, src.typedLost = maps.Clone(seen), !known
+		if src.typed == nil {
+			src.typed = map[string]string{}
+		}
+		src.mu.Unlock()
+	}
+}
+
+// TypesSeen is, by attribute, the type it was read from in the last read, for the service to keep.
+func (s *Source) TypesSeen() map[string]string {
+	out := map[string]string{}
+	for _, src := range []*Source{s, s.machines} {
+		if src == nil {
+			continue
+		}
+		src.mu.Lock()
+		maps.Copy(out, src.typed)
+		src.mu.Unlock()
+	}
+	return out
 }
 
 // allLocations is every location the token sees.

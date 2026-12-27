@@ -470,3 +470,93 @@ func TestTheLineAboutNoSiteIsSaidOncePerKind(t *testing.T) {
 		}
 	}
 }
+
+// The service keeps which type the site was read from, and gives it back after a restart: a Nautobot whose type Site was renamed does not
+// give the devices their room's name, whether or not this process saw the type.
+func TestATypeKeptByTheServiceStopsTheSyncAfterARestart(t *testing.T) {
+	f := readFields(t, "nautobot-2")
+	first, _ := f.source(t, "graphql", 50, builtIn("nautobot-2"))
+	if _, err := fetch(first); err != nil {
+		t.Fatal(err)
+	}
+	kept := first.TypesSeen()
+	if len(kept) != 1 || kept["site"] != "Site" {
+		t.Fatalf("kept %v", kept)
+	}
+	// The type is renamed, and the service restarts: a new source is given what was kept.
+	for _, ty := range f.types {
+		if ty["name"] == "Site" {
+			ty["name"] = "Campus"
+		}
+	}
+	restarted, _ := f.source(t, "graphql", 50, builtIn("nautobot-2"))
+	restarted.SiteTypes(kept, true)
+	inv, err := restarted.Fetch(t.Context())
+	want(t, "restart", err, `this sync can't see the location type "Site" that it saw before`, "write site in map", "location.name")
+	if len(inv.Devices) != 0 {
+		t.Errorf("%d devices", len(inv.Devices))
+	}
+}
+
+// A record that can't be told stops a Nautobot with no type Site, and says why and what to do; one that is known empty falls back.
+// The record is learned again by a read that finds the type.
+func TestALostRecordOfTypesGuessesNothing(t *testing.T) {
+	f := readFields(t, "nautobot-2")
+	withoutSiteType(t, f)
+	for _, api := range []string{"graphql", "rest"} {
+		lost, _ := f.source(t, api, 50, builtIn("nautobot-2"))
+		lost.SiteTypes(nil, false)
+		_, err := lost.Fetch(t.Context())
+		want(t, api, err, `Nautobot has no location type "Site", and port49 can't tell whether it had one before`, "place_types.json in state_dir",
+			"every device keeps the access it had", "location.name")
+	}
+	first := locationNamed(t, f, "Room 1")["id"]
+	for _, l := range f.locations {
+		if l["name"] == "Room 1" && l["id"] != first {
+			l["name"] = "Room 2"
+		}
+	}
+	known, _ := f.source(t, "graphql", 50, builtIn("nautobot-2"))
+	known.SiteTypes(nil, true)
+	if inv, err := known.Fetch(t.Context()); err != nil || len(inv.Devices) == 0 {
+		t.Errorf("a Nautobot that never had the type: %d devices, %v", len(inv.Devices), err)
+	}
+	if got := known.TypesSeen(); len(got) != 0 {
+		t.Errorf("kept %v", got)
+	}
+
+	// With the type there, a lost record is learned again and nothing stops.
+	g := readFields(t, "nautobot-2")
+	again, _ := g.source(t, "graphql", 50, builtIn("nautobot-2"))
+	again.SiteTypes(nil, false)
+	if _, err := again.Fetch(t.Context()); err != nil || again.TypesSeen()["site"] != "Site" {
+		t.Errorf("%v %v", err, again.TypesSeen())
+	}
+}
+
+// Writing site in map forgets the type, so a Nautobot that really drops it is not stuck.
+func TestWritingSiteInMapForgetsTheType(t *testing.T) {
+	f := readFields(t, "nautobot-2")
+	m := builtIn("nautobot-2")
+	src, _ := f.source(t, "graphql", 50, m)
+	src.SiteTypes(map[string]string{"site": "Site"}, true)
+	withoutSiteType(t, f)
+	if _, err := fetch(src); err == nil {
+		t.Fatal("the type is gone and site is not written")
+	}
+	m.Map["site"] = "location_type.Building"
+	written, _ := f.source(t, "graphql", 50, m)
+	written.SiteTypes(map[string]string{"site": "Site"}, true)
+	if _, err := fetch(written); err != nil {
+		t.Fatal(err)
+	}
+	if got := written.TypesSeen(); got["site"] != "Building" {
+		t.Errorf("kept %v", got)
+	}
+	m.Map["site"] = NoAttribute
+	none, _ := f.source(t, "graphql", 50, m)
+	none.SiteTypes(map[string]string{"site": "Site"}, true)
+	if _, err := fetch(none); err != nil || len(none.TypesSeen()) != 0 {
+		t.Errorf("%v %v", err, none.TypesSeen())
+	}
+}

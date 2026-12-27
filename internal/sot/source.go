@@ -59,8 +59,10 @@ type Source struct {
 	fleet     *fleet // PublishedAnywhere
 	// without is the devices last said to have no location of a type, by attribute (sayWithout).
 	without map[string]string
-	// typed is, by attribute, whether the location type it reads was seen, so that a type that goes missing stops the sync.
-	typed map[string]bool
+	// typed is, by attribute, the name of the location type it was read from, so that a type that goes missing stops the sync. The
+	// service keeps it beside the published list (SiteTypes, TypesSeen). typedLost is that it can't say what was kept.
+	typed     map[string]string
+	typedLost bool
 	// inSite is the location names said to repeat inside a site (sayRepeats).
 	inSite sharedState
 	// hadInterfaces is whether a read gave a kept device an interface address.
@@ -94,7 +96,7 @@ func (s *Source) Copy(log io.Writer) *Source {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := &Source{cfg: s.cfg, c: s.c, said: maps.Clone(s.said), saidDevice: maps.Clone(s.saidDevice), shown: s.shown,
-		last: maps.Clone(s.last), onTLS: maps.Clone(s.onTLS), published: maps.Clone(s.published), without: maps.Clone(s.without), typed: maps.Clone(s.typed), inSite: s.inSite,
+		last: maps.Clone(s.last), onTLS: maps.Clone(s.onTLS), published: maps.Clone(s.published), without: maps.Clone(s.without), typed: maps.Clone(s.typed), typedLost: s.typedLost, inSite: s.inSite,
 		hadInterfaces: s.hadInterfaces, fleet: s.fleet}
 	out.cfg.Log = log
 	if s.stuckOn != nil {

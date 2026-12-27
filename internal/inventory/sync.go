@@ -235,6 +235,10 @@ type Syncer struct {
 	// genericSaid is the generic platforms as last said, so each is said
 	// when it changes.
 	genericSaid string
+	// placeTypes is place_types.json, read once (placeLoaded); placeKnown is whether it can be trusted, placeSaid whether a failure to
+	// write it was said.
+	placeTypes                         map[string]map[string]string
+	placeLoaded, placeKnown, placeSaid bool
 }
 
 // maxPolicy bounds the service's read of its policy copy, as port49d bounds
@@ -376,6 +380,10 @@ func (s *Syncer) fetch(ctx, caller context.Context, src Source, prev *Published)
 	}
 	if k, ok := src.(PublishedKeeper); ok {
 		k.LastPublished(publishedFrom(prev, name))
+	}
+	if k, ok := src.(TypeKeeper); ok {
+		types, known := s.placeTypesOf(name, prev)
+		k.SiteTypes(types, known)
 	}
 	if k, ok := src.(FleetKeeper); ok {
 		if prev != nil {
@@ -630,6 +638,9 @@ func (s *Syncer) syncLocked(ctx context.Context, trigger string, only []string, 
 		fmt.Fprintf(s.Log, "port49-inventory: %s\n", l)
 	}
 	s.sayUnread(res, s.Now())
+	if (res.Outcome == OutcomePublished || res.Outcome == OutcomeUnchanged) && !s.dry && !res.nothingRead {
+		s.keepPlaceTypes()
+	}
 	if res.Outcome == OutcomePublished || res.Outcome == OutcomeUnchanged {
 		s.keepReads()
 		s.Metrics.DevicesHeld.Set(float64(len(res.Held)))

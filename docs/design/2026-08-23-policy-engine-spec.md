@@ -6196,8 +6196,13 @@ with the first's: two Nautobots that each have a site `Site A` give one `site` v
 A token that sees some location types but not the type of some locations stops the sync too, and names `dcim.locationtype`: the
 built-in `site` would otherwise fall to a place of another kind, whose name may be a site's. The fall back to the device's own
 location is only for a Nautobot that has no type `Site` at all, and not for one where a type seen before is gone, which a
-source remembers while it runs; after a restart a missing type can't be told from a Nautobot that never had one, since the
-published list holds the value and not where it came from.
+service keeps in `state_dir/place_types.json`, per source and attribute, the type the attribute was read from, written with the
+published list (also when a sync changes nothing, and never in a dry run) and given to each source before it reads. So a restart
+doesn't forget: a Nautobot whose type `Site` was renamed stops, and doesn't read rooms as sites. The record is cleared by writing the
+attribute in `map` (`site: location.name`, or another type): the next sync that works reads from no type and drops it, and the message
+says so. A record that is missing beside a published list, or can't be read, is not guessed: a source that finds no type `Site` then
+stops and says that, and what to do (write `site` in `map` if the Nautobot really never had it, or restore the file); one that finds
+the type learns the record again. A first install, with no list, has nothing to lose and falls back as before.
 
 **The location inside a site.** The built-in `location` is the device's own location: `location.name` on Nautobot, and on NetBox
 the device's Location, `location.slug` (optional, below its site; a virtual machine has none). A device that sits at its site has
