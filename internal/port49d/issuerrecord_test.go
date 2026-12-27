@@ -4,11 +4,16 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/blanketfish/port49/internal/config"
+	"github.com/blanketfish/port49/internal/issuer"
+	"github.com/blanketfish/port49/internal/oidc"
 	etcdstore "github.com/blanketfish/port49/internal/store/etcd"
 )
 
@@ -144,5 +149,76 @@ func TestARollbackIsRefusedAndNotTakenForAPromotion(t *testing.T) {
 	}
 	if rec.rec.Current != "sha256:f2" || rec.rev != 1 || strings.Contains(out.String(), "promoted") {
 		t.Fatalf("the record moved or a promotion was said: %+v rev %d\n%s", rec.rec, rec.rev, out.String())
+	}
+}
+
+// An issuing CA that has expired is rotated as the docs say, init six years
+// ago and rotate-issuer twice now, and the broker then follows the rotation
+// in the store's record instead of refusing to start.
+func TestAnExpiredCACanBeRotated(t *testing.T) {
+	now := time.Now()
+	dir := stateDir(t)
+	if _, _, err := initIssuer(dir, now.AddDate(-6, 0, 0)); err != nil {
+		t.Fatal(err)
+	}
+	oldPEM, err := os.ReadFile(filepath.Join(dir, issuer.CertFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := fingerprintOf(oldPEM)
+	for _, step := range []string{"stage", "promote"} {
+		if _, err := rotateIssuer(dir, now); err != nil {
+			t.Fatalf("%s: %v", step, err)
+		}
+	}
+	cfg := config.Config{Role: config.RoleBroker, Broker: &config.BrokerConfig{StateDir: dir,
+		Identity: &oidc.Config{Issuance: &oidc.Issuance{CertificateLifetime: time.Hour}}}}
+	cfg.Stores.Session.Backend = config.BackendEtcd
+	loaded := loadIssuer(cfg, now)
+	held, ok := loaded.held()
+	if !ok {
+		t.Fatalf("the rotated CA is not usable:\n%s", strings.Join(loaded.lines, "\n"))
+	}
+	if held.current == old || held.previous != old {
+		t.Fatalf("held %+v, the old CA is %s", held, old)
+	}
+	if n := len(loaded.ca.Trusted); n != 1 {
+		t.Fatalf("%d CAs trusted; the expired one must not be", n)
+	}
+	rec := &memRecorder{rec: etcdstore.IssuerRecord{Current: old}, rev: 1}
+	if err := checkIssuerRecord(context.Background(), rec, held, "port49-broker@a", &bytes.Buffer{}); err != nil {
+		t.Fatalf("the broker refuses to start: %v", err)
+	}
+	if rec.rec.Current != held.current {
+		t.Fatalf("the record is %+v, want the new CA %s", rec.rec, held.current)
+	}
+}
+
+// A rotated expired CA is no way round the record: a store that records some
+// other CA still refuses the broker.
+func TestARotatedExpiredCAStillMustBeTheRecordedOne(t *testing.T) {
+	now := time.Now()
+	dir := stateDir(t)
+	if _, _, err := initIssuer(dir, now.AddDate(-6, 0, 0)); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if _, err := rotateIssuer(dir, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cfg := config.Config{Role: config.RoleBroker, Broker: &config.BrokerConfig{StateDir: dir,
+		Identity: &oidc.Config{Issuance: &oidc.Issuance{CertificateLifetime: time.Hour}}}}
+	held, ok := loadIssuer(cfg, now).held()
+	if !ok {
+		t.Fatal("not usable")
+	}
+	rec := &memRecorder{rec: etcdstore.IssuerRecord{Current: "sha256:someoneelse"}, rev: 1}
+	err := checkIssuerRecord(context.Background(), rec, held, "port49-broker@a", &bytes.Buffer{})
+	if err == nil || !strings.Contains(err.Error(), "is not the one the store records") {
+		t.Fatalf("got %v", err)
+	}
+	if rec.rec.Current != "sha256:someoneelse" {
+		t.Fatalf("the record was changed: %+v", rec.rec)
 	}
 }
