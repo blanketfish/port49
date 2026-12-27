@@ -578,8 +578,7 @@ func (p *Policy) buildPlatforms(f file) error {
 	p.set = f.PlatformSet
 	set, ok := p.builtinSet(p.set)
 	if !ok {
-		return fmt.Errorf("platform_set: %s is not a set this binary ships; it ships %s. Pin one of those, or run "+
-			"a binary that ships %s", p.set, strings.Join(platform.Sets(), ", "), p.set)
+		return p.noSuchSet(f)
 	}
 	builtin, _ := p.builtinSet(p.set)
 	generic, _ := p.builtinGeneric(p.set)

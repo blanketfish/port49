@@ -285,6 +285,15 @@ func TestAPolicyWithNoPlatformSetIsRefusedAtAReloadAndAtAStart(t *testing.T) {
 		!strings.Contains(out, "platform_set is missing") || !strings.Contains(out, "platform_set: "+platform.DefaultSet) {
 		t.Fatalf("stderr: %q", out)
 	}
+	// A set port49 does not have is refused the same way, and the policy in force stays.
+	rig.write(t, strings.Replace(minimalPolicy, "platform_set: 1.0.0\n", "platform_set: 9.0.0\n", 1))
+	for i := 0; i < 3; i++ {
+		rig.with(func() { rig.r.poll(context.Background()) })
+	}
+	if rig.b.Policy.Load().Source != before ||
+		!strings.Contains(rig.out.String(), "Set 9.0.0 is from a newer port49, so upgrade this program first") {
+		t.Fatalf("a set port49 does not have: stderr: %q", rig.out.String())
+	}
 	_, err := startPolicy(rig.cfg, []byte(noPin), "inventory_file x")
 	if err == nil || !strings.Contains(err.Error(), "platform_set is missing") ||
 		!strings.Contains(err.Error(), "platform_set: "+platform.DefaultSet) || !strings.Contains(err.Error(), rig.cfg.Broker.PolicyFile) {

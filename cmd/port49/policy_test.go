@@ -2385,25 +2385,40 @@ func TestPolicyDiffFailsOnManyDevicesWithAnotherKey(t *testing.T) {
 	}
 }
 
-// A policy with no platform_set line is refused by the policy commands, in words that say what to write; and
-// platform upgrade reads the file as set 1.0.0, so it stays the way out (TestPlatformUpgradeMovesThePin).
+// A policy with no platform_set line, or one that names a set port49 does not have, is refused by the policy commands,
+// in one line that says what to write. platform upgrade refuses it the same way (TestPlatformUpgradeMovesThePin).
 func TestThePolicyCommandsRefuseAPolicyWithNoPlatformSet(t *testing.T) {
 	pol, inv := policyFixture(t)
-	raw := bytes.Replace(readFile(t, pol), []byte("platform_set: 1.0.0\n"), nil, 1)
-	if err := os.WriteFile(pol, raw, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	for _, args := range [][]string{
-		{"policy", "test", "--policy", pol, "--inventory", inv},
-		{"policy", "diff", "--old", pol, "--new", pol, "--inventory", inv},
-		{"devices", "check-config", "--policy", pol, "--inventory", inv, "--device", "leaf-01", pol},
+	good := readFile(t, pol)
+	for _, c := range []struct {
+		name string
+		set  string
+		want string
+	}{
+		{"no set", "", "platform_set is missing. It says which version of port49's settings for each device platform this " +
+			"policy uses, so that an upgrade of port49 never changes what your devices get. Write platform_set: " + platform.DefaultSet +
+			" at the top of the policy file"},
+		{"a set port49 does not have", "0.1.0", "platform_set: this port49 has no platform set 0.1.0. It has "},
+		{"a set from a newer port49", "9.0.0", "Set 9.0.0 is from a newer port49, so upgrade this program first"},
 	} {
-		var out, errb bytes.Buffer
-		code := run(args, &out, &errb)
-		all := out.String() + errb.String()
-		if code == 0 || !strings.Contains(all, "platform_set is missing") || !strings.Contains(all, "platform_set: "+platform.DefaultSet) ||
-			!strings.Contains(all, "port49 platform upgrade --policy FILE --inventory FILE --to "+platform.DefaultSet) {
-			t.Errorf("%v: code %d\n%s", args[:2], code, all)
+		raw := bytes.Replace(good, []byte("platform_set: 1.0.0\n"), nil, 1)
+		if c.set != "" {
+			raw = append([]byte("platform_set: "+c.set+"\n"), raw...)
+		}
+		if err := os.WriteFile(pol, raw, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		for _, args := range [][]string{
+			{"policy", "test", "--policy", pol, "--inventory", inv},
+			{"policy", "diff", "--old", pol, "--new", pol, "--inventory", inv},
+			{"devices", "check-config", "--policy", pol, "--inventory", inv, "--device", "leaf-01", pol},
+		} {
+			var out, errb bytes.Buffer
+			code := run(args, &out, &errb)
+			all := out.String() + errb.String()
+			if code == 0 || !strings.Contains(all, c.want) || strings.Contains(all, "port49 platform upgrade --policy FILE") {
+				t.Errorf("%s, %v: code %d\n%s", c.name, args[:2], code, all)
+			}
 		}
 	}
 }

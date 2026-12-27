@@ -28,43 +28,51 @@ type errNoSet struct{ text string }
 func (e errNoSet) Error() string        { return e.text }
 func (e errNoSet) Is(target error) bool { return target == ErrNoPlatformSet }
 
-// noPlatformSet is the error for a policy that names no set. It says what is missing, why it matters, the line to
-// write, and how to see what the newest set changes first. Where the inventory has devices that set 1.0.0 sends no
-// permit and deny rules to and the newest does, it says why the newest set cannot just be added to a policy in use
-// (spec §12): the login classes on those devices have to change first. No command in it is in backticks: the output
-// redactor reads a quoted span's words, and would hide the version (RedactQuoted).
+// noPlatformSet is the error for a policy that names no set. It says what is missing, why it matters and the line
+// to write. No command in it is in backticks: the output redactor reads a quoted span's words, and would hide the
+// version (RedactQuoted).
 func (p *Policy) noPlatformSet(f file) error {
+	says := fmt.Sprintf("%v. It says which version of port49's settings for each device platform this policy uses, so that "+
+		"an upgrade of port49 never changes what your devices get. Write platform_set: %s at the top of the policy file",
+		ErrNoPlatformSet, platform.DefaultSet)
+	return errNoSet{says + p.classesFirst(f)}
+}
+
+// noSuchSet is the error for a policy that names a set this port49 doesn't have.
+func (p *Policy) noSuchSet(f file) error {
+	name := platform.Name(p.set)
+	says := fmt.Sprintf("platform_set: this port49 has no platform set %s. It has %s. ", name, strings.Join(platform.Sets(), ", "))
+	if setVersionShape.MatchString(p.set) && platform.NewerSet(platform.DefaultSet, p.set) {
+		return fmt.Errorf("%sSet %s is from a newer port49, so upgrade this program first", says, name)
+	}
+	return fmt.Errorf("%sWrite platform_set: %s in the policy file and run port49 policy test before you deploy it%s",
+		says, platform.DefaultSet, p.classesFirst(f))
+}
+
+// classesFirst is what both add where the inventory has devices that get their rules at login, or "".
+func (p *Policy) classesFirst(f file) string {
 	count := map[string]int{}
 	for _, d := range p.env.Devices {
-		if p.newestSendsTo(d.Platform, f.Platforms[d.Platform]) {
+		if base, ok := p.baseUnder(d.Platform, f.Platforms[d.Platform], platform.DefaultSet); ok && base.Projected() {
 			count[d.Platform]++
 		}
 	}
-	says := fmt.Sprintf("%v: without it port49 would use set %s, the oldest, and the devices would get old settings that "+
-		"nobody chose. Write the line platform_set: %s at the top of the policy file. ", ErrNoPlatformSet, platform.OldestSet,
-		platform.DefaultSet)
-	if len(count) > 0 {
-		var on []string
-		total := 0
-		for _, name := range sortedKeys(count) {
-			total += count[name]
-			on = append(on, fmt.Sprintf("%s on %s", plural(count[name], "device"), platform.Name(name)))
-		}
-		are := "are"
-		if total == 1 {
-			are = "is"
-		}
-		says += fmt.Sprintf("If this policy is already in use, do not just add it: %s %s not sent %s by set %s, and "+
-			"are by set %s. The login classes on them have to change first. In the wrong order, people can be locked out "+
-			"or get more rights than before. The steps are here: %s. ", strings.Join(on, " and "), are, rulesNotSent,
-			platform.OldestSet, platform.DefaultSet, JunosSetPage)
-	} else {
-		says += "If this policy is already in use, check what the move changes before you save it. "
+	if len(count) == 0 {
+		return ""
 	}
-	says += "port49 platform upgrade --policy FILE --inventory FILE --to " + platform.DefaultSet + " lists every setting " +
-		"the move changes and writes nothing without --write. To change nothing for now, write platform_set: " +
-		platform.OldestSet + " instead"
-	return errNoSet{says}
+	var on []string
+	total := 0
+	for _, name := range sortedKeys(count) {
+		total += count[name]
+		on = append(on, plural(count[name], platform.Name(name)+" device"))
+	}
+	them := "them"
+	if total == 1 && len(on) == 1 {
+		them = "it"
+	}
+	return fmt.Sprintf(". The policy covers %s. If people already log in to %s through port49, load the login classes on "+
+		"the devices first, or people can be locked out or get more rights than before: %s", strings.Join(on, " and "), them,
+		JunosSetPage)
 }
 
 func plural(n int, noun string) string {
