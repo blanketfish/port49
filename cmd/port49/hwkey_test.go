@@ -53,6 +53,10 @@ type hwLab struct {
 	opened   int
 	listed   int
 	tokens   []pkcs11.Token
+	// failListing makes a slot with no key fail to list instead of showing nothing.
+	failListing    bool
+	held, released int           // sessions held open for the run, and let go
+	failSlots      map[byte]bool // slots whose listing fails
 }
 
 func newHWLab(t *testing.T, touchPolicy byte) *hwLab {
@@ -106,18 +110,23 @@ func newHWLab(t *testing.T, touchPolicy byte) *hwLab {
 		l.opened++
 		l.pins = append(l.pins, pin)
 		if len(u.ID) != 1 || l.keys[u.ID[0]] == nil {
-			return nil, fmt.Errorf("no key with that id on %s", u.Token)
+			if l.failListing || l.failSlots[u.ID[0]] {
+				return nil, fmt.Errorf("C_FindObjects failed on %s", u.Token)
+			}
+			return nil, fmt.Errorf("no key with that id on %s: %w", u.Token, pkcs11.ErrNoKey)
 		}
 		return l.keys[u.ID[0]], nil
 	}
 	listTokens = func(string) ([]pkcs11.Token, error) { l.listed++; return l.tokens, nil }
-	t.Cleanup(func() { openToken, listTokens = savedOpen, savedList })
+	savedHold := holdToken
+	holdToken = func(pkcs11.URI) (func(), error) { l.held++; return func() { l.released++ }, nil }
+	t.Cleanup(func() { openToken, listTokens, holdToken = savedOpen, savedList, savedHold })
 	return l
 }
 
 func (l *hwLab) token(model, serial string) pkcs11.Token {
 	label := "YubiKey PIV #" + serial
-	return pkcs11.Token{Label: label, MaskedLabel: serialmask.MaskSerial(label), Model: model, MaskedSerial: "<serial>"}
+	return pkcs11.Token{Label: label, MaskedLabel: serialmask.MaskSerial(label), Model: model, MaskedSerial: "<serial>", Manufacturer: "Yubico (www.yubico.com)"}
 }
 
 // installModule makes a module file under the tree, safe by CheckOwned's rule.
@@ -453,7 +462,7 @@ func TestStatusNeverWrites(t *testing.T) {
 	before := l.config()
 	for _, args := range [][]string{{"--roots", l.roots()}, {"--roots", l.roots(), "--json"}} {
 		code, out, errb := hwRun(append([]string{"status"}, args...)...)
-		if code != 1 || l.config() != before || strings.Contains(out+errb, "ykman") {
+		if code != 1 || l.config() != before || strings.Contains(out+errb, "\nykman ") || strings.HasPrefix(out+errb, "ykman ") {
 			t.Errorf("%v: exit %d, changed=%v\n%s%s", args, code, l.config() != before, out, errb)
 		}
 	}
@@ -470,7 +479,8 @@ func TestStatusNeverWrites(t *testing.T) {
 func TestSetupSaysWhatToRunWhenTheTouchPolicyIsWrong(t *testing.T) {
 	l := newHWLab(t, pivattest.TouchCached)
 	code, out, _ := hwRun("setup", "--roots", l.roots())
-	if code != 1 || !strings.Contains(out, "--touch-policy ALWAYS") || strings.Contains(l.config(), "issued_key") {
+	// The key in 9c is someone's other key: it is left alone, and nothing is generated for 82 without the person's word.
+	if code != 1 || strings.Contains(out, "keys generate") || !strings.Contains(out, "slot 82") || strings.Contains(l.config(), "issued_key") {
 		t.Fatalf("exit %d\n%s", code, out)
 	}
 }

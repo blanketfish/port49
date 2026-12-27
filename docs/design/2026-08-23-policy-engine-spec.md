@@ -12747,7 +12747,8 @@ team lead and plan 12c's pre-flight reviews, 2026-11-02).** Each ruling stands. 
   lifted bound, and the next read's scan, if the witness is below the record, guards again until
   that expiry. A minting broker's clock needs no premise, its stamp being the one compared.
 - **16. `port49 hwkey setup` checks a user's security key and writes `issued_key` and `touch_key` (the lead and Ryan, 2026-11-01).**
-  Each user needs one YubiKey with a session key in slot 9a and a touch key in 9c, the pair
+  Each user needs one YubiKey with a session key in slot 9a and a touch key in 9c (or another slot: the
+  spare-slot bullet below, Ryan's ruling of 2026-12-27), the pair
   `hardware_key_touch` proves from (decision 45 ruling 12). The command is `hwkey` because `port49 keys
   status` already names TACACS+ shared keys.
   - **Read-only on the token.** It never generates a key, writes an object, or asks for the PIV management
@@ -12777,7 +12778,62 @@ team lead and plan 12c's pre-flight reviews, 2026-11-02).** Each ruling stands. 
     keeps it there, as L86 did) and 9c (the touch key), and the f9 device certificate. It finds them by the
     fixed slot-to-`CKA_ID` table (`hwkeysetup.SlotIDs`; 9a `0x01`, 9c `0x02`, 9e `0x04` measured in L60,
     9d `0x03` the PIV standard's and unmeasured, used by no default) and builds each `pkcs11:` URI with the
-    token's label.
+    token's label. The retired slots 82 to 95 are `0x05` to `0x18` in that order (Yubico's "Key Mapping"
+    table, https://developers.yubico.com/yubico-piv-tool/YKCS11/: 1 = 9a, 2 = 9c, 3 = 9d, 4 = 9e, 5 to 24 =
+    82 to 95; read from that page, and measured in L108: slot 95 is `0x18`, 9a `0x01`, 9c `0x02`).
+  - **The touch key may be in a spare slot (Ryan, 2026-12-27; beside the earlier "touch key in 9c").** port49
+    never prints a command that replaces a key. `--touch-slot` on `setup` and `status` is 9c or 82 to 95.
+    Without it: the slot the config's `touch_key` names; else 9c if it holds a usable touch key (attested,
+    touch policy always); else a retired slot that does; else the first slot with nothing in it and no doubt
+    about it (9c first); else 9c with every slot reported in use. Every touch slot is read whenever the named
+    one is not usable, and the advice offers only a slot that was read. The broker takes no slot name:
+    `mfatouch.Chain` picks certificates by public key and `VerifyPair` checks device, serial and policy, so a
+    retired slot passes as 9c does. `--json` gains `touch_key_slot`.
+  - **port49 never says a slot is empty (Ryan's ruling of 2026-12-27, after a run on a real key, hand-run, see
+    L108 in §15).** Anything in a slot, or any doubt, is "in use": a listed object of any class or key type (the
+    search is by CKA_ID alone, not only for keys), an error on the way (a failed search is never "nothing"), a
+    token that is not a YubiKey. Doubt picks the next slot; with every slot in doubt there is no generate line.
+    A search that finds nothing with the id (`pkcs11.ErrNoKey`) says only what port49 sees: **port49 sees no key in
+    slot S, but it cannot see every key. ykman checks.** On the real key (YubiKey 5C NFC, firmware 5.8.0,
+    Ubuntu's ykcs11 2.2.0, ykman 5.8.0 and 5.2.1) a key imported into slot 95 with no certificate was listed to
+    port49 under its id but port49 could not read a public key or certificate from the object ("the token shows no public key or certificate"), so it was not shown as a usable key, while `ykman piv keys info 95` showed
+    it. **The cause, from Yubico's source and confirmed on the real key (L108):** libykcs11 2.2.0, 2.2.1 and 2.3.0
+    build the curve of a key it knows only from the slot's metadata with `EC_GROUP_set_asn1_flag(group, curve_name)`
+    (ykcs11/openssl_utils.c, `do_create_ec_key`), the curve's number where the named-curve flag belongs; OpenSSL 3
+    then returns CKA_EC_PARAMS as the whole curve written out (250 bytes for P-256) and not its name (10 bytes), and
+    every call returns CKR_OK. 2.3.1 has it right. Ubuntu 22.04 and 24.04 ship 2.2.0. port49's read of the object
+    fails on that form, which is why the object was listed and could not be read. `p49list` printed `ec_params=250 bytes ec_point=67 bytes` for id 18, and `ec_params=10 bytes` for the keys in 9a and 9c. A key made on the YubiKey
+    gets its public key from the attestation certificate (the named curve) and reads. port49 does not parse a curve
+    written out, since the keys it would help (imported ones, no attestation) cannot be a touch or sign-in key; its
+    error says the curve is given in a form it does not read (libykcs11 before 2.3.1 does this for an imported key),
+    that port49 cannot use an imported key, and that the slot is in use. Whatever the cause, only ykman is trusted to say a slot
+    holds nothing. **`ykman piv keys info SLOT`** shows any key on firmware 5.3.0 or later (libykcs11 packs minor
+    and patch into one number, so firmware 5.2.7 is `{5, 27}` and 5.3.0 is `{5, 30}`; ykcs11/token.c
+    `get_token_version`; `FirmwareShowsKeys`), and needs ykman 5.2.1 or later (with an older ykman the advice says
+    to stop and upgrade it). So on firmware 5.3 or later a slot where port49 sees nothing gets one kind of advice:
+    the YubiKey is asked in its own step, `ykman piv keys info SLOT`, and one line makes the key and its
+    certificate only if the answer says "No key stored in slot", matched without regard to case (ykman 5.8.0
+    prints `Error: No key stored in slot 95 (RETIRED20).`, 5.2.1 prints `ERROR: ...`). The line runs in its own
+    `sh -c`, so it works the same in sh, bash, zsh and fish, with or without pipefail or errexit, and it says in
+    words when the check stops it. Pasting the whole block over a key makes nothing; the advice says to run the
+    lines once. For each slot it prints a line for, it also writes out the command to run if ykman does show a key
+    there (the next slot that was read, with the person's other flags; the other session slot for 9a or 9e; else
+    it says to free a slot), and says that plain `port49 hwkey setup` would offer the same slot again, because
+    port49 does not see that key. **Below firmware 5.3, or when the version cannot be read, there is no
+    `--slot-is-empty` and no make line**
+    (the flag was removed 2026-12-27): neither port49 nor ykman shows a key that has no certificate, so port49
+    says it cannot see every key on that YubiKey, that a wrong guess destroys a key for good, and to use a newer
+    YubiKey or, for one that has never held a smart card key, the page "Firmware older than 5.3"
+    (`docs/site/use/old-firmware.md`), which gives the plain ykman commands under that warning. The same rule
+    holds for the session slot. A session key whose attestation says it needs a touch each time fails
+    `session_attested` (the broker does not check it; it would blink at every sign-in); the advice offers the
+    other session slot only after reading it. The ykman lines run on whatever YubiKey ykman finds, so no
+    ykman line is printed unless exactly one YubiKey is plugged in and the token is a YubiKey (manufacturer
+    Yubico): `--device` would need the serial, which port49 never prints. Every explanation line of the advice
+    is plain text with no character a shell acts on, so pasting a block runs only its command lines; the
+    next command repeats the flags the person gave. A run holds one session open on the token (`pkcs11.Hold`)
+    so libykcs11 reads the YubiKey once for all its listings. One token's failed listing does not hide a key on
+    another token.
   - **The checks are the broker's own code**: `pivattest.VerifyPair`, which `verifyTouchMessage` calls for
     a per-login proof and for an admin call's touch. It holds the chain of both slots to the roots, the
     same device serial, and touch policy always for 9c, and it returns the broker's fixed words
@@ -12802,14 +12858,15 @@ team lead and plan 12c's pre-flight reviews, 2026-11-02).** Each ruling stands. 
     Each run says which roots it used: `roots: from broker <host>` or `roots: --roots <file>`.
   - **For anything missing or wrong** it prints the exact commands to run; ykman, not port49, asks for the
     management key: `ykman piv keys generate --algorithm ECCP256 --pin-policy ONCE --touch-policy NEVER 9a
-    port49-9a.pub.pem`; the same with `--touch-policy ALWAYS 9c port49-9c.pub.pem`; and, for a slot that
+    port49-9a.pub.pem`; the same with `--touch-policy ALWAYS <touch slot> port49-<touch slot>.pub.pem` (each
+    only for a slot the person said is empty, as above, never over a listed key); and, for a slot that
     has a key but no certificate, `ykman piv certificates generate --subject "CN=port49 <slot>" <slot>
     port49-<slot>.pub.pem` (libykcs11 lists a slot's key only with a certificate in it: unmeasured, L91
     cell c). No line names a serial, PIN, PUK or management key.
   - **It never prints a serial.** Every line goes through `serialmask.MaskSerial` (L60's rule, moved into
     `internal/hwkey/serialmask`), error lines included (a `pkcs11.Open` error can name other tokens), and
     every `why` in `--json`.
-  - **When every check passes** it writes `issued_key:` (the session slot's URI) and `touch_key:` (9c's) to
+  - **When every check passes** it writes `issued_key:` (the session slot's URI) and `touch_key:` (the touch slot's) to
     the user's config (`userconfig.Path()`), by line edit: a top-level line is replaced in place or
     appended, every other byte stays, the write is atomic with the file's own mode. If both are present
     and equal it changes nothing and says so. If either differs it shows the old and new values (serial
@@ -14297,6 +14354,7 @@ implemented against a guess. This section is the one place the distinction is ke
 | **L105** | A real `port49 login` at a broker with `require_hardware_key_touch` on, with a real YubiKey (a person must be at the machine): (a) a good `--directory` login with the PIN typed: which prompts come, in what order, and how long the key waits for the touch. PASS iff one PIN prompt, one "touch your key now" line, a certificate kept, and `port49 token` then mints. (b) The same with the touch made 12 s after the prompt, over the YubiKey's own wait: PASS iff the broker answers 200 and keeps the certificate. (c) An OIDC login (`--oidc`), and an enrollment's two touches: PASS iff each takes one touch and the certificate's key is the token's. (d) A touch not made: PASS iff the CLI says the touch was not made, exits 1, keeps no certificate, and the broker's log has no `issue_touch_refused` for it. (e) A key that is not set up (no `touch_key`, or a touch policy that is not always): PASS iff the login stops before a browser or password is asked and says to run `port49 hwkey setup`. (f) The broker refuses while the key still waits for the touch: how long until the person sees the refusal (libykcs11 may lock the whole token until the touch window ends). An observation. Cites L86 (a real touch) and L60 (the touch key's policy and attestation on one token). | §13 decision 77 rulings 2 and 5; §5.7's `issue_touch_required` and `issue_touch_refused` | YubiKey 5 (firmware recorded), libykcs11 (version recorded), SER8 | open — partial 2026-12-26, `tests/lab/results/L105-ser8.md`: (a), (c) and (d) passed; open: (b) as written, (e) at a login, (f) |
 | **L106** | How an admin closes a revoked person's open SSH session on Junos and SR Linux, which `port49 revoke` lists as not reached because they ask port49 only at login. Cells, each on vJunos-router, vSRX and SR Linux: **a** user A holds a shell through a port49 token, is revoked with `port49 revoke --principal` through the broker; the answer lists the session as not reached and A's session still runs a show command. **b** B, logged in through port49, closes A's session with the device's own command (Junos `request system logout user <name>`, then `request system logout terminal <tty>` and `request system logout user <name> all` if that fails; SR Linux found from the device's own CLI help, recorded): PASS iff A's SSH connection ends as the client sees it, with the time, and B's session survives. **c** A tries again: PASS iff refused. **d** A has two sessions and an unrelated C one: PASS iff C's survives; the note says which of A's the command closed, and on Junos whether the command takes the login name or the shared template user `remote`. **e** The same close with break-glass and port49d stopped: PASS iff A's session ends. **f** after the close in b, A opens a new session channel on the SSH connection that survived, separately a pty shell and an exec, on this client and on a real OpenSSH with ControlMaster/ControlPersist, and again after 60 s: PASS iff no new channel opens or runs `show version`; if one does, a command that ends the connection itself is found, measured and is the documented one (Junos, in the order tried: `request system logout pid` of the sshd process or its child, before and after `request system logout user <name> all`; `request system process terminate <pid>` of the root `sshd: <name> [priv]` process; the pids come from `show system processes` matched on the exact login name, which is tried with a second logged-in user whose name starts with A's: that user must not be listed and must stay in. SR Linux: `stop` on the sshd row) and the same form runs as break-glass with port49d stopped (e), where the connection must be gone too, and leaves the admin's, an unrelated user's and the similar-named user's sessions alone; no connection may be up at 60 s, no channel may open, and the listing read again must hold no line of A's, and a platform with none stays open. **g** (SR Linux only) A holds the SSH connection with no shell open (OpenSSH ControlMaster, shell closed), so the session table has no row of A's, then A is revoked: B tries what the device's help and a Linux shell offer, least disruptive first (`tools system disconnect`, `info from state system ssh-server`, `ps` and `kill` from `bash` as an admin and as break-glass, disabling and enabling `system ssh-server mgmt`, `tools system app-management application sshd-mgmt restart`), each on a fresh set-up: the note records, for each, the exact command, whether the connection is gone and stays gone at 60 s, and whether B, C and the similar-named user stay in. A command that ends the connection and leaves them is the documented one; if none does, the page says so and says what is not measured. The note records what port49d logged. A failing first command gets device debug evidence before it is called a limitation (`TestL106`). | docs/site/operate/people/revoke.md step 2 | vJunos-router 23.4R2-S2.1, vSRX 21.4R3.15, SR Linux 26.7.2-519 | closed — measured 2026-12-27; `tests/lab/results/L106-juniper_vjunos-router.md`, `tests/lab/results/L106-juniper_vsrx.md`, `tests/lab/results/L106-nokia_srlinux.md` |
 | **L107** | Where a device is, on NetBox and Nautobot: a Region named like a site; two sites of one name; `Room 1` in two sites and in two buildings of one site; a device's `location` over REST and GraphQL with a full token, without view on locations or on location types, and limited to some or none; a virtual chassis (which member carries the primary address, whether two can share one, a member with an address of its own) and a firewall pair as two devices; and what this checkout's connector and service do with them. PASS iff every read is answered in some form, each limited token gets a named stop from the connector and no device, two sites of one name stop the sync on a first install and with a list in force, which stays, and a Nautobot whose type `Site` is renamed stops it too, in the running service and after a restart, with the line to write. | The site above a room, the stop for a shared site name and for a Nautobot with no type `Site`, and the built-in `location` (spec section 10) | NetBox 4.x; Nautobot 2.x and 3.x | closed — measured 2026-12-27; tests/lab/results/L107-netbox.md, L107-nautobot.md. NetBox 4.7.1, Nautobot 2.4.43 and 3.2.6. NetBox refuses two sites of one name; Nautobot allows them under different Regions, and a Region may have a site's name. A Location's slug may repeat under two parents of one site on NetBox. A virtual chassis member is a device, one address is the primary of one member only, and a member may have an address of its own. With a token without `dcim.location` or `dcim.locationtype`, or limited, the connector stops and names the permission. NetBox's `location` over GraphQL and REST, and `location_id=null`, as the notes record. Not measured: a stack whose master has no address |
+| **L108** | What port49 and ykman show of a key with no certificate, and the key port49's own printed line makes, on a real YubiKey, in slot 95 (a retired slot, CKA_ID `0x18`). Cells: **a** slot 95 empty: `port49 hwkey status --touch-slot 95` and `port49 hwkey setup --touch-slot 95` say what port49 sees; `ykman piv keys info 95` says no key is stored (the text of ykman 5.8.0 and of 5.2.1). **b** an ECCP256 key imported into 95 with no certificate: PASS iff port49 shows it as a usable key (`touch_slot` true), and `ykman piv keys info 95` shows it. If port49 does not, the same import is listed by `pkcs11-tool --module <libykcs11> -O`, and by a small listing through port49's own module code (each object's class, id, key type and each return code), side by side with ykman, so the cause is found: libykcs11, or port49's reading. **c** the key port49's own printed line makes in 95 over an empty slot: PASS iff `touch_slot` and `touch_attested` are true and the roots accept the attestation chain that firmware 5.7.4 and later give. **d** the certificate line and `port49 hwkey setup --touch-slot 95` in a private config. **e** each of these only after `ykman piv keys info 95` said no key is stored; the undo leaves `ykman piv info` as at the start. | §13 decision 55 ruling 16 (the touch key in a spare slot; port49 never says a slot is empty) | YubiKey 5C NFC firmware 5.8.0; libykcs11 and ykman versions recorded | closed — measured 2026-12-27; tests/lab/results/L108-yubikey-5c-nfc.md (one run by hand on one key; every cell has a result: b FAILED by its rule, port49 does not show an imported key as usable, and its cause was found, libykcs11 2.2.0 gives the curve written out; a, c, d, e passed; the first run's undo is the evidence for e, the second run's undo output was not kept and the person reported the key clean) |
 
 Every cell of L82–L85 carries its own PASS condition, so a row closes when every cell has a PASS or a FAIL. A FAIL is a measured answer, not an open row. A README names a mechanism only where every one of its cells is PASS.
 

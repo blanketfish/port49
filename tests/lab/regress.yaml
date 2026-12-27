@@ -907,6 +907,8 @@ entries:
     notes: [tests/lab/results/L104-cisco_iosxe.md]
 
 excluded:
+  - rows: [L108]
+    reason: run by hand on a security key (a YubiKey 5C NFC), never by a harness. The note is tests/lab/results/L108-yubikey-5c-nfc.md.
   - rows: [L62]
     reason: needs the real TPM and Ryan present at the machine; no agent or unattended run touches the TPM. Run by hand with `make lab-l62-up` before a release.
   - rows: [L86]
