@@ -25,6 +25,8 @@ import (
 //	                  cluster's Secrets are made by hand.
 //	issuer_*          the group issuer has its own cluster: rotate and forget change the CA. issuer_forget leaves a new CA
 //	                  and the brokers on it, so it is the last cell of its group.
+//	device_key        leaves the policy with the key version 2 alone and the Secret port49-device-keys without the first key, so it is the last cell of
+//	                  its group.
 //	sealing_key, eso_sealing_key
 //	                  leave the sealing key at e2 and the old file out of the Secret, so it must be the last
 //	                  cell of its group (GroupProblems checks that).
@@ -41,7 +43,7 @@ type SmokeGroup struct {
 // 400 more in every job): core ~560, policy ~515 (+~150 with broker_certificate, unmeasured), inventory ~645; eso is new and unmeasured: bring-up with the operator, the login, one service start.
 var SmokeGroups = []SmokeGroup{
 	{"core", []string{"login", "restart", "rotate", "revoke", "backups", "workload_cronjob", "fsgroup_generations", "sealing_key"}},
-	{"policy", []string{"policy_edit", "subpath", "broker_certificate"}},
+	{"policy", []string{"policy_edit", "subpath", "broker_certificate", "device_key"}},
 	{"inventory", []string{"inventory", "stop_port49d", "stop_port49d_autoscaling"}},
 	{"issuer", []string{"issuer_scale", "issuer_rotate", "issuer_wrong_secret", "issuer_forget"}},
 	{"eso", []string{"eso_login", "eso_inventory", "eso_encryption_key", "eso_issuing_ca", "eso_sealing_key"}},

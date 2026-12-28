@@ -67,4 +67,36 @@ func TestTheCellsFindTheirBlocksInThePages(t *testing.T) {
 			t.Errorf("the block creates %s, and the Job's volumes don't name it", m[1])
 		}
 	}
+	// Cell device_key: the blocks of the device key page's Helm tab and of the page "Put a policy in place" that it runs, and the policy it reads.
+	keyPage := readFile(t, filepath.Join(root, "docs", "site", "operate", "keys", "device-key.md"))
+	keyHelm := pageBlocks(nestedHelm(t, keyPage))
+	for text, n := range map[string]int{"key device core_v2": 1, "create secret generic port49-device-keys": 1, "logs t-port49d-0": 1} {
+		if got := blocksWith(keyHelm, text); got != n {
+			t.Errorf("the device key page's Helm tab has %d blocks with %q, want %d", got, text, n)
+		}
+	}
+	if got := blocksWith(pageBlocks(keyPage), "port49 keys status"); got != 1 {
+		t.Errorf("the device key page has %d blocks with `port49 keys status`, want one", got)
+	}
+	if !strings.Contains(strings.Join(keyHelm, "\n"), "  --from-file=core_v1=\"$HOME/port49-secrets/core_v1\" \\\n") {
+		t.Error("the device key page's by-hand block has no `--from-file=core_v1` line of its own: step 6's removal of it has nothing to take out")
+	}
+	putPage := readFile(t, filepath.Join(root, "docs", "site", "operate", "policy", "put-in-place.md"))
+	putHelm := pageBlocks(nestedHelm(t, putPage))
+	for text, n := range map[string]int{"helm upgrade t ": 1, "sha256sum policy.yaml": 1} {
+		if got := blocksWith(putHelm, text); got != n {
+			t.Errorf("the put-in-place page's Helm tab has %d blocks with %q, want %d", got, text, n)
+		}
+	}
+	var keysBlock string
+	for _, b := range docblocks.Lang(keyPage, "yaml") {
+		if strings.HasPrefix(b.Body, "keys:") {
+			keysBlock = b.Body
+		}
+	}
+	for _, w := range []string{"  example:", "example-v1", "example-v2", "retire_after: \""} {
+		if !strings.Contains(keysBlock, w) {
+			t.Errorf("the device key page's policy block lacks %q:\n%s", w, keysBlock)
+		}
+	}
 }

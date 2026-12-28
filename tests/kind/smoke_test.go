@@ -79,6 +79,7 @@ func TestKindSmoke(t *testing.T) {
 	cell(t, "rotate", s.cellRotate)
 	cell(t, "subpath", s.cellSubPath)
 	cell(t, "broker_certificate", s.cellBrokerCertificate)
+	cell(t, "device_key", s.cellDeviceKey) // last of its group: it leaves the policy with one key version and the Secret without the first key
 	cell(t, "revoke", func(t *testing.T) { s.cellRevoke(s.brokerDir) })
 	cell(t, "backups", s.cellBackups)
 	cell(t, "workload_cronjob", s.cellWorkload)
