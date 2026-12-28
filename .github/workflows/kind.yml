@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [core, policy, inventory, eso]
+        group: [core, policy, inventory, issuer, eso]
     env:
       PORT49_SMOKE_ON_KEY_HOST: "1"
     permissions: {contents: read}

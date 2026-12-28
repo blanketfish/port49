@@ -73,9 +73,10 @@ func binaries() []binary {
 		{Name: "port49d", Title: "port49d commands", Docs: "internal/port49d/commands.go", FlagDirs: []string{"internal/port49d", "internal/healthcheck"},
 			Names: func(root string) ([]string, error) {
 				names, err := tableCommandNames(root, "internal/port49d/main.go", "daemonSubcommands", "port49d")
-				// key is a word before three commands, each with its own flags.
+				// key is a word before four commands, each with its own flags.
 				if i := slices.Index(names, "port49d key"); i >= 0 {
-					names = slices.Insert(names, i+1, "port49d key sealing", "port49d key device", "port49d key inventory")
+					names = slices.Insert(names, i+1, "port49d key sealing", "port49d key device", "port49d key inventory",
+						"port49d key issuing-ca", "port49d key issuing-ca new", "port49d key issuing-ca stage", "port49d key issuing-ca switch", "port49d key issuing-ca finish")
 				}
 				return names, err
 			},
@@ -103,8 +104,8 @@ var flagFuncs = map[string]string{
 	"port49 platform show": "platformShow", "port49 platform export": "platformShow",
 	"port49d init-enrollments": "enrollmentsCmd", "port49d export-enrollments": "enrollmentsCmd",
 	"port49-broker init-enrollments": "enrollmentsCmd", "port49-broker export-enrollments": "enrollmentsCmd",
-	"port49d init-issuer": "issuerCmd", "port49d rotate-issuer": "issuerCmd",
-	"port49-broker init-issuer": "issuerCmd", "port49-broker rotate-issuer": "issuerCmd",
+	"port49d init-issuing-ca": "issuerCmd", "port49d rotate-issuing-ca": "issuerCmd",
+	"port49-broker init-issuing-ca": "issuerCmd", "port49-broker rotate-issuing-ca": "issuerCmd",
 }
 
 // unusedFlags is a flag a command accepts and has no use for, so neither its usage nor the page names it:

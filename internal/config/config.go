@@ -228,6 +228,10 @@ type BrokerConfig struct {
 	// crl-<name>.der; required under the broker's role, which has no
 	// revocations file (plan 7e, Ruling 12).
 	StateDir string `yaml:"state_dir"`
+	// IssuingCADir is a folder that something else fills with the issuing CA, such as a
+	// mounted Kubernetes Secret. The broker only reads it, at its start. Optional; without it
+	// the CA is in StateDir. port49-broker.yaml only.
+	IssuingCADir string `yaml:"issuing_ca_dir"`
 	// Directory is broker.directory resolved (plan 7g): nil is no
 	// directory, and the slice's email-SAN principal and declared human
 	// usernames stand.
@@ -1342,6 +1346,18 @@ func checkBroker(c Config, b BrokerConfig, role Role) (*BrokerConfig, error) {
 				"port49-broker's own state is kept there; chmod 0700 it, or point broker.state_dir at a 0700 directory "+
 				"of its own inside the volume", b.StateDir, fi.Mode().Perm())
 		}
+		// Apart from the state directory: the broker writes there and never into this one.
+		// Whether it exists is not checked: revoke --offline and forget-issuing-ca load this
+		// config without the CA.
+		if b.IssuingCADir != "" {
+			if !filepath.IsAbs(b.IssuingCADir) {
+				return nil, errors.New("config: broker.issuing_ca_dir must be an absolute path")
+			}
+			if within(b.IssuingCADir, b.StateDir) || within(b.StateDir, b.IssuingCADir) {
+				return nil, fmt.Errorf("config: broker.issuing_ca_dir may not be broker.state_dir, nor inside it, nor hold it: "+
+					"the broker writes to broker.state_dir and only reads the issuing CA. Give %s a folder of its own", b.IssuingCADir)
+			}
+		}
 		// Nor inside, nor around, a directory the inventory service and
 		// port49d rewrite.
 		if svc := c.InventoryService; svc != nil {
@@ -2113,6 +2129,10 @@ func decodeChecked(raw []byte, role Role, path string) (fileConfig, error) {
 		if f.Broker != nil && f.Broker.StateDir != "" {
 			return f, errors.New("config: broker.state_dir is port49-broker.yaml's: the in-process broker " +
 				"keeps its CRLs beside broker.revocations_file; remove it")
+		}
+		if f.Broker != nil && f.Broker.IssuingCADir != "" {
+			return f, errors.New("config: broker.issuing_ca_dir is port49-broker.yaml's: the in-process broker " +
+				"keeps its issuing CA in its own state; remove it")
 		}
 	}
 

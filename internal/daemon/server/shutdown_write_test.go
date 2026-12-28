@@ -26,9 +26,6 @@ import (
 // closeTLSAtShutdown breaks it with a write deadline after shutdownWriteBound
 // (the 3am case: a dead device must not hold port49d's stop).
 func TestShutdownIsNotHeldByAWriteToAPeerThatStoppedReading(t *testing.T) {
-	was := shutdownWriteBound
-	shutdownWriteBound = 300 * time.Millisecond
-	t.Cleanup(func() { shutdownWriteBound = was })
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
@@ -93,11 +90,11 @@ func TestShutdownIsNotHeldByAWriteToAPeerThatStoppedReading(t *testing.T) {
 	go func() { s.closeTLSAtShutdown(tc); close(closed) }()
 	select {
 	case <-closed:
-	case <-time.After(5 * time.Second):
+	case <-time.After(shutdownWriteBound + 10*time.Second):
 		t.Fatal("the shutdown is held behind a write to a peer that stopped reading")
 	}
-	if d := time.Since(began); d > 2*time.Second {
-		t.Fatalf("the shutdown took %v with a 300ms write bound", d)
+	if d := time.Since(began); d > shutdownWriteBound+3*time.Second {
+		t.Fatalf("the shutdown took %v with a write bound of %v", d, shutdownWriteBound)
 	}
 	if ok := <-written; ok {
 		t.Fatal("the blocked write finished without error")

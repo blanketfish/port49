@@ -126,7 +126,7 @@ The next purge writes it again. This fault only stops logins. It never lets anyo
   session etcd. Never copy a member's data volume instead.
 - **`broker.state_dir`:** `marks.json` puts back the revocations a restore lost, and `witness.json` is how a broker tells a restore. When the
   broker issues certificates it also holds `issuing-ca.pem` and `issuing-ca.key`: whoever reads the backup can issue certificates your devices
-  trust. Back it up with the broker's host. After a restore, the broker whose `state_dir` survived puts back the revocations the store lost, so it starts first.
+  trust. With Helm the CA is the Secret `port49-issuing-ca`, which a backup of the namespace holds in the clear. Back it up with the broker's host. After a restore, the broker whose `state_dir` survived puts back the revocations the store lost, so it starts first.
 - **port49d's spool directory:** accounting records, and `<accounting.spool_path>.restore.json`, port49d's record of the store's last state, so
   a restart still knows the store was restored. Two port49d with spools in one directory each keep their own record. The copies of the policy
   and the inventory (`.last_policy.yaml`, `.last_inventory.yaml`) and `.last_run.json` need no restore. port49d uses them only if the file on

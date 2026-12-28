@@ -80,7 +80,7 @@ Keep `--bump-revision` and `--mark-compacted`: they let port49 tell old tokens f
     2. Restore into a new folder. Take the `initial-` values from `/etc/etcd/etcd-1.yaml`:
 
         ```sh title="On an etcd server"
-        sudo etcdutl snapshot restore /var/backups/port49/etcd-<date>.db \
+        sudo etcdutl snapshot restore /var/backups/port49/etcd-<time>.db \
           --name etcd-1 \
           --initial-cluster etcd-1=https://etcd-1.example.com:2380,etcd-2=https://etcd-2.example.com:2380,etcd-3=https://etcd-3.example.com:2380 \
           --initial-advertise-peer-urls https://etcd-1.example.com:2380 \
@@ -114,7 +114,7 @@ Keep `--bump-revision` and `--mark-compacted`: they let port49 tell old tokens f
     1. Restore each member into a new folder in its volume:
 
         ```sh title="On the port49d server, in the Compose folder"
-        export SNAP=/var/backups/port49/etcd-<date>.db
+        export SNAP=/var/backups/port49/etcd-<time>.db
         docker compose stop etcd-1 etcd-2 etcd-3
         for n in 1 2 3; do
           docker compose run -T --rm --no-deps --user 0 -v "$SNAP:/snap.db:ro" --entrypoint etcdutl etcd-$n \

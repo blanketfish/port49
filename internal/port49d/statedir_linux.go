@@ -104,7 +104,7 @@ func writeOwnerOnlyAs(what, path string, body []byte) error {
 
 // createOwnerOnly is writeOwnerOnly for a file that must not be there yet:
 // it makes path with O_EXCL at mode 0600, so two writers cannot both make it
-// (init-issuer's key), and removes what it made if the write fails.
+// (init-issuing-ca's key), and removes what it made if the write fails.
 func createOwnerOnly(path string, body []byte) error {
 	dir := filepath.Dir(path)
 	if err := ownedHere("broker.state_dir "+dir, dir, true); err != nil {

@@ -4,12 +4,11 @@ Measured on kind (lab entry L89, `tests/lab/results/L89-kind.md`): the chart REA
 
 ## What the backup holds
 
-The backup holds `issuing-ca.key`, the issuing CA's private key, in each broker's `state/` directory,
-the broker state, and the accounting spool of each port49d. Whoever reads the bucket and the repository
-key can issue certificates your devices trust.
+The backup holds the broker state and the accounting spool of each port49d.
 
 The bucket alone holds more. Velero encrypts only the volume data, under the repository key. It stores
-the namespaces' Secrets as it reads them, unencrypted: the TACACS+ keys, the store's encryption key, the
+the namespaces' Secrets as it reads them, unencrypted: the Secret `port49-issuing-ca`, with `issuing-ca.key`,
+the issuing CA's private key (whoever reads the bucket can issue certificates your devices trust), the TACACS+ keys, the store's encryption key, the
 etcd CA and client identities, and the TLS key. Read access to the bucket is enough to take them. The
 repository key protects the volumes and nothing else. Protect the bucket like the CA key.
 
@@ -290,4 +289,6 @@ database survives that is unmeasured. [L89](https://blanketfish.github.io/port49
 The data-directory init containers refuse a volume whose files are not owned by uid 65532 (see the
 chart README), so what a restore does to ownership, group and mode matters. [L89](https://blanketfish.github.io/port49/latest/agents/lab-register/#l89) (a) measured it on kind:
 owner, group and mode of `state/`, `issuing-ca.key` and the spool directory were unchanged, and both
-StatefulSets became ready with no refusal from the init containers' ownership check.
+StatefulSets became ready with no refusal from the init containers' ownership check. That run kept the CA in
+the volume. It is now a Secret, which Velero restores with the namespace: measured with the CA in the volume,
+not yet with the Secret (the test now checks the CA by the fingerprint the brokers log and by a hash of the Secret's certificate).
