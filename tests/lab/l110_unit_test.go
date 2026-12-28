@@ -497,3 +497,39 @@ func TestShapeNamesNoValue(t *testing.T) {
 		t.Errorf("shape: %s", g)
 	}
 }
+
+func TestJunosRefusalsAreErrorsNotTheWordNoErrors(t *testing.T) {
+	reply := "load override /var/tmp/l110.restore\r\nload complete\r\nno errors from openconfig-system.slax\r\nno errors from openconfig-aaa.slax\r\n" +
+		"warning: statement not found\r\nerror: configuration check-out failed\r\n[edit system] syntax error\r\n"
+	n, shown := l110JunosRefused(reply, nil, 10)
+	if n != 2 || len(shown) != 2 {
+		t.Errorf("%d refusals %v, want the two lines of error and syntax error", n, shown)
+	}
+	if n, _ := l110JunosRefused("load complete\r\nconfiguration check succeeds\r\ncommit complete\r\n", nil, 5); n != 0 {
+		t.Errorf("a clean reply has %d refusals", n)
+	}
+}
+
+// Comment lines of a backup (Oxidized's block above the configuration, and `!` lines inside it) hold words that look like secrets;
+// none of them may get a value, and no value may come from one.
+func TestCommentLinesOfABackupGetNoValue(t *testing.T) {
+	r := testRestorer(t)
+	for name, c := range map[string]struct{ backup string }{
+		"ios":  {"! Cisco IOS XE\n! username x secret 9 <secret hidden>\n! key 7 <secret hidden>\nversion 17\nusername breakglass privilege 15 secret 9 <secret hidden>\nend\n"},
+		"eos":  {"! Arista\n! enable secret sha512 <secret hidden>\nusername breakglass role network-admin secret sha512 <secret hidden>\n"},
+		"nxos": {"!Command: show running-config\n! password 5 <secret hidden>\nusername breakglass password 5 <secret hidden> role network-admin\n"},
+	} {
+		restored, rep := restoreFromBackup(c.backup, r)
+		for i, ln := range strings.Split(c.backup, "\n") {
+			if strings.HasPrefix(ln, "!") && strings.Split(restored, "\n")[i] != ln {
+				t.Errorf("%s: comment line %d was changed", name, i+1)
+			}
+		}
+		if len(rep.Values) != 1 {
+			t.Errorf("%s: %d values made, want one (the break-glass account's)", name, len(rep.Values))
+		}
+		if odd := l110OddSecrets(rep.Values); len(odd) != 0 {
+			t.Errorf("%s: %v", name, odd)
+		}
+	}
+}

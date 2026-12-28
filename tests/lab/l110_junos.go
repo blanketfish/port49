@@ -115,6 +115,24 @@ func l110QuotedLines(lines []string) string {
 	return "`" + strings.Join(lines, "`; `") + "`"
 }
 
+// l110JunosRefusal matches the lines of a Junos reply that say a line or a file was refused. "no errors from ..." is not one.
+var l110JunosRefusal = regexp.MustCompile(`(?i)(^error:|syntax error|unknown command|statement [^\n]* ignored)`)
+
+// l110JunosRefused is l110Refused for Junos.
+func l110JunosRefused(reply string, values []string, limit int) (count int, shown []string) {
+	for _, ln := range strings.Split(strings.ReplaceAll(reply, "\r", ""), "\n") {
+		ln = strings.TrimSpace(ln)
+		if ln == "" || !l110JunosRefusal.MatchString(ln) {
+			continue
+		}
+		count++
+		if len(shown) < limit {
+			shown = append(shown, oneLineMax(maskRestoreValues(ln, values), 160))
+		}
+	}
+	return
+}
+
 // junosCheckNow runs `commit check` on the candidate as it is, and says what came back.
 func (r *l110Run) junosCheckNow(c *cliConn, label string) {
 	if _, err := c.sendExpect("configure", 60*time.Second, junosCfgPrompt); err != nil {
@@ -132,8 +150,7 @@ func (r *l110Run) junosCheckNow(c *cliConn, label string) {
 }
 
 // junosLoad is `load override FILE` in configuration mode, then what the device says about it: the changes against the running
-// configuration, the check in detail, and a commit that rolls itself back in 5 minutes unless confirmed, which is confirmed at
-// once. The commit is tried whatever the check said. Operational evidence follows: the commit history and the log lines of mgd.
+// configuration, the check in detail, and a commit that rolls itself back in 5 minutes unless confirmed, which is confirmed from a new login. The commit is tried whatever the check said. Operational evidence follows: the commit history and the log lines of mgd.
 func (r *l110Run) junosLoad(c *cliConn, loadCmd string) (string, error) {
 	var all strings.Builder
 	step := func(cmd string, within time.Duration) (string, error) {
@@ -158,31 +175,44 @@ func (r *l110Run) junosLoad(c *cliConn, loadCmd string) (string, error) {
 		}
 	}
 	r.say("- **`show | compare`, the candidate against the running configuration:** %d lines added or removed. The first 20 lines, values and hashes hidden: %s.", changed, l110QuotedLines(l110Said(cmp, r.secrets, 20, false)))
-	chk, _ := step("commit check | display detail", 240*time.Second)
-	if strings.Contains(chk, "syntax error") || strings.Contains(chk, "unknown command") {
-		chk, _ = step("commit check", 240*time.Second)
-	}
+	chk, _ := step("commit check", 240*time.Second)
 	checkOK := strings.Contains(chk, "configuration check succeeds")
 	r.say("- **`commit check`:** succeeds: %s; said: %s.", yesNo(checkOK), l110QuotedLines(l110Said(chk, r.secrets, 8, false)))
 	cm, _ := step("commit confirmed 5", 300*time.Second)
 	commitOK := strings.Contains(cm, "commit complete")
 	r.say("- **`commit confirmed 5`, tried whatever the check said:** completed: %s; said: %s.", yesNo(commitOK), l110QuotedLines(l110Said(cm, r.secrets, 8, false)))
+	confirmedOK := false
 	if commitOK {
-		cf, _ := step("commit", 300*time.Second)
-		r.say("- **The confirming `commit`:** completed: %s.", yesNo(strings.Contains(cf, "commit complete")))
+		// the page: a new login first, and the confirming commit from it, so that a configuration that locks everyone out is rolled back
+		_, _ = c.sendExpect("exit", 60*time.Second, junosOpPrompt)
+		conn := c
+		nc, lerr := r.l.l110FreshLogin()
+		if lerr != nil {
+			r.say("- **The new login after `commit confirmed 5`:** failed: %s. The confirming commit is made from the first session.", r.masked(lerr))
+		} else {
+			defer nc.Close()
+			conn = nc
+			r.say("- **The new login after `commit confirmed 5`:** worked.")
+		}
+		if _, err := conn.sendExpect("configure", 60*time.Second, junosCfgPrompt); err == nil {
+			cf, _ := conn.sendExpect("commit", 300*time.Second, junosCfgPrompt)
+			confirmedOK = strings.Contains(cf, "commit complete")
+			_, _ = conn.sendExpect("exit", 60*time.Second, junosOpPrompt)
+		}
+		r.say("- **The confirming `commit`:** completed: %s.", yesNo(confirmedOK))
 	} else {
 		_, _ = step("rollback 0", 60*time.Second)
+		_, _ = c.sendExpect("exit", 60*time.Second, junosOpPrompt)
 	}
-	_, _ = c.sendExpect("exit", 60*time.Second, junosOpPrompt)
 	if sc, err := c.sendExpect("show system commit | no-more", 60*time.Second, junosOpPrompt); err == nil {
 		r.say("- **`show system commit`:** %s.", l110QuotedLines(l110Said(sc, r.secrets, 6, false)))
 	}
 	if lg, err := c.sendExpect(`show log messages | match "mgd|commit|propagat" | no-more`, 180*time.Second, junosOpPrompt); err == nil {
 		r.say("- **The last lines of `show log messages` that name mgd, commit or propagation** (values hidden): %s.", l110QuotedLines(l110Said(lg, r.secrets, 12, true)))
 	}
-	r.ev.add("junos_load", map[string]any{"loaded": loaded, "lines_changed": changed, "check_succeeds": checkOK, "commit_completed": commitOK})
-	if !loaded || !commitOK {
-		return all.String(), fmt.Errorf("the file was loaded: %v; the check succeeded: %v; the commit completed: %v", loaded, checkOK, commitOK)
+	r.ev.add("junos_load", map[string]any{"loaded": loaded, "lines_changed": changed, "check_succeeds": checkOK, "commit_completed": commitOK, "confirmed": confirmedOK})
+	if !loaded || !commitOK || !confirmedOK {
+		return all.String(), fmt.Errorf("the file was loaded: %v; the check succeeded: %v; the commit completed: %v; it was confirmed: %v", loaded, checkOK, commitOK, confirmedOK)
 	}
 	return all.String(), nil
 }

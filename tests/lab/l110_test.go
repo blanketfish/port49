@@ -812,7 +812,13 @@ func (r *l110Run) onDevice(c *cliConn, pf l110Platform, srv *onceServer) (res l1
 			// the file puts the host name back, so the prompt that comes is the old one; a refused file leaves the new one
 			out, err = l110Exec(c, cmd, 240*time.Second, l.p.node+"#", l110Renamed+"#")
 		}
-		count, shown := l110Refused(out, r.secrets, 10)
+		var count int
+		var shown []string
+		if junos {
+			count, shown = l110JunosRefused(out, r.secrets, 10)
+		} else {
+			count, shown = l110Refused(out, r.secrets, 10)
+		}
 		if err != nil {
 			count++
 			shown = append(shown, oneLineMax(maskRestoreValues(err.Error(), r.secrets), 160))
@@ -823,6 +829,9 @@ func (r *l110Run) onDevice(c *cliConn, pf l110Platform, srv *onceServer) (res l1
 		}
 		if count == 0 {
 			res.replaceWorked = cmd
+			if junos {
+				res.replaceWorked = cmd + "; commit check; commit confirmed 5; a new login; commit"
+			}
 			break
 		}
 	}
@@ -928,8 +937,12 @@ func (r *l110Run) reportRestore(res l110Device) {
 	}
 	r.say("- **Running configuration after the restore against before:** %d lines differ; secret statements the device had and no longer has, by kind: %s; secret statements it has now and had not: %s. Lines that differ, values hidden: %s.",
 		res.diff.Differ, l110Counts(res.diff.SecretMissing), l110Counts(res.diff.SecretAdded), l110Quoted(res.differing))
-	r.say("- **After the restore the configuration holds** port49d as a server: %s; shared secrets with a value: %d; the aaa group (`port49`): %s.",
-		yesNo(res.hasServer), res.keysWithValue, yesNo(res.hasGroup))
+	if strings.HasPrefix(l.p.name, "juniper") { // Junos has no aaa group
+		r.say("- **After the restore the configuration holds** port49d as a server: %s; shared secrets with a value: %d.", yesNo(res.hasServer), res.keysWithValue)
+	} else {
+		r.say("- **After the restore the configuration holds** port49d as a server: %s; shared secrets with a value: %d; the aaa group (`port49`): %s.",
+			yesNo(res.hasServer), res.keysWithValue, yesNo(res.hasGroup))
+	}
 	r.ev.add("device", map[string]any{
 		"hostname_changed": res.hostChanged, "server_gone": res.serverGone, "copy_command": res.copyWorked, "replace_command": res.replaceWorked,
 		"took_as_is": res.tookAsIs, "took_with_edit": res.tookWithEdit, "edit": res.editWorked, "edit_command": res.editCommand, "refused_lines": res.refused, "lines_differ": res.diff.Differ,
