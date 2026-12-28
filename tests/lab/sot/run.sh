@@ -1,7 +1,7 @@
 #!/bin/bash
 # run.sh: record one L27 stack (spec §15 L27, plan 6a Task 2). See README.md.
 #
-#   tests/lab/sot/run.sh <stack> [l30|l32|l33|e2e|removals|fields|limits|places|sites]
+#   tests/lab/sot/run.sh <stack> [l30|l32|l33|e2e|removals|source-token|fields|limits|places|sites]
 #   stack: netbox-4 | nautobot-2 | nautobot-3
 #
 # l30 (spec §15 L30, plan 6b Task 2) also seeds 120 devices, reads the list
@@ -15,6 +15,10 @@
 # removals (plan approve-removals) seeds 120 devices, brings up the l32 profile, and runs TestRemovalsEndToEnd: devices are deleted and
 # put back through the stack's API, and the service's one limit (2%) holds them for approval. The test writes its own note,
 # tests/lab/results/<row>-<stack>.md, and tests/lab/sot/removals/<stack>/session.txt; no value of the run is in either.
+#
+# source-token (spec §15 L111) seeds 120 devices, brings up the l32 profile, and runs TestSourceTokenReplace: the steps of the page
+# "Replace the token for NetBox or Nautobot" against the real service (bin/port49-inventory, built by `make build`). It writes its own note,
+# tests/lab/results/<row>-<stack>.md, and tests/lab/sot/source-token/<stack>/session.txt; no token of the run is in either.
 #
 # fields (spec §15 L99) records tenants, the location tree, virtual machines
 # and what a token that can only view gets, into tests/lab/sot/fields/<stack>/.
@@ -38,7 +42,7 @@
 # (or under `sg docker -c`).
 set -euo pipefail
 
-stack=${1:?usage: run.sh <netbox-4|nautobot-2|nautobot-3> [l30|l32|l33|e2e|removals|fields|limits|places|sites]}
+stack=${1:?usage: run.sh <netbox-4|nautobot-2|nautobot-3> [l30|l32|l33|e2e|removals|source-token|fields|limits|places|sites]}
 legacy=${2:-}
 case $stack in
 netbox-4) product=netbox port=18080 project=port49-l27-netbox4 ;;
@@ -47,8 +51,8 @@ nautobot-3) product=nautobot port=18030 project=port49-l27-nautobot3 ;;
 *) echo "run.sh: unknown stack $stack. port49 supports NetBox 4.x and Nautobot 2.x and 3.x: netbox-4, nautobot-2 or nautobot-3" >&2; exit 64 ;;
 esac
 case $legacy in
-"" | l30 | l32 | l33 | e2e | removals | fields | limits | places | sites) ;;
-*) echo "run.sh: second argument is 'l30', 'l32', 'l33', 'e2e', 'removals', 'fields', 'limits', 'places' or nothing" >&2; exit 64 ;;
+"" | l30 | l32 | l33 | e2e | removals | source-token | fields | limits | places | sites) ;;
+*) echo "run.sh: second argument is 'l30', 'l32', 'l33', 'e2e', 'removals', 'source-token', 'fields', 'limits', 'places' or nothing" >&2; exit 64 ;;
 esac
 
 root=$(pwd)
@@ -96,7 +100,7 @@ if [ "$legacy" = l30 ]; then
 fi
 [ "$legacy" = sites ] && project=port49-sites-${stack//-/} # its own project, so no other run is touched
 case $legacy in
-l32 | l33 | e2e | removals)
+l32 | l33 | e2e | removals | source-token)
 	# The recorder seeds 120 devices and records into logs, never into the
 	# committed fixtures; the Go test after it is the run's measurement.
 	out=$root/tests/lab/logs/$legacy-$stack-seed
@@ -169,7 +173,7 @@ umask 077
 	fi
 	# The view-only user's token. NetBox issues its own over the API, to the
 	# recorder; Nautobot's API gives a token only to its own user.
-	if [[ "$legacy" =~ ^(fields|limits|places|sites)$ ]] && [ "$product" = nautobot ]; then echo "L99_VIEW_TOKEN=$(openssl rand -hex 20)"; fi
+	if [[ "$legacy" =~ ^(source-token|fields|limits|places|sites)$ ]] && [ "$product" = nautobot ]; then echo "L99_VIEW_TOKEN=$(openssl rand -hex 20)"; fi
 } >"$envf"
 set -a
 . "$envf"
@@ -245,7 +249,7 @@ if [[ "$legacy" =~ ^(fields|limits|places|sites)$ ]] && [ "$rc" = 0 ]; then
 	mv "$out" "$final"
 	echo "run.sh: recorded in tests/lab/sot/$legacy/$stack" | tee -a "$log"
 fi
-case $legacy in sites) test=TestSitesEndToEnd ;; l32) test=TestL32Connector ;; l33) test=TestL33Webhooks ;; e2e) test=TestSoTDeviceEndToEnd ;; removals) test=TestRemovalsEndToEnd ;; *) test="" ;; esac
+case $legacy in sites) test=TestSitesEndToEnd ;; l32) test=TestL32Connector ;; l33) test=TestL33Webhooks ;; e2e) test=TestSoTDeviceEndToEnd ;; removals) test=TestRemovalsEndToEnd ;; source-token) test=TestSourceTokenReplace ;; *) test="" ;; esac
 if [ "$rc" = 0 ] && [ -n "$test" ]; then
 	# The host's docker0 address: host-gateway, as the worker resolves
 	# port49-inventory.lab.

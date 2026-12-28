@@ -886,6 +886,8 @@ excluded:
     reason: recorded by tests/lab/sot/run.sh <stack> sites, which owns each NetBox or Nautobot compose stack, runs the recorder and then TestSitesEndToEnd; no harness test grades it. Run by hand per stack when a release is added, as the L107 notes record.
   - rows: [L109]
     reason: recorded by tests/lab/sot/run.sh <stack> removals, which owns each NetBox or Nautobot compose stack, seeds it and runs TestRemovalsEndToEnd, which writes the notes; no harness test grades it. Run by hand per stack when a release is added, as the L107 notes record.
+  - rows: [L111]
+    reason: recorded by tests/lab/sot/run.sh <stack> source-token, which owns each NetBox or Nautobot compose stack, seeds it and runs TestSourceTokenReplace, which writes the notes; no harness test grades it. Run by hand per stack, as the L109 notes record.
   - rows: [L21, L51]
     reason: measured by hand (the notes say "taken by hand" and "with the scripts in tests/lab/l51/"); no harness test writes them, so there is nothing to rerun.
   - rows: [L11]
