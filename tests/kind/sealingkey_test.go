@@ -114,7 +114,7 @@ func (s *smoke) sealingKeyRotation(t *testing.T, eso bool) {
 			t.Fatal("the page's Helm tab has no yaml block with the entry encryption-e2")
 		}
 		before := s.c.Kubectl("-n", ns, "get", "secret", "port49-encryption", "-o", "jsonpath={.data.encryption\\.key}")
-		writeFile(t, example.path, strings.Replace(example.original, exampleEntry, exampleEntry+strings.TrimRight(entry, "\n")+"\n", 1))
+		writeFile(t, example.path, replaced(t, example.original, exampleEntry, exampleEntry+strings.TrimRight(entry, "\n")+"\n"))
 		out := describeUntil(tab.blockAt(esoApply, 0), func(out string) bool { return strings.Contains(out, "encryption-e2") })
 		if strings.Count(out, "32 bytes") != 2 {
 			t.Fatalf("the page's describe doesn't show two keys of 32 bytes: %s", kindtest.Filter(out))
@@ -149,7 +149,7 @@ func (s *smoke) sealingKeyRotation(t *testing.T, eso bool) {
 	login("after step 3")
 	if eso {
 		// The entry for encryption.key out of the example file, and the file applied. Run again until the file is gone from the Secret.
-		writeFile(t, example.path, strings.Replace(readFile(t, example.path), exampleEntry, "", 1))
+		writeFile(t, example.path, replaced(t, readFile(t, example.path), exampleEntry, ""))
 		out := describeUntil(tab.blockAt(esoApply, 1), func(out string) bool { return !strings.Contains(out, "encryption.key:") })
 		if !strings.Contains(out, "encryption-e2:") {
 			t.Fatalf("the page's describe doesn't show the new key: %s", kindtest.Filter(out))

@@ -18,6 +18,8 @@ var commandPurposes = map[string]string{
 	"port49d key sealing":              "Make the key that port49d and the broker encrypt their stored records with.",
 	"port49d key device":               "Make a TACACS+ key for your devices, in a file of its own.",
 	"port49d key inventory":            "Make the key pair the inventory service signs its inventory with.",
+	"port49d inventory":                "Check the list of devices that port49d would take.",
+	"port49d inventory compare":        "Compare the list from NetBox or Nautobot with the one port49d uses now, before you switch. It changes nothing.",
 	"port49d key issuing-ca":           "Make the issuing CA for a Kubernetes Secret or a secrets manager, and rotate it.",
 	"port49d key issuing-ca new":       "Print a new issuing CA as a Secret, or as JSON, for a pipe. It never prints to a terminal.",
 	"port49d key issuing-ca stage":     "Add the next issuing CA to the Secret that comes in on standard input, and print the result.",
@@ -53,6 +55,8 @@ var commandUsage = map[string]string{
 	"port49d key sealing":              "port49d key sealing [--id ID] [--dir DIR] [--broker-dir DIR] [--import FILE]\n                    [--daemon-user USER] [--broker-user USER]",
 	"port49d key device":               "port49d key device NAME [--dir DIR] [--device-owner USER] [--device-group GROUP]",
 	"port49d key inventory":            "port49d key inventory --dir DIR",
+	"port49d inventory":                "port49d inventory compare [FLAGS] URL",
+	"port49d inventory compare":        "port49d inventory compare [--config FILE] [--verify-key FILE] [--all] [--json] [--as-root] URL",
 	"port49d key issuing-ca":           "port49d key issuing-ca new|stage|switch|finish",
 	"port49d key issuing-ca new":       "port49d key issuing-ca new [--secret NAME] [--json]",
 	"port49d key issuing-ca stage":     "port49d key issuing-ca stage",
@@ -108,6 +112,20 @@ var commandNotes = map[string]string{
 		"(inventory.service.verify_key_files). Only the user who runs this can read signing.key. Use the user your " +
 		"service runs as, who must be able to write to the directory. It never replaces a file.\n\nIf you make a new pair, give port49d the new " +
 		"signing.pub before the service uses the new key, or port49d refuses new inventories.",
+	"port49d inventory compare": "URL is the address of the inventory service, https://HOST:8445. It asks the service for its list and gives it to " +
+		"the code that port49d's reload runs on a list from the service, so the first line says what port49d would do. There are four answers: it is safe to switch; some devices would work differently and need a look first (another platform, a second factor that a scope asks for, another address); logins would stop on N devices (N counts every device on which a login would stop, for any reason); or port49d would refuse the list, with the reason. " +
+		"Below it are the devices in each group, the new devices, and one line for " +
+		"what to do next.\n\n" +
+		"It compares with the inventory file's copy from port49d's last run, which is what a switch starts from, and says when the file on " +
+		"disk is another. With an inventory service already in port49d.yaml, it compares with the list port49d stored from that " +
+		"service. It reads port49d.yaml for the policy, the inventory file, the limits, and the certificate and CA that port49d uses for " +
+		"etcd; the service must list that certificate under readers. It looks for each file that holds one of the policy's keys for TACACS+ and reads none, and it checks the signature with the " +
+		"inventory signing key's public file (signing.pub): a list that does not verify is not shown. Nothing is written and nothing is " +
+		"switched. It checks people who are in one group and in two; where it can matter for people in three, it asks you to check first.\n\n" +
+		"Run it as the user port49d runs as, because it reads that user's key files: sudo -u port49d port49d inventory compare URL. As " +
+		"root it refuses and prints that command; --as-root is for a port49d that runs as root. Each list is cut after 20 devices; --all " +
+		"prints every one, and --json always does. Color shows only in a terminal. On exit 1 nothing is printed on standard output, and " +
+		"the reason is on standard error.",
 	"port49d key issuing-ca": "For the Helm chart, where the broker reads its issuing CA from a Kubernetes Secret, and for a " +
 		"secrets manager. Run it on your own computer. Every command prints the Secret, or flat JSON, on standard output " +
 		"and refuses a terminal, so the key goes through a pipe and never onto a screen, a disk or a command line.\n\n" +
@@ -184,6 +202,7 @@ var commandExamples = map[string]string{
 	"port49d key sealing":              "sudo port49d key sealing",
 	"port49d key device":               "sudo port49d key device leafs-v1",
 	"port49d key inventory":            "sudo -u port49-inventory port49d key inventory --dir /etc/port49-inventory/signing",
+	"port49d inventory compare":        "sudo -u port49d port49d inventory compare https://port49-inventory.example.com:8445",
 	"port49d key issuing-ca":           "port49d key issuing-ca new | kubectl -n port49 create -f -",
 	"port49d key issuing-ca new":       "port49d key issuing-ca new | kubectl -n port49 create -f -",
 	"port49d key issuing-ca stage":     "kubectl -n port49 get secret port49-issuing-ca -o json | port49d key issuing-ca stage | kubectl replace -f -",
@@ -217,6 +236,7 @@ var commandExits = map[string]string{
 	"port49d key sealing":              "0 done; 1 nothing was made, and it says why; 2 the flags are wrong.",
 	"port49d key device":               "0 done; 1 nothing was made, and it says why; 2 the flags are wrong.",
 	"port49d key inventory":            "0 done; 1 nothing was made, and it says why; 2 the flags are wrong.",
+	"port49d inventory compare":        "0 port49d would accept the list, nothing stops and nothing works differently; 1 the lists could not be compared, and it says why; 2 the flags are wrong; 3 a login would stop, some device would work differently, port49d would refuse the list, or the policy of its next start can't be known.",
 	"port49d key issuing-ca":           "0 done; 1 nothing was printed, and it says why; 2 the words are wrong.",
 	"port49d key issuing-ca new":       "0 done; 1 nothing was printed, and it says why (standard output is a terminal, say); 2 the flags are wrong.",
 	"port49d key issuing-ca stage":     "0 done; 1 nothing was printed, and it says why; 2 the flags are wrong.",

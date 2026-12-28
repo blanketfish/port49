@@ -136,12 +136,11 @@ func issuingCALostCell(t *testing.T, u stack) {
 		t.Fatalf("the page's block that makes the CA and forgets the old one has no line for each:\n%s", create)
 	}
 	b.runPage(issuingCAPage, "the loss, make the CA", initLine)
-	zeros := "sha256:" + strings.Repeat("0", 64)
-	out, err := b.exec("", "sh", "-c", "cd "+pageHome+"; "+strings.ReplaceAll(forgetLine, "sha256:<the old fingerprint>", zeros)+" 2>&1")
+	out, err := b.exec("", "sh", "-c", "cd "+pageHome+"; "+replaced(t, forgetLine, "<the old fingerprint>", strings.Repeat("0", 64))+" 2>&1")
 	if err == nil || !strings.Contains(out, "sha256:"+old) || !strings.Contains(out, "nothing removed") {
 		t.Fatalf("forget-issuing-ca with 64 zeros should fail, print the fingerprint etcd has (%s) and say nothing was removed: %v\n%s", old, err, filter(out))
 	}
-	b.runPage(issuingCAPage, "the loss, forget the old CA", strings.ReplaceAll(forgetLine, "<the old fingerprint>", old))
+	b.runPage(issuingCAPage, "the loss, forget the old CA", replaced(t, forgetLine, "<the old fingerprint>", old))
 	if copyOver != "" {
 		b.runPage(issuingCAPage, "the loss, copy to the other servers", copyOver)
 	}

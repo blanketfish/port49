@@ -14,6 +14,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/blanketfish/port49/tests/kind/kindtest"
+	"github.com/blanketfish/port49/tests/shapes/shapetest"
 )
 
 // pageCommands runs the shell commands of a docs page on the test's cluster.
@@ -58,7 +59,11 @@ func (p pageCommands) try(text string, replace ...string) (string, error) {
 		p.t.Fatalf("the docs have %d blocks of commands with %q, want one", len(found), text)
 	}
 	block := strings.ReplaceAll(found[0], "inventory=inventory.yaml", "inventory="+filepath.Join(filepath.Dir(p.s.policy), "inventory.yaml"))
-	return p.sh(strings.NewReplacer(replace...).Replace(block))
+	block, err := shapetest.Replace(block, replace...)
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	return p.sh(block)
 }
 
 // sh runs commands of the page. Their values.yaml is the test's.

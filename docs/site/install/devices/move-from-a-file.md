@@ -19,18 +19,14 @@ Do this after [step 4 of From NetBox or Nautobot](netbox-nautobot.md#4-start-it)
     - For a device with `transport: tls`, [set the TLS field](../../operate/devices/move-to-tls.md#synced-transport). Otherwise it goes back to its TACACS+ key, and its
       logins fail.
 
-2. Compare the two lists:
+2. Compare the two lists with [`port49d inventory compare`](../../reference/commands/port49d.md#port49d-inventory-compare). It changes nothing:
 
     === "systemd"
 
         On **the port49d server**:
 
         ```sh title="On the port49d server"
-        sudo -u port49d port49 inventory export --service https://port49-inventory.example.com:8445 \
-          --ca /etc/port49/etcd/ca.pem --cert /etc/port49/etcd/port49d.pem --key /etc/port49/etcd/port49d-key.pem \
-          --verify-key /etc/port49/inventory-signing.pub > netbox.yaml
-        port49 inventory diff --policy /etc/port49/policy.yaml --config /etc/port49/port49d.yaml \
-          /etc/port49/inventory.yaml netbox.yaml
+        sudo -u port49d port49d inventory compare https://port49-inventory.example.com:8445
         ```
 
     === "Containers"
@@ -38,11 +34,7 @@ Do this after [step 4 of From NetBox or Nautobot](netbox-nautobot.md#4-start-it)
         In **the Compose folder**:
 
         ```sh title="On the port49d server, in the Compose folder"
-        docker compose exec -T port49d port49 inventory export --service https://port49-inventory:8445 \
-          --ca /etc/port49/etcd/ca.pem --cert /etc/port49/etcd/port49d.pem --key /etc/port49/etcd/port49d-key.pem \
-          --verify-key /etc/port49/inventory-signing.pub > local/netbox.yaml
-        docker compose exec -T port49d port49 inventory diff --policy /etc/port49/policy.yaml --config /etc/port49/port49d.yaml \
-          /etc/port49/inventory.yaml /dev/stdin < local/netbox.yaml
+        docker compose exec port49d port49d inventory compare https://port49-inventory:8445
         ```
 
     === "Helm"
@@ -50,24 +42,59 @@ Do this after [step 4 of From NetBox or Nautobot](netbox-nautobot.md#4-start-it)
         **Where you run kubectl and helm**:
 
         ```sh title="Where you run kubectl and helm"
-        kubectl -n port49 exec -i port49-port49d-0 -- port49 inventory export --service https://port49-inventory.port49.svc:8445 \
-          --ca /etc/port49/etcd-ca/ca.crt --cert /etc/port49/etcd/tls.crt --key /etc/port49/etcd/tls.key \
-          --verify-key /dev/stdin < ~/port49-inventory/signing/signing.pub > ~/port49-inventory/netbox.yaml
-        kubectl -n port49 exec -i port49-port49d-0 -- port49 inventory diff --policy /etc/port49/config/policy.yaml \
-          --config /etc/port49/config/port49d.yaml /etc/port49/config/inventory.yaml /dev/stdin < ~/port49-inventory/netbox.yaml
+        kubectl -n port49 exec port49-port49d-0 -- port49d inventory compare --config /etc/port49/config/port49d.yaml \
+          --verify-key /etc/port49/config/inventory-signing.pub https://port49-inventory.port49.svc:8445
         ```
 
-    Logins stop on a device that the list calls `removed`, so add it to NetBox or Nautobot. If the last line says `refused`, port49d would
-    refuse the new list too, and go on with the old one.
+    The first line is the answer, and the last one, `Next:`, says what to do:
+
+    | It says | What to do |
+    |---|---|
+    | `Safe to switch` | Go on with step 3. This covers people who are in one or two of your policy's groups. If a line below says `Not checked`, check that first. |
+    | `Check these changes first` | Read the changes below it. Go on if every one is meant. |
+    | `Check first` | It couldn't check everything, so a login may stop. Do what `Next:` says, and compare again. |
+    | `Don't switch yet` | Logins would stop on the devices it lists. Add or correct them in NetBox or Nautobot, [start a sync](../../operate/devices/start-a-sync.md), and compare again. |
+    | `would refuse this list` | It gives the reason. Correct that, start a sync, and compare again. |
 
 3. Keep the file, and go on with [step 5](netbox-nautobot.md#point-at-service).
 
-Reference: [`port49 inventory export`](../../reference/commands/port49.md#port49-inventory-export),
-[`port49 inventory diff`](../../reference/commands/port49.md#port49-inventory-diff).
+## Export the list {#export}
+
+This writes the list that port49-inventory serves to a file, `exported.yaml`, with [`port49 inventory export`](../../reference/commands/port49.md#port49-inventory-export):
+
+=== "systemd"
+
+    On **the port49d server**:
+
+    ```sh title="On the port49d server"
+    sudo -u port49d port49 inventory export --service https://port49-inventory.example.com:8445 \
+      --ca /etc/port49/etcd/ca.pem --cert /etc/port49/etcd/port49d.pem --key /etc/port49/etcd/port49d-key.pem \
+      --verify-key /etc/port49/inventory-signing.pub > exported.yaml
+    ```
+
+=== "Containers"
+
+    In **the Compose folder**:
+
+    ```sh title="On the port49d server, in the Compose folder"
+    docker compose exec -T port49d port49 inventory export --service https://port49-inventory:8445 \
+      --ca /etc/port49/etcd/ca.pem --cert /etc/port49/etcd/port49d.pem --key /etc/port49/etcd/port49d-key.pem \
+      --verify-key /etc/port49/inventory-signing.pub > local/exported.yaml
+    ```
+
+=== "Helm"
+
+    **Where you run kubectl and helm**:
+
+    ```sh title="Where you run kubectl and helm"
+    kubectl -n port49 exec port49-port49d-0 -- port49 inventory export --service https://port49-inventory.port49.svc:8445 \
+      --ca /etc/port49/etcd-ca/ca.crt --cert /etc/port49/etcd/tls.crt --key /etc/port49/etcd/tls.key \
+      --verify-key /etc/port49/config/inventory-signing.pub > exported.yaml
+    ```
 
 ## Go back to a file {#going-back}
 
-If devices changed since the move, export the list again as above, and use it as `inventory.yaml`.
+Use the file you kept. If devices changed since the move, [export the list](#export) while the service still runs, and use that as `inventory.yaml`.
 
 === "systemd"
 

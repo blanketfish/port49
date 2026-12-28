@@ -111,7 +111,7 @@ func TestComposeRestorePageMovesNothingWhenItCannotRestore(t *testing.T) {
 			t.Logf("giving %s back to the test's user: %v\n%s", snapDir, err, out)
 		}
 	})
-	r.must("the backup page's snapshot", strings.ReplaceAll(snapshot, "/var/backups/port49", snapDir))
+	r.must("the backup page's snapshot", replaced(t, snapshot, "/var/backups/port49", snapDir))
 	snap := strings.TrimSpace(r.must("finding the snapshot", "sudo sh -c 'ls "+snapDir+"/etcd-*.db'"))
 	if strings.Contains(snap, "\n") || snap == "" {
 		t.Fatalf("the snapshot command left %q", snap)
@@ -125,7 +125,7 @@ func TestComposeRestorePageMovesNothingWhenItCannotRestore(t *testing.T) {
 
 	// A file that is not there: the page says it changed nothing, and etcd still runs.
 	missing := filepath.Join(t.TempDir(), "no-such-snapshot.db")
-	out := r.must("step 2.1 with no snapshot file", strings.Replace(step1, oldSnap, "export SNAP="+missing, 1))
+	out := r.must("step 2.1 with no snapshot file", replaced(t, step1, oldSnap, "export SNAP="+missing))
 	if !strings.Contains(out, "There is no file "+missing+". Nothing was changed.") {
 		t.Fatalf("the page's block did not say that nothing was changed:\n%s", out)
 	}
@@ -137,7 +137,7 @@ func TestComposeRestorePageMovesNothingWhenItCannotRestore(t *testing.T) {
 	}
 
 	// The real snapshot: the page stops etcd and restores each member into its volume's restored/.
-	r.must("step 2.1 with the snapshot", strings.Replace(step1, oldSnap, "export SNAP="+snap, 1))
+	r.must("step 2.1 with the snapshot", replaced(t, step1, oldSnap, "export SNAP="+snap))
 	restored := r.folders()
 	if strings.Count(restored, "./restored\n") != 3 {
 		t.Fatalf("after step 2.1 each of the three members' volumes must hold ./restored:\n%s", restored)

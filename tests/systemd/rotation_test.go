@@ -132,8 +132,8 @@ func withSignIn(t *testing.T, cfg, url, idpCA string) string {
 	if strings.Count(cfg, humans) != 1 || strings.Count(cfg, identity) != 1 {
 		t.Fatal("the broker config has no single `identity:` block with `humans:`")
 	}
-	cfg = strings.Replace(cfg, humans, humans+"      - {type: oidc, issuer: "+url+", client_id: port49-cli, principal_claim: email, principal_domains: [example.com], ca_file: "+idpCA+"}\n", 1)
-	return strings.Replace(cfg, identity, identity+"    issuance: {}\n", 1)
+	return replaced(t, cfg, humans, humans+"      - {type: oidc, issuer: "+url+", client_id: port49-cli, principal_claim: email, principal_domains: [example.com], ca_file: "+idpCA+"}\n",
+		identity, identity+"    issuance: {}\n")
 }
 
 // issuingCARotationCell is operate/keys/issuing-ca.md's systemd steps, as the page writes them, on a broker that signs people in with OIDC.
@@ -370,9 +370,8 @@ func deviceKeyCell(t *testing.T, u stack) {
 		t.Fatalf("the systemd tabs of %s have %d, %d and %d blocks, want 2, 1 and 1", deviceKeyPage, len(one), len(five), len(six))
 	}
 	yml := yamlBlock(t, section(t, page, "## 2. Name it in the policy"))
-	own := strings.NewReplacer("example-v1", "tacacs_v1", "  example:", "  k:")
 	tomorrow := time.Now().UTC().Add(24 * time.Hour).Format("2006-01-02")
-	withAccept := regexp.MustCompile(`retire_after: "[0-9-]+"`).ReplaceAllString(own.Replace(yml), `retire_after: "`+tomorrow+`"`)
+	withAccept := regexp.MustCompile(`retire_after: "[0-9-]+"`).ReplaceAllString(replaced(t, yml, "example-v1", "tacacs_v1", "  example:", "  k:"), `retire_after: "`+tomorrow+`"`)
 	// The smoke's port49d has held version 2 (the file tacacs_v2, from the rotation cell before this one) since it started, and a version's file never
 	// changes: a policy that names another file for version 2 is refused ("add a new version instead", internal/port49d/livekeys.go). The page's
 	// version 2 is "the next number" for a person at version 1, so here it is 3. (This is also why the page should say "the next number".)
@@ -380,7 +379,7 @@ func deviceKeyCell(t *testing.T, u stack) {
 	if !strings.Contains(withAccept, "current: {version: 2,") {
 		t.Fatalf("the page's policy block no longer has `current: {version: 2,`:\n%s", withAccept)
 	}
-	withAccept = strings.Replace(withAccept, "current: {version: 2,", "current: {version: "+newVersion+",", 1)
+	withAccept = replaced(t, withAccept, "current: {version: 2,", "current: {version: "+newVersion+",")
 	if strings.Contains(withAccept, "example") && !strings.Contains(withAccept, "example-v2") {
 		t.Fatalf("the cell could not read the page's names as its own:\n%s", withAccept)
 	}
@@ -447,7 +446,7 @@ func deviceKeyCell(t *testing.T, u stack) {
 	shapetest.WaitFor(t, "port49d to log `version 1 removed`", 60*time.Second, func() bool {
 		return strings.Contains(b.journal("port49d", since), "version 1 removed")
 	})
-	b.runPage(deviceKeyPage, "step 6", strings.ReplaceAll(six[0], "example-v1", "tacacs_v1"))
+	b.runPage(deviceKeyPage, "step 6", replaced(t, six[0], "example-v1", "tacacs_v1"))
 	// A login with a key the policy no longer holds is a strike (the source waits a few seconds), so the new key is tried first and again after.
 	waitLogin("the new key to log in at the end", v2Key, 30*time.Second)
 	if try(v1Key, u.mint()) {
@@ -521,7 +520,7 @@ func etcdCertificatesCell(t *testing.T, u stack) {
 	restartMembers := func() {
 		t.Helper()
 		for _, m := range []string{"etcd-1", "etcd-2", "etcd-3"} {
-			b.runPage(etcdCertsPage, "the restart of "+m, strings.ReplaceAll(restartMember, "etcd-1", m))
+			b.runPage(etcdCertsPage, "the restart of "+m, replaced(t, restartMember, "etcd-1", m))
 			shapetest.WaitFor(t, m+" to be healthy before the next member", 2*time.Minute, func() bool { return healthy("/etc/etcd/pki") })
 		}
 	}

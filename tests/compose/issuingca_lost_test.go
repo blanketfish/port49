@@ -59,8 +59,8 @@ func (s stack) withSignIn() *oidctest.Issuer {
 		s.t.Fatalf("an identity provider at %s:%s: %v", composeGateway, idpPort, err)
 	}
 	idp := oidctest.NewIssuerOn(s.t, l, tls.Certificate(cert))
-	cfg = strings.Replace(cfg, x509, x509+"      - {type: oidc, issuer: "+idp.URL+", client_id: port49-cli, principal_claim: email, principal_domains: [example.com], ca_file: /etc/port49/broker/client-ca.pem}\n", 1)
-	cfg = strings.Replace(cfg, "    # issuance: {}", "    issuance: {}", 1)
+	cfg = replaced(s.t, cfg, x509, x509+"      - {type: oidc, issuer: "+idp.URL+", client_id: port49-cli, principal_claim: email, principal_domains: [example.com], ca_file: /etc/port49/broker/client-ca.pem}\n",
+		"    # issuance: {}", "    issuance: {}")
 	if err := os.WriteFile(p, []byte(cfg), 0o644); err != nil {
 		s.t.Fatal(err)
 	}
@@ -168,11 +168,10 @@ func TestComposeIssuingCAIsLostAndMadeAgain(t *testing.T) {
 	}
 
 	// The page, with this project's volume and the fingerprint it asks for.
-	fill := strings.NewReplacer("port49_broker-state", project+"_broker-state", "<the old fingerprint>", old)
-	if out := r.must("the old fingerprint, as the page finds it", fill.Replace(look)); !strings.Contains(out, "sha256:"+old) {
+	if out := r.must("the old fingerprint, as the page finds it", look); !strings.Contains(out, "sha256:"+old) {
 		t.Fatalf("the page's look does not show the old fingerprint %s:\n%s", old, out)
 	}
-	r.must("stop, clear, make the new CA", fill.Replace(clear))
+	r.must("stop, clear, make the new CA", replaced(t, clear, "port49_broker-state", project+"_broker-state"))
 	// With no log, the page says: "sha256:" and 64 digits removes nothing and prints the fingerprint etcd has.
 	var forgetLine string
 	for _, l := range strings.Split(forget, "\n") {
@@ -180,11 +179,11 @@ func TestComposeIssuingCAIsLostAndMadeAgain(t *testing.T) {
 			forgetLine = l
 		}
 	}
-	if out, err := r.sh(strings.ReplaceAll(forgetLine, "sha256:<the old fingerprint>", "sha256:"+strings.Repeat("0", 64)) + " 2>&1"); err == nil ||
+	if out, err := r.sh(replaced(t, forgetLine, "<the old fingerprint>", strings.Repeat("0", 64)) + " 2>&1"); err == nil ||
 		!strings.Contains(out, "sha256:"+old) || !strings.Contains(out, "nothing removed") {
 		t.Fatalf("forget-issuing-ca with 64 zeros should fail, print the fingerprint etcd has (%s) and say nothing was removed: %v\n%s", old, err, out)
 	}
-	r.must("forget the old CA, start", fill.Replace(forget))
+	r.must("forget the old CA, start", replaced(t, forget, "<the old fingerprint>", old))
 	s.ready("127.0.0.1:9050")
 	shapetest.WaitFor(t, "the broker to issue as a new CA", time.Minute, func() bool {
 		out, _ := r.sh(look)

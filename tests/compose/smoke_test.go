@@ -459,10 +459,12 @@ func rotateEncryptionKey(t *testing.T, s stack, dev shapetest.Device, mint func(
 		t.Fatalf("the Containers tabs of steps 1 and 3 lack a block: key made %t, restart with check-config %t, readyz %t, old key deleted %t",
 			make1 != "", restart1 != "", ready1 != "", delete3 != "")
 	}
-	vols := strings.NewReplacer("port49_port49d-etc", project+"_port49d-etc", "port49_broker-etc", project+"_broker-etc")
+	vols := func(block string) string { // the two volumes the page names, with this test's project
+		return replaced(t, block, "port49_port49d-etc", project+"_port49d-etc", "port49_broker-etc", project+"_broker-etc")
+	}
 	r := newRestoreRun(t, s)
 	r.home = t.TempDir()
-	r.must("the page's block that makes the new key and saves it", vols.Replace(make1))
+	r.must("the page's block that makes the new key and saves it", vols(make1))
 	for _, v := range []string{"port49d-etc", "broker-etc"} {
 		key := map[string]string{"port49d-etc": "encryption-e2.key", "broker-etc": "broker-encryption-e2.key"}[v]
 		if !volumeFileExists(t, v, "secrets/"+key) {
@@ -500,7 +502,7 @@ func rotateEncryptionKey(t *testing.T, s stack, dev shapetest.Device, mint func(
 	}
 	restart := func() {
 		t.Helper()
-		r.must("the page's check and restart", vols.Replace(restart1))
+		r.must("the page's check and restart", restart1)
 		for _, l := range strings.Split(strings.TrimSpace(ready1), "\n") { // "Wait a few seconds, then check"
 			shapetest.WaitFor(t, "the page's readyz check", time.Minute, func() bool { _, err := r.sh(l); return err == nil })
 		}
@@ -518,7 +520,7 @@ func rotateEncryptionKey(t *testing.T, s stack, dev shapetest.Device, mint func(
 	restart()
 	// Step 3: previous removed; local/ first, then the volumes.
 	edit("encryption:\n  current: {id: e2, secret_ref: file:/etc/port49/secrets/@KEY@-e2.key}\n")
-	r.must("the page's block that deletes the old key", vols.Replace(delete3))
+	r.must("the page's block that deletes the old key", vols(delete3))
 	restart()
 	// Another up: setup starts clean and the old key stays gone.
 	s.run("up", "-d")

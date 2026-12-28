@@ -51,7 +51,7 @@ func brokerBundleCell(t *testing.T, s stack, dev shapetest.Device, mint func() s
 	if err := os.WriteFile(filepath.Join(s.local, "broker", "broker-ca-bundle.pem"), bundle, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(cfgPath, []byte(strings.Replace(string(original), "\nbroker:\n", "\nbroker:\n"+setting, 1)), 0o644); err != nil {
+	if err := os.WriteFile(cfgPath, []byte(replaced(t, string(original), "\nbroker:\n", "\nbroker:\n"+setting)), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if out, err := r.sh("docker compose run --rm --no-deps port49-broker check-config 2>&1"); err == nil {

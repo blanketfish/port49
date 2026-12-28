@@ -181,6 +181,16 @@ func chooseStart(cfg config.Config, served []admission.Inventory) startFiles {
 	return s
 }
 
+// cannotTell is why the start that chooseStart describes may not use the policy and inventory this reports: its record of the last run
+// can't be read, or the start takes a file that port49d refused because the copy of the last one can't be used. A start that
+// uses the last run's copy is no doubt, and has its own line.
+func (s startFiles) cannotTell() []string {
+	if s.policy == nil && s.inventory == nil && len(s.lines) > 0 {
+		return s.lines
+	}
+	return nil
+}
+
 // usable is why a start from s would fail, checked as the start checks it.
 func (s startFiles) usable(cfg config.Config, served []admission.Inventory) error {
 	raw, err := s.policy, error(nil)
@@ -203,7 +213,17 @@ func (s startFiles) usable(cfg config.Config, served []admission.Inventory) erro
 		if pol, err = startPolicy(c, raw, "the inventory of this start"); err != nil {
 			continue
 		}
-		if _, err = newLiveKeys(cfg.Secrets, cfg.KeySecretRefs).build(pol); err == nil {
+		keys := newLiveKeys(cfg.Secrets, cfg.KeySecretRefs)
+		if cfg.Secrets.Checking() {
+			// A command that reads no secret (inventory compare) looks for the key files instead.
+			if errs := keys.check(pol); len(errs) == 0 {
+				return nil
+			} else {
+				err = errs[0]
+			}
+			continue
+		}
+		if _, err = keys.build(pol); err == nil {
 			return nil
 		}
 	}
