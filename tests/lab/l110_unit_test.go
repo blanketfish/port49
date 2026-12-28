@@ -289,3 +289,49 @@ func TestRunSecretsHoldTheHashToo(t *testing.T) {
 		t.Error("an empty string is among the secrets: it would hide everything")
 	}
 }
+
+func TestLastPromptIsTheOneThatCameLast(t *testing.T) {
+	hosts := []string{"eos1", l110Renamed}
+	for tail, want := range map[string]string{
+		"Total changes\r\neos1#":           "eos1#",
+		"x\r\nl110restore#":                "l110restore#",
+		"l110restore#show\r\n...\r\neos1#": "eos1#",
+		"no prompt here":                   "",
+	} {
+		if got := lastPrompt(tail, hosts...); got != want {
+			t.Errorf("%q: %q, want %q", tail, got, want)
+		}
+	}
+}
+
+func TestQuestionsAreAnsweredAsTheDeviceOffersThem(t *testing.T) {
+	for last, want := range map[string]string{
+		"Proceed? [y/n]":                         "y",
+		"Do you want to continue (y/n)? [no]":    "y",
+		"Destination filename [l110.restore]?":   "",
+		"Overwrite the previous NVRAM [confirm]": "",
+	} {
+		if got := l110Reply(last); got != want {
+			t.Errorf("%q answered %q, want %q", last, got, want)
+		}
+		found := false
+		for _, q := range l110Questions {
+			found = found || strings.Contains(last, q)
+		}
+		if !found {
+			t.Errorf("%q is not taken for a question", last)
+		}
+	}
+}
+
+func TestHostNameIsChangedByTheRenameStepOnPromptPlatforms(t *testing.T) {
+	for name, pf := range l110Platforms {
+		has := false
+		for _, ln := range pf.mutate {
+			has = has || strings.Contains(ln, l110Renamed)
+		}
+		if has != strings.HasPrefix(name, "juniper") {
+			t.Errorf("%s: the new host name is in a mutate line: %v; it belongs there on Junos only (the prompts of the others carry it)", name, has)
+		}
+	}
+}

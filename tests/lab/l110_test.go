@@ -5,6 +5,7 @@ package lab
 import (
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -43,7 +44,7 @@ const l110File = "l110.restore"
 var l110Platforms = map[string]l110Platform{
 	"arista_eos": {
 		show:   "show running-config",
-		mutate: []string{"hostname l110restore", "interface Management1", "description l110", "exit", "aaa group server tacacs+ port49", "no server 172.100.100.1", "exit", "no tacacs-server host 172.100.100.1"},
+		mutate: []string{"interface Management1", "description l110", "exit", "aaa group server tacacs+ port49", "no server 172.100.100.1", "exit", "no tacacs-server host 172.100.100.1"},
 		undo: func(node string) []string {
 			return append([]string{"hostname " + node, "interface Management1", "no description", "exit"}, secondServerLinesFor("172.100.100.1")...)
 		},
@@ -55,7 +56,7 @@ var l110Platforms = map[string]l110Platform{
 	},
 	"cisco_nxos": {
 		show:   "show running-config",
-		mutate: []string{"hostname l110restore", "interface mgmt0", "description l110", "exit", "aaa group server tacacs+ port49", "no server 172.100.100.1", "exit", "no tacacs-server host 172.100.100.1"},
+		mutate: []string{"interface mgmt0", "description l110", "exit", "aaa group server tacacs+ port49", "no server 172.100.100.1", "exit", "no tacacs-server host 172.100.100.1"},
 		undo: func(node string) []string {
 			return append([]string{"hostname " + node, "interface mgmt0", "no description", "exit"}, secondServerLinesFor("172.100.100.1")...)
 		},
@@ -68,7 +69,7 @@ var l110Platforms = map[string]l110Platform{
 	"cisco_iosxe": {
 		show:    "show running-config",
 		prepare: []string{"ip http client source-interface GigabitEthernet1"},
-		mutate:  []string{"hostname l110restore", "interface GigabitEthernet1", "description l110", "exit", "aaa group server tacacs+ port49", "no server name port49-host", "exit", "no tacacs server port49-host"},
+		mutate:  []string{"interface GigabitEthernet1", "description l110", "exit", "aaa group server tacacs+ port49", "no server name port49-host", "exit", "no tacacs server port49-host"},
 		undo: func(node string) []string {
 			return []string{"hostname " + node, "interface GigabitEthernet1", "no description", "exit", "tacacs server port49-host", "address ipv4 172.100.100.1", "key 0 " + labKeyDefault, "exit",
 				"aaa group server tacacs+ port49", "server name port49-host", "exit", "no ip http client source-interface"}
@@ -122,18 +123,32 @@ func l110Refused(reply string, values []string, limit int) (count int, shown []s
 	return
 }
 
+// l110Questions are the questions a device asks before a copy or a replace.
+var l110Questions = []string{"(y/n)", "[y/n]", "[confirm]", "(yes/no)", "Proceed?", "Do you want to continue", "Destination filename"}
+
+// l110Reply answers the question a device ended its output with: the bracketed default (an empty line) where it offers one,
+// "y" otherwise.
+func l110Reply(last string) string {
+	if strings.Contains(last, "[confirm]") || strings.Contains(last, "Destination filename") {
+		return ""
+	}
+	return "y"
+}
+
 // l110Exec sends a command at the device's prompt and answers its confirmation questions, returning everything it said.
 func l110Exec(c *cliConn, cmd string, within time.Duration, prompts ...string) (string, error) {
-	confirm := []string{"(y/n)", "[y/n]", "[confirm]", "(yes/no)", "Proceed?", "Do you want to continue"}
+	confirm := l110Questions
 	from := len(c.transcript())
 	if err := c.send(cmd); err != nil {
 		return "", err
 	}
 	deadline := time.Now().Add(within)
+	var all string // what the device said before each question too: a refusal may come before one
 	for answered := 0; ; answered++ {
 		tail, err := c.expectFrom(from, time.Until(deadline), append(append([]string{}, prompts...), confirm...)...)
+		all += tail
 		if err != nil {
-			return tail, err
+			return all, err
 		}
 		last := tail
 		if len(last) > 160 {
@@ -146,15 +161,13 @@ func l110Exec(c *cliConn, cmd string, within time.Duration, prompts ...string) (
 			}
 		}
 		if !asked || answered >= 3 {
-			return tail, nil
+			return all, nil
 		}
-		reply := "y"
-		if strings.Contains(last, "[confirm]") {
-			reply = ""
-		}
+		reply := l110Reply(last)
 		if err := c.send(reply); err != nil {
-			return tail, err
+			return all, err
 		}
+		from = len(c.transcript()) // the question just answered must not be taken for the next one
 		time.Sleep(time.Second)
 	}
 }
@@ -168,6 +181,99 @@ type l110Run struct {
 	version string
 	dir     string
 	fatal   error
+	o       *oxidized // the Compose stack, whose port49d holds the TACACS+ port
+}
+
+// l110Renamed is the host name the device is given before the restore; the file must put the old one back.
+const l110Renamed = "l110restore"
+
+// rename changes the host name over the open session, which changes the prompt every later wait looks for.
+func (r *l110Run) rename(c *cliConn, from, to string) error {
+	if _, err := c.sendExpect("configure terminal", 45*time.Second, from+"(config"); err != nil {
+		return err
+	}
+	if _, err := c.sendExpect("hostname "+to, 45*time.Second, to+"(config"); err != nil {
+		return err
+	}
+	if _, err := c.sendExpect("end", 45*time.Second, to+"#"); err != nil {
+		return err
+	}
+	c.prompt = to + "#"
+	return nil
+}
+
+// lastPrompt is the prompt of the host names that comes last in tail, "" for none.
+func lastPrompt(tail string, hosts ...string) string {
+	best, at := "", -1
+	for _, h := range hosts {
+		if i := strings.LastIndex(tail, h+"#"); i > at {
+			best, at = h+"#", i
+		}
+	}
+	return best
+}
+
+// settlePrompt sends an empty line and takes the prompt the device answers with, of the host names it may have.
+func (r *l110Run) settlePrompt(c *cliConn, hosts ...string) error {
+	from := len(c.transcript())
+	if err := c.send(""); err != nil {
+		return err
+	}
+	var want []string
+	for _, h := range hosts {
+		want = append(want, h+"#")
+	}
+	tail, err := c.expectFrom(from, 60*time.Second, want...)
+	if err != nil {
+		return err
+	}
+	c.prompt = lastPrompt(tail, hosts...)
+	return nil
+}
+
+// breakglass runs fn over the break-glass CLI with port49d stopped. In this test port49d is the Compose stack's container, not the
+// harness's own process, so that is the one to stop, and it is started again and waited for before this returns. A failure inside
+// ends the test, and the stack's cleanup takes the stack down and puts the harness's port49d back.
+func (r *l110Run) breakglass(t *testing.T, fn func(*cliConn) error) {
+	t.Helper()
+	l := r.l
+	l.simStop = func() error {
+		if err := r.o.c.StopDaemon(); err != nil {
+			return fmt.Errorf("stopping the stack's port49d: %w", err)
+		}
+		return waitPortClosed(l.tacacs(), 30*time.Second)
+	}
+	defer func() { l.simStop = nil }()
+	l.withAdminCLI(t, l110OpenCLI, fn)
+	if err := r.o.c.StartDaemon(); err != nil {
+		t.Fatalf("starting the stack's port49d again: %v", err)
+	}
+	for _, addr := range []string{"127.0.0.1:9050", "127.0.0.1:9049"} {
+		deadline := time.Now().Add(3 * time.Minute)
+		for !httpOK("http://" + addr + "/readyz") {
+			if time.Now().After(deadline) {
+				t.Fatalf("INVALID: %s/readyz not 200 in 3m after port49d was started again", addr)
+			}
+			time.Sleep(time.Second)
+		}
+	}
+	if err := l.awaitTACACS(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// waitPortClosed waits until nothing accepts a connection on addr.
+func waitPortClosed(addr string, within time.Duration) error {
+	deadline := time.Now().Add(within)
+	for time.Now().Before(deadline) {
+		c, err := net.DialTimeout("tcp", addr, 2*time.Second)
+		if err != nil {
+			return nil
+		}
+		c.Close()
+		time.Sleep(500 * time.Millisecond)
+	}
+	return fmt.Errorf("something still listens on %s after %v", addr, within)
 }
 
 func (r *l110Run) say(format string, a ...any) { fmt.Fprintf(&r.obs, format+"\n", a...) }
@@ -256,6 +362,7 @@ func (r *l110Run) run(t *testing.T) {
 
 	// 1. A backup, with the shipped example and the example's role.
 	o := startOxidized(t, l, true, "l110", nil)
+	r.o = o
 	o.awaitNode(node, 3*time.Minute)
 	if err := useShippedExample(o); err != nil {
 		t.Fatalf("INVALID: %v", err)
@@ -329,7 +436,7 @@ func (r *l110Run) run(t *testing.T) {
 	}
 	defer srv.Close()
 	var res l110Device
-	l.withAdminCLI(t, l110OpenCLI, func(c *cliConn) error {
+	r.breakglass(t, func(c *cliConn) error {
 		res = r.onDevice(c, pf, srv)
 		return nil
 	})
@@ -348,7 +455,7 @@ func (r *l110Run) run(t *testing.T) {
 
 	// 6. Whatever the restore did, the device is put back as it was.
 	var undone string
-	l.withAdminCLI(t, l110OpenCLI, func(c *cliConn) error {
+	r.breakglass(t, func(c *cliConn) error {
 		if strings.HasPrefix(l.p.name, "juniper") {
 			_, _ = c.sendExpect(pf.remove, 60*time.Second, junosOpPrompt)
 			if err := junosPrepare(c); err != nil {
@@ -430,7 +537,7 @@ func (r *l110Run) show(c *cliConn, pf l110Platform) string {
 // deviceRead reads one command's output over the break-glass CLI, port49d stopped.
 func (r *l110Run) deviceRead(t *testing.T, pf l110Platform, cmd string) string {
 	var out string
-	r.l.withAdminCLI(t, l110OpenCLI, func(c *cliConn) error {
+	r.breakglass(t, func(c *cliConn) error {
 		out = r.show(c, pf)
 		return nil
 	})
@@ -491,6 +598,12 @@ func (r *l110Run) onDevice(c *cliConn, pf l110Platform, srv *onceServer) (res l1
 		res.openFault = "changing the device before the restore: " + err.Error()
 		return
 	}
+	if !junos { // Junos's mutate lines carry the host name; the others' prompts carry it, so it is changed on its own
+		if err := r.rename(c, l.p.node, l110Renamed); err != nil {
+			res.openFault = "changing the host name before the restore: " + err.Error()
+			return
+		}
+	}
 	mutated := r.show(c, pf)
 	res.mutated = true
 	res.hostChanged = hostnameLine(mutated) != hostnameLine(before)
@@ -534,7 +647,8 @@ func (r *l110Run) onDevice(c *cliConn, pf l110Platform, srv *onceServer) (res l1
 		if junos {
 			out, err = r.junosLoad(c, cmd)
 		} else {
-			out, err = l110Exec(c, cmd, 240*time.Second, c.prompt)
+			// the file puts the host name back, so the prompt that comes is the old one; a refused file leaves the new one
+			out, err = l110Exec(c, cmd, 240*time.Second, l.p.node+"#", l110Renamed+"#")
 		}
 		count, shown := l110Refused(out, r.secrets, 10)
 		if err != nil {
@@ -550,10 +664,24 @@ func (r *l110Run) onDevice(c *cliConn, pf l110Platform, srv *onceServer) (res l1
 			break
 		}
 	}
+	if !junos {
+		if err := r.settlePrompt(c, l.p.node, l110Renamed); err != nil {
+			res.openFault = "the prompt after the restore: " + err.Error()
+			return
+		}
+	}
 	after := r.show(c, pf)
 	res.diff = diffRunning(before, after)
 	res.differing = r.differing(before, after, 10)
 
+	// A restore that left the new host name is put right in this session, after the comparison above: a login looks for the
+	// device's own prompt, and the undo lines at the end need the login too.
+	if !junos && c.prompt == l110Renamed+"#" {
+		if err := r.rename(c, l110Renamed, l.p.node); err != nil {
+			res.openFault = "putting the host name back: " + err.Error()
+			return
+		}
+	}
 	// Break-glass, over a fresh login: the account is among what the file put back.
 	if bc, err := l.l110FreshLogin(); err == nil {
 		res.breakglassOK = true
