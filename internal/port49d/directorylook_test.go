@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"crypto/tls"
+	"crypto/x509"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -496,4 +497,43 @@ func readPairLeaf(certFile, keyFile string) ([]byte, error) {
 		return nil, err
 	}
 	return pair, nil
+}
+
+// The expiry gauge of the directory client certificate follows the certificate in use: the one at the start, then the one taken.
+func TestTheDirectoryClientCertificateExpiryFollowsTheCertificateInUse(t *testing.T) {
+	now := time.Now()
+	ca, err := testpki.NewCA("bind CA", now.Add(-time.Hour), now.Add(1000*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	certFile, keyFile := filepath.Join(dir, "bind.pem"), filepath.Join(dir, "bind-key.pem")
+	put := func(days int) *x509.Certificate {
+		c, err := ca.Issue(testpki.Leaf{CommonName: "port49-broker", Client: true, NotBefore: now.Add(-time.Hour), NotAfter: now.Add(time.Duration(days) * 24 * time.Hour)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		cert, key, _ := testpki.PEMs(c)
+		os.WriteFile(certFile, cert, 0o600)
+		os.WriteFile(keyFile, key, 0o600)
+		return c.Leaf
+	}
+	first := put(10)
+	d := directory.Config{Servers: []directory.Server{{URI: "ldaps://127.0.0.1:1"}}, HealthInterval: time.Minute, HealthTimeout: time.Second,
+		Bind: directory.Bind{Mechanism: "external", TLSCertFile: certFile, TLSKeyFile: keyFile}}
+	m := metrics.New(prometheus.NewRegistry())
+	pool := directory.NewPool(d, nil, directory.RootDSE, time.Now, m, func(string, ...any) {})
+	l := newDirectoryLogin(config.Config{Broker: &config.BrokerConfig{Directory: &d}}, pool, m, func(string, ...any) {})
+	g := func() float64 { return testutil.ToFloat64(m.DirectoryClientCertExpiry.WithLabelValues()) }
+	if g() != float64(first.NotAfter.Unix()) {
+		t.Fatalf("at the start: %v", g())
+	}
+	next := put(30)
+	l.adopt(next.Raw)
+	if g() != float64(next.NotAfter.Unix()) {
+		t.Fatalf("after the change: %v, want %v", g(), next.NotAfter.Unix())
+	}
 }

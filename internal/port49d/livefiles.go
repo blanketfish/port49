@@ -9,7 +9,7 @@ import (
 )
 
 // liveFileEvery is how often a changed password or certificate file is looked at (decision 82).
-const liveFileEvery = time.Minute
+var liveFileEvery = time.Minute
 
 // liveFiles looks at every registered file once a minute and at SIGHUP, one look at a time. A look returns whether a changed file
 // is not in use, which is what port49_changed_file_not_in_use{file} says.

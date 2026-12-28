@@ -51,6 +51,11 @@ type httpsRig struct {
 }
 
 func newHTTPSRig(t *testing.T, withBundle bool) *httpsRig {
+	return newHTTPSRigWith(t, withBundle, false)
+}
+
+// newHTTPSRigWith is newHTTPSRig, whose bundle may hold a CA that did not issue the certificate: the broker refuses it at the start.
+func newHTTPSRigWith(t *testing.T, withBundle, wrongBundle bool) *httpsRig {
 	t.Helper()
 	cfg := brokerConfig(t, minimalPolicy)
 	dir := t.TempDir()
@@ -74,6 +79,9 @@ func newHTTPSRig(t *testing.T, withBundle bool) *httpsRig {
 	if withBundle {
 		r.bundle = filepath.Join(dir, "bundle.pem")
 		r.write(r.bundle, r.ca.PEM())
+		if wrongBundle {
+			r.write(r.bundle, r.anchor.PEM())
+		}
 		cfg.Broker.TLSCABundleFile = r.bundle
 	}
 	r.cfg = cfg
@@ -390,3 +398,16 @@ func TestTheTrustAnchorIsNotReadAgain(t *testing.T) {
 func pemDecode(b []byte) ([]byte, []byte) { blk, rest := pem.Decode(b); return blk.Bytes, rest }
 
 func jsonUnmarshal(b []byte, v any) error { return json.Unmarshal(b, v) }
+
+// A bundle that was refused at the start and is put right is sent from then on, with no restart.
+func TestABundleRefusedAtTheStartIsTakenOnceItIsRight(t *testing.T) {
+	r := newHTTPSRigWith(t, true, true)
+	if got := r.configSent(); got.BrokerCABundle != "" || !got.BrokerCABundleRefused {
+		t.Fatalf("a bundle that does not cover the certificate was sent at the start: %+v %s", got, r.lines())
+	}
+	r.write(r.bundle, r.ca.PEM())
+	r.look()
+	if got := r.configSent(); !strings.Contains(got.BrokerCABundle, "BEGIN CERTIFICATE") || got.BrokerCABundleRefused || r.gauge() != 0 {
+		t.Fatalf("the repaired bundle is not sent: gauge %v: %s", r.gauge(), r.lines())
+	}
+}
