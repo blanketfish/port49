@@ -1184,3 +1184,57 @@ func TestExportWithoutAPolicySaysNoPolicyWasRead(t *testing.T) {
 		}
 	}
 }
+
+// `platform list` ends with the platform sets, newest first, each with its line. With the test set 0.9.0 installed
+// there are two: the marks are the newest and, with --policy, the set the policy names, on one line when it is one set.
+func TestPlatformListEndsWithThePlatformSets(t *testing.T) {
+	setRows := func(out string) []string {
+		_, after, ok := strings.Cut(out, "\n\nPLATFORM SET")
+		if !ok {
+			t.Fatalf("no set table in\n%s", out)
+		}
+		var rows []string
+		for _, ln := range strings.Split(strings.TrimSpace("PLATFORM SET"+after), "\n") {
+			rows = append(rows, strings.Join(strings.Fields(ln), " "))
+		}
+		return rows
+	}
+	var out, errb bytes.Buffer
+	if code := run([]string{"platform", "list"}, &out, &errb); code != 0 {
+		t.Fatalf("code %d %s", code, errb.String())
+	}
+	want := []string{"PLATFORM SET THIS ONE IS WHAT IT CHANGED", "1.4.0 the newest The first set port49 ships.", "0.9.0 — For tests."}
+	if got := setRows(out.String()); !slices.Equal(got, want) {
+		t.Errorf("without a policy:\n%q\nwant\n%q", got, want)
+	}
+	pol, inv := policyFixture(t)
+	for _, c := range []struct{ pin, old, new string }{
+		{platform.DefaultSet, "0.9.0 — For tests.", "1.4.0 the newest, your policy's The first set port49 ships."},
+		{platformtest.Version, "0.9.0 your policy's For tests.", "1.4.0 the newest The first set port49 ships."},
+	} {
+		raw := strings.Replace(string(readFile(t, pol)), "platform_set: "+platform.DefaultSet, "platform_set: "+c.pin, 1)
+		raw = strings.Replace(raw, "platform_set: "+platformtest.Version, "platform_set: "+c.pin, 1)
+		if err := os.WriteFile(pol, []byte(raw), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		out.Reset()
+		if code := run([]string{"platform", "list", "--policy", pol, "--inventory", inv}, &out, &errb); code != 0 {
+			t.Fatalf("pin %s: code %d %s", c.pin, code, errb.String())
+		}
+		if got := setRows(out.String()); len(got) < 3 || got[1] != c.new || got[2] != c.old {
+			t.Errorf("pin %s: %q", c.pin, got)
+		}
+		// a policy on an older set is told how to see what moving would change, with its own paths
+		cmd := "port49 platform upgrade --policy " + pol + " --inventory " + inv + " --to " + platform.DefaultSet
+		if has := strings.Contains(out.String(), "Your policy uses platform set 0.9.0. Nothing changes until you move. To see what would change, run:\n  "+cmd+"\n"); has != (c.pin == platformtest.Version) {
+			t.Errorf("pin %s: the upgrade line is %v in\n%s", c.pin, has, out.String())
+		}
+	}
+	out.Reset()
+	if code := run([]string{"platform", "list", "--set", platformtest.Version}, &out, &errb); code != 0 {
+		t.Fatalf("--set: code %d", code)
+	}
+	if got := setRows(out.String()); got[2] != "0.9.0 — For tests." || strings.Contains(strings.Join(got, "\n"), "your policy's") {
+		t.Errorf("--set marks nothing for itself: %q", got)
+	}
+}

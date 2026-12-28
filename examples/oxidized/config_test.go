@@ -41,3 +41,21 @@ func TestTheConfigOffersKeyboardInteractiveToEOSAlone(t *testing.T) {
 		t.Errorf("models = %v, want eos alone", cfg.Models)
 	}
 }
+
+// The example leaves out the secrets Oxidized knows, so that a backup folder that is read by mistake holds fewer of them. L49 measured both states
+// (phase E: Arista EOS keeps the TACACS+ key). A change of this setting is a change of what a backup holds: the comment in the config and the docs say so.
+func TestTheConfigLeavesOutTheSecretsOxidizedKnows(t *testing.T) {
+	raw, err := os.ReadFile("config")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg struct {
+		Vars map[string]any `yaml:"vars"`
+	}
+	if err := yaml.Unmarshal(raw, &cfg); err != nil {
+		t.Fatalf("config does not parse: %v", err)
+	}
+	if got := cfg.Vars["remove_secret"]; got != true {
+		t.Errorf("vars.remove_secret = %v, want true: the example leaves out the secrets Oxidized knows", got)
+	}
+}

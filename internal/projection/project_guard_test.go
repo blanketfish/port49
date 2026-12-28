@@ -921,7 +921,7 @@ func TestTheShippedSetsEntryDeny(t *testing.T) {
 	was, err1 := Project(shipped(noEntryDenies, "readonly", permit("show **")))
 	res, err = Project(shipped(noReachDenies, "readonly", permit("show **")))
 	if err != nil || err1 != nil || res.Shape != ShapeNarrow || !slices.Equal(res.Attributes, was.Attributes) {
-		t.Fatalf("readonly: %s %q, under no-entry-denies %q: %v %v", res.Shape, res.Attributes, was.Attributes, err, err1)
+		t.Fatalf("readonly: %s %q, with the no-entry-denies reply %q: %v %v", res.Shape, res.Attributes, was.Attributes, err, err1)
 	}
 	for _, rules := range [][]engine.Rule{
 		{permit("show **"), deny("show configuration **")},

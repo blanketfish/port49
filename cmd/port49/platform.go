@@ -74,7 +74,8 @@ func (a *adapters) load() (*policy.Policy, map[string]platform.Dialect, error) {
 }
 
 // platformList prints one line per platform: where its adapter comes from,
-// how it was verified, and what it authorizes. A built-in adapter an
+// how it was verified, and what it authorizes, then one line per platform set,
+// newest first, with which one is the newest and which one the policy uses. A built-in adapter an
 // operator's block changed is not the one the lab verified, so it prints `—`.
 func platformList(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 platform list", flag.ContinueOnError)
@@ -109,6 +110,32 @@ func platformList(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", name, source, verified, strings.Join(d.Supports, ","))
 	}
 	tw.Flush()
+	// The sets, newest first, in a table of their own so that the columns above do not move.
+	fmt.Fprintln(stdout)
+	sw := tabwriter.NewWriter(stdout, 0, 0, 3, ' ', 0)
+	fmt.Fprintln(sw, "PLATFORM SET\tTHIS ONE IS\tWHAT IT CHANGED")
+	all := platform.Sets()
+	for i := len(all) - 1; i >= 0; i-- {
+		var which []string
+		if i == len(all)-1 {
+			which = append(which, "the newest")
+		}
+		if p != nil && p.PlatformSet() == all[i] {
+			which = append(which, "your policy's")
+		}
+		mark := "—"
+		if len(which) > 0 {
+			mark = strings.Join(which, ", ")
+		}
+		fmt.Fprintf(sw, "%s\t%s\t%s\n", all[i], mark, platform.SetChange(all[i]))
+	}
+	sw.Flush()
+	if p != nil {
+		if cmd := p.UpgradeCommand(a.files.policy, a.files.inventory); cmd != "" {
+			fmt.Fprintf(stdout, "\nYour policy uses platform set %s. Nothing changes until you move. To see what would change, run:\n  %s\n",
+				p.PlatformSet(), cmd)
+		}
+	}
 	return 0
 }
 
