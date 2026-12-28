@@ -58,7 +58,8 @@ func (p pageCommands) try(text string, replace ...string) (string, error) {
 	if len(found) != 1 {
 		p.t.Fatalf("the docs have %d blocks of commands with %q, want one", len(found), text)
 	}
-	block, err := shapetest.Replace(found[0], replace...)
+	block := strings.ReplaceAll(found[0], "inventory=inventory.yaml", "inventory="+filepath.Join(filepath.Dir(p.s.policy), "inventory.yaml"))
+	block, err := shapetest.Replace(block, replace...)
 	if err != nil {
 		p.t.Fatal(err)
 	}
@@ -80,6 +81,21 @@ func (p pageCommands) sh(block string) (string, error) {
 	cmd.Env = append(os.Environ(), "HOME="+p.home, "PATH="+p.bin+":"+os.Getenv("PATH"))
 	out, err := cmd.CombinedOutput()
 	return string(out), err
+}
+
+// blockAt is the nth (from 0) block that has text in it, for a page that shows the same commands twice.
+func (p pageCommands) blockAt(text string, nth int) string {
+	p.t.Helper()
+	var found []string
+	for _, b := range p.blocks {
+		if strings.Contains(b, text) {
+			found = append(found, b)
+		}
+	}
+	if nth >= len(found) {
+		p.t.Fatalf("the docs have %d blocks of commands with %q, want a block number %d", len(found), text, nth+1)
+	}
+	return found[nth]
 }
 
 // run is try for commands that have to succeed, and gives what they printed.
@@ -136,7 +152,7 @@ func (p pageCommands) tryUpgrade(mark, cmd string, fill func(service map[string]
 func (p pageCommands) upgrade(mark, cmd string, fill func(service map[string]any)) {
 	p.t.Helper()
 	if out, err := p.tryUpgrade(mark, cmd, fill); err != nil {
-		p.t.Fatalf("the page's edit with %q: %v: %s", mark, err, kindtest.Filter(out))
+		p.t.Fatalf("the page's edit with %q: %v: %s\npods now (fixed fields only):\n%s", mark, err, kindtest.Filter(out), p.podFacts())
 	}
 }
 
@@ -147,4 +163,18 @@ func parseValues(t *testing.T, text string) map[string]any {
 		t.Fatal(err)
 	}
 	return values
+}
+
+// podFacts is what a rollout that does not end leaves to look at, as fixed fields from kubectl and nothing else: per pod of the namespace its phase, and
+// per container whether it is ready, its restarts, the reason it waits or ended, and the exit code. No log text, no event text, no name of a Secret.
+func (p pageCommands) podFacts() string {
+	p.t.Helper()
+	const tmpl = `{{range .items}}{{.metadata.name}} phase={{.status.phase}}{{range .status.containerStatuses}} [{{.name}} ready={{.ready}} restarts={{.restartCount}}` +
+		`{{with .state.waiting}} waiting={{.reason}}{{end}}{{with .state.terminated}} terminated={{.reason}} exit={{.exitCode}}{{end}}` +
+		`{{with .lastState.terminated}} last_exit={{.exitCode}} last={{.reason}}{{end}}]{{end}}{{"\n"}}{{end}}`
+	out, err := p.s.c.KubectlTry("", "-n", ns, "get", "pods", "-o", "go-template="+tmpl)
+	if err != nil {
+		return "(the pods could not be listed)"
+	}
+	return out
 }
