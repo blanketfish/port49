@@ -114,6 +114,10 @@ type Result struct {
 	Unread []UnreadSource `json:"unread_sources,omitempty"`
 	// SourceNotes is what the sources would say in a sync that they have not said before, in a dry run only.
 	SourceNotes []string `json:"source_notes,omitempty"`
+	// ConfigChanged is the line of a dry run that read an edited port49-inventory.yaml: the service goes on with the file it started with.
+	ConfigChanged string `json:"config_changed,omitempty"`
+	// ConfigEdited is that the file differs from the one the service started with: a list that this dry run shows can't be approved yet.
+	ConfigEdited bool `json:"config_edited,omitempty"`
 	// DryRun is whether this is what a sync would do: nothing was published.
 	DryRun bool `json:"dry_run,omitempty"`
 	// Filters is a line for each source that reads by tag, saying which tag is in force. Only a dry run has them.
@@ -192,7 +196,9 @@ type Syncer struct {
 	MaxRemovedPercent int
 	// MaxConnectionChanges is how many devices may get another key, transport or address in an hour; more are held.
 	MaxConnectionChanges int
-	PolicyFile           string
+	// Reread reads port49-inventory.yaml again for a dry run, which shows what the file says now: nil where the file is not read again.
+	Reread     func() (Reread, error)
+	PolicyFile string
 	// policyRead is the hash of the policy file the last sync read, and policyLook the one PolicyChanged saw last.
 	policyRead atomic.Value
 	policyLook string

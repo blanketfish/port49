@@ -522,7 +522,7 @@ If many devices disappear from your source of truth, or would get another TACACS
 | `--ca` | `FILE` | A PEM file with the CA that issued the service's certificate. Needed even for a public CA. |
 | `--cert` | `FILE` | Your client certificate, a PEM file. The service must list its name: under syncers for `port49 inventory sync`, under readers or syncers for the other commands. |
 | `--device` | `NAME` | With --approve: approve only this device. Give the flag again for each further device. A stolen device goes out at once this way. |
-| `--dry-run` | nothing | Publish nothing. Show what a sync would change, and which new TACACS+ keys, transports and addresses it would hold back. |
+| `--dry-run` | nothing | Publish nothing. Show what a sync would change, and which new TACACS+ keys, transports and addresses it would hold back. It reads port49-inventory.yaml again: if you edited a source or a limit since the service started, it shows what the edited file would do after a restart, and says so. |
 | `--json` | nothing | Print the service's whole answer as JSON. `approve_id` in it is the ID for --approve, and `held_removals` and `held` are what waits. |
 | `--key` | `FILE` | The private key of --cert, a PEM file. It is refused if every user on this computer can read it. |
 | `--service` | `URL` | The inventory service's address, https://HOST[:PORT]. |

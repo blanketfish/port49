@@ -913,13 +913,34 @@ func (s *Syncer) allowance(caller, id string, devices []string) (*allowance, err
 	return allow, nil
 }
 
+// Reread is port49-inventory.yaml as it is on disk now, for a dry run: the sources it builds, its filters and its two limits, and whether they
+// are the ones the service started with.
+type Reread struct {
+	Sources              []Source
+	FilterLines          []string
+	MaxRemovedPercent    int
+	MaxConnectionChanges int
+	Same                 bool
+}
+
 // Preview is what a sync of every source would do now. It reads the sources through copies of what they remember, and
 // leaves nothing behind but the list it shows, so that its ID can be allowed. It waits for a sync that runs.
 func (s *Syncer) Preview(ctx context.Context) Result {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.loadChanges(s.Now())
-	dry := &Syncer{MaxRemovedPercent: s.MaxRemovedPercent, MaxConnectionChanges: s.MaxConnectionChanges, PolicyFile: s.PolicyFile,
+	sources, filters, percent, changes := s.Sources, s.FilterLines, s.MaxRemovedPercent, s.MaxConnectionChanges
+	changedFile, edited := "", false
+	if s.Reread != nil {
+		switch rr, err := s.Reread(); {
+		case err != nil:
+			changedFile = "port49-inventory.yaml can't be loaded now (" + oneLine(err) + "); this is what the service does with the file it started with"
+		case !rr.Same:
+			sources, filters, percent, changes = rr.Sources, rr.FilterLines, rr.MaxRemovedPercent, rr.MaxConnectionChanges
+			changedFile, edited = "port49-inventory.yaml has changed since the service started; this is what it would do after a restart", true
+		}
+	}
+	dry := &Syncer{MaxRemovedPercent: percent, MaxConnectionChanges: changes, PolicyFile: s.PolicyFile,
 		Key: s.Key, VerifyKeys: s.VerifyKeys, Timeout: s.Timeout, State: s.State, Metrics: NewMetrics(prometheus.NewRegistry()),
 		Now: s.Now, Log: io.Discard, changes: s.changes, changesSum: s.changesSum, dry: true,
 		leftOutSaid: maps.Clone(s.leftOutSaid), failing: maps.Clone(s.failing), out: map[string]*fetchOut{},
@@ -935,7 +956,7 @@ func (s *Syncer) Preview(ctx context.Context) Result {
 		dry.out[name] = &fetchOut{done: o.done, abandoned: o.abandoned}
 	}
 	var notes []*bytes.Buffer
-	for _, src := range s.Sources {
+	for _, src := range sources {
 		buf := &bytes.Buffer{}
 		switch c := src.(type) {
 		case DryCopier:
@@ -953,7 +974,11 @@ func (s *Syncer) Preview(ctx context.Context) Result {
 	res := dry.sync(bounded, ctx, "api", nil, nil)
 	dry.mu.Unlock()
 	res.DryRun = true
-	res.Filters = slices.Clone(s.FilterLines)
+	res.Filters = slices.Clone(filters)
+	res.ConfigChanged, res.ConfigEdited = changedFile, edited
+	if edited && res.HeldID != "" { // a list with an ID follows: it can't be approved yet
+		res.ConfigChanged += ". The ID below can't be approved before the restart"
+	}
 	for _, l := range noTaggedLines(dry.Sources) {
 		if !strings.Contains(res.Reason, l) { // a refusal for an empty list says it already
 			res.Filters = append(res.Filters, l)
@@ -968,7 +993,7 @@ func (s *Syncer) Preview(ctx context.Context) Result {
 			}
 		}
 	}
-	if len(res.Held)+len(res.HeldRemovals) > 0 {
+	if len(res.Held)+len(res.HeldRemovals) > 0 && !edited { // an edited file's list is not kept for approval
 		if err := s.saveChanges(s.changes.at(s.Now()).showing(res.HeldID, res.Held, res.HeldRemovals, s.Now())); err != nil {
 			res.Outcome, res.Reason = OutcomeFailed, "state_dir "+s.State.Dir+": "+oneLine(err)
 		}
