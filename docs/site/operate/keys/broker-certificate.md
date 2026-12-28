@@ -165,5 +165,4 @@ People's computers know only the old CA. Teach them the new one first, or everyo
 - **You made the CA with our example, or the CA's own key leaked:** no list helps. [Move to another CA](#another-ca) at once, and replace the file that
   [`broker_ca`](../../reference/config/client.md#broker_ca) names on every computer and in every script. A computer that still has the old file can still be fooled.
 
-We ran both procedures with containers. With Helm we ran only the change to a certificate from the same CA, with the Secret made by hand. We haven't tested the rest
-with Helm, or anything with systemd.
+We ran both procedures with containers, except the command that copies the bundle in step 1. We haven't tested them with systemd or Helm.
