@@ -499,6 +499,9 @@ func TestSystemdSmoke(t *testing.T) {
 	// 5g. The TACACS+ key's rotation, by the commands of its page.
 	deviceKeyCell(t, u)
 
+	// 5h. etcd's certificates, replaced with the CA, by the commands of their page.
+	etcdCertificatesCell(t, u)
+
 	// 6. The admin calls: an unproved revoke is 401 with a challenge; then the break-glass with the
 	// broker stopped, as the page on revoking access writes it (sudo -u port49-broker ...), revokes bob, and --lift lifts it.
 	// As root the same command refuses and revokes nothing: the owner check comes before the write.

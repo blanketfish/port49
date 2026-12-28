@@ -4,6 +4,7 @@ package systemd
 
 import (
 	"net"
+	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -403,4 +404,137 @@ func deviceKeyCell(t *testing.T, u stack) {
 	}
 	restore()
 	waitLogin("the smoke's key to log in once its key and policy are back", v1Key, 60*time.Second)
+}
+
+// etcdCertificatesCell is operate/keys/etcd-certificates.md's systemd steps for replacing the CA, which hold the renewal's: trust both CAs and restart the
+// members, renew every certificate from the new CA and restart port49d and the broker, take the old CA out and restart again. The new PKI is a second
+// testpki.WriteCompose. The commands are the pages': the listing of when they end, the restarts, store-status for both, the backup by hand.
+// At the end both say 3/3 members, a device login works, a login of the old CA's root certificate is refused, and the new PKI's files replace the
+// old one's in u.pki, so the cells after (port49-inventory's certificate) use the CA the stack now has.
+func etcdCertificatesCell(t *testing.T, u stack) {
+	t.Helper()
+	b := u.b
+	page := docPage(t, etcdCertsPage)
+	see, _ := systemdBlocks(t, page, "## See when they end")
+	renew, _ := systemdBlocks(t, page, "## Renew the certificates")
+	_, replace := systemdBlocks(t, page, "## Replace the CA")
+	health, _ := systemdBlocks(t, docPage(t, checkHealthPage), "## 2. Ask whether etcd answers")
+	backup, _ := systemdBlocks(t, docPage(t, backupsPage), "## 1. Back up etcd")
+	if len(see) != 1 || len(renew) != 1 || len(health) != 2 {
+		t.Fatalf("the systemd tabs have %d, %d and %d blocks, want 1, 1 and 2", len(see), len(renew), len(health))
+	}
+	restartMember := inlineCommand(t, replace, "sudo systemctl restart etcd@etcd-1")
+	var startBackup string
+	for _, blk := range backup {
+		for _, l := range strings.Split(blk, "\n") {
+			if l == "systemctl start port49-etcd-snapshot.service" {
+				startBackup = l
+			}
+		}
+	}
+	if startBackup == "" {
+		t.Fatal("the backup page's systemd tab has no line `systemctl start port49-etcd-snapshot.service`")
+	}
+
+	// The listing: every certificate, not a key, with its end.
+	if out := b.sh(see[0]); strings.Count(out, "notAfter=") < 5 {
+		t.Fatalf("the page's listing shows %d certificate ends, want at least 5 (3 members, the CA, root):\n%s", strings.Count(out, "notAfter="), out)
+	}
+
+	next := t.TempDir()
+	if err := testpki.WriteCompose(next, "alice@example.com", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	oldCA, newCA := readHost(t, filepath.Join(u.pki, "etcd", "ca.pem")), readHost(t, filepath.Join(next, "etcd", "ca.pem"))
+	oldDir := "/root/old-etcd-pki"
+	b.sh("mkdir -p -m 0700 " + oldDir)
+	for _, f := range []string{"ca.pem", "root.pem", "root-key.pem"} {
+		b.putFile(oldDir+"/"+f, "root:root", "0400", filepath.Join(u.pki, "etcd", f))
+	}
+	ctl := func(dir string) []string {
+		return []string{"env", "ETCDCTL_ENDPOINTS=" + strings.Join(members, ","), "ETCDCTL_CACERT=" + dir + "/ca.pem",
+			"ETCDCTL_CERT=" + dir + "/root.pem", "ETCDCTL_KEY=" + dir + "/root-key.pem", "etcdctl", "endpoint", "health"}
+	}
+	healthy := func(dir string) bool { _, err := b.exec("", ctl(dir)...); return err == nil }
+	restartMembers := func() {
+		t.Helper()
+		for _, m := range []string{"etcd-1", "etcd-2", "etcd-3"} {
+			b.runPage(etcdCertsPage, "the restart of "+m, strings.ReplaceAll(restartMember, "etcd-1", m))
+			shapetest.WaitFor(t, m+" to be healthy before the next member", 2*time.Minute, func() bool { return healthy("/etc/etcd/pki") })
+		}
+	}
+	storeStatus := func(when string) {
+		t.Helper()
+		for i, blk := range health {
+			if out := b.sh(blk); !strings.Contains(out, "3/3 members") {
+				t.Fatalf("%s: store-status (command %d of the page) did not say 3/3 members:\n%s", when, i+1, filter(out))
+			}
+		}
+	}
+	login := func(when string) {
+		t.Helper()
+		if st := u.dev.Login("alice", u.mint()); st != wire.AuthenStatusPass {
+			t.Fatalf("%s: a device login got status %d", when, st)
+		}
+	}
+	login("before the CA is replaced")
+	storeStatus("before the CA is replaced")
+
+	// 1. Trust both, restart the members, then port49d and the broker (the page's block).
+	both := oldCA + newCA
+	b.put("/etc/etcd/pki/ca.pem", "root:root", "0644", both)
+	b.put("/etc/port49/etcd/ca.pem", "root:root", "0644", both)
+	restartMembers()
+	b.runPage(etcdCertsPage, "the restart of port49d and the broker", renew[0])
+	storeStatus("with both CAs trusted")
+
+	// 2. Renew every certificate from the new CA. etcd reads them by itself; port49d and the broker restart.
+	nw := func(name string) string { return filepath.Join(next, "etcd", name) }
+	for _, n := range []string{"etcd-1", "etcd-2", "etcd-3"} {
+		b.putFile("/etc/etcd/pki/"+n+".pem", "root:root", "0644", nw(n+".pem"))
+		b.putFile("/etc/etcd/pki/"+n+"-key.pem", "etcd:etcd", "0400", nw(n+"-key.pem"))
+	}
+	b.putFile("/etc/etcd/pki/root.pem", "root:root", "0644", nw("root.pem"))
+	b.putFile("/etc/etcd/pki/root-key.pem", "root:root", "0400", nw("root-key.pem"))
+	b.putFile("/etc/port49/etcd/port49d.pem", "root:root", "0644", nw("port49d.pem"))
+	b.putFile("/etc/port49/etcd/port49d-key.pem", "port49d:port49d", "0400", nw("port49d-key.pem"))
+	b.putFile("/etc/port49/etcd/port49-broker.pem", "root:root", "0644", nw("port49-broker.pem"))
+	b.putFile("/etc/port49/etcd/port49-broker-key.pem", "port49-broker:port49-broker", "0400", nw("port49-broker-key.pem"))
+	b.runPage(etcdCertsPage, "the restart of port49d and the broker", renew[0])
+	storeStatus("after the renewal")
+	snaps := len(listed(b, "/var/backups/port49"))
+	b.runPage(backupsPage, "the backup by hand", startBackup)
+	if got := len(listed(b, "/var/backups/port49")); got != snaps+1 {
+		t.Fatalf("the backup by hand with root's new certificate left %d files in /var/backups/port49, want %d", got, snaps+1)
+	}
+
+	// 3. Take the old CA out, restart in the same order.
+	b.put("/etc/etcd/pki/ca.pem", "root:root", "0644", newCA)
+	b.put("/etc/port49/etcd/ca.pem", "root:root", "0644", newCA)
+	restartMembers()
+	b.runPage(etcdCertsPage, "the restart of port49d and the broker", renew[0])
+	storeStatus("at the end")
+	login("at the end")
+	if !healthy("/etc/etcd/pki") {
+		t.Fatal("etcd does not answer root's new certificate at the end")
+	}
+	if healthy(oldDir) {
+		t.Fatal("etcd still answers root's certificate from the old CA")
+	}
+	b.sh("rm -rf " + oldDir)
+
+	// The cells after use the new PKI's files.
+	files, err := filepath.Glob(filepath.Join(next, "etcd", "*"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("the new PKI has no files: %v", err)
+	}
+	for _, f := range files {
+		body, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(u.pki, "etcd", filepath.Base(f)), body, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
 }

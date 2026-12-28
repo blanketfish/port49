@@ -181,3 +181,39 @@ func TestTheDeviceKeyPageHasTheCellsBlocks(t *testing.T) {
 		t.Errorf("step 6's systemd tab has the blocks:\n%s", strings.Join(six, "\n--\n"))
 	}
 }
+
+const (
+	etcdCertsPage   = "operate/keys/etcd-certificates.md"
+	checkHealthPage = "operate/check-health.md"
+	backupsPage     = "install/backups.md"
+)
+
+// The etcd certificates' systemd steps: the listing of when they end, the restart after a renewal, the restart of an etcd member, the two store-status
+// commands and the manual backup that the page points to.
+func TestTheEtcdCertificatesPageHasTheCellsBlocks(t *testing.T) {
+	page := docPage(t, etcdCertsPage)
+	see, _ := systemdBlocks(t, page, "## See when they end")
+	if len(see) != 1 || !strings.Contains(see[0], "openssl x509") || !strings.Contains(see[0], "/etc/etcd/pki/*.pem") {
+		t.Errorf("the listing is %q", see)
+	}
+	renew, _ := systemdBlocks(t, page, "## Renew the certificates")
+	if len(renew) != 1 || !strings.Contains(renew[0], "systemctl restart port49d port49-broker") || !strings.Contains(renew[0], "readyz") {
+		t.Errorf("the renewal's restart is %q", renew)
+	}
+	_, replace := systemdBlocks(t, page, "## Replace the CA")
+	if got := inlineCommand(t, replace, "sudo systemctl restart etcd@etcd-1"); got == "" {
+		t.Error("the replacement of the CA names no restart of an etcd member")
+	}
+	health, _ := systemdBlocks(t, docPage(t, checkHealthPage), "## 2. Ask whether etcd answers")
+	if len(health) != 2 || !strings.Contains(health[0], "port49d store-status") || !strings.Contains(health[1], "port49-broker store-status") {
+		t.Errorf("the store-status commands are %q", health)
+	}
+	backup, _ := systemdBlocks(t, docPage(t, backupsPage), "## 1. Back up etcd")
+	var start bool
+	for _, b := range backup {
+		start = start || strings.Contains(b, "\nsystemctl start port49-etcd-snapshot.service\n") || strings.HasPrefix(b, "systemctl start port49-etcd-snapshot.service\n")
+	}
+	if !start {
+		t.Errorf("the backup page has no `systemctl start port49-etcd-snapshot.service` in its systemd tab: %q", backup)
+	}
+}
