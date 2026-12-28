@@ -89,12 +89,14 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 			}
 		}
 		over := bundle.OverLimit(len(fresh)+inHour, base, limit, false)
+		if v.hours == nil {
+			v.hours = map[string]HourCount{}
+		}
+		v.hours[source] = HourCount{Would: len(fresh) + inHour, Gone: inHour, Size: base}
 		for _, r := range entries {
 			must := over || now.Before(v.state.FullUntil) || before[key{r.Source, r.Device}]
 			if (must || allow != nil) && !allow.approves(r) {
-				if !must {
-					r.Cause = CauseUnseen
-				}
+				r.Cause = causeOf(over, now.Before(v.state.FullUntil), before[key{r.Source, r.Device}])
 				held = append(held, r)
 			} else if !allow.approves(r) {
 				v.gone = append(v.gone, goneRecord{Device: r.Device, Source: r.Source, At: now, Base: size})
@@ -129,9 +131,7 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 			}
 			must := loss.Over || now.Before(v.state.FullUntil) || before[key{loss.Source, name}]
 			if (must || allow != nil) && !approvedDevice[key{loss.Source, name}] && !allow.approves(r) {
-				if !must {
-					r.Cause = CauseUnseen
-				}
+				r.Cause = causeOf(loss.Over, now.Before(v.state.FullUntil), before[key{loss.Source, name}])
 				held = append(held, r)
 			}
 		}
@@ -173,6 +173,19 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 	}
 	v.settle(now)
 	return nil
+}
+
+// causeOf is why a removal waits: over the limit, or else because it waited before, or the hour has no record, or nobody saw it.
+func causeOf(over, noRecord, waited bool) string {
+	switch {
+	case over:
+		return ""
+	case waited:
+		return CauseWaited
+	case noRecord:
+		return CauseNoRecord
+	}
+	return CauseUnseen
 }
 
 // approves is whether the approval lists r: the whole entry, as it was shown.

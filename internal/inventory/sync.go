@@ -70,10 +70,13 @@ type Result struct {
 	// RemovalLimit is the share of a source's devices that may go without approval, SourceDevices how many devices each source has in
 	// the list in force, ChangeLimit how many devices may change their key, transport or address in an hour, and ChangeCountLost that
 	// the count of the last hour is lost: they let a command say why what waits waits.
-	RemovalLimit    int            `json:"removal_limit,omitempty"`
-	SourceDevices   map[string]int `json:"source_devices,omitempty"`
-	ChangeLimit     int            `json:"change_limit"`
-	ChangeCountLost bool           `json:"change_count_lost,omitempty"`
+	RemovalLimit  int            `json:"removal_limit,omitempty"`
+	SourceDevices map[string]int `json:"source_devices,omitempty"`
+	// RemovalHours is for each source the removals of the last hour that port49 counts: how many would be gone, how many are gone already, and the
+	// size of the source when the hour began.
+	RemovalHours    map[string]HourCount `json:"removal_hour,omitempty"`
+	ChangeLimit     int                  `json:"change_limit"`
+	ChangeCountLost bool                 `json:"change_count_lost,omitempty"`
 	// HeldRemovals is each device that the sources no longer keep in service and that port49 keeps until someone approves. HeldID is
 	// the ID of both lists.
 	HeldRemovals []HeldRemoval `json:"held_removals,omitempty"`
@@ -886,6 +889,7 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 				r.refusedBy = s.names()
 			}
 			r.HeldRemovals = v.removals
+			r.RemovalHours = v.hours
 			r.HeldSummary = waitingLine(v.held, v.removals, r.HeldID)
 		}
 		r.ApprovedRemovals, r.Back = v.approved, v.back

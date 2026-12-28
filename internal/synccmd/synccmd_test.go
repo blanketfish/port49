@@ -79,7 +79,7 @@ func TestThreeRemovalsThatWaitArePrintedWithWhatToDo(t *testing.T) {
 			"  remove  leaf-1   arista_eos  10.5.0.1  no longer in netbox\n",
 			"  remove  leaf-2   arista_eos  10.5.0.2  no longer in netbox\n",
 			"  change  leaf-11  ",
-			"Over the limit: 2 of 14 devices in netbox within an hour. port49 removes at most 10% of a source's devices without asking.\n",
+			"2 of 14 devices of netbox would be gone within an hour; 0 are gone already. port49 removes at most 10% without asking.\n",
 			"Until someone approves, these devices stay as they were, and logins on them go on.\n",
 			"Change the devices right after you approve. Until they match, logins on them fail.\n",
 			"Right?         " + name + " --approve 3f2a9c01d4e5b678\n",
@@ -272,5 +272,20 @@ func TestAWaitingRemovalShowsTheKeyOrAddressThatAnApprovalLetsThrough(t *testing
 	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
 	if !strings.Contains(b.String(), "approving it also gives it address 10.0.0.1 → 10.9.0.1") {
 		t.Errorf("%s", b.String())
+	}
+}
+
+func TestTheLimitLineHasTheHoursNumbersAndEachOtherCauseItsOwn(t *testing.T) {
+	res := inventory.Result{Outcome: "unchanged", HeldID: "83a94fbb50416621", RemovalLimit: 10, SourceDevices: map[string]int{"a": 91},
+		RemovalHours: map[string]inventory.HourCount{"a": {Would: 11, Gone: 9, Size: 100}},
+		HeldRemovals: []inventory.HeldRemoval{{Device: "leaf-01", Source: "a", How: "removed"},
+			{Device: "leaf-02", Source: "a", How: "removed", Cause: inventory.CauseWaited}, {Device: "leaf-03", Source: "a", How: "removed", Cause: inventory.CauseNoRecord}}}
+	var b bytes.Buffer
+	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
+	for _, want := range []string{"11 of 100 devices of a would be gone within an hour; 9 are gone already. port49 removes at most 10% without asking.",
+		"what is left of a longer list that waited", "no record of the last hour, so every removal waits for an hour"} {
+		if !strings.Contains(b.String(), want) {
+			t.Errorf("want %q in:\n%s", want, b.String())
+		}
 	}
 }

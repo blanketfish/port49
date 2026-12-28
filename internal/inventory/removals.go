@@ -29,12 +29,17 @@ type HeldRemoval struct {
 	// Change is what else the sources give the device now, a key, transport or address, in the words of a held change. An approval of the
 	// entry lets that through too, so the list shows it.
 	Change string `json:"change,omitempty"`
-	// Cause is CauseUnseen for a device that waits only because nobody saw it while an approval ran. The next plain sync judges it by the limit.
+	// Cause is why it waits, if not for the limit: see CauseUnseen. Why it waited is no part of what an approval compares.
 	Cause string `json:"cause,omitempty"`
 }
 
-// CauseUnseen is HeldRemoval.Cause of a removal that came up during an approval, within the limit.
-const CauseUnseen = "unseen"
+// The Cause of a waiting removal: none when the hour is over the limit, CauseUnseen for one that came up during an approval within the limit,
+// CauseWaited for what is left of a longer list that waited, and CauseNoRecord for the hour without a record of the removals.
+const (
+	CauseUnseen   = "unseen"
+	CauseWaited   = "waited"
+	CauseNoRecord = "no_record"
+)
 
 // removals is every device of prev that next takes out of service: one entry per source that had it, sorted by device and source, each
 // device under one reason, in the order removed, refused, no address, nobody can log in. present is the names the sources give now.

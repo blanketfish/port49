@@ -65,6 +65,13 @@ type goneRecord struct {
 	Base   int       `json:"base"`
 }
 
+// HourCount is a source's removals in the last hour: Would be gone, Gone already, and the Size of the source when the hour began.
+type HourCount struct {
+	Would int `json:"would_be_gone"`
+	Gone  int `json:"gone_already"`
+	Size  int `json:"size"`
+}
+
 type shownList struct {
 	ID      string       `json:"id"`
 	At      time.Time    `json:"at"`
@@ -131,6 +138,10 @@ func listID(changes []HeldChange, removals []HeldRemoval) string {
 	if len(removals) == 0 {
 		return bundle.ChangeID(changes)
 	}
+	removals = slices.Clone(removals)
+	for i := range removals {
+		removals[i].Cause = "" // why it waits changes from one sync to the next, and the list is the same
+	}
 	raw, _ := json.Marshal(struct {
 		Changes  []HeldChange  `json:"changes"`
 		Removals []HeldRemoval `json:"removals"`
@@ -181,7 +192,7 @@ func (s *Syncer) loadChanges(now time.Time) {
 			why = "is missing, as after an update or a restore"
 		}
 		fmt.Fprintf(s.Log, "port49-inventory: %s in state_dir %s, so port49 doesn't know how many devices got another shared "+
-			"key, transport or address in the last hour. For one hour it holds every such change until someone allows it. Logins go on\n",
+			"key, transport or address in the last hour, or how many were removed. For one hour it holds every such change and removal until someone approves it. Logins go on\n",
 			changesName, why)
 	}
 	s.changes = &st
@@ -222,7 +233,8 @@ type verdict struct {
 	// removals is the removals that wait, and before the ones that waited before this sync.
 	removals, before []HeldRemoval
 	// gone is the removals that this sync lets through under the limit, to be counted for the hour.
-	gone []goneRecord
+	gone  []goneRecord
+	hours map[string]HourCount
 	// source is the sources' records as they are given, and sourcePol the policy over them, before any hold put an old record back.
 	source    admission.Inventory
 	sourcePol *policy.Policy

@@ -156,6 +156,12 @@ const waitingLines = 10
 
 // why is the last column of a removal that waits.
 func whyRemoval(r inventory.HeldRemoval, limit int) string {
+	switch r.Cause {
+	case inventory.CauseWaited:
+		return "left of a longer list that waited"
+	case inventory.CauseNoRecord:
+		return "waits because port49 has no record of the last hour"
+	}
 	if r.Cause == inventory.CauseUnseen {
 		return fmt.Sprintf("disappeared while someone approved another list; goes with the next sync if it is under the limit (%d%%)", limit)
 	}
@@ -313,13 +319,17 @@ func printWaiting(w io.Writer, res inventory.Result, full bool, name string, st 
 	for _, said := range whyLines(res) {
 		fmt.Fprintf(w, "  %s\n", inventory.Printable(said))
 	}
-	if slices.ContainsFunc(res.HeldRemovals, func(r inventory.HeldRemoval) bool { return r.Cause != inventory.CauseUnseen }) {
-		fmt.Fprintf(w, "Over the limit: %s within an hour. port49 removes at most %d%% of a source's devices without asking.\n", removalShares(res), res.RemovalLimit)
+	for _, line := range limitLines(res) {
+		fmt.Fprintln(w, line)
 	}
 	if len(res.Held) > 0 {
 		fmt.Fprintf(w, "%s.\n", inventory.WhyChangesWait(len(res.Held), res.ChangeLimit, res.ChangeCountLost))
 	}
-	fmt.Fprintln(w, "Until someone approves, these devices stay as they were, and logins on them go on.")
+	if len(res.Held) > 0 || slices.ContainsFunc(res.HeldRemovals, func(r inventory.HeldRemoval) bool { return r.Cause != inventory.CauseUnseen }) {
+		fmt.Fprintln(w, "Until someone approves, these devices stay as they were, and logins on them go on.")
+	} else {
+		fmt.Fprintln(w, "Until then these devices stay as they were, and logins on them go on.")
+	}
 	if len(res.Held) > 0 {
 		fmt.Fprintln(w, "Change the devices right after you approve. Until they match, logins on them fail.")
 	}
@@ -360,19 +370,55 @@ func waitingBySource(res inventory.Result) map[string]int {
 	return out
 }
 
-// removalShares is "2 of 14 in netbox" for each source that has removals waiting, at most three.
-func removalShares(res inventory.Result) string {
-	by := map[string]int{}
+// limitLines says for each cause why removals wait, once: over the limit with the hour's numbers, left of a list that waited, the hour without a
+// record, or not seen during an approval.
+func limitLines(res inventory.Result) []string {
+	var over, waited, noRecord bool
 	for _, r := range res.HeldRemovals {
-		if r.Cause != inventory.CauseUnseen {
-			by[r.Source]++
+		switch r.Cause {
+		case "":
+			over = true
+		case inventory.CauseWaited:
+			waited = true
+		case inventory.CauseNoRecord:
+			noRecord = true
 		}
 	}
-	var parts []string
-	for _, src := range slices.Sorted(maps.Keys(by)) {
-		parts = append(parts, fmt.Sprintf("%d of %d devices in %s", by[src], res.SourceDevices[src], inventory.Printable(src)))
+	var out []string
+	if over {
+		hours := maps.Clone(res.RemovalHours)
+		if hours == nil {
+			hours = map[string]inventory.HourCount{}
+		}
+		for _, r := range res.HeldRemovals { // an answer without the hour's numbers: what waits, of what the source has
+			if _, ok := hours[r.Source]; !ok && r.Cause == "" {
+				hours[r.Source] = inventory.HourCount{Size: res.SourceDevices[r.Source]}
+			}
+		}
+		for src, h := range hours {
+			if h.Would == 0 {
+				for _, r := range res.HeldRemovals {
+					if r.Source == src && r.Cause == "" {
+						h.Would++
+					}
+				}
+				hours[src] = h
+			}
+		}
+		var parts []string
+		for _, src := range slices.Sorted(maps.Keys(hours)) {
+			h := hours[src]
+			parts = append(parts, fmt.Sprintf("%d of %d devices of %s would be gone within an hour; %d are gone already", h.Would, h.Size, inventory.Printable(src), h.Gone))
+		}
+		out = append(out, upTo(parts, 3)+fmt.Sprintf(". port49 removes at most %d%% without asking.", res.RemovalLimit))
 	}
-	return upTo(parts, 3)
+	if waited {
+		out = append(out, "Some of them are what is left of a longer list that waited: they wait until someone approves or undoes it, however few they are now.")
+	}
+	if noRecord {
+		out = append(out, "port49 has no record of the last hour, so every removal waits for an hour.")
+	}
+	return out
 }
 
 // waitingTotal is the count of a long list again, for the end of a screen: how many devices from which source, and by platform.
