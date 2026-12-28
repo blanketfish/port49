@@ -55,9 +55,14 @@ func brokerBundleCell(t *testing.T, s stack, dev shapetest.Device, mint func() s
 		t.Fatal(err)
 	}
 	// The broker starts without the file and says so: check-config exits 0 with the line that no CA bundle is sent.
+	// The broker reads its config from the volume, where `setup` puts it, so the edit of config/ reaches check-config after a setup (the page's block
+	// starts with one); setup does not copy the bundle itself.
+	r.must("setup with the edited config", "docker compose run --rm setup")
 	out := r.must("check-config before the copy", "docker compose run --rm --no-deps port49-broker check-config 2>&1")
 	if !strings.Contains(out, "no CA bundle is sent") {
-		t.Fatalf("check-config does not say that no CA bundle is sent while the file is not in the volume:\n%s", out)
+		yesNo := map[bool]string{true: "yes", false: "no"}
+		t.Fatalf("check-config does not say that no CA bundle is sent while the file is not in the volume (the bundle is in the volume: %s):\n%s",
+			yesNo[volumeFileExists(t, "broker-etc", "broker/broker-ca-bundle.pem")], out)
 	}
 	r.must("the page's block", blocks[0])
 	s.ready("127.0.0.1:9050")
