@@ -30,8 +30,8 @@ You change the config on **every port49d server**.
           current: {id: e1, secret_ref: file:/run/credentials/port49d.service/encryption.key}
         ```
     3. Check the config and restart. Open sessions end. <a id="check-with-a-credential"></a>Only the running service sees the credential, so a plain
-       [`port49d check-config`](../reference/commands/port49d.md#port49d-check-config) says `no such file or directory` and tells you to put the key back from a backup. Don't. Check a copy of
-       the config that names the key's own file:
+       [`port49d check-config`](../reference/commands/port49d.md#port49d-check-config) refuses it, even if the key is fine. Don't restore a key because of that. Check a copy of the config
+       that names the key's own file:
 
         ```sh title="On the port49d server"
         sed 's#/run/credentials/port49d.service/#/etc/port49/secrets/#' /etc/port49/port49d.yaml | sudo tee /etc/port49/check.yaml >/dev/null
