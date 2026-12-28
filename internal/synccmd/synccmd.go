@@ -441,34 +441,33 @@ func printWaiting(w io.Writer, res inventory.Result, full bool, name string, st 
 
 // halfLines is a line for each place to look into where half of the devices or more wait: a source that can't be read right looks like that. A
 // device that moved, or whose source isn't in port49-inventory.yaml any more, is one for the sources that have to give it now, and counts with the
-// devices of both.
+// devices of both. Each group of sources counts for itself, so that a move from a large source doesn't hide what the new one lost.
 func halfLines(res inventory.Result) []string {
-	n, of := map[string]int{}, map[string]map[string]bool{}
+	type group struct{ look, from string }
+	n, had := map[group]int{}, map[group][]string{}
 	for _, r := range res.HeldRemovals {
 		look, from := cmp.Or(r.To, r.Source), []string{r.Source}
 		switch {
 		case res.LeftFile(r):
-			from = append(from, res.Sources...)
 			look = strings.Join(slices.Sorted(slices.Values(res.Sources)), " or ")
+			from = append(from, res.Sources...)
 		case r.To != "":
 			from = append(from, r.To)
 		}
-		if n[look]++; of[look] == nil {
-			of[look] = map[string]bool{}
-		}
-		for _, src := range from {
-			of[look][src] = true
-		}
+		slices.Sort(from)
+		g := group{look, strings.Join(from, "\x00")}
+		n[g]++
+		had[g] = from
 	}
 	var out []string
-	for _, look := range slices.Sorted(maps.Keys(n)) {
-		all, names := 0, slices.Sorted(maps.Keys(of[look]))
-		for _, src := range names {
+	for _, g := range slices.SortedFunc(maps.Keys(n), func(a, b group) int { return cmp.Or(strings.Compare(a.look, b.look), strings.Compare(a.from, b.from)) }) {
+		all := 0
+		for _, src := range had[g] {
 			all += res.SourceDevices[src]
 		}
-		if all > 0 && n[look]*2 >= all {
+		if all > 0 && n[g]*2 >= all {
 			out = append(out, fmt.Sprintf("This is %d of the %d devices of %s. A token that lost a permission, or a wrong filter, looks the same. "+
-				"Check in %s first.", n[look], all, andList(names), look))
+				"Check in %s first.", n[g], all, andList(had[g]), g.look))
 		}
 	}
 	return out

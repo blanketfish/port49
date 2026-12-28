@@ -54,7 +54,7 @@ Use this to go from one NetBox or Nautobot to another, or from a file that port4
             token_secret_ref: file:/etc/port49-inventory/new-token
         ```
 
-        Copy the files to where the service reads them. This doesn't restart it:
+        Copy the files to where the service reads them. This doesn't restart it. It copies `policy.yaml` too, so finish or undo an edit there first:
 
         ```sh title="On the inventory server, in the Compose folder"
         docker compose run --rm setup /usr/local/bin/setup.sh inventory
@@ -113,7 +113,8 @@ Use this to go from one NetBox or Nautobot to another, or from a file that port4
               token_secret_ref: file:/etc/port49/inventory/new-token
         ```
 
-        Give the running service the edited file. This doesn't restart it, as `helm upgrade` would:
+        Give the running service the edited file. This doesn't restart it, as `helm upgrade` would. It also puts in the `policy` of `values.yaml`, so finish or undo an edit there
+        first:
 
         ```sh title="Where you run kubectl and helm"
         helm template port49 deploy/helm/port49 -n port49 -f values.yaml --show-only templates/configmaps.yaml |

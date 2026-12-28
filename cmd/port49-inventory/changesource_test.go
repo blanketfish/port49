@@ -71,7 +71,7 @@ func TestAMoveThatLacksManyDevicesRemovesNone(t *testing.T) {
 }
 
 // Why the page asks for another name: under the old one, a changed address is an edit like any other, and up to three an hour go through unasked.
-func TestANewSourceUnderTheOldNameAsksAboutNoChange(t *testing.T) {
+func TestANewSourceUnderTheOldName(t *testing.T) {
 	m := newMove(t)
 	m.edit(t, "lab_file", m.changed)
 	said := m.sync(t, 0, "--dry-run")
