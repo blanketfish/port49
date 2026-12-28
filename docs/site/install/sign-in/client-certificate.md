@@ -5,13 +5,16 @@ description: Let people sign in with a certificate from your company's CA, and m
 
 # Client certificate
 
-People sign in with a certificate that your company's CA already gave them. At the end, the broker trusts that CA and refuses a
+Let people sign in with a certificate that your company's CA already gave them. The broker trusts that CA, and refuses a
 certificate the CA has revoked.
 
 You need the CA's certificate, and certificates that hold **exactly one email address** as a subject alternative name.
 `alice@example.com` there becomes `user:alice@example.com` in your policy. port49 doesn't read the common name.
+The CA must publish which certificates it has revoked.
 
 ## 1. Name the CA
+
+On **every broker server**:
 
 ```yaml title="port49-broker.yaml"
 broker:
@@ -27,9 +30,9 @@ ships, so with systemd and containers you only need the file in place. With Helm
 ## 2. Say how port49 learns that a certificate was revoked
 
 A CA tells the world in one of two ways: a server that answers for one certificate (OCSP), or a list it publishes (a CRL).
-Look in one person's certificate:
+On **your computer**, look in one person's certificate:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 openssl x509 -in alice.pem -noout -ext authorityInfoAccess,crlDistributionPoints
 ```
 
@@ -38,12 +41,16 @@ openssl x509 -in alice.pem -noout -ext authorityInfoAccess,crlDistributionPoints
 
 === "OCSP"
 
+    On **every broker server**:
+
     ```yaml title="port49-broker.yaml"
     broker:
       certificate_status: {ocsp: {use_aia: true}}
     ```
 
 === "CRL"
+
+    On **every broker server**:
 
     ```yaml title="port49-broker.yaml"
     broker:
@@ -63,6 +70,9 @@ openssl x509 -in alice.pem -noout -ext authorityInfoAccess,crlDistributionPoints
     The Compose example has `certificate_status: {disabled: true}`, for a trial. With it, a stolen certificate keeps working after your CA
     has revoked it.
 
+If you connect a [directory](groups.md), a person's certificate must match exactly one entry there. If none or several match, port49 refuses it and never picks
+one.
+
 ## 3. Restart the broker
 
 [`port49-broker check-config`](../../reference/commands/port49-broker.md#port49-broker-check-config) reads the config first. With Helm, put the block
@@ -76,18 +86,30 @@ Read the broker's log. If a line says that certificates `will be refused`, it na
 
 !!! warning "A list that runs out locks everyone out"
     Every CRL has a date for its next update. If your CA hasn't published a new one by then, port49 refuses every certificate with
-    `certificate_status_unavailable`. The alerts that port49 ships watch only your devices' lists, so add a rule with this expression when you turn on
-    [monitoring](../monitoring.md). It warns an hour before:
-
-```promql title="expr of your own rule"
-time() - port49_crl_next_update_timestamp_seconds{component="broker"} > -3600
-```
+    `certificate_status_unavailable`. The alert [`port49_broker_crl_next_update_passed`](../../reference/alerts.md#port49_broker_crl_next_update_passed) warns
+    you, if you [turned on monitoring](../monitoring.md).
 
 To let people in while the CA is broken, set [`on_unavailable: allow`](../../reference/config/port49d.md#broker-certificate_status-on_unavailable). Revoked certificates
 then get in too, so set it back afterwards.
 
 When someone leaves your company, revoke their certificate at the CA. port49 reads a list every 10 minutes. To end their access now, run
 [`port49 revoke`](../../reference/commands/port49.md#port49-revoke) as well ([how](../../operate/people/revoke.md)).
+
+## Replace the CA {#replace-the-ca}
+
+The broker trusts one CA at a time. At the restart, everyone with a certificate from the old CA is signed out and can't come back with it.
+
+1. Give everyone a certificate from the new CA first.
+2. On **every broker server**, put the new CA in place of the old one. If you use them, change
+   [`certificate_mapping.issuers`](../../reference/config/port49d.md#broker-directory-certificate_mapping-issuers), and `issuer_file` and `url` under `certificate_status`, in
+   the same edit.
+3. Run [`port49-broker check-config`](../../reference/commands/port49-broker.md#port49-broker-check-config), and restart every broker as in step 3 above.
+4. People run [`port49 login`](../../reference/commands/port49.md#port49-login) with their new certificate.
+
+!!! warning "Nothing warns you before this CA ends"
+    Put the date in your calendar. When it ends, everyone with a certificate is refused.
+
+We ran this with containers. We haven't tested it with systemd or Helm.
 
 Next: [Set up your own client](../your-client.md), and sign in.
 

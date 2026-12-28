@@ -3,7 +3,7 @@
 # Oxidized 0.37.0's eos, ios and nxos models sent port49 during a backup
 # (tests/lab/results/L49-oxidized-<platform>.md). config_backup_junos permits every show
 # command. Keep it: with only the commands that Oxidized sends, the backup would lack the
-# configuration (README §5a).
+# configuration (docs/site/agents/oxidized.md 5a).
 #
 # The principal is the workload certificate's SPIFFE ID, verbatim; the
 # username is declared, since a workload has no directory entry (spec §2).

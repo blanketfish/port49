@@ -43,7 +43,7 @@ func inventoryDiff(args []string, stdout, stderr io.Writer) int {
 		"port49d does the same for an inventory file, so use the number in your port49d.yaml "+
 		"(inventory.max_removed_percent).")
 	maxChanged := fs.Int("max-connection-changes", 3, "Refuse a new inventory that gives more than this many devices another "+
-		"shared key, transport or address. port49d does the same, so use the number in your port49d.yaml (inventory.max_connection_changes).")
+		"TACACS+ key, transport or address. port49d does the same, so use the number in your port49d.yaml (inventory.max_connection_changes).")
 	cfgPath := fs.String("config", "", "Read both limits and inventory.approve_changes from this port49d.yaml instead. No secret is read.")
 	svc := serviceFlags(fs)
 	from := fs.Int64("from", 0, "With --service: the number of the older published inventory to compare with, 1 or more.")

@@ -26,7 +26,7 @@ Some rows mention the broker that runs the store's upkeep. One broker at a time 
 | <a id="port49_connections_shed_total"></a>`port49_connections_shed_total` | counter | `reason` | TACACS+ connections port49d closed as they arrived because it already had limits.max_connections open. The reason is global_cap. | [port49_global_cap_shedding](alerts.md#port49_global_cap_shedding) |
 | <a id="port49_request_seconds"></a>`port49_request_seconds` | histogram | `exchange` | Seconds port49d took to handle an exchange, by exchange type. |  |
 | <a id="port49_requests_total"></a>`port49_requests_total` | counter | `exchange`, `outcome` | TACACS+ exchanges handled, by exchange type and outcome. |  |
-| <a id="port49_unvalidated_packets_total"></a>`port49_unvalidated_packets_total` | counter | `diagnosis` | Packets that no accepted shared key could validate, by diagnosis. | [port49_unadmitted_source](alerts.md#port49_unadmitted_source) |
+| <a id="port49_unvalidated_packets_total"></a>`port49_unvalidated_packets_total` | counter | `diagnosis` | Packets that fit no accepted TACACS+ key, by diagnosis. | [port49_unadmitted_source](alerts.md#port49_unadmitted_source) |
 
 ## Decisions and sessions
 
@@ -74,7 +74,7 @@ Some rows mention the broker that runs the store's upkeep. One broker at a time 
 
 | Metric | Type | Labels | Meaning | Alerts |
 |---|---|---|---|---|
-| <a id="port49_connection_changes_unconfirmed"></a>`port49_connection_changes_unconfirmed` | gauge |  | Devices that got another shared key or address, or moved between TCP and TLS, at a start of port49d or because a change was undone, and that nobody has confirmed. 0 if they are no more than inventory.max_connection_changes. | [port49_connection_changes_unconfirmed](alerts.md#port49_connection_changes_unconfirmed) |
+| <a id="port49_connection_changes_unconfirmed"></a>`port49_connection_changes_unconfirmed` | gauge |  | Devices that got another TACACS+ key or address, or moved between TCP and TLS, at a start of port49d or because a change was undone, and that nobody has confirmed. 0 if they are no more than inventory.max_connection_changes. | [port49_connection_changes_unconfirmed](alerts.md#port49_connection_changes_unconfirmed) |
 | <a id="port49_devices_admission_refused"></a>`port49_devices_admission_refused` | gauge |  | Devices in the inventory that port49d does not serve, for example because no key group matches them, two match equally, or port49d has no key for their key_ref. |  |
 | <a id="port49_devices_by_transport"></a>`port49_devices_by_transport` | gauge | `transport` | Devices port49d serves, by transport (tcp or tls). |  |
 | <a id="port49_devices_generic_platform"></a>`port49_devices_generic_platform` | gauge |  | Devices served with port49's generic platform settings, because port49 does not know their platform. | [port49_devices_generic_platform](alerts.md#port49_devices_generic_platform) |
@@ -113,7 +113,7 @@ Some rows mention the broker that runs the store's upkeep. One broker at a time 
 | <a id="port49_start_took_refused_file"></a>`port49_start_took_refused_file` | gauge |  | 1 if port49d started with a policy or inventory file that it had refused before, because its saved copy of the previous one can't be used. 0 once it takes another file. | [port49_start_took_refused_file](alerts.md#port49_start_took_refused_file) |
 | <a id="port49_start_took_unchecked_inventory"></a>`port49_start_took_unchecked_inventory` | gauge |  | 1 if port49 started with an inventory from port49-inventory and could not compare it with the inventory from its last run. 0 at the next start. | [port49_start_took_unchecked_inventory](alerts.md#port49_start_took_unchecked_inventory) |
 
-## Device keys and encryption
+## TACACS+ keys and encryption
 
 | Metric | Type | Labels | Meaning | Alerts |
 |---|---|---|---|---|
@@ -122,8 +122,8 @@ Some rows mention the broker that runs the store's upkeep. One broker at a time 
 | <a id="port49_issuing_ca_configured"></a>`port49_issuing_ca_configured` | gauge |  | 1 when this broker is configured to issue certificates. Alert on port49_issuing_ca_not_after_timestamp_seconds <= time() where this is 1. | [port49_issuing_ca_missing](alerts.md#port49_issuing_ca_missing), [port49_issuing_ca_expiring](alerts.md#port49_issuing_ca_expiring) |
 | <a id="port49_issuing_ca_not_after_timestamp_seconds"></a>`port49_issuing_ca_not_after_timestamp_seconds` | gauge |  | The Unix time the CA that issues port49's certificates expires. 0 when none is loaded. | [port49_issuing_ca_missing](alerts.md#port49_issuing_ca_missing), [port49_issuing_ca_expiring](alerts.md#port49_issuing_ca_expiring) |
 | <a id="port49_key_retirement_seconds"></a>`port49_key_retirement_seconds` | gauge | `key_ref`, `version` | Seconds until a key version's retire_after passes; negative once it has. | [port49_key_retirement_within_7d](alerts.md#port49_key_retirement_within_7d), [port49_key_retirement_within_1d](alerts.md#port49_key_retirement_within_1d) |
-| <a id="port49_key_secret_files_changed"></a>`port49_key_secret_files_changed` | gauge |  | Shared keys whose file: secret has changed on disk or can no longer be read since port49d loaded it, counted by version. port49d keeps using the secret it loaded. | [port49_key_secret_files_changed](alerts.md#port49_key_secret_files_changed) |
-| <a id="port49_key_validations_total"></a>`port49_key_validations_total` | counter | `key_ref`, `version`, `outcome` | Results of checking a connection against a shared key, by key_ref, key version and outcome. |  |
+| <a id="port49_key_secret_files_changed"></a>`port49_key_secret_files_changed` | gauge |  | TACACS+ keys whose file: secret has changed on disk or can no longer be read since port49d loaded it, counted by version. port49d keeps using the secret it loaded. | [port49_key_secret_files_changed](alerts.md#port49_key_secret_files_changed) |
+| <a id="port49_key_validations_total"></a>`port49_key_validations_total` | counter | `key_ref`, `version`, `outcome` | Results of checking a connection against a TACACS+ key, by key_ref, version and outcome. |  |
 | <a id="port49_key_version_devices"></a>`port49_key_version_devices` | gauge | `key_ref`, `version` | Devices whose latest validated connection since start used this key version. | [port49_key_retirement_within_7d](alerts.md#port49_key_retirement_within_7d), [port49_key_retirement_within_1d](alerts.md#port49_key_retirement_within_1d) |
 
 ## Stores

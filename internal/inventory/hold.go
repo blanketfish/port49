@@ -203,7 +203,7 @@ func (s *Syncer) loadChanges(now time.Time) {
 		if errors.Is(err, fs.ErrNotExist) {
 			why = "is missing, as after an update or a restore"
 		}
-		fmt.Fprintf(s.Log, "port49-inventory: %s in state_dir %s, so port49 doesn't know how many devices got another shared "+
+		fmt.Fprintf(s.Log, "port49-inventory: %s in state_dir %s, so port49 doesn't know how many devices got another TACACS+ "+
 			"key, transport or address in the last hour, or how many were removed. For one hour it holds every such change and removal until someone approves it. Logins go on\n",
 			changesName, why)
 	}
@@ -444,13 +444,13 @@ func (v *verdict) replacedLine(shown []HeldChange) string {
 	if len(replaced) == 1 {
 		do, get = "doesn't", "it"
 	}
-	return fmt.Sprintf("%s that this service holds back %s keep the old shared key any longer, because the policy now gives %s another one: "+
+	return fmt.Sprintf("%s that this service holds back %s keep the old TACACS+ key any longer, because the policy now gives %s another one: "+
 		"%s. Logins there fail once port49d has this policy. Put the key groups for the old values back until the change is allowed or undone",
 		countOf(len(replaced)), do, get, bundle.ChangesText(replaced))
 }
 
 func releasedLine(device, why string) string {
-	return fmt.Sprintf("%s gets its new shared key, transport or address, although the change was held: %s. Its logins fail until the "+
+	return fmt.Sprintf("%s gets its new TACACS+ key, transport or address, although the change was held: %s. Its logins fail until the "+
 		"device matches", device, why)
 }
 
@@ -756,11 +756,11 @@ func heldLine(held []HeldChange, limit int, noCount bool) string {
 	}
 	why := WhyChangesWait(len(held), limit, noCount)
 	key := slices.ContainsFunc(held, HeldChange.MovesKey)
-	what := "shared key and transport"
+	what := "TACACS+ key and transport"
 	if slices.ContainsFunc(held, HeldChange.MovesAddress) {
 		what = "address"
 		if key {
-			what = "shared key, transport and address"
+			what = "TACACS+ key, transport and address"
 		}
 	}
 	n := countOf(len(held)) + " keep their old " + what + ", and their logins go on. The source of truth now gives them others"

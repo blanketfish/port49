@@ -42,7 +42,7 @@ func TestManyNewAddressesAreHeldAndTheRestIsPublished(t *testing.T) {
 	if len(res.Held) != 5 || strings.Contains(rig.addresses(), "10.9.0") || strings.Contains(rig.addresses(), "leaf-10") {
 		t.Fatalf("%+v %s", res, rig.addresses())
 	}
-	if !strings.Contains(res.HeldSummary, "keep their old shared key, transport and address") ||
+	if !strings.Contains(res.HeldSummary, "keep their old TACACS+ key, transport and address") ||
 		!strings.Contains(res.HeldSummary, "another address: 4 devices (leaf-01, leaf-02, leaf-03") || len(res.Claims) != 0 {
 		t.Errorf("%s %+v", res.HeldSummary, res.Claims)
 	}

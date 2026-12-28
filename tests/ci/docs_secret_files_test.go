@@ -21,11 +21,13 @@ var (
 	secretPath = regexp.MustCompile(`(?:port49d key .*?--dir[ =]|--from-file=(?:[\w.-]+=)?|create secret tls .*?--key=|\s-?-(?:out|keyout)[ =]|` +
 		`(?:^|[^0-9&<>])>>?\s*|/dev/stdin |compose cp \S+ )("?[~$\w./-]+)|-v "?\$PWD/([\w./-]+)`)
 	// a copy goes to its last argument
-	copied      = regexp.MustCompile(`(?:^|[|;&]|sudo)\s*(?:cp|mv|scp|tee)\s[^|;&<>]*?("?[~$\w./:-]+"?)\s*(?:$|[|;&<>])`)
-	secretName  = regexp.MustCompile(`(?i)key|secret|pass|token|signing|credential|\.pem|\.p12|\.keytab|\.tar`)
+	copied     = regexp.MustCompile(`(?:^|[|;&]|sudo)\s*(?:cp|mv|scp|tee)\s[^|;&<>]*?("?[~$\w./:-]+"?)\s*(?:$|[|;&<>])`)
+	secretName = regexp.MustCompile(`(?i)key|secret|pass|token|signing|credential|\.pem|\.p12|\.keytab|\.tar`)
+	// the reader's copy of an ExternalSecret example says where each secret is kept and holds none, so it may lie beside values.yaml
+	storeRefs   = regexp.MustCompile(`deploy/helm/port49/examples/external-secret(?:-install|-inventory)?\.yaml`)
 	notInTheGit = regexp.MustCompile(`^"?(?:/|~/|\$HOME/|-$)`)
 	// pages whose commands for containers run in deploy/compose, where git ignores local/
-	composePage = regexp.MustCompile(`deploy/compose/README\.md$|(?:install/(?:containers|devices/netbox-nautobot)|operate/servers/upgrade/containers|fix/(?:wont-start-containers|inventory-key(?:-[a-z-]+)?)|operate/keys/(?:index|device-key))\.md$`)
+	composePage = regexp.MustCompile(`deploy/compose/README\.md$|(?:install/(?:containers|devices/netbox-nautobot|start-a-sync)|operate/servers/upgrade/containers|troubleshoot/(?:wont-start-containers|inventory-key(?:-[a-z-]+)?)|operate/keys/(?:index|device-key)|operate/devices/start-a-sync)\.md$`)
 )
 
 // composeTab is the name of the tab whose commands run in deploy/compose.
@@ -84,6 +86,7 @@ func secretsInTheRepository(page string, compose bool) []string {
 	for _, at := range shellBlock.FindAllStringSubmatchIndex(page, -1) {
 		compose := compose && (!tabs || inTab(page, at[0], composeTab))
 		commands := strings.ReplaceAll(page[at[2]:at[3]], "\\\n", " ")
+		commands = storeRefs.ReplaceAllString(commands, "example.yaml")
 		commands = ownPath.ReplaceAllString(elsewhere.ReplaceAllString(commands, ""), "/path")
 		for _, line := range strings.Split(commands, "\n") {
 			for _, m := range append(secretPath.FindAllStringSubmatch(line, -1), copied.FindAllStringSubmatch(line, -1)...) {
@@ -142,6 +145,7 @@ func TestTheDocsKeepSecretsOutOfTheRepository(t *testing.T) {
 		"sudo cp /etc/port49/secrets/encryption.key .",
 		"printf x | tee source-token >/dev/null",
 		"scp host:/etc/port49/secrets/encryption.key keys/",
+		"cp deploy/helm/port49/examples/external-secret.yaml ~/port49-secrets/encryption.key .",
 	} {
 		if len(secretsInTheRepository("```sh\n"+bad+"\n```", true)) == 0 {
 			t.Errorf("the check misses %q", bad)
@@ -150,6 +154,9 @@ func TestTheDocsKeepSecretsOutOfTheRepository(t *testing.T) {
 		if len(secretsInTheRepository("```sh title=\"On the port49d server\"\n"+bad+"\n```", true)) == 0 {
 			t.Errorf("the check misses %q in a block with a title", bad)
 		}
+	}
+	if got := secretsInTheRepository("```sh\ncp deploy/helm/port49/examples/external-secret.yaml deploy/helm/port49/examples/external-secret-install.yaml .\n```", false); len(got) != 0 {
+		t.Errorf("the ExternalSecret examples hold no secret: the check finds %q, want nothing", got)
 	}
 	// tabs that are not about the deployment, as in deploy/compose/README.md, leave the whole page in deploy/compose
 	if got := secretsInTheRepository("=== \"OIDC\"\n\n    ```sh\n    x > local/a.key\n    ```\n", true); len(got) != 0 {

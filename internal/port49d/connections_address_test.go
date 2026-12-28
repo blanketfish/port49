@@ -44,7 +44,7 @@ func TestAFileThatRenumbersManyDevicesIsRefusedUntilItsIDIsAllowed(t *testing.T)
 	if rig.addressOf("sw4") != "[10.0.0.4]" {
 		t.Fatalf("17 went through: %s", rig.out.String())
 	}
-	inOrder(t, rig.out.String(), "refused", "gives 17 devices another shared key, transport or address", "another address: 17 devices (", "undo the edit")
+	inOrder(t, rig.out.String(), "refused", "gives 17 devices another TACACS+ key, transport or address", "another address: 17 devices (", "undo the edit")
 	rig.sighupWith(t, "approve_changes: "+rig.idSaid(t))
 	if rig.addressOf("sw4") != "[10.9.0.4]" {
 		t.Fatalf("the ID did not let it through: %s", rig.out.String())
@@ -75,7 +75,7 @@ func TestAStartOnAFileWithWrongAddressesIsSaidAndUndone(t *testing.T) {
 	if rig.addressOf("sw1") != "[10.9.0.1]" || unconfirmed(rig) != 20 {
 		t.Fatalf("gauge %v: %s", unconfirmed(rig), rig.out.String())
 	}
-	inOrder(t, rig.out.String(), "keys: at a start of port49d, 20 devices got another shared key, transport or address: another address: 20 devices")
+	inOrder(t, rig.out.String(), "keys: at a start of port49d, 20 devices got another TACACS+ key, transport or address: another address: 20 devices")
 	rig.writeInventory(t, siteFile(atSite("room", 1, 20)...))
 	rig.pollTwice()
 	if rig.addressOf("sw1") != "[10.0.0.1]" || unconfirmed(rig) != 0 {

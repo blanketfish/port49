@@ -5,8 +5,8 @@ description: Keep port49's etcd from filling up, and know what else it needs fro
 
 # Look after etcd
 
-port49 keeps everything in etcd. When etcd is full or gone, nobody can log in through port49. This page has the few things to set and to watch. If
-etcd is full now, go to [Make room in a full etcd](../../fix/etcd.md#etcd-make-room).
+port49 keeps everything in etcd. When etcd is full or gone, nobody can log in through port49, so set and watch these few things. If
+etcd is full now, go to [Make room in a full etcd](../../troubleshoot/etcd.md#etcd-make-room).
 
 ## Keep it from filling up {#your-own-etcd}
 
@@ -47,7 +47,7 @@ The first two throw away history older than ten minutes. The last sets the limit
 - **What port49 says.** [`port49d`](../../reference/commands/port49d.md#port49d-running) and
   [`port49-broker`](../../reference/commands/port49-broker.md#port49-broker-running) look at each member when they start, and log a line when one has the
   2 GiB default or is over 80% full. They start anyway. Set the limit and the clean-up as above, then
-  [make room](../../fix/etcd.md#etcd-make-room).
+  [make room](../../troubleshoot/etcd.md#etcd-make-room).
 - **An etcd before 3.6** doesn't tell port49 its limit. port49 then speaks up at 80% of 2 GiB. If you set a higher limit yourself, there is nothing to do.
 - **The disk.** A slow disk makes logins fail in bursts ([what etcd needs](../../reference/requirements.md#etcd-disk)).
 - **The certificates.** Those from our example end after a year, and an alert warns you about etcd's members and CA, but not `root`

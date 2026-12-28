@@ -20,7 +20,7 @@ The inventory service, an optional program that collects your devices from sever
 
 The inventory service, which collects your devices and publishes one signed inventory.
 
-Run it on: the inventory sync server.
+Run it on: the inventory server.
 
 ```text title="Usage"
 port49-inventory [--config FILE]
@@ -39,7 +39,7 @@ It runs until you stop it. Make its signing key once with `port49d key inventory
 
 Example:
 
-```sh title="On the inventory sync server"
+```sh title="On the inventory server"
 port49-inventory --config /etc/port49-inventory/port49-inventory.yaml
 ```
 
@@ -47,7 +47,7 @@ port49-inventory --config /etc/port49-inventory/port49-inventory.yaml
 
 Check that the inventory service could start with this config. It starts nothing.
 
-Run it on: the inventory sync server.
+Run it on: the inventory server.
 
 ```text title="Usage"
 port49-inventory check-config [--config FILE] [--as-root]
@@ -64,7 +64,7 @@ It prints each file and folder the config uses, and says which ones the config l
 
 Example:
 
-```sh title="On the inventory sync server"
+```sh title="On the inventory server"
 sudo -u port49-inventory port49-inventory check-config
 ```
 
@@ -78,7 +78,7 @@ Exit codes:
 
 Check that the inventory service is running, for a container's health check.
 
-Run it on: the inventory sync server.
+Run it on: the inventory server.
 
 ```text title="Usage"
 port49-inventory healthcheck [--ready] [--config FILE]
@@ -91,7 +91,7 @@ port49-inventory healthcheck [--ready] [--config FILE]
 
 Example:
 
-```sh title="On the inventory sync server"
+```sh title="On the inventory server"
 port49-inventory healthcheck --ready
 ```
 
@@ -104,7 +104,7 @@ Exit codes:
 
 Make the inventory service on this host read its sources now, or approve what waits.
 
-Run it on: the inventory sync server.
+Run it on: the inventory server.
 
 ```text title="Usage"
 port49-inventory sync [--config FILE] [--show-left-out] [--json]
@@ -114,20 +114,20 @@ port49-inventory sync --approve ID [--device NAME] [--config FILE] [--json]
 
 Run it on the service's host, as root or as the user the service runs as. It needs no certificate. To do the same from another computer, use `port49 inventory sync`. It waits up to 6 minutes.
 
-If many devices disappear from your source of truth, or would get another shared key or address, or move between TCP and TLS, the service keeps them as they were and prints an ID. Look at the devices with --dry-run, and approve them with --approve and the ID.
+If many devices disappear from your source of truth, or would get another TACACS+ key or address, or move between TCP and TLS, the service keeps them as they were and prints an ID. Look at the devices with --dry-run, and approve them with --approve and the ID.
 
 | Flag | Takes | Meaning |
 |---|---|---|
 | `--approve` | `ID` | The ID of the list of waiting changes and removals that you looked at: sync, and let the ones on that list through. After a change, change the device right away, because its logins fail until it matches. |
 | `--config` | `FILE` | The service's config file. Only state_dir is read from it. Default: /etc/port49-inventory/port49-inventory.yaml. |
 | `--device` | `NAME` | With --approve: approve only this device. Give the flag again for each further device. A stolen device goes out at once this way. |
-| `--dry-run` | nothing | Publish nothing. Show what a sync would change, and which new shared keys, transports and addresses it would hold back. |
+| `--dry-run` | nothing | Publish nothing. Show what a sync would change, and which new TACACS+ keys, transports and addresses it would hold back. |
 | `--json` | nothing | Print the service's whole answer as JSON. `approve_id` in it is the ID for --approve, and `held_removals` and `held` are what waits. |
 | `--show-left-out` | nothing | Also list every device that port49 can't serve: the ones it left out, with the reason, and the ones with no address. If the sync is refused because a name or an address is there more than once, list each device that has it. Nothing is listed for another refusal. |
 
 Example:
 
-```sh title="On the inventory sync server"
+```sh title="On the inventory server"
 port49-inventory sync --dry-run
 ```
 

@@ -792,7 +792,7 @@ func announceTransports(w io.Writer, cfg config.Config, live *policy.Live, ln, t
 			"here each device's record names one transport and the other listener declines it "+
 			"(transport_mismatch), so blocking %s cannot move a device to %s. Two limits: that is only as strong "+
 			"as each record's transport field (a sync flipping tls to tcp is recorded transport_changed, not "+
-			"blocked); and this one process holds both the shared keys and the TLS key, so a compromise of "+
+			"blocked); and this one process holds both the TACACS+ keys and the TLS key, so a compromise of "+
 			"this host exposes both\n", tln.Addr(), ln.Addr())
 	}
 	sayUnserved(w, cfg, live)

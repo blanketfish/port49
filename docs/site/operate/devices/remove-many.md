@@ -1,22 +1,21 @@
 ---
 title: Remove many devices
-description: Approve a planned removal of many devices, or raise port49d's limit for an inventory file and put it back afterwards.
+description: Approve a planned removal of many devices, or raise the limit for an inventory file and put it back afterwards.
 ---
 
 # Remove many devices
 
-With **NetBox or Nautobot**, you raise nothing: make your edit there, run the dry run, and approve the list. port49 keeps the devices over the
-limit until you do. [Approve a planned change](held-changes.md#allow-a-held-change).
+**With NetBox or Nautobot,** make your edit there and [approve the list](held-changes.md#allow-a-held-change). There's no limit to raise.
 
-With an **inventory file**, port49d refuses a new list that takes more than 10% of your devices away, because that is usually a broken edit.
-Logins go on with the old list. Here you raise the limit for one planned removal, and lower it again. A single device can always go, as long
-as another one stays.
+**With an inventory file,** port49d refuses a new list that takes more than 10% of your devices away, because that is usually a broken edit.
+Logins go on with the old list. Raise the limit for one planned removal, and lower it again. A single device can always go, as long as another
+one stays.
 
 ## Look at the change first
 
-Compare the two files. The last line says `ok` or `refused`:
+On **your computer**, compare the two files. The last line says `ok` or `refused`:
 
-```sh title="In your policy repository"
+```sh title="On your computer, in your policy folder"
 port49 inventory diff --policy policy.yaml old.yaml new.yaml
 ```
 
@@ -49,24 +48,28 @@ Reference: [`port49 inventory diff`](../../reference/commands/port49.md#port49-i
 
     === "Helm"
 
-        The pods restart one after the other, and logins go on.
+        ```yaml title="values.yaml"
+        config:
+          port49d: {inventory: {max_removed_percent: 100}}
+          broker: {inventory: {max_removed_percent: 100}}
+        ```
+
+        The pods restart one after the other, and logins go on:
 
         ```sh title="Where you run kubectl and helm"
-        helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
-          --set config.port49d.inventory.max_removed_percent=100 \
-          --set config.broker.inventory.max_removed_percent=100
+        helm upgrade port49 deploy/helm/port49 -n port49 -f values.yaml
         ```
 
     With systemd and containers the log says `inventory.max_removed_percent is now 100% (was 10%)`. Docker prints `Killed`, but the containers go on
     running.
 
 2. Remove the devices, and [check that port49 took it](change.md#check-that-port49-took-it).
-3. Do step 1 again with `10` in place of `100`.
+3. Do step 1 again with `10` in place of `100`. With Helm, take the two lines out again.
 
 ## A device that nobody can log in to {#nobody-can-log-in}
 
 The log says `nobody can log in to mx1 any more`. The device is still on the list, but no scope that gives access matches it now, because its
-platform, `site` or another field changed. Correct the field, or change the scope. If you meant it, do nothing.
+platform, `site` or another field changed. Correct the field, or change the scope. If you meant it, do nothing, or approve it if it waits.
 
 Such devices count toward the limit as removed ones do. So does a device that lost its address, or that the policy now refuses.
 [Every case](../../agents/inventory.md#removal-limit).

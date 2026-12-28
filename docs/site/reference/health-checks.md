@@ -14,7 +14,7 @@ description: Which health check to use for port49d and the broker in each deploy
 | `/healthz` | Everything that restarts a container or waits for it: a Kubernetes liveness probe, Docker Swarm, Nomad, ECS, an autoheal sidecar, and `depends_on` with `condition: service_healthy` in Compose. |
 | `/readyz` | Everything that only shows the state or sends traffic: a load balancer, a Kubernetes readiness probe, `docker compose ps`. |
 
-## Ask for the state
+## Check the state
 
 The images have no shell and no curl, so each program has its own check. It exits 0 when all is well and 1 when it is not:
 
@@ -31,7 +31,7 @@ the port of [`metrics_listen`](config/port49d.md#metrics_listen): 9049 for port4
 
 - `starting`, or `draining` when it stops.
 - `waiting for the store`: etcd doesn't answer. port49d takes no connections until it does, and devices use their local login.
-- One of four reasons [why etcd takes no writes](../fix/etcd.md#etcd-takes-no-writes), with what to do.
+- One of four reasons [why etcd takes no writes](../troubleshoot/etcd.md#etcd-takes-no-writes), with what to do.
 
 ## How long a check should wait
 

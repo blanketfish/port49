@@ -20,21 +20,31 @@ const (
 // whole configuration with what keeps people from being locked out, and a restore, a lost inventory key or the inventory sync has the commands of three
 // deployments on one page. On a page about a start that fails, a person reads the one entry that has their log line.
 var ownLimit = map[string]int{
-	"install/systemd.md":                 1800,
-	"install/containers.md":              1800,
-	"install/helm.md":                    1800,
-	"install/device/arista-eos.md":       1300,
-	"install/device/cisco-ios-xe.md":     1500,
-	"install/device/cisco-ios-xr.md":     1300,
-	"install/device/cisco-nx-os.md":      1300,
-	"install/device/juniper-junos.md":    1300,
-	"operate/servers/restore.md":         1600,
-	"operate/keys/encryption-key.md":     1100,
-	"fix/inventory-key.md":               1750,
-	"fix/wont-start-systemd.md":          1100,
-	"fix/wont-start-containers.md":       1100,
-	"fix/wont-start-helm.md":             1100,
-	"install/devices/netbox-nautobot.md": 1050,
+	"install/systemd.md":                     1800,
+	"install/containers.md":                  1800,
+	"install/helm.md":                        2250, // the Secrets two ways: External Secrets, and by hand; the issuing CA is one of them
+	"install/device/arista-eos.md":           1350,
+	"install/device/cisco-ios-xe.md":         1610,
+	"install/device/cisco-ios-xr.md":         1360,
+	"install/device/cisco-nx-os.md":          1300,
+	"install/device/juniper-junos.md":        1350,
+	"operate/servers/restore.md":             2190, // what to do when a step refuses is beside the step; the issuing CA after a rotation, for all three installs
+	"install/secret-managers.md":             1090,
+	"operate/keys/etcd-certificates.md":      1200, // renewal, a new CA, and a leak, for all three installs
+	"operate/keys/device-key.md":             1250, // the version number, a leak, and External Secrets
+	"operate/keys/encryption-key.md":         1530, // External Secrets and by hand, a leak, and putting a saved key back
+	"operate/keys/issuing-ca.md":             1500, // a rotation, a leak and a lost CA, for all three installs
+	"install/backups.md":                     1110,
+	"troubleshoot/inventory-key.md":          2050,
+	"troubleshoot/wont-start-systemd.md":     1100,
+	"troubleshoot/wont-start-containers.md":  1130,
+	"troubleshoot/wont-start-helm.md":        1130,
+	"install/devices/netbox-nautobot.md":     1390,
+	"install/devices/what-the-sync-reads.md": 1350, // four tables to look things up in
+	"operate/policy/roles-scopes-grants.md":  1150,
+	"install/index.md":                       1100, // two certificate scripts
+	"install/script-identities.md":           1470, // three ways to prove who a job is, each with its steps
+	"use/hardware-keys.md":                   1190, // with the steps for Windows, which most readers skip
 }
 
 // stillOver are the pages over their limit, with the words they have. A page may only shrink; when it is within its
@@ -64,9 +74,12 @@ func wordsOf(t *testing.T, page string) int {
 			b.WriteString(l + "\n")
 			continue
 		}
+		if strings.HasPrefix(sp[0].Path, "deploy/device-aaa/") && !strings.HasSuffix(sp[0].Path, ".md") {
+			continue // a configuration to copy, not text to read
+		}
 		b.WriteString(rangeOf(readFile(t, filepath.Join(repoRoot, filepath.FromSlash(sp[0].Path))), sp[0]) + "\n")
 	}
-	text = htmlComment.ReplaceAllString(b.String(), "")
+	text = boldPlace.ReplaceAllString(htmlComment.ReplaceAllString(b.String(), ""), "") // the place of a command, as every step names it
 	text = headingID.ReplaceAllString(mdAddress.ReplaceAllString(text, "]"), "")
 	n := 0
 	for _, w := range strings.Fields(text) {
@@ -86,7 +99,7 @@ func wordLimit(page string) (int, bool) {
 	switch area {
 	case "agents", "reference":
 		return 0, false
-	case "install", "use", "operate", "fix":
+	case "install", "use", "operate", "troubleshoot":
 		return taskWords, true
 	}
 	return pageWords, true

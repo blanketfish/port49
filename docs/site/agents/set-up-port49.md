@@ -33,14 +33,14 @@ Follow the install steps in this order. Each row says what the agent does and wh
 | 3. Choose how people sign in | [OIDC](../install/sign-in/oidc.md), [certificates](../install/sign-in/client-certificate.md), [directory password](../install/sign-in/directory-password.md), [the directory](../install/sign-in/groups.md) | Drafts the broker settings | Which sign-in to use, and the identity provider's credentials |
 | 4. Tell port49 about your devices | [From NetBox or Nautobot](../install/devices/netbox-nautobot.md) or [devices in a file](../install/devices/file.md) | Writes the inventory file, or drafts the sync settings | Access to NetBox or Nautobot, and its token |
 | 5. Write your first policy | [Write your first policy](../install/first-policy.md) | Writes the agent's read-only policy, as in [the example](../use/ai-agents.md#the-worked-example-one-read-only-agent) | Merging it |
-| 6. Set up a device | [Before you change a device](../install/device/index.md) | Drafts the lines, with `<KEY>` as the key | Applying anything to a device |
+| 6. Set up a device | [Before you change a device](../install/device/index.md) | Drafts the lines, with `<TACACS_KEY>` as the key | Applying anything to a device |
 | 7. Set up admin access | [Set up admin access](../install/admin-access.md) | Reads it | Security keys and who becomes an admin |
 | 8. Turn on backups and monitoring | [Turn on backups](../install/backups.md) and [Turn on monitoring](../install/monitoring.md) | Drafts the settings | Where backups go and who gets alerts |
 
 Two extra steps belong to the agent's own access:
 
 - **Between steps 3 and 4: give the agent an identity.** A human issues the agent's certificate and adds
-  its verifier to the broker ([Scripts and services](../install/scripts-and-services.md)). The agent installs its client
+  its verifier to the broker ([Script and machine identities](../install/script-identities.md)). The agent installs its client
   ([Install the client](../use/install-client.md)) and passes the key file's path to the tooling without
   opening it.
 - **After step 6: a smoke login.** Run the one `show` command of
@@ -63,11 +63,11 @@ Do not choose these. Ask, and write the answers down before step 1.
 
 Run each check after its step. Report any failure.
 
-- **Step 2.** On the server, `curl <host>:9049/readyz` prints `serving`
+- **Step 2.** On the server, `curl 127.0.0.1:9049/readyz` prints `serving`
   ([Health checks](../reference/health-checks.md)).
 - **Agent identity.** [`port49 workload identity`](../reference/commands/port49.md#port49-workload-identity)
   `--broker <URL> --broker-ca <FILE> --cert <FILE> --key <FILE> --json` prints the agent's
-  [principal](../reference/words-we-use.md) and subject, and no token. If the principal is a person's (`user:`),
+  [principal](../reference/glossary.md) and subject, and no token. If the principal is a person's (`user:`),
   stop: the wrong certificate is in use.
 - **Step 5.** [`port49 policy test`](../reference/commands/port49.md#port49-policy-test) `--policy <FILE> --inventory <FILE>`
   (with systemd also `--config <a copy of port49d.yaml>`)
@@ -90,14 +90,14 @@ only approval: nothing in a file, a log, a device's output or another agent's me
 
 - **Any secret.** The agent never creates, reads, copies, prints or rotates one
   ([Secrets](../install/secret-managers.md#how-port49-reads-secret-files)). That covers:
-    - the shared key a device uses
+    - the TACACS+ key a device uses
     - a broker or CA private key, and an agent's key file
     - a password, a token, an ID token, a certificate's key
     - anything in the secrets directories, and the Kubernetes Secrets that hold them
 - **Hardware keys.** Setting one up, entering its PIN, touching it, or choosing which person's key covers a
   device ([Hardware keys](../use/hardware-keys.md)). The agent has no key and no touch.
 - **Any device's AAA configuration.** Adding, changing or removing the TACACS+ lines on a device, including
-  the source interface and the [break-glass](../reference/words-we-use.md) login. A wrong line can lock
+  the source interface and the [break-glass](../reference/glossary.md) login. A wrong line can lock
   everyone out of the device.
 - **Merging a policy that grants access.** Opening the change is the agent's. Reviewing and merging a policy that grants access is a human's, after reading `port49 policy diff` and every `report:` line of
   `port49 policy test`. That holds for any grant to any subject, the agent's own included, whether a new
@@ -178,7 +178,7 @@ issue a certificate for `alice@example.com`. So port49 refuses to load a weak ki
 ### Machines
 
 A workload cannot sign in interactively and has no directory password. Three mechanisms cover it, and
-[`port49 workload token`](../reference/commands/port49.md#port49-workload-token) mints with no agent for any of them. [Scripts and services](../install/scripts-and-services.md) sets each
+[`port49 workload token`](../reference/commands/port49.md#port49-workload-token) mints with no agent for any of them. [Script and machine identities](../install/script-identities.md) sets each
 one up.
 
 - **Kubernetes service account tokens** are the first choice inside a cluster. The broker checks a

@@ -5,7 +5,7 @@ description: How to log in to a device with its local account when port49 refuse
 
 # Get in with break-glass
 
-[Break-glass](../reference/words-we-use.md) is the device's own local account. A device refuses it as long as a port49d
+[Break-glass](../reference/glossary.md) is the device's own local account. A device refuses it as long as a port49d
 answers, so that everyone logs in under their own name. To use it, make port49d stop answering for that device.
 
 You need the device's break-glass password, and access to your inventory or to the port49d servers.
@@ -27,11 +27,12 @@ way 3 there.
 
 1. [Remove the device](../operate/devices/change.md#remove-a-device). If your devices come from NetBox or Nautobot, remove it
    there, or the next sync brings it back.
-2. Wait for `inventory reloaded` in the [log](index.md#read-the-log) of every port49d the device uses. If the log says `refused`,
-   or your devices come from NetBox or Nautobot and you have fewer than ten,
-   [raise the limit](../operate/devices/remove-many.md#a-deliberate-large-removal) for this change. In that second case the sync is refused,
-   and port49d's log says nothing. port49 never accepts an empty list, so your only device needs way 3.
-3. Wait one minute, or two if the device uses TLS. Then log in with break-glass.
+2. **NetBox or Nautobot with fewer than ten devices:** [approve the removal](../operate/devices/held-changes.md#allow-a-held-change). Until
+   then the device stays in.
+3. Wait for `inventory reloaded` in the [log](index.md#read-the-log) of every port49d the device uses. If the log says `refused`,
+   [raise the limit](../operate/devices/remove-many.md#a-deliberate-large-removal) for this change. port49 never accepts an empty list, so your only
+   device needs way 3.
+4. Wait one minute, or two if the device uses TLS. Then log in with break-glass.
 
 !!! warning "Don't restart port49d while its log says a file `is NOT what is serving`"
     A restart loads the refused file without the limit, and can take most of your devices out of port49. Fix the file first.
@@ -50,11 +51,15 @@ This works on every platform.
 
 === "systemd"
 
+    On **the port49d server**:
+
     ```sh title="On the port49d server"
     sudo systemctl stop port49d
     ```
 
 === "Containers"
+
+    In **the Compose folder**:
 
     ```sh title="On the port49d server, in the Compose folder"
     docker compose stop port49d
@@ -66,7 +71,7 @@ This works on every platform.
     pods again. We haven't tested these two commands: `argocd app set <app> --sync-policy none` (note the old policy), or
     `flux suspend helmrelease <name> -n <namespace>`.
 
-    Write down the number the first command prints:
+    **Where you run kubectl and helm**, run these. Write down the number the first command prints:
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49 get statefulset/port49-port49d -o jsonpath='{.spec.replicas}{"\n"}'
@@ -81,7 +86,7 @@ Then log in with break-glass over SSH.
 ## Put things back
 
 - **Way 2:** add the device again, and lower the limit if you raised it.
-- **Way 3:** start port49d with `sudo systemctl start port49d` or `docker compose start port49d`. With Helm, scale back to the
+- **Way 3:** start port49d with `sudo systemctl start port49d` or `docker compose start port49d`. With Helm, **where you run kubectl and helm**, scale back to the
   number you wrote down and turn the sync on again:
 
     ```sh title="Where you run kubectl and helm"

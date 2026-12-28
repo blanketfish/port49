@@ -1211,7 +1211,7 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 			}
 		}
 		if !resolved {
-			return Config{}, fmt.Errorf("inventory: device %q matches no key group, so port49d has no shared key for "+
+			return Config{}, fmt.Errorf("inventory: device %q matches no key group, so port49d has no TACACS+ key for "+
 				"it: add a key_groups entry in %s that covers its address, or give the device a key_ref", d.Name,
 				c.InventoryFile)
 		}
@@ -1507,7 +1507,7 @@ func brokerRefusalTable(f fileConfig) []brokerRefusal {
 	return []brokerRefusal{
 		{"listen", f.Listen != "", "port49-broker never speaks TACACS+; that is port49d's"},
 		{"tls_listener", f.TLSListener != nil, "port49-broker never speaks TACACS+; that is port49d's"},
-		{"keys:", len(f.Keys) > 0, "device keys are the policy file's keys: block"},
+		{"keys:", len(f.Keys) > 0, "TACACS+ keys are the policy file's keys: block"},
 		{"key_secret_refs", f.KeySecretRefs != nil, "port49-broker reads key names, never a key's secret"},
 		{"accounting", f.Accounting != (AccountingConfig{}), "accounting is port49d's"},
 		{"decision_log", f.DecisionLog != nil, "port49-broker never logs a username as it was typed"},

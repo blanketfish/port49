@@ -29,7 +29,7 @@ const (
 )
 
 // etcdPage is the operator's page on a store that is down, full or damaged.
-const etcdPage = "https://blanketfish.github.io/port49/latest/fix/etcd/"
+const etcdPage = "https://blanketfish.github.io/port49/latest/troubleshoot/etcd/"
 
 // writeCause is why etcd does not take port49d's writes while it answers reads.
 type writeCause string
@@ -99,8 +99,8 @@ func (c writeCause) byItself() string {
 }
 
 const (
-	writesClosed     = "port49d closed its listeners so devices use their local accounts."
-	writesStayClosed = "port49d keeps its listeners closed so devices use their local accounts."
+	writesClosed     = "port49d closed its listeners so devices use local accounts."
+	writesStayClosed = "port49d keeps its listeners closed so devices use local accounts."
 )
 
 // goneWhy is the store gone a close for c is told as. The run's own lines

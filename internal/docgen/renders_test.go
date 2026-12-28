@@ -482,3 +482,25 @@ func TestThePagesFindCommandFindsARefusal(t *testing.T) {
 		t.Errorf("got %q, %v", out, err)
 	}
 }
+
+// The alerts send people to "Find a record" on both pages. Its second command prints the records of one event and nothing else.
+func TestBothDecisionLogPagesSayHowToFindAnEvent(t *testing.T) {
+	pages, err := Pages(repoRoot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, page := range []string{decisionLogPage, agentsPage(decisionLogPage)} {
+		if n := strings.Count(pages[page], "\n## Find a record\n"); n != 1 || !strings.Contains(pages[page], findAnEvent) {
+			t.Errorf("%s has the section \"Find a record\" %d times, or lacks its second command", page, n)
+		}
+	}
+	if _, err := exec.LookPath("jq"); err != nil {
+		t.Skip("no jq")
+	}
+	want := `{"event":"inventory_change","change":{"kind":"address_moved"}}` + "\n"
+	cmd := exec.Command("sh", "-c", findAnEvent)
+	cmd.Stdin = strings.NewReader("port49d: ready\n" + want + `{"event":"redeem","verdict":"deny"}` + "\n")
+	if out, err := cmd.CombinedOutput(); err != nil || string(out) != want {
+		t.Errorf("got %q, %v", out, err)
+	}
+}

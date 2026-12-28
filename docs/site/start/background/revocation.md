@@ -5,8 +5,8 @@ description: What happens when you revoke someone, how fast it works, and the se
 
 # Revocation
 
-To revoke is to end access that someone already has, for example when a laptop is stolen or a person leaves the company. This page says what a
-revocation does and what it can't do. To revoke someone now, go to
+To revoke is to end access that someone already has, for example when a laptop is stolen or a person leaves the company. To revoke someone now,
+go to
 [Someone left the company or lost a laptop](../../operate/people/revoke.md).
 
 ## What happens
@@ -16,7 +16,8 @@ When an admin revokes a person with [`port49 revoke`](../../reference/commands/p
 1. The broker writes down that this person is revoked. From this moment they get no new token.
 2. It closes their connection and deletes the tokens they haven't used.
 3. It ends their logins on devices. The next command they type is refused with `credential_revoked`.
-4. It lists the sessions it could not end. Close those on the device yourself.
+4. On Junos and SR Linux, sessions that are already open stay open, because those devices don't ask port49 about each command. port49
+   lists them, and you log in to each device and close them there ([how](../../operate/people/revoke.md#close-open-sessions)).
 
 A revocation of a person or a certificate stays until someone lifts it, also through a restart. It has no end date, because the agent on
 the stolen laptop would just connect again.
@@ -25,7 +26,7 @@ the stolen laptop would just connect again.
 
 !!! warning "Junos and SR Linux: an open session goes on"
     TACACS+ gives a server no way to close a session. port49 can only say no when the device asks, and these two don't ask about
-    each command. Close the session on the device ([how](../../operate/people/revoke.md)). Junos asks once more if you set `authorization-time-interval`, but in our
+    each command. [Close the session on the device](../../operate/people/revoke.md#close-open-sessions). Junos asks once more if you set `authorization-time-interval`, but in our
     tests its session stayed open after the no.
 
 On Arista EOS and Cisco devices the session also stays open, but each command in it is refused. A change that is being committed is not stopped.

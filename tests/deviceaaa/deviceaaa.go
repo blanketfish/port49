@@ -35,13 +35,13 @@ var ext = map[string]string{
 
 // Placeholders is the closed set the reference files may contain.
 func Placeholders() []string {
-	return []string{"<PORT49_1>", "<PORT49_2>", "<KEY>", "<SOURCE_INTERFACE>", "<SOURCE_ADDRESS>", "<MGMT_VRF>",
+	return []string{"<PORT49_1>", "<PORT49_2>", "<TACACS_KEY>", "<SOURCE_INTERFACE>", "<SOURCE_ADDRESS>", "<MGMT_VRF>",
 		"<BREAKGLASS_USER>", "<TLS_PORT>", "<SERVER_NAME>", "<CERT_ID>"}
 }
 
 // omitWhenDefaultVRF is a comment line that tells Render to drop the command line after it
 // when the management VRF is "default": the form a device managing in the default VRF uses.
-const omitWhenDefaultVRF = "!render: omit when the management vrf is default"
+const omitWhenDefaultVRF = "! Leave the next line out if your management VRF is `default`"
 
 var leftover = regexp.MustCompile(`<[^<>\s]*>`)
 
@@ -132,7 +132,7 @@ func render(platform, transport string, v Values, key string, keep bool) ([]stri
 		if keep && comment[i] {
 			continue
 		}
-		if m := leftover.FindString(strings.ReplaceAll(l, "<KEY>", "")); m != "" {
+		if m := leftover.FindString(strings.ReplaceAll(l, "<TACACS_KEY>", "")); m != "" {
 			return nil, fmt.Errorf("deviceaaa: %s: placeholder %s left over", name, m)
 		}
 	}
@@ -145,7 +145,7 @@ func render(platform, transport string, v Values, key string, keep bool) ([]stri
 		}
 	}
 	for i, l := range out {
-		out[i] = strings.ReplaceAll(l, "<KEY>", key)
+		out[i] = strings.ReplaceAll(l, "<TACACS_KEY>", key)
 	}
 	return out, nil
 }

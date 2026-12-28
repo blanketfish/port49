@@ -187,15 +187,12 @@ func (s *smoke) clusterCA() string {
 	return s.writeTemp("cluster-ca.pem", string(pem), 0o600)
 }
 
-// applyExample applies a chart example with port49-etcd made the smoke's namespace and the other
-// replacements given (old -> new).
-func (s *smoke) applyExample(rel string, repl map[string]string) {
+// applyExample applies an etcd example of the chart in the smoke's namespace, with the pairs of old and new text in repl.
+func (s *smoke) applyExample(rel string, repl ...string) {
 	s.t.Helper()
-	body := readFile(s.t, filepath.Join(s.chart, rel))
-	body = strings.ReplaceAll(body, "port49-etcd.svc", ns+".svc")
-	body = strings.ReplaceAll(body, "namespace: port49-etcd", "namespace: "+ns)
-	for o, n := range repl {
-		body = strings.ReplaceAll(body, o, n)
+	body, err := etcdExample(readFile(s.t, filepath.Join(s.chart, rel)), repl...)
+	if err != nil {
+		s.t.Fatalf("%s: %v", rel, err)
 	}
 	s.c.Apply(body)
 }
@@ -251,7 +248,7 @@ func (s *smoke) applyRoles() {
 		s.t.Fatalf("store-roles did not produce etcdctl commands (phase %s)\n%s", p.Phase, s.c.PodReport(ns, "store-roles"))
 	}
 	s.c.Kubectl("-n", ns, "create", "configmap", "port49-etcd-roles", "--from-file=roles.sh="+s.writeTemp("roles.sh", roles, 0o600))
-	s.applyExample("examples/etcd/etcd-init-job.yaml", nil)
+	s.applyExample("examples/etcd/etcd-init-job.yaml")
 }
 
 // brokerConfigForRoles is the broker's config with its etcd client files named in the directory
@@ -416,12 +413,12 @@ reclaimPolicy: Delete
 		"--from-file=attestation-roots.pem="+rootsFile, "--from-file=cluster-ca.pem="+clusterCA)
 
 	// etcd: examples/etcd with its namespace made port49 (the PKI's SANs name .port49.svc).
-	s.applyExample("examples/etcd/service.yaml", nil)
-	etcdSTS := map[string]string{}
+	s.applyExample("examples/etcd/service.yaml")
+	var etcdSTS []string
 	if o.EtcdOnLocalVolumes {
-		etcdSTS["accessModes: [ReadWriteOnce]"] = "accessModes: [ReadWriteOnce]\n        storageClassName: " + scName
+		etcdSTS = localVolumes()
 	}
-	s.applyExample("examples/etcd/statefulset.yaml", etcdSTS)
+	s.applyExample("examples/etcd/statefulset.yaml", etcdSTS...)
 	for i := 0; i < 3; i++ {
 		s.c.WaitReady(ns, fmt.Sprintf("etcd-%d", i), 3*time.Minute)
 	}
@@ -436,13 +433,11 @@ reclaimPolicy: Delete
 	if o.DeviceAddr != "" {
 		deviceNet, deviceAddr = o.DeviceNet, o.DeviceAddr
 	}
-	pol = strings.ReplaceAll(pol, "172.30.49.0/24", deviceNet)
 	pol = shapetest.AdminPolicy(t, pol, subject+"\n  - {name: svc_backup, identity: [\"system:serviceaccount:"+ns+":oxidized\"], username: svc-backup, token_ttl: 900s}")
-	if o.KeysFrom != nil || o.SecretsFromExamples {
-		// the shipped ESO example names its key files core_v1 and core_v2
-		pol = strings.ReplaceAll(pol, "keys/tacacs_v1", "keys/core_v1")
+	pol, err := smokePolicy(pol, deviceNet, o.KeysFrom != nil || o.SecretsFromExamples)
+	if err != nil {
+		t.Fatalf("the shipped policy: %v", err)
 	}
-	pol = strings.Replace(pol, "\ngrants:\n", "\ngrants:\n  - {subject: svc_backup, scope: all_devices, roles: [network_admin]}\n", 1)
 	if o.Policy != nil {
 		pol = o.Policy(deviceNet)
 	}

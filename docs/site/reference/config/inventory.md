@@ -32,8 +32,8 @@ devices:
 | <a id="devices-platform"></a>`devices.[].platform` | string |  | The device's platform, for example `cisco_iosxe`. `port49 platform list` prints the names. An unknown one gets generic settings. |
 | <a id="devices-addresses"></a>`devices.[].addresses` | list of string |  | The addresses the device connects from, as a list. port49d knows the device by them. |
 | <a id="devices-attributes"></a>`devices.[].attributes` | map of string |  | Your own key and value pairs, such as `site` and `role`, for scopes and key groups. |
-| <a id="devices-key_ref"></a>`devices.[].key_ref` | string |  | The name of the device's shared key, from the policy file's `keys:`. Never the secret itself. Leave it out to use a key group. |
-| <a id="devices-transport"></a>`devices.[].transport` | string | `tcp` | `tcp` with a shared key, or `tls` with certificates. |
+| <a id="devices-key_ref"></a>`devices.[].key_ref` | string |  | The name of the device's TACACS+ key, from the policy file's `keys:`. Never the secret itself. Leave it out to use a key group. |
+| <a id="devices-transport"></a>`devices.[].transport` | string | `tcp` | `tcp` with a TACACS+ key, or `tls` with certificates. |
 
 ## `key_groups`
 

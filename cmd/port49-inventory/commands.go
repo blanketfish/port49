@@ -28,7 +28,7 @@ var commandNotes = map[string]string{
 		"config uses, and says which ones the config leaves to a default.",
 	"port49-inventory sync": "Run it on the service's host, as root or as the user the service runs as. It needs no certificate. To do the same from another " +
 		"computer, use `port49 inventory sync`. It waits up to 6 minutes.\n\n" +
-		"If many devices disappear from your source of truth, or would get another shared key or address, or move between TCP and TLS, the " +
+		"If many devices disappear from your source of truth, or would get another TACACS+ key or address, or move between TCP and TLS, the " +
 		"service keeps them as they were and prints an ID. Look at the devices with --dry-run, and approve them with --approve and the ID.",
 }
 

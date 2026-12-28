@@ -70,7 +70,7 @@ func TestTheFirstInventoryFromTheServiceIsHeldToTheLimitOnKeys(t *testing.T) {
 	if rig.keyOf("sw1") != "k" || testutil.ToFloat64(rig.m.InventoryBundleRefused) != 1 {
 		t.Fatalf("five devices got another key: %s", out)
 	}
-	inOrder(t, out, "doesn't take the first inventory", "gives 5 devices another shared key", "correct them in your source of truth",
+	inOrder(t, out, "doesn't take the first inventory", "gives 5 devices another TACACS+ key", "correct them in your source of truth",
 		"set inventory.approve_changes: ", "send SIGHUP", "their logins fail until they match")
 	rig.sighupWith(t, "approve_changes: "+rig.idSaid(t))
 	if rig.keyOf("sw1") != "core" || rig.r.onFile {
@@ -101,7 +101,7 @@ func TestTheFirstInventoryFromTheServiceIsHeldToTheLimitOnAddressesInBoth(t *tes
 		if first() != "10.0.0.1" || testutil.ToFloat64(rig.m.InventoryBundleRefused) != 1 {
 			t.Fatalf("%s took ten other addresses: %s", proc, out)
 		}
-		inOrder(t, out, "doesn't take the first inventory", "gives 10 devices another shared key, transport or address",
+		inOrder(t, out, "doesn't take the first inventory", "gives 10 devices another TACACS+ key, transport or address",
 			"set inventory.approve_changes: ", " in "+proc+".yaml and send SIGHUP")
 		id := rig.idSaid(t)
 		ids[id] = true

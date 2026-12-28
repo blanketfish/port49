@@ -79,6 +79,7 @@ On the documentation site, a device claim links its results note, or it sits in 
 
 ## More
 
+- [Test a new platform](https://blanketfish.github.io/port49/latest/install/device/test-a-platform/): try port49 with your own device and report the result. No lab needed.
 - [Qualification](docs/qualification.md): vetting a firmware, adding a platform, and the lab regression run.
 - [Writing the docs](docs/docs-style.md): where a page goes, how it is written, and the words it avoids.
 - [Deployment design](docs/deployment-design.md): the choices behind the systemd units, the Compose stack and the chart.

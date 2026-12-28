@@ -11,21 +11,18 @@ policy and the log use that name.
 | Who | What port49 checks | The name in the policy and the log |
 |---|---|---|
 | A person | their sign-in at your identity provider (OIDC), their client certificate, or their directory password and a code | `user:alice@example.com` |
-| A script on a server | a certificate with a SPIFFE ID, which is a name written as an address | `spiffe://example.com/host/backup-01` |
+| A script on a server | a certificate with a name for the script in it, called a SPIFFE ID | `spiffe://example.com/host/backup-01` |
 | A pod in Kubernetes | its service account token | `system:serviceaccount:netops:backup` |
 | A script with a client at your identity provider | the token it gets there | `app:backup-job` |
 
 To choose for people, see [Which one is yours?](../../install/sign-in/which-one-is-yours.md). For everything else, see
-[Scripts and services](../../install/scripts-and-services.md).
+[Script and machine identities](../../install/script-identities.md).
 
-## Groups come from your directory
+## Groups {#groups-come-from-your-directory}
 
-If the policy gives access to a group, the broker looks up the person's groups in your LDAP directory or Active Directory when
-they ask for a token. It ignores a group in a certificate or in the identity provider's token. Without a directory, the policy lists
-each person by name.
-
-A person's certificate must match exactly one entry in the directory. If none or several match, port49 refuses it and never picks
-one. Without a directory, the name is the one email address in the certificate.
+port49 doesn't use the groups your OIDC provider sends. To give access to a group, connect port49 to your
+[LDAP directory or Active Directory](../../install/sign-in/groups.md). port49 looks up the person's groups there, however they sign in, OIDC
+included. Without a directory, list each person in the policy by name.
 
 ## After a sign-in
 
@@ -78,4 +75,4 @@ itself, and doesn't answer an address it doesn't know.
 
 Sometimes the policy doesn't fit one device, for example because its platform has no such privilege level. port49 then
 puts that device in quarantine: it stops answering it, and the device uses its local account. All others go on as before.
-[What to do](../../fix/devices-left-out.md#quarantine).
+[What to do](../../troubleshoot/devices-left-out.md#quarantine).

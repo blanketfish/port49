@@ -46,7 +46,7 @@ interval: 10m
 | <a id="client_ca_file"></a>`client_ca_file` | string | `/etc/port49/etcd/ca.pem` | The CA of port49d's and the broker's etcd certificates. With such a certificate they may read the inventory. |
 | <a id="syncer_ca_file"></a>`syncer_ca_file` | string |  | The CA of the people and automation that may start a sync from another computer. Never etcd's CA. Without it, only [`port49-inventory sync`](../commands/port49-inventory.md#port49-inventory-sync) on the service's host works. |
 | <a id="readers"></a>`readers` | list of string |  | Who may read the inventory, by the name in their certificate, such as `cn:port49d`. Your list replaces the default, `cn:port49d` and `cn:port49-broker`. |
-| <a id="syncers"></a>`syncers` | list of string |  | Who may start a sync and [allow a held change](../../operate/devices/held-changes.md#held-changes), as `user:<email>` or a URI SAN. The default is nobody. Needs `syncer_ca_file`. |
+| <a id="syncers"></a>`syncers` | list of string |  | Who may start a sync and [approve a change](../../operate/devices/held-changes.md#held-changes), as `user:<email>` or a URI SAN. The default is nobody. Needs `syncer_ca_file`. |
 | <a id="signing_key_file"></a>`signing_key_file` | string | `/etc/port49-inventory/signing/signing.key` | The private key that signs the inventory. Whoever has it can make an inventory that port49d accepts. |
 | <a id="verify_key_files"></a>`verify_key_files` | list of string |  | The old public key, while you replace the signing key, so that the service can still read what it saved. SIGHUP does not re-read it. |
 | <a id="sync_timeout"></a>`sync_timeout` | duration | `5m` | How long one sync may run, `10s` to `1h`. |
@@ -108,5 +108,5 @@ sync:
 | <a id="sync-addresses-interfaces"></a>`sync.[].addresses.interfaces` | list of string |  | Interfaces whose addresses also count, by name. |
 | <a id="sync-addresses-all_interfaces"></a>`sync.[].addresses.all_interfaces` | boolean |  | `true` takes the addresses of every interface, except loopback, link-local and multicast ones. |
 | <a id="sync-platform_aliases"></a>`sync.[].platform_aliases` | map of string |  | The policy's name for a platform slug, as `slug: platform_name`. port49 already knows the usual ones. |
-| <a id="sync-transport"></a>`sync.[].transport` | string | `tcp` | How this source's devices speak TACACS+: `tcp` with a shared key, or `tls`. Changing it moves all of them, so the service [holds the change](../../operate/devices/held-changes.md#held-changes) until someone allows it. |
+| <a id="sync-transport"></a>`sync.[].transport` | string | `tcp` | How this source's devices speak TACACS+: `tcp` with a TACACS+ key, or `tls`. Changing it moves all of them, so the service [holds the change](../../operate/devices/held-changes.md#held-changes) until someone allows it. |
 | <a id="sync-transport_field"></a>`sync.[].transport_field` | string |  | A custom field with one device's own transport, as `custom_fields.<key>`: `tcp`, `tls` or empty. [Move devices to TLS](../../operate/devices/move-to-tls.md#synced-transport). |

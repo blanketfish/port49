@@ -18,7 +18,7 @@ Three things have an end time: your sign-in, the token for one device, and your 
 You sign in once with [`port49 login`](../../reference/commands/port49.md#port49-login), and the agent keeps the session. It is never sent
 to a device. Its length is [`max_session_age`](../../reference/config/policy.md#roles-max_session_age), counted from your sign-in.
 
-If the network drops, the agent connects again by itself, and the end time stays the same. Connecting uses your key again, so a
+If the network drops, the agent connects again by itself. Connecting uses your key again, so a
 hardware key asks for its PIN or a touch again.
 
 ## The token

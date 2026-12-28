@@ -178,7 +178,7 @@ func entries(in entryInput) []HeldRemoval {
 					why[ReasonTransport] = "another transport"
 				}
 				if key {
-					why[ReasonKey] = "another shared key"
+					why[ReasonKey] = "another TACACS+ key"
 				}
 			}
 			if moved && len(why) > 0 {

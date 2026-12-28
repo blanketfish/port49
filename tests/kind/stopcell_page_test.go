@@ -16,7 +16,7 @@ func TestTheBreakGlassPageHasTheStopCellsCommands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	page, err := os.ReadFile(filepath.Join(root, "docs", "site", "fix", "break-glass.md"))
+	page, err := os.ReadFile(filepath.Join(root, "docs", "site", "troubleshoot", "break-glass.md"))
 	if err != nil {
 		t.Fatal(err)
 	}

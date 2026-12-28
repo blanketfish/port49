@@ -704,6 +704,16 @@ func TestL96EnableLinesMatchTheShippedFiles(t *testing.T) {
 // (l96CandidateLines is what the harness pushed). Nothing else of a candidate ships, and no file carries an enable
 // secret. Lists are defined before the console line uses them, and EOS says to set the secret before its console
 // lines, so a paste stopped partway does not leave a half-set console.
+// l96Page is a page of the documentation.
+func l96Page(t *testing.T, name string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("..", "..", filepath.FromSlash(name)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
 func TestL96ConsoleLinesMatchTheShippedFiles(t *testing.T) {
 	read := func(name string) (body string, top []string, block []string) {
 		b, err := os.ReadFile(filepath.Join("..", "..", "deploy", "device-aaa", name))
@@ -713,7 +723,7 @@ func TestL96ConsoleLinesMatchTheShippedFiles(t *testing.T) {
 		inLine := false
 		lines := strings.Split(string(b), "\n")
 		if strings.HasPrefix(name, "cisco_iosxe") {
-			// The console's own lists ship commented out (decision 74): they are read as an operator who turns them on has them.
+			// The console's own lists are on the setup page (decision 74): the file is read as an operator who adds them has it.
 			if slices.Contains(lines, l98XEConsoleLists[0]) {
 				t.Errorf("%s: the console's own lists ship active", name)
 			}
@@ -765,24 +775,21 @@ func TestL96ConsoleLinesMatchTheShippedFiles(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"arista_eos.cfg", "arista_eos-tls.cfg"} {
-		body, top, _ := read(name)
+		_, top, _ := read(name)
 		set, _ := l96CandidateLines("EL")
-		// L97: with no enable password EL gives full access, so the lines ship commented out, exactly as L96 pushed
-		// them once the "! " is removed, and never active.
-		first := len(body)
+		// L97: with no enable password EL gives full access, so the files don't have the lines. The setup page has them, exactly as
+		// L96 pushed them, after the instruction to set the password.
 		for _, l := range set {
 			if slices.Contains(top, l) {
 				t.Errorf("%s: %q ships active (L97: it opens the console without a password)", name, l)
 			}
-			i := strings.Index(body, "\n! "+l+"\n")
-			if i < 0 {
-				t.Errorf("%s: lacks %q as a commented-out line (measured as candidate EL)", name, l)
-			} else if i < first {
-				first = i
-			}
 		}
-		if i := strings.Index(strings.ToLower(body), "set the switch's own enable password"); i < 0 || i > first {
-			t.Errorf("%s: the instruction to set the enable password must come before the console lines", name)
+		page := l96Page(t, "docs/site/install/device/arista-eos.md")
+		if got, err := l98PageBlock(page, " {#console-lines}"); err != nil || !slices.Equal(slices.Sorted(slices.Values(got)), slices.Sorted(slices.Values(set))) {
+			t.Errorf("the setup page's console lines are %q (%v), want %q (measured as candidate EL)", got, err, set)
+		}
+		if i := strings.Index(page, "Set the switch's own enable password first"); i < strings.Index(page, " {#console-lines}") || i > strings.Index(page, set[0]) {
+			t.Error("the instruction to set the enable password must come right before the console lines")
 		}
 		for _, l := range top {
 			if strings.HasPrefix(l, "enable ") || strings.Contains(l, "serial-console") {
@@ -795,7 +802,7 @@ func TestL96ConsoleLinesMatchTheShippedFiles(t *testing.T) {
 // The IOS XE console block is pasted in the order L97 measured (a device with neither login line, and one with them): the
 // login list, the exec and command lists, the whole `line con 0` block with its login line first, and `aaa authorization
 // console` last of the block. L98 measured the block ahead of the default lists, and the enable line after those. In L96's order, with `aaa authorization console` first, a
-// console login was refused while port49d was up. The comment says the router prints a warning four times inside the
+// console login was refused while port49d was up. The page says the router prints a warning four times inside the
 // block and to keep pasting.
 func TestIOSXEConsoleBlockShipsInTheMeasuredOrder(t *testing.T) {
 	for _, name := range []string{"cisco_iosxe.cfg", "cisco_iosxe-tls.cfg"} {
@@ -805,7 +812,7 @@ func TestIOSXEConsoleBlockShipsInTheMeasuredOrder(t *testing.T) {
 		}
 		body := string(b)
 		var cmds []string
-		// With the console's own lists turned on: they ship commented out, in this order, ahead of `aaa authorization console`.
+		// With the console's own lists turned on: the setup page has them, in this order, to put ahead of `aaa authorization console`.
 		on, err := l98WithConsoleLists(strings.Split(body, "\n"))
 		if err != nil {
 			t.Fatal(err)
@@ -832,19 +839,23 @@ func TestIOSXEConsoleBlockShipsInTheMeasuredOrder(t *testing.T) {
 		if idx("aaa authorization console") > login || login > enable || cmds[len(cmds)-1] != "aaa authorization commands 15 default group port49 local" {
 			t.Errorf("%s: the console block, the login list, the enable line and the level-15 commands line are out of order", name)
 		}
-		flat := strings.Join(strings.Fields(strings.ReplaceAll(body, "\n!", " ")), " ")
-		for _, w := range []string{"is useless", "four times", "Keep pasting", "ship OFF", "To turn them on", "To turn them off again",
-			// Turning them off keeps the global line: the console then follows the default lists, as the file ships.
-			"Keep `aaa authorization console`"} {
-			if !strings.Contains(flat, w) {
-				t.Errorf("%s: the comment lacks %q", name, w)
-			}
+	}
+	flat := l96Page(t, "docs/site/agents/platforms/cisco-ios-xe.md")
+	for _, w := range []string{"is useless", "four times", "To turn them on", "To turn them off again",
+		// Turning them off keeps the global line: the console then follows the default lists, as the file ships.
+		"Keep `aaa authorization console`"} {
+		if !strings.Contains(flat, w) {
+			t.Errorf("the page lacks %q", w)
 		}
-		// Off again: the line's own lists first, its login line last of them, then the lists.
-		if h, i, j := strings.Index(flat, "no authorization commands 15 CONSOLE"), strings.Index(flat, "no login authentication CONSOLE"),
-			strings.Index(flat, "no aaa authentication login CONSOLE local"); h < 0 || i < h || j < i {
-			t.Errorf("%s: turning the lists off must take the line's lists off, then its login line, then the lists", name)
-		}
+	}
+	// Off again: the line's own lists first, its login line last of them, then the lists.
+	if h, i, j := strings.Index(flat, "no authorization commands 15 CONSOLE"), strings.Index(flat, "no login authentication CONSOLE"),
+		strings.Index(flat, "no aaa authentication login CONSOLE local"); h < 0 || i < h || j < i {
+		t.Error("turning the lists off must take the line's lists off, then its login line, then the lists")
+	}
+	setup := l96Page(t, "docs/site/install/device/cisco-ios-xe.md")
+	if i := strings.Index(setup, "Set the enable secret first"); i < strings.Index(setup, " {#console-lines}") || i > strings.Index(setup, "aaa authentication login CONSOLE local") {
+		t.Error("the instruction to set the enable secret must come right before the console lines")
 	}
 }
 

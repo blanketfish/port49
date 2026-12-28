@@ -264,14 +264,14 @@ acknowledge:
 | <a id="acknowledge-platform"></a>`acknowledge.[].platform` | string | Names an adapter edit by its platform. Give `platform`, `field` and `sha256` together. |
 | <a id="acknowledge-field"></a>`acknowledge.[].field` | string | The adapter key the edit changed. |
 | <a id="acknowledge-sha256"></a>`acknowledge.[].sha256` | string | The digest `port49 policy diff` prints for the key's new value, 64 lowercase hex digits. The entry acknowledges that edit and no later one. |
-| <a id="acknowledge-key_from"></a>`acknowledge.[].key_from` | string | Names a move of devices to another shared key by the key set they use now. Give `key_from`, `key_to` and `devices` together. The entry counts only in the edit that adds it. |
+| <a id="acknowledge-key_from"></a>`acknowledge.[].key_from` | string | Names a move of devices to another TACACS+ key by the key set they use now. Give `key_from`, `key_to` and `devices` together. The entry counts only in the edit that adds it. |
 | <a id="acknowledge-key_to"></a>`acknowledge.[].key_to` | string | The key set the devices move to. |
 | <a id="acknowledge-devices"></a>`acknowledge.[].devices` | integer | The most devices that may move between the two key sets, 1 or more. If the edit moves more, the entry doesn't count. |
 | <a id="acknowledge-reason"></a>`acknowledge.[].reason` | string | Why the change is accepted. Required; review reads it beside the change. |
 
 ## `key_groups`
 
-Which shared key a device uses, when its inventory entry doesn't name one.
+Which TACACS+ key a device uses, when its inventory entry doesn't name one.
 
 ```yaml title="policy.yaml"
 key_groups:
@@ -288,7 +288,7 @@ key_groups:
 
 ## `keys`
 
-The shared keys of your devices ([how to replace one](../../../operate/keys/device-key.md)).
+The TACACS+ keys of your devices ([how to replace one](../../../operate/keys/device-key.md)).
 
 ```yaml title="policy.yaml"
 keys:
@@ -305,11 +305,11 @@ keys:
 | Key | Type | Description |
 |---|---|---|
 | <a id="keys-name-current-version"></a>`keys.<name>.current.version` | integer | Version number, `1` or greater and unique within the key. The key name is lowercase letters, digits and `_`, starting with a letter. |
-| <a id="keys-name-current-secret_ref"></a>`keys.<name>.current.secret_ref` | secret reference | Where the shared secret is read from: `env:NAME` or `file:/absolute/path`. Required. The secret itself never appears in this file. port49d reads each version's secret once: at start, or when a policy reload adds the version. Every 30s and at SIGHUP it reports a file that has changed or can no longer be read, but it keeps the secret it has.<br><br>To change a secret, put the new one in a new file under a new version. |
+| <a id="keys-name-current-secret_ref"></a>`keys.<name>.current.secret_ref` | secret reference | Where the TACACS+ key is read from: `env:NAME` or `file:/absolute/path`. Required. The secret itself never appears in this file. port49d reads each version's secret once: at start, or when a policy reload adds the version. Every 30s and at SIGHUP it reports a file that has changed or can no longer be read, but it keeps the secret it has.<br><br>To change a secret, put the new one in a new file under a new version. |
 | <a id="keys-name-current-retire_after"></a>`keys.<name>.current.retire_after` | string | Only for an `accept` version: the last day (UTC, `YYYY-MM-DD`) devices may still use it. port49d refuses it from midnight after that day. Not allowed on the current version or a retired one. |
 | <a id="keys-name-accept-version"></a>`keys.<name>.accept.[].version` | integer | Version number, `1` or greater and unique within the key. The key name is lowercase letters, digits and `_`, starting with a letter. |
-| <a id="keys-name-accept-secret_ref"></a>`keys.<name>.accept.[].secret_ref` | secret reference | Where the shared secret is read from: `env:NAME` or `file:/absolute/path`. Required. The secret itself never appears in this file. port49d reads each version's secret once: at start, or when a policy reload adds the version. Every 30s and at SIGHUP it reports a file that has changed or can no longer be read, but it keeps the secret it has.<br><br>To change a secret, put the new one in a new file under a new version. |
+| <a id="keys-name-accept-secret_ref"></a>`keys.<name>.accept.[].secret_ref` | secret reference | Where the TACACS+ key is read from: `env:NAME` or `file:/absolute/path`. Required. The secret itself never appears in this file. port49d reads each version's secret once: at start, or when a policy reload adds the version. Every 30s and at SIGHUP it reports a file that has changed or can no longer be read, but it keeps the secret it has.<br><br>To change a secret, put the new one in a new file under a new version. |
 | <a id="keys-name-accept-retire_after"></a>`keys.<name>.accept.[].retire_after` | string | Only for an `accept` version: the last day (UTC, `YYYY-MM-DD`) devices may still use it. port49d refuses it from midnight after that day. Not allowed on the current version or a retired one. |
 | <a id="keys-name-retired-version"></a>`keys.<name>.retired.[].version` | integer | Version number, `1` or greater and unique within the key. The key name is lowercase letters, digits and `_`, starting with a letter. |
-| <a id="keys-name-retired-secret_ref"></a>`keys.<name>.retired.[].secret_ref` | secret reference | Where the shared secret is read from: `env:NAME` or `file:/absolute/path`. Required. The secret itself never appears in this file. port49d reads each version's secret once: at start, or when a policy reload adds the version. Every 30s and at SIGHUP it reports a file that has changed or can no longer be read, but it keeps the secret it has.<br><br>To change a secret, put the new one in a new file under a new version. |
+| <a id="keys-name-retired-secret_ref"></a>`keys.<name>.retired.[].secret_ref` | secret reference | Where the TACACS+ key is read from: `env:NAME` or `file:/absolute/path`. Required. The secret itself never appears in this file. port49d reads each version's secret once: at start, or when a policy reload adds the version. Every 30s and at SIGHUP it reports a file that has changed or can no longer be read, but it keeps the secret it has.<br><br>To change a secret, put the new one in a new file under a new version. |
 | <a id="keys-name-retired-retire_after"></a>`keys.<name>.retired.[].retire_after` | string | Only for an `accept` version: the last day (UTC, `YYYY-MM-DD`) devices may still use it. port49d refuses it from midnight after that day. Not allowed on the current version or a retired one. |
