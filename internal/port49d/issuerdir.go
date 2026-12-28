@@ -45,7 +45,7 @@ func refuseUnusableCA(l *loadedIssuer, where issuerSource) error {
 	}
 	return fmt.Errorf("issuance: the issuing CA in broker.issuing_ca_dir (%s) can't be used: %v. Put the right files back "+
 		"where that folder comes from, or restore them from a backup. The broker then starts by itself. Brokers that still run go on with "+
-		"the CA they read, so don't restart them", where.dir, l.ca.Unavailable)
+		"the CA they read, so don't restart those", where.dir, l.ca.Unavailable)
 }
 
 // afterIssuerRead is called after each read of the folder's five files, with the round: a test

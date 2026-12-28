@@ -292,7 +292,7 @@ func TestTheRefusalsForAProvidedCASayWhatToPutBack(t *testing.T) {
 		want []string
 	}{
 		{"another CA", heldCA{current: "sha256:f9"}, []string{"in /etc/port49/issuing-ca (sha256:f9)", "is not the one the store records (sha256:f2",
-			"Put sha256:f2 back where /etc/port49/issuing-ca comes from, or restore it from a backup", "starts by itself", "Brokers that still run go on with it, so don't restart them",
+			"Put sha256:f2 back where /etc/port49/issuing-ca comes from, or restore it from a backup", "starts by itself", "Brokers that still run go on with it, so don't restart those",
 			"Only if no copy is left", "port49-broker forget-issuing-ca --current sha256:f2"}},
 		{"behind", heldCA{current: "sha256:f1"}, []string{"is behind a promotion", "/etc/port49/issuing-ca has an older state",
 			"issuing-ca-previous.pem", "Put the newer one back where it comes from"}},

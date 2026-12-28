@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/blanketfish/port49/internal/advice"
 	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/issuer"
 )
@@ -154,13 +155,13 @@ func issuingCAStepSaid(step, cur, nxt, prev string) string {
 	switch step {
 	case "stage":
 		return fmt.Sprintf("port49d key issuing-ca: staged the issuing CA %s; %s still signs.\n"+
-			"Next: restart every broker, and go on only when each logs \"trusting the staged next CA too\". Then run switch.\n", nxt, cur)
+			"Next: restart every broker, "+advice.StoreFirst+", and go on only when each logs \"trusting the staged next CA too\". Then run switch.\n", nxt, cur)
 	case "switch":
 		return fmt.Sprintf("port49d key issuing-ca: switched: %s signs from now on, and %s is kept as the previous CA, so what it signed still works. The old key is gone.\n"+
-			"Next: restart every broker, one after the other, and wait until every certificate the old CA signed has expired "+
+			"Next: restart every broker, one after the other, "+advice.StoreFirst+", and wait until every certificate the old CA signed has expired "+
 			"(certificate_lifetime after the last restart). Then run finish.\n", cur, prev)
 	}
-	return fmt.Sprintf("port49d key issuing-ca: finished: only %s is trusted now.\nNext: restart every broker.\n", cur)
+	return fmt.Sprintf("port49d key issuing-ca: finished: only %s is trusted now.\nNext: restart every broker, "+advice.StoreFirst+".\n", cur)
 }
 
 // write is the one write to standard output.

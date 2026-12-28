@@ -264,7 +264,7 @@ func TestAProvidedCAThatCantBeUsedStopsTheStart(t *testing.T) {
 		err := refuseUnusableCA(loadIssuer(cfg, now), issuerSource{dir: dir, provided: true})
 		if c.refused {
 			if err == nil || !strings.Contains(err.Error(), "the issuing CA in broker.issuing_ca_dir ("+dir+") can't be used") ||
-				!strings.Contains(err.Error(), "so don't restart them") {
+				!strings.Contains(err.Error(), "so don't restart those") {
 				t.Errorf("%s: %v", c.name, err)
 			}
 			if err != nil && strings.Contains(err.Error(), "PRIVATE KEY") {

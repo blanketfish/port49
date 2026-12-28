@@ -482,7 +482,7 @@ func TestBrokersOnOneProvidedCAAgreeAndAnotherIsRefused(t *testing.T) {
 		t.Fatal("a broker on another CA started")
 	}
 	for _, want := range []string{"the issuing CA in " + dirC, fingerprintOf(theirs[issuer.CertFile]), mineFP,
-		"is not the one the store records", "don't restart them"} {
+		"is not the one the store records", "don't restart those"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("the refusal lacks %q:\n%v", want, err)
 		}

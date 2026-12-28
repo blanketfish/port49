@@ -100,7 +100,7 @@ func checkIssuerRecord(ctx context.Context, rec issuerRecorder, held heldCA, who
 				return fmt.Errorf("issuance: the issuing CA in %s (%s) is behind a promotion: the store records %s, "+
 					"promoted from it by %s at %s. %s has an older state. Put the newer one back where it comes from, "+
 					"with %s in it, or restore it from a backup, and this broker starts by itself. Brokers that still run "+
-					"go on with it, so don't restart them", where.dir, held.current, r.Current,
+					"go on with it, so don't restart those", where.dir, held.current, r.Current,
 					printsafe.Line(r.WrittenBy, 120), r.WrittenAt.Format(time.RFC3339), where.dir, issuer.PreviousCertFile)
 			}
 			return fmt.Errorf("issuance: this broker's issuing CA (%s) is behind a promotion: the store records %s, "+
@@ -128,7 +128,7 @@ func checkIssuerRecord(ctx context.Context, rec issuerRecorder, held heldCA, who
 			if where.provided {
 				return fmt.Errorf("issuance: the issuing CA in %s (%s) is not the one the store records (%s, by %s at %s). "+
 					"Put %s back where %s comes from, or restore it from a backup, and this broker starts by itself. Brokers that "+
-					"still run go on with it, so don't restart them. Only if no copy is left, stop every broker and run "+
+					"still run go on with it, so don't restart those. Only if no copy is left, stop every broker and run "+
 					"`port49-broker forget-issuing-ca --current %s`: every certificate it issued then stops working, and "+
 					"people must sign in again", where.dir, held.current, r.Current, printsafe.Line(r.WrittenBy, 120),
 					r.WrittenAt.Format(time.RFC3339), r.Current, where.dir, r.Current)
