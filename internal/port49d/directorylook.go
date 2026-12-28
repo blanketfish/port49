@@ -31,7 +31,7 @@ type directoryLogin struct {
 	// read is the material as bytes. A certificate's is its leaf, from a pair that loads: it proves itself.
 	read func() ([]byte, error)
 	// dialer is the Dialer for raw, or why it is no credential.
-	dialer func(raw []byte) (directory.Dialer, error)
+	dialer func(raw []byte) (directory.Dialer, func(), error)
 	// accept judges a changed certificate against the one in use; nil for the others.
 	accept func(old, next []byte) error
 	// used is called with the material when it becomes the login in use.
@@ -45,7 +45,9 @@ type directoryLogin struct {
 	// What was offered last: raw, the Dialer when no server answered (to try again), and whether the refusal was said.
 	offeredRaw []byte
 	retry      directory.Dialer
+	retryFree  func() // frees what retry holds, when it is dropped for another
 	refusal    bool
+	retrySaid  bool // the "no server answered" line was said for this file
 }
 
 // look is one look. It returns whether the file was changed and its credential is not in use.
@@ -65,8 +67,16 @@ func (l *directoryLogin) look(ctx context.Context) (notInUse bool) {
 		l.fault, l.said, l.fromRead = "", false, false
 	}
 	if bytes.Equal(raw, l.inUse) {
+		// The file holds the login in use again: what was offered is withdrawn, and a password that was put back later is new again.
 		l.fault, l.said = "", false
-		l.offeredRaw, l.retry, l.refusal = nil, nil, false
+		if l.offeredRaw != nil {
+			l.pool.Withdraw()
+			l.dropRetry()
+			l.offeredRaw, l.refusal = nil, false
+			if l.settled != nil {
+				l.settled = livecert.NewSettled(l.inUse)
+			}
+		}
 		return false
 	}
 	if bytes.Equal(raw, l.offeredRaw) && l.retry == nil {
@@ -79,23 +89,29 @@ func (l *directoryLogin) look(ctx context.Context) (notInUse bool) {
 		return false
 	}
 	var dial directory.Dialer
+	var free func()
 	switch {
 	case bytes.Equal(raw, l.offeredRaw): // no server answered it last time
-		dial = l.retry
+		dial, free = l.retry, l.retryFree
 	case l.settled != nil && !l.settled.Seen(raw):
 		return true // new, and perhaps still being written
 	default:
-		if dial, err = l.dialer(raw); err == nil && l.accept != nil {
+		if dial, free, err = l.dialer(raw); err == nil && l.accept != nil {
 			err = l.accept(l.inUse, raw)
+			if err != nil && free != nil {
+				free()
+			}
 		}
 		if err != nil {
 			l.failed(oneLineErr(err), false)
 			return true
 		}
 		l.fault, l.said = "", false
-		l.offeredRaw, l.retry, l.refusal = raw, nil, false
+		l.dropRetry()
+		l.offeredRaw, l.refusal = raw, false
 	}
-	switch err := l.pool.Offer(ctx, dial); {
+	l.retry, l.retryFree = nil, nil // from here the pool, or this look's own retry below, holds it
+	switch err := l.pool.OfferWith(ctx, dial, free); {
 	case err == nil:
 		l.adopt(raw)
 		return false
@@ -105,21 +121,31 @@ func (l *directoryLogin) look(ctx context.Context) (notInUse bool) {
 			l.say("directory: %s refused the new %s in %s. port49 goes on with the old one, and tries the new one again if the old one "+
 				"is refused", strings.TrimPrefix(err.Error(), directory.ErrLoginRefused.Error()+" by "), l.what, l.file)
 		}
-		l.retry = nil
+	case errors.Is(err, directory.ErrOfferSuperseded):
+		l.retry, l.retryFree = dial, free
 	default:
-		if l.retry == nil {
+		if !l.retrySaid {
+			l.retrySaid = true
 			l.say("directory: no server answered the new %s in %s yet. port49 goes on with the old one, and tries again each minute",
 				l.what, l.file)
 		}
-		l.retry = dial
+		l.retry, l.retryFree = dial, free
 	}
 	return true
+}
+
+// dropRetry frees the credentials that no server answered, when the file no longer holds them.
+func (l *directoryLogin) dropRetry() {
+	if l.retryFree != nil {
+		l.retryFree()
+	}
+	l.retry, l.retryFree, l.retrySaid = nil, nil, false
 }
 
 // adopt records raw as the login in use.
 func (l *directoryLogin) adopt(raw []byte) {
 	l.say("directory: the new %s in %s is in use", l.what, l.file)
-	l.inUse, l.offeredRaw, l.retry, l.refusal = raw, nil, nil, false
+	l.inUse, l.offeredRaw, l.retry, l.retryFree, l.refusal, l.retrySaid = raw, nil, nil, nil, false, false
 	if l.used != nil {
 		l.used(raw)
 	}
@@ -131,6 +157,10 @@ func (l *directoryLogin) failed(why string, fromRead bool) {
 	switch {
 	case why != l.fault:
 		l.fault, l.said, l.fromRead = why, false, fromRead
+		if !fromRead { // the file read the same twice, or is a pair that loads: no second look will find it any different
+			l.said = true
+			l.say("directory: the %s in %s can't be used: %s. port49 goes on with the one it has", l.what, l.file, why)
+		}
 	case !l.said:
 		l.said = true
 		l.say("directory: the %s in %s can't be used: %s. port49 goes on with the one it has", l.what, l.file, why)
@@ -145,12 +175,17 @@ func newDirectoryLogin(cfg config.Config, pool *directory.Pool, m *metrics.Metri
 	d := cfg.Broker.Directory
 	b := d.Bind
 	l := &directoryLogin{pool: pool, say: say, now: time.Now}
-	load := func(resolve func(string) ([]byte, error)) (directory.Dialer, error) {
+	load := func(resolve func(string) ([]byte, error)) (directory.Dialer, func(), error) {
 		cr, err := directory.LoadCredentials(b, resolve)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		return directory.NewDialer(*d, cr)
+		dial, err := directory.NewDialer(*d, cr)
+		if err != nil {
+			cr.Close()
+			return nil, nil, err
+		}
+		return dial, cr.Close, nil
 	}
 	switch b.Mechanism {
 	case "simple":
@@ -158,7 +193,7 @@ func newDirectoryLogin(cfg config.Config, pool *directory.Pool, m *metrics.Metri
 		l.read = func() ([]byte, error) {
 			return cfg.ResolveSecret("broker.directory.bind.password_secret_ref", b.PasswordRef)
 		}
-		l.dialer = func(raw []byte) (directory.Dialer, error) {
+		l.dialer = func(raw []byte) (directory.Dialer, func(), error) {
 			return load(func(string) ([]byte, error) { return raw, nil })
 		}
 	case "gssapi":
@@ -174,11 +209,11 @@ func newDirectoryLogin(cfg config.Config, pool *directory.Pool, m *metrics.Metri
 			}
 			return append(append(kt, 0), conf...), nil // krb5.conf is read with the keytab: a keytab for another realm needs it
 		}
-		l.dialer = func([]byte) (directory.Dialer, error) { return load(nil) }
+		l.dialer = func([]byte) (directory.Dialer, func(), error) { return load(nil) }
 	case "external":
 		l.what, l.file = "certificate", b.TLSCertFile
 		l.read = func() ([]byte, error) { return loadPair(b.TLSCertFile, b.TLSKeyFile) }
-		l.dialer = func([]byte) (directory.Dialer, error) { return load(nil) }
+		l.dialer = func([]byte) (directory.Dialer, func(), error) { return load(nil) }
 		l.accept = func(old, next []byte) error { return acceptDirectoryCert(old, next, l.now()) }
 		l.used = func(raw []byte) {
 			if c, err := x509.ParseCertificate(raw); err == nil {

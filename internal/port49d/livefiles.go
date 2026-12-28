@@ -14,9 +14,10 @@ const liveFileEvery = time.Minute
 // liveFiles looks at every registered file once a minute and at SIGHUP, one look at a time. A look returns whether a changed file
 // is not in use, which is what port49_changed_file_not_in_use{file} says.
 type liveFiles struct {
-	m     *metrics.Metrics
-	mu    sync.Mutex // one look at a time, and the list
-	looks []liveLook
+	m       *metrics.Metrics
+	mu      sync.Mutex // the list, and which looks are running
+	looks   []liveLook
+	running map[string]bool // a look per file at a time
 }
 
 type liveLook struct {
@@ -56,19 +57,54 @@ func liveFilesOf(ctx context.Context) *liveFiles {
 	return lf
 }
 
-// look runs every registered look once, in the order they were added.
+// lookTimeout is the longest a look is waited for: a server that accepts the connection and says nothing holds its own look, and
+// no other, nor SIGHUP, nor the stop. A look that is not done is left to end by itself, its file is not looked at again until it
+// has, and its gauge keeps its value.
+var lookTimeout = 30 * time.Second
+
+// look runs every registered look once, in the order they were added, each for at most lookTimeout.
 func (l *liveFiles) look(ctx context.Context) {
 	l.mu.Lock()
-	defer l.mu.Unlock()
-	for _, e := range l.looks {
+	looks := append([]liveLook(nil), l.looks...)
+	l.mu.Unlock()
+	for _, e := range looks {
 		if ctx.Err() != nil {
 			return
 		}
+		l.once(ctx, e)
+	}
+}
+
+func (l *liveFiles) once(ctx context.Context, e liveLook) {
+	l.mu.Lock()
+	if l.running[e.file] {
+		l.mu.Unlock()
+		return
+	}
+	if l.running == nil {
+		l.running = map[string]bool{}
+	}
+	l.running[e.file] = true
+	l.mu.Unlock()
+	lctx, cancel := context.WithTimeout(ctx, lookTimeout)
+	defer cancel()
+	done := make(chan struct{})
+	go func() {
+		defer func() {
+			l.mu.Lock()
+			delete(l.running, e.file)
+			l.mu.Unlock()
+			close(done)
+		}()
 		v := 0.0
-		if e.look(ctx) {
+		if e.look(lctx) {
 			v = 1
 		}
 		l.m.ChangedFileNotInUse.WithLabelValues(e.file).Set(v)
+	}()
+	select {
+	case <-done:
+	case <-lctx.Done():
 	}
 }
 

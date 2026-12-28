@@ -141,6 +141,7 @@ type loginRig struct {
 	pwFile string
 	srv    *fakeLDAP
 	pool   *directory.Pool
+	dcfg   *directory.Config
 	dl     *directoryLogin
 	m      *metrics.Metrics
 	said   *bytes.Buffer
@@ -211,6 +212,7 @@ func newLoginRig(t *testing.T) (*loginRig, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	r.dcfg = &dcfg
 	r.pool = directory.NewPool(dcfg, dial, directory.RootDSE, r.now, r.m, say)
 	r.dl = newDirectoryLogin(cfg, r.pool, r.m, say)
 	if r.dl == nil {
@@ -229,6 +231,9 @@ func (r *loginRig) query() error {
 
 // reconnect is a query after every connection went: the first finds its connection closed, and the second binds a new one.
 func (r *loginRig) reconnect() error { r.srv.drop(); _ = r.query(); return r.query() }
+
+func (r *loginRig) dlConfig() *directory.Config { return r.dcfg }
+func (r *loginRig) srvLabel() string            { return r.dcfg.Servers[0].Label() }
 
 func (r *loginRig) look() bool { return r.dl.look(r.ctx) }
 
@@ -450,12 +455,12 @@ func TestADirectoryCertificateIsOfferedOnlyWhenItIsTheSameUserAndValid(t *testin
 	l := &directoryLogin{what: "certificate", file: certFile, pool: pool, now: time.Now, inUse: first,
 		say:  func(f string, a ...any) { said.WriteString(sprintf(f, a...) + "\n") },
 		read: func() ([]byte, error) { return readPairLeaf(certFile, keyFile) },
-		dialer: func(raw []byte) (directory.Dialer, error) {
+		dialer: func(raw []byte) (directory.Dialer, func(), error) {
 			current = raw
 			return func(context.Context, directory.Server) (directory.Client, error) {
 				offered = append(offered, current)
 				return nil, errors.New("down")
-			}, nil
+			}, nil, nil
 		},
 	}
 	l.accept = func(old, next []byte) error { return acceptDirectoryCert(old, next, time.Now()) }
