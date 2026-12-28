@@ -42,6 +42,15 @@ func (c *Credentials) GoString() string           { return c.String() }
 func (c *Credentials) Format(f fmt.State, _ rune) { fmt.Fprint(f, c.String()) }
 func (c *Credentials) Who() string                { return c.who }
 
+// Close frees what the credentials hold: a Kerberos client renews its ticket in the background and signs in again with its key
+// when the ticket cannot be renewed, so a replaced one is destroyed once no bind uses it. It is safe to call twice, and on
+// credentials of the other mechanisms.
+func (c *Credentials) Close() {
+	if c != nil && c.krb != nil {
+		c.krb.Destroy()
+	}
+}
+
 // LoadCredentials reads the bind's secret once, at start. A keytab is read
 // through keyfile.ReadSecret (spec §13 decision 54 ruling 16): owned by
 // port49's user or root, writable by its owner alone, no world bit, group-read
