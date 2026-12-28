@@ -255,7 +255,7 @@ port49d inventory compare [--config FILE] [--verify-key FILE] [--all] [--json] [
 
 URL is the address of the inventory service, https://HOST:8445.
 
-It asks the service for its list and gives it to the code that port49d's reload runs on a list from the service, so the first line says what port49d would do: "Safe to switch", "Don't switch yet: logins would stop on N devices" (N counts every device on which a login would stop, for any reason), or "port49d would refuse this list" with the reason.
+It asks the service for its list and gives it to the code that port49d's reload runs on a list from the service, so the first line says what port49d would do: that it is safe to switch, that logins would stop on N devices (N counts every device on which a login would stop, for any reason), or that port49d would refuse the list, with the reason.
 
 Below it are the devices in each group, the new devices, and one line for what to do next.
 

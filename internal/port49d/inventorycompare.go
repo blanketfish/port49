@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/blanketfish/port49/internal/admission"
+	"github.com/blanketfish/port49/internal/advice"
 	"github.com/blanketfish/port49/internal/bundle"
 	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/config"
@@ -499,7 +500,7 @@ func (c *comparison) serviceFault(err error, cr credentials) string {
 		switch code := m[1]; {
 		case code == "401" || code == "403":
 			return fmt.Sprintf("the service at %s does not list this certificate (%s): add the certificate's name to readers in "+
-				"port49-inventory.yaml and restart the service (%s)", where, cr.cert, text)
+				"port49-inventory.yaml and start the service again (%s)", where, cr.cert, text)
 		case code == "404":
 			return fmt.Sprintf("something answers at %s, but it is not the inventory service's API (%s). Check the address and "+
 				"the port: the service listens on 8445, or 8443 on Kubernetes", where, text)
@@ -728,7 +729,7 @@ func (r *compareReport) nextStep(fromFile bool) string {
 	}
 	if !r.LoginsWouldStop {
 		if fromFile {
-			return "In port49d.yaml and port49-broker.yaml, replace inventory_file with the inventory.service block, then restart each."
+			return "In port49d.yaml and port49-broker.yaml, replace inventory_file with the inventory.service block, then restart each " + advice.StoreFirst + "."
 		}
 		return "Nothing to do: port49d takes this list at its next poll."
 	}
