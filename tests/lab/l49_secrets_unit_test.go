@@ -223,3 +223,98 @@ func TestSecretsDroppedSeesAKindThatLostValues(t *testing.T) {
 		t.Error("a kind lost its values and nothing is seen")
 	}
 }
+
+// Each form the review named, with a value made at run time: it is counted under its kind.
+func TestSecretCountsEachFormTheReviewNamed(t *testing.T) {
+	for _, c := range []struct{ name, kind, cfg string }{
+		{"Junos one-line secret", "tacacs_radius_key", "system {\n    tacplus-server {\n        10.0.0.1 secret \"%s\"; ## SECRET-DATA\n    }\n}\n"},
+		{"Junos privacy-key", "snmp_secret", "snmp {\n    v3 {\n        usm {\n            local-engine {\n                user u {\n                    privacy-aes128 {\n                        privacy-key \"%s\"; ## SECRET-DATA\n                    }\n                }\n            }\n        }\n    }\n}\n"},
+		{"Junos community-name", "snmp_secret", "snmp {\n    v3 {\n        snmp-community c1 {\n            community-name \"%s\"; ## SECRET-DATA\n        }\n    }\n}\n"},
+		{"Junos SNMPv3 authentication-key", "snmp_secret", "snmp {\n    v3 {\n        authentication-sha {\n            authentication-key \"%s\"; ## SECRET-DATA\n        }\n    }\n}\n"},
+		{"IOS XE server-private key", "tacacs_radius_key", "aaa group server tacacs+ g1\n server-private 10.0.0.1 key 7 %s\n"},
+		{"IOS XE line vty password", "local_password", "line vty 0 4\n password 7 %s\n login\n"},
+		{"IOS XE line con password", "local_password", "line con 0\n password %s\n"},
+		{"EOS snmp-server host community", "snmp_secret", "snmp-server host 10.0.0.9 version 2c %s\n"},
+		{"IOS XE snmp-server host community", "snmp_secret", "snmp-server host 10.0.0.9 traps %s\n"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			v := fixtureSecret(t)
+			got := secretCounts(fmt.Sprintf(c.cfg, v))
+			if got[c.kind] != (secretCount{1, 0}) {
+				t.Errorf("kind %s: %+v, want 1 with a value", c.kind, got[c.kind])
+			}
+			for _, k := range secretKinds {
+				if k != c.kind && got[k] != (secretCount{}) {
+					t.Errorf("the form also counts as %s", k)
+				}
+			}
+			if strings.Contains(secretsSentence(got), v) {
+				t.Error("the sentence holds a value")
+			}
+		})
+	}
+}
+
+// Oxidized 0.37.0's own marks, and Junos's, are not values.
+func TestTheMarksOfOxidizedAndJunosAreNotValues(t *testing.T) {
+	for _, c := range []struct{ kind, cfg string }{
+		{"snmp_secret", "snmp-server community <configuration removed> RO\n"},
+		{"enable_or_root_password", "enable secret <configuration removed>\n"},
+		{"tacacs_radius_key", "tacacs-server host 10.0.0.1 key 7 <secret hidden>\n"},
+		{"tacacs_radius_key", "radius-server host 10.0.0.1 key 7 <radius secret hidden>\n"},
+		{"local_password", "username a secret <secret removed>\n"},
+		{"snmp_secret", "snmp {\n    community <hidden> {\n        authorization read-only;\n    }\n}\n"},
+	} {
+		got := secretCounts(c.cfg)
+		if got[c.kind] != (secretCount{0, 1}) {
+			t.Errorf("%s in %q: %+v", c.kind, strings.SplitN(c.cfg, "\n", 2)[0], got[c.kind])
+		}
+	}
+}
+
+// On a platform that is not Junos, a line ending in `{` or a `/*` does not change how the rest is read.
+func TestBracesAndCommentMarksOnOtherPlatformsCutNothingOff(t *testing.T) {
+	v := fixtureSecret(t)
+	w := fixtureSecret(t)
+	cfg := "banner motd ^C\nuse {\n/* a banner line\n^C\ntacacs server t1\n address ipv4 10.0.0.1\n key 7 " + v + "\n!\nusername a secret 9 " + fixtureSecret(t) +
+		"\ndescription x " + w + " */\n"
+	got := secretCounts(cfg)
+	if got["tacacs_radius_key"].WithValue != 1 || got["local_password"].WithValue != 1 {
+		t.Errorf("after a `{` and a `/*`: %+v %+v", got["tacacs_radius_key"], got["local_password"])
+	}
+}
+
+func TestTheNoteSaysWhichFormsAreCounted(t *testing.T) {
+	said := secretFormsSentence()
+	for _, k := range secretKinds {
+		if !strings.Contains(said, "`"+k+"`") {
+			t.Errorf("kind %s is not in the sentence of forms", k)
+		}
+	}
+	for _, r := range secretRules {
+		if !strings.Contains(said, r.form) {
+			t.Errorf("the form %q is not in the sentence", r.form)
+		}
+	}
+	if !strings.Contains(said, "a 0 is a 0 of these forms") {
+		t.Error("the sentence does not say that a 0 is a 0 of these forms")
+	}
+}
+
+func TestPhaseEIsInvalidWhenTheBackupIsPhaseCsAndHadValuesToHide(t *testing.T) {
+	f := makeFixture(t, "eos")
+	held := secretCounts(f.cfg)
+	if !unchangedByTheSetting("arista_eos", f.cfg, f.cfg, held) {
+		t.Error("the same backup, with local passwords in it, is not seen")
+	}
+	if unchangedByTheSetting("arista_eos", f.cfg, strings.ReplaceAll(f.cfg, f.values[0], "<secret hidden>"), held) {
+		t.Error("a different backup is called the same")
+	}
+	// nothing the setting should hide was in C: the same backup says nothing
+	if unchangedByTheSetting("arista_eos", "hostname a\n", "hostname a\n", secretCounts("hostname a\n")) {
+		t.Error("a backup without secrets is called unchanged")
+	}
+	if unchangedByTheSetting("arista_eos", "", "", held) {
+		t.Error("no phase C backup is called unchanged")
+	}
+}

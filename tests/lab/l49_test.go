@@ -406,13 +406,7 @@ func configLines(cfg string) []string {
 			lines = append(lines, ln)
 		}
 	}
-	braces := false
-	for _, ln := range lines {
-		if strings.HasSuffix(strings.TrimSpace(ln), "{") {
-			braces = true
-			break
-		}
-	}
+	braces := isBraceFormat(cfg)
 	type level struct {
 		indent int
 		text   string
@@ -487,6 +481,18 @@ func maskedKey(line string) string {
 	path, text, _ := strings.Cut(line, "\x00")
 	f, _, _ := strings.Cut(strings.TrimSpace(text), " ")
 	return path + "\x00" + f
+}
+
+// isBraceFormat reports a Junos configuration: a line that ends in `{` and a line that is only `}`. A line that ends in
+// `{` alone (a banner, a regular expression) does not make an Arista or Cisco configuration one.
+func isBraceFormat(cfg string) bool {
+	open, closed := false, false
+	for _, ln := range strings.Split(strings.ReplaceAll(cfg, "\r", ""), "\n") {
+		t := strings.TrimSpace(ln)
+		open = open || strings.HasSuffix(t, "{")
+		closed = closed || t == "}"
+	}
+	return open && closed
 }
 
 // isTacacsSecret reports whether a line of configLines is the secret of a TACACS+ server: `secret` under a Junos
@@ -1043,6 +1049,7 @@ func (r *l49Run) phasesBC(t *testing.T) {
 	// and sizes are said, never content. Without a whole phase A backup there is nothing to compare with, and the phase is
 	// INVALID. Where the run did not end `success`, nobody looked, and the evidence says so.
 	var heldC map[string]secretCount // phase C's count, nil when its backup was not read
+	var cBackup string               // phase C's backup, in memory for phase E and never printed
 	cEv := map[string]any{"status": cStatus, "ended": cEnded, "command_verdicts": rows, "denied": denied, "backup_checked": false}
 	if cStatus == "success" {
 		cfg, cerr := o.fetchConfig(node)
@@ -1082,15 +1089,16 @@ func (r *l49Run) phasesBC(t *testing.T) {
 		cEv["lines_missing"], cEv["lines_missing_secret"], cEv["lines_masked"] = lost, secrets, masked
 		// What secrets the backup itself holds, by kind, and which kinds the lab's device has at all.
 		held := secretCounts(cfg)
-		heldC = held
+		heldC, cBackup = held, cfg
 		r.say("  - Secrets in this backup, by kind: %s.", secretsSentence(held))
+		r.say("  - %s", secretFormsSentence())
 		cEv["secrets_by_kind"] = secretsEvidence(held)
 		if kinds, kerr := r.labConfigKinds(); kerr != nil {
 			r.say("  - The kinds of secret in the lab device's own startup config were not read (%s), so a 0 above is not known to "+
 				"mean \"left out\".", oneLineMax(kerr.Error(), 120))
 		} else {
-			r.say("  - The lab device's own startup config has a value of these kinds: %s. Any other kind is 0 above because the "+
-				"device has none to write, not because the backup left it out.", kindsSentence(kinds))
+			r.say("  - The lab's startup config has a value of these kinds: %s (on Junos the device also has a root password that "+
+				"the file does not hold). It has none of the others; the device may have more.", kindsSentence(kinds))
 			cEv["lab_config_kinds"] = kinds
 		}
 		junos := strings.HasPrefix(r.l.p.name, "juniper")
@@ -1114,14 +1122,14 @@ func (r *l49Run) phasesBC(t *testing.T) {
 		}
 	}
 	r.ev.add("c_example_role", cEv)
-	r.phaseE(t, o, heldC)
+	r.phaseE(t, o, heldC, cBackup)
 	r.finish(o, "B and C")
 }
 
 // phaseE is phase C's stack with Oxidized's own `vars: {remove_secret: true}`: one more backup, and the same count of
 // secrets by kind. Oxidized's config is changed in the running stack and only Oxidized is restarted. It records what
 // Oxidized leaves in and fails on nothing of that; a backup that did not run or came back empty is INVALID.
-func (r *l49Run) phaseE(t *testing.T, o *oxidized, heldC map[string]secretCount) {
+func (r *l49Run) phaseE(t *testing.T, o *oxidized, heldC map[string]secretCount, cBackup string) {
 	t.Helper()
 	node := r.l.p.node
 	cfgPath := filepath.Join(o.dir, "config")
@@ -1162,7 +1170,20 @@ func (r *l49Run) phaseE(t *testing.T, o *oxidized, heldC map[string]secretCount)
 		t.Fatal("phase E: the backup came back empty (INVALID)")
 	}
 	held := secretCounts(cfg)
-	r.say("  - The backup is %d bytes. Secrets in it, by kind: %s.", len(cfg), secretsSentence(held))
+	r.say("  - The backup is %d bytes. Secrets in it, by kind (the forms counted are those of phase C): %s.", len(cfg), secretsSentence(held))
+	same := cBackup != "" && cBackup == cfg
+	switch {
+	case cBackup == "":
+		r.say("  - Phase C's backup was not read, so whether this one differs from it is not known.")
+	case same:
+		r.say("  - This backup is the same as phase C's.")
+	default:
+		r.say("  - This backup differs from phase C's.")
+	}
+	if unchangedByTheSetting(r.l.p.name, cBackup, cfg, heldC) {
+		t.Fatalf("phase E: the backup is the same as phase C's, and C held a value of a kind that remove_secret should hide on %s: "+
+			"the setting did not act or the backup is not a new one (INVALID)", r.l.p.name)
+	}
 	still := kindsWithValue(held)
 	r.say("  - On %s, Oxidized left a value of these kinds in: %s.", r.l.p.name, kindsSentence(still))
 	// Whether the setting took effect. What the backups show: a kind that had values in C and has fewer in E. What else is
@@ -1185,7 +1206,7 @@ func (r *l49Run) phaseE(t *testing.T, o *oxidized, heldC map[string]secretCount)
 			"was written.", fileWord)
 	}
 	r.ev.add("e_remove_secret", map[string]any{"status": status, "backup_bytes": len(cfg), "secrets_by_kind": secretsEvidence(held),
-		"kinds_with_value": still, "phase_c_counted": heldC != nil, "fewer_values_than_c": dropped, "setting_in_config_file": inFile})
+		"kinds_with_value": still, "phase_c_counted": heldC != nil, "fewer_values_than_c": dropped, "same_as_phase_c": same, "setting_in_config_file": inFile})
 }
 
 // TestL49Oxidized measures L49 (policy engine spec §15) on each selected
