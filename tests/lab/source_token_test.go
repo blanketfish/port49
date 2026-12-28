@@ -293,14 +293,15 @@ func TestSourceTokenReplace(t *testing.T) {
 			"--ca", filepath.Join(li.pki, testpki.InvCA), "--cert", filepath.Join(li.pki, testpki.InvOperatorCert), "--key", filepath.Join(li.pki, testpki.InvOperatorKey),
 			"--verify-key", li.pubFile, "--out", out}, exportFrom(from)...)...).CombinedOutput()
 		if err != nil {
-			return fmt.Sprintf("export failed: %s", firstLine(string(raw))), 0
+			return "export failed", 0
 		}
 		body, _ := os.ReadFile(out)
 		names := map[string]bool{}
 		for _, x := range regexp.MustCompile(`leaf-[0-9]{2,3}\b`).FindAllString(string(body), -1) {
 			names[x] = true
 		}
-		return strings.TrimSpace(firstLine(string(raw))), len(names)
+		line, _, _ := strings.Cut(strings.TrimSpace(firstLine(string(raw))), ", written to")
+		return line, len(names)
 	}
 	failedWords := func(r stRun) string { return oneLineMax(r.Text, 400) }
 	isFail := func(r stRun, res inventory.Result) bool {
