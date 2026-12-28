@@ -63,8 +63,45 @@ Use this to go from one NetBox or Nautobot to another, or from a file that port4
     === "Helm"
 
         **Where you run kubectl and helm**, save the token as `~/port49-inventory/new-token` and the CA of the new system's certificate as
-        `~/port49-inventory/new-ca.pem`. Add both to the Secret `port49-inventory`, in the same way as
-        [the webhook secret](../keys/source-token.md#webhook-secret), and leave the old ones in it.
+        `~/port49-inventory/new-ca.pem`. Add both to the Secret `port49-inventory`. The old ones stay in it.
+
+        **With External Secrets,** save them in Vault:
+
+        ```sh title="Where you run kubectl and helm"
+        vault kv put -mount=secret port49/inventory/new-token value=@"$HOME/port49-inventory/new-token"
+        vault kv put -mount=secret port49/inventory/new-ca value=@"$HOME/port49-inventory/new-ca.pem"
+        ```
+
+        In your copy of `external-secret-inventory.yaml`, add two entries under `data` of `port49-inventory`:
+
+        ```yaml title="external-secret-inventory.yaml"
+            - secretKey: new-token
+              remoteRef: {key: port49/inventory/new-token, property: value}
+            - secretKey: new-ca.pem
+              remoteRef: {key: port49/inventory/new-ca, property: value}
+        ```
+
+        Apply it. Run the last line again until it lists `new-token` and `new-ca.pem`:
+
+        ```sh title="Where you run kubectl and helm"
+        kubectl -n port49 apply -f external-secret-inventory.yaml
+        kubectl -n port49 describe secret port49-inventory
+        ```
+
+        **By hand,** put your other saved files back in `~/port49-inventory`, and make the Secret again with every file it holds. If you added others, such as
+        `webhook-secret`, give each a `--from-file` line too:
+
+        ```sh title="Where you run kubectl and helm"
+        kubectl -n port49 create secret generic port49-inventory --dry-run=client -o yaml \
+          --from-file=signing.key="$HOME/port49-inventory/signing/signing.key" \
+          --from-file=source-token="$HOME/port49-inventory/source-token" \
+          --from-file=source-ca.pem="$HOME/port49-inventory/source-ca.pem" \
+          --from-file=new-token="$HOME/port49-inventory/new-token" \
+          --from-file=new-ca.pem="$HOME/port49-inventory/new-ca.pem" |
+          kubectl -n port49 apply --server-side --force-conflicts -f -
+        ```
+
+        Then replace the source:
 
         ```yaml title="values.yaml"
         inventoryService:
@@ -80,7 +117,7 @@ Use this to go from one NetBox or Nautobot to another, or from a file that port4
 
         ```sh title="Where you run kubectl and helm"
         helm template port49 deploy/helm/port49 -n port49 -f values.yaml --show-only templates/configmaps.yaml |
-          kubectl -n port49 apply -l app.kubernetes.io/component=inventory -f -
+          kubectl -n port49 apply --server-side --force-conflicts --field-manager=helm -l app.kubernetes.io/component=inventory -f -
         ```
 
         Kubernetes needs up to two minutes to hand the file and the Secret to the pod.
