@@ -71,7 +71,7 @@ func (s *smoke) cellBrokerCertificate(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if out, err := tab.exec(secretCommand); err != nil {
+		if out, err := tab.sh(secretCommand); err != nil {
 			t.Fatalf("the install's command for port49-broker-tls, made again: %v: %s", err, kindtest.Filter(out))
 		}
 		tab.run("rollout restart")

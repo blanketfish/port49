@@ -1,5 +1,5 @@
 ---
-title: Fix a problem
+title: Troubleshoot
 description: Find what you see, and go to the page that says what is wrong and what to do.
 ---
 
@@ -43,6 +43,8 @@ port49d's log has the logins and commands. The broker's log has the tokens and r
 
 === "systemd"
 
+    On **the port49d server**:
+
     ```sh title="On the port49d server"
     sudo journalctl -u port49d -b -n 100 --no-pager
     ```
@@ -51,11 +53,13 @@ port49d's log has the logins and commands. The broker's log has the tokens and r
     sudo journalctl -u port49-broker -b -n 100 --no-pager
     ```
 
-    ```sh title="On the inventory sync server"
+    ```sh title="On the inventory server"
     sudo journalctl -u port49-inventory -b -n 100 --no-pager
     ```
 
 === "Containers"
+
+    In **the Compose folder**:
 
     ```sh title="On the port49d server, in the Compose folder"
     docker compose logs --tail 100 port49d
@@ -66,6 +70,8 @@ port49d's log has the logins and commands. The broker's log has the tokens and r
 === "Helm"
 
     Each pod has its own log. The second pod's name ends in `-1`.
+
+    **Where you run kubectl and helm**:
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49 logs --tail 100 port49-port49d-0

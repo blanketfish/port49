@@ -8,9 +8,11 @@ description: "Three complete policies to copy: a small team, teams per site with
 Copy the example closest to what you need, change the names, and [try it](#try-it). Each one is a whole policy that works as it stands.
 
 If you know tac_plus or ISE: a **role** is a command set with a privilege level, a **subject** is a user or a user group, a **scope** is
-a device group, and a **grant** ties the three together.
+a device group, and a **grant** ties the three together ([how to write a policy](roles-scopes-grants.md)).
 
 In every example, keep the `key_groups:` and `keys:` of the policy you run now, and use device names from your own inventory in `tests:`.
+
+Run the commands on **your computer**.
 
 ## A small team
 
@@ -18,6 +20,11 @@ Alice and Carol may do everything. Bob, on the helpdesk, may only run `show` com
 
 ```yaml title="policy.yaml"
 platform_set: 1.4.0
+
+subjects:
+  - {name: alice, identity: ["user:alice@example.com"], username: alice, token_ttl: 5m}
+  - {name: carol, identity: ["user:carol@example.com"], username: carol, token_ttl: 5m}
+  - {name: bob, identity: ["user:bob@example.com"], username: bob, token_ttl: 5m}
 
 scopes:
   - name: all_devices            # no match: every device
@@ -31,11 +38,6 @@ roles:
     privilege: readonly          # level 1 on Cisco and Arista
     permit: ["show **", "terminal length *"]   # the rest is denied
     max_session_age: 4h
-
-subjects:
-  - {name: alice, identity: ["user:alice@example.com"], username: alice, token_ttl: 5m}
-  - {name: carol, identity: ["user:carol@example.com"], username: carol, token_ttl: 5m}
-  - {name: bob, identity: ["user:bob@example.com"], username: bob, token_ttl: 5m}
 
 grants:
   - {subject: alice, scope: all_devices, roles: [network_admin]}
@@ -85,6 +87,11 @@ device in your [inventory](../../install/devices/index.md).
 ```yaml title="policy.yaml"
 platform_set: 1.4.0
 
+subjects:
+  - {name: amsterdam_team, group: "cn=net-amsterdam,ou=groups,dc=example,dc=com", token_ttl: 5m}
+  - {name: dublin_team, group: "cn=net-dublin,ou=groups,dc=example,dc=com", token_ttl: 5m}
+  - {name: on_call, group: "cn=net-on-call,ou=groups,dc=example,dc=com", token_ttl: 5m}
+
 scopes:
   - name: all_devices
   - name: amsterdam
@@ -101,11 +108,6 @@ roles:
     privilege: readonly
     permit: ["show **", "terminal length *"]
     max_session_age: 12h
-
-subjects:
-  - {name: amsterdam_team, group: "cn=net-amsterdam,ou=groups,dc=example,dc=com", token_ttl: 5m}
-  - {name: dublin_team, group: "cn=net-dublin,ou=groups,dc=example,dc=com", token_ttl: 5m}
-  - {name: on_call, group: "cn=net-on-call,ou=groups,dc=example,dc=com", token_ttl: 5m}
 
 grants:
   - {subject: amsterdam_team, scope: amsterdam, roles: [network_admin]}
@@ -135,13 +137,19 @@ Someone in two groups gets both. For access that ends by itself, add [`expires`]
 ## A backup account that can only read
 
 A backup job logs in as itself and may only run the commands that Oxidized uses. It proves who it is with a
-[certificate of its own](../../install/scripts-and-services.md).
+[certificate of its own](../../install/script-identities.md).
 
 !!! warning "Add this to the policy you have"
     As your only policy it lets the backup job in and nobody else. Copy its scopes, roles, subject, grants and tests into your own file.
 
 ```yaml title="policy.yaml"
 platform_set: 1.4.0
+
+subjects:
+  - name: svc_backup
+    identity: ["spiffe://example.com/host/backup-01"]
+    username: svc-backup
+    token_ttl: 15m
 
 scopes:
   - name: backup_cli
@@ -166,12 +174,6 @@ roles:
     permit: ["show **"]
     pipe: {permit: ["display omit"]}
 
-subjects:
-  - name: svc_backup
-    identity: ["spiffe://example.com/host/backup-01"]
-    username: svc-backup
-    token_ttl: 15m
-
 grants:
   - {subject: svc_backup, scope: backup_cli, roles: [config_backup]}
   - {subject: svc_backup, scope: backup_junos, roles: [config_backup_junos]}
@@ -192,9 +194,14 @@ tests:
 `policy test` prints `fallback_exposure` for this account: if port49 can't answer, a device may let its open session run more than these commands.
 We tested the commands with Oxidized 0.37.0 on these four platforms.
 
+!!! warning "Protect the backups, and know what they lack"
+    Our example hides the secrets Oxidized knows, but not the TACACS+ key on Arista. Let only the backup user read the folder.
+    A restored device needs its secrets again:
+    [what to put back](https://github.com/blanketfish/port49/blob/main/examples/oxidized/README.md#put-a-device-back-from-a-backup).
+
 ## Try it
 
-```sh title="In your policy repository"
+```sh title="On your computer, in your policy folder"
 port49 policy test --policy policy.yaml --inventory inventory.yaml
 ```
 

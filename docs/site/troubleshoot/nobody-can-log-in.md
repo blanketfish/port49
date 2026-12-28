@@ -5,7 +5,7 @@ description: Find which part of port49 is down when every login fails or devices
 
 # Nobody can log in
 
-This page finds the part that is down and gets logins working again. If you must get into a device before that,
+Find the part that is down, and get logins working again. If you must get into a device before that,
 [use break-glass](break-glass.md), the device's own local account.
 
 ## Check port49d {#check-port49d}
@@ -28,9 +28,9 @@ Run this first, on each port49d server your devices use:
 
 ## port49d says `serving` {#port49d-serves}
 
-Try one login with [`port49 ssh`](../reference/commands/port49.md#port49-ssh), which gets a token first and then connects:
+On **your computer**, try one login with [`port49 ssh`](../reference/commands/port49.md#port49-ssh), which gets a token first and then connects:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 port49 ssh <device>
 ```
 
@@ -51,6 +51,8 @@ Don't restart port49d again and again: once etcd is back, it opens by itself. Do
 
 === "systemd"
 
+    On **the port49d server**:
+
     ```sh title="On the port49d server"
     sudo systemctl start port49d
     ```
@@ -61,21 +63,25 @@ Don't restart port49d again and again: once etcd is back, it opens by itself. Do
 
 === "Containers"
 
+    In **the Compose folder**:
+
     ```sh title="On the port49d server, in the Compose folder"
     docker compose start port49d port49-broker
     ```
 
 === "Helm"
 
+    **Where you run kubectl and helm**:
+
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49 get pods
     ```
 
-    If a pod is missing, someone scaled it to 0. Scale it back to the number it had (the chart's default is 2):
+    If a pod is missing, someone scaled it to 0. Scale it back to the number in your `values.yaml` (the chart's default is 2):
 
     ```sh title="Where you run kubectl and helm"
-    kubectl -n port49 scale statefulset/port49-port49d --replicas=2
-    kubectl -n port49 scale statefulset/port49-broker --replicas=2
+    kubectl -n port49 scale statefulset/port49-port49d --replicas=<number>
+    kubectl -n port49 scale statefulset/port49-broker --replicas=<number>
     ```
 
 Then run the check again. If it won't start, go to the page for [systemd](wont-start-systemd.md),

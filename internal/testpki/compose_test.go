@@ -62,7 +62,7 @@ func TestWriteComposeWritesTheStacksFiles(t *testing.T) {
 	b, _ := os.ReadFile(filepath.Join(dir, "secrets/broker-encryption.key"))
 	k, _ := os.ReadFile(filepath.Join(dir, "keys/tacacs_v1"))
 	if len(d) != 32 || string(d) != string(b) || string(k) == string(d) || len(k) != 32 {
-		t.Errorf("key files: sealing %d and %d bytes (equal %v), device key %d bytes", len(d), len(b), string(d) == string(b), len(k))
+		t.Errorf("key files: sealing %d and %d bytes (equal %v), TACACS+ key %d bytes", len(d), len(b), string(d) == string(b), len(k))
 	}
 }
 

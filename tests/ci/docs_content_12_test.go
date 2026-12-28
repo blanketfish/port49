@@ -5,7 +5,7 @@ func init() {
 	mustSay["start/how-a-login-works.md"] = []string{
 		"Devices still refuse break-glass", "Not every device asks about each command",
 	}
-	mustSay["reference/words-we-use.md"] = []string{"## Glossary {#glossary}"}
+	mustSay["reference/glossary.md"] = []string{"# Glossary"}
 	mustSay["start/background/tokens-and-sessions.md"] = []string{
 		"receipt_idle_ttl", "receipt_max_age", "token_spent", "## The session", "A second login joins the first.",
 		"never from anything the\n  device sends", "can't close a session",

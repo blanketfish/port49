@@ -59,6 +59,15 @@ func l98File(t *testing.T, name string) string {
 	return string(b)
 }
 
+func l98ConsolePage(t *testing.T, ref string) string {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("..", "..", l98ConsolePages[ref]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
 func indexOfLine(lines []string, prefix string) int {
 	for i, l := range lines {
 		if strings.HasPrefix(l, prefix) {
@@ -123,7 +132,7 @@ func TestL98OrderDKeepsEveryLineOfTheShippedFiles(t *testing.T) {
 }
 
 func TestL98BackOutIsReadFromTheFiles(t *testing.T) {
-	xe, err := l98BackOutLines(l98File(t, "cisco_iosxe.cfg"))
+	xe, err := l98BackOutLines(l98ConsolePage(t, "cisco_iosxe"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +154,7 @@ func TestL98BackOutIsReadFromTheFiles(t *testing.T) {
 		slices.Index(xe, " no login authentication CONSOLE") > slices.Index(xe, "no aaa authentication login CONSOLE local") {
 		t.Errorf("the lines that turn the console's own lists off are not the file's: %q", xe)
 	}
-	on, off, err := l98EOSBackOut(l98File(t, "arista_eos.cfg"))
+	on, off, err := l98EOSBackOut(l98ConsolePage(t, "arista_eos"))
 	if err != nil {
 		t.Fatal(err)
 	}

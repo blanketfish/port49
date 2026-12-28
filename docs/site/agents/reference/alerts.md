@@ -135,7 +135,7 @@ Don't read `port49_policy_file_refused` as "the change took effect".
 
 #### Stores
 
-**Do this:** run `port49d store-status`, then follow [what to do when a region can't reach the directory](https://blanketfish.github.io/port49/latest/fix/etcd/#a-region-loses-the-directory). While a region cannot read the directory, revocations made elsewhere do not reach it: to remove someone's access there now, remove their grants from the policy file that region loads, or stop its port49d.
+**Do this:** run `port49d store-status`, then follow [what to do when a region can't reach the directory](https://blanketfish.github.io/port49/latest/troubleshoot/etcd/#a-region-loses-the-directory). While a region cannot read the directory, revocations made elsewhere do not reach it: to remove someone's access there now, remove their grants from the policy file that region loads, or stop its port49d.
 
 For `port49_store_health_failures_close` the listeners reopen by themselves once the store answers. For `port49_crypt_store_key_unknown` and `port49_crypt_context_open_failures`, compare `encryption.current` on every port49 process before you change a key (a wrong `PORT49_ENC_V1` is one cause).
 
@@ -143,7 +143,7 @@ For `port49_store_health_failures_close` the listeners reopen by themselves once
 
 #### TLS (RFC 9887)
 
-**Do this:** read the handshake alert's `outcome` and find its row in [TLS problems](https://blanketfish.github.io/port49/latest/fix/tls/). Replace the listener's certificate only for the two server-certificate alerts.
+**Do this:** read the handshake alert's `outcome` and find its row in [TLS problems](https://blanketfish.github.io/port49/latest/troubleshoot/tls/). Replace the listener's certificate only for the two server-certificate alerts.
 
 **Don't:** switch devices to plain TCP as a workaround: a device speaks one transport, and the other listener declines it.
 
@@ -215,7 +215,7 @@ Nothing tells you about any other new device that someone added without permissi
 
 For the page `port49_inventory_held_address_claimed`, look at the `job` label. For port49-inventory, run `port49-inventory sync --dry-run` on its host. It lists each address with both devices. For port49d, the line about the refused inventory names the first address, and with `inventory_file`, `port49 inventory diff` shows them all. If someone planned the change, allow it and change the devices.
 
-If not, undo it. Do this before other held changes ([A sync is held or refused](https://blanketfish.github.io/port49/latest/operate/devices/held-changes/#held-changes)).
+If not, undo it. Do this before you approve other changes ([When port49 needs your approval](https://blanketfish.github.io/port49/latest/operate/devices/held-changes/#held-changes)).
 
 For the page `port49_inventory_address_moved`, an address moved from one device to another in a single change or restart. Find the `inventory_change` record with `change.kind: address_moved`: `change.address` is the address, `change.from` the device that held it and `change.to` the device that holds it now.
 
@@ -241,7 +241,7 @@ Neither sees a timer that is off or a host that is down.
 
 #### etcd
 
-**Do this:** bring back a quorum. A member that stops answering costs up to 12 seconds; a lost quorum stops the store, and port49d answers `store_unavailable` and then closes its listeners. For a full database, compact and defragment (steps: https://blanketfish.github.io/port49/latest/fix/etcd/#etcd-make-room) before it reaches its quota. For a slow disk, see [monitoring](https://blanketfish.github.io/port49/latest/install/monitoring/#2-load-the-alert-rules).
+**Do this:** bring back a quorum. A member that stops answering costs up to 12 seconds; a lost quorum stops the store, and port49d answers `store_unavailable` and then closes its listeners. For a full database, compact and defragment (steps: https://blanketfish.github.io/port49/latest/troubleshoot/etcd/#etcd-make-room) before it reaches its quota. For a slow disk, see [monitoring](https://blanketfish.github.io/port49/latest/install/monitoring/#2-load-the-alert-rules).
 
 **Don't:** restart every member at once. Don't leave etcd on a disk that cannot hold a WAL fsync p99 under 10 ms.
 
@@ -357,7 +357,7 @@ increase(port49_token_minted_ahead_total[15m]) > 0
 
 **Severity:** ticket. **For:** 10m. **Family:** [Keys and the issuing CA](#keys-and-the-issuing-ca).
 
-A device key file that port49d uses was changed or can no longer be read. port49d keeps the key it already loaded, so logins still work. After a restart it would use the changed key, or refuse to start if it cannot read the file. Before you restart it, put the original file back.
+The file of a TACACS+ key was changed or can no longer be read. port49d keeps the key it already loaded, so logins still work. After a restart it would use the changed key, or refuse to start if it cannot read the file. Before you restart it, put the original file back.
 
 To change a key, add a new file and a new key version in the policy.
 
@@ -409,7 +409,7 @@ Replace it by following the key rotation guide, because the steps come in a set 
 
 **Severity:** ticket. **For:** none. **Family:** [Keys and the issuing CA](#keys-and-the-issuing-ca).
 
-An old device key stops working within 7 days, and some devices still use it. After that, port49 logins on those devices fail. Run `port49 keys status` with your policy, inventory and port49d log to list them, then put the current key on each one.
+An old TACACS+ key is about to stop working, within 7 days, and some devices still use it. After that, port49 logins on those devices fail. Run `port49 keys status` with your policy, inventory and port49d log to list them, then put the current key on each one.
 
 **Do:** List them with [`port49 keys status`](commands/port49.md#port49-keys-status), and put the current key on each.
 
@@ -423,7 +423,7 @@ An old device key stops working within 7 days, and some devices still use it. Af
 
 **Severity:** page. **For:** none. **Family:** [Keys and the issuing CA](#keys-and-the-issuing-ca).
 
-An old device key stops working within a day, or already has, and some devices still use it. Once it stops, port49 logins on those devices fail. Run `port49 keys status` with your policy, inventory and port49d log to list them, then put the current key on each one.
+An old TACACS+ key is about to stop working, within a day, or already has, and some devices still use it. Once it stops, port49 logins on those devices fail. Run `port49 keys status` with your policy, inventory and port49d log to list them, then put the current key on each one.
 
 If you need more time and the old key has not leaked, set a later `retire_after` for it in the policy.
 
@@ -581,7 +581,7 @@ A port49d or broker cannot reach the directory store, the etcd that holds revoca
 
 Do not restart port49: it may then not serve at all.
 
-**Do:** Run [`port49d store-status`](commands/port49d.md#port49d-store-status), then [restore the connection](../../fix/etcd.md#a-region-loses-the-directory). To end someone's access here now, remove their grants from this region's policy.
+**Do:** Run [`port49d store-status`](commands/port49d.md#port49d-store-status), then [restore the connection](../../troubleshoot/etcd.md#a-region-loses-the-directory). To end someone's access here now, remove their grants from this region's policy.
 
 **Don't:** restart port49: it may then not serve at all.
 
@@ -889,7 +889,7 @@ port49_ledger_behind == 1
 
 port49d has closed its TACACS+ listeners because its session store, or the updates from it, stopped answering. Devices try their next TACACS+ server, then their local accounts. Run `port49d store-status` and bring etcd back. port49d opens its listeners again by itself, so a restart does not help.
 
-**Do:** Run [`port49d store-status`](commands/port49d.md#port49d-store-status) and [bring etcd back](../../fix/etcd.md#when-the-session-store-is-the-one-that-is-down). The listeners open again by themselves.
+**Do:** Run [`port49d store-status`](commands/port49d.md#port49d-store-status) and [bring etcd back](../../troubleshoot/etcd.md#when-the-session-store-is-the-one-that-is-down). The listeners open again by themselves.
 
 **Don't:** restart port49d: it doesn't help.
 
@@ -905,9 +905,9 @@ port49_store_health_failures >= 5
 
 etcd answers port49d's reads and does not take its writes, so no token login can work. port49d closes its TACACS+ listeners, and devices try their next TACACS+ server, then their local accounts.
 
-There are four causes: etcd is full, etcd reports corruption, port49d's etcd role may not write or may not read what every login reads, or writes hang while reads answer. port49d's log says which one it is. The steps for each are at <https://blanketfish.github.io/port49/latest/fix/etcd/#etcd-takes-no-writes>. port49d opens its listeners again by itself, so a restart does not help.
+There are four causes: etcd is full, etcd reports corruption, port49d's etcd role may not write or may not read what every login reads, or writes hang while reads answer. port49d's log says which one it is. The steps for each are at <https://blanketfish.github.io/port49/latest/troubleshoot/etcd/#etcd-takes-no-writes>. port49d opens its listeners again by itself, so a restart does not help.
 
-**Do:** port49d's log says which of four causes it is. [The steps for each](../../fix/etcd.md#etcd-takes-no-writes).
+**Do:** port49d's log says which of four causes it is. [The steps for each](../../troubleshoot/etcd.md#etcd-takes-no-writes).
 
 **Don't:** restart port49d: it opens its listeners again by itself.
 
@@ -971,7 +971,7 @@ increase(port49_context_cache_lookups_total{outcome="stale"}[5m]) > 0
 
 port49d is refusing TLS connections from one or more devices, so port49 logins on them fail. The outcome label says why, for example certificate_expired, unknown_ca or identity_mismatch. Find the `tls_refused` records in the decision log to see which devices. If every device fails with handshake_failed, check port49d's own certificate first.
 
-**Do:** Look up the `outcome` label in [TLS problems](../../fix/tls.md). The `tls_refused` records in the decision log name the devices. If all of them fail, check port49d's own certificate.
+**Do:** Look up the `outcome` label in [TLS problems](../../troubleshoot/tls.md). The `tls_refused` records in the decision log name the devices. If all of them fail, check port49d's own certificate.
 
 **Don't:** move devices to plain TCP as a way around it: port49d refuses them there.
 
@@ -1235,7 +1235,7 @@ port49 has stopped using a directory server because it kept failing (the server 
 
 Check that server, the network to it, and port49's account on it. port49 uses it again once it answers.
 
-**Do:** Check the server in the `server` label, the network to it, and port49's account on it.
+**Do:** Check the server in the `server` label, and the network to it. If the directory refuses port49's password or keytab, this alert doesn't fire: [change it](../../install/sign-in/groups.md#change-the-password).
 
 **Why this threshold:** A ticket, because the broker uses your other directory servers meanwhile.
 
@@ -1371,7 +1371,7 @@ increase(port49_accounting_attributions_total{attribution="foreign"}[10m]) > 0
 
 The inventory service cannot finish its updates, because a source, the policy file or its state directory is not working. Logins continue with the last good inventory, but new, changed or removed devices may not be picked up. The inventory service's log names what failed.
 
-**Do:** Its log names what failed: a source, the policy file or its state folder. [A sync fails](../../fix/sync-fails.md).
+**Do:** Its log names what failed: a source, the policy file or its state folder. [A sync fails](../../troubleshoot/sync-fails.md).
 
 **Why this threshold:** The service tries again every five minutes, so a short fault clears within ten minutes.
 
@@ -1385,7 +1385,7 @@ port49_inventory_sync_failing == 1
 
 The inventory service rejected the latest device data, for example because two sources list the same device or too many devices disappeared at once. Logins continue with the last good inventory, but recent device changes are not in force. The inventory service's log gives the reason. Correct the data in your source of truth.
 
-**Do:** Its log gives the reason. Correct the data in your source of truth. [A sync fails](../../fix/sync-fails.md).
+**Do:** Its log gives the reason. Correct the data in your source of truth. [A sync fails](../../troubleshoot/sync-fails.md).
 
 **Why this threshold:** The service reads the sources again every five minutes, so a refusal from an edit that was still under way clears within ten minutes.
 
@@ -1399,11 +1399,11 @@ port49_inventory_sync_refused == 1
 
 **Severity:** ticket. **For:** 10m. **Family:** [Inventory](#inventory).
 
-The inventory service holds back a change of the shared key, the transport (TCP or TLS) or the address of some devices, because too many changed within an hour. Their logins go on. They keep their old key, transport and address, and the same people may log in to them. On port49-inventory's host, `port49-inventory sync --dry-run` lists the devices.
+The inventory service holds back a change of the TACACS+ key, the transport (TCP or TLS) or the address of some devices, because too many changed within an hour. Their logins go on. They keep their old key, transport and address, and the same people may log in to them. On port49-inventory's host, `port49-inventory sync --dry-run` lists the devices.
 
 If nobody planned the change, undo it in your source of truth. If someone did, allow it with `port49-inventory sync --allow-changes`, and then change the devices.
 
-**Do:** List them with `port49-inventory sync --dry-run` on its host. [Allow the change or undo it](../../operate/devices/held-changes.md#held-changes).
+**Do:** List them with `port49-inventory sync --dry-run` on its host. [Approve the change or undo it](../../operate/devices/held-changes.md#held-changes).
 
 **Why this threshold:** The devices go on working, so it can wait for working hours. An edit undone at once clears within ten minutes.
 
@@ -1419,7 +1419,7 @@ The latest device data gives the address of one device to another, and port49 ho
 
 The log names both: the job label says whether it is port49-inventory's or port49d's. If someone planned the change, allow it with the ID in the log. If not, undo the edit.
 
-**Do:** The log names both devices. [Allow the change or undo it](../../operate/devices/held-changes.md#held-changes), before other held changes.
+**Do:** The log names both devices. [Approve the change or undo it](../../operate/devices/held-changes.md#held-changes) before any other.
 
 **Why this threshold:** A page, because port49 takes the other device for the held one until someone allows or undoes the change. A swap of two devices doesn't raise it, unless a change is held already.
 
@@ -1467,7 +1467,7 @@ port49_inventory_file_refused == 1
 
 **Severity:** ticket. **For:** 5m. **Family:** [Inventory](#inventory).
 
-Many devices got another shared key or address, or moved between TCP and TLS, and nobody has confirmed it. Either port49d started with a changed policy or inventory, or someone undid a change. Logins through port49 fail on every device that does not match. The log says which devices and how to go back or forward.
+Many devices got another TACACS+ key or address, or moved between TCP and TLS, and nobody has confirmed it. Either port49d started with a changed policy or inventory, or someone undid a change. Logins through port49 fail on every device that does not match. The log says which devices and how to go back or forward.
 
 If the new state is right, set `inventory.allow_changes` in port49d.yaml to the ID in the log and send SIGHUP. That ends this alert. After an undone change it also ends by itself after 24 hours.
 
@@ -1795,9 +1795,9 @@ etcd_server_has_leader == 0
 
 **Severity:** ticket. **For:** 10m. **Family:** [etcd](#etcd).
 
-An etcd member's database has used more than 80% of its size limit. At the limit etcd refuses writes, and port49 logins, new tokens and revocations fail. Compact etcd, then defragment it (steps: https://blanketfish.github.io/port49/latest/fix/etcd/#etcd-make-room). If etcd is already refusing writes, finish with the disarm there.
+An etcd member's database has used more than 80% of its size limit. At the limit etcd refuses writes, and port49 logins, new tokens and revocations fail. Compact etcd, then defragment it (steps: https://blanketfish.github.io/port49/latest/troubleshoot/etcd/#etcd-make-room). If etcd is already refusing writes, finish with the disarm there.
 
-**Do:** [Make room in etcd](../../fix/etcd.md#etcd-make-room).
+**Do:** [Make room in etcd](../../troubleshoot/etcd.md#etcd-make-room).
 
 **Why this threshold:** At 80% there is still time to compact and defragment. At 100%, etcd refuses writes.
 

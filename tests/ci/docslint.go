@@ -32,6 +32,13 @@ type Finding struct {
 type GitleaksRule struct {
 	ID string
 	Re *regexp.Regexp
+	// Allow is what an allowlist for the rule permits everywhere: the whole match has to fit one of them.
+	Allow []*regexp.Regexp
+}
+
+// Allowed says whether an allowlist permits the match.
+func (g GitleaksRule) Allowed(match string) bool {
+	return slices.ContainsFunc(g.Allow, func(re *regexp.Regexp) bool { return re.MatchString(match) })
 }
 
 var (
@@ -71,8 +78,34 @@ func GitleaksRules() ([]GitleaksRule, error) {
 				gitleaksRules = append(gitleaksRules, GitleaksRule{ID: id, Re: re})
 			}
 		}
+		gitleaksErr = readAllowlists(string(b), gitleaksRules)
 	})
 	return gitleaksRules, gitleaksErr
+}
+
+var (
+	allowTarget = regexp.MustCompile(`(?m)^targetRules = \["([a-z0-9-]+)"\]$`)
+	allowRegex  = regexp.MustCompile(`(?m)^regexes = \['''(.*)'''\]$`)
+)
+
+// readAllowlists gives each rule the allowlists that name it alone, look at the whole match and hold for every file.
+func readAllowlists(toml string, rules []GitleaksRule) error {
+	for _, block := range strings.Split(toml, "[[allowlists]]")[1:] {
+		id, src := allowTarget.FindStringSubmatch(block), allowRegex.FindStringSubmatch(block)
+		if id == nil || src == nil || !strings.Contains(block, "\nregexTarget = \"match\"\n") || strings.Contains(block, "\npaths = ") {
+			continue
+		}
+		re, err := regexp.Compile(src[1])
+		if err != nil {
+			return fmt.Errorf(".gitleaks.toml allowlist for %s: regex does not compile: %w", id[1], err)
+		}
+		for i := range rules {
+			if rules[i].ID == id[1] {
+				rules[i].Allow = append(rules[i].Allow, re)
+			}
+		}
+	}
+	return nil
 }
 
 type lintRule struct {
@@ -200,6 +233,9 @@ func LintText(name string, text []byte) []Finding {
 			rule = "session_link"
 		}
 		for _, m := range g.Re.FindAllStringIndex(s, -1) {
+			if g.Allowed(s[m[0]:m[1]]) {
+				continue
+			}
 			add(rule, m[0])
 		}
 	}
@@ -249,6 +285,8 @@ func DocSources(root string) (map[string][]byte, error) {
 var (
 	htmlBlocks = regexp.MustCompile(`(?is)<(script|style)\b.*?</(script|style)>`)
 	htmlTags   = regexp.MustCompile(`(?s)<[^>]*>`)
+	// htmlEnds ends a link, a heading, a table cell or a paragraph. The next text isn't part of it: a menu title isn't followed by its value.
+	htmlEnds = regexp.MustCompile(`(?i)</(?:a|h[1-6]|li|title|td|th|label|div|p)>`)
 )
 
 // BuiltSite reads every *.html under dir (a built site, which holds each snippet expanded), drops
@@ -268,7 +306,7 @@ func BuiltSite(dir string) (map[string][]byte, error) {
 			return err
 		}
 		text := htmlBlocks.ReplaceAll(b, nil)
-		text = htmlTags.ReplaceAll(text, nil)
+		text = htmlTags.ReplaceAll(htmlEnds.ReplaceAll(text, []byte("\u00b6")), nil)
 		rel, err := filepath.Rel(dir, p)
 		if err != nil {
 			return err

@@ -6,7 +6,7 @@
 #   ProtectHome=read-only. Each would mount /etc read-only inside the unit, and the
 #   fence excuses a directory's mode on a read-only mount, so a group-writable
 #   /etc/port49 on the host would pass. ProtectSystem=true leaves /etc writable.
-#   RuntimeDirectory=: /run/port49 is for nothing here; device keys are under
+#   RuntimeDirectory=: /run/port49 is for nothing here; TACACS+ keys are under
 #   /etc/port49/keys, which a reboot does not clear.
 #   ExecStartPre= running init-revocations or init-enrollments: those run once, by hand.
 [Unit]

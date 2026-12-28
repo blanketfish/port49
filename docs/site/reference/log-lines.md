@@ -5,7 +5,7 @@ description: What the lines port49 writes to its log mean, and what to do about 
 
 # Log lines {#a-log-line-says}
 
-Find the line you see, read what it means and do what it says ([where to read the log](../fix/index.md#read-the-log)). `<…>` stands for
+Find the line you see, read what it means and do what it says ([where to read the log](../troubleshoot/index.md#read-the-log)). `<…>` stands for
 the part that changes. Rare cases and the full lines are in the [complete entries](../agents/reference/log-lines.md), under the same
 anchor.
 

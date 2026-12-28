@@ -4,11 +4,11 @@ port49 runs as two systemd units, `port49d` and `port49-broker`, on your own etc
 package installs them.
 
 <!-- --8<-- [start:install] -->
-At the end of this page port49d (the TACACS+ server) and the broker (the program that signs people in) run on one Linux
+Install port49d (the TACACS+ server) and the broker (the program that signs people in) on one Linux
 server, with their own etcd on three more.
 
-You need everything on [Before you start](https://blanketfish.github.io/port49/latest/install/), above all [the certificates](https://blanketfish.github.io/port49/latest/install/#the-certificates). A second port49d
-and broker server comes later, on [its own page](https://blanketfish.github.io/port49/latest/install/second-server/).
+You need everything on [Before you start](https://blanketfish.github.io/port49/latest/install/), above all [the certificates](https://blanketfish.github.io/port49/latest/install/#the-certificates). For logins that keep working when
+a server fails, add [another server](https://blanketfish.github.io/port49/latest/install/scaling/) afterwards.
 
 ## 1. Get the software
 
@@ -16,16 +16,16 @@ One package holds the programs and the example files. Install it on the port49d 
 uses its example files. Nothing starts by itself.
 
 1. Download the `.deb` or `.rpm` from the [GitHub release](https://github.com/blanketfish/port49/releases).
-2. Check that port49's release workflow built it. This needs the `gh` CLI, logged in to GitHub. You can run it on any computer:
+2. Check that port49's release workflow built it. This needs the `gh` CLI, logged in to GitHub. You can run it on any computer, such as **your computer**:
 
-    ```sh title="On your workstation"
+    ```sh title="On your computer"
     gh attestation verify port49-server_<version>_amd64.deb --repo blanketfish/port49
     ```
 
     **You should see:** `Verification succeeded`.
-3. Install it:
+3. Install it on **the port49d server**, and on **every etcd server**:
 
-    ```sh title="On the port49d and broker servers"
+    ```sh title="On the port49d and broker servers, and every etcd server"
     sudo apt install ./port49-server_<version>_amd64.deb      # or the .rpm, with your rpm tool
     systemctl list-unit-files 'port49*'
     ```
@@ -39,7 +39,7 @@ commands are for the first: on the others, write `etcd-2` and `etcd-3`.
 
 etcd needs [a fast disk](https://blanketfish.github.io/port49/latest/reference/requirements/#etcd-disk): on a slow one, logins fail in bursts.
 
-1. Download etcd 3.6.15 or later from [etcd's releases](https://github.com/etcd-io/etcd/releases), and install its three programs:
+1. On **an etcd server**, download etcd 3.6.15 or later from [etcd's releases](https://github.com/etcd-io/etcd/releases), and install its three programs:
 
     ```sh title="On an etcd server"
     tar -xzf etcd-v3.6.15-linux-amd64.tar.gz
@@ -83,10 +83,14 @@ etcdctl endpoint health --cluster
 
 ## 3. Make the secrets
 
-Every secret is a file. Do this step on the port49d server.
+Every secret is a file. Do this step on **the port49d server**.
+
+Ansible, Puppet and other tools can put the same files in place, and so can a
+[secret manager](https://blanketfish.github.io/port49/latest/install/secret-managers/). Each file needs the
+[owner and mode port49 asks for](https://blanketfish.github.io/port49/latest/install/secret-managers/#the-secret-file-rule).
 
 1. Make the encryption key with [`port49d key sealing`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-sealing). It encrypts what port49
-   keeps in etcd. The command writes one copy for port49d and one for the broker:
+   keeps in etcd. On **the port49d server**, it writes one copy for port49d and one for the broker:
 
     ```sh title="On the port49d server"
     sudo port49d key sealing
@@ -132,7 +136,7 @@ sudo ls -l /etc/port49/secrets /etc/port49/keys /etc/port49/etcd /etc/port49/bro
 
 ## 4. Write the config
 
-1. Copy the starting files:
+1. On **the port49d server**, copy the starting files:
 
     ```sh title="On the port49d server"
     cd /usr/share/doc/port49-server/examples/config
@@ -153,7 +157,8 @@ sudo ls -l /etc/port49/secrets /etc/port49/keys /etc/port49/etcd /etc/port49/bro
 
 ### How people sign in
 
-Set up one of these in `port49-broker.yaml` now: the broker doesn't start with a half-made choice. Not sure? See
+Set up one of these in `port49-broker.yaml` now: the broker doesn't start with a half-made choice. To give access by group, connect your
+[directory](https://blanketfish.github.io/port49/latest/install/sign-in/groups/) too, now or later. Not sure? See
 [Which one is yours?](https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/)
 
 **Client certificates.** The shipped file is right if your CA runs an OCSP responder, a service that says whether a certificate was
@@ -165,7 +170,7 @@ revoked. Many don't, AD CS and step-ca among them. Then set `certificate_status`
 
 !!! tip "Highly recommended with OIDC or a directory password: require a YubiKey touch"
     Write `issuance: {require_hardware_key_touch: true}` in place of `issuance: {}` below. A stolen password or laptop alone then can't create a
-    certificate. Everyone needs a YubiKey first ([how it works](https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/#security-key)).
+    certificate. Everyone needs a YubiKey first ([how it works](https://blanketfish.github.io/port49/latest/install/sign-in/security-key/)).
 
 **OIDC.** Replace the whole `humans:` list with this one, add `issuance: {}`, and delete the `certificate_status` line.
 
@@ -208,7 +213,7 @@ broker:
 etcd's roles limit what each program may do. A stolen port49d certificate, for example, can't undo a revocation. port49d doesn't start
 until the roles are in and etcd's login check is on.
 
-1. Print the commands with [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles), and copy them to the etcd server
+1. On **the port49d server**, print the commands with [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles), and copy them to the etcd server
    from step 2's check:
 
     ```sh title="On the port49d server"
@@ -216,7 +221,7 @@ until the roles are in and etcd's login check is on.
     scp roles.sh <etcd-server>:
     ```
 
-    An error and no commands? See [`store-roles` refuses](https://blanketfish.github.io/port49/latest/fix/wont-start-systemd/#store-roles-refuses-and-prints-no-commands).
+    An error and no commands? See [`store-roles` refuses](https://blanketfish.github.io/port49/latest/troubleshoot/wont-start-systemd/#store-roles-refuses-and-prints-no-commands).
 2. There, as root with step 2's variables, run them and turn on etcd's login check:
 
     ```sh title="On an etcd server"
@@ -237,7 +242,7 @@ etcdctl auth status
 
 ## 6. Start port49
 
-1. Check both configs with [`port49d check-config`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-check-config) and
+1. On **every port49d and broker server**, check both configs with [`port49d check-config`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-check-config) and
    [`port49-broker check-config`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-check-config):
 
     ```sh title="On the port49d and broker servers"
@@ -246,17 +251,20 @@ etcdctl auth status
     ```
 
     **You should see:** `0 refusals` at the end of each, and a warning that the inventory lists no devices. That is right for now.
-2. Start both, wait a few seconds, and ask if they are ready ([`port49d healthcheck`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-healthcheck),
+2. Start both. Wait a few seconds, then ask if they are ready ([`port49d healthcheck`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-healthcheck),
    [`port49-broker healthcheck`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-healthcheck)):
 
     ```sh title="On the port49d and broker servers"
     sudo systemctl enable --now port49d port49-broker
+    ```
+
+    ```sh title="On the port49d and broker servers"
     port49d healthcheck --ready && port49-broker healthcheck --ready && echo ready
     ```
 
     **You should see:** `ready`. With OIDC or a directory password the broker's log says its issuing CA is missing. Step 7 makes it.
 
-If one doesn't start, see [port49 won't start](https://blanketfish.github.io/port49/latest/fix/wont-start-systemd/).
+If one doesn't start, see [port49 won't start](https://blanketfish.github.io/port49/latest/troubleshoot/wont-start-systemd/).
 
 ## 7. Make the issuing CA
 
@@ -265,11 +273,16 @@ Only for OIDC and a directory password. The broker signs a short-lived certifica
 !!! warning "Run `init-issuing-ca` once"
     A second CA doesn't work with certificates from the first. If the CA is ever lost, restore it from a backup, unless it leaked: then make a new one.
 
-1. Make the CA with [`port49-broker init-issuing-ca`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-issuing-ca), and restart the broker to load it:
+1. On **the broker server**, make the CA with [`port49-broker init-issuing-ca`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-issuing-ca), and restart the broker to load it:
 
     ```sh title="On the broker server"
     sudo -u port49-broker port49-broker init-issuing-ca
     sudo systemctl restart port49-broker
+    ```
+
+    Wait a few seconds, then check:
+
+    ```sh title="On the broker server"
     sudo journalctl -u port49-broker -b | grep 'issuing as'
     ```
 
@@ -282,7 +295,7 @@ Only for a directory password. It holds each person's authenticator.
 !!! warning "Run this once, by hand, never from the unit"
     If the store were ever lost, a unit that makes a new one would hide it, and everyone would lose their authenticator.
 
-1. Run [`port49-broker init-enrollments`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-enrollments):
+1. On **the broker server**, run [`port49-broker init-enrollments`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-enrollments):
 
     ```sh title="On the broker server"
     sudo -u port49-broker port49-broker init-enrollments
@@ -294,16 +307,15 @@ Only for a directory password. It holds each person's authenticator.
 
 **Next:** [Choose how people sign in](https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/) has the provider's side of the choice you made in step 4.
 
-When you need it: [a second server](https://blanketfish.github.io/port49/latest/install/second-server/), [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/install/tls/),
+When you need it: [more servers](https://blanketfish.github.io/port49/latest/install/scaling/), [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/install/tls/),
 [several regions](https://blanketfish.github.io/port49/latest/install/several-regions/), [secrets in a secrets manager](https://blanketfish.github.io/port49/latest/install/secret-managers/).
 <!-- --8<-- [end:install] -->
 
 <!-- --8<-- [start:upgrade] -->
-This page upgrades port49 on systemd, one server at a time. At the end every server runs the new version. Devices that list a second port49d use it while the
-first restarts.
+Upgrade port49 on systemd, one server at a time. Devices that list a second port49d use it while the first restarts.
 
 !!! warning "With only one port49d server, nobody can log in while it restarts"
-    Have the [break-glass](https://blanketfish.github.io/port49/latest/fix/break-glass/) password at hand.
+    Have the [break-glass](https://blanketfish.github.io/port49/latest/troubleshoot/break-glass/) password at hand.
 
 Read the [release notes](https://github.com/blanketfish/port49/releases) of every version you skip. They say whether you must change a role, a setting or a key
 ([how versions work](https://blanketfish.github.io/port49/latest/reference/versions/)).
@@ -315,7 +327,7 @@ back.
 
 ## 2. Take a snapshot
 
-Save etcd ([more on backups](https://blanketfish.github.io/port49/latest/install/backups/)):
+On **an etcd server**, save etcd ([more on backups](https://blanketfish.github.io/port49/latest/install/backups/)):
 
 ```sh title="On an etcd server"
 sudo systemctl start port49-etcd-snapshot.service
@@ -337,7 +349,7 @@ Do this before any restart: a new port49d can refuse to start for a grant the ol
 
 ## 4. Upgrade one server
 
-Install the package and check your config with the new version. Nothing restarts yet:
+On **every port49d and broker server**, install the package and check your config with the new version. Nothing restarts yet:
 
 ```sh title="On the port49d and broker servers"
 sudo apt install ./port49-server_<version>_amd64.deb      # or the .rpm
@@ -351,6 +363,11 @@ sessions in flight on this server:
 ```sh title="On the port49d and broker servers"
 sudo systemctl restart port49d port49-broker
 port49d --version
+```
+
+Wait a few seconds, then check that both are ready:
+
+```sh title="On the port49d and broker servers"
 port49d healthcheck --ready && port49-broker healthcheck --ready
 ```
 
@@ -359,7 +376,7 @@ You should see the new version, and no error. Then do the next server.
 If you run port49-inventory, install the package on its server too, then
 [check](https://blanketfish.github.io/port49/latest/reference/commands/port49-inventory/#port49-inventory-check-config) and restart it. Logins go on meanwhile:
 
-```sh title="On the inventory sync server"
+```sh title="On the inventory server"
 sudo -u port49-inventory port49-inventory check-config
 sudo systemctl restart port49-inventory
 port49-inventory --version
@@ -371,6 +388,8 @@ When every server is done, [check that everything is healthy](https://blanketfis
 
 Install the old package and put your copy of `/etc/port49` back. Keep the `/.` in the `cp` line: without it nothing is replaced, and `cp` gives no error. If
 the release notes say that the encryption key changed, follow them instead. We haven't tested going back.
+
+On **every port49d and broker server**:
 
 ```sh title="On the port49d and broker servers"
 sudo apt install ./port49-server_<old-version>_amd64.deb      # or the .rpm
@@ -386,12 +405,12 @@ If you run two separate groups, for example a lab and production, upgrade one gr
 <!-- --8<-- [end:upgrade] -->
 
 <!-- --8<-- [start:troubleshoot] -->
-Use this page when `port49d` or `port49-broker` won't start. While port49d is down, devices use [break-glass](https://blanketfish.github.io/port49/latest/fix/break-glass/). Run every
+Find out why `port49d` or `port49-broker` doesn't start, and fix it. While port49d is down, devices use [break-glass](https://blanketfish.github.io/port49/latest/troubleshoot/break-glass/). Run every
 command here on the server that fails.
 
 ## Find the cause
 
-1. Read the log. The last error names the file, setting or key that is wrong:
+1. On **every port49d and broker server**, read the log. The last error names the file, setting or key that is wrong:
 
     ```sh title="On the port49d and broker servers"
     sudo journalctl -u port49d -b -n 50 --no-pager
@@ -433,7 +452,7 @@ Restore the file under `/etc/port49/keys`, or take the policy line that names it
 ...is mode drwxrwxr-x, writable by others than its owner; whoever can write it decides who gets access - chmod go-w it ...
 ```
 
-Someone else could swap the key. Run `sudo chmod go-w` on the directory the line names.
+Someone else could swap the TACACS+ key. Run `sudo chmod go-w` on the directory the line names.
 
 ## A key file is readable by a group the service isn't in
 
@@ -461,7 +480,7 @@ Upgrade the etcd member that the line names.
 
 ## etcd can't be reached at boot
 
-port49d waits for etcd for [`start_timeout`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#stores-session-etcd-start_timeout) (30 seconds unless you set it), then stops, and systemd starts it again. Nothing is wrong with port49. [Bring etcd back](https://blanketfish.github.io/port49/latest/fix/etcd/).
+port49d waits for etcd for [`start_timeout`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#stores-session-etcd-start_timeout) (30 seconds unless you set it), then stops, and systemd starts it again. Nothing is wrong with port49. [Bring etcd back](https://blanketfish.github.io/port49/latest/troubleshoot/etcd/).
 
 ## The broker refuses its issuing CA
 
@@ -474,7 +493,7 @@ The issuing CA signs the certificates the broker gives people. Every broker must
 issuance: this broker's issuing CA (...) is not the one the store records (...)
 ```
 
-First ask: was the store's CA replaced because it leaked, or are you not sure? Then put back nothing of it: stop every broker, check that all hold the CA you want, and run `forget-issuing-ca` with the fingerprint the log names. If it did not leak, either this broker's files are wrong: copy `issuing-ca.pem` and `issuing-ca.key` from a broker that starts. Or, after a restore from an old snapshot, the store is older than the last rotation: run `forget-issuing-ca` as above.
+First ask: was the store's CA replaced because it leaked, or are you not sure? Then put back nothing of it: stop every broker, check that all hold the CA you want, and run `forget-issuing-ca` with the fingerprint the log names. If it did not leak, either this broker's files are wrong: copy `issuing-ca.pem` and `issuing-ca.key` from a broker that starts. Or, after [a restore from an old snapshot](https://blanketfish.github.io/port49/latest/operate/servers/restore/#issuing-ca-changed), the store is older than the last rotation: run `forget-issuing-ca` as above.
 
 ```text title="What the log says"
 issuance: this broker's issuing CA (...) is behind a promotion: the store records ..., promoted from it by <broker> at <time>. ...
@@ -496,7 +515,7 @@ Two brokers started at once. Wait: systemd starts it again.
 broker.state_dir <dir> cannot be written by this process (uid N): permission denied; ...
 ```
 
-1. Give the directory back to the broker:
+1. On **the broker server**, give the directory back to the broker:
 
     ```sh title="On the broker server"
     sudo chown port49-broker: /var/lib/port49-broker
@@ -521,7 +540,7 @@ stores.directory.etcd.daemon: its identity (CN=port49d): ... etcd's roles for po
 While etcd's authentication is off, any certificate can read and write everything, so `port49d` doesn't start.
 
 1. On an etcd server, with the `ETCDCTL_*` variables of [the install](https://blanketfish.github.io/port49/latest/install/systemd/#2-set-up-etcd), run `etcdctl auth status`.
-2. If it says `Authentication Status: false`, turn it on:
+2. On **an etcd server**, if it says `Authentication Status: false`, turn it on:
 
     ```sh title="On an etcd server"
     etcdctl user add root --no-password

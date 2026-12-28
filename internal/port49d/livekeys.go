@@ -142,7 +142,7 @@ func (k *liveKeys) versions(pol *policy.Policy, all bool, visit func(at, text st
 				// the host's secrets becomes a device key (decision 53 ruling 12).
 				// An env: name is not printed: a secret pasted where one goes parses as one.
 				if fault(fmt.Errorf("%s %s is outside key_secret_refs (%s), the only places "+
-					"port49d.yaml lets a policy take device keys from; %s", at, r.ForRefusal(),
+					"port49d.yaml lets a policy take TACACS+ keys from; %s", at, r.ForRefusal(),
 					k.allow, k.allow.Advice(r))) {
 					return refs, errs
 				}

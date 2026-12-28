@@ -340,7 +340,7 @@ func newPageCommands(t *testing.T, s stack) pageCommands {
 	t.Helper()
 	var raw []byte
 	for _, name := range []string{"install/devices/netbox-nautobot.md", "operate/devices/start-a-sync.md", "install/devices/move-from-a-file.md",
-		"fix/inventory-key.md"} {
+		"troubleshoot/inventory-key.md"} {
 		b, err := os.ReadFile(filepath.Join("../../docs/site", name))
 		if err != nil {
 			t.Fatal(err)

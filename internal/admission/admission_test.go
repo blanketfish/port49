@@ -563,7 +563,7 @@ func TestASyncedDevicesRefusalSaysWhatToWrite(t *testing.T) {
 			"nothing else, in its transport field in your source of truth",
 		TransportTLSUnconfirmed: "was on TLS, and nothing says tls or tcp for it now. If port49-inventory.yaml " +
 			"changed, put its transport and transport_field lines back as they were, and restart port49-inventory. Otherwise write tls in the " +
-			"device's transport field, or tcp to move it to the shared key",
+			"device's transport field, or tcp to move it to the TACACS+ key",
 	} {
 		r := Resolve(Device{Name: "leaf-01", Transport: transport}, nil)
 		if r.Refusal != RefusedTransport || r.Refused != want {

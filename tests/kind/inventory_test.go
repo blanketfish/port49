@@ -3,7 +3,6 @@
 package kind
 
 import (
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -58,7 +57,7 @@ func (s *smoke) cellInventory(t *testing.T) {
 	nb.Serve(2, s.gateway)
 	page := s.newPageCommands(t, readFile(t, filepath.Join(s.root, "docs/site/install/devices/netbox-nautobot.md"))+
 		readFile(t, filepath.Join(s.root, "docs/site/operate/devices/start-a-sync.md"))+readFile(t, filepath.Join(s.root, "docs/site/install/devices/move-from-a-file.md"))+
-		readFile(t, filepath.Join(s.root, "docs/site/fix/inventory-key.md")))
+		readFile(t, filepath.Join(s.root, "docs/site/troubleshoot/inventory-key.md")))
 	home := func(name string) string { return filepath.Join(page.home, "port49-inventory", name) }
 	page.run("mkdir -m 0700 ~/port49-inventory ~/port49-inventory/signing ~/port49-inventory-tls\n")
 	for name, body := range map[string]string{"source-token": shapetest.NetBoxToken, "source-ca.pem": string(nb.CA),
@@ -67,16 +66,25 @@ func (s *smoke) cellInventory(t *testing.T) {
 	}
 	page.run("port49d key inventory --dir ~/port49-inventory/signing\n")
 	page.run("create secret tls port49-inventory-tls \\\n")
-	page.run("examples/values-inventory.yaml ~/port49-inventory/values.yaml")
-	writeFile(t, home("values.yaml"), must(shapetest.WithNetBox(readFile(t, home("values.yaml")), nb.URL))+"  state: {storageClassName: "+scName+"}\n")
+	// The page's own values, with this NetBox, this key and this cluster's storage.
+	key := func(name, file string) func(map[string]any) {
+		return func(service map[string]any) { service[name] = readFile(t, home(file)) }
+	}
+	example := parseValues(t, must(shapetest.WithNetBox(readFile(t, filepath.Join(s.root, "deploy/helm/port49/examples/values-inventory.yaml")), nb.URL)))
 
 	// The service alone. No other pod restarts, and the comparison says that port49d would refuse two devices in place of twelve.
 	uids := func() string {
 		return s.c.Kubectl("-n", ns, "get", "pods", "t-port49d-0", "t-port49d-1", "t-broker-0", "t-broker-1", "-o", "jsonpath={.items[*].metadata.uid}")
 	}
 	before := uids()
-	page.run("inventoryService.startOnly=true")
-	page.run("logs t-inventory-0 | grep 'published bundle'")
+	page.upgrade("startOnly: true", "rollout status statefulset/t-inventory --timeout", func(service map[string]any) {
+		key("signingPublicKey", "signing/signing.pub")(service)
+		service["sync"] = example["inventoryService"].(map[string]any)["sync"]
+		service["state"] = map[string]any{"storageClassName": scName}
+	})
+	shapetest.WaitFor(t, "the service to publish its first list", 3*time.Minute, func() bool {
+		return strings.Contains(s.c.Kubectl("-n", ns, "logs", "t-inventory-0"), "published bundle")
+	})
 	if uids() != before {
 		t.Error("starting the service alone replaced another pod")
 	}
@@ -86,7 +94,7 @@ func (s *smoke) cellInventory(t *testing.T) {
 
 	// The switch.
 	const metrics = "'^port49_inventory_bundle_sequence'\ndone"
-	page.run("inventoryService.startOnly=false")
+	page.upgrade("startOnly: false", "rollout status statefulset/t-broker", nil)
 	m := shapetest.Move{NetBox: nb, Self: s.gateway, Daemon: s.forward("pod/t-port49d-0", 9049), Broker: s.forward("pod/t-broker-0", 9050),
 		Login: login, Sync: sync}
 	seq := m.Held(t, m.Run(t, kindtest.Filter), kindtest.Filter)
@@ -100,7 +108,9 @@ func (s *smoke) cellInventory(t *testing.T) {
 	writeFile(t, home("../port49-inventory-tls/tls.key"), readFile(t, s.pkiFile("etcd/port49-inventory-new-key.pem")))
 	page.run("create secret tls port49-inventory-tls --dry-run")
 	page.run("'^port49_inventory_persist_failed'\ndone")
-	page.run("inventoryService.url=")
+	page.upgrade("cluster.local:8445", "rollout status statefulset/t-broker", func(service map[string]any) {
+		service["url"] = "https://t-inventory." + ns + ".svc.cluster.local:8445"
+	})
 	m.Daemon, m.Broker = s.forward("pod/t-port49d-0", 9049), s.forward("pod/t-broker-0", 9050)
 	// Only an answer under the new name brings port49d a newer inventory.
 	nb.SetAddr(6, "10.5.9.6/32")
@@ -119,6 +129,7 @@ func (s *smoke) cellInventory(t *testing.T) {
 		t.Fatal("old.pub isn't the key in use")
 	}
 	page.run(`signing.key="$HOME/port49-inventory/signing-new/signing.key"`)
+	page.upgrade("the old key, while you replace it", "rollout restart statefulset/t-inventory", key("backupSigningPublicKey", "old.pub"))
 	shapetest.WaitFor(t, "the service to sign with the new key", 3*time.Minute, func() bool {
 		_, err := page.try("logs t-inventory-0 | grep 'first one signed")
 		return err == nil
@@ -127,12 +138,15 @@ func (s *smoke) cellInventory(t *testing.T) {
 		t.Error("the service's new key replaced another pod")
 	}
 	login("while the service signs with a key that port49d doesn't accept", "leaf-01")
-	page.run("signing-new/signing.pub")
+	page.upgrade("the new key", "rollout status statefulset/t-broker", key("signingPublicKey", "signing-new/signing.pub"))
 	for _, cm := range []string{"t-port49d", "t-broker"} {
 		if got := s.c.Kubectl("-n", ns, "get", "configmap", cm, "-o", `jsonpath={.data.inventory-signing\.pub}`); got != newPublic {
 			t.Errorf("%s has another public key than the one in use", cm)
 		}
 	}
+	page.edit(func(values map[string]any) {
+		delete(values["inventoryService"].(map[string]any), "backupSigningPublicKey")
+	})
 	page.run("mv ~/port49-inventory/signing-new ~/port49-inventory/signing")
 	rollout("inventory")
 	login("after a new signing key", "leaf-01")
@@ -159,7 +173,7 @@ func (s *smoke) cellInventory(t *testing.T) {
 		return now > 0 && now < seq
 	})
 	writeFile(t, home("old-backup.pub"), oldPublic)
-	page.run(`old-backup.pub"`)
+	page.upgrade("the old signing.pub", "helm upgrade", key("backupSigningPublicKey", "old-backup.pub"))
 	rollout("inventory")
 	login("after the service's volume was lost", "leaf-01")
 
@@ -169,27 +183,24 @@ func (s *smoke) cellInventory(t *testing.T) {
 	rollout("port49d", "broker")
 	login("after a restart without the service", "leaf-01")
 
-	// The way back. --reuse-values keeps a service that somebody wrote into config.port49d, and port49d doesn't start with that and the
-	// file. So the upgrade stops before any pod does, and the two flags in its message take the service out.
+	// The way back. port49d doesn't start with the file and a service that somebody wrote into config.port49d. So the upgrade stops before
+	// any pod does, and says to take the service out.
 	before = uids()
-	own := exec.Command(filepath.Join(page.bin, "helm"), "upgrade", release, "deploy/helm/port49", "-n", ns, "--reuse-values",
-		"--set", "config.port49d.inventory.service.url=https://t-inventory."+ns+".svc.cluster.local:8445") // the one in use
-	own.Dir = s.root
-	if out, err := own.CombinedOutput(); err != nil {
-		t.Fatalf("helm upgrade: %v: %s", err, kindtest.Filter(string(out)))
-	}
-	const back, takeOut = "inventoryService.sync=[]", "--reset-then-reuse-values --set config.port49d.inventory.service=null"
-	if out, err := page.try(back); err == nil || !strings.Contains(out, "put "+takeOut+" in its place") {
+	const back, cmd = "sync: []", "rollout status statefulset/t-broker"
+	page.edit(func(values map[string]any) {
+		if err := applyValues(values, "config:\n  port49d:\n    inventory:\n      service: {url: https://t-inventory."+ns+".svc.cluster.local:8445}\n"); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if out, err := page.tryUpgrade(back, cmd, nil); err == nil || !strings.Contains(out, "Take it out of your values") {
 		t.Fatalf("the file beside a service in config.port49d (%v): %s", err, kindtest.Filter(out))
 	}
 	if uids() != before {
-		t.Error("a refused upgrade, or one that changes nothing, replaced a pod")
+		t.Error("a refused upgrade replaced a pod")
 	}
-	if out, err := page.try(back, "--reuse-values", takeOut); err != nil {
-		t.Fatalf("the way back with %s: %v: %s", takeOut, err, kindtest.Filter(out))
-	}
-	// They aren't needed a second time.
-	page.run(back)
-	rollout("port49d", "broker")
+	page.edit(func(values map[string]any) {
+		delete(values["config"].(map[string]any)["port49d"].(map[string]any)["inventory"].(map[string]any), "service")
+	})
+	page.upgrade(back, cmd, nil)
 	login("back on the file", "smoke1")
 }

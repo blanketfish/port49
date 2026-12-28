@@ -1,14 +1,14 @@
 # A starting policy: replace the subjects, and the network in key_groups.
-# Device keys are files in /etc/port49/keys, one per version, never rewritten in place;
+# TACACS+ keys are files in /etc/port49/keys, one per version, never rewritten in place;
 # add a version by adding a file and a line (https://blanketfish.github.io/port49/latest/operate/keys/device-key/).
 
 # The version of port49's settings for each platform. The line is required. It changes only when you
 # change it.
 platform_set: 1.4.0
-scopes: [{name: all_devices, match: {}}]
-roles: [{name: network_admin, privilege: admin, permit: ["**"]}]
 subjects:
   - {name: alice, identity: ["user:alice@example.com"], username: alice, token_ttl: 15m}
+scopes: [{name: all_devices, match: {}}]
+roles: [{name: network_admin, privilege: admin, permit: ["**"]}]
 grants:
   - {subject: alice, scope: all_devices, roles: [network_admin]}
 key_groups: [{match: {cidr: 192.0.2.0/24}, key_ref: example}]

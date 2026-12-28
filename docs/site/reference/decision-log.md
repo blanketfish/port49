@@ -13,7 +13,7 @@ All fields, with every value they can have, are in the [complete entries](../age
 
 ## Find a record
 
-This shows every refusal on the device `leaf1`, with its time, event, username and reason. For containers and Helm, and for the broker's records, see [Read port49's log](../fix/index.md#read-the-log).
+This shows every refusal on the device `leaf1`, with its time, event, username and reason. For containers and Helm, and for the broker's records, see [Read port49's log](../troubleshoot/index.md#read-the-log).
 
 ```sh title="On the port49d server"
 sudo journalctl -u port49d -b -o cat | jq -Rr 'fromjson? | select(.device.name == "leaf1" and .verdict == "deny")
@@ -46,7 +46,7 @@ Then look up the last word in the [reason codes](reason-codes.md).
 | `task_id` | On an `account` record, the device's own number for it. [Not unique](#accounting-at-least-once). |
 | `auth.credential_sha256` | The hash of the token that was used. |
 | `unvalidated.source` | The address a refused packet or connection came from. |
-| `unvalidated.diagnosis` | Why it was refused. `unadmitted_source`: the address is not in the inventory. `no_known_key_matches`: the device has another shared key. `matches_retired`: it still has a retired key. `admission_refused` and `device_quarantined`: port49d refuses this device, and its log says why. `transport_mismatch`: TLS on one side and TCP on the other. `tls_refused`: see [below](#tls_outcome). |
+| `unvalidated.diagnosis` | Why it was refused. `unadmitted_source`: the address is not in the inventory. `no_known_key_matches`: the device has another TACACS+ key. `matches_retired`: it still has a retired key. `admission_refused` and `device_quarantined`: port49d refuses this device, and its log says why. `transport_mismatch`: TLS on one side and TCP on the other. `tls_refused`: see [below](#tls_outcome). |
 | `change.kind` | What changed, for example `address_moved`, `key_ref_changed` or `scope_joined`. |
 
 ## Events
@@ -90,7 +90,7 @@ These decide nothing, so they have no verdict.
 
 ## Why a TLS connection was refused {#tls_outcome}
 
-The value is in `unvalidated.tls_outcome` and in the `outcome` label of `port49_tls_handshakes_total`. What to do about each is in [TLS problems](../fix/tls.md).
+The value is in `unvalidated.tls_outcome` and in the `outcome` label of `port49_tls_handshakes_total`. What to do about each is in [TLS problems](../troubleshoot/tls.md).
 
 | Value | What it means |
 |---|---|

@@ -36,7 +36,7 @@ func TestInventorySyncShowsAndAllowsHeldChanges(t *testing.T) {
 		t.Fatalf("exit %d, %v: %s", code, err, out)
 	}
 	code, out = sync("--dry-run")
-	for _, want := range []string{"dry run, nothing was published", "would hold", "from TLS to the shared key, which is less secure: 2 devices",
+	for _, want := range []string{"dry run, nothing was published", "would hold", "from TLS to the TACACS+ key, which is less secure: 2 devices",
 		"the same people may log in to them", "--allow-changes " + res.HeldID, "held: leaf-01: tls → key ", "held: leaf-02: tls → key "} {
 		if code != 1 || !strings.Contains(out, want) {
 			t.Errorf("exit %d, want %q in:\n%s", code, want, out)

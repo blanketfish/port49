@@ -1,36 +1,17 @@
-# port49 reference AAA configuration: Junos, TACACS+ over TLS (RFC 9887).
-# Junos 26.2R1 or later on routing and switching platforms, not SRX. Measured on
-# vJunos-router 26.2R1.7 (L73).
+# port49 on Juniper Junos 26.2R1 or later, over TLS. Not for SRX.
+# There is no tested way to install the device's certificate. Use juniper_junos.set in production.
+# Replace everything in <angle brackets> first. The setup page says what each one is, and gives the steps:
+# https://blanketfish.github.io/port49/latest/install/device/juniper-junos/
 #
-# Replace each angle-bracket placeholder before you load this (load set terminal).
-# Junos answers `unknown command: #` to every comment line in here. That is harmless:
-# the other lines are loaded (L88 j: the TCP file on vSRX 21.4R3.15 and vJunos-router
-# 23.4R2-S2.1, not this one). After any other error, type rollback 0.
-# README.md in this directory says what each one is.
-#
-# Classes come from port49 platform export --classes (see juniper_junos.set).
-#
-# NO TESTED WAY TO INSTALL THE DEVICE'S CERTIFICATE: use juniper_junos.set (TCP) unless you can
-# test it yourself. The device certificate and trust: NOT SHOWN. In the L73 and L88 h runs the lab placed the
-# trust material (the CA files under /var/db/aaa_certs/tacplus_tls/port49) and the client
-# key and certificate through a lab-only root shell (L88 h then took this file unchanged and a, b, d, e, f
-# passed), and the L73 note does not record which
-# of two issued leaves the device sent. The PKI-store method below (generate-key-pair,
-# generate-certificate-request with domain-name <SERVER_NAME>, local-certificate load,
-# ca-profiles in a trusted-ca-group named port49) is the documented one and is not
-# shown to work. L73 did show the tls trusted-ca-group line is refused until the group
-# exists, so create the group first.
-#
-# authentication-order is tacplus alone, as in juniper_junos.set.
-# `set` on a list adds to it: delete first, or a device already holding [ tacplus password ] keeps
-# password (L88 a, vJunos 23.4R2-S2.1).
+# Logins: ask port49. Local accounts count only when no port49 server answers.
+# Don't add `password`: someone port49 refuses could then use a local one.
 delete system authentication-order
 set system authentication-order tacplus
 #
+# The CA that signed port49's certificate. Create the group before the lines that use it.
 set security pki trusted-ca-group port49 ca-profiles port49-root
 #
-# A TLS server carries no secret. With no port set Junos dials 49, so the port is always set.
-# The source-address lines loaded as shipped on vJunos 26.2R1.7 (L88 h), with fxp0's own address.
+# Your two port49 servers. <SOURCE_ADDRESS> must be an address of this device.
 set system tacplus-server <PORT49_1> routing-instance <MGMT_VRF>
 set system tacplus-server <PORT49_1> source-address <SOURCE_ADDRESS>
 set system tacplus-server <PORT49_1> port <TLS_PORT>
@@ -44,6 +25,7 @@ set system tacplus-server <PORT49_2> tls trusted-ca-group port49
 set system tacplus-server <PORT49_2> tls mutual-authentication certificate-id <CERT_ID>
 set system tacplus-server <PORT49_2> single-connection
 #
+# Record every login and command
 set system accounting events [ login change-log interactive-commands ]
 set system accounting destination tacplus server <PORT49_1> routing-instance <MGMT_VRF>
 set system accounting destination tacplus server <PORT49_1> source-address <SOURCE_ADDRESS>
@@ -56,5 +38,5 @@ set system accounting destination tacplus server <PORT49_2> port <TLS_PORT>
 set system accounting destination tacplus server <PORT49_2> tls trusted-ca-group port49
 set system accounting destination tacplus server <PORT49_2> tls mutual-authentication certificate-id <CERT_ID>
 #
-# This account cannot log in until you set its password by hand.
+# Your break-glass account. It can't log in until you set its password.
 set system login user <BREAKGLASS_USER> class super-user

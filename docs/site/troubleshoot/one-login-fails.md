@@ -5,14 +5,14 @@ description: Read the decision log to find why one person or one device is refus
 
 # One person or one device cannot log in
 
-Use this page when most logins work. You will find the reason port49 gives for this one, and its fix.
+Most logins work, and this one doesn't. Find the reason port49 gives, and its fix.
 
-## Ask port49 first
+## Check their access
 
-Have the person run [`port49 explain`](../reference/commands/port49.md#port49-explain). It says which rule lets them in, or why
+Have the person run, on **their computer**, [`port49 explain`](../reference/commands/port49.md#port49-explain). It says which rule lets them in, or why
 none does:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 port49 explain --device <device>
 ```
 
@@ -24,12 +24,16 @@ Each decision is one JSON line in the log. You need the program `jq` to search i
 
 === "systemd"
 
+    On **the port49d server**:
+
     ```sh title="On the port49d server"
     sudo journalctl -u port49d -b -o cat | jq -R 'fromjson? | select(.device.nas == "10.0.0.5" or .unvalidated.source == "10.0.0.5")'
     sudo journalctl -u port49d -b -o cat | jq -R 'fromjson? | select(.principal == "user:alice@example.com")'
     ```
 
 === "Containers"
+
+    In **the Compose folder**:
 
     ```sh title="On the port49d server, in the Compose folder"
     docker compose logs --no-log-prefix port49d | jq -R 'fromjson? | select(.device.nas == "10.0.0.5" or .unvalidated.source == "10.0.0.5")'
@@ -38,7 +42,7 @@ Each decision is one JSON line in the log. You need the program `jq` to search i
 
 === "Helm"
 
-    Search each port49d pod:
+    **Where you run kubectl and helm**, search each port49d pod:
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49 logs port49-port49d-0 | jq -R 'fromjson? | select(.device.nas == "10.0.0.5" or .unvalidated.source == "10.0.0.5")'
@@ -58,7 +62,7 @@ Look at `reason`, or at `unvalidated.diagnosis`:
 | `token_not_found` or `token_spent` | The token expired, was used before, or is for another device. | Get a new one with [`port49 token`](../reference/commands/port49.md#port49-token). |
 | `identity_unmapped` | Their directory entry is missing, or was deleted and made again. | [A directory entry was re-created](../operate/people/recreated-directory-entry.md) |
 | `sign_in_throttled` or `enrollment_closed` | Too many wrong tries, or no authenticator yet. | [Reset a second factor](../operate/people/reset-second-factor.md) |
-| `no_known_key_matches` or `matches_retired` | The device has a wrong or old shared key. | [Put the current key on it](../operate/keys/device-key.md). |
+| `no_known_key_matches` or `matches_retired` | The device has a wrong or old TACACS+ key. | [Put the current key on it](../operate/keys/device-key.md). |
 | `unadmitted_source` | The device connects from an address port49 doesn't know. `unvalidated.source` shows it. | Correct [the address](../operate/devices/change.md) in the inventory, or set the source interface on the device. |
 | `transport_mismatch` | The device uses the TCP port and should use the TLS one, or the other way round. | Correct the port on the device. |
 | `tls_refused` | The TLS connection failed. | [TLS problems](tls.md). |
@@ -84,15 +88,15 @@ last `refresh` or `revoke` record.
 
 `port49` prints `this principal was revoked at <time>`. Nobody gets a token until an admin lifts it.
 
-1. List the revocations with [`port49 revoke`](../reference/commands/port49.md#port49-revoke):
+1. On **your computer**, list the revocations with [`port49 revoke`](../reference/commands/port49.md#port49-revoke):
 
-    ```sh title="On your workstation"
+    ```sh title="On your computer"
     port49 revoke --list
     ```
 2. Find out why it was made, before you lift it.
 3. If it was a mistake, [lift it](../operate/people/revoke.md):
 
-    ```sh title="On your workstation"
+    ```sh title="On your computer"
     port49 revoke --principal user:alice@example.com --lift
     ```
 
@@ -100,9 +104,9 @@ If the message says `this certificate was revoked at its CA`, a lift doesn't hel
 
 ## `port49 ssh` sends an empty password {#port49-ssh-sends-an-empty-password}
 
-`ssh` can't run `port49` as its password helper if the program is setgid or has file capabilities. Check it:
+`ssh` can't run `port49` as its password helper if the program is setgid or has file capabilities. On **your computer**, check it:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 ls -l $(command -v port49)
 getcap $(command -v port49)
 ```

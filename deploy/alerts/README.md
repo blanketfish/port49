@@ -259,7 +259,7 @@ took effect".
 
 #### Stores
 
-**Do this:** run `port49d store-status`, then follow [what to do when a region can't reach the directory](https://blanketfish.github.io/port49/latest/fix/etcd/#a-region-loses-the-directory).
+**Do this:** run `port49d store-status`, then follow [what to do when a region can't reach the directory](https://blanketfish.github.io/port49/latest/troubleshoot/etcd/#a-region-loses-the-directory).
 While a region cannot read the directory, revocations made elsewhere do not reach it: to remove someone's access
 there now, remove their grants from the policy file that region loads, or stop its port49d. For
 `port49_store_health_failures_close` the listeners reopen by themselves once the store answers. For
@@ -273,7 +273,7 @@ key at an old store: give a new key a new id.
 #### TLS (RFC 9887)
 
 **Do this:** read the handshake alert's `outcome` and find its row in
-[TLS problems](https://blanketfish.github.io/port49/latest/fix/tls/). Replace the listener's certificate only for the two
+[TLS problems](https://blanketfish.github.io/port49/latest/troubleshoot/tls/). Replace the listener's certificate only for the two
 server-certificate alerts.
 
 **Don't:** switch devices to plain TCP as a workaround: a device speaks one transport, and the other
@@ -369,7 +369,7 @@ ticket on each new device, add a rule of your own:
 For the page `port49_inventory_held_address_claimed`, look at the `job` label. For port49-inventory, run
 `port49-inventory sync --dry-run` on its host. It lists each address with both devices. For port49d, the line about the
 refused inventory names the first address, and with `inventory_file`, `port49 inventory diff` shows them all. If someone planned the change, allow it and change the
-devices. If not, undo it. Do this before other held changes ([A sync is held or refused](https://blanketfish.github.io/port49/latest/operate/devices/held-changes/#held-changes)).
+devices. If not, undo it. Do this before you approve other changes ([When port49 needs your approval](https://blanketfish.github.io/port49/latest/operate/devices/held-changes/#held-changes)).
 
 For the page `port49_inventory_address_moved`, an address moved from one device to another in a single
 change or restart. Find the `inventory_change` record with `change.kind: address_moved`: `change.address` is the address,
@@ -403,7 +403,7 @@ cause, then run the backup once by hand. The Kubernetes rule needs kube-state-me
 
 **Do this:** bring back a quorum. A member that stops answering costs up to 12 seconds; a lost quorum stops the store, and
 port49d answers `store_unavailable` and then closes its listeners. For a full database, compact and
-defragment (steps: https://blanketfish.github.io/port49/latest/fix/etcd/#etcd-make-room) before it reaches its quota. For a slow disk, see
+defragment (steps: https://blanketfish.github.io/port49/latest/troubleshoot/etcd/#etcd-make-room) before it reaches its quota. For a slow disk, see
 [monitoring](https://blanketfish.github.io/port49/latest/install/monitoring/#2-load-the-alert-rules).
 
 **Don't:** restart every member at once. Don't leave etcd on a disk that cannot hold a WAL fsync p99 under

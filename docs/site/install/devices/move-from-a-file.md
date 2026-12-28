@@ -5,7 +5,8 @@ description: Compare your inventory file with the list from NetBox or Nautobot b
 
 # Move from a file
 
-At the end, port49 takes its devices from NetBox or Nautobot in place of your `inventory.yaml`, and no device loses its logins on the way.
+Take your devices from NetBox or Nautobot in place of your `inventory.yaml`. Before you switch, check that every device in your file is there.
+Any device that's missing would lose its logins.
 
 ## Move to NetBox or Nautobot {#moving-from-a-file}
 
@@ -15,12 +16,14 @@ Do this after [step 4 of From NetBox or Nautobot](netbox-nautobot.md#4-start-it)
 
     - A device's `key_ref`, and `key_groups:` in the file, go into the policy's
       [`key_groups`](../../reference/config/policy.md#key_groups-match-name).
-    - For a device with `transport: tls`, [set the TLS field](../../operate/devices/move-to-tls.md#synced-transport). Otherwise it goes back to its shared key, and its
+    - For a device with `transport: tls`, [set the TLS field](../../operate/devices/move-to-tls.md#synced-transport). Otherwise it goes back to its TACACS+ key, and its
       logins fail.
 
 2. Compare the two lists:
 
     === "systemd"
+
+        On **the port49d server**:
 
         ```sh title="On the port49d server"
         sudo -u port49d port49 inventory export --service https://port49-inventory.example.com:8445 \
@@ -32,6 +35,8 @@ Do this after [step 4 of From NetBox or Nautobot](netbox-nautobot.md#4-start-it)
 
     === "Containers"
 
+        In **the Compose folder**:
+
         ```sh title="On the port49d server, in the Compose folder"
         docker compose exec -T port49d port49 inventory export --service https://port49-inventory:8445 \
           --ca /etc/port49/etcd/ca.pem --cert /etc/port49/etcd/port49d.pem --key /etc/port49/etcd/port49d-key.pem \
@@ -41,6 +46,8 @@ Do this after [step 4 of From NetBox or Nautobot](netbox-nautobot.md#4-start-it)
         ```
 
     === "Helm"
+
+        **Where you run kubectl and helm**:
 
         ```sh title="Where you run kubectl and helm"
         kubectl -n port49 exec -i port49-port49d-0 -- port49 inventory export --service https://port49-inventory.port49.svc:8445 \
@@ -73,7 +80,16 @@ If devices changed since the move, export the list again as above, and use it as
 
 === "Helm"
 
+    In `values.yaml`, put the file's text under `inventory: |`, each line indented by two spaces. Turn the sync off:
+
+    **Where you run kubectl and helm**:
+
+    ```yaml title="values.yaml"
+    inventoryService: {sync: []}
+    ```
+
     ```sh title="Where you run kubectl and helm"
-    helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
-      --set-file inventory=inventory.yaml --set-json 'inventoryService.sync=[]'
+    helm upgrade port49 deploy/helm/port49 -n port49 -f values.yaml
+    kubectl -n port49 rollout status statefulset/port49-port49d
+    kubectl -n port49 rollout status statefulset/port49-broker
     ```

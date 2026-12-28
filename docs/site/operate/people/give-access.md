@@ -5,7 +5,9 @@ description: Give a person access to devices, through a directory group or in th
 
 # Give someone access
 
-This page gives a person access to devices. At the end they can sign in and open a device.
+Give a person access to devices.
+
+Run the commands on **your computer**.
 
 ## If your policy uses groups
 
@@ -40,7 +42,7 @@ new window as in [Reset a second factor](reset-second-factor.md#they-lost-their-
 Have the person [install the client](../../use/install-client.md) and sign in. Then they run
 [`port49 explain`](../../reference/commands/port49.md#port49-explain):
 
-```sh title="On your workstation"
+```sh title="On your computer"
 port49 explain --device <device>
 ```
 

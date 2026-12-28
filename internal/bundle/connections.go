@@ -251,7 +251,7 @@ func ChangeID(changes []ConnectionChange) string {
 
 // ChangesText is changes by kind, the moves off TLS first, since they weaken security.
 func ChangesText(changes []ConnectionChange) string {
-	const offTLS, toTLS, readdressed = "from TLS to the shared key, which is less secure", "from the shared key to TLS", "another address"
+	const offTLS, toTLS, readdressed = "from TLS to the TACACS+ key, which is less secure", "from the TACACS+ key to TLS", "another address"
 	devices := map[string][]string{}
 	for _, c := range changes {
 		kind := "key " + strings.TrimPrefix(c.From, "key ") + " → " + strings.TrimPrefix(c.To, "key ")
@@ -287,6 +287,6 @@ func deviceCount(n int) string {
 
 // TooManyConnectionChanges says that changes are more than limit, as port49d and `port49 inventory diff` refuse them.
 func TooManyConnectionChanges(changes []ConnectionChange, limit int) string {
-	return fmt.Sprintf("the new inventory gives %s another shared key, transport or address, more than "+
+	return fmt.Sprintf("the new inventory gives %s another TACACS+ key, transport or address, more than "+
 		"inventory.max_connection_changes (%d): %s", deviceCount(len(changes)), limit, ChangesText(changes))
 }

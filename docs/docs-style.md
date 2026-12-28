@@ -13,13 +13,14 @@ Ask one question: **when does the reader need it?** The answer decides the area,
 | sets port49 up, or adds an optional part | Install, in the order it is done, or under Optional |
 | logs in to devices, or writes a script or a playbook that does | Use |
 | changes, checks or renews something that already runs | Operate |
-| has a problem right now | Fix, named by what they see |
+| has a problem right now | Troubleshoot, named by what they see |
 | looks up one setting, command, metric or message | Reference |
 | is an AI agent, or needs every case and every measurement | the agent area, `docs/site/agents` |
 
 - **The areas are tabs.** A page shows only its own area's menu, so an area must make sense by itself.
 - **A page is called what its menu entry is called.** The front matter's `title` may say more, for a browser tab and a search result.
-- **The agent area is not in the menu.** The search finds it and `llms.txt` lists it first. Measurements, rare cases and rules for an
+- **The menu has two pages of the agent area,** its index and the lab register, at the end of Reference. The index leads to the rest, and
+  `llms.txt` lists the area first. Measurements, rare cases and rules for an
   agent go there. Something that could lock a reader out, lose data or open a security hole stays on the page people read, too.
 - **Reference is for looking things up.** No path leads through it.
 - **Each topic has one home.** Other pages link to it. When you move a page, change every link to it. Don't leave a page behind
@@ -118,7 +119,7 @@ Two more rules, because someone will do exactly what the message says:
 
 ## Words
 
-Some words are port49's own terms. Each is defined once on the page Words we use and linked on
+Some words are port49's own terms. Each is defined once on the page Glossary and linked on
 first use per page. Other words are shorthand the code and the design use; the docs replace them.
 
 ### Defined terms (keep, link on first use)

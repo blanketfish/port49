@@ -5,7 +5,7 @@ description: Set up a Cisco NX-OS switch so people log in through port49, and wh
 
 # Cisco NX-OS
 
-At the end people log in to the switch through port49, and your policy decides which commands they may run.
+Set up an NX-OS switch to use port49 for logins and to check every command.
 
 ## Before you start
 
@@ -20,16 +20,25 @@ You need:
 
 !!! warning "While port49 answers, the switch refuses break-glass"
     It does so [on purpose](index.md#break-glass), over SSH and on the console. To use it, take the switch out of the inventory or stop
-    port49d: [Get in with break-glass](../../fix/break-glass.md).
+    port49d: [Get in with break-glass](../../troubleshoot/break-glass.md).
 
 ## Load the configuration
 
-Take one file and replace every [placeholder](index.md#placeholders):
+Copy the configuration and replace every [placeholder](index.md#placeholders).
 
-- [`cisco_nxos.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_nxos.cfg) uses TACACS+ on port 49.
-- [`cisco_nxos-tls.cfg`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/cisco_nxos-tls.cfg) uses TLS.
+=== "TCP (port 49)"
 
-What the file does:
+    ```text title="On the device"
+    --8<-- "deploy/device-aaa/cisco_nxos.cfg"
+    ```
+
+=== "TLS"
+
+    ```text title="On the device"
+    --8<-- "deploy/device-aaa/cisco_nxos-tls.cfg"
+    ```
+
+What it does:
 
 - **Who may log in:** port49 decides. Local accounts count only when no port49d answers.
 - **What they may run:** port49 is asked about every command and every configuration line.
@@ -37,13 +46,13 @@ What the file does:
   those by itself.
 - **The console** asks port49 too. We found no line that lets break-glass in there at all times.
 
-Keep the file's order. The accounting line must come before `aaa authorization config-commands`. After that line the switch refuses it and
+Keep the order. The accounting line must come before `aaa authorization config-commands`. After that line the switch refuses it and
 stays without accounting.
 
 ### If you use TLS, do this first
 
-1. Set `port` in the file to port49d's TLS port. Without it the switch dials 49.
-2. In configuration mode, make the key and the two trustpoints. Set `revocation-check` in both to match what your CA publishes.
+1. Set `port` in the configuration to port49d's TLS port. Without it the switch dials 49.
+2. In configuration mode, make the switch's private key and the two trustpoints. Set `revocation-check` in both to match what your CA publishes.
 
     ```text title="On the device"
     crypto key generate rsa label <CERT_ID> exportable modulus 2048
@@ -79,10 +88,10 @@ stays without accounting.
     ```
 
 2. Log in over SSH with break-glass from a second window, and keep that session open until the end.
-3. Type `configure terminal` and paste the whole file, in its order. Then look for an error line. The prompt stays at `(config)#` after
+3. Type `configure terminal` and paste the whole configuration, in its order. Then look for an error line. The prompt stays at `(config)#` after
    `end`, which is normal for break-glass.
     - If a command is refused, go to [Locked out partway](#locked-out-partway).
-    - If a line was wrong, probably a placeholder wasn't replaced. Correct it and paste the whole file again.
+    - If a line was wrong, probably a placeholder wasn't replaced. Correct it and paste the whole configuration again.
 4. If the switch isn't in the inventory yet, add it on every port49d it uses ([how](index.md#add-to-the-inventory)). Then wait 1 minute over TCP, or 2
    minutes over TLS.
 5. Log in as a port49 user, and save: run [`port49 login`](../../reference/commands/port49.md#port49-login) and
@@ -94,8 +103,10 @@ We tested these steps over plain TCP only. On a switch that uses port49 already,
 ## Check that it works
 
 1. In the port49 session, type `show running-config aaa`. The output must have `aaa accounting default group port49`. If it doesn't, paste
-   the whole file again in that session, and save.
+   the whole configuration again in that session, and save.
 2. Find the login in port49's log: a line with `"verdict":"permit"` and your switch's name.
+
+    On **the port49d server**:
 
     ```sh title="On the port49d server"
     sudo journalctl -u port49d -b | grep '"event":"redeem"'
@@ -123,7 +134,7 @@ We tested these steps over plain TCP only. On a switch that uses port49 already,
 
 **Can you log in with a port49 account that may configure this switch?**
 
-**Yes.** Log in with it over SSH, type `configure terminal`, and paste the whole file again.
+**Yes.** Log in with it over SSH, type `configure terminal`, and paste the whole configuration again.
 
 **No.** Use break-glass:
 
@@ -132,12 +143,12 @@ We tested these steps over plain TCP only. On a switch that uses port49 already,
 2. Check that each port49d has loaded the change: its log says `inventory reloaded`. If it refuses to remove that many devices, or you have fewer than ten from NetBox or Nautobot,
    [raise the limit for this change](../../operate/devices/remove-many.md#a-deliberate-large-removal). Then wait 1 minute over TCP, or 2
    minutes over TLS.
-3. Log in over SSH with break-glass, type `configure terminal`, paste the whole file again, and save.
+3. Log in over SSH with break-glass, type `configure terminal`, paste the whole configuration again, and save.
 4. Put the switch back in the inventory, and lower the limit again if you raised it.
 
 ### If you can't take it out of the inventory
 
-Stop every port49d the switch uses, paste the file with break-glass, and save. port49 then works for none of their devices, so do this only
+Stop every port49d the switch uses, paste the configuration with break-glass, and save. port49 then works for none of their devices, so do this only
 if port49d can't reach its store, or if the switch is the only device in the inventory: port49d refuses an empty one.
 
 ## Turn it off again
@@ -147,16 +158,16 @@ if port49d can't reach its store, or if the switch is the only device in the inv
 
 1. Take the switch out of the inventory and wait, as in steps 1 and 2 of [Locked out partway](#locked-out-partway). We tested this part:
    break-glass logs in and can configure.
-2. Log in over SSH with break-glass. Undo the file's lines from the last to the first, so that command authorization goes first.
+2. Log in over SSH with break-glass. Undo the lines from the last to the first, so that command authorization goes first.
 3. Put your old AAA lines back from the copy you saved.
 4. Check that break-glass and your old login work over SSH and on the console. Then save.
 
 ## What we haven't tested
 
 - Hardware. We ran a Nexus 9300v on 10.4(2)F over plain TCP, and on 10.6(2)F over TCP and TLS.
-- Pasting the TLS file step by step, or on a switch that already has a finished file.
+- Pasting the TLS configuration step by step, or on a switch that already has a finished file.
 - Turning port49 off.
 
-[Every measurement for Cisco NX-OS](../../agents/platforms/cisco-nx-os.md).
+[Every measurement for Cisco NX-OS](../../agents/platforms/cisco-nx-os.md). The [lab register](../../agents/lab-register.md) says what each L-number tested.
 
 Next: [Set up admin access](../admin-access.md).

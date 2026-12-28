@@ -7,55 +7,69 @@ Docker Compose.
 You need Docker with Compose, Go 1.26 or later, and git. We ran this on Linux. The trial makes its own certificates. They
 protect nothing real and end after 24 hours, so never use this setup for production.
 
+Run the commands on **your computer**.
+
 ## 1. Start it
 
-```sh title="In a checkout of the port49 repository"
+The third command adds a pretend switch, `sw1`, to port49's list of devices:
+
+```sh title="On your computer"
 git clone https://github.com/blanketfish/port49.git && cd port49
 go run ./tests/compose/cmd/compose-pki      # makes the certificates and keys, in deploy/compose/local/
+echo 'devices: [{name: sw1, platform: arista_eos, addresses: [172.30.49.200]}]' > deploy/compose/config/inventory.yaml
 go build -o port49 ./cmd/port49             # builds the client
 docker compose -f deploy/compose/compose.yaml up -d --build
 ```
 
 Wait half a minute, then check:
 
-```sh title="On the port49d server"
+```sh title="On your computer"
 docker compose -f deploy/compose/compose.yaml ps
 curl 127.0.0.1:9049/readyz
 ```
 
 **You should see** `port49d` and `port49-broker` as `healthy`, and `serving`. Everything listens on `127.0.0.1` only.
 
-## 2. Sign in
+## 2. Sign in and get a password
 
-You are `alice@example.com`, the trial's person. Stay in the same folder and run
-[`port49 login`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-login) and
-[`port49 identity`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-identity):
+You sign in as a test user, `alice@example.com`. Stay in the same folder and run
+[`port49 login`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-login),
+[`port49 identity`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-identity) and
+[`port49 token`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-token):
 
-```sh title="On your workstation"
+```sh title="On your computer"
 ./port49 login --broker https://127.0.0.1:8443 \
   --cert deploy/compose/local/broker/client.pem --key deploy/compose/local/broker/client-key.pem \
   --broker-ca deploy/compose/local/broker/broker-ca.pem
 ./port49 identity
+./port49 token sw1
 ```
 
-**You should see** `Signed in as <you> until <time> (<hours>)`, then who port49 thinks you are:
-`user:alice@example.com`, with the role `network_admin` on `all_devices`.
+**You should see** three things:
+
+- `Signed in as <you> until <time> (<hours>)`
+- who port49 thinks you are: `user:alice@example.com`, with the role `network_admin` on `all_devices`
+- a one-time password for `sw1`. A real switch would send it to port49 to check. With a real one,
+  [`port49 ssh`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-ssh) types it for you.
 
 ## 3. Remove it
 
-Stop the client with `port49 logout`. Then remove the containers and their data:
+Sign out with [`port49 logout`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-logout), remove the containers and their
+data, and put the device list back:
 
-```sh title="On the port49d server"
+```sh title="On your computer"
+./port49 logout
 docker compose -f deploy/compose/compose.yaml down -v
+git checkout deploy/compose/config/inventory.yaml
 ```
 <!-- --8<-- [end:trial] -->
 
 <!-- --8<-- [start:install] -->
-At the end of this page port49d (the TACACS+ server), the broker (the program that signs people in) and a three-member etcd run
-on one Docker host.
+Run port49d (the TACACS+ server), the broker (the program that signs people in) and a three-member etcd on one Docker host.
+**This runs on one machine.** If you need logins to keep working when a server fails, use systemd or Helm.
 
 You need everything on [Before you start](https://blanketfish.github.io/port49/latest/install/), above all [the certificates](https://blanketfish.github.io/port49/latest/install/#the-certificates). To try port49 with
-throwaway certificates, use [Try it on your laptop](https://blanketfish.github.io/port49/latest/start/try-it/) instead. This stack is one host: a second server needs systemd or Helm.
+throwaway certificates, use [Try it on your laptop](https://blanketfish.github.io/port49/latest/start/try-it/) instead.
 
 Run every command on the Docker host, in `deploy/compose/`.
 
@@ -63,7 +77,7 @@ Run every command on the Docker host, in `deploy/compose/`.
 
 You build the images from the release's source, so there is no download to verify.
 
-1. Get the release and build it:
+1. On **the port49d server**, get the release and build it:
 
     ```sh title="On the port49d server"
     git clone https://github.com/blanketfish/port49.git && cd port49
@@ -94,7 +108,11 @@ etcd needs [a fast disk](https://blanketfish.github.io/port49/latest/reference/r
 
 Every secret is a file under `local/`, which git ignores. Step 6 copies each into the containers that need it.
 
-1. Copy the certificates and keys from your CA to a folder that only you can read, here `~/port49-pki`. Then put them in place:
+Ansible, Puppet and other tools can put the same files in `local/`, and so can a
+[secret manager](https://blanketfish.github.io/port49/latest/install/secret-managers/). Step 6 sets the
+[owner and mode port49 asks for](https://blanketfish.github.io/port49/latest/install/secret-managers/#the-secret-file-rule).
+
+1. Copy the certificates and keys from your CA to a folder that only you can read, here `~/port49-pki`. Then, in **the Compose folder**, put them in place:
 
     ```sh title="On the port49d server, in the Compose folder"
     mkdir -m 0700 -p local local/etcd local/broker local/secrets local/keys
@@ -128,7 +146,7 @@ Every secret is a file under `local/`, which git ignores. Step 6 copies each int
 
     You type this key into each device later. `cat local/keys/tacacs_v1` shows it: do that where nobody else sees your screen.
 
-Both commands also print advice for a systemd install. Ignore it: here the policy names the key `/etc/port49/keys/tacacs_v1`.
+Both commands also print advice for a systemd install. Ignore it: here the policy names the file `/etc/port49/keys/tacacs_v1`.
 
 To check, list the files:
 
@@ -145,7 +163,7 @@ ls -l local/*
    your devices connect from. port49d refuses a device outside it.
 3. Leave `config/inventory.yaml` with its empty list, `devices: []`. A device goes in later, on its own setup page, so that port49d
    doesn't answer it while you change it. Devices from [NetBox or Nautobot](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) come later too.
-4. In `config/port49d.yaml`, add the name of your devices' local emergency account, so that you can find its logins in port49's log
+4. In **the Compose folder**, open `config/port49d.yaml` and add the name of your devices' local emergency account, so that you can find its logins in port49's log
    ([`local_usernames`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#decision_log-local_usernames)):
 
     ```yaml title="config/port49d.yaml"
@@ -176,7 +194,7 @@ and step-ca among them. Then use `crls:`, or every sign-in is refused ([how](htt
 
 !!! tip "Highly recommended with OIDC or a directory password: require a YubiKey touch"
     Write `issuance: {require_hardware_key_touch: true}` in place of `issuance: {}` below. A stolen password or laptop alone then can't create a
-    certificate. Everyone needs a YubiKey first ([how it works](https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/#security-key)).
+    certificate. Everyone needs a YubiKey first ([how it works](https://blanketfish.github.io/port49/latest/install/sign-in/security-key/)).
 
 **OIDC.** Replace the whole `humans:` list with this one, add `issuance: {}`, and delete the `certificate_status` line.
 
@@ -221,11 +239,11 @@ etcd's roles limit what each program may do. A stolen port49d certificate, for e
 you: in step 6 it runs [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles) and turns on etcd's login check.
 
 If `setup` stops with an error about roles, see
-[`store-roles` refuses](https://blanketfish.github.io/port49/latest/fix/wont-start-containers/#store-roles-refuses-and-prints-no-commands).
+[`store-roles` refuses](https://blanketfish.github.io/port49/latest/troubleshoot/wont-start-containers/#store-roles-refuses-and-prints-no-commands).
 
 ## 6. Start port49
 
-1. Copy the files into the containers' volumes, and check both configs with
+1. In **the Compose folder**, copy the files into the containers' volumes, and check both configs with
    [`port49d check-config`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-check-config) and
    [`port49-broker check-config`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-check-config):
 
@@ -246,7 +264,7 @@ If `setup` stops with an error about roles, see
     **You should see:** `port49d` and `port49-broker` `healthy`. With OIDC or a directory password the broker's log says its issuing CA is
     missing. Step 7 makes it.
 
-If one doesn't start, see [port49 won't start](https://blanketfish.github.io/port49/latest/fix/wont-start-containers/).
+If one doesn't start, see [port49 won't start](https://blanketfish.github.io/port49/latest/troubleshoot/wont-start-containers/).
 
 A device on another Docker network of this same host can't log in: port49d sees Docker's address instead of the device's.
 
@@ -257,11 +275,16 @@ Only for OIDC and a directory password. The broker signs a short-lived certifica
 !!! warning "Run `init-issuing-ca` once"
     A second CA doesn't work with certificates from the first. If the CA is ever lost, restore it from a backup, unless it leaked: then make a new one.
 
-1. Make the CA with [`port49-broker init-issuing-ca`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-issuing-ca), and restart the broker to load it:
+1. In **the Compose folder**, make the CA with [`port49-broker init-issuing-ca`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-issuing-ca), and restart the broker to load it:
 
     ```sh title="On the broker server, in the Compose folder"
     docker compose exec port49-broker port49-broker init-issuing-ca
     docker compose restart port49-broker
+    ```
+
+    Wait a few seconds, then check:
+
+    ```sh title="On the broker server, in the Compose folder"
     docker compose logs port49-broker | grep 'issuing as'
     ```
 
@@ -274,7 +297,7 @@ Only for a directory password. It holds each person's authenticator.
 !!! warning "Run this once, by hand, never from the service's `command:`"
     If the store were ever lost, a service that makes a new one would hide it, and everyone would lose their authenticator.
 
-1. Run [`port49-broker init-enrollments`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-enrollments):
+1. In **the Compose folder**, run [`port49-broker init-enrollments`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-enrollments):
 
     ```sh title="On the broker server, in the Compose folder"
     docker compose run --rm port49-broker init-enrollments
@@ -286,13 +309,13 @@ Only for a directory password. It holds each person's authenticator.
 
 **Next:** [Choose how people sign in](https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/) has the provider's side of the choice you made in step 4.
 
-When you need it: [a second server](https://blanketfish.github.io/port49/latest/install/second-server/), [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/install/tls/),
+When you need it: [more servers](https://blanketfish.github.io/port49/latest/install/scaling/), [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/install/tls/),
 [several regions](https://blanketfish.github.io/port49/latest/install/several-regions/), [secrets in a secrets manager](https://blanketfish.github.io/port49/latest/install/secret-managers/).
 <!-- --8<-- [end:install] -->
 
 ## Where each file ends up
 
-`setup` copies each component's files into a volume of its own, so no volume holds both etcd identities. It never replaces a key.
+`setup` copies each component's files into a volume of its own, so no volume holds both etcd identities. It never replaces an encryption key or a TACACS+ key.
 
 | Volume | Holds | Mounted in |
 |---|---|---|
@@ -309,13 +332,15 @@ With `port49-inventory` there are three more: `inventory-etc` (its config, certi
 `broker-inventory` (the broker's copy of the devices). port49d keeps its copy in `port49d-spool`.
 
 <!-- --8<-- [start:upgrade] -->
-This page upgrades a Docker Compose install of port49. At the end the containers run the new version.
+Upgrade port49 where it runs in containers.
 
 !!! warning "Nobody can log in on this host while port49d restarts"
-    Have the [break-glass](https://blanketfish.github.io/port49/latest/fix/break-glass/) password at hand.
+    Have the [break-glass](https://blanketfish.github.io/port49/latest/troubleshoot/break-glass/) password at hand.
 
 Read the [release notes](https://github.com/blanketfish/port49/releases) of every version you skip. They say whether you must change a role, a setting or a key
 ([how versions work](https://blanketfish.github.io/port49/latest/reference/versions/)).
+
+Run the commands in **the Compose folder**.
 
 ## 1. Check out the release
 
@@ -378,7 +403,7 @@ You should see `healthy` for both, and the new version.
 If you run port49-inventory, the same `up -d` restarts it. [Check](https://blanketfish.github.io/port49/latest/reference/commands/port49-inventory/#port49-inventory-check-config) its config before, and its version
 after. Logins go on meanwhile:
 
-```sh title="On the inventory sync server, in the Compose folder"
+```sh title="On the inventory server, in the Compose folder"
 docker compose run --rm --no-deps port49-inventory check-config
 docker compose exec port49-inventory port49-inventory --version
 ```
@@ -406,8 +431,10 @@ If you run two separate stacks, for example a lab and production, upgrade one, c
 <!-- --8<-- [end:upgrade] -->
 
 <!-- --8<-- [start:troubleshoot] -->
-Use this page when `port49d` or `port49-broker` won't start. While port49d is down, devices use [break-glass](https://blanketfish.github.io/port49/latest/fix/break-glass/). Run every
+Find out why `port49d` or `port49-broker` doesn't start, and fix it. While port49d is down, devices use [break-glass](https://blanketfish.github.io/port49/latest/troubleshoot/break-glass/). Run every
 command here on the Docker host, in the Compose folder.
+
+Run the commands in **the Compose folder**.
 
 ## Find the cause
 
@@ -453,7 +480,7 @@ Put the file back under `local/keys/` and run `docker compose up -d`, or take th
 ...is mode drwxrwxr-x, writable by others than its owner; whoever can write it decides who gets access - chmod go-w it ...
 ```
 
-Someone else could swap the key. Fix the directory the line names, inside its volume:
+Someone else could swap the TACACS+ key. Fix the directory the line names, inside its volume:
 
 ```sh title="On the port49d server, in the Compose folder"
 docker run --rm -v <volume>:/v alpine:3.22 chmod go-w /v/<dir>
@@ -489,7 +516,7 @@ Upgrade the etcd member that the line names.
 
 ## etcd can't be reached at boot
 
-port49d waits for etcd for [`start_timeout`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#stores-session-etcd-start_timeout) (30 seconds unless you set it), then stops, and Docker starts it again. Nothing is wrong with port49. [Bring etcd back](https://blanketfish.github.io/port49/latest/fix/etcd/).
+port49d waits for etcd for [`start_timeout`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#stores-session-etcd-start_timeout) (30 seconds unless you set it), then stops, and Docker starts it again. Nothing is wrong with port49. [Bring etcd back](https://blanketfish.github.io/port49/latest/troubleshoot/etcd/).
 
 ## The broker refuses its issuing CA
 
@@ -502,7 +529,7 @@ The issuing CA signs the certificates the broker gives people. Every broker must
 issuance: this broker's issuing CA (...) is not the one the store records (...)
 ```
 
-First ask: was the store's CA replaced because it leaked, or are you not sure? Then put back nothing of it: stop the broker, then run `forget-issuing-ca` with the fingerprint the log names. If it did not leak, either this broker's files are wrong: copy `issuing-ca.pem` and `issuing-ca.key` from [your backup](https://blanketfish.github.io/port49/latest/install/backups/#what-to-back-up). Or, after a restore from an old snapshot, the store is older than the last rotation: run `forget-issuing-ca` as above.
+First ask: was the store's CA replaced because it leaked, or are you not sure? Then put back nothing of it: stop the broker, then run `forget-issuing-ca` with the fingerprint the log names. If it did not leak, either this broker's files are wrong: copy `issuing-ca.pem` and `issuing-ca.key` from [your backup](https://blanketfish.github.io/port49/latest/install/backups/#what-to-back-up). Or, after [a restore from an old snapshot](https://blanketfish.github.io/port49/latest/operate/servers/restore/#issuing-ca-changed), the store is older than the last rotation: run `forget-issuing-ca` as above.
 
 ```text title="What the log says"
 issuance: this broker's issuing CA (...) is behind a promotion: the store records ..., promoted from it by <broker> at <time>. ...
@@ -555,7 +582,7 @@ While etcd's login check is off, any certificate can read and write everything, 
 keys are never replaced in place
 ```
 
-`docker compose logs setup` names the file. The one in `local/` differs from the one port49 uses. Put the original back. For a new key, [add a new version](https://blanketfish.github.io/port49/latest/operate/keys/device-key/) in a new file.
+`docker compose logs setup` names the file. The one in `local/` differs from the one port49 uses. Put the original back. For a new TACACS+ key, [add a new version](https://blanketfish.github.io/port49/latest/operate/keys/device-key/) in a new file.
 
 ## The revocations or the issuing CA are gone after an upgrade
 

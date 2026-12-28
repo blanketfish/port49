@@ -69,11 +69,12 @@ var removedSetNames = []*regexp.Regexp{
 	regexp.MustCompile(`1\.[0-3]\.0, the oldest`),
 }
 
-var removedSetDirs = []string{"cmd/", "internal/", "platforms/", "deploy/", "examples/", "tests/qual/", "README.md", "docs/site/reference/"}
+var removedSetDirs = []string{"cmd/", "internal/", "platforms/", "deploy/", "examples/", "tests/qual/", "README.md", "docs/site/"}
 
 // removedSetExceptions are the files allowed to name a removed set, each with why.
 var removedSetExceptions = map[string]string{
-	"tests/ci/test_set_test.go": "holds the expressions that look for them",
+	"tests/ci/test_set_test.go":        "holds the expressions that look for them",
+	"docs/site/agents/lab-register.md": "the record of what the lab measured, and on which set",
 }
 
 func TestNoFileNamesARemovedSet(t *testing.T) {

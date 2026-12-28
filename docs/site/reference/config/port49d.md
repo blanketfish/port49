@@ -13,7 +13,7 @@ port49d reads `port49d.yaml`, and the broker reads `port49-broker.yaml`. Both ha
 
 - **Times** need a unit: `30s`, `15m`, `12h`.
 - **Secrets** are never in the file. A `secret_ref` says where one is.
-- **A device key is read once.** To change one, put the new secret in a new file under a new version.
+- **A TACACS+ key is read once.** To change one, put the new secret in a new file under a new version.
 - **An unknown key** stops the start. The error names its line.
 
 ## Checking a config before a restart {#checking-a-config-before-a-restart}
@@ -97,12 +97,12 @@ tls_listener:
 
 ## `keys`
 
-Device keys for a port49d without a policy. With a policy, the keys are in the [policy file](policy.md#keys-name-current-version).
+TACACS+ keys for a port49d without a policy. With a policy, the keys are in the [policy file](policy.md#keys-name-current-version).
 
 | Key | Type | Default | What it is for |
 |---|---|---|---|
 | <a id="keys-name-current-version"></a>`keys.<name>.current.version` | integer |  | The number of this key version, `1` or greater. Only for a port49d with no policy: with one, the keys are in the [policy file](policy.md#keys-name-current-version). |
-| <a id="keys-name-current-secret_ref"></a>`keys.<name>.current.secret_ref` | secret reference | required | Where the shared secret is: `env:NAME` or `file:/absolute/path`. Never the secret itself. |
+| <a id="keys-name-current-secret_ref"></a>`keys.<name>.current.secret_ref` | secret reference | required | Where the TACACS+ key is: `env:NAME` or `file:/absolute/path`. Never the secret itself. |
 | <a id="keys-name-current-retire_after"></a>`keys.<name>.current.retire_after` | string |  | Not allowed on the current version. To retire it, make another version current first. |
 | <a id="keys-name-accept-version"></a>`keys.<name>.accept.[].version` | integer |  | The number of an older or newer version that devices may also use. |
 | <a id="keys-name-accept-secret_ref"></a>`keys.<name>.accept.[].secret_ref` | secret reference | required | Where that version's secret is, as `env:NAME` or `file:/absolute/path`. |
@@ -262,7 +262,7 @@ Which sign-ins the broker accepts. [Which one is yours?](../../install/sign-in/w
 | <a id="broker-identity-jwks_max_age"></a>`broker.identity.jwks_max_age` | duration | `24h` | How long the broker trusts those keys when it can't fetch new ones, `10m` to `720h` and at least twice `jwks_refresh_interval`. |
 | <a id="broker-identity-issuance-certificate_lifetime"></a>`broker.identity.issuance.certificate_lifetime` | duration | `12h` | How long a certificate from port49 is good after a sign-in, `1h` to `24h`. `issuance: {}` turns certificates on with the default. |
 | <a id="broker-identity-issuance-require_hardware_key_touch"></a>`broker.identity.issuance.require_hardware_key_touch` | boolean | `false` | `true` issues a person a certificate only with a security key's touch, even if someone has their password. Default `false`. Needs `attestation_roots_file`. |
-| <a id="broker-identity-per_login_mfa-hardware_key_touch-attestation_roots_file"></a>`broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file` | string | `/usr/share/port49/yubico-piv-attestation-roots.pem` | The CA certificates of your security keys' makers, PEM. They prove that a key is real hardware. SIGHUP re-reads it. |
+| <a id="broker-identity-per_login_mfa-hardware_key_touch-attestation_roots_file"></a>`broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file` | string | `/usr/share/port49/yubico-piv-attestation-roots.pem` | Yubico's CA certificates, PEM. They prove that a YubiKey is genuine. Set it only for a newer list than the one port49 ships. SIGHUP re-reads it. |
 | <a id="broker-identity-per_login_mfa-idp_mfa-amr"></a>`broker.identity.per_login_mfa.idp_mfa.amr` | list of string | `[mfa]` | What your identity provider writes in a token (`amr`) after a second factor. |
 | <a id="broker-identity-per_login_mfa-idp_mfa-acr_values"></a>`broker.identity.per_login_mfa.idp_mfa.acr_values` | string |  | The `acr_values` the sign-in asks your provider for. |
 
@@ -306,7 +306,7 @@ broker:
 
 ## `broker.identity.machines`
 
-For [scripts and services](../../install/scripts-and-services.md).
+For [script and machine identities](../../install/script-identities.md).
 
 ```yaml title="port49-broker.yaml"
 broker:
@@ -560,7 +560,7 @@ policy:
 
 ## `key_secret_refs`
 
-Which secrets of the host the policy may use as device keys.
+Which secrets of the host the policy may use as TACACS+ keys.
 
 ```yaml title="port49d.yaml"
 key_secret_refs:
@@ -569,18 +569,18 @@ key_secret_refs:
 
 | Key | Type | Default | What it is for |
 |---|---|---|---|
-| <a id="key_secret_refs-env_prefix"></a>`key_secret_refs.env_prefix` | string | `PORT49_KEY_` | What the name of an `env:` device key in the policy must start with, so that a policy writer can't use another secret of the host as a key. |
-| <a id="key_secret_refs-file_dir"></a>`key_secret_refs.file_dir` | string | `/etc/port49/keys` | The only folder the policy's `file:` device keys may be in. |
+| <a id="key_secret_refs-env_prefix"></a>`key_secret_refs.env_prefix` | string | `PORT49_KEY_` | What the name of an `env:` TACACS+ key in the policy must start with, so that a policy writer can't use another secret of the host as a key. |
+| <a id="key_secret_refs-file_dir"></a>`key_secret_refs.file_dir` | string | `/etc/port49/keys` | The only folder the policy's `file:` TACACS+ keys may be in. |
 
 ## port49-broker.yaml
 
-The broker never speaks TACACS+ and never holds a device key. So `port49-broker.yaml` can't have the keys below: with one of them, the broker doesn't start, and the error names it. The entries above say which other keys are only for `port49d.yaml`.
+The broker never speaks TACACS+ and never holds a TACACS+ key. So `port49-broker.yaml` can't have the keys below: with one of them, the broker doesn't start, and the error names it. The entries above say which other keys are only for `port49d.yaml`.
 
 | Refused key | Why |
 |---|---|
 | `listen` | port49-broker never speaks TACACS+; that is port49d's |
 | `tls_listener` | port49-broker never speaks TACACS+; that is port49d's |
-| `keys` | device keys are the policy file's keys: block |
+| `keys` | TACACS+ keys are the policy file's keys: block |
 | `key_secret_refs` | port49-broker reads key names, never a key's secret |
 | `accounting` | accounting is port49d's |
 | `decision_log` | port49-broker never logs a username as it was typed |

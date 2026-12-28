@@ -256,7 +256,7 @@ func newL98Env(e *l88Env) *l98Env {
 	if v.dRaw, err = l98OrderDWithComments(withComments); err != nil {
 		e.t.Fatalf("INVALID: %v", err)
 	}
-	raw, err := os.ReadFile(filepath.Join(root, "deploy", "device-aaa", ref+".cfg"))
+	raw, err := os.ReadFile(filepath.Join(root, l98ConsolePages[ref]))
 	if err != nil {
 		e.t.Fatal(err)
 	}
@@ -269,7 +269,7 @@ func newL98Env(e *l88Env) *l98Env {
 		v.eosOn, v.eosOff, err = l98EOSBackOut(string(raw))
 	}
 	if err != nil {
-		e.t.Fatalf("INVALID: reading the back-out from the shipped file: %v", err)
+		e.t.Fatalf("INVALID: reading the back-out from the page: %v", err)
 	}
 	dir, err := labPrivateSub("l98")
 	if err == nil {

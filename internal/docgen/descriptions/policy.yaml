@@ -1,7 +1,7 @@
 _description: "Every key of the policy file: platform set, platforms, privilege levels, scopes, roles, subjects, grants, tests, acknowledgments, key groups and keys."
 _intro:
   short: |
-    The policy file says who may do what on which devices. [Roles, scopes and grants](../../operate/policy/roles-scopes-grants.md) explains how its parts work together. Check it with [`port49 policy test`](../commands/port49.md#port49-policy-test) after every edit.
+    The policy file says who may do what on which devices. [How to write a policy](../../operate/policy/roles-scopes-grants.md) explains how its parts work together. Check it with [`port49 policy test`](../commands/port49.md#port49-policy-test) after every edit.
 
     - `[]` is an item of a list, and `<name>` is a name you choose.
     - Times need a unit, for example `60s`.
@@ -342,7 +342,7 @@ defaults.per_login_mfa.applies_to_machines:
   full: "The digest `port49 policy diff` prints for the key's new value, 64 lowercase hex digits. The entry acknowledges that edit and no later one."
 "acknowledge.[].key_from":
   short: "The key that devices use now, when you move them to another. Set it with `key_to` and `devices`."
-  full: "Names a move of devices to another shared key by the key set they use now. Give `key_from`, `key_to` and `devices` together. The entry counts only in the edit that adds it."
+  full: "Names a move of devices to another TACACS+ key by the key set they use now. Give `key_from`, `key_to` and `devices` together. The entry counts only in the edit that adds it."
 "acknowledge.[].key_to":
   short: "The key they move to."
   full: "The key set the devices move to."
@@ -370,8 +370,8 @@ defaults.per_login_mfa.applies_to_machines:
   short: "The number of this key version, `1` or greater. The key's name is lowercase letters, digits and `_`."
   full: &key_version "Version number, `1` or greater and unique within the key. The key name is lowercase letters, digits and `_`, starting with a letter."
 "keys.<name>.current.secret_ref":
-  short: "Where the shared secret is: `env:NAME` or `file:/absolute/path`. Never the secret itself. To change a secret, put the new one in a new file under a new version: port49d keeps the one it read."
-  full: &key_ref "Where the shared secret is read from: `env:NAME` or `file:/absolute/path`. Required. The secret itself never appears in this file. port49d reads each version's secret once: at start, or when a policy reload adds the version. Every 30s and at SIGHUP it reports a file that has changed or can no longer be read, but it keeps the secret it has. To change a secret, put the new one in a new file under a new version."
+  short: "Where the TACACS+ key is: `env:NAME` or `file:/absolute/path`. Never the secret itself. To change a secret, put the new one in a new file under a new version: port49d keeps the one it read."
+  full: &key_ref "Where the TACACS+ key is read from: `env:NAME` or `file:/absolute/path`. Required. The secret itself never appears in this file. port49d reads each version's secret once: at start, or when a policy reload adds the version. Every 30s and at SIGHUP it reports a file that has changed or can no longer be read, but it keeps the secret it has. To change a secret, put the new one in a new file under a new version."
 "keys.<name>.current.retire_after":
   short: "Not allowed on the current version."
   full: &key_retire "Only for an `accept` version: the last day (UTC, `YYYY-MM-DD`) devices may still use it. port49d refuses it from midnight after that day. Not allowed on the current version or a retired one."
@@ -487,7 +487,7 @@ _group.acknowledge: |
       reason: New key for all leaf switches.
   ```
 _group.key_groups: |
-  Which shared key a device uses, when its inventory entry doesn't name one.
+  Which TACACS+ key a device uses, when its inventory entry doesn't name one.
 
   ```yaml title="policy.yaml"
   key_groups:
@@ -495,7 +495,7 @@ _group.key_groups: |
       key_ref: leafs
   ```
 _group.keys: |
-  The shared keys of your devices ([how to replace one](../../operate/keys/device-key.md)).
+  The TACACS+ keys of your devices ([how to replace one](../../operate/keys/device-key.md)).
 
   ```yaml title="policy.yaml"
   keys:
