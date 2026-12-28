@@ -27,7 +27,7 @@ var (
 	storeRefs   = regexp.MustCompile(`deploy/helm/port49/examples/external-secret(?:-install|-inventory)?\.yaml`)
 	notInTheGit = regexp.MustCompile(`^"?(?:/|~/|\$HOME/|-$)`)
 	// pages whose commands for containers run in deploy/compose, where git ignores local/
-	composePage = regexp.MustCompile(`deploy/compose/README\.md$|(?:install/(?:containers|devices/netbox-nautobot|start-a-sync)|operate/servers/upgrade/containers|troubleshoot/(?:wont-start-containers|inventory-key(?:-[a-z-]+)?)|operate/keys/(?:index|device-key)|operate/devices/start-a-sync)\.md$`)
+	composePage = regexp.MustCompile(`deploy/compose/README\.md$|(?:install/(?:containers|devices/netbox-nautobot|start-a-sync)|operate/servers/upgrade/containers|troubleshoot/(?:wont-start-containers|inventory-key(?:-[a-z-]+)?)|operate/keys/(?:index|device-key)|operate/devices/(?:start-a-sync|change-source))\.md$`)
 )
 
 // composeTab is the name of the tab whose commands run in deploy/compose.

@@ -66,7 +66,10 @@ type Result struct {
 	Held []HeldChange `json:"held,omitempty"`
 	// HeldSources is the source that gives each device of Held now, so that a command can say where to undo it.
 	HeldSources map[string]string `json:"held_sources,omitempty"`
-	HeldID      string            `json:"approve_id,omitempty"`
+	// Sources is each source that port49-inventory.yaml names, while something waits: a device can wait under a source that it no longer names,
+	// where nobody can undo anything.
+	Sources []string `json:"sources,omitempty"`
+	HeldID  string   `json:"approve_id,omitempty"`
 	// HeldSummary is the line for the log. It is not in the answer: each command words it with its own name.
 	HeldSummary string `json:"-"`
 	// RemovalLimit is the share of a source's devices that may go without approval, SourceDevices how many devices each source has in
@@ -938,7 +941,7 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		r.StillHeld, r.AllowWith = v.stillHeld(allow)
 		r.StillHeldSummary = stillHeldLine(r.StillHeld, r.AllowWith)
 		if len(v.held)+len(v.removals) > 0 {
-			r.HeldID = listID(v.held, v.removals)
+			r.HeldID, r.Sources = listID(v.held, v.removals), s.names()
 			r.Claims, r.ClaimsSummary = v.claims, claimsLine(v.claims, s.claimsSaid, r.HeldID)
 		}
 		if len(v.removals) > 0 {
@@ -948,7 +951,7 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 			}
 			r.HeldRemovals = v.removals
 			r.RemovalHours, r.LossHours = v.hours, v.lossHours
-			r.HeldSummary = waitingLine(v.held, v.removals, r.HeldID)
+			r.HeldSummary = waitingLine(r)
 		}
 		r.ApprovedRemovals, r.Back = v.approved, v.back
 		if len(v.held)+len(v.removals) > 0 {

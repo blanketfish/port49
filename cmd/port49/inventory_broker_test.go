@@ -19,6 +19,7 @@ import (
 	"github.com/blanketfish/port49/internal/broker"
 	"github.com/blanketfish/port49/internal/inventory"
 	"github.com/blanketfish/port49/internal/synccmd"
+	"github.com/blanketfish/port49/internal/termstyle"
 )
 
 // `port49 inventory sync` through your agent and a broker (decision 85). The service is a real one, in this process; the broker and the
@@ -465,5 +466,37 @@ func TestARightTakenAwayDuringARunIsSaid(t *testing.T) {
 		"can't be read now: look in port49-inventory's log, or run the command again when you have the right\n"
 	if code != 1 || se != want {
 		t.Fatalf("exit %d\n%q\nwant %q", code, se, want)
+	}
+}
+
+// resultService answers every run with one result, as port49-inventory would after a source left its file.
+type resultService struct{ res inventory.Result }
+
+func (s resultService) Start(context.Context, inventory.RunRequest) (inventory.RunState, error) {
+	return inventory.RunState{Run: "0123456789abcdef", State: inventory.RunDone, Result: &s.res}, nil
+}
+func (s resultService) State(_ context.Context, run string) (inventory.RunState, error) {
+	return inventory.RunState{Run: run, State: inventory.RunDone, Result: &s.res}, nil
+}
+func (s resultService) Waiting(context.Context, string) (inventory.Waiting, error) {
+	return inventory.Waiting{}, inventory.ErrUnknownChange
+}
+
+// What a person reads through a broker is what port49-inventory's own command prints for the same answer, `sources` and all: the line that
+// says a source isn't in port49-inventory.yaml any more needs the field to get through the broker.
+func TestTheBrokerPassesTheSourcesOnSoTheOutputIsTheSame(t *testing.T) {
+	res := inventory.Result{Outcome: "unchanged", Sequence: 4, HeldID: "83a94fbb50416621", RemovalLimit: 10,
+		SourceDevices: map[string]int{"old": 1, "a": 19}, Sources: []string{"a"}, HeldRemovals: []inventory.HeldRemoval{{
+			Device: "leaf-02", Source: "old", Reasons: []string{"removed"}, Platform: "arista_eos", Addresses: "10.5.0.2", Note: inventory.NoteOver,
+			Why: []string{"no longer in old (3 of 20 devices of old would be gone within an hour; 0 are gone already)"}}}}
+	withNoQuestion(t)
+	m := newMFALabWith(t, true, nil, "", labOpts{admin: true})
+	t.Setenv("PORT49_TEST_AGENT_SOCKET", m.socket)
+	m.b.Inventory = resultService{res}
+	code, so, se := cli("inventory", "sync")
+	var want bytes.Buffer
+	wantCode := synccmd.PrintResultAs(&want, res, false, "port49 inventory sync", termstyle.Style{})
+	if code != wantCode || so != want.String() || se != "" || !strings.Contains(so, "old isn't in port49-inventory.yaml any more") {
+		t.Fatalf("exit %d, want %d\n%s\nwant\n%s\n%s", code, wantCode, so, want.String(), se)
 	}
 }

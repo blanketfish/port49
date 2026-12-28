@@ -223,7 +223,10 @@ port49 can't notice these:
   [`state_dir`](../reference/config/port49-inventory.md#state_dir) is missing or damaged.
 - If a device moved from the failing source to another one, port49 has it twice until the failing source answers, and the sync is refused. Take the device out of the one that fails.
 - A source that answers with no device, and another source that gives its devices now, is a move: nothing is lost, and the sync goes through.
-- `--dry-run` needs an answer from every source, so it fails for a source that answers with no device, also when its devices moved to another source. Run the sync: it goes through. `--approve` needs the sources of the devices it approves.
+- `--dry-run` needs an answer from every source, so it fails for a source that answers with no device while port49 still has devices from it, also when they moved
+  to another source. Run the sync: it goes through. Once none is left under the old source, `--dry-run` works again. `--approve` needs the sources of the devices it approves.
+- A source that has no device in port49 any more, and can't be reached after a restart, holds back every sync. Take it out of `port49-inventory.yaml` before you switch it off
+  ([move to another source](../operate/devices/change-source.md)).
 
 ## The limit on removed devices {#removal-limit}
 

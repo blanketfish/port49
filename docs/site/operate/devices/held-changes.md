@@ -12,7 +12,7 @@ With NetBox or Nautobot, port49 asks before it does one of these:
 | Devices go, or nobody could log in to them any more | it's more than 10% of a source's devices in an hour. With fewer than ten devices, that's every removal |
 | Devices get another address or TACACS+ key, or move between TCP and TLS | it's more than three devices in an hour, for the whole install |
 | Devices lose an attribute that your policy uses, such as `site` | it's more than one device, and more than 10% of a source's devices in an hour |
-| A device comes from another source, and its address, TACACS+ key or access changes with it | always |
+| A device comes from [another source](change-source.md), and with that gets another address or TACACS+ key, moves between TCP and TLS, loses an attribute that your policy uses, or nobody could log in to it any more | always |
 
 You see this rarely. New devices never need approval, and the rest of the sync goes through. The limits are
 [`safety.max_removed_percent`](../../reference/config/port49-inventory.md#safety-max_removed_percent) and
@@ -41,7 +41,7 @@ before.
 
 Otherwise there's no hurry.
 
-**Nobody planned it?** Undo it in **NetBox** or **Nautobot**. The next sync clears it. The last line of the list says which source to edit.
+**Nobody planned it?** Undo it in **NetBox** or **Nautobot**. The next sync clears it. The end of the list says which source to edit.
 
 ## Approve a planned change {#allow-a-held-change}
 

@@ -308,9 +308,10 @@ func DeviceFlags(names []string) string {
 	return strings.Join(out, " ")
 }
 
-// waitingLine is the log's line about what waits for approval, once for each list: how many, which, what to run and by whom, and what
+// waitingLine is the log's line about what waits for approval in r, once for each list: how many, which, what to run and by whom, and what
 // to do if it was not planned. Each device is named once, with its reasons; then come the changes.
-func waitingLine(changes []HeldChange, removals []HeldRemoval, id string) string {
+func waitingLine(r Result) string {
+	changes, removals, id := r.Held, r.HeldRemovals, r.HeldID
 	var parts, removes, moves, names, gets []string
 	for _, r := range removals {
 		name := r.Device
@@ -359,7 +360,14 @@ func waitingLine(changes []HeldChange, removals []HeldRemoval, id string) string
 			cause += " " + strings.ToUpper(w[:1]) + w[1:] + "."
 		}
 	}
+	undo, where := "", r.WhereToUndo()
+	if len(where.In) > 0 {
+		undo = "Undo it in " + strings.Join(where.In, " and ")
+	}
+	if line := where.GoneLine(); line != "" {
+		undo = strings.TrimPrefix(undo+". "+line, ". ")
+	}
 	return fmt.Sprintf("%s for approval (list %s), and %s: %s.%s Right? An admin runs `port49 inventory sync --approve %s`, or root runs "+
-		"`port49-inventory sync --approve %s` here. Is one of them stolen? Approve it alone with --device. Not planned? Undo it in the source",
-		n, id, its, strings.Join(parts, "; "), cause, id, id)
+		"`port49-inventory sync --approve %s` here. Is one of them stolen? Approve it alone with --device. Not planned? %s",
+		n, id, its, strings.Join(parts, "; "), cause, id, id, undo)
 }
