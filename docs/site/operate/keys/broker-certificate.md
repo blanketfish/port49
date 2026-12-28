@@ -54,7 +54,7 @@ An [alert](../../reference/alerts.md#port49_broker_tls_certificate_expiring) war
 
         Kubernetes hands the new Secret to the pods within about two minutes, and each broker takes it within one more. Don't restart the brokers.
 
-3. Wait for the broker to take it (with Helm, up to three minutes). Then, on **your computer**, check that the broker shows the new one. `Could not find certificate` or the old date means that it isn't taken yet: try again. If the broker's log says `is not used`, it names why, and the old certificate stays in use. Correct the files before the next restart: the broker doesn't start with them. With several brokers, put
+3. Wait for the broker to take it (with Helm, up to three minutes). Then, on **your computer**, check that the broker shows the new one. `Could not find certificate` or the old date means that it isn't taken yet: try again. If the broker's log says `can't be read again` or `is not used`, it names why, and the old certificate stays in use. Correct the files before the next restart: the broker doesn't start with them. With several brokers, put
    each server's own name in `-connect`.
 
     ```sh title="On your computer"
@@ -62,7 +62,7 @@ An [alert](../../reference/alerts.md#port49_broker_tls_certificate_expiring) war
     ```
 
 [`port49-broker check-config`](../../reference/commands/port49-broker.md#port49-broker-check-config) finds a missing file or a wrong mode. It doesn't read the private key, so it can't tell you that the key
-belongs to another certificate. The broker's log does.
+belongs to another certificate. The broker's log does, within two minutes.
 
 ## From another CA {#another-ca}
 

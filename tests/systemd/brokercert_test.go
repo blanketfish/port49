@@ -127,8 +127,8 @@ func brokerCertificateCell(t *testing.T, u stack) {
 	install(badCert, k1)
 	since := b.epoch()
 	b.runPage(brokerCertPage, "same CA, a certificate with another key", same[0])
-	shapetest.WaitFor(t, "the broker's log to say the new pair is not used", time.Minute, func() bool {
-		return strings.Contains(b.journal("port49-broker", since), "is not used")
+	shapetest.WaitFor(t, "the broker's log to say that the key belongs to another certificate", 3*time.Minute, func() bool { // said at the second look, a minute after the first
+		return strings.Contains(b.journal("port49-broker", since), "can't be read again: tls: private key does not match public key")
 	})
 	if leaf, _ := shapetest.BrokerShows(t, addr, u.cas.Broker.PEM()); leaf.SerialNumber.Cmp(mustSerial(t, c1)) != 0 {
 		t.Fatal("the broker serves another certificate than the good one after a bad pair was put in place")

@@ -142,7 +142,7 @@ func (c *brokerCert) firstSerial() *big.Int {
 }
 
 // badPair puts a certificate that does not belong to the key beside it, runs the page's block, and checks that the broker goes on with the certificate it
-// has and says in its log that the new pair is not used.
+// has and says in its log that the key belongs to another certificate.
 func (c *brokerCert) badPair(ca *testpki.CA) {
 	c.t.Helper()
 	shown, _ := shapetest.BrokerShows(c.t, brokerCertAddr, c.s.cas.Broker.PEM())
@@ -155,11 +155,11 @@ func (c *brokerCert) badPair(ca *testpki.CA) {
 	if err != nil {
 		c.t.Fatal(err)
 	}
-	logs := func() int { return strings.Count(c.s.run("logs", "--no-color", "port49-broker"), "is not used") }
+	logs := func() int { return strings.Count(c.s.run("logs", "--no-color", "port49-broker"), "can't be read again: tls: private key does not match public key") }
 	was, started := logs(), c.started()
 	c.write(cp, c.oldKey) // the new certificate with the first key: not a pair
 	c.r.must("the page's block with a pair that does not belong together", c.same)
-	shapetest.WaitFor(c.t, "the broker's log to say that the new pair is not used", time.Minute, func() bool { return logs() > was })
+	shapetest.WaitFor(c.t, "the broker's log to say that the key belongs to another certificate", 3*time.Minute, func() bool { return logs() > was }) // said at the second look
 	if now, _ := shapetest.BrokerShows(c.t, brokerCertAddr, c.s.cas.Broker.PEM()); now.SerialNumber.Cmp(shown.SerialNumber) != 0 {
 		c.t.Fatal("the broker serves another certificate than the one it had, after a pair that does not belong together was put in place")
 	}
