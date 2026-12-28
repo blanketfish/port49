@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -31,9 +32,39 @@ type clientRig struct {
 	m      *metrics.Metrics
 	out    *bytes.Buffer
 	addr   string
+	srvTLS *tls.Config
+	ln     net.Listener
 	mu     sync.Mutex
 	serial []string
 }
+
+func (r *clientRig) listen(at string) {
+	ln, err := tls.Listen("tcp", at, r.srvTLS)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	r.ln, r.addr = ln, ln.Addr().String()
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer c.Close()
+				tc := c.(*tls.Conn)
+				if tc.Handshake() == nil && len(tc.ConnectionState().PeerCertificates) > 0 {
+					r.mu.Lock()
+					r.serial = append(r.serial, tc.ConnectionState().PeerCertificates[0].SerialNumber.String())
+					r.mu.Unlock()
+				}
+			}()
+		}
+	}()
+}
+
+func (r *clientRig) stopServer()  { r.ln.Close() }
+func (r *clientRig) startServer() { r.listen(r.addr) }
 
 func newClientRig(t *testing.T, ref storeRef) *clientRig {
 	t.Helper()
@@ -55,37 +86,21 @@ func newClientRig(t *testing.T, ref storeRef) *clientRig {
 	}
 	r.tc = &tls.Config{RootCAs: ca.Pool(), Certificates: []tls.Certificate{pair}, MinVersion: tls.VersionTLS12}
 	r.lf = newLiveFiles(r.m)
-	liveStoreClient(r.lf, r.tc, r.id, ref, "daemon", r.m, r.out, "port49d", nil)
 
 	srvCert, err := ca.Issue(testpki.Leaf{CommonName: "etcd", IPs: testpki.Loopback(), NoExtKeyUsage: true,
 		NotBefore: now.Add(-time.Hour), NotAfter: now.Add(24 * time.Hour)})
 	if err != nil {
 		t.Fatal(err)
 	}
-	ln, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{Certificates: []tls.Certificate{srvCert}, ClientAuth: tls.RequireAnyClientCert,
-		MinVersion: tls.VersionTLS12})
-	if err != nil {
-		t.Fatal(err)
+	r.srvTLS = &tls.Config{Certificates: []tls.Certificate{srvCert}, ClientAuth: tls.RequireAndVerifyClientCert, ClientCAs: ca.Pool(),
+		MinVersion: tls.VersionTLS12}
+	r.listen("127.0.0.1:0")
+	t.Cleanup(r.stopServer)
+	if ref.cfg.Etcd == nil {
+		ref.cfg.Etcd = &config.EtcdConfig{}
 	}
-	t.Cleanup(func() { ln.Close() })
-	r.addr = ln.Addr().String()
-	go func() {
-		for {
-			c, err := ln.Accept()
-			if err != nil {
-				return
-			}
-			go func() {
-				defer c.Close()
-				tc := c.(*tls.Conn)
-				if tc.Handshake() == nil && len(tc.ConnectionState().PeerCertificates) > 0 {
-					r.mu.Lock()
-					r.serial = append(r.serial, tc.ConnectionState().PeerCertificates[0].SerialNumber.String())
-					r.mu.Unlock()
-				}
-			}()
-		}
-	}()
+	ref.cfg.Etcd.Endpoints, ref.cfg.Etcd.CallTimeout = []string{"https://" + r.addr}, 500*time.Millisecond
+	liveStoreClient(r.lf, r.tc, r.id, ref, "daemon", r.m, r.out, "port49d", nil)
 	return r
 }
 
@@ -320,4 +335,78 @@ func TestTheMembersDatesAreReadAgain(t *testing.T) {
 	waitFor(40)
 	cancel()
 	<-done
+}
+
+// A certificate with the right name from another CA, which etcd would refuse, is not taken, and is said once.
+func TestACertificateEtcdRefusesIsNeverTaken(t *testing.T) {
+	r := newClientRig(t, storeRef{})
+	first := r.handshake()
+	now := time.Now()
+	other, err := testpki.NewCA("another CA", now.Add(-time.Hour), now.Add(1000*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := other.Issue(testpki.Leaf{CommonName: "port49-daemon", Client: true, NotBefore: now.Add(-time.Hour), NotAfter: now.Add(24 * time.Hour)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cert, key, err := testpki.PEMs(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(r.id.CertFile, cert, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(r.id.KeyFile, key, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.look()
+	r.look()
+	r.look()
+	if got := r.handshake(); got != first || r.gauge("store_client") != 1 || strings.Count(r.out.String(), "is not used") != 1 {
+		t.Fatalf("gauge %v: %s", r.gauge("store_client"), r.out.String())
+	}
+	r.put("port49-daemon", 30) // the right one
+	r.look()
+	if r.gauge("store_client") != 0 {
+		t.Fatalf("not taken after the repair: %s", r.out.String())
+	}
+}
+
+// No member answers: no verdict. The old certificate stays, one line is said, and the new one is tried again at each look.
+func TestNoAnswerFromEtcdIsNoRefusalAndIsTriedAgain(t *testing.T) {
+	r := newClientRig(t, storeRef{})
+	first := r.handshake()
+	renewed := r.put("port49-daemon", 20)
+	r.stopServer()
+	r.look()
+	r.look()
+	if r.gauge("store_client") != 1 || strings.Count(r.out.String(), "tries again") != 1 {
+		t.Fatalf("gauge %v: %s", r.gauge("store_client"), r.out.String())
+	}
+	r.startServer()
+	r.look()
+	if got := r.handshake(); got != renewed || got == first || r.gauge("store_client") != 0 {
+		t.Fatalf("the renewed pair is not taken once a member answers: %s", r.out.String())
+	}
+}
+
+// A member that accepts the connection and says nothing holds the store client's look for the probe's timeout, and no other look.
+func TestASilentEtcdMemberHoldsItsLookForTheProbeTimeoutOnly(t *testing.T) {
+	r := newClientRig(t, storeRef{})
+	r.stopServer()
+	silent := silentListener(t)
+	r.mu.Lock()
+	r.mu.Unlock()
+	cfg := &config.EtcdConfig{Endpoints: []string{"https://" + silent}, CallTimeout: 200 * time.Millisecond}
+	r.lf = newLiveFiles(r.m)
+	liveStoreClient(r.lf, r.tc, r.id, storeRef{cfg: config.StoreConfig{Etcd: cfg}}, "daemon", r.m, r.out, "port49d", nil)
+	other := 0
+	r.lf.add("broker_https", func(context.Context) bool { other++; return false })
+	r.put("port49-daemon", 20)
+	begun := time.Now()
+	r.look()
+	if time.Since(begun) > 5*time.Second || other != 1 {
+		t.Fatalf("held for %v, other looks %d", time.Since(begun), other)
+	}
 }

@@ -127,6 +127,13 @@ func (p *Pool) Withdraw() {
 	p.dropOfferedLocked() // a bind under way with it is no news when it ends: offeredAt is 0
 }
 
+// SetRetire sets what is freed when the login the pool was made with is replaced and no bind uses it any more.
+func (p *Pool) SetRetire(f func()) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.retire = f
+}
+
 // Offered is whether a changed credential that the directory refused is waiting for the day it takes it: the file has a credential
 // that is not in use.
 func (p *Pool) Offered() bool {

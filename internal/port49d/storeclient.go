@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
 	"fmt"
 	"io"
 	"time"
@@ -11,6 +12,7 @@ import (
 	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/daemon/metrics"
 	"github.com/blanketfish/port49/internal/livecert"
+	"github.com/blanketfish/port49/internal/store"
 	etcdstore "github.com/blanketfish/port49/internal/store/etcd"
 )
 
@@ -27,6 +29,18 @@ func liveStoreClient(lf *liveFiles, tc *tls.Config, id config.EtcdIdentity, ref 
 	}
 	live := livecert.New(tc.Certificates[0], livecert.Options{CertFile: id.CertFile, KeyFile: id.KeyFile,
 		What: "the etcd client certificate", Accept: acceptStoreClient,
+		// A client certificate that etcd does not take (another CA, a user it does not know) is found by a handshake, which
+		// is what etcd answers with, so the new pair is tried against the members before it is used.
+		Probe: func(ctx context.Context, pair tls.Certificate) error {
+			probe := tc.Clone()
+			probe.Certificates = []tls.Certificate{pair}
+			probe.GetClientCertificate = func(*tls.CertificateRequestInfo) (*tls.Certificate, error) { return &pair, nil }
+			err := probeTLS(ctx, ref.at+".etcd", ref.cfg.Etcd.Endpoints, probe, 4*ref.cfg.Etcd.CallTimeout)
+			if errors.Is(err, store.ErrUnavailable) {
+				return fmt.Errorf("%w: %v", livecert.ErrNoAnswer, err)
+			}
+			return err
+		},
 		Say: func(format string, args ...any) { fmt.Fprintf(out, proc+": "+ref.what()+": "+format+"\n", args...) }})
 	// Certificates stays: the etcd store reads the user's name from it (userOf), and a new certificate has that name or is not taken.
 	// crypto/tls asks GetClientCertificate first, so the pair in Certificates is never presented.
@@ -37,7 +51,7 @@ func liveStoreClient(lf *liveFiles, tc *tls.Config, id config.EtcdIdentity, ref 
 			last = time.Now()
 			members(ctx)
 		}
-		live.Look()
+		live.LookContext(ctx)
 		m.StoreCertExpiry.WithLabelValues(ref.certLabel(name)).Set(float64(leafEnd(live.Current())))
 		return live.Refused()
 	})

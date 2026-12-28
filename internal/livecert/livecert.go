@@ -4,6 +4,7 @@ package livecert
 
 import (
 	"bytes"
+	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"errors"
@@ -28,7 +29,14 @@ type Options struct {
 	// line. When the one in use has ended too, old has no names, so that a wrong set of names doesn't keep an ended
 	// certificate in use; whatever else Accept compares (a common name) is still there.
 	Accept func(old, new *x509.Certificate) error
+	// Probe, when set, is run with a new pair that Accept took, before it is used: the pair is tried against the service that will
+	// get it. An error wrapping ErrNoAnswer is no verdict: the pair is not used yet, and is tried again at the next look. Any
+	// other error is the service's refusal, and is the reason in the log line.
+	Probe func(ctx context.Context, pair tls.Certificate) error
 }
+
+// ErrNoAnswer is what a Probe returns when nothing answered it, which says nothing about the pair.
+var ErrNoAnswer = errors.New("nothing answered")
 
 // Cert is a certificate and key that Look reads again.
 type Cert struct {
@@ -72,7 +80,10 @@ func (c *Cert) Refused() bool { return c.refused.Load() }
 // Look reads the files again, and reports whether it took a new pair. Files that don't load leave the old certificate in use.
 // They are said at the second look that finds them so, since a renewal writes one file after the other. A pair that loads
 // and is refused is said at once, once. One caller at a time.
-func (c *Cert) Look() (changed bool) {
+func (c *Cert) Look() (changed bool) { return c.LookContext(context.Background()) }
+
+// LookContext is Look, with ctx bounding the probe of a new pair.
+func (c *Cert) LookContext(ctx context.Context) (changed bool) {
 	cert, err := keyfile.LoadX509KeyPair(c.o.CertFile, c.o.KeyFile)
 	if err == nil && len(cert.Certificate) == 0 {
 		err = errors.New("no certificate")
@@ -113,6 +124,27 @@ func (c *Cert) Look() (changed bool) {
 				c.o.CertFile, text, c.NotAfter().UTC().Format(time.RFC3339))
 		}
 		return false
+	}
+	if c.o.Probe != nil {
+		if err := c.o.Probe(ctx, cert); err != nil {
+			c.refused.Store(true)
+			text := oneLine(err)
+			if errors.Is(err, ErrNoAnswer) {
+				text = "no member answered the new certificate yet (" + text + ")"
+				if text != c.fault || !c.said {
+					c.fault, c.said = text, true
+					c.o.Say("%s in %s is not used yet: %s. The service goes on with the one it has, which is valid until %s, "+
+						"and tries again at the next look", c.o.What, c.o.CertFile, text, c.NotAfter().UTC().Format(time.RFC3339))
+				}
+				return false
+			}
+			if text != c.fault || !c.said {
+				c.fault, c.said = text, true
+				c.o.Say("%s in %s is not used: %s. The service goes on with the one it has, which is valid until %s", c.o.What,
+					c.o.CertFile, text, c.NotAfter().UTC().Format(time.RFC3339))
+			}
+			return false
+		}
 	}
 	c.fault, c.said = "", false
 	c.refused.Store(false)
