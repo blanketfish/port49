@@ -63,6 +63,8 @@ type goneRecord struct {
 	Source string    `json:"source"`
 	At     time.Time `json:"at"`
 	Base   int       `json:"base"`
+	// Kind is empty for a removal and "lost" for a device that lost an attribute that a scope or a key group names: each has a count of its own.
+	Kind string `json:"kind,omitempty"`
 }
 
 // HourCount is a source's removals in the last hour: Would be gone, Gone already, and the Size of the source when the hour began.

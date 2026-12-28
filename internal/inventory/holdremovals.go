@@ -70,7 +70,7 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 			entryNames[r.Device] = true
 		}
 		for _, g := range v.state.Gone {
-			if g.Source != source {
+			if g.Source != source || g.Kind != "" {
 				continue
 			}
 			if g.At.Before(oldest.At) {
@@ -129,10 +129,31 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 			if slices.ContainsFunc(held, func(h HeldRemoval) bool { return h.Device == name && h.Source == loss.Source }) {
 				continue // already waiting for a reason that port49d counts
 			}
-			must := loss.Over || now.Before(v.state.FullUntil) || before[key{loss.Source, name}]
+			// The devices that lost an attribute in the last hour count together, as the removals do, with a count of their own.
+			size, lostNow := len(prev.Doc.Sources[loss.Source]), map[string]bool{}
+			for _, n := range loss.Devices {
+				lostNow[n] = true
+			}
+			hourLost, base := map[string]bool{}, size
+			var oldest *goneRecord
+			for i, g := range v.state.Gone {
+				if g.Source == loss.Source && g.Kind == "lost" && !lostNow[g.Device] {
+					hourLost[g.Device] = true
+					if oldest == nil || g.At.Before(oldest.At) {
+						oldest = &v.state.Gone[i]
+					}
+				}
+			}
+			if oldest != nil {
+				base = min(oldest.Base, size+len(hourLost))
+			}
+			over := loss.Over || len(hourLost) > 0 && bundle.OverLimit(len(loss.Devices)+len(hourLost), base, s.MaxRemovedPercent, false)
+			must := over || now.Before(v.state.FullUntil) || before[key{loss.Source, name}]
 			if (must || allow != nil) && !approvedDevice[key{loss.Source, name}] && !allow.approves(r) {
-				r.Cause = causeOf(loss.Over, now.Before(v.state.FullUntil), before[key{loss.Source, name}])
+				r.Cause = causeOf(over, now.Before(v.state.FullUntil), before[key{loss.Source, name}])
 				held = append(held, r)
+			} else if !approvedDevice[key{loss.Source, name}] && !allow.approves(r) {
+				v.gone = append(v.gone, goneRecord{Device: name, Source: loss.Source, At: now, Base: size, Kind: "lost"})
 			}
 		}
 	}
@@ -162,7 +183,7 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 			slices.ContainsFunc(v.held, func(c HeldChange) bool { return c.Device == r.Device })
 	})
 	for _, g := range v.gone {
-		v.state.Gone = slices.DeleteFunc(slices.Clone(v.state.Gone), func(o goneRecord) bool { return o.Device == g.Device && o.Source == g.Source })
+		v.state.Gone = slices.DeleteFunc(slices.Clone(v.state.Gone), func(o goneRecord) bool { return o.Device == g.Device && o.Source == g.Source && o.Kind == g.Kind })
 		v.state.Gone = append(v.state.Gone, g)
 	}
 	v.removals = held

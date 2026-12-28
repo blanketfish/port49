@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/blanketfish/port49/internal/admission"
 )
@@ -337,5 +338,24 @@ func TestALostAttributeHoldsItsDevicesAndPublishesTheRest(t *testing.T) {
 	}
 	if res.HeldRemovals[0].Was == res.HeldRemovals[0].Now || res.HeldRemovals[0].Now == "" {
 		t.Errorf("the record hashes: %+v", res.HeldRemovals[0])
+	}
+}
+
+// Devices that lose an attribute count over the hour: 4 of 40 at the limit go, and 4 more a minute later are 8 of 40 and wait.
+func TestLostAttributesAddUpOverTheHour(t *testing.T) {
+	rig := lostRig(t, guardedPolicy("", false), at("room", 40))
+	now := time.Now()
+	rig.s.Now = func() time.Time { return now }
+	now = now.Add(time.Minute)
+	rig.src.inv = setAttr(rig.src.inv, "site", "", upto(4)...)
+	notHeldForLoss(t, "the first 4", rig.sync(t))
+	now = now.Add(time.Minute)
+	rig.src.inv = setAttr(rig.src.inv, "site", "", 4, 5, 6, 7)
+	heldFor(t, rig.sync(t), "devices of source a lost an attribute")
+	// An hour later what went is forgotten.
+	now = now.Add(61 * time.Minute)
+	rig.src.inv = setAttr(rig.src.inv, "site", "")
+	if res := rig.sync(t); len(res.HeldRemovals) == 0 {
+		t.Fatalf("what waited keeps waiting: %+v", res)
 	}
 }
