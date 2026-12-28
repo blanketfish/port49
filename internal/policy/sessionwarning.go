@@ -63,11 +63,23 @@ func (p *Policy) SessionWarningNotice() string {
 
 // OlderSetNotice says that port49 has a newer platform set than the policy names, or "". It is never a finding: a policy
 // may stay on its set for as long as port49 has it.
-func (p *Policy) OlderSetNotice() string {
+// The command it names is written with the policy file and the inventory file that were loaded, quoted for a shell where
+// they need it, so that it runs as printed.
+func (p *Policy) OlderSetNotice(policyFile, inventoryFile string) string {
 	if !platform.NewerSet(p.set, platform.DefaultSet) {
 		return ""
 	}
 	return fmt.Sprintf("this policy uses platform set %s, and the newest in this port49 is %s. Nothing changes until you "+
-		"move. To see what would change, run port49 platform upgrade --policy FILE --inventory FILE --to %s",
-		p.set, platform.DefaultSet, platform.DefaultSet)
+		"move. To see what would change, run port49 platform upgrade --policy %s --inventory %s --to %s",
+		p.set, platform.DefaultSet, shellWord(policyFile), shellWord(inventoryFile), platform.DefaultSet)
+}
+
+// shellWord is s as one word of a POSIX shell: as it is when it has only safe characters, else in single quotes.
+func shellWord(s string) string {
+	if s != "" && strings.IndexFunc(s, func(r rune) bool {
+		return !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("_-+=:,./@%", r))
+	}) < 0 {
+		return s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
