@@ -174,8 +174,9 @@ func issuingCAStepSaid(step, cur, nxt, prev string, manager bool) string {
 			"Next: restart every broker, one after the other, "+advice.StoreFirst+", and wait until every certificate the old CA signed has expired "+
 			"(certificate_lifetime after the last restart). Then run finish.\n", cur, prev)
 	}
-	said := fmt.Sprintf("port49d key issuing-ca: finished: only %s is trusted once every broker has restarted; until a broker does, it still trusts the old CA.\n"+
-		"Next: restart every broker, "+advice.StoreFirst+". See which pods started since: "+podsRestarted+"\n", cur)
+	said := fmt.Sprintf("port49d key issuing-ca: finished: only %s is trusted once every broker has restarted; until a broker does, it still trusts the old CA. "+
+		"If %s is the CA you meant to replace, it was not replaced: run stage.\n"+
+		"Next: restart every broker, "+advice.StoreFirst+". See which pods started since: "+podsRestarted+"\n", cur, cur)
 	if manager {
 		said += "Then destroy the older versions of this secret in your secrets manager: they hold the old CA's key, and until a broker restarts it trusts the old CA.\n"
 	}
@@ -192,11 +193,19 @@ func oldKeyGone(manager bool) string {
 // podsRestarted is the command that shows when each broker pod started, which is what tells whether a restart came after a step.
 const podsRestarted = "kubectl -n port49 get pods -l app.kubernetes.io/component=broker -o custom-columns=POD:.metadata.name,STARTED:.status.startTime"
 
+// removeStagedCommand takes the staged pair out of the Secret, for the leaked-key case; it prints nothing of the Secret.
+const removeStagedCommand = `kubectl -n port49 patch secret port49-issuing-ca --type=json -p '[{"op":"remove","path":"/data/issuing-ca-next.pem"},{"op":"remove","path":"/data/issuing-ca-next.key"}]'`
+
 // issuingCARepeatSaid is what a step says when the files are in its state already: nothing changed, and the restart still has to come.
 func issuingCARepeatSaid(step, done string, manager bool) string {
 	said := fmt.Sprintf("port49d key issuing-ca: %s: %s. Nothing was changed.\n", step, done)
 	switch step {
 	case "stage":
+		if manager {
+			said += "To remove both staged files: write the secret again in your secrets manager without the fields " + issuer.NextCertFile + " and " + issuer.NextKeyFile + ".\n"
+		} else {
+			said += "To remove both staged files: " + removeStagedCommand + "\n"
+		}
 		said += "Next: restart every broker, " + advice.StoreFirst + ", and go on only when each logs \"trusting the staged next CA too\". Then run switch.\n"
 	case "switch":
 		said += "Next: restart every broker, one after the other, " + advice.StoreFirst + ". A broker that wasn't restarted still signs with the old CA.\n"

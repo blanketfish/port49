@@ -21,7 +21,7 @@ var theCA = regexp.MustCompile(`\bCA\b|issuing-ca|issuing CA`)
 func TestNoTextPutsAnOldIssuingCABackWithoutAskingAboutALeak(t *testing.T) {
 	check := func(p, text string, window func(text string, at int) string) {
 		for _, m := range putsTheOldCABack.FindAllStringIndex(text, -1) {
-			if strings.HasPrefix(text[m[1]:], " into the ") || strings.HasPrefix(text[m[1]:], " into ") {
+			if strings.HasPrefix(text[m[1]:], " into the store") || strings.HasPrefix(text[m[1]:], " into the session") {
 				continue // a session put back into the store: no CA
 			}
 			w := window(text, m[0])
@@ -39,7 +39,21 @@ func TestNoTextPutsAnOldIssuingCABackWithoutAskingAboutALeak(t *testing.T) {
 		}
 		return text[start : at+end]
 	}
-	around := func(text string, at int) string { return text[max(0, at-600):min(len(text), at+600)] }
+	// In Go and YAML the text is one message: from the line that opens its statement or key to the line that opens the next one, so that the word
+	// "leak" in the message beside it does not count.
+	opens := regexp.MustCompile(`\n\t*(return |case |fmt\.F?[Pp]rint[a-z]*\(|"[A-Za-z0-9 -]+": |[A-Za-z.]+ :?\+?= |[a-z_]+: |- )`)
+	around := func(text string, at int) string {
+		start, end := 0, len(text)
+		for _, o := range opens.FindAllStringIndex(text, -1) {
+			if o[0] <= at {
+				start = o[0]
+			} else {
+				end = o[0]
+				break
+			}
+		}
+		return text[start:end]
+	}
 	for _, c := range []struct {
 		dir    string
 		exts   []string

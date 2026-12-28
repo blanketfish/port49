@@ -44,7 +44,7 @@ func refuseUnusableCA(l *loadedIssuer, where issuerSource) error {
 		return nil
 	}
 	return fmt.Errorf("issuance: the issuing CA in broker.issuing_ca_dir (%s) can't be used: %v. If that CA did not leak, put the right files back "+
-		"where that folder comes from, or restore them from a backup: the broker then starts by itself. If it leaked, or you are not sure, put back nothing of it and make a new one.  Brokers that still run go on with "+
+		"where that folder comes from, or restore them from a backup: the broker then starts by itself. If it leaked, or you are not sure, put back nothing of it: make a new one with port49d key issuing-ca new and forget the old one (https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/#if-the-ca-is-lost). Brokers that still run go on with "+
 		"the CA they read, so don't restart those", where.dir, l.ca.Unavailable)
 }
 

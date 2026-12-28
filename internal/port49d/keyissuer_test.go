@@ -327,6 +327,7 @@ func TestAStepRunAgainSaysSoChangesNothingAndExitsZero(t *testing.T) {
 		if code != 0 {
 			t.Fatalf("%s: %d %q", step, code, errs)
 		}
+		first2 := errs
 		_, before := r.decode(first)
 		again, errs, code := r.run(first, step)
 		if code != 0 {
@@ -346,6 +347,12 @@ func TestAStepRunAgainSaysSoChangesNothingAndExitsZero(t *testing.T) {
 			if !strings.Contains(errs, want) {
 				t.Errorf("%s again says no %q:\n%s", step, want, errs)
 			}
+		}
+		if step == "stage" && (!strings.Contains(errs, "kubectl -n port49 patch secret port49-issuing-ca") || !strings.Contains(errs, "leaked too")) {
+			t.Errorf("stage again does not say how to remove the staged files after a leak:\n%s", errs)
+		}
+		if step == "finish" && !strings.Contains(first2, "was not replaced: run stage") {
+			t.Errorf("finish does not say what it did not replace:\n%s", first2)
 		}
 		r.quiet("stderr of "+step+" again", errs)
 		out = first

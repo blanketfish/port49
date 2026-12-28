@@ -72,26 +72,38 @@ func (a AlreadyDone) Error() string { return a.Done }
 
 func unfinished() error {
 	return fmt.Errorf("the last rotation isn't finished: %s is still there. Restart every broker, wait until no "+
-		"certificate the old CA signed is left (certificate_lifetime after the restart), then run finish", PreviousCertFile)
+		"certificate the old CA signed is left (certificate_lifetime after the restart), then run finish, then run stage again", PreviousCertFile)
 }
 
 // signs is the CA that signs now, for a message: its fingerprint and the day it was made. A certificate is public, so this is safe to print.
-func signs(ca *CA) string {
-	return fmt.Sprintf("%s (made %s)", Fingerprint(ca.Cert), ca.Cert.NotBefore.UTC().Format("2006-01-02"))
+func (s Set) signs() string {
+	c, _ := readCA(Mem(s), CertFile) // the pair was checked; an expired or not yet valid one still reads
+	if c == nil {
+		return "no certificate"
+	}
+	return fmt.Sprintf("%s (valid from %s)", Fingerprint(c), c.NotBefore.UTC().Format("2006-01-02"))
+}
+
+func (s Set) signsFP() string {
+	c, _ := readCA(Mem(s), CertFile)
+	if c == nil {
+		return ""
+	}
+	return Fingerprint(c)
 }
 
 // Stage adds the next pair. It needs a current pair that belongs together; an expired one is fine, since
 // replacing it is what a rotation is for.
 func (s Set) Stage(now time.Time) (Set, error) {
-	cur, err := s.pair(CertFile, KeyFile, now, true)
-	if err != nil {
+	if _, err := s.pair(CertFile, KeyFile, now, true); err != nil {
 		return nil, fmt.Errorf("can't stage: the current issuing CA %v", err)
 	}
 	switch {
 	case s.has(NextCertFile) || s.has(NextKeyFile):
 		if _, err := s.pair(NextCertFile, NextKeyFile, now, false); err == nil && !s.has(PreviousCertFile) {
 			c, _ := readCA(Mem(s), NextCertFile)
-			return s, AlreadyDone{fmt.Sprintf("already staged (%s). The CA that signs now is %s", Fingerprint(c), signs(cur))}
+			return s, AlreadyDone{fmt.Sprintf("already staged (%s). The CA that signs now is %s. If the CA's key leaked, this staged key was in the same "+
+				"Secret and leaked too: remove both staged files, then run stage again", Fingerprint(c), s.signs())}
 		}
 		return nil, errors.New("a staged pair is incomplete or can't be used, and a previous CA may be left: the files are in a state this tool did not leave")
 	case s.has(PreviousCertFile):
@@ -114,16 +126,16 @@ func (s Set) Switch(now time.Time) (Set, error) {
 	}
 	switch {
 	case !s.has(NextCertFile) && !s.has(NextKeyFile) && s.has(PreviousCertFile):
-		cur, err := s.pair(CertFile, KeyFile, now, true)
+		_, err := s.pair(CertFile, KeyFile, now, true)
 		if err != nil {
 			return nil, fmt.Errorf("can't switch: the current issuing CA %v", err)
 		}
-		prev, _ := readCA(Mem(s), PreviousCertFile)
-		if prev == nil || !cur.Cert.NotBefore.After(prev.NotBefore) {
-			return nil, errors.New("nothing is staged, and the previous CA is not older than the one that signs: run finish, then stage")
+		prev, err := readCA(Mem(s), PreviousCertFile)
+		if err != nil || prev == nil {
+			return nil, fmt.Errorf("nothing is staged, and %s can't be read as a certificate: run finish, then stage", PreviousCertFile)
 		}
-		return s, AlreadyDone{fmt.Sprintf("already switched: %s signs, and the previous CA %s is kept until finish. "+
-			"If you meant to replace this CA, it was not replaced: run finish, then stage", signs(cur), Fingerprint(prev))}
+		return s, AlreadyDone{fmt.Sprintf("already switched: %s signs. It replaced %s, which is kept until finish. "+
+			"If %s is the CA that leaked, it was not replaced: run finish, then stage", s.signs(), Fingerprint(prev), s.signsFP())}
 	case !s.has(NextCertFile) && !s.has(NextKeyFile):
 		return nil, errors.New("nothing is staged. Run stage first")
 	case s.has(PreviousCertFile):
@@ -145,14 +157,14 @@ func (s Set) Switch(now time.Time) (Set, error) {
 // Finish drops the previous certificate, so only the current CA is trusted. With no previous certificate there is nothing to drop; that is told with
 // the CA that signs, and never as "finished": a Secret that never had a rotation looks the same, and the CA that signs may be the one that leaked.
 func (s Set) Finish(now time.Time) (Set, error) {
-	cur, err := s.pair(CertFile, KeyFile, now, false)
+	_, err := s.pair(CertFile, KeyFile, now, false)
 	if err != nil {
 		return nil, fmt.Errorf("can't finish: the current issuing CA %v", err)
 	}
 	switch {
 	case !s.has(PreviousCertFile) && !s.has(NextCertFile) && !s.has(NextKeyFile):
 		return s, AlreadyDone{fmt.Sprintf("nothing to finish: only %s is in this Secret, and it signs. "+
-			"If you meant to replace this CA, it was not replaced: run stage", signs(cur))}
+			"If you meant to replace this CA, it was not replaced: run stage", s.signs())}
 	case !s.has(PreviousCertFile):
 		return nil, errors.New("a new issuing CA is staged and no previous one is there: run switch first")
 	case s.has(NextCertFile) || s.has(NextKeyFile):

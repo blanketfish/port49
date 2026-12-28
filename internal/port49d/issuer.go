@@ -167,7 +167,7 @@ func rotateIssuer(dir string, now time.Time) (string, error) {
 		}
 		return fmt.Sprintf("staged the next issuing CA in %s (%s): copy %s alone to every other broker on this store "+
 			"(its key, %s, stays here) and restart each "+advice.StoreFirst+". Each then trusts it; run rotate-issuing-ca "+
-			"again here to issue with it", dir, fingerprintOf(certPEM), issuer.NextCertFile, issuer.NextKeyFile), nil
+			"again here to issue with it. If the CA's key leaked, this staged key leaked with it: close the access first, remove both staged files and stage again", dir, fingerprintOf(certPEM), issuer.NextCertFile, issuer.NextKeyFile), nil
 	case nextCert != nil && bytes.Equal(cur, nextCert) && (nextKey == nil || bytes.Equal(curKey, nextKey)):
 		if err := removeNext(); err != nil {
 			return "", err
@@ -214,7 +214,8 @@ func rotateIssuer(dir string, now time.Time) (string, error) {
 	}
 	return fmt.Sprintf("promoted the staged CA in %s (%s): copy %s, %s and %s to every other broker on this store, "+
 		"remove the %s staged there, and restart each "+advice.StoreFirst+". Each then issues with it and still trusts "+
-		"the previous; after certificate_lifetime, remove %s and restart each again in the same way", dir, fingerprintOf(nextCert), issuer.CertFile,
+		"the previous; after certificate_lifetime, remove %s and restart each again in the same way. If the old CA's key leaked while the staged key was in "+
+		"this folder, the staged key leaked too: close the access that leaked it, then rotate once more", dir, fingerprintOf(nextCert), issuer.CertFile,
 		issuer.KeyFile, issuer.PreviousCertFile, issuer.NextCertFile, issuer.PreviousCertFile), nil
 }
 

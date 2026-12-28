@@ -12,10 +12,9 @@ With systemd and containers the CA is two files in each broker's [state director
 `issuing-ca.pem` and `issuing-ca.key`. With Helm it is the Secret `port49-issuing-ca`. Every broker must have the same CA, or it doesn't start.
 
 !!! danger "If a broker lost its CA, don't rotate, and never run `init-issuing-ca` again"
-    Copy both files from another broker or a backup, unless that CA was replaced because it leaked: then never put it back. A second
-    `init-issuing-ca` makes a different CA.
-    [`port49-broker forget-issuing-ca`](../../reference/commands/port49-broker.md#port49-broker-forget-issuing-ca) is right once the CA the brokers
-    hold is the one you want, on every broker: then every certificate of the recorded CA ends, and everyone signs in again. With Helm, see [If the CA is lost](#if-the-ca-is-lost).
+    Copy both files from another broker or a backup, unless that CA leaked: never put a leaked one back. A second `init-issuing-ca` makes a different CA.
+    [`forget-issuing-ca`](../../reference/commands/port49-broker.md#port49-broker-forget-issuing-ca) is right once every broker holds the CA you want: every certificate of the recorded CA then
+    ends. With Helm, see [If the CA is lost](#if-the-ca-is-lost).
 
 ## Rotate it {#rotate-issuing-ca}
 
@@ -110,29 +109,37 @@ at a time, with etcd up.
 
     === "Secrets manager"
 
-        The command refuses a Secret that External Secrets fills. [Rotate in your secrets manager](../../install/secret-managers.md#rotate-the-issuing-ca) instead,
-        with the same three steps.
+        The command refuses a Secret that External Secrets fills: [rotate in your secrets manager](../../install/secret-managers.md#rotate-the-issuing-ca).
 
 "A day" covers the longest [`certificate_lifetime`](../../reference/config/port49d.md#broker-identity-issuance-certificate_lifetime), 24 hours.
 
 ## Check it
 
-Every broker logs `issuing as ... (sha256:...)` at its start, with the same new fingerprint. For `issuance: this broker's issuing CA (...)`, see the page for [systemd](../../fix/wont-start-systemd.md#the-broker-refuses-its-issuing-ca),
+Every broker logs `issuing as ... (sha256:...)`, with the same new fingerprint. For `issuance: this broker's issuing CA (...)`, see the page for [systemd](../../fix/wont-start-systemd.md#the-broker-refuses-its-issuing-ca),
 [containers](../../fix/wont-start-containers.md#the-broker-refuses-its-issuing-ca) or [Helm](../../fix/wont-start-helm.md#the-broker-refuses-its-issuing-ca).
 
 ## If the CA's key leaked, or the CA has expired {#leaked}
 
-A leaked key makes a certificate in anyone's name. Do the same steps without the day's wait: once every broker has restarted with the
-new CA, remove the old one (`issuing-ca-previous.pem` on each broker, or `finish` with Helm) and restart. Not sooner, or a broker won't start.
-Everyone signs in again. Close open device sessions you don't recognise.
+A leaked key makes a certificate in anyone's name. First close the access that leaked it: a new CA that someone else can read is no help.
+A staged key was in the same place and leaked too: remove both staged files, then stage again:
+
+| Install | Remove the staged files |
+|---|---|
+| Helm | `kubectl -n port49 patch secret port49-issuing-ca --type=json -p '[{"op":"remove","path":"/data/issuing-ca-next.pem"},{"op":"remove","path":"/data/issuing-ca-next.key"}]'` |
+| External Secrets | write the secret again without those two fields |
+| systemd | `sudo rm /var/lib/port49-broker/issuing-ca-next.pem /var/lib/port49-broker/issuing-ca-next.key` |
+| Containers | `docker run --rm -v port49_broker-state:/a alpine:3.22 rm /a/issuing-ca-next.pem /a/issuing-ca-next.key` |
+
+Then do the same steps without the day's wait: once every broker has restarted with the new CA, remove the old one (`issuing-ca-previous.pem`, or `finish`
+with Helm) and restart. Not sooner. Everyone signs in again. Close open device sessions you don't recognise.
 
 An expired CA starts and logs `expired`. Nobody signs in with OIDC or a password until the switch is done.
 
 ## If the CA is lost {#if-the-ca-is-lost}
 
 With Helm, put the Secret `port49-issuing-ca` back from your secrets manager or a backup: pods that wait for it start by themselves. Don't, if that CA
-was replaced because it leaked, or you aren't sure: make another and forget the old one. The same holds when no copy exists. [`new`](../../reference/commands/port49d.md#port49d-key-issuing-ca-new)
-makes the CA, and the script makes the store forget the old one. Every certificate of the old CA stops working:
+leaked or you aren't sure, or when no copy exists: [`new`](../../reference/commands/port49d.md#port49d-key-issuing-ca-new) makes another, and the script makes the store
+forget the old one. Every certificate of the old CA stops working:
 
 ```sh title="Where you run kubectl and helm"
 kubectl -n port49 delete secret port49-issuing-ca --ignore-not-found &&
@@ -140,5 +147,5 @@ kubectl -n port49 delete secret port49-issuing-ca --ignore-not-found &&
     deploy/helm/port49/scripts/forget-issuing-ca.sh port49 port49 --current sha256:<the old fingerprint, from a broker's log>
 ```
 
-With [External Secrets](../../install/secret-managers.md), put the new CA into the secrets manager instead (`vault kv put` with `-cas=<current version>`: `-cas=0` refuses there), then run the script.
+With [External Secrets](../../install/secret-managers.md), put the new CA into the manager instead (`vault kv put` with `-cas=<current version>`), then run the script.
 

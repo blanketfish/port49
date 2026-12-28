@@ -132,7 +132,7 @@ func TestEachRotationStepRunTwiceRefusesAndChangesNothing(t *testing.T) {
 		step func(Set, time.Time) (Set, error)
 		want string
 	}{
-		{"stage before the last rotation is finished", s2, Set.Stage, "the last rotation isn't finished"},
+		{"stage before the last rotation is finished", s2, Set.Stage, "then run finish, then run stage again"},
 		{"switch with nothing staged", s0, Set.Switch, "nothing is staged. Run stage first"},
 		{"switch before the last rotation is finished", must(withNext(t, s2, now)), Set.Switch, "the last rotation isn't finished"},
 		{"finish while one is staged", must(withNext(t, s2, now)), Set.Finish, "is staged"},
@@ -264,7 +264,7 @@ func TestARepeatChecksTheCurrentPairAndNeverSaysFinishedForACAThatNeverRotated(t
 	// finish on a Secret that never rotated: told with the fingerprint and the way to replace, never as "finished"
 	_, err := s0.Finish(now)
 	var done AlreadyDone
-	if !errors.As(err, &done) || !strings.Contains(done.Done, fp(t, s0, CertFile)) || !strings.Contains(done.Done, "(made ") ||
+	if !errors.As(err, &done) || !strings.Contains(done.Done, fp(t, s0, CertFile)) || !strings.Contains(done.Done, "(valid from ") ||
 		!strings.Contains(done.Done, "If you meant to replace this CA, it was not replaced: run stage") || strings.Contains(strings.ToLower(done.Done), "finished") {
 		t.Errorf("finish on a Secret that never rotated: %v", err)
 	}
@@ -294,10 +294,41 @@ func TestARepeatChecksTheCurrentPairAndNeverSaysFinishedForACAThatNeverRotated(t
 	if _, err := must(withNext(t, s2, now)).Stage(now); err == nil || errors.As(err, &done) {
 		t.Errorf("stage with a staged pair and a previous one: %v", err)
 	}
-	// a previous that is not older than the CA that signs is no repeat of a switch
-	odd := s2.copy()
-	odd[PreviousCertFile] = bytes.Clone(must(NewSet(now.Add(time.Minute)))[CertFile])
-	if _, err := odd.Switch(now); err == nil || errors.As(err, &done) {
-		t.Errorf("switch with a previous newer than the current: %v", err)
+}
+
+// I3: no comparison of start times. A CA of someone's own that starts earlier than the new one, or later than now (the staging computer's clock is
+// behind), rotates and every step can be repeated; the repeat names both CAs and says what was not replaced.
+func TestARotationFromACAOfAnyStartTimeCanBeRepeated(t *testing.T) {
+	must := mustFor(t)
+	now := time.Now()
+	for name, madeAt := range map[string]time.Time{
+		"starts 30 minutes after the new one": now.Add(30 * time.Minute),
+		"starts at the same second":           now,
+		"starts years before":                 now.Add(-3 * 365 * 24 * time.Hour),
+		"starts after now, by a wrong clock":  now.Add(2 * time.Hour),
+	} {
+		s0 := must(NewSet(madeAt))
+		s1 := must(s0.Stage(now))
+		if _, err := s1.Stage(now); !errors.As(err, new(AlreadyDone)) {
+			t.Errorf("%s: stage again: %v", name, err)
+		}
+		s2 := must(s1.Switch(now))
+		var done AlreadyDone
+		if _, err := s2.Switch(now); !errors.As(err, &done) || !strings.Contains(done.Done, fp(t, s2, CertFile)+" (valid from") ||
+			!strings.Contains(done.Done, "It replaced "+fp(t, s2, PreviousCertFile)) ||
+			!strings.Contains(done.Done, "If "+fp(t, s2, CertFile)+" is the CA that leaked, it was not replaced: run finish, then stage") {
+			t.Errorf("%s: switch again: %v", name, err)
+		}
+		s3 := must(s2.Finish(now))
+		if _, err := s3.Finish(now); !errors.As(err, &done) {
+			t.Errorf("%s: finish again: %v", name, err)
+		}
+	}
+	// the previous certificate has to be readable for a repeat of switch to be called done
+	s0 := must(NewSet(now))
+	s2 := must(must(s0.Stage(now)).Switch(now))
+	s2[PreviousCertFile] = []byte("junk")
+	if _, err := s2.Switch(now); err == nil || errors.As(err, new(AlreadyDone)) {
+		t.Errorf("switch again with an unreadable previous: %v", err)
 	}
 }
