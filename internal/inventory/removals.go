@@ -130,7 +130,7 @@ const removalMemory = 30 * 24 * time.Hour
 
 // approvedList is the signed list's approved removals: the ones of the list in force that are still worth keeping, and the new ones,
 // each dated at, the published_at of the list. A device has one entry, the newest. An entry goes when it is older than 30 days, when
-// the device is in service again (in the inventory for removed, with an address for no_address, admitted for refused), and past the
+// the device is in service again (in the inventory for removed, with an address for no_address, admitted for refused, another record than the approved one for no_login), and past the
 // newest 20 000.
 func approvedList(prev *Published, approved []HeldRemoval, inv admission.Inventory, next *policy.Policy, at time.Time) []bundle.ApprovedRemoval {
 	in := map[string]admission.Device{}
@@ -139,9 +139,15 @@ func approvedList(prev *Published, approved []HeldRemoval, inv admission.Invento
 	}
 	entries := map[string]bundle.ApprovedRemoval{}
 	if prev != nil {
+		was := map[string]admission.Device{}
+		for _, d := range prev.Inv.Devices {
+			was[d.Name] = d
+		}
 		for _, a := range prev.Doc.ApprovedRemovals {
 			d, there := in[a.Device]
 			switch {
+			case a.How == bundle.NoLogin && there && recordHash(d) != recordHash(was[a.Device]):
+				continue // its record is not the one that was approved, so a login may be back, and the entry could excuse a later loss
 			case at.Sub(a.At) > removalMemory:
 				continue
 			case a.How == bundle.Removed && there:

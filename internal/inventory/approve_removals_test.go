@@ -423,3 +423,24 @@ func TestADeviceWithTwoReasonsToWaitIsApprovedOnce(t *testing.T) {
 		}
 	}
 }
+
+// An approved loss of logins is forgotten when the device's record is another one than the approved one: its logins may be back, and the
+// entry would excuse a later loss that nobody approved.
+func TestAnApprovedNoLoginEntryGoesWhenTheRecordChanges(t *testing.T) {
+	now := time.Date(2026, 12, 28, 3, 0, 0, 0, time.UTC)
+	inv := devices(3)
+	p, err := bundle.Parse([]byte(syncPolicy), inv, policy.Env{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := bundle.ApprovedRemoval{Device: "leaf-02", How: bundle.NoLogin, At: now.Add(-time.Hour)}
+	prev := &Published{Inv: inv, Doc: bundle.Document{ApprovedRemovals: []bundle.ApprovedRemoval{entry}}}
+	if got := approvedList(prev, nil, inv, p, now); len(got) != 1 {
+		t.Fatalf("the record is the approved one, so the entry stays: %v", got)
+	}
+	changed := admission.Inventory{Devices: slices.Clone(inv.Devices)}
+	changed.Devices[1].Attributes = map[string]string{"site": "somewhere else"}
+	if got := approvedList(prev, nil, changed, p, now); len(got) != 0 {
+		t.Fatalf("the record changed, so the entry goes: %v", got)
+	}
+}
