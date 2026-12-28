@@ -207,6 +207,7 @@ nav:
           - "An admin command is refused": troubleshoot/admin-command-refused.md
       - "Inventory":
           - "A sync fails": troubleshoot/sync-fails.md
+          - "port49d refuses a list or a policy": troubleshoot/list-refused.md
           - "Devices port49 leaves out": troubleshoot/devices-left-out.md
           - "A lost or leaked inventory key": troubleshoot/inventory-key.md
   - "Reference":

@@ -224,7 +224,7 @@ func answer(resp *http.Response, v any, max int64) error {
 		if e.Error == "no_bundle" {
 			return ErrNoBundle
 		}
-		for _, known := range []error{ErrUnknownChange, ErrNotOnList} {
+		for _, known := range []error{ErrUnknownChange, ErrNotOnList, ErrTooManyToApprove} {
 			if e.Error == allowErrors[known] {
 				return known
 			}

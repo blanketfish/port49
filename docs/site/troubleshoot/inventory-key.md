@@ -401,7 +401,7 @@ After a restored backup or a damaged disk, the service may not be able to open i
         ```
 
 3. If port49d refuses the first list because devices are missing, **don't raise the limit**.
-   [What to do](../operate/devices/held-changes.md#missing-after-lost-state).
+   [What to do](list-refused.md#missing-after-lost-state).
 
 **With containers, if you lost the volumes and the signing key,** start afresh in **the Compose folder**. Nobody can log in through port49 until the first sync works:
 

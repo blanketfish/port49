@@ -44,6 +44,92 @@ type Document struct {
 	// UnreadSources is the sources that could not be read since the service started, whose devices are the ones it published
 	// before. It is left out when there are none, so that a port49d older than the field reads the document.
 	UnreadSources []string `json:"unread_sources,omitempty"`
+	// ApprovedRemovals names the devices a person approved the removal of, which the list leaves out. port49d and the
+	// brokers leave exactly these out of their own removal limit, and only while the entry is newer than the list they
+	// have in force.
+	ApprovedRemovals []ApprovedRemoval `json:"approved_removals,omitempty"`
+	// HeldRemovals is the devices the service keeps although the sources dropped them, until someone approves.
+	HeldRemovals []string `json:"held_removals,omitempty"`
+}
+
+// The four ways a device leaves service, as the removal limit counts them.
+const (
+	Removed   = "removed"    // the sources no longer have it
+	Refused   = "refused"    // the policy refuses it now
+	NoAddress = "no_address" // it has no address left
+	NoLogin   = "no_login"   // no scope with a grant selects it any more
+)
+
+// MaxRemovals bounds ApprovedRemovals, as port49d bounds its own memory of removed devices. A device may be approved under one
+// reason and held again later, so a device in both lists is legal.
+const MaxRemovals = 20000
+
+// ApprovedRemoval is one device whose removal a person approved.
+type ApprovedRemoval struct {
+	Device string `json:"device"`
+	How    string `json:"how"`
+	// At is the published_at of the list that first left the device out.
+	At time.Time `json:"at"`
+}
+
+// ApprovedSince is the approved removals newer than t, device to how. A zero t, no list in force to compare with, gives
+// none. An entry as old as t is not newer: the list in force already left it out.
+func (d Document) ApprovedSince(t time.Time) map[string]string {
+	if t.IsZero() {
+		return nil
+	}
+	var out map[string]string
+	for _, a := range d.ApprovedRemovals {
+		if a.At.After(t) {
+			if out == nil {
+				out = map[string]string{}
+			}
+			out[a.Device] = a.How
+		}
+	}
+	return out
+}
+
+// removalsProblem says why d's approved and held removals are not the service's, or "" when they are. inv is the
+// document's inventory. It never quotes a value.
+func removalsProblem(d Document, inv admission.Inventory) string {
+	// Held removals have no cap of their own: each is a device of the inventory, and MaxDocument bounds that.
+	if len(d.ApprovedRemovals) > MaxRemovals {
+		return fmt.Sprintf("names more than %d approved removals", MaxRemovals)
+	}
+	in := map[string]bool{}
+	for _, dev := range inv.Devices {
+		in[dev.Name] = true
+	}
+	approved := map[string]bool{}
+	for _, a := range d.ApprovedRemovals {
+		switch {
+		case !DeviceNameOK(a.Device):
+			return "names an approved removal that is not a device name"
+		case a.How != Removed && a.How != Refused && a.How != NoAddress && a.How != NoLogin:
+			return "gives an approved removal a reason that is not one of removed, refused, no_address, no_login"
+		case a.At.IsZero() || a.At.After(d.PublishedAt):
+			return "dates an approved removal at no time or after the list itself"
+		case approved[a.Device]:
+			return "names a device twice among the approved removals"
+		case a.How == Removed && in[a.Device]:
+			return "approves the removal of a device that is in the inventory"
+		}
+		approved[a.Device] = true
+	}
+	held := map[string]bool{}
+	for _, n := range d.HeldRemovals {
+		switch {
+		case !DeviceNameOK(n):
+			return "names a held removal that is not a device name"
+		case !in[n]:
+			return "holds a removal of a device that is not in the inventory"
+		case held[n]:
+			return "names a device twice among the held removals"
+		}
+		held[n] = true
+	}
+	return ""
 }
 
 // NewDocument is the document for inv, published as seq at at.
@@ -98,14 +184,14 @@ var ErrUnknownKey = errors.New("bundle")
 // anything vouches for it, and the rest is printed by position.
 func Open(raw []byte, keys []ed25519.PublicKey) (Document, admission.Inventory, error) {
 	if len(raw) > MaxDocument {
-		return Document{}, admission.Inventory{}, fmt.Errorf("bundle: the document is larger than %d bytes", MaxDocument)
+		return Document{}, admission.Inventory{}, notVerified{fmt.Errorf("bundle: the document is larger than %d bytes", MaxDocument)}
 	}
 	var e envelope
 	if strict(raw, &e) != nil {
-		return Document{}, admission.Inventory{}, errors.New("bundle: the sealed document does not parse")
+		return Document{}, admission.Inventory{}, notVerified{errors.New("bundle: the sealed document does not parse")}
 	}
 	if !keyIDShape.MatchString(e.KeyID) {
-		return Document{}, admission.Inventory{}, errors.New("bundle: the sealed document names no key id of the form ed25519:<16 hex>")
+		return Document{}, admission.Inventory{}, notVerified{errors.New("bundle: the sealed document names no key id of the form ed25519:<16 hex>")}
 	}
 	var pub ed25519.PublicKey
 	for _, k := range keys {
@@ -119,7 +205,7 @@ func Open(raw []byte, keys []ed25519.PublicKey) (Document, admission.Inventory, 
 			"holds", ErrUnknownKey, e.KeyID)
 	}
 	if !ed25519.Verify(pub, e.Document, e.Signature) {
-		return Document{}, admission.Inventory{}, fmt.Errorf("bundle: the document's signature by %s does not verify", e.KeyID)
+		return Document{}, admission.Inventory{}, notVerified{fmt.Errorf("bundle: the document's signature by %s does not verify", e.KeyID)}
 	}
 	var d Document
 	if strict(e.Document, &d) != nil {
@@ -163,7 +249,22 @@ func Open(raw []byte, keys []ed25519.PublicKey) (Document, admission.Inventory, 
 	if err != nil {
 		return Document{}, admission.Inventory{}, err
 	}
+	if why := removalsProblem(d, inv); why != "" {
+		return Document{}, admission.Inventory{}, errors.New("bundle: the document " + why)
+	}
 	return d, inv, nil
+}
+
+// notVerified is an error of Open before the signature was checked: the bytes are not a document of a key that is held.
+type notVerified struct{ error }
+
+func (e notVerified) Unwrap() error { return e.error }
+
+// SignatureFailed reports whether err, from Open, says that the bytes were not signed by a key the caller holds, as against a
+// document with a good signature whose content is refused.
+func SignatureFailed(err error) bool {
+	var n notVerified
+	return errors.As(err, &n) || errors.Is(err, ErrUnknownKey)
 }
 
 // UnverifiedSequence is the sequence raw's document states, read without

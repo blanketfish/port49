@@ -23,6 +23,7 @@ For anything else, find what you see:
 | A device that uses TLS can't connect | [TLS problems](tls.md) |
 | [`port49 revoke`](../reference/commands/port49.md#port49-revoke) or another admin command is refused | [An admin command is refused](admin-command-refused.md) |
 | A sync from NetBox or Nautobot fails | [A sync fails](sync-fails.md) |
+| port49d or the broker refuses a device list or a policy | [port49d refuses a list or a policy](list-refused.md) |
 | A device is missing from port49 | [Devices port49 leaves out](devices-left-out.md) |
 | The inventory service's key is lost or leaked | [A lost or leaked inventory key](inventory-key.md) |
 | No broker and no backup has the issuing CA any more | [If the CA is lost](../operate/keys/issuing-ca.md#if-the-ca-is-lost) |

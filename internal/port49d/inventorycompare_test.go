@@ -129,7 +129,7 @@ func newCmpFixtureWith(t *testing.T, policyBody, current, next string, readers b
 	f.write(f.src, next, 0o644)
 	m := inventory.NewMetrics(prometheus.NewRegistry())
 	f.syncer = &inventory.Syncer{Sources: []inventory.Source{inventory.FileSource{SourceName: "lab_file", Path: f.src}},
-		Bounds: map[string]int{}, Default: 100, PolicyFile: filepath.Join(f.dir, "svc-policy.yaml"), Key: f.priv, Metrics: m,
+		MaxRemovedPercent: 100, PolicyFile: filepath.Join(f.dir, "svc-policy.yaml"), Key: f.priv, Metrics: m,
 		Now: time.Now, Log: io.Discard, State: inventory.State{Dir: filepath.Join(f.dir, "svc-state"), Keep: 8}}
 	api := &inventory.API{Syncer: f.syncer, Now: time.Now, Log: io.Discard, Metrics: m}
 	if readers {
@@ -670,8 +670,8 @@ func TestCompareNeverPrintsAnEscapeCodeFromAName(t *testing.T) {
 	}
 }
 
-// inventory.allow_changes lets exactly the changes it names through, as a reload does.
-func TestCompareReadsAllowChanges(t *testing.T) {
+// inventory.approve_changes lets exactly the changes it names through, as a reload does.
+func TestCompareReadsApproveChanges(t *testing.T) {
 	var cur, next []string
 	for i := 1; i <= 5; i++ {
 		a := fmt.Sprintf("10.0.0.%d", i)
@@ -680,16 +680,16 @@ func TestCompareReadsAllowChanges(t *testing.T) {
 	}
 	f := newCmpFixture(t, cmpDevices(cur...), cmpDevices(next...), true)
 	_, out, _ := f.compare()
-	m := regexp.MustCompile(`inventory\.allow_changes: ([0-9a-f]{16})`).FindStringSubmatch(out)
+	m := regexp.MustCompile(`inventory\.approve_changes: ([0-9a-f]{16})`).FindStringSubmatch(out)
 	if m == nil || !strings.HasPrefix(out, "port49d would refuse this list: ") {
 		t.Fatalf("not refused with an ID:\n%s", out)
 	}
-	f.write(f.cfg, f.config("inventory_file: "+f.inv+"\ninventory: {allow_changes: "+m[1]+"}\n"), 0o600)
+	f.write(f.cfg, f.config("inventory_file: "+f.inv+"\ninventory: {approve_changes: "+m[1]+"}\n"), 0o600)
 	code, out, _ := f.compare()
 	if strings.Contains(out, "would refuse") || !strings.HasPrefix(out, "Don't switch yet: logins would stop on 5 devices.") || code != 3 {
 		t.Fatalf("the ID is not read, or the logins are not counted: exit %d\n%s", code, out)
 	}
-	f.write(f.cfg, f.config("inventory_file: "+f.inv+"\ninventory: {allow_changes: 0000000000000000}\n"), 0o600)
+	f.write(f.cfg, f.config("inventory_file: "+f.inv+"\ninventory: {approve_changes: 0000000000000000}\n"), 0o600)
 	if _, out, _ := f.compare(); !strings.HasPrefix(out, "port49d would refuse this list: ") {
 		t.Fatalf("another ID lets it through:\n%s", out)
 	}
@@ -897,7 +897,7 @@ func TestCompareNextStepsFitTheInstall(t *testing.T) {
 	}
 	for _, c := range []struct{ why, want string }{
 		{"more than inventory.max_removed_percent (10%)", "raise inventory.max_removed_percent"},
-		{"more than inventory.max_connection_changes (3)", "inventory.allow_changes"},
+		{"more than inventory.max_connection_changes (3)", "inventory.approve_changes"},
 		{"the new inventory names no device", "Tag devices in NetBox or Nautobot"},
 		{"is published 2h0m0s, more than 5m0s after this host's clock", "Check the clocks"},
 		{"bundle 3 is not later than bundle 3", "Check the clocks"},
@@ -1322,5 +1322,56 @@ func TestCompareDoesNotGuardForAThirdGroupThatIsNotThere(t *testing.T) {
 	_, out, _ := f.compare()
 	if strings.Contains(out, "third group") {
 		t.Fatalf("%s", out)
+	}
+}
+
+// storeServiceList is what port49d stored the last time it took a list: the service's first one, as the service gives it now.
+func (f *cmpFixture) storeServiceList() {
+	f.t.Helper()
+	c, err := inventory.NewClient(f.url, f.ca, f.cert, f.key)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	raw, _, _, err := c.Bundle(context.Background(), "")
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	f.write(filepath.Join(f.state, "bundle.json"), string(raw), 0o600)
+}
+
+func (f *cmpFixture) useService() {
+	f.write(f.cfg, f.config("inventory:\n  service:\n    url: "+f.url+"\n    ca_file: "+f.ca+"\n    tls_cert_file: "+f.cert+
+		"\n    tls_key_file: "+f.key+"\n    verify_key_files: ["+f.pub+"]\n    state_dir: "+f.state+"\n"), 0o600)
+}
+
+// A list that drops 5 of 20 devices is refused by port49d unless a person approved them in the service, as the reload judges it: compare
+// says so in both cases, and for the one it does not accept it names the setting that agrees with the refusal.
+func TestCompareJudgesApprovedRemovalsAsAReloadDoes(t *testing.T) {
+	// Not approved: the service lets them through (its limit is off), and port49d refuses.
+	f := newCmpFixture(t, cmpDevices(cmpRange(1, 20)...), cmpDevices(cmpRange(1, 20)...), true)
+	f.storeServiceList()
+	f.source(cmpDevices(cmpRange(1, 15)...))
+	f.useService()
+	code, out, errOut := f.compare("--json")
+	if code != 3 || !strings.Contains(out, `"accepted": false`) || !strings.Contains(out, "inventory.max_removed_percent") {
+		t.Fatalf("not approved: exit %d\n%s%s", code, out, errOut)
+	}
+	// Approved: the service holds them, a person approves them, and the list it publishes carries the approval.
+	f = newCmpFixture(t, cmpDevices(cmpRange(1, 20)...), cmpDevices(cmpRange(1, 20)...), true)
+	f.syncer.MaxRemovedPercent = 10
+	f.storeServiceList()
+	f.write(f.src, cmpDevices(cmpRange(1, 15)...), 0o644)
+	held := f.syncer.Sync(context.Background(), "api")
+	if held.HeldID == "" || len(held.HeldRemovals) != 5 {
+		t.Fatalf("the service should hold 5: %+v", held)
+	}
+	time.Sleep(10 * time.Millisecond)
+	if done, err := f.syncer.Approve(context.Background(), "user:alice@example.com", held.HeldID, nil); err != nil || len(done.ApprovedRemovals) != 5 {
+		t.Fatalf("approve: %v %+v", err, done)
+	}
+	f.useService()
+	code, out, errOut = f.compare("--json")
+	if !strings.Contains(out, `"accepted": true`) {
+		t.Fatalf("approved: exit %d\n%s%s", code, out, errOut)
 	}
 }

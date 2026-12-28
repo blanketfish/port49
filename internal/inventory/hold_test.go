@@ -129,7 +129,7 @@ func (r *holdRig) addresses() string {
 
 func (r *holdRig) allow(t *testing.T, id string, devices ...string) Result {
 	t.Helper()
-	res, err := r.s.Allow(context.Background(), "user:alice@example.com", id, devices)
+	res, err := r.s.Approve(context.Background(), "user:alice@example.com", id, devices)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +182,7 @@ func TestOneEditOfManyDevicesHoldsThemAllAndNothingElse(t *testing.T) {
 	}
 	out := rig.out.String()
 	for _, part := range []string{"49 devices keep their old TACACS+ key, transport and address", "at most 3 devices change so in an hour", "key room → core: 49 devices (leaf-01, " +
-		"leaf-02, leaf-03, leaf-04, leaf-05 and 44 more)", "the same people may log in to them", "--allow-changes " + res.HeldID, "must keep the key groups for the old values",
+		"leaf-02, leaf-03, leaf-04, leaf-05 and 44 more)", "the same people may log in to them", "--approve " + res.HeldID, "must keep the key groups for the old values",
 		"safety.max_connection_changes"} {
 		if !strings.Contains(out, part) {
 			t.Errorf("want %q in:\n%s", part, out)
@@ -260,7 +260,7 @@ func TestTheIDStandsForTheListThatWasShown(t *testing.T) {
 		want    error
 	}{{"00000000", nil, ErrUnknownChange}, {res.HeldID, []string{"leaf-06", "leaf-01"}, ErrNotOnList}} {
 		seq := rig.s.Current().Doc.Sequence
-		if _, err := rig.s.Allow(context.Background(), "user:alice@example.com", c.id, c.devices); err == nil || err.Error() != c.want.Error() {
+		if _, err := rig.s.Approve(context.Background(), "user:alice@example.com", c.id, c.devices); err == nil || err.Error() != c.want.Error() {
 			t.Errorf("%s %v: %v", c.id, c.devices, err)
 		}
 		if rig.s.Current().Doc.Sequence != seq {
@@ -317,7 +317,7 @@ func TestTheHourSurvivesARestart(t *testing.T) {
 		}
 		// After that hour it is still held, though one device is under the limit.
 		rig.later(61 * time.Minute)
-		if res := rig.sync(t); len(res.Held) != 1 || !strings.Contains(res.HeldSummary, "holds back such a change until someone allows or undoes it") {
+		if res := rig.sync(t); len(res.Held) != 1 || !strings.Contains(res.HeldSummary, "holds back such a change until someone approves or undoes it") {
 			t.Errorf("%s: %q", name, res.HeldSummary)
 		}
 		// What comes after the hour isn't held, once the first is undone.
@@ -561,7 +561,7 @@ func TestOnlyTheLastListsAreKept(t *testing.T) {
 		rig.set("room", fmt.Sprintf("leaf-%02d", i+1))
 		rig.s.Preview(context.Background())
 	}
-	if _, err := rig.s.Allow(context.Background(), "x", first, nil); err != ErrUnknownChange {
+	if _, err := rig.s.Approve(context.Background(), "x", first, nil); err != ErrUnknownChange {
 		t.Errorf("%v", err)
 	}
 	// The list held now can be allowed whatever was shown since, and however long no sync ran.
@@ -577,7 +577,7 @@ func TestOnlyTheLastListsAreKept(t *testing.T) {
 	rig.set("room", "leaf-12")
 	last := rig.s.Preview(context.Background()).HeldID
 	rig.later(25 * time.Hour)
-	if _, err := rig.s.Allow(context.Background(), "x", last, nil); err != ErrUnknownChange {
+	if _, err := rig.s.Approve(context.Background(), "x", last, nil); err != ErrUnknownChange {
 		t.Errorf("a day later: %v", err)
 	}
 	raw, err := os.ReadFile(filepath.Join(rig.dir, "state", changesName))
@@ -721,7 +721,7 @@ func TestABackupFromBeforeAnAllowedChangeHoldsTheOldKeyUntilItIsAllowed(t *testi
 	}
 	rig.out.Reset()
 	res := rig.sync(t)
-	if len(res.Held) != 50 || !strings.Contains(rig.out.String(), "--allow-changes "+res.HeldID) {
+	if len(res.Held) != 50 || !strings.Contains(rig.out.String(), "--approve "+res.HeldID) {
 		t.Fatalf("%+v\n%s", res, rig.out)
 	}
 	if now := rig.s.Current().Doc; now.Sequence != old.Sequence || !now.PublishedAt.Equal(old.PublishedAt) ||

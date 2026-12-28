@@ -66,7 +66,7 @@ func (rig *reloadRig) keyOf(device string) string {
 	return r.KeyRef
 }
 
-var allowID = regexp.MustCompile(`inventory\.allow_changes: ([0-9a-f]{16})`)
+var allowID = regexp.MustCompile(`inventory\.approve_changes: ([0-9a-f]{16})`)
 
 // idSaid is the last ID that port49d printed.
 func (rig *reloadRig) idSaid(t *testing.T) string {
@@ -116,7 +116,7 @@ func TestAFileThatChangesTheKeyOfManyDevicesIsRefusedUntilItsIDIsAllowed(t *test
 	}
 	inOrder(t, out, "refused; still serving", "a stolen device that you remove from it stays in port49", "gives 4 devices another "+
 		"TACACS+ key, transport or address, more than inventory.max_connection_changes (3): key k → core: 4 devices (sw4, sw5, sw6, sw7)",
-		"undo the edit", "`port49 inventory diff`", "set inventory.allow_changes: ", "send SIGHUP")
+		"undo the edit", "`port49 inventory diff`", "set inventory.approve_changes: ", "send SIGHUP")
 	if strings.Contains(out, "port49-inventory sync") {
 		t.Fatalf("a file has no service to ask: %s", out)
 	}
@@ -127,20 +127,24 @@ func TestAFileThatChangesTheKeyOfManyDevicesIsRefusedUntilItsIDIsAllowed(t *test
 	// One more device since makes another list, so the ID no longer fits.
 	first := rig.idSaid(t)
 	rig.writeInventory(t, siteFile(append(atSite("core", 1, 8), atSite("room", 9, 18)...)...))
-	rig.sighupWith(t, "allow_changes: "+first)
+	rig.sighupWith(t, "approve_changes: "+first)
 	if rig.keyOf("sw4") != "k" {
 		t.Fatalf("an ID let another list through: %s", rig.out.String())
+	}
+	if out := rig.out.String(); !strings.Contains(out, "inventory.approve_changes is "+first+", which is not this list's ID") ||
+		!strings.Contains(out, "is for `port49-inventory sync --approve ID`, not for this setting") {
+		t.Fatalf("the wrong ID does not say where it belongs: %s", out)
 	}
 	second := rig.idSaid(t)
 	if second == first {
 		t.Fatal("another list has the same ID")
 	}
-	rig.sighupWith(t, "allow_changes: "+second)
+	rig.sighupWith(t, "approve_changes: "+second)
 	if rig.keyOf("sw8") != "core" || len(rig.b.Policy.Load().Devices()) != 18 {
 		t.Fatalf("the ID did not let its list through: %s", rig.out.String())
 	}
-	inOrder(t, rig.out.String(), "SIGHUP: inventory.allow_changes is now "+second+" (was "+first+")", "inventory reloaded (SIGHUP)",
-		"inventory: inventory.allow_changes "+second+" lets this change through: key k → core: 5 devices")
+	inOrder(t, rig.out.String(), "SIGHUP: inventory.approve_changes is now "+second+" (was "+first+")", "inventory reloaded (SIGHUP)",
+		"inventory: inventory.approve_changes "+second+" lets this change through: key k → core: 5 devices")
 	if testutil.ToFloat64(rig.m.InventoryFileRefused) != 0 {
 		t.Fatal("port49_inventory_file_refused stayed 1")
 	}
@@ -189,8 +193,8 @@ func TestAServiceRestoredFromABackupGivesNoDeviceItsOldKey(t *testing.T) {
 		t.Fatalf("the old key is back: %s", rig.out.String())
 	}
 	inOrder(t, rig.out.String(), "bundle 40, published ", "is not later than bundle 41 in force", "restored from an older copy",
-		"`port49-inventory sync --dry-run`", "`port49-inventory sync --allow-changes`")
-	if strings.Contains(rig.out.String(), "inventory.allow_changes") {
+		"`port49-inventory sync --dry-run`", "`port49-inventory sync --approve`")
+	if strings.Contains(rig.out.String(), "inventory.approve_changes") {
 		t.Fatalf("the line offers to give the devices their old key: %s", rig.out.String())
 	}
 
@@ -205,7 +209,7 @@ func TestAServiceRestoredFromABackupGivesNoDeviceItsOldKey(t *testing.T) {
 	_, out, _ := strings.Cut(rig.out.String(), "bundle 43) refused")
 	inOrder(t, out, "still serving", "a stolen device that you remove there stays in port49", "gives 50 devices another TACACS+ key",
 		"went back to or below 41", "a key or an address they no longer have", "`port49-inventory sync --dry-run`",
-		"`port49-inventory sync --allow-changes`", "Only if it holds nothing", "set inventory.allow_changes: ",
+		"`port49-inventory sync --approve`", "Only if it holds nothing", "set inventory.approve_changes: ",
 		"If they are old ones, that stops those logins")
 	if testutil.ToFloat64(rig.m.InventoryBundleRefused) != 1 {
 		t.Fatal("port49_inventory_bundle_refused is not 1")
@@ -219,7 +223,7 @@ func TestAServiceRestoredFromABackupGivesNoDeviceItsOldKey(t *testing.T) {
 	}
 }
 
-// A service that lost everything holds nothing, so inventory.allow_changes is the way through.
+// A service that lost everything holds nothing, so inventory.approve_changes is the way through.
 func TestAServiceThatLostEverythingIsCountedByPort49d(t *testing.T) {
 	rig := newServiceRig(t, sitePolicy)
 	rig.r.cfg.MaxRemovedPercent = 100 // the rig starts with one other device
@@ -229,7 +233,7 @@ func TestAServiceThatLostEverythingIsCountedByPort49d(t *testing.T) {
 	if rig.keyOf("sw1") != "k" {
 		t.Fatalf("20 changes went through: %s", rig.out.String())
 	}
-	rig.sighupWith(t, "allow_changes: "+rig.idSaid(t))
+	rig.sighupWith(t, "approve_changes: "+rig.idSaid(t))
 	if rig.keyOf("sw1") != "core" {
 		t.Fatalf("the ID did not let its list through: %s", rig.out.String())
 	}
@@ -262,7 +266,7 @@ func TestAServiceWithAnotherPolicyIsCountedByPort49d(t *testing.T) {
 		t.Fatalf("20 changes went through: %s", rig.out.String())
 	}
 	inOrder(t, rig.out.String(), "a stolen device that you remove there stays in port49", "have different policies",
-		"Give both the same policy", "set inventory.allow_changes: ")
+		"Give both the same policy", "set inventory.approve_changes: ")
 	// With the same policy here, the document held is tried again and trusted.
 	rig.write(t, keyEdit)
 	rig.pollTwice()
@@ -311,7 +315,7 @@ func TestBothFilesTogetherCountTheInventorysChangesOnly(t *testing.T) {
 	if rig.keyOf("sw1") != "k" || !strings.Contains(rig.out.String(), "policy and inventory reload (SIGHUP) refused together") {
 		t.Fatalf("an unrelated policy edit let 20 changes through: %s", rig.out.String())
 	}
-	rig.sighupWith(t, "allow_changes: "+rig.idSaid(t))
+	rig.sighupWith(t, "approve_changes: "+rig.idSaid(t))
 	if rig.keyOf("sw1") != "core" || !strings.Contains(rig.out.String(), "lets this change through") {
 		t.Fatalf("the ID did not let its list through: %s", rig.out.String())
 	}
@@ -341,7 +345,8 @@ func TestAMirrorFromARestoredServiceIsNotTakenAtAStart(t *testing.T) {
 			if err != nil {
 				t.Fatal(name, err)
 			}
-			if taken := got.from == "the mirror's copy"; taken != (c.taken || proc == config.RoleBroker) {
+			// The broker counts only after a restore (the sequence went back), and then as port49d does.
+			if taken := got.from == "the mirror's copy"; taken != (c.taken || proc == config.RoleBroker && name != "same sequence") {
 				t.Errorf("%s, %s: started from %s: %s", name, procOf(cfg), got.from, rig.out.String())
 			}
 			if back, _ := readWentBack(cfg.InventoryService.StateDir, 1); proc == config.RoleDaemon && (back == 41) != (name == "same sequence") {

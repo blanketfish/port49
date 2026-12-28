@@ -671,3 +671,9 @@ Results notes: [L107-nautobot.md](https://github.com/blanketfish/port49/blob/mai
 **Closed**, measured 2026-12-27. What port49 and ykman show of a key with no certificate, and the key port49's own printed line makes, on a real YubiKey, in slot 95 (a retired slot, CKA_ID `0x18`).
 
 Results notes: [L108-yubikey-5c-nfc.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L108-yubikey-5c-nfc.md)
+
+### [L109](#l109): Removals that wait for approval on NetBox and Nautobot {#l109}
+
+**Open.** Removals over the limit, on NetBox and Nautobot with the service's limit at 2% of 121 devices: three devices deleted in the source wait for approval and stay served, a dry run names them and exits 1, and a plain sync exits 0 and says it once; a new device …
+
+No results note yet.

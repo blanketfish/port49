@@ -69,7 +69,7 @@ func judgeCompare(cfg config.Config, have compareHave, keys []ed25519.PublicKey,
 		j.refusal = err
 		return j
 	}
-	j.next, j.taken, j.refusal = r.judgeList(have.old, pub)
+	j.next, j.taken, j.refusal = r.judgeList(have.old, pub, r.approvedFor(pub))
 	if j.next != nil && j.refusal != nil && have.unlimited {
 		// The first list after a file with no record of the last run is taken at the start, with none of a reload's limits.
 		j.limit, j.refusal = j.refusal, nil

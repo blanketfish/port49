@@ -32,8 +32,7 @@ type SourceConfig struct {
 	Name, Type, Path string
 	// Interval is how often this source is synced (spec §10), default the
 	// top-level interval.
-	Interval          time.Duration
-	MaxRemovedPercent int
+	Interval time.Duration
 	// The netbox and nautobot sources': where and how the source is read,
 	// and, when it takes webhooks, the secret its deliveries are signed
 	// with. Token and WebhookSecret print as <redacted>.
@@ -78,9 +77,9 @@ type Config struct {
 	// SyncTimeout bounds one sync: a source that hangs cannot hold the
 	// syncer, the schedule or a shutdown (pre-flight minor 10).
 	Interval, SyncTimeout time.Duration
-	// MaxRemovedPercent is the bound a source without its own takes, and a
-	// source no longer configured is held to. The sync allows no free device (bundle.OverLimit with oneFree false): it
-	// runs unattended against the bundle it last published, so one device per sync would drain a fleet.
+	// MaxRemovedPercent is the share of any source's devices that may go without approval, a source that left the configuration
+	// included. The sync allows no free device (bundle.OverLimit with oneFree false): it runs unattended against the bundle it
+	// last published, so one device per sync would drain a fleet.
 	MaxRemovedPercent int
 	// MaxConnectionChanges is how many devices, of all sources together, may get another key or transport in one hour.
 	MaxConnectionChanges int
@@ -92,12 +91,6 @@ type safetyYAML struct {
 	MaxConnectionChanges *int `yaml:"max_connection_changes"`
 }
 
-// sourceSafetyYAML is a source's own safety:. Its changes of keys count with every other source's, since a key group
-// doesn't ask where a device is from.
-type sourceSafetyYAML struct {
-	MaxRemovedPercent *int `yaml:"max_removed_percent"`
-}
-
 // sourceYAML is one entry of sync:. The keys after safety are a netbox or
 // nautobot source's (plan 6c).
 type sourceYAML struct {
@@ -105,7 +98,6 @@ type sourceYAML struct {
 	Type             string            `yaml:"type"`
 	Path             string            `yaml:"path"`
 	Interval         time.Duration     `yaml:"interval"`
-	Safety           sourceSafetyYAML  `yaml:"safety"`
 	URL              string            `yaml:"url"`
 	CAFile           string            `yaml:"ca_file"`
 	TokenSecretRef   string            `yaml:"token_secret_ref"`
@@ -417,10 +409,6 @@ func load(path string, res *secretref.Resolver) (Config, error) {
 		default:
 			return Config{}, fmt.Errorf("port49-inventory: sync[%d] (%s): type must be file, netbox or nautobot", i, s.Name)
 		}
-		p, err := bound(fmt.Sprintf("sync[%d].safety.max_removed_percent", i), s.Safety.MaxRemovedPercent, c.MaxRemovedPercent)
-		if err != nil {
-			return Config{}, err
-		}
 		iv := s.Interval
 		if iv == 0 {
 			iv = c.Interval
@@ -428,7 +416,7 @@ func load(path string, res *secretref.Resolver) (Config, error) {
 		if iv < time.Minute || iv > 24*time.Hour {
 			return Config{}, fmt.Errorf("port49-inventory: sync[%d].interval must be between 1m and 24h; got %s", i, iv)
 		}
-		conn.Name, conn.Type, conn.Path, conn.Interval, conn.MaxRemovedPercent = s.Name, s.Type, s.Path, iv, p
+		conn.Name, conn.Type, conn.Path, conn.Interval = s.Name, s.Type, s.Path, iv
 		c.Sync = append(c.Sync, conn)
 	}
 	// Decision 31: a webhook secret needs a listener, and a listener a
@@ -481,15 +469,6 @@ func (c Config) Intervals() map[string]time.Duration {
 	out := map[string]time.Duration{}
 	for _, s := range c.Sync {
 		out[s.Name] = s.Interval
-	}
-	return out
-}
-
-// Bounds is each configured source's bound, by name.
-func (c Config) Bounds() map[string]int {
-	out := map[string]int{}
-	for _, s := range c.Sync {
-		out[s.Name] = s.MaxRemovedPercent
 	}
 	return out
 }

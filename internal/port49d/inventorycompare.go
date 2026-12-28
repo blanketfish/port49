@@ -984,10 +984,10 @@ func stopStep(stops []stopLine) string {
 func refusalStep(why string) string {
 	switch {
 	case strings.Contains(why, "max_removed_percent"):
-		return "Put the devices that the list drops back into NetBox or Nautobot. If they are meant to go, raise inventory.max_removed_percent in " +
-			"port49d.yaml for this change, then run this command again."
-	case strings.Contains(why, "max_connection_changes"), strings.Contains(why, "allow_changes"):
-		return "Put the old TACACS+ key, transport or address back in NetBox or Nautobot. If the change is meant, set inventory.allow_changes to the ID " +
+		return "Put the devices that the list drops back into NetBox or Nautobot. If they are meant to go, a person approves them in the service (`port49-inventory sync --approve ID`), " +
+			"or raise inventory.max_removed_percent in port49d.yaml for this one list and put it back afterwards, then run this command again."
+	case strings.Contains(why, "max_connection_changes"), strings.Contains(why, "approve_changes"):
+		return "Put the old TACACS+ key, transport or address back in NetBox or Nautobot. If the change is meant, set inventory.approve_changes to the ID " +
 			"the refusal names in port49d.yaml, then run this command again."
 	case strings.Contains(why, "names no device"):
 		return "The service's list has no device. Tag devices in NetBox or Nautobot, run a sync, then run this command again."

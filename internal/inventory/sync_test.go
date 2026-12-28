@@ -94,7 +94,7 @@ func newSyncRig(t *testing.T, policyBody string, inv admission.Inventory) *syncR
 }
 
 func (rig *syncRig) syncer(key ed25519.PrivateKey) *Syncer {
-	return &Syncer{Sources: []Source{rig.src}, Bounds: map[string]int{"a": 10}, Default: 10, MaxConnectionChanges: 3,
+	return &Syncer{Sources: []Source{rig.src}, MaxRemovedPercent: 10, MaxConnectionChanges: 3,
 		PolicyFile: filepath.Join(rig.dir, "policy.yaml"), Key: key,
 		State:   State{Dir: filepath.Join(rig.dir, "state"), MirrorDir: filepath.Join(rig.dir, "mirror"), Keep: 64},
 		Metrics: NewMetrics(prometheus.NewRegistry()), Now: time.Now, Log: rig.out}
@@ -152,33 +152,40 @@ func TestAChangeIsTheNextSequenceAndItsSecurityChangesAreSaid(t *testing.T) {
 	}
 }
 
-// Spec §10, "Bounded change per sync": a source that removes more than its
-// bound refuses the sync, the bundle published stays, said once.
-func TestASourceOverItsBoundIsRefusedOnce(t *testing.T) {
+// Spec §10, "Bounded change per sync": a source that removes more than its bound keeps those devices, as they were, until someone
+// approves; the bundle published stays and the list is said once.
+func TestASourceOverItsBoundHoldsItsRemovalsOnce(t *testing.T) {
 	rig := newSyncRig(t, syncPolicy, devices(10))
 	rig.sync(t)
 	rig.src.inv = devices(5)
+	var id string
 	for i := 0; i < 2; i++ {
-		if res := rig.sync(t); res.Outcome != "refused" || res.Sequence != 1 {
+		res := rig.sync(t)
+		// The first sync signs a list that names them; the next has nothing to say.
+		if res.Outcome != []string{OutcomePublished, OutcomeUnchanged}[i] || res.Sequence != 2 || len(res.HeldRemovals) != 5 || res.HeldID == "" || (i > 0 && res.HeldID != id) {
 			t.Fatalf("%+v", res)
 		}
+		id = res.HeldID
 	}
 	out := rig.out.String()
-	if strings.Count(out, "sync (schedule) refused; still publishing bundle 1") != 1 ||
-		!strings.Contains(out, "source a removes 5 of 10 devices and refuses 0 more (50%), more than its "+
-			"safety.max_removed_percent (10%)") ||
-		!strings.Contains(out, "raise safety.max_removed_percent in port49-inventory.yaml and restart port49-inventory") {
-		t.Fatalf("the refusal: %s", out)
+	if strings.Count(out, "5 devices wait for approval (list "+id+"), and logins on them go on: remove leaf-06, leaf-07, leaf-08, leaf-09, leaf-10.") != 1 {
+		t.Fatalf("the line: %s", out)
 	}
-	if testutil.ToFloat64(rig.s.Metrics.SyncRefused) != 1 {
-		t.Fatal("port49_inventory_sync_refused is not 1")
+	if testutil.ToFloat64(rig.s.Metrics.SyncRefused) != 0 || testutil.ToFloat64(rig.s.Metrics.DevicesHeld) != 5 {
+		t.Fatal("a held removal is no refusal, and counts as 5 devices held")
 	}
-	rig.s.Bounds["a"] = 60
-	if res := rig.sync(t); res.Outcome != "published" || res.Sequence != 2 {
-		t.Fatalf("raised: %+v", res)
+	// They stay in the bundle in force, with their addresses.
+	if len(rig.s.Current().Inv.Devices) != 10 || len(rig.s.Current().Doc.Sources["a"]) != 10 {
+		t.Fatalf("not kept: %d devices", len(rig.s.Current().Inv.Devices))
 	}
-	if testutil.ToFloat64(rig.s.Metrics.SyncRefused) != 0 {
-		t.Fatal("port49_inventory_sync_refused stayed 1")
+	// A device that is back ends the wait for it; a limit raised lets none of the others through.
+	rig.src.inv = devices(6)
+	if res := rig.sync(t); len(res.HeldRemovals) != 4 || res.HeldID == id {
+		t.Fatalf("%+v", res)
+	}
+	rig.s.MaxRemovedPercent = 100
+	if res := rig.sync(t); res.Outcome != "published" || res.Sequence != 4 || len(res.HeldRemovals) != 0 || rig.s.Current().Doc.Sequence != 4 {
+		t.Fatalf("the check off: %+v", res)
 	}
 }
 
@@ -194,8 +201,11 @@ func TestNewlyRefusedDevicesCountTowardTheBound(t *testing.T) {
 	}
 	rig.src.inv = inv
 	res := rig.sync(t)
-	if res.Outcome != "refused" || !strings.Contains(res.Reason, "removes 0 of 10 devices and refuses 3 more") {
+	if len(res.HeldRemovals) != 3 || res.HeldRemovals[0].FirstRemoval() != "refused" || res.HeldRemovals[0].WhyOf("refused") == "" {
 		t.Fatalf("%+v", res)
+	}
+	if !strings.Contains(res.HeldSummary, "The first one that the policy refuses: leaf-01") {
+		t.Fatalf("the line: %s", res.HeldSummary)
 	}
 }
 
@@ -243,11 +253,11 @@ func TestASigningKeyRotationKeepsTheSequenceAndTheBound(t *testing.T) {
 		t.Fatalf("%v %v", rotated.Current(), err)
 	}
 	rig.src.inv = devices(5)
-	if res := rotated.Sync(context.Background(), "startup"); res.Outcome != "refused" {
+	if res := rotated.Sync(context.Background(), "startup"); len(res.HeldRemovals) != 5 || len(rotated.Current().Inv.Devices) != 10 {
 		t.Fatalf("the bound did not survive the rotation: %+v", res)
 	}
-	rig.src.inv = devices(11)
-	if res := rotated.Sync(context.Background(), "startup"); res.Outcome != "published" || res.Sequence != 2 {
+	rig.src.inv = devices(11) // the held ones are back, and one is new; the held sync signed the fleet again as 2
+	if res := rotated.Sync(context.Background(), "startup"); res.Outcome != "published" || res.Sequence != 3 {
 		t.Fatalf("%+v", res)
 	}
 }
@@ -302,7 +312,7 @@ func TestAnOldInventoryIsNotSignedAgainWithoutItsSources(t *testing.T) {
 		outcome string
 	}{
 		"the source can't be read": {devices(10), errors.New("a is down"), OutcomeFailed},
-		"the sync is refused":      {devices(5), nil, OutcomeRefused},
+		"the removals are held":    {devices(5), nil, OutcomePublished},
 	} {
 		t.Run(name, func(t *testing.T) {
 			rig := newSyncRig(t, syncPolicy, devices(10))
@@ -314,7 +324,12 @@ func TestAnOldInventoryIsNotSignedAgainWithoutItsSources(t *testing.T) {
 				t.Fatal(err)
 			}
 			rig.src.inv, rig.src.err = c.now, c.err
-			if res := restored.Sync(context.Background(), "startup"); res.Outcome != c.outcome || res.Sequence != 1 || !restored.otherKey(restored.Current()) {
+			res := restored.Sync(context.Background(), "startup")
+			if c.outcome == OutcomeFailed && (res.Outcome != c.outcome || res.Sequence != 1 || !restored.otherKey(restored.Current())) {
+				t.Fatalf("%+v", res)
+			}
+			// Held, the removals stay in the bundle with the devices as the backup has them, and it is the sync that read the sources.
+			if c.outcome == OutcomePublished && (res.Outcome != c.outcome || len(res.HeldRemovals) != 5 || len(restored.Current().Inv.Devices) != 10) {
 				t.Fatalf("%+v", res)
 			}
 		})
@@ -341,7 +356,7 @@ func TestAMirrorThatFellBehindIsWrittenAgain(t *testing.T) {
 
 func TestAnEmptyOrUnadmittedSyncIsRefusedWhateverTheBound(t *testing.T) {
 	rig := newSyncRig(t, syncPolicy, admission.Inventory{})
-	rig.s.Bounds["a"] = 100
+	rig.s.MaxRemovedPercent = 100
 	if res := rig.sync(t); res.Outcome != "refused" || !strings.Contains(res.Reason, "name no device") {
 		t.Fatalf("empty: %+v", res)
 	}
@@ -550,17 +565,26 @@ func TestARefusedSourceIsReadAgainSoon(t *testing.T) {
 	refused := func(rig *syncRig) bool { return testutil.ToFloat64(rig.s.Metrics.SyncRefused) == 1 }
 	syncOne := func(rig *syncRig, name string) { rig.s.Sync(context.Background(), "schedule", name) }
 
-	rig, b, after := retryRig(t) // too many removed: both, since the devices may be in b now
+	rig, b, after := retryRig(t) // too many removed: they wait, and both are read again once, since the devices may be in b now
 	rig.src.inv = devices(1)
-	if syncOne(rig, "a"); !refused(rig) {
-		t.Fatal("not refused")
+	if syncOne(rig, "a"); len(rig.s.changes.Removals) == 0 {
+		t.Fatal("not held")
 	}
 	if got := after(5 * time.Minute); got != "ab" {
 		t.Errorf("over the limit: read %q, want ab", got)
 	}
+	if got := after(5 * time.Minute); got != "" {
+		t.Errorf("the same list again: read %q, want none", got)
+	}
 	rig.src.inv = devices(2)
-	if got := after(5 * time.Minute); got != "ab" || refused(rig) {
+	if got := after(5 * time.Minute); got != "" || refused(rig) {
 		t.Errorf("a is whole again: read %q, refused %v", got, refused(rig))
+	}
+	syncOne(rig, "a") // its next read: the held list is one device smaller
+	rig.src.inv = devices(10)
+	syncOne(rig, "a")
+	if len(rig.s.changes.Removals) != 0 {
+		t.Fatal("the devices are back, and still held")
 	}
 
 	b.inv.Devices[0].Name = "leaf-01" // one name in both: both
@@ -595,11 +619,10 @@ func TestADeviceThatMovesBetweenSourcesIsSettledByOneRetry(t *testing.T) {
 	moved := rig.src.inv.Devices[1]
 	rig.src.inv = devices(1)
 	b.inv.Devices = append(b.inv.Devices, moved)
-	if res := rig.s.Sync(context.Background(), "schedule", "a"); res.Outcome != OutcomeRefused {
+	if res := rig.s.Sync(context.Background(), "schedule", "a"); len(res.HeldRemovals) != 1 || res.HeldRemovals[0].Device != "leaf-02" {
 		t.Fatalf("%+v", res)
 	}
-	if got := after(5 * time.Minute); got != "ab" || testutil.ToFloat64(rig.s.Metrics.SyncRefused) != 0 ||
-		rig.s.Current().Doc.Sequence != 2 {
+	if got := after(5 * time.Minute); got != "ab" || len(rig.s.changes.Removals) != 0 || rig.s.Current().Doc.Sequence != 3 {
 		t.Errorf("read %q, bundle %d\n%s", got, rig.s.Current().Doc.Sequence, rig.out)
 	}
 }
@@ -608,11 +631,11 @@ func TestADeviceThatMovesBetweenSourcesIsSettledByOneRetry(t *testing.T) {
 func TestARefusalForASourceOutOfTheConfigReadsNone(t *testing.T) {
 	rig, _, after := retryRig(t)
 	rig.s.Sources = rig.s.Sources[:1]
-	if res := rig.s.Sync(context.Background(), "schedule", "a"); res.Outcome != OutcomeRefused {
+	if res := rig.s.Sync(context.Background(), "schedule", "a"); len(res.HeldRemovals) == 0 || res.HeldRemovals[0].Source != "b" {
 		t.Fatalf("%+v", res)
 	}
-	if got := after(5 * time.Minute); got != "" || testutil.ToFloat64(rig.s.Metrics.SyncRefused) != 1 {
-		t.Errorf("read %q", got)
+	if got := after(5 * time.Minute); got != "a" {
+		t.Errorf("read %q: the source that is still configured is read once, and the one that left is not", got)
 	}
 }
 
@@ -1375,19 +1398,21 @@ func sited(inv admission.Inventory, addressed bool) admission.Inventory {
 }
 
 // Pre-flight I2: a source that strips every device's address, the names
-// and the key group's attribute kept, is refused by its bound.
-func TestASourceThatStripsEveryAddressIsRefused(t *testing.T) {
+// and the key group's attribute kept, has them held by its bound.
+func TestASourceThatStripsEveryAddressIsHeld(t *testing.T) {
 	rig := newSyncRig(t, attrPolicy, sited(devices(20), true))
 	if res := rig.sync(t); res.Outcome != OutcomePublished {
 		t.Fatalf("%+v", res)
 	}
 	rig.src.inv = sited(devices(20), false)
 	res := rig.sync(t)
-	if res.Outcome != OutcomeRefused || !strings.Contains(res.Reason,
-		"source a removes 0 of 20 devices and refuses 0 more and leaves 20 more with no address (100%)") {
+	if len(res.HeldRemovals) != 20 || res.HeldRemovals[0].FirstRemoval() != "no_address" ||
+		len(rig.s.Current().Inv.Devices[0].Addresses) == 0 {
 		t.Fatalf("%+v", res)
 	}
-	// One device of twenty is under the 10% bound.
+	// One device of twenty is under the 10% bound, on a service that holds nothing yet.
+	rig = newSyncRig(t, attrPolicy, sited(devices(20), true))
+	rig.sync(t)
 	one := sited(devices(20), true)
 	one.Devices[0].Addresses = nil
 	rig.src.inv = one
@@ -1451,8 +1476,8 @@ func TestTheServicesBoundAndPort49dsAgree(t *testing.T) {
 					now[d.Name] = true
 				}
 				service := checkSafety(prev, parse(prevInv, false), parse(next, false), now,
-					map[string]int{"a": bound}, bound, "policy.yaml", time.Now(), nil)
-				port49d := bundle.CheckFrom(parse(prevInv, true), parse(next, true), bound, "fix the source of truth", time.Now())
+					bound, "policy.yaml", time.Now(), nil)
+				port49d := bundle.CheckFrom(parse(prevInv, true), parse(next, true), bound, "fix the source of truth", nil, time.Now())
 				if (service == nil) != (port49d == nil) {
 					t.Fatalf("removed %d refused %d bare %d: the service says %v, port49d says %v", removed, refused,
 						bare, service, port49d)
@@ -1501,10 +1526,10 @@ func TestARemovalIsConfirmedAgainstTheBundleInForce(t *testing.T) {
 		t.Fatalf("%+v", res)
 	}
 	src.inv = devices(1)
-	if res := rig.sync(t); res.Outcome != "refused" {
+	if res := rig.sync(t); len(res.HeldRemovals) != 2 {
 		t.Fatalf("%+v", res)
 	}
-	if res := rig.sync(t); res.Outcome != "refused" {
+	if res := rig.sync(t); len(res.HeldRemovals) != 2 {
 		t.Fatalf("%+v", res)
 	}
 	// No bundle before the first: nothing to confirm against. Then the
@@ -1520,7 +1545,7 @@ func TestARemovalIsConfirmedAgainstTheBundleInForce(t *testing.T) {
 	if err := restarted.Restore(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if res := restarted.Sync(context.Background(), "startup"); res.Outcome != "refused" ||
+	if res := restarted.Sync(context.Background(), "startup"); len(res.HeldRemovals) != 2 ||
 		len(fresh.against) != 1 || !slices.Equal(fresh.against[0], want) {
 		t.Fatalf("after a restart: %+v, confirmed against %q", res, fresh.against)
 	}
@@ -1667,14 +1692,13 @@ func TestASyncThatTakesOneDevicesLastGrantPublishesAndSaysSo(t *testing.T) {
 	}
 }
 
-func TestASyncThatTakesManyDevicesLastGrantIsRefused(t *testing.T) {
+func TestASyncThatTakesManyDevicesLastGrantIsHeld(t *testing.T) {
 	rig := newSyncRig(t, siteSyncPolicy, inSite(10, 0, ""))
 	rig.sync(t)
 	rig.src.inv = inSite(10, 3, "lab")
 	res := rig.sync(t)
-	if res.Outcome != "refused" || !strings.Contains(res.Reason,
-		"source a removes 0 of 10 devices and refuses 0 more, and nobody could log in to 3 more (30%)") ||
-		!strings.Contains(res.Reason, "the first one nobody could log in to: leaf-01") {
+	if len(res.HeldRemovals) != 3 || res.HeldRemovals[0].FirstRemoval() != "no_login" ||
+		res.HeldRemovals[0].Device != "leaf-01" || res.Sequence != 2 {
 		t.Fatalf("%+v", res)
 	}
 }
@@ -1692,19 +1716,26 @@ func TestADryRunNamesTheDevicesNobodyCouldLogInTo(t *testing.T) {
 
 // The sync runs unattended and compares with the bundle it last published, so a source that loses one device per
 // sync would empty a fleet step by step if one removal were free, as it is in a reload of a file an operator edited.
-// The sync judges by the plain percentage: one of five at 10% is refused, and 100 or a source's own limit lets it by.
+// The sync judges by the plain percentage: one of five at 10% waits, and 100 or a source's own limit lets it by.
 func TestASyncDoesNotLetOneDeviceGoFree(t *testing.T) {
 	rig := newSyncRig(t, syncPolicy, devices(5))
 	rig.sync(t)
 	rig.src.inv = devices(4)
-	if res := rig.sync(t); res.Outcome != "refused" || res.Sequence != 1 {
+	if res := rig.sync(t); res.Sequence != 2 || len(res.HeldRemovals) != 1 || res.HeldRemovals[0].Device != "leaf-05" {
 		t.Fatalf("one of five at 10%%: %+v", res)
 	}
-	if !strings.Contains(rig.out.String(), "source a removes 1 of 5 devices") {
-		t.Fatalf("the refusal: %s", rig.out)
+	if !strings.Contains(rig.out.String(), "1 device waits for approval (list ") {
+		t.Fatalf("the line: %s", rig.out)
 	}
-	rig.s.Bounds["a"] = 20
-	if res := rig.sync(t); res.Outcome != "published" {
+	rig.s.MaxRemovedPercent = 20 // it waited before, so it waits until it is approved or undone
+	if res := rig.sync(t); res.Outcome != OutcomeUnchanged || len(res.HeldRemovals) != 1 {
+		t.Fatalf("one of five at 20%%, held before: %+v", res)
+	}
+	rig2 := newSyncRig(t, syncPolicy, devices(5))
+	rig2.sync(t)
+	rig2.s.MaxRemovedPercent = 20
+	rig2.src.inv = devices(4)
+	if res := rig2.sync(t); res.Outcome != "published" || len(res.HeldRemovals) != 0 {
 		t.Fatalf("one of five at 20%%: %+v", res)
 	}
 }
