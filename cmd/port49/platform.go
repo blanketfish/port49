@@ -113,12 +113,12 @@ func platformList(args []string, stdout, stderr io.Writer) int {
 	// The sets, newest first, in a table of their own so that the columns above do not move.
 	fmt.Fprintln(stdout)
 	sw := tabwriter.NewWriter(stdout, 0, 0, 3, ' ', 0)
-	fmt.Fprintln(sw, "PLATFORM SET\tWHICH\tWHAT IT CHANGED")
+	fmt.Fprintln(sw, "PLATFORM SET\tTHIS ONE IS\tWHAT IT CHANGED")
 	all := platform.Sets()
 	for i := len(all) - 1; i >= 0; i-- {
 		var which []string
 		if i == len(all)-1 {
-			which = append(which, "newest")
+			which = append(which, "the newest")
 		}
 		if p != nil && p.PlatformSet() == all[i] {
 			which = append(which, "your policy's")
@@ -130,6 +130,12 @@ func platformList(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(sw, "%s\t%s\t%s\n", all[i], mark, platform.SetChange(all[i]))
 	}
 	sw.Flush()
+	if p != nil {
+		if cmd := p.UpgradeCommand(a.files.policy, a.files.inventory); cmd != "" {
+			fmt.Fprintf(stdout, "\nYour policy uses platform set %s. Nothing changes until you move. To see what would change, run:\n  %s\n",
+				p.PlatformSet(), cmd)
+		}
+	}
 	return 0
 }
 

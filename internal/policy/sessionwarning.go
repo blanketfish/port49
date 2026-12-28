@@ -66,12 +66,22 @@ func (p *Policy) SessionWarningNotice() string {
 // The command it names is written with the policy file and the inventory file that were loaded, quoted for a shell where
 // they need it, so that it runs as printed.
 func (p *Policy) OlderSetNotice(policyFile, inventoryFile string) string {
-	if !platform.NewerSet(p.set, platform.DefaultSet) {
+	cmd := p.UpgradeCommand(policyFile, inventoryFile)
+	if cmd == "" {
 		return ""
 	}
 	return fmt.Sprintf("this policy uses platform set %s, and the newest in this port49 is %s. Nothing changes until you "+
-		"move. To see what would change, run port49 platform upgrade --policy %s --inventory %s --to %s",
-		p.set, platform.DefaultSet, shellWord(policyFile), shellWord(inventoryFile), platform.DefaultSet)
+		"move. To see what would change, run %s", p.set, platform.DefaultSet, cmd)
+}
+
+// UpgradeCommand is the command that shows what moving the policy to the newest platform set would change, written
+// for a shell with the files given, or "" when the policy is already on the newest.
+func (p *Policy) UpgradeCommand(policyFile, inventoryFile string) string {
+	if !platform.NewerSet(p.set, platform.DefaultSet) {
+		return ""
+	}
+	return fmt.Sprintf("port49 platform upgrade --policy %s --inventory %s --to %s",
+		shellWord(policyFile), shellWord(inventoryFile), platform.DefaultSet)
 }
 
 // shellWord is s as one word of a POSIX shell: as it is when it has only safe characters, else in single quotes.
