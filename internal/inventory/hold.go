@@ -952,8 +952,12 @@ func (s *Syncer) Preview(ctx context.Context) Result {
 		_, cached := s.fetched[name]
 		dry.goesOn[name] = len(s.Sources) > 1 && (cached || s.unread[name] != nil || s.fills(name, prev))
 	}
-	for name, o := range s.out {
-		dry.out[name] = &fetchOut{done: o.done, abandoned: o.abandoned}
+	// The fetches that the service still has out are the dry run's own only when the file is as it was: an edited file may have
+	// corrected the source that hung, and a corrected source is asked.
+	if !edited {
+		for name, o := range s.out {
+			dry.out[name] = &fetchOut{done: o.done, abandoned: o.abandoned}
+		}
 	}
 	var notes []*bytes.Buffer
 	for _, src := range sources {

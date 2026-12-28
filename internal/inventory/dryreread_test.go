@@ -3,8 +3,10 @@ package inventory
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/blanketfish/port49/internal/admission"
 )
@@ -89,5 +91,31 @@ func TestTheIDSentenceIsOnlyForAListWithAnID(t *testing.T) {
 	dry = rig.s.Preview(t.Context())
 	if dry.HeldID != "" && !strings.Contains(dry.ConfigChanged, "The ID below can't be approved before the restart") {
 		t.Fatalf("a list with an ID waits: %+v", dry)
+	}
+}
+
+// A source that hung past its timeout is not asked again until its call returns. An edited file may have corrected that source, and a dry
+// run of the edited file asks the corrected one; a dry run of a file that is not edited still waits as the service does.
+func TestADryRunOfAnEditedFileAsksASourceThatHungBeforeItWasCorrected(t *testing.T) {
+	defer func(g time.Duration) { fetchGrace = g }(fetchGrace)
+	fetchGrace = 20 * time.Millisecond
+	rig := newSyncRig(t, siteSyncPolicy, inSite(20, 0, ""))
+	stuck := &stuckSource{name: "a", release: make(chan struct{}), inv: inSite(20, 0, "")}
+	defer close(stuck.release)
+	rig.s.Sources, rig.s.Timeout = []Source{stuck}, 50*time.Millisecond
+	if res := rig.sync(t); res.Outcome != OutcomeFailed {
+		t.Fatalf("the source did not hang: %+v", res)
+	}
+	// the same file: the dry run waits as the service does
+	rig.s.Reread = func() (Reread, error) { return Reread{Same: true}, nil }
+	if dry := rig.s.Preview(t.Context()); !strings.Contains(fmt.Sprintf("%+v", dry), "it is not asked again until it does") {
+		t.Fatalf("an unchanged file's dry run asked a source that is still out: %+v", dry)
+	}
+	// the edited file names a corrected source of the same name
+	corrected := &memSource{name: "a", inv: inSite(20, 3, "lab")}
+	rig.s.Reread = changedFile(corrected, 10)
+	dry := rig.s.Preview(t.Context())
+	if corrected.reads == 0 || strings.Contains(fmt.Sprintf("%+v", dry), "not asked again") {
+		t.Fatalf("the corrected source was asked %d times: %+v", corrected.reads, dry)
 	}
 }
