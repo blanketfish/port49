@@ -144,8 +144,17 @@ func (s *smoke) changeSource(t *testing.T, page pageCommands, nb *shapetest.NetB
 	}
 	m.Login("on a device after the move to the new source", sottest.Name(1))
 
-	// The way back, as the page says: the old lines back, and steps 3 and 4 again.
+	// The way back, as the page says: the old lines back, the last command of step 2, and steps 3 and 4 again.
 	cs.edit(func(values map[string]any) { values["inventoryService"].(map[string]any)["sync"] = oldSync })
+	uid, restarts = inventoryState(s)
+	if out, err := cs.sh(template); err != nil {
+		t.Fatalf("the way back: the last command of step 2 again: %v: %s", err, kindtest.Filter(out))
+	}
+	shapetest.WaitFor(t, "the dry run to see the old lines", 5*time.Minute, func() bool {
+		dry, _ = ss.sh(dryRun)
+		return strings.Contains(dry, "has changed since the service started")
+	})
+	samePod("while it took the old lines")
 	upgrade("going back to the old source")
 	if out, err := ss.sh(dryRun); err != nil || !strings.Contains(out, "nothing would change") {
 		t.Fatalf("a dry run after the way back must say `nothing would change` (%v): %s", err, kindtest.Filter(out))
