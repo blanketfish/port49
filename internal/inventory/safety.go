@@ -36,7 +36,8 @@ func checkSafety(prev *Published, prevPol, next *policy.Policy, present map[stri
 	}
 	held := map[[2]string]HeldRemoval{}
 	for _, h := range removals(prev, prevPol, next, present, at) {
-		if !slices.Contains(approved, h) { // approved: let through, though it stays in the total
+		// Approved: let through, though it stays in the total. The entry was compared whole when it was approved; here the device and the reason say it.
+		if !slices.ContainsFunc(approved, func(o HeldRemoval) bool { return o.Source == h.Source && o.Device == h.Device && o.How == h.How }) {
 			held[[2]string{h.Source, h.Device}] = h
 		}
 	}

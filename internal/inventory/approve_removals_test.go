@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"math/rand"
 	"net/netip"
 	"slices"
@@ -442,5 +443,69 @@ func TestAnApprovedNoLoginEntryGoesWhenTheRecordChanges(t *testing.T) {
 	changed.Devices[1].Attributes = map[string]string{"site": "somewhere else"}
 	if got := approvedList(prev, nil, changed, p, now); len(got) != 0 {
 		t.Fatalf("the record changed, so the entry goes: %v", got)
+	}
+}
+
+// The five rows of the review, each approved with one command for the whole list and once with --device: nothing of the approved devices
+// waits afterwards, and the record in force is the one the source gives.
+func TestTheFiveRowsOfTheReviewAreApprovedOnce(t *testing.T) {
+	newAddr := func(inv admission.Inventory, n int) admission.Inventory {
+		out := admission.Inventory{Devices: slices.Clone(inv.Devices)}
+		for i := 0; i < n; i++ {
+			out.Devices[i].Addresses = []netip.Addr{netip.AddrFrom4([4]byte{10, 9, 0, byte(i + 1)})}
+		}
+		return out
+	}
+	core := func(n int) admission.Inventory { return setAttr(at("room", n), "site", "core") }
+	rows := []struct {
+		name   string
+		policy string
+		inv    admission.Inventory
+		edit   func(admission.Inventory) admission.Inventory
+		waits  int
+	}{
+		{"site cleared on 3 of 10: no login and an attribute lost", siteSyncPolicy, inSite(10, 0, ""),
+			func(i admission.Inventory) admission.Inventory { return setAttr(i, "site", "", 0, 1, 2) }, 3},
+		{"3 of 10 moved to site lab with new addresses", siteSyncPolicy, inSite(10, 0, ""),
+			func(i admission.Inventory) admission.Inventory { return newAddr(setAttr(i, "site", "lab", 0, 1, 2), 3) }, 3},
+		{"5 of 10 the same", siteSyncPolicy, inSite(10, 0, ""),
+			func(i admission.Inventory) admission.Inventory {
+				return newAddr(setAttr(i, "site", "lab", 0, 1, 2, 3, 4), 5)
+			}, 5},
+		{"1 of 8 loses its address", guardedPolicy("", true), core(8),
+			func(i admission.Inventory) admission.Inventory {
+				out := admission.Inventory{Devices: slices.Clone(i.Devices)}
+				out.Devices[0].Addresses = nil
+				return out
+			}, 1},
+		{"site cleared on 2 of 10 and the key then comes from another group", guardedPolicy("", true), core(10),
+			func(i admission.Inventory) admission.Inventory { return setAttr(i, "site", "", 0, 1) }, 2},
+		{"site cleared on 4 of 10 and the key then comes from another group", guardedPolicy("", true), core(10),
+			func(i admission.Inventory) admission.Inventory { return setAttr(i, "site", "", 0, 1, 2, 3) }, 4},
+	}
+	for _, row := range rows {
+		for _, only := range []string{"", "leaf-01"} {
+			name := row.name + " " + only
+			rig := lostRig(t, row.policy, row.inv)
+			rig.src.inv = row.edit(rig.src.inv)
+			shown := rig.sync(t)
+			if heldDevices(shown) != row.waits || shown.HeldID == "" {
+				t.Fatalf("%s: %d wait, want %d\n%s", name, heldDevices(shown), row.waits, rig.out)
+			}
+			var devices []string
+			want := 0
+			if only != "" {
+				devices, want = []string{only}, row.waits-1
+			}
+			res, err := rig.s.Approve(context.Background(), "t", shown.HeldID, devices)
+			if err != nil || res.Approval != ApprovalDone || heldDevices(res) != want {
+				t.Fatalf("%s: one approval: %v %q, %d wait, want %d\n%s", name, err, res.Approval, heldDevices(res), want, rig.out)
+			}
+			got := devicesByName(rig.s.Current().Inv)["leaf-01"]
+			wantRec := devicesByName(rig.src.inv)["leaf-01"]
+			if !maps.Equal(got.Attributes, wantRec.Attributes) || !slices.Equal(got.Addresses, wantRec.Addresses) {
+				t.Errorf("%s: leaf-01 in force is %+v, the source gives %+v", name, got, wantRec)
+			}
+		}
 	}
 }
