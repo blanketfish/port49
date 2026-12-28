@@ -49,6 +49,7 @@ func (b *Broker) keyStatus(w http.ResponseWriter, r *http.Request) {
 	p := b.Policy.Load()
 	if p == nil {
 		// Not "no keys": the broker has no policy yet, and an empty tally would say there is nothing to rotate.
+		// The field is nil only until the first policy load, which a running broker has done, so no test reaches this guard.
 		w.Header().Set("Retry-After", "10")
 		writeError(w, http.StatusServiceUnavailable, "policy_unavailable",
 			"this broker has no policy loaded yet, so it can't say which keys the devices should use; try again shortly")
