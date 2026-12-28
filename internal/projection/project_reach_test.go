@@ -23,12 +23,12 @@ func denyCommands(res Result) string {
 // set 1.2.0's reply to the same grant writing `deny: [monitor **]`, which L68
 // measured (row P). Its deny-commands is 173 bytes, within RFC 8907 (R2).
 func TestTheSet130ReadonlySendsViewConfiguration(t *testing.T) {
-	res, err := Project(shipped("1.3.0", "readonly", permit("show **"), deny("show security **")))
+	res, err := Project(shipped(newest, "readonly", permit("show **"), deny("show security **")))
 	if err != nil || res.Shape != ShapeCapability || !slices.Equal(res.Bits, []string{"view", "view-configuration"}) ||
 		!res.EntryDenied() || len(res.Allows) != 0 || len(res.Closed) != 1 {
 		t.Fatalf("%s %q allows %v %+v %v", res.Shape, res.Attributes, res.Allows, res.Refusal, err)
 	}
-	measured, err := Project(shipped("1.2.0", "readonly", permit("show **"), deny("show security **"),
+	measured, err := Project(shipped(noReachDenies, "readonly", permit("show **"), deny("show security **"),
 		deny("monitor **")))
 	if err != nil || !slices.Equal(res.Attributes, measured.Attributes) {
 		t.Fatalf("not L68's reply:\n 1.3.0 %q\n 1.2.0 %q %v", res.Attributes, measured.Attributes, err)
@@ -63,38 +63,10 @@ func TestTheSet130ReadonlySendsViewConfiguration(t *testing.T) {
 	}
 }
 
-// A policy pinned to 1.2.0 renders as before (Review Focus 1): the readonly
-// deny-beneath-show grants keep `view` and their carved allows, the bytes
-// TestAReadonlyWithAShowDenyFitsTheBudget measured. Under 1.3.0 a deny of
-// `show configuration` renders as 1.2.0 does: the grant denies what only
-// view-configuration adds, so it stays out.
-func TestSet120RendersAsBefore(t *testing.T) {
-	for _, c := range []struct {
-		deny  string
-		bytes int
-	}{{"show configuration **", 170}, {"show security **", 165}} {
-		res, err := Project(shipped("1.2.0", "readonly", permit("show **"), deny(c.deny)))
-		if err != nil || !slices.Equal(res.Bits, []string{"view"}) || len(denyCommands(res)) != c.bytes ||
-			len(res.ReachDenies()) != 0 {
-			t.Errorf("1.2.0 %s: %s %q %v", c.deny, res.Shape, res.Attributes, err)
-		}
-	}
-	was, _ := Project(shipped("1.2.0", "readonly", permit("show **"), deny("show configuration **")))
-	is, err := Project(shipped("1.3.0", "readonly", permit("show **"), deny("show configuration **")))
-	if err != nil || !slices.Equal(is.Attributes, was.Attributes) {
-		t.Errorf("1.3.0 show configuration denied:\n %q\n %q %v", is.Attributes, was.Attributes, err)
-	}
-	was, _ = Project(shipped("1.2.0", "operator", permit("**"), deny("show configuration **")))
-	is, err = Project(shipped("1.3.0", "operator", permit("**"), deny("show configuration **")))
-	if err != nil || !slices.Equal(is.Attributes, was.Attributes) || len(is.ConfigurationBeneath) != 1 {
-		t.Errorf("1.3.0 operator:\n %q\n %q %v", is.Attributes, was.Attributes, err)
-	}
-}
-
 // Without the entry deny the key is inert (Review Focus 2): view-configuration
 // is never sent with wire denies alone guarding an RPC-reachable bit.
 func TestReachDeniesNeedTheEntryDeny(t *testing.T) {
-	in := shipped("1.3.0", "readonly", permit("show **"), deny("show security **"))
+	in := shipped(newest, "readonly", permit("show **"), deny("show security **"))
 	in.Dialect.RPCEntryDenies = nil
 	res, err := Project(in)
 	if err != nil || res.Shape != ShapeFailClosed || slices.Contains(res.Bits, "view-configuration") ||
@@ -108,8 +80,8 @@ func TestReachDeniesNeedTheEntryDeny(t *testing.T) {
 // composition renders as set 1.2.0 renders it.
 func TestReachDeniesDeclineAPermittedReach(t *testing.T) {
 	rules := []engine.Rule{permit("show **"), permit("monitor interface **"), deny("show security **")}
-	is, err := Project(shipped("1.3.0", "readonly", rules...))
-	was, err2 := Project(shipped("1.2.0", "readonly", rules...))
+	is, err := Project(shipped(newest, "readonly", rules...))
+	was, err2 := Project(shipped(noReachDenies, "readonly", rules...))
 	if err != nil || err2 != nil || len(is.ReachDenies()) != 0 || !slices.Equal(is.Attributes, was.Attributes) ||
 		is.FailClosed == FailUnsound {
 		t.Fatalf("1.3.0 %s %q\n1.2.0 %s %q %v %v", is.Shape, is.Attributes, was.Shape, was.Attributes, err, err2)
@@ -121,14 +93,14 @@ func TestReachDeniesDeclineAPermittedReach(t *testing.T) {
 // denied too, and the device refuses it; one it does not prove (nothing under
 // `clear` is proven) keeps the 1.2.0 render.
 func TestAddedReachIsDeniedOrDeclined(t *testing.T) {
-	in := shipped("1.3.0", "readonly", permit("show **"), deny("show security **"))
+	in := shipped(newest, "readonly", permit("show **"), deny("show security **"))
 	in.Dialect.Bits["view-configuration"] = append(slices.Clone(in.Dialect.Bits["view-configuration"]), "restart **")
 	res, err := Project(in)
 	if err != nil || !slices.ContainsFunc(res.ReachDenies(), func(d engine.Rule) bool { return d.Rule == "restart **" }) ||
 		res.Device([]string{"restart", "routing"}) || len(denyCommands(res)) > engine.MaxAttribute {
 		t.Errorf("proven: %s %q reach %v %v", res.Shape, res.Attributes, res.ReachDenies(), err)
 	}
-	in = shipped("1.3.0", "readonly", permit("show **"), deny("show security **"))
+	in = shipped(newest, "readonly", permit("show **"), deny("show security **"))
 	in.Dialect.Bits["view-configuration"] = append(slices.Clone(in.Dialect.Bits["view-configuration"]), "clear zzz **")
 	res, err = Project(in)
 	off := in
@@ -151,8 +123,8 @@ func TestATemplateDeliveryIsUnchanged(t *testing.T) {
 		in.Template = "p49-readonly"
 		return in
 	}
-	is, err := Project(tmpl("1.3.0"))
-	was, err2 := Project(tmpl("1.2.0"))
+	is, err := Project(tmpl(newest))
+	was, err2 := Project(tmpl(noReachDenies))
 	if err != nil || err2 != nil || !slices.Equal(is.Attributes, was.Attributes) || len(is.ReachDenies()) != 0 {
 		t.Fatalf("1.3.0 %q\n1.2.0 %q %v %v", is.Attributes, was.Attributes, err, err2)
 	}
@@ -162,8 +134,8 @@ func TestATemplateDeliveryIsUnchanged(t *testing.T) {
 // `show configuration **` alone, where `view` is not sent, keeps the narrow
 // shape and sends no reach deny.
 func TestTheBitIsNotSentAloneForItsCarveOut(t *testing.T) {
-	res, err := Project(shipped("1.3.0", "readonly", permit("show configuration **")))
-	was, _ := Project(shipped("1.2.0", "readonly", permit("show configuration **")))
+	res, err := Project(shipped(newest, "readonly", permit("show configuration **")))
+	was, _ := Project(shipped(noReachDenies, "readonly", permit("show configuration **")))
 	if err != nil || len(res.ReachDenies()) != 0 || len(res.ReachOverflow) != 0 ||
 		!slices.Equal(res.Attributes, was.Attributes) {
 		t.Fatalf("%s %q overflow %v, 1.2.0 %q %v", res.Shape, res.Attributes, res.ReachOverflow, was.Attributes, err)
@@ -176,11 +148,11 @@ func TestTheBitIsNotSentAloneForItsCarveOut(t *testing.T) {
 // I1).
 func TestReachDeniesGuards(t *testing.T) {
 	view := []string{"view"}
-	in := shipped("1.3.0", "readonly", permit("show **"), deny("show security **"))
+	in := shipped(newest, "readonly", permit("show **"), deny("show security **"))
 	if rest, ok := newGenerator(in, in.Bits).reachDenies("view-configuration", view); !ok || len(rest) != 1 {
 		t.Fatalf("control: the readonly denying show security needs the bit: %v %v", rest, ok)
 	}
-	noEntry := shipped("1.3.0", "readonly", permit("show **"), deny("show security **"))
+	noEntry := shipped(newest, "readonly", permit("show **"), deny("show security **"))
 	noEntry.Dialect.RPCEntryDenies = nil
 	if _, ok := newGenerator(noEntry, noEntry.Bits).reachDenies("view-configuration", view); ok {
 		t.Error("sent without the entry deny")
@@ -190,13 +162,13 @@ func TestReachDeniesGuards(t *testing.T) {
 	if _, ok := g.reachDenies("view-configuration", view); ok {
 		t.Error("sent under noReach")
 	}
-	alone := shipped("1.3.0", "readonly", permit("show configuration **"))
+	alone := shipped(newest, "readonly", permit("show configuration **"))
 	if _, ok := newGenerator(alone, alone.Bits).reachDenies("view-configuration", nil); ok {
 		t.Error("sent beside no bit that reaches the carve-out")
 	}
 	// A carve-out an allow past the bits is not measured to run, or a deny
 	// holds, is no carve-out the reach denies are sent for.
-	pastCarve := shipped("1.3.0", "readonly", permit("show **"), deny("show security **"))
+	pastCarve := shipped(newest, "readonly", permit("show **"), deny("show security **"))
 	pastCarve.Facts.AllowPastCarve = map[string]bool{}
 	for _, c := range pastCarve.Dialect.CarveOuts["view-configuration"] {
 		pastCarve.Facts.AllowPastCarve[c] = true
@@ -204,11 +176,11 @@ func TestReachDeniesGuards(t *testing.T) {
 	if _, ok := newGenerator(pastCarve, pastCarve.Bits).reachDenies("view-configuration", view); ok {
 		t.Error("sent for a carve-out an allow past the bits runs")
 	}
-	held := shipped("1.3.0", "readonly", permit("show **"), deny("show security **"), deny("show configuration **"))
+	held := shipped(newest, "readonly", permit("show **"), deny("show security **"), deny("show configuration **"))
 	if _, ok := newGenerator(held, held.Bits).reachDenies("view-configuration", view); ok {
 		t.Error("sent for a carve-out a deny holds")
 	}
-	unproven := shipped("1.3.0", "readonly", permit("show **"), deny("show security **"))
+	unproven := shipped(newest, "readonly", permit("show **"), deny("show security **"))
 	unproven.Dialect.Bits["view-configuration"] = append(slices.Clone(unproven.Dialect.Bits["view-configuration"]),
 		"clear zzz **")
 	if _, ok := newGenerator(unproven, unproven.Bits).reachDenies("view-configuration", view); ok {
@@ -222,13 +194,13 @@ func TestReachDeniesGuards(t *testing.T) {
 // row O measured, where set 1.2.0 sends `clear view` and carved allows.
 func TestTheSet130OperatorSendsViewConfiguration(t *testing.T) {
 	rules := []engine.Rule{permit("show **"), permit("clear **"), deny("show security **")}
-	res, err := Project(shipped("1.3.0", "operator", rules...))
-	measured, err2 := Project(shipped("1.2.0", "operator", append(slices.Clone(rules), deny("monitor **"))...))
+	res, err := Project(shipped(newest, "operator", rules...))
+	measured, err2 := Project(shipped(noReachDenies, "operator", append(slices.Clone(rules), deny("monitor **"))...))
 	if err != nil || err2 != nil || !slices.Equal(res.Bits, []string{"clear", "view", "view-configuration"}) ||
 		!slices.Equal(res.Attributes, measured.Attributes) || len(denyCommands(res)) != 173 {
 		t.Fatalf("1.3.0 %s %q row O %q %v %v", res.Shape, res.Attributes, measured.Attributes, err, err2)
 	}
-	if was, _ := Project(shipped("1.2.0", "operator", rules...)); !slices.Equal(was.Bits, []string{"clear", "view"}) {
+	if was, _ := Project(shipped(noReachDenies, "operator", rules...)); !slices.Equal(was.Bits, []string{"clear", "view"}) {
 		t.Errorf("1.2.0 operator: %q", was.Attributes)
 	}
 	for _, c := range []struct {
@@ -255,11 +227,11 @@ func TestTheSet130OperatorSendsViewConfiguration(t *testing.T) {
 func TestAReachDenyPastTheBudgetFallsBackToTheCarvedReply(t *testing.T) {
 	rules := []engine.Rule{permit("show **"), deny("show security **"), deny("show route **"), deny("show bgp **"),
 		deny("show ospf **")}
-	was, err := Project(shipped("1.2.0", "readonly", rules...))
+	was, err := Project(shipped(noReachDenies, "readonly", rules...))
 	if err != nil || was.Shape != ShapeCapability || len(denyCommands(was)) != 249 {
 		t.Fatalf("1.2.0: %s %q %v", was.Shape, was.Attributes, err)
 	}
-	res, err := Project(shipped("1.3.0", "readonly", rules...))
+	res, err := Project(shipped(newest, "readonly", rules...))
 	if err != nil || res.Shape != ShapeCapability || res.FailClosed != "" || !slices.Equal(res.Attributes, was.Attributes) ||
 		slices.Contains(res.Bits, "view-configuration") || len(res.ReachDenies()) != 0 {
 		t.Fatalf("not 1.2.0's reply: %s %q %+v %v\n 1.2.0 %q", res.Shape, res.Attributes, res.Refusal, err, was.Attributes)
@@ -271,7 +243,7 @@ func TestAReachDenyPastTheBudgetFallsBackToTheCarvedReply(t *testing.T) {
 		t.Error("the fallback is not 1.2.0's measured reading")
 	}
 	// A reply that fits records no overflow.
-	if fits, _ := Project(shipped("1.3.0", "readonly", permit("show **"), deny("show security **"))); len(fits.ReachOverflow) != 0 {
+	if fits, _ := Project(shipped(newest, "readonly", permit("show **"), deny("show security **"))); len(fits.ReachOverflow) != 0 {
 		t.Errorf("a fitting reply records an overflow: %v", fits.ReachOverflow)
 	}
 }
@@ -279,7 +251,7 @@ func TestAReachDenyPastTheBudgetFallsBackToTheCarvedReply(t *testing.T) {
 // configurationBeneath never names a reach deny, even one that meets `show
 // configuration` (decision 48 ruling 5).
 func TestConfigurationBeneathSkipsAReachDeny(t *testing.T) {
-	g := newGenerator(shipped("1.3.0", "readonly", permit("show **")), []string{"view", "view-configuration"})
+	g := newGenerator(shipped(newest, "readonly", permit("show **")), []string{"view", "view-configuration"})
 	res := Result{Bits: []string{"view", "view-configuration"},
 		Denies: []engine.Rule{{Verdict: engine.Deny, Rule: "show configuration **", Role: platform.ReachDenyRole}}}
 	if got := g.configurationBeneath(res); len(got) != 0 {
@@ -294,8 +266,8 @@ func TestConfigurationBeneathSkipsAReachDeny(t *testing.T) {
 func TestAPermitOfTheConfigurationHierarchiesSendsNoReachDeny(t *testing.T) {
 	rules := []engine.Rule{permit("show configuration **"), permit("show log **"), permit("show firewall **"),
 		permit("show policer **")}
-	res, err := Project(shipped("1.3.0", "readonly", rules...))
-	was, werr := Project(shipped("1.2.0", "readonly", rules...))
+	res, err := Project(shipped(newest, "readonly", rules...))
+	was, werr := Project(shipped(noReachDenies, "readonly", rules...))
 	if err != nil || werr != nil || len(res.ReachDenies()) != 0 || !slices.Equal(res.Attributes, was.Attributes) {
 		t.Fatalf("1.3.0 %q %v\n1.2.0 %q %v", res.Attributes, err, was.Attributes, werr)
 	}
@@ -307,8 +279,8 @@ func TestADoubleOverflowQuotesTheFallbacksLength(t *testing.T) {
 	rules := []engine.Rule{permit("show **"), deny("show security **"), deny("show route **"), deny("show bgp **"),
 		deny("show ospf **"), deny("show isis **"), deny("show chassis **"), deny("show system **"),
 		deny("show interfaces **")}
-	was, _ := Project(shipped("1.2.0", "readonly", rules...))
-	res, err := Project(shipped("1.3.0", "readonly", rules...))
+	was, _ := Project(shipped(noReachDenies, "readonly", rules...))
+	res, err := Project(shipped(newest, "readonly", rules...))
 	if err != nil || was.FailClosed != FailOverflow || res.FailClosed != FailOverflow ||
 		res.Refusal.Value != was.Refusal.Value || strings.Contains(res.Refusal.Value, "monitor") {
 		t.Fatalf("1.3.0 %+v %v\n1.2.0 %+v", res.Refusal, err, was.Refusal)
@@ -330,7 +302,7 @@ const l68Deny = `deny-commands=^( *show +security( .*)? *(\|.*)?| *(monitor|help
 // 1.2.0's reply leaves a permitted `show configuration` refused on the device
 // (controller's ruling on the Task 6 lab run, 2026-10-16). There it sends L68's
 // measured reply. A plain readonly keeps the narrow shape and both bits (§8).
-func TestSet130RendersAsSet120ButWhereShowConfigurationIsRefused(t *testing.T) {
+func TestTheShippedReplyIsTheOneWithoutReachDenyBitsButWhereShowConfigurationIsRefused(t *testing.T) {
 	grp := func(r engine.Rule, role string) engine.Rule { r.Role = role; return r }
 	for _, c := range []struct {
 		name, level string
@@ -387,8 +359,8 @@ func TestSet130RendersAsSet120ButWhereShowConfigurationIsRefused(t *testing.T) {
 			deny("show chassis **"), deny("show interfaces **"), deny("show route **"), deny("show system **"),
 			deny("show bgp **"), deny("show ospf **")}, ""},
 	} {
-		was, werr := Project(shipped("1.2.0", c.level, c.rules...))
-		is, ierr := Project(shipped("1.3.0", c.level, c.rules...))
+		was, werr := Project(shipped(noReachDenies, c.level, c.rules...))
+		is, ierr := Project(shipped(newest, c.level, c.rules...))
 		if (werr == nil) != (ierr == nil) {
 			t.Errorf("%s: 1.2.0 %v, 1.3.0 %v", c.name, werr, ierr)
 			continue
@@ -411,7 +383,7 @@ func TestSet130RendersAsSet120ButWhereShowConfigurationIsRefused(t *testing.T) {
 			c.row = "ruled"
 		}
 		if c.row == "ruled" {
-			want, _ := Project(shipped("1.2.0", c.level, append(slices.Clone(c.rules), deny("monitor **"))...))
+			want, _ := Project(shipped(noReachDenies, c.level, append(slices.Clone(c.rules), deny("monitor **"))...))
 			if !slices.Equal(is.Attributes, want.Attributes) || len(is.ReachDenies()) != 1 {
 				t.Errorf("%s: not 1.2.0's reply with monitor denied\n 1.3.0 %q\n want  %q", c.name, is.Attributes,
 					want.Attributes)

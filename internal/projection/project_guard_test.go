@@ -769,12 +769,29 @@ func TestADenyBeneathViewConfigurationIsReported(t *testing.T) {
 
 // shipped is a composition on set version's juniper_junos, its adapter and
 // keyword tree as shipped.
-func shipped(version, level string, rules ...engine.Rule) Input {
-	set, _ := platform.Set(version)
+// The adapters the tests project with: the shipped juniper_junos on the shipped keyword tree, and the same with the
+// reach denies taken out (what a block with deny_reach_bits: [] gives), or with the entry denies taken out as well.
+const (
+	newest        = "newest"
+	noReachDenies = "noReachDenies"
+	noEntryDenies = "noEntryDenies"
+)
+
+func shipped(shape, level string, rules ...engine.Rule) Input {
+	set, _ := platform.Set(platform.DefaultSet)
 	d := set["juniper_junos"]
+	switch shape {
+	case newest:
+	case noReachDenies:
+		d.DenyReachBits = nil
+	case noEntryDenies:
+		d.DenyReachBits, d.RPCEntryDenies = nil, nil
+	default:
+		panic("shipped: no shape " + shape)
+	}
 	return Input{Platform: "juniper_junos", Dialect: d, Level: level, Bits: d.CeilingBits[level], Rules: rules,
 		Normalize: engine.Normalize{PipeToken: "|", StripCR: true, SessionOnly: true}, Facts: JunosFacts,
-		Keywords: platform.KeywordsFor(version, "juniper_junos")}
+		Keywords: platform.KeywordsFor(platform.DefaultSet, "juniper_junos")}
 }
 
 // Under the entry deny, the baseline's `xml-mode **`, which no keyword tree
@@ -892,12 +909,12 @@ func TestAReadonlyKeepsTheNarrowShapeWhereItsBitsReachIt(t *testing.T) {
 // the capability shape with the entry deny; a readonly granted `show **`
 // keeps the narrow shape, byte for byte.
 func TestTheShippedSetsEntryDeny(t *testing.T) {
-	res, err := Project(shipped("1.2.0", "operator", permit("**"), deny("show configuration **")))
+	res, err := Project(shipped(noReachDenies, "operator", permit("**"), deny("show configuration **")))
 	if err != nil || res.Shape != ShapeCapability || !res.EntryDenied() || len(res.ConfigurationBeneath) != 1 {
 		t.Fatalf("operator: %s %q %+v %v", res.Shape, res.Attributes, res.Refusal, err)
 	}
-	was, err1 := Project(shipped("1.1.0", "readonly", permit("show **")))
-	res, err = Project(shipped("1.2.0", "readonly", permit("show **")))
+	was, err1 := Project(shipped(noEntryDenies, "readonly", permit("show **")))
+	res, err = Project(shipped(noReachDenies, "readonly", permit("show **")))
 	if err != nil || err1 != nil || res.Shape != ShapeNarrow || !slices.Equal(res.Attributes, was.Attributes) {
 		t.Fatalf("readonly: %s %q, under 1.1.0 %q: %v %v", res.Shape, res.Attributes, was.Attributes, err, err1)
 	}
@@ -906,7 +923,7 @@ func TestTheShippedSetsEntryDeny(t *testing.T) {
 		{permit("**"), deny("show configuration **")},
 	} {
 		level := map[bool]string{true: "readonly", false: "operator"}[rules[0].Rule == "show **"]
-		res, err = Project(shipped("1.1.0", level, rules...))
+		res, err = Project(shipped(noEntryDenies, level, rules...))
 		if err != nil || res.Shape != ShapeFailClosed || !slices.Equal(res.Attributes, []string{"deny-commands=^.*$"}) {
 			t.Errorf("1.1.0 %s: %s %q %v", level, res.Shape, res.Attributes, err)
 		}
@@ -926,7 +943,7 @@ func TestAReadonlyWithAShowDenyFitsTheBudget(t *testing.T) {
 		{"show configuration **", 170, []string{"show log **", "show firewall **", "show policer **"}},
 		{"show security **", 165, []string{"show configuration **", "show log **", "show firewall **", "show policer **"}},
 	} {
-		res, err := Project(shipped("1.2.0", "readonly", permit("show **"), deny(c.deny)))
+		res, err := Project(shipped(noReachDenies, "readonly", permit("show **"), deny(c.deny)))
 		if err != nil || res.Shape != ShapeCapability || !slices.Equal(res.Bits, []string{"view"}) || !res.EntryDenied() ||
 			len(res.Closed) != 1 || res.Closed[0].Rule != "xml-mode **" {
 			t.Fatalf("%s: %s %q %+v %v", c.deny, res.Shape, res.Attributes, res.Refusal, err)
