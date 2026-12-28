@@ -504,10 +504,16 @@ func TestADryRunOfAnEditedFileOffersNoApproveLine(t *testing.T) {
 	if strings.Contains(out, "--approve abc123") || !strings.Contains(out, "Right?         Restart the service, then run the dry run again for an ID.") {
 		t.Fatalf("%s", out)
 	}
+	// The cause can be the edited file itself, and the next sync of the running service clears nothing that only this dry run found.
+	if !strings.Contains(out, "Not planned?   Undo it in port49-inventory.yaml or in ") || !strings.Contains(out, ", then run the dry run again.") ||
+		strings.Contains(out, "The next sync clears it.") {
+		t.Fatalf("%s", out)
+	}
 	res.ConfigChanged, res.ConfigEdited = "", false
 	b.Reset()
 	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
-	if !strings.Contains(b.String(), "port49-inventory sync --approve abc123") || strings.Contains(b.String(), "Restart the service") {
+	if !strings.Contains(b.String(), "port49-inventory sync --approve abc123") || strings.Contains(b.String(), "Restart the service") ||
+		!strings.Contains(b.String(), "The next sync clears it.") {
 		t.Fatalf("%s", b.String())
 	}
 }

@@ -413,11 +413,12 @@ func printWaiting(w io.Writer, res inventory.Result, full bool, name string, st 
 	}
 	if res.ConfigEdited { // the running service would judge an approval with the old file
 		fmt.Fprintf(w, "Right?         Restart the service, then run the dry run again for an ID.\n")
+		fmt.Fprintf(w, "Not planned?   Undo it in port49-inventory.yaml or in %s, then run the dry run again.\n", inventory.Printable(undo))
 	} else {
 		fmt.Fprintf(w, "Right?         %s --approve %s\n", name, res.HeldID)
 		fmt.Fprintf(w, "Only one?      %s\n", inventory.Printable(only))
+		fmt.Fprintf(w, "Not planned?   Undo it in %s. The next sync clears it.\n", inventory.Printable(undo))
 	}
-	fmt.Fprintf(w, "Not planned?   Undo it in %s. The next sync clears it.\n", inventory.Printable(undo))
 }
 
 // waitingBySource is how many removals wait for each source.
