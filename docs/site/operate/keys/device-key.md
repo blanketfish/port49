@@ -65,15 +65,18 @@ can't log in ([alert](../../reference/alerts.md#port49_key_secret_files_changed)
     vault kv put -mount=secret -cas=0 port49/devices/core-v2 value=@"$HOME/port49-secrets/core_v2"
     ```
 
-    Then add an entry to the ExternalSecret `port49-device-keys`, and apply the file. Run the second line again until it lists `core_v2`:
+    Then add an entry to the ExternalSecret `port49-device-keys`:
 
-    ```yaml title="deploy/helm/port49/examples/external-secret.yaml"
+    ```yaml title="external-secret.yaml"
         - secretKey: core_v2
           remoteRef: {key: port49/devices/core-v2, property: value}
     ```
 
+    Apply the file you edited at install. An entry that is missing in it is removed from the Secret, and a port49d that needs it doesn't start again. Run the second line again until it
+    lists `core_v2`:
+
     ```sh title="Where you run kubectl and helm"
-    kubectl -n port49 apply -f deploy/helm/port49/examples/external-secret.yaml
+    kubectl -n port49 apply -f external-secret.yaml
     kubectl -n port49 describe secret port49-device-keys
     ```
 
