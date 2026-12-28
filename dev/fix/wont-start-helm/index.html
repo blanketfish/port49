@@ -5530,10 +5530,10 @@
 <div class="highlight"><span class="filename">What the log says</span><pre><span></span><code>config: keys.k version 2 secret_ref file:...: lstat ...: no such file
 </code></pre></div>
 <p>The Secret <code>port49-device-keys</code> has no entry with that name. Make it again with one entry for every version the policy names (<a href="https://blanketfish.github.io/port49/latest/operate/keys/device-key/">Rotate a device key</a>), or take the policy line that names it out.</p>
-<p>A pod that stays in <code>ContainerCreating</code> misses a whole Secret or ConfigMap. <code>kubectl describe pod</code> names it. <a href="https://blanketfish.github.io/port49/latest/install/helm/#3-make-the-secrets">Make it as in the install</a>.</p>
+<p>A pod in <code>ContainerCreating</code> misses a Secret, ConfigMap or Secret file: <code>kubectl describe pod</code> names it. <a href="https://blanketfish.github.io/port49/latest/install/helm/#3-make-the-secrets">Make it as in the install</a>.</p>
 <p>Never make a new encryption key to get past this. port49 can't read what it stored under the old one.</p>
 <h2 id="a-key-file-is-missing-after-a-restart">A key file is missing after a restart<a class="headerlink" href="#a-key-file-is-missing-after-a-restart" title="Permanent link">&para;</a></h2>
-<p>This is the same case as above. If you sync the keys from Vault, <code>kubectl -n port49 describe externalsecret &lt;name&gt;</code> says why the entry didn't arrive.</p>
+<p>As above. With Vault, <code>kubectl -n port49 describe externalsecret &lt;name&gt;</code> says why the entry didn't arrive.</p>
 <h2 id="a-directory-above-a-key-file-can-be-written-by-others">A directory above a key file can be written by others<a class="headerlink" href="#a-directory-above-a-key-file-can-be-written-by-others" title="Permanent link">&para;</a></h2>
 <p>This can't happen with Helm: Kubernetes mounts the Secret read-only.</p>
 <h2 id="a-key-file-is-readable-by-a-group-the-service-isnt-in">A key file is readable by a group the service isn't in<a class="headerlink" href="#a-key-file-is-readable-by-a-group-the-service-isnt-in" title="Permanent link">&para;</a></h2>
@@ -5547,30 +5547,53 @@
 <h2 id="etcd-cant-be-reached-at-boot">etcd can't be reached at boot<a class="headerlink" href="#etcd-cant-be-reached-at-boot" title="Permanent link">&para;</a></h2>
 <p>port49d waits for etcd for <a href="https://blanketfish.github.io/port49/latest/reference/config/port49d/#stores-session-etcd-start_timeout"><code>start_timeout</code></a> (30 seconds unless you set it), then stops, and Kubernetes starts it again. Nothing is wrong with port49. <a href="https://blanketfish.github.io/port49/latest/fix/etcd/">Bring etcd back</a>.</p>
 <h2 id="the-broker-refuses-its-issuing-ca">The broker refuses its issuing CA<a class="headerlink" href="#the-broker-refuses-its-issuing-ca" title="Permanent link">&para;</a></h2>
-<p>The issuing CA signs the certificates the broker gives people. Every broker must hold the same one.</p>
+<p><strong>Don't restart the brokers that still run:</strong> they read their CA at the start; only the new pod is refused.
+The issuing CA is the Secret <code>port49-issuing-ca</code>, and every broker must read the same one.</p>
 <div class="admonition warning">
-<p class="admonition-title">Don't run <code>init-issuer</code> or <code>forget-issuer</code> to fix this</p>
-<p><code>init-issuer</code> makes a different CA. After <code>forget-issuer</code>, every certificate the old CA issued stops working.</p>
+<p class="admonition-title">Don't run <code>init-issuing-ca</code> or <code>forget-issuing-ca</code> until you know which CA is right</p>
+<p><code>init-issuing-ca</code> refuses here. <code>forget-issuing-ca.sh</code> ends every certificate of the recorded CA. Read the text below first.</p>
 </div>
-<div class="highlight"><span class="filename">What the log says</span><pre><span></span><code>issuance: this broker's issuing CA (...) is not the one the store records (...)
+<table>
+<thead>
+<tr>
+<th>What happened</th>
+<th>A new or restarted pod</th>
+<th>Way out</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The Secret is missing</td>
+<td><code>ContainerCreating</code>; <code>kubectl -n port49 describe pod</code> says it is not found</td>
+<td>Put it back from your secrets manager or a backup (not a leaked CA).</td>
+</tr>
+<tr>
+<td>A Secret lacks a file, such as <code>people-ca.pem</code></td>
+<td><code>ContainerCreating</code>, no log; <code>kubectl -n port49 describe pod &lt;pod&gt;</code> names it</td>
+<td>Add the file.</td>
+</tr>
+<tr>
+<td>Another CA is in it</td>
+<td><code>CrashLoopBackOff</code>; the log names both fingerprints</td>
+<td>See below.</td>
+</tr>
+<tr>
+<td>A file is damaged, a certificate and key are no pair, or the Secret is older than <code>switch</code></td>
+<td><code>CrashLoopBackOff</code>; the log names the file, or says <code>is behind a promotion</code></td>
+<td>Put back the right Secret.</td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><span class="filename">What the log says</span><pre><span></span><code>issuance: the issuing CA in /etc/port49/issuing-ca (sha256:...) is not the one the store records (sha256:..., by ...)
 </code></pre></div>
-<p>If this broker's volume is empty, copy the CA from a broker that starts:</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>deploy/helm/port49/scripts/copy-issuer.sh<span class="w"> </span>port49<span class="w"> </span>port49<span class="w"> </span>--from<span class="w"> </span>&lt;number&gt;<span class="w"> </span>--to<span class="w"> </span>&lt;number&gt;
-</code></pre></div>
-<p>The script never replaces a CA. If this broker holds a different one, it stops and names both.</p>
-<div class="highlight"><span class="filename">What the log says</span><pre><span></span><code>issuance: this broker's issuing CA (...) is behind a promotion: the store records ..., promoted from it by &lt;broker&gt; at &lt;time&gt;. ...
-</code></pre></div>
-<p>This broker missed a change of the CA, and the script can't fix that. Copy the files by hand. We haven't tested these steps.</p>
-<ol>
-<li>Find the two volume claims, <code>data-port49-broker-&lt;number&gt;</code>: one of the broker the line names, one of this broker.</li>
-<li>Start a debug pod with a shell, such as <code>alpine</code>, for each claim. Set its <code>nodeName</code> to the node of the broker pod that uses the claim, and mount the source <code>readOnly: true</code>.</li>
-<li>Copy <code>issuing-ca.pem</code>, <code>issuing-ca.key</code> and <code>issuing-ca-previous.pem</code> from the folder <code>state/</code> of the source to <code>state/</code> of this broker, owned by 65532:65532 and with mode 0600.</li>
-<li>Delete the debug pods. The broker starts by itself. Every broker's log must show the same <code>issuing as ... (sha256:&lt;fingerprint&gt;)</code>.</li>
-</ol>
-<p>See also <a href="https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/">Rotate the issuing CA</a>.</p>
+<p>The first fingerprint is the Secret's, the second the store's. Ask first: was the store's CA replaced because it leaked, or are you not sure? Then put back
+nothing of it, neither key nor certificate: stop every broker, check that all read the CA you want, run <code>forget-issuing-ca.sh</code> with the second fingerprint, and people sign in again.
+If it did not leak, the Secret is wrong (put back the right one), or the store is older (a restore): run the script as above.
+If <code>finish</code> ran before any broker restarted and the CA did not leak, you can instead put the old certificate back as <code>issuing-ca-previous.pem</code>: it stays trusted until <code>finish</code> and a restart of every broker.
+No copy of the CA left: <a href="https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/#if-the-ca-is-lost">make a new one and forget the old</a>.</p>
 <div class="highlight"><span class="filename">What the log says</span><pre><span></span><code>issuance: the store's issuing CA record kept changing under this start; start again
 </code></pre></div>
-<p>Two brokers started at once. Wait: Kubernetes starts it again.</p>
+<p>Two brokers started at once; Kubernetes tries again.</p>
 <h2 id="the-broker-cant-write-its-state-directory">The broker can't write its state directory<a class="headerlink" href="#the-broker-cant-write-its-state-directory" title="Permanent link">&para;</a></h2>
 <div class="highlight"><span class="filename">What the log says</span><pre><span></span><code>broker.state_dir /var/lib/port49-broker/state cannot be written by this process (uid 65532): no space left on device; ...
 </code></pre></div>

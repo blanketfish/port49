@@ -4777,10 +4777,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#copy-issuer-sh" class="md-nav__link">
+  <a href="#forget-issuing-ca-sh" class="md-nav__link">
     <span class="md-ellipsis">
       
-        copy-issuer.sh
+        forget-issuing-ca.sh
       
     </span>
   </a>
@@ -5383,10 +5383,10 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#copy-issuer-sh" class="md-nav__link">
+  <a href="#forget-issuing-ca-sh" class="md-nav__link">
     <span class="md-ellipsis">
       
-        copy-issuer.sh
+        forget-issuing-ca.sh
       
     </span>
   </a>
@@ -5626,14 +5626,14 @@
 
 <h1 id="helm-chart">Helm chart<a class="headerlink" href="#helm-chart" title="Permanent link">&para;</a></h1>
 <p>Every value of the chart, and its two scripts. To install, follow <a href="../../install/helm/">Install with Helm</a>.</p>
-<p>Put your values in a file and pass it with <code>helm install -f my-values.yaml</code>. The chart refuses to install when a required value is missing. A secret is never a value: you create each Secret yourself and name it here.</p>
+<p>Put your values in a file and pass it with <code>helm install -f my-values.yaml</code>. The chart refuses to install when a required value is missing. A secret is never a value: you create each Secret yourself. Each has the name the install guide gives it, so you name one only if yours differs.</p>
 <p>Every case of a value is in the <a href="../../agents/reference/helm-chart/">complete entries</a>, under the same anchor.</p>
 <h2 id="scripts">Scripts<a class="headerlink" href="#scripts" title="Permanent link">&para;</a></h2>
 <p>Two scripts come with the chart, in <code>deploy/helm/port49/scripts/</code> of the port49 repository.</p>
-<h3 id="copy-issuer-sh">copy-issuer.sh<a class="headerlink" href="#copy-issuer-sh" title="Permanent link">&para;</a></h3>
-<p>Make the broker's issuing CA once, and copy it to every other broker. It never replaces a CA.</p>
+<h3 id="forget-issuing-ca-sh">forget-issuing-ca.sh<a class="headerlink" href="#forget-issuing-ca-sh" title="Permanent link">&para;</a></h3>
+<p>Let the brokers start with a new issuing CA, after the old one is lost for good.</p>
 <p>Run it on: the machine where you run kubectl and helm.</p>
-<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>copy-issuer.sh NAMESPACE RELEASE --from ORDINAL [--to ORDINAL]...
+<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>forget-issuing-ca.sh NAMESPACE RELEASE --current sha256:FINGERPRINT
 </code></pre></div>
 <table>
 <thead>
@@ -5652,21 +5652,17 @@
 <td>The Helm release name.</td>
 </tr>
 <tr>
-<td><code>--from ORDINAL</code></td>
-<td>The broker whose CA is the one to keep, by its number: <code>0</code> is <code>&lt;release&gt;-broker-0</code>. If no broker has a CA yet, the script makes it here with <a href="../commands/port49-broker/#port49-broker-init-issuer"><code>port49-broker init-issuer</code></a>.</td>
-</tr>
-<tr>
-<td><code>--to ORDINAL</code></td>
-<td>A broker that gets the CA. Repeat it for more than one. Without it, every other broker gets it.</td>
+<td><code>--current sha256:FINGERPRINT</code></td>
+<td>The fingerprint of the old CA, which the log of a broker that can't start prints as the one the store records: <code>sha256:</code> and 64 lowercase hex digits. The script checks its form before it stops anything.</td>
 </tr>
 </tbody>
 </table>
-<p>Every broker of a release must hold the same CA, or it refuses to start. The script looks at every broker's volume first, from short-lived read-only pods, so it works while a broker is crash-looping.</p>
-<p>Then it copies the CA's files, restarts the brokers and prints each one's issuing CA line.</p>
-<p>It stops and says why instead of making a second CA. That happens when the source has no CA and another broker does (it names that broker), and when a broker you copy to holds a different CA (it names both, with their sha256).</p>
-<p>It copies a file only where the name is free. Never run <a href="../commands/port49-broker/#port49-broker-init-issuer"><code>port49-broker init-issuer</code></a> again by hand, and not <a href="../commands/port49-broker/#port49-broker-forget-issuer"><code>port49-broker forget-issuer</code></a>.</p>
+<p>Use it only when no Secret, no secrets manager and no backup has the old CA. Every certificate that CA signed stops working, and people sign in again. Make the new CA first with <a href="../commands/port49d/#port49d-key-issuing-ca-new"><code>port49d key issuing-ca new</code></a>.</p>
+<p>The brokers that start with another CA than the store records crash-loop, and the image has no shell, so the script does it for you: it scales the brokers to 0, runs <a href="../commands/port49-broker/#port49-broker-forget-issuing-ca"><code>port49-broker forget-issuing-ca</code></a> in a one-shot pod on broker-0's volume, and scales them back to the count it found, on every exit.</p>
+<p>The command never reads the CA, so the pod doesn't wait for the issuing CA's Secret.</p>
+<p>If a controller (a GitOps tool, an HPA) holds the replica count, it scales the brokers back itself.</p>
 <p>Example:</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>deploy/helm/port49/scripts/copy-issuer.sh<span class="w"> </span>port49<span class="w"> </span>port49<span class="w"> </span>--from<span class="w"> </span><span class="m">0</span>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>deploy/helm/port49/scripts/forget-issuing-ca.sh<span class="w"> </span>port49<span class="w"> </span>port49<span class="w"> </span>--current<span class="w"> </span>sha256:FINGERPRINT
 </code></pre></div>
 <h3 id="revoke-offline-sh">revoke-offline.sh<a class="headerlink" href="#revoke-offline-sh" title="Permanent link">&para;</a></h3>
 <p>Lock someone out, or undo that, while every broker is stopped.</p>
@@ -5835,8 +5831,18 @@
 </tr>
 <tr>
 <td><a id="value-broker-tls-existingSecret"></a><code>broker.tls.existingSecret</code></td>
+<td><code>"port49-broker-tls"</code></td>
+<td>The Secret with the broker's certificate and key (<code>tls.crt</code>, <code>tls.key</code>) and nothing else.</td>
+</tr>
+<tr>
+<td><a id="value-broker-signInCASecret"></a><code>broker.signInCASecret</code></td>
 <td><code>""</code></td>
-<td>Required. The Secret with the broker's certificate and key (<code>tls.crt</code>, <code>tls.key</code>) and the CA of people's certificates (<code>ca.crt</code>).</td>
+<td>The Secret with every CA that decides who signs in. Empty by default.</td>
+</tr>
+<tr>
+<td><a id="value-broker-issuingCA-existingSecret"></a><code>broker.issuingCA.existingSecret</code></td>
+<td><code>"port49-issuing-ca"</code></td>
+<td>The Secret with the issuing CA the brokers sign people's certificates with. Used only when <code>config.broker.broker.identity</code> has <code>issuance</code>.</td>
 </tr>
 <tr>
 <td><a id="value-broker-site"></a><code>broker.site</code></td>
@@ -5867,8 +5873,8 @@
 <tbody>
 <tr>
 <td><a id="value-keys-existingSecret"></a><code>keys.existingSecret</code></td>
-<td><code>""</code></td>
-<td>Required. The Secret with your device keys, one entry for each version, named <code>&lt;name&gt;_v&lt;N&gt;</code>. A version you add needs no restart.</td>
+<td><code>"port49-device-keys"</code></td>
+<td>The Secret with your device keys, one entry for each version, named <code>&lt;name&gt;_v&lt;N&gt;</code>. A version you add needs no restart.</td>
 </tr>
 </tbody>
 </table>
@@ -5894,8 +5900,8 @@
 </tr>
 <tr>
 <td><a id="value-encryption-existingSecret"></a><code>encryption.existingSecret</code></td>
-<td><code>""</code></td>
-<td>Required. The Secret with the encryption keys, for port49d and the broker.</td>
+<td><code>"port49-encryption"</code></td>
+<td>The Secret with the encryption keys, for port49d and the broker.</td>
 </tr>
 <tr>
 <td><a id="value-encryption-previous-id"></a><a href="../config/port49d/#encryption-previous-id"><code>encryption.previous.id</code></a></td>
@@ -5926,18 +5932,18 @@
 </tr>
 <tr>
 <td><a id="value-etcd-caSecret"></a><code>etcd.caSecret</code></td>
-<td><code>""</code></td>
-<td>Required. The Secret with <code>ca.crt</code>, the CA of etcd's certificates.</td>
+<td><code>"port49-etcd-ca"</code></td>
+<td>The Secret with <code>ca.crt</code>, the CA of etcd's certificates.</td>
 </tr>
 <tr>
 <td><a id="value-etcd-port49d-existingSecret"></a><code>etcd.port49d.existingSecret</code></td>
-<td><code>""</code></td>
-<td>Required. The Secret with port49d's certificate and key for etcd (<code>tls.crt</code>, <code>tls.key</code>).</td>
+<td><code>"port49-etcd-port49d"</code></td>
+<td>The Secret with port49d's certificate and key for etcd (<code>tls.crt</code>, <code>tls.key</code>).</td>
 </tr>
 <tr>
 <td><a id="value-etcd-broker-existingSecret"></a><code>etcd.broker.existingSecret</code></td>
-<td><code>""</code></td>
-<td>Required. The Secret with the broker's certificate and key for etcd (<code>tls.crt</code>, <code>tls.key</code>).</td>
+<td><code>"port49-etcd-broker"</code></td>
+<td>The Secret with the broker's certificate and key for etcd (<code>tls.crt</code>, <code>tls.key</code>).</td>
 </tr>
 </tbody>
 </table>
@@ -6147,12 +6153,12 @@
 </tr>
 <tr>
 <td><a id="value-inventoryService-existingSecret"></a><code>inventoryService.existingSecret</code></td>
-<td><code>""</code></td>
+<td><code>"port49-inventory"</code></td>
 <td>The Secret with <code>signing.key</code> and each source's token and CA. Whoever has <code>signing.key</code> can make an inventory that port49d accepts. Make it with <a href="../commands/port49d/#port49d-key-inventory"><code>port49d key inventory</code></a>.</td>
 </tr>
 <tr>
 <td><a id="value-inventoryService-tls-existingSecret"></a><code>inventoryService.tls.existingSecret</code></td>
-<td><code>""</code></td>
+<td><code>"port49-inventory-tls"</code></td>
 <td>The Secret with <code>tls.crt</code> and <code>tls.key</code> for <code>&lt;release&gt;-inventory.&lt;namespace&gt;.svc</code>, from the CA in <code>etcd.caSecret</code>.</td>
 </tr>
 <tr>

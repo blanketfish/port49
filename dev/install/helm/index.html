@@ -5461,7 +5461,7 @@ can read everything.</p>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>port49d<span class="w"> </span>key<span class="w"> </span>device<span class="w"> </span>core_v1<span class="w"> </span>--dir<span class="w"> </span>~/port49-secrets<span class="w"> </span>--device-owner<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-un<span class="k">)</span><span class="s2">"</span><span class="w"> </span>--device-group<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-gn<span class="k">)</span><span class="s2">"</span>
 </code></pre></div>
 <p>You type this key into each device later. <code>cat ~/port49-secrets/core_v1</code> shows it: do that where nobody else sees your screen.
-4. Put the keys and certificates into the six Secrets that the chart reads:</p>
+4. Put the keys and certificates into the six Secrets that the chart reads, under the names it expects:</p>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>port49-device-keys<span class="w"> </span>--from-file<span class="o">=</span><span class="nv">core_v1</span><span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-secrets/core_v1"</span>
 kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>port49-encryption<span class="w"> </span>--from-file<span class="o">=</span>encryption.key<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-secrets/encryption.key"</span>
 kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>port49-etcd-ca<span class="w"> </span>--from-file<span class="o">=</span>ca.crt<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-pki/etcd-ca.pem"</span>
@@ -5472,13 +5472,21 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>port49-broker-tls<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--from-file<span class="o">=</span>tls.crt<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-pki/broker.pem"</span><span class="w"> </span>--from-file<span class="o">=</span>tls.key<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-pki/broker-key.pem"</span>
 </code></pre></div>
-<p>If people sign in with a certificate, add <code>--from-file=ca.crt="$HOME/port49-pki/client-ca.pem"</code> to the last one.</p>
+<p>If people sign in with a certificate, put their CA in a Secret of its own, which also holds <code>idp-ca.pem</code> (a private identity provider's CA) and
+<code>workload-ca.pem</code> (scripts') when you use them:</p>
+<p><div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>port49-sign-in-ca<span class="w"> </span>--from-file<span class="o">=</span>people-ca.pem<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-pki/client-ca.pem"</span>
+</code></pre></div>
+5. <strong>Only if people sign in with OIDC or a directory password:</strong> make the issuing CA, which the brokers sign people's certificates with, using
+   <a href="https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-issuing-ca-new"><code>port49d key issuing-ca new</code></a>. Every broker reads this one Secret:</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>port49d<span class="w"> </span>key<span class="w"> </span>issuing-ca<span class="w"> </span>new<span class="w"> </span><span class="p">|</span><span class="w"> </span>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>create<span class="w"> </span>-f<span class="w"> </span>-
+</code></pre></div>
+<p>Run it once. If the Secret exists already, <code>kubectl</code> refuses, and that is right.</p>
 </li>
 </ol>
 <p>To check, list them:</p>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>get<span class="w"> </span>secret
 </code></pre></div>
-<p><strong>You should see:</strong> all six. Delete <code>~/port49-secrets</code> once your devices have their key and the offline copy is safe.</p>
+<p><strong>You should see:</strong> all six, plus <code>port49-sign-in-ca</code> for certificate sign-in and <code>port49-issuing-ca</code> for the others. Delete <code>~/port49-secrets</code> once your devices have their key and the offline copy is safe.</p>
 <h2 id="4-write-the-config">4. Write the config<a class="headerlink" href="#4-write-the-config" title="Permanent link">&para;</a></h2>
 <ol>
 <li>
@@ -5493,18 +5501,11 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 4. Write <code>values.yaml</code>. If you run your own etcd, name its members instead. In
    <a href="https://blanketfish.github.io/port49/latest/reference/config/port49d/#decision_log-local_usernames"><code>local_usernames</code></a> put the name of your devices' local emergency account, so that
    you can find its logins in port49's log:</p>
-<div class="highlight"><span class="filename">values.yaml</span><pre><span></span><code><span class="nt">keys</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">existingSecret</span><span class="p">:</span><span class="w"> </span><span class="nv">port49-device-keys</span><span class="p p-Indicator">}</span>
-<span class="nt">encryption</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">existingSecret</span><span class="p">:</span><span class="w"> </span><span class="nv">port49-encryption</span><span class="p p-Indicator">}</span>
-<span class="nt">etcd</span><span class="p">:</span>
+<div class="highlight"><span class="filename">values.yaml</span><pre><span></span><code><span class="nt">etcd</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">endpoints</span><span class="p">:</span>
 <span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://etcd-0.etcd.port49-etcd.svc:2379</span>
 <span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://etcd-1.etcd.port49-etcd.svc:2379</span>
 <span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://etcd-2.etcd.port49-etcd.svc:2379</span>
-<span class="w">  </span><span class="nt">caSecret</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">port49-etcd-ca</span>
-<span class="w">  </span><span class="nt">port49d</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">existingSecret</span><span class="p">:</span><span class="w"> </span><span class="nv">port49-etcd-port49d</span><span class="p p-Indicator">}</span>
-<span class="w">  </span><span class="nt">broker</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">existingSecret</span><span class="p">:</span><span class="w"> </span><span class="nv">port49-etcd-broker</span><span class="p p-Indicator">}</span>
-<span class="nt">broker</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">tls</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">existingSecret</span><span class="p">:</span><span class="w"> </span><span class="nv">port49-broker-tls</span><span class="p p-Indicator">}</span>
 <span class="nt">brokerService</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="nv">LoadBalancer</span><span class="p p-Indicator">}</span><span class="w">      </span><span class="c1"># people reach the broker from outside the cluster</span>
 <span class="nt">config</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">port49d</span><span class="p">:</span>
@@ -5531,7 +5532,8 @@ and step-ca among them. Then use <code>crls:</code>, or every sign-in is refused
 <p>Write <code>issuance: {require_hardware_key_touch: true}</code> in place of <code>issuance: {}</code> below. A stolen password or laptop alone then can't create a
 certificate. Everyone needs a YubiKey first (<a href="https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/#security-key">how it works</a>).</p>
 </div>
-<p><strong>OIDC.</strong> Add this, and leave <code>ca.crt</code> out of the Secret <code>port49-broker-tls</code>:</p>
+<p><strong>Certificates.</strong> Add <code>broker: {signInCASecret: port49-sign-in-ca}</code> to <code>values.yaml</code>, with that Secret (step 3).</p>
+<p><strong>OIDC.</strong> Add this. A private CA of your provider goes in <code>port49-sign-in-ca</code> as <code>idp-ca.pem</code>, named by <code>ca_file: /etc/port49/sign-in-ca/idp-ca.pem</code>:</p>
 <div class="highlight"><span class="filename">values.yaml</span><pre><span></span><code><span class="nt">config</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">broker</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">broker</span><span class="p">:</span>
@@ -5552,7 +5554,7 @@ certificate. Everyone needs a YubiKey first (<a href="https://blanketfish.github
   and Okta, <code>preferred_username</code> with <code>scopes: [profile]</code>. Entra ID also needs a setting of its own (<a href="https://blanketfish.github.io/port49/latest/install/sign-in/oidc/#set-it-up">both, untested</a>).</li>
 <li><a href="https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_domains"><code>principal_domains</code></a>: the domains whose people may sign in</li>
 </ul>
-<p><strong>Directory password.</strong> Add this, and leave <code>ca.crt</code> out of the Secret. Add the <code>directory:</code> block from
+<p><strong>Directory password.</strong> Add this. Add the <code>directory:</code> block from
 <a href="https://blanketfish.github.io/port49/latest/install/sign-in/groups/">Groups from your directory</a> under <code>config.broker.broker</code>. In <code>policy.yaml</code>, delete <code>username:</code> from every
 subject, because the directory supplies the names.</p>
 <div class="highlight"><span class="filename">values.yaml</span><pre><span></span><code><span class="nt">config</span><span class="p">:</span>
@@ -5566,7 +5568,7 @@ subject, because the directory supplies the names.</p>
 <span class="w">        </span><span class="nt">issuance</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{}</span>
 </code></pre></div>
 <p><strong>More than one.</strong> Put one entry for each way under <code>humans:</code>. For certificates that is
-<code>- {type: x509, trust_anchor_file: /etc/port49/broker/ca.crt}</code>, with <code>ca.crt</code> in the Secret and <code>certificate_status</code> as above.</p>
+<code>- {type: x509, trust_anchor_file: /etc/port49/sign-in-ca/people-ca.pem}</code>, with <code>signInCASecret</code> and <code>certificate_status</code> as above.</p>
 <h2 id="5-give-port49-its-etcd-roles">5. Give port49 its etcd roles<a class="headerlink" href="#5-give-port49-its-etcd-roles" title="Permanent link">&para;</a></h2>
 <p>etcd's roles limit what each program may do. A stolen port49d certificate, for example, can't undo a revocation. port49d doesn't start
 until the roles are in and etcd's login check is on.</p>
@@ -5614,7 +5616,7 @@ tested a cloud load balancer.</p>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>get<span class="w"> </span>pods,services
 </code></pre></div>
 <p><strong>You should see:</strong> four pods, all <code>1/1</code>, and an external address for <code>port49-port49d</code> and <code>port49-broker</code>. With OIDC or a directory
-password the broker's log says its issuing CA is missing. Step 7 makes it.
+password, step 7 checks the issuing CA.
 3. Give your devices the external address of <code>port49-port49d</code>, never a node's. Give the broker's address the name that is in its
    certificate. We haven't tested the broker's <code>LoadBalancer</code>. An ingress works only if it
    passes TLS through.</p>
@@ -5622,21 +5624,12 @@ password the broker's log says its issuing CA is missing. Step 7 makes it.
 </ol>
 <p>If a pod doesn't start, see <a href="https://blanketfish.github.io/port49/latest/fix/wont-start-helm/">port49 won't start</a>.</p>
 <h2 id="7-make-the-issuing-ca">7. Make the issuing CA<a class="headerlink" href="#7-make-the-issuing-ca" title="Permanent link">&para;</a></h2>
-<p>Only for OIDC and a directory password, which have <code>issuance: {}</code> in step 4. The broker signs a short-lived certificate for each person who
-signs in, with a CA of its own.</p>
-<div class="admonition warning">
-<p class="admonition-title">Run <code>init-issuer</code> once</p>
-<p>A second CA doesn't work with certificates from the first. If the CA is ever lost, restore it from a backup or another broker.</p>
-</div>
-<ol>
-<li>
-<p>Run this script. It makes the CA with <a href="https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-issuer"><code>port49-broker init-issuer</code></a> on the
-   first broker, copies it to the other, and restarts both. It never replaces a CA:</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>deploy/helm/port49/scripts/copy-issuer.sh<span class="w"> </span>port49<span class="w"> </span>port49<span class="w"> </span>--from<span class="w"> </span><span class="m">0</span>
+<p>Only for OIDC and a directory password, which have <code>issuance: {}</code> in step 4. Step 3 made the CA and every broker reads it, so nothing runs here. Check both brokers:</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>logs<span class="w"> </span>port49-broker-0<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s1">'issuing as'</span>
+kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>logs<span class="w"> </span>port49-broker-1<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s1">'issuing as'</span>
 </code></pre></div>
-</li>
-</ol>
-<p><strong>You should see:</strong> a line <code>issuing as ... (sha256:...)</code> for each broker, with the same fingerprint.</p>
+<p><strong>You should see:</strong> a line <code>issuing as ... (sha256:...)</code> for each broker, with the same fingerprint. If a broker refuses its CA, see
+<a href="https://blanketfish.github.io/port49/latest/fix/wont-start-helm/#the-broker-refuses-its-issuing-ca">the broker refuses its issuing CA</a>.</p>
 <h2 id="8-create-the-enrollment-store">8. Create the enrollment store<a class="headerlink" href="#8-create-the-enrollment-store" title="Permanent link">&para;</a></h2>
 <p>Only for a directory password. It holds each person's authenticator.</p>
 <div class="admonition warning">
@@ -5644,7 +5637,7 @@ signs in, with a CA of its own.</p>
 <p>If the store were ever lost, a hook that makes a new one would hide it, and everyone would lose their authenticator.</p>
 </div>
 <ol>
-<li>In <code>deploy/helm/port49/examples/init-enrollments-job.yaml</code>, set the image's version. Take out the <code>attestation-roots</code> and <code>directory</code> volumes and their mounts if
+<li>In <code>deploy/helm/port49/examples/init-enrollments-job.yaml</code>, set the image's version. Take out the <code>attestation-roots</code>, <code>directory</code> and <code>sign-in-ca</code> volumes and their mounts if
    you made no such ConfigMap or Secret: with a missing one, the Job never starts.</li>
 <li>
 <p>Run <a href="https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-enrollments"><code>port49-broker init-enrollments</code></a> in that Job:</p>

@@ -3326,7 +3326,7 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#rotate-issuer" class="md-nav__link">
+  <a href="#rotate-issuing-ca" class="md-nav__link">
     <span class="md-ellipsis">
       
         Rotate it
@@ -3351,7 +3351,7 @@
   <a href="#leaked" class="md-nav__link">
     <span class="md-ellipsis">
       
-        If the CA's key leaked
+        If the CA's key leaked, or the CA has expired
       
     </span>
   </a>
@@ -3359,10 +3359,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#if-the-ca-has-already-expired" class="md-nav__link">
+  <a href="#if-the-ca-is-lost" class="md-nav__link">
     <span class="md-ellipsis">
       
-        If the CA has already expired
+        If the CA is lost
       
     </span>
   </a>
@@ -5181,7 +5181,7 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#rotate-issuer" class="md-nav__link">
+  <a href="#rotate-issuing-ca" class="md-nav__link">
     <span class="md-ellipsis">
       
         Rotate it
@@ -5206,7 +5206,7 @@
   <a href="#leaked" class="md-nav__link">
     <span class="md-ellipsis">
       
-        If the CA's key leaked
+        If the CA's key leaked, or the CA has expired
       
     </span>
   </a>
@@ -5214,10 +5214,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#if-the-ca-has-already-expired" class="md-nav__link">
+  <a href="#if-the-ca-is-lost" class="md-nav__link">
     <span class="md-ellipsis">
       
-        If the CA has already expired
+        If the CA is lost
       
     </span>
   </a>
@@ -5245,28 +5245,27 @@
 
 
 <h1 id="the-issuing-ca">Rotate the issuing CA<a class="headerlink" href="#the-issuing-ca" title="Permanent link">&para;</a></h1>
-<p>This page replaces the CA that the broker signs people's certificates with. At the end every broker uses the new CA, and nobody had to
-sign in again. You need it only if people sign in with OIDC or a directory password. The CA lasts five years, and
+<p>This page replaces the CA that the broker signs people's certificates with. At the end every broker uses the new CA, and nobody signed in again. You need it only if people sign in with OIDC or a password. The CA lasts five years, and
 <a href="../../../reference/alerts/#port49_issuing_ca_expiring">an alert</a> warns 90 days before it ends.</p>
-<p>The CA is two files in each broker's <a href="../../../reference/config/port49d/#broker-state_dir">state directory</a>, <code>issuing-ca.pem</code> and
-<code>issuing-ca.key</code>. Every broker must have the same two, or it doesn't start.</p>
+<p>With systemd and containers the CA is two files in each broker's <a href="../../../reference/config/port49d/#broker-state_dir">state directory</a>,
+<code>issuing-ca.pem</code> and <code>issuing-ca.key</code>. With Helm it is the Secret <code>port49-issuing-ca</code>. Every broker must have the same CA, or it doesn't start.</p>
 <div class="admonition danger">
-<p class="admonition-title">If a broker lost its CA, don't rotate, and never run <code>init-issuer</code> again</p>
-<p>Copy both files from another broker or a backup. A second <code>init-issuer</code> makes a different CA.
-<a href="../../../reference/commands/port49-broker/#port49-broker-forget-issuer"><code>port49-broker forget-issuer</code></a> is only for when every broker lost
-it and no copy exists: then every certificate ends, and everyone signs in again.</p>
+<p class="admonition-title">If a broker lost its CA, don't rotate, and never run <code>init-issuing-ca</code> again</p>
+<p>Copy both files from another broker or a backup, unless that CA leaked: never put a leaked one back. A second <code>init-issuing-ca</code> makes a different CA.
+<a href="../../../reference/commands/port49-broker/#port49-broker-forget-issuing-ca"><code>forget-issuing-ca</code></a> is right once every broker holds the CA you want: every certificate of the recorded CA then
+ends. With Helm, see <a href="#if-the-ca-is-lost">If the CA is lost</a>.</p>
 </div>
-<h2 id="rotate-issuer">Rotate it<a class="headerlink" href="#rotate-issuer" title="Permanent link">&para;</a></h2>
-<p>You make the new CA on one broker, let every broker trust it, and then switch. The command is
-<a href="../../../reference/commands/port49-broker/#port49-broker-rotate-issuer"><code>port49-broker rotate-issuer</code></a>, run twice <strong>on the same broker</strong>. Restart brokers one
-at a time, and check that etcd is up first: a broker waits for it at the start.</p>
+<h2 id="rotate-issuing-ca">Rotate it<a class="headerlink" href="#rotate-issuing-ca" title="Permanent link">&para;</a></h2>
+<p>You make the new CA on one broker, let every broker trust it, and then switch. With systemd and containers run
+<a href="../../../reference/commands/port49-broker/#port49-broker-rotate-issuing-ca"><code>port49-broker rotate-issuing-ca</code></a> twice <strong>on the same broker</strong>. Restart brokers one
+at a time, with etcd up.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">systemd</label><label for="__tabbed_1_2">Containers</label><label for="__tabbed_1_3">Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <ol>
 <li>
 <p>Make the new CA. Copy its certificate, not its key, to every other broker server:</p>
-<div class="highlight"><span class="filename">On the broker server</span><pre><span></span><code>sudo<span class="w"> </span>-u<span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>rotate-issuer
+<div class="highlight"><span class="filename">On the broker server</span><pre><span></span><code>sudo<span class="w"> </span>-u<span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>rotate-issuing-ca
 sudo<span class="w"> </span>cat<span class="w"> </span>/var/lib/port49-broker/issuing-ca-next.pem<span class="w"> </span><span class="p">|</span><span class="w"> </span>ssh<span class="w"> </span>host<span class="w"> </span><span class="s1">'cat &gt; issuing-ca-next.pem'</span>
 ssh<span class="w"> </span>-t<span class="w"> </span>host<span class="w"> </span><span class="s1">'sudo install -o port49-broker -g port49-broker -m 0600 issuing-ca-next.pem /var/lib/port49-broker/'</span>
 </code></pre></div>
@@ -5276,7 +5275,7 @@ ssh<span class="w"> </span>-t<span class="w"> </span>host<span class="w"> </span
 </li>
 <li>
 <p>Switch to the new CA, and copy three files to every other broker server:</p>
-<div class="highlight"><span class="filename">On the broker server</span><pre><span></span><code>sudo<span class="w"> </span>-u<span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>rotate-issuer
+<div class="highlight"><span class="filename">On the broker server</span><pre><span></span><code>sudo<span class="w"> </span>-u<span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>rotate-issuing-ca
 <span class="k">for</span><span class="w"> </span>f<span class="w"> </span><span class="k">in</span><span class="w"> </span>issuing-ca-previous.pem<span class="w"> </span>issuing-ca.key<span class="w"> </span>issuing-ca.pem<span class="p">;</span><span class="w"> </span><span class="k">do</span>
 <span class="w">  </span>sudo<span class="w"> </span>cat<span class="w"> </span>/var/lib/port49-broker/<span class="nv">$f</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>ssh<span class="w"> </span>host<span class="w"> </span><span class="s2">"umask 077; cat &gt; </span><span class="nv">$f</span><span class="s2">"</span>
 <span class="k">done</span>
@@ -5299,13 +5298,13 @@ ssh<span class="w"> </span>-t<span class="w"> </span>host<span class="w"> </span
 <ol>
 <li>
 <p>Make the new CA, and let the broker trust it:</p>
-<div class="highlight"><span class="filename">On the broker server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>rotate-issuer
+<div class="highlight"><span class="filename">On the broker server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>rotate-issuing-ca
 docker<span class="w"> </span>compose<span class="w"> </span>restart<span class="w"> </span>port49-broker
 </code></pre></div>
 </li>
 <li>
 <p>Switch to it:</p>
-<div class="highlight"><span class="filename">On the broker server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>rotate-issuer
+<div class="highlight"><span class="filename">On the broker server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>rotate-issuing-ca
 docker<span class="w"> </span>compose<span class="w"> </span>restart<span class="w"> </span>port49-broker
 </code></pre></div>
 </li>
@@ -5318,79 +5317,88 @@ docker<span class="w"> </span>compose<span class="w"> </span>restart<span class=
 </ol>
 </div>
 <div class="tabbed-block">
-<p>The broker's image has no shell, so a small pod opens each broker's volume. These commands are for two brokers and the release
-<code>port49</code>. Save this as <code>volumes.sh</code>:</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code><span class="k">for</span><span class="w"> </span>n<span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="m">0</span><span class="w"> </span><span class="m">1</span><span class="p">;</span><span class="w"> </span><span class="k">do</span>
-<span class="w">  </span><span class="nv">node</span><span class="o">=</span><span class="k">$(</span>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>get<span class="w"> </span>pod<span class="w"> </span>port49-broker-<span class="nv">$n</span><span class="w"> </span>-o<span class="w"> </span><span class="nv">jsonpath</span><span class="o">=</span><span class="s1">'{.spec.nodeName}'</span><span class="k">)</span>
-<span class="w">  </span>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>-<span class="w"> </span><span class="s">&lt;&lt;EOF</span>
-<span class="s">apiVersion: v1</span>
-<span class="s">kind: Pod</span>
-<span class="s">metadata: {name: issuer-$n, namespace: port49}</span>
-<span class="s">spec:</span>
-<span class="s">  nodeName: $node</span>
-<span class="s">  restartPolicy: Never</span>
-<span class="s">  activeDeadlineSeconds: 900</span>
-<span class="s">  automountServiceAccountToken: false</span>
-<span class="s">  securityContext: {runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532, seccompProfile: {type: RuntimeDefault}}</span>
-<span class="s">  containers:</span>
-<span class="s">    - name: sh</span>
-<span class="s">      image: alpine:3.22</span>
-<span class="s">      command: [sleep, "900"]</span>
-<span class="s">      securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}</span>
-<span class="s">      volumeMounts: [{name: data, mountPath: /data}]</span>
-<span class="s">  volumes: [{name: data, persistentVolumeClaim: {claimName: data-port49-broker-$n}}]</span>
-<span class="s">EOF</span>
-<span class="k">done</span>
-kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--for<span class="o">=</span><span class="nv">condition</span><span class="o">=</span>Ready<span class="w"> </span>pod/issuer-0<span class="w"> </span>pod/issuer-1
-</code></pre></div>
+<p>Three <a href="../../../reference/commands/port49d/#port49d-key-issuing-ca"><code>port49d key issuing-ca</code></a> steps. Each block changes the Secret, then restarts the brokers, joined by <code>&amp;&amp;</code>: a failed step stops what follows. Run a block again if it was cut: a step whose result is there already says so, changes nothing, and the restart still comes. <code>Ctrl-C</code> on <code>rollout status</code> is safe.</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">Kubernetes Secret</label><label for="__tabbed_2_2">Secrets manager</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
 <ol>
 <li>
-<p>Make the new CA. Copy its certificate, not its key, to the other broker, then restart both:</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>port49-broker-0<span class="w"> </span>--<span class="w"> </span>port49-broker<span class="w"> </span>rotate-issuer<span class="w"> </span>--config<span class="w"> </span>/etc/port49/config/port49-broker.yaml
-sh<span class="w"> </span>volumes.sh
-kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>issuer-0<span class="w"> </span>--<span class="w"> </span>tar<span class="w"> </span>c<span class="w"> </span>-C<span class="w"> </span>/data/state<span class="w"> </span>issuing-ca-next.pem<span class="w"> </span><span class="p">|</span>
-<span class="w">  </span>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-i<span class="w"> </span>issuer-1<span class="w"> </span>--<span class="w"> </span>tar<span class="w"> </span>x<span class="w"> </span>-C<span class="w"> </span>/data/state
-kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>delete<span class="w"> </span>pod<span class="w"> </span>issuer-0<span class="w"> </span>issuer-1
-kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>rollout<span class="w"> </span>restart<span class="w"> </span>statefulset/port49-broker
-kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>statefulset/port49-broker
-</code></pre></div>
-<p>Each broker logs <code>trusting the staged next CA too</code>. Go on only when both do.</p>
-</li>
-<li>
-<p>Switch to the new CA, copy three files, and restart both:</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>port49-broker-0<span class="w"> </span>--<span class="w"> </span>port49-broker<span class="w"> </span>rotate-issuer<span class="w"> </span>--config<span class="w"> </span>/etc/port49/config/port49-broker.yaml
-sh<span class="w"> </span>volumes.sh
-kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>issuer-0<span class="w"> </span>--<span class="w"> </span>tar<span class="w"> </span>c<span class="w"> </span>-C<span class="w"> </span>/data/state<span class="w"> </span>issuing-ca-previous.pem<span class="w"> </span>issuing-ca.key<span class="w"> </span>issuing-ca.pem<span class="w"> </span><span class="p">|</span>
-<span class="w">  </span>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>-i<span class="w"> </span>issuer-1<span class="w"> </span>--<span class="w"> </span>tar<span class="w"> </span>x<span class="w"> </span>-C<span class="w"> </span>/data/state
-kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>issuer-1<span class="w"> </span>--<span class="w"> </span>rm<span class="w"> </span>/data/state/issuing-ca-next.pem
-kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>delete<span class="w"> </span>pod<span class="w"> </span>issuer-0<span class="w"> </span>issuer-1
-kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>rollout<span class="w"> </span>restart<span class="w"> </span>statefulset/port49-broker
-kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>statefulset/port49-broker
+<p><a href="../../../reference/commands/port49d/#port49d-key-issuing-ca-stage"><code>stage</code></a> adds the new CA. Every broker then trusts it, and signs with the old one.
+   Each logs <code>trusting the staged next CA too</code>. Go on only when all do:</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>get<span class="w"> </span>secret<span class="w"> </span>port49-issuing-ca<span class="w"> </span>-o<span class="w"> </span>json<span class="w"> </span><span class="p">|</span><span class="w"> </span>port49d<span class="w"> </span>key<span class="w"> </span>issuing-ca<span class="w"> </span>stage<span class="w"> </span><span class="p">|</span><span class="w"> </span>kubectl<span class="w"> </span>replace<span class="w"> </span>-f<span class="w"> </span>-<span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">  </span>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>rollout<span class="w"> </span>restart<span class="w"> </span>statefulset/port49-broker<span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">  </span>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>statefulset/port49-broker
 </code></pre></div>
 </li>
 <li>
-<p>A day later, run <code>volumes.sh</code> again, remove <code>/data/state/issuing-ca-previous.pem</code> in both pods the same way, delete the pods and restart
-   the brokers.</p>
+<p><a href="../../../reference/commands/port49d/#port49d-key-issuing-ca-switch"><code>switch</code></a> makes it the CA that signs. The old certificate stays, so sessions go on:</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>get<span class="w"> </span>secret<span class="w"> </span>port49-issuing-ca<span class="w"> </span>-o<span class="w"> </span>json<span class="w"> </span><span class="p">|</span><span class="w"> </span>port49d<span class="w"> </span>key<span class="w"> </span>issuing-ca<span class="w"> </span>switch<span class="w"> </span><span class="p">|</span><span class="w"> </span>kubectl<span class="w"> </span>replace<span class="w"> </span>-f<span class="w"> </span>-<span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">  </span>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>rollout<span class="w"> </span>restart<span class="w"> </span>statefulset/port49-broker<span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">  </span>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>statefulset/port49-broker
+</code></pre></div>
+</li>
+<li>
+<p>A day later, <a href="../../../reference/commands/port49d/#port49d-key-issuing-ca-finish"><code>finish</code></a> removes the old one:</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>get<span class="w"> </span>secret<span class="w"> </span>port49-issuing-ca<span class="w"> </span>-o<span class="w"> </span>json<span class="w"> </span><span class="p">|</span><span class="w"> </span>port49d<span class="w"> </span>key<span class="w"> </span>issuing-ca<span class="w"> </span>finish<span class="w"> </span><span class="p">|</span><span class="w"> </span>kubectl<span class="w"> </span>replace<span class="w"> </span>-f<span class="w"> </span>-<span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">  </span>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>rollout<span class="w"> </span>restart<span class="w"> </span>statefulset/port49-broker<span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">  </span>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>statefulset/port49-broker
+</code></pre></div>
 </li>
 </ol>
-<p>We ran the copy commands in plain containers, and haven't tested these steps on a cluster.</p>
+</div>
+<div class="tabbed-block">
+<p>The command refuses a Secret that External Secrets fills: <a href="../../../install/secret-managers/#rotate-the-issuing-ca">rotate in your secrets manager</a>.</p>
 </div>
 </div>
 </div>
-<p>"A day" covers the longest <a href="../../../reference/config/port49d/#broker-identity-issuance-certificate_lifetime"><code>certificate_lifetime</code></a>, 24 hours. People still
-hold certificates from the old CA until then.</p>
+</div>
+</div>
+</div>
+<p>"A day" covers the longest <a href="../../../reference/config/port49d/#broker-identity-issuance-certificate_lifetime"><code>certificate_lifetime</code></a>, 24 hours.</p>
 <h2 id="check-it">Check it<a class="headerlink" href="#check-it" title="Permanent link">&para;</a></h2>
-<p>Every broker logs <code>issuing as ... (sha256:...)</code> at its start, with the same new fingerprint on each. A broker that says it <code>is behind a promotion</code> missed the copy
-in the switch step. For <code>issuance: this broker's issuing CA (...)</code>, see the page for <a href="../../../fix/wont-start-systemd/#the-broker-refuses-its-issuing-ca">systemd</a>,
+<p>Every broker logs <code>issuing as ... (sha256:...)</code>, with the same new fingerprint. For <code>issuance: this broker's issuing CA (...)</code>, see the page for <a href="../../../fix/wont-start-systemd/#the-broker-refuses-its-issuing-ca">systemd</a>,
 <a href="../../../fix/wont-start-containers/#the-broker-refuses-its-issuing-ca">containers</a> or <a href="../../../fix/wont-start-helm/#the-broker-refuses-its-issuing-ca">Helm</a>.</p>
-<h2 id="leaked">If the CA's key leaked<a class="headerlink" href="#leaked" title="Permanent link">&para;</a></h2>
-<p>Whoever has the key can make a certificate in anyone's name. Do the steps without the day's wait: once every broker has restarted with the new CA,
-remove <code>issuing-ca-previous.pem</code> on each and restart it. Don't remove it sooner, or a broker won't start. Everyone has to sign in again. Sessions that are already open on devices go on: close the ones you don't recognise there.</p>
-<h2 id="if-the-ca-has-already-expired">If the CA has already expired<a class="headerlink" href="#if-the-ca-has-already-expired" title="Permanent link">&para;</a></h2>
-<p>Do the same steps. Nobody can sign in with OIDC or a directory password until the switch is done. The brokers do start with the expired CA, and
-log that it has <code>expired</code>.</p>
-<p>You don't have to wait a day before the last step. Once every broker has restarted with the new CA, remove <code>issuing-ca-previous.pem</code> on each and
-restart it. Don't remove it sooner, or a broker won't start.</p>
+<h2 id="leaked">If the CA's key leaked, or the CA has expired<a class="headerlink" href="#leaked" title="Permanent link">&para;</a></h2>
+<p>A leaked key makes a certificate in anyone's name. First close the access that leaked it, or the new CA leaks too.
+A staged key leaked with it: remove both staged files, then stage again:</p>
+<table>
+<thead>
+<tr>
+<th>Install</th>
+<th>Remove the staged files</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Helm</td>
+<td><code>kubectl -n port49 patch secret port49-issuing-ca --type=json -p '[{"op":"remove","path":"/data/issuing-ca-next.pem"},{"op":"remove","path":"/data/issuing-ca-next.key"}]'</code></td>
+</tr>
+<tr>
+<td>External Secrets</td>
+<td>write the secret again without those two fields</td>
+</tr>
+<tr>
+<td>systemd</td>
+<td>On every broker server: <code>sudo rm -f /var/lib/port49-broker/issuing-ca-next.pem /var/lib/port49-broker/issuing-ca-next.key</code></td>
+</tr>
+<tr>
+<td>Containers</td>
+<td>On the broker server: <code>docker run --rm -v port49_broker-state:/a alpine:3.22 rm -f /a/issuing-ca-next.pem /a/issuing-ca-next.key</code></td>
+</tr>
+</tbody>
+</table>
+<p>Then do the same steps without the day's wait: once every broker has restarted with the new CA, remove the old one (<code>issuing-ca-previous.pem</code>, or <code>finish</code>
+with Helm) and restart. Not sooner. Everyone signs in again. Close open device sessions you don't recognise.</p>
+<p>An expired CA starts and logs <code>expired</code>. Nobody signs in with OIDC or a password until the switch is done.</p>
+<h2 id="if-the-ca-is-lost">If the CA is lost<a class="headerlink" href="#if-the-ca-is-lost" title="Permanent link">&para;</a></h2>
+<p>With Helm, put the Secret <code>port49-issuing-ca</code> back from your secrets manager or a backup: pods that wait for it start by themselves. Don't, if that CA
+leaked or you aren't sure, or when no copy exists: <a href="../../../reference/commands/port49d/#port49d-key-issuing-ca-new"><code>new</code></a> makes another, and the script makes the store
+forget the old one. Every certificate of the old CA stops working:</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>delete<span class="w"> </span>secret<span class="w"> </span>port49-issuing-ca<span class="w"> </span>--ignore-not-found<span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">    </span>port49d<span class="w"> </span>key<span class="w"> </span>issuing-ca<span class="w"> </span>new<span class="w"> </span><span class="p">|</span><span class="w"> </span>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>create<span class="w"> </span>-f<span class="w"> </span>-<span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">    </span>deploy/helm/port49/scripts/forget-issuing-ca.sh<span class="w"> </span>port49<span class="w"> </span>port49<span class="w"> </span>--current<span class="w"> </span>sha256:&lt;the<span class="w"> </span>old<span class="w"> </span>fingerprint,<span class="w"> </span>from<span class="w"> </span>a<span class="w"> </span>broker<span class="err">'</span>s<span class="w"> </span>log&gt;
+</code></pre></div>
+<p>With <a href="../../../install/secret-managers/">External Secrets</a>, put the new CA into the manager instead (<code>vault kv put</code> with <code>-cas=&lt;current version&gt;</code>), then run the script.</p>
 
 
 

@@ -5752,6 +5752,8 @@ who is calling. Behind one shared address (an office), more logins than that set
 <p><strong>What it does not do.</strong> The broker checks that the key is a genuine security key, not whose it is: anyone with any genuine key under your roots passes until
 keys are registered to people (planned after <code>v0.1.0</code>). A certificate from your own CA (<code>x509</code> under <code>humans</code>) is not port49's to issue, so the setting does not reach
 it, and <code>check-config</code> says so when both are set. A certificate issued before you turned it on lasts until it expires.</p>
+<p>A touch does not limit a stolen CA key: the touch is checked when the broker signs, and whoever holds <code>issuing-ca.key</code> signs without the broker. With Helm that is whoever may read the
+Secret <code>port49-issuing-ca</code>.</p>
 <p>The broker must end the TLS connection itself, as the admin proof needs: behind a proxy that does, the exporter value is the proxy's and every proof is refused.</p>
 <h2 id="per-login">A second factor at each device login<a class="headerlink" href="#per-login" title="Permanent link">&para;</a></h2>
 <ol>

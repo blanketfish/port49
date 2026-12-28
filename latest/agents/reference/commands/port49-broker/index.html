@@ -5110,10 +5110,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#port49-broker-forget-issuer" class="md-nav__link">
+  <a href="#port49-broker-forget-issuing-ca" class="md-nav__link">
     <span class="md-ellipsis">
       
-        port49-broker forget-issuer
+        port49-broker forget-issuing-ca
       
     </span>
   </a>
@@ -5143,10 +5143,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#port49-broker-init-issuer" class="md-nav__link">
+  <a href="#port49-broker-init-issuing-ca" class="md-nav__link">
     <span class="md-ellipsis">
       
-        port49-broker init-issuer
+        port49-broker init-issuing-ca
       
     </span>
   </a>
@@ -5165,10 +5165,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#port49-broker-rotate-issuer" class="md-nav__link">
+  <a href="#port49-broker-rotate-issuing-ca" class="md-nav__link">
     <span class="md-ellipsis">
       
-        port49-broker rotate-issuer
+        port49-broker rotate-issuing-ca
       
     </span>
   </a>
@@ -5234,8 +5234,8 @@
 <td>Save an encrypted copy of people's second factors.</td>
 </tr>
 <tr>
-<td><a href="#port49-broker-forget-issuer"><code>port49-broker forget-issuer</code></a></td>
-<td>Let the brokers start with a new CA, after every one of them lost the old one.</td>
+<td><a href="#port49-broker-forget-issuing-ca"><code>port49-broker forget-issuing-ca</code></a></td>
+<td>Make the store take the CA the brokers hold now, for a restore from an older snapshot or a CA that was lost for good.</td>
 </tr>
 <tr>
 <td><a href="#port49-broker-healthcheck"><code>port49-broker healthcheck</code></a></td>
@@ -5246,7 +5246,7 @@
 <td>Create the store for people's second factors. Run it once, on a new install.</td>
 </tr>
 <tr>
-<td><a href="#port49-broker-init-issuer"><code>port49-broker init-issuer</code></a></td>
+<td><a href="#port49-broker-init-issuing-ca"><code>port49-broker init-issuing-ca</code></a></td>
 <td>Create the CA the broker signs people's certificates with. Run it once.</td>
 </tr>
 <tr>
@@ -5254,7 +5254,7 @@
 <td>Lock someone out, or undo that, while every broker is down.</td>
 </tr>
 <tr>
-<td><a href="#port49-broker-rotate-issuer"><code>port49-broker rotate-issuer</code></a></td>
+<td><a href="#port49-broker-rotate-issuing-ca"><code>port49-broker rotate-issuing-ca</code></a></td>
 <td>Replace the CA the broker signs people's certificates with, in two steps.</td>
 </tr>
 <tr>
@@ -5367,13 +5367,14 @@ port49-broker COMMAND [FLAGS]
 <li><code>1</code>: refused, and it says why</li>
 <li><code>2</code>: the flags are wrong, or the output is a terminal.</li>
 </ul>
-<h2 id="port49-broker-forget-issuer">port49-broker forget-issuer<a class="headerlink" href="#port49-broker-forget-issuer" title="Permanent link">&para;</a></h2>
-<p>Let the brokers start with a new CA, after every one of them lost the old one.</p>
+<h2 id="port49-broker-forget-issuing-ca">port49-broker forget-issuing-ca<a class="headerlink" href="#port49-broker-forget-issuing-ca" title="Permanent link">&para;</a></h2>
+<p>Make the store take the CA the brokers hold now, for a restore from an older snapshot or a CA that was lost for good.</p>
 <p>Run it on: the broker server.</p>
-<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49-broker forget-issuer --current sha256:HEX [--config FILE]
+<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49-broker forget-issuing-ca --current sha256:HEX [--config FILE]
 </code></pre></div>
-<p>Use it only if no broker and no backup has the old CA. Every certificate that CA signed then stops working, and people must sign in again. Stop every broker first.</p>
-<p>If one broker still has the CA, copy its files to the others instead.</p>
+<p>Use it once the CA the brokers hold is the one you want and the store records another: after a restore from a snapshot older than a rotation, or when no copy of the old CA is left. Every certificate the recorded CA signed then stops working, and people must sign in again.</p>
+<p>Stop every broker first, and check that all hold the same CA.</p>
+<p>If a broker holds the wrong CA, copy the right files to it instead. Never put back a CA that was replaced because it leaked.</p>
 <table>
 <thead>
 <tr>
@@ -5396,7 +5397,7 @@ port49-broker COMMAND [FLAGS]
 </tbody>
 </table>
 <p>Example:</p>
-<div class="highlight"><span class="filename">On the broker server</span><pre><span></span><code>sudo<span class="w"> </span>-u<span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>forget-issuer<span class="w"> </span>--current<span class="w"> </span>sha256:FINGERPRINT
+<div class="highlight"><span class="filename">On the broker server</span><pre><span></span><code>sudo<span class="w"> </span>-u<span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>forget-issuing-ca<span class="w"> </span>--current<span class="w"> </span>sha256:FINGERPRINT
 </code></pre></div>
 <p>Exit codes:</p>
 <ul>
@@ -5469,13 +5470,13 @@ port49-broker COMMAND [FLAGS]
 <li><code>1</code>: refused, and it says why</li>
 <li><code>2</code>: the flags are wrong.</li>
 </ul>
-<h2 id="port49-broker-init-issuer">port49-broker init-issuer<a class="headerlink" href="#port49-broker-init-issuer" title="Permanent link">&para;</a></h2>
+<h2 id="port49-broker-init-issuing-ca">port49-broker init-issuing-ca<a class="headerlink" href="#port49-broker-init-issuing-ca" title="Permanent link">&para;</a></h2>
 <p>Create the CA the broker signs people's certificates with. Run it once.</p>
 <p>Run it on: the broker server.</p>
-<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49-broker init-issuer [--config FILE]
+<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49-broker init-issuing-ca [--config FILE]
 </code></pre></div>
 <p>Needed only with broker.identity.issuance in the config. Run it on one broker, as the user the broker runs as. Copy the two files it names to every other broker, and then restart the brokers, after checking that the store is reachable, because a start waits for it. If the CA is already there, it changes nothing.</p>
-<p>If the CA was lost, restore it from another broker or a backup instead: certificates from the old CA don't work with a new one.</p>
+<p>If the CA was lost, restore it from another broker or a backup instead, unless it leaked (never put a leaked CA back): certificates from the old CA don't work with a new one.</p>
 <table>
 <thead>
 <tr>
@@ -5493,7 +5494,7 @@ port49-broker COMMAND [FLAGS]
 </tbody>
 </table>
 <p>Example:</p>
-<div class="highlight"><span class="filename">On the broker server</span><pre><span></span><code>sudo<span class="w"> </span>-u<span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>init-issuer
+<div class="highlight"><span class="filename">On the broker server</span><pre><span></span><code>sudo<span class="w"> </span>-u<span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>init-issuing-ca
 </code></pre></div>
 <p>Exit codes:</p>
 <ul>
@@ -5565,10 +5566,10 @@ port49-broker revoke --offline [--config FILE] --list
 <li><code>1</code>: refused, or only partly done</li>
 <li><code>2</code>: the flags are wrong.</li>
 </ul>
-<h2 id="port49-broker-rotate-issuer">port49-broker rotate-issuer<a class="headerlink" href="#port49-broker-rotate-issuer" title="Permanent link">&para;</a></h2>
+<h2 id="port49-broker-rotate-issuing-ca">port49-broker rotate-issuing-ca<a class="headerlink" href="#port49-broker-rotate-issuing-ca" title="Permanent link">&para;</a></h2>
 <p>Replace the CA the broker signs people's certificates with, in two steps.</p>
 <p>Run it on: the broker server.</p>
-<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49-broker rotate-issuer [--config FILE]
+<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49-broker rotate-issuing-ca [--config FILE]
 </code></pre></div>
 <p>Run it twice, on the same broker. After each run, copy the files the output names to every other broker. Then restart every broker, this one too, after checking that the store is reachable, because a start waits for it. Do that before you go on, or some brokers refuse certificates that others signed.</p>
 <p>First run: it makes the new CA and puts it beside the old one. Nothing is signed with it yet.</p>
@@ -5591,7 +5592,7 @@ port49-broker revoke --offline [--config FILE] --list
 </tbody>
 </table>
 <p>Example:</p>
-<div class="highlight"><span class="filename">On the broker server</span><pre><span></span><code>sudo<span class="w"> </span>-u<span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>rotate-issuer
+<div class="highlight"><span class="filename">On the broker server</span><pre><span></span><code>sudo<span class="w"> </span>-u<span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>rotate-issuing-ca
 </code></pre></div>
 <p>Exit codes:</p>
 <ul>

@@ -5277,7 +5277,9 @@ back as <a href="../../reference/config/port49d/#encryption-previous"><code>encr
 <a href="../../reference/commands/port49/#port49-directory-reset-second-factor"><code>port49 directory reset-second-factor</code></a> for each person.</p>
 <p>There is one <code>previous</code> slot, so step 1 of the next rotation drops the key it held. Begin one only after the last one's step 3.</p>
 <h2 id="the-issuing-ca">The issuing CA<a class="headerlink" href="#the-issuing-ca" title="Permanent link">&para;</a></h2>
-<p>The steps are on <a href="../../operate/keys/issuing-ca/">Rotate the issuing CA</a>. A broker reads these files in <a href="../../reference/config/port49d/#broker-state_dir"><code>broker.state_dir</code></a> only when it starts:</p>
+<p>The steps are on <a href="../../operate/keys/issuing-ca/">Rotate the issuing CA</a>. A broker reads these files in <a href="../../reference/config/port49d/#broker-state_dir"><code>broker.state_dir</code></a> only when it starts. With Helm they are
+the keys of the Secret <code>port49-issuing-ca</code>, which every broker reads in place from <a href="../../reference/config/port49d/#broker-issuing_ca_dir"><code>broker.issuing_ca_dir</code></a>
+(five files, read twice until both reads agree), and <a href="../../reference/commands/port49d/#port49d-key-issuing-ca-stage"><code>port49d key issuing-ca stage</code></a>, <code>switch</code> and <code>finish</code> replace the second <code>rotate-issuing-ca</code>:</p>
 <table>
 <thead>
 <tr>
@@ -5301,7 +5303,9 @@ back as <a href="../../reference/config/port49d/#encryption-previous"><code>encr
 </tbody>
 </table>
 <ul>
-<li>The second <code>rotate-issuer</code> is the switch. It is refused while an earlier <code>issuing-ca-previous.pem</code> is there. If it was interrupted, run it again.</li>
+<li>A pod that waits for its Secret has no metrics, so port49's alerts do not fire for it; use your cluster's alert for pods that are not ready.</li>
+<li>With <code>issuing_ca_dir</code> set, a broker whose CA is missing, unreadable or not a pair refuses to start, and <code>init-issuing-ca</code> and <code>rotate-issuing-ca</code> refuse and name <a href="../../reference/commands/port49d/#port49d-key-issuing-ca"><code>port49d key issuing-ca</code></a>. <code>forget-issuing-ca</code> does not refuse: it only changes the store's record, and it is the step after a restore from an older snapshot. An expired CA or one not valid yet still starts.</li>
+<li>The second <code>rotate-issuing-ca</code> is the switch. It is refused while an earlier <code>issuing-ca-previous.pem</code> is there. If it was interrupted, run it again.</li>
 <li>After the switch, a broker that restarts with the old files refuses to start and says that it <code>is behind a promotion</code>. So the files go to every broker
   before any restart.</li>
 <li>With an expired CA the broker runs, issues nothing, and accepts no certificate that this CA issued.</li>

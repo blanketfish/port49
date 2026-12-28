@@ -5277,6 +5277,9 @@ real cluster.</p>
 </div>
 <ol>
 <li>In each region, set up a session etcd of three members (<a href="../systemd/#2-set-up-etcd">step 2 of the install</a>), with certificates from the same CA.</li>
+<li>If people sign in with OIDC or a directory password, every region's brokers use the same issuing CA: the directory etcd records one, and a broker with another
+   is refused. With Helm, put the same <code>port49-issuing-ca</code> Secret in every cluster, from one secrets manager, and <a href="../../operate/keys/issuing-ca/">rotate it</a>
+   once, in that manager, before you restart the brokers of each region.</li>
 </ol>
 </li>
 </ol>

@@ -5472,12 +5472,12 @@ config: keys.k version 1 secret_ref file:...: ...
 <h2 id="the-broker-refuses-its-issuing-ca">The broker refuses its issuing CA<a class="headerlink" href="#the-broker-refuses-its-issuing-ca" title="Permanent link">&para;</a></h2>
 <p>The issuing CA signs the certificates the broker gives people. Every broker must hold the same one.</p>
 <div class="admonition warning">
-<p class="admonition-title">Don't run <code>init-issuer</code> or <code>forget-issuer</code> to fix this</p>
-<p><code>init-issuer</code> makes a different CA. After <code>forget-issuer</code>, every certificate the old CA issued stops working.</p>
+<p class="admonition-title">Don't run <code>init-issuing-ca</code> or <code>forget-issuing-ca</code> until you know which CA is right</p>
+<p><code>init-issuing-ca</code> makes a different CA. After <code>forget-issuing-ca</code>, every certificate the old CA issued stops working.</p>
 </div>
 <div class="highlight"><span class="filename">What the log says</span><pre><span></span><code>issuance: this broker's issuing CA (...) is not the one the store records (...)
 </code></pre></div>
-<p>Copy <code>issuing-ca.pem</code> and <code>issuing-ca.key</code> from a broker that starts.</p>
+<p>First ask: was the store's CA replaced because it leaked, or are you not sure? Then put back nothing of it: stop every broker, check that all hold the CA you want, and run <code>forget-issuing-ca</code> with the fingerprint the log names. If it did not leak, either this broker's files are wrong: copy <code>issuing-ca.pem</code> and <code>issuing-ca.key</code> from a broker that starts. Or, after a restore from an old snapshot, the store is older than the last rotation: run <code>forget-issuing-ca</code> as above.</p>
 <div class="highlight"><span class="filename">What the log says</span><pre><span></span><code>issuance: this broker's issuing CA (...) is behind a promotion: the store records ..., promoted from it by &lt;broker&gt; at &lt;time&gt;. ...
 </code></pre></div>
 <p>This broker missed a change of the CA. Copy <code>issuing-ca.pem</code>, <code>issuing-ca.key</code> and <code>issuing-ca-previous.pem</code> from the broker the line names.</p>

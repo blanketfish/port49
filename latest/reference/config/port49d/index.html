@@ -6380,6 +6380,12 @@
 <td>Only in <code>port49-broker.yaml</code>: an absolute folder of the broker's own, mode 0700, for its state. It holds the issuing CA, so keep it on a volume that survives a restart, and <a href="../../../install/backups/#what-to-back-up">back it up</a>.</td>
 </tr>
 <tr>
+<td><a id="broker-issuing_ca_dir"></a><code>broker.issuing_ca_dir</code></td>
+<td>string</td>
+<td></td>
+<td>Only in <code>port49-broker.yaml</code>: a folder with the issuing CA, if something else puts it there, such as a Kubernetes Secret. The broker only reads it, at its start. Without this setting the CA is in <a href="./#broker-state_dir"><code>broker.state_dir</code></a>.</td>
+</tr>
+<tr>
 <td><a id="broker-refresh_interval"></a><code>broker.refresh_interval</code></td>
 <td>duration</td>
 <td><code>5m</code></td>

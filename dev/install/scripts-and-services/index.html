@@ -5408,7 +5408,7 @@ see and stop it without touching anyone's access.</p>
 <li><strong>systemd:</strong> at the path above, readable by the user <code>port49-broker</code>.</li>
 <li><strong>Containers:</strong> mount it into the service <code>port49-broker</code>, as <code>./local/workload-ca.pem:/run/port49/workload-ca.pem:ro</code>, and use that second path in
   the config. The file must belong to root. We haven't tested this.</li>
-<li><strong>Helm:</strong> add it as a key to the Secret <code>port49-broker-tls</code>. The key <code>workload-ca.pem</code> becomes <code>/etc/port49/broker/workload-ca.pem</code>.</li>
+<li><strong>Helm:</strong> add it as the key <code>workload-ca.pem</code> of the Secret <code>port49-sign-in-ca</code>, which <code>broker.signInCASecret</code> names. The path is <code>/etc/port49/sign-in-ca/workload-ca.pem</code>.</li>
 </ul>
 <p>Then <a href="../../reference/commands/port49-broker/#port49-broker-check-config">check the config</a> and restart the broker.</p>
 <h2 id="3-give-it-access-in-the-policy">3. Give it access in the policy<a class="headerlink" href="#3-give-it-access-in-the-policy" title="Permanent link">&para;</a></h2>

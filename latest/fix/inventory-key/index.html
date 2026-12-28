@@ -5475,7 +5475,7 @@ sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class=
 </div>
 <div class="tabbed-block">
 <p>You need no new name, because the service answers only inside the stack. Put a new certificate with a new private key in <code>local/etcd/</code>, and run
-<code>docker compose up -d</code>. If you opened the service's port 8443 to other hosts, follow the systemd steps for the port49d and broker there.</p>
+<code>docker compose up -d</code>. If you opened the service's port 8445 to other hosts, follow the systemd steps for the port49d and broker there.</p>
 <p>If someone got into the Docker host or a container, set the host up again.</p>
 </div>
 <div class="tabbed-block">
@@ -5505,7 +5505,7 @@ and use its name below.</p>
 <li>
 <p>Give port49d and the brokers the new name:</p>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>port49<span class="w"> </span>deploy/helm/port49<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>--reuse-values<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--set<span class="w"> </span>inventoryService.url<span class="o">=</span>https://port49-inventory.port49.svc.cluster.local:8443
+<span class="w">  </span>--set<span class="w"> </span>inventoryService.url<span class="o">=</span>https://port49-inventory.port49.svc.cluster.local:8445
 kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>statefulset/port49-port49d
 kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>statefulset/port49-broker
 </code></pre></div>

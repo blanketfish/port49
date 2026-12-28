@@ -5303,7 +5303,7 @@ minutes after the read, and pasting the same token again keeps failing.</p>
   session etcd. Never copy a member's data volume instead.</li>
 <li><strong><a href="../../reference/config/port49d/#broker-state_dir"><code>broker.state_dir</code></a>:</strong> <code>marks.json</code> puts back the revocations a restore lost, and <code>witness.json</code> is how a broker tells a restore. When the
   broker issues certificates it also holds <code>issuing-ca.pem</code> and <code>issuing-ca.key</code>: whoever reads the backup can issue certificates your devices
-  trust. Back it up with the broker's host. After a restore, the broker whose <a href="../../reference/config/port49-inventory/#state_dir"><code>state_dir</code></a> survived puts back the revocations the store lost, so it starts first.</li>
+  trust. With Helm the CA is the Secret <code>port49-issuing-ca</code>, which a backup of the namespace holds in the clear. Back it up with the broker's host. After a restore, the broker whose <a href="../../reference/config/port49-inventory/#state_dir"><code>state_dir</code></a> survived puts back the revocations the store lost, so it starts first.</li>
 <li><strong>port49d's spool directory:</strong> accounting records, and <code>&lt;accounting.spool_path&gt;.restore.json</code>, port49d's record of the store's last state, so
   a restart still knows the store was restored. Two port49d with spools in one directory each keep their own record. The copies of the policy
   and the inventory (<code>.last_policy.yaml</code>, <code>.last_inventory.yaml</code>) and <code>.last_run.json</code> need no restore. port49d uses them only if the file on

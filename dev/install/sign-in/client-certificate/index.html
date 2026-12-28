@@ -5256,8 +5256,8 @@ certificate the CA has revoked.</p>
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="nv">x509</span><span class="p p-Indicator">,</span><span class="nt"> trust_anchor_file</span><span class="p">:</span><span class="w"> </span><span class="nv">/etc/port49/broker/client-ca.pem</span><span class="p p-Indicator">}</span>
 </code></pre></div>
 <p><a href="../../../reference/config/port49d/#broker-identity-humans-trust_anchor_file"><code>trust_anchor_file</code></a> holds one CA certificate. This is how port49
-ships, so with systemd and containers you only need the file in place. With Helm it is <code>ca.crt</code> in the Secret
-<code>port49-broker-tls</code>, and the path is <code>/etc/port49/broker/ca.crt</code>.</p>
+ships, so with systemd and containers you only need the file in place. With Helm it is the key <code>people-ca.pem</code> of the Secret
+<code>port49-sign-in-ca</code>, named by <code>broker.signInCASecret</code>, and the path is <code>/etc/port49/sign-in-ca/people-ca.pem</code>.</p>
 <h2 id="2-say-how-port49-learns-that-a-certificate-was-revoked">2. Say how port49 learns that a certificate was revoked<a class="headerlink" href="#2-say-how-port49-learns-that-a-certificate-was-revoked" title="Permanent link">&para;</a></h2>
 <p>A CA tells the world in one of two ways: a server that answers for one certificate (OCSP), or a list it publishes (a CRL).
 Look in one person's certificate:</p>

@@ -5341,7 +5341,7 @@ enrolled people in the store, so try a restore first.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="2:3"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><input id="__tabbed_2_3" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">systemd</label><label for="__tabbed_2_2">Containers</label><label for="__tabbed_2_3">Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<p>Install the timer as root on every broker server and run it once. We haven't run this timer on a real server.</p>
+<p>Install the timer as root on every broker server and run it. We haven't run this timer on a server.</p>
 <div class="highlight"><span class="filename">On the broker server</span><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>/usr/share/doc/port49-server/examples/systemd
 install<span class="w"> </span>-m<span class="w"> </span><span class="m">0644</span><span class="w"> </span>port49-enrollments-export.service<span class="w"> </span>port49-enrollments-export.timer<span class="w"> </span>/etc/systemd/system/
 systemctl<span class="w"> </span>daemon-reload
@@ -5398,7 +5398,7 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 <td>Secret <code>port49-encryption</code></td>
 </tr>
 <tr>
-<td>Every broker's <a href="../../reference/config/port49d/#broker-state_dir">state folder</a>. It holds the issuing CA's key.</td>
+<td>Every broker's <a href="../../reference/config/port49d/#broker-state_dir">state folder</a>. Holds the issuing CA's key (Helm: a Secret).</td>
 <td><code>/var/lib/port49-broker</code></td>
 <td>volume <code>broker-state</code></td>
 <td>each broker's volume</td>

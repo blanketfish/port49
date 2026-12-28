@@ -5555,13 +5555,13 @@ missing. Step 7 makes it.</p>
 <h2 id="7-make-the-issuing-ca">7. Make the issuing CA<a class="headerlink" href="#7-make-the-issuing-ca" title="Permanent link">&para;</a></h2>
 <p>Only for OIDC and a directory password. The broker signs a short-lived certificate for each person who signs in, with a CA of its own.</p>
 <div class="admonition warning">
-<p class="admonition-title">Run <code>init-issuer</code> once</p>
-<p>A second CA doesn't work with certificates from the first. If the CA is ever lost, restore it from a backup.</p>
+<p class="admonition-title">Run <code>init-issuing-ca</code> once</p>
+<p>A second CA doesn't work with certificates from the first. If the CA is ever lost, restore it from a backup, unless it leaked: then make a new one.</p>
 </div>
 <ol>
 <li>
-<p>Make the CA with <a href="https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-issuer"><code>port49-broker init-issuer</code></a>, and restart the broker to load it:</p>
-<div class="highlight"><span class="filename">On the broker server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>init-issuer
+<p>Make the CA with <a href="https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-issuing-ca"><code>port49-broker init-issuing-ca</code></a>, and restart the broker to load it:</p>
+<div class="highlight"><span class="filename">On the broker server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>init-issuing-ca
 docker<span class="w"> </span>compose<span class="w"> </span>restart<span class="w"> </span>port49-broker
 docker<span class="w"> </span>compose<span class="w"> </span>logs<span class="w"> </span>port49-broker<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span><span class="s1">'issuing as'</span>
 </code></pre></div>

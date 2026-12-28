@@ -5132,10 +5132,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#port49d-init-issuer" class="md-nav__link">
+  <a href="#port49d-init-issuing-ca" class="md-nav__link">
     <span class="md-ellipsis">
       
-        port49d init-issuer
+        port49d init-issuing-ca
       
     </span>
   </a>
@@ -5198,6 +5198,61 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#port49d-key-issuing-ca" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d key issuing-ca
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#port49d-key-issuing-ca-new" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d key issuing-ca new
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#port49d-key-issuing-ca-stage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d key issuing-ca stage
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#port49d-key-issuing-ca-switch" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d key issuing-ca switch
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#port49d-key-issuing-ca-finish" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d key issuing-ca finish
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#port49d-keys-diagnose" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5220,10 +5275,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#port49d-rotate-issuer" class="md-nav__link">
+  <a href="#port49d-rotate-issuing-ca" class="md-nav__link">
     <span class="md-ellipsis">
       
-        port49d rotate-issuer
+        port49d rotate-issuing-ca
       
     </span>
   </a>
@@ -5307,7 +5362,7 @@
 <td>Create the store for people's second factors. Run it once, on a new install.</td>
 </tr>
 <tr>
-<td><a href="#port49d-init-issuer"><code>port49d init-issuer</code></a></td>
+<td><a href="#port49d-init-issuing-ca"><code>port49d init-issuing-ca</code></a></td>
 <td>Create the CA the broker signs people's certificates with. Run it once.</td>
 </tr>
 <tr>
@@ -5331,6 +5386,26 @@
 <td>Make the key pair the inventory service signs its inventory with.</td>
 </tr>
 <tr>
+<td><a href="#port49d-key-issuing-ca"><code>port49d key issuing-ca</code></a></td>
+<td>Make the issuing CA for a Kubernetes Secret or a secrets manager, and rotate it.</td>
+</tr>
+<tr>
+<td><a href="#port49d-key-issuing-ca-new"><code>port49d key issuing-ca new</code></a></td>
+<td>Print a new issuing CA as a Secret, or as JSON, for a pipe. It never prints to a terminal.</td>
+</tr>
+<tr>
+<td><a href="#port49d-key-issuing-ca-stage"><code>port49d key issuing-ca stage</code></a></td>
+<td>Add the next issuing CA to the Secret that comes in on standard input, and print the result.</td>
+</tr>
+<tr>
+<td><a href="#port49d-key-issuing-ca-switch"><code>port49d key issuing-ca switch</code></a></td>
+<td>Make the staged issuing CA the one that signs, in the Secret that comes in, and print the result.</td>
+</tr>
+<tr>
+<td><a href="#port49d-key-issuing-ca-finish"><code>port49d key issuing-ca finish</code></a></td>
+<td>Drop the previous issuing CA from the Secret that comes in, and print the result.</td>
+</tr>
+<tr>
 <td><a href="#port49d-keys-diagnose"><code>port49d keys-diagnose</code></a></td>
 <td>Find which shared key a device is using, from a packet capture.</td>
 </tr>
@@ -5339,7 +5414,7 @@
 <td>Lock someone out, or undo that, while port49d is stopped.</td>
 </tr>
 <tr>
-<td><a href="#port49d-rotate-issuer"><code>port49d rotate-issuer</code></a></td>
+<td><a href="#port49d-rotate-issuing-ca"><code>port49d rotate-issuing-ca</code></a></td>
 <td>Replace the CA the broker signs people's certificates with, in two steps.</td>
 </tr>
 <tr>
@@ -5521,13 +5596,13 @@ port49d COMMAND [FLAGS]
 <li><code>1</code>: refused, and it says why</li>
 <li><code>2</code>: the flags are wrong.</li>
 </ul>
-<h2 id="port49d-init-issuer">port49d init-issuer<a class="headerlink" href="#port49d-init-issuer" title="Permanent link">&para;</a></h2>
+<h2 id="port49d-init-issuing-ca">port49d init-issuing-ca<a class="headerlink" href="#port49d-init-issuing-ca" title="Permanent link">&para;</a></h2>
 <p>Create the CA the broker signs people's certificates with. Run it once.</p>
 <p>Run it on: the port49d server.</p>
-<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49d init-issuer [--config FILE]
+<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49d init-issuing-ca [--config FILE]
 </code></pre></div>
 <p>For a port49d that runs the broker itself, with broker.identity.issuance in its config. Run it as the user port49d runs as, then restart port49d (with the memory store, a restart ends every session). If the CA is already there, it changes nothing.</p>
-<p>If the CA was lost, restore it from a backup instead: certificates from the old CA don't work with a new one.</p>
+<p>If the CA was lost, restore it from a backup instead, unless it leaked: certificates from the old CA don't work with a new one, and a leaked one must never be put back.</p>
 <table>
 <thead>
 <tr>
@@ -5545,7 +5620,7 @@ port49d COMMAND [FLAGS]
 </tbody>
 </table>
 <p>Example:</p>
-<div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code>sudo<span class="w"> </span>-u<span class="w"> </span>port49d<span class="w"> </span>port49d<span class="w"> </span>init-issuer
+<div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code>sudo<span class="w"> </span>-u<span class="w"> </span>port49d<span class="w"> </span>port49d<span class="w"> </span>init-issuing-ca
 </code></pre></div>
 <p>Exit codes:</p>
 <ul>
@@ -5723,6 +5798,103 @@ port49d COMMAND [FLAGS]
 <li><code>1</code>: nothing was made, and it says why</li>
 <li><code>2</code>: the flags are wrong.</li>
 </ul>
+<h2 id="port49d-key-issuing-ca">port49d key issuing-ca<a class="headerlink" href="#port49d-key-issuing-ca" title="Permanent link">&para;</a></h2>
+<p>Make the issuing CA for a Kubernetes Secret or a secrets manager, and rotate it.</p>
+<p>Run it on: the machine where you run kubectl and helm.</p>
+<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49d key issuing-ca new|stage|switch|finish
+</code></pre></div>
+<p>For the Helm chart, where the broker reads its issuing CA from a Kubernetes Secret, and for a secrets manager. Run it on your own computer. Every command prints the Secret, or flat JSON, on standard output and refuses a terminal, so the key goes through a pipe and never onto a screen, a disk or a command line.</p>
+<p>A rotation is <code>stage</code>, <code>switch</code> and <code>finish</code>, each followed by a restart of every broker. The commands that change a Secret read it on standard input, as <code>kubectl</code> prints it with <code>-o json</code>, and answer in the form they got.</p>
+<p>Example:</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>port49d<span class="w"> </span>key<span class="w"> </span>issuing-ca<span class="w"> </span>new<span class="w"> </span><span class="p">|</span><span class="w"> </span>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>create<span class="w"> </span>-f<span class="w"> </span>-
+</code></pre></div>
+<p>Exit codes:</p>
+<ul>
+<li><code>0</code>: done</li>
+<li><code>1</code>: nothing was printed, and it says why</li>
+<li><code>2</code>: the words are wrong.</li>
+</ul>
+<h2 id="port49d-key-issuing-ca-new">port49d key issuing-ca new<a class="headerlink" href="#port49d-key-issuing-ca-new" title="Permanent link">&para;</a></h2>
+<p>Print a new issuing CA as a Secret, or as JSON, for a pipe. It never prints to a terminal.</p>
+<p>Run it on: the machine where you run kubectl and helm.</p>
+<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49d key issuing-ca new [--secret NAME] [--json]
+</code></pre></div>
+<p>Create the Secret with <code>kubectl create</code>, never <code>apply</code>: <code>create</code> refuses a Secret that is there already, so a second run can't replace the CA. The Secret has no namespace, so <code>kubectl -n</code> decides. With <code>--json</code> it prints one object of file name to PEM text, for one secret in a secrets manager.</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--json</code></td>
+<td>nothing</td>
+<td>Print one JSON object of file name to PEM text, for a secrets manager, in place of a Secret.</td>
+</tr>
+<tr>
+<td><code>--secret</code></td>
+<td><code>NAME</code></td>
+<td>The name of the Kubernetes Secret. Default: port49-issuing-ca.</td>
+</tr>
+</tbody>
+</table>
+<p>Example:</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>port49d<span class="w"> </span>key<span class="w"> </span>issuing-ca<span class="w"> </span>new<span class="w"> </span><span class="p">|</span><span class="w"> </span>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>create<span class="w"> </span>-f<span class="w"> </span>-
+</code></pre></div>
+<p>Exit codes:</p>
+<ul>
+<li><code>0</code>: done</li>
+<li><code>1</code>: nothing was printed, and it says why (standard output is a terminal, say)</li>
+<li><code>2</code>: the flags are wrong.</li>
+</ul>
+<h2 id="port49d-key-issuing-ca-stage">port49d key issuing-ca stage<a class="headerlink" href="#port49d-key-issuing-ca-stage" title="Permanent link">&para;</a></h2>
+<p>Add the next issuing CA to the Secret that comes in on standard input, and print the result.</p>
+<p>Run it on: the machine where you run kubectl and helm.</p>
+<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49d key issuing-ca stage
+</code></pre></div>
+<p>Every broker then trusts the new CA too, once restarted, and still signs with the current one. Run it again and it says it is staged already, changes nothing and exits 0, so the restart after it still happens. It refuses a Secret that External Secrets manages: change the secret in your secrets manager, which holds the same files.</p>
+<p>Example:</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>get<span class="w"> </span>secret<span class="w"> </span>port49-issuing-ca<span class="w"> </span>-o<span class="w"> </span>json<span class="w"> </span><span class="p">|</span><span class="w"> </span>port49d<span class="w"> </span>key<span class="w"> </span>issuing-ca<span class="w"> </span>stage<span class="w"> </span><span class="p">|</span><span class="w"> </span>kubectl<span class="w"> </span>replace<span class="w"> </span>-f<span class="w"> </span>-
+</code></pre></div>
+<p>Exit codes:</p>
+<ul>
+<li><code>0</code>: done</li>
+<li><code>1</code>: nothing was printed, and it says why</li>
+<li><code>2</code>: the flags are wrong.</li>
+</ul>
+<h2 id="port49d-key-issuing-ca-switch">port49d key issuing-ca switch<a class="headerlink" href="#port49d-key-issuing-ca-switch" title="Permanent link">&para;</a></h2>
+<p>Make the staged issuing CA the one that signs, in the Secret that comes in, and print the result.</p>
+<p>Run it on: the machine where you run kubectl and helm.</p>
+<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49d key issuing-ca switch
+</code></pre></div>
+<p>Run it only after every broker restarted following <code>stage</code>. The new CA then signs, and the old certificate is kept as the previous one, so what the old CA signed still works. The old key is not kept. Restart the brokers one after the other. Run again on a Secret that is switched already, it changes nothing and exits 0.</p>
+<p>Example:</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>get<span class="w"> </span>secret<span class="w"> </span>port49-issuing-ca<span class="w"> </span>-o<span class="w"> </span>json<span class="w"> </span><span class="p">|</span><span class="w"> </span>port49d<span class="w"> </span>key<span class="w"> </span>issuing-ca<span class="w"> </span>switch<span class="w"> </span><span class="p">|</span><span class="w"> </span>kubectl<span class="w"> </span>replace<span class="w"> </span>-f<span class="w"> </span>-
+</code></pre></div>
+<p>Exit codes:</p>
+<ul>
+<li><code>0</code>: done</li>
+<li><code>1</code>: nothing was printed, and it says why</li>
+<li><code>2</code>: the flags are wrong.</li>
+</ul>
+<h2 id="port49d-key-issuing-ca-finish">port49d key issuing-ca finish<a class="headerlink" href="#port49d-key-issuing-ca-finish" title="Permanent link">&para;</a></h2>
+<p>Drop the previous issuing CA from the Secret that comes in, and print the result.</p>
+<p>Run it on: the machine where you run kubectl and helm.</p>
+<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49d key issuing-ca finish
+</code></pre></div>
+<p>Run it a day after the last restart that followed <code>switch</code>, when every certificate the old CA signed has expired. A broker trusts the old CA until it is restarted: look at when the pods started with <code>kubectl -n port49 get pods</code>. Run again on a Secret that is finished already, it changes nothing and exits 0.</p>
+<p>Example:</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>get<span class="w"> </span>secret<span class="w"> </span>port49-issuing-ca<span class="w"> </span>-o<span class="w"> </span>json<span class="w"> </span><span class="p">|</span><span class="w"> </span>port49d<span class="w"> </span>key<span class="w"> </span>issuing-ca<span class="w"> </span>finish<span class="w"> </span><span class="p">|</span><span class="w"> </span>kubectl<span class="w"> </span>replace<span class="w"> </span>-f<span class="w"> </span>-
+</code></pre></div>
+<p>Exit codes:</p>
+<ul>
+<li><code>0</code>: done</li>
+<li><code>1</code>: nothing was printed, and it says why</li>
+<li><code>2</code>: the flags are wrong.</li>
+</ul>
 <h2 id="port49d-keys-diagnose">port49d keys-diagnose<a class="headerlink" href="#port49d-keys-diagnose" title="Permanent link">&para;</a></h2>
 <p>Find which shared key a device is using, from a packet capture.</p>
 <p>Run it on: the port49d server.</p>
@@ -5827,10 +5999,10 @@ port49d revoke --offline [--config FILE] --list
 <li><code>1</code>: refused, or only partly done</li>
 <li><code>2</code>: the flags are wrong.</li>
 </ul>
-<h2 id="port49d-rotate-issuer">port49d rotate-issuer<a class="headerlink" href="#port49d-rotate-issuer" title="Permanent link">&para;</a></h2>
+<h2 id="port49d-rotate-issuing-ca">port49d rotate-issuing-ca<a class="headerlink" href="#port49d-rotate-issuing-ca" title="Permanent link">&para;</a></h2>
 <p>Replace the CA the broker signs people's certificates with, in two steps.</p>
 <p>Run it on: the port49d server.</p>
-<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49d rotate-issuer [--config FILE]
+<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49d rotate-issuing-ca [--config FILE]
 </code></pre></div>
 <p>Restart port49d after each run, as the output says. A port49d that runs the broker keeps its sessions in memory, so each restart ends everyone's session.</p>
 <p>First run: it makes the new CA and puts it beside the old one. Nothing is signed with it yet.</p>
@@ -5853,7 +6025,7 @@ port49d revoke --offline [--config FILE] --list
 </tbody>
 </table>
 <p>Example:</p>
-<div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code>sudo<span class="w"> </span>-u<span class="w"> </span>port49d<span class="w"> </span>port49d<span class="w"> </span>rotate-issuer
+<div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code>sudo<span class="w"> </span>-u<span class="w"> </span>port49d<span class="w"> </span>port49d<span class="w"> </span>rotate-issuing-ca
 </code></pre></div>
 <p>Exit codes:</p>
 <ul>

@@ -2116,6 +2116,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#rotate-the-issuing-ca" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rotate the issuing CA
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#how-port49-reads-secret-files" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2151,6 +2162,17 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#who-can-read-these-secrets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who can read these Secrets
+      
+    </span>
+  </a>
   
 </li>
       
@@ -5198,6 +5220,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#rotate-the-issuing-ca" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rotate the issuing CA
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#how-port49-reads-secret-files" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5233,6 +5266,17 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#who-can-read-these-secrets" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Who can read these Secrets
+      
+    </span>
+  </a>
   
 </li>
       
@@ -5317,6 +5361,13 @@ talk to Vault or any other manager itself: something must write each secret to a
 </tr>
 </tbody>
 </table>
+<p>The issuing CA, the Secret <code>port49-issuing-ca</code>, comes from External Secrets too: <code>external-secret-install.yaml</code> has its ExternalSecret, which takes
+every field of one Vault secret. Make that secret once, with the key going through a pipe and never onto a disk, an argument or a screen
+(<code>-cas=0</code> refuses to overwrite it). Delete the entry if people sign in with their own certificates.
+<a href="../../reference/commands/port49d/#port49d-key-issuing-ca-new"><code>port49d key issuing-ca new</code></a> makes it; the steps to
+<a href="../../operate/keys/issuing-ca/">rotate it</a> change the manager's copy.</p>
+<div class="highlight"><span class="filename">On your workstation</span><pre><span></span><code>port49d<span class="w"> </span>key<span class="w"> </span>issuing-ca<span class="w"> </span>new<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>vault<span class="w"> </span>kv<span class="w"> </span>put<span class="w"> </span>-mount<span class="o">=</span>secret<span class="w"> </span>-cas<span class="o">=</span><span class="m">0</span><span class="w"> </span>port49/issuing-ca<span class="w"> </span>-
+</code></pre></div>
 <p><code>deploy/helm/port49/examples/external-secret.yaml</code> fills <code>port49-device-keys</code> from Vault. Put in your own names and apply it in the namespace
 <code>port49</code>.</p>
 <div class="admonition warning">
@@ -5329,6 +5380,43 @@ shows how to limit it.</p>
 </div>
 </div>
 <p><strong>You should see:</strong> port49d starts, and its log has no line that refuses the file.</p>
+<h2 id="rotate-the-issuing-ca">Rotate the issuing CA<a class="headerlink" href="#rotate-the-issuing-ca" title="Permanent link">&para;</a></h2>
+<p>With External Secrets, rotate in the manager's copy, <code>port49/issuing-ca</code>, in three steps: <a href="../../reference/commands/port49d/#port49d-key-issuing-ca-stage"><code>stage</code></a>, then
+<a href="../../reference/commands/port49d/#port49d-key-issuing-ca-switch"><code>switch</code></a>, a day later <a href="../../reference/commands/port49d/#port49d-key-issuing-ca-finish"><code>finish</code></a>.
+<code>-cas</code> refuses a write after another one. Run each step with its word in place of <code>stage</code>:</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code><span class="nv">v</span><span class="o">=</span><span class="k">$(</span>vault<span class="w"> </span>kv<span class="w"> </span>metadata<span class="w"> </span>get<span class="w"> </span>-mount<span class="o">=</span>secret<span class="w"> </span>-field<span class="o">=</span>current_version<span class="w"> </span>port49/issuing-ca<span class="k">)</span><span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">  </span>vault<span class="w"> </span>kv<span class="w"> </span>get<span class="w"> </span>-mount<span class="o">=</span>secret<span class="w"> </span>-format<span class="o">=</span>json<span class="w"> </span>-field<span class="o">=</span>data<span class="w"> </span>port49/issuing-ca<span class="w"> </span><span class="p">|</span><span class="w"> </span>port49d<span class="w"> </span>key<span class="w"> </span>issuing-ca<span class="w"> </span>stage<span class="w"> </span><span class="p">|</span><span class="w"> </span>vault<span class="w"> </span>kv<span class="w"> </span>put<span class="w"> </span>-mount<span class="o">=</span>secret<span class="w"> </span>-cas<span class="o">=</span><span class="s2">"</span><span class="nv">$v</span><span class="s2">"</span><span class="w"> </span>port49/issuing-ca<span class="w"> </span>-<span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">  </span>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>annotate<span class="w"> </span>externalsecret<span class="w"> </span>port49-issuing-ca<span class="w"> </span>force-sync<span class="o">=</span><span class="s2">"</span><span class="k">$(</span>date<span class="w"> </span>+%s<span class="k">)</span><span class="s2">"</span><span class="w"> </span>--overwrite<span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">  </span>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>describe<span class="w"> </span>secret<span class="w"> </span>port49-issuing-ca
+</code></pre></div>
+<p>Restart the brokers only when <code>describe</code> lists exactly these files; if not yet, run <code>describe</code> again:</p>
+<table>
+<thead>
+<tr>
+<th>After</th>
+<th>The Secret has</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>stage</code></td>
+<td><code>issuing-ca.pem</code>, <code>issuing-ca.key</code>, <code>issuing-ca-next.pem</code>, <code>issuing-ca-next.key</code></td>
+</tr>
+<tr>
+<td><code>switch</code></td>
+<td><code>issuing-ca.pem</code>, <code>issuing-ca.key</code>, <code>issuing-ca-previous.pem</code></td>
+</tr>
+<tr>
+<td><code>finish</code></td>
+<td><code>issuing-ca.pem</code>, <code>issuing-ca.key</code></td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>rollout<span class="w"> </span>restart<span class="w"> </span>statefulset/port49-broker<span class="w"> </span><span class="o">&amp;&amp;</span>
+<span class="w">  </span>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>statefulset/port49-broker
+</code></pre></div>
+<p>If a block stops, run it again: a step that is done says so and changes nothing. After <code>finish</code>, a broker trusts the old CA until it restarts, and Vault's older versions hold
+the old key: destroy them (<code>vault kv destroy</code>). We haven't run these lines against a real Vault.</p>
 <h2 id="how-port49-reads-secret-files">How port49 reads secret files<a class="headerlink" href="#how-port49-reads-secret-files" title="Permanent link">&para;</a></h2>
 <p>A config or policy never holds a secret, only its place, as <code>secret_ref</code>:</p>
 <ul>
@@ -5357,6 +5445,16 @@ owner</code> means: run <code>chmod go-w /etc/port49</code>, and restart port49d
 <p>When you need it: <a href="../../agents/servers/#secret-file-checks">every check on a secret file</a>, and how we tested <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L84-systemd-docker.md">systemd and Compose</a>,
 <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L82-kind.md">External Secrets and <code>subPath</code></a>, and
 <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L83-kind.md">Vault and the CSI driver</a>.</p>
+<h2 id="who-can-read-these-secrets">Who can read these Secrets<a class="headerlink" href="#who-can-read-these-secrets" title="Permanent link">&para;</a></h2>
+<p>Whoever may read the Secrets in port49's namespace can sign in to every device as anyone. The Secret <code>port49-issuing-ca</code> holds the key that signs people's
+certificates, and port49 doesn't ask the broker whether it issued a certificate it is shown. The same people also hold the TACACS+ keys and the etcd certificates.</p>
+<ul>
+<li>Give port49 a namespace of its own.</li>
+<li>Give <code>get</code>, <code>list</code> and <code>watch</code> on Secrets there to port49's admins only. The right to create pods there comes to the same.</li>
+<li>Turn on encryption of Secrets at rest in your cluster's etcd.</li>
+<li>A backup of the namespace holds the Secrets in the clear, unless you encrypt it or leave Secrets out (<a href="../velero/">Velero</a>).</li>
+<li>If the key leaked, <a href="../../operate/keys/issuing-ca/#leaked">rotate the CA</a> without the day's wait.</li>
+</ul>
 
 
 
