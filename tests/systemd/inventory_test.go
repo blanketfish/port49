@@ -9,6 +9,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/tacacs/wire"
 	"github.com/blanketfish/port49/tests/shapes/shapetest"
+	"github.com/blanketfish/port49/tests/systemd/sdtest"
 )
 
 // inventoryCell moves the running install from inventory.yaml to a NetBox, with the commands of the page "First sync". The
@@ -61,7 +62,7 @@ func inventoryCell(t *testing.T, u stack) {
 	// The readers first. They go on with the file's devices while there is no service.
 	for _, name := range []string{"port49d.yaml", "port49-broker.yaml"} {
 		body := must(shapetest.UseInventoryService(b.sh("cat /etc/port49/" + name)))
-		b.put("/etc/port49/"+name, "root:root", "0644", strings.Replace(body, "https://port49-inventory.example.com:", "https://localhost:", 1))
+		b.put("/etc/port49/"+name, "root:root", "0644", must(shapetest.Replace(body, sdtest.InventoryURL, "https://localhost:")))
 	}
 	b.sh("sudo -u port49d port49d check-config && sudo -u port49-broker port49-broker check-config")
 	b.sh("systemctl restart port49d port49-broker")

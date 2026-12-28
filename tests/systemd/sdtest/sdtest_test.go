@@ -97,6 +97,19 @@ func TestEndpointsNamesEveryMemberByItsPort(t *testing.T) {
 	}
 }
 
+// The inventory cell points both configs at the service in the container.
+func TestTheShippedConfigsNameTheInventoryServiceTheCellMoves(t *testing.T) {
+	for _, f := range []string{"port49d.yaml", "port49-broker.yaml"} {
+		body, err := shapetest.UseInventoryService(shipped(t, "config", f))
+		if err != nil {
+			t.Fatalf("%s: %v", f, err)
+		}
+		if out, err := shapetest.Replace(body, InventoryURL, "https://localhost:"); err != nil || !strings.Contains(out, "https://localhost:8445") {
+			t.Errorf("%s: the service's address isn't localhost:8445 after the change (%v)", f, err)
+		}
+	}
+}
+
 func TestPolicyIsKeyedKAndAdmitsTheSubnet(t *testing.T) {
 	out, err := Policy(shipped(t, "config", "policy.yaml"), "172.31.49.0/24")
 	if err != nil {

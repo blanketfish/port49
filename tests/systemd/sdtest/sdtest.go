@@ -12,6 +12,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/blanketfish/port49/tests/shapes/shapetest"
 )
 
 func itoa(n int) string { return strconv.Itoa(n) }
@@ -25,31 +27,23 @@ func PeerPort(n int) int   { return 2380 + 100*(n-1) }
 // example.com name becomes localhost (the member certificates answer to it) at the member's own
 // port, and the 0.0.0.0 listeners become 127.0.0.1.
 func Member(body string, n int) (string, error) {
-	out := body
+	host := func(m int) string { return "https://etcd-" + itoa(m) + ".example.com" }
+	repl := []string{host(n) + ":2379", "https://localhost:" + itoa(ClientPort(n))} // a member's file has the client address of itself only
 	for m := 1; m <= 3; m++ {
-		host := "https://etcd-" + itoa(m) + ".example.com"
-		out = strings.ReplaceAll(out, host+":2379", "https://localhost:"+itoa(ClientPort(m)))
-		out = strings.ReplaceAll(out, host+":2380", "https://localhost:"+itoa(PeerPort(m)))
+		repl = append(repl, host(m)+":2380", "https://localhost:"+itoa(PeerPort(m)))
 	}
-	out = strings.ReplaceAll(out, "https://0.0.0.0:2379", "https://127.0.0.1:"+itoa(ClientPort(n)))
-	out = strings.ReplaceAll(out, "https://0.0.0.0:2380", "https://127.0.0.1:"+itoa(PeerPort(n)))
-	if out == body {
-		return "", errors.New("sdtest: the etcd member file names nothing to rewrite")
-	}
-	return out, nil
+	return shapetest.Replace(body, append(repl, "https://0.0.0.0:2379", "https://127.0.0.1:"+itoa(ClientPort(n)),
+		"https://0.0.0.0:2380", "https://127.0.0.1:"+itoa(PeerPort(n)))...)
 }
 
 // Endpoints is a port49d or broker config with its three example.com member URLs made the
 // container's.
 func Endpoints(body string) (string, error) {
-	out := body
+	var repl []string
 	for m := 1; m <= 3; m++ {
-		out = strings.ReplaceAll(out, "https://etcd-"+itoa(m)+".example.com:2379", "https://localhost:"+itoa(ClientPort(m)))
+		repl = append(repl, "https://etcd-"+itoa(m)+".example.com:2379", "https://localhost:"+itoa(ClientPort(m)))
 	}
-	if out == body {
-		return "", errors.New("sdtest: the config names no etcd endpoint to rewrite")
-	}
-	return out, nil
+	return shapetest.Replace(body, repl...)
 }
 
 // Policy is the shipped starting policy for the smoke: the device set is named k (the shared
@@ -70,6 +64,9 @@ func Policy(body, subnet string) (string, error) {
 	}
 	return out, nil
 }
+
+// InventoryURL is where the shipped port49d and broker configs look for port49-inventory, up to the port.
+const InventoryURL = "https://port49-inventory.example.com:"
 
 // NoKeys is policy without its keys: block (the key groups still name a key set), which port49d
 // refuses at every load.
