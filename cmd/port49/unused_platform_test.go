@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/blanketfish/port49/internal/platform"
+	"github.com/blanketfish/port49/internal/platform/platformtest"
 	"github.com/blanketfish/port49/internal/policy"
 )
 
@@ -45,7 +47,7 @@ func TestAMovedSetSaysWhatItDidNotAskAbout(t *testing.T) {
 			pol, _ := policyFixture(t)
 			body := string(readFile(t, pol))
 			body, _, _ = strings.Cut(body, "tests:\n")
-			body = strings.Replace(body, "platform_set: 1.0.0\n", "", 1) // the pins below are the case's own
+			body = strings.Replace(body, "platform_set: 1.4.0\n", "", 1) // the pins below are the case's own
 			dir := t.TempDir()
 			write := func(name, text string) string {
 				p := filepath.Join(dir, name)
@@ -92,15 +94,15 @@ func TestAMovedSetSaysWhatItDidNotAskAbout(t *testing.T) {
 // With --write the file is changed by the time anyone reads the report, and port49d may have loaded it.
 func TestAWrittenMoveSaysHowToUndoIt(t *testing.T) {
 	for _, c := range []struct{ pin, to, inventory, undo string }{
-		{"platform_set: 1.0.0\n", "1.3.0", "arista_eos", "put platform_set back to 1.0.0 now"},
-		{"platform_set: 1.3.0\n", "1.4.0", "arista_eos", ""},
-		{"platform_set: 1.0.0\n", "1.3.0", "juniper_junos", ""},
+		{"platform_set: " + platformtest.Version + "\n", platform.DefaultSet, "arista_eos", "put platform_set back to " + platformtest.Version + " now"},
+		{"platform_set: " + platform.DefaultSet + "\n", platformtest.Version, "arista_eos", ""},
+		{"platform_set: " + platformtest.Version + "\n", platform.DefaultSet, "juniper_junos", ""},
 	} {
 		pol, inv := policyFixture(t)
 		for path, edit := range map[string]func(string) string{
 			pol: func(s string) string {
 				s, _, _ = strings.Cut(s, "tests:\n")
-				return c.pin + strings.Replace(s, "platform_set: 1.0.0\n", "", 1)
+				return c.pin + strings.Replace(s, "platform_set: 1.4.0\n", "", 1)
 			},
 			inv: func(s string) string { return strings.ReplaceAll(s, "arista_eos", c.inventory) },
 		} {
