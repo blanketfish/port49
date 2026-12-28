@@ -38,7 +38,7 @@ const removalsClaim = "A source of truth that loses more devices than safety.max
 	"fail as reads and remove nothing."
 
 const removalsPolicy = `
-platform_set: 1.0.0
+platform_set: 1.4.0
 scopes:
   - {name: all_devices, match: {}}
 roles: [{name: r, privilege: admin, permit: ["**"]}]

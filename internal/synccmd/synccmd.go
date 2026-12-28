@@ -157,7 +157,7 @@ const waitingLines = 10
 // why is the last column of a removal that waits.
 func whyRemoval(r inventory.HeldRemoval, limit int) string {
 	if r.Cause == inventory.CauseUnseen {
-		return fmt.Sprintf("it came up while someone approved another list; it goes with the next sync if it is within the %d%% limit", limit)
+		return fmt.Sprintf("disappeared while someone approved another list; goes with the next sync if it is under the limit (%d%%)", limit)
 	}
 	switch r.How {
 	case bundle.Removed:
@@ -310,7 +310,7 @@ func printWaiting(w io.Writer, res inventory.Result, full bool, name string, st 
 		fmt.Fprintf(w, "  %s\n", inventory.Printable(said))
 	}
 	if slices.ContainsFunc(res.HeldRemovals, func(r inventory.HeldRemoval) bool { return r.Cause != inventory.CauseUnseen }) {
-		fmt.Fprintf(w, "port49 removes at most %d%% of a source's devices without asking (%s).\n", res.RemovalLimit, removalShares(res))
+		fmt.Fprintf(w, "Over the limit: %s within an hour. port49 removes at most %d%% of a source's devices without asking.\n", removalShares(res), res.RemovalLimit)
 	}
 	if len(res.Held) > 0 {
 		fmt.Fprintf(w, "%s.\n", inventory.WhyChangesWait(len(res.Held), res.ChangeLimit, res.ChangeCountLost))
@@ -358,10 +358,15 @@ func waitingBySource(res inventory.Result) map[string]int {
 
 // removalShares is "2 of 14 in netbox" for each source that has removals waiting, at most three.
 func removalShares(res inventory.Result) string {
-	by := waitingBySource(res)
+	by := map[string]int{}
+	for _, r := range res.HeldRemovals {
+		if r.Cause != inventory.CauseUnseen {
+			by[r.Source]++
+		}
+	}
 	var parts []string
 	for _, src := range slices.Sorted(maps.Keys(by)) {
-		parts = append(parts, fmt.Sprintf("%d of %d in %s", by[src], res.SourceDevices[src], inventory.Printable(src)))
+		parts = append(parts, fmt.Sprintf("%d of %d devices in %s", by[src], res.SourceDevices[src], inventory.Printable(src)))
 	}
 	return upTo(parts, 3)
 }

@@ -987,7 +987,7 @@ func TestCheckFromExcusesOnlyWhatWasApproved(t *testing.T) {
 		counts(t, CheckFrom(old, next, 10, fix, map[string]string{"d0": Removed, "d1": NoLogin, "d2": NoAddress, "d3": "x"}, now), "refuses 4 more")
 	})
 	t.Run("no address", func(t *testing.T) {
-		pol := []byte("platform_set: 1.0.0\nscopes: [{name: all_devices, match: {}}]\nroles: [{name: r, privilege: admin, permit: [\"**\"]}]\n" +
+		pol := []byte("platform_set: 1.4.0\nscopes: [{name: all_devices, match: {}}]\nroles: [{name: r, privilege: admin, permit: [\"**\"]}]\n" +
 			"subjects: [{name: s, identity: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}]\n" +
 			"grants: [{subject: s, scope: all_devices, roles: [r]}]\n" +
 			"key_groups: [{match: {attributes: {site: dc1}}, key_ref: lab_key}]\n" +

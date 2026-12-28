@@ -68,7 +68,13 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 				inHour++
 			}
 		}
-		over := bundle.OverLimit(len(entries)+inHour, base, limit, false)
+		fresh := 0 // what is not waiting for the limit already: what waits stays held, and is no part of the count of a new removal
+		for _, r := range entries {
+			if !before[key{r.Source, r.Device}] {
+				fresh++
+			}
+		}
+		over := bundle.OverLimit(fresh+inHour, base, limit, false)
 		for _, r := range entries {
 			must := over || now.Before(v.state.FullUntil) || before[key{r.Source, r.Device}]
 			if (must || allow != nil) && !allow.approves(r) {

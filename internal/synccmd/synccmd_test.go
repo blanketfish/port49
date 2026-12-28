@@ -79,7 +79,7 @@ func TestThreeRemovalsThatWaitArePrintedWithWhatToDo(t *testing.T) {
 			"  remove  leaf-1   arista_eos  10.5.0.1  no longer in netbox\n",
 			"  remove  leaf-2   arista_eos  10.5.0.2  no longer in netbox\n",
 			"  change  leaf-11  ",
-			"port49 removes at most 10% of a source's devices without asking (2 of 14 in netbox).\n",
+			"Over the limit: 2 of 14 devices in netbox within an hour. port49 removes at most 10% of a source's devices without asking.\n",
 			"Until someone approves, these devices stay as they were, and logins on them go on.\n",
 			"Change the devices right after you approve. Until they match, logins on them fail.\n",
 			"Right?         " + name + " --approve 3f2a9c01d4e5b678\n",
@@ -250,7 +250,7 @@ func TestWaitingDevicesSayWhatPort49WouldDoAndWhy(t *testing.T) {
 	var b bytes.Buffer
 	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
 	for _, want := range []string{"Waiting for approval: 3 devices", "  change  leaf-01", "  refuse  leaf-02", "  remove  leaf-03",
-		"3 of 10 devices of lab lost site, which scope guarded names", "it came up while someone approved another list; it goes with the next sync if it is within the 2% limit"} {
+		"3 of 10 devices of lab lost site, which scope guarded names", "disappeared while someone approved another list; goes with the next sync if it is under the limit (2%)"} {
 		if !strings.Contains(b.String(), want) {
 			t.Errorf("want %q in:\n%s", want, b.String())
 		}

@@ -114,7 +114,7 @@ func TestTheLimitIsAShareOfTheSourceHeldDevicesIncluded(t *testing.T) {
 	if res := rig.sync(t); heldNames(res) != "leaf-17 leaf-18" {
 		t.Fatalf("2 more of 18: %+v", res)
 	}
-	// A new removal next to waiting ones goes through if all of them together are within the limit, and they keep waiting.
+	// A new removal next to waiting ones is judged with the hour's removals alone, and the waiting ones keep waiting.
 	rig = newHoldRig(t, 40)
 	rig.src.inv = at("room", 35)
 	if res := rig.sync(t); len(res.HeldRemovals) != 5 {
@@ -129,10 +129,15 @@ func TestTheLimitIsAShareOfTheSourceHeldDevicesIncluded(t *testing.T) {
 	if res := rig.sync(t); heldNames(res) != "leaf-38 leaf-39 leaf-40" || rig.inForce("leaf-01") || !rig.inForce("leaf-40") {
 		t.Fatalf("one more within the limit: %+v", res)
 	}
-	// Two more, and all of them together are over: the new ones wait as well.
+	// Two more: the waiting ones are no part of the count, and the hour has 1 and 2 new, 3 of 40, within the limit of 4. They go.
 	rig.src.inv = admission.Inventory{Devices: back.Devices[3:]}
-	if res := rig.sync(t); heldNames(res) != "leaf-02 leaf-03 leaf-38 leaf-39 leaf-40" || !rig.inForce("leaf-03") {
-		t.Fatalf("two more, over together: %+v", res)
+	if res := rig.sync(t); heldNames(res) != "leaf-38 leaf-39 leaf-40" || rig.inForce("leaf-03") || rig.inForce("leaf-02") {
+		t.Fatalf("two more, within the hour's limit: %+v", res)
+	}
+	// And two more in the same hour are 5 of 40, over: they wait, and the ones that went stay gone.
+	rig.src.inv = admission.Inventory{Devices: back.Devices[5:]}
+	if res := rig.sync(t); heldNames(res) != "leaf-04 leaf-05 leaf-38 leaf-39 leaf-40" || !rig.inForce("leaf-05") || rig.inForce("leaf-03") {
+		t.Fatalf("two more, over in the hour: %+v", res)
 	}
 }
 
@@ -385,5 +390,46 @@ func TestRemovalsOfAnHourAgoAreForgotten(t *testing.T) {
 	rig.src.inv = at("room", 82)
 	if res := rig.sync(t); len(res.HeldRemovals) != 0 || len(rig.s.Current().Doc.Sources["a"]) != 82 {
 		t.Fatalf("%+v", res)
+	}
+}
+
+// 120 devices, a limit of 2% (2 devices). a) 3 disappear and all wait; one is approved and the other two still wait. b) During that
+// approval a 4th disappears: it waits for that sync only, and the next plain sync lets it go. c) Two more in the same hour are 3 of 120 with the
+// 4th, so they wait, and the one that went stays gone.
+func TestTheHourAfterAnApprovalWithTheOwnersNumbers(t *testing.T) {
+	rig := newHoldRig(t, 120)
+	rig.s.MaxRemovedPercent = 2
+	rig.later(time.Minute)
+	rig.src.inv = at("room", 117) // leaf-118, 119, 120 go
+	shown := rig.sync(t)
+	if heldNames(shown) != "leaf-118 leaf-119 leaf-120" {
+		t.Fatalf("a: %+v", shown)
+	}
+	// During the approval of leaf-118 alone, leaf-117 disappears.
+	rig.later(time.Minute)
+	rig.src.inv = at("room", 116)
+	res := rig.allow(t, shown.HeldID, "leaf-118")
+	if heldNames(res) != "leaf-117 leaf-119 leaf-120" || rig.inForce("leaf-118") || !rig.inForce("leaf-117") {
+		t.Fatalf("a, b: the other two wait, and the 4th waits for that sync: %+v", res)
+	}
+	var unseen []string
+	for _, r := range res.HeldRemovals {
+		if r.Cause == CauseUnseen {
+			unseen = append(unseen, r.Device)
+		}
+	}
+	if !slices.Equal(unseen, []string{"leaf-117"}) {
+		t.Fatalf("only leaf-117 waits for not being seen: %v", unseen)
+	}
+	// b) The next plain sync lets it go: 1 of 120 in the hour, and the two still wait.
+	rig.later(time.Minute)
+	if res = rig.sync(t); heldNames(res) != "leaf-119 leaf-120" || rig.inForce("leaf-117") {
+		t.Fatalf("b: %+v", res)
+	}
+	// c) Two more in the same hour: 3 of 120 with leaf-117, over 2%, so they wait.
+	rig.later(time.Minute)
+	rig.src.inv = at("room", 114)
+	if res = rig.sync(t); heldNames(res) != "leaf-115 leaf-116 leaf-119 leaf-120" || rig.inForce("leaf-117") || !rig.inForce("leaf-116") {
+		t.Fatalf("c: %+v", res)
 	}
 }
