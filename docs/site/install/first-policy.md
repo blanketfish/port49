@@ -45,7 +45,7 @@ Edit `policy.yaml`. Keep its `platform_set:`, `key_groups:` and `keys:`. Replace
 platform_set: 1.4.0
 
 subjects:                        # who
-  - {name: alice, identity: ["user:alice@example.com"], username: alice, token_ttl: 15m}
+  - {name: alice, identity: ["user:alice@example.com"], username: alice, token_ttl: 15m, api: [revoke_others]}
   - {name: bob, identity: ["user:bob@example.com"], username: bob, token_ttl: 15m}
 
 scopes:                          # where
@@ -80,6 +80,7 @@ tests:
 - [`identity`](../reference/config/policy.md#subjects-identity) is the name the person signs in with, after `user:`.
   [`username`](../reference/config/policy.md#subjects-username) is the name the device logs. If your broker has a directory, delete every
   `username:`. The directory gives the names, and the broker refuses the file otherwise.
+- [`api: [revoke_others]`](../reference/config/policy.md#subjects-api) lets alice end another person's access. `port49 policy test` fails on a policy where nobody can.
 - [`permit`](../reference/config/policy.md#roles-permit) lists the commands a role allows. port49 denies the rest.
 - [`key_groups`](../reference/config/policy.md#key_groups-match-cidr) must cover the addresses of your devices. The TACACS+ key's file is in
   `/etc/port49/keys/` with all three installs, such as `/etc/port49/keys/tacacs_v1` with containers and `/etc/port49/keys/core_v1` with Helm.
@@ -102,7 +103,8 @@ PASS bob on router1: "configure terminal" -> deny no_rule_matched
 3 tests, 0 failed; 0 shadowed denies, 0 unacknowledged; 0 quarantined, 0 projection refusals
 ```
 
-A line `keys: checked against the default key_secret_refs ...` comes too. Lines that start with `report:` or `note:` are
+A line `keys: checked against the default key_secret_refs ...` comes too, and a `report: one_admin_person` line: only alice can end another person's access,
+which is fine for now. [Set up admin access](admin-access.md) adds a second admin. Lines that start with `report:` or `note:` are
 information. If something is wrong, the command exits with code 1:
 
 | The line says | Do this |
