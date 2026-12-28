@@ -45,7 +45,7 @@ func TestCheckConfigOnACleanTreeExitsZero(t *testing.T) {
 		"port49d check-config: not checked (needs to open the port): metrics_listen 127.0.0.1:0, listen 127.0.0.1:0, broker.listen ",
 		"port49d check-config: not checked (only a running port49d knows): its open-file limit, its HTTPS_PROXY, its saved " +
 			"revocation lists, and what changed since its last run\n",
-		"port49d check-config: 0 refusals, 1 notice, 5 not checked; the offline checks pass\n",
+		"port49d check-config: 0 refusals, 1 warning, 1 notice, 5 not checked; a start would go on: read each warning above\n",
 	} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("missing %q in:\n%s", want, out.String())
@@ -267,7 +267,7 @@ func TestCheckConfigSaysWhenTheAttestationRootsFileCannotBeUsed(t *testing.T) {
 		}
 	}
 	out.Reset()
-	if n := checkConfig(withRoots(shippedRootsCopy(t)), config.RoleDaemon, &out); n != 0 || strings.Contains(out.String(), "warning") {
+	if n := checkConfig(withRoots(shippedRootsCopy(t)), config.RoleDaemon, &out); n != 0 || warningLines(out.String()) > baselineWarnings {
 		t.Errorf("the shipped roots drew a warning or a refusal (%d):\n%s", n, out.String())
 	}
 }

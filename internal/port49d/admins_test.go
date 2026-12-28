@@ -12,9 +12,6 @@ import (
 	"github.com/blanketfish/port49/internal/policy"
 )
 
-// minimalPolicyNoAdmin is minimalPolicy as it was before it gave its subject the right to end another person's access.
-var minimalPolicyNoAdmin = strings.Replace(minimalPolicy, ", api: [revoke_others]", "", 1)
-
 const (
 	nobody       = ""
 	onePerson    = ", api: [revoke_others]"
@@ -23,9 +20,9 @@ const (
 	oneAdminLine = "port49d: policy: one_admin_person: the only admin is user:alice@example.com"
 )
 
-// peoplePolicy is minimalPolicyNoAdmin with api added to its subject (and, for twoPeople, a second subject).
+// peoplePolicy is minimalPolicy, which names nobody who can end another person's access, with api added to its subject (and, for twoPeople, a second subject).
 func peoplePolicy(api string) string {
-	return strings.Replace(minimalPolicyNoAdmin, "token_ttl: 60s}]", "token_ttl: 60s"+api+"}]", 1)
+	return strings.Replace(minimalPolicy, "token_ttl: 60s}]", "token_ttl: 60s"+api+"}]", 1)
 }
 
 func noAdminGauge(rig *reloadRig) float64 { return testutil.ToFloat64(rig.m.PolicyNoAdmin) }
