@@ -287,6 +287,7 @@ func (s *Syncer) hold(policyRaw []byte, prev *Published, prevPol, next *policy.P
 // settle writes the list that waits into v's state: the names, the removals, the claims, and the list's ID, which is kept shown.
 func (v *verdict) settle(now time.Time) {
 	v.state.Held, v.state.HeldID, v.state.Claims, v.state.Removals = nil, "", v.claims, v.removals
+	slices.SortFunc(v.held, func(a, b HeldChange) int { return strings.Compare(a.Device, b.Device) })
 	names := map[string]bool{}
 	for _, c := range v.held {
 		names[c.Device] = true

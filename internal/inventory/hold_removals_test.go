@@ -308,3 +308,19 @@ func TestTheSignedListNamesWhatWaitsAndIsPublishedAgainWhenItChanges(t *testing.
 		t.Fatalf("the hold is undone: %+v", res)
 	}
 }
+
+// One edit is one list and one ID, whatever order the devices came in.
+func TestTheIDOfAListDoesNotDependOnTheOrderOfItsDevices(t *testing.T) {
+	a, b, c := HeldChange{Device: "leaf-01", From: "address 10.0.0.1", To: "address 10.0.1.1"}, HeldChange{Device: "leaf-02", From: "address 10.0.0.2", To: "address 10.0.1.2"},
+		HeldChange{Device: "leaf-03", From: "address 10.0.0.3", To: "address 10.0.1.3"}
+	now := time.Now()
+	ids := map[string]bool{}
+	for _, order := range [][]HeldChange{{a, b, c}, {c, b, a}, {b, c, a}} {
+		v := verdict{held: slices.Clone(order)}
+		v.settle(now)
+		ids[v.state.HeldID] = true
+	}
+	if len(ids) != 1 {
+		t.Fatalf("one list got %d IDs: %v", len(ids), ids)
+	}
+}
