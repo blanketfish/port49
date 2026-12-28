@@ -392,3 +392,60 @@ func TestTheCommunityInSnmpServerHostOnNXOS(t *testing.T) {
 		}
 	}
 }
+
+// The four forms of `snmp-server user` that Oxidized 0.37.0's filter treats differently, each as the device writes it and
+// as the filter leaves it. The filter is /^(snmp-server user \S+ \S+ auth \S+) \S+ (priv \S+) \S+ /: it needs a word
+// after the second key, and a space after that word.
+func TestTheFourSnmpUserFormsBeforeAndAfterOxidizedsFilter(t *testing.T) {
+	hid := "<secret hidden>"
+	head := "snmp-server user a network-admin "
+	for _, c := range []struct {
+		name, written, filtered string // %s are the keys X and Y, in order
+		afterFilter             secretCount
+	}{
+		{"cipher name and localized word", "auth md5 %s priv aes-128 %s localizedV2key", "auth md5 " + hid + " priv aes-128 " + hid + " localizedV2key", secretCount{0, 1}},
+		{"no cipher name, a space at the end", "auth md5 %s priv %s localizedkey ", "auth md5 " + hid + " priv %s " + hid + " ", secretCount{1, 0}},
+		{"no cipher name, no space at the end", "auth md5 %s priv %s localizedkey", "auth md5 %s priv %s localizedkey", secretCount{1, 0}},
+		{"no priv", "auth md5 %s localizedkey", "auth md5 %s localizedkey", secretCount{1, 0}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			x, y := fixtureSecret(t), fixtureSecret(t)
+			keys := func(form string) string {
+				switch strings.Count(form, "%s") {
+				case 2:
+					return fmt.Sprintf(form, x, y)
+				case 1:
+					return fmt.Sprintf(form, x)
+				}
+				return form
+			}
+			// the filtered no-cipher line keeps only the key after priv
+			filtered := c.filtered
+			if c.name == "no cipher name, a space at the end" {
+				filtered = fmt.Sprintf(filtered, y)
+			} else {
+				filtered = keys(filtered)
+			}
+			if got := secretCounts(head + keys(c.written) + "\n")["snmp_secret"]; got != (secretCount{1, 0}) {
+				t.Errorf("as written: %+v, want a value", got)
+			}
+			got := secretCounts(head + filtered + "\n")["snmp_secret"]
+			if got != c.afterFilter {
+				t.Errorf("after the filter: %+v, want %+v", got, c.afterFilter)
+			}
+			if strings.Contains(secretsSentence(secretCounts(head+filtered+"\n")), x) || strings.Contains(secretsSentence(secretCounts(head+filtered+"\n")), y) {
+				t.Error("a value in the sentence")
+			}
+		})
+	}
+}
+
+// The line comparison knows a one-line TACACS+ secret of Junos as one.
+func TestAOneLineJunosSecretIsATacacsSecretInTheComparison(t *testing.T) {
+	v := fixtureSecret(t)
+	base := fmt.Sprintf("system {\n    host-name a;\n    tacplus-server {\n        10.0.0.1 secret \"%s\"; ## SECRET-DATA\n    }\n}\n", v)
+	missing, secrets, _, blocks, _ := missingLines(base, without(base, v))
+	if missing != 1 || secrets != 1 || len(blocks) != 0 {
+		t.Errorf("%d missing, %d secrets, blocks %v", missing, secrets, blocks)
+	}
+}

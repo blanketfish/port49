@@ -495,6 +495,9 @@ func isBraceFormat(cfg string) bool {
 	return open && closed
 }
 
+// oneLineSecret is Junos's `ADDRESS secret "...";` on one line.
+var oneLineSecret = regexp.MustCompile(`^\S+\s+secret\s`)
+
 // isTacacsSecret reports whether a line of configLines is the secret of a TACACS+ server: `secret` under a Junos
 // `tacplus-server`, a `key` under an IOS XE or NX-OS `tacacs server`, or the `key` of a `tacacs-server` line.
 func isTacacsSecret(line string) bool {
@@ -508,7 +511,7 @@ func isTacacsSecret(line string) bool {
 		return false
 	}
 	switch {
-	case strings.HasPrefix(text, "secret ") && (under("tacplus-server") || underAccountingServer(path)):
+	case (strings.HasPrefix(text, "secret ") || oneLineSecret.MatchString(text)) && (under("tacplus-server") || underAccountingServer(path)):
 		return true
 	case strings.HasPrefix(text, "key ") && (under("tacacs server") || under("tacacs-server host")):
 		return true
@@ -1097,8 +1100,12 @@ func (r *l49Run) phasesBC(t *testing.T) {
 			r.say("  - The kinds of secret in the lab device's own startup config were not read (%s), so a 0 above is not known to "+
 				"mean \"left out\".", oneLineMax(kerr.Error(), 120))
 		} else {
-			r.say("  - The lab's startup config has a value of these kinds: %s (on Junos the device also has a root password that "+
-				"the file does not hold). It has none of the others; the device may have more.", kindsSentence(kinds))
+			rootNote := ""
+			if strings.HasPrefix(r.l.p.name, "juniper") {
+				rootNote = " (the device also has a root password that the file does not hold)"
+			}
+			r.say("  - The lab's startup config has a value of these kinds: %s%s. It has none of the others; the device may have more.",
+				kindsSentence(kinds), rootNote)
 			cEv["lab_config_kinds"] = kinds
 		}
 		junos := strings.HasPrefix(r.l.p.name, "juniper")
