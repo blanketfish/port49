@@ -614,16 +614,18 @@ func (l *lab) startComposeWith(t *testing.T, o composeOptions) *composeStack {
 		for tries := 0; !httpOK("http://" + addr + "/readyz"); tries++ {
 			// A service that restarts or has died will not become ready: stop at once with what it said.
 			if tries%5 == 4 {
+				before := c.tail(20) // before ps and crashes() add lines of their own to compose.log
 				if out, err := c.run("ps", "-a", "--format", "{{.Service}}={{.State}}/{{.ExitCode}}"); err == nil {
 					if svc := brokenService(composeStates(out)); svc != "" {
-						t.Fatalf("INVALID: %s is not staying up; services (service=state/exit code): %s; %s\ncompose.log (tail):\n%s", svc,
-							composeStates(out), c.crashes(), c.tail(20))
+						t.Fatalf("INVALID: %s is not staying up; services (service=state/exit code): %s; %s\ncompose.log (tail, before those logs were read):\n%s",
+							svc, composeStates(out), c.crashes(), before)
 					}
 				}
 			}
 			if time.Now().After(deadline) {
-				t.Fatalf("INVALID: %s/readyz not 200 in 3m; services (service=state/exit code): %s; %s\ncompose.log (tail):\n%s", addr,
-					c.states(), c.crashes(), c.tail(40))
+				before := c.tail(40)
+				t.Fatalf("INVALID: %s/readyz not 200 in 3m; services (service=state/exit code): %s; %s\ncompose.log (tail, before those logs were read):\n%s",
+					addr, c.states(), c.crashes(), before)
 			}
 			time.Sleep(time.Second)
 		}
