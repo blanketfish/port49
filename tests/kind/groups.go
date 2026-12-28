@@ -45,7 +45,7 @@ var SmokeGroups = []SmokeGroup{
 	{"core", []string{"login", "restart", "rotate", "revoke", "backups", "workload_cronjob", "fsgroup_generations", "sealing_key"}},
 	{"policy", []string{"policy_edit", "subpath", "broker_certificate", "device_key"}},
 	{"inventory", []string{"inventory", "stop_port49d", "stop_port49d_autoscaling"}},
-	{"issuer", []string{"issuer_scale", "issuer_rotate", "issuer_wrong_secret", "issuer_forget"}},
+	{"issuer", []string{"issuer_scale", "issuer_rotate", "issuer_page", "issuer_wrong_secret", "issuer_forget"}},
 	{"eso", []string{"eso_login", "eso_inventory", "eso_encryption_key", "eso_issuing_ca", "eso_sealing_key"}},
 }
 

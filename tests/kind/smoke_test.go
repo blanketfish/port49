@@ -91,6 +91,7 @@ func TestKindSmoke(t *testing.T) {
 	// The group issuer: the issuing CA as a Secret. issuer_forget leaves a new CA, so it is the last of its group.
 	cell(t, "issuer_scale", s.cellIssuerScale)
 	cell(t, "issuer_rotate", s.cellIssuerRotate)
+	cell(t, "issuer_page", s.cellIssuerPage)
 	cell(t, "issuer_wrong_secret", s.cellIssuerWrongSecret)
 	cell(t, "issuer_forget", s.cellIssuerForget)
 	// The group eso, on a cluster whose Secrets the shipped examples made (eso.go): the login, and the inventory service.

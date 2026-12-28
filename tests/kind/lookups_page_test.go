@@ -99,4 +99,19 @@ func TestTheCellsFindTheirBlocksInThePages(t *testing.T) {
 			t.Errorf("the device key page's policy block lacks %q:\n%s", w, keysBlock)
 		}
 	}
+	// Cell issuer_page: the three blocks of "Rotate it", Helm, tab "Kubernetes Secret", and the table row for the staged files.
+	caPage := readFile(t, filepath.Join(root, "docs", "site", "operate", "keys", "issuing-ca.md"))
+	rotate := caPage[strings.Index(caPage, "## Rotate it {#rotate-issuing-ca}"):strings.Index(caPage, "## Check it")]
+	if sec, ok := docblocks.Tabs(rotate, "Kubernetes Secret"); !ok {
+		t.Error("the issuing CA page's \"Rotate it\" has no Helm tab \"Kubernetes Secret\"")
+	} else {
+		for _, step := range []string{"key issuing-ca stage", "key issuing-ca switch", "key issuing-ca finish"} {
+			if got := blocksWith(pageBlocks(sec), step); got != 1 {
+				t.Errorf("the issuing CA page's Kubernetes Secret tab has %d blocks with %q, want 1", got, step)
+			}
+		}
+	}
+	if !strings.Contains(caPage, "| Helm | `kubectl -n port49 patch secret port49-issuing-ca --type=json") {
+		t.Error("the issuing CA page's leak table has no Helm row with the kubectl patch that removes the staged files")
+	}
 }
