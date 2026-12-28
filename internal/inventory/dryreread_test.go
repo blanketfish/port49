@@ -171,3 +171,42 @@ func TestADryRunBoundedByTheEditedSyncTimeout(t *testing.T) {
 		t.Fatalf("the dry run kept the service's timeout: %s, %+v", time.Since(start), dry)
 	}
 }
+
+// The dry run of an edited file uses the edited removal limit: 5 of 20 devices going is held by a limit of 10 percent and let through by one of 50,
+// and the service's own limit stays the one it started with.
+func TestADryRunUsesTheEditedRemovalLimit(t *testing.T) {
+	rig := newSyncRig(t, siteSyncPolicy, inSite(20, 0, ""))
+	rig.sync(t)
+	five := &memSource{name: "a", inv: admission.Inventory{Devices: inSite(20, 0, "").Devices[:15]}}
+	rig.s.Reread = changedFile(five, 50)
+	if dry := rig.s.Preview(t.Context()); len(dry.HeldRemovals) != 0 || dry.HeldID != "" {
+		t.Fatalf("the edited limit of 50 percent lets 5 of 20 go: %+v", dry)
+	}
+	rig.s.Reread = changedFile(five, 10)
+	if dry := rig.s.Preview(t.Context()); len(dry.HeldRemovals) != 5 {
+		t.Fatalf("the limit of 10 percent holds 5 of 20: %+v", dry)
+	}
+	if rig.s.MaxRemovedPercent != 10 {
+		t.Fatal("the dry run changed the service's limit")
+	}
+}
+
+// The filter lines of a dry run of an edited file are the edited file's, not the lines the service started with.
+func TestADryRunShowsTheEditedFilterLines(t *testing.T) {
+	rig := newSyncRig(t, siteSyncPolicy, inSite(20, 0, ""))
+	rig.s.FilterLines = []string{"source a reads the devices that have the tag \"port49\" (the default; filter.tags changes it)"}
+	rig.sync(t)
+	rig.s.Reread = func() (Reread, error) {
+		return Reread{Sources: []Source{&memSource{name: "a", inv: inSite(20, 0, "")}}, MaxRemovedPercent: 10, MaxConnectionChanges: 3,
+			FilterLines: []string{"source a reads the devices that have the tag \"lab\""}}, nil
+	}
+	dry := rig.s.Preview(t.Context())
+	got := strings.Join(dry.Filters, "|")
+	if !strings.Contains(got, `the tag "lab"`) || strings.Contains(got, `the tag "port49"`) {
+		t.Fatalf("filter lines: %q", got)
+	}
+	rig.s.Reread = func() (Reread, error) { return Reread{Same: true}, nil }
+	if got := strings.Join(rig.s.Preview(t.Context()).Filters, "|"); !strings.Contains(got, `the tag "port49"`) {
+		t.Fatalf("a file that is the same shows the lines of the start: %q", got)
+	}
+}

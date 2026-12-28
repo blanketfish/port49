@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"strings"
@@ -8,6 +9,7 @@ import (
 	"time"
 
 	"github.com/blanketfish/port49/internal/inventory"
+	"github.com/blanketfish/port49/internal/testpki"
 )
 
 // The file that a dry run reads is the same as the start's until someone edits a source or a limit, and a file that does not load says why.
@@ -82,5 +84,45 @@ func TestADryRunRereadsThePolicyFileAndTheSyncTimeout(t *testing.T) {
 		if rr, err := reread(); err != nil || rr.Same {
 			t.Errorf("%s alone is not seen as an edit: %+v %v", name, rr, err)
 		}
+	}
+}
+
+// A secret that the file names is part of what a dry run compares, and the filter lines come from the edited file.
+func TestADryRunSeesAReplacedTokenAndTheEditedFilterLines(t *testing.T) {
+	f := newFixture(t, 0o600)
+	token := filepath.Join(f.dir, "token")
+	if err := os.WriteFile(token, []byte("0123456789abcdef0123456789abcdef01234567"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(f.cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw = append(bytes.TrimSuffix(bytes.TrimSpace(raw), []byte("]")), []byte(", {name: nb, type: netbox, url: \"https://netbox.test\", ca_file: "+
+		filepath.Join(f.pki, testpki.InvCA)+", token_secret_ref: \"file:"+token+"\"}]\n")...)
+	if err := os.WriteFile(f.cfg, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := inventory.Load(f.cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reread := rereadOf(f.cfg, cfg)
+	if rr, err := reread(); err != nil || !rr.Same {
+		t.Fatalf("unchanged: %+v %v", rr, err)
+	}
+	if err := os.WriteFile(token, []byte("fedcba9876543210fedcba9876543210fedcba98"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if rr, err := reread(); err != nil || rr.Same {
+		t.Fatalf("a replaced token is not an edit: %+v %v", rr, err)
+	}
+	edited := strings.Replace(string(raw), "token_secret_ref:", "filter: {tags: [lab]}, token_secret_ref:", 1)
+	if err := os.WriteFile(f.cfg, []byte(edited), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rr, err := reread()
+	if err != nil || rr.Same || !strings.Contains(strings.Join(rr.FilterLines, "|"), `"lab"`) {
+		t.Fatalf("the edited tag is not in the filter lines: %+v %v", rr.FilterLines, err)
 	}
 }
