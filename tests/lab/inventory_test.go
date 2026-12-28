@@ -112,14 +112,13 @@ metrics_listen: %s
 tls_cert_file: %s/%s
 tls_key_file: %s/%s
 client_ca_file: %s/%s
-syncer_ca_file: %s/%s
 readers: [%q]
-syncers: ["user:alice@slice.port49.test"]
+brokers: [%q]
 signing_key_file: %s/signing.key
 policy_file: %s
 state_dir: %s/state
 `, inventoryAddr, inventoryMetricsAddr, li.pki, testpki.InvServerCert, li.pki, testpki.InvServerKey, li.pki,
-		testpki.InvCA, li.pki, testpki.InvSyncerCA, testpki.InvDaemonID, keys, li.policy, li.dir) + syncYAML
+		testpki.InvCA, testpki.InvDaemonID, testpki.InvBrokerID, keys, li.policy, li.dir) + syncYAML
 	if err := os.WriteFile(cfg, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -226,25 +225,22 @@ func writeAtomic(t *testing.T, path string, body []byte, mode os.FileMode) {
 	}
 }
 
-// inventorySyncWait bounds `port49 inventory sync` here. A file-source sync
+// inventorySyncWait bounds `port49-inventory sync` here. A file-source sync
 // is instant; the tool's own wait (6m, past sync_timeout) is for real sources.
 const inventorySyncWait = 2 * time.Minute
 
-// sync runs `port49 inventory sync` as the operator and returns its output,
-// with the exit status appended when it failed. Nothing in it is a secret:
-// the tool prints the bundle, its changes and the service's reasons.
+// sync runs `port49-inventory sync` on the service's host, over its local socket, and returns its output, with the exit
+// status appended when it failed. Nothing in it is a secret: the tool prints the bundle, its changes and the service's reasons.
 func (li *labInventory) sync(t *testing.T) string {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), inventorySyncWait)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, filepath.Join(root, "bin", "port49"), "inventory", "sync",
-		"--service", "https://"+inventoryAddr, "--ca", filepath.Join(li.pki, testpki.InvCA),
-		"--cert", filepath.Join(li.pki, testpki.InvOperatorCert),
-		"--key", filepath.Join(li.pki, testpki.InvOperatorKey)).CombinedOutput()
+	out, err := exec.CommandContext(ctx, filepath.Join(root, "bin", "port49-inventory"), "sync",
+		"--config", filepath.Join(li.dir, "port49-inventory.yaml")).CombinedOutput()
 	if err != nil {
 		out = append(out, fmt.Sprintf("(exit: %v)\n", err)...)
 	}
-	t.Logf("l29: port49 inventory sync: %s", firstLine(string(out)))
+	t.Logf("l29: port49-inventory sync: %s", firstLine(string(out)))
 	return string(out)
 }
 

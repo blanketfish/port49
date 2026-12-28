@@ -139,6 +139,9 @@ func decodeStrict(body []byte, v any) error {
 // alone, with the broker's own spelling (package normal), so a challenge can
 // be held to them. Anything else is refused, whatever the caller sends.
 func classifyAdmin(req AdminRequest) (adminCall, error) {
+	if call, ok, err := classifyInventory(req); ok {
+		return call, err
+	}
 	if req.Method == http.MethodGet && req.Path == pathList {
 		if len(req.Body) != 0 {
 			return adminCall{}, adminRefused("the revocation list takes no body")
@@ -390,7 +393,11 @@ func (a *Agent) AdminPrompt(ctx context.Context, req AdminRequest, prompt func(s
 	fmt.Fprintf(a.log, "port49 agent: admin_prompt operation=%s target=%q%s\n", call.op,
 		printsafe.Line(call.target, 300), peerText(ctx))
 	if prompt != nil {
-		prompt(fmt.Sprintf("touch your key to %s %s", call.op, printsafe.Line(call.target, 300)))
+		line := fmt.Sprintf("touch your key to %s %s", call.op, printsafe.Line(call.target, 300))
+		if call.op == api.InventoryApproveOperation {
+			line = approvePromptOf(req.Body) // in words: an approval's prompt names no operation
+		}
+		prompt(line)
 	}
 	sig, err := mfatouch.SignAdmin(a.touch, challenge, api.AdminRequestSHA256(req.Method, req.Path, req.Body), ekm)
 	if err != nil {
@@ -486,7 +493,9 @@ func (a *Agent) adminAsk(ctx context.Context, req AdminRequest, proof *adminProo
 		if errors.As(err, &no) {
 			return adminReply{}, nil, no
 		}
-		if proof != nil && sent.Load() {
+		// A call with a proof may have run, and so may a plain sync, the one call that needs none. The first request of every other call only
+		// fetches a challenge and can do nothing: it is "unreachable".
+		if (proof != nil || req.Path == api.InventorySyncPath) && sent.Load() {
 			return adminReply{}, nil, &UnansweredAdminError{Err: err}
 		}
 		var hup *hangUpError
@@ -499,7 +508,7 @@ func (a *Agent) adminAsk(ctx context.Context, req AdminRequest, proof *adminProo
 	defer drain(resp.Body)
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, adminReplyMax))
 	if err != nil {
-		if proof != nil {
+		if proof != nil || req.Path == api.InventorySyncPath {
 			return adminReply{}, nil, &UnansweredAdminError{Err: err}
 		}
 		return adminReply{}, nil, fmt.Errorf("agent: the broker's answer: %w", err)

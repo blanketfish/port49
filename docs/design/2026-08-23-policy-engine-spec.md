@@ -138,7 +138,7 @@ subjects:
 | `reset_second_factor` | `POST /v1/directory/reset-second-factor`, one principal or `all` | yes |
 | `unlock_sign_in` | `POST /v1/directory/unlock` | yes |
 | `import_enrollments` | `POST /v1/directory/import` | yes |
-| `sync` | reserved: no broker endpoint triggers a sync; the inventory service authorizes `POST /v1/sync` by its own `syncers` list (§10) | reserved |
+| `sync_inventory` | `POST /v1/inventory/sync` (a sync or a dry run), `GET /v1/inventory/runs/{run}` and `GET /v1/inventory/waiting`: no touch. `POST /v1/inventory/approve`: the same right and a touch (§5.1.6). A program with the right starts a sync and never approves | yes, except starting and reading |
 | `keys_show` | reserved: nothing renders a device key's secret (§12) | reserved |
 | `replay` | reserved: no endpoint reads the decision log | reserved |
 
@@ -1346,7 +1346,8 @@ for that one request. This replaces the admin sockets (§13, decision 54 ruling 
 32 random bytes, kept 2 minutes in the answering broker's memory, never the store, one per
 connection (a new one replaces the last). The operations are `revoke_principal`,
 `revoke_certificate`, `revoke_key`, `revoke_sid`, `lift`, `forget_principal`,
-`reset_second_factor`, `reset_second_factor_all`, `unlock_sign_in` and `import_enrollments`. The
+`reset_second_factor`, `reset_second_factor_all`, `unlock_sign_in`, `import_enrollments` and
+`approve_inventory`. The
 target is the principal, the certificate's issuer and serial, the `device/username` key, the `sid`
 and issuer, `all`, or for an import `replace` or `merge` followed by the first 12 hex digits of the
 body's SHA-256, so the prompt shows that a replace wipes the store. The record is keyed by
@@ -1381,6 +1382,18 @@ landed_after_lift, lift_at, lift_revision}`: the fields `--list` prints, under `
 `lift_revocations`, with no touch. A refusal for want of the right is recorded under the call's own
 event (`revoke`, `directory_forget`, `second_factor_reset`, `sign_in_unlock`,
 `enrollments_import`) as `deny api_right_missing` with the caller in `origin`.
+
+**The inventory calls** (decision 85). `POST /v1/inventory/sync` (`{"dry_run": true}` or `{}`), `GET /v1/inventory/runs/{run}` and
+`GET /v1/inventory/waiting[?id=<id>]` need the right `sync_inventory` and no touch; `POST /v1/inventory/approve`
+(`{"id", "count", "devices"}`) needs the right and a touch. Their order is the admin order above: the right (403, recorded), the body's
+validity (400), whether this broker has an inventory service (409 `no_inventory_service`), the list at the service (409 `unknown_list`,
+`not_on_list`, `wrong_count`, `too_many_devices`, each saying that no touch was asked for), then the touch, then the run. The service is asked
+again for the list on the retry that carries the proof, and the run starts only if it still matches. The target of the touch is the ID, then
+`all N devices`, or `N devices:` with the first five names and `and M more`; the request hash covers the whole body, so a touch for one
+list, count or set of names is no touch for another. The broker passes the caller's proven principal to the service as the person; no
+header or body names one. A start whose answer did not come writes its record with no `run`: it was sent, and the service's log says whether it ran. The names of an approval are the list's when the request names none. A list that was approved shows what is left of it (until a restart), so that approving it again says "nothing on this list waits any more" before a touch is asked for. A sync and a dry run write a `sync_inventory` record with no verdict, and a refused caller a `deny
+api_right_missing`; a question writes none. A bearer holds the right to start a sync and cannot approve (`401 admin_touch_refused`). Nothing
+here reads or writes the store.
 
 **The request binding.** `request_sha256 = SHA-256("port49 admin request v1\0" ‖ method ‖ 0 ‖
 path ‖ 0 ‖ body)`, over the exact body bytes, where `path` is `r.URL.RequestURI()` (path and query)
@@ -1438,6 +1451,12 @@ says "the connection changed during the touch; run it again", posting nothing. A
 | The identity provider is down | Nothing: the admin's port49 certificate is still valid, `port49 login` reuses it without the provider (decision 43 rulings 12 and 17), and neither the touch nor the call needs the provider | revoke as usual |
 | The admin's certificate has expired and the provider is down | `port49 login --oidc` cannot sign in | another on-call admin with a valid certificate revokes as usual; break-glass (`port49-broker revoke --offline`, or `port49d revoke --offline`, with every broker stopped, which also stops issuance fleet-wide) only when none can |
 | `forget`, `unlock` or `reset-second-factor` wanted with every broker down | no offline form exists | none is needed: while every broker is down nobody signs in, so none of the three can matter until a broker is back, and then the API serves them |
+| Every broker is down, for `port49 inventory sync` | `the broker at URL is unreachable. No sync was asked for. Root can do the same on the port49-inventory server: sudo port49-inventory sync`; exit 1 | root runs `port49-inventory sync` there; logins go on |
+| The broker goes away during a sync or an approval | `the broker stopped answering. The sync goes on at port49-inventory. Run the command again to see the result`; exit 1 | run it again: it shows the list that waits |
+| port49-inventory is down | `the broker can't reach port49-inventory (…). No sync was asked for. Logins go on with the last list`; exit 1 | start the service; logins are not affected |
+| port49-inventory restarted during a run | `port49-inventory restarted during this sync. What was published stays; an approval may not have been carried out. Run the command again`; exit 1 | run `port49 inventory sync --dry-run` |
+| The broker's name is not under `brokers`, or 8 runs wait | `port49-inventory doesn't take a sync from this broker. Add the name that port49-inventory's log shows for this broker under brokers: …`, or `port49-inventory is busy with other syncs. Try again in a minute`; exit 1 | add the name and start the service again; wait |
+| The ID is not kept, or a device is not on it | `there is no list ID any more …` or `NAME is not on list ID`, each ending `No touch was asked for`; exit 1 | `port49 inventory sync --dry-run` shows what waits |
 | A right held through a `group:` subject, with the directory down | the right resolves as the directory cache allows (decisions 38 and 51); past that, `403 api_right_missing` | name at least two on-call admins by `identity:` as well (the shape READMEs say so) |
 | No attestation roots loaded | `503 admin_touch_unavailable: no attestation roots are loaded: broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file is not set, or the file it names is missing or unusable; the broker's operator must fix that before admin operations can run` | set the file, or put Yubico's roots where it names (the package installs them at `/usr/share/port49/`), then reload; if you changed the setting itself, restart |
 | The store is down | the proof needs no store; the operation answers `503 store_unavailable`, as today | `revoke --offline` when the store is back but the brokers are not; etcd's own `rv/` path otherwise (decision 36) |
@@ -2515,7 +2534,7 @@ of the product, not a problem to optimize away.
 
 #### Events
 
-One envelope. Twelve decision events, one at each point a decision is made, plus ten report
+One envelope. Thirteen decision events, one at each point a decision is made, plus ten report
 events (`account`, `account_gap`, `blob`, `inventory_change`, `directory_forget`,
 `second_factor_reset`, `sign_in_unlock`, `enrollments_import`, `generic_platform`, `read_key_status`) that share the envelope and carry no verdict:
 
@@ -2533,6 +2552,7 @@ events (`account`, `account_gap`, `blob`, `inventory_change`, `directory_forget`
 | `issue` | broker | whether a person's sign-in is exchanged for a port49-issued certificate: an OIDC sign-in at `POST /v1/certificate` (§13 decision 43 ruling 8), or a directory-password sign-in at `POST /v1/sign-in` or `/v1/sign-in/confirm` (§13 decision 47): `permit certificate_issued`, carrying `certificate: {serial, issuer, fingerprint, not_after}` (and `touch_proved: true` when the certificate was issued on a security key's touch, §13 decision 77) and `auth.oidc` or `auth.directory_password: {amr, auth_time, entry_sha256}`, or a deny with the refusal's reason. A refusal for `issue_touch_refused` carries `certificate_touch: {why}`, where `why` is one of a closed set of fixed words and never text from the request: `malformed_proof`, `no_exporter`, `touch_slot_chain`, `session_slot_chain`, `device_mismatch`, `touch_policy`, `session_key`, `bad_signature` (the cause text is in the API answer alone). With the setting on, a request whose body never arrives (a missed touch, a cancelled login, a dropped connection) judged no touch and is counted as outcome `abandoned`. With an OIDC sign-in, whose bearer verified, it is recorded as `issue_touch_required`, so nobody tries a stolen one unseen; with a directory password nobody is named yet, and there is no record. A directory sign-in's record carries `sign_in: {source}`, and on a deny `failed` (`name`, `second_factor`, `second_factor_skew`, `password`, `directory_state`, `enrollment`, `principal_limit`, `source_limit`) with `skew_seconds`, `directory_result` and `directory_data` where they apply. It never carries the name typed, the password, the code or the secret. A broker that cannot issue (`issuance_unavailable`) records nothing |
 | `per_login_mfa` | broker | whether a per-login proof posted to `POST /v1/mfa` is accepted (§5.1.5; §13 decision 45): `permit per_login_mfa_proved` or `deny per_login_mfa_refused`, carrying `per_login_mfa: {method, challenge_sha256}`. A proof the broker cannot judge (`store_unavailable`) records that |
 | `admin_touch` | broker | an admin-level call's proof outcome (§5.1.6; §13 decision 54 ruling 15): `deny admin_touch_required` (a challenge was issued, nothing done), `permit admin_touch_proved` (the operation's own record follows), `deny admin_touch_refused` or `deny admin_touch_unavailable`, carrying `admin: {operation, target, challenge_sha256, why}`, where `why` is on a refusal or an unavailable answer one of a closed set of fixed words and never text from the request: `no_roots`, `bearer`, `no_client_certificate`, `no_exporter`, `malformed_proof`, `unknown_challenge`, `touch_slot_chain`, `session_slot_chain`, `device_mismatch`, `touch_policy`, `session_key`, `bad_signature`. A record never carries the challenge, the signature, the attestations or the exporter value; the cause text is in the API answer alone |
+| `sync_inventory` | broker | whether a person may start a sync, a dry run, or approve the changes and removals that wait (`POST /v1/inventory/...`, §5.1.6; §13 decision 85): a record with no verdict, once for each start, carrying `inventory_sync: {operation: sync, dry_run or approve_inventory, list_id, count, devices (at most 100 names), run}` and the person as `principal`; and `deny api_right_missing` for a caller whose subject lacks `sync_inventory`, whatever it asked, with `operation` `status` for a question about a run or the list. A question that the right allows writes no record. A refused proof is an `admin_touch` record |
 | `enroll` | broker | whether a person's TOTP second factor is enrolled (`POST /v1/sign-in/confirm`; §13 decision 47 ruling 4): `permit second_factor_enrolled`, carrying `auth.directory_password` and `sign_in: {source}`, or a deny with the sign-in's reasons. Every enrollment is alertable: inside an enrollment window a stolen password enrolls the thief's authenticator |
 | `blob` | broker | not a decision: the full compiled blob, emitted once per hash so replay depends on the log alone (§5.1.1) |
 | `read_key_status` | broker | not a decision: written for a refusal only, `deny api_right_missing`, naming the caller in `origin` (§10, decision 83). A call that is answered writes nothing |
@@ -5190,9 +5210,9 @@ GET  /v1/bundle                      full bundle; ETag for cheap no-op refresh
 GET  /v1/bundle?sequence=<n>         bundle n from the service's history, for `port49 inventory export`
 GET  /v1/bundle/version              current version, for polling
 GET  /v1/bundle/diff?from=<ver>      for CI and `port49 inventory diff`
-POST /v1/sync                        on-demand trigger
-POST /v1/sync/preview                what a sync would do; publishes nothing
-POST /v1/sync/allow?id=<id>[&device=<name>...]  a sync that lets held changes through
+POST /v1/runs                        a sync, a dry run or an approval, for a broker (decision 85): answers 202 and a run
+GET  /v1/runs/{run}                  where a run is, and its result when it is done
+GET  /v1/waiting[?id=<id>]           the list that waits, or the kept list of this ID
 GET  /v1/devices/{address}           diagnostic only — MUST NOT be used on the hot path
 
 POST /v1/webhook/{source}            not the API: webhook_listen, TLS without a client certificate (below)
@@ -5203,14 +5223,13 @@ connection would make the syncer a hot-path dependency and rebuild the problem t
 exists to prevent.
 
 **The API is mutual TLS on every path** (plan 6b). The service verifies each client certificate
-against `client_ca_file` and `syncer_ca_file` (§13, decision 69) and names the caller by the leaf's one URI SAN, verbatim, a workload's
-identity (design document §7), or, where there is none, `user:` and its one email SAN,
-lower-cased, or, with neither, `cn:` and its common name; a certificate with several of either is refused, since ambiguity fails closed. The
-CA decides what it may do at most: one of `client_ca_file` only reads. Two
-lists in the service's configuration decide what a caller may do: `readers` may read the bundle,
-its version, a diff and one device; `syncers` may do all of that and every `POST`, so a syncer may
-also allow a held change of a key or transport (below)
-(design document §17: reading a snapshot is not the right to trigger a sync). Probes read
+against `client_ca_file` (§13, decision 69; decision 85 removed `syncer_ca_file`) and names the caller by the leaf's one URI SAN, verbatim, a workload's
+identity (design document §7), or, where there is none, `cn:` and its common name; a certificate with several URI SANs is refused, and one with only an email
+is refused too, since a person never connects (decision 85). Two
+lists in the service's configuration decide what a caller may do: `readers` (default `cn:port49d`) may read the bundle,
+its version, a diff and one device; `brokers` (default `cn:port49-broker`) may start a run and ask about it, and name the person it
+is for (design document §17: reading a snapshot is not the right to trigger a sync). A person never connects to the service: a broker
+asks it in their name, after it checked the right `sync_inventory` and, for an approval, a touch (§5.1.6). Probes read
 `/healthz` and `/readyz` on the service's plain metrics listener, which carries no fleet data.
 
 **Four triggers are built in two plans.** The schedule (each source's `interval`, default the
@@ -6048,7 +6067,7 @@ source that suddenly gives no device while the bundle in force has some from it 
 a mistyped filter would otherwise silently deauthorize the fleet. Each port49d bounds the document again by its own
 `inventory.max_removed_percent`, counting the same four, and leaves out of that count only what the signed list names as approved
 (decision 81). A device counts under one of the four, never two. A few devices that nobody can log in to any more are published, and the
-sync's log says so (`no_access` in the answer of `POST /v1/sync`); the line is in decision 75. What waits is in `held_removals` of the
+sync's log says so (`no_access` in the result of a sync); the line is in decision 75. What waits is in `held_removals` of the
 answer, with an ID that is `bundle.ChangeID` of the changes when no removal waits (the ID port49d shows for the same changes) and a hash of
 changes and removals otherwise, and in `held_removals` of the signed document, so that a restored port49d does not take a device back that
 an approval took out.
@@ -6097,13 +6116,13 @@ says so. A time in the future is rewritten to the present. A `state_dir` put bac
 may no longer have; port49d's own count catches it, since the sequence went back.
 
 **Approving one** (decision 81; it was "allowing"). An ID is the first 16 hex digits of the SHA-256 of the list shown: each device with its transport, key and
-address, before and after, and each removal with its reason and the hash of its record. `POST /v1/sync/allow?id=<id>` reads the sources of what it approves (every source for a change) and lets through the devices of that list whose change or removal is
+address, before and after, and each removal with its reason and the hash of its record. A run with `approve` reads the sources of what it approves (every source for a change) and lets through the devices of that list whose change or removal is
 still the same, or of those only the ones `device` names. Every other change is held under a new ID, also one that no sync has
 read before and that the limit alone would let through, since nobody has seen it. The service logs the caller and the ID before
 it starts. An ID the service does not
-keep, and a device that is not on its list, are refused, and nothing is synced. `POST /v1/sync/preview` reads the sources
+keep, and a device that is not on its list, are refused, and nothing is synced. A run with `dry_run` reads the sources
 through copies of what they remember, changes nothing but the kept lists, and answers as a sync would.
-Both are paths of their own: a service older than they are ignores a query on `POST /v1/sync` and would publish.
+Both are fields of the run's request, which is decoded strictly: a service older than they are refuses the request and publishes nothing.
 
 The service says the held list once, again when it changes, with moves from `tls` to the shared key first, since they weaken
 security, and names who allowed an ID. `port49_inventory_devices_held` (gauge, no label) counts the held devices and raises the ticket
@@ -6144,7 +6163,7 @@ others go on updating (#155).
   `connection_changes.json` is missing, does not parse or lacks the list it says is held. Then, and over the 24 hours, no sync
   publishes until the source has been read, and the failure names the source, the reason and what to do.
 - A held device of such a source stays held with the change that was shown, under the same ID, and counts as still held for
-  every other change. `POST /v1/sync/allow` and `POST /v1/sync/preview` need every source's answer, and fail without it.
+  every other change. An approval and a dry run need every source's answer, and fail without it.
 - `max_removed_percent` and `tls_unconfirmed` work as if the source had given the same answer again. The source counts as failing
   in `port49_inventory_sync_failing` and is read again as above. A sync in which no source could be read does not move
   `port49_inventory_last_good_sync_timestamp_seconds`.
@@ -6359,9 +6378,8 @@ tls_cert_file: /etc/port49-inventory/server.pem
 tls_key_file: /etc/port49-inventory/server-key.pem
 # webhook_tls_cert_file, webhook_tls_key_file: the webhook's own; default the API's
 client_ca_file: /etc/port49-inventory/clients-ca.pem   # the CA of port49d's and the broker's etcd certificates
-# readers: ["cn:port49d", "cn:port49-broker"]          # the default
-syncer_ca_file: /etc/port49-inventory/people-ca.pem     # optional: only for syncers on other computers
-syncers: ["user:alice@example.com", "spiffe://example.com/policy-ci"]
+# readers: ["cn:port49d"]                              # the default
+# brokers: ["cn:port49-broker"]                        # the default: who may start a sync, in a person's name
 signing_key_file: /etc/port49-inventory/signing.key
 policy_file: /etc/port49-inventory/policy.yaml
 state_dir: /var/lib/port49-inventory
@@ -6414,7 +6432,7 @@ line offers no filter: a filter that drops many devices is refused by `max_remov
 tag drops a working device nobody tagged, and `has_primary_ip` drops a device that loses its
 address before it can be named or counted as lost. A device the bundle in force
 served and the next one does not, because it has no address left or was left out, gets a line by
-name, at most 20 for one sync. `POST /v1/sync` answers with `left_out` and `without_address`, every
+name, at most 20 for one sync. A run's result has `left_out` and `without_address`, every
 device of each kind; `left_out_summary`, the lines; `lost_devices`, the devices served until
 now; and `no_access`, the devices that nobody can log in to any more (decision 75). The service exports, with no label:
 
@@ -7861,18 +7879,19 @@ first file changes again. A bundle with no key groups admits only pinned
 devices, as port49d reads it. An inventory decode error is printed as its line and a fixed
 category, and a bad address or CIDR by its position, never its text.
 
-**`port49 inventory sync --service <url> --ca <file> --cert <file> --key <file>
-[--show-left-out] [--json]`** asks the
-inventory service to sync now (`POST /v1/sync`, the `syncers` right) and prints its outcome:
+**`port49 inventory sync [--dry-run | --approve <id> [--device <name>]…] [--show-left-out] [--json]`** (decision 85) goes through
+your agent and a broker, which asks the inventory service in your name (`POST /v1/inventory/sync`, the right `sync_inventory`; §5.1.6),
+and prints the outcome. It has no address and no certificate of its own. A sync and a dry run need no touch; an approval prints the list
+it approves, then the agent asks for a touch of the security key, which covers the list's ID, the count and the names. With `--json`
+the list and the prompt go to standard error. Ctrl-C leaves the run at the service and exits 130. The outcome is:
 `published`, with the sequence, the swap's summary and every security change marked `!`;
 `unchanged`; `refused`, with why; or `failed`. On `published` and `unchanged` it prints one line
 for each source and reason that keeps devices from being served (§10), and with `--show-left-out`
 every such device. Held changes (§10) are printed with their ID. It exits 0 on `published` and `unchanged`, 3 on
 those two when a source gave no answer (§10), and 1 otherwise; `--json` prints the service's answer. With `--dry-run` nothing is published: it prints what a sync would change
 and hold, and exits 1 if it would be refused, fail or hold a device. It reads `port49-inventory.yaml` from disk again: if a source, a limit, `policy_file` or `sync_timeout` in it differs from the file the service started with, or a secret it names has been replaced, it runs with the file as it is now, says "port49-inventory.yaml or a secret it names has changed since the service started; this is what it would do after a restart", waits at most as long as the command does (6 minutes) however long the edited `sync_timeout` is, and keeps its list from approval, since the running service would judge an approval with the old file (`config_changed` in `--json`); a file that does not load is said, and the dry run uses the start's. Nothing else changes until the restart. With `--approve <id>` the changes of that list go
-through, or with `--device <name>`, given once or more, only those devices'. A service too old for either is said
-so, and it publishes nothing. **`port49-inventory sync`** does the same on the service's own host over its local socket, with the same
-flags, output and exit codes, and without a certificate (§13, decision 69). **`port49-inventory check-config [--config <file>] [--as-root]`** makes every check of a start that needs no network, in the words and with the exit codes of `port49d check-config`. It reads no secret and writes nothing. It warns of a `state_dir` in which the service would make no local socket. **`port49 inventory diff --service <url> … --from <sequence>`** prints what changed
+through, or with `--device <name>`, given once or more, only those devices'. **`port49-inventory sync`** does the same on the service's own host over its local socket, with the same
+flags, output and exit codes, without a broker and without a touch (§13, decision 69). **`port49-inventory check-config [--config <file>] [--as-root]`** makes every check of a start that needs no network, in the words and with the exit codes of `port49d check-config`. It reads no secret and writes nothing. It warns of a `state_dir` in which the service would make no local socket. **`port49 inventory diff --service <url> … --from <sequence>`** prints what changed
 between that published bundle and the latest, as `inventory diff` prints two files, the
 inventory's change judged under the policy the service holds now; the service keeps the last 64.
 
@@ -12634,7 +12653,7 @@ shapes; Kubernetes is native and never required.
 
   | Field | Reader |
   |---|---|
-  | `broker.client_ca_file`, `identity.humans[].trust_anchor_file`, `identity.machines[].trust_anchor_file`, the inventory service's `client_ca_file` (two at most, through `readAnchors`) and `syncer_ca_file` | `broker.ReadAnchor` |
+  | `broker.client_ca_file`, `identity.humans[].trust_anchor_file`, `identity.machines[].trust_anchor_file`, the inventory service's `client_ca_file` (two at most, through `readAnchors`) | `broker.ReadAnchor` |
   | `identity` OIDC and Kubernetes verifiers' `ca_file` | `readLimited` (`fence.Read`) |
   | `attestation_roots_file` | `loadPerLoginMFA`, `reloadAttestationRoots` |
   | `stores.*.etcd.ca_file` | `caCerts` |
@@ -13446,7 +13465,7 @@ gave no address, since nobody could log in to it. Ruling 3: a device counts unde
 removed, newly refused or left with no address is counted under that reason. Ruling 4: the devices count toward
 `safety.max_removed_percent` and `inventory.max_removed_percent` through one function, so the service and port49d agree under the same policy.
 The existing refusal text keeps its words; it gains `and nobody could log in to N more` and the names. Ruling 5: below the
-bound the devices are published, and `port49 inventory diff`, `port49-inventory`'s log, the answer of `POST /v1/sync`
+bound the devices are published, and `port49 inventory diff`, `port49-inventory`'s log, the result of a sync
 (`no_access`), port49d's and the broker's swap log each carry one `!` line with the first ten names. Ruling 6: it is not
 a ticket and not a reason code: taking a device out of every scope before removing it is normal, and the bound covers the
 fleet-wide case. It does not count in `port49_inventory_served_devices_lost_total`. Ruling 7: the signed document does not
@@ -13751,6 +13770,22 @@ days), the directory's client certificate (`port49_directory_client_cert_expiry_
 every hour. Nothing is said about the identity provider's, the directory's or NetBox's CA (the file is often a bundle, and one date in it says little; the
 failure has an alert) nor about a person's certificate (their CA's job).
 
+**85. A person starts a sync and approves what waits from their own computer, through the broker** (the owner, 2026-12-27; it overrules decision 64 ruling 8 and decision 69
+rulings 1 to 3, and decision 78 ruling 5 for the right `sync_inventory`). Ruling 1 (the right): `sync_inventory` in a subject's `api:` list lets a person start a sync, do a dry run and read
+the list that waits and a run, through `POST /v1/inventory/sync`, `GET /v1/inventory/runs/{run}` and `GET /v1/inventory/waiting`, with no touch. An approval, `POST /v1/inventory/approve`, needs the same
+right and a touch (§5.1.6, operation `approve_inventory`). A program with the right starts a sync and can't approve, because it can't touch. Nobody holds the right unless the policy says so. Ruling 2 (the
+order): the broker checks the right first; then the ID, the devices and the count against the list the service shows, and answers without a challenge if they are wrong; and only then asks for a touch. The
+touch covers the method, the path and the whole body, which holds the ID, the number of devices and their names, so that one touch can't approve another list, another number or other devices; the agent builds the
+prompt from the request, never from the broker's words. Ruling 3 (who the service believes): port49-inventory takes a run in a person's name only from a name under `brokers` in its configuration (default
+`cn:port49-broker`; for a broker inside port49d, `cn:port49d`), and only with the person's name, which the broker takes from the identity it proved and never from a header or a body. `readers`
+(default `cn:port49d`) only read. A person's certificate never connects to the service: `syncers`, `syncer_ca_file` and `user:` names are gone. A stolen broker certificate could start syncs and approve what
+waits, in any person's name; it can't make a removal or a change that the source of truth doesn't have, and a line in port49-inventory's log with no `admin_touch` record in a broker's log is how it shows.
+Ruling 4 (runs): `POST /v1/runs` starts a run and answers 202 with its number at once; `GET /v1/runs/{run}` answers `waiting`, `running` or `done` with the result; a run belongs to the service, so that a
+command that is stopped, or a broker that goes away, leaves it running. Runs are one at a time; a plain sync that asks while another plain sync waits joins it, at most 8 wait (then `busy`), and the last 32
+finished runs are kept. The list that waits is read without waiting for a sync that runs. Ruling 5 (the record): the broker writes `sync_inventory` once for a start or a refusal (operation `sync`, `dry_run` or
+`approve_inventory`, the list, the number and names of the devices, the run), and port49-inventory's log names the person and the broker, before the run starts and when it is done; a run on the service's own host
+is `local (user N)` and has no broker record.
+
 ## 14. Required test assertions
 
 Beyond those already listed in the design document's §14:
@@ -13901,7 +13936,7 @@ being down, a restart of a port49d without etcd, or several regions; `--csv` is 
 
 **Decision log**
 
-- **One record per evaluation**, at each of the twelve decision events, permits included — a corpus
+- **One record per evaluation**, at each of the thirteen decision events, permits included — a corpus
   exercising the matcher produces exactly as many records as decisions. The two `refresh`
   carve-outs (§5.7) hold: a refresh that finds a context already on the answer the policy in
   force gives writes no record, and nor does a pass a store error stops, for the context it

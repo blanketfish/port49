@@ -57,16 +57,14 @@ type Config struct {
 	TLSCertFile, TLSKeyFile, ClientCAFile string
 	// Paths are the files and folders the config uses, the ones it left to a default marked.
 	Paths []config.PathUse
-	// SyncerCAFile is the CA whose certificates may sync, as people and automation; empty is none (decision 69).
-	SyncerCAFile string
 	// WebhookListen is where NetBox's and Nautobot's deliveries arrive (plan
 	// 6c, decision 31): TLS under the API's certificate, or under
 	// WebhookTLSCertFile's, and no client certificate, since no product can
 	// present one. Empty is no webhook.
 	WebhookListen                         string
 	WebhookTLSCertFile, WebhookTLSKeyFile string
-	// Readers may read; Syncers may read and POST /v1/sync (design §17). Readers is DefaultReaders where the file has none.
-	Readers, Syncers           []string
+	// Readers may read; Brokers may read and start a sync in a person's name (decision 85). Each is its default where the file has none.
+	Readers, Brokers           []string
 	SigningKeyFile, PolicyFile string
 	// VerifyKeyFiles are further public keys the service accepts for its own
 	// state_dir and mirror: the old signing key's, through a rotation, so the
@@ -157,9 +155,8 @@ type fileConfig struct {
 	TLSCertFile        string        `yaml:"tls_cert_file"`
 	TLSKeyFile         string        `yaml:"tls_key_file"`
 	ClientCAFile       string        `yaml:"client_ca_file"`
-	SyncerCAFile       string        `yaml:"syncer_ca_file"`
 	Readers            []string      `yaml:"readers"`
-	Syncers            []string      `yaml:"syncers"`
+	Brokers            []string      `yaml:"brokers"`
 	SigningKeyFile     string        `yaml:"signing_key_file"`
 	VerifyKeyFiles     []string      `yaml:"verify_key_files"`
 	SyncTimeout        time.Duration `yaml:"sync_timeout"`
@@ -180,13 +177,16 @@ const DefaultListen = ":8445"
 // DefaultMetricsListen is metrics_listen where the file has none: 9049 is port49d's, and 9050 the broker's.
 const DefaultMetricsListen = "127.0.0.1:9051"
 
-// DefaultReaders is port49d and port49-broker, by the common names of the certificates they have for etcd.
-var DefaultReaders = []string{"cn:port49d", "cn:port49-broker"}
+// DefaultReaders is port49d, by the common name of the certificate it has for etcd.
+var DefaultReaders = []string{"cn:port49d"}
 
-// identityShape is a caller as CallerOf names one: `user:` and an email, `cn:` and a common name, or a
-// URI with a scheme; printable ASCII, no space, no control character, so a
-// matched identity is safe to print.
-var identityShape = regexp.MustCompile(`^(user:[!-?A-~]+@[!-?A-~]+|cn:[!-~]+|` + uriIdentity + `)$`)
+// DefaultBrokers is port49-broker, by the common name of the certificate it has for etcd. A broker may read, and ask for a sync in a
+// person's name, after it has checked that person's right.
+var DefaultBrokers = []string{"cn:port49-broker"}
+
+// identityShape is a caller as CallerOf names one: `cn:` and a common name, or a URI with a scheme;
+// printable ASCII, no space, no control character, so a matched identity is safe to print.
+var identityShape = regexp.MustCompile(`^(cn:[!-~]+|` + uriIdentity + `)$`)
 
 // FileSchema is the zero value of the type Load strict-decodes port49-inventory.yaml into. It exists
 // for the docs generator (internal/docgen), which reads the schema from its fields.
@@ -257,11 +257,14 @@ func load(path string, res *secretref.Resolver) (Config, error) {
 	}
 	c := Config{Listen: f.Listen, MetricsListen: f.MetricsListen, WebhookListen: f.WebhookListen,
 		WebhookTLSCertFile: f.WebhookTLSCertFile, WebhookTLSKeyFile: f.WebhookTLSKeyFile, TLSCertFile: f.TLSCertFile, TLSKeyFile: f.TLSKeyFile,
-		ClientCAFile: f.ClientCAFile, SyncerCAFile: f.SyncerCAFile, Readers: f.Readers, Syncers: f.Syncers, SigningKeyFile: f.SigningKeyFile,
+		ClientCAFile: f.ClientCAFile, Readers: f.Readers, Brokers: f.Brokers, SigningKeyFile: f.SigningKeyFile,
 		VerifyKeyFiles: f.VerifyKeyFiles, PolicyFile: f.PolicyFile, StateDir: f.StateDir, MirrorDir: f.MirrorDir,
 		Interval: f.Interval, SyncTimeout: f.SyncTimeout}
 	if c.Readers == nil {
 		c.Readers = DefaultReaders
+	}
+	if c.Brokers == nil {
+		c.Brokers = DefaultBrokers
 	}
 	if c.SyncTimeout == 0 {
 		c.SyncTimeout = 5 * time.Minute
@@ -297,7 +300,7 @@ func load(path string, res *secretref.Resolver) (Config, error) {
 	if c.MirrorDir != "" {
 		paths = append(paths, struct{ key, v string }{"mirror_dir", c.MirrorDir})
 	}
-	for _, p := range []struct{ key, v string }{{"syncer_ca_file", c.SyncerCAFile}, {"webhook_tls_cert_file", c.WebhookTLSCertFile},
+	for _, p := range []struct{ key, v string }{{"webhook_tls_cert_file", c.WebhookTLSCertFile},
 		{"webhook_tls_key_file", c.WebhookTLSKeyFile}} {
 		if p.v != "" {
 			paths = append(paths, p)
@@ -327,38 +330,22 @@ func load(path string, res *secretref.Resolver) (Config, error) {
 	if c.Interval < time.Minute || c.Interval > 24*time.Hour {
 		return Config{}, fmt.Errorf("port49-inventory: interval must be between 1m and 24h; got %s", c.Interval)
 	}
-	if len(c.Readers)+len(c.Syncers) == 0 {
-		return Config{}, fmt.Errorf("port49-inventory: readers or syncers must name someone; nobody could read the bundle")
+	if len(c.Readers)+len(c.Brokers) == 0 {
+		return Config{}, fmt.Errorf("port49-inventory: readers or brokers must name someone; nobody could read the bundle")
 	}
 	for _, l := range []struct {
 		key string
 		ids []string
-	}{{"readers", c.Readers}, {"syncers", c.Syncers}} {
+	}{{"readers", c.Readers}, {"brokers", c.Brokers}} {
 		for i, id := range l.ids {
-			if !identityShape.MatchString(id) {
-				// The index, not the value: a list of names is where a
-				// token gets pasted.
-				return Config{}, fmt.Errorf("port49-inventory: %s[%d] is not an identity: `user:` and an email, "+
-					"`cn:` and a certificate's common name, or its URI SAN such as spiffe://...", l.key, i)
-			}
-			// CallerOf lower-cases a caller's email, and a match is exact:
-			// an entry with a capital would match nobody, silently.
-			if strings.HasPrefix(id, "user:") && id != strings.ToLower(id) {
-				return Config{}, fmt.Errorf("port49-inventory: %s[%d] has an upper-case letter; write a user: "+
-					"address in lower case, as a caller's certificate email is matched in lower case", l.key, i)
-			}
-			person, cn := strings.HasPrefix(id, "user:"), strings.HasPrefix(id, "cn:")
-			const local = "To start a sync or allow a held change without a certificate, run `port49-inventory sync` on this host"
 			switch {
-			case l.key == "syncers" && cn:
-				return Config{}, fmt.Errorf("port49-inventory: syncers[%d] is a common name (cn:), which may only read. Name a "+
-					"person (user:) or a URI. %s", i, local)
-			case l.key == "syncers" && c.SyncerCAFile == "":
-				return Config{}, fmt.Errorf("port49-inventory: syncers needs syncer_ca_file, the CA that issues these callers' "+
-					"certificates. It can't be the CA in client_ca_file. %s, and leave syncers out", local)
-			case person && c.SyncerCAFile == "":
-				return Config{}, fmt.Errorf("port49-inventory: readers[%d] is a person (user:), who needs a certificate of "+
-					"syncer_ca_file, and that isn't set. Set it to the CA that issues people's certificates, or remove the entry", i)
+			case strings.HasPrefix(id, "user:"):
+				return Config{}, fmt.Errorf("port49-inventory: %s[%d] is a person (user:). A person doesn't connect to port49-inventory: "+
+					"give them the right sync_inventory in the policy, and they sync through the broker", l.key, i)
+			case !identityShape.MatchString(id):
+				// The index, not the value: a list of names is where a token gets pasted.
+				return Config{}, fmt.Errorf("port49-inventory: %s[%d] is not an identity: `cn:` and a certificate's common name, "+
+					"or its URI SAN such as spiffe://...", l.key, i)
 			}
 		}
 	}

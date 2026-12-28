@@ -207,7 +207,13 @@ func (s *Syncer) loadChanges(now time.Time) {
 			"key, transport or address in the last hour, or how many were removed. For one hour it holds every such change and removal until someone approves it. Logins go on\n",
 			changesName, why)
 	}
-	s.changes = &st
+	s.keep(&st)
+}
+
+// keep makes st the changes in force, and shows it to a reader that doesn't wait for a sync (Waiting). Called under mu.
+func (s *Syncer) keep(st *changeState) {
+	s.changes = st
+	s.shown.Store(st)
 }
 
 // saveChanges writes st, if it isn't what the file holds, and keeps it. Called under mu.
@@ -225,8 +231,20 @@ func (s *Syncer) saveChanges(st changeState) error {
 		}
 		s.changesSum = sum
 	}
-	s.changes = &st
+	s.keep(&st)
+	s.unspend(st.HeldID)
 	return nil
+}
+
+// unspend forgets what approvals dealt with on the list id: it is held again, or shown again, and its ID is the same, since the ID has
+// no time in it. Whatever waits on it waits.
+func (s *Syncer) unspend(id string) {
+	if id == "" {
+		return
+	}
+	s.spentMu.Lock()
+	delete(s.spent, id)
+	s.spentMu.Unlock()
 }
 
 // allowance is an operator's leave for the changes of one list that was shown, or of those only the devices named.
@@ -824,8 +842,37 @@ func (s *Syncer) Approve(ctx context.Context, caller, id string, devices []strin
 		s.mirror(ctx)
 	}
 	res.Approval, res.Approving, res.ApprovingDevices = approvalOf(res, allow), id, len(allow.devices())
+	s.spend(id, res, allow)
 	s.sayApproval(res, allow)
 	return res, nil
+}
+
+// spend notes that the devices of an approval that went through, or were gone already, no longer wait on the list: not the ones that
+// still wait, nor anything when the approval did not go through.
+func (s *Syncer) spend(id string, res Result, allow *allowance) {
+	if res.Approval != ApprovalDone && res.Approval != ApprovalGone {
+		return
+	}
+	waits := map[string]bool{}
+	for _, c := range res.Held {
+		waits[c.Device] = true
+	}
+	for _, r := range res.HeldRemovals {
+		waits[r.Device] = true
+	}
+	s.spentMu.Lock()
+	defer s.spentMu.Unlock()
+	if s.spent == nil {
+		s.spent = map[string]map[string]bool{}
+	}
+	if s.spent[id] == nil {
+		s.spent[id] = map[string]bool{}
+	}
+	for _, name := range allow.devices() {
+		if !waits[name] {
+			s.spent[id][name] = true
+		}
+	}
 }
 
 // The words of Result.Approval.
@@ -1026,6 +1073,7 @@ func (s *Syncer) Preview(ctx context.Context) Result {
 		if err := s.saveChanges(s.changes.at(s.Now()).showing(res.HeldID, res.Held, res.HeldRemovals, s.Now())); err != nil {
 			res.Outcome, res.Reason = OutcomeFailed, "state_dir "+s.State.Dir+": "+oneLine(err)
 		}
+		s.unspend(res.HeldID)
 	}
 	return res
 }

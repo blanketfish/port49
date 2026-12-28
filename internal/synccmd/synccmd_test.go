@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/blanketfish/port49/internal/inventory"
 	"github.com/blanketfish/port49/internal/termstyle"
@@ -518,6 +519,196 @@ func TestADryRunOfAnEditedFileOffersNoApproveLine(t *testing.T) {
 	}
 }
 
+// fakeService answers Start with a run that is done after `polls` questions, and records what it was asked.
+type fakeService struct {
+	waiting  inventory.Waiting
+	waitErr  error
+	started  []inventory.RunRequest
+	polls    int
+	asked    int
+	result   inventory.Result
+	runError string
+}
+
+func (f *fakeService) Start(_ context.Context, req inventory.RunRequest) (inventory.RunState, error) {
+	f.started = append(f.started, req)
+	return inventory.RunState{Run: "0123456789abcdef", State: inventory.RunWaiting}, nil
+}
+
+func (f *fakeService) State(context.Context, string) (inventory.RunState, error) {
+	f.asked++
+	if f.asked < f.polls {
+		return inventory.RunState{Run: "0123456789abcdef", State: inventory.RunWaiting}, nil
+	}
+	if f.runError != "" {
+		return inventory.RunState{Run: "0123456789abcdef", State: inventory.RunDone, Error: f.runError}, nil
+	}
+	return inventory.RunState{Run: "0123456789abcdef", State: inventory.RunDone, Result: &f.result}, nil
+}
+
+func (f *fakeService) Waiting(context.Context, string) (inventory.Waiting, error) {
+	return f.waiting, f.waitErr
+}
+
+func quick(t *testing.T) {
+	t.Helper()
+	p, s := PollEvery, StillWaiting
+	PollEvery, StillWaiting = time.Millisecond, 5*time.Millisecond
+	t.Cleanup(func() { PollEvery, StillWaiting = p, s })
+}
+
+func runFlags(t *testing.T, svc Service, args ...string) (int, string, string) {
+	t.Helper()
+	quick(t)
+	fs := flag.NewFlagSet("port49-inventory sync", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	f := Register(fs)
+	if err := fs.Parse(args); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	code := f.Run(svc, "port49-inventory sync", "the log", &out, &errOut)
+	return code, out.String(), errOut.String()
+}
+
+// The command starts the run once, asks about it until it is done, says once that it still waits, and prints the result.
+func TestARunIsAskedAboutUntilItIsDone(t *testing.T) {
+	svc := &fakeService{polls: 30, result: inventory.Result{Outcome: "unchanged", Sequence: 4}}
+	code, out, errOut := runFlags(t, svc)
+	if code != 0 || len(svc.started) != 1 || svc.asked != 30 || !strings.Contains(out, "unchanged: bundle 4 is current") ||
+		strings.Count(errOut, "still waiting: another sync is running") != 1 {
+		t.Fatalf("exit %d, started %d, asked %d\n%s\n%s", code, len(svc.started), svc.asked, out, errOut)
+	}
+}
+
+// An approval prints the list first, sends the count of the devices it printed, and a device that is not on the list starts nothing.
+func TestAnApprovalPrintsTheListAndSendsItsCount(t *testing.T) {
+	list := inventory.Waiting{ID: "3f2a9c01d4e5b678", HeldRemovals: []inventory.HeldRemoval{
+		{Device: "leaf-07", Platform: "arista_eos", Reasons: []string{"removed"}, Why: []string{"no longer in netbox"}},
+		{Device: "leaf-08", Platform: "arista_eos", Reasons: []string{"removed"}, Why: []string{"no longer in netbox"}}},
+		Held: []inventory.HeldChange{{Device: "leaf-11", From: "key a", To: "key b"}}}
+	svc := &fakeService{waiting: list, polls: 1, result: inventory.Result{Outcome: "published", Sequence: 5}}
+	code, out, _ := runFlags(t, svc, "--approve", list.ID)
+	if code != 0 || len(svc.started) != 1 || svc.started[0].Approve == nil || svc.started[0].Approve.Count != 3 ||
+		len(svc.started[0].Approve.Devices) != 0 || !strings.HasPrefix(out, "Approve list "+list.ID+": 3 devices\n") ||
+		!strings.Contains(out, "leaf-07") || !strings.Contains(out, "leaf-11") {
+		t.Fatalf("exit %d, started %+v\n%s", code, svc.started, out)
+	}
+	svc = &fakeService{waiting: list, polls: 1, result: inventory.Result{Outcome: "published", Sequence: 5}}
+	code, out, _ = runFlags(t, svc, "--approve", list.ID, "--device", "leaf-08")
+	if code != 0 || svc.started[0].Approve.Count != 1 || strings.Join(svc.started[0].Approve.Devices, ",") != "leaf-08" ||
+		!strings.HasPrefix(out, "Approve list "+list.ID+": 1 device\n") || strings.Contains(out, "leaf-07") {
+		t.Fatalf("exit %d, started %+v\n%s", code, svc.started, out)
+	}
+	svc = &fakeService{waiting: list}
+	code, out, errOut := runFlags(t, svc, "--approve", list.ID, "--device", "leaf-70")
+	if code != 1 || len(svc.started) != 0 || out != "" || !strings.Contains(errOut, "a device you named is not on list "+list.ID) {
+		t.Fatalf("exit %d, started %d\n%s\n%s", code, len(svc.started), out, errOut)
+	}
+	svc = &fakeService{waitErr: inventory.ErrUnknownChange}
+	code, out, errOut = runFlags(t, svc, "--approve", list.ID)
+	if code != 1 || len(svc.started) != 0 || out != "" || !strings.Contains(errOut, "there is no list "+list.ID+" any more, so nothing was approved") {
+		t.Fatalf("exit %d, started %d\n%s\n%s", code, len(svc.started), out, errOut)
+	}
+}
+
+// A run that ends with a refusal says it in words.
+func TestARunThatEndsInARefusalSaysWhy(t *testing.T) {
+	for word, want := range map[string]string{"wrong_count": "has changed since it was shown, so nothing was approved",
+		"unknown_list": "there is no list", "busy": "is busy with other syncs. Try again in a minute"} {
+		svc := &fakeService{waiting: inventory.Waiting{ID: "3f2a9c01d4e5b678", Held: []inventory.HeldChange{{Device: "a"}}}, polls: 1, runError: word}
+		code, _, errOut := runFlags(t, svc, "--approve", "3f2a9c01d4e5b678")
+		if code != 1 || !strings.Contains(errOut, want) {
+			t.Errorf("%s: exit %d: %s", word, code, errOut)
+		}
+	}
+}
+
+// slowService blocks one call until the command is stopped, as a person's Ctrl-C does.
+type slowService struct {
+	fakeService
+	blockWaiting, blockStart, blockState bool
+}
+
+func (s *slowService) Start(ctx context.Context, req inventory.RunRequest) (inventory.RunState, error) {
+	if s.blockStart {
+		<-ctx.Done()
+		return inventory.RunState{}, ctx.Err()
+	}
+	return s.fakeService.Start(ctx, req)
+}
+
+func (s *slowService) State(ctx context.Context, run string) (inventory.RunState, error) {
+	if s.blockState {
+		<-ctx.Done()
+		return inventory.RunState{}, ctx.Err()
+	}
+	return s.fakeService.State(ctx, run)
+}
+
+func (s *slowService) Waiting(ctx context.Context, id string) (inventory.Waiting, error) {
+	if s.blockWaiting {
+		<-ctx.Done()
+		return inventory.Waiting{}, ctx.Err()
+	}
+	return s.fakeService.Waiting(ctx, id)
+}
+
+func runStopped(t *testing.T, svc Service, args ...string) (int, string, string) {
+	t.Helper()
+	quick(t)
+	fs := flag.NewFlagSet("port49 inventory sync", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	f := Register(fs)
+	if err := fs.Parse(args); err != nil {
+		t.Fatal(err)
+	}
+	ctx, stop := context.WithCancel(context.Background())
+	f.Context = ctx
+	time.AfterFunc(30*time.Millisecond, stop)
+	var out, errOut bytes.Buffer
+	code := f.Run(svc, "port49 inventory sync", "the log", &out, &errOut)
+	return code, out.String(), errOut.String()
+}
+
+// Ctrl-C says only what is known: before anything was started, that nothing was; while the request was on its way, that it may have been;
+// after the run began, that it goes on.
+func TestCtrlCSaysOnlyWhatIsKnown(t *testing.T) {
+	list := inventory.Waiting{ID: "3f2a9c01d4e5b678", HeldRemovals: []inventory.HeldRemoval{{Device: "leaf-07", Reasons: []string{"removed"}}}}
+	for _, c := range []struct {
+		name string
+		svc  *slowService
+		args []string
+		want string
+	}{
+		{"reading the list", &slowService{fakeService: fakeService{waiting: list}, blockWaiting: true}, []string{"--approve", list.ID},
+			"port49 inventory sync: stopped. No sync was asked for, and nothing was approved\n"},
+		{"while the request is sent", &slowService{fakeService: fakeService{waiting: list}, blockStart: true}, []string{"--approve", list.ID},
+			"port49 inventory sync: stopped while the request was being sent, so it may have started. See what waits: port49 inventory sync --dry-run\n"},
+		{"after the run began", &slowService{fakeService: fakeService{waiting: list}, blockState: true}, nil,
+			"port49 inventory sync: stopped. The sync goes on at port49-inventory. Run the command again to see the result\n"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			code, _, errOut := runStopped(t, c.svc, c.args...)
+			if code != 130 || errOut != c.want {
+				t.Fatalf("exit %d\n%q\nwant %q", code, errOut, c.want)
+			}
+		})
+	}
+}
+
+// A device named twice is sent once, counted once, and printed once.
+func TestADeviceNamedTwiceIsApprovedOnce(t *testing.T) {
+	list := inventory.Waiting{ID: "3f2a9c01d4e5b678", HeldRemovals: []inventory.HeldRemoval{
+		{Device: "leaf-01", Reasons: []string{"removed"}}, {Device: "leaf-02", Reasons: []string{"removed"}}}}
+	svc := &fakeService{waiting: list, polls: 1, result: inventory.Result{Outcome: "published", Sequence: 5}}
+	code, out, _ := runFlags(t, svc, "--approve", list.ID, "--device", "leaf-01", "--device", "leaf-01")
+	if code != 0 || len(svc.started) != 1 || strings.Join(svc.started[0].Approve.Devices, ",") != "leaf-01" || svc.started[0].Approve.Count != 1 ||
+		!strings.HasPrefix(out, "Approve list "+list.ID+": 1 device\n") {
+		t.Fatalf("exit %d, started %+v\n%s", code, svc.started, out)
+	}
+}
+
 // movedOut is the answer after the source old left port49-inventory.yaml, whose devices a and b give now.
 func movedOut(sources []string, left map[string]int, waits ...inventory.HeldRemoval) inventory.Result {
 	return inventory.Result{Outcome: "unchanged", HeldID: "83a94fbb50416621", RemovalLimit: 10, SourceDevices: left, Sources: sources, HeldRemovals: waits}
@@ -584,5 +775,43 @@ func TestNoLineSendsAnyoneToASourceThatLeftTheFile(t *testing.T) {
 	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
 	if !strings.Contains(b.String(), "Not planned?   old isn't in port49-inventory.yaml any more. To keep leaf-02, add it in a, then run the dry run again.\n") {
 		t.Errorf("%s", b.String())
+	}
+}
+
+// The list shown before the touch says what the dry run says, row for row, since it is the last thing a person reads before they touch
+// the key: a moved device, a missing one and a source that left the file are worded the same.
+func TestTheListBeforeTheTouchSaysWhatTheDryRunSays(t *testing.T) {
+	missing := func(name string) inventory.HeldRemoval {
+		r := removal(name, "old", "removed")
+		r.Why = []string{"no longer in old (3 of 20 devices of old would be gone within an hour; 0 are gone already)"}
+		return r
+	}
+	unseen := removal("leaf-04", "a", "removed")
+	unseen.Note = inventory.NoteUnseen
+	for name, res := range map[string]inventory.Result{
+		"a moved device":          movedOut([]string{"a"}, map[string]int{"old": 1, "a": 19}, moved("leaf-01", "old", "a")),
+		"a missing device":        movedOut([]string{"a"}, map[string]int{"old": 1, "a": 19}, missing("leaf-02")),
+		"a source that left":      movedOut([]string{"a", "b"}, map[string]int{"old": 2, "a": 19, "b": 3}, missing("leaf-02"), missing("leaf-03")),
+		"one that came up unseen": movedOut([]string{"a"}, map[string]int{"a": 19}, unseen),
+	} {
+		t.Run(name, func(t *testing.T) {
+			var dry, approving bytes.Buffer
+			PrintResultAs(&dry, res, true, "port49 inventory sync", termstyle.Style{})
+			wt := inventory.Waiting{ID: res.HeldID, HeldRemovals: res.HeldRemovals, Held: res.Held, Sources: res.Sources, RemovalLimit: res.RemovalLimit}
+			PrintApproving(&approving, wt, nil)
+			for _, r := range res.HeldRemovals {
+				row := func(out string) string {
+					for _, l := range strings.Split(out, "\n") {
+						if strings.Contains(l, " "+r.Device+" ") {
+							return strings.Join(strings.Fields(l), " ")
+						}
+					}
+					return ""
+				}
+				if row(dry.String()) == "" || row(dry.String()) != row(approving.String()) {
+					t.Errorf("%s\n dry run: %q\n approving: %q", r.Device, row(dry.String()), row(approving.String()))
+				}
+			}
+		})
 	}
 }

@@ -8,11 +8,11 @@ description: Choose at least two people who may run port49 revoke and port49 dir
 **Choose at least two port49 admins before you add your devices.** An admin can cut off someone's access, for example when a laptop is stolen, and reset a lost
 second factor. This doesn't give them admin rights on your switches.
 
-Each admin needs a [YubiKey](../use/hardware-keys.md). Every admin command asks for a touch, so a stolen session alone can't run one.
+Each admin needs a [YubiKey](../use/hardware-keys.md). Every admin command that changes something asks for a touch, so a stolen session alone can't run one. Starting an inventory sync asks for none.
 
 Run the commands on **your computer**.
 
-## 1. Give them the right
+## 1. Give them the right {#rights}
 
 On **your computer**, add a directory group to the policy, and put your admins in that group:
 
@@ -20,7 +20,7 @@ On **your computer**, add a directory group to the policy, and put your admins i
 subjects:
   - name: port49_admins
     group: "cn=port49-admins,ou=groups,dc=example,dc=com"
-    api: [revoke_others, lift_revocations, reset_second_factor, unlock_sign_in]
+    api: [revoke_others, lift_revocations, reset_second_factor, unlock_sign_in, sync_inventory]
 ```
 
 No [directory](sign-in/groups.md), or do you want to name people one by one? List them in one subject:
@@ -38,6 +38,7 @@ subjects:
 | `lift_revocations` | give it back |
 | `reset_second_factor` | let someone set up a new authenticator, with a directory password |
 | `unlock_sign_in` | end the wait after wrong tries, with a directory password |
+| `sync_inventory` | start an inventory sync, and approve changes that wait (with a touch) |
 | `explain_others` | see what someone else may do. This one needs no touch |
 
 - **This does not let them log in to any device.** That needs a grant.

@@ -234,3 +234,14 @@ is run: 9e then holds that certificate.
     The broker's decision log for each cell stays in `~/.cache/port49-l60/decisions-<cell>.jsonl`
     (event names, never a token or a challenge). If a cell stopped early, what it saw before stopping is
     already in `observations.log`.
+
+## Cell (e): an inventory approval needs a touch (decision 85)
+
+`TestL86E`, about 3 minutes, after the setup above (no Keycloak). It signs in once with your PIN, shows a list of two waiting devices with
+`port49 inventory sync --dry-run` (no touch), approves `leaf-07` alone with one touch (the prompt names the list and the device), and
+approves it again with no touch, which must fail with the timeout words and start nothing. The inventory service is a stand-in in the
+test; the key, the agent and the broker are real. `.superpowers/approve-removals/inventory-touch-test.sh` runs it from a temporary folder.
+
+```
+l86 TestL86E
+```

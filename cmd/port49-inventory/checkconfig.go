@@ -139,7 +139,7 @@ func checkFiles(cfg inventory.Config) (refusals []error, warnings []string) {
 	if cfg.WebhookTLSCertFile != "" {
 		pair("webhook_tls_", cfg.WebhookTLSCertFile, cfg.WebhookTLSKeyFile)
 	}
-	_, err := broker.ReadInventoryCAs(cfg.ClientCAFile, cfg.SyncerCAFile)
+	_, err := broker.ReadInventoryCAs(cfg.ClientCAFile)
 	refuse(err)
 	_, err = fence.ReadVerifyKeys("verify_key_files", cfg.VerifyKeyFiles)
 	refuse(err)

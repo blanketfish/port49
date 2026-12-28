@@ -131,12 +131,12 @@ func newCmpFixtureWith(t *testing.T, policyBody, current, next string, readers b
 	f.syncer = &inventory.Syncer{Sources: []inventory.Source{inventory.FileSource{SourceName: "lab_file", Path: f.src}},
 		MaxRemovedPercent: 100, PolicyFile: filepath.Join(f.dir, "svc-policy.yaml"), Key: f.priv, Metrics: m,
 		Now: time.Now, Log: io.Discard, State: inventory.State{Dir: filepath.Join(f.dir, "svc-state"), Keep: 8}}
-	api := &inventory.API{Syncer: f.syncer, Now: time.Now, Log: io.Discard, Metrics: m}
+	api := &inventory.API{Syncer: f.syncer, Runs: inventory.NewRuns(f.syncer, io.Discard), Now: time.Now, Log: io.Discard, Metrics: m}
 	if readers {
 		api.Readers = []string{testpki.InvDaemonID}
 	}
 	scert, cas, err := broker.LoadInventoryTLS(filepath.Join(pki, testpki.InvServerCert), filepath.Join(pki, testpki.InvServerKey),
-		f.ca, filepath.Join(pki, testpki.InvSyncerCA))
+		f.ca)
 	if err != nil {
 		t.Fatal(err)
 	}

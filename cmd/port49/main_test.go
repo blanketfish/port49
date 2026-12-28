@@ -572,7 +572,7 @@ func newLabBrokerOpts(t *testing.T, o labOpts) *labBroker {
 	}
 	rights := ""
 	if o.admin {
-		rights = ", api: [revoke_others, lift_revocations, forget_principals, reset_second_factor, unlock_sign_in, import_enrollments]"
+		rights = ", api: [revoke_others, lift_revocations, forget_principals, reset_second_factor, unlock_sign_in, import_enrollments, sync_inventory]"
 	}
 	policyFile := filepath.Join(t.TempDir(), "policy.yaml")
 	if err := os.WriteFile(policyFile, []byte(`

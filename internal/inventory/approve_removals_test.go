@@ -531,3 +531,70 @@ func TestTheLogLineOfAWaitingRemovalNamesTheChangeItCarries(t *testing.T) {
 		t.Fatalf("%s", res.HeldSummary)
 	}
 }
+
+// A list that was approved shows what is left of it, so a person who approves it again is told that nothing waits, before any touch.
+func TestAnApprovedListShowsWhatIsLeftOfIt(t *testing.T) {
+	rig, shown := threeGone(t)
+	rig.later(time.Minute)
+	rig.allow(t, shown.HeldID, "leaf-09")
+	wt, ok := rig.s.Waiting(shown.HeldID)
+	if !ok || fmt.Sprint(wt.Devices()) != "[leaf-08 leaf-10]" {
+		t.Fatalf("after one: %v %+v", ok, wt)
+	}
+	rig.later(time.Minute)
+	rig.allow(t, shown.HeldID)
+	wt, ok = rig.s.Waiting(shown.HeldID)
+	if !ok || wt.ID != shown.HeldID || len(wt.Devices()) != 0 {
+		t.Fatalf("after all: %v %+v", ok, wt)
+	}
+}
+
+// A removal that comes back and goes again is the same list, with the same ID: what was spent on it is forgotten, so that it can be approved
+// again, by anyone. Below ten devices every removal waits, so this is an ordinary undo and redo, and the device can be a stolen one.
+func TestAListThatIsHeldAgainCanBeApprovedAgain(t *testing.T) {
+	for name, back := range map[string]int{"an approval that went through": 0, "an approval that found a device back": 8} {
+		t.Run(name, func(t *testing.T) {
+			rig, shown := threeGone(t)
+			rig.later(time.Minute)
+			if back > 0 {
+				rig.src.inv = at("room", back) // leaf-08 is back when the approval reads the source
+			}
+			rig.allow(t, shown.HeldID)
+			if wt, _ := rig.s.Waiting(shown.HeldID); len(wt.Devices()) != 0 {
+				t.Fatalf("after the approval: %v", wt.Devices())
+			}
+			rig.src.inv = at("room", 10) // put back
+			rig.later(time.Minute)
+			rig.sync(t)
+			rig.src.inv = at("room", 7) // and removed again
+			rig.later(time.Minute)
+			res := rig.sync(t)
+			if res.HeldID != shown.HeldID || len(res.HeldRemovals) != 3 {
+				t.Fatalf("the list is not held again under the same ID: %+v", res)
+			}
+			wt, _ := rig.s.Waiting(shown.HeldID)
+			if fmt.Sprint(wt.Devices()) != "[leaf-08 leaf-09 leaf-10]" {
+				t.Fatalf("held again, and shown as %v", wt.Devices())
+			}
+			// And a dry run that shows it again forgets as well.
+			rig.allow(t, shown.HeldID)
+			rig.src.inv = at("room", 10)
+			rig.later(time.Minute)
+			rig.sync(t)
+			rig.src.inv = at("room", 7)
+			dry := rig.s.Preview(t.Context())
+			if wt, _ = rig.s.Waiting(dry.HeldID); len(wt.Devices()) != 3 {
+				t.Fatalf("shown again by a dry run, and listed as %v", wt.Devices())
+			}
+		})
+	}
+}
+
+// The list that is shown for approval carries the sources and the limit that a dry run's answer carries, so that it is worded the same.
+func TestTheShownListCarriesTheSourcesAndTheLimit(t *testing.T) {
+	rig, shown := threeGone(t)
+	wt, ok := rig.s.Waiting(shown.HeldID)
+	if !ok || fmt.Sprint(wt.Sources) != fmt.Sprint(shown.Sources) || len(wt.Sources) == 0 || wt.RemovalLimit != shown.RemovalLimit || wt.RemovalLimit == 0 {
+		t.Fatalf("%v %+v, the sync said sources %v and limit %d", ok, wt, shown.Sources, shown.RemovalLimit)
+	}
+}

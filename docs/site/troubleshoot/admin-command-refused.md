@@ -14,6 +14,8 @@ If you must lock someone out now and can't fix it at once, ask another admin to 
 | The message says | What is wrong | What to do |
 |---|---|---|
 | `refused:` ... `add the right under your subject's api:` | The policy gives you no admin right. Until someone has one, port49 refuses every admin command. | [Add the right](../install/admin-access.md). |
+| `refused: you need the right sync_inventory` | `port49 inventory sync` needs that right, and the policy gives you none. | [Add the right](../install/admin-access.md#rights). No touch was asked for. |
+| `the broker ... is unreachable. No sync was asked for` | No broker answers `port49 inventory sync`. | Ask root to run `port49-inventory sync` on the inventory server, or [start the broker](nobody-can-log-in.md#start-port49d). |
 | `no agent is running for you` | You aren't logged in. | Run [`port49 login`](../reference/commands/port49.md#port49-login), then try again. |
 | `admin operations need a press of your security key` | Your sign-in key isn't on a YubiKey. | Log in with [the key on your YubiKey](../use/hardware-keys.md). |
 | `no touch within 15s` | You didn't touch your YubiKey in time. | Run it again, and touch it when it blinks. |

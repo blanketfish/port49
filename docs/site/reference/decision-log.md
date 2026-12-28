@@ -75,6 +75,7 @@ These have a `verdict` and a `reason`.
 | `issue` | Whether a sign-in gets a certificate from port49. |
 | `per_login_mfa` | Whether the second factor for a login is accepted. |
 | `admin_touch` | Whether an admin command has the security key touch it needs. |
+| `sync_inventory` | A person started a sync or an approval from their computer, or was refused. |
 | `enroll` | Whether an authenticator is set up. Alert on it when you are not enrolling people. |
 | `blob` | A saved copy of a compiled policy, for `port49 policy replay`. No verdict. |
 | `read_key_status` | A refused request to see how far a key rotation has got. No verdict of its own. |

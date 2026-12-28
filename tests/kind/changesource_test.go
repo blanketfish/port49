@@ -54,7 +54,7 @@ func (s *smoke) changeSource(t *testing.T, page pageCommands, nb *shapetest.NetB
 	read := func(p string) string { return readFile(t, strings.TrimSpace(s.root)+"/docs/site/"+p) }
 	cs := s.newPageCommands(t, helmAnywhere(t, read(changeSourcePage)))
 	cs.home = page.home // one values.yaml, the reader's
-	ss := s.newPageCommands(t, helmAnywhere(t, read("operate/devices/start-a-sync.md"))+helmAnywhere(t, read("operate/devices/held-changes.md")))
+	ss := s.newPageCommands(t, helmAnywhere(t, read("operate/devices/start-a-sync.md")))
 	startSync := pickBlock(t, ss, []string{"port49-inventory sync"}, "--dry-run", "--approve", "webhook")
 	dryRun := pickBlock(t, ss, []string{"port49-inventory sync --dry-run"})
 	step, err := oneStep(cs.steps, "netbox_new", "helm upgrade")

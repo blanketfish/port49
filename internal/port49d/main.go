@@ -1207,6 +1207,9 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		return err
 	}
 	wirePasswordSignIn(ctx, cfg, brk, keys, m, nil, stderr)
+	if brk != nil && client != nil {
+		brk.Inventory = client // a person's sync and approval go to the service this process reads its list from
+	}
 	// The policy in force: the broker's, or with no broker the one policy:
 	// names, which port49d admits from and asks about quarantine (plan 7e),
 	// compiled and said by preflight, once. Nil with neither: the admission

@@ -96,7 +96,7 @@ func startServiceSigning(t *testing.T, dir, addr string, key ed25519.PrivateKey)
 		verify = []ed25519.PublicKey{own.Public().(ed25519.PublicKey)}
 	}
 	cert, cas, err := broker.LoadInventoryTLS(filepath.Join(s.pki(), testpki.InvServerCert),
-		filepath.Join(s.pki(), testpki.InvServerKey), filepath.Join(s.pki(), testpki.InvCA), filepath.Join(s.pki(), testpki.InvSyncerCA))
+		filepath.Join(s.pki(), testpki.InvServerKey), filepath.Join(s.pki(), testpki.InvCA))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,8 +112,8 @@ func startServiceSigning(t *testing.T, dir, addr string, key ed25519.PrivateKey)
 	if err := s.syncer.Restore(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	api := &inventory.API{Syncer: s.syncer, Readers: []string{testpki.InvDaemonID},
-		Syncers: []string{"user:alice@slice.port49.test"}, CAs: cas, Now: time.Now, Log: s.log, Metrics: m}
+	api := &inventory.API{Syncer: s.syncer, Runs: inventory.NewRuns(s.syncer, io.Discard), Readers: []string{testpki.InvDaemonID},
+		Brokers: []string{testpki.InvBrokerID}, CAs: cas, Now: time.Now, Log: s.log, Metrics: m}
 	s.srv, err = inventory.Server(addr, cert, cas, api.Handler(), log.New(s.log, "port49-inventory: api: ", 0))
 	if err != nil {
 		t.Fatal(err)

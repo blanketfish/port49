@@ -41,12 +41,12 @@ type DiffResult struct {
 }
 
 // API is the service's HTTP API (spec §10), behind Server's mutual TLS. Every
-// path names its caller (ClientCAs.CallerOf); Readers may read, Syncers may read and,
-// with a certificate of syncer_ca_file, sync. It has no health path: /healthz and /readyz are on metrics_listen,
+// path names its caller (ClientCAs.CallerOf); Readers may read, Brokers may read and start a sync. It has no health path: /healthz and /readyz are on metrics_listen,
 // where a probe needs no client certificate.
 type API struct {
 	Syncer           *Syncer
-	Readers, Syncers []string
+	Readers, Brokers []string
+	Runs             *Runs
 	CAs              *ClientCAs
 	Now              func() time.Time
 	Log              io.Writer
@@ -66,9 +66,9 @@ func (a *API) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/bundle/version", a.gate(false, a.version))
 	mux.HandleFunc("GET /v1/bundle/diff", a.gate(false, a.diff))
 	mux.HandleFunc("GET /v1/devices/{address}", a.gate(false, a.device))
-	mux.HandleFunc("POST /v1/sync", a.gate(true, a.sync))
-	mux.HandleFunc("POST /v1/sync/preview", a.gate(true, a.preview))
-	mux.HandleFunc("POST /v1/sync/allow", a.gate(true, a.allow))
+	mux.HandleFunc("POST /v1/runs", a.gate(true, a.start))
+	mux.HandleFunc("GET /v1/runs/{run}", a.gate(true, a.run))
+	mux.HandleFunc("GET /v1/waiting", a.gate(true, a.waiting))
 	// A path that matches no route is refused like any other: named first.
 	mux.HandleFunc("/", a.gate(false, func(w http.ResponseWriter, _ *http.Request, _ string) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
@@ -97,28 +97,30 @@ func (a *API) canonical(next http.Handler) http.Handler {
 
 type handler func(w http.ResponseWriter, r *http.Request, caller string)
 
-// gate names the caller and refuses one without the right: a sync needs
-// syncers and a certificate of syncer_ca_file, anything else readers or syncers. The name matches an entry
-// exactly: `*` and globs are only text. No path reads a request body, so it
-// is bounded to nothing.
+// gate names the caller and refuses one without the right: a sync needs a name under brokers, anything else
+// readers or brokers. The name matches an entry exactly: `*` and globs are only text. No path reads a request body,
+// so it is bounded to nothing.
 func (a *API) gate(sync bool, h handler) http.HandlerFunc {
 	right := "read"
 	if sync {
 		right = "sync"
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
-		r.Body = http.MaxBytesReader(w, r.Body, 0)
+		limit := int64(0) // only a start has a body
+		if r.Method == http.MethodPost && r.URL.Path == "/v1/runs" {
+			limit = maxRunRequest
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		caller, err := a.CAs.CallerOf(r.TLS, a.Now())
 		if err != nil {
 			a.refuse(w, "untrusted", "an unnamed caller ("+err.Error()+")", right)
 			return
 		}
-		listed := slices.Contains(a.Syncers, caller.Name)
-		switch {
-		case sync && listed && !caller.MaySync:
-			a.refuse(w, "forbidden", caller.Name+", whose certificate is from client_ca_file and may only read,", right)
+		switch broker := slices.Contains(a.Brokers, caller.Name); {
+		case sync && !broker:
+			a.refuse(w, "forbidden", caller.Name, right)
 			return
-		case !listed && (sync || !slices.Contains(a.Readers, caller.Name)):
+		case !broker && !slices.Contains(a.Readers, caller.Name):
 			a.refuse(w, "forbidden", caller.Name, right)
 			return
 		}
@@ -133,7 +135,7 @@ func (a *API) gate(sync bool, h handler) http.HandlerFunc {
 func (a *API) refuse(w http.ResponseWriter, reason, caller, right string) {
 	a.Metrics.APIRefused.WithLabelValues(reason).Inc()
 	if a.tell(reason + " " + caller) {
-		fmt.Fprintf(a.Log, "port49-inventory: api: refused %s (%s) %s; readers and syncers in port49-inventory.yaml "+
+		fmt.Fprintf(a.Log, "port49-inventory: api: refused %s (%s) %s; readers and brokers in port49-inventory.yaml "+
 			"decide who may call\n", caller, right, reason)
 	}
 	writeJSON(w, http.StatusForbidden, map[string]string{"error": "forbidden"})
@@ -252,42 +254,95 @@ func (a *API) device(w http.ResponseWriter, r *http.Request, _ string) {
 	writeJSON(w, http.StatusOK, v)
 }
 
-func (a *API) sync(w http.ResponseWriter, r *http.Request, caller string) {
-	fmt.Fprintf(a.Log, "port49-inventory: sync requested by %s\n", caller)
-	writeJSON(w, http.StatusOK, a.Syncer.Sync(r.Context(), "api"))
-}
+// maxRunRequest bounds a start's body: an approval names up to a few hundred devices.
+const maxRunRequest = 1 << 20
 
-// preview is POST /v1/sync/preview: what a sync would do. It is a path of its own, as allow is, because a service older than
-// they are ignores what a request to /v1/sync says beside its path, and publishes.
-func (a *API) preview(w http.ResponseWriter, r *http.Request, caller string) {
-	fmt.Fprintf(a.Log, "port49-inventory: dry run requested by %s\n", caller)
-	writeJSON(w, http.StatusOK, a.Syncer.Preview(r.Context()))
-}
-
-// allowErrors are the words the API refuses an allowance with.
-var allowErrors = map[error]string{ErrUnknownChange: "unknown_change", ErrNotOnList: "not_on_list", ErrTooManyToApprove: "too_many_devices"}
+// allowErrors are the words the API refuses a run with, and a run that ended without a result.
+var allowErrors = map[error]string{ErrUnknownChange: "unknown_list", ErrNotOnList: "not_on_list", ErrTooManyToApprove: "too_many_devices",
+	ErrWrongCount: "wrong_count", ErrBusy: "busy", ErrUnknownRun: "unknown_run", ErrNoRun: "stopping"}
 
 var changeIDShape = regexp.MustCompile(`^[0-9a-f]{16}$`)
 
-// allow is POST /v1/sync/allow?id=ID, with device=NAME once or more for those devices alone.
-func (a *API) allow(w http.ResponseWriter, r *http.Request, caller string) {
-	q := r.URL.Query()
-	id, devices := q["id"], q["device"]
-	delete(q, "id")
-	delete(q, "device")
-	if len(id) != 1 || !changeIDShape.MatchString(id[0]) || len(q) > 0 {
+// runShape is a run's number as newRunID makes it.
+var runShape = changeIDShape
+
+// start is POST /v1/runs: 202 and the run, or a refusal at once. A person is named only by a broker, which is what gate lets in:
+// a name in a request from the local socket is refused (see LocalHandler).
+func (a *API) start(w http.ResponseWriter, r *http.Request, caller string) {
+	a.startRun(w, r, caller, true)
+}
+
+func (a *API) startRun(w http.ResponseWriter, r *http.Request, caller string, mayName bool) {
+	var req RunRequest
+	dec := json.NewDecoder(r.Body)
+	dec.DisallowUnknownFields()
+	if dec.Decode(&req) != nil || dec.More() {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_request"})
+		return
+	}
+	switch {
+	case req.Person != "" && !mayName:
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "person_not_allowed"})
+		return
+	case req.Person == "" && mayName, req.Person != "" && !bundle.NameOK(req.Person):
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "person_required"})
+		return
+	case req.Approve != nil && (!changeIDShape.MatchString(req.Approve.ID) || req.Approve.Count < 1 || len(req.Approve.Devices) > bundle.MaxRemovals):
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_id"})
 		return
 	}
-	// Said before it starts, so that one that fails, or a service that stops, leaves a trace of who asked.
-	fmt.Fprintf(a.Log, "port49-inventory: %s asked to allow change %s\n", caller, id[0])
-	res, err := a.Syncer.Approve(r.Context(), caller, id[0], devices)
+	if req.Approve != nil {
+		for _, d := range req.Approve.Devices {
+			if !bundle.DeviceNameOK(d) {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_device"})
+				return
+			}
+		}
+	}
+	st, err := a.Runs.Start(req, caller)
 	if err != nil {
-		fmt.Fprintf(a.Log, "port49-inventory: change %s is not allowed for %s: %s\n", id[0], caller, err)
-		writeJSON(w, http.StatusConflict, map[string]string{"error": allowErrors[err]})
+		code, word := http.StatusConflict, allowErrors[err]
+		switch {
+		case errors.Is(err, ErrBusy), errors.Is(err, ErrNoRun):
+			code = http.StatusServiceUnavailable
+		case word == "":
+			code, word = http.StatusBadRequest, "bad_request"
+		}
+		writeJSON(w, code, map[string]string{"error": word})
 		return
 	}
-	writeJSON(w, http.StatusOK, res)
+	writeJSON(w, http.StatusAccepted, st)
+}
+
+// run is GET /v1/runs/{run}.
+func (a *API) run(w http.ResponseWriter, r *http.Request, _ string) {
+	id := r.PathValue("run")
+	if !runShape.MatchString(id) {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "unknown_run"})
+		return
+	}
+	st, err := a.Runs.State(id)
+	if err != nil {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "unknown_run"})
+		return
+	}
+	writeJSON(w, http.StatusOK, st)
+}
+
+// waiting is GET /v1/waiting, with ?id=ID for a list kept: what a person looks at before they approve. It does not wait for a sync.
+func (a *API) waiting(w http.ResponseWriter, r *http.Request, _ string) {
+	q := r.URL.Query()
+	id := q.Get("id")
+	if _, has := q["id"]; len(q) > 1 || has && (len(q["id"]) != 1 || !changeIDShape.MatchString(id)) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad_id"})
+		return
+	}
+	l, ok := a.Runs.s.Waiting(id)
+	if !ok {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "unknown_list"})
+		return
+	}
+	writeJSON(w, http.StatusOK, l)
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {
@@ -314,4 +369,14 @@ func Server(addr string, cert tls.Certificate, cas *ClientCAs, h http.Handler, e
 		TLSConfig: &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{cert}, ClientCAs: cas.Pool(),
 			ClientAuth: tls.RequireAndVerifyClientCert},
 		TLSNextProto: map[string]func(*http.Server, *tls.Conn, http.Handler){}}, nil
+}
+
+// ErrorOf is the refusal that a word of allowErrors stands for, or an error that is the word for any other.
+func ErrorOf(word string) error {
+	for err, w := range allowErrors {
+		if w == word {
+			return err
+		}
+	}
+	return errors.New(word)
 }

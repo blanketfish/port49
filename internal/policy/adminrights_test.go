@@ -103,3 +103,31 @@ func TestTheAPIRightsFindingNamesTheAdminLevelRights(t *testing.T) {
 		t.Errorf("ops holds no admin-level right: %q", got["ops"])
 	}
 }
+
+// sync_inventory is a right a subject may declare (spec §2, decision 85): it is its own, it counts for the start line's condition,
+// and the finding says that starting needs no key press and approving does.
+func TestSyncInventoryIsARightThatNeedsATouchOnlyToApprove(t *testing.T) {
+	body := strings.Replace(adminRightsPolicy, "api: [explain_others]}\n  - {name: g", "api: [sync_inventory]}\n  - {name: g", 1)
+	p := mustParse(t, body)
+	if !p.HasRight("user:alice@example.com", RightSyncInventory) || p.HasRight("user:bob@example.com", RightSyncInventory) ||
+		RightSyncInventory != "sync_inventory" {
+		t.Fatal("the right is not alice's alone, or it is spelled otherwise than in spec §2")
+	}
+	if got := p.AdminRightHolders(); !slices.Contains(got, "ops") {
+		t.Errorf("a holder of sync_inventory is not in the start line's holders: %v", got)
+	}
+	var said string
+	for _, f := range p.Lint(noon) {
+		if f.Kind == FindingAPIRights && strings.Contains(f.Message, `subject "ops"`) {
+			said = f.Message
+		}
+	}
+	if !strings.Contains(said, "sync_inventory starts a sync without a key press and needs one to approve what waits") ||
+		strings.Contains(said, "each call needs a security key press") {
+		t.Errorf("finding: %q", said)
+	}
+	_, err := parseSet([]byte(strings.Replace(body, "sync_inventory", "sync_inventories", 1)), Env{Now: noon})
+	if err == nil || !strings.Contains(err.Error(), "api[0] is not a right") || !strings.Contains(err.Error(), "sync_inventory") {
+		t.Errorf("a misspelt right: %v", err)
+	}
+}

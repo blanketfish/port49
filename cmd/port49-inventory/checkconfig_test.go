@@ -76,7 +76,6 @@ func TestCheckConfig(t *testing.T) {
 		"an unknown key":            {replace("state_dir:", "nope: 1\nstate_dir:"), 1, []string{"an unknown field", "a start would fail"}},
 		"no signing key":            {func(t *testing.T, f fixture) { os.Remove(in("signing.key")(f)) }, 1, []string{"signing_key_file "}},
 		"a signing key for all":     {func(t *testing.T, f fixture) { os.Chmod(in("signing.key")(f), 0o644) }, 1, []string{"signing_key_file "}},
-		"the same CA twice":         {replace(testpki.InvSyncerCA, testpki.InvCA), 1, []string{"are the same CA"}},
 		"a broken policy":           {write(in("policy.yaml"), "roles: [", 0o600), 0, []string{"warning: policy_file ", "a start would go on"}},
 		"a broken file source":      {write(in("inventory.yaml"), "devices: [", 0o644), 0, []string{"warning: sync[0] (lab_file): "}},
 		"a state_dir for others":    {state(0o770), 0, []string{"warning: state_dir ", "has mode 0770. Set it to 0700", "`port49-inventory sync` won't work"}},

@@ -17,7 +17,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -26,7 +25,7 @@ import (
 )
 
 // clientFiles writes a certificate for l and the service's CA to files, as a deployment
-// holds them. A person's certificate, one with an email, is from the CA for people.
+// holds them.
 func (rig *apiRig) clientFiles(t *testing.T, l testpki.Leaf) (ca, cert, key string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -34,11 +33,7 @@ func (rig *apiRig) clientFiles(t *testing.T, l testpki.Leaf) (ca, cert, key stri
 		t.Fatal(err)
 	}
 	l.Client, l.NotBefore, l.NotAfter = true, time.Now().Add(-time.Hour), time.Now().Add(time.Hour)
-	issuer := rig.ca
-	if len(l.Emails) > 0 {
-		issuer = rig.people
-	}
-	c, err := issuer.Issue(l)
+	c, err := rig.ca.Issue(l)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +72,7 @@ func (rig *apiRig) fake(t *testing.T, ips []net.IP, h http.HandlerFunc) *httptes
 
 func TestTheClientReadsAndSyncs(t *testing.T) {
 	rig := newAPIRig(t)
-	ca, cert, key := rig.clientFiles(t, testpki.Leaf{CommonName: "alice", Emails: []string{"alice@example.com"}})
+	ca, cert, key := rig.clientFiles(t, testpki.Leaf{CommonName: "b", URIs: []*url.URL{uri(brokerID)}})
 	c, err := NewClient(rig.srv.URL, ca, cert, key)
 	if err != nil {
 		t.Fatal(err)
@@ -86,9 +81,13 @@ func TestTheClientReadsAndSyncs(t *testing.T) {
 	if _, err := c.Version(ctx); !errors.Is(err, ErrNoBundle) {
 		t.Fatalf("before: %v", err)
 	}
-	res, err := c.Sync(ctx)
-	if err != nil || res.Outcome != "published" {
-		t.Fatalf("%+v %v", res, err)
+	st, err := c.Start(ctx, RunRequest{Person: testPerson})
+	for err == nil && st.State != RunDone {
+		time.Sleep(5 * time.Millisecond)
+		st, err = c.State(ctx, st.Run)
+	}
+	if err != nil || st.Result == nil || st.Result.Outcome != "published" {
+		t.Fatalf("%+v %v", st, err)
 	}
 	v, err := c.Version(ctx)
 	if err != nil || v.Sequence != 1 {
@@ -155,7 +154,7 @@ func TestAURLWithCredentialsOrPlainHTTPIsRefused(t *testing.T) {
 // the host's roots.
 func TestAClientWithoutACAFileIsRefused(t *testing.T) {
 	rig := newAPIRig(t)
-	_, cert, key := rig.clientFiles(t, testpki.Leaf{CommonName: "alice", Emails: []string{"alice@example.com"}})
+	_, cert, key := rig.clientFiles(t, testpki.Leaf{CommonName: "b", URIs: []*url.URL{uri(brokerID)}})
 	empty := filepath.Join(t.TempDir(), "empty.pem")
 	writeFile(t, empty, nil, 0o644)
 	for _, ca := range []string{"", filepath.Join(t.TempDir(), "missing.pem"), empty} {
@@ -169,7 +168,7 @@ func TestAClientWithoutACAFileIsRefused(t *testing.T) {
 // another address is not the service.
 func TestTheClientChecksTheServicesName(t *testing.T) {
 	rig := newAPIRig(t)
-	ca, cert, key := rig.clientFiles(t, testpki.Leaf{CommonName: "alice", Emails: []string{"alice@example.com"}})
+	ca, cert, key := rig.clientFiles(t, testpki.Leaf{CommonName: "b", URIs: []*url.URL{uri(brokerID)}})
 	srv := rig.fake(t, []net.IP{net.ParseIP("127.0.0.2")}, func(w http.ResponseWriter, _ *http.Request) {
 		w.Write([]byte(`{"sequence": 9}`))
 	})
@@ -186,7 +185,7 @@ func TestTheClientChecksTheServicesName(t *testing.T) {
 // given and nothing else.
 func TestTheClientFollowsNoRedirect(t *testing.T) {
 	rig := newAPIRig(t)
-	ca, cert, key := rig.clientFiles(t, testpki.Leaf{CommonName: "alice", Emails: []string{"alice@example.com"}})
+	ca, cert, key := rig.clientFiles(t, testpki.Leaf{CommonName: "b", URIs: []*url.URL{uri(brokerID)}})
 	followed := false
 	target := rig.fake(t, testpki.Loopback(), func(w http.ResponseWriter, _ *http.Request) {
 		followed = true
@@ -211,7 +210,7 @@ func TestTheClientFollowsNoRedirect(t *testing.T) {
 // characters and a long body never reach the error.
 func TestAServiceErrorIsNotEchoed(t *testing.T) {
 	rig := newAPIRig(t)
-	ca, cert, key := rig.clientFiles(t, testpki.Leaf{CommonName: "alice", Emails: []string{"alice@example.com"}})
+	ca, cert, key := rig.clientFiles(t, testpki.Leaf{CommonName: "b", URIs: []*url.URL{uri(brokerID)}})
 	for _, body := range []string{`{"error": "\u001b[31mEVIL"}`, `{"error": "` + strings.Repeat("A", 1<<20) + `"}`,
 		"EVIL\n\x1b[2J" + strings.Repeat("B", 5000)} {
 		srv := rig.fake(t, testpki.Loopback(), func(w http.ResponseWriter, _ *http.Request) {
@@ -235,7 +234,7 @@ func TestAServiceErrorIsNotEchoed(t *testing.T) {
 // terminal nor port49d's log raw.
 func TestACertificatesNamesAreNotEchoedRaw(t *testing.T) {
 	rig := newAPIRig(t)
-	ca, cert, key := rig.clientFiles(t, testpki.Leaf{CommonName: "alice", Emails: []string{"alice@example.com"}})
+	ca, cert, key := rig.clientFiles(t, testpki.Leaf{CommonName: "b", URIs: []*url.URL{uri(brokerID)}})
 	priv, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), NotBefore: time.Now().Add(-time.Hour),
 		NotAfter: time.Now().Add(time.Hour), DNSNames: []string{"evil\x1b[2Jcleared\nforged"},
@@ -265,7 +264,7 @@ func TestACertificatesNamesAreNotEchoedRaw(t *testing.T) {
 // and is no connection: the ask was never sent.
 func TestAHandshakeThatNeverEndsIsNoConnection(t *testing.T) {
 	rig := newAPIRig(t)
-	ca, cert, key := rig.clientFiles(t, testpki.Leaf{CommonName: "alice", Emails: []string{"alice@example.com"}})
+	ca, cert, key := rig.clientFiles(t, testpki.Leaf{CommonName: "b", URIs: []*url.URL{uri(brokerID)}})
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -286,35 +285,44 @@ func TestAHandshakeThatNeverEndsIsNoConnection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.Sync(context.Background()); !errors.Is(err, ErrNoConnection) {
+	if _, err := c.Start(context.Background(), RunRequest{Person: testPerson}); !errors.Is(err, ErrNoConnection) {
 		t.Fatalf("%v", err)
 	}
 }
 
-// A service from before dry runs answers an unknown path 404 and publishes nothing. The client never asks it at /v1/sync.
-func TestAnOlderServiceIsNotAskedToSync(t *testing.T) {
+// A service that has no run with the number answers unknown_run, and the client says it as ErrUnknownRun; a list that isn't kept is ErrUnknownChange.
+func TestTheClientTellsAnUnknownRunAndAnUnknownList(t *testing.T) {
 	rig := newAPIRig(t)
-	ca, cert, key := rig.clientFiles(t, testpki.Leaf{CommonName: "alice", Emails: []string{"alice@example.com"}})
-	var asked []string
-	srv := rig.fake(t, testpki.Loopback(), func(w http.ResponseWriter, r *http.Request) {
-		asked = append(asked, r.URL.Path)
-		if r.URL.Path == "/v1/sync" {
-			writeJSON(w, http.StatusOK, Result{Outcome: OutcomePublished})
-			return
-		}
-		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
+	ca, cert, key := rig.clientFiles(t, testpki.Leaf{CommonName: "b", URIs: []*url.URL{uri(brokerID)}})
+	c, err := NewClient(rig.srv.URL, ca, cert, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.State(t.Context(), "0123456789abcdef"); !errors.Is(err, ErrUnknownRun) {
+		t.Errorf("run: %v", err)
+	}
+	if _, err := c.Waiting(t.Context(), "0123456789abcdef"); !errors.Is(err, ErrUnknownChange) {
+		t.Errorf("list: %v", err)
+	}
+	if _, err := c.Start(t.Context(), RunRequest{Person: testPerson, Approve: &Approval{ID: "0123456789abcdef", Count: 1}}); !errors.Is(err, ErrUnknownChange) {
+		t.Errorf("approve: %v", err)
+	}
+}
+
+// A service that has no such path, one older than the client, is ErrNotFound, with the same words as before.
+func TestTheClientTellsAServiceThatHasNoSuchPath(t *testing.T) {
+	rig := newAPIRig(t)
+	srv := rig.fake(t, testpki.Loopback(), func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte(`{"error":"not_found"}`))
 	})
+	ca, cert, key := rig.clientFiles(t, testpki.Leaf{CommonName: "b", URIs: []*url.URL{uri(brokerID)}})
 	c, err := NewClient(srv.URL, ca, cert, key)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.Preview(t.Context()); !errors.Is(err, ErrServiceTooOld) {
-		t.Errorf("preview: %v", err)
-	}
-	if _, err := c.Allow(t.Context(), "7f3a91c2d4e5b608", []string{"sw1"}); !errors.Is(err, ErrServiceTooOld) {
-		t.Errorf("allow: %v", err)
-	}
-	if len(asked) != 2 || slices.Contains(asked, "/v1/sync") {
-		t.Errorf("asked %q", asked)
+	_, err = c.Start(t.Context(), RunRequest{Person: testPerson})
+	if !errors.Is(err, ErrNotFound) || err.Error() != "the inventory service answered 404 (not_found)" {
+		t.Fatalf("%v", err)
 	}
 }
