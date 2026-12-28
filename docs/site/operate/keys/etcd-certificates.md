@@ -134,7 +134,9 @@ Do this a month before they end. The CA stays the same. The same steps bring bac
 4. Check that [each store answers](../check-health.md#store-status), and
    [take a backup by hand](../../install/backups.md#1-back-up-etcd). It proves that `root`'s new certificate works.
 
-port49-inventory's certificate comes from the same CA. Replace its [two files](../../reference/config/port49-inventory.md#tls_cert_file); it reads them within a minute.
+port49-inventory's certificate comes from the same CA. It reads a new one within a minute, without a restart. Replace its [two files](../../reference/config/port49-inventory.md#tls_cert_file).
+With containers, put them in `local/etcd/` and run `docker compose up -d`, as in step 2. With Helm, make the Secret `port49-inventory-tls` again with
+[the command of the install](../../install/devices/netbox-nautobot.md#2-put-the-files-in-place) and `--dry-run=client -o yaml | kubectl apply -f -` at its end.
 
 ## Replace the CA {#replace-the-ca}
 
