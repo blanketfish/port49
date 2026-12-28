@@ -56,6 +56,12 @@ func (p pageCommands) try(text string, replace ...string) (string, error) {
 	}
 	block := strings.ReplaceAll(found[0], "inventory=inventory.yaml", "inventory="+filepath.Join(filepath.Dir(p.s.policy), "inventory.yaml"))
 	block = strings.NewReplacer(replace...).Replace(block)
+	return p.exec(block)
+}
+
+// exec runs a block of shell commands with the home and the tools of the page's commands.
+func (p pageCommands) exec(block string) (string, error) {
+	p.t.Helper()
 	// A rollout that never ends must fail here, where the cluster is still there to dump.
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Minute)
 	defer cancel()

@@ -78,6 +78,7 @@ func TestKindSmoke(t *testing.T) {
 	cell(t, "policy_edit", s.cellPolicyEdit)
 	cell(t, "rotate", s.cellRotate)
 	cell(t, "subpath", s.cellSubPath)
+	cell(t, "broker_certificate", s.cellBrokerCertificate)
 	cell(t, "revoke", func(t *testing.T) { s.cellRevoke(s.brokerDir) })
 	cell(t, "backups", s.cellBackups)
 	cell(t, "workload_cronjob", s.cellWorkload)

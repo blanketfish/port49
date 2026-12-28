@@ -51,28 +51,14 @@ func section(t *testing.T, page, heading string) string {
 	return strings.Join(lines[start:end], "\n")
 }
 
-// tab is the text of every tab of a section named name, one after the other: the lines after `=== "name"` that are blank or indented deeper
-// than it. A step with two places for its commands has two such tabs.
+// tab is the text of every tab of a section named name, one after the other.
 func tab(t *testing.T, text, name string) string {
 	t.Helper()
-	lines := strings.Split(text, "\n")
-	var all []string
-	for i, l := range lines {
-		if strings.TrimSpace(l) != `=== "`+name+`"` {
-			continue
-		}
-		indent := len(l) - len(strings.TrimLeft(l, " "))
-		for _, m := range lines[i+1:] {
-			if strings.TrimSpace(m) != "" && len(m)-len(strings.TrimLeft(m, " ")) <= indent {
-				break
-			}
-			all = append(all, m)
-		}
-	}
-	if len(all) == 0 {
+	got, ok := docblocks.Tabs(text, name)
+	if !ok {
 		t.Fatalf("the text has no %q tab", name)
 	}
-	return strings.Join(all, "\n")
+	return got
 }
 
 // shBlocks are the shell blocks of text, as written.
