@@ -334,7 +334,7 @@ func distinctAnchors(human, workload namedAnchor) error {
 // checked (loaded); nil reads it here. The daemon asks the broker's policy
 // about quarantine, and nothing else (spec §10).
 func buildBrokerFrom(cfg config.Config, in startInputs, st store.Store, minter *token.Minter,
-	log decision.Emitter, m *metrics.Metrics, loaded *loadedIssuer) (*http.Server, *broker.Broker, []namedAnchor, error) {
+	log decision.Emitter, m *metrics.Metrics, loaded *loadedIssuer, lf *liveFiles) (*http.Server, *broker.Broker, []namedAnchor, error) {
 	if cfg.Broker == nil {
 		return nil, nil, nil, nil
 	}
@@ -359,6 +359,13 @@ func buildBrokerFrom(cfg config.Config, in startInputs, st store.Store, minter *
 	if anchorCert != nil {
 		anchors = append(anchors, files.human)
 	}
+	// The end of the CAs that decide who gets in, for the alert that warns before it (read at the start: they change at a restart).
+	if anchorCert != nil {
+		m.TrustedCAExpiry.WithLabelValues("people").Set(float64(anchorCert.NotAfter.Unix()))
+	}
+	if files.workload != nil && files.workload.cert != nil {
+		m.TrustedCAExpiry.WithLabelValues("scripts").Set(float64(files.workload.cert.NotAfter.Unix()))
+	}
 	var workload *broker.Workload
 	if w := files.workload; w != nil {
 		anchors = append(anchors, *w)
@@ -379,6 +386,9 @@ func buildBrokerFrom(cfg config.Config, in startInputs, st store.Store, minter *
 		fmt.Fprintf(stderr, proc+": "+format+"\n", args...)
 	}); err != nil {
 		return nil, nil, nil, err
+	}
+	if lf != nil && b.Directory != nil {
+		liveDirectoryLogin(cfg, b.Directory.Pool, m, lf, proc) // the bind's password, keytab or certificate is read again (decision 82)
 	}
 	announceDirectory(stderr, proc, cfg, pol)
 	announceWorkloadIdentities(stderr, proc, cfg, pol)
@@ -450,6 +460,8 @@ func buildBrokerFrom(cfg config.Config, in startInputs, st store.Store, minter *
 	// standard library's default logger; routed here it lands beside
 	// port49d's other lines, where an operator is already looking.
 	srv.ErrorLog = stdlog.New(stderr, procOf(cfg)+": broker: ", 0)
+	// A renewed certificate and bundle are taken while the broker serves; the registered look runs each minute and at SIGHUP.
+	liveBrokerHTTPS(cfg, cert, srv, b, m, lf, caBundle, caBundleRefused)
 	return srv, b, anchors, nil
 }
 
@@ -917,6 +929,9 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 
 	reg := prometheus.NewRegistry()
 	m := metrics.New(reg)
+	// The password and certificate files that are read again while this runs (decision 82).
+	lf := newLiveFiles(m)
+	ctx = withLiveFiles(ctx, lf)
 	// This run's new registry reads the count the last run left, and a run
 	// after a store gone holds it at close_after for as long as it waits for
 	// the store (openStores' retry), so the alert holds through the whole
@@ -1185,7 +1200,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	// through the Manager (plan 7a); Refresh behind /v1/refresh is plan 7b's.
 	sessions := session.New(st, time.Now, cfg.ContextIdleTTL)
 
-	brokerSrv, brk, anchors, err := buildBrokerFrom(cfg, in, st, minter, log, m, nil)
+	brokerSrv, brk, anchors, err := buildBrokerFrom(cfg, in, st, minter, log, m, nil, lf)
 	if err != nil {
 		stopSpool()
 		<-spoolDone
@@ -1628,6 +1643,8 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	// The start line is said first, so it names the state the kept lists
 	// left, not a race with the first fetch.
 	var statusDone sync.WaitGroup
+	statusDone.Add(1)
+	go func() { defer statusDone.Done(); lf.run(ctx, liveFileEvery) }()
 	if tl != nil {
 		statusDone.Add(2)
 		go func() { defer statusDone.Done(); tl.watch(ctx) }()
@@ -1689,6 +1706,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 					return
 				case <-hup:
 					known.reread()
+					lf.look(ctx)
 					if tl != nil {
 						tl.reload("SIGHUP")
 					}
@@ -1718,6 +1736,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		r.diffAtStart(time.Now())
 		hookTLSReload(r, tl, cfg, live)
 		r.addHUP(known.reread)
+		r.addHUP(func() { lf.look(ctx) })
 		if brk != nil && cfg.Broker != nil && cfg.Broker.Identity != nil {
 			id := cfg.Broker.Identity
 			r.addAttestationRootsReload(procOf(cfg), id, brk, live.Load, func(format string, args ...any) {

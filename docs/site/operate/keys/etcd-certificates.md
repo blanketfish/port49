@@ -89,8 +89,7 @@ Do this a month before they end. The CA stays the same. The same steps bring bac
         ([steps 2, 3 and 5 of the install](../../install/helm.md#2-set-up-etcd)) and `--dry-run=client -o yaml | kubectl apply -f -` at its end. This is also the way for
         etcd's own, `etcd-tls` and `port49-etcd-root`. The backup job has its own `port49-etcd-root` in the namespace `port49`.
 
-3. Restart port49d and the broker, one server at a time. They read their certificate only when they start. etcd needs no restart: it reads the new files
-   by itself.
+3. port49d and the broker take the new certificate within two minutes and keep their open connections. To end the connections made with the old one too, restart both, one at a time:
 
     === "systemd"
 

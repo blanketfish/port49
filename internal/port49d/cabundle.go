@@ -5,6 +5,7 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/blanketfish/port49/internal/broker/api"
 	"github.com/blanketfish/port49/internal/fence"
@@ -21,16 +22,25 @@ func loadCABundle(path string, cert tls.Certificate, say func(string, ...any)) (
 	if path == "" {
 		return nil, false
 	}
-	certs, err := readCABundle(path)
-	if err == nil {
-		err = verifiesServer(certs, cert)
-	}
+	certs, err := judgeCABundle(path, cert)
 	if err != nil {
 		say("broker: tls_ca_bundle_file %s: %v; no CA bundle is sent, so clients keep the CAs they hold", path, err)
 		return nil, true
 	}
 	say("broker: tls_ca_bundle_file %s, sent to every client: %s", path, api.CAFingerprints(certs))
 	return api.EncodeCABundle(certs), false
+}
+
+// judgeCABundle is the CAs of the bundle at path, or why it can't be sent with cert as the server certificate.
+func judgeCABundle(path string, cert tls.Certificate) ([]*x509.Certificate, error) {
+	certs, err := readCABundle(path)
+	if err == nil {
+		err = verifiesServer(certs, cert)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return certs, nil
 }
 
 func readCABundle(path string) ([]*x509.Certificate, error) {
@@ -69,4 +79,22 @@ func verifiesServer(certs []*x509.Certificate, cert tls.Certificate) error {
 		return fmt.Errorf("it does not hold the CA of the server certificate in tls_cert_file (%v)", err)
 	}
 	return nil
+}
+
+// encodeBundle is certs as the PEM that GET /v1/config sends.
+func encodeBundle(certs []*x509.Certificate) []byte { return api.EncodeCABundle(certs) }
+
+// oneLineErr is err's text on one line.
+func oneLineErr(err error) string { return strings.Join(strings.Fields(err.Error()), " ") }
+
+// leafEnd is when the certificate in c, the first of its chain, ends, in Unix seconds; 0 when it doesn't parse.
+func leafEnd(c tls.Certificate) int64 {
+	if len(c.Certificate) == 0 {
+		return 0
+	}
+	leaf, err := x509.ParseCertificate(c.Certificate[0])
+	if err != nil {
+		return 0
+	}
+	return leaf.NotAfter.Unix()
 }
