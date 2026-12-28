@@ -81,7 +81,7 @@ at a time, and check that etcd is up first: a broker waits for it at the start.
 === "Helm"
 
     Three [`port49d key issuing-ca`](../../reference/commands/port49d.md#port49d-key-issuing-ca) steps, each followed by this restart. `kubectl` refuses a write
-    if the Secret changed in between:
+    if the Secret changed in between. If a step fails, don't restart.
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49 rollout restart statefulset/port49-broker
@@ -136,7 +136,7 @@ in the switch step. For `issuance: this broker's issuing CA (...)`, see the page
 
 A leaked key makes a certificate in anyone's name. Do the same steps without the day's wait: once every broker has restarted with the
 new CA, remove the old one (`issuing-ca-previous.pem` on each broker, or `finish` with Helm) and restart. Don't remove it sooner, or a broker won't start.
-Everyone signs in again. Open sessions on devices go on: close the ones you don't recognise.
+Everyone signs in again. Close open device sessions you don't recognise.
 
 An expired CA starts and logs `expired`. Nobody can sign in with OIDC or a directory password until the switch is done.
 

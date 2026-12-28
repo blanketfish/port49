@@ -97,6 +97,7 @@ the keys of the Secret `port49-issuing-ca`, which every broker reads in place fr
 | `issuing-ca-next.pem`, `issuing-ca-next.key` | the new CA, before the switch. Other brokers get only the `.pem`. |
 | `issuing-ca-previous.pem` | the old CA, still trusted after the switch |
 
+- A pod that waits for its Secret has no metrics, so port49's alerts do not fire for it; use your cluster's alert for pods that are not ready.
 - With `issuing_ca_dir` set, a broker whose CA is missing, unreadable or not a pair refuses to start, and `init-issuing-ca`, `rotate-issuing-ca` and `forget-issuing-ca` refuse and name `port49d key issuing-ca`. An expired CA or one not valid yet still starts.
 - The second `rotate-issuing-ca` is the switch. It is refused while an earlier `issuing-ca-previous.pem` is there. If it was interrupted, run it again.
 - After the switch, a broker that restarts with the old files refuses to start and says that it `is behind a promotion`. So the files go to every broker

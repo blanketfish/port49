@@ -215,8 +215,15 @@ func TestARotatedExpiredCAStillMustBeTheRecordedOne(t *testing.T) {
 	}
 	rec := &memRecorder{rec: etcdstore.IssuerRecord{Current: "sha256:someoneelse"}, rev: 1}
 	err := checkIssuerRecord(context.Background(), rec, held, "port49-broker@a", &bytes.Buffer{}, issuerSource{})
-	if err == nil || !strings.Contains(err.Error(), "is not the one the store records") {
-		t.Fatalf("got %v", err)
+	// state_dir text: both causes named, and the recorded CA never advised alone
+	if err == nil {
+		t.Fatal("a broker on another CA started")
+	}
+	for _, want := range []string{"is not the one the store records", "Either the files are the wrong ones", "Or the store is older than the last rotation",
+		"keep every broker stopped", "check that all hold the same CA", "forget-issuing-ca --current sha256:someoneelse", "never put it back"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Fatalf("the refusal lacks %q:\n%v", want, err)
+		}
 	}
 	if rec.rec.Current != "sha256:someoneelse" {
 		t.Fatalf("the record was changed: %+v", rec.rec)
@@ -292,8 +299,9 @@ func TestTheRefusalsForAProvidedCASayWhatToPutBack(t *testing.T) {
 		want []string
 	}{
 		{"another CA", heldCA{current: "sha256:f9"}, []string{"in /etc/port49/issuing-ca (sha256:f9)", "is not the one the store records (sha256:f2",
-			"Put sha256:f2 back where /etc/port49/issuing-ca comes from, or restore it from a backup", "starts by itself", "Brokers that still run go on with it, so don't restart those",
-			"Only if no copy is left", "port49-broker forget-issuing-ca --current sha256:f2"}},
+			"Either the files are the wrong ones: put the CA you meant to use back where /etc/port49/issuing-ca comes from", "starts by itself", "so don't restart those",
+			"Or the store is older than the last rotation", "restored from an old snapshot", "keep every broker stopped", "check that all hold the same CA",
+			"port49-broker forget-issuing-ca --current sha256:f2", "never put it back"}},
 		{"behind", heldCA{current: "sha256:f1"}, []string{"is behind a promotion", "/etc/port49/issuing-ca has an older state",
 			"issuing-ca-previous.pem", "Put the newer one back where it comes from"}},
 	} {

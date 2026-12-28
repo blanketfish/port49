@@ -502,7 +502,7 @@ The issuing CA signs the certificates the broker gives people. Every broker must
 issuance: this broker's issuing CA (...) is not the one the store records (...)
 ```
 
-Copy `issuing-ca.pem` and `issuing-ca.key` from [your backup](https://blanketfish.github.io/port49/latest/install/backups/#what-to-back-up).
+Either this broker's files are wrong: copy `issuing-ca.pem` and `issuing-ca.key` from [your backup](https://blanketfish.github.io/port49/latest/install/backups/#what-to-back-up). Or, after a restore from an old snapshot, the store is older than the last rotation: stop the broker, then run `forget-issuing-ca` with the fingerprint the log names. Never put back a CA that leaked.
 
 ```text title="What the log says"
 issuance: this broker's issuing CA (...) is behind a promotion: the store records ..., promoted from it by <broker> at <time>. ...

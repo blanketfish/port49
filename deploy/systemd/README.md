@@ -474,7 +474,7 @@ The issuing CA signs the certificates the broker gives people. Every broker must
 issuance: this broker's issuing CA (...) is not the one the store records (...)
 ```
 
-Copy `issuing-ca.pem` and `issuing-ca.key` from a broker that starts.
+Either this broker's files are wrong: copy `issuing-ca.pem` and `issuing-ca.key` from a broker that starts. Or, after a restore from an old snapshot, the store is older than the last rotation: stop every broker, check that all hold the same CA, then run `forget-issuing-ca` with the fingerprint the log names. Never put back a CA that leaked.
 
 ```text title="What the log says"
 issuance: this broker's issuing CA (...) is behind a promotion: the store records ..., promoted from it by <broker> at <time>. ...

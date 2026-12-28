@@ -125,20 +125,25 @@ func checkIssuerRecord(ctx context.Context, rec issuerRecorder, held heldCA, who
 				held.current, held.previous)
 			return nil
 		default:
+			// Two causes look the same from here: the files are the wrong ones, or the store is older than the last rotation
+			// (restored from an old snapshot). Putting the recorded CA back is right only for the first, and wrong after a
+			// leak, so the message names both and never recommends the old CA alone.
 			if where.provided {
 				return fmt.Errorf("issuance: the issuing CA in %s (%s) is not the one the store records (%s, by %s at %s). "+
-					"Put %s back where %s comes from, or restore it from a backup, and this broker starts by itself. Brokers that "+
-					"still run go on with it, so don't restart those. Only if no copy is left, stop every broker and run "+
-					"`port49-broker forget-issuing-ca --current %s`: every certificate it issued then stops working, and "+
-					"people must sign in again", where.dir, held.current, r.Current, printsafe.Line(r.WrittenBy, 120),
-					r.WrittenAt.Format(time.RFC3339), r.Current, where.dir, r.Current)
+					"Either the files are the wrong ones: put the CA you meant to use back where %s comes from, and this broker starts by itself "+
+					"(brokers that still run go on with theirs, so don't restart those). "+
+					"Or the store is older than the last rotation, for example restored from an old snapshot: keep every broker stopped, "+
+					"check that all hold the same CA, then run `port49-broker forget-issuing-ca --current %s`, which makes the store take that CA; "+
+					"every certificate the recorded one issued then stops working, and people must sign in again. "+
+					"If the recorded CA was replaced because it leaked, never put it back",
+					where.dir, held.current, r.Current, printsafe.Line(r.WrittenBy, 120), r.WrittenAt.Format(time.RFC3339), where.dir, r.Current)
 			}
-			return fmt.Errorf("issuance: this broker's issuing CA (%s) is not the one the store records (%s, by %s "+
-				"at %s). Copy %s and %s from a broker that holds that one into broker.state_dir, then start. Only if "+
-				"every broker lost it, stop them all and run `port49-broker forget-issuing-ca --current %s`: every "+
-				"certificate it issued then stops working, and people must sign in again", held.current, r.Current,
-				printsafe.Line(r.WrittenBy, 120), r.WrittenAt.Format(time.RFC3339), issuer.CertFile, issuer.KeyFile,
-				r.Current)
+			return fmt.Errorf("issuance: this broker's issuing CA (%s) is not the one the store records (%s, by %s at %s). "+
+				"Either the files are the wrong ones: copy the CA you meant to use, %s and %s, from a broker that holds it into broker.state_dir, then start. "+
+				"Or the store is older than the last rotation, for example restored from an old snapshot: keep every broker stopped, check that all hold "+
+				"the same CA, then run `port49-broker forget-issuing-ca --current %s`, which makes the store take that CA; every certificate the "+
+				"recorded one issued then stops working, and people must sign in again. If the recorded CA was replaced because it leaked, never put it back",
+				held.current, r.Current, printsafe.Line(r.WrittenBy, 120), r.WrittenAt.Format(time.RFC3339), issuer.CertFile, issuer.KeyFile, r.Current)
 		}
 	}
 	return errors.New("issuance: the store's issuing CA record kept changing under this start; start again")
