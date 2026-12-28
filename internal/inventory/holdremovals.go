@@ -44,7 +44,7 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 	}
 	var held []HeldRemoval
 	approvedDevice := map[key]bool{} // each device that has an entry in the approval exactly as it was shown
-	seen := map[key]bool{} // each device that the sources still give in some other way than as it was
+	seen := map[key]bool{}           // each device that the sources still give in some other way than as it was
 	for source, entries := range bySource {
 		limit, off := s.limitOf()
 		for _, r := range entries {
