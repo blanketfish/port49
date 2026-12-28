@@ -131,3 +131,22 @@ func TestSyncInventoryIsARightThatNeedsATouchOnlyToApprove(t *testing.T) {
 		t.Errorf("a misspelt right: %v", err)
 	}
 }
+
+// read_key_status is a right and not an admin-level one: it reads, so it needs
+// no touch (decision 83).
+func TestReadKeyStatusIsARightWithNoTouch(t *testing.T) {
+	body := strings.Replace(adminRightsPolicy, "api: [explain_others]", "api: [read_key_status]", 1)
+	p := mustParse(t, body)
+	if !p.HasRight("user:alice@example.com", RightReadKeyStatus) || p.HasRight("user:bob@example.com", RightReadKeyStatus) {
+		t.Fatal("read_key_status is held by the subject that declares it and by no other")
+	}
+	if p.HasRight("user:alice@example.com", RightExplainOthers) {
+		t.Fatal("read_key_status granted explain_others")
+	}
+	if RightReadKeyStatus != "read_key_status" {
+		t.Fatal("the right's name is spec §2's")
+	}
+	if slices.Contains(AdminRights, RightReadKeyStatus) {
+		t.Fatal("read_key_status needs no touch, so it is not an admin-level right")
+	}
+}

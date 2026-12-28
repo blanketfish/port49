@@ -1249,6 +1249,8 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	// marks feed keeps it; with neither it stays empty.
 	if brk != nil {
 		brk.Sessions = sessions
+		// The broker in this process reads what this port49d stores; on memory a restart empties it.
+		brk.KeyUse, brk.KeyUseInMemory = sts.keyUse, sts.etcd == nil
 		// Every mark in the file is in force before the broker serves a
 		// request: a port49d that forgot a revocation would mint for a stolen
 		// certificate again (spec §13 decision 32). Restored into, and saved

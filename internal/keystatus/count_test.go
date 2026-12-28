@@ -20,7 +20,7 @@ func ipOf(i int) netip.Addr { return netip.AddrFrom4([4]byte{192, 0, 2, byte(i)}
 func cKeys() []Key {
 	return []Key{{Ref: "prod", Versions: []Version{
 		{Number: 3, State: "current"},
-		{Number: 2, State: "accept", RetireAt: time.Date(2027, 1, 31, 0, 0, 0, 0, time.UTC)},
+		{Number: 2, State: "accept", RetireAt: time.Date(2027, 2, 1, 0, 0, 0, 0, time.UTC)},
 	}}, {Ref: "lab", Versions: []Version{{Number: 1, State: "current"}}}}
 }
 

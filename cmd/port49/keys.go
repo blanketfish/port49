@@ -9,34 +9,12 @@ import (
 
 	"github.com/blanketfish/port49/internal/admission"
 	"github.com/blanketfish/port49/internal/cmdhelp"
-	"github.com/blanketfish/port49/internal/keyset"
 	"github.com/blanketfish/port49/internal/keystatus"
 )
 
 // keysNow is the clock the key commands read a version's state by; tests
 // fix it.
 var keysNow = time.Now
-
-// statusKeys is each key's versions in the roles they hold at now.
-func statusKeys(sets map[string]keyset.Set, now time.Time) []keystatus.Key {
-	var out []keystatus.Key
-	for _, ref := range keyset.Sorted(sets) {
-		ks := sets[ref]
-		k := keystatus.Key{Ref: ref, Versions: []keystatus.Version{{Number: ks.Current.Version, State: "current"}}}
-		for _, v := range ks.Accept {
-			state := "accept"
-			if !v.RetireAt.IsZero() && !now.Before(v.RetireAt) {
-				state = "retired"
-			}
-			k.Versions = append(k.Versions, keystatus.Version{Number: v.Version, State: state, RetireAt: v.RetireAt})
-		}
-		for _, v := range ks.Retired {
-			k.Versions = append(k.Versions, keystatus.Version{Number: v.Version, State: "retired"})
-		}
-		out = append(out, k)
-	}
-	return out
-}
 
 // keysStatus is `port49 keys status` (spec §10, §12).
 func keysStatus(args []string, stdout, stderr io.Writer) int {
@@ -79,27 +57,9 @@ func keysStatus(args []string, stdout, stderr io.Writer) int {
 		}
 		opt.From = newest.Add(-*since)
 	}
-	var devices []keystatus.Device
-	var hide redacting // a refusal quotes the policy's key groups
-	hide.learn(p)
-	for _, d := range p.Devices() {
-		r, _ := p.Admitted(d.Name)
-		why := r.Refused
-		// A quarantined device's connection is closed unread too (§10).
-		if cause, bad := p.Quarantined(d.Name, opt.Now); bad && why == "" {
-			why = "quarantined: " + cause
-			if d.Platform == "" {
-				why = "has no platform in the inventory"
-			}
-		}
-		why = hide.redact(why)
-		if d.EffectiveTransport() == admission.TransportTLS {
-			opt.TLS = append(opt.TLS, keystatus.Device{Name: d.Name, Addresses: d.Addresses, Refused: why})
-			continue // no key to phase out (decision 50 ruling 3)
-		}
-		devices = append(devices, keystatus.Device{Name: d.Name, KeyRef: r.KeyRef, Addresses: d.Addresses, Refused: why})
-	}
-	rep := keystatus.Infer(recs, devices, statusKeys(p.KeySets(), opt.Now), opt)
+	devices, tls, keys := keystatus.FromPolicy(p, opt.Now)
+	opt.TLS = tls
+	rep := keystatus.Infer(recs, devices, keys, opt)
 	for _, g := range gaps {
 		rep.Warnings = append(rep.Warnings, g.keyWarning())
 	}

@@ -315,7 +315,8 @@ func progress(in Input, k *keyInfo, devs []placed, unknown []store.KeyUse, serve
 			v.LastUsed = &t
 		}
 		if !ver.RetireAt.IsZero() {
-			v.LastDay = ver.RetireAt.UTC().Format("2006-01-02")
+			// RetireAt is the first instant the version is refused: midnight after its last day.
+			v.LastDay = ver.RetireAt.UTC().AddDate(0, 0, -1).Format("2006-01-02")
 		}
 		if v.State == "old" {
 			retired := ver.State == "retired" || (!ver.RetireAt.IsZero() && !in.Now.Before(ver.RetireAt))

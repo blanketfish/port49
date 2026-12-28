@@ -20,7 +20,7 @@ On **your computer**, add a directory group to the policy, and put your admins i
 subjects:
   - name: port49_admins
     group: "cn=port49-admins,ou=groups,dc=example,dc=com"
-    api: [revoke_others, lift_revocations, reset_second_factor, unlock_sign_in, sync_inventory]
+    api: [revoke_others, lift_revocations, reset_second_factor, unlock_sign_in, sync_inventory, read_key_status]
 ```
 
 No [directory](sign-in/groups.md), or do you want to name people one by one? List them in one subject:
@@ -39,6 +39,7 @@ subjects:
 | `reset_second_factor` | let someone set up a new authenticator, with a directory password |
 | `unlock_sign_in` | end the wait after wrong tries, with a directory password |
 | `sync_inventory` | start an inventory sync, and approve changes that wait (with a touch) |
+| `read_key_status` | see how far a change to a new key is (`port49 keys status`). This one needs no touch |
 | `explain_others` | see what someone else may do. This one needs no touch |
 
 - **This does not let them log in to any device.** That needs a grant.

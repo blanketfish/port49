@@ -191,6 +191,11 @@ const EventRevoke = "revoke"
 // no_grants_matched.
 const EventIdentity = "identity"
 
+// EventReadKeyStatus is not a decision: a request for GET /v1/keys/status that
+// was refused for want of the right read_key_status. It is written for a
+// refusal only (decision 83).
+const EventReadKeyStatus = "read_key_status"
+
 // EventExplain is POST /v1/explain: a hypothetical decision the broker
 // answered, about the caller or, under explain_others, another principal.
 // It authorizes nothing; its verdict and reason are the answer given, or

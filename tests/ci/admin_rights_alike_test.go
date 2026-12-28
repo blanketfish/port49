@@ -10,7 +10,7 @@ import (
 )
 
 // An admin set up as the docs, the examples or a starter policy show has every admin right: whoever has the other admin rights of a list
-// in a shipped file has sync_inventory too. A narrower list, one without reset_second_factor, is left alone.
+// in a shipped file has sync_inventory and read_key_status too. A narrower list, one without reset_second_factor, is left alone.
 func TestAFullAdminListHasSyncInventory(t *testing.T) {
 	list := regexp.MustCompile(`api:\s*\[([^\]]*)\]`)
 	var checked int
@@ -26,8 +26,10 @@ func TestAFullAdminListHasSyncInventory(t *testing.T) {
 			for _, m := range list.FindAllStringSubmatch(string(b), -1) {
 				if strings.Contains(m[1], "reset_second_factor") {
 					checked++
-					if !strings.Contains(m[1], "sync_inventory") {
-						t.Errorf("%s: an admin list with reset_second_factor has no sync_inventory: %s", p, m[0])
+					for _, right := range []string{"sync_inventory", "read_key_status"} {
+						if !strings.Contains(m[1], right) {
+							t.Errorf("%s: an admin list with reset_second_factor has no %s: %s", p, right, m[0])
+						}
 					}
 				}
 			}
