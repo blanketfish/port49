@@ -609,7 +609,7 @@ the end, keeping `keycloak.log`.
 - `make build && make lab-oidc-agent` measures L56: `bin/port49 login --oidc --no-browser` on the
   compose stack, a scripted browser signing in from the address port49 prints.
 - L56 starts the broker with `broker.identity.issuance` and no issuing CA, checks what it says, then
-  runs `docker compose run --rm --no-deps port49-broker init-issuer` and restarts the broker.
+  runs `docker compose run --rm --no-deps port49-broker init-issuing-ca` and restarts the broker.
 - The CLI reaches `keycloak.port49.lab` through a CONNECT proxy the test runs on loopback
   (`HTTPS_PROXY`), since the host does not resolve that name. port49 never sends the broker through
   a proxy.

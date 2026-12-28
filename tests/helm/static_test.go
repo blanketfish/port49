@@ -57,7 +57,9 @@ func TestTheSchemaRequiresEveryMemberAndTheSecrets(t *testing.T) {
 			}
 		}
 	}
-	for _, p := range [][]string{{"keys"}, {"encryption"}, {"etcd", "port49d"}, {"etcd", "broker"}} {
+	// The inventory service's two Secrets are checked by the chart itself, when the service is on, with a message that names the setting
+	// and the command: a schema message would name only a path and would also refuse them with the service off.
+	for _, p := range [][]string{{"keys"}, {"encryption"}, {"etcd", "port49d"}, {"etcd", "broker"}, {"broker", "tls"}, {"broker", "issuingCA"}} {
 		node := any(s)
 		for _, k := range p {
 			node = at(node, "properties", k)
@@ -83,15 +85,7 @@ func TestTheDefaultsAreTheDocumentedOnes(t *testing.T) {
 			t.Errorf("values.yaml %s is %v, want %s", path, n, want)
 		}
 	}
-	for _, p := range []string{"keys.existingSecret", "encryption.existingSecret", "etcd.caSecret"} {
-		var n any = v
-		for _, k := range strings.Split(p, ".") {
-			n = at(n, k)
-		}
-		if n != "" {
-			t.Errorf("values.yaml %s defaults to %v: a Secret name is required, never defaulted", p, n)
-		}
-	}
+	// A Secret has the name that the install guide gives it (TestTheDefaultNamesAreTheGuidesNames); the schema refuses an empty one.
 	if n := list(at(v, "etcd", "endpoints")); len(n) != 0 {
 		t.Errorf("values.yaml defaults etcd.endpoints to %v", n)
 	}
@@ -154,9 +148,11 @@ func TestTheExternalSecretOneKeyPerVersion(t *testing.T) {
 	if str(at(es, "spec", "target", "deletionPolicy")) != "Retain" || str(at(es, "spec", "refreshInterval")) != "1h" {
 		t.Errorf("target %v, refreshInterval %v", at(es, "spec", "target"), at(es, "spec", "refreshInterval"))
 	}
-	m := regexp.MustCompile(`(?m)^ *keys: \{existingSecret: (\S+)\}`).FindStringSubmatch(read(t, "deploy/helm/port49/README.md"))
-	if m == nil || m[1] != str(at(es, "spec", "target", "name")) {
-		t.Errorf("the README's keys.existingSecret example is %v, want the ExternalSecret's target %q", m, str(at(es, "spec", "target", "name")))
+	// The README creates the Secret under that name, and the chart defaults it, so the example needs no values.
+	target := str(at(es, "spec", "target", "name"))
+	if !strings.Contains(read(t, "deploy/helm/port49/README.md"), "kubectl -n port49 create secret generic "+target+" ") ||
+		str(valueAt(parseValuesFile(t, filepath.Join(chartDir, "values.yaml")), "keys.existingSecret")) != target {
+		t.Errorf("the ExternalSecret's target %q is not the Secret the README creates and the chart defaults for the device keys", target)
 	}
 }
 
@@ -271,7 +267,7 @@ func TestTheExamplesDecode(t *testing.T) {
 var secretNameRE = regexp.MustCompile(`(?i)(SECRET|PASSWORD|PASSWD|PASSPHRASE|TOKEN|CREDENTIAL|PRIVATE|KEY)`)
 
 func TestTheScriptsAreSoundBash(t *testing.T) {
-	for _, name := range []string{"lib.sh", "copy-issuer.sh", "revoke-offline.sh"} {
+	for _, name := range []string{"lib.sh", "forget-issuing-ca.sh", "revoke-offline.sh"} {
 		p := filepath.Join(chartDir, "scripts", name)
 		if out, err := exec.Command("bash", "-n", p).CombinedOutput(); err != nil {
 			t.Errorf("bash -n %s: %v\n%s", name, err, out)
@@ -480,21 +476,26 @@ func TestAHalfDescribedPreviousEncryptionKeyIsRefusedAtRender(t *testing.T) {
 	}
 }
 
-// NOTES.txt tells the person who just installed what to run: the copy-issuer line is the exact command
-// (--from is required, and pasting it without gives the usage error), and only when issuance is on.
-func TestTheNotesGiveTheRunnableCopyIssuerLineOnlyWithIssuance(t *testing.T) {
-	s := read(t, "deploy/helm/port49/templates/NOTES.txt")
-	i := strings.Index(s, "copy-issuer.sh")
-	if i < 0 {
-		t.Fatal("NOTES.txt no longer names copy-issuer.sh")
-	}
-	line := s[i:]
-	line = line[:strings.Index(line, "\n")]
-	if !strings.Contains(line, "--from 0") {
-		t.Errorf("the NOTES line %q lacks --from 0", line)
-	}
-	if !strings.Contains(s[:i], `index $id "issuance"`) {
-		t.Error("the copy-issuer line is printed whether or not issuance is on")
+// NOTES.txt tells the person who just installed how the issuing CA is made, in the one command that works, and only
+// when the brokers issue. `issuance: {}` is an empty map, which a template takes for false: it is the documented way, so it is tested.
+func TestTheNotesGiveTheIssuingCACommandOnlyWithIssuance(t *testing.T) {
+	const command = "port49d key issuing-ca new --secret port49-issuing-ca | kubectl -n port49 create -f -"
+	for name, c := range map[string]struct {
+		extra string
+		want  bool
+	}{
+		"issuance: {}":   {withIssuance("{}"), true},
+		"with options":   {withIssuance("{require_hardware_key_touch: true}"), true},
+		"issuance: null": {withIssuance("null"), false},
+		"no issuance":    {"", false},
+	} {
+		notes := goNotes(t, baseValues(t, c.extra)...)
+		if got := strings.Contains(notes, command); got != c.want {
+			t.Errorf("%s: the notes name the command: %v, want %v:\n%s", name, got, c.want, notes)
+		}
+		if strings.Contains(notes, "copy-issuer") {
+			t.Errorf("%s: the notes name copy-issuer.sh, which is gone", name)
+		}
 	}
 }
 
@@ -620,9 +621,9 @@ func exampleDocs(t *testing.T, file string) []doc {
 // readmeValues is the first values.yaml block of the README's step 4: what an operator who follows it installs with.
 func readmeValues(t *testing.T) string {
 	t.Helper()
-	m := regexp.MustCompile("(?s)```yaml title=\"values.yaml\"\n(    keys: .*?)\n    ```").FindStringSubmatch(read(t, "deploy/helm/port49/README.md"))
+	m := regexp.MustCompile("(?s)```yaml title=\"values.yaml\"\n(    etcd:\n.*?)\n    ```").FindStringSubmatch(read(t, "deploy/helm/port49/README.md"))
 	if m == nil {
-		t.Fatal("the README has no values.yaml block that starts with keys:")
+		t.Fatal("the README has no values.yaml block that starts with etcd:")
 	}
 	var out []string
 	for _, l := range strings.Split(m[1], "\n") {
@@ -643,9 +644,9 @@ func secretKeysTheChartReads(t *testing.T) map[string]map[string]bool {
 	}
 	_, pub := signingKey(t)
 	files := map[string]string{"1-readme.yaml": readmeValues(t), "2-policy.yaml": string(policy),
-		"3-inventory.yaml": inventoryValues(t, map[string]any{"signingPublicKey": pub})}
+		"3-inventory.yaml": inventoryValues(t, map[string]any{"signingPublicKey": pub}), "4-issuance.yaml": withIssuance("{}"), "5-people.yaml": "broker:\n  signInCASecret: port49-sign-in-ca\n"}
 	var paths []string
-	for _, n := range []string{"1-readme.yaml", "2-policy.yaml", "3-inventory.yaml"} {
+	for _, n := range []string{"1-readme.yaml", "2-policy.yaml", "3-inventory.yaml", "4-issuance.yaml", "5-people.yaml"} {
 		p := filepath.Join(dir, n)
 		if err := os.WriteFile(p, []byte(files[n]), 0o600); err != nil {
 			t.Fatal(err)
@@ -684,8 +685,18 @@ func secretKeysTheChartReads(t *testing.T) map[string]map[string]bool {
 			}
 		}
 	}
+	// The config names the issuing CA's folder and no file in it: the broker reads two files there (and, in a rotation,
+	// three more), which the Secret needs.
+	if out["port49-issuing-ca"] == nil {
+		t.Fatal("the brokers don't mount the issuing CA's Secret with issuance on")
+	}
+	out["port49-issuing-ca"]["issuing-ca.pem"], out["port49-issuing-ca"]["issuing-ca.key"] = true, true
 	return out
 }
+
+// anyKey stands in a Secret's keys for an ExternalSecret that takes every entry of one secret in the manager (dataFrom, extract): the
+// files are whatever that secret holds.
+const anyKey = "*"
 
 // secretsExamplesMake is Secret name -> keys, from the ExternalSecrets of the given files.
 func secretsExamplesMake(t *testing.T, files ...string) map[string]map[string]bool {
@@ -706,6 +717,9 @@ func secretsExamplesMake(t *testing.T, files ...string) map[string]map[string]bo
 			for _, e := range list(at(d, "spec", "data")) {
 				out[name][str(at(e, "secretKey"))] = true
 			}
+			if len(list(at(d, "spec", "dataFrom"))) > 0 {
+				out[name][anyKey] = true
+			}
 		}
 	}
 	return out
@@ -716,7 +730,7 @@ func secretsExamplesMake(t *testing.T, files ...string) map[string]map[string]bo
 func TestEveryChartSecretHasAnExternalSecretExample(t *testing.T) {
 	want := secretKeysTheChartReads(t)
 	for _, s := range []string{"port49-device-keys", "port49-encryption", "port49-etcd-ca", "port49-etcd-port49d", "port49-etcd-broker",
-		"port49-broker-tls", "port49-inventory", "port49-inventory-tls"} {
+		"port49-broker-tls", "port49-sign-in-ca", "port49-inventory", "port49-inventory-tls"} {
 		if want[s] == nil {
 			t.Errorf("the chart does not read %s with the README's values and the inventory service: the test's list is out of date", s)
 		}
@@ -727,7 +741,7 @@ func TestEveryChartSecretHasAnExternalSecretExample(t *testing.T) {
 			continue // its keys are the policy's versions; checked below
 		}
 		for k := range keys {
-			if !got[s][k] {
+			if !got[s][k] && !got[s][anyKey] {
 				t.Errorf("no ExternalSecret makes %s with the file %s that the chart reads", s, k)
 			}
 		}
@@ -741,6 +755,14 @@ func TestEveryChartSecretHasAnExternalSecretExample(t *testing.T) {
 			continue
 		}
 		for k := range keys {
+			if k == anyKey {
+				// every entry of one secret in the manager: only the issuing CA's Secret takes them so, since its files
+				// (the next and the previous too) come and go with a rotation, without an edit of the ExternalSecret
+				if s != "port49-issuing-ca" {
+					t.Errorf("an ExternalSecret takes every entry of one secret into %s: only port49-issuing-ca does that", s)
+				}
+				continue
+			}
 			if s == "port49-device-keys" {
 				if !versionedKey.MatchString(k) {
 					t.Errorf("%s has the key %s, which is not <ref>_v<N>", s, k)
@@ -790,6 +812,20 @@ func TestEveryExternalSecretExampleIsSafe(t *testing.T) {
 					t.Errorf("%s/%s names a namespace: the example is applied with kubectl -n", f, name)
 				}
 				pairKey := map[string]string{}
+				if from := list(at(d, "spec", "dataFrom")); len(from) > 0 {
+					// The issuing CA's files are the fields of one secret in the manager, all of them at once, so a refresh can't mix two
+					// versions, and next and previous come and go with a rotation without an edit of this ExternalSecret.
+					ex, _ := at(from[0], "extract").(map[string]any)
+					if str(at(d, "spec", "target", "name")) != "port49-issuing-ca" || len(from) != 1 || len(list(at(d, "spec", "data"))) != 0 ||
+						str(ex["key"]) == "" || ex["rewrite"] != nil || ex["decodingStrategy"] != nil || ex["property"] != nil || ex["version"] != nil {
+						t.Errorf("%s/%s: dataFrom is for port49-issuing-ca alone, as one extract of one key, with no rewrite, decodingStrategy, property or version: %v", f, name, from)
+					}
+					if k := str(ex["key"]); seen[k+"#*"] != "" {
+						t.Errorf("%s/%s: reads %s, which %s reads too", f, name, k, seen[k+"#*"])
+					} else {
+						seen[k+"#*"] = name
+					}
+				}
 				for _, e := range list(at(d, "spec", "data")) {
 					if str(at(e, "remoteRef", "key")) == "" {
 						t.Errorf("%s/%s: entry %v has no remote key", f, name, at(e, "secretKey"))
@@ -842,8 +878,8 @@ func TestEveryExternalSecretExampleIsSafe(t *testing.T) {
 			}
 		}
 	}
-	if n < 8 {
-		t.Errorf("the examples hold %d ExternalSecrets, want one for each of the 8 Secrets", n)
+	if n < 10 {
+		t.Errorf("the examples hold %d ExternalSecrets, want one for each of the 10 Secrets", n)
 	}
 	// the cluster-wide option can serve any of them: its ExternalSecret names a ClusterSecretStore with conditions (checked above)
 }
@@ -880,5 +916,16 @@ func TestTheCommentedRotationEntryDecodesBase64Too(t *testing.T) {
 	}
 	if !found {
 		t.Error("external-secret-install.yaml has no commented encryption-e2 entry")
+	}
+}
+
+// The chart sets broker.issuing_ca_dir itself. A value of one's own, an empty one too, would have the brokers read their state_dir, and start with no
+// CA or with a CA each of their own.
+func TestAnIssuingCADirInTheValuesIsRefusedAtRender(t *testing.T) {
+	for name, v := range map[string]string{"empty": "\"\"", "another folder": "/etc/elsewhere"} {
+		_, err := goRenderErr(t, baseValues(t, "config:\n  broker:\n    broker:\n      issuing_ca_dir: "+v+"\n")...)
+		if err == nil || !strings.Contains(err.Error(), "config.broker.broker.issuing_ca_dir is set") {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }

@@ -364,6 +364,9 @@ Turn it on at every broker. One without it still issues certificates the others 
 keys are registered to people (planned after `v0.1.0`). A certificate from your own CA (`x509` under `humans`) is not port49's to issue, so the setting does not reach
 it, and `check-config` says so when both are set. A certificate issued before you turned it on lasts until it expires.
 
+A touch does not limit a stolen CA key: the touch is checked when the broker signs, and whoever holds `issuing-ca.key` signs without the broker. With Helm that is whoever may read the
+Secret `port49-issuing-ca`.
+
 The broker must end the TLS connection itself, as the admin proof needs: behind a proxy that does, the exporter value is the proxy's and every proof is refused.
 
 ## A second factor at each device login {#per-login}

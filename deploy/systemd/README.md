@@ -262,13 +262,13 @@ If one doesn't start, see [port49 won't start](https://blanketfish.github.io/por
 
 Only for OIDC and a directory password. The broker signs a short-lived certificate for each person who signs in, with a CA of its own.
 
-!!! warning "Run `init-issuer` once"
-    A second CA doesn't work with certificates from the first. If the CA is ever lost, restore it from a backup.
+!!! warning "Run `init-issuing-ca` once"
+    A second CA doesn't work with certificates from the first. If the CA is ever lost, restore it from a backup, unless it leaked: then make a new one.
 
-1. Make the CA with [`port49-broker init-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-issuer), and restart the broker to load it:
+1. Make the CA with [`port49-broker init-issuing-ca`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-issuing-ca), and restart the broker to load it:
 
     ```sh title="On the broker server"
-    sudo -u port49-broker port49-broker init-issuer
+    sudo -u port49-broker port49-broker init-issuing-ca
     sudo systemctl restart port49-broker
     sudo journalctl -u port49-broker -b | grep 'issuing as'
     ```
@@ -467,14 +467,14 @@ port49d waits for etcd for [`start_timeout`](https://blanketfish.github.io/port4
 
 The issuing CA signs the certificates the broker gives people. Every broker must hold the same one.
 
-!!! warning "Don't run `init-issuer` or `forget-issuer` to fix this"
-    `init-issuer` makes a different CA. After `forget-issuer`, every certificate the old CA issued stops working.
+!!! warning "Don't run `init-issuing-ca` or `forget-issuing-ca` until you know which CA is right"
+    `init-issuing-ca` makes a different CA. After `forget-issuing-ca`, every certificate the old CA issued stops working.
 
 ```text title="What the log says"
 issuance: this broker's issuing CA (...) is not the one the store records (...)
 ```
 
-Copy `issuing-ca.pem` and `issuing-ca.key` from a broker that starts.
+First ask: was the store's CA replaced because it leaked, or are you not sure? Then put back nothing of it: stop every broker, check that all hold the CA you want, and run `forget-issuing-ca` with the fingerprint the log names. If it did not leak, either this broker's files are wrong: copy `issuing-ca.pem` and `issuing-ca.key` from a broker that starts. Or, after a restore from an old snapshot, the store is older than the last rotation: run `forget-issuing-ca` as above.
 
 ```text title="What the log says"
 issuance: this broker's issuing CA (...) is behind a promotion: the store records ..., promoted from it by <broker> at <time>. ...

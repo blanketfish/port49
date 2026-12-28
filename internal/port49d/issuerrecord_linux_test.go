@@ -28,7 +28,7 @@ import (
 )
 
 // withIssuance rewrites the broker configuration at path: its x509 shorthand
-// becomes one OIDC human verifier at iss with issuance on, and init-issuer
+// becomes one OIDC human verifier at iss with issuance on, and init-issuing-ca
 // makes the broker's own CA in its state_dir, which it returns.
 func withIssuance(t *testing.T, path string, iss *oidctest.Issuer) string {
 	t.Helper()
@@ -94,7 +94,7 @@ func wantsBothFingerprints(t *testing.T, err error, mine, theirs string) {
 	if err == nil {
 		t.Fatal("a broker on another CA started")
 	}
-	for _, want := range []string{"is not the one the store records", mine, theirs, "forget-issuer"} {
+	for _, want := range []string{"is not the one the store records", mine, theirs, "forget-issuing-ca"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Fatalf("the refusal lacks %q:\n%v", want, err)
 		}
@@ -113,7 +113,7 @@ func fingerprintIn(t *testing.T, dir string) string {
 	return fingerprintOf(raw)
 }
 
-// Two port49-brokers on one store, each with its own init-issuer: the first
+// Two port49-brokers on one store, each with its own init-issuing-ca: the first
 // records its CA and starts, the second is refused naming both fingerprints,
 // at each of the three places the directory first answers.
 func TestASecondBrokerOnAnotherCAIsRefused(t *testing.T) {
@@ -183,7 +183,7 @@ func TestASecondBrokerOnAnotherCAIsRefused(t *testing.T) {
 	})
 }
 
-// forget-issuer removes the record once, saying what it held, and the next
+// forget-issuing-ca removes the record once, saying what it held, and the next
 // broker start records its own: the way out when every broker lost the CA.
 func TestForgetIssuerRemovesTheRecord(t *testing.T) {
 	iss := oidctest.NewIssuer(t)
@@ -222,7 +222,7 @@ func TestForgetIssuerRemovesTheRecord(t *testing.T) {
 		!strings.Contains(so.String(), "no issuing CA record to remove") {
 		t.Fatalf("forget again: %d %q %q", code, so.String(), se.String())
 	}
-	if code := forgetIssuer([]string{"extra"}, &so, &se); code != 2 || !strings.Contains(se.String(), "port49-broker forget-issuer: it takes flags and no other words") {
+	if code := forgetIssuer([]string{"extra"}, &so, &se); code != 2 || !strings.Contains(se.String(), "port49-broker forget-issuing-ca: it takes flags and no other words") {
 		t.Fatalf("usage: %d %q", code, se.String())
 	}
 	cfg2 := f.copyBroker(t)
@@ -366,11 +366,32 @@ func TestALateDirectoryHoldsIssuanceUntilTheCAIsChecked(t *testing.T) {
 		own.Hang(false)
 		wantsBothFingerprints(t, <-errc, fingerprintIn(t, state2), fingerprintIn(t, first))
 	})
+	// The refusal of a late check carries the words for the install in use: a folder that something else fills is named, and no file is copied.
+	t.Run("another CA in a provided folder", func(t *testing.T) {
+		f, out, first, own := setup(t)
+		cfg2, _ := second(t, f, own)
+		theirs := caFiles(t)
+		dir := provideCA(t, cfg2, theirs)
+		_, errc, _ := run(t, cfg2, out)
+		own.Hang(false)
+		err := <-errc
+		if err == nil {
+			t.Fatal("a broker on another CA started")
+		}
+		for _, want := range []string{"the issuing CA in " + dir, fingerprintOf(theirs[issuer.CertFile]), fingerprintIn(t, first)} {
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("the late refusal lacks %q:\n%v", want, err)
+			}
+		}
+		if strings.Contains(err.Error(), "broker.state_dir") {
+			t.Errorf("the late refusal has the words of a state_dir:\n%v", err)
+		}
+	})
 }
 
 // The CA the broker issues from is the CA it checked: files swapped after the
 // check and before the issuer is built (an operator copying a CA in, a
-// rotate-issuer) change nothing, because the start reads them once.
+// rotate-issuing-ca) change nothing, because the start reads them once.
 func TestTheIssuerIsTheCAThatWasChecked(t *testing.T) {
 	iss := oidctest.NewIssuer(t)
 	var out syncBuffer
@@ -413,5 +434,153 @@ func TestTheIssuerIsTheCAThatWasChecked(t *testing.T) {
 	swappedIn, _ := x509.ParseCertificate(cb.Bytes)
 	if cert.CheckSignatureFrom(swappedIn) == nil {
 		t.Fatal("the certificate was issued by a CA the record check never saw")
+	}
+}
+
+// provideCA makes the broker at cfg read its CA from a folder of its own, filled with files, as a mounted
+// Secret fills one. The CA in its state_dir is left where it is: it must not be read.
+func provideCA(t *testing.T, cfg string, files map[string][]byte) string {
+	t.Helper()
+	raw, err := os.ReadFile(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(t.TempDir(), "issuing-ca")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	fillCA(t, dir, files)
+	body := regexp.MustCompile(`(?m)^  state_dir: .*\n`).ReplaceAllString(string(raw), "$0  issuing_ca_dir: "+dir+"\n")
+	if body == string(raw) {
+		t.Fatalf("%s has no state_dir", cfg)
+	}
+	if err := os.WriteFile(cfg, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func fillCA(t *testing.T, dir string, files map[string][]byte) {
+	t.Helper()
+	for n, b := range files {
+		if err := os.WriteFile(filepath.Join(dir, n), b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// Brokers that read one folder agree on one record. A broker whose folder holds another CA is refused, naming
+// the folder and both fingerprints, and changes nothing: the record stays, and the broker that runs still issues.
+// With the right files in its folder it starts, by itself.
+func TestBrokersOnOneProvidedCAAgreeAndAnotherIsRefused(t *testing.T) {
+	iss := oidctest.NewIssuer(t)
+	var out syncBuffer
+	e := stderr
+	t.Cleanup(func() { stderr = e })
+	stderr = &out
+	f := splitFleet(t)
+	mine, theirs := caFiles(t), caFiles(t)
+	mineFP := fingerprintOf(mine[issuer.CertFile])
+
+	withIssuance(t, f.broker, iss) // a CA of its own in state_dir, which must not be read
+	provideCA(t, f.broker, mine)
+	addrA, _ := startBroker(t, f.broker, &out, 1)
+	waitWithin(t, &out, "recorded the issuing CA "+mineFP, 30*time.Second)
+
+	cfgB := f.copyBroker(t)
+	withIssuance(t, cfgB, iss)
+	provideCA(t, cfgB, mine)
+	startBroker(t, cfgB, &out, 2)
+	if n := strings.Count(out.String(), "recorded the issuing CA"); n != 1 {
+		t.Fatalf("the record was written %d times:\n%s", n, out.String())
+	}
+
+	cfgC := f.copyBroker(t)
+	withIssuance(t, cfgC, iss)
+	dirC := provideCA(t, cfgC, theirs)
+	err := refusal(t, cfgC)
+	if err == nil {
+		t.Fatal("a broker on another CA started")
+	}
+	for _, want := range []string{"the issuing CA in " + dirC, fingerprintOf(theirs[issuer.CertFile]), mineFP,
+		"is not the one the store records", "don't restart those"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the refusal lacks %q:\n%v", want, err)
+		}
+	}
+	if strings.Contains(err.Error(), "PRIVATE KEY") {
+		t.Fatal("the refusal holds key material")
+	}
+	if status, code, _ := certificateRequest(t, addrA, iss); status != 200 {
+		t.Errorf("the broker that runs stopped issuing: %d %s", status, code)
+	}
+	if n := strings.Count(out.String(), "recorded the issuing CA"); n != 1 {
+		t.Errorf("the record changed: written %d times", n)
+	}
+	fillCA(t, dirC, mine)
+	startBroker(t, cfgC, &out, 3)
+}
+
+// Two brokers that start together on an empty store with one CA both run, and one writes the record.
+func TestTwoBrokersStartingTogetherOnOneProvidedCAWriteOneRecord(t *testing.T) {
+	iss := oidctest.NewIssuer(t)
+	var out syncBuffer
+	e := stderr
+	t.Cleanup(func() { stderr = e })
+	stderr = &out
+	f := splitFleet(t)
+	mine := caFiles(t)
+	withIssuance(t, f.broker, iss)
+	provideCA(t, f.broker, mine)
+	cfgB := f.copyBroker(t)
+	withIssuance(t, cfgB, iss)
+	provideCA(t, cfgB, mine)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 2)
+	for _, c := range []string{f.broker, cfgB} {
+		go func() { done <- runBroker(ctx, c) }()
+	}
+	t.Cleanup(func() {
+		cancel()
+		<-done
+		<-done
+	})
+	deadline := time.Now().Add(60 * time.Second)
+	for strings.Count(out.String(), "port49-broker: listening on ") < 2 {
+		select {
+		case err := <-done:
+			t.Fatalf("a broker ended: %v\n%s", err, out.String())
+		case <-time.After(100 * time.Millisecond):
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("both brokers did not start:\n%s", out.String())
+		}
+	}
+	if n := strings.Count(out.String(), "recorded the issuing CA"); n != 1 {
+		t.Fatalf("the record was written %d times:\n%s", n, out.String())
+	}
+}
+
+// A broker whose CA folder is filled by something else and lacks the key does not start: runBroker itself returns the refusal, which
+// names the file (decision 79 ruling 2). Calling refuseUnusableCA alone doesn't prove brokerd.go asks it.
+func TestABrokerWithNoKeyInItsProvidedCAFolderDoesNotStart(t *testing.T) {
+	iss := oidctest.NewIssuer(t)
+	var out syncBuffer
+	e := stderr
+	t.Cleanup(func() { stderr = e })
+	stderr = &out
+	f := splitFleet(t)
+	files := caFiles(t)
+	delete(files, issuer.KeyFile)
+	withIssuance(t, f.broker, iss)
+	dir := provideCA(t, f.broker, files)
+	err := refusal(t, f.broker)
+	if err == nil {
+		t.Fatal("a broker with no CA key started")
+	}
+	for _, want := range []string{"the issuing CA in broker.issuing_ca_dir (" + dir + ") can't be used", issuer.KeyFile} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the refusal lacks %q:\n%v", want, err)
+		}
 	}
 }

@@ -103,6 +103,16 @@ func TestEachExampleIsAccepted(t *testing.T) {
 		for _, r := range []string{" > ", " < "} {
 			line, _, _ = strings.Cut(line, r)
 		}
+		// A pipeline: the one command of ours in it is what runs here.
+		for _, part := range strings.Split(line, " | ") {
+			if strings.HasPrefix(part, name) {
+				line = part
+				break
+			}
+		}
+		if strings.Contains(line, "issuing-ca new") {
+			continue // it prints a new CA, key and all, whatever its files: tests in keyissuer_test.go run it, and nothing here prints it
+		}
 		f := strings.Fields(line)
 		if f[0] == "sudo" {
 			if f = f[1:]; f[0] == "-u" {

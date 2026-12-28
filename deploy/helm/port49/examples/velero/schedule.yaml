@@ -3,12 +3,13 @@
 # BackupStorageLocation `default` are yours.
 #
 # WHAT THE BACKUP HOLDS. Both StatefulSets' volumes: each broker's `data` volume, which holds
-# `state/issuing-ca.key` (the issuing CA's PRIVATE key), the broker's state, and each port49d's `data`
-# volume, which holds the accounting spool. Whoever can read the bucket and the repository key can issue
-# certificates this deployment trusts. See README.md for the bucket requirements.
+# the broker's state, and each port49d's `data` volume, which holds the accounting spool. The issuing CA's
+# PRIVATE key is not in a volume: it is the Secret `port49-issuing-ca`, and the bucket holds it (below).
+# See README.md for the bucket requirements.
 #
 # THE BUCKET ALONE HOLDS MORE. Velero encrypts only the volume data, under the repository key. The
-# namespaces' Secrets are stored in the bucket as Velero reads them: the TACACS+ keys, the store's
+# namespaces' Secrets are stored in the bucket as Velero reads them: the issuing CA's key
+# (`issuing-ca.key`: whoever reads the bucket can issue certificates this deployment trusts), the TACACS+ keys, the store's
 # encryption key, the etcd CA and client identities, and the TLS key. Read access to the bucket is enough
 # to take them. Protect the bucket like the CA key.
 #

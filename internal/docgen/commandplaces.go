@@ -60,8 +60,8 @@ var commandPlaces = func() map[string][]PlaceUse {
 	m["port49 inventory diff"] = []PlaceUse{{inPolicyRepo, ""}, {onWorkstation, "with --service"}}
 
 	for _, c := range []string{"port49d", "port49d check-config", "port49d export-enrollments", "port49d healthcheck",
-		"port49d init-enrollments", "port49d init-issuer", "port49d init-revocations", "port49d key", "port49d keys-diagnose",
-		"port49d revoke", "port49d rotate-issuer", "port49d store-status"} {
+		"port49d init-enrollments", "port49d init-issuing-ca", "port49d init-revocations", "port49d key", "port49d keys-diagnose",
+		"port49d revoke", "port49d rotate-issuing-ca", "port49d store-status"} {
 		m[c] = at(onPort49d)
 	}
 	m["port49d store-roles"] = []PlaceUse{{onPort49d, "it prints the commands, and you run them on an etcd server as etcd's root user"}}
@@ -70,10 +70,13 @@ var commandPlaces = func() map[string][]PlaceUse {
 		{onKubeAndHelm, "for a Helm install"}}
 	m["port49d key device"] = []PlaceUse{{onPort49d, ""}, {onKubeAndHelm, "for a Helm install"}}
 	m["port49d key inventory"] = []PlaceUse{{onInventory, ""}, {onKubeAndHelm, "for a Helm install"}}
+	for _, c := range []string{"", " new", " stage", " switch", " finish"} {
+		m["port49d key issuing-ca"+c] = at(onKubeAndHelm)
+	}
 
 	for _, c := range []string{"port49-broker", "port49-broker check-config", "port49-broker export-enrollments",
-		"port49-broker forget-issuer", "port49-broker healthcheck", "port49-broker init-enrollments", "port49-broker init-issuer",
-		"port49-broker revoke", "port49-broker rotate-issuer", "port49-broker store-status"} {
+		"port49-broker forget-issuing-ca", "port49-broker healthcheck", "port49-broker init-enrollments", "port49-broker init-issuing-ca",
+		"port49-broker revoke", "port49-broker rotate-issuing-ca", "port49-broker store-status"} {
 		m[c] = at(onBroker)
 	}
 	for _, c := range []string{"port49-inventory", "port49-inventory check-config", "port49-inventory healthcheck",

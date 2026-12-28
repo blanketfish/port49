@@ -27,7 +27,7 @@ func init() {
 		"port49_store_keyspace_held", "Finish one rotation, step 3 too, before you begin another",
 	)
 	mustSay["operate/keys/issuing-ca.md"] = append(mustSay["operate/keys/issuing-ca.md"],
-		"init-issuer", "rotate-issuer", "forget-issuer", "issuance: this broker's issuing CA",
+		"init-issuing-ca", "rotate-issuing-ca", "forget-issuing-ca", "issuance: this broker's issuing CA",
 	)
 	// The pin re-seal lines and the forget steps moved to the log-lines page with their entry.
 	// What to do is on the page for people, and every line of the pass on the complete one.
