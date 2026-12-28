@@ -20,9 +20,13 @@ import (
 // its clock after the body.
 
 // atTheLastSecondOfAStep moves the broker's clock to the last second of a 30 s step, the worst moment to
-// type a code: it is then good for 30 s and no more.
+// type a code: it is then good for 30 s and no more. The clock stands still from here on, or a slow run would
+// slip into the next step, where the same code is rightly good for longer.
 func atTheLastSecondOfAStep(d *dirLab) {
-	d.step(time.Duration(29-d.now().Unix()%30) * time.Second)
+	now := d.now()
+	d.labBroker.mu.Lock()
+	defer d.labBroker.mu.Unlock()
+	d.held, d.skew = now.Truncate(time.Second).Add(time.Duration(29-now.Unix()%30)*time.Second), 0
 }
 
 // touchTakes12s is a touch that takes 12 s as the broker's clock sees it. The client's transport flushes the
