@@ -134,7 +134,7 @@ Do this a month before they end. The CA stays the same. The same steps bring bac
 4. Check that [each store answers](../check-health.md#store-status), and
    [take a backup by hand](../../install/backups.md#1-back-up-etcd). It proves that `root`'s new certificate works.
 
-port49-inventory's certificate comes from the same CA. It reads a new one within a minute, without a restart. Replace its [two files](../../reference/config/port49-inventory.md#tls_cert_file).
+port49-inventory's certificate comes from the same CA. It reads a new one within a minute, without a restart. Replace its [two files](../../reference/config/port49-inventory.md#tls_cert_file). With External Secrets, save them as `port49/inventory/tls`.
 With containers, put them in `local/etcd/` and run `docker compose up -d`, as in step 2. With Helm, make the Secret `port49-inventory-tls` again with
 [the command of the install](../../install/devices/netbox-nautobot.md#2-put-the-files-in-place) and `--dry-run=client -o yaml | kubectl apply -f -` at its end.
 
@@ -182,11 +182,19 @@ In each step, change one etcd member or server at a time, and check that it is h
 
     === "Helm"
 
-        **By hand,** change `ca.crt` only in the four Secrets that hold the CA. **Where you run kubectl and helm**:
+        A patch changes `ca.crt` and leaves the rest of each Secret as it is. **Where you run kubectl and helm**:
 
         ```sh title="Where you run kubectl and helm"
-        for s in "port49-etcd etcd-tls" "port49-etcd port49-etcd-root" "port49 port49-etcd-root" "port49 port49-etcd-ca"; do set -- $s
-          kubectl -n $1 create secret generic $2 --from-file=ca.crt="$HOME/port49-pki/etcd-ca-both.pem" --dry-run=client -o yaml | kubectl apply -f -; done
+        patch_ca() { kubectl -n $1 create secret generic $2 --dry-run=client -o json --from-file=ca.crt="$HOME/port49-pki/etcd-ca-both.pem" \
+          | kubectl -n $1 patch secret $2 --patch-file /dev/stdin; }
+        patch_ca port49-etcd etcd-tls; patch_ca port49-etcd port49-etcd-root; patch_ca port49 port49-etcd-root
+        patch_ca port49 port49-etcd-ca     # leave this line out with External Secrets
+        ```
+
+        **With External Secrets,** a refresh would undo that patch. Save the file in Vault and have the Secret filled, as in step 2 of [Renew](#renew):
+
+        ```sh title="Where you run kubectl and helm"
+        vault kv put -mount=secret port49/etcd/ca value=@"$HOME/port49-pki/etcd-ca-both.pem"
         ```
 
         After two minutes:
@@ -207,7 +215,7 @@ In each step, change one etcd member or server at a time, and check that it is h
         ```
 
 2. **Renew every certificate,** port49-inventory's too, from the new CA, as in [the section above](#renew).
-3. **Take the old CA out** of the files of step 1, and restart everything in the same order. With Helm by hand, step 2 has done the first part.
+3. **Take the old CA out** of the files of step 1, and restart everything in the same order. With Helm, step 2 did the first part; with External Secrets, save `etcd-ca.pem` as `port49/etcd/ca` again.
 
 Check it as in the section above. A server that you forgot can't connect, and its log names the certificate.
 

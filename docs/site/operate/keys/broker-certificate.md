@@ -152,7 +152,7 @@ People's computers know only the old CA. Teach them the new one first, or everyo
 2. Wait until everyone has run [`port49 login`](../../reference/commands/port49.md#port49-login) once more. Their computer then saves both CAs.
 3. Change the certificate, as in [the steps above](#with-the-same-ca).
 4. People run `port49 login` again. They need no new file. Give the new CA file to anyone who didn't log in during step 2, and to every script.
-5. When everyone has the new CA, take the setting out.
+5. When everyone has the new CA, take the setting out. With Helm, take it out of `values.yaml`, and run `helm upgrade` again as in step 1.
 
 ## After a leak: shut the old certificate out {#leaked-steps}
 
