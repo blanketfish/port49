@@ -179,17 +179,51 @@ func issuingCALeakCell(t *testing.T, u stack) {
 		t.Fatal("after the switch both the old and the new CA's certificates must still get a token")
 	}
 
-	// The program's own refusal says to wait; it also says what to do when the CA leaked.
+	// The program stages a new CA over the unfinished rotation, and refuses the next run, the promotion: it says to wait, and what to do when the CA leaked.
+	// The current CA and its key stay as they were.
+	current := func() string { // the files' hashes, to compare and never to print
+		out, _ := b.exec("", "sha256sum", "/var/lib/port49-broker/issuing-ca.pem", "/var/lib/port49-broker/issuing-ca.key")
+		return out
+	}
+	was := current()
+	if strings.Count(was, "\n") != 2 {
+		t.Fatal("could not hash the current CA and its key")
+	}
+	if out, err := b.exec("", "sudo", "-u", "port49-broker", "port49-broker", "rotate-issuing-ca"); err != nil {
+		t.Fatalf("the first run over an unfinished rotation was refused, it stages:\n%s", filter(out))
+	}
+	if stateFile(b, "issuing-ca-next.pem") == "" {
+		t.Fatal("the run staged no issuing-ca-next.pem")
+	}
 	out, err := b.exec("", "sudo", "-u", "port49-broker", "port49-broker", "rotate-issuing-ca")
 	if err == nil {
-		t.Fatalf("a staging over an unfinished rotation was accepted:\n%s", filter(out))
+		t.Fatalf("a second run over an unfinished rotation was accepted:\n%s", filter(out))
 	}
 	if !strings.Contains(out, "If that CA leaked, don't wait") {
 		t.Fatalf("the refusal does not say what to do when the CA leaked:\n%s", lastLine(out))
 	}
+	if current() != was {
+		t.Fatal("the refused run changed the current CA or its key")
+	}
 
-	// The page: finish the last rotation without the wait (remove the previous CA, restart), then do the steps again, and remove the previous CA
-	// again at once.
+	// The page's {#leaked-steps}, in its order. 1: remove both staged files, with the systemd row's command.
+	var rm string
+	for _, l := range strings.Split(sec, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(l), "| systemd |") {
+			if i := strings.Index(l, "`sudo rm -f "); i >= 0 {
+				rm = strings.TrimPrefix(l[i:], "`")
+				rm = rm[:strings.Index(rm, "`")]
+			}
+		}
+	}
+	if !strings.Contains(rm, "issuing-ca-next.pem") || !strings.Contains(rm, "issuing-ca-next.key") {
+		t.Fatalf("the page's table has no systemd command that removes both staged files, found %q", rm)
+	}
+	b.runPage(issuingCAPage, "leak step 1, remove the staged files", rm)
+	if stateFile(b, "issuing-ca-next.pem") != "" || stateFile(b, "issuing-ca-next.key") != "" {
+		t.Fatal("the page's command left a staged file")
+	}
+	// 2: finish the last rotation now (remove the previous CA, restart), 3: rotate, and remove the old one at once.
 	c.removePrevious()
 	cB2 := c.signIn()
 	if !c.mints(cB) || c.mints(cA) {
