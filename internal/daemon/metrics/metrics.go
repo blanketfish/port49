@@ -212,6 +212,17 @@ type Metrics struct {
 	// own HTTPS certificate as it was loaded at the start. No labels, and no
 	// series where no broker runs.
 	BrokerTLSCertExpiry *prometheus.GaugeVec
+	// ChangedFileNotInUse is port49_changed_file_not_in_use{file}: 1 while a
+	// password or certificate file was changed and the new one is not in use
+	// (decision 82). file is a closed list.
+	ChangedFileNotInUse *prometheus.GaugeVec
+	// TrustedCAExpiry is port49_trusted_ca_expiry_timestamp_seconds{trusted_for}:
+	// the earliest end among the CAs port49 trusts for people, scripts or
+	// TLS devices. No series for a kind of sign-in that isn't configured.
+	TrustedCAExpiry *prometheus.GaugeVec
+	// DirectoryClientCertExpiry is the end of the client certificate of an
+	// external directory bind. No labels; no series for another bind.
+	DirectoryClientCertExpiry *prometheus.GaugeVec
 	// StoreDirectoryReachable is 1 while this process's reads of the
 	// directory store answer, 0 while they do not (plan 11a; decision 51).
 	StoreDirectoryReachable *prometheus.GaugeVec
@@ -416,7 +427,7 @@ type Metrics struct {
 	// query's answer), refused (the dial or bind was refused, no fault).
 	DirectoryQueries *prometheus.CounterVec
 	// port49_directory_server_up{server}: 1 while the server's breaker is
-	// closed.
+	// closed and its last login was not refused (decision 82).
 	DirectoryServerUp *prometheus.GaugeVec
 	// port49_directory_selected{server}: 1 for the server queries go to.
 	DirectorySelected *prometheus.GaugeVec
@@ -919,13 +930,22 @@ func New(reg prometheus.Registerer) *Metrics {
 			Help: "When each component's etcd client certificate expires, in Unix seconds."}, []string{"component"}),
 		StoreMemberCertExpiry: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "port49_store_member_cert_expiry_timestamp_seconds",
-			Help: "When the certificate each etcd member showed this process expires, in Unix seconds, as of its last connection to that member. member is the member's place in etcd.endpoints, counting from 1. Renewing it shows here after this process connects again, which a restart does."}, []string{"component", "member"}),
+			Help: "When the certificate each etcd member showed this process expires, in Unix seconds, as of this process's last look, which is each hour. member is the member's place in etcd.endpoints, counting from 1. Renewing it shows here within an hour."}, []string{"component", "member"}),
 		StoreCACertExpiry: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "port49_store_ca_cert_expiry_timestamp_seconds",
-			Help: "When the first CA certificate to expire above etcd's members' certificates expires, in Unix seconds: the certificates this process checked them against, as of its last connection. Renewing the CA shows here after this process connects again, which a restart does."}, []string{"component"}),
+			Help: "When the first CA certificate to expire above etcd's members' certificates expires, in Unix seconds: the certificates this process checked them against, as of this process's last look, which is each hour. The CA that this process trusts is read at its start, so a changed CA file takes a restart."}, []string{"component"}),
 		BrokerTLSCertExpiry: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "port49_broker_tls_certificate_expiry_timestamp_seconds",
-			Help: "When the broker's own HTTPS certificate (broker.tls_cert_file) expires, in Unix seconds, as loaded when it started. A renewed file shows here after a restart. Absent where no broker runs."}, nil),
+			Help: "When the broker's own HTTPS certificate (broker.tls_cert_file) expires, in Unix seconds: the one in use now. A renewed file shows here within two minutes. Absent where no broker runs."}, nil),
+		ChangedFileNotInUse: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "port49_changed_file_not_in_use",
+			Help: "1 while a password or certificate file was changed and port49 doesn't use the new one; it goes on with the old one, and the log says why. The file label says which: broker_https, store_client, directory_store_client or directory_login."}, []string{"file"}),
+		TrustedCAExpiry: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "port49_trusted_ca_expiry_timestamp_seconds",
+			Help: "When the first CA that port49 checks certificates against expires, in Unix seconds, for the people's, the scripts' or the TLS devices' certificates (trusted_for: people, scripts, tls_devices). A kind that isn't set up has no series."}, []string{"trusted_for"}),
+		DirectoryClientCertExpiry: prometheus.NewGaugeVec(prometheus.GaugeOpts{
+			Name: "port49_directory_client_cert_expiry_timestamp_seconds",
+			Help: "When the client certificate that the broker binds to the directory with (external bind) expires, in Unix seconds: the one in use now. Absent for another kind of bind."}, nil),
 		StoreDirectoryReachable: prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "port49_store_directory_reachable",
 			Help: "1 while the directory store answers this process. Absent with the memory store."}, nil),
 		StoreDirectoryConfirmed: prometheus.NewGaugeVec(prometheus.GaugeOpts{
@@ -1017,7 +1037,7 @@ func New(reg prometheus.Registerer) *Metrics {
 			Help: "Directory queries by server (host:port) and outcome: ok, fault (the server failed), error (the server answered the query with an error) or refused (the server refused the connection or the broker's login)."},
 			[]string{"server", "outcome"}),
 		DirectoryServerUp: prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "port49_directory_server_up",
-			Help: "1 while the broker uses this directory server. 0 after repeated failures, until a test query succeeds."}, []string{"server"}),
+			Help: "1 while the broker uses this directory server. 0 after repeated failures, until a test query succeeds, and while the server refuses the broker's login, until a login is accepted."}, []string{"server"}),
 		DirectorySelected: prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "port49_directory_selected",
 			Help: "1 for the directory server the broker sends queries to now."}, []string{"server"}),
 		DirectorySiteCrossings: prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_directory_site_crossings_total",
@@ -1221,7 +1241,7 @@ func New(reg prometheus.Registerer) *Metrics {
 	reg.MustRegister(m.ConnectionsMax, m.ConnectionsShed)
 	reg.MustRegister(m.Requests, m.Latency, m.Decisions, m.Unvalidated, m.KeyValidations,
 		m.Connections, m.ConnectionEvents, m.TLSHandshakes, m.TLSDeviceCertLifetime, m.TLSServerCertLifetime, m.AuthFailures, m.SpoolDepth, m.SpoolDrops, m.SpoolQuarantines, m.SpoolSyncSeconds,
-		m.StoreOps, m.StoreCalls, m.StoreCallSeconds, m.StoreCircuitOpen, m.DecisionLogWriteFailures, m.CryptOpenFailures, m.IndexRecordsUndecodable, m.StoreMemberSuspect, m.StoreFastFail, m.StoreKeyspaceHeld, m.StoreFeedUp, m.StoreFeedLegsColocated, m.StoreFeedRescans, m.StoreFenceTimeouts, m.StoreHealthChecks, m.StoreHealthFailures, m.StoreWritable, m.StoreGrantsMissing, m.ContextCacheLookups, m.ContextCacheEntries, m.LedgerPending, m.LedgerBehind, m.CryptStoreKeyUnknown, m.StoreCertExpiry, m.StoreMemberCertExpiry, m.StoreCACertExpiry, m.BrokerTLSCertExpiry, m.StoreDirectoryReachable, m.StoreDirectoryConfirmed, m.StoreLogoutsPending, m.Attributions, m.BrokerItemErrors, m.BrokerIdempotency,
+		m.StoreOps, m.StoreCalls, m.StoreCallSeconds, m.StoreCircuitOpen, m.DecisionLogWriteFailures, m.CryptOpenFailures, m.IndexRecordsUndecodable, m.StoreMemberSuspect, m.StoreFastFail, m.StoreKeyspaceHeld, m.StoreFeedUp, m.StoreFeedLegsColocated, m.StoreFeedRescans, m.StoreFenceTimeouts, m.StoreHealthChecks, m.StoreHealthFailures, m.StoreWritable, m.StoreGrantsMissing, m.ContextCacheLookups, m.ContextCacheEntries, m.LedgerPending, m.LedgerBehind, m.CryptStoreKeyUnknown, m.StoreCertExpiry, m.StoreMemberCertExpiry, m.StoreCACertExpiry, m.BrokerTLSCertExpiry, m.ChangedFileNotInUse, m.TrustedCAExpiry, m.DirectoryClientCertExpiry, m.StoreDirectoryReachable, m.StoreDirectoryConfirmed, m.StoreLogoutsPending, m.Attributions, m.BrokerItemErrors, m.BrokerIdempotency,
 		m.BrokerHandshakeFailures, m.BrokerConnectionEvents, m.BrokerConnections, m.BlobCache,
 		m.DevicesQuarantined, m.DevicesAdmissionRefused, m.DevicesGenericPlatform, m.ContextRefreshes, m.ContextsReindexed,
 		m.ContextsReindexFailures, m.SessionRefreshes, m.TokensSuperseded, m.CeilingWarnings,

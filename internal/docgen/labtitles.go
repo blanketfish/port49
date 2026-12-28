@@ -118,4 +118,5 @@ var labTitles = map[string]string{
 	"L108": "A key with no certificate on a real YubiKey",
 	"L109": "Removals that wait for approval on NetBox and Nautobot",
 	"L110": "A device put back from an Oxidized backup",
+	"L111": "Replacing the source token on NetBox and Nautobot",
 }

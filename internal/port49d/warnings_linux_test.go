@@ -392,8 +392,7 @@ func TestAnExpiredServerCertificateIsAWarning(t *testing.T) {
 		overwrite(t, d.b.TLSCertFile, c)
 		overwrite(t, d.b.TLSKeyFile, k)
 		wantWarning(t, d, regexp.MustCompile(`broker: server certificate expired at \S+ \(tls_cert_file `+
-			regexp.QuoteMeta(d.b.TLSCertFile)+`\); logins will fail until you replace it and restart \(with the memory `+
-			`store, a restart ends every session\)`))
+			regexp.QuoteMeta(d.b.TLSCertFile)+`\); logins will fail until you replace it; the broker uses the new certificate within two minutes`))
 	})
 	t.Run("the broker's before its time", func(t *testing.T) {
 		d := newDriftTree(t)

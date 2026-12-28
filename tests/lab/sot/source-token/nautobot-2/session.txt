@@ -1,0 +1,85 @@
+L111 on nautobot-2
+-- the service starts on the first token: ok (ready true)
+
+== the first sync: port49-inventory sync  (exit 0)
+unchanged: bundle 1 is current
+  source lab: 119 devices have no address, so port49 can't serve them: leaf-002, leaf-003, leaf-004 and 116 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+-- the first sync reads the devices: ok (exit 0, outcome unchanged, served list "port49 inventory export: bundle 1, 120 device(s)" with 120 devices)
+
+== the file holds the second token, the service has not restarted: port49-inventory sync  (exit 0)
+unchanged: bundle 1 is current
+  source lab: 119 devices have no address, so port49 can't serve them: leaf-002, leaf-003, leaf-004 and 116 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+-- before the restart the service still works with the old token: ok (exit 0, outcome unchanged)
+
+== the old token is deleted, the service has not restarted: port49-inventory sync  (exit 1)
+failed; still publishing bundle 1: source lab: GET /api/status/ answered HTTP 403: the token is wrong or has expired: check the one token_secret_ref names
+-- before the restart a sync fails once the old token is gone: ok (exit 1, outcome failed: failed; still publishing bundle 1: source lab: GET /api/status/ answered HTTP 403: the token is wrong or has expired: check the one token_secret_ref names)
+-- the service goes on serving its devices after that failure: ok (served list "port49 inventory export: bundle 1, 120 device(s)" with 120 devices (before: 120))
+
+== restarted on the second token: port49-inventory sync  (exit 0)
+unchanged: bundle 1 is current
+  source lab: 119 devices have no address, so port49 can't serve them: leaf-002, leaf-003, leaf-004 and 116 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+-- after the restart the new token works: ok (ready true, exit 0, outcome unchanged, bundle 1 (before: 1))
+
+== the dry run after the restart on the third token: port49-inventory sync --dry-run (exit 0)
+source lab reads every device (filter.tags is [])
+dry run: nothing would change, bundle 1 is current
+  source lab: 119 devices have no address, so port49 can't serve them: leaf-002, leaf-003, leaf-004 and 116 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+-- the dry run reads the devices: ok (ready true, exit 0, outcome unchanged)
+
+== after the second token is deleted: port49-inventory sync  (exit 0)
+unchanged: bundle 1 is current
+  source lab: 119 devices have no address, so port49 can't serve them: leaf-002, leaf-003, leaf-004 and 116 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+-- a sync after the old token is deleted ends well and publishes nothing new: ok (exit 0, outcome unchanged, bundle 1 (before: 1))
+
+== the token in use is deleted, none is new: port49-inventory sync  (exit 1)
+failed; still publishing bundle 1: source lab: GET /api/status/ answered HTTP 403: the token is wrong or has expired: check the one token_secret_ref names
+-- a deleted token makes the sync fail: ok (exit 1, outcome failed: failed; still publishing bundle 1: source lab: GET /api/status/ answered HTTP 403: the token is wrong or has expired: check the one token_secret_ref names)
+-- nothing is held or removed because of it: ok (held removals 0, held changes 0)
+-- the service goes on serving its devices: ok (served list "port49 inventory export: bundle 1, 120 device(s)" with 120 devices (before: 120))
+
+== the sync again, still no new token: port49-inventory sync  (exit 1)
+failed; still publishing bundle 1: source lab: GET /api/status/ answered HTTP 403: the token is wrong or has expired: check the one token_secret_ref names
+-- the failure says the same again, and nothing more happens: ok (exit 1: failed; still publishing bundle 1: source lab: GET /api/status/ answered HTTP 403: the token is wrong or has expired: check the one token_secret_ref names)
+
+== the new token and a restart: port49-inventory sync  (exit 0)
+unchanged: bundle 1 is current
+  source lab: 119 devices have no address, so port49 can't serve them: leaf-002, leaf-003, leaf-004 and 116 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+-- a new token and a restart repair it: ok (ready true, exit 0, outcome unchanged, bundle 1 (before: 1))
+
+== a valid token with no permission: port49-inventory sync  (exit 1)
+failed; still publishing bundle 1: source lab: GET /api/dcim/devices/ answered HTTP 403: the token works, but its user lacks view permission on dcim.device
+-- a valid token that sees nothing does not remove anything: ok (ready true, exit 1, outcome failed, held removals 0, bundle 1, served list "port49 inventory export: bundle 1, 120 device(s)" with 120 devices (before: 120). Words: failed; still publishing bundle 1: source lab: GET /api/dcim/devices/ answered HTTP 403: the token works, but its user lacks view permission on dcim.device)
+
+== a valid token that sees a few of the devices: port49-inventory sync  (exit 0)
+unchanged: bundle 2 is current
+
+Waiting for approval: 112 devices
+  remove  leaf-01   arista_eos  10.0.1.5  no longer in lab; left of a longer list that waited
+  remove  leaf-010  arista_eos  no longer in lab; left of a longer list that waited
+  remove  leaf-011  arista_eos  no longer in lab; left of a longer list that waited
+  remove  leaf-012  arista_eos  no longer in lab; left of a longer list that waited
+  remove  leaf-013  arista_eos  no longer in lab; left of a longer list that waited
+  remove  leaf-014  arista_eos  no longer in lab; left of a longer list that waited
+  remove  leaf-015  arista_eos  no longer in lab; left of a longer list that waited
+  remove  leaf-016  arista_eos  no longer in lab; left of a longer list that waited
+  remove  leaf-017  arista_eos  no longer in lab; left of a longer list that waited
+  remove  leaf-018  arista_eos  no longer in lab; left of a longer list that waited
+  ... and 102 more. To see all: port49-inventory sync --dry-run
+
+When they began to wait: 112 of 120 devices of lab would be gone within an hour; 0 are gone already.
+Some of them are what is left of a longer list that waited: they wait until someone approves or undoes it, however few they are now.
+Until someone approves, these devices stay as they were, and logins on them go on.
+This is 112 of the 120 devices of lab. A token that lost a permission, or a wrong filter, looks the same. Check in lab first.
+
+Right?         port49-inventory sync --approve 7f0b8d7c8e93e356
+Only one?      Add --device leaf-01. A stolen device goes out at once that way.
+Not planned?   Undo it in lab. The next sync clears it.
+  source lab: 8 devices have no address, so port49 can't serve them: leaf-002, leaf-003, leaf-004 and 5 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+-- a token that sees fewer devices waits for approval and removes nothing: ok (ready true, exit 0, outcome unchanged, waiting 112, served list "port49 inventory export: bundle 2, 120 device(s)" with 120 devices (before: 120). Words: unchanged: bundle 2 is current Waiting for approval: 112 devices remove leaf-01 arista_eos 10.0.1.5 no longer in lab; left of a longer list that waited remove leaf-010 arista_eos no longer in lab; left of a longer list that waited remove leaf-011 arista_eos no longer in lab; left of a longer list that waited remove leaf-012 arista_eos no longer in lab; left of a longer list that waited remove leaf-013 arista_eos no longer in lab; left of a longer list that waited remove leaf-014 arista_eos no longer in lab; left of a longer list that waited remove leaf-015 arista_eos no longer in lab; left of ...)
+-- the lines that differ between bundle 1 and the list in force (at most 16, sorted): now: # port49 inventory export: bundle 2 (sha256:6212e511653771cc6fcc42e01964d8aa5bdb1bbfd0044f239abfdde3809bb3cf), published 2026-12-28T12:47:12Z, from https://127.0.0.1:18443. | was: # port49 inventory export: bundle 1 (sha256:6212e511653771cc6fcc42e01964d8aa5bdb1bbfd0044f239abfdde3809bb3cf), published 2026-12-28T12:46:36Z, from https://127.0.0.1:18443.
+
+== back on the full token: port49-inventory sync  (exit 0)
+unchanged: bundle 3 is current
+  source lab: 119 devices have no address, so port49 can't serve them: leaf-002, leaf-003, leaf-004 and 116 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+-- the full token puts it right: ok (ready true, exit 0, outcome unchanged, waiting 0)

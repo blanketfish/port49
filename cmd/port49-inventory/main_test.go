@@ -762,13 +762,19 @@ func waitForMetric(t *testing.T, metrics, want string) {
 // its key, mode 0600, into dir.
 func writeSelfSigned(t *testing.T, dir, cn string) (string, string) {
 	t.Helper()
+	return writeSelfSignedFor(t, dir, cn, "127.0.0.1")
+}
+
+// writeSelfSignedFor is writeSelfSigned for the address ip.
+func writeSelfSignedFor(t *testing.T, dir, cn, ip string) (string, string) {
+	t.Helper()
 	k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
 		t.Fatal(err)
 	}
 	tmpl := &x509.Certificate{SerialNumber: big.NewInt(7), Subject: pkix.Name{CommonName: cn},
 		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour),
-		IPAddresses: []net.IP{net.ParseIP("127.0.0.1")}, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}
+		IPAddresses: []net.IP{net.ParseIP(ip)}, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}
 	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, &k.PublicKey, k)
 	if err != nil {
 		t.Fatal(err)
@@ -1048,5 +1054,39 @@ func TestANewPolicyAndANewCertificateNeedNoRestart(t *testing.T) {
 	if _, body := get(t, http.DefaultClient, "http://"+metrics+"/metrics"); !strings.Contains(body, `port49_inventory_server_cert_expiry_timestamp_seconds{listener="api"} `) ||
 		strings.Contains(body, `listener="webhook"`) {
 		t.Error("the expiry of the API's certificate alone should be a metric")
+	}
+}
+
+// A certificate that lost a name the old one had is not taken, and is said; clients that use the name would refuse it.
+func TestACertificateThatLostANameIsNotUsedByTheService(t *testing.T) {
+	defer func(p, c time.Duration) { policyLook, certLook = p, c }(policyLook, certLook)
+	policyLook, certLook = 20*time.Millisecond, 20*time.Millisecond
+	f := newFixture(t, 0o600)
+	var out syncBuffer
+	api, _, _ := start(t, f, &out, make(chan os.Signal, 1))
+	waitFor(t, &out, "sync (startup): published bundle 1 ")
+	was, err := os.ReadFile(filepath.Join(f.pki, testpki.InvServerCert))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cf, kf := writeSelfSignedFor(t, t.TempDir(), "port49 lab inventory", "127.0.0.2")
+	for from, to := range map[string]string{cf: testpki.InvServerCert, kf: testpki.InvServerKey} {
+		raw, err := os.ReadFile(from)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(f.pki, to), raw, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	waitFor(t, &out, "is not used")
+	conn, err := tls.Dial("tcp", api, &tls.Config{InsecureSkipVerify: true, MaxVersion: tls.VersionTLS13})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	old, _ := pem.Decode(was)
+	if !bytes.Equal(conn.ConnectionState().PeerCertificates[0].Raw, old.Bytes) {
+		t.Error("a certificate that lost a name is served")
 	}
 }
