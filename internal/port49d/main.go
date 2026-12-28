@@ -356,6 +356,13 @@ func buildBrokerFrom(cfg config.Config, in startInputs, st store.Store, minter *
 	if anchorCert != nil {
 		anchors = append(anchors, files.human)
 	}
+	// The end of the CAs that decide who gets in, for the alert that warns before it (read at the start: they change at a restart).
+	if anchorCert != nil {
+		m.TrustedCAExpiry.WithLabelValues("people").Set(float64(anchorCert.NotAfter.Unix()))
+	}
+	if files.workload != nil && files.workload.cert != nil {
+		m.TrustedCAExpiry.WithLabelValues("scripts").Set(float64(files.workload.cert.NotAfter.Unix()))
+	}
 	var workload *broker.Workload
 	if w := files.workload; w != nil {
 		anchors = append(anchors, *w)

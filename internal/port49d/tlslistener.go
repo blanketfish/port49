@@ -54,6 +54,8 @@ type tlsListener struct {
 	devices      func() []admission.Device // every inventory device now, refused included; nil is none
 	now          func() time.Time
 	say          func(format string, args ...any)
+	// caEnd, when set, is told the earliest end among client_ca_file's CAs at each swap (port49_trusted_ca_expiry_timestamp_seconds).
+	caEnd func(time.Time)
 
 	cur        atomic.Pointer[server.Material]
 	serverLeaf atomic.Pointer[x509.Certificate]
@@ -366,6 +368,9 @@ func (l *tlsListener) apply(why string, files tlsFiles, fsum [32]byte, devs []ad
 	l.serverLeaf.Store(leaf)
 	l.files, l.fsum, l.state = files, fsum, fp
 	l.anchors = desc.anchors
+	if l.caEnd != nil {
+		l.caEnd(desc.anchorEnd)
+	}
 	switch {
 	case why == "":
 		l.say("tls_listener: %s", desc.all)
@@ -410,7 +415,10 @@ func tlsStatusConfig(cs config.CertificateStatusConfig, trusted []*x509.Certific
 }
 
 // buildDesc describes a Material: all of it, and its anchors alone.
-type buildDesc struct{ all, anchors string }
+type buildDesc struct {
+	all, anchors string
+	anchorEnd    time.Time // the earliest end among the anchors
+}
 
 // build makes one Material from the files' bytes and the devices the rule
 // cannot identify, and describes it.
@@ -455,11 +463,17 @@ func (l *tlsListener) build(f tlsFiles, unid map[string]string) (*server.Materia
 		names = append(names, describeCert(a))
 	}
 	anchorList := strings.Join(names, ", ")
+	var anchorEnd time.Time
+	for _, a := range anchors {
+		if anchorEnd.IsZero() || a.NotAfter.Before(anchorEnd) {
+			anchorEnd = a.NotAfter
+		}
+	}
 	desc := fmt.Sprintf("anchors %s; %d stored intermediates; server certificate %s expires %s; session tickets %s; "+
 		"%d devices the rule cannot identify", strings.Join(names, ", "), len(inters), describeCert(leaf),
 		leaf.NotAfter.UTC().Format(time.RFC3339), tickets, len(unid))
 	return &server.Material{Config: base, Verifier: ver, Unidentifiable: unid, Tickets: guard}, leaf,
-		buildDesc{all: desc, anchors: anchorList}, nil
+		buildDesc{all: desc, anchors: anchorList, anchorEnd: anchorEnd}, nil
 }
 
 // tlsPairFault is err, what crypto/tls said of cert_file and key_file: its text names the fault, never the
@@ -569,6 +583,7 @@ func tlsListenerFrom(cfg config.Config, files tlsFiles, sum [32]byte, m *metrics
 		return nil, nil, nil
 	}
 	l := &tlsListener{cfg: *tc, devices: devices, now: time.Now, say: say}
+	l.caEnd = func(t time.Time) { m.TrustedCAExpiry.WithLabelValues("tls_devices").Set(float64(t.Unix())) }
 	l.allowUnknown = tc.CertificateStatus != nil && tc.CertificateStatus.OnUnavailable == "allow"
 	anchors, inters, err := trustOf(*tc, files) // the error names the file it is about (pre-flight M12)
 	if err != nil {
