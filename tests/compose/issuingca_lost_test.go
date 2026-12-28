@@ -38,6 +38,13 @@ func (s stack) withSignIn() *oidctest.Issuer {
 	if !strings.Contains(cfg, x509) || !strings.Contains(cfg, "    # issuance: {}") {
 		s.t.Fatal("the shipped broker config no longer has the x509 entry and the commented issuance this test turns on")
 	}
+	// The stack's test configuration asks every sign-in for a security key's touch (shapetest.AdminBroker, for the admin cells). This test signs in
+	// by OIDC with no key, so that line is left out; the page under test says nothing about it.
+	touch := regexp.MustCompile(`(?m)^    per_login_mfa:\n      hardware_key_touch: \{[^\n]*\}\n`)
+	if !touch.MatchString(cfg) {
+		s.t.Fatal("the stack's broker config no longer has the per_login_mfa block that shapetest.AdminBroker adds")
+	}
+	cfg = touch.ReplaceAllString(cfg, "")
 	s.run("build")
 	s.run("create")
 	from, until := time.Now().Add(-time.Hour), time.Now().Add(20*time.Hour)
@@ -132,8 +139,15 @@ func TestComposeIssuingCAIsLostAndMadeAgain(t *testing.T) {
 		a := shapetest.MintAnswerWith(t, brokerDir, p, "127.0.0.1:8443", "smoke1")
 		return a.Status == 200 && a.Login
 	}
-	if !mints(c1) {
-		t.Fatal("C1 got no token before the CA was lost")
+	if a := shapetest.MintAnswerWith(t, brokerDir, c1, "127.0.0.1:8443", "smoke1"); a.Status != 200 || !a.Login {
+		// The CI filter drops every line with the word "token", so this says "login credential"; the broker's own reason is printed with it.
+		reasons := ""
+		for _, l := range strings.Split(s.run("logs", "--no-color", "port49-broker"), "\n") {
+			if strings.Contains(l, "\"reason\"") || strings.Contains(l, "deny") || strings.Contains(l, "refus") {
+				reasons += strings.ReplaceAll(l, "token", "login credential") + "\n"
+			}
+		}
+		t.Fatalf("alice's certificate from the sign-in got no login credential before the CA was lost: %s\nbroker log lines with a reason:\n%s", a.Why(), reasons)
 	}
 
 	// The loss: the CA's files are gone from the volume, and the broker is started again.

@@ -4,6 +4,7 @@ package compose
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -103,6 +104,13 @@ func TestComposeRestorePageMovesNothingWhenItCannotRestore(t *testing.T) {
 
 	// The snapshot is the backup page's command, into a folder of this test's.
 	snapDir := filepath.Join(t.TempDir(), "backups")
+	// The page makes this folder with sudo, so it belongs to root, and TempDir's removal could not delete it. Cleanups run last in, first out: this one runs
+	// before TempDir's, and gives back exactly this folder.
+	t.Cleanup(func() {
+		if out, err := exec.Command("sudo", "-n", "chown", "-R", fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()), snapDir).CombinedOutput(); err != nil {
+			t.Logf("giving %s back to the test's user: %v\n%s", snapDir, err, out)
+		}
+	})
 	r.must("the backup page's snapshot", strings.ReplaceAll(snapshot, "/var/backups/port49", snapDir))
 	snap := strings.TrimSpace(r.must("finding the snapshot", "sudo sh -c 'ls "+snapDir+"/etcd-*.db'"))
 	if strings.Contains(snap, "\n") || snap == "" {
