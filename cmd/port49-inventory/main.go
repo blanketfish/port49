@@ -173,14 +173,15 @@ func sayEgress(w io.Writer, sync []inventory.SourceConfig) {
 }
 
 // rereadOf is what a dry run reads of port49-inventory.yaml as it is on disk now, against cfg, the config the service started with: its
-// sources, filters and limits, and whether they are the same.
+// sources, filters, limits, policy_file and sync_timeout, and whether they are the same.
 func rereadOf(cfgPath string, cfg inventory.Config) func() (inventory.Reread, error) {
 	return func() (inventory.Reread, error) {
 		now, err := inventory.Load(cfgPath)
 		if err != nil {
 			return inventory.Reread{}, err
 		}
-		if now.MaxRemovedPercent == cfg.MaxRemovedPercent && now.MaxConnectionChanges == cfg.MaxConnectionChanges && reflect.DeepEqual(now.Sync, cfg.Sync) {
+		if now.MaxRemovedPercent == cfg.MaxRemovedPercent && now.MaxConnectionChanges == cfg.MaxConnectionChanges &&
+			now.PolicyFile == cfg.PolicyFile && now.SyncTimeout == cfg.SyncTimeout && reflect.DeepEqual(now.Sync, cfg.Sync) {
 			return inventory.Reread{Same: true}, nil
 		}
 		srcs, err := newSources(now.Sync, io.Discard)
@@ -192,7 +193,7 @@ func rereadOf(cfgPath string, cfg inventory.Config) func() (inventory.Reread, er
 			lines = append(lines, c.TagLines()...)
 		}
 		return inventory.Reread{Sources: srcs, FilterLines: lines, MaxRemovedPercent: now.MaxRemovedPercent,
-			MaxConnectionChanges: now.MaxConnectionChanges}, nil
+			MaxConnectionChanges: now.MaxConnectionChanges, PolicyFile: now.PolicyFile, Timeout: now.SyncTimeout}, nil
 	}
 }
 

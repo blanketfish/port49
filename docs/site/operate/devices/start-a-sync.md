@@ -47,7 +47,8 @@ It answers with one of these, and port49d and the broker follow within 30 second
 | `Waiting for approval` | Someone has to [approve the devices on the list](held-changes.md). Everything else went through. |
 | `refused` or `failed` | Nothing changed. [The reason says why](../../troubleshoot/sync-fails.md). |
 
-Add `--dry-run` to see what a sync would change, without changing anything. Add `--show-left-out` to list the devices port49 can't serve.
+Add `--dry-run` to see what a sync would change, without changing anything. If you edited `port49-inventory.yaml`, it shows
+what the service would do after a restart. Add `--show-left-out` to list the devices port49 can't serve.
 Reference: [`port49 inventory sync`](../../reference/commands/port49.md#port49-inventory-sync),
 [`port49-inventory sync`](../../reference/commands/port49-inventory.md#port49-inventory-sync).
 

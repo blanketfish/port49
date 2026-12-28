@@ -926,6 +926,8 @@ type Reread struct {
 	FilterLines          []string
 	MaxRemovedPercent    int
 	MaxConnectionChanges int
+	PolicyFile           string        // the edited policy_file, "" for the running one
+	Timeout              time.Duration // the edited sync_timeout, 0 for the running one
 	Same                 bool
 }
 
@@ -936,6 +938,7 @@ func (s *Syncer) Preview(ctx context.Context) Result {
 	defer s.mu.Unlock()
 	s.loadChanges(s.Now())
 	sources, filters, percent, changes := s.Sources, s.FilterLines, s.MaxRemovedPercent, s.MaxConnectionChanges
+	policyFile, timeout := s.PolicyFile, s.Timeout
 	changedFile, edited := "", false
 	if s.Reread != nil {
 		switch rr, err := s.Reread(); {
@@ -943,11 +946,17 @@ func (s *Syncer) Preview(ctx context.Context) Result {
 			changedFile = "port49-inventory.yaml can't be loaded now (" + oneLine(err) + "); this is what the service does with the file it started with"
 		case !rr.Same:
 			sources, filters, percent, changes = rr.Sources, rr.FilterLines, rr.MaxRemovedPercent, rr.MaxConnectionChanges
-			changedFile, edited = "port49-inventory.yaml has changed since the service started; this is what it would do after a restart", true
+			if rr.PolicyFile != "" {
+				policyFile = rr.PolicyFile
+			}
+			if rr.Timeout != 0 {
+				timeout = rr.Timeout
+			}
+			changedFile, edited = "port49-inventory.yaml or a secret it names has changed since the service started; this is what it would do after a restart", true
 		}
 	}
-	dry := &Syncer{MaxRemovedPercent: percent, MaxConnectionChanges: changes, PolicyFile: s.PolicyFile,
-		Key: s.Key, VerifyKeys: s.VerifyKeys, Timeout: s.Timeout, State: s.State, Metrics: NewMetrics(prometheus.NewRegistry()),
+	dry := &Syncer{MaxRemovedPercent: percent, MaxConnectionChanges: changes, PolicyFile: policyFile,
+		Key: s.Key, VerifyKeys: s.VerifyKeys, Timeout: timeout, State: s.State, Metrics: NewMetrics(prometheus.NewRegistry()),
 		Now: s.Now, Log: io.Discard, changes: s.changes, changesSum: s.changesSum, dry: true,
 		leftOutSaid: maps.Clone(s.leftOutSaid), failing: maps.Clone(s.failing), out: map[string]*fetchOut{},
 		goesOn: map[string]bool{}}
@@ -958,8 +967,12 @@ func (s *Syncer) Preview(ctx context.Context) Result {
 		_, cached := s.fetched[name]
 		dry.goesOn[name] = len(s.Sources) > 1 && (cached || s.unread[name] != nil || s.fills(name, prev))
 	}
-	for name, o := range s.out {
-		dry.out[name] = &fetchOut{done: o.done, abandoned: o.abandoned}
+	// The fetches that the service still has out are the dry run's own only when the file is as it was: an edited file may have
+	// corrected the source that hung, and a corrected source is asked.
+	if !edited {
+		for name, o := range s.out {
+			dry.out[name] = &fetchOut{done: o.done, abandoned: o.abandoned}
+		}
 	}
 	var notes []*bytes.Buffer
 	for _, src := range sources {
@@ -974,7 +987,7 @@ func (s *Syncer) Preview(ctx context.Context) Result {
 		}
 		dry.Sources = append(dry.Sources, src)
 	}
-	bounded, cancel := context.WithTimeout(ctx, s.timeout())
+	bounded, cancel := context.WithTimeout(ctx, dry.timeout())
 	defer cancel()
 	dry.mu.Lock()
 	res := dry.sync(bounded, ctx, "api", nil, nil)

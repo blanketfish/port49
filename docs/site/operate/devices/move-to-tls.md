@@ -33,7 +33,8 @@ You do this once. port49 can't see in NetBox or Nautobot which devices use TLS, 
 
     Leave it empty on every device. We haven't tested a selection field.
 
-2. Name it in [`transport_field`](../../reference/config/port49-inventory.md#sync-transport_field), and restart the service:
+2. Name it in [`transport_field`](../../reference/config/port49-inventory.md#sync-transport_field), [try the change](../../install/devices/what-the-sync-reads.md#try-a-change),
+   and restart the service:
 
     ```yaml title="port49-inventory.yaml"
     sync:
@@ -110,7 +111,8 @@ With an inventory file, port49d asks too: [approve the new file](../../troublesh
 Set `transport: tls` on the source, so that an empty field means TLS.
 
 1. Write `tcp` on every device that must keep its TACACS+ key. Without it, the device loses its logins in step 2.
-2. Add `transport: tls` under your source, and restart the service. From then on a new device needs a certificate before you add it.
+2. Add `transport: tls` under your source, and [try the change](../../install/devices/what-the-sync-reads.md#try-a-change). If it would move a device to
+   TLS, write `tcp` on that device first. Then restart the service. From then on a new device needs a certificate before you add it.
 
 What each platform does with its two servers and without a port, and every rare case, is in
 [the full list](../../agents/inventory.md#tls).
