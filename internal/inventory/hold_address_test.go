@@ -157,6 +157,9 @@ func TestADeviceHeldForAnothersAddressIsOnTheList(t *testing.T) {
 		!slices.Equal(res.AllowWith, []string{"leaf-01"}) || !strings.Contains(res.StillHeldSummary, "leaf-05 stays held") {
 		t.Fatalf("%+v", res)
 	}
+	if wt, _ := rig.s.Waiting(id); !slices.Contains(wt.Devices(), "leaf-05") {
+		t.Errorf("leaf-05 stays held, and is spent on the list: %v", wt.Devices())
+	}
 	if res = rig.allow(t, id, "leaf-01"); len(res.Allowed) != 1 || len(res.Held) != 3 || !strings.Contains(rig.addresses(), "leaf-05=10.0.0.1") {
 		t.Fatalf("%+v %s", res, rig.addresses())
 	}

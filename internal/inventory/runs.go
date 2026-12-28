@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -284,7 +285,15 @@ func (s *Syncer) Waiting(id string) (Waiting, bool) {
 		return Waiting{}, false
 	}
 	l := at.Shown[i]
-	return Waiting{ID: l.ID, At: l.At, Held: l.Changes, HeldRemovals: l.Removals}, true
+	w := Waiting{ID: l.ID, At: l.At, Held: l.Changes, HeldRemovals: l.Removals}
+	s.spentMu.Lock()
+	spent := maps.Clone(s.spent[l.ID])
+	s.spentMu.Unlock()
+	if len(spent) > 0 {
+		w.Held = slices.DeleteFunc(slices.Clone(w.Held), func(c HeldChange) bool { return spent[c.Device] })
+		w.HeldRemovals = slices.DeleteFunc(slices.Clone(w.HeldRemovals), func(r HeldRemoval) bool { return spent[r.Device] })
+	}
+	return w, true
 }
 
 // CheckApproval is Approve's refusals, before it starts: an ID that is not kept, a device that is not on the list, more removals than

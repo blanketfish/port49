@@ -1390,7 +1390,7 @@ validity (400), whether this broker has an inventory service (409 `no_inventory_
 again for the list on the retry that carries the proof, and the run starts only if it still matches. The target of the touch is the ID, then
 `all N devices`, or `N devices:` with the first five names and `and M more`; the request hash covers the whole body, so a touch for one
 list, count or set of names is no touch for another. The broker passes the caller's proven principal to the service as the person; no
-header or body names one. A start whose answer did not come writes its record with no `run`: it was sent, and the service's log says whether it ran. The names of an approval are the list's when the request names none. A sync and a dry run write a `sync_inventory` record with no verdict, and a refused caller a `deny
+header or body names one. A start whose answer did not come writes its record with no `run`: it was sent, and the service's log says whether it ran. The names of an approval are the list's when the request names none. A list that was approved shows what is left of it (until a restart), so that approving it again says "nothing on this list waits any more" before a touch is asked for. A sync and a dry run write a `sync_inventory` record with no verdict, and a refused caller a `deny
 api_right_missing`; a question writes none. A bearer holds the right to start a sync and cannot approve (`401 admin_touch_refused`). Nothing
 here reads or writes the store.
 

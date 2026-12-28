@@ -56,3 +56,17 @@ func TestARestartBetweenTheLookAndTheApproval(t *testing.T) {
 		t.Fatalf("exit %d, signs %d:\n%s", code, l.touch.Signs(), out)
 	}
 }
+
+// A list that was approved already asks for no second touch: the plan's table says "nothing on this list waits any more".
+// (it was: the service kept the whole list, so the touch was asked for before the service said "Already approved").
+func TestASpentListAsksForNoTouch(t *testing.T) {
+	l := newSyncLab(t)
+	id := l.hold(t)
+	if code, out := both("inventory", "sync", "--approve", id); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, out)
+	}
+	code, out := both("inventory", "sync", "--approve", id)
+	if code != 0 || l.touch.Signs() != 1 || out != "nothing on this list waits any more\n" {
+		t.Fatalf("exit %d, signs %d:\n%s", code, l.touch.Signs(), out)
+	}
+}

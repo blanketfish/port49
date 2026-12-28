@@ -531,3 +531,20 @@ func TestTheLogLineOfAWaitingRemovalNamesTheChangeItCarries(t *testing.T) {
 		t.Fatalf("%s", res.HeldSummary)
 	}
 }
+
+// A list that was approved shows what is left of it, so a person who approves it again is told that nothing waits, before any touch.
+func TestAnApprovedListShowsWhatIsLeftOfIt(t *testing.T) {
+	rig, shown := threeGone(t)
+	rig.later(time.Minute)
+	rig.allow(t, shown.HeldID, "leaf-09")
+	wt, ok := rig.s.Waiting(shown.HeldID)
+	if !ok || fmt.Sprint(wt.Devices()) != "[leaf-08 leaf-10]" {
+		t.Fatalf("after one: %v %+v", ok, wt)
+	}
+	rig.later(time.Minute)
+	rig.allow(t, shown.HeldID)
+	wt, ok = rig.s.Waiting(shown.HeldID)
+	if !ok || wt.ID != shown.HeldID || len(wt.Devices()) != 0 {
+		t.Fatalf("after all: %v %+v", ok, wt)
+	}
+}

@@ -830,8 +830,37 @@ func (s *Syncer) Approve(ctx context.Context, caller, id string, devices []strin
 		s.mirror(ctx)
 	}
 	res.Approval, res.Approving, res.ApprovingDevices = approvalOf(res, allow), id, len(allow.devices())
+	s.spend(id, res, allow)
 	s.sayApproval(res, allow)
 	return res, nil
+}
+
+// spend notes that the devices of an approval that went through, or were gone already, no longer wait on the list: not the ones that
+// still wait, nor anything when the approval did not go through.
+func (s *Syncer) spend(id string, res Result, allow *allowance) {
+	if res.Approval != ApprovalDone && res.Approval != ApprovalGone {
+		return
+	}
+	waits := map[string]bool{}
+	for _, c := range res.Held {
+		waits[c.Device] = true
+	}
+	for _, r := range res.HeldRemovals {
+		waits[r.Device] = true
+	}
+	s.spentMu.Lock()
+	defer s.spentMu.Unlock()
+	if s.spent == nil {
+		s.spent = map[string]map[string]bool{}
+	}
+	if s.spent[id] == nil {
+		s.spent[id] = map[string]bool{}
+	}
+	for _, name := range allow.devices() {
+		if !waits[name] {
+			s.spent[id][name] = true
+		}
+	}
 }
 
 // The words of Result.Approval.

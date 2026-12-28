@@ -218,7 +218,12 @@ type Syncer struct {
 	Now        func() time.Time
 	Log        io.Writer
 
-	mu      sync.Mutex
+	mu sync.Mutex
+	// spent is, for a list's ID, the devices that an approval of it has dealt with: gone, or let through. The list shows what is left of it,
+	// so that a second approval is told that nothing waits before a person is asked for a touch. A restart forgets it, and the second
+	// approval then reaches the service, which says that the devices are gone.
+	spent   map[string]map[string]bool
+	spentMu sync.Mutex // not mu: Waiting never waits for a sync
 	current atomic.Pointer[Published]
 	// said is the last refusal, or failure that is no source's, said, so each is said once.
 	said string
