@@ -17,7 +17,7 @@ host. Three files fit together:
   phase B); how often Oxidized's own schedule still tries is not measured.
 - `policy.yaml` is the port49 policy: a `config_backup` role for Arista and Cisco and a
   `config_backup_junos` role for Junos. Both confine the Oxidized host to `show` commands; on Junos
-  port49 sends Junos the rules at login (see §5a). A device on another platform gets no grant until
+  they reach the device at login (see §5a). A device on another platform gets no grant until
   you add its platform to a scope.
 
 ## 1. What runs where
@@ -122,9 +122,8 @@ and all are true.
   each Oxidized model is unmeasured: [L49](https://blanketfish.github.io/port49/latest/agents/lab-register/#l49) ran at `admin`. Until it is, the exposure belongs to
   whoever holds a session opened with this run's tokens. Keep `router.db` and the workload key the Oxidized
   user's alone, and keep `PORT49_TTL` to one sweep.
-- **`projection` and `projection_netconf_closed` on `juniper_junos`**, which the starter
-  policies use. port49 sends Junos the rules of `config_backup_junos` at
-  login: every `show` command, and nothing else. The reply is 94 bytes, well under the 255 that
+- **`projection` and `projection_netconf_closed` on `juniper_junos`**: port49 sends Junos the
+  rules of `config_backup_junos` at login: every `show` command, and nothing else. The reply is 94 bytes, well under the 255 that
   [may lock a user out on Junos hardware](https://blanketfish.github.io/port49/latest/install/device/juniper-junos/#junos-reply-size).
   The user has no NETCONF session, which Oxidized does not need.
 

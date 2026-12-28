@@ -136,13 +136,13 @@ func groupSign(line string) bool {
 
 // NetconfForbidden reports whether check-config fails a device of d for
 // serving NETCONF: a checked device whose block sends no entry deny (the
-// no-entry-denies reply). Under the no-reach-denies reply the reply's `junoscript` deny closes NETCONF for
+// no-entry-denies reply). Under a block that keeps it the reply's `junoscript` deny closes NETCONF for
 // the subject it is sent to, and the device keeps it for the rest (decision
 // 44 rulings 1 and 6).
 func NetconfForbidden(d Dialect) bool { return RPCServicesChecked(d) && len(d.RPCEntryDenies) == 0 }
 
 // rpcPastEntryDeny are the services that run RPCs and that no lab cell
-// measured the no-reach-denies reply's entry deny closing, each a finding wherever its word
+// measured the entry deny closing, each a finding wherever its word
 // appears. xnm-ssh is absent on both releases, and J-Web and JET/gRPC/gNMI
 // have no cell, so they stay findings as unmeasured (decision 44 ruling 6).
 // L59 measured the entry deny closing rest, xnm-clear-text, xnm-ssl and
@@ -154,7 +154,7 @@ var rpcPastEntryDeny = []string{"web-management", "extension-service", "xnm-ssh"
 
 // entryServices are the only services under `system services` a checked
 // device may enable under a block whose adapter carries rpc_entry_denies (the
-// no-reach-denies reply), each with any statement beneath it. It is an allowlist, as
+// shipped one), each with any statement beneath it. It is an allowlist, as
 // cliServices is under the no-entry-denies reply: a service no one listed fails, an RPC
 // service no one thought of included (decision 44 ruling 6; plan 9b1
 // controller ruling 6, on `service-deployment`, which speaks the JUNOScript
@@ -343,7 +343,7 @@ func editedSays(w word) string {
 // top level). Under a set whose d sends no entry deny (the no-entry-denies reply) every
 // statement that enables a management service but the CLI's is a finding,
 // since a deny does not bind the RPCs it serves. Under one that does (the
-// no-reach-denies reply) the `junoscript` deny closes NETCONF for the session that carries
+// shipped one) the `junoscript` deny closes NETCONF for the session that carries
 // it, so a statement under `system services` is a finding where its service
 // is not on entryServices, and the services no lab cell measured the deny
 // closing are findings wherever their word appears (rpcPastEntryDeny;

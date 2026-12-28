@@ -251,7 +251,7 @@ func field(m *yaml.Node, key string) string {
 // rather than written.
 func SetPlatformSet(raw []byte, version string) ([]byte, error) {
 	if !setVersionShape.MatchString(version) {
-		return nil, fmt.Errorf("%q is not a platform set version: dotted numbers, as 1.0.0", version)
+		return nil, fmt.Errorf("%q is not a platform set version: dotted numbers, as 1.4.0", version)
 	}
 	var doc yaml.Node
 	if err := yaml.Unmarshal(raw, &doc); err != nil {

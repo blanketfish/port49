@@ -708,7 +708,7 @@ func (p *Policy) onGeneric(name string) bool {
 const FindingProjectionArgumentAllow = "projection_argument_allow"
 
 // FindingProjectionNetconfClosed is a composition whose Junos reply refuses
-// `junoscript`: the no-reach-denies reply's entry deny beneath a deny, or the narrow shape's
+// `junoscript`: the entry deny beneath a deny, or the narrow shape's
 // `.*`. That subject has no NETCONF, `xml-mode` or XML API session on those
 // devices (spec §8; decision 44). A warning: it fails neither policy test nor
 // policy diff, which prints the ones a change brings.

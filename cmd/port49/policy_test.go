@@ -1944,7 +1944,7 @@ key_groups:
 	}
 }
 
-// `port49 policy test` on a 1.3.0 readonly denying `show security` reports
+// `port49 policy test` on a shipped readonly denying `show security` reports
 // the capability reply with both bits and the reach deny, and passes.
 func TestPolicyTestReportsTheSet130Reply(t *testing.T) {
 	dir := t.TempDir()

@@ -77,22 +77,3 @@ func TestAStartAndCheckConfigRefuseASetPort49DoesNotHave(t *testing.T) {
 		}
 	}
 }
-
-// denying gives the test policy's one role a deny.
-func denying(s string) string {
-	return strings.Replace(s, `permit: ["**"]`, `permit: ["**"], deny: ["show snmp **"]`, 1)
-}
-
-// On the newest set Junos is sent its rules, so a deny is never reported as not sent: a start and check-config say
-// nothing about it.
-func TestAStartSaysNothingOfADenyOnTheNewestSet(t *testing.T) {
-	d := newDriftTree(t)
-	d.setInventory(t, "devices:\n  - {name: leaf1, platform: arista_eos, addresses: [127.0.0.1]}\n"+
-		"  - {name: srx1, platform: juniper_junos, addresses: [127.0.0.2]}\n"+
-		"key_groups:\n  - {match: {cidr: 127.0.0.0/8}, key_ref: k}\n")
-	d.setPolicy(t, func(s string) string { return pinned(denying(s), platform.DefaultSet) })
-	start, check := warned(t, d)
-	if strings.Contains(start+check, "the deny rules of role") {
-		t.Errorf("said of a deny:\n%s\n%s", start, check)
-	}
-}

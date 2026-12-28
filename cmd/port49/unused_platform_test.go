@@ -36,7 +36,10 @@ func TestAMovedSetSaysWhatItDidNotAskAbout(t *testing.T) {
 			[]string{"inventory: 3 devices: 1 Arista-EOS, 2 arista_eos. Check that no platform you use is missing. " +
 				"port49 has no settings for Arista-EOS. Did you mean arista_eos?\n", stop}, nil},
 		{"one Arista", "  - {name: a, platform: arista_eos, addresses: [10.0.0.1]}\n", "0.9.0", "1.4.0", 1,
-			[]string{unused, "{platform: arista_eos, field: config_checks,"}, nil},
+			[]string{unused, "{platform: arista_eos, field: config_checks,"}, []string{"{platform: cisco_iosxe,"}},
+		// NX-OS is the same in both sets: a move asks for nothing, and policy diff ends 0.
+		{"only NX-OS", "  - {name: a, platform: cisco_nxos, addresses: [10.0.0.1]}\n", "0.9.0", "1.4.0", 0,
+			[]string{unused}, []string{"under acknowledge:", "{platform: cisco_nxos,"}},
 		{"no devices", "", "0.9.0", "1.4.0", 1,
 			[]string{"inventory: it has no devices, so port49 asks about every platform. Check that it is the right file\n",
 				"{platform: juniper_junos, field: bits,"}, []string{unused, "if you do have"}},

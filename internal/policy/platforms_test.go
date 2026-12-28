@@ -763,7 +763,7 @@ func TestABlockMayDropDenyReachBitsNotAddOne(t *testing.T) {
 }
 
 // A block that drops view-configuration's carve-out leaves deny_reach_bits
-// inert: the policy loads on 1.3.0, so `platform upgrade --to 1.3.0` is not
+// inert: the policy loads on 1.4.0, so `platform upgrade --to 1.4.0` is not
 // refused (pre-flight M3). reachDenies finds no carve-out to need the bit.
 func TestABlockDroppingTheCarveOutLoadsOn130(t *testing.T) {
 	_, err := parseSet([]byte("platform_set: 1.4.0\nplatforms:\n  juniper_junos:\n    carve_outs: {view-configuration: []}\n"+

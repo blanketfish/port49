@@ -177,7 +177,7 @@ type Dialect struct {
 	// RPCEntryDenies are the denies a reply adds where a deny is the only
 	// guard beneath a sent bit or the baseline: a wire deny binds no native
 	// RPC (L12-netconf), and these close the CLI's ways into one, per user
-	// (tests/lab/results/L26c-junoscript-juniper_*.md; decision 44). The no-reach-denies reply's
+	// (tests/lab/results/L26c-junoscript-juniper_*.md; decision 44). The shipped reply's
 	// juniper_junos carries `junoscript **` and `op **`; empty, the projection
 	// fails such a composition closed (the no-entry-denies reply, option C). A block keeps the
 	// whole list or drops it with `[]`, and never adds one: a partial list is

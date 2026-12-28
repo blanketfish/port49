@@ -764,7 +764,7 @@ key_groups:
 }
 
 // ageFixture is junosFixture with a one-hour ceiling on the role noc holds
-// and an extra, already expired, grant of a 30m role: under the no-entry-denies reply every
+// and an extra, already expired, grant of a 30m role: on the shipped set every
 // Junos session lands in p49-remote, so its class is the least of them.
 func ageFixture(t *testing.T) (pol, inv, cfg string) {
 	t.Helper()

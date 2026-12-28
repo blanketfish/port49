@@ -131,7 +131,7 @@ var shippedProjected = func() map[string]Dialect {
 		out[name] = d.clone()
 	}
 	j := out["juniper_junos"]
-	// What 1.1.0 changes in juniper_junos: the projection and what it rests on.
+	// What this step changes in juniper_junos: the projection and what it rests on.
 	j.CommandProjection, j.BitDelivery = ProjectionJunosRegex, BitDeliveryUserPermissions
 	j.Bits = map[string][]string{
 		BaselineBit: {"help **", "quit **", "exit **", "set cli **", "show cli **", "file **", "load **", "op **",
@@ -279,7 +279,7 @@ func TestTheDefaultSetValueForValue(t *testing.T) {
 
 // released is every released platform set, value for value. A released set is
 // never edited (spec §8, "the platform set is pinned"): when a later set
-// becomes the default, 1.0.0's entry stays here as it is and the new set is
+// becomes the default, the first entry stays here as it is and the new set is
 // added beside it, so a binary upgrade cannot change what a pinned policy
 // renders without this test failing.
 var released = map[string]map[string]Dialect{DefaultSet: shipped}

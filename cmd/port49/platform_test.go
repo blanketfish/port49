@@ -808,7 +808,7 @@ func TestUpgradingToTheProjectedSet(t *testing.T) {
 	}
 }
 
-// junosFixture is a policy pinned to 1.1.0 with one Junos device: noc
+// junosFixture is a policy on the shipped set with one Junos device: noc
 // permitted every show command, which renders whatever L9 and L12 measured,
 // and for ops a composition the projection cannot carry under any of them,
 // the refused shape (spec §8).

@@ -60,6 +60,9 @@ func TestAPolicyWithoutAPlatformSetIsRefused(t *testing.T) {
 			sets + ". " + write},
 		{"a set from a newer port49", "9.0.0", body, env(), "platform_set: this port49 has no platform set 9.0.0. It has " +
 			sets + ". Set 9.0.0 is from a newer port49, so upgrade this program first"},
+		// A short version is not read as the set it starts: 1.4 is not 1.4.0.
+		{"a short version", "1.4", body, env(), "platform_set: this port49 has no platform set 1.4. It has " + sets + ". " + write + first},
+		{"a version with a v", "v1.4.0", body, env(), "platform_set: this port49 has no platform set v1.4.0. It has " + sets + ". " + write + first},
 		{"latest", "latest", body, env(), "platform_set: this port49 has no platform set latest. It has " + sets + ". " + write + first},
 	} {
 		t.Run(c.name, func(t *testing.T) {

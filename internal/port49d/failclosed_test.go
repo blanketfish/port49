@@ -20,7 +20,7 @@ import (
 	"github.com/blanketfish/port49/internal/store/memory"
 )
 
-// failClosedPolicy is a policy whose Junos block has no entry denies, where subject s is
+// failClosedPolicy is a policy where subject s is
 // admin and subject t holds role long, whose body is role; expiry, when set,
 // ends t's grant ("" or ", expires: <time>").
 func failClosedPolicy(role, expiry string) string {

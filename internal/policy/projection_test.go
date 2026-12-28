@@ -1025,7 +1025,7 @@ func TestTheEntryDenyWarnings(t *testing.T) {
 	}
 }
 
-// A set that carries no rpc_entry_denies (1.1.0) leaves NETCONF on whatever
+// A set that carries no rpc_entry_denies (no-entry-denies) leaves NETCONF on whatever
 // the shape: a narrow result there gets no netconf-closed warning (R8).
 func TestNoNetconfClosedWarningWithoutEntryDenies(t *testing.T) {
 	// Two show commands are narrower than any whole bit: the narrow shape, on
@@ -1156,8 +1156,8 @@ func TestSet130PredictsTheConfigurationRuns(t *testing.T) {
 	}
 }
 
-// Past 255 bytes the reach denies are left off under 1.3.0 and the reply falls
-// back to 1.2.0's (R2, controller's ruling): nothing is refused, policy test
+// Past 255 bytes the reach denies are left off under shipped and the reply falls
+// back to the no-reach-denies reply's (R2, controller's ruling): nothing is refused, policy test
 // warns projection_reach_deny_overflow naming the deny and the remedy, explain
 // says the device refuses `show configuration`, and policy diff prints the
 // warning the change brings.

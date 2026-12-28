@@ -36,6 +36,7 @@ func TestAMovedSetAsksNothingOfAPlatformNobodyHas(t *testing.T) {
 		asked         []string // platforms asked about
 	}{
 		{"only Junos", []string{junos}, platformtest.Version, platform.DefaultSet, "", "", []string{junos}},
+		{"only NX-OS, the same in both sets", []string{"cisco_nxos"}, platformtest.Version, platform.DefaultSet, "", "", nil},
 		{"one Arista", []string{junos, eos}, platformtest.Version, platform.DefaultSet, "", "", []string{eos, junos}},
 		{"only Arista, from the older set", []string{eos}, platformtest.Version, platform.DefaultSet, "", "", []string{eos}},
 		{"a name port49 doesn't know", []string{junos, "arista-eos"}, platformtest.Version, platform.DefaultSet, "", "", []string{junos}},
