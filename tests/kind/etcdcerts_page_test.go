@@ -47,3 +47,17 @@ func TestTheEtcdCertificatesCellsFindTheirBlocks(t *testing.T) {
 		t.Error("the cell reads the page's namespace pairs for etcd-tls and port49-etcd-root, which the page's block no longer has")
 	}
 }
+
+// The inventory cell finds the install's command for the Secret with the certificate of port49-inventory, in the page "From NetBox or Nautobot".
+func TestTheInventoryCertificateCellFindsTheInstallsCommand(t *testing.T) {
+	root := filepath.Join("..", "..")
+	var cmds []string
+	for _, b := range pageBlocks(readFile(t, filepath.Join(root, "docs", "site", "install", "devices", "netbox-nautobot.md"))) {
+		if strings.Contains(b, "create secret tls port49-inventory-tls") && !strings.Contains(b, "--dry-run") {
+			cmds = append(cmds, SecretCommands(b, "port49-inventory-tls")...)
+		}
+	}
+	if len(cmds) != 1 || !strings.HasSuffix(cmds[0], "--dry-run=client -o yaml | kubectl apply -f -") || !strings.Contains(cmds[0], "--cert=") || !strings.Contains(cmds[0], "--key=") {
+		t.Fatalf("the install's command for port49-inventory-tls gives %d commands: %q", len(cmds), cmds)
+	}
+}
