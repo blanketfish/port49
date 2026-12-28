@@ -70,6 +70,8 @@ PEP 440 version. The docs site states the same on its Versions page.
 
 1. Set the same version in `clients/python/pyproject.toml`, the collection's `galaxy.yml`, and the chart
    and app versions; `go run ./tests/ci/cmd/versioncheck -tag vX.Y.Z` must pass.
+   If this release has a new platform set, write its number and its line from `port49 platform list` in the release
+   notes, and link to "Move to a newer platform set". A released set is never changed or removed.
 2. Check Yubico's attestation certificates. The packages and image carry
    `packaging/yubico/yubico-piv-attestation-roots.pem`, and a test pins each certificate by its SHA-256.
    The release workflow runs `make yubico-roots-check`, which fetches the three Yubico files named in the

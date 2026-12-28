@@ -41,3 +41,15 @@ func TestTheTestSetIsLowerThanEverySet(t *testing.T) {
 		t.Fatalf("%s is not older than %s", platformtest.Version, platform.DefaultSet)
 	}
 }
+
+// With the test set installed, every set still has its line, and the test set's says so.
+func TestTheTestSetSaysItIsForTests(t *testing.T) {
+	for _, v := range platform.Sets() {
+		if platform.SetChange(v) == "" {
+			t.Errorf("set %s has no line", v)
+		}
+	}
+	if platform.SetChange(platformtest.Version) != "For tests." {
+		t.Errorf("the test set's line is %q", platform.SetChange(platformtest.Version))
+	}
+}

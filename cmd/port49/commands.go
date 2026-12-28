@@ -26,7 +26,7 @@ var commandPurposes = map[string]string{
 	"inventory export":              "Save what the inventory service publishes as an inventory file.",
 	"access review":                 "List everything the policy grants one subject.",
 	"grants remove":                 "Remove a subject, and everything it is granted, from the policy.",
-	"platform list":                 "List the device platforms port49 knows, and how each was tested.",
+	"platform list":                 "List the device platforms and the platform sets port49 knows.",
 	"platform show":                 "Print how port49 handles one platform.",
 	"platform export":               "Write platform definitions as files, or the login classes a device needs.",
 	"platform upgrade":              "Show what a newer platform set would change, and switch to it with --write.",

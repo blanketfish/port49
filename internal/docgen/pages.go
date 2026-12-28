@@ -324,6 +324,7 @@ func Pages(root string) (map[string]string, error) {
 		}
 	}
 	out[refusalsSnippet] = RefusalsSnippet()
+	out[platformSetsSnippet] = PlatformSetsSnippet()
 	out[pythonRefusals] = PythonRefusals()
 	cs, err := Commands(root)
 	if err != nil {

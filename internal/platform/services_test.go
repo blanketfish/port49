@@ -18,7 +18,7 @@ import (
 func TestCheckServices(t *testing.T) {
 	d := junosProjected(BitDeliveryLocalUserName)
 	if !RPCServicesChecked(d) {
-		t.Fatal("the switch is branch M's, on in no-entry-denies: no wire deny binds a NETCONF RPC (L12-netconf-juniper_*.md)")
+		t.Fatal("the switch is branch M's, on where no entry deny is sent: no wire deny binds a NETCONF RPC (L12-netconf-juniper_*.md)")
 	}
 	rpcServicesOff = false
 	defer func() { rpcServicesOff = true }()

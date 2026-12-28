@@ -363,11 +363,11 @@ func (o *oxidized) prepare(c *composeStack) error {
 	if err != nil {
 		return err
 	}
-	cfg := string(raw)
-	if !strings.Contains(cfg, "rest: 127.0.0.1:8888\n") {
-		return errors.New("examples/oxidized/config has no `rest: 127.0.0.1:8888` line")
+	// The stacks start with remove_secret false, so that a backup is whole, and phase E of L49 puts the example's own value back.
+	cfg, err := harnessOxidizedConfig(string(raw), false)
+	if err != nil {
+		return err
 	}
-	cfg = strings.Replace(cfg, "rest: 127.0.0.1:8888\n", "rest: 127.0.0.1:18888\n", 1)
 	known, err := o.keyscan(o.l.p.addr, 90*time.Second)
 	if err != nil {
 		return err
@@ -616,4 +616,22 @@ func oxidizedText(body []byte) (text, form string, err error) {
 		return text, "one string", nil
 	}
 	return "", "", fmt.Errorf("the backup is neither a JSON list of lines nor a JSON string, or it is empty (%d bytes)", len(body))
+}
+
+// harnessOxidizedConfig is examples/oxidized/config as the lab runs it: Oxidized's REST on the harness's port, and
+// vars.remove_secret as the harness says. The example ships it true, which leaves secrets out of a backup; the stacks run it
+// false so that a backup is whole, and L49's phase E runs it true, as the example is.
+func harnessOxidizedConfig(example string, removeSecret bool) (string, error) {
+	if !strings.Contains(example, "rest: 127.0.0.1:8888\n") {
+		return "", errors.New("examples/oxidized/config has no `rest: 127.0.0.1:8888` line")
+	}
+	const shipped = "\nvars:\n  remove_secret: true\n"
+	if !strings.Contains(example, shipped) {
+		return "", errors.New("examples/oxidized/config has no `vars: {remove_secret: true}`: the example ships the setting, and the lab changes it from there")
+	}
+	cfg := strings.Replace(example, "rest: 127.0.0.1:8888\n", "rest: 127.0.0.1:18888\n", 1)
+	if !removeSecret {
+		cfg = strings.Replace(cfg, shipped, "\nvars:\n  remove_secret: false\n", 1)
+	}
+	return cfg, nil
 }

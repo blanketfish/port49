@@ -22,7 +22,12 @@ timeout: 30
 retries: 0
 rest: 127.0.0.1:8888
 next_adds_job: false
-vars: {}
+# Leaves out the secrets Oxidized knows. The TACACS+ key on Arista EOS stays readable (L49).
+# Protect the backup folder in any case. On Arista, NX-OS and IOS XE, set this to false for
+# backups that keep these secrets. A Junos backup made with the example's role never holds
+# them: keep them somewhere else.
+vars:
+  remove_secret: true
 # Oxidized's default is none, publickey, password. net-ssh skips a method the
 # device does not list, and Arista EOS lists only publickey and
 # keyboard-interactive (L4), so by default Oxidized never sends the token to EOS.
