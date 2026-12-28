@@ -85,8 +85,10 @@ var l110Platforms = map[string]l110Platform{
 }
 
 var l110Junos = l110Platform{
-	show:   "show configuration",
-	mutate: []string{"set system host-name l110restore", "set interfaces fxp0 description l110", "delete system tacplus-server 172.100.100.1", "delete system accounting destination tacplus server 172.100.100.1"},
+	show: "show configuration",
+	// The TACACS+ servers stay: with none, an empty `accounting destination tacplus` is left and the commit is refused. Their secret
+	// is replaced by another value instead (added at run time, see onDevice), which commits and is as visible to the restore.
+	mutate: []string{"set system host-name l110restore", "set interfaces fxp0 description l110"},
 	undo: func(node string) []string {
 		return []string{"set system host-name " + node, "delete interfaces fxp0 description",
 			`set system tacplus-server 172.100.100.1 secret "` + labKeyDefault + `"`, "set system tacplus-server 172.100.100.1 routing-instance mgmt_junos",
@@ -671,7 +673,14 @@ func (r *l110Run) onDevice(c *cliConn, pf l110Platform, srv *onceServer) (res l1
 			return
 		}
 	}
-	if err := r.applyLines(c, pf, pf.mutate, false); err != nil {
+	mutate := pf.mutate
+	if junos {
+		other := randomValue()
+		r.secrets = append(r.secrets, other)
+		mutate = append(append([]string{}, mutate...), `set system tacplus-server 172.100.100.1 secret "`+other+`"`,
+			`set system accounting destination tacplus server 172.100.100.1 secret "`+other+`"`)
+	}
+	if err := r.applyLines(c, pf, mutate, false); err != nil {
 		res.openFault = "changing the device before the restore: " + err.Error()
 		return
 	}
@@ -689,8 +698,13 @@ func (r *l110Run) onDevice(c *cliConn, pf l110Platform, srv *onceServer) (res l1
 	res.mutated = true
 	res.hostChanged = hostnameLine(mutated) != hostnameLine(before)
 	res.serverGone = secretCounts(mutated)["tacacs_radius_key"].WithValue < secretCounts(before)["tacacs_radius_key"].WithValue
-	r.say("- **The device changed before the restore:** hostname line changed: %s; the TACACS+ server's shared secret gone from the configuration: %s; description line there: %s.",
-		yesNo(res.hostChanged), yesNo(res.serverGone), yesNo(strings.Contains(mutated, "description l110")))
+	what := "the TACACS+ server's shared secret gone from the configuration"
+	if junos { // Junos shows a secret as a mark, so only the commit says it changed
+		res.serverGone = true
+		what = "the TACACS+ shared secret replaced by another value (the commit took it; Junos does not show it)"
+	}
+	r.say("- **The device changed before the restore:** hostname line changed: %s; %s: %s; description line there: %s.",
+		yesNo(res.hostChanged), what, yesNo(res.serverGone), yesNo(strings.Contains(mutated, "description l110")))
 
 	// The file reaches the device: the device fetches it from this host.
 	urlText := srv.URL

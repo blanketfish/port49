@@ -266,8 +266,12 @@ func diffRunning(before, after string) runningDiff {
 	return d
 }
 
-// restoreWindow is the length of the pieces of a value that are hidden on their own.
-const restoreWindow = 6
+// restoreWindow is the length of the pieces of a value that are hidden on their own, and only a piece with a digit or a sign in it:
+// a run of letters alone could be an ordinary word of the device's text ("commit"), which is never hidden.
+const restoreWindow = 8
+
+// hidablePiece says whether a piece of a value may be hidden on its own.
+func hidablePiece(p string) bool { return strings.ContainsAny(p, "0123456789$./+=") }
 
 // maskRestoreValues hides every value that was made for the run, and every secret-bearing word of a configuration capture, in text
 // that may reach a note: a device's reply to a refused line may quote the line.
@@ -280,8 +284,10 @@ func maskRestoreValues(s string, values []string) string {
 	// A device may echo a value in another form: NX-OS shortens a long token, Junos prints the token it stopped at. So every piece
 	// of a long value that is restoreWindow characters or more is hidden too, wherever it appears.
 	for _, v := range values {
-		for i := 0; len(v) >= 2*restoreWindow && i+restoreWindow <= len(v); i++ {
-			s = strings.ReplaceAll(s, v[i:i+restoreWindow], "<value>")
+		for i := 0; len(v) >= 12 && i+restoreWindow <= len(v); i++ {
+			if p := v[i : i+restoreWindow]; hidablePiece(p) {
+				s = strings.ReplaceAll(s, p, "<value>")
+			}
 		}
 	}
 	return redactConfigCapture(hideKeys(s))

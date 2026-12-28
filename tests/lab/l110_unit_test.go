@@ -270,7 +270,7 @@ func TestRefusedLinesHideTheValueWhateverFormTheDeviceEchoes(t *testing.T) {
 		if count != 1 || len(shown) != 1 {
 			t.Fatalf("%s: %d refused lines, want 1", name, count)
 		}
-		for _, frag := range []string{value[:8], value[len(value)-8:], hash[3:11], hash[len(hash)-8:]} {
+		for _, frag := range []string{value[:12], value[len(value)-12:], hash[3:15], hash[len(hash)-12:]} {
 			if strings.Contains(shown[0], frag) {
 				t.Errorf("%s: a piece of a value is shown: %q", name, shown[0])
 			}
@@ -364,5 +364,20 @@ func TestJunosCopyGoesThroughTheManagementInstanceFirst(t *testing.T) {
 	cmds := l110Junos.copyCmds("http://h:1/" + l110File)
 	if len(cmds) < 2 || !strings.Contains(cmds[0], "routing-instance mgmt_junos") || strings.Contains(cmds[1], "routing-instance") {
 		t.Errorf("copy commands %q: the form through mgmt_junos goes first, the plain one after", cmds)
+	}
+}
+
+func TestMaskLeavesOrdinaryWordsAlone(t *testing.T) {
+	msg := "[edit system accounting destination] 'tacplus' Configure TACPLUS server at [system tacplus-server]; commit failed: (statements constraint check failed)"
+	values := []string{fixtureSecret(t) + fixtureSecret(t), "$6$" + fixtureSecret(t) + fixtureSecret(t) + fixtureSecret(t), "commit failed check"}
+	// a value made of ordinary words is hidden whole and in no piece
+	if got := maskRestoreValues(msg, values[:2]); got != msg {
+		t.Errorf("ordinary words changed: %q", got)
+	}
+	if got := maskRestoreValues("x commit failed check y", values[2:]); !strings.Contains(got, "<value>") {
+		t.Errorf("a whole value is not hidden: %q", got)
+	}
+	if got := maskRestoreValues("the commit failed here", values[2:]); got != "the commit failed here" {
+		t.Errorf("a piece of a word value is hidden: %q", got)
 	}
 }
