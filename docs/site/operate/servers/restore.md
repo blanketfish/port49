@@ -14,9 +14,39 @@ again.
 
 Until step 5 nobody can log in through port49. Devices use their local login, so have the [break-glass](../../troubleshoot/break-glass.md) passwords at hand.
 
+## First, keep your last good snapshot {#keep-the-snapshot}
+
+The backup job goes on while etcd is damaged, and deletes files after 14 days. With systemd, each hourly run also replaces that day's file, so it can write
+damaged data over the snapshot you need.
+
+=== "systemd"
+
+    On **every etcd server** with the backup timer:
+
+    ```sh title="On an etcd server"
+    sudo systemctl stop port49-etcd-snapshot.timer
+    sudo cp -a /var/backups/port49 /var/backups/port49-keep
+    ```
+
+=== "Containers"
+
+    Take the backup out of root's crontab for now. On **the port49d server**:
+
+    ```sh title="On the port49d server"
+    sudo cp -a /var/backups/port49 /var/backups/port49-keep
+    ```
+
+=== "Helm"
+
+    **Where you run kubectl and helm**, pause the job. Then copy the snapshot you need out of the volume `port49-backups`:
+
+    ```sh title="Where you run kubectl and helm"
+    kubectl -n port49 patch cronjob port49-etcd-snapshot -p '{"spec":{"suspend":true}}'
+    ```
+
 ## What you need
 
-- **The snapshot,** the newest from before the damage. [Turn on backups](../../install/backups.md) says where each install keeps it.
+- **The snapshot,** the newest from before the damage, from the copy you just made. [Turn on backups](../../install/backups.md) says where each install keeps it.
 - **The [encryption keys](../keys/encryption-key.md#backups-and-exports-need-every-key-that-sealed-their-records)** from the time of the snapshot.
 - **etcd's `root` certificate and key.**
 - **With systemd, member certificates that carry `127.0.0.1`.** On **every etcd server**, this must print `IP Address:127.0.0.1`. If it doesn't,
@@ -58,7 +88,17 @@ Stop every broker and every port49d, on every server.
     flux suspend helmrelease <name> -n <namespace>
     ```
 
-    If you turned on `autoscaling`, delete the HorizontalPodAutoscaler. Write down how many of each you run, which the first command shows, and stop both:
+    **Must the policy or the encryption key change?** Do it now, before you stop anything. A `helm upgrade` later would start every pod at once.
+
+    - Check the policy in `values.yaml`.
+    - If you changed the encryption key after this snapshot, put the old key back in the Secret `port49-encryption`, and name it as
+      [`encryption.previous`](../keys/encryption-key.md#step-2-swap-the-two).
+
+    ```sh title="Where you run kubectl and helm"
+    helm upgrade port49 deploy/helm/port49 -n port49 -f values.yaml
+    ```
+
+    Don't run `helm upgrade` again until step 6. If you turned on `autoscaling`, delete the HorizontalPodAutoscaler. Write down how many of each you run, which the first command shows, and stop both:
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49 get statefulset port49-broker port49-port49d
@@ -75,7 +115,7 @@ Keep `--bump-revision` and `--mark-compacted`: they let port49 tell old tokens f
 
     The examples are for `etcd-1`. On the other servers use that member's name and address.
 
-    1. Copy the snapshot to all three servers, and on **every etcd server**, stop each member:
+    1. Copy the snapshot to `/var/backups/port49-keep/` on all three servers, and on **every etcd server**, stop each member:
 
         ```sh title="On an etcd server"
         sudo systemctl stop etcd@etcd-1
@@ -84,7 +124,7 @@ Keep `--bump-revision` and `--mark-compacted`: they let port49 tell old tokens f
     2. Restore into a new folder. Take the `initial-` values from `/etc/etcd/etcd-1.yaml`:
 
         ```sh title="On an etcd server"
-        sudo etcdutl snapshot restore /var/backups/port49/etcd-<date>.db \
+        sudo /usr/local/bin/etcdutl snapshot restore /var/backups/port49-keep/etcd-<date>.db \
           --name etcd-1 \
           --initial-cluster etcd-1=https://etcd-1.example.com:2380,etcd-2=https://etcd-2.example.com:2380,etcd-3=https://etcd-3.example.com:2380 \
           --initial-advertise-peer-urls https://etcd-1.example.com:2380 \
@@ -118,7 +158,7 @@ Keep `--bump-revision` and `--mark-compacted`: they let port49 tell old tokens f
     1. In **the Compose folder**, restore each member into a new folder in its volume:
 
         ```sh title="On the port49d server, in the Compose folder"
-        export SNAP=/var/backups/port49/etcd-<date>.db
+        export SNAP=/var/backups/port49-keep/etcd-<date>.db
         if sudo test -f "$SNAP"; then
           docker compose stop etcd-1 etcd-2 etcd-3 &&
           docker compose run -T --rm --no-deps --entrypoint sh setup -c 'rm -rf /vol/etcd-[123]-data/restored' &&
@@ -273,7 +313,7 @@ those that were made while every broker was down. If you lost every broker's `st
 
 1. Check the policy file ([`policy_file`](../../reference/config/port49d.md#broker-policy_file)) **on every broker host** before any broker starts. At this one start, port49
    doesn't compare it with the last policy, and logs `no bundle has been judged on this keyspace`.
-2. **If you changed the encryption key after this snapshot,** put the old key's file back and name it as
+2. **If you changed the encryption key after this snapshot,** with Helm you did this in step 1. With systemd and containers, put the old key's file back and name it as
    [`encryption.previous`](../../reference/config/port49d.md#encryption-previous), on every port49d and broker, before you start anything. `current` stays the new key. Without
    it, password sign-ins are refused with `enrollment_store_lost`. Later, take `previous` out again as in [step 3 of the rotation](../keys/encryption-key.md#before-step-3). With containers,
    `docker compose run --rm setup` puts the file back if `local/secrets/` still has it. Otherwise use the
@@ -315,7 +355,7 @@ those that were made while every broker was down. If you lost every broker's `st
 
 The snapshot remembers the old CA, so a broker can stop with `is not the one the store records`. Don't put the old CA back, above all not if it leaked.
 
-1. Keep every broker stopped, and check that all of them have the same `issuing-ca.pem`.
+1. Stop the broker again: it keeps restarting by itself. Keep every broker stopped, and check that all of them have the same `issuing-ca.pem`.
 2. On one broker, run [`port49-broker forget-issuer`](../../reference/commands/port49-broker.md#port49-broker-forget-issuer) once, with the `sha256:` value that the message says the store
    records:
 
@@ -324,6 +364,7 @@ The snapshot remembers the old CA, so a broker can stop with `is not the one the
         On **the broker server**:
 
         ```sh title="On the broker server"
+        sudo systemctl stop port49-broker
         sudo -u port49-broker port49-broker forget-issuer --current sha256:<the value from the message>
         ```
 
@@ -332,6 +373,7 @@ The snapshot remembers the old CA, so a broker can stop with `is not the one the
         In **the Compose folder**:
 
         ```sh title="On the broker server, in the Compose folder"
+        docker compose stop port49-broker
         docker compose run --rm --no-deps port49-broker forget-issuer --current sha256:<the value from the message>
         ```
 
@@ -348,11 +390,14 @@ The snapshot remembers the old CA, so a broker can stop with `is not the one the
 - **Single sessions you had ended,** with `--device`, `--mine` or a logout: they are open again. End them again.
 - **Re-created directory entries:** run [`port49 directory forget`](../../reference/commands/port49.md#port49-directory-forget) again for each.
 - **Helm:** resume the GitOps controller. Without one, a `helm upgrade` brings back a deleted autoscaler.
-- **The old data:** when all is well, delete the old `data-dir` on each etcd server, or `before-restore` in each volume. It still holds old tokens.
+- **The backup job:** turn it on again. With systemd, `sudo systemctl start port49-etcd-snapshot.timer`. With containers, put the line back in the crontab. With Helm, the
+  command that paused it, with `false`.
+- **The old data:** when all is well, delete the old `data-dir` on each etcd server, or `before-restore` in each volume, and `port49-keep`. They still hold old tokens.
 
 If people get `token_not_found` and the log names `superseded_all`, see [what a restore does](../../agents/restores.md#superseded-all).
 
-We ran the container steps on a test stack, and the systemd tab's etcd commands in plain containers. We haven't tested them under systemd.
+We ran the container steps on a test stack, and the systemd tab's etcd commands in plain containers. We haven't tested them under systemd. We haven't run the commands
+that pause the backups, or the Helm steps for a changed policy or encryption key.
 
 ## Restore the enrollment store {#restore-the-enrollment-store}
 

@@ -20,7 +20,7 @@ A snapshot holds everything in etcd, with your people and devices in readable fo
 === "systemd"
 
     Do this on two of your etcd servers, so that backups go on when one is down. The timer runs every hour and keeps
-    one file for each of the last 14 days.
+    one file for each of the last 14 days. Each run replaces that day's file: if etcd's data is damaged, [stop the timer first](../operate/servers/restore.md#keep-the-snapshot).
 
     1. Put `root.pem` and `root-key.pem` in `/root/port49-etcd` (mode 0700), as in [step 2 of the install](systemd.md#2-set-up-etcd).
     2. As root, install the timer and tell it how to log in to etcd. On **an etcd server**, use this server's own name:
@@ -53,7 +53,7 @@ A snapshot holds everything in etcd, with your people and devices in readable fo
 
 === "Containers"
 
-    The stack has no backup job, so you schedule this yourself. Set `MAILTO=` in the crontab.
+    The stack has no backup job, so you schedule this yourself. No alert tells you when it fails: set `MAILTO=you@example.com` in the crontab.
 
     1. In **the Compose folder**, take a snapshot:
 
@@ -180,7 +180,7 @@ Keep an old encryption key for as long as you keep a backup from its time
 
 === "Helm"
 
-    Read the log with `kubectl -n port49 logs job/<name> -c stale-check`. A failed run can leave a `.new` file,
+    Read the log with `kubectl -n port49 logs job/<name> --all-containers`. A failed run can leave a `.new` file,
     which stops the next runs until it is a day old. To go on sooner, delete it from a temporary pod that mounts the backup volume.
 
 **Next:** [Turn on monitoring](monitoring.md).

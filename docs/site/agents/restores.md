@@ -148,4 +148,4 @@ The next purge writes it again. This fault only stops logins. It never lets anyo
   (with `-next` or `-previous` copies during a CA rotation).
 
 On Helm, a backup job that did not finish leaves `etcd-snapshot.new` (or `.new.part`) or `enrollments.new` on the volume, and every later run stops at
-its first container until that file is removed. [`port49_backup_job_failed`](../reference/alerts.md#port49_backup_job_failed) and [`port49_backup_unit_failed`](../reference/alerts.md#port49_backup_unit_failed) fire for a failed backup. Nothing warns about one that never ran.
+its first container until that file is a day old. The next run then removes it. To go on sooner, remove it yourself. [`port49_backup_job_failed`](../reference/alerts.md#port49_backup_job_failed) and [`port49_backup_unit_failed`](../reference/alerts.md#port49_backup_unit_failed) fire for a failed backup. Nothing warns about one that never ran.

@@ -15,6 +15,10 @@ On **the port49d server**, [`port49d store-status`](../reference/commands/port49
 port49d store-status
 ```
 
+!!! warning "Is the data damaged or lost? Save your last good snapshot now"
+    The next hourly backup can write damaged data over today's file. First
+    [stop the backup job and copy the file](../operate/servers/restore.md#keep-the-snapshot).
+
 | You see | Go to |
 |---|---|
 | The session store is `unreachable`, or port49d says `waiting for the store` | [etcd doesn't answer](#when-the-session-store-is-the-one-that-is-down) |
@@ -24,7 +28,7 @@ port49d store-status
 
 ## etcd doesn't answer {#when-the-session-store-is-the-one-that-is-down}
 
-1. Look at the etcd servers. A cluster of three needs two that run and reach each other.
+1. Look at the etcd servers. Two of three must run and reach each other.
 2. Start what is down, and check its disk and its log. With systemd, `sudo systemctl start etcd@etcd-1`. With containers,
    `docker compose up -d`. With the chart's example etcd, `kubectl -n port49-etcd get pods` shows what is wrong.
 3. Check with `port49d store-status`. port49d opens a few seconds after etcd answers.
