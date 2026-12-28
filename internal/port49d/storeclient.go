@@ -1,0 +1,46 @@
+package port49d
+
+import (
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"fmt"
+	"io"
+
+	"github.com/blanketfish/port49/internal/config"
+	"github.com/blanketfish/port49/internal/daemon/metrics"
+	"github.com/blanketfish/port49/internal/livecert"
+	etcdstore "github.com/blanketfish/port49/internal/store/etcd"
+)
+
+// liveStoreClient makes the etcd client certificate in tc live (decision 82): the next connection presents the renewed pair, and
+// a connection that is open goes on. A new certificate is never taken when it has another common name, since the name is the etcd
+// user and a change could give port49 more than its role allows, and never when it is etcd's administrator. A file that is half
+// written, missing or wrong keeps the old pair, and is said once. The label is store_client, or directory_store_client for a
+// directory store of its own.
+func liveStoreClient(lf *liveFiles, tc *tls.Config, id config.EtcdIdentity, ref storeRef, name string, m *metrics.Metrics, out io.Writer, proc string) {
+	file := "store_client"
+	if ref.dir {
+		file = "directory_store_client"
+	}
+	live := livecert.New(tc.Certificates[0], livecert.Options{CertFile: id.CertFile, KeyFile: id.KeyFile,
+		What: "the etcd client certificate", Accept: acceptStoreClient,
+		Say: func(format string, args ...any) { fmt.Fprintf(out, proc+": "+ref.what()+": "+format+"\n", args...) }})
+	// Certificates stays: the etcd store reads the user's name from it (userOf), and a new certificate has that name or is not taken.
+	// crypto/tls asks GetClientCertificate first, so the pair in Certificates is never presented.
+	tc.GetClientCertificate = live.GetClient
+	lf.add(file, func(context.Context) bool {
+		live.Look()
+		m.StoreCertExpiry.WithLabelValues(ref.certLabel(name)).Set(float64(leafEnd(live.Current())))
+		return live.Refused()
+	})
+}
+
+// acceptStoreClient is whether a new etcd client certificate may replace the one in use.
+func acceptStoreClient(old, next *x509.Certificate) error {
+	if next.Subject.CommonName == etcdstore.RootUser {
+		return fmt.Errorf("its common name is %q, etcd's administrator, which bypasses every role: give the component a "+
+			"certificate of its own", etcdstore.RootUser)
+	}
+	return livecert.KeepsUser(old, next)
+}

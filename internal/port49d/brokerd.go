@@ -518,6 +518,7 @@ func runBroker(parent context.Context, cfgPath string) error {
 	reg := prometheus.NewRegistry()
 	m := metrics.New(reg)
 	lf := newLiveFiles(m) // the files that are read again while this runs (decision 82)
+	ctx = withLiveFiles(ctx, lf)
 	mln, err := net.Listen("tcp", cfg.MetricsListen)
 	if err != nil {
 		return listenfault.Refused(procOf(cfg), "metrics_listen", cfg.MetricsListen, err)

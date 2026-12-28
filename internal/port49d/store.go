@@ -1052,8 +1052,12 @@ func openIdentity(ctx context.Context, cfg config.Config, ref storeRef, m *metri
 		return nil, nil, err
 	}
 	if watch {
-		// The members' and the CA's expiry, for the alerts: it must not hold up the start, so it runs on its own.
-		go recordServerCerts(context.WithoutCancel(ctx), e.Endpoints, tc, 4*e.CallTimeout, m, ref.certLabel(name))
+		if lf := liveFilesOf(ctx); lf != nil {
+			liveStoreClient(lf, tc, id, ref, name, m, out, procOf(cfg))
+		}
+		// The members' and the CA's expiry, for the alerts: it must not hold up the start, so it runs on its own, and again each
+		// hour, since etcd reads its own renewed certificates.
+		go keepServerCerts(ctx, e.Endpoints, tc, 4*e.CallTimeout, m, ref.certLabel(name), serverCertsEvery)
 	}
 	proc := procOf(cfg)
 	logf := func(format string, args ...any) { fmt.Fprintf(out, proc+": "+ref.what()+": "+format+"\n", args...) }

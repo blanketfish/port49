@@ -1,0 +1,312 @@
+package port49d
+
+import (
+	"bytes"
+	"context"
+	"crypto/tls"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/testutil"
+
+	"github.com/blanketfish/port49/internal/config"
+	"github.com/blanketfish/port49/internal/daemon/metrics"
+	"github.com/blanketfish/port49/internal/keyfile"
+	"github.com/blanketfish/port49/internal/testpki"
+)
+
+// clientRig is a TLS server that records the serial of the client certificate of each handshake, and a store client whose
+// certificate and key are files the test replaces. Every key is made by the test.
+type clientRig struct {
+	t      *testing.T
+	ca     *testpki.CA
+	id     config.EtcdIdentity
+	tc     *tls.Config
+	lf     *liveFiles
+	m      *metrics.Metrics
+	out    *bytes.Buffer
+	addr   string
+	mu     sync.Mutex
+	serial []string
+}
+
+func newClientRig(t *testing.T, ref storeRef) *clientRig {
+	t.Helper()
+	now := time.Now()
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	ca, err := testpki.NewCA("etcd CA", now.Add(-time.Hour), now.Add(1000*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := &clientRig{t: t, ca: ca, out: &bytes.Buffer{}, m: metrics.New(prometheus.NewRegistry())}
+	r.id = config.EtcdIdentity{CertFile: filepath.Join(dir, "port49d.pem"), KeyFile: filepath.Join(dir, "port49d-key.pem")}
+	r.put("port49-daemon", 10)
+	pair, err := keyfile.LoadX509KeyPair(r.id.CertFile, r.id.KeyFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.tc = &tls.Config{RootCAs: ca.Pool(), Certificates: []tls.Certificate{pair}, MinVersion: tls.VersionTLS12}
+	r.lf = newLiveFiles(r.m)
+	liveStoreClient(r.lf, r.tc, r.id, ref, "daemon", r.m, r.out, "port49d")
+
+	srvCert, err := ca.Issue(testpki.Leaf{CommonName: "etcd", IPs: testpki.Loopback(), NoExtKeyUsage: true,
+		NotBefore: now.Add(-time.Hour), NotAfter: now.Add(24 * time.Hour)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{Certificates: []tls.Certificate{srvCert}, ClientAuth: tls.RequireAnyClientCert,
+		MinVersion: tls.VersionTLS12})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ln.Close() })
+	r.addr = ln.Addr().String()
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer c.Close()
+				tc := c.(*tls.Conn)
+				if tc.Handshake() == nil && len(tc.ConnectionState().PeerCertificates) > 0 {
+					r.mu.Lock()
+					r.serial = append(r.serial, tc.ConnectionState().PeerCertificates[0].SerialNumber.String())
+					r.mu.Unlock()
+				}
+			}()
+		}
+	}()
+	return r
+}
+
+// put writes a certificate for cn, valid days from now, and its key.
+func (r *clientRig) put(cn string, days int) (serial string) {
+	r.t.Helper()
+	c, err := r.ca.Issue(testpki.Leaf{CommonName: cn, Client: true, NotBefore: time.Now().Add(-time.Hour),
+		NotAfter: time.Now().Add(time.Duration(days) * 24 * time.Hour)})
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	cert, key, err := testpki.PEMs(c)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	if err := os.WriteFile(r.id.CertFile, cert, 0o600); err != nil {
+		r.t.Fatal(err)
+	}
+	if err := os.WriteFile(r.id.KeyFile, key, 0o600); err != nil {
+		r.t.Fatal(err)
+	}
+	return c.Leaf.SerialNumber.String()
+}
+
+// handshake opens one connection as the store does, and returns the serial the server saw.
+func (r *clientRig) handshake() string {
+	r.t.Helper()
+	r.mu.Lock()
+	n := len(r.serial)
+	r.mu.Unlock()
+	c, err := tls.Dial("tcp", r.addr, r.tc)
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	c.Close()
+	for range 200 {
+		r.mu.Lock()
+		if len(r.serial) > n {
+			s := r.serial[n]
+			r.mu.Unlock()
+			return s
+		}
+		r.mu.Unlock()
+		time.Sleep(5 * time.Millisecond)
+	}
+	r.t.Fatal("the server saw no client certificate")
+	return ""
+}
+
+func (r *clientRig) look() { r.lf.look(context.Background()) }
+
+func (r *clientRig) gauge(file string) float64 {
+	return testutil.ToFloat64(r.m.ChangedFileNotInUse.WithLabelValues(file))
+}
+
+func TestTheStoreReconnectsWithTheRenewedCertificate(t *testing.T) {
+	r := newClientRig(t, storeRef{})
+	first := r.handshake()
+	renewed := r.put("port49-daemon", 20)
+	r.look()
+	if got := r.handshake(); got != renewed || got == first {
+		t.Fatalf("a new connection presented serial %s, want the renewed %s (old %s): %s", got, renewed, first, r.out.String())
+	}
+	if r.gauge("store_client") != 0 || strings.Count(r.out.String(), "new connections get the new certificate") != 1 {
+		t.Fatalf("%s", r.out.String())
+	}
+	end := testutil.ToFloat64(r.m.StoreCertExpiry.WithLabelValues("daemon"))
+	if want := float64(time.Now().Add(20 * 24 * time.Hour).Unix()); end < want-5 || end > want+5 {
+		t.Fatalf("the expiry gauge is %v, want about %v", end, want)
+	}
+}
+
+func TestARootCertificateIsNeverTaken(t *testing.T) {
+	r := newClientRig(t, storeRef{})
+	first := r.handshake()
+	r.put("root", 20)
+	r.look()
+	r.look()
+	if got := r.handshake(); got != first || r.gauge("store_client") != 1 || !strings.Contains(r.out.String(), "administrator") {
+		t.Fatalf("a root certificate: gauge %v: %s", r.gauge("store_client"), r.out.String())
+	}
+}
+
+func TestAnotherUserIsNeverTakenForTheStore(t *testing.T) {
+	r := newClientRig(t, storeRef{dir: true})
+	first := r.handshake()
+	r.put("port49-broker", 20)
+	r.look()
+	r.look()
+	if got := r.handshake(); got != first || r.gauge("directory_store_client") != 1 || !strings.Contains(r.out.String(), "common name") {
+		t.Fatalf("another user: gauge %v: %s", r.gauge("directory_store_client"), r.out.String())
+	}
+	r.put("port49-daemon", 30) // put right
+	r.look()
+	if r.gauge("directory_store_client") != 0 {
+		t.Fatalf("still counted after the repair: %s", r.out.String())
+	}
+}
+
+func TestAHalfWrittenStoreCertificateKeepsTheOldOne(t *testing.T) {
+	r := newClientRig(t, storeRef{})
+	first := r.handshake()
+	r.put("port49-daemon", 20)
+	certNew, err := os.ReadFile(r.id.CertFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.put("port49-daemon", 25)
+	if err := os.WriteFile(r.id.CertFile, certNew, 0o600); err != nil { // the cert of the second renewal is replaced by the first's: no match
+		t.Fatal(err)
+	}
+	r.look()
+	r.look()
+	if got := r.handshake(); got != first || r.gauge("store_client") != 1 || strings.Count(r.out.String(), "can't be read again") != 1 {
+		t.Fatalf("gauge %v: %s", r.gauge("store_client"), r.out.String())
+	}
+}
+
+// The store, on an embedded etcd with TLS: a watch that is open when the certificate is renewed goes on, and the store works
+// on a connection made after the renewal.
+func TestAWatchSurvivesTheChange(t *testing.T) {
+	cfgPath, proxy, srv := etcdSplitServer(t)
+	cfg, err := config.Load(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := metrics.New(prometheus.NewRegistry())
+	lf := newLiveFiles(m)
+	var out bytes.Buffer
+	ctx, cancel := context.WithCancel(withLiveFiles(context.Background(), lf))
+	defer cancel()
+	s, err := attempt(ctx, cfg, sessionRef(cfg), m, &out, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if err := s.Ping(ctx); err != nil {
+		t.Fatal(err)
+	}
+	srv.ClientFiles(t, "port49-daemon") // renewed: a new certificate and key, under the same CA
+	lf.look(ctx)
+	if testutil.ToFloat64(m.ChangedFileNotInUse.WithLabelValues("store_client")) != 0 ||
+		!strings.Contains(out.String(), "new connections get the new certificate") {
+		t.Fatalf("not taken: %s", out.String())
+	}
+	proxy.Drop() // every connection goes, and the next ones present the renewed certificate
+	var last error
+	for range 50 {
+		pctx, c := context.WithTimeout(ctx, 2*time.Second)
+		last = s.Ping(pctx)
+		c()
+		if last == nil {
+			return
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	t.Fatalf("the store never answered on the renewed certificate: %v\n%s", last, out.String())
+}
+
+// The members' certificates are looked at again, and a member that is down keeps its last date.
+func TestTheMembersDatesAreReadAgain(t *testing.T) {
+	now := time.Now().Truncate(time.Second)
+	ca, err := testpki.NewCA("etcd CA", now.Add(-time.Hour), now.Add(1000*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	issue := func(days int) *tls.Certificate {
+		c, err := ca.Issue(testpki.Leaf{CommonName: "etcd", IPs: testpki.Loopback(), NoExtKeyUsage: true,
+			NotBefore: now.Add(-time.Hour), NotAfter: now.Add(time.Duration(days) * 24 * time.Hour)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &c
+	}
+	var mu sync.Mutex
+	cur := issue(10)
+	ln, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{MinVersion: tls.VersionTLS12,
+		GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) { mu.Lock(); defer mu.Unlock(); return cur, nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func() { c.(*tls.Conn).Handshake(); c.Close() }()
+		}
+	}()
+	m := metrics.New(prometheus.NewRegistry())
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		keepServerCerts(ctx, []string{"https://" + ln.Addr().String()}, &tls.Config{RootCAs: ca.Pool(), MinVersion: tls.VersionTLS12},
+			time.Second, m, "daemon", 20*time.Millisecond)
+	}()
+	member := func() float64 { return testutil.ToFloat64(m.StoreMemberCertExpiry.WithLabelValues("daemon", "1")) }
+	waitFor := func(days int) {
+		t.Helper()
+		want := float64(now.Add(time.Duration(days) * 24 * time.Hour).Unix())
+		for range 200 {
+			if member() == want {
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		t.Fatalf("the member's date is %v, want %v", member(), want)
+	}
+	waitFor(10)
+	mu.Lock()
+	cur = issue(40)
+	mu.Unlock()
+	waitFor(40)
+	ln.Close() // down: the last date stays
+	time.Sleep(100 * time.Millisecond)
+	if testutil.CollectAndCount(m.StoreMemberCertExpiry) != 1 {
+		t.Fatal("the series of a member that is down was dropped")
+	}
+	waitFor(40)
+	cancel()
+	<-done
+}

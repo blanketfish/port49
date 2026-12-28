@@ -915,6 +915,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	m := metrics.New(reg)
 	// The password and certificate files that are read again while this runs (decision 82).
 	lf := newLiveFiles(m)
+	ctx = withLiveFiles(ctx, lf)
 	// This run's new registry reads the count the last run left, and a run
 	// after a store gone holds it at close_after for as long as it waits for
 	// the store (openStores' retry), so the alert holds through the whole
