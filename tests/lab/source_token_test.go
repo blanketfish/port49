@@ -208,10 +208,10 @@ func TestSourceTokenReplace(t *testing.T) {
 	start := func() (ready bool) {
 		li.writePolicy(t, pol)
 		keys := filepath.Dir(li.pubFile)
-		body := fmt.Sprintf("listen: %s\nmetrics_listen: %s\ntls_cert_file: %s/%s\ntls_key_file: %s/%s\nclient_ca_file: %s/%s\nsyncer_ca_file: %s/%s\n"+
-			"readers: [%q]\nsyncers: [\"user:alice@slice.port49.test\"]\nsigning_key_file: %s/signing.key\npolicy_file: %s\nstate_dir: %s/state\n",
+		body := fmt.Sprintf("listen: %s\nmetrics_listen: %s\ntls_cert_file: %s/%s\ntls_key_file: %s/%s\nclient_ca_file: %s/%s\n"+
+			"readers: [%q]\nbrokers: [%q]\nsigning_key_file: %s/signing.key\npolicy_file: %s\nstate_dir: %s/state\n",
 			inventoryAddr, inventoryMetricsAddr, li.pki, testpki.InvServerCert, li.pki, testpki.InvServerKey, li.pki, testpki.InvCA,
-			li.pki, testpki.InvSyncerCA, testpki.InvDaemonID, keys, li.policy, li.dir) + syncYAML
+			testpki.InvDaemonID, testpki.InvBrokerID, keys, li.policy, li.dir) + syncYAML
 		if err := os.WriteFile(cfg, []byte(body), 0o600); err != nil {
 			die("%v", err)
 		}
@@ -290,7 +290,7 @@ func TestSourceTokenReplace(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
 		raw, err := exec.CommandContext(ctx, filepath.Join(root, "bin", "port49"), append([]string{"inventory", "export", "--service", "https://" + inventoryAddr,
-			"--ca", filepath.Join(li.pki, testpki.InvCA), "--cert", filepath.Join(li.pki, testpki.InvOperatorCert), "--key", filepath.Join(li.pki, testpki.InvOperatorKey),
+			"--ca", filepath.Join(li.pki, testpki.InvCA), "--cert", filepath.Join(li.pki, testpki.InvDaemonCert), "--key", filepath.Join(li.pki, testpki.InvDaemonKey),
 			"--verify-key", li.pubFile, "--out", out}, exportFrom(from)...)...).CombinedOutput()
 		if err != nil {
 			return "export failed", 0
