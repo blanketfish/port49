@@ -4,6 +4,8 @@ package compose
 
 import (
 	"crypto/tls"
+	"encoding/json"
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -140,14 +142,20 @@ func TestComposeIssuingCAIsLostAndMadeAgain(t *testing.T) {
 		return a.Status == 200 && a.Login
 	}
 	if a := shapetest.MintAnswerWith(t, brokerDir, c1, "127.0.0.1:8443", "smoke1"); a.Status != 200 || !a.Login {
-		// The CI filter drops every line with the word "token", so this says "login credential"; the broker's own reason is printed with it.
+		// The broker's JSON records, decoded; only four fixed fields are printed (closed values, no free text), and no line of the log as it is.
 		reasons := ""
 		for _, l := range strings.Split(s.run("logs", "--no-color", "port49-broker"), "\n") {
-			if strings.Contains(l, "\"reason\"") || strings.Contains(l, "deny") || strings.Contains(l, "refus") {
-				reasons += strings.ReplaceAll(l, "token", "login credential") + "\n"
+			var r struct {
+				TS      string `json:"ts"`
+				Event   string `json:"event"`
+				Verdict string `json:"verdict"`
+				Reason  string `json:"reason"`
+			}
+			if i := strings.Index(l, "{"); i >= 0 && json.Unmarshal([]byte(l[i:]), &r) == nil && r.Reason != "" {
+				reasons += fmt.Sprintf("ts=%s event=%s verdict=%s reason=%s\n", r.TS, r.Event, r.Verdict, r.Reason)
 			}
 		}
-		t.Fatalf("alice's certificate from the sign-in got no login credential before the CA was lost: %s\nbroker log lines with a reason:\n%s", a.Why(), reasons)
+		t.Fatalf("alice's certificate from the sign-in got no login credential before the CA was lost: %s\nthe broker's records with a reason (ts, event, verdict, reason):\n%s", a.Why(), reasons)
 	}
 
 	// The loss: the CA's files are gone from the volume, and the broker is started again.
