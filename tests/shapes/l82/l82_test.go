@@ -174,7 +174,7 @@ func TestStatLine(t *testing.T) {
 }
 
 // Cell (d) measures what operators copy: the shipped example, with only the store's name changed
-// (and, for the first phase, the core_v2 entry left out, so that the second phase adds it).
+// (the first phase; the second adds the core_v2 entry as the device key page says).
 func example(t *testing.T) []byte {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join("..", "..", "..", "deploy", "helm", "port49", "examples", "external-secret.yaml"))
@@ -210,7 +210,7 @@ func shippedES(t *testing.T) map[string]any {
 func TestExternalSecretIsTheExampleExceptTheStoreName(t *testing.T) {
 	want := shippedES(t)
 	want["spec"].(map[string]any)["secretStoreRef"].(map[string]any)["name"] = "l82-fake"
-	b, err := ExternalSecretFromExample(example(t), "l82-fake", true)
+	b, err := ExternalSecretFromExample(example(t), "l82-fake", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,29 +223,30 @@ func TestExternalSecretIsTheExampleExceptTheStoreName(t *testing.T) {
 	}
 }
 
-func TestExternalSecretFirstPhaseLacksOnlyTheSecondVersion(t *testing.T) {
+func TestExternalSecretSecondPhaseAddsTheSecondVersionAsThePageSays(t *testing.T) {
 	want := shippedES(t)
 	spec := want["spec"].(map[string]any)
 	spec["secretStoreRef"].(map[string]any)["name"] = "l82-fake"
-	data := spec["data"].([]any)
-	spec["data"] = data[:1]
-	b, err := ExternalSecretFromExample(example(t), "l82-fake", false)
+	spec["data"] = append(spec["data"].([]any), map[string]any{"secretKey": "core_v2",
+		"remoteRef": map[string]any{"key": "port49/devices/core-v2", "property": "value"}})
+	b, err := ExternalSecretFromExample(example(t), "l82-fake", true)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(decodeES(t, b), jsonRoundTrip(t, want)) {
-		t.Errorf("the first phase is not the example less its core_v2 entry:\n%s", b)
+		t.Errorf("the second phase is not the example plus a core_v2 entry:\n%s", b)
 	}
-	if strings.Contains(string(b), "core_v2") || !strings.Contains(string(b), "core_v1") {
-		t.Errorf("the first phase's keys are wrong:\n%s", b)
+	if first, _ := ExternalSecretFromExample(example(t), "l82-fake", false); strings.Contains(string(first), "core_v2") || !strings.Contains(string(first), "core_v1") {
+		t.Errorf("the first phase's keys are wrong:\n%s", first)
 	}
 }
 
 func TestExternalSecretRefusesAnExampleItDoesNotUnderstand(t *testing.T) {
 	for name, in := range map[string]string{
 		"no ExternalSecret": "kind: SecretStore\nmetadata: {name: x}\n",
-		"a cluster store":   "kind: ExternalSecret\nspec: {secretStoreRef: {name: x, kind: ClusterSecretStore}, data: [{secretKey: core_v1}, {secretKey: core_v2}]}\n",
-		"no core_v2":        "kind: ExternalSecret\nspec: {secretStoreRef: {name: x, kind: SecretStore}, data: [{secretKey: core_v1}]}\n",
+		"a cluster store":   "kind: ExternalSecret\nspec: {secretStoreRef: {name: x, kind: ClusterSecretStore}, data: [{secretKey: core_v1}]}\n",
+		"a core_v2 entry":   "kind: ExternalSecret\nspec: {secretStoreRef: {name: x, kind: SecretStore}, data: [{secretKey: core_v1}, {secretKey: core_v2}]}\n",
+		"no core_v1":        "kind: ExternalSecret\nspec: {secretStoreRef: {name: x, kind: SecretStore}, data: [{secretKey: other}]}\n",
 	} {
 		if _, err := ExternalSecretFromExample([]byte(in), "s", true); err == nil {
 			t.Errorf("%s: no error", name)

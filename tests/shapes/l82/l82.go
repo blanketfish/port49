@@ -262,9 +262,9 @@ func cell(s string) string {
 // ExternalSecretFromExample is the ExternalSecret of the shipped example
 // (deploy/helm/port49/examples/external-secret.yaml) as JSON, with its store's name replaced by
 // store and nothing else changed, so that cell (d) measures what an operator copies, creationPolicy:
-// CreateOrMerge included. With withV2 false the core_v2 entry is left out: the first phase, which the
-// second (the whole example) adds to. It refuses an example that is not a namespaced-store
-// ExternalSecret with core_v1 and core_v2 entries.
+// CreateOrMerge included. The example has the core_v1 entry only; withV2 adds the core_v2 entry the way the device
+// key page says (one more entry, the remote key port49/devices/core-v2): the second phase. It refuses an example that
+// is not a namespaced-store ExternalSecret with a core_v1 entry.
 func ExternalSecretFromExample(example []byte, store string, withV2 bool) ([]byte, error) {
 	dec := yaml.NewDecoder(strings.NewReader(string(example)))
 	for {
@@ -282,16 +282,21 @@ func ExternalSecretFromExample(example []byte, store string, withV2 bool) ([]byt
 			return nil, fmt.Errorf("l82: the example's store is not a namespaced SecretStore")
 		}
 		var keep []any
-		var v1, v2 bool
+		var v1 bool
 		for _, d := range data {
 			k, _ := d.(map[string]any)["secretKey"].(string)
-			v1, v2 = v1 || k == "core_v1", v2 || k == "core_v2"
-			if k != "core_v2" || withV2 {
-				keep = append(keep, d)
+			if k == "core_v2" {
+				return nil, fmt.Errorf("l82: the example has a core_v2 entry; it has core_v1 alone and the device key page adds the next")
 			}
+			v1 = v1 || k == "core_v1"
+			keep = append(keep, d)
 		}
-		if !v1 || !v2 {
-			return nil, fmt.Errorf("l82: the example's data lacks core_v1 or core_v2")
+		if !v1 {
+			return nil, fmt.Errorf("l82: the example's data lacks core_v1")
+		}
+		if withV2 {
+			keep = append(keep, map[string]any{"secretKey": "core_v2",
+				"remoteRef": map[string]any{"key": "port49/devices/core-v2", "property": "value"}})
 		}
 		ref["name"], spec["data"] = store, keep
 		return json.Marshal(doc)

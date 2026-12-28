@@ -19,6 +19,7 @@ func (s *smoke) writeShims(t *testing.T, dir string) {
 		"kubectl": kindtest.Bin(t, "KUBECTL_BIN") + "' --kubeconfig '" + s.c.Kubeconfig + "' --context '" + s.c.Context(),
 		"helm":    kindtest.Bin(t, "HELM_BIN") + "' --kubeconfig '" + s.c.Kubeconfig + "' --kube-context '" + s.c.Context(),
 		"port49d": filepath.Join(s.root, "bin", "port49d"),
+		"port49":  filepath.Join(s.root, "bin", "port49"),
 	} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte("#!/bin/sh\nexec '"+run+"' \"$@\"\n"), 0o700); err != nil {
 			t.Fatal(err)

@@ -1,4 +1,4 @@
-.PHONY: requirements-release yubico-roots-check yubico-roots-update docs docs-build docs-serve qual qual-vet qual-update qual-fleet qualified-platforms test test-rest race-rest test-shard race-shard test-root test-python test-race test-hw lab-unit lab-l62-up vet fuzz lab lab-regress lab-qualify lab-directory lab-regions lab-load lab-l50 lab-l67 lab-l80 lab-l84 lab-l84-systemd lab-l84-host lab-l67-windows lab-oidc lab-oidc-l55 lab-mfa-idp lab-oidc-agent lab-workload lab-oxidized lab-l110 lab-ssh lab-ansible lab-k8s build build-client l86-build check-static check-darwin evidence image image-check compose-smoke leaks leaks-staged hooks packages packages-check release-packages helm-test alerts-check kind-smoke kind-smoke-red kind-enrollments systemd-smoke smoke-keyhost lab-l82 lab-l83 lab-l85 lab-l39 lab-l89 lab-l87 lab-l88 lab-l88-comments lab-l90 lab-l93 lab-l95 lab-l96 lab-l97 lab-l98 lab-l98-stops lab-l98-backout lab-l102-console-lists lab-l100 lab-l100-console lab-l100-console-lines failure-matrix lab-l100-console-tls lab-l103 lab-l103-paste lab-l104
+.PHONY: requirements-release yubico-roots-check yubico-roots-update docs docs-build docs-serve qual qual-vet qual-update qual-fleet qualified-platforms test test-rest race-rest test-shard race-shard test-root test-python test-race test-hw lab-unit lab-l62-up vet fuzz lab lab-regress lab-qualify lab-directory lab-regions lab-load lab-l50 lab-l67 lab-l80 lab-l84 lab-l84-systemd lab-l84-host lab-l67-windows lab-oidc lab-oidc-l55 lab-mfa-idp lab-oidc-agent lab-workload lab-oxidized lab-l110 lab-ssh lab-ansible lab-k8s build build-client l86-build check-static check-darwin evidence image image-check compose-smoke leaks leaks-staged hooks packages packages-check release-packages helm-test alerts-check kind-smoke kind-smoke-red kind-enrollments systemd-smoke smoke-keyhost lab-l82 lab-l83 lab-l85 lab-l39 lab-l89 lab-l87 lab-l88 lab-l88-comments lab-l90 lab-l93 lab-l95 lab-l96 lab-l97 lab-l98 lab-l98-stops lab-l98-backout lab-l102-console-lists lab-l100 lab-l100-console lab-l100-console-lines failure-matrix lab-l100-console-tls lab-l103 lab-l103-paste lab-l104 compose-keys
 
 # The static build (plan 9c, ruling 22): CGO_ENABLED=0 and no tag, whatever the
 # environment says, so these are the four static binaries the image carries.
@@ -608,7 +608,13 @@ image-check: image
 # Docker with Compose v2.24.4+; behind the `compose` tag so `go test ./...`
 # never needs Docker.
 compose-smoke:
-	go test -tags compose ./tests/compose/ -count=1 -v -timeout 35m
+	go test -tags compose ./tests/compose/ -skip '^($(COMPOSE_KEY_TESTS))$$' -count=1 -v -timeout 35m
+
+# The compose tests that rotate keys and certificates by the pages' own commands, each on a stack of its own: a second CI job (compose-keys) runs them so that
+# compose-smoke stays about as long as it was. tests/ci fails a name here that is not a test of tests/compose, and a test that the two targets do not split.
+COMPOSE_KEY_TESTS = TestComposeIssuingCAIsLostAndMadeAgain|TestComposeSavesANewDeviceKey|TestComposeEtcdCertificates
+compose-keys:
+	go test -tags compose ./tests/compose/ -run '^($(COMPOSE_KEY_TESTS))$$' -count=1 -v -timeout 50m
 
 # The design 12 failure matrix on the compose stack (plan 12c, Task 9), CI only: it
 # refuses on a host with a security key attached (shapetest.RefuseOnKeyHost).

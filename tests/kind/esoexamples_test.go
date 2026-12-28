@@ -209,3 +209,42 @@ func TestAFileOfASecretThatNoEntryMakesIsRefused(t *testing.T) {
 		t.Errorf("a file that no entry makes was accepted: %v", err)
 	}
 }
+
+// withoutStore is an example file without its SecretStore, the rest unchanged.
+func withoutStore(t *testing.T, body string) string {
+	t.Helper()
+	var keep []string
+	dropped := 0
+	for _, doc := range strings.Split(body, "\n---\n") {
+		if strings.Contains("\n"+doc+"\n", "\nkind: SecretStore\n") {
+			dropped++
+			continue
+		}
+		keep = append(keep, doc)
+	}
+	if dropped != 1 || len(keep) == 0 {
+		t.Fatalf("the example has %d SecretStores and %d other documents, want one store and at least one other", dropped, len(keep))
+	}
+	return strings.Join(keep, "\n---\n")
+}
+
+// The page's `kubectl apply -f external-secret.yaml` must leave the stack's fake store as it is.
+func TestTheCopyWithoutItsStoreKeepsTheExternalSecret(t *testing.T) {
+	body := readFile(t, filepath.Join("..", "..", "deploy", "helm", "port49", "examples", "external-secret.yaml"))
+	got := withoutStore(t, body)
+	if strings.Contains(got, "\nkind: SecretStore\n") {
+		t.Error("the store is still in the copy")
+	}
+	before, err := ParseESOExample("external-secret.yaml", []byte(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, err := ParseESOExample("external-secret.yaml", []byte(got))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(after.ExternalSecrets) == 0 || len(after.ExternalSecrets) != len(before.ExternalSecrets) || len(after.Entries) != len(before.Entries) {
+		t.Errorf("the copy has %d ExternalSecrets and %d entries, the example %d and %d",
+			len(after.ExternalSecrets), len(after.Entries), len(before.ExternalSecrets), len(before.Entries))
+	}
+}
