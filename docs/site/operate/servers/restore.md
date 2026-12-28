@@ -234,7 +234,7 @@ Tokens that were used since the snapshot are unused again in it. Delete them bef
     kubectl -n port49-etcd logs job/restore-unspent --all-containers
     ```
 
-    **Check:** the `wait` returns. If it times out, the log says why.
+    **Check:** `condition met`. `timed out waiting for the condition`? Run the last line by itself: the log says why.
 
 ## 4. Revoke again
 
