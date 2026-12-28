@@ -531,10 +531,11 @@ func TestWorkloadE2EFilesLoadForBothRoles(t *testing.T) {
 		return string(b)
 	}
 	example := read(filepath.Join("..", "..", "examples", "oxidized", "policy.yaml"))
-	exBlock, exName, err := exampleRole(example)
+	exBlock, exNames, err := exampleRole(example)
 	if err != nil {
 		t.Fatal(err)
 	}
+	exName := exNames[0]
 	if exName != "config_backup" || !strings.Contains(exBlock, "show running-config **") || strings.Contains(exBlock, "#") {
 		t.Errorf("exampleRole = %q, %q", exName, exBlock)
 	}
@@ -544,7 +545,11 @@ func TestWorkloadE2EFilesLoadForBothRoles(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := workloadE2EFiles(files, tc.block, tc.name); err != nil {
+		names := []string{tc.name}
+		if tc.name == exName {
+			names = exNames
+		}
+		if err := workloadE2EFiles(files, tc.block, names...); err != nil {
 			t.Fatal(err)
 		}
 		// phase B's stack (the example's role) also shortens the receipt window (L49).
@@ -606,7 +611,8 @@ func TestWorkloadE2EFilesLoadForBothRoles(t *testing.T) {
 		if _, err := policy.Parse([]byte(files["policy.yaml"]), policy.Env{}); err != nil {
 			t.Fatalf("%s: the lab policy does not compile: %v\n%s", tc.name, err, files["policy.yaml"])
 		}
-		if !strings.Contains(files["policy.yaml"], l48ID) || !strings.Contains(files["policy.yaml"], "roles: ["+tc.name+"]") {
+		if !strings.Contains(files["policy.yaml"], l48ID) || !strings.Contains(files["policy.yaml"], "roles: ["+tc.name+"]") ||
+			(tc.name == exName && !strings.Contains(files["policy.yaml"], "roles: ["+exampleJunosRole+"], max_privilege: readonly")) {
 			t.Errorf("%s: the policy does not grant the workload the role:\n%s", tc.name, files["policy.yaml"])
 		}
 	}
@@ -671,5 +677,61 @@ func TestStepOutputWithKeyMaterialIsNotKept(t *testing.T) {
 	}
 	if err := stepLeak("eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJ4In0.c2ln\n", nil); err == nil {
 		t.Error("a compact JWS was kept")
+	}
+}
+
+// L49's phases B and C grant a Junos device config_backup_junos, as examples/oxidized/policy.yaml does, not the
+// CLI role: Junos is sent its rules at login, and the CLI role's reply refuses `show configuration`, so the backup
+// would end `success` without a configuration. The reply Junos gets allows `show configuration` and refuses a
+// configure command; the CLI role is granted to the other platforms.
+func TestTheExampleRoleForJunosAllowsShowConfigurationAndNothingToChangeIt(t *testing.T) {
+	read := func(name string) string {
+		b, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	block, names, err := exampleRole(read(filepath.Join("..", "..", "examples", "oxidized", "policy.yaml")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := composeLabFiles(read("port49d-lab.yaml"), read(filepath.Join("slice", "broker.yaml")),
+		read(filepath.Join("slice", "policy.yaml")), read("inventory-lab.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := workloadE2EFiles(files, block, names...); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "policy.yaml")
+	if err := os.WriteFile(path, []byte(files["policy.yaml"]), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	inv := labInventoryForUnit(t)
+	pol, err := loadProjectionPolicy(path, inv)
+	if err != nil {
+		t.Fatalf("the policy does not load: %v", err)
+	}
+	for _, node := range []string{"srx1", "vsrx1"} {
+		device, ok := pol.Device(node)
+		if !ok {
+			t.Fatalf("no device %s", node)
+		}
+		res, err := pol.ResolveSubject("svc_oxidized", device, time.Now())
+		if err != nil {
+			t.Fatalf("%s: %v", node, err)
+		}
+		if res.Projection.FailClosed != "" {
+			t.Fatalf("%s: the reply fails closed: %s", node, res.Projection.FailClosed)
+		}
+		for _, c := range []struct {
+			cmd  string
+			want bool
+		}{{"show configuration", true}, {"show version", true}, {"configure", false}, {"set cli screen-length 0", false}} {
+			if got := res.Projection.Device(strings.Fields(c.cmd)); got != c.want {
+				t.Errorf("%s: the device runs %q: %v, want %v", node, c.cmd, got, c.want)
+			}
+		}
 	}
 }

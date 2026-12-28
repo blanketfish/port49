@@ -279,6 +279,10 @@ entries:
     rows: [L41]
     env: {PORT49_LAB_REMEASURE: L41}
     notes: [tests/lab/results/L41-arista_eos.md, tests/lab/results/L41-juniper_vjunos-router.md, tests/lab/results/L41-juniper_vsrx.md, tests/lab/results/L41-cisco_nxos.md, tests/lab/results/L41-cisco_iosxe.md]
+  # The two Junos L49 notes were measured on an older platform set, where Junos was sent no rules, and say the missing
+  # per-command authorization is "consistent with the snippet's unenforced_rules on Junos". The harness now grants Junos
+  # config_backup_junos, which is sent at login; a rerun's line differs from the note's. That is the change of set, not a
+  # regression. The notes are not edited.
   - id: L49-eos
     measured_minutes: 6.9
     run: '^TestL49Oxidized$'
