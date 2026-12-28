@@ -242,7 +242,7 @@ var metricFamilies = []struct {
 	{"Device keys and encryption", []string{"key", "crypt", "issuing"}},
 	{"Stores", []string{"store", "ledger", "redemption"}},
 	{"Identity provider, directory and passwords", []string{"oidc", "directory", "sign"}},
-	{"TLS and certificate checks", []string{"tls", "cert", "crl"}},
+	{"TLS and certificate checks", []string{"tls", "cert", "crl", "changed", "trusted"}},
 	{"Accounting and the decision log", []string{"accounting", "decision_log"}},
 }
 

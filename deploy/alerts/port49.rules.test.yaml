@@ -732,7 +732,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", component: "daemon", severity: "ticket"}
             exp_annotations:
-              summary: "The certificate port49 uses to connect to etcd expires within 30 days, or has already expired. The component label says whose: daemon is port49d, and _directory means the connection to the directory store. Once it expires, that process cannot reconnect, so logins (daemon), new tokens (broker) or new revocations (_directory) fail. Renew it, then restart that process, one replica at a time."
+              summary: "The certificate port49 uses to connect to etcd expires within 30 days, or has already expired. The component label says whose: daemon is port49d, and _directory means the connection to the directory store. Once it expires, that process cannot reconnect, so logins (daemon), new tokens (broker) or new revocations (_directory) fail. Put the renewed certificate and key in the files. port49 uses them within two minutes, with no restart."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_client_cert_expiring"
   - interval: 1m
     input_series:
@@ -1374,7 +1374,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", server: "ldap1:636", severity: "ticket"}
             exp_annotations:
-              summary: "port49 has stopped using a directory server because it kept failing (the server label says which). It uses your other directory servers. If none is left, password sign-ins fail, and other logins work from saved data for up to 4 hours (`broker.directory.grace`). Check that server, the network to it, and port49's account on it. port49 uses it again once it answers."
+              summary: "port49 has stopped using a directory server because it kept failing, or because it refused port49's login (the server label says which). It uses your other directory servers. If none is left, password sign-ins fail, and other logins work from saved data for up to 4 hours (`broker.directory.grace`). Check that server, the network to it, and port49's account on it (a refused login is usually a changed password: put the new one in the file port49 reads, which it takes within two minutes). port49 uses it again once it answers."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_directory_server_down"
   - interval: 1m
     input_series:
@@ -2325,7 +2325,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "ticket"}
             exp_annotations:
-              summary: "The broker's own HTTPS certificate (`broker.tls_cert_file`) expires within 30 days, or has already expired. Once it expires, clients refuse to connect to the broker, so nobody gets a new token. Tokens already issued still work. Put the renewed certificate and key in the files and restart the broker, one replica at a time: the broker reads them only at its start."
+              summary: "The broker's own HTTPS certificate (`broker.tls_cert_file`) expires within 30 days, or has already expired. Once it expires, clients refuse to connect to the broker, so nobody gets a new token. Tokens already issued still work. Put the renewed certificate and key in the files. port49 uses them within two minutes, with no restart."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_broker_tls_certificate_expiring"
   - interval: 1m
     input_series:
@@ -2333,6 +2333,84 @@ tests:
     alert_rule_test:
       - eval_time: 5m
         alertname: port49_broker_tls_certificate_expiring
+        exp_alerts: []
+  # port49_changed_file_not_in_use
+  - interval: 1m
+    input_series:
+      - {series: "port49_changed_file_not_in_use{instance=\"a\",file=\"broker_https\"}", values: "1+0x30"}
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: port49_changed_file_not_in_use
+        exp_alerts:
+          - exp_labels: {instance: "a", file: "broker_https", severity: "ticket"}
+            exp_annotations:
+              summary: "A password or certificate file was changed, and port49 doesn't use the new one. It goes on with the old one, so logins work for now. The `file` label says which, and the log says why. Put the right file in place. port49 looks again every minute."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_changed_file_not_in_use"
+  - interval: 1m
+    input_series:
+      - {series: "port49_changed_file_not_in_use{instance=\"a\",file=\"broker_https\"}", values: "1+0x5 0+0x25"}
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: port49_changed_file_not_in_use
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - {series: "port49_broker_tls_certificate_expiry_timestamp_seconds{instance=\"a\"}", values: "3456000+0x30"}
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: port49_changed_file_not_in_use
+        exp_alerts: []
+  # port49_trusted_ca_expiring
+  - interval: 1m
+    input_series:
+      - {series: "port49_trusted_ca_expiry_timestamp_seconds{instance=\"a\",trusted_for=\"people\"}", values: "6048000+0x120"}
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: port49_trusted_ca_expiring
+        exp_alerts:
+          - exp_labels: {instance: "a", trusted_for: "people", severity: "ticket"}
+            exp_annotations:
+              summary: "A CA that port49 checks certificates against ends within 90 days, or has already ended. The `trusted_for` label says whose certificates: people's, scripts' or TLS devices'. After that they can't sign in or connect. Get certificates from a new CA."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_trusted_ca_expiring"
+  - interval: 1m
+    input_series:
+      - {series: "port49_trusted_ca_expiry_timestamp_seconds{instance=\"a\",trusted_for=\"people\"}", values: "86400000+0x120"}
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: port49_trusted_ca_expiring
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - {series: "port49_store_client_cert_expiry_timestamp_seconds{instance=\"a\",component=\"daemon\"}", values: "86400000+0x120"}
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: port49_trusted_ca_expiring
+        exp_alerts: []
+  # port49_directory_client_cert_expiring
+  - interval: 1m
+    input_series:
+      - {series: "port49_directory_client_cert_expiry_timestamp_seconds{instance=\"a\"}", values: "1728000+0x120"}
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: port49_directory_client_cert_expiring
+        exp_alerts:
+          - exp_labels: {instance: "a", severity: "ticket"}
+            exp_annotations:
+              summary: "The certificate that port49 signs in to the directory with expires within 30 days, or has already expired. After that the directory refuses port49's login, and password sign-ins fail. Put the renewed certificate and key in the files. port49 uses them within two minutes, with no restart."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_directory_client_cert_expiring"
+  - interval: 1m
+    input_series:
+      - {series: "port49_directory_client_cert_expiry_timestamp_seconds{instance=\"a\"}", values: "86400000+0x120"}
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: port49_directory_client_cert_expiring
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - {series: "port49_store_client_cert_expiry_timestamp_seconds{instance=\"a\",component=\"daemon\"}", values: "86400000+0x120"}
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: port49_directory_client_cert_expiring
         exp_alerts: []
   # etcd_no_leader
   - interval: 1m

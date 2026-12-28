@@ -635,3 +635,19 @@ func TestTheServiceKeepsTheKeyOfItsSavedInventory(t *testing.T) {
 		})
 	}
 }
+
+// setup.sh copies the broker's optional public CA files into its volume when they are in local/broker: the CA of scripts' certificates
+// and the bundle that the broker sends clients. The docs name both at /etc/port49/broker, so a file that setup leaves in local/ is
+// one the broker never sees.
+func TestSetupCopiesTheBrokersOptionalCAs(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "deploy", "compose", "setup.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"client-ca.pem", "idp-ca.pem", "workload-ca.pem", "ca-bundle.pem"} {
+		want := `pub "$L/broker/` + name + `" /vol/broker-etc/broker/` + name
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("setup.sh does not copy %s into the broker's volume: want a line with %s", name, want)
+		}
+	}
+}

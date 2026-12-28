@@ -399,7 +399,7 @@ increase(port49_store_calls_total{outcome="refused"}[10m]) > 0
 
 **ticket**, at once. A certificate that port49 shows etcd expires within 30 days. After that, logins (`daemon`), tokens (`broker`) or revocations (`_directory`) fail.
 
-**Do:** Renew it, then restart that process, one replica at a time.
+**Do:** Put the renewed certificate and key in the files. port49 uses them within two minutes, with no restart.
 
 ```promql title="expr in port49.rules.yaml"
 port49_store_client_cert_expiry_timestamp_seconds - time() < 30 * 86400
@@ -659,10 +659,30 @@ increase(port49_cert_status_unavailable_total{component="broker"}[10m]) > 0
 
 **ticket**, at once. The broker's own HTTPS certificate expires within 30 days. After that, clients refuse to connect, and nobody gets a new token.
 
-**Do:** Put the renewed certificate and key in the files named in `broker.tls_cert_file` and `broker.tls_key_file`, then restart the broker, one replica at a time.
+**Do:** Put the renewed certificate and key in the files named in `broker.tls_cert_file` and `broker.tls_key_file`. port49 uses them within two minutes, with no restart.
 
 ```promql title="expr in port49.rules.yaml"
 port49_broker_tls_certificate_expiry_timestamp_seconds - time() < 30 * 86400
+```
+
+### port49_changed_file_not_in_use {#port49_changed_file_not_in_use}
+
+**ticket**, after 10m. A password or certificate file was changed, and port49 doesn't use the new one. It goes on with the old one, so logins work for now.
+
+**Do:** The `file` label says which, and the log says why. Put the right file in place. port49 looks again every minute.
+
+```promql title="expr in port49.rules.yaml"
+port49_changed_file_not_in_use == 1
+```
+
+### port49_trusted_ca_expiring {#port49_trusted_ca_expiring}
+
+**ticket**, after 1h. A CA that port49 checks certificates against ends within 90 days, or has ended. After that, the certificates it signed can't sign in or connect.
+
+**Do:** The `trusted_for` label says whose certificates: people's, scripts' or TLS devices'. Get certificates from a new CA.
+
+```promql title="expr in port49.rules.yaml"
+port49_trusted_ca_expiry_timestamp_seconds - time() < 90 * 86400
 ```
 
 ## Identity providers and restores {#identity-providers-and-restores}
@@ -788,9 +808,9 @@ increase(port49_directory_lookups_total{outcome="ambiguous"}[10m]) > 0
 
 ### port49_directory_server_down {#port49_directory_server_down}
 
-**ticket**, after 10m. A directory server keeps failing, so port49 uses your others. If none is left, password sign-ins fail, and other logins work from saved data for up to 4 hours.
+**ticket**, after 10m. A directory server keeps failing, or refuses port49's login, so port49 uses your others. If none is left, password sign-ins fail, and other logins work from saved data for up to 4 hours.
 
-**Do:** Check the server in the `server` label, the network to it, and port49's account on it.
+**Do:** Check the server in the `server` label, the network to it, and port49's account on it. A refused login is usually a changed password: put the new one in the file port49 reads.
 
 ```promql title="expr in port49.rules.yaml"
 port49_directory_server_up == 0
@@ -838,6 +858,16 @@ increase(port49_sign_ins_total{outcome="throttled"}[10m]) > 0
 
 ```promql title="expr in port49.rules.yaml"
 increase(port49_sign_ins_total{outcome="enrollment_store_lost"}[10m]) > 0
+```
+
+### port49_directory_client_cert_expiring {#port49_directory_client_cert_expiring}
+
+**ticket**, after 1h. The certificate that port49 signs in to the directory with expires within 30 days. After that the directory refuses port49's login, and password sign-ins fail.
+
+**Do:** Put the renewed certificate and key in the files. port49 uses them within two minutes, with no restart.
+
+```promql title="expr in port49.rules.yaml"
+port49_directory_client_cert_expiry_timestamp_seconds - time() < 30 * 86400
 ```
 
 ## Accounting and the decision log {#accounting-and-the-decision-log}
