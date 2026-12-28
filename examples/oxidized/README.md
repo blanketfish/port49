@@ -13,7 +13,7 @@ Do everything on the **backup server** as the user that Oxidized runs as, unless
 | File here | What it is |
 |---|---|
 | `policy.yaml` | the subject, roles, scopes and grants to add to your policy |
-| `config` | Oxidized's configuration |
+| `config` | Oxidized's configuration. It leaves secrets out of the backups |
 | `port49-oxidized-run` | the script that cron runs. It gets the passwords and starts the backups |
 | `step-ca-workload.tpl` | a certificate template for step-ca |
 

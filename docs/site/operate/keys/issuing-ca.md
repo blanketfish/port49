@@ -151,4 +151,3 @@ kubectl -n port49 delete secret port49-issuing-ca --ignore-not-found &&
 ```
 
 With [External Secrets](../../install/secret-managers.md), put the new CA into the manager instead (`vault kv put` with `-cas=<current version>`), then run the script.
-
