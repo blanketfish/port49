@@ -270,6 +270,8 @@ It reads port49d.yaml for the policy, the inventory file, the limits, and the ce
 
 It looks for each file that holds one of the policy's keys for TACACS+ and reads none, and it checks the signature with the inventory signing key's public file (signing.pub): a list that does not verify is not shown. Nothing is written and nothing is switched.
 
+It checks people who are in one group and in two; where it can matter for people in three, it asks you to check first.
+
 Run it as the user port49d runs as, because it reads that user's key files: sudo -u port49d port49d inventory compare URL. As root it refuses and prints that command; --as-root is for a port49d that runs as root. Each list is cut after 20 devices; --all prints every one, and --json always does. Color shows only in a terminal.
 
 On exit 1 nothing is printed on standard output, and the reason is on standard error.

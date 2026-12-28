@@ -7870,7 +7870,7 @@ policy is asked once for each kind of device (`Policy.DeviceClass`: its platform
 once for each device; and a decision is hashed under a fixed bundle ID, so that attributes that no rule reads leave the answer safe, with one line that
 says how many devices have new or changed attributes. A device whose kind (class, quarantine, admission) is the same before and after is left out, since its decision cannot differ, and each kind of change is asked once. A pair is
 of two subjects of one trust domain (people with people, workloads with workloads); a pair is asked for its lost login, and for other rights where neither subject's own
-changed. With more than 200,000 questions for the pairs, they are not asked, and the answer is not safe: line 1 is "Check first" and says what was not checked, with exit 3. Below it are the devices of each group in
+changed. Where both subjects of a pair have access before and after and are refused together both times, a person in a third group is not asked for, so line 1 is "Check first" and says so. With more than 200,000 questions for the pairs, they are not asked, and the answer is not safe: line 1 is "Check first" and says what was not checked, with exit 3. Below it are the devices of each group in
 plain words (the lists are cut after 20 devices, `--all` prints every one), the other changes that stop nothing, the new devices, and the next
 step: for a list that is safe to switch, the setting to write and the page, for systemd, Compose and Helm; for a refusal, from its cause. The
 policy compared with is the one the next start uses (`chooseStart`): the last run's when port49d refused the one on disk, with a line that

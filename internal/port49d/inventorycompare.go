@@ -664,9 +664,11 @@ func (c *comparison) describe(r *compareReport, old, next *policy.Policy, now ti
 		e, ok := effects[name]
 		switch {
 		case ok && len(e.lost) > 0:
-			stop(name, stopPeople, "no login any more for "+inventory.Printable(listed(e.lost)))
+			stop(name, stopPeople, "no login any more for "+inventory.Printable(c.listed(e.lost)))
 		case ok && len(e.lostPairs) > 0:
-			stop(name, stopPeople, "no login any more for people who are in both "+inventory.Printable(listed(e.lostPairs)))
+			stop(name, stopPeople, "no login any more for people who are in both "+inventory.Printable(c.listed(e.lostPairs)))
+		case ok && len(e.lostWork) > 0:
+			stop(name, stopPeople, "no login any more for workloads that are in both "+inventory.Printable(c.listed(e.lostWork)))
 		}
 	}
 	slices.SortFunc(r.Stops, func(a, b stopLine) int {
@@ -706,10 +708,10 @@ func (c *comparison) describe(r *compareReport, old, next *policy.Policy, now ti
 			review(name, kindTouch, "Their logins would then need "+e.touch, "needs "+e.touch)
 		}
 		if len(e.rules) > 0 {
-			review(name, kindRules, groupRules, "other rules for "+listed(e.rules))
+			review(name, kindRules, groupRules, "other rules for "+c.listed(e.rules))
 		}
 		if len(e.gained) > 0 {
-			review(name, kindMore, groupMore, "now open to "+listed(e.gained))
+			review(name, kindMore, groupMore, "now open to "+c.listed(e.gained))
 		}
 	}
 	slices.SortStableFunc(r.Changes, func(a, b changeLine) int {
@@ -729,9 +731,14 @@ func (c *comparison) describe(r *compareReport, old, next *policy.Policy, now ti
 	r.DevicesChanging = len(seen)
 	if found.pairsSkipped {
 		r.skipped = true
-		r.CannotTell = append(r.CannotTell, fmt.Sprintf("people who are in two groups were not checked: the policy has %s of subjects that one person could be, and asking for each on "+
+		r.CannotTell = slices.Insert(r.CannotTell, 0, fmt.Sprintf("people who are in two groups were not checked: the policy has %s of subjects that one person could be, and asking for each on "+
 			"%s of changed device is more than %d questions, and a person in two groups can lose a login where the two disagree",
 			counted(found.pairs, "pair"), counted(found.kinds, "kind"), maxPairAsks))
+	}
+	if len(found.guarded) > 0 {
+		slices.Sort(found.guarded)
+		found.guarded = slices.Compact(found.guarded)
+		r.CannotTell = append(r.CannotTell, fmt.Sprintf("%s can't log in, before and after; someone who is in a third group too was not checked", c.listed(found.guarded)))
 	}
 	// Attributes that no rule reads change nothing for anyone; they are one line, not a line for each device.
 	var attrDevices int
@@ -856,9 +863,9 @@ func counted(n int, noun string) string {
 	return fmt.Sprintf("%d %ss", n, noun)
 }
 
-// listed is names joined, the first three and the number of the rest.
-func listed(names []string) string {
-	if len(names) <= 3 {
+// listed is names joined; in the text the first three and the number of the rest, with --all and --json every one.
+func (c *comparison) listed(names []string) string {
+	if len(names) <= 3 || c.all || c.asJSON {
 		return strings.Join(names, ", ")
 	}
 	return strings.Join(names[:3], ", ") + fmt.Sprintf(" and %d more", len(names)-3)
@@ -880,7 +887,7 @@ func (r *compareReport) finish(fromFile bool) {
 	case r.LoginsWouldStop:
 		r.Verdict, r.Answer = "dont_switch", fmt.Sprintf("Don't switch yet: logins would stop on %s.", plural(r.DevicesStopping))
 	case r.skipped:
-		r.Verdict, r.Answer = "check_first", "Check first: "+strings.TrimSuffix(r.CannotTell[len(r.CannotTell)-1], ".")+"."
+		r.Verdict, r.Answer = "check_first", "Check first: "+strings.TrimSuffix(r.CannotTell[0], ".")+"."
 	case r.DevicesChanging > 0:
 		r.Verdict, r.Answer = "check_first", fmt.Sprintf("Check these changes first: %s would work differently.", plural(r.DevicesChanging))
 	case len(r.CannotTell) > 0:

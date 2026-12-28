@@ -1183,7 +1183,7 @@ var (
 func TestCompareAsksForWorkloadsInTwoMachineGroups(t *testing.T) {
 	f := newCmpFixtureWith(t, reviewerPairsOf("machine_group", "", "w1", "w2", ceiling1), pairCur, pairNext, true)
 	code, out, errOut := f.compare()
-	if code != 3 || !strings.HasPrefix(out, "Don't switch yet: logins would stop on 3 devices.") || !strings.Contains(out, "people who are in both w1 and w2") {
+	if code != 3 || !strings.HasPrefix(out, "Don't switch yet: logins would stop on 3 devices.") || !strings.Contains(out, "workloads that are in both w1 and w2") {
 		t.Fatalf("exit %d\n%s%s", code, out, errOut)
 	}
 }
@@ -1247,6 +1247,80 @@ func TestCompareSaysItDidNotAskForPairsBeforeTheCountOfChanges(t *testing.T) {
 	f := newCmpFixtureWith(t, pol, pairCur, next, true)
 	_, out, _ := f.compare()
 	if first, _, _ := strings.Cut(out, "\n"); !strings.HasPrefix(first, "Check first: people who are in two groups were not checked") {
+		t.Fatalf("%s", out)
+	}
+}
+
+// threeGroups is the reviewer's: g1 and g2 refuse a person who is in just those two, before and after, g3 makes it possible, and the device
+// joining zz changes what someone in all three gets.
+func threeGroups(cap3 string) string {
+	return "platform_set: 1.4.0\nscopes: [{name: a, match: {}}, {name: m, match: {}}, {name: zz, match: {site: hq}, on_missing: exclude}]\n" +
+		"roles: [{name: r, privilege: readonly, permit: [\"show **\"]}, {name: op, privilege: operator, permit: [\"show **\"]}]\n" +
+		"subjects: [{name: g1, group: ga, token_ttl: 60s}, {name: g2, group: gb, token_ttl: 60s}, {name: g3, group: gc, token_ttl: 60s}]\ngrants:\n" +
+		"  - {subject: g1, scope: a, roles: [op], attributes: {arista_eos: [priv-lvl=15]}}\n  - {subject: g1, scope: zz, roles: [op], attributes: {arista_eos: [priv-lvl=15]}}\n" +
+		"  - {subject: g2, scope: m, roles: [r], max_privilege: readonly, attributes: {arista_eos: [priv-lvl=1]}}\n" +
+		"  - {subject: g3, scope: a, roles: [r], max_privilege: " + cap3 + "}\n" + cmpKeys
+}
+
+// A person in all three groups can lose a login, or get priv-lvl 15 for 1, though every pair is refused before and after and so looks unchanged.
+// That is not Safe: line 1 says what was not checked.
+func TestCompareIsNotSafeForPeopleInThreeGroups(t *testing.T) {
+	for _, cap3 := range []string{"operator", "admin"} {
+		t.Run("ceiling "+cap3, func(t *testing.T) {
+			f := newCmpFixtureWith(t, threeGroups(cap3), cmpDevices(cmpAt(1, 2, "arista_eos", "site: x")...), cmpDevices(cmpAt(1, 2, "arista_eos", "site: hq")...), true)
+			code, out, errOut := f.compare()
+			first, _, _ := strings.Cut(out, "\n")
+			if code != 3 || !strings.HasPrefix(first, "Check first: people who are in both g1 and g2 can't log in, before and after; someone who is in a third group too was not checked") {
+				t.Fatalf("exit %d\n%s%s", code, out, errOut)
+			}
+		})
+	}
+}
+
+// A policy with no pair that is refused on both sides gets Safe as before.
+func TestCompareStaysSafeWithThreeGroupsThatNeverRefuseAPair(t *testing.T) {
+	pol := strings.Replace(threeGroups("operator"), "{subject: g2, scope: m, roles: [r], max_privilege: readonly, attributes: {arista_eos: [priv-lvl=1]}}",
+		"{subject: g2, scope: m, roles: [r]}", 1)
+	pol = strings.ReplaceAll(pol, "attributes: {arista_eos: [priv-lvl=15]}", "attributes: {arista_eos: [priv-lvl=1]}")
+	f := newCmpFixtureWith(t, pol, cmpDevices(cmpAt(1, 2, "arista_eos", "site: x")...), cmpDevices(cmpAt(1, 2, "arista_eos", "site: x, rack: 4")...), true)
+	code, out, _ := f.compare()
+	if code != 0 || !strings.HasPrefix(out, "Safe to switch") {
+		t.Fatalf("exit %d\n%s", code, out)
+	}
+}
+
+// Names are cut after three in the text, and every name is given with --all and with --json.
+func TestCompareCutsNamesOnlyInTheText(t *testing.T) {
+	var devices []string
+	for i := 1; i <= 5; i++ {
+		devices = append(devices, cmpDev(fmt.Sprintf("leaf-%02d", i), "arista_eos", fmt.Sprintf("10.0.0.%d", i)))
+	}
+	pol := reviewerPairs(", attributes: {arista_eos: [\"priv-lvl*1\"]}")
+	f := newCmpFixtureWith(t, pol, cmpDevices(cmpAt(1, 1, "arista_eos", "za: yes")...), cmpDevices(cmpAt(1, 1, "arista_eos", "za: yes, zz: yes")...), true)
+	_ = devices
+	_, text, _ := f.compare()
+	if !strings.Contains(text, "other rules for g1 and g2") {
+		t.Fatalf("%s", text)
+	}
+	c := &comparison{}
+	names := []string{"a", "b", "c", "d", "e"}
+	if got := c.listed(names); got != "a, b, c and 2 more" {
+		t.Errorf("text: %q", got)
+	}
+	for _, c := range []*comparison{{all: true}, {asJSON: true}} {
+		if got := c.listed(names); got != "a, b, c, d, e" {
+			t.Errorf("%+v: %q", c, got)
+		}
+	}
+}
+
+// With no third group in the policy, nobody can be in a third one: the same two refused groups give no warning.
+func TestCompareDoesNotGuardForAThirdGroupThatIsNotThere(t *testing.T) {
+	pol := strings.Replace(threeGroups("operator"), ", {name: g3, group: gc, token_ttl: 60s}", "", 1)
+	pol = strings.Replace(pol, "  - {subject: g3, scope: a, roles: [r], max_privilege: operator}\n", "", 1)
+	f := newCmpFixtureWith(t, pol, cmpDevices(cmpAt(1, 2, "arista_eos", "site: x")...), cmpDevices(cmpAt(1, 2, "arista_eos", "site: hq")...), true)
+	_, out, _ := f.compare()
+	if strings.Contains(out, "third group") {
 		t.Fatalf("%s", out)
 	}
 }

@@ -43,6 +43,7 @@ func stateOf(res policy.Resolution, err error) loginState {
 type deviceEffect struct {
 	lost      []string // subjects that could log in, and could not after
 	lostPairs []string // people who are in both of two subjects, who could log in, and could not after
+	lostWork  []string // the same for workloads in two machine groups
 	gained    []string // subjects that could not, and could after
 	rules     []string // subjects that can, both times, under other rules
 	// touch is what the logins are then held to, in words, when it differs for some subject.
@@ -56,6 +57,9 @@ type effects struct {
 	// is set when asking for them would take more than maxPairAsks questions.
 	asked, pairs, kinds int
 	pairsSkipped        bool
+	// guarded is a pair of subjects (with the word for who is in both) that each have access, before and after, and are refused together both
+	// times: a person who is in a third group too is not asked for, and may be let in or refused by the change.
+	guarded []string
 }
 
 // maxPairAsks (a variable, so that a test can lower it) is the most questions that pairs of subjects are asked in one run: the pairs times the kinds of device that changed.
@@ -177,7 +181,7 @@ func effectsWith(old, next *policy.Policy, names []string, now time.Time, nomemo
 		for _, s := range subjects {
 			b, a := before.state([]string{s}, o), after.state([]string{s}, n)
 			bs[s], as[s] = b, a
-			e.add(s, b, a, true)
+			e.add(s, b, a, "")
 		}
 		unchanged := func(s string) bool {
 			return bs[s].ok == as[s].ok && bs[s].sig == as[s].sig && reflect.DeepEqual(bs[s].mfa, as[s].mfa)
@@ -185,8 +189,12 @@ func effectsWith(old, next *policy.Policy, names []string, now time.Time, nomemo
 		for _, pr := range pairs {
 			b, a := pairState(before, pr, o, bs), pairState(after, pr, n, as)
 			// A lost login is always said. Other rights are said for a pair only where neither subject's own changed: else they are said already.
+			domain := next.SubjectDomain(pr[0])
 			if (b.ok && !a.ok) || (unchanged(pr[0]) && unchanged(pr[1])) {
-				e.add(pr[0]+" and "+pr[1], b, a, false)
+				e.add(pr[0]+" and "+pr[1], b, a, domain)
+			}
+			if !b.ok && !a.ok && bs[pr[0]].ok && bs[pr[1]].ok && as[pr[0]].ok && as[pr[1]].ok && thirdSubject(next, pr, domain) {
+				res.guarded = append(res.guarded, who(domain)+" who are in both "+pr[0]+" and "+pr[1])
 			}
 		}
 		done[name] = e
@@ -215,12 +223,16 @@ func pairState(a *asker, pr []string, d admission.Device, single map[string]logi
 }
 
 // add puts what changed between a (before) and b (after) for who into e. A lost login is a person lost for a subject, or for a pair.
-func (e *deviceEffect) add(who string, b, a loginState, single bool) {
+func (e *deviceEffect) add(label string, b, a loginState, domain string) {
+	who := label
 	switch {
 	case b.ok && !a.ok:
-		if single {
+		switch domain {
+		case "":
 			e.lost = append(e.lost, who)
-		} else {
+		case policy.DomainMachines:
+			e.lostWork = append(e.lostWork, who)
+		default:
 			e.lostPairs = append(e.lostPairs, who)
 		}
 	case !b.ok && a.ok:
@@ -236,7 +248,7 @@ func (e *deviceEffect) add(who string, b, a loginState, single bool) {
 }
 
 func (e deviceEffect) any() bool {
-	return len(e.lost)+len(e.lostPairs)+len(e.gained)+len(e.rules) > 0 || e.touch != ""
+	return len(e.lost)+len(e.lostPairs)+len(e.lostWork)+len(e.gained)+len(e.rules) > 0 || e.touch != ""
 }
 
 // mfaWords says what a login is held to, in the words of someone who logs in.
@@ -265,4 +277,22 @@ func namesOf(m map[string]bool) []string {
 	}
 	slices.Sort(out)
 	return out
+}
+
+// who is the words for the ones in a pair: people, or workloads.
+func who(domain string) string {
+	if domain == policy.DomainMachines {
+		return "workloads"
+	}
+	return "people"
+}
+
+// thirdSubject reports whether the policy has a subject of the domain besides the pair.
+func thirdSubject(p *policy.Policy, pr []string, domain string) bool {
+	for _, s := range p.SubjectNames() {
+		if s != pr[0] && s != pr[1] && p.SubjectDomain(s) == domain {
+			return true
+		}
+	}
+	return false
 }
