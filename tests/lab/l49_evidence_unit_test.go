@@ -287,18 +287,24 @@ func TestOxidizedTextIsTheLinesOfTheBackup(t *testing.T) {
 	}
 }
 
-// A backup is compared with phase A's by the names of its top-level blocks, on Junos and on the other platforms;
-// only names are said.
+// A backup is compared with phase A's by the known words its top-level lines start with, on Junos and on the other
+// platforms; only known words, counts and sizes are said.
 func TestBackupBlocksAreTheTopLevelNamesAndNothingElse(t *testing.T) {
 	junos := "## Last commit: today\nversion 23.4R2;\nsystem {\n    host-name srx1;\n    login {\n        user x;\n    }\n}\ninterfaces {\n    fxp0 {\n    }\n}\n"
-	if got := strings.Join(backupBlocks(junos), ","); got != "interfaces,system,version" {
-		t.Errorf("junos blocks: %s", got)
+	if got, other := backupBlocks(junos); strings.Join(got, ",") != "interfaces,system,version" || other != 0 {
+		t.Errorf("junos blocks: %v %d", got, other)
 	}
 	eos := "! Command: show running-config\nhostname leaf1\ninterface Ethernet1\n   no shutdown\ninterface Ethernet2\naaa authorization exec default local\nend\n"
-	if got := strings.Join(backupBlocks(eos), ","); got != "aaa,end,hostname,interface" {
-		t.Errorf("eos blocks: %s", got)
+	if got, _ := backupBlocks(eos); strings.Join(got, ",") != "aaa,end,hostname,interface" {
+		t.Errorf("eos blocks: %v", got)
 	}
-	whole := backupBlocks(junos)
+	// The text of a banner starts in column 0: its words are counted, never returned.
+	banner := "hostname leaf1\nbanner login\nWelcome to leaf1\nEOF\ninterface Ethernet1\n"
+	got, other := backupBlocks(banner)
+	if strings.Join(got, ",") != "banner,hostname,interface" || other != 2 {
+		t.Errorf("banner: %v, %d other lines", got, other)
+	}
+	whole, _ := backupBlocks(junos)
 	if m := missingBlocks(whole, junos); len(m) != 0 {
 		t.Errorf("a whole backup lacks %v", m)
 	}
@@ -308,5 +314,34 @@ func TestBackupBlocksAreTheTopLevelNamesAndNothingElse(t *testing.T) {
 	}
 	if missingBlocks(whole, "") == nil {
 		t.Error("an empty backup lacks nothing")
+	}
+}
+
+// Junos keeps the name of a section it refuses and writes ACCESS-DENIED in its place, so the names all count as there:
+// the count of ACCESS-DENIED is what shows it (L26c, L68).
+func TestAccessDeniedSectionsAreCountedWhateverTheirNames(t *testing.T) {
+	refused := "version /* ACCESS-DENIED */;\nsystem {\n    host-name srx1;\n}\ninterfaces { /* ACCESS-DENIED */ };\nsecurity { /* ACCESS-DENIED */ };\n"
+	whole := "version 23.4R2;\nsystem {\n    host-name srx1;\n}\ninterfaces {\n    fxp0 {\n    }\n}\nsecurity {\n    x;\n}\n"
+	base, _ := backupBlocks(whole)
+	if m := missingBlocks(base, refused); len(m) != 0 {
+		t.Fatalf("the names are all there, as the comparison sees it: %v", m)
+	}
+	if n := accessDenied(refused); n != 3 {
+		t.Errorf("ACCESS-DENIED counted %d times, want 3", n)
+	}
+	if n := accessDenied(whole); n != 0 {
+		t.Errorf("a whole backup has %d", n)
+	}
+}
+
+// A backup more than 10% smaller than phase A's is not whole.
+func TestShorterByMoreThanTenPercent(t *testing.T) {
+	for _, c := range []struct {
+		base, got int
+		want      bool
+	}{{1000, 1000, false}, {1000, 900, false}, {1000, 899, true}, {1000, 1200, false}, {0, 0, false}} {
+		if got := shorterByMoreThan(c.base, c.got, 10); got != c.want {
+			t.Errorf("base %d, got %d: %v, want %v", c.base, c.got, got, c.want)
+		}
 	}
 }

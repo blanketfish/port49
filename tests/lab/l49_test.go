@@ -340,26 +340,52 @@ func hostnameLine(cfg string) string {
 	return ""
 }
 
-// backupBlocks are the names of a configuration's top-level blocks, sorted and once each: the first word of every
-// line that starts in column 0 (`system {` and `interfaces {` on Junos, `interface Ethernet1` and `aaa ...` on
-// Arista and Cisco). Comments, closing braces and blank lines are not names. They are keywords of the platform,
-// never values, so they can be printed.
-func backupBlocks(cfg string) []string {
+// knownBlocks are the words a configuration of the lab's platforms starts a top-level line or block with. Only these
+// are ever named in a note or a message; any other first word (the text of a banner, a value) is counted and not
+// printed.
+var knownBlocks = map[string]bool{
+	// Junos
+	"version": true, "system": true, "chassis": true, "interfaces": true, "snmp": true, "forwarding-options": true,
+	"routing-options": true, "protocols": true, "policy-options": true, "security": true, "firewall": true, "services": true,
+	"groups": true, "apply-groups": true, "class-of-service": true, "event-options": true, "vlans": true, "access": true,
+	"routing-instances": true, "switch-options": true, "ethernet-switching-options": true, "applications": true,
+	"schedulers": true, "accounting-options": true, "bridge-domains": true, "multi-chassis": true, "poe": true,
+	// Arista EOS, Cisco NX-OS and IOS XE
+	"hostname": true, "interface": true, "aaa": true, "username": true, "ip": true, "ipv6": true, "router": true, "vrf": true,
+	"line": true, "logging": true, "snmp-server": true, "ntp": true, "spanning-tree": true, "vlan": true, "management": true,
+	"tacacs-server": true, "radius-server": true, "enable": true, "boot": true, "service": true, "clock": true,
+	"transceiver": true, "end": true, "no": true, "feature": true, "banner": true, "role": true, "control-plane": true,
+	"mpls": true, "monitor": true, "errdisable": true, "platform": true, "event-handler": true, "daemon": true, "cdp": true,
+	"lldp": true, "license": true, "boot-start-marker": true, "boot-end-marker": true, "ssh": true, "crypto": true,
+	"multilink": true, "archive": true, "redundancy": true, "tacacs": true, "password": true, "mac": true, "terminal": true,
+}
+
+// backupBlocks are the known top-level words of a configuration, sorted and once each: the first word of every line
+// that starts in column 0 (`system {` and `interfaces {` on Junos, `interface Ethernet1` and `aaa ...` on Arista and
+// Cisco). Comments, closing braces and blank lines are not words. other counts the lines that start with a word not in
+// knownBlocks; those words are never returned.
+func backupBlocks(cfg string) (known []string, other int) {
 	seen := map[string]bool{}
 	for _, ln := range strings.Split(strings.ReplaceAll(cfg, "\r", ""), "\n") {
 		if ln == "" || ln[0] == ' ' || ln[0] == '\t' || strings.ContainsRune("#!}{/", rune(ln[0])) {
 			continue
 		}
-		if w := strings.Fields(ln); len(w) > 0 && len(w[0]) <= 40 {
+		w := strings.Fields(ln)
+		if len(w) == 0 {
+			continue
+		}
+		if knownBlocks[w[0]] {
 			seen[w[0]] = true
+		} else {
+			other++
 		}
 	}
-	return slices.Sorted(maps.Keys(seen))
+	return slices.Sorted(maps.Keys(seen)), other
 }
 
-// missingBlocks are the names in base that cfg lacks.
+// missingBlocks are the known words in base that cfg lacks.
 func missingBlocks(base []string, cfg string) []string {
-	have := backupBlocks(cfg)
+	have, _ := backupBlocks(cfg)
 	var out []string
 	for _, b := range base {
 		if !slices.Contains(have, b) {
@@ -368,6 +394,13 @@ func missingBlocks(base []string, cfg string) []string {
 	}
 	return out
 }
+
+// accessDenied is how many times Junos wrote ACCESS-DENIED in a configuration: it keeps the name of a section whose
+// content the login class may not read and writes that in its place (L26c, L68). A whole backup has none.
+func accessDenied(cfg string) int { return strings.Count(cfg, "ACCESS-DENIED") }
+
+// shorterByMoreThan reports whether got is more than percent percent smaller than base.
+func shorterByMoreThan(base, got, percent int) bool { return base > 0 && got*100 < base*(100-percent) }
 
 // startupFault is a setup fault in Oxidized's startup run, which logs in with
 // the setup run's live token: a run that did not end, or one that put no
@@ -532,8 +565,11 @@ type l49Run struct {
 	version string
 	startup string // the last stack's startup run, for the note
 	edit    *oxidizedEdit
-	// blocks are the top-level block names of phase A's backup of this device (nil: phase A had none to compare with).
-	blocks []string
+	// blocks, baseBytes: the known top-level words and the size of phase A's backup of this device. nil and 0: phase A
+	// had no whole backup to compare with, and phase C is then INVALID.
+	blocks     []string
+	baseBytes  int
+	baseDenied int
 }
 
 func (r *l49Run) say(format string, a ...any) { fmt.Fprintf(&r.obs, format+"\n", a...) }
@@ -699,7 +735,13 @@ func (r *l49Run) phaseA(t *testing.T) {
 		r.say("  - The backup: `GET /node/fetch` FAILED: %s", oneLineMax(cerr.Error(), 200))
 	} else {
 		cfg = c
-		r.blocks = backupBlocks(cfg)
+		r.baseDenied = accessDenied(cfg)
+		if r.baseDenied == 0 {
+			r.blocks, _ = backupBlocks(cfg)
+			r.baseBytes = len(cfg)
+		} else {
+			r.say("  - Phase A's backup holds ACCESS-DENIED %d times: it is no backup to compare phase C's with.", r.baseDenied)
+		}
 		r.say("  - The backup holds the device's own line `%s`: %s; it is %d bytes (over 1 KiB: %s).", hostname,
 			yesNo(strings.Contains(cfg, hostname)), len(cfg), yesNo(len(cfg) > 1024))
 	}
@@ -819,37 +861,53 @@ func (r *l49Run) phasesBC(t *testing.T) {
 	} else {
 		r.say("  - The snippet lacks: `%s`.", strings.Join(denied, "`, `"))
 	}
-	// A backup that ran is not a backup that holds the device's configuration: a role that is refused the
-	// command that prints it can still end `success`. Only whether a hostname line is there is said.
-	// Whether the backup is whole is compared with phase A's backup of the same device, block by block: a missing
-	// block is named, nothing of the content is printed. Where the run did not end `success`, or phase A had no
-	// backup, nobody looked, and the evidence says so instead of saying no.
-	hasConfig, cfgBytes, checked := false, 0, false
-	var missing []string
+	// A backup that ran is not a backup that holds the device's configuration: a role that is refused the command that
+	// prints it can still end `success`, and Junos keeps the name of a section it refuses and writes ACCESS-DENIED in
+	// its place. So phase C's backup is read as a whole: no ACCESS-DENIED, a hostname line, every known top-level word
+	// of phase A's backup of the same device and not more than 10% smaller than it. Only names from knownBlocks, counts
+	// and sizes are said, never content. Without a whole phase A backup there is nothing to compare with, and the phase is
+	// INVALID. Where the run did not end `success`, nobody looked, and the evidence says so.
+	cEv := map[string]any{"status": cStatus, "ended": cEnded, "command_verdicts": rows, "denied": denied, "backup_checked": false}
 	if cStatus == "success" {
 		cfg, cerr := o.fetchConfig(node)
 		if cerr != nil {
 			t.Fatalf("phase C: `GET /node/fetch` failed: %s (INVALID, not a measured no)", oneLineMax(cerr.Error(), 200))
 		}
-		hasConfig, cfgBytes, checked = hostnameLine(cfg) != "", len(cfg), true
-		r.say("  - The backup holds a hostname line (`hostname` or `host-name`): %s; it is %d bytes.", yesNo(hasConfig), cfgBytes)
 		if r.blocks == nil {
-			r.say("  - Phase A left no backup of this device to compare the blocks with.")
-		} else if missing = missingBlocks(r.blocks, cfg); len(missing) > 0 {
-			r.say("  - Blocks of phase A's backup that this one lacks: `%s`.", strings.Join(missing, "`, `"))
-			t.Errorf("phase C: the backup lacks top-level blocks that phase A's has on %s: %s (content not printed)",
-				r.l.p.name, strings.Join(missing, ", "))
+			t.Fatalf("phase C: phase A left no whole backup of this device (ACCESS-DENIED %d times in it, or none read), so phase C's "+
+				"has nothing to be compared with (INVALID, not a measured yes)", r.baseDenied)
+		}
+		have, other := backupBlocks(cfg)
+		denied := accessDenied(cfg)
+		hasConfig := hostnameLine(cfg) != ""
+		missing := missingBlocks(r.blocks, cfg)
+		short := shorterByMoreThan(r.baseBytes, len(cfg), 10)
+		r.say("  - The backup holds a hostname line (`hostname` or `host-name`): %s; ACCESS-DENIED in it: %d times; it is %d bytes, "+
+			"phase A's was %d.", yesNo(hasConfig), denied, len(cfg), r.baseBytes)
+		if len(missing) > 0 {
+			r.say("  - Top-level words of phase A's backup that this one lacks: `%s`.", strings.Join(missing, "`, `"))
 		} else {
-			r.say("  - Every top-level block of phase A's backup (%d) is in this one.", len(r.blocks))
+			r.say("  - Every known top-level word of phase A's backup (%d) is in this one (%d lines start with another word).",
+				len(r.blocks), other)
 		}
-		if !hasConfig {
+		cEv["backup_checked"], cEv["blocks_compared"] = true, true
+		cEv["backup_has_hostname_line"], cEv["backup_bytes"], cEv["phase_a_bytes"] = hasConfig, len(cfg), r.baseBytes
+		cEv["backup_access_denied"], cEv["backup_blocks_missing"], cEv["backup_blocks_other_lines"] = denied, missing, other
+		cEv["backup_blocks"] = have
+		switch {
+		case denied > 0:
+			t.Errorf("phase C: the backup holds ACCESS-DENIED %d times: the example's role is refused part of the configuration on %s "+
+				"(content not printed)", denied, r.l.p.name)
+		case !hasConfig:
 			t.Errorf("phase C: the run ended `success` and the backup has no hostname line: the example's role does not reach the "+
-				"device's configuration on %s (%d bytes; content not printed)", r.l.p.name, cfgBytes)
+				"device's configuration on %s (%d bytes; content not printed)", r.l.p.name, len(cfg))
+		case len(missing) > 0:
+			t.Errorf("phase C: the backup lacks top-level words that phase A's has on %s: %s (content not printed)",
+				r.l.p.name, strings.Join(missing, ", "))
+		case short:
+			t.Errorf("phase C: the backup is %d bytes and phase A's %d, more than 10%% smaller, on %s (content not printed)",
+				len(cfg), r.baseBytes, r.l.p.name)
 		}
-	}
-	cEv := map[string]any{"status": cStatus, "ended": cEnded, "command_verdicts": rows, "denied": denied, "backup_checked": checked}
-	if checked {
-		cEv["backup_has_hostname_line"], cEv["backup_bytes"], cEv["backup_blocks_missing"] = hasConfig, cfgBytes, missing
 	}
 	r.ev.add("c_example_role", cEv)
 	r.finish(o, "B and C")
