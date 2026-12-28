@@ -156,7 +156,7 @@ func TestEachRotationStepRunTwiceRefusesAndChangesNothing(t *testing.T) {
 func TestAStepThatIsDoneAlreadyReturnsTheFilesAsTheyAre(t *testing.T) {
 	must := mustFor(t)
 	now := time.Now()
-	s0 := must(NewSet(now))
+	s0 := must(NewSet(now.Add(-time.Minute)))
 	s1 := must(s0.Stage(now))
 	s2 := must(s1.Switch(now))
 	s3 := must(s2.Finish(now))
@@ -166,9 +166,9 @@ func TestAStepThatIsDoneAlreadyReturnsTheFilesAsTheyAre(t *testing.T) {
 		step func(Set, time.Time) (Set, error)
 		want string
 	}{
-		{"stage after stage", s1, Set.Stage, "already staged (" + fp(t, s1, NextCertFile) + ")"},
-		{"switch after switch", s2, Set.Switch, "already switched"},
-		{"finish after finish", s3, Set.Finish, "already finished"},
+		{"stage after stage", s1, Set.Stage, "already staged (" + fp(t, s1, NextCertFile) + "). The CA that signs now is " + fp(t, s1, CertFile)},
+		{"switch after switch", s2, Set.Switch, "already switched: " + fp(t, s2, CertFile)},
+		{"finish after finish", s3, Set.Finish, "nothing to finish: only " + fp(t, s3, CertFile)},
 	} {
 		before := clone(c.set)
 		got, err := c.step(c.set, now)
@@ -249,5 +249,55 @@ func TestAnExpiredCAIsRotatedAndOtherNamesAreKept(t *testing.T) {
 	s3 := must(s2.Finish(now))
 	if string(s3["tls.crt"]) != "somebody else's" {
 		t.Error("a name that is not the CA's was changed")
+	}
+}
+
+// H3: a repeat checks the current pair first, and "nothing to do" always names the CA that signs now and says that nothing was replaced. In a leak
+// nobody may read "finished" while the leaked CA still signs.
+func TestARepeatChecksTheCurrentPairAndNeverSaysFinishedForACAThatNeverRotated(t *testing.T) {
+	must := mustFor(t)
+	now := time.Now()
+	s0 := must(NewSet(now.Add(-time.Minute)))
+	s1 := must(s0.Stage(now))
+	s2 := must(s1.Switch(now))
+
+	// finish on a Secret that never rotated: told with the fingerprint and the way to replace, never as "finished"
+	_, err := s0.Finish(now)
+	var done AlreadyDone
+	if !errors.As(err, &done) || !strings.Contains(done.Done, fp(t, s0, CertFile)) || !strings.Contains(done.Done, "(made ") ||
+		!strings.Contains(done.Done, "If you meant to replace this CA, it was not replaced: run stage") || strings.Contains(strings.ToLower(done.Done), "finished") {
+		t.Errorf("finish on a Secret that never rotated: %v", err)
+	}
+	// every step on a Secret with no usable current pair is refused, as before the repeat existed
+	for name, bad := range map[string]Set{
+		"empty":             {},
+		"no key":            {CertFile: s0[CertFile]},
+		"another CA's key":  {CertFile: s0[CertFile], KeyFile: must(NewSet(now))[KeyFile]},
+		"only a staged one": {NextCertFile: s1[NextCertFile], NextKeyFile: s1[NextKeyFile]},
+	} {
+		for step, f := range map[string]func(Set, time.Time) (Set, error){"stage": Set.Stage, "switch": Set.Switch, "finish": Set.Finish} {
+			got, err := f(bad, now)
+			var d AlreadyDone
+			if err == nil || errors.As(err, &d) || got != nil {
+				t.Errorf("%s on %s: %v", step, name, err)
+			}
+		}
+	}
+	// a previous certificate left from an old rotation: stage names finish first, and a repeat of switch says what was not done
+	if _, err := s2.Stage(now); err == nil || !strings.Contains(err.Error(), "run finish") {
+		t.Errorf("stage with a previous left: %v", err)
+	}
+	if _, err := s2.Switch(now); !errors.As(err, &done) || !strings.Contains(done.Done, "run finish, then stage") {
+		t.Errorf("switch repeated: %v", err)
+	}
+	// T1: a staged pair beside a previous one is no "already staged"
+	if _, err := must(withNext(t, s2, now)).Stage(now); err == nil || errors.As(err, &done) {
+		t.Errorf("stage with a staged pair and a previous one: %v", err)
+	}
+	// a previous that is not older than the CA that signs is no repeat of a switch
+	odd := s2.copy()
+	odd[PreviousCertFile] = bytes.Clone(must(NewSet(now.Add(time.Minute)))[CertFile])
+	if _, err := odd.Switch(now); err == nil || errors.As(err, &done) {
+		t.Errorf("switch with a previous newer than the current: %v", err)
 	}
 }

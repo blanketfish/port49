@@ -201,8 +201,8 @@ func issuingCARepeatSaid(step, done string, manager bool) string {
 	case "switch":
 		said += "Next: restart every broker, one after the other, " + advice.StoreFirst + ". A broker that wasn't restarted still signs with the old CA.\n"
 	default:
-		said += "A broker that wasn't restarted since the first run still trusts the old CA, and so does anyone who holds its key. Restart every broker, " +
-			advice.StoreFirst + ".\n"
+		said += "If this Secret was finished by an earlier run, a broker that wasn't restarted since still trusts the old CA, and so does anyone who holds its key. " +
+			"Restart every broker, " + advice.StoreFirst + ".\n"
 	}
 	return said + "See which pods started since: " + podsRestarted + "\n"
 }

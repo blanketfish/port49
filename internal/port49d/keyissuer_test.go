@@ -148,7 +148,7 @@ func TestIssuingCAFromNewToFinishThroughASecret(t *testing.T) {
 		t.Error("previous is still there after finish")
 	}
 	// Run again: it says it was done, changes nothing and exits 0 (TestAStepRunAgainSaysSoChangesNothingAndExitsZero looks at the files).
-	if out, errs, code = r.run(feed(doc), "finish"); code != 0 || out == "" || !strings.Contains(errs, "already finished") {
+	if out, errs, code = r.run(feed(doc), "finish"); code != 0 || out == "" || !strings.Contains(errs, "nothing to finish") {
 		t.Errorf("finish again: %d, stdout %q, stderr %q", code, out, errs)
 	}
 }
@@ -278,6 +278,8 @@ func TestIssuingCARefusalsPrintNothingToStandardOutput(t *testing.T) {
 		{"managed by External Secrets, by an annotation", secretDoc(func(m, _, _ map[string]any) {
 			m["annotations"] = map[string]any{"reconcile.external-secrets.io/data-hash": "abc"}
 		}), "finish", "External Secrets fills this Secret"},
+		{"finish on files that are no CA", `{"unrelated": "x"}`, "finish", "can't finish"},
+		{"switch on files that are no CA", `{"unrelated": "x"}`, "switch", "can't switch"},
 		{"a flat set that is not a CA", flat(issuer.Set{"issuing-ca.pem": []byte("junk"), "issuing-ca.key": set["issuing-ca.key"]}), "stage", "not usable"},
 	} {
 		r.remember(set)
@@ -309,10 +311,17 @@ func TestIssuingCAUnknownWordsAreRefusedWithoutEchoing(t *testing.T) {
 // is not skipped. The wrong order stays refused (above).
 func TestAStepRunAgainSaysSoChangesNothingAndExitsZero(t *testing.T) {
 	r := &issuingCARun{t: t}
-	out, _, code := r.run("", "new")
-	if code != 0 {
-		t.Fatal(code)
+	// a CA made an hour ago, so that the next one is newer by more than the second a certificate's start has
+	old, err := issuer.NewSet(time.Now().Add(-time.Hour))
+	if err != nil {
+		t.Fatal(err)
 	}
+	r.remember(old)
+	body, err := newSecretJSON("port49-issuing-ca", old)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := string(body)
 	for _, step := range []string{"stage", "switch", "finish"} {
 		first, errs, code := r.run(out, step)
 		if code != 0 {
@@ -332,7 +341,8 @@ func TestAStepRunAgainSaysSoChangesNothingAndExitsZero(t *testing.T) {
 				t.Errorf("%s again changed %s", step, n)
 			}
 		}
-		for _, want := range []string{"already", "Nothing was changed", "restart", "kubectl -n port49 get pods"} {
+		for _, want := range []string{map[string]string{"stage": "already staged", "switch": "already switched", "finish": "nothing to finish"}[step],
+			"Nothing was changed", "restart", "kubectl -n port49 get pods"} {
 			if !strings.Contains(errs, want) {
 				t.Errorf("%s again says no %q:\n%s", step, want, errs)
 			}
