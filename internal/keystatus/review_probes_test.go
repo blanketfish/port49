@@ -302,6 +302,14 @@ func TestAPolledFleetCanGoWithinFifteenMinutesOfTheLastChange(t *testing.T) {
 			if lastNew.IsZero() || canGo.IsZero() || canGo.Sub(lastNew) > 15*time.Minute {
 				t.Fatalf("the last device's first new use at %v, can go at %v", lastNew, canGo)
 			}
+			// port49d restarts two hours after the changes: every use of the new key is later than
+			// the old ones at the same port49d, so the answer stays "can go" (3c needs no later new use).
+			for i := range in.Reporters {
+				in.Reporters[i].Started = in.Now.Add(-2 * time.Hour)
+			}
+			if got := cVersion(t, Count(in), "prod", 2).Answer; got != "can_go" {
+				t.Fatalf("after a late restart of every port49d the answer is %s", got)
+			}
 			t.Logf("%d port49d: the last device changed at %v, can go %v later", servers, lastNew.Sub(cNow), canGo.Sub(lastNew))
 		})
 	}

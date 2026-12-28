@@ -5684,7 +5684,7 @@ clocks may differ). O **blocks** its version in these cases, and in no others:
    d. O is within Skew of F, either way: the clocks can't tell which came first. It blocks for 24 hours after O.
    e. Otherwise O is the ordinary leftover from before the change.
 
-Known and accepted: in 3c and 3d the block ends after 24 hours, whatever the cause was. A port49d that the device has
+Known and accepted: in 3c and 3d the block ends after 24 hours, whatever the cause was. A third exception: an old use that a crash lost, when the same port49d has seen the new key from that address since (two devices behind one address, one still on the old key). Nothing can be seen until that device uses the old key again; then O is after F_S and rule 2 blocks. Rule 3c does not apply to rule 2 on purpose: a fleet changed cleanly would go back to "keep" for a day when a port49d restarted two hours later. A port49d that the device has
 not used since the change can't be seen either, so the answer says: give each device the new key for every port49d it
 knows. Rule 2 is why a polled fleet is "can go" within 15 minutes of its last change and not a day later: each device
 used the old key just before its own change, at the port49d that then saw the new key.
