@@ -5685,7 +5685,7 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 <li><strong>You made the CA with our example, or the CA's own key leaked:</strong> no list helps. <a href="#another-ca">Move to another CA</a> at once, and replace the file that
   <a href="../../../reference/config/client/#broker_ca"><code>broker_ca</code></a> names on every computer and in every script. A computer that still has the old file can still be fooled.</li>
 </ul>
-<p>We ran both procedures with containers, except the command that copies the bundle in step 1. We haven't tested them with systemd or Helm.</p>
+<p>We haven't tested moving to another CA with External Secrets.</p>
 
 
 

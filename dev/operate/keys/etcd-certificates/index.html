@@ -5793,7 +5793,7 @@ here: the example etcd has no readiness check, so Kubernetes wouldn't wait for e
 <h2 id="leaked-steps">After a leak<a class="headerlink" href="#leaked-steps" title="Permanent link">&para;</a></h2>
 <p>The leaked key works until every etcd member has restarted in step 3 of <a href="#replace-the-ca">Replace the CA</a>.</p>
 <p>With the key of <code>root</code>, the broker or the CA, someone may have changed the revocations. Revoke again what is missing in <a href="../../../reference/commands/port49/#port49-revoke"><code>port49 revoke --list</code></a>.</p>
-<p>We ran both procedures with systemd and with containers, without port49-inventory. We haven't tested them with Helm.</p>
+<p>We haven't tested either procedure with External Secrets, or replacing the CA while port49-inventory runs.</p>
 
 
 
