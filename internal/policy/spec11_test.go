@@ -203,7 +203,7 @@ func TestTheCompletePolicyExampleReportsWhatItShould(t *testing.T) {
 	// The example names the shipped set, which sends Junos its rules: three subjects get a projection report, one has a
 	// permit with an argument, two keep NETCONF closed, and `show chassis cluster **` is refused for all four subjects on
 	// an unpatched SRX (spec §11). This inventory has no spine and no dc2, which dc_fabric matches too.
-	want := []string{FindingFallbackExposure, FindingFallbackExposure, FindingGroupSubject, FindingGroupSubject,
+	want := []string{FindingAPIRights, FindingFallbackExposure, FindingFallbackExposure, FindingGroupSubject, FindingGroupSubject,
 		FindingGroupSubject, FindingIncomparableVersion, FindingProjection, FindingProjection, FindingProjection,
 		FindingProjectionArgumentAllow, FindingProjectionNetconfClosed, FindingProjectionNetconfClosed,
 		FindingProjectionRefused, FindingProjectionRefused, FindingProjectionRefused, FindingProjectionRefused,
