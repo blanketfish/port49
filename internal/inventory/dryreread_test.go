@@ -1,9 +1,12 @@
 package inventory
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -117,5 +120,54 @@ func TestADryRunOfAnEditedFileAsksASourceThatHungBeforeItWasCorrected(t *testing
 	dry := rig.s.Preview(t.Context())
 	if corrected.reads == 0 || strings.Contains(fmt.Sprintf("%+v", dry), "not asked again") {
 		t.Fatalf("the corrected source was asked %d times: %+v", corrected.reads, dry)
+	}
+}
+
+// The policy decides the keys, so a dry run of an edited policy_file reads that file; and an edited sync_timeout bounds the dry run.
+func TestADryRunUsesTheEditedPolicyFileAndSyncTimeout(t *testing.T) {
+	rig := newSyncRig(t, siteSyncPolicy, inSite(20, 0, ""))
+	rig.sync(t)
+	edited := &memSource{name: "a", inv: inSite(20, 3, "lab")} // three devices leave site dc1
+	rig.s.Reread = changedFile(edited, 10)
+	before := rig.s.Preview(t.Context())
+	if len(before.HeldRemovals) != 3 {
+		t.Fatalf("under the running policy the three devices that leave site dc1 wait: %+v", before)
+	}
+	// a policy that serves every device: the move takes none out of scope
+	other := filepath.Join(rig.dir, "policy-new.yaml")
+	if err := os.WriteFile(other, []byte(syncPolicy), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rig.s.Reread = func() (Reread, error) {
+		rr, _ := changedFile(edited, 10)()
+		rr.PolicyFile = other
+		return rr, nil
+	}
+	if after := rig.s.Preview(t.Context()); len(after.HeldRemovals) != 0 {
+		t.Fatalf("the dry run kept the running policy_file: %+v", after)
+	}
+	// the running policy_file is unchanged
+	if rig.s.PolicyFile == other {
+		t.Fatal("the dry run changed the service's policy_file")
+	}
+}
+
+func TestADryRunBoundedByTheEditedSyncTimeout(t *testing.T) {
+	defer func(g time.Duration) { fetchGrace = g }(fetchGrace)
+	fetchGrace = 20 * time.Millisecond
+	rig := newSyncRig(t, siteSyncPolicy, inSite(20, 0, ""))
+	rig.sync(t)
+	rig.s.Timeout = time.Hour // the service's own
+	stuck := &stuckSource{name: "a", release: make(chan struct{}), inv: inSite(20, 0, "")}
+	defer close(stuck.release)
+	rig.s.Reread = func() (Reread, error) {
+		return Reread{Sources: []Source{stuck}, MaxRemovedPercent: 10, MaxConnectionChanges: 3, Timeout: 50 * time.Millisecond}, nil
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second) // a dry run that keeps the service's hour ends here
+	defer cancel()
+	start := time.Now()
+	dry := rig.s.Preview(ctx)
+	if time.Since(start) > 3*time.Second || !strings.Contains(fmt.Sprintf("%+v", dry), "sync_timeout (50ms)") {
+		t.Fatalf("the dry run kept the service's timeout: %s, %+v", time.Since(start), dry)
 	}
 }
