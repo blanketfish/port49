@@ -86,7 +86,14 @@ func (s *smoke) sealingKeyRotation(t *testing.T, eso bool) {
 	if eso {
 		example.path = filepath.Join(s.root, "deploy", "helm", "port49", "examples", "external-secret-install.yaml")
 		example.original = readFile(t, example.path)
-		t.Cleanup(func() { writeFile(t, example.path, example.original) })
+		// Whatever happens, the example file is as it was, and the ExternalSecret has the first key's entry again, so that a failure here does not leave
+		// a config that names a file the Secret no longer has.
+		t.Cleanup(func() {
+			writeFile(t, example.path, example.original)
+			if _, err := s.c.KubectlTry(example.original, "-n", ns, "apply", "-f", "-"); err != nil {
+				t.Logf("applying the example file again: %v", err)
+			}
+		})
 		if !strings.Contains(example.original, exampleEntry) {
 			t.Fatal("external-secret-install.yaml no longer has the entry for encryption.key that the page says to add below")
 		}
@@ -155,8 +162,10 @@ func (s *smoke) sealingKeyRotation(t *testing.T, eso bool) {
 			t.Fatalf("the page's describe doesn't show the new key: %s", kindtest.Filter(out))
 		}
 		// The old file stays out when a sync is asked for: the store still holds the first key.
+		// syncedResourceVersion covers the generation, labels and annotations, so it changes when the annotation is synced; refreshTime has whole
+		// seconds and can read the same.
 		refreshed := func() string {
-			return s.c.Kubectl("-n", ns, "get", "externalsecret", "port49-encryption", "-o", "jsonpath={.status.refreshTime}")
+			return s.c.Kubectl("-n", ns, "get", "externalsecret", "port49-encryption", "-o", "jsonpath={.status.syncedResourceVersion}")
 		}
 		was := refreshed()
 		s.c.Kubectl("-n", ns, "annotate", "externalsecret", "port49-encryption", "force-sync="+strconv.FormatInt(time.Now().Unix(), 10), "--overwrite")

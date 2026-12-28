@@ -99,7 +99,8 @@ func (s *smoke) cellBrokerCertificate(t *testing.T) {
 	if sum := sha256.Sum256(leaf.Certificate[0]); string(sum[:]) != newPrint {
 		t.Fatal("the broker serves a certificate that is neither the old one nor the new one")
 	}
-	out, err := tab.try("openssl s_client -connect", pageHost, s.forward("pod/t-broker-0", 8443))
+	// The check is outside the tabs, so it comes from the whole section.
+	out, err := s.newPageCommands(t, same).try("openssl s_client -connect", pageHost, s.forward("pod/t-broker-0", 8443))
 	if err != nil || !strings.Contains(out, "notAfter="+end.UTC().Format("Jan _2 15:04:05 2006 GMT")) {
 		t.Fatalf("the page's check does not show the new end date %s: %v: %s", end.UTC(), err, kindtest.Filter(out))
 	}
