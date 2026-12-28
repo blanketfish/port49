@@ -3,6 +3,7 @@
 package systemd
 
 import (
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -442,7 +443,9 @@ func deviceKeyCell(t *testing.T, u stack) {
 	if left := strings.TrimSpace(b.sh("ls " + pageHome + "/example-v2 2>/dev/null || true")); left != "" {
 		t.Fatalf("the copy of the key is still in %s after the page's shred", pageHome)
 	}
-	v2Key := []byte(b.sh("cat /etc/port49/keys/example-v2"))
+	// `port49d key device` writes 32 characters and a newline, and a secret reference drops exactly one trailing newline when it reads a file
+	// (internal/secretref: trimOneNewline), so the key a device must use is the file without that one newline. The first key's file has none.
+	v2Key := []byte(strings.TrimSuffix(b.sh("cat /etc/port49/keys/example-v2"), "\n"))
 
 	// 2 and 3. Name it in the policy, put the policy in place: port49d logs `version 2 added`, and the old key still works until its last day.
 	since := b.epoch()
@@ -553,10 +556,13 @@ func etcdCertificatesCell(t *testing.T, u stack) {
 	}
 	storeStatus := func(when string) {
 		t.Helper()
+		// A store answers a little after the service says it is ready, so the page's command is repeated for up to a minute.
 		for i, blk := range health {
-			if out := b.sh(blk); !strings.Contains(out, "3/3 members") {
-				t.Fatalf("%s: store-status (command %d of the page) did not say 3/3 members:\n%s", when, i+1, filter(out))
-			}
+			var out string
+			shapetest.WaitFor(t, fmt.Sprintf("%s: store-status (command %d of the page) to say 3/3 members", when, i+1), time.Minute, func() bool {
+				out, _ = b.exec("", "sh", "-c", blk)
+				return strings.Contains(out, "3/3 members")
+			})
 		}
 	}
 	login := func(when string) {
