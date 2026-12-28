@@ -153,3 +153,31 @@ func TestTheEncryptionPageHasTheCellsBlocks(t *testing.T) {
 		t.Errorf("step 3's systemd tab has the blocks:\n%s", strings.Join(three, "\n--\n"))
 	}
 }
+
+const deviceKeyPage = "operate/keys/device-key.md"
+
+// keysBlockRE is the policy's keys: block, which the cell replaces with the page's.
+var keysBlockRE = regexp.MustCompile(`(?m)^keys:\n(  .*\n)+`)
+
+// The TACACS+ key's systemd steps: step 1 makes and copies the key, step 2's policy block names it, step 5 saves the log, step 6 removes the file.
+func TestTheDeviceKeyPageHasTheCellsBlocks(t *testing.T) {
+	page := docPage(t, deviceKeyPage)
+	one, _ := systemdBlocks(t, page, "## 1. Make the new key")
+	if len(one) != 2 || !strings.Contains(one[0], "port49d key device example-v2") || !strings.Contains(one[1], "install -o root -g port49d -m 0440") {
+		t.Fatalf("step 1's systemd tab has the blocks:\n%s", strings.Join(one, "\n--\n"))
+	}
+	y := yamlBlock(t, section(t, page, "## 2. Name it in the policy"))
+	for _, w := range []string{"keys:", "  example:", `current: {version: 2, secret_ref: "file:/etc/port49/keys/example-v2"}`, "accept:", "retire_after:"} {
+		if !strings.Contains(y, w) {
+			t.Errorf("step 2's policy block lacks %q:\n%s", w, y)
+		}
+	}
+	five, _ := systemdBlocks(t, page, "## 5. See who")
+	if len(five) != 1 || !strings.Contains(five[0], "journalctl -u port49d") {
+		t.Errorf("step 5's systemd tab has the blocks:\n%s", strings.Join(five, "\n--\n"))
+	}
+	six, _ := systemdBlocks(t, page, "## 6. Take the old key away")
+	if len(six) != 1 || !strings.Contains(six[0], "rm /etc/port49/keys/example-v1") {
+		t.Errorf("step 6's systemd tab has the blocks:\n%s", strings.Join(six, "\n--\n"))
+	}
+}

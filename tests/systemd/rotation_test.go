@@ -310,3 +310,97 @@ func encryptionKeyCell(t *testing.T, u stack) {
 		}
 	}
 }
+
+// deviceKeyCell is operate/keys/device-key.md's systemd steps 1 to 6, as the page writes them. The policy starts as the smoke's (the key set k, version 1 in
+// tacacs_v1): the page's names `example` and `example-v1` are the page's own ("use your own names"), so the cell reads them as k and tacacs_v1, and
+// the last day (a date in the page) as tomorrow. Each login is a device login with the key it names. At the end the new key logs in, the old
+// one is refused, port49d never restarted, and the smoke's own key and policy are back for the cells after.
+func deviceKeyCell(t *testing.T, u stack) {
+	t.Helper()
+	b := u.b
+	b.installShim()
+	page := docPage(t, deviceKeyPage)
+	one, _ := systemdBlocks(t, page, "## 1. Make the new key")
+	five, _ := systemdBlocks(t, page, "## 5. See who")
+	six, _ := systemdBlocks(t, page, "## 6. Take the old key away")
+	if len(one) != 2 || len(five) != 1 || len(six) != 1 {
+		t.Fatalf("the systemd tabs of %s have %d, %d and %d blocks, want 2, 1 and 1", deviceKeyPage, len(one), len(five), len(six))
+	}
+	yml := yamlBlock(t, section(t, page, "## 2. Name it in the policy"))
+	own := strings.NewReplacer("example-v1", "tacacs_v1", "  example:", "  k:")
+	tomorrow := time.Now().UTC().Add(24 * time.Hour).Format("2006-01-02")
+	withAccept := regexp.MustCompile(`retire_after: "[0-9-]+"`).ReplaceAllString(own.Replace(yml), `retire_after: "`+tomorrow+`"`)
+	if strings.Contains(withAccept, "example") && !strings.Contains(withAccept, "example-v2") {
+		t.Fatalf("the cell could not read the page's names as its own:\n%s", withAccept)
+	}
+	v1Key := []byte(readHost(t, filepath.Join(u.pki, "keys", "tacacs_v1")))
+	restore := func() {
+		b.putFile("/etc/port49/keys/tacacs_v1", "root:port49d", "0440", filepath.Join(u.pki, "keys", "tacacs_v1"))
+		b.put("/etc/port49/policy.yaml", "root:root", "0644", u.policy)
+	}
+	t.Cleanup(func() { restore(); b.exec("", "sh", "-c", "rm -f /etc/port49/keys/example-v2") })
+	restore()
+	started := b.show("port49d", "ExecMainStartTimestamp")["ExecMainStartTimestamp"]
+	// A token that a wrong key refused is not used up, so a wait mints once and tries the same token until the answer comes: a token for every try
+	// would reach the cap of unused tokens (token.candidate_cap).
+	try := func(key []byte, tok string) bool {
+		st, err := shapetest.Device{T: t, Addr: "127.0.0.1:49", Key: key}.TryLogin("alice", tok)
+		return err == nil && st == wire.AuthenStatusPass
+	}
+	waitLogin := func(what string, key []byte, within time.Duration) {
+		t.Helper()
+		tok := u.mint()
+		shapetest.WaitFor(t, what, within, func() bool { return try(key, tok) })
+	}
+	waitLogin("a login with the first key at the start of the cell", v1Key, 30*time.Second)
+
+	// 1. The new key: a new file with a new name, copied to "another server".
+	b.runPage(deviceKeyPage, "step 1, make", one[0])
+	b.runPage(deviceKeyPage, "step 1, copy", one[1])
+	if got := strings.TrimSpace(b.sh("stat -c '%U:%G %a' /etc/port49/keys/example-v2")); got != "root:port49d 440" {
+		t.Fatalf("the new key file is %q, want root:port49d 440", got)
+	}
+	if left := strings.TrimSpace(b.sh("ls " + pageHome + "/example-v2 2>/dev/null || true")); left != "" {
+		t.Fatalf("the copy of the key is still in %s after the page's shred", pageHome)
+	}
+	v2Key := []byte(b.sh("cat /etc/port49/keys/example-v2"))
+
+	// 2 and 3. Name it in the policy, put the policy in place: port49d logs `version 2 added`, and the old key still works until its last day.
+	since := b.epoch()
+	pol := keysBlockRE.ReplaceAllLiteralString(u.policy, withAccept)
+	if pol == u.policy {
+		t.Fatal("the smoke's policy has no keys: block to put the page's in place of")
+	}
+	b.put("/etc/port49/policy.yaml", "root:root", "0644", pol)
+	waitLogin("the new key to log in", v2Key, 60*time.Second)
+	if !strings.Contains(b.journal("port49d", since), "version 2 added") {
+		t.Fatal("port49d did not log `version 2 added`")
+	}
+	waitLogin("the old key to log in while it is accepted", v1Key, 30*time.Second)
+
+	// 5. The log of who used which version, as the page saves it.
+	b.runPage(deviceKeyPage, "step 5, the log", five[0])
+	if n := strings.TrimSpace(b.sh("wc -l < " + pageHome + "/port49d-a.log")); n == "0" {
+		t.Fatal("the page's command saved an empty log")
+	}
+
+	// 6. Take the accept lines out, put the policy in place, delete the old file.
+	since = b.epoch()
+	only := strings.Split(withAccept, "    accept:")[0]
+	b.put("/etc/port49/policy.yaml", "root:root", "0644", keysBlockRE.ReplaceAllLiteralString(u.policy, only))
+	shapetest.WaitFor(t, "port49d to log `version 1 removed`", 60*time.Second, func() bool {
+		return strings.Contains(b.journal("port49d", since), "version 1 removed")
+	})
+	b.runPage(deviceKeyPage, "step 6", strings.ReplaceAll(six[0], "example-v1", "tacacs_v1"))
+	// A login with a key the policy no longer holds is a strike (the source waits a few seconds), so the new key is tried first and again after.
+	waitLogin("the new key to log in at the end", v2Key, 30*time.Second)
+	if try(v1Key, u.mint()) {
+		t.Fatal("the old key still logs in after step 6")
+	}
+	waitLogin("the new key to log in after the old one was refused", v2Key, 30*time.Second)
+	if got := b.show("port49d", "ExecMainStartTimestamp")["ExecMainStartTimestamp"]; got != started {
+		t.Fatalf("port49d restarted during the rotation: started %s, then %s", started, got)
+	}
+	restore()
+	waitLogin("the smoke's key to log in once its key and policy are back", v1Key, 60*time.Second)
+}
