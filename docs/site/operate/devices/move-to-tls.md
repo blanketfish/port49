@@ -82,7 +82,7 @@ An alert, [`port49_inventory_transport_changed`](../../reference/alerts.md#port4
    these devices can log in over TLS only.
 4. Log in to a few of them, then remove the old server from each device.
 
-With an inventory file, port49d asks too: [approve the new file](held-changes.md#changed-keys) before you put it in place.
+With an inventory file, port49d asks too: [approve the new file](../../troubleshoot/list-refused.md#changed-keys) before you put it in place.
 
 ## If it doesn't work
 

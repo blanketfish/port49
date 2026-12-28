@@ -682,7 +682,7 @@ func TestTheAPIPreviewsAndAllowsHeldChanges(t *testing.T) {
 	if code, body := post(rig.syncer, "/v1/sync/allow?id="+res.HeldID+"&device=leaf-01"); code != 200 || rig.s.Current().Doc.Sequence != 2 {
 		t.Errorf("%d %s", code, body)
 	}
-	if !strings.Contains(rig.out.String(), "user:alice@example.com allowed change "+res.HeldID) {
+	if !strings.Contains(rig.out.String(), "user:alice@example.com approved change "+res.HeldID) {
 		t.Errorf("%s", rig.out)
 	}
 }

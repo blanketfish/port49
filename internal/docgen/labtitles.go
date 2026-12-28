@@ -116,5 +116,6 @@ var labTitles = map[string]string{
 	"L106": "Ending a revoked person's open session on Junos, SR Linux",
 	"L107": "Sites, rooms and stacks on NetBox and Nautobot",
 	"L108": "A key with no certificate on a real YubiKey",
+	"L109": "Removals that wait for approval on NetBox and Nautobot",
 	"L110": "A device put back from an Oxidized backup",
 }

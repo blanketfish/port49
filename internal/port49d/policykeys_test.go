@@ -181,7 +181,7 @@ func TestAStartOnAWrongPolicyIsSaidAndUndoneWithoutLeave(t *testing.T) {
 		t.Fatalf("gauge %v: %s", unconfirmed(rig), rig.out.String())
 	}
 	inOrder(t, rig.out.String(), "keys: at a start of port49d, 20 devices got another TACACS+ key, transport or address: key k → core: 20 devices",
-		"undo the edit: for 24 hours after it, port49d takes the old keys and addresses back without asking", "inventory.allow_changes: ", "send SIGHUP")
+		"undo the edit: for 24 hours after it, port49d takes the old keys and addresses back without asking", "inventory.approve_changes: ", "send SIGHUP")
 	rig.write(t, sitePolicy)
 	rig.pollTwice()
 	if rig.keyOf("sw1") != "k" || unconfirmed(rig) != 0 {
@@ -192,7 +192,7 @@ func TestAStartOnAWrongPolicyIsSaidAndUndoneWithoutLeave(t *testing.T) {
 func TestAStartsAlertEndsOnceSomeoneAllowsTheChange(t *testing.T) {
 	room := siteFile(atSite("room", 1, 20)...)
 	rig := splitRig(t, sitePolicy, 20).startAgain(t, roomToCore(), room)
-	rig.sighupWith(t, "allow_changes: "+rig.idSaid(t))
+	rig.sighupWith(t, "approve_changes: "+rig.idSaid(t))
 	if unconfirmed(rig) != 0 {
 		t.Errorf("gauge %v after the ID: %s", unconfirmed(rig), rig.out.String())
 	}
@@ -280,7 +280,7 @@ func TestThePolicysAndTheInventorysChangesAreOneCount(t *testing.T) {
 	inOrder(t, rig.out.String(), "refused together", "The new one and the new inventory together give 4 devices another TACACS+ key, transport or address, "+
 		"more than inventory.max_connection_changes (3). The policy: k → core (sw1, sw2). The inventory: key core → k: 2 devices",
 		"add {key_from: k, key_to: core, devices: 2,")
-	if strings.Contains(rig.out.String(), "allow_changes") {
+	if strings.Contains(rig.out.String(), "approve_changes") {
 		t.Fatalf("the policy's entry is enough: %s", rig.out.String())
 	}
 }
@@ -329,7 +329,7 @@ func TestAnUndoneChangeIsSaidAndAlerted(t *testing.T) {
 		}
 		inOrder(t, rig.out.String(), "policy: 20 devices have the TACACS+ key, transport or address from before again", "key core → k: 20 devices",
 			"their logins fail now", "put the policy file from before this one back", `add {key_from: k, key_to: core, devices: 20, reason: "..."}`,
-			"set inventory.allow_changes: ")
+			"set inventory.approve_changes: ")
 		return rig
 	}
 	rig := undone(t, true)
@@ -340,7 +340,7 @@ func TestAnUndoneChangeIsSaidAndAlerted(t *testing.T) {
 	}
 
 	rig = undone(t, false)
-	rig.sighupWith(t, "allow_changes: "+rig.idSaid(t))
+	rig.sighupWith(t, "approve_changes: "+rig.idSaid(t))
 	if unconfirmed(rig) != 0 {
 		t.Errorf("gauge %v after the ID: %s", unconfirmed(rig), rig.out.String())
 	}
@@ -368,7 +368,7 @@ func TestARestoredServicesInventoryIsRefusedInItsOwnWords(t *testing.T) {
 		says     []string
 	}{
 		"the inventory alone is over": {1, 50, []string{"gives 50 devices another TACACS+ key", "restored from an older copy", "`port49-inventory sync --dry-run`",
-			"Only if it holds nothing", "inventory.allow_changes", "The new policy, which was tried with this inventory, also gives 1 device another TACACS+ key"}},
+			"Only if it holds nothing", "inventory.approve_changes", "The new policy, which was tried with this inventory, also gives 1 device another TACACS+ key"}},
 		"the policy alone is over": {4, 2, []string{"The new one gives 4 devices another TACACS+ key", "restored from an older copy",
 			"`port49-inventory sync --dry-run` there before"}},
 		"only both together are": {2, 2, []string{"together give 4 devices", "restored from an older copy", "`port49-inventory sync --dry-run` there before"}},
@@ -405,7 +405,7 @@ func TestARestoredServicesInventoryIsRefusedInItsOwnWords(t *testing.T) {
 			out = err.Error()
 		}
 		inOrder(t, out, c.says...)
-		if c.old <= 3 && strings.Contains(out, "inventory.allow_changes") {
+		if c.old <= 3 && strings.Contains(out, "inventory.approve_changes") {
 			t.Errorf("%s: offers the ID: %s", name, out)
 		}
 	}
@@ -487,7 +487,7 @@ func TestAnotherRestartDoesNotEndTheAlert(t *testing.T) {
 		t.Fatalf("gauge %v after an entry: %s", unconfirmed(next), next.out.String())
 	}
 	rig = splitRig(t, sitePolicy, 20).startAgain(t, roomToCore(), room)
-	rig.sighupWith(t, "allow_changes: "+rig.idSaid(t))
+	rig.sighupWith(t, "approve_changes: "+rig.idSaid(t))
 	if next := rig.startAgain(t, roomToCore(), room); unconfirmed(next) != 0 {
 		t.Fatalf("gauge %v, though it was allowed before the restart: %s", unconfirmed(next), next.out.String())
 	}
@@ -557,11 +557,11 @@ func TestAnUndoOfBothFilesAsksForOneID(t *testing.T) {
 		t.Fatalf("gauge %v: %s", unconfirmed(rig), out)
 	}
 	inOrder(t, out, "policy: 4 devices have", "add {key_from: k, key_to: core, devices: 4,", "inventory: 4 devices have", "may ask for an ID again",
-		"keys: if undoing this was right, set inventory.allow_changes: ")
-	if n := strings.Count(out, "set inventory.allow_changes: "); n != 1 {
+		"keys: if undoing this was right, set inventory.approve_changes: ")
+	if n := strings.Count(out, "set inventory.approve_changes: "); n != 1 {
 		t.Fatalf("%d IDs: %s", n, out)
 	}
-	rig.sighupWith(t, "allow_changes: "+rig.idSaid(t))
+	rig.sighupWith(t, "approve_changes: "+rig.idSaid(t))
 	if unconfirmed(rig) != 0 {
 		t.Fatalf("the ID did not end the alert: %s", rig.out.String())
 	}

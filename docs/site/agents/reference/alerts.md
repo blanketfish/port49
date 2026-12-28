@@ -213,7 +213,7 @@ Nothing tells you about any other new device that someone added without permissi
   labels: {severity: ticket}
 ```
 
-For the page `port49_inventory_held_address_claimed`, look at the `job` label. For port49-inventory, run `port49-inventory sync --dry-run` on its host. It lists each address with both devices. For port49d, the line about the refused inventory names the first address, and with `inventory_file`, `port49 inventory diff` shows them all. If someone planned the change, allow it and change the devices.
+For the page `port49_inventory_held_address_claimed`, look at the `job` label. For port49-inventory, run `port49-inventory sync --dry-run` on its host. It lists each address with both devices. For port49d, the line about the refused inventory names the first address, and with `inventory_file`, `port49 inventory diff` shows them all. If someone planned the change, approve it and change the devices.
 
 If not, undo it. Do this before you approve other changes ([When port49 needs your approval](https://blanketfish.github.io/port49/latest/operate/devices/held-changes/#held-changes)).
 
@@ -1383,7 +1383,7 @@ port49_inventory_sync_failing == 1
 
 **Severity:** ticket. **For:** 10m. **Family:** [Inventory](#inventory).
 
-The inventory service rejected the latest device data, for example because two sources list the same device or too many devices disappeared at once. Logins continue with the last good inventory, but recent device changes are not in force. The inventory service's log gives the reason. Correct the data in your source of truth.
+The inventory service rejected the latest device data, for example because two sources list the same device, or one lists none. Logins continue with the last good inventory, but recent device changes are not in force. The inventory service's log gives the reason. Correct the data in your source of truth.
 
 **Do:** [Find the reason and its fix](../../troubleshoot/sync-fails.md). Most often you correct the data in your source of truth.
 
@@ -1399,11 +1399,11 @@ port49_inventory_sync_refused == 1
 
 **Severity:** ticket. **For:** 10m. **Family:** [Inventory](#inventory).
 
-The inventory service holds back a change of the TACACS+ key, the transport (TCP or TLS) or the address of some devices, because too many changed within an hour. Their logins go on. They keep their old key, transport and address, and the same people may log in to them. On port49-inventory's host, `port49-inventory sync --dry-run` lists the devices.
+port49 keeps some devices as they were until someone approves what changed in your source of truth: for example, many were removed at once, or would get another TACACS+ key, address or transport (TCP or TLS). Logins on them go on, also on a stolen one. A device that you already changed can't log anyone in.
 
-If nobody planned the change, undo it in your source of truth. If someone did, allow it with `port49-inventory sync --allow-changes`, and then change the devices.
+On port49-inventory's host, `port49-inventory sync --dry-run` lists the devices. If nobody planned it, undo it in your source of truth. If someone did, approve it with `port49-inventory sync --approve` and the ID. If a device gets another key, address or transport, change it right after.
 
-**Do:** List them with `port49-inventory sync --dry-run` on its host. [Approve the change or undo it](../../operate/devices/held-changes.md#held-changes).
+**Do:** List them with `port49-inventory sync --dry-run` on its host. [Approve them or undo the edit](../../operate/devices/held-changes.md#held-changes).
 
 **Why this threshold:** The devices go on working, so it can wait for working hours. An edit undone at once clears within ten minutes.
 
@@ -1417,11 +1417,11 @@ port49_inventory_devices_held > 0
 
 The latest device data gives the address of one device to another, and port49 holds that change back. port49 still treats whoever connects from that address as the old device. If the two share a TACACS+ key, people who may log in to the old device get into the other one with the same rights.
 
-The log names both: the job label says whether it is port49-inventory's or port49d's. If someone planned the change, allow it with the ID in the log. If not, undo the edit.
+The log names both: the job label says whether it is port49-inventory's or port49d's. If someone planned the change, approve it with the ID in the log. If not, undo the edit.
 
 **Do:** [Approve the change or undo it](../../operate/devices/held-changes.md#held-changes) before any other. The log names both devices.
 
-**Why this threshold:** A page, because port49 takes the other device for the held one until someone allows or undoes the change. A swap of two devices doesn't raise it, unless a change is held already.
+**Why this threshold:** A page, because port49 takes the other device for the held one until someone approves or undoes the change. A swap of two devices doesn't raise it, unless a change is held already.
 
 ```promql title="expr in port49.rules.yaml"
 port49_inventory_held_addresses_claimed > 0
@@ -1435,7 +1435,7 @@ While this lasts, port49 gets no change from your source of truth, so a stolen d
 
 Its log gives the reason. If the signing key changed, did you replace it yourself? Only once you have confirmed that, add the new public key to `inventory.service.verify_key_files`.
 
-**Do:** [Read its log](../../troubleshoot/index.md#read-the-log): it gives the reason. If it is the signing key, find out who replaced it.
+**Do:** [Read its log](../../troubleshoot/index.md#read-the-log): it gives the reason. If it is the signing key, find out who replaced it. For too many changed or removed devices, see [port49d refuses a list or a policy](../../troubleshoot/list-refused.md).
 
 **Don't:** add a new key to `inventory.service.verify_key_files` unless you know who made it.
 
@@ -1469,9 +1469,9 @@ port49_inventory_file_refused == 1
 
 Many devices got another TACACS+ key or address, or moved between TCP and TLS, and nobody has confirmed it. Either port49d started with a changed policy or inventory, or someone undid a change. Logins through port49 fail on every device that does not match. The log says which devices and how to go back or forward.
 
-If the new state is right, set `inventory.allow_changes` in port49d.yaml to the ID in the log and send SIGHUP. That ends this alert. After an undone change it also ends by itself after 24 hours.
+If the new state is right, set `inventory.approve_changes` in port49d.yaml to the ID in the log and send SIGHUP. That ends this alert. After an undone change it also ends by itself after 24 hours.
 
-**Do:** [Read the log](../../troubleshoot/index.md#read-the-log): it says which devices, and how to go back or forward. If the new state is right, set [`inventory.allow_changes`](config/port49d.md#inventory-allow_changes) to the ID in the log and send SIGHUP.
+**Do:** [Read the log](../../troubleshoot/index.md#read-the-log): it says which devices, and how to go back or forward. If the new state is right, set [`inventory.approve_changes`](config/port49d.md#inventory-approve_changes) to the ID in the log and send SIGHUP.
 
 **Why this threshold:** port49d checks no limit at a start or for an undo, so this is how you hear of it. Change it to a page if a failed login there is urgent for you.
 

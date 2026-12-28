@@ -1,0 +1,468 @@
+L109 on nautobot-3, the service's limit is 2% of a source's devices
+
+== the first sync: port49-inventory sync (exit 0)
+published bundle 1 (sha256:5c6b37ea3dd955edc57480bfb111f1880017660696cf8f11d7d58afda4428f06): first bundle: +120 device(s); 0 quarantined
+  source lab: 119 devices have no address, so port49 can't serve them: leaf-002, leaf-003, leaf-004 and 116 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+-- the service's log
+port49-inventory: sync (lab): published bundle 1 (sha256:5c6b37ea3dd955edc57480bfb111f1880017660696cf8f11d7d58afda4428f06): first bundle: +120 device(s); 0 quarantined
+port49-inventory: bundle 1: source lab: 119 devices have no address, so port49 can't serve them: leaf-002, leaf-003, leaf-004 and 116 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+-- the first sync publishes the whole fleet: ok (outcome published, bundle 1, 120 devices)
+-- deleted leaf-110 in nautobot-3 through its API
+-- deleted leaf-111 in nautobot-3 through its API
+-- deleted leaf-112 in nautobot-3 through its API
+
+== port49-inventory sync --dry-run (exit 1)
+dry run, nothing was published. A sync would publish: bundle sha256:5c6b37ea3dd955edc57480bfb111f1880017660696cf8f11d7d58afda4428f06 → sha256:5c6b37ea3dd955edc57480bfb111f1880017660696cf8f11d7d58afda4428f06: +0 device(s), -0, 0 changed; 0 quarantined
+
+Waiting for approval: 3 devices
+  remove  leaf-110  arista_eos  no longer in lab
+  remove  leaf-111  arista_eos  no longer in lab
+  remove  leaf-112  arista_eos  no longer in lab
+
+3 of 120 devices of lab would be gone within an hour; 0 are gone already. port49 removes at most 2% without asking.
+Until someone approves, these devices stay as they were, and logins on them go on.
+
+Right?         port49-inventory sync --approve f45c76462013c8fc
+Only one?      Add --device leaf-110. A stolen device goes out at once that way.
+Not planned?   Undo it in lab. The next sync clears it.
+  source lab: 116 devices have no address, so port49 can't serve them: leaf-002, leaf-003, leaf-004 and 113 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+  no address: source lab: device leaf-002
+  no address: source lab: device leaf-003
+  no address: source lab: device leaf-004
+  no address: source lab: device leaf-005
+  no address: source lab: device leaf-006
+  no address: source lab: device leaf-007
+  no address: source lab: device leaf-008
+  no address: source lab: device leaf-009
+  no address: source lab: device leaf-010
+  no address: source lab: device leaf-011
+  no address: source lab: device leaf-012
+  no address: source lab: device leaf-013
+  no address: source lab: device leaf-014
+  no address: source lab: device leaf-015
+  no address: source lab: device leaf-016
+  no address: source lab: device leaf-017
+  no address: source lab: device leaf-018
+  no address: source lab: device leaf-019
+  no address: source lab: device leaf-020
+  no address: source lab: device leaf-021
+  no address: source lab: device leaf-022
+  no address: source lab: device leaf-023
+  no address: source lab: device leaf-024
+  no address: source lab: device leaf-025
+  no address: source lab: device leaf-026
+  no address: source lab: device leaf-027
+  no address: source lab: device leaf-028
+  no address: source lab: device leaf-029
+  no address: source lab: device leaf-030
+  no address: source lab: device leaf-031
+  no address: source lab: device leaf-032
+  no address: source lab: device leaf-033
+  no address: source lab: device leaf-034
+  no address: source lab: device leaf-035
+  no address: source lab: device leaf-036
+  no address: source lab: device leaf-037
+  no address: source lab: device leaf-038
+  no address: source lab: device leaf-039
+  no address: source lab: device leaf-040
+  no address: source lab: device leaf-041
+  no address: source lab: device leaf-042
+  no address: source lab: device leaf-043
+  no address: source lab: device leaf-044
+  no address: source lab: device leaf-045
+  no address: source lab: device leaf-046
+  no address: source lab: device leaf-047
+  no address: source lab: device leaf-048
+  no address: source lab: device leaf-049
+  no address: source lab: device leaf-050
+  no address: source lab: device leaf-051
+  no address: source lab: device leaf-052
+  no address: source lab: device leaf-053
+  no address: source lab: device leaf-054
+  no address: source lab: device leaf-055
+  no address: source lab: device leaf-056
+  no address: source lab: device leaf-057
+  no address: source lab: device leaf-058
+  no address: source lab: device leaf-059
+  no address: source lab: device leaf-060
+  no address: source lab: device leaf-061
+  no address: source lab: device leaf-062
+  no address: source lab: device leaf-063
+  no address: source lab: device leaf-064
+  no address: source lab: device leaf-065
+  no address: source lab: device leaf-066
+  no address: source lab: device leaf-067
+  no address: source lab: device leaf-068
+  no address: source lab: device leaf-069
+  no address: source lab: device leaf-070
+  no address: source lab: device leaf-071
+  no address: source lab: device leaf-072
+  no address: source lab: device leaf-073
+  no address: source lab: device leaf-074
+  no address: source lab: device leaf-075
+  no address: source lab: device leaf-076
+  no address: source lab: device leaf-077
+  no address: source lab: device leaf-078
+  no address: source lab: device leaf-079
+  no address: source lab: device leaf-080
+  no address: source lab: device leaf-081
+  no address: source lab: device leaf-082
+  no address: source lab: device leaf-083
+  no address: source lab: device leaf-084
+  no address: source lab: device leaf-085
+  no address: source lab: device leaf-086
+  no address: source lab: device leaf-087
+  no address: source lab: device leaf-088
+  no address: source lab: device leaf-089
+  no address: source lab: device leaf-090
+  no address: source lab: device leaf-091
+  no address: source lab: device leaf-092
+  no address: source lab: device leaf-093
+  no address: source lab: device leaf-094
+  no address: source lab: device leaf-095
+  no address: source lab: device leaf-096
+  no address: source lab: device leaf-097
+  no address: source lab: device leaf-098
+  no address: source lab: device leaf-099
+  no address: source lab: device leaf-100
+  no address: source lab: device leaf-101
+  no address: source lab: device leaf-102
+  no address: source lab: device leaf-103
+  no address: source lab: device leaf-104
+  no address: source lab: device leaf-105
+  no address: source lab: device leaf-106
+  no address: source lab: device leaf-107
+  no address: source lab: device leaf-108
+  no address: source lab: device leaf-109
+  no address: source lab: device leaf-113
+  no address: source lab: device leaf-114
+  no address: source lab: device leaf-115
+  no address: source lab: device leaf-116
+  no address: source lab: device leaf-117
+  no address: source lab: device leaf-118
+  no address: source lab: device leaf-119
+  no address: source lab: device leaf-120
+-- a dry run names the three removals and exits 1: ok (held [leaf-110 leaf-111 leaf-112], id "f45c76462013c8fc", exit 1, bundle 1)
+
+== a sync with three removals over the limit: port49-inventory sync (exit 0)
+published bundle 2 (sha256:5c6b37ea3dd955edc57480bfb111f1880017660696cf8f11d7d58afda4428f06): bundle sha256:5c6b37ea3dd955edc57480bfb111f1880017660696cf8f11d7d58afda4428f06 → sha256:5c6b37ea3dd955edc57480bfb111f1880017660696cf8f11d7d58afda4428f06: +0 device(s), -0, 0 changed; 0 quarantined
+
+Waiting for approval: 3 devices
+  remove  leaf-110  arista_eos  no longer in lab
+  remove  leaf-111  arista_eos  no longer in lab
+  remove  leaf-112  arista_eos  no longer in lab
+
+3 of 120 devices of lab would be gone within an hour; 0 are gone already. port49 removes at most 2% without asking.
+Until someone approves, these devices stay as they were, and logins on them go on.
+
+Right?         port49-inventory sync --approve f45c76462013c8fc
+Only one?      Add --device leaf-110. A stolen device goes out at once that way.
+Not planned?   Undo it in lab. The next sync clears it.
+  source lab: 116 devices have no address, so port49 can't serve them: leaf-002, leaf-003, leaf-004 and 113 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+-- the service's log
+port49-inventory: sync (lab): published bundle 2 (sha256:5c6b37ea3dd955edc57480bfb111f1880017660696cf8f11d7d58afda4428f06): bundle sha256:5c6b37ea3dd955edc57480bfb111f1880017660696cf8f11d7d58afda4428f06 → sha256:5c6b37ea3dd955edc57480bfb111f1880017660696cf8f11d7d58afda4428f06: +0 device(s), -0, 0 changed; 0 quarantined
+port49-inventory: bundle 2: source lab: 116 devices have no address, so port49 can't serve them: leaf-002, leaf-003, leaf-004 and 113 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+port49-inventory: bundle 2: 3 devices wait for approval (list f45c76462013c8fc), and logins on them go on: remove leaf-110, leaf-111, leaf-112. Right? An admin runs `port49 inventory sync --approve f45c76462013c8fc`, or root runs `port49-inventory sync --approve f45c76462013c8fc` here. Is one of them stolen? Approve it alone with --device. Not planned? Undo it in the source
+
+== the same sync again: port49-inventory sync (exit 0)
+unchanged: bundle 2 is current
+
+Waiting for approval: 3 devices
+  remove  leaf-110  arista_eos  no longer in lab; left of a longer list that waited
+  remove  leaf-111  arista_eos  no longer in lab; left of a longer list that waited
+  remove  leaf-112  arista_eos  no longer in lab; left of a longer list that waited
+
+When they began to wait: 3 of 120 devices of lab would be gone within an hour; 0 are gone already.
+Some of them are what is left of a longer list that waited: they wait until someone approves or undoes it, however few they are now.
+Until someone approves, these devices stay as they were, and logins on them go on.
+
+Right?         port49-inventory sync --approve f45c76462013c8fc
+Only one?      Add --device leaf-110. A stolen device goes out at once that way.
+Not planned?   Undo it in lab. The next sync clears it.
+  source lab: 116 devices have no address, so port49 can't serve them: leaf-002, leaf-003, leaf-004 and 113 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+-- the service's log
+
+-- a plain sync leaves them waiting and ends well: ok (outcome published, exit 0, held [leaf-110 leaf-111 leaf-112], id "f45c76462013c8fc", served true true true)
+-- the service says it once: ok (line 1 times, then outcome unchanged, id "f45c76462013c8fc")
+-- created leaf-201 in nautobot-3 through its API
+
+== a new device while removals wait: port49-inventory sync (exit 0)
+published bundle 3 (sha256:4d26cd8238336d51750f400d64cfa1153efb989ceaffa62aca137f7e9fe9996f): bundle sha256:5c6b37ea3dd955edc57480bfb111f1880017660696cf8f11d7d58afda4428f06 → sha256:4d26cd8238336d51750f400d64cfa1153efb989ceaffa62aca137f7e9fe9996f: +1 device(s), -0, 0 changed; 0 quarantined
+
+Waiting for approval: 3 devices
+  remove  leaf-110  arista_eos  no longer in lab; left of a longer list that waited
+  remove  leaf-111  arista_eos  no longer in lab; left of a longer list that waited
+  remove  leaf-112  arista_eos  no longer in lab; left of a longer list that waited
+
+When they began to wait: 3 of 120 devices of lab would be gone within an hour; 0 are gone already.
+Some of them are what is left of a longer list that waited: they wait until someone approves or undoes it, however few they are now.
+Until someone approves, these devices stay as they were, and logins on them go on.
+
+Right?         port49-inventory sync --approve f45c76462013c8fc
+Only one?      Add --device leaf-110. A stolen device goes out at once that way.
+Not planned?   Undo it in lab. The next sync clears it.
+! device added leaf-201 (arista_eos): admitted
+  scope all_devices: leaf-201 joined
+  source lab: 117 devices have no address, so port49 can't serve them. 1 of them is new: leaf-201 (port49-inventory sync --show-left-out lists them all). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+-- the service's log
+port49-inventory: sync (lab): published bundle 3 (sha256:4d26cd8238336d51750f400d64cfa1153efb989ceaffa62aca137f7e9fe9996f): bundle sha256:5c6b37ea3dd955edc57480bfb111f1880017660696cf8f11d7d58afda4428f06 → sha256:4d26cd8238336d51750f400d64cfa1153efb989ceaffa62aca137f7e9fe9996f: +1 device(s), -0, 0 changed; 0 quarantined
+port49-inventory: bundle 3: ! device added leaf-201 (arista_eos): admitted
+port49-inventory: bundle 3: source lab: 117 devices have no address, so port49 can't serve them. 1 of them is new: leaf-201 (port49-inventory sync --show-left-out lists them all). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+-- a new device gets through while removals wait: ok (leaf-201 served true, held [leaf-110 leaf-111 leaf-112], id "f45c76462013c8fc")
+
+== port49-inventory sync --approve f45c76462013c8fc [leaf-110] (exit 0)
+published bundle 4 (sha256:ff7a1bfee497be5b717103138e5b84acc4694b45b9a436c2eea340e5662c2687): bundle sha256:4d26cd8238336d51750f400d64cfa1153efb989ceaffa62aca137f7e9fe9996f → sha256:ff7a1bfee497be5b717103138e5b84acc4694b45b9a436c2eea340e5662c2687: +0 device(s), -1, 0 changed; 0 quarantined
+
+Approved: 1 device
+  removed  leaf-110
+
+Waiting for approval: 2 devices
+  remove  leaf-111  arista_eos  no longer in lab; left of a longer list that waited
+  remove  leaf-112  arista_eos  no longer in lab; left of a longer list that waited
+
+When they began to wait: 3 of 120 devices of lab would be gone within an hour; 0 are gone already.
+Some of them are what is left of a longer list that waited: they wait until someone approves or undoes it, however few they are now.
+Until someone approves, these devices stay as they were, and logins on them go on.
+
+Right?         port49-inventory sync --approve 7c4814ca7d1b464a
+Only one?      Add --device leaf-111. A stolen device goes out at once that way.
+Not planned?   Undo it in lab. The next sync clears it.
+  device removed leaf-110 (arista_eos)
+  scope all_devices: leaf-110 left
+  source lab: 117 devices have no address, so port49 can't serve them: leaf-002, leaf-003, leaf-004 and 114 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+-- one removal is approved alone with --device: ok (error <nil>, held [leaf-111 leaf-112], id "7c4814ca7d1b464a", signed [{leaf-110 removed 2026-12-28 09:48:13.371739408 +0000 UTC}])
+-- deleted leaf-113 in nautobot-3 through its API
+
+== port49-inventory sync --approve 7c4814ca7d1b464a [] (exit 0)
+published bundle 5 (sha256:c0dd2d99af7597192477d0dec985aaa4177dcfdf8792e39130d7ae6749f3e0dc): bundle sha256:ff7a1bfee497be5b717103138e5b84acc4694b45b9a436c2eea340e5662c2687 → sha256:c0dd2d99af7597192477d0dec985aaa4177dcfdf8792e39130d7ae6749f3e0dc: +0 device(s), -2, 0 changed; 0 quarantined
+
+Approved: 2 devices
+  removed  leaf-111, leaf-112
+
+Waiting for approval: 1 device
+  remove  leaf-113  arista_eos  no longer in lab; it came up while someone approved another list, and goes with the next sync if it is under the limit (2%)
+
+Until then these devices stay as they were, and logins on them go on.
+
+Right?         port49-inventory sync --approve e53ebe4b8ffcfa4f
+Only one?      Add --device leaf-113. A stolen device goes out at once that way.
+Not planned?   Undo it in lab. The next sync clears it.
+  device removed leaf-111 (arista_eos)
+  device removed leaf-112 (arista_eos)
+  scope all_devices: leaf-111 left
+  scope all_devices: leaf-112 left
+  source lab: 116 devices have no address, so port49 can't serve them: leaf-002, leaf-003, leaf-004 and 113 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+-- a device that disappeared after the list was shown waits under a new ID: ok (error <nil>, held [leaf-113], id "e53ebe4b8ffcfa4f")
+
+== port49-inventory sync --approve 7c4814ca7d1b464a [] (exit 0)
+The 2 devices on list 7c4814ca7d1b464a are already gone, so there was nothing left to approve. Another list waits:
+unchanged: bundle 5 is current
+
+Waiting for approval: 1 device
+  remove  leaf-113  arista_eos  no longer in lab; it came up while someone approved another list, and goes with the next sync if it is under the limit (2%)
+
+Until then these devices stay as they were, and logins on them go on.
+
+Right?         port49-inventory sync --approve e53ebe4b8ffcfa4f
+Only one?      Add --device leaf-113. A stolen device goes out at once that way.
+Not planned?   Undo it in lab. The next sync clears it.
+  source lab: 116 devices have no address, so port49 can't serve them: leaf-002, leaf-003, leaf-004 and 113 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+-- the ID that was shown before the approval approves nothing: ok (error <nil>, approval "nothing_left", exit 0, leaf-113 served true, bundle unchanged true)
+
+== port49-inventory sync --approve 7c4814ca7d1b464a [leaf-113] (exit 1)
+a device named is not on the list of this ID
+-- the ID that was shown before the approval cannot name the new device: ok (error a device named is not on the list of this ID, leaf-113 served true, bundle unchanged true)
+
+== port49-inventory sync --approve f45c76462013c8fc [] (exit 0)
+The 3 devices on list f45c76462013c8fc are already gone, so there was nothing left to approve. Another list waits:
+unchanged: bundle 5 is current
+
+Waiting for approval: 1 device
+  remove  leaf-113  arista_eos  no longer in lab; it came up while someone approved another list, and goes with the next sync if it is under the limit (2%)
+
+Until then these devices stay as they were, and logins on them go on.
+
+Right?         port49-inventory sync --approve e53ebe4b8ffcfa4f
+Only one?      Add --device leaf-113. A stolen device goes out at once that way.
+Not planned?   Undo it in lab. The next sync clears it.
+  source lab: 116 devices have no address, so port49 can't serve them: leaf-002, leaf-003, leaf-004 and 113 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+-- the first list's ID approves nothing: ok (error <nil>, approval "nothing_left", exit 0, leaf-113 served true, bundle unchanged true)
+
+== port49-inventory sync --approve f45c76462013c8fc [leaf-113] (exit 1)
+a device named is not on the list of this ID
+-- the first list's ID cannot name the new device: ok (error a device named is not on the list of this ID, leaf-113 served true, bundle unchanged true)
+-- port49d at a limit of 0 takes the list only because it names the devices: ok (without the names refused true, with them taken true)
+-- created leaf-113 in nautobot-3 through its API
+
+== port49-inventory sync --approve e53ebe4b8ffcfa4f [] (exit 0)
+published bundle 6 (sha256:c0dd2d99af7597192477d0dec985aaa4177dcfdf8792e39130d7ae6749f3e0dc): bundle sha256:c0dd2d99af7597192477d0dec985aaa4177dcfdf8792e39130d7ae6749f3e0dc → sha256:c0dd2d99af7597192477d0dec985aaa4177dcfdf8792e39130d7ae6749f3e0dc: +0 device(s), -0, 0 changed; 0 quarantined
+leaf-113 is back in its source, so it stays.
+  source lab: 117 devices have no address, so port49 can't serve them. 1 of them is new: leaf-113 (port49-inventory sync --show-left-out lists them all). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+-- a device that is back in the source stays: ok (error <nil>, back [leaf-113], waiting [])
+-- deleted leaf-118 in nautobot-3 through its API
+-- deleted leaf-119 in nautobot-3 through its API
+
+== two small removals, under the limit: port49-inventory sync (exit 0)
+published bundle 7 (sha256:057ef59884c203ba6cbdc56927d40a93bfe1eb4412f486045cf2a068594798c2): bundle sha256:c0dd2d99af7597192477d0dec985aaa4177dcfdf8792e39130d7ae6749f3e0dc → sha256:057ef59884c203ba6cbdc56927d40a93bfe1eb4412f486045cf2a068594798c2: +0 device(s), -2, 0 changed; 0 quarantined
+  device removed leaf-118 (arista_eos)
+  device removed leaf-119 (arista_eos)
+  scope all_devices: leaf-118 left
+  scope all_devices: leaf-119 left
+  source lab: 115 devices have no address, so port49 can't serve them: leaf-002, leaf-003, leaf-004 and 112 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+-- the service's log
+port49-inventory: sync (lab): published bundle 7 (sha256:057ef59884c203ba6cbdc56927d40a93bfe1eb4412f486045cf2a068594798c2): bundle sha256:c0dd2d99af7597192477d0dec985aaa4177dcfdf8792e39130d7ae6749f3e0dc → sha256:057ef59884c203ba6cbdc56927d40a93bfe1eb4412f486045cf2a068594798c2: +0 device(s), -2, 0 changed; 0 quarantined
+port49-inventory: bundle 7: source lab: 115 devices have no address, so port49 can't serve them: leaf-002, leaf-003, leaf-004 and 112 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+-- two small removals under the limit go through: ok (leaf-118 served false, leaf-119 served false, waiting [])
+-- deleted leaf-120 in nautobot-3 through its API
+
+== a third removal in the same hour: port49-inventory sync (exit 0)
+published bundle 8 (sha256:057ef59884c203ba6cbdc56927d40a93bfe1eb4412f486045cf2a068594798c2): bundle sha256:057ef59884c203ba6cbdc56927d40a93bfe1eb4412f486045cf2a068594798c2 → sha256:057ef59884c203ba6cbdc56927d40a93bfe1eb4412f486045cf2a068594798c2: +0 device(s), -0, 0 changed; 0 quarantined
+
+Waiting for approval: 1 device
+  remove  leaf-120  arista_eos  no longer in lab
+
+3 of 118 devices of lab would be gone within an hour; 2 are gone already. port49 removes at most 2% without asking.
+Until someone approves, these devices stay as they were, and logins on them go on.
+
+Right?         port49-inventory sync --approve 40b882a4e469374b
+Only one?      Add --device leaf-120. A stolen device goes out at once that way.
+Not planned?   Undo it in lab. The next sync clears it.
+  source lab: 114 devices have no address, so port49 can't serve them: leaf-002, leaf-003, leaf-004 and 111 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+-- the service's log
+port49-inventory: sync (lab): published bundle 8 (sha256:057ef59884c203ba6cbdc56927d40a93bfe1eb4412f486045cf2a068594798c2): bundle sha256:057ef59884c203ba6cbdc56927d40a93bfe1eb4412f486045cf2a068594798c2 → sha256:057ef59884c203ba6cbdc56927d40a93bfe1eb4412f486045cf2a068594798c2: +0 device(s), -0, 0 changed; 0 quarantined
+port49-inventory: bundle 8: source lab: 114 devices have no address, so port49 can't serve them: leaf-002, leaf-003, leaf-004 and 111 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+port49-inventory: bundle 8: 1 device waits for approval (list 40b882a4e469374b), and logins on it go on: remove leaf-120. Right? An admin runs `port49 inventory sync --approve 40b882a4e469374b`, or root runs `port49-inventory sync --approve 40b882a4e469374b` here. Is one of them stolen? Approve it alone with --device. Not planned? Undo it in the source
+-- a third small removal in the same hour waits, because they add up: ok (leaf-120 served true, waiting [leaf-120])
+
+== port49-inventory sync --approve 40b882a4e469374b [] (exit 0)
+published bundle 9 (sha256:26d954e42d9433476e30098eb432543bb1d41d31a2682b825a612cd7eb50f315): bundle sha256:057ef59884c203ba6cbdc56927d40a93bfe1eb4412f486045cf2a068594798c2 → sha256:26d954e42d9433476e30098eb432543bb1d41d31a2682b825a612cd7eb50f315: +0 device(s), -1, 0 changed; 0 quarantined
+
+Approved: 1 device
+  removed  leaf-120
+  device removed leaf-120 (arista_eos)
+  scope all_devices: leaf-120 left
+  source lab: 114 devices have no address, so port49 can't serve them: leaf-002, leaf-003, leaf-004 and 111 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+-- the last waiting removal is approved, so nothing waits in the steps after it: ok (error <nil>, leaf-120 served false, waiting [])
+
+== a source that answers with no device
+failed; still publishing bundle 9: source lab: it answered with no device, and port49 has 115 devices from it, so nothing of it is removed. If it is gone for good, take it out of port49-inventory.yaml
+-- a source that answers with no device fails as a read: ok (outcome failed, bundle unchanged true)
+
+== a token that the source refuses
+failed; still publishing bundle 9: source lab: GET /api/status/ answered HTTP 403: the token is wrong or has expired: check the one token_secret_ref names
+-- a token that the source refuses fails as a read: ok (outcome failed, bundle unchanged true)
+
+== three devices get a tenant and an address: port49-inventory sync (exit 0)
+published bundle 10 (sha256:a3a152e3cefd7a195158f1c6e05298d7c2c0085c7ae26f730edfe0287df4e4d4): bundle sha256:26d954e42d9433476e30098eb432543bb1d41d31a2682b825a612cd7eb50f315 → sha256:a3a152e3cefd7a195158f1c6e05298d7c2c0085c7ae26f730edfe0287df4e4d4: +0 device(s), -0, 3 changed; 0 quarantined
+  attributes_changed leaf-003: {role: leaf, site: dc1} → {role: leaf, site: dc1, tenant: lab-removals}
+! address added leaf-003: 10.89.0.3
+  attributes_changed leaf-004: {role: leaf, site: dc1} → {role: leaf, site: dc1, tenant: lab-removals}
+! address added leaf-004: 10.89.0.4
+  attributes_changed leaf-005: {role: leaf, site: dc1} → {role: leaf, site: dc1, tenant: lab-removals}
+! address added leaf-005: 10.89.0.5
+  scope tenanted: leaf-003 joined
+  scope tenanted: leaf-004 joined
+  scope tenanted: leaf-005 joined
+  source lab: 111 devices have no address, so port49 can't serve them: leaf-002, leaf-006, leaf-007 and 108 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+-- the service's log
+port49-inventory: sync (lab): published bundle 10 (sha256:a3a152e3cefd7a195158f1c6e05298d7c2c0085c7ae26f730edfe0287df4e4d4): bundle sha256:26d954e42d9433476e30098eb432543bb1d41d31a2682b825a612cd7eb50f315 → sha256:a3a152e3cefd7a195158f1c6e05298d7c2c0085c7ae26f730edfe0287df4e4d4: +0 device(s), -0, 3 changed; 0 quarantined
+port49-inventory: bundle 10: ! address added leaf-003: 10.89.0.3
+port49-inventory: bundle 10: ! address added leaf-004: 10.89.0.4
+port49-inventory: bundle 10: ! address added leaf-005: 10.89.0.5
+port49-inventory: bundle 10: source lab: 111 devices have no address, so port49 can't serve them: leaf-002, leaf-006, leaf-007 and 108 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+-- three devices with a tenant and an address are served: ok (outcome published, waiting [], 3 of 3 with both)
+
+== three devices lose their tenant and their address: port49-inventory sync (exit 0)
+published bundle 11 (sha256:a3a152e3cefd7a195158f1c6e05298d7c2c0085c7ae26f730edfe0287df4e4d4): bundle sha256:a3a152e3cefd7a195158f1c6e05298d7c2c0085c7ae26f730edfe0287df4e4d4 → sha256:a3a152e3cefd7a195158f1c6e05298d7c2c0085c7ae26f730edfe0287df4e4d4: +0 device(s), -0, 0 changed; 0 quarantined
+
+Waiting for approval: 3 devices
+  no address  leaf-003  arista_eos  10.89.0.3  has no address any more; lost an attribute that the policy uses
+  no address  leaf-004  arista_eos  10.89.0.4  has no address any more; lost an attribute that the policy uses
+  no address  leaf-005  arista_eos  10.89.0.5  has no address any more; lost an attribute that the policy uses
+
+  3 of 115 devices of source lab lost an attribute that the policy uses (tenant on 3 devices, used in scope tenanted), so those scopes and key groups select them no more: their grants stop, and so may a deny or a second factor that they carry. Most likely map in port49-inventory.yaml has `site: none`, or a field that is wrong: correct that line, or approve it if the change is meant
+5 of 117 devices of lab would be gone within an hour; 2 are gone already. port49 removes at most 2% without asking.
+3 of 115 devices of lab would lose an attribute that your policy uses; 0 lost one already within the hour. port49 lets at most 2% of them lose one without asking.
+Until someone approves, these devices stay as they were, and logins on them go on.
+
+Right?         port49-inventory sync --approve 43bbc08a7e8807a4
+Only one?      Add --device leaf-003. A stolen device goes out at once that way.
+Not planned?   Undo it in lab. The next sync clears it.
+  source lab: 114 devices have no address, so port49 can't serve them. 3 of them are new: leaf-003, leaf-004, leaf-005 (port49-inventory sync --show-left-out lists them all). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+-- the service's log
+port49-inventory: sync (lab): published bundle 11 (sha256:a3a152e3cefd7a195158f1c6e05298d7c2c0085c7ae26f730edfe0287df4e4d4): bundle sha256:a3a152e3cefd7a195158f1c6e05298d7c2c0085c7ae26f730edfe0287df4e4d4 → sha256:a3a152e3cefd7a195158f1c6e05298d7c2c0085c7ae26f730edfe0287df4e4d4: +0 device(s), -0, 0 changed; 0 quarantined
+port49-inventory: bundle 11: source lab: 114 devices have no address, so port49 can't serve them. 3 of them are new: leaf-003, leaf-004, leaf-005 (port49-inventory sync --show-left-out lists them all). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+port49-inventory: bundle 11: 3 devices wait for approval (list 43bbc08a7e8807a4), and logins on them go on: remove leaf-003 (no_address, attribute_lost), leaf-004 (no_address, attribute_lost), leaf-005 (no_address, attribute_lost). 3 of 115 devices of source lab lost an attribute that the policy uses (tenant on 3 devices, used in scope tenanted), so those scopes and key groups select them no more: their grants stop, and so may a deny or a second factor that they carry. Most likely map in port49-inventory.yaml has `site: none`, or a field that is wrong: correct that line, or approve it if the change is meant. Right? An admin runs `port49 inventory sync --approve 43bbc08a7e8807a4`, or root runs `port49-inventory sync --approve 43bbc08a7e8807a4` here. Is one of them stolen? Approve it alone with --device. Not planned? Undo it in the source
+-- a device with two reasons is one row, and says both: ok (waiting [leaf-003 leaf-004 leaf-005], reasons ok true, one row each true, 3 of 3 still as they were)
+
+== port49-inventory sync --approve 43bbc08a7e8807a4 [] (exit 0)
+published bundle 12 (sha256:26d954e42d9433476e30098eb432543bb1d41d31a2682b825a612cd7eb50f315): bundle sha256:a3a152e3cefd7a195158f1c6e05298d7c2c0085c7ae26f730edfe0287df4e4d4 → sha256:26d954e42d9433476e30098eb432543bb1d41d31a2682b825a612cd7eb50f315: +0 device(s), -0, 3 changed; 0 quarantined
+
+Approved: 3 devices
+  no address  leaf-003, leaf-004, leaf-005
+  attributes_changed leaf-003: {role: leaf, site: dc1, tenant: lab-removals} → {role: leaf, site: dc1}
+  address removed leaf-003: 10.89.0.3
+  attributes_changed leaf-004: {role: leaf, site: dc1, tenant: lab-removals} → {role: leaf, site: dc1}
+  address removed leaf-004: 10.89.0.4
+  attributes_changed leaf-005: {role: leaf, site: dc1, tenant: lab-removals} → {role: leaf, site: dc1}
+  address removed leaf-005: 10.89.0.5
+  scope tenanted: leaf-003 left
+  scope tenanted: leaf-004 left
+  scope tenanted: leaf-005 left
+  leaf-003 lost its address, so port49 no longer serves it. If nobody meant that, put its address back in source lab
+  leaf-004 lost its address, so port49 no longer serves it. If nobody meant that, put its address back in source lab
+  leaf-005 lost its address, so port49 no longer serves it. If nobody meant that, put its address back in source lab
+  source lab: 114 devices have no address, so port49 can't serve them: leaf-002, leaf-003, leaf-004 and 111 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+-- one approval lets both reasons of each device through as shown: ok (error <nil>, approval "approved", 3 approved, all with both reasons true, waiting [], in force as the source gives true, 3 signed, exit 0)
+
+== port49-inventory sync --approve 43bbc08a7e8807a4 [] (exit 0)
+unchanged: bundle 12 is current
+leaf-003 is back in its source, so it stays.
+leaf-004 is back in its source, so it stays.
+leaf-005 is back in its source, so it stays.
+  source lab: 114 devices have no address, so port49 can't serve them: leaf-002, leaf-003, leaf-004 and 111 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+-- the same list again approves nothing: ok (error <nil>, 0 approved, waiting [], bundle unchanged true)
+-- every device has status offline in nautobot-3 now
+
+== all devices move to a second source: port49-inventory sync (exit 3)
+published bundle 13 (sha256:26d954e42d9433476e30098eb432543bb1d41d31a2682b825a612cd7eb50f315): bundle sha256:26d954e42d9433476e30098eb432543bb1d41d31a2682b825a612cd7eb50f315 → sha256:26d954e42d9433476e30098eb432543bb1d41d31a2682b825a612cd7eb50f315: +0 device(s), -0, 0 changed; 0 quarantined
+  source lab can't be read (it answered with no device, and port49 has 115 devices from it, so nothing of it is removed. If it is gone for good, take it out of port49-inventory.yaml), so its 115 devices in port49 are as they were before this start. The last good read was at 2026-12-28T09:48:45Z, less than a minute ago. A device that was removed in lab since then, such as a stolen one, is still in port49, and other changes there have no effect yet. A changed map or filter has none for them either, and the devices port49 left out aren't counted. This goes on until lab answers, and the other sources go on as usual. Don't restart port49-inventory before that: from 2026-12-29T09:48:45Z on, a restart would hold back every source until lab can be read
+
+Waiting for approval: 1 device
+  move  leaf-002  arista_eos  from lab2, was in lab; approving it also gives it address none → 10.88.0.2
+
+A device that comes from another source waits if its addresses, transport or key are another, or if it loses a login or an attribute: another source could have taken it over.
+Until someone approves, these devices stay as they were, and logins on them go on.
+
+Right?         port49-inventory sync --approve 3cc559fa6057c342
+Only one?      Add --device leaf-002.
+Not planned?   Undo it in lab2. The next sync clears it.
+  source lab2: 113 devices have no address, so port49 can't serve them: leaf-003, leaf-004, leaf-005 and 110 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+-- the service's log
+port49-inventory: 114 devices now come from another source: leaf-003 (from lab to lab2), leaf-004 (from lab to lab2), leaf-005 (from lab to lab2), leaf-006 (from lab to lab2), leaf-007 (from lab to lab2), leaf-008 (from lab to lab2), leaf-009 (from lab to lab2), leaf-01 (from lab to lab2), leaf-010 (from lab to lab2), leaf-011 (from lab to lab2) and 104 more
+port49-inventory: sync (lab): published bundle 13 (sha256:26d954e42d9433476e30098eb432543bb1d41d31a2682b825a612cd7eb50f315): bundle sha256:26d954e42d9433476e30098eb432543bb1d41d31a2682b825a612cd7eb50f315 → sha256:26d954e42d9433476e30098eb432543bb1d41d31a2682b825a612cd7eb50f315: +0 device(s), -0, 0 changed; 0 quarantined
+port49-inventory: bundle 13: source lab2: 113 devices have no address, so port49 can't serve them: leaf-003, leaf-004, leaf-005 and 110 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+port49-inventory: source lab can't be read (it answered with no device, and port49 has 115 devices from it, so nothing of it is removed. If it is gone for good, take it out of port49-inventory.yaml), so its 115 devices in port49 are as they were before this start. The last good read was at 2026-12-28T09:48:45Z, less than a minute ago. A device that was removed in lab since then, such as a stolen one, is still in port49, and other changes there have no effect yet. A changed map or filter has none for them either, and the devices port49 left out aren't counted. This goes on until lab answers, and the other sources go on as usual. Don't restart port49-inventory before that: from 2026-12-29T09:48:45Z on, a restart would hold back every source until lab can be read
+port49-inventory: bundle 13: 1 device waits for approval (list 3cc559fa6057c342), and logins on it go on: move leaf-002 (moved, address); an approval also lets through: leaf-002 would get address none → 10.88.0.2. Right? An admin runs `port49 inventory sync --approve 3cc559fa6057c342`, or root runs `port49-inventory sync --approve 3cc559fa6057c342` here. Is one of them stolen? Approve it alone with --device. Not planned? Undo it in the source
+-- all devices that move to a second source stay, and the one with another address waits: ok (outcome published, waiting [leaf-002], 115 devices before and 115 after, reason "")
+-- the moved device is one row, with both sources, its change, and the source to undo it in: ok (rows 1, source "lab", to "lab2", change "address none → 10.88.0.2", in lab true, in lab2 false)
+
+== port49-inventory sync --approve 3cc559fa6057c342, lab2 can't be read (error <nil>, outcome failed)
+source lab2: GET /api/status/ answered HTTP 403: the token is wrong or has expired: check the one token_secret_ref names. This needs an answer from every source, so nothing was done
+-- an approval of the move fails when lab2 can't be read: ok (error <nil>, outcome failed, 0 approved, bundle unchanged true)
+
+== port49-inventory sync --approve 3cc559fa6057c342, lab can't be read (error <nil>, outcome failed)
+source lab: GET /api/status/ answered HTTP 403: the token is wrong or has expired: check the one token_secret_ref names. This needs an answer from every source, so nothing was done
+-- an approval of the move fails when lab can't be read: ok (error <nil>, outcome failed, 0 approved, bundle unchanged true)
+
+== port49-inventory sync --approve 3cc559fa6057c342, lab answers with no device (exit 0)
+published bundle 14 (sha256:06e8ed758c4dcfa7469d1b87a2b366bce970ef942620ff73998ac5d56b539209): bundle sha256:26d954e42d9433476e30098eb432543bb1d41d31a2682b825a612cd7eb50f315 → sha256:06e8ed758c4dcfa7469d1b87a2b366bce970ef942620ff73998ac5d56b539209: +0 device(s), -0, 1 changed; 0 quarantined
+
+Approved: 1 device
+  moved    leaf-002
+  changed  leaf-002: address none → 10.88.0.2 (change the device now: until it matches, logins on it fail)
+! address added leaf-002: 10.88.0.2
+  source lab2: 113 devices have no address, so port49 can't serve them: leaf-003, leaf-004, leaf-005 and 110 more (port49-inventory sync --show-left-out lists them). Ignore the ones nobody needs to log in to. Give each of the others a primary IP
+-- the approval of the move goes on while the first source answers with no device: ok (error <nil>, approval "approved", approved [leaf-002], waiting [], leaf-002 has [10.88.0.2], in lab2 true, exit 0)
+-- the same list again approves nothing: ok (error <nil>, 0 approved, waiting [], bundle unchanged true)
+-- no credential of this run is in the session: ok (0 found)

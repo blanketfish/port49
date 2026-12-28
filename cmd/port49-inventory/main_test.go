@@ -943,9 +943,9 @@ func TestLocalSync(t *testing.T) {
 	}
 	waitFor(t, &out, fmt.Sprintf("port49-inventory: sync requested by local (user %d)", os.Geteuid()))
 	for args, want := range map[string]string{
-		"--dry-run --allow-changes 7f3a91c2d4e5b608": "give --dry-run or --allow-changes, not both",
-		"--allow-changes nope":                       "the ID that `port49-inventory sync --dry-run` prints",
-		"now":                                        "it takes flags and no other words",
+		"--dry-run --approve 7f3a91c2d4e5b608": "give --dry-run or --approve, not both",
+		"--approve nope":                       "the ID that `port49-inventory sync --dry-run` prints",
+		"now":                                  "it takes flags and no other words",
 	} {
 		if said, code := runMain(append(strings.Fields("sync "+args), "--config", f.cfg)...); code != 2 || !strings.Contains(said, want) {
 			t.Errorf("%s: exit %d: %s", args, code, said)

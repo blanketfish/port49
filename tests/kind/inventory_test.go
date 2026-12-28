@@ -72,6 +72,32 @@ func (s *smoke) cellInventory(t *testing.T) {
 	}
 	example := parseValues(t, must(shapetest.WithNetBox(readFile(t, filepath.Join(s.root, "deploy/helm/port49/examples/values-inventory.yaml")), nb.URL)))
 
+	// A cell that stops halfway leaves the service in the release, and the next cells then log in against a config they did not set up. So
+	// the way back is also taken when this cell fails, and its own failure is the only one that is reported.
+	const back, cmd = "sync: []", "rollout status statefulset/t-broker"
+	noService := func(values map[string]any) { // a service that somebody wrote into config.port49d
+		config, _ := values["config"].(map[string]any)
+		port49d, _ := config["port49d"].(map[string]any)
+		inventory, _ := port49d["inventory"].(map[string]any)
+		delete(inventory, "service")
+	}
+	finished := false
+	t.Cleanup(func() {
+		if finished {
+			return
+		}
+		// A cleanup only says what went wrong, as a log: a second failure here would hide the first.
+		if err := page.tryEdit(noService); err != nil {
+			t.Logf("putting the release back on the file after a failed cell: the values can't be read: %v", err)
+			return
+		}
+		if out, err := page.tryUpgrade(back, cmd, nil); err != nil {
+			t.Logf("putting the release back on the file after a failed cell: %v: %s", err, kindtest.Filter(out))
+			return
+		}
+		rollout("port49d", "broker")
+	})
+
 	// The service alone. No other pod restarts, and the comparison says that port49d would refuse two devices in place of twelve.
 	uids := func() string {
 		return s.c.Kubectl("-n", ns, "get", "pods", "t-port49d-0", "t-port49d-1", "t-broker-0", "t-broker-1", "-o", "jsonpath={.items[*].metadata.uid}")
@@ -105,7 +131,7 @@ func (s *smoke) cellInventory(t *testing.T) {
 	page.upgrade("startOnly: false", "rollout status statefulset/t-broker", nil)
 	m := shapetest.Move{NetBox: nb, Self: s.gateway, Daemon: s.forward("pod/t-port49d-0", 9049), Broker: s.forward("pod/t-broker-0", 9050),
 		Login: login, Sync: sync}
-	seq := m.Held(t, m.Run(t, kindtest.Filter), kindtest.Filter)
+	seq := m.Removed(t, m.Held(t, m.Run(t, kindtest.Filter), kindtest.Filter), kindtest.Filter)
 	page.run(metrics)
 
 	// Both keys leaked. First the service gets a name that the stolen certificate doesn't have.
@@ -194,7 +220,6 @@ func (s *smoke) cellInventory(t *testing.T) {
 	// The way back. port49d doesn't start with the file and a service that somebody wrote into config.port49d. So the upgrade stops before
 	// any pod does, and says to take the service out.
 	before = uids()
-	const back, cmd = "sync: []", "rollout status statefulset/t-broker"
 	page.edit(func(values map[string]any) {
 		if err := applyValues(values, "config:\n  port49d:\n    inventory:\n      service: {url: https://t-inventory."+ns+".svc.cluster.local:8445}\n"); err != nil {
 			t.Fatal(err)
@@ -206,9 +231,8 @@ func (s *smoke) cellInventory(t *testing.T) {
 	if uids() != before {
 		t.Error("a refused upgrade replaced a pod")
 	}
-	page.edit(func(values map[string]any) {
-		delete(values["config"].(map[string]any)["port49d"].(map[string]any)["inventory"].(map[string]any), "service")
-	})
+	page.edit(noService)
 	page.upgrade(back, cmd, nil)
 	login("back on the file", "smoke1")
+	finished = true
 }

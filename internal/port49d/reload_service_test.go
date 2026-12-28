@@ -31,6 +31,8 @@ type serviceRig struct {
 	*reloadRig
 	key ed25519.PrivateKey
 	pub ed25519.PublicKey
+	// start is the rig's clock when it was made.
+	start time.Time
 }
 
 // newServiceRig is a reload rig whose inventory comes from the service: no
@@ -38,6 +40,7 @@ type serviceRig struct {
 func newServiceRig(t *testing.T, policyBody string) *serviceRig {
 	t.Helper()
 	rig := &serviceRig{reloadRig: newReloadRig(t, policyBody)}
+	rig.start = rig.now
 	rig.pub, rig.key, _ = ed25519.GenerateKey(rand.Reader)
 	rig.cfg.InventoryFile = ""
 	rig.cfg.InventoryService = &config.InventoryServiceConfig{URL: "https://inv.test:8443",

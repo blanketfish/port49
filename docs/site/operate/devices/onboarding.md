@@ -43,6 +43,6 @@ Several devices at once are fine. port49 reads the whole list at most once in 30
 
 In **NetBox** or **Nautobot**, take the tag off. After the next sync its local account works again, because port49d no longer answers it.
 
-!!! warning "With fewer than 10 devices, port49 doesn't remove one by itself"
-    One device is then more than 10% of the list, and port49 keeps the whole old list. New devices don't get in either, until you put the tag back or
-    [allow the removal](remove-many.md). The last device can't be removed at all.
+!!! warning "With fewer than 10 devices, port49 asks before it removes one"
+    One device is then more than 10% of the list. It stays in port49 until you [approve the removal](held-changes.md#allow-a-held-change). Everything else
+    in the sync goes through. The last device can't be removed at all.

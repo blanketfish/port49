@@ -66,8 +66,8 @@ name at an old address. That is expected here.
 port49 limits how many devices can go at once:
 
 - **File:** one device can always go, as long as another one stays. More than one can go if they are at most 10% of the list.
-- **NetBox or Nautobot:** at most 10% can go. So with fewer than ten devices even one is refused, and you
-  [raise the limit](remove-many.md#a-deliberate-large-removal) first.
+- **NetBox or Nautobot:** up to 10% of a source's devices can go in an hour. For more, and with fewer than ten devices for each one, port49
+  [needs your approval](held-changes.md#allow-a-held-change). Until then the devices stay in port49, also a stolen one.
 - **The last device** can't be removed. To take it off port49, stop port49d. The device then uses its local accounts.
 
 Someone who is logged in when the device goes keeps the session, and the device alone decides what they can do in it.
@@ -75,7 +75,7 @@ Someone who is logged in when the device goes keeps the session, and the device 
 ## Check that port49 took it
 
 1. **NetBox or Nautobot:** [start a sync](start-a-sync.md), or wait up to ten minutes. The answer is `published bundle` and a number. If it
-   says `keep their old` or `refused`, go to [When port49 needs your approval](held-changes.md).
+   says `Waiting for approval` or `refused`, go to [When port49 needs your approval](held-changes.md).
 
     **File:** [put it in place](../policy/put-in-place.md) on every port49d and broker server.
 2. Within 30 seconds, or a few seconds with a file, port49d's and the broker's [log](../../troubleshoot/index.md#read-the-log) says

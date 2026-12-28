@@ -232,7 +232,7 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 	for _, c := range cfg.Sync {
 		filterLines = append(filterLines, c.TagLines()...)
 	}
-	s := &inventory.Syncer{Sources: sources, FilterLines: filterLines, Bounds: cfg.Bounds(), Default: cfg.MaxRemovedPercent,
+	s := &inventory.Syncer{Sources: sources, FilterLines: filterLines, MaxRemovedPercent: cfg.MaxRemovedPercent,
 		MaxConnectionChanges: cfg.MaxConnectionChanges,
 		PolicyFile:           cfg.PolicyFile, Key: key, VerifyKeys: verify, Timeout: cfg.SyncTimeout,
 		Intervals: cfg.Intervals(), RetryEvery: retryEvery,

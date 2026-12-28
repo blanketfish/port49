@@ -129,7 +129,7 @@ func newCmpFixtureWith(t *testing.T, policyBody, current, next string, readers b
 	f.write(f.src, next, 0o644)
 	m := inventory.NewMetrics(prometheus.NewRegistry())
 	f.syncer = &inventory.Syncer{Sources: []inventory.Source{inventory.FileSource{SourceName: "lab_file", Path: f.src}},
-		Bounds: map[string]int{}, Default: 100, PolicyFile: filepath.Join(f.dir, "svc-policy.yaml"), Key: f.priv, Metrics: m,
+		MaxRemovedPercent: 100, PolicyFile: filepath.Join(f.dir, "svc-policy.yaml"), Key: f.priv, Metrics: m,
 		Now: time.Now, Log: io.Discard, State: inventory.State{Dir: filepath.Join(f.dir, "svc-state"), Keep: 8}}
 	api := &inventory.API{Syncer: f.syncer, Now: time.Now, Log: io.Discard, Metrics: m}
 	if readers {
@@ -670,8 +670,8 @@ func TestCompareNeverPrintsAnEscapeCodeFromAName(t *testing.T) {
 	}
 }
 
-// inventory.allow_changes lets exactly the changes it names through, as a reload does.
-func TestCompareReadsAllowChanges(t *testing.T) {
+// inventory.approve_changes lets exactly the changes it names through, as a reload does.
+func TestCompareReadsApproveChanges(t *testing.T) {
 	var cur, next []string
 	for i := 1; i <= 5; i++ {
 		a := fmt.Sprintf("10.0.0.%d", i)
@@ -680,16 +680,16 @@ func TestCompareReadsAllowChanges(t *testing.T) {
 	}
 	f := newCmpFixture(t, cmpDevices(cur...), cmpDevices(next...), true)
 	_, out, _ := f.compare()
-	m := regexp.MustCompile(`inventory\.allow_changes: ([0-9a-f]{16})`).FindStringSubmatch(out)
+	m := regexp.MustCompile(`inventory\.approve_changes: ([0-9a-f]{16})`).FindStringSubmatch(out)
 	if m == nil || !strings.HasPrefix(out, "port49d would refuse this list: ") {
 		t.Fatalf("not refused with an ID:\n%s", out)
 	}
-	f.write(f.cfg, f.config("inventory_file: "+f.inv+"\ninventory: {allow_changes: "+m[1]+"}\n"), 0o600)
+	f.write(f.cfg, f.config("inventory_file: "+f.inv+"\ninventory: {approve_changes: "+m[1]+"}\n"), 0o600)
 	code, out, _ := f.compare()
 	if strings.Contains(out, "would refuse") || !strings.HasPrefix(out, "Don't switch yet: logins would stop on 5 devices.") || code != 3 {
 		t.Fatalf("the ID is not read, or the logins are not counted: exit %d\n%s", code, out)
 	}
-	f.write(f.cfg, f.config("inventory_file: "+f.inv+"\ninventory: {allow_changes: 0000000000000000}\n"), 0o600)
+	f.write(f.cfg, f.config("inventory_file: "+f.inv+"\ninventory: {approve_changes: 0000000000000000}\n"), 0o600)
 	if _, out, _ := f.compare(); !strings.HasPrefix(out, "port49d would refuse this list: ") {
 		t.Fatalf("another ID lets it through:\n%s", out)
 	}
@@ -897,8 +897,12 @@ func TestCompareNextStepsFitTheInstall(t *testing.T) {
 	}
 	for _, c := range []struct{ why, want string }{
 		{"more than inventory.max_removed_percent (10%)", "raise inventory.max_removed_percent"},
-		{"more than inventory.max_connection_changes (3)", "inventory.allow_changes"},
+		{"more than inventory.max_connection_changes (3)", "inventory.approve_changes"},
 		{"the new inventory names no device", "Tag devices in NetBox or Nautobot"},
+		{"bundle 4, published 2026-12-28T07:00:00Z, is not later than bundle 4 in force, published 2026-12-28T07:00:00Z: investigate the service and whoever can answer as it, and this restored from an older copy", "Check the clocks"},
+		{"port49-inventory was restored from an older copy while netbox can't be read, so a device that you removed since may be back", "Get the source that the refusal names working again"},
+		{"port49-inventory was restored from an older copy, and its inventory brings back 1 device", "port49-inventory sync --dry-run"},
+		{"nothing that you change reaches port49 now. The service's sequence went back to or below 42; the new inventory gives 5 devices another shared key, more than inventory.max_connection_changes (3)", "port49-inventory sync --approve ID --device NAME"},
 		{"is published 2h0m0s, more than 5m0s after this host's clock", "Check the clocks"},
 		{"bundle 3 is not later than bundle 3", "Check the clocks"},
 		{"keys.lab_key version 1 secret_ref file:/x: no such file", "Put the key file where the policy's secret_ref says"},
@@ -1322,5 +1326,86 @@ func TestCompareDoesNotGuardForAThirdGroupThatIsNotThere(t *testing.T) {
 	_, out, _ := f.compare()
 	if strings.Contains(out, "third group") {
 		t.Fatalf("%s", out)
+	}
+}
+
+// storeServiceList is what port49d stored the last time it took a list: the service's first one, as the service gives it now.
+func (f *cmpFixture) storeServiceList() {
+	f.t.Helper()
+	c, err := inventory.NewClient(f.url, f.ca, f.cert, f.key)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	raw, _, _, err := c.Bundle(context.Background(), "")
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	f.write(filepath.Join(f.state, "bundle.json"), string(raw), 0o600)
+}
+
+func (f *cmpFixture) useService() {
+	f.write(f.cfg, f.config("inventory:\n  service:\n    url: "+f.url+"\n    ca_file: "+f.ca+"\n    tls_cert_file: "+f.cert+
+		"\n    tls_key_file: "+f.key+"\n    verify_key_files: ["+f.pub+"]\n    state_dir: "+f.state+"\n"), 0o600)
+}
+
+// A list that drops 5 of 20 devices is refused by port49d unless a person approved them in the service, as the reload judges it: compare
+// says so in both cases, and for the one it does not accept it names the setting that agrees with the refusal.
+func TestCompareJudgesApprovedRemovalsAsAReloadDoes(t *testing.T) {
+	// Not approved: the service lets them through (its limit is off), and port49d refuses.
+	f := newCmpFixture(t, cmpDevices(cmpRange(1, 20)...), cmpDevices(cmpRange(1, 20)...), true)
+	f.storeServiceList()
+	f.source(cmpDevices(cmpRange(1, 15)...))
+	f.useService()
+	code, out, errOut := f.compare("--json")
+	if code != 3 || !strings.Contains(out, `"accepted": false`) || !strings.Contains(out, "inventory.max_removed_percent") {
+		t.Fatalf("not approved: exit %d\n%s%s", code, out, errOut)
+	}
+	// Approved: the service holds them, a person approves them, and the list it publishes carries the approval.
+	f = newCmpFixture(t, cmpDevices(cmpRange(1, 20)...), cmpDevices(cmpRange(1, 20)...), true)
+	f.syncer.MaxRemovedPercent = 10
+	f.storeServiceList()
+	f.write(f.src, cmpDevices(cmpRange(1, 15)...), 0o644)
+	held := f.syncer.Sync(context.Background(), "api")
+	if held.HeldID == "" || len(held.HeldRemovals) != 5 {
+		t.Fatalf("the service should hold 5: %+v", held)
+	}
+	time.Sleep(10 * time.Millisecond)
+	if done, err := f.syncer.Approve(context.Background(), "user:alice@example.com", held.HeldID, nil); err != nil || len(done.ApprovedRemovals) != 5 {
+		t.Fatalf("approve: %v %+v", err, done)
+	}
+	f.useService()
+	code, out, errOut = f.compare("--json")
+	if !strings.Contains(out, `"accepted": true`) {
+		t.Fatalf("approved: exit %d\n%s%s", code, out, errOut)
+	}
+}
+
+// The list that port49d has in force is confirmed by a reload, not judged: compare says so and exits as for a safe list, though the same
+// list is not later than itself.
+func TestCompareSaysWhenPort49dAlreadyUsesThisList(t *testing.T) {
+	f := newCmpFixture(t, cmpDevices(cmpRange(1, 20)...), cmpDevices(cmpRange(1, 20)...), true)
+	f.storeServiceList()
+	f.useService()
+	code, out, errOut := f.compare()
+	if first, _, _ := strings.Cut(out, "\n"); code != 0 || first != "port49d already uses this list; nothing would change." {
+		t.Fatalf("exit %d\n%s%s", code, out, errOut)
+	}
+	if strings.Contains(out, "restored") || strings.Contains(out, "would refuse") {
+		t.Errorf("%s", out)
+	}
+	if code, out, _ = f.compare("--json"); code != 0 || !strings.Contains(out, `"accepted": true`) || !strings.Contains(out, `"verdict": "safe"`) {
+		t.Errorf("exit %d\n%s", code, out)
+	}
+}
+
+// port49d has this very list, but the policy of the next start can't be known: it is not safe, it needs a look first.
+func TestCompareOfTheListPort49dHasIsNotSafeWhenThePolicyOfTheNextStartIsUnknown(t *testing.T) {
+	f := newCmpFixture(t, cmpDevices(cmpRange(1, 20)...), cmpDevices(cmpRange(1, 20)...), true)
+	f.storeServiceList()
+	f.useService()
+	f.write(filepath.Join(f.dir, "acct.jsonl.last_run.json"), "not json", 0o600)
+	code, out, _ := f.compare()
+	if first, _, _ := strings.Cut(out, "\n"); code != 3 || !strings.HasPrefix(first, "Check first: ") {
+		t.Fatalf("exit %d\n%s", code, out)
 	}
 }
