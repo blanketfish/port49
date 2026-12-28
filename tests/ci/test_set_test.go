@@ -108,3 +108,18 @@ func TestNoFileNamesARemovedSet(t *testing.T) {
 		t.Fatalf("read %d files: too few", checked)
 	}
 }
+
+// A new platform set is named in the release notes, with its line from `port49 platform list`, and a released set is
+// never changed or removed (decision 80).
+func TestReleasingSaysToNameANewPlatformSet(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join(repoRoot, "RELEASING.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.Join(strings.Fields(string(raw)), " ")
+	for _, want := range []string{"port49 platform list", "never changed or removed", "Move to a newer platform set"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("RELEASING.md does not say %q in the steps for each release", want)
+		}
+	}
+}
