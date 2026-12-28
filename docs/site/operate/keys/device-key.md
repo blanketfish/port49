@@ -218,4 +218,4 @@ It lists the version that each device used last:
 
 [Find out which key it uses](../../troubleshoot/one-login-fails.md#which-key).
 
-We haven't tested the whole procedure with systemd or Helm.
+We haven't tested the whole procedure with Helm.
