@@ -1,0 +1,68 @@
+[
+  {
+    "step": "git_show",
+    "value": {
+      "bytes": 4880,
+      "worked_as_written": true
+    }
+  },
+  {
+    "step": "restore_file",
+    "value": {
+      "added": {},
+      "found": {
+        "local_password": 2,
+        "snmp_secret": 2,
+        "tacacs_radius_key": 1
+      },
+      "left": {},
+      "put": {
+        "local_password": 2,
+        "snmp_secret": 2,
+        "tacacs_radius_key": 1
+      }
+    }
+  },
+  {
+    "step": "page_table",
+    "value": {
+      "lost_kinds": [
+        "tacacs_radius_key",
+        "local_password",
+        "snmp_secret"
+      ],
+      "named_not_lost": null,
+      "not_named_by_page": null,
+      "table_complete": true
+    }
+  },
+  {
+    "step": "device",
+    "value": {
+      "copy_command": "copy http://HOST:PORT/l110.restore bootflash:l110.restore vrf management",
+      "edit": "",
+      "edit_command": "",
+      "has_group": true,
+      "has_server": true,
+      "hostname_changed": true,
+      "lines_differ": 0,
+      "platform": "cisco_nxos",
+      "refused_lines": 0,
+      "replace_command": "configure replace bootflash:l110.restore verbose",
+      "secret_added_by_kind": {},
+      "secret_missing_by_kind": {},
+      "server_gone": true,
+      "tacacs_keys_with_value": 1,
+      "took_as_is": true,
+      "took_with_edit": false
+    }
+  },
+  {
+    "step": "login",
+    "value": {
+      "breakglass_login": true,
+      "platform": "cisco_nxos",
+      "port49_login": true
+    }
+  }
+]
