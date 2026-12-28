@@ -89,3 +89,45 @@ func TestNoTextPutsAnOldIssuingCABackWithoutAskingAboutALeak(t *testing.T) {
 		}
 	}
 }
+
+// A text that tells a reader to wait for the old issuing CA's certificates to end before the old CA is removed keeps a leaked CA in use for the day.
+// Every such text says what to do when the CA leaked: not to wait.
+var waitsForTheOldCA = regexp.MustCompile(`(?i)(wait until no\s+certificate the old CA signed|once certificate_lifetime has passed|certificate_lifetime after the restart)`)
+
+func TestNoTextTellsTheReaderToWaitForTheOldIssuingCAWithoutSayingWhatToDoOnALeak(t *testing.T) {
+	opens := regexp.MustCompile(`\n\t*(return |case |fmt\.F?[Pp]rint[a-z]*\(|"[A-Za-z0-9 -]+": |[A-Za-z.]+ :?\+?= |[a-z_]+: |- )`)
+	around := func(text string, at int) string {
+		start, end := 0, len(text)
+		for _, o := range opens.FindAllStringIndex(text, -1) {
+			if o[0] <= at {
+				start = o[0]
+			} else {
+				end = o[0]
+				break
+			}
+		}
+		return text[start:end]
+	}
+	for _, dir := range []string{"internal/port49d", "internal/issuer"} {
+		err := filepath.WalkDir(filepath.Join(repoRoot, filepath.FromSlash(dir)), func(p string, d os.DirEntry, err error) error {
+			if err != nil || d.IsDir() || filepath.Ext(p) != ".go" || strings.HasSuffix(p, "_test.go") {
+				return err
+			}
+			b, err := os.ReadFile(p)
+			if err != nil {
+				return nil
+			}
+			for _, m := range waitsForTheOldCA.FindAllIndex(b, -1) {
+				w := strings.ToLower(around(string(b), m[0]))
+				if !strings.Contains(w, "leak") || !strings.Contains(w, "don't wait") {
+					t.Errorf("%s: a message tells the reader to wait for the old CA and not to skip the wait when it leaked: %q", p,
+						strings.Join(strings.Fields(string(b[max(0, m[0]-30):min(len(b), m[1]+30)])), " "))
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+}

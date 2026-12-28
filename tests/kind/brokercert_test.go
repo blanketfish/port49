@@ -1,0 +1,115 @@
+//go:build kind
+
+package kind
+
+import (
+	"crypto/sha256"
+	"crypto/tls"
+	"github.com/blanketfish/port49/internal/docblocks"
+	"net"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/blanketfish/port49/internal/testpki"
+	"github.com/blanketfish/port49/tests/kind/kindtest"
+	"github.com/blanketfish/port49/tests/shapes/shapetest"
+)
+
+// servedBy is the fingerprint of the certificate that the broker at addr presents, and its end. The chain is not checked: the question is which
+// certificate comes, and a client that trusts the wrong CA is a question of its own.
+func servedBy(t *testing.T, addr string) (fingerprint string, notAfter time.Time) {
+	t.Helper()
+	c, err := tls.DialWithDialer(&net.Dialer{Timeout: 10 * time.Second}, "tcp", addr, &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS13})
+	if err != nil {
+		t.Fatalf("a connection to the broker at %s: %v", addr, err)
+	}
+	defer c.Close()
+	leaf := c.ConnectionState().PeerCertificates[0]
+	sum := sha256.Sum256(leaf.Raw)
+	return string(sum[:]), leaf.NotAfter
+}
+
+// Cell broker_certificate: operate/keys/broker-certificate.md, "With the same CA", on Helm, as the page writes it. The Secret port49-broker-tls
+// is made again with the install's command and the page's `--dry-run=client -o yaml | kubectl apply -f -`; the brokers are restarted with the page's
+// block; the page's check shows the new end date. The certificate is the lab CA's, so every client already trusts it and the cells after need no
+// restoring: the served certificate is the new one, the old one is not served, and a person signs in and gets a token through it.
+func (s *smoke) cellBrokerCertificate(t *testing.T) {
+	page := readFile(t, filepath.Join(s.root, "docs", "site", "operate", "keys", "broker-certificate.md"))
+	same := page[strings.Index(page, "## With the same CA"):strings.Index(page, "## From another CA")]
+	helm, ok := docblocks.Tabs(same, "Helm")
+	if !ok {
+		t.Fatal("the page has no Helm tab under \"With the same CA\"")
+	}
+	tab := s.newPageCommands(t, helm)
+	secretCommand := brokerTLSCommand(t, readFile(t, filepath.Join(s.root, "deploy", "helm", "port49", "README.md"))) +
+		" --dry-run=client -o yaml | kubectl apply -f -"
+	var check string
+	for _, b := range pageBlocks(same) {
+		if strings.Contains(b, "openssl s_client -connect") {
+			check = b
+		}
+	}
+	if check == "" {
+		t.Fatal("the page has no `openssl s_client -connect` check")
+	}
+	const pageHost = "broker.example.com:8443"
+	if !strings.Contains(check, pageHost) {
+		t.Fatalf("the page's check no longer connects to %s:\n%s", pageHost, check)
+	}
+
+	put := func(certPEM, keyPEM []byte) {
+		t.Helper()
+		dir := filepath.Join(tab.home, "port49-pki")
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		for name, body := range map[string][]byte{"broker.pem": certPEM, "broker-key.pem": keyPEM} {
+			if err := os.WriteFile(filepath.Join(dir, name), body, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if out, err := tab.sh(secretCommand); err != nil {
+			t.Fatalf("the install's command for port49-broker-tls, made again: %v: %s", err, kindtest.Filter(out))
+		}
+		tab.run("rollout restart")
+	}
+	served := func() (string, time.Time) { return servedBy(t, s.forward("pod/t-broker-0", 8443)) }
+
+	oldPrint, _ := served()
+	// The same CA, as the page's first case: a new certificate for the same names and a new key. The lab certificate's names: the broker's name,
+	// the service names of the namespace, and the loopback address the port-forward is reached at.
+	from, until := time.Now().Add(-time.Hour), time.Now().Add(20*time.Hour)
+	leaf, err := s.cas.Broker.Issue(testpki.Leaf{CommonName: "port49 lab broker",
+		DNSNames: []string{"port49-broker", "*." + ns + ".svc", "*." + ns + ".svc.cluster.local"}, IPs: testpki.Loopback(), NotBefore: from, NotAfter: until})
+	if err != nil {
+		t.Fatal(err)
+	}
+	certPEM, keyPEM, err := testpki.PEMs(leaf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	put(certPEM, keyPEM)
+	newPrint, end := served()
+	if newPrint == oldPrint {
+		t.Fatal("after the page's restart the broker still serves the old certificate")
+	}
+	if sum := sha256.Sum256(leaf.Certificate[0]); string(sum[:]) != newPrint {
+		t.Fatal("the broker serves a certificate that is neither the old one nor the new one")
+	}
+	// The check is outside the tabs, so it comes from the whole section.
+	out, err := s.newPageCommands(t, same).try("openssl s_client -connect", pageHost, s.forward("pod/t-broker-0", 8443))
+	if err != nil || !strings.Contains(out, "notAfter="+end.UTC().Format("Jan _2 15:04:05 2006 GMT")) {
+		t.Fatalf("the page's check does not show the new end date %s: %v: %s", end.UTC(), err, kindtest.Filter(out))
+	}
+
+	// The login that works: the same people's CA, so a person signs in and gets a token through the new certificate, and the old certificate
+	// is no longer served (above). The CA is the same, so a client that trusted the old certificate trusts the new one.
+	addr := s.forward("pod/t-broker-0", 8443)
+	p := shapetest.SignIn(t, s.idp, s.brokerDir, addr, person)
+	if a := shapetest.MintAnswerWith(t, s.brokerDir, p, addr, "smoke1"); a.Status != 200 || !a.Login {
+		t.Fatalf("with the new certificate a person got no token: %s", a.Why())
+	}
+}

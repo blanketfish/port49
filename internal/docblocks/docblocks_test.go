@@ -1,6 +1,9 @@
 package docblocks
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 const page = "text\n```sh\nuntitled\n```\n\n=== \"Helm\"\n\n    ```sh title=\"Where you run kubectl and helm\"\n    one \\\n      two\n    ```\n\n" +
 	"```yaml title=\"/etc/port49/port49d.yaml\"\nlisten: \":49\"\n```\n\n```text\nout\n```\n\n```sh\nunclosed\n"
@@ -38,5 +41,16 @@ func TestAfterSaysWhenTheMarkerIsMissing(t *testing.T) {
 	}
 	if rest, ok := After(page, "=== \"Helm\""); !ok || len(Lang(rest, "sh")) != 1 {
 		t.Errorf("After lost the block below the marker: %q", rest)
+	}
+}
+
+func TestTabsReadNestedTabsAndStopWhereTheIndentDoes(t *testing.T) {
+	text := "1. Step:\n\n    === \"systemd\"\n\n        ```sh\n        one\n        ```\n\n    === \"Helm\"\n\n        helm text\n\n2. Next\n\n=== \"systemd\"\n\n    two\n"
+	got, ok := Tabs(text, "systemd")
+	if !ok || !strings.Contains(got, "one") || !strings.Contains(got, "two") || strings.Contains(got, "helm text") || strings.Contains(got, "Next") {
+		t.Fatalf("Tabs = %q, %v: want the text of both systemd tabs and nothing else", got, ok)
+	}
+	if _, ok := Tabs(text, "Containers"); ok {
+		t.Error("Tabs found a tab that is not there")
 	}
 }
