@@ -109,15 +109,16 @@ func (s *smoke) cellBrokerAnotherCA(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A certificate with the key of another one (the lab's): the page says the log has "is not used" and the old certificate stays in use.
+	// A certificate with the key of another one (the lab's): the page says the log has "can't be read again" and the old certificate stays in use.
 	writeFile(t, filepath.Join(pki, "broker.pem"), string(certPEM))
 	writeFile(t, filepath.Join(pki, "broker-key.pem"), labKey)
 	if out, err := tab.sh(secretCommand); err != nil {
 		t.Fatalf("step 3, the install's command with a pair that does not belong together: %v: %s", err, kindtest.Filter(out))
 	}
 	for _, pod := range pods {
-		shapetest.WaitFor(t, "step 3, the log of "+pod+" to say that the pair is not used", 5*time.Minute, func() bool {
-			return strings.Contains(s.c.Kubectl("-n", ns, "logs", pod), "is not used")
+		// The kubelet brings the Secret within about two minutes, and the broker says so at its second look, up to a minute later.
+		shapetest.WaitFor(t, "step 3, the log of "+pod+" to say that the pair can't be read again", 6*time.Minute, func() bool {
+			return strings.Contains(s.c.Kubectl("-n", ns, "logs", pod), "can't be read again: tls: private key does not match public key")
 		})
 		if l, _ := shapetest.BrokerShows(t, addr(pod), oldCA); sha256.Sum256(l.Raw) != oldPrint[indexOf(pods, pod)] {
 			t.Fatalf("step 3: %s serves another certificate after a pair that does not belong together", pod)
