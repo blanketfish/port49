@@ -725,7 +725,7 @@ func TestTheAPIPreviewsAndApprovesHeldChanges(t *testing.T) {
 	// One that fails lets nothing through, and the log has who asked for it.
 	rig.src.err = errors.New("the source is down")
 	if st := rig.runAs(t, rig.syncer, RunRequest{Person: testPerson, Approve: &Approval{ID: res.HeldID, Count: 1}}); st.Result == nil ||
-		st.Result.Outcome != OutcomeFailed || !strings.Contains(rig.runLog.String(), testPerson+" (through "+brokerID+") asked to approve list "+res.HeldID+": 1 device") {
+		st.Result.Outcome != OutcomeFailed || !strings.Contains(rig.runLog.String(), testPerson+" (through "+brokerID+") asked to approve list "+res.HeldID+": 1 device (run "+st.Run+")") {
 		t.Errorf("%+v\n%s", st, rig.runLog)
 	}
 	rig.src.err = nil

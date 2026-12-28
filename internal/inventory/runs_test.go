@@ -3,6 +3,7 @@ package inventory
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -228,4 +229,87 @@ func TestWaitingIsTheListShownOrTheOneKept(t *testing.T) {
 	if _, ok := rig.s.Waiting("0000000000000000"); ok {
 		t.Fatal("a list that was never shown")
 	}
+}
+
+// Dry runs need no touch, so they have places of their own: a person's second waiting dry run is the first, and however many people ask,
+// the local socket and the approvals are never turned away as busy by them.
+func TestDryRunsCannotKeepRootOrAnApprovalOut(t *testing.T) {
+	runs, hold, _ := runsRig(t)
+	runs.Start(RunRequest{}, "cn:b")
+	<-hold.started
+	var first string
+	for i := 0; i < 20; i++ {
+		st, err := runs.Start(RunRequest{DryRun: true, Person: "user:x@example.com"}, "cn:b")
+		if err != nil {
+			t.Fatalf("the same person's dry run %d: %v", i, err)
+		}
+		if i == 0 {
+			first = st.Run
+		} else if st.Run != first {
+			t.Fatalf("dry run %d did not join the one that waits", i)
+		}
+	}
+	// Other people fill the dry runs' places and no more.
+	var busy int
+	for i := 0; i < 20; i++ {
+		if _, err := runs.Start(RunRequest{DryRun: true, Person: fmt.Sprintf("user:p%d@example.com", i)}, "cn:b"); errors.Is(err, ErrBusy) {
+			busy++
+		}
+	}
+	if busy == 0 {
+		t.Fatal("dry runs of many people were never refused: the queue has no bound")
+	}
+	// Root's sync from the local socket, and eight dry runs of its own, still have places.
+	if _, err := runs.Start(RunRequest{}, "local"); err != nil {
+		t.Fatalf("root's sync: %v", err)
+	}
+	for i := 0; i < maxQueued-1; i++ {
+		if _, err := runs.Start(RunRequest{DryRun: true}, "local"); err != nil {
+			t.Fatalf("root's dry run %d: %v", i, err)
+		}
+	}
+	close(hold.release)
+}
+
+// What the local socket asks for starts before the dry runs of people that wait.
+func TestRootAndApprovalsGoAheadOfDryRuns(t *testing.T) {
+	runs, hold, _ := runsRig(t)
+	runs.Start(RunRequest{}, "cn:b")
+	<-hold.started
+	dry, _ := runs.Start(RunRequest{DryRun: true, Person: "user:x@example.com"}, "cn:b")
+	local, _ := runs.Start(RunRequest{}, "local")
+	close(hold.release)
+	waitDone(t, runs, local.Run)
+	waitDone(t, runs, dry.Run)
+	runs.mu.Lock()
+	order := append([]string(nil), runs.finished...)
+	runs.mu.Unlock()
+	if len(order) < 2 || order[1] != local.Run {
+		t.Fatalf("finished in the order %v, want the local run (%s) right after the first", order, local.Run)
+	}
+}
+
+// The log names the run's number, which is the number in the broker's record, and the second person who joins a run is in it too.
+func TestTheLogNamesTheRunAndWhoJoined(t *testing.T) {
+	rig := newSyncRig(t, syncPolicy, devices(3))
+	hold := newHoldSource(devices(3))
+	rig.s.Sources = []Source{hold}
+	log := &lockedBuf{}
+	runs := NewRuns(rig.s, log)
+	t.Cleanup(runs.Close)
+	runs.Start(RunRequest{}, "local")
+	<-hold.started
+	one, _ := runs.Start(RunRequest{Person: "user:a@example.com"}, "cn:b")
+	two, _ := runs.Start(RunRequest{Person: "user:c@example.com"}, "cn:b")
+	if one.Run != two.Run {
+		t.Fatal("the second sync did not join")
+	}
+	text := log.String()
+	for _, want := range []string{"sync requested by user:a@example.com (through cn:b) (run " + one.Run + ")",
+		"user:c@example.com (through cn:b) asked for the same, and joined run " + one.Run + ", which waits"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("no %q in:\n%s", want, text)
+		}
+	}
+	close(hold.release)
 }

@@ -60,8 +60,9 @@ var (
 )
 
 const (
-	// maxQueued is how many runs wait for their turn.
-	maxQueued = 8
+	// maxQueued is how many runs of the local socket and approvals wait for their turn, and maxQueuedPeople how many of everyone else's.
+	maxQueued       = 8
+	maxQueuedPeople = 4
 	// keptRuns is how many finished runs are remembered.
 	keptRuns = 32
 )
@@ -130,14 +131,20 @@ func (rs *Runs) Start(req RunRequest, caller string) (RunState, error) {
 		return RunState{}, ErrNoRun
 	}
 	plain := !req.DryRun && req.Approve == nil
-	if plain {
-		for _, q := range rs.queue {
-			if q.plain {
-				return q.stateLocked(), nil
-			}
+	ahead := first(req)
+	var inClass int
+	for _, q := range rs.queue {
+		if first(q.req) == ahead {
+			inClass++
+		}
+		// A plain sync joins one that waits, and so does a person's dry run: a read that needs no touch, asked again, is the same read.
+		if plain && q.plain || req.DryRun && req.Person != "" && q.req.DryRun && q.req.Person == req.Person {
+			rs.joined(q, who)
+			return q.stateLocked(), nil
 		}
 	}
-	if len(rs.queue) >= maxQueued {
+	// Each class has places of its own: what a person's dry runs fill is not what root's sync or an approval waits for.
+	if inClass >= map[bool]int{true: maxQueued, false: maxQueuedPeople}[ahead] {
 		return RunState{}, ErrBusy
 	}
 	r := &run{id: newRunID(), state: RunWaiting, plain: plain, req: req, who: who}
@@ -148,15 +155,23 @@ func (rs *Runs) Start(req RunRequest, caller string) (RunState, error) {
 	return r.stateLocked(), nil
 }
 
+// first is whether a request goes ahead of the dry runs and syncs of people: what the local socket asks, and an approval.
+func first(req RunRequest) bool { return req.Approve != nil || req.Person == "" }
+
+// joined says in the log that who asked for what r already is, so that the second person is in it too.
+func (rs *Runs) joined(r *run, who string) {
+	fmt.Fprintf(rs.log, "port49-inventory: %s asked for the same, and joined run %s, which waits\n", who, r.id)
+}
+
 // say is the log's line for a start, before it runs, so that a run that stops the service leaves a trace of who asked.
 func (rs *Runs) say(r *run) {
 	switch {
 	case r.req.Approve != nil:
-		fmt.Fprintf(rs.log, "port49-inventory: %s asked to approve list %s: %s\n", r.who, r.req.Approve.ID, countOf(r.req.Approve.Count))
+		fmt.Fprintf(rs.log, "port49-inventory: %s asked to approve list %s: %s (run %s)\n", r.who, r.req.Approve.ID, countOf(r.req.Approve.Count), r.id)
 	case r.req.DryRun:
-		fmt.Fprintf(rs.log, "port49-inventory: dry run requested by %s\n", r.who)
+		fmt.Fprintf(rs.log, "port49-inventory: dry run requested by %s (run %s)\n", r.who, r.id)
 	default:
-		fmt.Fprintf(rs.log, "port49-inventory: sync requested by %s\n", r.who)
+		fmt.Fprintf(rs.log, "port49-inventory: sync requested by %s (run %s)\n", r.who, r.id)
 	}
 }
 
@@ -184,8 +199,12 @@ func (rs *Runs) pump() {
 	if rs.active || rs.closed || len(rs.queue) == 0 {
 		return
 	}
-	r := rs.queue[0]
-	rs.queue = rs.queue[1:]
+	i := slices.IndexFunc(rs.queue, func(q *run) bool { return first(q.req) })
+	if i < 0 {
+		i = 0
+	}
+	r := rs.queue[i]
+	rs.queue = slices.Delete(rs.queue, i, i+1)
 	rs.active, r.state = true, RunRunning
 	rs.wg.Add(1)
 	go func() {
