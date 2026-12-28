@@ -259,8 +259,8 @@ A report event is not a decision, so it has no verdict.
 | `inventory_sync.operation` | string | `sync`, `dry_run` or `approve_inventory`; `status` in a refusal of a question about a run or the list. |
 | `inventory_sync.list_id` | string | For an approval, the ID of the list of waiting changes and removals that the person looked at. |
 | `inventory_sync.count` | integer | For an approval, how many devices the person approved. |
-| `inventory_sync.devices` | list of string | For an approval, the names of those devices, 100 at most. The count has the rest. |
-| `inventory_sync.run` | string | The number that port49-inventory gave the run. Its log has the same number. |
+| `inventory_sync.devices` | list of string | For an approval, the names of those devices (all of the list when the person named none), 100 at most. The count has the rest. |
+| `inventory_sync.run` | string | The number that port49-inventory gave the run; its log has the same number. Absent when the request was sent and no answer came: the run may have started, so look in port49-inventory's log. |
 | `sign_in_unlock.failures` | integer | How many failed sign-ins were cleared. Absent when the session store did not answer: the unlock still works, but the number is not known. |
 | `sign_in_unlock.origin` | string | Who cleared the count. |
 | `enrollments_import.records` | integer | How many enrollment records the import wrote. |

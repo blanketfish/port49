@@ -51,6 +51,18 @@ func (b *Broker) inventoryRecord(c caller, op string, req api.InventoryApproveRe
 	return rec
 }
 
+// sentUnanswered is whether a failed start may have run: the request was sent and no answer came. A record with no run says so. A
+// refusal, and a connection that was never made, ran nothing.
+func sentUnanswered(err error) bool {
+	for _, never := range []error{inventory.ErrNoConnection, inventory.ErrNotListed, inventory.ErrBusy, inventory.ErrUnknownChange,
+		inventory.ErrNotOnList, inventory.ErrWrongCount, inventory.ErrTooManyToApprove, inventory.ErrNotFound, inventory.ErrNoRun} {
+		if errors.Is(err, never) {
+			return false
+		}
+	}
+	return true
+}
+
 // inventoryHead is what every inventory call does first: name the caller, and check the right, which is fixed by the route, so that a
 // caller without it learns nothing and leaves one record, whatever it sent.
 func (b *Broker) inventoryHead(w http.ResponseWriter, r *http.Request, op string, req api.InventoryApproveRequest) (caller, bool) {
@@ -164,6 +176,9 @@ func (b *Broker) inventorySync(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	st, err := b.Inventory.Start(ctx, inventory.RunRequest{Person: c.principal, DryRun: req.DryRun})
 	if err != nil {
+		if sentUnanswered(err) {
+			b.emit(b.inventoryRecord(c, op, api.InventoryApproveRequest{}, ""))
+		}
 		b.inventoryFailed(w, "starting a "+op, err, "")
 		return
 	}
@@ -307,12 +322,20 @@ func (b *Broker) inventoryApprove(w http.ResponseWriter, r *http.Request) {
 	if !b.adminGate(w, r, c, body, api.InventoryApproveOperation, api.InventoryApproveTarget(req)) {
 		return
 	}
+	// The names of what is approved are the list's when the request names none: the list is forgotten after a day, the record is not.
+	named := req
+	if len(named.Devices) == 0 {
+		named.Devices = wt.Devices()
+	}
 	st, err := b.Inventory.Start(ctx, inventory.RunRequest{Person: c.principal, Approve: &approval})
 	if err != nil {
+		if sentUnanswered(err) {
+			b.emit(b.inventoryRecord(c, api.InventoryApproveOperation, named, ""))
+		}
 		b.approvalFailed(w, err, req.ID)
 		return
 	}
-	b.emit(b.inventoryRecord(c, api.InventoryApproveOperation, req, st.Run))
+	b.emit(b.inventoryRecord(c, api.InventoryApproveOperation, named, st.Run))
 	writeInventory(w, http.StatusAccepted, st)
 }
 

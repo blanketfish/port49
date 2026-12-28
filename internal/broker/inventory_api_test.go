@@ -531,3 +531,54 @@ func TestAnOlderServiceIsSaidToBeOlder(t *testing.T) {
 		t.Fatalf("%d %s %q", code, ans.Error, ans.Detail)
 	}
 }
+
+// syncRecords are the sync_inventory records in the order they were written.
+func syncRecords(t *testing.T, f *mfaFixture) []map[string]any {
+	t.Helper()
+	var out []map[string]any
+	for _, r := range f.recs(t) {
+		if r["event"] == "sync_inventory" {
+			out = append(out, r["inventory_sync"].(map[string]any))
+		}
+	}
+	return out
+}
+
+// The whole list approved has the names of the whole list in the record, since the list is forgotten after a day.
+func TestTheRecordOfAWholeListHasItsNames(t *testing.T) {
+	f := newMFAFixture(t, withAllAdminRights())
+	withInventory(f)
+	if code, raw := f.adminCall(t, f.alice, f.alice.conn, invAppPath, approveBody(t, listID, 3)); code != 202 {
+		t.Fatalf("%d %s", code, raw)
+	}
+	recs := syncRecords(t, f)
+	if len(recs) != 1 || recs[0]["count"] != float64(3) || fmt.Sprint(recs[0]["devices"]) != "[leaf-07 leaf-08 leaf-11]" {
+		t.Fatalf("%v", recs)
+	}
+}
+
+// A start whose answer was lost may have run: the record says it was sent, with no run number, for a sync and for an approval.
+func TestAStartWhoseAnswerWasLostLeavesARecordWithNoRun(t *testing.T) {
+	f := newMFAFixture(t, withAllAdminRights())
+	svc := withInventory(f)
+	svc.startErr = errors.New("context deadline exceeded")
+	if code, _ := f.alice.conn.post(t, invSyncPath, nil, `{}`); code != 503 {
+		t.Fatalf("sync: %d", code)
+	}
+	if code, _ := f.adminCall(t, f.alice, f.alice.conn, invAppPath, approveBody(t, listID, 1, "leaf-07")); code != 503 {
+		t.Fatalf("approve: %d", code)
+	}
+	recs := syncRecords(t, f)
+	if len(recs) != 2 || recs[0]["operation"] != "sync" || recs[0]["run"] != nil || recs[1]["operation"] != "approve_inventory" ||
+		recs[1]["run"] != nil || recs[1]["list_id"] != listID || fmt.Sprint(recs[1]["devices"]) != "[leaf-07]" {
+		t.Fatalf("%v", recs)
+	}
+	// A start that was refused, or never sent, leaves none.
+	svc.startErr = inventory.ErrBusy
+	f.alice.conn.post(t, invSyncPath, nil, `{}`)
+	svc.startErr = fmt.Errorf("%w: refused", inventory.ErrNoConnection)
+	f.alice.conn.post(t, invSyncPath, nil, `{}`)
+	if n := len(syncRecords(t, f)); n != 2 {
+		t.Fatalf("%d records", n)
+	}
+}
