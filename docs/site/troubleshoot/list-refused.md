@@ -12,7 +12,7 @@ port49d and the broker go on with the old one, and logins go on. The [log](index
 | `more than inventory.max_connection_changes`, and it names an inventory | [It refuses a list of devices](#changed-keys) |
 | the same, and it names a policy | [It refuses a policy](#policy-key-changes) |
 | `missed lists` | [It missed lists](#missed-lists) |
-| `restored from an older copy`, or `brings back` | [The service lost its saved state](#missing-after-lost-state) |
+| `brings back`, or `restored from an older copy while` | [The service lost its saved state](#missing-after-lost-state) |
 | `removes N of M devices`, with an inventory file | [Remove many devices](../operate/devices/remove-many.md) |
 
 ## It refuses a list of devices {#changed-keys}
