@@ -324,3 +324,66 @@ func TestTheIDOfAListDoesNotDependOnTheOrderOfItsDevices(t *testing.T) {
 		t.Fatalf("one list got %d IDs: %v", len(ids), ids)
 	}
 }
+
+// Several small removals within an hour add up: one sync a minute, each just under the limit, stops once the hour's sum is over it, and it
+// waits for approval. The limit is counted against the size of the source when the hour began.
+func TestSmallRemovalsWithinAnHourAddUp(t *testing.T) {
+	rig := newHoldRig(t, 100) // the limit is 10%
+	var last Result
+	removed := 0
+	for step := 1; step <= 5; step++ {
+		rig.later(time.Minute)
+		rig.src.inv = at("room", 100-9*step) // 9 more of 100 each time: under the limit by itself
+		last = rig.sync(t)
+		if step == 1 && (len(last.HeldRemovals) != 0) {
+			t.Fatalf("the first 9: %+v", last)
+		}
+		if len(last.HeldRemovals) > 0 {
+			break
+		}
+		removed += 9
+	}
+	if len(last.HeldRemovals) == 0 || removed != 9 {
+		t.Fatalf("after %d removed the next 9 must wait: %+v", removed, last)
+	}
+	if got := len(rig.s.Current().Doc.Sources["a"]); got != 91 {
+		t.Fatalf("%d devices in force", got)
+	}
+	// After the hour the first 9 are forgotten, and what waits is judged as before: still waiting, since it waited.
+	rig.later(61 * time.Minute)
+	if res := rig.sync(t); len(res.HeldRemovals) == 0 {
+		t.Fatalf("what waited keeps waiting: %+v", res)
+	}
+}
+
+// Approved removals do not count for the hour.
+func TestApprovedRemovalsDoNotCountForTheHour(t *testing.T) {
+	rig := newHoldRig(t, 100)
+	rig.src.inv = at("room", 80) // 20 of 100, over the limit
+	shown := rig.sync(t)
+	if len(shown.HeldRemovals) != 20 {
+		t.Fatalf("%+v", shown)
+	}
+	rig.later(time.Minute)
+	rig.allow(t, shown.HeldID)
+	rig.later(time.Minute)
+	rig.src.inv = at("room", 72) // 8 of 80 more: under the limit, and the 20 approved are not in the hour's count
+	if res := rig.sync(t); len(res.HeldRemovals) != 0 || len(rig.s.Current().Doc.Sources["a"]) != 72 {
+		t.Fatalf("%+v", res)
+	}
+}
+
+// What went through more than an hour ago is forgotten: the same removals again, an hour later, are under the limit.
+func TestRemovalsOfAnHourAgoAreForgotten(t *testing.T) {
+	rig := newHoldRig(t, 100)
+	rig.later(time.Minute)
+	rig.src.inv = at("room", 91)
+	if res := rig.sync(t); len(res.HeldRemovals) != 0 {
+		t.Fatalf("%+v", res)
+	}
+	rig.later(61 * time.Minute)
+	rig.src.inv = at("room", 82)
+	if res := rig.sync(t); len(res.HeldRemovals) != 0 || len(rig.s.Current().Doc.Sources["a"]) != 82 {
+		t.Fatalf("%+v", res)
+	}
+}

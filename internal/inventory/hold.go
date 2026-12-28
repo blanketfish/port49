@@ -57,6 +57,14 @@ type countedChange struct {
 	At     time.Time `json:"at"`
 }
 
+// goneRecord is a removal that went through under the limit, with how many devices its source had when the hour of removals began.
+type goneRecord struct {
+	Device string    `json:"device"`
+	Source string    `json:"source"`
+	At     time.Time `json:"at"`
+	Base   int       `json:"base"`
+}
+
 type shownList struct {
 	ID      string       `json:"id"`
 	At      time.Time    `json:"at"`
@@ -75,6 +83,8 @@ type changeState struct {
 	Held []string `json:"held"`
 	// Removals is the removals that wait now, kept for good until they are approved or undone.
 	Removals []HeldRemoval `json:"removals,omitempty"`
+	// Gone is each removal that the limit let through, not an approval, in the last hour: together they are judged by the limit too.
+	Gone []goneRecord `json:"gone,omitempty"`
 	// HeldID is the ID of the list held now, which stays in Shown however old it is.
 	HeldID string      `json:"held_id"`
 	Shown  []shownList `json:"shown"`
@@ -85,6 +95,14 @@ type changeState struct {
 // at is st at now: what is over is dropped, and a time in the future, after the clock went back, is now.
 func (st changeState) at(now time.Time) changeState {
 	out := changeState{FullUntil: st.FullUntil, Held: st.Held, Removals: st.Removals, HeldID: st.HeldID, Claims: st.Claims}
+	for _, g := range st.Gone {
+		if g.At.After(now) {
+			g.At = now
+		}
+		if now.Sub(g.At) < changeHour {
+			out.Gone = append(out.Gone, g)
+		}
+	}
 	if latest := now.Add(changeHour); out.FullUntil.After(latest) {
 		out.FullUntil = latest
 	}
@@ -203,6 +221,8 @@ type verdict struct {
 	released                []string
 	// removals is the removals that wait, and before the ones that waited before this sync.
 	removals, before []HeldRemoval
+	// gone is the removals that this sync lets through under the limit, to be counted for the hour.
+	gone []goneRecord
 	// source is the sources' records as they are given, and sourcePol the policy over them, before any hold put an old record back.
 	source    admission.Inventory
 	sourcePol *policy.Policy

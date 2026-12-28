@@ -81,9 +81,9 @@ func checkSafety(prev *Published, prevPol, next *policy.Policy, present map[stri
 			if noAccess > 0 {
 				what += fmt.Sprintf(", and nobody could log in to %d more", noAccess)
 			}
-			return overBound{name, fmt.Errorf("%s (%d%%), more than its safety.max_removed_percent (%d%%); fix the source, or, if "+
-				"the change is meant, raise safety.max_removed_percent in port49-inventory.yaml and restart "+
-				"port49-inventory%s", what, gone*100/len(was), b, first)}
+			return overBound{name, fmt.Errorf("%s (%d%%), more than its safety.max_removed_percent (%d%%). The service should have held "+
+				"these devices for approval, so this is a fault in port49: report it, and until it is fixed raise safety.max_removed_percent "+
+				"in port49-inventory.yaml and restart port49-inventory if the change is meant%s", what, gone*100/len(was), b, first)}
 		}
 	}
 	return nil

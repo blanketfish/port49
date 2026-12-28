@@ -59,7 +59,16 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 		if off {
 			continue
 		}
-		over := bundle.OverLimit(len(entries), len(prev.Doc.Sources[source]), limit, false)
+		// The removals of the last hour count together, against the size of the source when the hour began, so that many small syncs
+		// do not add up to a mass removal that nobody was asked about.
+		base, inHour := len(prev.Doc.Sources[source]), 0
+		for _, g := range v.state.Gone {
+			if g.Source == source {
+				base = max(base, g.Base)
+				inHour++
+			}
+		}
+		over := bundle.OverLimit(len(entries)+inHour, base, limit, false)
 		for _, r := range entries {
 			must := over || now.Before(v.state.FullUntil) || before[key{r.Source, r.Device}]
 			if (must || allow != nil) && !allow.approves(r) {
@@ -67,6 +76,8 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 					r.Cause = CauseUnseen
 				}
 				held = append(held, r)
+			} else if !allow.approves(r) {
+				v.gone = append(v.gone, goneRecord{Device: r.Device, Source: r.Source, At: now, Base: base})
 			}
 		}
 	}
@@ -130,6 +141,10 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 		return slices.ContainsFunc(held, func(h HeldRemoval) bool { return h.Device == r.Device }) ||
 			slices.ContainsFunc(v.held, func(c HeldChange) bool { return c.Device == r.Device })
 	})
+	for _, g := range v.gone {
+		v.state.Gone = slices.DeleteFunc(slices.Clone(v.state.Gone), func(o goneRecord) bool { return o.Device == g.Device && o.Source == g.Source })
+		v.state.Gone = append(v.state.Gone, g)
+	}
 	v.removals = held
 	if len(held) > 0 {
 		if err := v.holdBack(policyRaw, prev, prevPol, nil, held, now); err != nil {

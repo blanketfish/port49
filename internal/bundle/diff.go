@@ -469,6 +469,12 @@ func checkFrom(old, new *policy.Policy, maxRemovedPercent int, fix string, appro
 		if len(lost) > 0 {
 			msg += "; nobody could log in to: " + nameList(lost) + ", because no scope with a grant selects them now"
 		}
+		if fix == "fix the source of truth" {
+			// The service lets through at most the limit in an hour, so more than that means this port49d missed lists.
+			return errors.New(msg + "; " + fix + ", or, if the change is meant, " + RaiseBound + ". The service lets through at most this share " +
+				"in an hour, so if nobody removed this many at once, port49d missed lists, for example while it was off or could not reach the service; " +
+				"then the change is meant, and the limit can go back after this list is taken")
+		}
 		return errors.New(msg + "; " + fix + ", or, if the change is meant, " + RaiseBound)
 	}
 	return nil

@@ -1104,3 +1104,15 @@ func TestApprovedUsedNamesWhatTheLimitLeftOut(t *testing.T) {
 		t.Fatal("nothing approved, something used")
 	}
 }
+
+// A list over the limit from the service says that port49d may have missed lists, since the service counts the hour; a file's reload does not.
+func TestARefusedListFromTheServiceSaysPort49dMayHaveMissedLists(t *testing.T) {
+	old, new := checkPair(t, 10, 5)
+	err := CheckFrom(old, new, 10, "fix the source of truth", nil, time.Now())
+	if err == nil || !strings.Contains(err.Error(), "port49d missed lists") || !strings.Contains(err.Error(), RaiseBound) {
+		t.Fatalf("%v", err)
+	}
+	if err = CheckFrom(old, new, 10, "fix the file", nil, time.Now()); err == nil || strings.Contains(err.Error(), "missed lists") {
+		t.Fatalf("%v", err)
+	}
+}
