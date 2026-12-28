@@ -74,7 +74,9 @@ type Result struct {
 	SourceDevices map[string]int `json:"source_devices,omitempty"`
 	// RemovalHours is for each source the removals of the last hour that port49 counts: how many would be gone, how many are gone already, and the
 	// size of the source when the hour began.
-	RemovalHours    map[string]HourCount `json:"removal_hour,omitempty"`
+	RemovalHours map[string]HourCount `json:"removal_hour,omitempty"`
+	// LossHours is the same for the devices that lost an attribute that a scope or a key group names, which have a count of their own.
+	LossHours       map[string]HourCount `json:"loss_hour,omitempty"`
 	ChangeLimit     int                  `json:"change_limit"`
 	ChangeCountLost bool                 `json:"change_count_lost,omitempty"`
 	// HeldRemovals is each device that the sources no longer keep in service and that port49 keeps until someone approves. HeldID is
@@ -699,7 +701,8 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 	var kept []owned
 	hidden := 0
 	var unserved []admission.Device
-	read = s.readSources(ctx, caller, trigger, only, prev, func(source string) bool { return s.dry || allow.needs(source) })
+	read = s.readSources(ctx, caller, trigger, only, prev, func(source string) bool { return s.dry || allow.needs(source) },
+		func(source string) bool { return s.dry || allow.goesOnEmpty(source) })
 	if read.failed != "" {
 		return held(Result{Outcome: OutcomeFailed, Reason: read.failed, sourced: len(read.faults) > 0})
 	}
@@ -836,23 +839,27 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		fresh[i] = deviceAttrs{d.Name, d.Attributes}
 	}
 	s.loadChanges(s.Now())
-	v, err := s.hold(policyRaw, prev, prevPol, next, inv, unserved, filled, allow, s.Now())
-	if err != nil {
-		return held(Result{Outcome: OutcomeFailed, Reason: "the inventory with the held devices does not load under policy_file " +
-			s.PolicyFile + ": " + oneLine(err)})
-	}
 	present := map[string]bool{}
 	for name := range owner {
 		present[name] = true
 	}
-	if err := s.holdRemovals(policyRaw, prev, prevPol, &v, present, owner, filled, fresh, allow, s.Now()); err != nil {
+	// Each device that waits for something waits once, whatever the number of its reasons, so what the entries are is settled before
+	// the held changes are.
+	judged := s.judge(entries(entryInput{prev: prev, prevPol: prevPol, next: next, source: devicesByName(inv), present: present, owner: owner,
+		filled: filled, fresh: fresh, limit: s.MaxRemovedPercent, at: s.Now()}), prev, s.changes.at(s.Now()), allow, s.Now())
+	v, err := s.hold(policyRaw, prev, prevPol, next, inv, unserved, filled, allow, judged, s.Now())
+	if err != nil {
+		return held(Result{Outcome: OutcomeFailed, Reason: "the inventory with the held devices does not load under policy_file " +
+			s.PolicyFile + ": " + oneLine(err)})
+	}
+	if err := s.holdRemovals(policyRaw, prev, prevPol, &v, judged, present, filled, allow, s.Now()); err != nil {
 		return held(Result{Outcome: OutcomeFailed, Reason: "the inventory with the held devices does not load under policy_file " +
 			s.PolicyFile + ": " + oneLine(err)})
 	}
 	s.sayMoves(prev, owner, v.removals)
 	for _, r := range v.removals {
 		present[r.Device], owner[r.Device] = true, r.Source // served as before, so not lost
-		if r.How == HowMoved {                              // it stays with the source that had it, whatever the sources give now
+		if r.To != "" {                                     // it stays with the source that had it, whatever the sources give now
 			for src := range sources {
 				if src != r.Source {
 					sources[src] = slices.DeleteFunc(sources[src], func(name string) bool { return name == r.Device })
@@ -1045,8 +1052,9 @@ type reads struct {
 // readSources reads each source that is due: named in only, every one when only is empty, and any not tried since the
 // start. One that fails goes on with its last answer, or with the devices prev has of it if it may be filled in. The sync ends if a
 // source has neither, or if none answered and one of them had since the start. must says of a source that this sync needs its answer: a dry run needs every source's, an approval the sources of what it approves.
+// A source that answers in this very sync with no device gives none, and goesOnEmpty says whether the sync goes on with its last answer all the same: a dry run does, an approval only of devices that moved from it.
 // The ones that failed last time come last, and the ones after a source that used up the time aren't asked. Called under mu.
-func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only []string, prev *Published, must func(source string) bool) reads {
+func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only []string, prev *Published, must, goesOnEmpty func(source string) bool) reads {
 	if s.fetched == nil {
 		s.fetched, s.read, s.readAt = map[string]admission.Inventory{}, map[string]time.Time{}, map[string]time.Time{}
 	}
@@ -1087,12 +1095,13 @@ func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only [
 		delete(s.unasked, name)
 		began := s.Now()
 		got, err := s.fetch(ctx, caller, src, prev)
+		empty := false // it answered with no device, in this very sync
 		if err == nil {
 			err = suddenlyEmpty(src, got, prev)
-			if s.emptied == nil {
+			if empty = err != nil; s.emptied == nil {
 				s.emptied = map[string]bool{}
 			}
-			s.emptied[name] = err != nil
+			s.emptied[name] = empty
 		}
 		s.read[name] = s.Now()                // after the fetch, which may take as long as Retry's pause
 		if err == nil || !s.waits(name, "") { // another failure doesn't end the time that it asked for
@@ -1131,7 +1140,7 @@ func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only [
 			continue
 		}
 		f := fault{source: name, key: key}
-		if must(name) && !s.emptied[name] { // an emptied source may have lost its devices to another: an approval of them goes on with its last answer
+		if must(name) && !(empty && goesOnEmpty(name)) { // an emptied source may have lost its devices to another: an approval of them goes on with its last answer
 			return reads{faults: []fault{f}, failed: reason + s.whyAllWait(name, prev, true)}
 		}
 		if cached {
@@ -1191,7 +1200,7 @@ func (s *Syncer) sayMoves(prev *Published, owner map[string]string, waiting []He
 	var moved []string
 	for source, names := range prev.Doc.Sources {
 		for _, name := range names {
-			if to, ok := owner[name]; ok && to != source && !slices.ContainsFunc(waiting, func(r HeldRemoval) bool { return r.Device == name && r.How == HowMoved }) {
+			if to, ok := owner[name]; ok && to != source && !slices.ContainsFunc(waiting, func(r HeldRemoval) bool { return r.Device == name && r.To != "" }) {
 				moved = append(moved, fmt.Sprintf("%s (from %s to %s)", name, source, to))
 			}
 		}

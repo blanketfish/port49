@@ -35,9 +35,12 @@ func checkSafety(prev *Published, prevPol, next *policy.Policy, present map[stri
 		return nil
 	}
 	held := map[[2]string]HeldRemoval{}
-	for _, h := range removals(prev, prevPol, next, present, at) {
-		// Approved: let through, though it stays in the total. The entry was compared whole when it was approved; here the device and the reason say it.
-		if !slices.ContainsFunc(approved, func(o HeldRemoval) bool { return o.Source == h.Source && o.Device == h.Device && o.How == h.How }) {
+	for _, h := range entries(entryInput{prev: prev, prevPol: prevPol, next: next, present: present, at: at}) {
+		// Approved: let through, though it stays in the total. The entry was compared whole when it was approved; here the device, the
+		// source and the first removal reason say it, which is what the signed list keeps.
+		if h.FirstRemoval() != "" && !slices.ContainsFunc(approved, func(o HeldRemoval) bool {
+			return o.Source == h.Source && o.Device == h.Device && o.FirstRemoval() == h.FirstRemoval()
+		}) {
 			held[[2]string{h.Source, h.Device}] = h
 		}
 	}
@@ -58,12 +61,12 @@ func checkSafety(prev *Published, prevPol, next *policy.Policy, present map[stri
 			if !ok {
 				continue
 			}
-			switch h.How {
+			switch h.FirstRemoval() {
 			case bundle.Removed:
 				removed++
 			case bundle.Refused:
 				if refused++; first == "" {
-					first = "; the first one refused: " + d + " " + h.Why
+					first = "; the first one refused: " + d + " " + h.WhyOf(bundle.Refused)
 				}
 			case bundle.NoAddress:
 				unaddressed++

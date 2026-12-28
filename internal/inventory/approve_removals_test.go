@@ -130,7 +130,7 @@ func TestApprovingADeviceNobodyCouldLogInTo(t *testing.T) {
 	rig.sync(t)
 	rig.src.inv = inSite(10, 3, "lab")
 	shown := rig.sync(t)
-	if len(shown.HeldRemovals) != 3 || shown.HeldRemovals[0].How != "no_login" {
+	if len(shown.HeldRemovals) != 3 || shown.HeldRemovals[0].FirstRemoval() != "no_login" {
 		t.Fatalf("%+v", shown)
 	}
 	rig.s.Now = func() time.Time { return time.Date(2026, 12, 18, 3, 1, 0, 0, time.UTC) }
@@ -184,7 +184,7 @@ func TestAnApprovalOfMoreThan20000DevicesIsRefused(t *testing.T) {
 	rig := newHoldRig(t, 10)
 	var many []HeldRemoval
 	for i := 0; i <= bundle.MaxRemovals; i++ {
-		many = append(many, HeldRemoval{Device: fmt.Sprintf("x-%d", i), Source: "a", How: bundle.Removed})
+		many = append(many, HeldRemoval{Device: fmt.Sprintf("x-%d", i), Source: "a", Reasons: []string{bundle.Removed}})
 	}
 	rig.s.mu.Lock()
 	if err := rig.s.saveChanges(rig.s.changes.at(rig.now).showing("0123456789abcdef", nil, many, rig.now)); err != nil {
@@ -217,7 +217,7 @@ func TestTheSignedListOfApprovalsIsKeptTidy(t *testing.T) {
 		old("leaf-02", bundle.NoLogin, time.Hour),
 		old("leaf-03", bundle.NoAddress, time.Hour), // has an address again
 	}}}
-	got := approvedList(prev, []HeldRemoval{{Device: "leaf-02", How: bundle.Refused}, {Device: "gone-3", How: bundle.Removed}, {Device: "x", How: AttributeLost}}, inv, p, now)
+	got := approvedList(prev, []HeldRemoval{{Device: "leaf-02", Reasons: []string{bundle.Refused}}, {Device: "gone-3", Reasons: []string{bundle.Removed}}, {Device: "x", Reasons: []string{AttributeLost}}}, inv, p, now)
 	if fmt.Sprint(got) != fmt.Sprint([]bundle.ApprovedRemoval{
 		{Device: "gone-3", How: bundle.Removed, At: now}, {Device: "gone-new", How: bundle.Removed, At: now.Add(-time.Hour)},
 		{Device: "leaf-02", How: bundle.Refused, At: now}}) {
@@ -319,7 +319,7 @@ func TestARemovalNobodyWasShownWaitsDuringAnApproval(t *testing.T) {
 		t.Fatalf("%+v", res)
 	}
 	// It waits only for not being seen, so a plain sync judges it by the limit: one of ten goes with the next sync.
-	if len(res.HeldRemovals) != 1 || res.HeldRemovals[0].Cause != CauseUnseen {
+	if len(res.HeldRemovals) != 1 || res.HeldRemovals[0].Note != NoteUnseen {
 		t.Fatalf("%+v", res.HeldRemovals)
 	}
 	rig.again(t, time.Minute)

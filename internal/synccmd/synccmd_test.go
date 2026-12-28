@@ -52,7 +52,7 @@ func TestAFailedDryRunStillSaysWhichTagIsInForce(t *testing.T) {
 }
 
 func removal(name, source, how string) inventory.HeldRemoval {
-	return inventory.HeldRemoval{Device: name, Source: source, How: how, Platform: "arista_eos", Addresses: "10.5.0." + strings.TrimPrefix(name, "leaf-")}
+	return inventory.HeldRemoval{Device: name, Source: source, Reasons: []string{how}, Why: []string{map[string]string{"removed": "no longer in " + source}[how]}, Note: inventory.NoteOver, Platform: "arista_eos", Addresses: "10.5.0." + strings.TrimPrefix(name, "leaf-")}
 }
 
 func waiting(n int) inventory.Result {
@@ -195,7 +195,7 @@ func TestAnIDFromPort49dSaysWhereItBelongs(t *testing.T) {
 func TestAnApprovalOfDevicesThatAreGoneSaysSoAndExits0(t *testing.T) {
 	waiting := inventory.Result{Outcome: "unchanged", Sequence: 5, Approval: inventory.ApprovalGone, Approving: "2268dfe1b8b58cba", ApprovingDevices: 2,
 		HeldID: "83a94fbb50416621", RemovalLimit: 2, SourceDevices: map[string]int{"lab": 118},
-		HeldRemovals: []inventory.HeldRemoval{{Device: "leaf-113", Source: "lab", How: "removed", Platform: "arista_eos"}}}
+		HeldRemovals: []inventory.HeldRemoval{{Device: "leaf-113", Source: "lab", Reasons: []string{"removed"}, Platform: "arista_eos"}}}
 	var b bytes.Buffer
 	code := PrintResultAs(&b, waiting, false, "port49-inventory sync", termstyle.Style{})
 	first, _, _ := strings.Cut(b.String(), "\n")
@@ -218,7 +218,7 @@ func TestAnApprovalOfDevicesThatAreGoneSaysSoAndExits0(t *testing.T) {
 
 func TestAnApprovalOfAListThatChangedExits1AndSaysSo(t *testing.T) {
 	res := inventory.Result{Outcome: "unchanged", Sequence: 5, Approval: inventory.ApprovalChanged, Approving: "2268dfe1b8b58cba", ApprovingDevices: 3,
-		HeldID: "83a94fbb50416621", RemovalLimit: 2, HeldRemovals: []inventory.HeldRemoval{{Device: "leaf-01", Source: "lab", How: "refused", Platform: "arista_eos"}}}
+		HeldID: "83a94fbb50416621", RemovalLimit: 2, HeldRemovals: []inventory.HeldRemoval{{Device: "leaf-01", Source: "lab", Reasons: []string{"refused"}, Platform: "arista_eos"}}}
 	var b bytes.Buffer
 	code := PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
 	if code != 1 || !strings.HasPrefix(b.String(), "The list changed since you looked, so nothing was approved.") {
@@ -242,15 +242,15 @@ func TestAnApprovalOfAListThatChangedExits1AndSaysSo(t *testing.T) {
 func TestWaitingDevicesSayWhatPort49WouldDoAndWhy(t *testing.T) {
 	res := inventory.Result{Outcome: "unchanged", Sequence: 5, HeldID: "83a94fbb50416621", RemovalLimit: 2, SourceDevices: map[string]int{"lab": 100},
 		HeldRemovals: []inventory.HeldRemoval{
-			{Device: "leaf-01", Source: "lab", How: inventory.AttributeLost, Platform: "arista_eos", Why: "3 of 10 devices of lab lost site, which scope guarded names"},
-			{Device: "leaf-02", Source: "lab", How: "refused", Platform: "arista_eos"},
-			{Device: "leaf-03", Source: "lab", How: "removed", Platform: "arista_eos", Cause: inventory.CauseUnseen},
+			{Device: "leaf-01", Source: "lab", Reasons: []string{inventory.AttributeLost}, Platform: "arista_eos", Why: []string{"3 of 10 devices of lab lost site, which scope guarded names"}, Note: inventory.NoteOver},
+			{Device: "leaf-02", Source: "lab", Reasons: []string{"refused"}, Why: []string{"it has no key"}, Platform: "arista_eos", Note: inventory.NoteOver},
+			{Device: "leaf-03", Source: "lab", Reasons: []string{"removed"}, Why: []string{"no longer in lab"}, Platform: "arista_eos", Note: inventory.NoteUnseen},
 		},
-		Held: []inventory.HeldChange{{Device: "leaf-01", From: "key core", To: "key lab_key"}}}
+		Held: []inventory.HeldChange{{Device: "leaf-04", From: "key core", To: "key lab_key"}}}
 	var b bytes.Buffer
 	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
-	for _, want := range []string{"Waiting for approval: 3 devices", "  change  leaf-01", "  refuse  leaf-02", "  remove  leaf-03",
-		"3 of 10 devices of lab lost site, which scope guarded names", "disappeared while someone approved another list; goes with the next sync if it is under the limit (2%)"} {
+	for _, want := range []string{"Waiting for approval: 4 devices", "  change  leaf-04", "  change  leaf-01", "  refuse  leaf-02", "  remove  leaf-03",
+		"3 of 10 devices of lab lost site, which scope guarded names", "it came up while someone approved another list, and goes with the next sync if it is under the limit (2%)"} {
 		if !strings.Contains(b.String(), want) {
 			t.Errorf("want %q in:\n%s", want, b.String())
 		}
@@ -267,7 +267,7 @@ func TestWaitingDevicesSayWhatPort49WouldDoAndWhy(t *testing.T) {
 
 func TestAWaitingRemovalShowsTheKeyOrAddressThatAnApprovalLetsThrough(t *testing.T) {
 	res := inventory.Result{Outcome: "unchanged", HeldID: "83a94fbb50416621", RemovalLimit: 10, SourceDevices: map[string]int{"lab": 10},
-		HeldRemovals: []inventory.HeldRemoval{{Device: "leaf-01", Source: "lab", How: "no_login", Platform: "arista_eos", Change: "address 10.0.0.1 → 10.9.0.1"}}}
+		HeldRemovals: []inventory.HeldRemoval{{Device: "leaf-01", Source: "lab", Reasons: []string{"no_login"}, Platform: "arista_eos", Change: "address 10.0.0.1 → 10.9.0.1"}}}
 	var b bytes.Buffer
 	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
 	if !strings.Contains(b.String(), "approving it also gives it address 10.0.0.1 → 10.9.0.1") {
@@ -278,8 +278,8 @@ func TestAWaitingRemovalShowsTheKeyOrAddressThatAnApprovalLetsThrough(t *testing
 func TestTheLimitLineHasTheHoursNumbersAndEachOtherCauseItsOwn(t *testing.T) {
 	res := inventory.Result{Outcome: "unchanged", HeldID: "83a94fbb50416621", RemovalLimit: 10, SourceDevices: map[string]int{"a": 91},
 		RemovalHours: map[string]inventory.HourCount{"a": {Would: 11, Gone: 9, Size: 100}},
-		HeldRemovals: []inventory.HeldRemoval{{Device: "leaf-01", Source: "a", How: "removed"},
-			{Device: "leaf-02", Source: "a", How: "removed", Cause: inventory.CauseWaited}, {Device: "leaf-03", Source: "a", How: "removed", Cause: inventory.CauseNoRecord}}}
+		HeldRemovals: []inventory.HeldRemoval{{Device: "leaf-01", Source: "a", Reasons: []string{"removed"}, Note: inventory.NoteOver},
+			{Device: "leaf-02", Source: "a", Reasons: []string{"removed"}, Note: inventory.NoteWaited}, {Device: "leaf-03", Source: "a", Reasons: []string{"removed"}, Note: inventory.NoteNoRecord}}}
 	var b bytes.Buffer
 	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
 	for _, want := range []string{"11 of 100 devices of a would be gone within an hour; 9 are gone already. port49 removes at most 10% without asking.",

@@ -140,14 +140,24 @@ func listID(changes []HeldChange, removals []HeldRemoval) string {
 	if len(removals) == 0 {
 		return bundle.ChangeID(changes)
 	}
-	removals = slices.Clone(removals)
-	for i := range removals {
-		removals[i].Cause = "" // why it waits changes from one sync to the next, and the list is the same
+	// What an approval compares and nothing else: the numbers in the reasons change from one sync to the next, and the list is the same.
+	type entry struct {
+		Device  string   `json:"device"`
+		Source  string   `json:"source"`
+		To      string   `json:"to,omitempty"`
+		Reasons []string `json:"reasons"`
+		Was     string   `json:"was"`
+		Now     string   `json:"now,omitempty"`
+		Change  string   `json:"change,omitempty"`
+	}
+	same := make([]entry, len(removals))
+	for i, r := range removals {
+		same[i] = entry{r.Device, r.Source, r.To, r.Reasons, r.Was, r.Now, r.Change}
 	}
 	raw, _ := json.Marshal(struct {
-		Changes  []HeldChange  `json:"changes"`
-		Removals []HeldRemoval `json:"removals"`
-	}{changes, removals})
+		Changes  []HeldChange `json:"changes"`
+		Removals []entry      `json:"removals"`
+	}{changes, same})
 	sum := sha256.Sum256(raw)
 	return hex.EncodeToString(sum[:8])
 }
@@ -223,7 +233,7 @@ func (s *Syncer) saveChanges(st changeState) error {
 type allowance struct {
 	caller, id string
 	changes    map[HeldChange]bool
-	removals   map[HeldRemoval]bool
+	removals   map[string]HeldRemoval // by device: an approval lists one entry for each
 }
 
 // verdict is what a sync publishes once the changes to hold are held.
@@ -235,8 +245,8 @@ type verdict struct {
 	// removals is the removals that wait, and before the ones that waited before this sync.
 	removals, before []HeldRemoval
 	// gone is the removals that this sync lets through under the limit, to be counted for the hour.
-	gone  []goneRecord
-	hours map[string]HourCount
+	gone             []goneRecord
+	hours, lossHours map[string]HourCount
 	// source is the sources' records as they are given, and sourcePol the policy over them, before any hold put an old record back.
 	source    admission.Inventory
 	sourcePol *policy.Policy
@@ -251,14 +261,19 @@ type verdict struct {
 	claims  []AddressClaim
 	// pulled is each device whose change an operator allowed and that is held for its new address all the same.
 	pulled map[string]bool
+	// whole is each device whose entry an approval let through: all of its record or none goes, so if it is held after all, it is held whole.
+	whole map[string]bool
 }
 
 // hold is spec §10's rule over next, the sources' inventory under the policy, against prev, the bundle in force. inv is
 // not written to. filled is the devices of sources that can't be read yet, as prev has them, and
 // unserved the ones the sources gave that port49 can't serve. Called under mu.
 func (s *Syncer) hold(policyRaw []byte, prev *Published, prevPol, next *policy.Policy, inv admission.Inventory,
-	unserved []admission.Device, filled map[string]bool, allow *allowance, now time.Time) (verdict, error) {
-	v := verdict{next: next, inv: inv, source: inv, sourcePol: next, state: s.changes.at(now)}
+	unserved []admission.Device, filled map[string]bool, allow *allowance, j judged, now time.Time) (verdict, error) {
+	v := verdict{next: next, inv: inv, source: inv, sourcePol: next, state: s.changes.at(now), whole: map[string]bool{}}
+	for device := range j.approved {
+		v.whole[device] = true
+	}
 	v.before = v.state.Removals
 	if prev == nil {
 		return v, nil
@@ -278,13 +293,17 @@ func (s *Syncer) hold(policyRaw []byte, prev *Published, prevPol, next *policy.P
 	var rest []HeldChange
 	stays := len(unseen) > 0 // something held before is held still
 	old, new := devicesByName(prev.Inv), devicesByName(inv)
-	byDevice := map[string][]HeldChange{}
 	for _, c := range bundle.ConnectionChanges(prevPol, next, now) {
-		byDevice[c.Device] = append(byDevice[c.Device], c)
-	}
-	for _, c := range bundle.ConnectionChanges(prevPol, next, now) {
+		// A device with an entry has its change judged with the entry: it goes with an approval of the entry, waits with it, and counts in
+		// no hourly count. One whose entry passes is judged as any other.
+		if _, entry := j.all[c.Device]; entry && j.approved[c.Device] {
+			v.allowed = append(v.allowed, c)
+			continue
+		} else if entry && j.waits[c.Device] {
+			continue
+		}
 		// The list may have had it with the addresses, because another device on it had a claim to one.
-		if allow != nil && (allow.changes[c] || allow.covers(c.Device, changeText(byDevice[c.Device]), recordHash(new[c.Device])) || allow.changes[bundle.Readdressed(c, next, c.Device, old[c.Device].Addresses, new[c.Device].Addresses)]) {
+		if allow != nil && (allow.changes[c] || allow.changes[bundle.Readdressed(c, next, c.Device, old[c.Device].Addresses, new[c.Device].Addresses)]) {
 			v.allowed = append(v.allowed, c)
 			continue
 		}
@@ -475,7 +494,7 @@ func (v *verdict) holdBack(policyRaw []byte, prev *Published, prevPol *policy.Po
 				if !ok {
 					c = allowed[d.Name]
 				}
-				whole := record[d.Name]
+				whole := record[d.Name] || v.whole[d.Name]
 				hold(bundle.Readdressed(c, sourcePol, d.Name, old.Addresses, is[d.Name].Addresses))
 				record[d.Name] = record[d.Name] || whole
 			}
@@ -485,7 +504,7 @@ func (v *verdict) holdBack(policyRaw []byte, prev *Published, prevPol *policy.Po
 			continue
 		}
 		for _, r := range removals {
-			if _, there := is[r.Device]; !there && r.How == bundle.Removed {
+			if _, there := is[r.Device]; !there && r.Has(bundle.Removed) {
 				inv.Devices = append(inv.Devices, was[r.Device])
 			}
 		}
@@ -726,8 +745,8 @@ func (a *allowance) devices() []string {
 	for c := range a.changes {
 		names[c.Device] = true
 	}
-	for r := range a.removals {
-		names[r.Device] = true
+	for device := range a.removals {
+		names[device] = true
 	}
 	return slices.Sorted(maps.Keys(names))
 }
@@ -775,7 +794,7 @@ func (s *Syncer) allowance(caller, id string, devices []string) (*allowance, err
 	if i < 0 {
 		return nil, ErrUnknownChange
 	}
-	allow := &allowance{caller: caller, id: id, changes: map[HeldChange]bool{}, removals: map[HeldRemoval]bool{}}
+	allow := &allowance{caller: caller, id: id, changes: map[HeldChange]bool{}, removals: map[string]HeldRemoval{}}
 	found := map[string]bool{}
 	for _, c := range shown[i].Changes {
 		if len(devices) == 0 || slices.Contains(devices, c.Device) {
@@ -783,9 +802,8 @@ func (s *Syncer) allowance(caller, id string, devices []string) (*allowance, err
 		}
 	}
 	for _, r := range shown[i].Removals {
-		r.Cause = "" // why it waited is no part of what was shown
 		if len(devices) == 0 || slices.Contains(devices, r.Device) {
-			allow.removals[r], found[r.Device] = true, true
+			allow.removals[r.Device], found[r.Device] = r, true
 		}
 	}
 	for _, d := range devices {

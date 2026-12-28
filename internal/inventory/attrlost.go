@@ -5,16 +5,15 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/blanketfish/port49/internal/bundle"
 	"github.com/blanketfish/port49/internal/policy"
 )
 
 // attrLoss is a source whose devices lost an attribute that a scope or a key group in the policy names: the devices, in the order of the
-// list in force, and whether they are more than the source's limit lets go. Reason says it in the words of a person who has to decide.
+// list in force, and how many devices the source had. Reason says it in the words of a person who has to decide.
 type attrLoss struct {
 	Source  string
 	Devices []string
-	Over    bool
+	Of      int
 	Reason  string
 }
 
@@ -23,9 +22,8 @@ type attrLoss struct {
 // It counts the devices that are in the list in force and in the new one and had the attribute set and have it unset now. fresh is the
 // new list as the sources gave it, before devices are held, since a held device keeps its old attributes and would hide the loss. A
 // device belongs to the source that had it in the list in force, so renaming a source hides nothing; a source the configuration no
-// longer names, or an unknown one, takes the default limit. A changed value is no loss. A source is over when the count is over its
-// limit by the rule of the other limits, which lets one device go while another stays (and not with a limit of 0), so one cleared
-// flag passes. The first sync has no list in force and passes.
+// longer names, or an unknown one, takes the default limit. A changed value is no loss. The first sync has no list in force and passes.
+// Whether a count is over the limit is the caller's to say, since devices that wait count in none.
 func lostAttributes(prev *Published, next *policy.Policy, fresh []deviceAttrs, limit int) []attrLoss {
 	if prev == nil || len(fresh) == 0 {
 		return nil
@@ -87,7 +85,7 @@ func lostAttributes(prev *Published, next *policy.Policy, fresh []deviceAttrs, l
 		if len(gone) == 0 {
 			continue
 		}
-		out = append(out, attrLoss{Source: name, Devices: gone, Over: bundle.OverLimit(len(gone), len(held), b, true),
+		out = append(out, attrLoss{Source: name, Devices: gone, Of: len(held),
 			Reason: lostReason(name, len(gone), len(held), lost, used)})
 	}
 	return out

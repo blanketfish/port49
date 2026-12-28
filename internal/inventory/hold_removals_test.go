@@ -210,7 +210,7 @@ func TestADeviceNobodyCouldLogInToKeepsItsOldRecordWhileItWaits(t *testing.T) {
 	rig.sync(t)
 	rig.src.inv = inSite(10, 3, "lab")
 	res := rig.sync(t)
-	if len(res.HeldRemovals) != 3 || res.HeldRemovals[0].How != "no_login" {
+	if len(res.HeldRemovals) != 3 || res.HeldRemovals[0].FirstRemoval() != "no_login" {
 		t.Fatalf("%+v", res)
 	}
 	for _, d := range rig.s.Current().Inv.Devices[:3] {
@@ -417,7 +417,7 @@ func TestTheHourAfterAnApprovalWithTheOwnersNumbers(t *testing.T) {
 	}
 	var unseen []string
 	for _, r := range res.HeldRemovals {
-		if r.Cause == CauseUnseen {
+		if r.Note == NoteUnseen {
 			unseen = append(unseen, r.Device)
 		}
 	}
@@ -476,7 +476,7 @@ func TestADeviceThatWaitsOnlyForNotBeingSeenCanBeApproved(t *testing.T) {
 	rig.later(time.Minute)
 	rig.src.inv = at("room", 79)
 	res := rig.allow(t, shown.HeldID)
-	if len(res.HeldRemovals) != 1 || res.HeldRemovals[0].Cause != CauseUnseen {
+	if len(res.HeldRemovals) != 1 || res.HeldRemovals[0].Note != NoteUnseen {
 		t.Fatalf("%+v", res.HeldRemovals)
 	}
 	rig.later(time.Minute)
@@ -589,32 +589,43 @@ func TestARecordOfTheHourFromTheFutureStillCounts(t *testing.T) {
 	}
 }
 
-// An approval covers a change of the entry only if it is the very change that was shown, on the record that was shown.
-func TestAnApprovalCoversOnlyTheChangeThatWasShown(t *testing.T) {
-	a := &allowance{removals: map[HeldRemoval]bool{{Device: "leaf-01", Source: "a", How: "no_login", Change: "address 10.0.0.1 → 10.9.0.1", Now: "h1"}: true}}
-	for _, c := range []struct {
-		change, now string
-		want        bool
-	}{{"address 10.0.0.1 → 10.9.0.1", "h1", true}, {"address 10.0.0.1 → 10.9.0.2", "h1", false}, {"address 10.0.0.1 → 10.9.0.1", "h2", false}} {
-		if got := a.covers("leaf-01", c.change, c.now); got != c.want {
-			t.Errorf("%+v: %v", c, got)
+// An approval lets an entry through only as it was shown: every field it compares, and none other.
+func TestAnApprovalApprovesOnlyTheWholeEntryAsShown(t *testing.T) {
+	shown := HeldRemoval{Device: "leaf-01", Source: "a", To: "b", Reasons: []string{"no_login", "moved"}, Was: "w", Now: "h1", Change: "address 10.0.0.1 → 10.9.0.1",
+		Why: []string{"x", "y"}, Note: NoteMoved}
+	a := &allowance{removals: map[string]HeldRemoval{"leaf-01": shown}}
+	same := shown
+	same.Why, same.Note, same.Platform, same.Addresses = []string{"other numbers", "y"}, NoteWaited, "p", "q"
+	if !a.approves(same) {
+		t.Error("the numbers and the way it waits are no part of the entry")
+	}
+	for name, change := range map[string]func(*HeldRemoval){
+		"device": func(r *HeldRemoval) { r.Device = "leaf-02" }, "source": func(r *HeldRemoval) { r.Source = "c" },
+		"to": func(r *HeldRemoval) { r.To = "" }, "reasons": func(r *HeldRemoval) { r.Reasons = []string{"moved"} },
+		"was": func(r *HeldRemoval) { r.Was = "w2" }, "now": func(r *HeldRemoval) { r.Now = "h2" },
+		"change": func(r *HeldRemoval) { r.Change = "address 10.0.0.1 → 10.9.0.2" },
+	} {
+		other := shown
+		change(&other)
+		if a.approves(other) {
+			t.Errorf("another %s is approved", name)
 		}
 	}
-	if a.covers("leaf-02", "address 10.0.0.1 → 10.9.0.1", "h1") {
-		t.Error("another device")
+	if (*allowance)(nil).approves(shown) {
+		t.Error("no approval approves")
 	}
 }
 
 // The ID of a list is the hash of its entries, the hashes of the records too: two lists that differ only in the source's record are two lists.
 func TestTheIDOfAListChangesWithTheRecordsHashes(t *testing.T) {
-	a := []HeldRemoval{{Device: "leaf-01", Source: "a", How: "no_login", Was: "w", Now: "n1"}}
-	b := []HeldRemoval{{Device: "leaf-01", Source: "a", How: "no_login", Was: "w", Now: "n2"}}
+	a := []HeldRemoval{{Device: "leaf-01", Source: "a", Reasons: []string{"no_login"}, Was: "w", Now: "n1"}}
+	b := []HeldRemoval{{Device: "leaf-01", Source: "a", Reasons: []string{"no_login"}, Was: "w", Now: "n2"}}
 	if listID(nil, a) == listID(nil, b) {
 		t.Fatal("the same ID for another record")
 	}
-	c := []HeldRemoval{{Device: "leaf-01", Source: "a", How: "no_login", Was: "w", Now: "n1", Cause: CauseUnseen}}
+	c := []HeldRemoval{{Device: "leaf-01", Source: "a", Reasons: []string{"no_login"}, Was: "w", Now: "n1", Note: NoteUnseen, Why: []string{"21 of 100"}}}
 	if listID(nil, a) != listID(nil, c) {
-		t.Fatal("why it waits is no part of the ID")
+		t.Fatal("why it waits, with its numbers, is no part of the ID")
 	}
 }
 

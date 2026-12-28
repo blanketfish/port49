@@ -201,7 +201,7 @@ func TestNewlyRefusedDevicesCountTowardTheBound(t *testing.T) {
 	}
 	rig.src.inv = inv
 	res := rig.sync(t)
-	if len(res.HeldRemovals) != 3 || res.HeldRemovals[0].How != "refused" || res.HeldRemovals[0].Why == "" {
+	if len(res.HeldRemovals) != 3 || res.HeldRemovals[0].FirstRemoval() != "refused" || res.HeldRemovals[0].WhyOf("refused") == "" {
 		t.Fatalf("%+v", res)
 	}
 	if !strings.Contains(res.HeldSummary, "The first one that the policy refuses: leaf-01") {
@@ -1406,7 +1406,7 @@ func TestASourceThatStripsEveryAddressIsHeld(t *testing.T) {
 	}
 	rig.src.inv = sited(devices(20), false)
 	res := rig.sync(t)
-	if len(res.HeldRemovals) != 20 || res.HeldRemovals[0].How != "no_address" ||
+	if len(res.HeldRemovals) != 20 || res.HeldRemovals[0].FirstRemoval() != "no_address" ||
 		len(rig.s.Current().Inv.Devices[0].Addresses) == 0 {
 		t.Fatalf("%+v", res)
 	}
@@ -1697,7 +1697,7 @@ func TestASyncThatTakesManyDevicesLastGrantIsHeld(t *testing.T) {
 	rig.sync(t)
 	rig.src.inv = inSite(10, 3, "lab")
 	res := rig.sync(t)
-	if len(res.HeldRemovals) != 3 || res.HeldRemovals[0].How != "no_login" ||
+	if len(res.HeldRemovals) != 3 || res.HeldRemovals[0].FirstRemoval() != "no_login" ||
 		res.HeldRemovals[0].Device != "leaf-01" || res.Sequence != 2 {
 		t.Fatalf("%+v", res)
 	}

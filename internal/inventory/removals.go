@@ -1,6 +1,8 @@
 package inventory
 
 import (
+	"cmp"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -11,123 +13,214 @@ import (
 	"github.com/blanketfish/port49/internal/policy"
 )
 
-// HowMoved is the service's own word for a device that comes from another source than before with another address, transport or key. Like
-// AttributeLost it is never in the signed list.
-const HowMoved = "moved"
-
-// AttributeLost is the service's own word for a device that kept its place in the sources and lost an attribute that a scope or a key
-// group names. port49d never sees it: at an approval the service writes the words that port49d counts, or none.
-const AttributeLost = "attribute_lost"
-
-// HeldRemoval is a device that the sources no longer keep in service, and that port49 keeps until someone approves.
-type HeldRemoval struct {
-	Device    string `json:"device"`
-	Source    string `json:"source"`
-	How       string `json:"how"` // bundle.Removed, Refused, NoAddress, NoLogin
-	Platform  string `json:"platform"`
-	Addresses string `json:"addresses"`     // as bundle.AddressList writes them
-	Was       string `json:"was"`           // hash of the record in the list in force
-	Now       string `json:"now,omitempty"` // hash of the source's record; empty for How == removed
-	// Why is the policy's text for How == refused: what a person must read to see the cause, such as a line lost from the configuration.
-	Why string `json:"why,omitempty"`
-	// Change is what else the sources give the device now, a key, transport or address, in the words of a held change. An approval of the
-	// entry lets that through too, so the list shows it.
-	Change string `json:"change,omitempty"`
-	// Cause is why it waits, if not for the limit: see CauseUnseen. Why it waited is no part of what an approval compares.
-	Cause string `json:"cause,omitempty"`
-}
-
-// The Cause of a waiting removal: none when the hour is over the limit, CauseUnseen for one that came up during an approval within the limit,
-// CauseWaited for what is left of a longer list that waited, and CauseNoRecord for the hour without a record of the removals.
+// The reasons a device waits, in the order an entry lists them. The first four are removals that port49d counts; the signed list
+// names the first of them. The others are the service's own: they are never in the signed list.
 const (
-	CauseUnseen   = "unseen"
-	CauseWaited   = "waited"
-	CauseNoRecord = "no_record"
-	CauseMoved    = "moved" // waits for the move to another source, whatever the count
+	AttributeLost   = "attribute_lost" // it kept its place and lost an attribute that a scope or a key group names
+	ReasonMoved     = "moved"          // another source gives it than before
+	ReasonAddress   = "address"        // moved, and its address list is another
+	ReasonTransport = "transport"      // moved, and it speaks another transport
+	ReasonKey       = "key"            // moved, and it has another shared key
 )
 
-// removals is every device of prev that next takes out of service: one entry per source that had it, sorted by device and source, each
-// device under one reason, in the order removed, refused, no address, nobody can log in. present is the names the sources give now.
-// A device that moved to another source is present, so it has no entry; a source the configuration no longer names has all of its.
-func removals(prev *Published, prevPol, next *policy.Policy, present map[string]bool, at time.Time) []HeldRemoval {
-	if prev == nil {
-		return nil
-	}
-	return removalsFrom(prev, prevPol, next, nil, present, at)
+// reasonOrder is the order of Reasons in an entry.
+var reasonOrder = []string{bundle.Removed, bundle.Refused, bundle.NoAddress, bundle.NoLogin, AttributeLost, ReasonMoved, ReasonAddress, ReasonTransport, ReasonKey}
+
+// removalReasons are the reasons that port49d counts as removals, in the order the signed list names them.
+var removalReasons = reasonOrder[:4]
+
+// HeldRemoval is one device that waits for approval, however many reasons it has: an approval lets its whole record through as it was
+// shown, or nothing.
+type HeldRemoval struct {
+	Device string `json:"device"`
+	Source string `json:"source"`       // the source that had it in the list in force
+	To     string `json:"to,omitempty"` // the source that gives it now; empty if none does
+	// Reasons is why it waits, in the order of reasonOrder.
+	Reasons   []string `json:"reasons"`
+	Platform  string   `json:"platform"`
+	Addresses string   `json:"addresses"`     // as bundle.AddressList writes them
+	Was       string   `json:"was"`           // hash of the record in the list in force
+	Now       string   `json:"now,omitempty"` // hash of the record the sources give; empty for a device that no source gives
+	// Change is what an approval gives the device besides: its key, transport and addresses, in the words of a held change.
+	Change string `json:"change,omitempty"`
+	// Why is one text for each reason, with the numbers that made it wait. It is kept with the entry and shown at every later sync.
+	// Like Note it is no part of what an approval compares, since the numbers change from sync to sync and an ID that changes by itself
+	// can't be approved.
+	Why []string `json:"why,omitempty"`
+	// Note is how it waits: see NoteOver.
+	Note string `json:"note,omitempty"`
 }
 
-// removalsFrom is removals with source the records as the sources give them, by name, for the hash of what the device is now. With none, it is the
-// record that next has, which a hold may have changed back, so the hash would differ between the look and the approval.
-func removalsFrom(prev *Published, prevPol, next *policy.Policy, source map[string]admission.Device, present map[string]bool, at time.Time) []HeldRemoval {
+// The Note of a waiting entry: over the limit, left of a list that waited before, waiting for the hour without a record, seen for the
+// first time during an approval, or moved to another source.
+const (
+	NoteOver     = "over_limit"
+	NoteWaited   = "waited"
+	NoteNoRecord = "no_record"
+	NoteUnseen   = "unseen"
+	NoteMoved    = "moved"
+)
+
+// Has is whether reason is one of r's.
+func (r HeldRemoval) Has(reason string) bool { return slices.Contains(r.Reasons, reason) }
+
+// FirstRemoval is the first of r's reasons that port49d counts as a removal, "" if it has none.
+func (r HeldRemoval) FirstRemoval() string {
+	for _, reason := range removalReasons {
+		if r.Has(reason) {
+			return reason
+		}
+	}
+	return ""
+}
+
+// WhyOf is the text for reason, "" if r has none.
+func (r HeldRemoval) WhyOf(reason string) string {
+	if i := slices.Index(r.Reasons, reason); i >= 0 && i < len(r.Why) {
+		return r.Why[i]
+	}
+	return ""
+}
+
+// same is whether o is the entry that r is: what an approval compares and the ID of a list holds. Not Why, Note, Platform or Addresses,
+// which the hashes and the reasons already say.
+func (r HeldRemoval) same(o HeldRemoval) bool {
+	return r.Device == o.Device && r.Source == o.Source && r.To == o.To && slices.Equal(r.Reasons, o.Reasons) && r.Was == o.Was &&
+		r.Now == o.Now && r.Change == o.Change
+}
+
+// entryInput is what entries reads. source is the records as the sources give them, by name; with none, the ones next has, which a hold
+// may have changed back. owner is the source that gives each device now, and filled the devices of sources that can't be read, which keep
+// their old records. fresh is the devices' attributes as the sources gave them. All three may be nil, as where only removals matter.
+type entryInput struct {
+	prev          *Published
+	prevPol, next *policy.Policy
+	source        map[string]admission.Device
+	present       map[string]bool
+	owner         map[string]string
+	filled        map[string]bool
+	fresh         []deviceAttrs
+	limit         int
+	at            time.Time
+}
+
+// entries is every device of prev that next takes out of service or changes so that someone may lose access, one entry for each device,
+// whatever the number of its reasons, sorted by device. Each device is under the source that had it. present is the names the sources give now.
+// A device that moved to another source has an entry only if its address list, transport or key is another, or it loses a login or
+// an attribute; a source the configuration no longer names has an entry for all of its devices.
+func entries(in entryInput) []HeldRemoval {
+	prev := in.prev
 	if prev == nil {
 		return nil
 	}
-	newly, why := map[string]bool{}, map[string]string{}
-	for _, r := range bundle.NewlyRefused(prevPol, next) {
-		newly[r.Device.Name], why[r.Device.Name] = true, r.Refused
+	newly, refusedBy := map[string]bool{}, map[string]string{}
+	for _, r := range bundle.NewlyRefused(in.prevPol, in.next) {
+		newly[r.Device.Name], refusedBy[r.Device.Name] = true, r.Refused
 	}
 	bare := map[string]bool{}
-	for _, name := range bundle.Unaddressed(prevPol, next) {
+	for _, name := range bundle.Unaddressed(in.prevPol, in.next) {
 		bare[name] = true
 	}
 	// A device that is removed, newly refused or left with no address counts under that reason only.
 	lost := map[string]bool{}
-	for _, name := range bundle.NoAccess(prevPol, next, at) {
+	for _, name := range bundle.NoAccess(in.prevPol, in.next, in.at) {
 		if !newly[name] && !bare[name] {
 			lost[name] = true
 		}
 	}
-	was := map[string]admission.Device{}
-	for _, d := range prev.Inv.Devices {
-		was[d.Name] = d
-	}
+	was := devicesByName(prev.Inv)
 	now := map[string]admission.Device{}
-	for _, d := range next.Devices() {
+	for _, d := range in.next.Devices() {
 		now[d.Name] = d
 	}
-	for name, d := range source {
+	for name, d := range in.source {
 		now[name] = d
+	}
+	changes := map[string][]bundle.ConnectionChange{}
+	for _, c := range bundle.ConnectionChanges(in.prevPol, in.next, in.at) {
+		changes[c.Device] = append(changes[c.Device], c)
+	}
+	attr := map[string]string{} // device → what it lost
+	for _, loss := range lostAttributes(prev, in.next, in.fresh, in.limit) {
+		for _, name := range loss.Devices {
+			attr[name] = loss.Reason
+		}
 	}
 	var out []HeldRemoval
 	for source, names := range prev.Doc.Sources {
 		for _, name := range names {
-			how := ""
+			old, there := was[name], in.present[name]
+			why := map[string]string{}
 			switch {
-			case !present[name]:
-				how = bundle.Removed
+			case !there:
+				why[bundle.Removed] = "no longer in " + source
 			case newly[name]:
-				how = bundle.Refused
+				why[bundle.Refused] = refusedBy[name]
 			case bare[name]:
-				how = bundle.NoAddress
+				why[bundle.NoAddress] = "has no address any more"
 			case lost[name]:
-				how = bundle.NoLogin
-			default:
+				why[bundle.NoLogin] = "nobody could log in to it any more"
+			}
+			if there && attr[name] != "" {
+				why[AttributeLost] = attr[name]
+			}
+			to, moved := in.owner[name], false
+			if _, ok := in.owner[name]; ok && to != source && !in.filled[name] && there {
+				moved = true
+				tr, key := connectionDiffers(changes[name])
+				if from, is := bundle.AddressList(old.Addresses), bundle.AddressList(now[name].Addresses); from != is {
+					why[ReasonAddress] = fmt.Sprintf("another address: %s → %s", cmp.Or(from, "none"), cmp.Or(is, "none"))
+				}
+				if tr {
+					why[ReasonTransport] = "another transport"
+				}
+				if key {
+					why[ReasonKey] = "another shared key"
+				}
+			}
+			if moved && len(why) > 0 {
+				why[ReasonMoved] = fmt.Sprintf("from %s, was in %s", to, source)
+			}
+			if len(why) == 0 {
 				continue
 			}
-			old := was[name]
-			h := HeldRemoval{Device: name, Source: source, How: how, Platform: old.Platform,
-				Addresses: bundle.AddressList(old.Addresses), Was: recordHash(old), Why: why[name]}
-			if how != bundle.Removed {
+			h := HeldRemoval{Device: name, Source: source, Platform: old.Platform, Addresses: bundle.AddressList(old.Addresses), Was: recordHash(old)}
+			for _, reason := range reasonOrder {
+				if w, ok := why[reason]; ok {
+					h.Reasons, h.Why = append(h.Reasons, reason), append(h.Why, w)
+				}
+			}
+			if there {
 				h.Now = recordHash(now[name])
+				h.Change = changeText(changes[name])
+				if moved {
+					h.To = to
+					// A device with no address has none to change on it.
+					if is := bundle.AddressList(now[name].Addresses); why[ReasonAddress] != "" && is != "" && !slices.ContainsFunc(changes[name], bundle.ConnectionChange.MovesAddress) {
+						h.Change = strings.Join(slices.DeleteFunc([]string{h.Change, "address " + h.Addresses + " → " + is}, func(s string) bool { return s == "" }), "; ")
+					}
+				}
 			}
 			out = append(out, h)
 		}
 	}
-	slices.SortFunc(out, func(a, b HeldRemoval) int {
-		if a.Device != b.Device {
-			if a.Device < b.Device {
-				return -1
-			}
-			return 1
-		}
-		if a.Source < b.Source {
-			return -1
-		} else if a.Source > b.Source {
-			return 1
-		}
-		return 0
-	})
+	slices.SortFunc(out, func(a, b HeldRemoval) int { return strings.Compare(a.Device, b.Device) })
 	return out
+}
+
+// connectionDiffers is whether changes move a device to another transport, or to another shared key.
+func connectionDiffers(changes []bundle.ConnectionChange) (transport, key bool) {
+	for _, c := range changes {
+		if c.From == c.To {
+			continue
+		}
+		if c.From == "tls" || c.To == "tls" {
+			transport = true
+		} else {
+			key = true
+		}
+	}
+	return transport, key
 }
 
 // recordHash is the hash of one device's record as the list writes it.
@@ -173,9 +266,8 @@ func approvedList(prev *Published, approved []HeldRemoval, inv admission.Invento
 		}
 	}
 	for _, r := range approved {
-		switch r.How {
-		case bundle.Removed, bundle.Refused, bundle.NoAddress, bundle.NoLogin:
-			entries[r.Device] = bundle.ApprovedRemoval{Device: r.Device, How: r.How, At: at}
+		if how := r.FirstRemoval(); how != "" { // the others are the service's own and port49d doesn't count them
+			entries[r.Device] = bundle.ApprovedRemoval{Device: r.Device, How: how, At: at}
 		}
 	}
 	out := make([]bundle.ApprovedRemoval, 0, len(entries))

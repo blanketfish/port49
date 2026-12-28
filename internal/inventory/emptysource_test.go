@@ -154,10 +154,10 @@ func TestADeviceThatMovesToAnotherSourceWithAnotherAddressWaits(t *testing.T) {
 	moved.Devices[0].Addresses = []netip.Addr{netip.MustParseAddr("10.77.0.1")} // spine-01 comes from a with another address
 	rig.src.inv = admission.Inventory{Devices: append(slices.Clone(at("room", 10).Devices), moved.Devices...)}
 	res := rig.sync(t)
-	if res.Outcome != OutcomePublished || heldNames(res) != "spine-01" || res.HeldRemovals[0].How != HowMoved {
+	if res.Outcome != OutcomePublished || heldNames(res) != "spine-01" || !res.HeldRemovals[0].Has(ReasonMoved) {
 		t.Fatalf("%+v\n%s", res, rig.out)
 	}
-	if !strings.Contains(res.HeldRemovals[0].Why, "spine-01 would come from a instead of b, with another address") {
+	if !strings.Contains(strings.Join(res.HeldRemovals[0].Why, "; "), "another address") {
 		t.Fatalf("%s", res.HeldRemovals[0].Why)
 	}
 	if got := devicesByName(rig.s.Current().Inv)["spine-01"].Addresses[0].String(); got != "10.1.0.1" {

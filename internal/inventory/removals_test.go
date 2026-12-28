@@ -49,7 +49,7 @@ func removalsOf(t *testing.T, sources map[string][]string, prevDevs, nextDevs []
 	for _, n := range present {
 		p[n] = true
 	}
-	return removals(&Published{Inv: prevInv, Doc: bundle.Document{Sources: sources}}, prevPol, next, p, time.Now())
+	return entries(entryInput{prev: &Published{Inv: prevInv, Doc: bundle.Document{Sources: sources}}, prevPol: prevPol, next: next, present: p, at: time.Now()})
 }
 
 func core(d admission.Device) admission.Device {
@@ -60,7 +60,7 @@ func core(d admission.Device) admission.Device {
 func howOf(rs []HeldRemoval) string {
 	var out []string
 	for _, r := range rs {
-		out = append(out, r.Device+"="+r.How+"@"+r.Source)
+		out = append(out, r.Device+"="+strings.Join(r.Reasons, "+")+"@"+r.Source)
 	}
 	return strings.Join(out, " ")
 }
@@ -88,7 +88,7 @@ func TestRemovalsListEveryDeviceTheSyncTakesOutOfService(t *testing.T) {
 	if r := byDevice["gone"]; r.Now != "" || !strings.HasPrefix(r.Was, "sha256:") || r.Addresses != "10.0.0.1" || r.Platform != "arista_eos" {
 		t.Errorf("a removed device: %+v", r)
 	}
-	if r := byDevice["refused"]; !strings.HasPrefix(r.Now, "sha256:") || r.Now == r.Was || r.Why == "" {
+	if r := byDevice["refused"]; !strings.HasPrefix(r.Now, "sha256:") || r.Now == r.Was || r.WhyOf(bundle.Refused) == "" {
 		t.Errorf("a refused device: %+v", r)
 	}
 	if r := byDevice["bare"]; r.Addresses != "10.0.0.3" || r.Now == "" {
@@ -101,7 +101,7 @@ func TestRemovalsOfNothingAreNone(t *testing.T) {
 	if got := removalsOf(t, map[string][]string{"s": {"a", "b"}}, devs, devs, "a", "b"); len(got) != 0 {
 		t.Fatalf("%s", howOf(got))
 	}
-	if removals(nil, nil, nil, nil, time.Now()) != nil {
+	if entries(entryInput{}) != nil {
 		t.Fatal("no list in force, some removals")
 	}
 	_ = fmt.Sprint
@@ -135,7 +135,7 @@ func TestCheckSafetyKnowsAnApprovedRemovalByDeviceSourceAndReason(t *testing.T) 
 		present[d.Name] = true
 	}
 	prev := &Published{Inv: prevInv, Doc: bundle.Document{Sources: sources}}
-	all := removals(prev, prevPol, next, present, time.Now())
+	all := entries(entryInput{prev: prev, prevPol: prevPol, next: next, present: present, at: time.Now()})
 	if len(all) != 5 {
 		t.Fatalf("%d removals", len(all))
 	}
@@ -152,7 +152,7 @@ func TestCheckSafetyKnowsAnApprovedRemovalByDeviceSourceAndReason(t *testing.T) 
 	for name, bad := range map[string]func(HeldRemoval) HeldRemoval{
 		"device": func(r HeldRemoval) HeldRemoval { r.Device = "leaf-99"; return r },
 		"source": func(r HeldRemoval) HeldRemoval { r.Source = "b"; return r },
-		"reason": func(r HeldRemoval) HeldRemoval { r.How = bundle.NoLogin; return r },
+		"reason": func(r HeldRemoval) HeldRemoval { r.Reasons = []string{bundle.NoLogin}; return r },
 	} {
 		wrong := slices.Clone(all)
 		wrong[0] = bad(wrong[0])
@@ -162,7 +162,7 @@ func TestCheckSafetyKnowsAnApprovedRemovalByDeviceSourceAndReason(t *testing.T) 
 	}
 	// What the entry carries besides them is not compared.
 	same := slices.Clone(all)
-	same[0].Change, same[0].Cause, same[0].Now = "address a → b", CauseUnseen, "other"
+	same[0].Change, same[0].Note, same[0].Now = "address a → b", NoteUnseen, "other"
 	if err := check(same); err != nil {
 		t.Errorf("a change, a cause and a hash are not part of the comparison: %v", err)
 	}

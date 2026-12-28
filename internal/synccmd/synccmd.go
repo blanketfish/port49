@@ -4,6 +4,7 @@ package synccmd
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -154,37 +155,26 @@ func printUnread(w io.Writer, res inventory.Result) {
 // waitingLines is how many devices a plain sync lists of those that wait; a dry run lists every one.
 const waitingLines = 10
 
-// why is the last column of a removal that waits.
+// whyRemoval is the last column of a device that waits: what each of its reasons says, as it was said when it began to wait.
 func whyRemoval(r inventory.HeldRemoval, limit int) string {
-	switch r.Cause {
-	case inventory.CauseMoved:
-		return r.Why
-	case inventory.CauseWaited:
-		return "left of a longer list that waited"
-	case inventory.CauseNoRecord:
-		return "waits because port49 has no record of the last hour"
+	text := strings.Join(slices.DeleteFunc(slices.Clone(r.Why), func(w string) bool { return w == "" }), "; ")
+	if text != "" && r.Note != "" && r.Note != inventory.NoteOver && r.Note != inventory.NoteMoved {
+		text += "; "
 	}
-	if r.Cause == inventory.CauseUnseen {
-		return fmt.Sprintf("disappeared while someone approved another list; goes with the next sync if it is under the limit (%d%%)", limit)
+	switch r.Note {
+	case inventory.NoteWaited:
+		text += "left of a longer list that waited"
+	case inventory.NoteNoRecord:
+		text += "waits because port49 has no record of the last hour"
+	case inventory.NoteUnseen:
+		text += fmt.Sprintf("it came up while someone approved another list, and goes with the next sync if it is under the limit (%d%%)", limit)
 	}
-	switch r.How {
-	case bundle.Removed:
-		return "no longer in " + r.Source
-	case bundle.Refused:
-		return "the policy refuses it now"
-	case bundle.NoAddress:
-		return "has no address any more"
-	case bundle.NoLogin:
-		return "nobody could log in to it any more"
-	case inventory.AttributeLost:
-		return "lost an attribute that the policy uses"
-	}
-	return r.How
+	return text
 }
 
-// removalKind is the word in front of a waiting removal: what port49 would do with the device.
-func removalKind(how string) string {
-	switch how {
+// removalKind is the word in front of a waiting device: what port49 would do with it, by its first reason.
+func removalKind(r inventory.HeldRemoval) string {
+	switch r.Reasons[0] {
 	case bundle.Removed:
 		return "remove"
 	case bundle.Refused:
@@ -193,7 +183,7 @@ func removalKind(how string) string {
 		return "no addr"
 	case bundle.NoLogin:
 		return "no login"
-	case inventory.HowMoved:
+	case inventory.ReasonMoved:
 		return "move"
 	}
 	return "change"
@@ -204,8 +194,10 @@ func removalKind(how string) string {
 func whyLines(res inventory.Result) []string {
 	var out []string
 	for _, r := range res.HeldRemovals {
-		if r.Why != "" && !slices.Contains(out, r.Why) && len(out) < 3 {
-			out = append(out, r.Why)
+		for _, reason := range []string{bundle.Refused, inventory.AttributeLost} {
+			if w := r.WhyOf(reason); w != "" && !slices.Contains(out, w) && len(out) < 3 {
+				out = append(out, w)
+			}
 		}
 	}
 	return out
@@ -227,7 +219,12 @@ func printHeld(w io.Writer, res inventory.Result, full bool, name string, st ter
 	printWaiting(w, res, full, name, st)
 }
 
-// printApproved prints what the approval did, and which named devices are back in their source.
+// kindLabel is the word for a reason in the list of what an approval did.
+var kindLabel = map[string]string{bundle.Removed: "removed", bundle.Refused: "refused", bundle.NoAddress: "no address", bundle.NoLogin: "no login",
+	inventory.AttributeLost: "lost an attribute", inventory.ReasonMoved: "moved"}
+
+// printApproved prints what the approval did, each device once, and which named devices are back in their source. A device is told to be
+// changed only if its new address, transport or key is in force after this sync: the entries and changes in the result are only those.
 func printApproved(w io.Writer, res inventory.Result, st termstyle.Style) {
 	each := map[string]bool{}
 	for _, r := range res.ApprovedRemovals {
@@ -238,21 +235,27 @@ func printApproved(w io.Writer, res inventory.Result, st termstyle.Style) {
 	}
 	if n := len(each); n > 0 {
 		fmt.Fprintf(w, "\n%s\n", st.Green(fmt.Sprintf("Approved: %s", devicesOf(n))))
-		for _, how := range []string{bundle.Removed, bundle.Refused, bundle.NoAddress, bundle.NoLogin} {
+		for _, reason := range []string{bundle.Removed, bundle.Refused, bundle.NoAddress, bundle.NoLogin, inventory.AttributeLost, inventory.ReasonMoved} {
 			var names []string
 			for _, r := range res.ApprovedRemovals {
-				if r.How == how {
+				if r.Reasons[0] == reason {
 					names = append(names, r.Device)
 				}
 			}
 			if len(names) > 0 {
-				label := map[string]string{bundle.Removed: "removed", bundle.Refused: "refused", bundle.NoAddress: "no address", bundle.NoLogin: "no login"}[how]
-				fmt.Fprintf(w, "  %s  %s\n", label, inventory.Printable(upTo(names, waitingLines)))
+				fmt.Fprintf(w, "  %s  %s\n", kindLabel[reason], inventory.Printable(upTo(names, waitingLines)))
+			}
+		}
+		for _, r := range res.ApprovedRemovals {
+			if r.Change != "" {
+				fmt.Fprintf(w, "  changed  %s (change the device now: until it matches, logins on it fail)\n", inventory.Printable(r.Device+": "+r.Change))
 			}
 		}
 		for _, c := range res.Allowed {
-			fmt.Fprintf(w, "  changed  %s (change the device now: until it matches, logins on it fail)\n",
-				inventory.Printable(c.Device+": "+c.Text()))
+			if !slices.ContainsFunc(res.ApprovedRemovals, func(r inventory.HeldRemoval) bool { return r.Device == c.Device }) {
+				fmt.Fprintf(w, "  changed  %s (change the device now: until it matches, logins on it fail)\n",
+					inventory.Printable(c.Device+": "+c.Text()))
+			}
 		}
 	}
 	for _, d := range res.Back {
@@ -291,19 +294,19 @@ func printWaiting(w io.Writer, res inventory.Result, full bool, name string, st 
 	}
 	type row struct{ kind, device, rest string }
 	var rows []row
-	width := 0
-	for _, r := range res.HeldRemovals {
+	kindWidth, width := 0, 0
+	for _, r := range res.HeldRemovals { // each device once, its first reason first, then the others
 		rest := strings.TrimSpace(r.Platform + "  " + r.Addresses)
 		text := rest + "  " + whyRemoval(r, res.RemovalLimit)
 		if r.Change != "" {
 			text += "; approving it also gives it " + r.Change // names of keys and addresses, before the approval
 		}
-		rows = append(rows, row{removalKind(r.How), r.Device, text})
-		width = max(width, len(r.Device))
+		rows = append(rows, row{removalKind(r), r.Device, text})
+		kindWidth, width = max(kindWidth, len(removalKind(r))), max(width, len(r.Device))
 	}
 	for _, c := range res.Held {
 		rows = append(rows, row{"change", c.Device, c.Text()})
-		width = max(width, len(c.Device))
+		kindWidth, width = max(kindWidth, len("change")), max(width, len(c.Device))
 	}
 	fmt.Fprintf(w, "\n%s\n", st.Bold(st.Yellow("Waiting for approval: "+devicesOf(total))))
 	shown := rows
@@ -311,7 +314,7 @@ func printWaiting(w io.Writer, res inventory.Result, full bool, name string, st 
 		shown = rows[:waitingLines]
 	}
 	for _, r := range shown {
-		fmt.Fprintf(w, "  %-6s  %-*s  %s\n", r.kind, width, inventory.Printable(r.device), inventory.Printable(r.rest))
+		fmt.Fprintf(w, "  %-*s  %-*s  %s\n", kindWidth, r.kind, width, inventory.Printable(r.device), inventory.Printable(r.rest))
 	}
 	if len(shown) < len(rows) {
 		fmt.Fprintf(w, "  ... and %d more. To see all: %s --dry-run\n", len(rows)-len(shown), name)
@@ -329,7 +332,7 @@ func printWaiting(w io.Writer, res inventory.Result, full bool, name string, st 
 	if len(res.Held) > 0 {
 		fmt.Fprintf(w, "%s.\n", inventory.WhyChangesWait(len(res.Held), res.ChangeLimit, res.ChangeCountLost))
 	}
-	if len(res.Held) > 0 || slices.ContainsFunc(res.HeldRemovals, func(r inventory.HeldRemoval) bool { return r.Cause != inventory.CauseUnseen }) {
+	if len(res.Held) > 0 || slices.ContainsFunc(res.HeldRemovals, func(r inventory.HeldRemoval) bool { return r.Note != inventory.NoteUnseen }) {
 		fmt.Fprintln(w, "Until someone approves, these devices stay as they were, and logins on them go on.")
 	} else {
 		fmt.Fprintln(w, "Until then these devices stay as they were, and logins on them go on.")
@@ -354,7 +357,7 @@ func printWaiting(w io.Writer, res inventory.Result, full bool, name string, st 
 	first := rows[0].device
 	undo := "your source of truth"
 	if len(res.HeldRemovals) > 0 {
-		undo = res.HeldRemovals[0].Source
+		undo = strings.Join(undoIn(res), " and ")
 	}
 	only := "Add --device " + first + "."
 	if len(res.HeldRemovals) > 0 {
@@ -374,47 +377,69 @@ func waitingBySource(res inventory.Result) map[string]int {
 	return out
 }
 
-// limitLines says for each cause why removals wait, once: over the limit with the hour's numbers, left of a list that waited, the hour without a
-// record, or not seen during an approval.
-func limitLines(res inventory.Result) []string {
-	var over, waited, noRecord bool
+// undoIn is the sources whose edit would undo what waits: for a device that moved, the source that gives it now, else the one that had it.
+func undoIn(res inventory.Result) []string {
+	set := map[string]bool{}
 	for _, r := range res.HeldRemovals {
-		switch r.Cause {
-		case "":
-			over = true
-		case inventory.CauseWaited:
+		set[inventory.Printable(cmp.Or(r.To, r.Source))] = true
+	}
+	return slices.Sorted(maps.Keys(set))
+}
+
+// limitLines says for each cause why devices wait, once: over the limit with the hour's numbers, for removals and for lost attributes each, left of a list
+// that waited, the hour without a record, or not seen during an approval.
+func limitLines(res inventory.Result) []string {
+	var over, overLoss, waited, noRecord, moved bool
+	for _, r := range res.HeldRemovals {
+		switch r.Note {
+		case inventory.NoteOver:
+			over = over || r.FirstRemoval() != ""
+			overLoss = overLoss || r.Has(inventory.AttributeLost)
+		case inventory.NoteWaited:
 			waited = true
-		case inventory.CauseNoRecord:
+		case inventory.NoteNoRecord:
 			noRecord = true
+		case inventory.NoteMoved:
+			moved = true
 		}
 	}
 	var out []string
-	if over {
-		hours := maps.Clone(res.RemovalHours)
+	hourLines := func(hours map[string]inventory.HourCount, text, tail string, source func(r inventory.HeldRemoval) bool) {
+		hours = maps.Clone(hours)
 		if hours == nil {
 			hours = map[string]inventory.HourCount{}
 		}
 		for _, r := range res.HeldRemovals { // an answer without the hour's numbers: what waits, of what the source has
-			if _, ok := hours[r.Source]; !ok && r.Cause == "" {
+			if _, ok := hours[r.Source]; !ok && source(r) {
 				hours[r.Source] = inventory.HourCount{Size: res.SourceDevices[r.Source]}
-			}
-		}
-		for src, h := range hours {
-			if h.Would == 0 {
-				for _, r := range res.HeldRemovals {
-					if r.Source == src && r.Cause == "" {
-						h.Would++
-					}
-				}
-				hours[src] = h
 			}
 		}
 		var parts []string
 		for _, src := range slices.Sorted(maps.Keys(hours)) {
 			h := hours[src]
-			parts = append(parts, fmt.Sprintf("%d of %d devices of %s would be gone within an hour; %d are gone already", h.Would, h.Size, inventory.Printable(src), h.Gone))
+			if h.Would == 0 {
+				for _, r := range res.HeldRemovals {
+					if r.Source == src && source(r) {
+						h.Would++
+					}
+				}
+			}
+			parts = append(parts, fmt.Sprintf(text, h.Would, h.Size, inventory.Printable(src), h.Gone))
 		}
-		out = append(out, upTo(parts, 3)+fmt.Sprintf(". port49 removes at most %d%% without asking.", res.RemovalLimit))
+		out = append(out, upTo(parts, 3)+fmt.Sprintf(tail, res.RemovalLimit))
+	}
+	if over {
+		hourLines(res.RemovalHours, "%d of %d devices of %s would be gone within an hour; %d are gone already", ". port49 removes at most %d%% without asking.", func(r inventory.HeldRemoval) bool {
+			return r.Note == inventory.NoteOver && r.FirstRemoval() != ""
+		})
+	}
+	if overLoss {
+		hourLines(res.LossHours, "%d of %d devices of %s would lose an attribute that your policy uses; %d lost one already within the hour", ". port49 lets at most %d%% of them lose one without asking.", func(r inventory.HeldRemoval) bool {
+			return r.Note == inventory.NoteOver && r.Has(inventory.AttributeLost)
+		})
+	}
+	if moved {
+		out = append(out, "A device that comes from another source waits if its addresses, transport or key are another, or if it loses a login or an attribute: another source could have taken it over.")
 	}
 	if waited {
 		out = append(out, "Some of them are what is left of a longer list that waited: they wait until someone approves or undoes it, however few they are now.")

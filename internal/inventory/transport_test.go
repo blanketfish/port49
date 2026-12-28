@@ -2,6 +2,7 @@ package inventory
 
 import (
 	"context"
+	"net/netip"
 	"strings"
 	"testing"
 
@@ -124,12 +125,24 @@ func TestADeletedFieldIsHeldByTheSafetyLimit(t *testing.T) {
 func TestADeviceThatChangesSourceKeepsItsTransport(t *testing.T) {
 	rig := newSyncRig(t, syncPolicy, devices(20))
 	rig.src.inv.Devices[0].Transport = admission.TransportTLS
+	rig.src.inv.Devices[0].Addresses = []netip.Addr{netip.MustParseAddr("10.5.0.2")} // the one that NetBox gives it: a move with another address waits
 	rig.wants(t, "from a file", "published", "leaf-01=tls")
 	nb := sottest.New(t, "netbox-4", 1)
 	rig.src.inv.Devices = rig.src.inv.Devices[1:]
 	rig.s.Sources = append(rig.s.Sources, netboxSourceOn(t, rig, nb, "b"))
 	rig.s.MaxRemovedPercent = 100
-	rig.wants(t, "from NetBox", "published", "leaf-01=tls_unconfirmed")
+	// A device that moves and that the policy refuses waits, whatever the limit; what an approval takes is the record NetBox gives, which
+	// is still one that was on TLS.
+	res := rig.wants(t, "from NetBox", "published", "leaf-01=tls")
+	if len(res.HeldRemovals) != 1 || !res.HeldRemovals[0].Has(ReasonMoved) {
+		t.Fatalf("%+v", res.HeldRemovals)
+	}
+	if _, err := rig.s.Approve(t.Context(), "user:alice@example.com", res.HeldID, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := transports(rig.s); got != "leaf-01=tls_unconfirmed" {
+		t.Fatalf("approved: %q", got)
+	}
 }
 
 // The known limit: a service that lost its state has no bundle to read, so

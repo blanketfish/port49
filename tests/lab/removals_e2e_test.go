@@ -482,7 +482,7 @@ func TestRemovalsEndToEnd(t *testing.T) {
 	now2 := names2(two.Current().Inv.Devices)
 	check("all devices that move to a second source stay, and the one with another address waits", "published or unchanged, only leaf-002 waits (it would come from lab2 instead of lab, with another address), every device that was in force still is",
 		(res.Outcome == inventory.OutcomePublished || res.Outcome == inventory.OutcomeUnchanged) && slices.Equal(names(res.HeldRemovals), []string{"leaf-002"}) &&
-			res.HeldRemovals[0].How == inventory.HowMoved && strings.Contains(res.HeldRemovals[0].Why, "with another address") && slices.Equal(was, now2),
+			res.HeldRemovals[0].Has(inventory.ReasonMoved) && res.HeldRemovals[0].Has(inventory.ReasonAddress) && slices.Equal(was, now2),
 		"outcome %s, waiting %v, %d devices before and %d after, reason %q", res.Outcome, names(res.HeldRemovals), len(was), len(now2), res.Reason)
 
 	check("no credential of this run is in the session", "none", removalsLeaks(session.String(), secrets) == 0, "%d found", removalsLeaks(session.String(), secrets))

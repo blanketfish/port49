@@ -89,8 +89,8 @@ func heldFor(t *testing.T, res Result, parts ...string) {
 		t.Fatalf("nothing held: %+v", res)
 	}
 	for _, r := range res.HeldRemovals {
-		if r.How != AttributeLost {
-			t.Errorf("%s is held for %s", r.Device, r.How)
+		if !r.Has(AttributeLost) {
+			t.Errorf("%s is held for %s", r.Device, r.Reasons)
 		}
 	}
 	for _, p := range parts {
@@ -106,7 +106,7 @@ func notHeldForLoss(t *testing.T, name string, res Result) {
 		t.Fatalf("%s: %s", name, res.Reason)
 	}
 	for _, r := range res.HeldRemovals {
-		if r.How == AttributeLost {
+		if r.Has(AttributeLost) {
 			t.Errorf("%s: %s is held", name, r.Device)
 		}
 	}
@@ -317,14 +317,14 @@ func TestALostAttributeHoldsItsDevicesAndPublishesTheRest(t *testing.T) {
 	inv.Devices = append(inv.Devices, more...) // six new devices
 	rig.src.inv = inv
 	res := rig.sync(t)
-	if len(res.HeldRemovals) != 5 || res.HeldRemovals[0].How != "refused" {
+	if len(res.HeldRemovals) != 5 || res.HeldRemovals[0].FirstRemoval() != "refused" {
 		t.Fatalf("held once, for the key: %+v", res.HeldRemovals)
 	}
 	first := res
 	// With the address back, the attribute alone: the same five wait for it.
 	rig.src.inv = setAttr(at("room", 46), "site", "", 0, 1, 2, 3, 4)
 	res = rig.sync(t)
-	heldFor(t, res, "5 of 46 devices of source a")
+	heldFor(t, res, "5 of 40 devices of source a") // the numbers of when they began to wait stay with them
 	site := func(name string) string {
 		for _, d := range rig.s.Current().Inv.Devices {
 			if d.Name == name {
