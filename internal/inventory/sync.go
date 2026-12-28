@@ -845,12 +845,20 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 	for name := range owner {
 		present[name] = true
 	}
-	if err := s.holdRemovals(policyRaw, prev, prevPol, &v, present, filled, fresh, allow, s.Now()); err != nil {
+	if err := s.holdRemovals(policyRaw, prev, prevPol, &v, present, owner, filled, fresh, allow, s.Now()); err != nil {
 		return held(Result{Outcome: OutcomeFailed, Reason: "the inventory with the held devices does not load under policy_file " +
 			s.PolicyFile + ": " + oneLine(err)})
 	}
+	s.sayMoves(prev, owner, v.removals)
 	for _, r := range v.removals {
 		present[r.Device], owner[r.Device] = true, r.Source // served as before, so not lost
+		if r.How == HowMoved {                              // it stays with the source that had it, whatever the sources give now
+			for src := range sources {
+				if src != r.Source {
+					sources[src] = slices.DeleteFunc(sources[src], func(name string) bool { return name == r.Device })
+				}
+			}
+		}
 		if !slices.Contains(sources[r.Source], r.Device) {
 			sources[r.Source] = append(sources[r.Source], r.Device)
 			slices.Sort(sources[r.Source])
@@ -1123,7 +1131,7 @@ func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only [
 			continue
 		}
 		f := fault{source: name, key: key}
-		if must(name) {
+		if must(name) && !s.emptied[name] { // an emptied source may have lost its devices to another: an approval of them goes on with its last answer
 			return reads{faults: []fault{f}, failed: reason + s.whyAllWait(name, prev, true)}
 		}
 		if cached {
@@ -1173,6 +1181,25 @@ func (s *Syncer) oldAnswer(name, what, until string) UnreadSource {
 		"%s since then, such as a stolen one, is still in port49. %s", name, what, u.LastRead.Format(time.RFC3339),
 		ago(s.Now().Sub(u.LastRead)), countOf(u.Devices), name, until)
 	return u
+}
+
+// sayMoves logs each device that now comes from another source than the one that had it, and passes, at most ten names. Called under mu.
+func (s *Syncer) sayMoves(prev *Published, owner map[string]string, waiting []HeldRemoval) {
+	if prev == nil {
+		return
+	}
+	var moved []string
+	for source, names := range prev.Doc.Sources {
+		for _, name := range names {
+			if to, ok := owner[name]; ok && to != source && !slices.ContainsFunc(waiting, func(r HeldRemoval) bool { return r.Device == name && r.How == HowMoved }) {
+				moved = append(moved, fmt.Sprintf("%s (from %s to %s)", name, source, to))
+			}
+		}
+	}
+	slices.Sort(moved)
+	if len(moved) > 0 {
+		fmt.Fprintf(s.Log, "port49-inventory: %s now come from another source: %s\n", countOf(len(moved)), upTo(moved, 10))
+	}
 }
 
 // withoutMoved is kept without the old records of a source that answers with no device, for each name that another source gives now: the

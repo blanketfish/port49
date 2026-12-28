@@ -157,6 +157,8 @@ const waitingLines = 10
 // why is the last column of a removal that waits.
 func whyRemoval(r inventory.HeldRemoval, limit int) string {
 	switch r.Cause {
+	case inventory.CauseMoved:
+		return r.Why
 	case inventory.CauseWaited:
 		return "left of a longer list that waited"
 	case inventory.CauseNoRecord:
@@ -191,6 +193,8 @@ func removalKind(how string) string {
 		return "no addr"
 	case bundle.NoLogin:
 		return "no login"
+	case inventory.HowMoved:
+		return "move"
 	}
 	return "change"
 }

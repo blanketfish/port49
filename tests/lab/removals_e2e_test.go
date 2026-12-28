@@ -462,6 +462,11 @@ func TestRemovalsEndToEnd(t *testing.T) {
 		if err != nil {
 			t.Fatalf("looking for %s to move it: %v", name, err)
 		}
+		if name == "leaf-002" { // this one moves with another address than it had, so it must wait
+			if err := admin.addPrimary(d["id"], "10.88.0.2/32"); err != nil {
+				t.Fatalf("giving %s an address: %v", name, err)
+			}
+		}
 		if err := admin.patchDevice(d["id"], map[string]any{"status": admin.statusWord("offline")}); err != nil {
 			t.Fatalf("moving %s: %v", name, err)
 		}
@@ -477,8 +482,9 @@ func TestRemovalsEndToEnd(t *testing.T) {
 	text, code = print(res, false)
 	say("\n== all devices but one move to a second source: port49-inventory sync (exit %d)\n%s", code, text)
 	now2 := names2(two.Current().Inv.Devices)
-	check("all devices that move to a second source stay, and the sync publishes", "published or unchanged, no device waits, every device that was in force still is",
-		(res.Outcome == inventory.OutcomePublished || res.Outcome == inventory.OutcomeUnchanged) && len(res.HeldRemovals) == 0 && slices.Equal(was, now2),
+	check("all devices that move to a second source stay, and the one with another address waits", "published or unchanged, only leaf-002 waits (it would come from lab2 instead of lab, with another address), every device that was in force still is",
+		(res.Outcome == inventory.OutcomePublished || res.Outcome == inventory.OutcomeUnchanged) && slices.Equal(names(res.HeldRemovals), []string{"leaf-002"}) &&
+			res.HeldRemovals[0].How == inventory.HowMoved && strings.Contains(res.HeldRemovals[0].Why, "with another address") && slices.Equal(was, now2),
 		"outcome %s, waiting %v, %d devices before and %d after, reason %q", res.Outcome, names(res.HeldRemovals), len(was), len(now2), res.Reason)
 
 	check("no credential of this run is in the session", "none", removalsLeaks(session.String(), secrets) == 0, "%d found", removalsLeaks(session.String(), secrets))

@@ -144,3 +144,33 @@ func TestASourceThatAnswersAgainIsNoLongerTreatedAsMoved(t *testing.T) {
 		t.Fatalf("both sources give spine-01 again, so port49 can't tell them apart: %+v", res)
 	}
 }
+
+// A device that comes from another source passes only with the same address, transport and key; with another address it waits, whatever the count.
+func TestADeviceThatMovesToAnotherSourceWithAnotherAddressWaits(t *testing.T) {
+	rig := newUnreadRig(t)
+	rig.later(12 * time.Minute)
+	rig.b.inv = admission.Inventory{}
+	moved := spines(10)
+	moved.Devices[0].Addresses = []netip.Addr{netip.MustParseAddr("10.77.0.1")} // spine-01 comes from a with another address
+	rig.src.inv = admission.Inventory{Devices: append(slices.Clone(at("room", 10).Devices), moved.Devices...)}
+	res := rig.sync(t)
+	if res.Outcome != OutcomePublished || heldNames(res) != "spine-01" || res.HeldRemovals[0].How != HowMoved {
+		t.Fatalf("%+v\n%s", res, rig.out)
+	}
+	if !strings.Contains(res.HeldRemovals[0].Why, "spine-01 would come from a instead of b, with another address") {
+		t.Fatalf("%s", res.HeldRemovals[0].Why)
+	}
+	if got := devicesByName(rig.s.Current().Inv)["spine-01"].Addresses[0].String(); got != "10.1.0.1" {
+		t.Fatalf("spine-01 has %s in force, the old address was to stay", got)
+	}
+	if !strings.Contains(rig.out.String(), "now come from another source: spine-02 (from b to a)") {
+		t.Fatalf("the log names the others:\n%s", rig.out)
+	}
+	rig.later(time.Minute)
+	if last := rig.allow(t, res.HeldID); last.Approval != ApprovalDone || len(last.HeldRemovals) != 0 {
+		t.Fatalf("%+v", last)
+	}
+	if got := devicesByName(rig.s.Current().Inv)["spine-01"].Addresses[0].String(); got != "10.77.0.1" {
+		t.Fatalf("approved, spine-01 has %s", got)
+	}
+}

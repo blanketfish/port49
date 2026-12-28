@@ -11,6 +11,10 @@ import (
 	"github.com/blanketfish/port49/internal/policy"
 )
 
+// HowMoved is the service's own word for a device that comes from another source than before with another address, transport or key. Like
+// AttributeLost it is never in the signed list.
+const HowMoved = "moved"
+
 // AttributeLost is the service's own word for a device that kept its place in the sources and lost an attribute that a scope or a key
 // group names. port49d never sees it: at an approval the service writes the words that port49d counts, or none.
 const AttributeLost = "attribute_lost"
@@ -39,6 +43,7 @@ const (
 	CauseUnseen   = "unseen"
 	CauseWaited   = "waited"
 	CauseNoRecord = "no_record"
+	CauseMoved    = "moved" // waits for the move to another source, whatever the count
 )
 
 // removals is every device of prev that next takes out of service: one entry per source that had it, sorted by device and source, each

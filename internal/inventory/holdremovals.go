@@ -21,7 +21,7 @@ func (s *Syncer) limitOf() (percent int, off bool) {
 // during an approval, when it isn't on the approved list, and for an hour after the record of changes was lost. A new removal
 // next to waiting ones goes through if all together are within the limit. Devices that a source that can't be read gave stay on
 // the list. Called under mu, after hold, with present the names the sources give.
-func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy.Policy, v *verdict, present, filled map[string]bool, fresh []deviceAttrs,
+func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy.Policy, v *verdict, present map[string]bool, owner map[string]string, filled map[string]bool, fresh []deviceAttrs,
 	allow *allowance, now time.Time) error {
 	if prev == nil {
 		return nil
@@ -157,6 +157,40 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 			}
 		}
 	}
+	// A device that comes from another source than before passes only if its address, transport and key stay the same: otherwise it waits,
+	// whatever the count, with the sources named, since a source that is emptied or broken could take a device over.
+	current := devicesByName(v.source)
+	for source, names := range prev.Doc.Sources {
+		for _, name := range names {
+			to, there := owner[name]
+			if !there || to == source || filled[name] {
+				continue
+			}
+			was, now := was[name], current[name]
+			var diff []string
+			for _, c := range changes[name] { // the changes of its key, transport or address that its new record makes
+				if c.FromAddress != c.ToAddress && !slices.Contains(diff, "another address") {
+					diff = append(diff, "another address")
+				}
+				if c.From != c.To && !slices.Contains(diff, "another key or transport") {
+					diff = append(diff, "another key or transport")
+				}
+			}
+			if len(diff) == 0 {
+				continue
+			}
+			r := HeldRemoval{Device: name, Source: source, How: HowMoved, Platform: was.Platform, Addresses: bundle.AddressList(was.Addresses),
+				Was: recordHash(was), Now: recordHash(now), Cause: CauseMoved,
+				Why: fmt.Sprintf("%s would come from %s instead of %s, with %s", name, to, source, strings.Join(diff, " and "))}
+			r.Change = changeText(changes[name])
+			seen[key{source, name}] = true
+			if allow.approves(r) {
+				v.approved = append(v.approved, r)
+				continue
+			}
+			held = append(held, r)
+		}
+	}
 	for _, r := range v.before {
 		if filled[r.Device] && !slices.ContainsFunc(held, func(h HeldRemoval) bool { return h.Device == r.Device && h.Source == r.Source }) {
 			held = append(held, r) // its source is not read, so nothing says that it is back or gone
@@ -250,11 +284,19 @@ func (a *allowance) needs(source string) bool {
 func waitingLine(changes []HeldChange, removals []HeldRemoval, id string) string {
 	var parts []string
 	var names []string
+	var moves []string
 	for _, r := range removals {
+		if r.How == HowMoved {
+			moves = append(moves, r.Why)
+			continue
+		}
 		names = append(names, r.Device)
 	}
 	if len(names) > 0 {
 		parts = append(parts, "remove "+upTo(names, maxLostNamed))
+	}
+	if len(moves) > 0 {
+		parts = append(parts, upTo(moves, maxLostNamed))
 	}
 	names = nil
 	for _, c := range changes {
