@@ -76,7 +76,7 @@ func TestTheRestorePageHasTheBlocksTheRestoreRunUses(t *testing.T) {
 }
 
 // containerBlocks are the shell blocks of the Containers tab of the part of a page below heading, and the tab's text; ok is false when the part has no
-// Containers tab. A page that has none yet is not an error here: the test that needs it says so and stops.
+// Containers tab. A caller that needs the tab fails when ok is false.
 func containerBlocks(t *testing.T, path, heading string) (blocks []string, text string, ok bool) {
 	t.Helper()
 	body, err := os.ReadFile(path)

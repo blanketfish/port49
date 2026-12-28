@@ -428,17 +428,45 @@ func volumeFileExists(t *testing.T, volume, path string) bool {
 // obviously fake 32-byte value.
 func rotateEncryptionKey(t *testing.T, s stack, dev shapetest.Device, mint func() string) {
 	t.Helper()
-	const fake = "not-a-real-key-for-the-smoke-e2!"
-	if len(fake) != 32 {
-		t.Fatalf("the fake sealing key is %d bytes, want 32", len(fake))
+	// The page's blocks, as written: step 1 makes the key and saves it, then checks the config and restarts; a second block asks readyz. Step 3's
+	// block deletes the old key. Only the volume names take this test's project.
+	steps, _, ok := containerBlocks(t, encryptionKeyPage, "## Step 1")
+	if !ok {
+		t.Fatal("the encryption key page has no Containers tab under step 1")
 	}
-	c := composeRotator{s: s}
-	// stdin is read once: write the first copy, copy it to the second.
-	if err := c.sh([]byte(fake), `set -eu; umask 077
-cat > /e/secrets/encryption-e2.key; cp /e/secrets/encryption-e2.key /b/secrets/broker-encryption-e2.key
-chown 65532:65532 /e/secrets/encryption-e2.key /b/secrets/broker-encryption-e2.key
-chmod 0400 /e/secrets/encryption-e2.key /b/secrets/broker-encryption-e2.key`); err != nil {
-		t.Fatal(err)
+	step3, _, ok := containerBlocks(t, encryptionKeyPage, "## Step 3")
+	if !ok {
+		t.Fatal("the encryption key page has no Containers tab under step 3")
+	}
+	var make1, restart1, ready1, delete3 string
+	for _, blk := range steps {
+		switch {
+		case strings.Contains(blk, "key sealing --id e2"):
+			make1 = blk
+		case strings.Contains(blk, "check-config"):
+			restart1 = blk
+		case strings.Contains(blk, "/readyz"):
+			ready1 = blk
+		}
+	}
+	for _, blk := range step3 {
+		if strings.Contains(blk, "rm local/secrets/encryption.key") {
+			delete3 = blk
+		}
+	}
+	if make1 == "" || restart1 == "" || ready1 == "" || delete3 == "" {
+		t.Fatalf("the Containers tabs of steps 1 and 3 lack a block: key made %t, restart with check-config %t, readyz %t, old key deleted %t",
+			make1 != "", restart1 != "", ready1 != "", delete3 != "")
+	}
+	vols := strings.NewReplacer("port49_port49d-etc", project+"_port49d-etc", "port49_broker-etc", project+"_broker-etc")
+	r := newRestoreRun(t, s)
+	r.home = t.TempDir()
+	r.must("the page's block that makes the new key and saves it", vols.Replace(make1))
+	for _, v := range []string{"port49d-etc", "broker-etc"} {
+		key := map[string]string{"port49d-etc": "encryption-e2.key", "broker-etc": "broker-encryption-e2.key"}[v]
+		if !volumeFileExists(t, v, "secrets/"+key) {
+			t.Fatalf("the page's block made no %s in %s", key, v)
+		}
 	}
 	// Each component's sealing key has its own name, as `port49d key sealing` writes them: @KEY@ in a
 	// block is "encryption" for port49d and "broker-encryption" for the broker.
@@ -471,8 +499,10 @@ chmod 0400 /e/secrets/encryption-e2.key /b/secrets/broker-encryption-e2.key`); e
 	}
 	restart := func() {
 		t.Helper()
-		s.run("up", "-d")
-		s.run("restart", "port49d", "port49-broker")
+		r.must("the page's check and restart", vols.Replace(restart1))
+		for _, l := range strings.Split(strings.TrimSpace(ready1), "\n") { // "Wait a few seconds, then check"
+			shapetest.WaitFor(t, "the page's readyz check", time.Minute, func() bool { _, err := r.sh(l); return err == nil })
+		}
 		s.ready("127.0.0.1:9050")
 		s.ready("127.0.0.1:9049")
 		loginOnceTheStoreAnswers(t, dev, mint)
@@ -483,15 +513,7 @@ chmod 0400 /e/secrets/encryption-e2.key /b/secrets/broker-encryption-e2.key`); e
 	restart()
 	// Step 3: previous removed; local/ first, then the volumes.
 	edit("encryption:\n  current: {id: c2, secret_ref: file:/etc/port49/secrets/@KEY@-e2.key}\n")
-	for _, f := range []string{"encryption.key", "broker-encryption.key"} {
-		if err := os.Remove(filepath.Join(s.local, "secrets", f)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if out, err := exec.Command("docker", "run", "--rm", "-v", project+"_port49d-etc:/e", "-v", project+"_broker-etc:/b",
-		"--entrypoint", "rm", "port49-setup:dev", "/e/secrets/encryption.key", "/b/secrets/broker-encryption.key").CombinedOutput(); err != nil {
-		t.Fatalf("removing the old key from the volumes: %v\n%s", err, out)
-	}
+	r.must("the page's block that deletes the old key", vols.Replace(delete3))
 	restart()
 	// Another up: setup starts clean and the old key stays gone.
 	s.run("up", "-d")
