@@ -166,6 +166,7 @@ nav:
           - "Protect your most important devices": operate/devices/protect.md
           - "Move devices to TLS": operate/devices/move-to-tls.md
           - "Start a sync by hand": operate/devices/start-a-sync.md
+          - "Move devices to another source": operate/devices/change-source.md
       - "People":
           - "Give someone access": operate/people/give-access.md
           - "Someone left the company or lost a laptop": operate/people/revoke.md
