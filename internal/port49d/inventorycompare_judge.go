@@ -2,6 +2,7 @@ package port49d
 
 import (
 	"crypto/ed25519"
+	"fmt"
 	"io"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/blanketfish/port49/internal/decision"
 	"github.com/blanketfish/port49/internal/inventory"
 	"github.com/blanketfish/port49/internal/policy"
+	"github.com/blanketfish/port49/internal/secretref"
 )
 
 // compareHave is what port49d has now, and how it came to have it: the policy in force, and for a list from the service the
@@ -34,6 +36,8 @@ type compareJudged struct {
 	// refusal is why a reload would not take the list; nil if it would.
 	refusal error
 	taken   keyChangesTaken
+	// unchecked is the keys of the policy that come from an environment variable: only the running port49d knows if it is set.
+	unchecked []string
 }
 
 // judgeCompare gives the list raw to the code a reload runs on a list from the service: openDocument (its date, and whether it
@@ -58,5 +62,15 @@ func judgeCompare(cfg config.Config, have compareHave, keys []ed25519.PublicKey,
 		return j
 	}
 	j.next, j.taken, j.refusal = r.judgeList(have.old, pub)
+	if j.refusal == nil {
+		// A reload then puts the policy's TACACS+ keys in force (keys.build) and refuses the list if one can't be read. They are the
+		// policy's, not the list's, but this server may lack one the running port49d holds. Look for each; read none.
+		res := secretref.NewChecking()
+		if errs := newLiveKeys(res, cfg.KeySecretRefs).check(j.next); len(errs) > 0 {
+			j.refusal = fmt.Errorf("a TACACS+ "+"key the policy names can't be read on this server, and port49d reads them when it takes a list: %w. "+
+				"Put the file where the policy's secret_ref says, readable by the user port49d runs as", errs[0])
+		}
+		j.unchecked = res.Unchecked()
+	}
 	return j
 }

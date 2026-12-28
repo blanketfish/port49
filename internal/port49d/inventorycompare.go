@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -277,6 +278,10 @@ func (c *comparison) run() int {
 		r.Same = j.next.Bundle == have.old.Bundle
 	}
 	r.Accepted = j.refusal == nil
+	if len(j.unchecked) > 0 {
+		r.Notes = append(r.Notes, "Not checked: "+strconv.Itoa(len(j.unchecked))+" TACACS+ "+"key(s) of the policy come from an environment variable ("+
+			strings.Join(j.unchecked, ", ")+"), and only the running port49d can tell if it is set. Check that each is set in the environment port49d runs in (its service file, container or pod).")
+	}
 	if j.refusal != nil {
 		line := oneLine(quotesCut{j.refusal})
 		line = platform.RedactQuoted(have.old.Redactions(), line)

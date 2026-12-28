@@ -7880,7 +7880,10 @@ compared, with the cause and what to do on standard error and nothing on standar
 certificate is for other names, has expired or is not from the CA, it does not list port49d's certificate, the list is not
 signed by the key given or was changed, is in another format or is not a list, there is no inventory file or key, or this
 user cannot read the certificate's private key file); 2: the flags are wrong; 3: a login would stop, or port49d would refuse
-the list. The broker checks the first list against its own limits, which this does not read.
+the list. The one step of the reload that this does not run is reading the policy's TACACS+ keys: it looks for each
+key file the policy names (`secret_ref: file:`, by `stat`, never reading one), and a file this user cannot find or read is a
+refusal of the list, exit 3; a key that comes from an environment variable cannot be looked for from here, so the output says
+that it was not checked. The broker checks the first list against its own limits, which this does not read.
 
 **`port49 policy test`** makes the key checks §10 requires of CI from the policy's own `keys:`
 block: it fails on a policy with no `keys:` block, which port49d and port49-broker refuse

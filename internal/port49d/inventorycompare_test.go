@@ -42,9 +42,9 @@ subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, toke
 grants: [{subject: s, scope: all_devices, roles: [r]}]
 keys:
   lab_key:
-    current: {version: 1, secret_ref: env:COMPARE_LAB_KEY}
+    current: {version: 1, secret_ref: env:PORT49_KEY_LAB}
   prod_key:
-    current: {version: 1, secret_ref: env:COMPARE_PROD_KEY}
+    current: {version: 1, secret_ref: env:PORT49_KEY_PROD}
 key_groups:
   - {match: {cidr: 10.0.0.0/8}, key_ref: lab_key}
   - {match: {cidr: 192.168.0.0/16}, key_ref: prod_key}
@@ -93,8 +93,8 @@ func newCmpFixture(t *testing.T, current, next string, readers bool) *cmpFixture
 // newCmpFixtureWith is newCmpFixture with the policy of port49d and of the service.
 func newCmpFixtureWith(t *testing.T, policyBody, current, next string, readers bool) *cmpFixture {
 	t.Helper()
-	t.Setenv("COMPARE_LAB_KEY", secretWord)
-	t.Setenv("COMPARE_PROD_KEY", secretWord)
+	t.Setenv("PORT49_KEY_LAB", secretWord)
+	t.Setenv("PORT49_KEY_PROD", secretWord)
 	t.Setenv("COMPARE_ENC", "33333333333333333333333333333333")
 	f := &cmpFixture{t: t, dir: safeDir(t)}
 	pki := filepath.Join(f.dir, "pki")
@@ -548,9 +548,9 @@ var _ http.Handler
 // cmpKeys is the keys and key groups of comparePolicy, for policies that differ in their scopes.
 const cmpKeys = `keys:
   lab_key:
-    current: {version: 1, secret_ref: env:COMPARE_LAB_KEY}
+    current: {version: 1, secret_ref: env:PORT49_KEY_LAB}
   prod_key:
-    current: {version: 1, secret_ref: env:COMPARE_PROD_KEY}
+    current: {version: 1, secret_ref: env:PORT49_KEY_PROD}
 key_groups:
   - {match: {cidr: 10.0.0.0/8}, key_ref: lab_key}
   - {match: {cidr: 192.168.0.0/16}, key_ref: prod_key}
@@ -756,3 +756,45 @@ func containsAll(s string, parts ...string) bool {
 func engineHash(s string) string { return engine.HashOf([]byte(s)) }
 
 func removeFile(p string) error { return os.Remove(p) }
+
+// The policy's keys for the devices are read when port49d takes a list. A file missing here is a refusal, not "Safe to switch";
+// a key from an environment variable can't be looked for from here, and the output says so.
+func TestCompareLooksForThePolicysTACACSKeys(t *testing.T) {
+	both := cmpDevices(cmpDev("leaf-01", "arista_eos", "10.0.0.1"))
+	body := strings.ReplaceAll(comparePolicy, "env:PORT49_KEY_PROD", "file:%s")
+	setup := func(t *testing.T, make bool) *cmpFixture {
+		f := newCmpFixture(t, both, both, true)
+		kd := filepath.Join(f.dir, "keys")
+		if err := os.Mkdir(kd, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		kf := filepath.Join(kd, "prod.secret")
+		if make {
+			f.write(kf, secretWord+"\n", 0o600)
+		}
+		f.write(filepath.Join(f.dir, "policy.yaml"), fmt.Sprintf(body, kf), 0o600)
+		f.write(f.cfg, f.config("inventory_file: "+f.inv+"\n")+"key_secret_refs: {file_dir: "+kd+"}\n", 0o600)
+		return f
+	}
+	t.Run("a key file that is not there", func(t *testing.T) {
+		f := setup(t, false)
+		code, out, errOut := f.compare()
+		if code != 3 || !strings.Contains(out, "port49d would refuse this list: a TACACS+ "+"key") || strings.Contains(out, "Safe to switch") {
+			t.Fatalf("exit %d\n%s%s", code, out, errOut)
+		}
+	})
+	t.Run("a key file that is there", func(t *testing.T) {
+		f := setup(t, true)
+		code, out, errOut := f.compare()
+		if code != 0 || !strings.Contains(out, "Safe to switch") || strings.Contains(out+errOut, secretWord) {
+			t.Fatalf("exit %d\n%s%s", code, out, errOut)
+		}
+	})
+	t.Run("a key from an environment variable", func(t *testing.T) {
+		f := newCmpFixture(t, both, both, true)
+		code, out, _ := f.compare()
+		if code != 0 || !strings.Contains(out, "Not checked") || strings.Contains(out, secretWord) {
+			t.Fatalf("exit %d\n%s", code, out)
+		}
+	})
+}
