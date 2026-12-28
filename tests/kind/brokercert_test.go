@@ -7,7 +7,9 @@ import (
 	"crypto/sha256"
 	"crypto/tls"
 	"github.com/blanketfish/port49/internal/docblocks"
+	"io"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -82,13 +84,39 @@ func (s *smoke) cellBrokerCertificate(t *testing.T) {
 	oldPrint, _ := served()
 	pods := []string{"t-broker-0", "t-broker-1"}
 	before := s.podIdentities(t, pods)
-	// A connection opened before the change, with the old certificate: it goes on working.
+	// A connection opened before the change, with the old certificate: it goes on working. It shows a client certificate, since the broker ends a
+	// connection without one after its first answer.
+	client, err := tls.LoadX509KeyPair(filepath.Join(s.brokerDir, testpki.LabClientCert), filepath.Join(s.brokerDir, testpki.LabClientKey))
+	if err != nil {
+		t.Fatal(err)
+	}
 	old, err := tls.DialWithDialer(&net.Dialer{Timeout: 10 * time.Second}, "tcp", s.forward("pod/t-broker-0", 8443),
-		&tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS13})
+		&tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{client}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer old.Close()
+	// It asks once before the change, as a client does: the broker hangs up on a new connection that sends no request within seconds, and keeps one
+	// that has asked.
+	answers := bufio.NewReader(old)
+	ask := func(when string) {
+		t.Helper()
+		if _, err := old.Write([]byte("GET /v1/config HTTP/1.1\r\nHost: broker\r\n\r\n")); err != nil {
+			t.Fatalf("the connection opened before the change broke %s: %v", when, err)
+		}
+		_ = old.SetReadDeadline(time.Now().Add(20 * time.Second))
+		resp, err := http.ReadResponse(answers, nil)
+		if err != nil {
+			t.Fatalf("the connection opened before the change got no answer %s: %v", when, err)
+		}
+		_, err = io.Copy(io.Discard, resp.Body)
+		resp.Body.Close()
+		if err != nil || resp.StatusCode != http.StatusOK {
+			t.Fatalf("the connection opened before the change got %d %s: %v", resp.StatusCode, when, err)
+		}
+	}
+	ask("before it")
+	ask("before it, for the second time")
 	// The same CA, as the page's first case: a new certificate for the same names and a new key. The lab certificate's names: the broker's name,
 	// the service names of the namespace, and the loopback address the port-forward is reached at.
 	from, until := time.Now().Add(-time.Hour), time.Now().Add(20*time.Hour)
@@ -124,12 +152,7 @@ func (s *smoke) cellBrokerCertificate(t *testing.T) {
 	if after := s.podIdentities(t, pods); after != before {
 		t.Fatalf("the brokers were restarted: before\n%s\nafter\n%s", before, after)
 	}
-	if _, err := old.Write([]byte("GET /v1/config HTTP/1.1\r\nHost: broker\r\n\r\n")); err != nil {
-		t.Fatalf("the connection opened before the change broke: %v", err)
-	}
-	if line, err := bufio.NewReader(old).ReadString('\n'); err != nil || !strings.HasPrefix(line, "HTTP/1.1 200") {
-		t.Fatalf("the connection opened before the change got %q: %v", line, err)
-	}
+	ask("after it")
 	newPrint, end := served()
 	if newPrint == oldPrint {
 		t.Fatal("the broker serves the old certificate")
