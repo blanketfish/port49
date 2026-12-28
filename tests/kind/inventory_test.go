@@ -88,6 +88,13 @@ func (s *smoke) cellInventory(t *testing.T) {
 	if uids() != before {
 		t.Error("starting the service alone replaced another pod")
 	}
+	// No pod restarted, so the kubelet adds the key's file to the running ones, up to two minutes later. The image has no shell to look with: the
+	// command itself says that the file isn't there.
+	shapetest.WaitFor(t, "the inventory signing key's public file in the running pod t-port49d-0", 4*time.Minute, func() bool {
+		_, err := s.c.KubectlTry("", "-n", ns, "exec", "t-port49d-0", "--", "port49d", "inventory", "compare", "--config", "/etc/port49/config/port49d.yaml",
+			"--verify-key", "/etc/port49/config/inventory-signing.pub", "https://t-inventory."+ns+".svc:8445")
+		return err == nil || !strings.Contains(err.Error(), "inventory-signing.pub: no such file or directory")
+	})
 	if out, err := page.try("inventory compare --config"); err == nil || !strings.Contains(out, "smoke1") ||
 		(!strings.Contains(out, "Don't switch yet") && !strings.Contains(out, "would refuse this list")) {
 		t.Fatalf("compare must name smoke1 and not call the move safe (%v): %s", err, kindtest.Filter(out))

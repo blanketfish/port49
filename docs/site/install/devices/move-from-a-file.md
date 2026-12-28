@@ -46,6 +46,8 @@ Do this after [step 4 of From NetBox or Nautobot](netbox-nautobot.md#4-start-it)
           --verify-key /etc/port49/config/inventory-signing.pub https://port49-inventory.port49.svc:8445
         ```
 
+        `no such file or directory`? Kubernetes needs up to two minutes after `helm upgrade` to hand the key to the running pods. Wait, and run it again.
+
     The first line is the answer, and the last one, `Next:`, says what to do:
 
     | It says | What to do |

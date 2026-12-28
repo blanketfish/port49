@@ -115,7 +115,7 @@ because port49d answers only devices in its inventory.
 
 ## Replace the certificate or a CA {#replace}
 
-port49d reads these files again within a minute. It needs no restart.
+port49d reads these files again within a minute. It needs no restart. With Helm, Kubernetes first needs up to two minutes to hand them to the pods.
 
 - **Its own certificate:** put the new `server.pem` and its private key in place together. If another CA signed it, first load that CA on the devices. Two
   alerts watch it: [late](../reference/alerts.md#port49_tls_server_certificate_renewal_late) and

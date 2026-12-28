@@ -116,8 +116,8 @@ refuses the others.
     `unknown command: #` for every comment line is harmless. After any other error, type `rollback 0`, correct it and load it again.
 
 4. The configuration has no login classes. Print them with
-   [`port49 platform export --classes`](../../reference/commands/port49.md#port49-platform-export). `inventory.yaml` must list this device:
-   without it, idle sessions stay open for 12 hours, whatever your policy says.
+   [`port49 platform export --classes`](../../reference/commands/port49.md#port49-platform-export). `inventory.yaml` must list this device,
+   or idle sessions stay open for 12 hours.
 
     === "systemd"
 
@@ -138,6 +138,8 @@ refuses the others.
 
     === "Helm"
 
+        Changed the policy just now? First [check that the pod has it](../../operate/policy/put-in-place.md).
+
         **Where you run kubectl and helm**:
 
         ```sh title="Where you run kubectl and helm"
@@ -145,9 +147,9 @@ refuses the others.
           --policy /etc/port49/config/policy.yaml --inventory /dev/stdin juniper_junos < inventory.yaml
         ```
 
-    Load the `set` and `delete` lines it prints the same way: `load set terminal`, the lines, Ctrl-D.
+    Load the lines it prints the same way (`load set terminal`, Ctrl-D).
 
-5. Read what the commit would change. Nothing has changed on the device yet.
+5. Read what the commit would change. Nothing has changed yet.
 
     ```text title="On the device"
     show | compare
