@@ -135,6 +135,10 @@ func TestThePathIsAllowlisted(t *testing.T) {
 		{Method: "POST", Path: "/v1/directory%2Fforget", Body: []byte(bobBody)},
 		{Method: "POST", Path: "/v1/directory/forget?x=1", Body: []byte(bobBody)},
 		{Method: "POST", Path: "/v1/directory/forget/", Body: []byte(bobBody)},
+		{Method: "POST", Path: "/v1/keys/status"},
+		{Method: "POST", Path: "/v1/keys/status", Body: []byte(`{}`)},
+		{Method: "GET", Path: "/v1/keys/status", Body: []byte(`{}`)},
+		{Method: "GET", Path: "/v1/keys/status?x=1"},
 		{Method: "GET", Path: "/v1/revocationsX"},
 		{Method: "GET", Path: "/v1/revocations?x=1"},
 		{Method: "GET", Path: "/v1/revocations/lift"},
@@ -169,6 +173,21 @@ func TestAListTakesNoTouch(t *testing.T) {
 	var list api.RevocationList
 	if json.Unmarshal(out.Body, &list) != nil {
 		t.Fatal("the answer is not a revocation list")
+	}
+}
+
+// The key status is a read: it is sent as is and the key is never asked. The
+// rig's subject lacks the right, so the broker's own refusal comes back.
+func TestTheKeyStatusTakesNoTouch(t *testing.T) {
+	r := newRealRigWith(t, realOpts{mfa: true, admin: true})
+	prompted := false
+	out, err := r.a.AdminPrompt(context.Background(), AdminRequest{Method: "GET", Path: "/v1/keys/status"},
+		func(string) { prompted = true })
+	if err != nil || out.Status != http.StatusForbidden || prompted || r.touch.Signs() != 0 {
+		t.Fatalf("%d %v prompted=%v signs=%d", out.Status, err, prompted, r.touch.Signs())
+	}
+	if !bytes.Contains(out.Body, []byte("read_key_status")) {
+		t.Fatalf("the refusal does not name the right: %s", out.Body)
 	}
 }
 

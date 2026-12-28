@@ -37,7 +37,7 @@ A script should read a command's exit code, not its text: the words are for a pe
 | [`port49 platform upgrade`](#port49-platform-upgrade) | Show what a newer platform set would change, and switch to it with --write. |
 | [`port49 devices check-config`](#port49-devices-check-config) | Check a device's saved configuration against what port49 needs on it. |
 | [`port49 devices capabilities`](#port49-devices-capabilities) | Find devices whose logs contradict what the inventory says they support. |
-| [`port49 keys status`](#port49-keys-status) | Show which devices still use an old version of their TACACS+ key. |
+| [`port49 keys status`](#port49-keys-status) | Show how far the change to a new TACACS+ key is. |
 | [`port49 keys show`](#port49-keys-show) | Show which TACACS+ key, and which version, to put on a device. |
 | [`port49 hwkey setup`](#port49-hwkey-setup) | Check your security key, and save its two keys in your config file. |
 | [`port49 hwkey status`](#port49-hwkey-status) | Check that your security key is ready for port49. It changes nothing. |
@@ -781,27 +781,33 @@ Exit codes:
 
 ## port49 keys status {#port49-keys-status}
 
-Show which devices still use an old version of their TACACS+ key.
+Show how far the change to a new TACACS+ key is.
 
-Run it on: your computer, in your policy folder.
+Run it on: your computer (your computer, in your policy folder, with log files).
 
 ```text title="Usage"
+port49 keys status [--devices | --json | --csv]
 port49 keys status --policy FILE --inventory FILE [--since DURATION] [--list] LOGFILE...|-
 ```
 
-Read this before you remove an old key version. A device still on that version would lose port49 and fall back to its local login.
+Needs port49 login first, and the read_key_status right. port49d stores the key each device used, so a device counts after its next login. Times can be 10 minutes behind. Read this before you remove an old version: a device that still uses it would lose port49 and fall back to its local login.
+
+With log files it reads those and needs no broker. Use that when the broker is down, after a restart of a port49d without etcd, or for several regions.
 
 | Flag | Takes | Meaning |
 |---|---|---|
+| `--csv` | nothing | List the devices as CSV: device, key_ref, version, state, last_used, port49d, reason. Without log files only. |
+| `--devices` | nothing | List each device with its key version and where it stands, from the broker. Without log files only. |
 | `--inventory` | `FILE` | The inventory file to read. If you run the inventory service, save one with `port49 inventory export`. |
+| `--json` | nothing | Print the broker's answer as JSON. Without log files only. |
 | `--list` | nothing | Print only the names of the devices whose key version the log doesn't show, one a line. Log in to each once, then run this again. An empty list doesn't mean every device has the new key. |
 | `--policy` | `FILE` | The policy file to read. |
 | `--since` | `DURATION` | Read only this much of the log, counted back from its newest record, such as 24h. Default: all of it. |
 
 Example:
 
-```sh title="On your computer, in your policy folder"
-port49 keys status --policy policy.yaml --inventory inventory.yaml decisions.jsonl
+```sh title="On your computer"
+port49 keys status
 ```
 
 ## port49 keys show {#port49-keys-show}

@@ -52,11 +52,12 @@ var commandPlaces = func() map[string][]PlaceUse {
 		m["port49 "+c] = at(onAgentHost)
 	}
 	for _, c := range []string{"policy test", "policy replay", "policy diff", "access review", "grants remove", "platform list",
-		"platform show", "platform export", "platform upgrade", "devices check-config", "devices capabilities", "keys status",
+		"platform show", "platform export", "platform upgrade", "devices check-config", "devices capabilities",
 		"keys show"} {
 		m["port49 "+c] = at(inPolicyRepo)
 	}
 	m["port49 explain"] = []PlaceUse{{inPolicyRepo, ""}, {onWorkstation, "without --policy and --inventory, to ask the broker"}}
+	m["port49 keys status"] = []PlaceUse{{onWorkstation, ""}, {inPolicyRepo, "with log files"}}
 	m["port49 inventory diff"] = []PlaceUse{{inPolicyRepo, ""}, {onWorkstation, "with --service"}}
 
 	for _, c := range []string{"port49d", "port49d check-config", "port49d export-enrollments", "port49d healthcheck",

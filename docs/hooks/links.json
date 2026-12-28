@@ -303,6 +303,7 @@
     "policy_file": "reference/config/port49-inventory.md#policy_file",
     "privilege_levels.[].name": "reference/config/policy.md#privilege_levels-name",
     "privilege_levels.[].parent": "reference/config/policy.md#privilege_levels-parent",
+    "read_key_status": "reference/config/policy.md#subjects-api-read_key_status",
     "receipt_idle_ttl": "reference/config/port49d.md#receipt_idle_ttl",
     "receipt_max_age": "reference/config/port49d.md#receipt_max_age",
     "reset_second_factor": "reference/config/policy.md#subjects-api-reset_second_factor",

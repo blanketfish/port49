@@ -26,8 +26,28 @@ func keysStatus(args []string, stdout, stderr io.Writer) int {
 		"Default: all of it.")
 	list := fs.Bool("list", false, "Print only the names of the devices whose key version the log doesn't show, one a "+
 		"line. Log in to each once, then run this again. An empty list doesn't mean every device has the new key.")
+	asDevices := fs.Bool("devices", false, "List each device with its key version and where it stands, from the broker. Without log files only.")
+	asJSON := fs.Bool("json", false, "Print the broker's answer as JSON. Without log files only.")
+	asCSV := fs.Bool("csv", false, "List the devices as CSV: device, key_ref, version, state, last_used, port49d, reason. Without log files only.")
 	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
+	}
+	form := ""
+	for name, on := range map[string]bool{"devices": *asDevices, "json": *asJSON, "csv": *asCSV} {
+		if on && form != "" {
+			return cmdhelp.Wrong(fs, "use one of --devices, --json and --csv")
+		}
+		if on {
+			form = name
+		}
+	}
+	if fs.NArg() > 0 && form != "" {
+		return cmdhelp.Wrong(fs, "--%s works without log files. With them, use --list", form)
+	}
+	// No file name and none of the log form's flags: ask the broker. A flag of
+	// the log form with no file keeps its own refusal.
+	if fs.NArg() == 0 && files.policy == "" && files.inventory == "" && *since == 0 && !*list {
+		return keysOnline(form, stdout, stderr)
 	}
 	if code := needsLog(fs, &files, *since); code != 0 {
 		return code

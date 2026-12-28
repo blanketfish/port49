@@ -32,7 +32,7 @@ var commandPurposes = map[string]string{
 	"platform upgrade":              "Show what a newer platform set would change, and switch to it with --write.",
 	"devices check-config":          "Check a device's saved configuration against what port49 needs on it.",
 	"devices capabilities":          "Find devices whose logs contradict what the inventory says they support.",
-	"keys status":                   "Show which devices still use an old version of their TACACS+ key.",
+	"keys status":                   "Show how far the change to a new TACACS+ key is.",
 	"keys show":                     "Show which TACACS+ key, and which version, to put on a device.",
 	"hwkey setup":                   "Check your security key, and save its two keys in your config file.",
 	"hwkey status":                  "Check that your security key is ready for port49. It changes nothing.",
@@ -96,7 +96,7 @@ var commandNotes = map[string]string{
 	"devices check-config": "It reads the file and never contacts the device. Passwords and keys in the file are " +
 		"hidden in what it prints.",
 	"devices capabilities": "It reads the log and never contacts a device.",
-	"keys status":          "Read this before you remove an old key version. A device still on that version would lose port49 and fall back to its local login.",
+	"keys status":          "Needs port49 login first, and the read_key_status right. port49d stores the key each device used, so a device counts after its next login. Times can be 10 minutes behind. Read this before you remove an old version: a device that still uses it would lose port49 and fall back to its local login. With log files it reads those and needs no broker. Use that when the broker is down, after a restart of a port49d without etcd, or for several regions.",
 	"keys show":            "It never prints the key itself.",
 	"hwkey setup": "It changes nothing on the security key. If something is missing there, it prints the ykman " +
 		"commands that add it. It writes issued_key and touch_key to your config file only when every check passes, " +
@@ -148,7 +148,7 @@ var commandExamples = map[string]string{
 	"platform upgrade":              "port49 platform upgrade --policy policy.yaml --inventory inventory.yaml --to 1.4.0",
 	"devices check-config":          "port49 devices check-config --policy policy.yaml --inventory inventory.yaml \\\n  --device leaf1 leaf1.conf",
 	"devices capabilities":          "port49 devices capabilities --policy policy.yaml --inventory inventory.yaml \\\n  --since 168h decisions.jsonl",
-	"keys status":                   "port49 keys status --policy policy.yaml --inventory inventory.yaml decisions.jsonl",
+	"keys status":                   "port49 keys status",
 	"keys show":                     "port49 keys show --policy policy.yaml --inventory inventory.yaml leaf1",
 	"hwkey setup":                   "port49 hwkey setup",
 	"hwkey status":                  "port49 hwkey status",
