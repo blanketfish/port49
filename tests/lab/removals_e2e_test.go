@@ -429,6 +429,58 @@ func TestRemovalsEndToEnd(t *testing.T) {
 		res.Outcome == inventory.OutcomeFailed && bytes.Equal(wrong.Current().Raw, rawBefore) && len(res.HeldRemovals) == 0,
 		"outcome %s, bundle unchanged %v", res.Outcome, bytes.Equal(wrong.Current().Raw, rawBefore))
 
+	// All devices move to a second source: the first answers with no device, and the second has every one of them.
+	names2 := func(inv []admission.Device) (out []string) {
+		for _, d := range inv {
+			out = append(out, d.Name)
+		}
+		slices.Sort(out)
+		return out
+	}
+	was := names2(s.Current().Inv.Devices)
+	readsOnly := func(name string, status string) *sot.Source {
+		src, err := sot.New(sot.Config{Name: name, Product: product, URL: hostURL, CAFile: ca, Token: sot.NewSecret(token), API: "auto", PageSize: 50,
+			Mapping: sot.Mapping{Addresses: sot.Addresses{Primary: true}, Aliases: map[string]string{"eos": "arista_eos"}, Filter: sot.Filter{Status: []string{status}}}, Log: &bytes.Buffer{}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return src
+	}
+	// Both sources read the stack, one for the active devices and one for the offline ones, so a device moves when its status does.
+	before := service(readsOnly("lab", "active"))
+	if err := before.Restore(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if res := before.Sync(ctx, "lab"); res.Outcome == inventory.OutcomeFailed || res.Outcome == inventory.OutcomeRefused {
+		t.Fatalf("the source that reads the active devices: %s", res.Reason)
+	}
+	for _, name := range was {
+		if removalsGuardDelete(name) != nil {
+			continue // leaf-01 keeps its status: the seed's other objects hang on it
+		}
+		d, err := admin.first("/api/dcim/devices/?name=" + url.QueryEscape(name))
+		if err != nil {
+			t.Fatalf("looking for %s to move it: %v", name, err)
+		}
+		if err := admin.patchDevice(d["id"], map[string]any{"status": admin.statusWord("offline")}); err != nil {
+			t.Fatalf("moving %s: %v", name, err)
+		}
+	}
+	say("-- every seeded device but leaf-01 has status offline in %s now", stack)
+	two := &inventory.Syncer{Sources: []inventory.Source{readsOnly("lab", "active"), readsOnly("lab2", "offline")}, MaxRemovedPercent: 2, MaxConnectionChanges: 50,
+		PolicyFile: pol, Key: key, State: state, Metrics: inventory.NewMetrics(prometheus.NewRegistry()), Now: time.Now, Log: out}
+	if err := two.Restore(ctx); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	res = two.Sync(ctx, "lab")
+	text, code = print(res, false)
+	say("\n== all devices but one move to a second source: port49-inventory sync (exit %d)\n%s", code, text)
+	now2 := names2(two.Current().Inv.Devices)
+	check("all devices that move to a second source stay, and the sync publishes", "published or unchanged, no device waits, every device that was in force still is",
+		(res.Outcome == inventory.OutcomePublished || res.Outcome == inventory.OutcomeUnchanged) && len(res.HeldRemovals) == 0 && slices.Equal(was, now2),
+		"outcome %s, waiting %v, %d devices before and %d after, reason %q", res.Outcome, names(res.HeldRemovals), len(was), len(now2), res.Reason)
+
 	check("no credential of this run is in the session", "none", removalsLeaks(session.String(), secrets) == 0, "%d found", removalsLeaks(session.String(), secrets))
 }
 
