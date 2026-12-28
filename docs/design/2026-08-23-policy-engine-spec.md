@@ -6872,7 +6872,7 @@ roles:
 
 subjects:
   - {name: netops_admins, group: "CN=netops-admins,OU=Groups,DC=example,DC=com",
-     enable: token, token_ttl: 60s}
+     enable: token, token_ttl: 60s, api: [revoke_others]}
   - {name: noc_tier1,     group: "CN=noc-tier1,OU=Groups,DC=example,DC=com",
      enable: none,  token_ttl: 60s}
   - {name: security_ir,   group: "CN=security-ir,OU=Groups,DC=example,DC=com",
@@ -6967,6 +6967,19 @@ A session test is what acknowledges a privilege raise, and a `per_login_mfa` wea
 no_tests: ...` (owner's ruling 2026-09-24). Nothing in such a file acknowledges a shadowed deny
 or an expansion, so the gates below fail on the first one; the line is there so a reviewer
 sees an empty test list before that happens rather than after.
+
+**A policy that names nobody who can end another person's access** (the owner's ruling of 2026-12-27; §13 decision 86). An admin is a
+subject of people, `identity: user:...` or `group:`, with `revoke_others` in its `api:` list; a workload (`spiffe://`, a service
+account, `app:`, `machine_group:`) does not count. `port49 policy test` reports two findings:
+`no_admin` fails it (exit 1, like every other failure of that command): *no subject of people holds `revoke_others`, so nobody can end
+another person's access, for instance when a laptop is stolen; add a subject of people with `api: [revoke_others]`*, with the lines to
+add. `one_admin_person` is a warning and fails nothing: *the only admin is `user:...` named by `identity:`, and no group holds the
+right; if that person is away or their account is locked, nobody can end another person's access; give a group the right too*. A group
+counts as enough, since port49 can't count its members here. `port49d check-config` and `port49-broker check-config` say both as
+warnings and don't fail, since they answer "would it start?". Both daemons load and serve such a policy, at start and at every reload;
+each logs a line when `no_admin` becomes true, or `one_admin_person` does, and not at each reload after it. `no_admin` also sets the
+gauge `port49_policy_no_admin` to 1 (no label), which the shipped ticket alert `port49_policy_no_admin` reads; `one_admin_person` has
+neither gauge nor alert. No reason code is added: the findings are tooling reports, not decisions.
 
 **Intersection checks.** Because the effective permission set is the intersection of what
 the device offers and what port49 permits (§6), CI MUST report where the two disagree. Neither of these is visible in any existing TACACS+
@@ -13704,6 +13717,19 @@ command that is stopped, or a broker that goes away, leaves it running. Runs are
 finished runs are kept. The list that waits is read without waiting for a sync that runs. Ruling 5 (the record): the broker writes `sync_inventory` once for a start or a refusal (operation `sync`, `dry_run` or
 `approve_inventory`, the list, the number and names of the devices, the run), and port49-inventory's log names the person and the broker, before the run starts and when it is done; a run on the service's own host
 is `local (user N)` and has no broker record.
+
+**86. A policy with nobody who can end another person's access is noticed at setup, and never stops a login** (the owner, 2026-12-27).
+Today nothing says so when no subject holds `revoke_others`; an operator finds out when a laptop is stolen. Ruling 1 (what counts): an
+admin is a subject of people (`identity: user:...` or `group:`) with `revoke_others` in `api:`; a workload does not count. Ruling 2
+(where it is said): `port49 policy test` fails on no admin (`no_admin`) and warns when the only admin is one person named by `identity:`
+and no group holds the right (`one_admin_person`); a group counts as enough because port49 can't count its members. Both are listed in §12.
+The check-config commands warn and don't fail. Ruling 3 (never a stop): port49d and port49-broker load and serve a policy with no admin,
+at start and at reload, log a line once when it becomes true, and export `port49_policy_no_admin` (no identity in a label); one ticket
+alert, `port49_policy_no_admin`, ships for every install. `one_admin_person` has no gauge and no alert. Ruling 4 (why a named person is
+no better than a group): saved groups last `broker.directory.grace` (4 hours) of a directory outage, and after that a named person is
+refused too, so naming people instead of a group is no safer in an outage. Ruling 5 (examples): every shipped example policy, the
+trial's, and the first-policy and pilot pages' give an admin by `identity:`; in the pilot the person doing it is the only one, and the
+warning's text reads as fine for a trial.
 
 ## 14. Required test assertions
 
