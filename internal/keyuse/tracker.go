@@ -54,6 +54,7 @@ type Tracker struct {
 	latest    map[string]seen
 	last      map[string]saved
 	withdrawn []withdrawn
+	failed    bool // the last pass failed
 }
 
 // New returns a tracker for the port49d named server.
@@ -63,6 +64,9 @@ func New(server string, now func() time.Time) *Tracker {
 		latest: map[string]seen{}, last: map[string]saved{},
 	}
 }
+
+// SetEvery sets how often Run saves; it is SaveEvery unless a test shortens it.
+func (t *Tracker) SetEvery(d time.Duration) { t.every = d }
 
 // Mark notes that a packet from device was opened by this key version.
 func (t *Tracker) Mark(device, keyRef string, version int, addr netip.Addr) {
@@ -101,6 +105,14 @@ type due struct {
 func (t *Tracker) Save(ctx context.Context, s store.KeyUses) error {
 	t.passMu.Lock()
 	defer t.passMu.Unlock()
+	err := t.save(ctx, s)
+	t.mu.Lock()
+	t.failed = err != nil
+	t.mu.Unlock()
+	return err
+}
+
+func (t *Tracker) save(ctx context.Context, s store.KeyUses) error {
 	passAt := t.now()
 
 	t.mu.Lock()
@@ -160,12 +172,15 @@ func (t *Tracker) forget(done []withdrawn) {
 
 // Run saves every SaveEvery until ctx ends. Each pass gets timeout. say hears
 // the first error of a spell of failures, the same error again every ten
-// minutes while it lasts, and nil when a pass works again.
+// minutes while it lasts, and nil when a pass works again. A Save that failed
+// before Run began is a spell the caller has said already: Run goes on from it.
 func (t *Tracker) Run(ctx context.Context, s store.KeyUses, timeout time.Duration, say func(error)) {
 	tick := time.NewTicker(t.every)
 	defer tick.Stop()
-	var failing bool
-	var told time.Time
+	t.mu.Lock()
+	failing := t.failed
+	t.mu.Unlock()
+	told := t.now()
 	for {
 		select {
 		case <-ctx.Done():

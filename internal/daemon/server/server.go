@@ -48,9 +48,11 @@ type Deps struct {
 	// Keys is the key set in force for a key_ref: the policy's, re-read at each
 	// reload (decision 53), or port49d.yaml's with no policy; nil holds none.
 	Keys func(keyRef string) keyring.Set
-	// KeySeen marks the key version each admitted device's connection
-	// validated under (keyring.Seen.Mark); nil marks nothing.
-	KeySeen func(device, keyRef string, version int)
+	// KeySeen marks the key version that opened a packet from an admitted
+	// device at addr, on every valid packet (keyring.Seen.Mark, keyuse.Tracker.Mark);
+	// nil marks nothing. It is called in a login's path, so it must never wait
+	// for a store and never fail.
+	KeySeen func(device, keyRef string, version int, addr netip.Addr)
 	Authen  *authen.Handler
 	Author  *author.Handler
 	Acct    *acct.Handler

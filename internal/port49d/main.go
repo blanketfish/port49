@@ -57,6 +57,7 @@ import (
 	"github.com/blanketfish/port49/internal/healthcheck"
 	"github.com/blanketfish/port49/internal/inventory"
 	"github.com/blanketfish/port49/internal/keyring"
+	"github.com/blanketfish/port49/internal/keyuse"
 	"github.com/blanketfish/port49/internal/listenfault"
 	"github.com/blanketfish/port49/internal/panicsafe"
 	"github.com/blanketfish/port49/internal/platform"
@@ -64,6 +65,7 @@ import (
 	"github.com/blanketfish/port49/internal/session"
 	"github.com/blanketfish/port49/internal/store"
 	"github.com/blanketfish/port49/internal/store/crypt"
+	etcdstore "github.com/blanketfish/port49/internal/store/etcd"
 	"github.com/blanketfish/port49/internal/token"
 	"github.com/blanketfish/port49/internal/username"
 	"github.com/blanketfish/port49/internal/version"
@@ -789,8 +791,11 @@ func run(parent context.Context, cfgPath string) error {
 	// reads 0 on its new registry and binds only after the write probes
 	// (decision 35; issue #227).
 	ws := &writeState{}
+	// And which key version each device used, so a run that ended because the
+	// store was gone still holds what it saw (decision 83).
+	tracker := newKeyTracker(time.Now)
 	return runLoop(parent, func(again bool) error {
-		return runOnce(parent, cfgPath, hup, again, ledger, alarm, authMarks, dc, restored, hs, ws)
+		return runOnce(parent, cfgPath, hup, again, ledger, alarm, authMarks, dc, restored, hs, ws, tracker)
 	}, startAgainEvery)
 }
 
@@ -846,7 +851,7 @@ func runLoop(parent context.Context, once func(again bool) error, every time.Dur
 // package comment gives. again says a store gone ended the run before.
 // authMarks and restored are the process's (run).
 func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again bool, ledger *crypt.Ledger,
-	alarm *keyAlarm, authMarks *store.Marks, dc *directoryCache, restored *restoreFloor, hs *healthState, ws *writeState) (err error) {
+	alarm *keyAlarm, authMarks *store.Marks, dc *directoryCache, restored *restoreFloor, hs *healthState, ws *writeState, tracker *keyuse.Tracker) (err error) {
 	cfg, err := config.Load(cfgPath)
 	if err != nil {
 		return err
@@ -1412,7 +1417,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	from := capSource(cfg.Limits.MaxConnections, limit)
 	fmt.Fprintf(stderr, "%s: at most %d TACACS+ connections at once (%s); past it each new connection is reset "+
 		"at Accept\n", procOf(cfg), capN, from)
-	deps := server.Deps{Slots: server.NewSlots(capN, time.Now), Admission: admit, Quarantined: watchQuarantine(live, m, time.Now), Keys: keysFor, KeySeen: seen.Mark,
+	deps := server.Deps{Slots: server.NewSlots(capN, time.Now), Admission: admit, Quarantined: watchQuarantine(live, m, time.Now), Keys: keysFor, KeySeen: markKeyUse(seen, tracker),
 		// The context indexes are given the context's own idle TTL: they exist
 		// to let revocation reach a live context, so they must last as long as
 		// the context can sit idle, and no longer.
@@ -1498,6 +1503,20 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 			<-spoolDone
 			return nil
 		}
+	}
+	// Which key version each device used is stored in the background, never in
+	// a login's path: one pass before the listeners open, then every 30 seconds
+	// (decision 83). A failure is said and never stops the start.
+	var ku *keyUseRun
+	if tracker != nil && sts.keyUse != nil && cfg.Role == config.RoleDaemon {
+		var grant func() string
+		timeout := 5 * time.Second
+		if sts.etcd != nil {
+			grant = func() string { return etcdstore.GrantLine(sts.etcd.KeyUseGrant()) }
+			timeout = cfg.Stores.Session.Etcd.CallTimeout
+		}
+		ku = startKeyUse(ctx, tracker, sts.keyUse, timeout, procOf(cfg), stderr, grant)
+		defer ku.join()
 	}
 	var ln, tln net.Listener
 	closeListeners := func() {
@@ -1711,6 +1730,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 			inventoryRaw: inventoryRaw, inventoryVersion: inventoryAtStart}
 		r.keepLastRun()
 		r.seen = seen
+		r.keyUse = tracker
 		var fetchDone <-chan struct{}
 		if cfg.InventoryService != nil {
 			// The fetcher asks the service every poll_interval from here on;
@@ -1783,6 +1803,9 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 			fmt.Fprintln(stderr, "port49d: signal received, draining")
 		}
 		<-serveErr
+		if ku != nil && gone == nil {
+			ku.stop() // a clean stop writes what is left and deletes its own record
+		}
 	}
 	cancel()
 	<-reloadDone

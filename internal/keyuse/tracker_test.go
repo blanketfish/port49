@@ -401,3 +401,32 @@ func TestMarksAndSavesTogether(t *testing.T) {
 	}()
 	wg.Wait()
 }
+
+func TestRunGoesOnFromASpellThatTheFirstSaveBegan(t *testing.T) {
+	tr, f, _ := setup()
+	tr.every = 5 * time.Millisecond
+	tr.Mark("leaf-01", "prod", 2, addr)
+	f.failUses = true
+	if err := tr.Save(context.Background(), f); err == nil { // the save before the listeners open
+		t.Fatal("want the failure")
+	}
+	f.mu.Lock()
+	f.failUses = false
+	f.mu.Unlock()
+	var mu sync.Mutex
+	var said []error
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		tr.Run(ctx, f, time.Second, func(err error) { mu.Lock(); said = append(said, err); mu.Unlock() })
+		close(done)
+	}()
+	waitFor(t, func() bool { mu.Lock(); defer mu.Unlock(); return len(said) >= 1 })
+	cancel()
+	<-done
+	mu.Lock()
+	defer mu.Unlock()
+	if len(said) != 1 || said[0] != nil {
+		t.Fatalf("want only the recovery, got %v", said)
+	}
+}
