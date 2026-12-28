@@ -120,6 +120,9 @@ func TestAProvidedIssuingCAKeyThatIsReadableByAllOrLinkedFromOutsideIsRefused(t 
 	}
 	if l := loadIssuer(providedConfig(dir), time.Now()); l.ca.Unavailable == nil {
 		t.Error("a 0444 key was accepted")
+	} else if strings.Contains(l.ca.Unavailable.Error(), "is missing") || !strings.Contains(l.ca.Unavailable.Error(), "is not usable") {
+		// the reason is the mode, never "missing": a file that can't be read is not a file that isn't there
+		t.Errorf("a 0444 key is refused as %v", l.ca.Unavailable)
 	}
 	dir = secretVolume(t, map[string][]byte{issuer.CertFile: files[issuer.CertFile]})
 	elsewhere := t.TempDir()
@@ -288,5 +291,22 @@ func TestAProvidedCAThatCantBeUsedStopsTheStart(t *testing.T) {
 	}
 	if refuseUnusableCA(nil, issuerSource{dir: "/x", provided: true}) != nil {
 		t.Error("a broker with no issuance was refused")
+	}
+}
+
+// A staged or previous file that can't be read is said, with the reason, and is not trusted: it is not counted as missing and skipped in silence.
+func TestAnUnreadableNextOrPreviousFileIsSaidAndNotSkipped(t *testing.T) {
+	files := caFiles(t)
+	nextCert, nextKey := caFiles(t), 0
+	_ = nextKey
+	files[issuer.NextCertFile] = nextCert[issuer.CertFile]
+	dir := secretVolume(t, files)
+	if err := os.Chmod(filepath.Join(dir, "..gen_a", issuer.NextCertFile), 0o666); err != nil { // group and others may write: refused by the secret-file rule
+		t.Fatal(err)
+	}
+	l := loadIssuer(providedConfig(dir), time.Now())
+	text := strings.Join(l.lines, "\n")
+	if !strings.Contains(text, issuer.NextCertFile+" is not usable") {
+		t.Errorf("an unreadable %s is not said:\n%s", issuer.NextCertFile, text)
 	}
 }

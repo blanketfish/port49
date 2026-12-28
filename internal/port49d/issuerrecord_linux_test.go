@@ -539,3 +539,27 @@ func TestTwoBrokersStartingTogetherOnOneProvidedCAWriteOneRecord(t *testing.T) {
 		t.Fatalf("the record was written %d times:\n%s", n, out.String())
 	}
 }
+
+// A broker whose CA folder is filled by something else and lacks the key does not start: runBroker itself returns the refusal, which
+// names the file (decision 79 ruling 2). Calling refuseUnusableCA alone doesn't prove brokerd.go asks it.
+func TestABrokerWithNoKeyInItsProvidedCAFolderDoesNotStart(t *testing.T) {
+	iss := oidctest.NewIssuer(t)
+	var out syncBuffer
+	e := stderr
+	t.Cleanup(func() { stderr = e })
+	stderr = &out
+	f := splitFleet(t)
+	files := caFiles(t)
+	delete(files, issuer.KeyFile)
+	withIssuance(t, f.broker, iss)
+	dir := provideCA(t, f.broker, files)
+	err := refusal(t, f.broker)
+	if err == nil {
+		t.Fatal("a broker with no CA key started")
+	}
+	for _, want := range []string{"the issuing CA in broker.issuing_ca_dir (" + dir + ") can't be used", issuer.KeyFile} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the refusal lacks %q:\n%v", want, err)
+		}
+	}
+}

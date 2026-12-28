@@ -511,3 +511,25 @@ func TestNotValidNowIsSetOnlyForACAOutsideItsValidity(t *testing.T) {
 		}
 	}
 }
+
+// An expired CA in a folder that something else fills (a Kubernetes Secret): the line names the commands that work there, never the
+// ones that refuse there, and the other install's line is as it was.
+func TestTheExpiredCALineNamesTheCommandsOfTheInstallInUse(t *testing.T) {
+	now := time.Now()
+	later := now.Add(6 * 365 * 24 * time.Hour)
+	for provided, want := range map[bool][2]string{
+		true:  {"port49d key issuing-ca stage, switch and finish", "rotate-issuing-ca"},
+		false: {"run rotate-issuing-ca twice", "port49d key issuing-ca"},
+	} {
+		f := Mem(files(t, now))
+		f.Provided = provided
+		_, lines := Load(f, later)
+		text := strings.Join(lines, "\n")
+		if !strings.Contains(text, want[0]) || strings.Contains(text, want[1]) && provided {
+			t.Errorf("provided %v: the line is %q, want it to say %q", provided, text, want[0])
+		}
+		if !provided && strings.Contains(text, want[1]) {
+			t.Errorf("a state_dir line names %q: %q", want[1], text)
+		}
+	}
+}

@@ -57,8 +57,9 @@ func TestTheSchemaRequiresEveryMemberAndTheSecrets(t *testing.T) {
 			}
 		}
 	}
-	for _, p := range [][]string{{"keys"}, {"encryption"}, {"etcd", "port49d"}, {"etcd", "broker"}, {"broker", "tls"}, {"broker", "issuingCA"},
-		{"inventoryService"}, {"inventoryService", "tls"}} {
+	// The inventory service's two Secrets are checked by the chart itself, when the service is on, with a message that names the setting
+	// and the command: a schema message would name only a path and would also refuse them with the service off.
+	for _, p := range [][]string{{"keys"}, {"encryption"}, {"etcd", "port49d"}, {"etcd", "broker"}, {"broker", "tls"}, {"broker", "issuingCA"}} {
 		node := any(s)
 		for _, k := range p {
 			node = at(node, "properties", k)

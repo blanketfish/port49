@@ -93,6 +93,16 @@ func newSerial() (*big.Int, error) {
 type Files struct {
 	Cert func(name string) ([]byte, error)
 	Key  func(name string) ([]byte, error)
+	// Provided is set for a folder that something else fills (a Kubernetes Secret): the lines then name the commands that work there.
+	Provided bool
+}
+
+// words is a for a folder in a broker's state_dir and b for a provided one.
+func (f Files) words(a, b string) string {
+	if f.Provided {
+		return b
+	}
+	return a
 }
 
 // Mem is Files over m, for tests and Ephemeral: a name m lacks is no file.
@@ -154,12 +164,14 @@ func Load(f Files, now time.Time) (*CA, []string) {
 		c.NotValidNow = true
 		c.Unavailable = fmt.Errorf("%s is not valid until %s", CertFile, rfc(cert.NotBefore))
 		lines = append(lines, fmt.Sprintf("%s is not valid until %s, so no certificate is issued and none it issued is "+
-			"trusted: check this broker's clock against the one that ran init-issuing-ca", CertFile, rfc(cert.NotBefore)))
+			"trusted: "+f.words("check this broker's clock against the one that ran init-issuing-ca",
+			"check the clocks of the brokers and of the computer that made the CA"), CertFile, rfc(cert.NotBefore)))
 	case !now.Before(cert.NotAfter):
 		c.NotValidNow = true
 		c.Unavailable = fmt.Errorf("%s expired at %s", CertFile, rfc(cert.NotAfter))
 		lines = append(lines, fmt.Sprintf("%s expired at %s, so no certificate is issued and none it issued is "+
-			"trusted: to make and promote another, run rotate-issuing-ca twice, each time restarting every broker "+
+			"trusted: to make and promote another, "+f.words("run rotate-issuing-ca twice, each time restarting every broker",
+			"run port49d key issuing-ca stage, switch and finish, each time restarting every broker")+" "+
 			advice.StoreFirst, CertFile, rfc(cert.NotAfter)))
 	default:
 		c.Cert = cert
@@ -190,7 +202,7 @@ func Load(f Files, now time.Time) (*CA, []string) {
 				// rotation away from an expired CA.
 				c.Previous = cert
 			}
-			lines = append(lines, fmt.Sprintf("%s has expired (%s), so %s is not trusted; remove it and restart "+
+			lines = append(lines, fmt.Sprintf("%s has expired (%s), so %s is not trusted; "+f.words("remove it", "run port49d key issuing-ca finish")+" and restart "+
 				advice.StoreFirst, o.name, rfc(cert.NotAfter), o.what))
 		case cert != nil:
 			c.Trusted = append(c.Trusted, cert)
@@ -200,7 +212,7 @@ func Load(f Files, now time.Time) (*CA, []string) {
 			line := fmt.Sprintf("trusting %s too, %s (%s), valid until %s", o.what, platform.Subject(cert), Fingerprint(cert),
 				rfc(cert.NotAfter))
 			if o.name == PreviousCertFile {
-				line += "; remove " + PreviousCertFile + " once every certificate it issued has expired " +
+				line += "; " + f.words("remove "+PreviousCertFile, "run port49d key issuing-ca finish") + " once every certificate it issued has expired " +
 					"(certificate_lifetime after the promotion), and restart " + advice.StoreFirst
 			}
 			lines = append(lines, line)

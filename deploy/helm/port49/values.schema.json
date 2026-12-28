@@ -177,11 +177,11 @@
       "properties": {
         "sync": {"type": "array", "items": {"type": "object", "required": ["name", "type"]}},
         "startOnly": {"type": "boolean"},
-        "existingSecret": {"type": "string", "minLength": 1},
+        "existingSecret": {"type": "string"},
         "tls": {
           "type": "object",
           "additionalProperties": false,
-          "properties": {"existingSecret": {"type": "string", "minLength": 1}}
+          "properties": {"existingSecret": {"type": "string"}}
         },
         "signingPublicKey": {"type": "string"},
         "backupSigningPublicKey": {"type": "string"},

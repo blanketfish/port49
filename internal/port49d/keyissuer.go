@@ -27,7 +27,7 @@ const esoMark = "reconcile.external-secrets.io/"
 
 const (
 	lastApplied = "kubectl.kubernetes.io/last-applied-configuration"
-	esoPage     = "https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/#with-a-secrets-manager"
+	esoPage     = "https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/#rotate-issuing-ca"
 )
 
 // issuingCA is `port49d key issuing-ca new|stage|switch|finish`: the broker's issuing CA as the files of a Kubernetes
