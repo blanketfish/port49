@@ -44,4 +44,14 @@ func TestTheCellsFindTheirBlocksInThePages(t *testing.T) {
 			t.Errorf("%s: %d blocks have %q, want one", c.what, n, c.text)
 		}
 	}
+	// the README's block for etcd's roles: the stack runs it as written, twice, and expects the Job's last line both times
+	block := etcdInitBlock(t, readFile(t, filepath.Join(root, "deploy", "helm", "port49", "README.md")))
+	for _, w := range []string{"delete secret port49-etcd-root --ignore-not-found", "-n port49-etcd apply -f deploy/helm/port49/examples/etcd/etcd-init-job.yaml", "wait --for=condition=complete job/etcd-init", "logs job/etcd-init", "roles.sh"} {
+		if !strings.Contains(block, w) {
+			t.Errorf("the README's block for etcd's roles lacks %q:\n%s", w, block)
+		}
+	}
+	if !strings.Contains(readFile(t, filepath.Join(root, "deploy", "helm", "port49", "examples", "etcd", "etcd-init-job.yaml")), "etcd-init: the roles are applied") {
+		t.Error("the Job's script no longer ends with the line `etcd-init: the roles are applied`")
+	}
 }
