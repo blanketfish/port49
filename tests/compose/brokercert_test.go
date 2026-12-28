@@ -1,0 +1,175 @@
+//go:build compose
+
+package compose
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/blanketfish/port49/internal/testpki"
+	"github.com/blanketfish/port49/tests/shapes/shapetest"
+)
+
+const brokerAddr = "127.0.0.1:8443"
+
+// brokerCert is the compose stack's broker certificate files, for a cell that puts others in their place and the first ones back.
+type brokerCert struct {
+	t                 *testing.T
+	s                 stack
+	r                 restoreRun
+	same              string // the page's block for the Containers tab of "With the same CA"
+	show              string // the page's openssl command, at this host's published port
+	cert, key         string
+	certMode, keyMode os.FileMode
+	oldCert, oldKey   []byte
+}
+
+func newBrokerCert(t *testing.T, s stack, r restoreRun) *brokerCert {
+	t.Helper()
+	blocks, _, ok := containerBlocks(t, brokerCertificatePage, "## With the same CA {#with-the-same-ca}")
+	if !ok || len(blocks) != 1 || !strings.Contains(blocks[0], "docker compose up -d") || !strings.Contains(blocks[0], "restart port49-broker") {
+		t.Fatalf("the Containers tab of \"With the same CA\" has %d blocks (tab found: %t), want the one that runs up -d and restarts the broker", len(blocks), ok)
+	}
+	var show string
+	for _, blk := range shBlocksOf(readText(t, brokerCertificatePage)) {
+		if strings.Contains(blk, "openssl s_client -connect broker.example.com:8443") {
+			show = replaced(t, blk, "broker.example.com:8443", brokerAddr)
+		}
+	}
+	if show == "" {
+		t.Fatal("the page has no openssl s_client block for broker.example.com:8443")
+	}
+	c := &brokerCert{t: t, s: s, r: r, same: blocks[0], show: show,
+		cert: filepath.Join(s.local, "broker", "broker.pem"), key: filepath.Join(s.local, "broker", "broker-key.pem")}
+	for _, f := range []struct {
+		path string
+		body *[]byte
+		mode *os.FileMode
+	}{{c.cert, &c.oldCert, &c.certMode}, {c.key, &c.oldKey, &c.keyMode}} {
+		fi, err := os.Stat(f.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		*f.mode = fi.Mode().Perm()
+		if *f.body, err = os.ReadFile(f.path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return c
+}
+
+// end is the page's openssl command's output, once the broker answers it.
+func (c *brokerCert) end() string {
+	c.t.Helper()
+	var out string
+	shapetest.WaitFor(c.t, "the page's openssl command to show a certificate", time.Minute, func() bool {
+		o, err := exec.Command("sh", "-c", c.show).CombinedOutput()
+		out = strings.TrimSpace(string(o))
+		return err == nil && strings.HasPrefix(out, "notAfter=")
+	})
+	return out
+}
+
+// replace writes a new certificate from ca with the first one's names and a new key, and runs the page's block.
+func (c *brokerCert) replace(ca *testpki.CA, days int) {
+	c.t.Helper()
+	leaf, _ := shapetest.BrokerShows(c.t, brokerAddr, c.s.cas.Broker.PEM())
+	pair, err := ca.Issue(testpki.Leaf{CommonName: leaf.Subject.CommonName, DNSNames: leaf.DNSNames, IPs: leaf.IPAddresses,
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Duration(days) * 24 * time.Hour)})
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	cp, kp, err := testpki.PEMs(pair)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	c.write(cp, kp)
+	c.r.must("the page's block that puts the certificate in place", c.same)
+	c.s.ready("127.0.0.1:9050")
+}
+
+func (c *brokerCert) write(cert, key []byte) {
+	c.t.Helper()
+	for path, f := range map[string]struct {
+		b    []byte
+		mode os.FileMode
+	}{c.cert: {cert, c.certMode}, c.key: {key, c.keyMode}} {
+		if err := os.WriteFile(path, f.b, f.mode); err != nil {
+			c.t.Fatal(err)
+		}
+	}
+}
+
+// back puts the first files in place again and runs the page's block.
+func (c *brokerCert) back() {
+	c.t.Helper()
+	c.write(c.oldCert, c.oldKey)
+	c.r.must("the first certificate put back", c.same)
+	c.s.ready("127.0.0.1:9050")
+}
+
+// brokerSameCACell is "With the same CA" (operate/keys/broker-certificate.md), Containers tab: a new certificate with the same names and a new key from the CA
+// that the clients trust, the page's block, and the page's openssl command shows another end date; a login works before and after, and the certificate
+// that was served before is not served now.
+func brokerSameCACell(t *testing.T, s stack, dev shapetest.Device) {
+	t.Helper()
+	r := newRestoreRun(t, s)
+	c := newBrokerCert(t, s, r)
+	done := false
+	t.Cleanup(func() {
+		if !done {
+			c.back()
+		}
+	})
+	mint := func() string {
+		return shapetest.MintAfterStart(t, filepath.Join(s.local, "broker"), brokerAddr, "smoke1")
+	}
+	loginOnceTheStoreAnswers(t, dev, mint)
+	before := c.end()
+	first, _ := shapetest.BrokerShows(t, brokerAddr, s.cas.Broker.PEM())
+	c.replace(s.cas.Broker, 200)
+	if after := c.end(); after == before {
+		t.Fatalf("the page's openssl command shows the end date it showed before the new certificate: %s", before)
+	}
+	if now, ok := shapetest.BrokerShows(t, brokerAddr, s.cas.Broker.PEM()); !ok || now.SerialNumber.Cmp(first.SerialNumber) == 0 {
+		t.Fatal("the broker still serves the first certificate, or the new one is not from the CA the clients trust")
+	}
+	loginOnceTheStoreAnswers(t, dev, mint)
+	c.back()
+	done = true
+	loginOnceTheStoreAnswers(t, dev, mint)
+}
+
+// brokerAnotherCARest is steps 2 to 4 of "From another CA", after step 1 has the broker sending the bundle of the old CA and `other`: the bundle the broker sends
+// is read as a client's login reads it (GET /v1/config), the certificate comes from the new CA with the page's same-CA block, a client that holds the bundle
+// goes on, one that holds only the old CA refuses, and a login with a device key works. It returns what puts the first certificate back and a mint for a
+// client that holds the new CA alone.
+func brokerAnotherCARest(t *testing.T, s stack, r restoreRun, dev shapetest.Device, other *testpki.CA) (back func(), onlyNew func() string) {
+	t.Helper()
+	c := newBrokerCert(t, s, r)
+	brokerDir := filepath.Join(s.local, "broker")
+	sent := shapetest.BrokerCABundle(t, brokerDir, brokerAddr)
+	if strings.Count(sent, "BEGIN CERTIFICATE") != 2 || !strings.Contains(sent, strings.TrimSpace(string(s.cas.Broker.PEM()))) || !strings.Contains(sent, strings.TrimSpace(string(other.PEM()))) {
+		t.Fatalf("the broker did not send both CAs: %d certificates in what it sent", strings.Count(sent, "BEGIN CERTIFICATE"))
+	}
+	holds := shapetest.TrustDir(t, brokerDir, []byte(sent))
+	mint := func() string { return shapetest.MintAfterStart(t, holds, brokerAddr, "smoke1") }
+	c.replace(other, 200)
+	if _, ok := shapetest.BrokerShows(t, brokerAddr, s.cas.Broker.PEM()); ok {
+		t.Fatal("a client that holds only the old CA accepts the certificate from the new one")
+	}
+	if _, ok := shapetest.BrokerShows(t, brokerAddr, []byte(sent)); !ok {
+		t.Fatal("a client that holds both CAs refuses the certificate from the new one")
+	}
+	loginOnceTheStoreAnswers(t, dev, mint)
+	if again := shapetest.BrokerCABundle(t, holds, brokerAddr); !strings.Contains(again, strings.TrimSpace(string(other.PEM()))) {
+		t.Fatal("the broker's bundle lost the new CA")
+	}
+	// Step 5 is the caller's: the setting comes out, and a client that kept the new CA alone must go on.
+	only := shapetest.TrustDir(t, brokerDir, other.PEM())
+	return c.back, func() string { return shapetest.MintAfterStart(t, only, brokerAddr, "smoke1") }
+}

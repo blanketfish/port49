@@ -125,6 +125,14 @@ func TestTheKeyPagesHaveTheCompleteContainerBlocks(t *testing.T) {
 	if !strings.Contains(readText(t, issuingCAPage), "| Containers | On the broker server: `docker run --rm -v port49_broker-state:/a alpine:3.22 rm -f /a/issuing-ca-next.pem /a/issuing-ca-next.key` |") {
 		t.Error("the leak steps' table has no Containers row with the command that removes both staged files")
 	}
+	// The broker certificate page: "With the same CA" has one Containers block, and the openssl command is the page's.
+	same, _, ok := containerBlocks(t, "../../docs/site/operate/keys/broker-certificate.md", "## With the same CA {#with-the-same-ca}")
+	if !ok || len(same) != 1 || !strings.Contains(same[0], "docker compose up -d") || !strings.Contains(same[0], "restart port49-broker") {
+		t.Errorf("the Containers tab of \"With the same CA\" no longer has the one block that runs up -d and restarts the broker, found %d", len(same))
+	}
+	if !strings.Contains(readText(t, "../../docs/site/operate/keys/broker-certificate.md"), "openssl s_client -connect broker.example.com:8443") {
+		t.Error("the broker certificate page has no openssl s_client -connect broker.example.com:8443 command")
+	}
 	body, err := os.ReadFile(encryptionKeyPage)
 	if err != nil {
 		t.Fatal(err)

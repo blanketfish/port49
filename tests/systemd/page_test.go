@@ -235,3 +235,29 @@ func replaced(t *testing.T, body string, oldnew ...string) string {
 	}
 	return out
 }
+
+// The broker certificate page's systemd tabs: one block in each of "With the same CA" and "From another CA", the openssl command that shows the end date, and the
+// setting's name in the yaml.
+func TestTheBrokerCertificatePageHasTheCellsBlocks(t *testing.T) {
+	page := docPage(t, brokerCertPage)
+	same, _ := systemdBlocks(t, page, "## With the same CA")
+	other, text := systemdBlocks(t, page, "## From another CA")
+	if len(same) != 1 || !strings.Contains(same[0], "check-config") || !strings.Contains(same[0], "systemctl restart port49-broker") {
+		t.Errorf("the systemd tab of \"With the same CA\" has %d blocks, want the one that checks the config and restarts", len(same))
+	}
+	if len(other) != 1 || !strings.Contains(other[0], "systemctl restart port49-broker") {
+		t.Errorf("the systemd tab of \"From another CA\" has %d blocks, want the one that checks the config and restarts", len(other))
+	}
+	if !strings.Contains(yamlBlock(t, text), "tls_ca_bundle_file: /etc/port49/broker/broker-ca-bundle.pem") {
+		t.Error("the systemd tab of \"From another CA\" does not name the bundle in its yaml")
+	}
+	found := 0
+	for _, blk := range shBlocks(section(t, page, "## With the same CA")) {
+		if strings.Contains(blk, "openssl s_client -connect broker.example.com:8443") {
+			found++
+		}
+	}
+	if found != 1 {
+		t.Errorf("\"With the same CA\" has %d openssl s_client blocks with broker.example.com:8443, want 1", found)
+	}
+}

@@ -73,11 +73,18 @@ func brokerBundleCell(t *testing.T, s stack, dev shapetest.Device, mint func() s
 		t.Fatal("the broker's log has no line that it sends the CA bundle to every client")
 	}
 	loginOnceTheStoreAnswers(t, dev, mint)
+	// Steps 2 to 4: the bundle is read as a login reads it, the certificate comes from the new CA, the client that holds the bundle goes on.
+	back, onlyNew := brokerAnotherCARest(t, s, r, dev, other)
 	// Step 5.
 	if err := os.WriteFile(cfgPath, original, 0o644); err != nil {
 		t.Fatal(err)
 	}
 	r.must("the broker restarted without the setting", "docker compose restart port49-broker")
 	s.ready("127.0.0.1:9050")
+	if got := shapetest.BrokerCABundle(t, shapetest.TrustDir(t, filepath.Join(s.local, "broker"), other.PEM()), brokerAddr); got != "" {
+		t.Fatal("the broker still sends a CA bundle after the setting was taken out")
+	}
+	loginOnceTheStoreAnswers(t, dev, onlyNew)
+	back()
 	loginOnceTheStoreAnswers(t, dev, mint)
 }
