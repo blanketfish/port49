@@ -2,6 +2,7 @@ package memory
 
 import (
 	"context"
+	"net/netip"
 	"time"
 
 	"github.com/blanketfish/port49/internal/store"
@@ -13,6 +14,7 @@ type keyUseKey struct {
 	keyRef  string
 	version int
 	device  string
+	addr    netip.Addr
 	server  string
 }
 
@@ -22,7 +24,14 @@ func (s *Store) PutKeyUses(_ context.Context, us []store.KeyUse) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, u := range us {
-		s.keyUses[keyUseKey{u.KeyRef, u.Version, u.Device, u.Server}] = u
+		if u.First.IsZero() || u.First.After(u.At) {
+			u.First = u.At
+		}
+		k := keyUseKey{u.KeyRef, u.Version, u.Device, u.Addr, u.Server}
+		if old, ok := s.keyUses[k]; ok && old.First.Before(u.First) {
+			u.First = old.First
+		}
+		s.keyUses[k] = u
 	}
 	return nil
 }
@@ -31,13 +40,6 @@ func (s *Store) PutKeyReporter(_ context.Context, r store.KeyReporter) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.keyReporters[r.Server] = r
-	return nil
-}
-
-func (s *Store) DropKeyReporter(_ context.Context, server string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	delete(s.keyReporters, server)
 	return nil
 }
 

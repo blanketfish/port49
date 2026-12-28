@@ -54,7 +54,6 @@ func (s *slowKeyUses) PutKeyUses(ctx context.Context, _ []store.KeyUse) error { 
 func (s *slowKeyUses) PutKeyReporter(ctx context.Context, _ store.KeyReporter) error {
 	return s.wait(ctx)
 }
-func (s *slowKeyUses) DropKeyReporter(ctx context.Context, _ string) error { return s.wait(ctx) }
 func (s *slowKeyUses) DropKeyVersion(_ context.Context, ref string, v int) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -142,7 +141,7 @@ type dropsOnly struct{ *slowKeyUses }
 func (d *dropsOnly) PutKeyUses(context.Context, []store.KeyUse) error        { return nil }
 func (d *dropsOnly) PutKeyReporter(context.Context, store.KeyReporter) error { return nil }
 
-func TestACleanStopLeavesNoReportAndKeepsTheUses(t *testing.T) {
+func TestACleanStopMarksTheReportStoppedAndKeepsTheUses(t *testing.T) {
 	mem := memory.New(time.Now)
 	tr := keyuse.New("aaa-1", time.Now)
 	var out syncBuffer
@@ -154,8 +153,8 @@ func TestACleanStopLeavesNoReportAndKeepsTheUses(t *testing.T) {
 	tr.Mark("leaf-01", "prod", 2, kuAddr)
 	run.stop()
 	us, rs, _ := mem.KeyUses(context.Background())
-	if len(rs) != 0 || len(us) != 1 {
-		t.Fatalf("a clean stop writes every use and deletes its own record: %+v %+v", us, rs)
+	if len(rs) != 1 || !rs[0].Stopped || len(us) != 1 {
+		t.Fatalf("a clean stop writes every use and marks its own record stopped: %+v %+v", us, rs)
 	}
 }
 

@@ -92,7 +92,9 @@ func TestEveryoneOnTheNewVersionIsCanGo(t *testing.T) {
 	if v.State != "old" || v.Devices != 0 || v.LastDay != "2027-01-31" {
 		t.Fatalf("%+v", v)
 	}
-	want := "Version 2 can go: every device has used version 3 since, and all 2 port49d servers are reporting."
+	want := "Version 2 can go: every device has used version 3 since, and these port49d servers are reporting: aaa-1 and aaa-2. " +
+		"A server that a device has not used since the change can't be seen, so check that each device has version 3 for every " +
+		"port49d server it knows. Then take version 2 out of `accept` in the policy, put the policy in place, and delete its key file."
 	if v.Why[0] != want {
 		t.Fatalf("got %q", v.Why[0])
 	}
@@ -188,6 +190,7 @@ func TestAServerSilentForAWeekIsForgotten(t *testing.T) {
 	in.Reporters[1] = cRep("aaa-2", KeepReporters-time.Second)
 	wantAnswer(t, Count(in), "not_sure")
 	in.Reporters[1] = cRep("aaa-2", KeepReporters+time.Second)
+	in.Uses[1].Server = "aaa-1" // and nothing it stored in the last week
 	s := Count(in)
 	wantAnswer(t, s, "can_go")
 	if len(s.Servers) != 1 {
@@ -217,28 +220,64 @@ func TestAUseFromTheFutureDoesNotCount(t *testing.T) {
 	}
 }
 
-func TestAnotherServersOldUseCountsUntilItIsSettled(t *testing.T) {
-	mk := func(oldAgo, newAgo time.Duration, newServer string) api.KeyStatus {
+// The rule of decision 83, one case at a time. The device leaf-01 has one address.
+func TestWhatBlocksAnOldVersion(t *testing.T) {
+	h := time.Hour
+	use := func(version int, server string, ago, first time.Duration) store.KeyUse {
+		u := cUse("leaf-01", 1, version, server, ago)
+		u.First = cNow.Add(-first)
+		return u
+	}
+	for _, c := range []struct {
+		name  string
+		uses  []store.KeyUse
+		block bool
+	}{
+		{"only the old key was ever used", []store.KeyUse{use(2, "aaa-1", 5*time.Minute, 30*h)}, true},
+		{"the old key at another server after the new one", []store.KeyUse{use(2, "aaa-2", 13*time.Minute, 30*h),
+			use(3, "aaa-1", 12*time.Minute, 12*time.Minute)}, true},
+		{"the same, a day later, that server never saw the new key", []store.KeyUse{use(2, "aaa-2", 25*h, 30*h),
+			use(3, "aaa-1", 24*h, 26*h)}, true},
+		{"a day later, that server saw the new key after the old", []store.KeyUse{use(2, "aaa-2", 25*h, 30*h),
+			use(3, "aaa-2", 20*h, 21*h), use(3, "aaa-1", 24*h, 26*h)}, false},
+		{"an old use from before the change", []store.KeyUse{use(2, "aaa-2", 3*24*h, 4*24*h),
+			use(3, "aaa-1", 24*h+time.Minute, 26*h)}, false},
+		{"an old use a few minutes before the first new one", []store.KeyUse{use(2, "aaa-2", 25*h, 30*h),
+			use(3, "aaa-1", 24*h, 25*h-5*time.Minute), use(3, "aaa-2", 23*h, 23*h)}, false},
+		{"within the slack before the first new one, a day old", []store.KeyUse{use(2, "aaa-2", 25*h, 30*h),
+			use(3, "aaa-1", 24*h, 25*h-Slack+time.Minute)}, true},
+	} {
 		in := cIn()
 		in.Devices = in.Devices[:1]
-		in.Uses = []store.KeyUse{
-			cUse("leaf-01", 1, 2, "aaa-2", oldAgo),
-			cUse("leaf-01", 1, 3, newServer, newAgo),
+		in.Uses = c.uses
+		s := Count(in)
+		d := cDevice(t, s, "leaf-01")
+		if got := d.State == "old"; got != c.block {
+			t.Errorf("%s: blocks %v, want %v: %+v", c.name, got, c.block, d)
 		}
-		return Count(in)
+		if want := map[bool]string{true: "keep", false: "can_go"}[c.block]; cVersion(t, s, "prod", 2).Answer != want {
+			t.Errorf("%s: %+v", c.name, cVersion(t, s, "prod", 2))
+		}
 	}
-	s := mk(5*time.Minute, 4*time.Minute, "aaa-1")
-	if d := cDevice(t, s, "leaf-01"); d.State != "old" || d.Version != 2 {
-		t.Fatalf("%+v", d)
+}
+
+// The line says who, which address if there are several, where and how long ago.
+func TestTheBlockingLineNamesDeviceAddressServerAndTime(t *testing.T) {
+	in := cIn()
+	in.Devices = []Device{{Name: "fw", KeyRef: "prod", Addresses: []netip.Addr{ipOf(1), ipOf(2)}}}
+	u1, u2 := cUse("fw", 1, 2, "aaa-2", 12*time.Minute), cUse("fw", 2, 3, "aaa-1", time.Minute)
+	in.Uses = []store.KeyUse{u1, u2}
+	d := cDevice(t, Count(in), "fw")
+	want := "fw used version 2 from 192.0.2.1 at aaa-2 12 minutes ago, and has not used a newer version from that address yet."
+	if d.Reason != want {
+		t.Fatalf("got %q", d.Reason)
 	}
-	wantAnswer(t, s, "keep")
-	s = mk(13*time.Minute, 12*time.Minute, "aaa-1")
-	if d := cDevice(t, s, "leaf-01"); d.State != "current" || d.Version != 3 {
-		t.Fatalf("at 13 minutes: %+v", d)
-	}
-	s = mk(5*time.Minute, 4*time.Minute, "aaa-2") // the same server saw both
-	if d := cDevice(t, s, "leaf-01"); d.State != "current" {
-		t.Fatalf("same server: %+v", d)
+	in.Devices = in.Devices[:0]
+	in.Devices = []Device{cDev("leaf-01", 1)}
+	in.Uses = []store.KeyUse{cUse("leaf-01", 1, 2, "aaa-2", 12*time.Minute)}
+	want = "leaf-01 used version 2 at aaa-2 12 minutes ago, and has not used a newer version yet."
+	if d := cDevice(t, Count(in), "leaf-01"); d.Reason != want {
+		t.Fatalf("got %q", d.Reason)
 	}
 }
 
@@ -281,7 +320,7 @@ func TestAnUnknownDeviceOnTheOldKeyBlocksForADay(t *testing.T) {
 	if d := cDevice(t, s, "leaf-99"); d.State != "not_in_inventory" || d.Version != 2 {
 		t.Fatalf("%+v", d)
 	}
-	if !strings.Contains(strings.Join(cVersion(t, s, "prod", 2).Why, "\n"), "leaf-99 used version 2 in the last day and isn't in this broker's inventory. If the device is new, wait until the broker has it.") {
+	if !strings.Contains(strings.Join(cVersion(t, s, "prod", 2).Why, "\n"), "leaf-99 used version 2 in the last day, and this broker's inventory has no such device with this key. If the device is new, or was just set to TLS, wait until the broker has it.") {
 		t.Fatalf("%v", cVersion(t, s, "prod", 2).Why)
 	}
 	in.Uses[2] = cUse("leaf-99", 50, 2, "aaa-1", 25*time.Hour)

@@ -113,7 +113,6 @@ type hangingUses struct {
 }
 
 func (h *hangingUses) PutKeyReporter(context.Context, store.KeyReporter) error { return nil }
-func (h *hangingUses) DropKeyReporter(context.Context, string) error           { return nil }
 func (h *hangingUses) DropKeyVersion(context.Context, string, int) error       { return nil }
 func (h *hangingUses) DropKeyUses(context.Context) error                       { return nil }
 func (h *hangingUses) KeyUses(context.Context) ([]store.KeyUse, []store.KeyReporter, error) {

@@ -91,11 +91,6 @@ func (f *fake) PutKeyReporter(_ context.Context, r store.KeyReporter) error {
 	return nil
 }
 
-func (f *fake) DropKeyReporter(_ context.Context, server string) error {
-	f.log("dropreporter:" + server)
-	return nil
-}
-
 func (f *fake) DropKeyVersion(_ context.Context, keyRef string, version int) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -292,28 +287,37 @@ func TestAWithdrawnVersionIsDroppedAndForgotten(t *testing.T) {
 	}
 }
 
-func TestStopSavesAndThenDropsTheReport(t *testing.T) {
+func TestStopSavesAndThenMarksTheReportStopped(t *testing.T) {
 	tr, f, _ := setup()
 	tr.Mark("leaf-01", "prod", 2, addr)
 	if err := tr.Stop(context.Background(), f); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"uses:1", "reporter", "dropreporter:aaa-1"}
+	want := []string{"uses:1", "reporter"}
 	if got := f.callList(); !slices.Equal(got, want) {
 		t.Fatalf("got %v", got)
 	}
+	if len(f.reporters) != 1 || !f.reporters[0].Stopped {
+		t.Fatalf("the last report must say it stopped: %+v", f.reporters)
+	}
 }
 
-func TestStopKeepsTheReportWhenTheSaveFails(t *testing.T) {
+func TestStopLeavesTheReportRunningWhenTheSaveFails(t *testing.T) {
 	tr, f, _ := setup()
 	tr.Mark("leaf-01", "prod", 2, addr)
+	if err := tr.Save(context.Background(), f); err != nil {
+		t.Fatal(err)
+	}
+	tr.Mark("leaf-02", "prod", 2, addr)
+	f.mu.Lock()
 	f.failUses = true
+	f.mu.Unlock()
 	if err := tr.Stop(context.Background(), f); err == nil {
 		t.Fatal("want the save's error")
 	}
-	for _, c := range f.callList() {
-		if c == "dropreporter:aaa-1" {
-			t.Fatalf("the report was dropped after a failed save: %v", f.callList())
+	for _, r := range f.reporters {
+		if r.Stopped {
+			t.Fatalf("a stop that failed to save marked the report stopped: %+v", f.reporters)
 		}
 	}
 }
@@ -428,5 +432,141 @@ func TestRunGoesOnFromASpellThatTheFirstSaveBegan(t *testing.T) {
 	defer mu.Unlock()
 	if len(said) != 1 || said[0] != nil {
 		t.Fatalf("want only the recovery, got %v", said)
+	}
+}
+
+// The first use is the first packet this process saw, and it is sent again
+// with every later put: a pass that failed, or a second pass, never moves it.
+func TestTheFirstUseStaysTheFirstAcrossPassesThatFailAndThatWork(t *testing.T) {
+	tr, f, c := setup()
+	tr.Mark("leaf-01", "prod", 3, addr) // first at t0
+	f.failUses = true
+	if err := tr.Save(context.Background(), f); err == nil {
+		t.Fatal("want the failure")
+	}
+	c.add(time.Minute)
+	tr.Mark("leaf-01", "prod", 3, addr)
+	f.mu.Lock()
+	f.failUses = false
+	f.mu.Unlock()
+	c.add(30 * time.Second)
+	if err := tr.Save(context.Background(), f); err != nil {
+		t.Fatal(err)
+	}
+	c.add(RefreshEvery)
+	tr.Mark("leaf-01", "prod", 3, addr)
+	if err := tr.Save(context.Background(), f); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.uses) != 2 {
+		t.Fatalf("%+v", f.uses)
+	}
+	for _, u := range f.uses {
+		if !u.First.Equal(t0) {
+			t.Fatalf("a put carried first %v, want %v: %+v", u.First, t0, f.uses)
+		}
+	}
+	if !f.uses[0].At.Equal(t0.Add(time.Minute)) || !f.uses[1].At.After(f.uses[0].At) {
+		t.Fatalf("the last use must follow the puts: %+v", f.uses)
+	}
+}
+
+// A device that is a pair, one member on each version, is two entries: the
+// last packet of the pass no longer hides the other (review probe 2).
+func TestTwoAddressesOfOneDeviceAreTwoEntries(t *testing.T) {
+	tr, f, _ := setup()
+	other := netip.MustParseAddr("192.0.2.2")
+	tr.Mark("fw", "prod", 2, addr)
+	tr.Mark("fw", "prod", 3, other)
+	if err := tr.Save(context.Background(), f); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.uses) != 2 {
+		t.Fatalf("want a use for each address: %+v", f.uses)
+	}
+	got := map[netip.Addr]int{}
+	for _, u := range f.uses {
+		got[u.Addr] = u.Version
+	}
+	if got[addr] != 2 || got[other] != 3 {
+		t.Fatalf("%v", got)
+	}
+}
+
+// A version that is taken out and declared again starts with a first use of
+// its own.
+func TestAWithdrawnVersionDeclaredAgainHasANewFirstUse(t *testing.T) {
+	tr, f, c := setup()
+	tr.Mark("leaf-01", "prod", 3, addr)
+	tr.Save(context.Background(), f)
+	tr.Withdraw("prod", 3)
+	c.add(time.Hour)
+	tr.Mark("leaf-01", "prod", 3, addr)
+	tr.Save(context.Background(), f)
+	last := f.uses[len(f.uses)-1]
+	if !last.First.Equal(t0.Add(time.Hour)) {
+		t.Fatalf("the new version 3 has first %v: %+v", last.First, last)
+	}
+}
+
+// What bounds the map: one entry for each device, key, version and address,
+// and an entry that was stored and unused for Forget is dropped.
+func TestAnEntryUnusedForNinetyDaysIsDropped(t *testing.T) {
+	tr, f, c := setup()
+	tr.Mark("leaf-01", "prod", 2, addr)
+	tr.Mark("leaf-01", "prod", 2, addr)
+	tr.Mark("leaf-01", "prod", 3, addr)
+	tr.Save(context.Background(), f)
+	tr.mu.Lock()
+	n := len(tr.latest)
+	tr.mu.Unlock()
+	if n != 2 {
+		t.Fatalf("%d entries for one device on two versions", n)
+	}
+	c.add(Forget + time.Hour)
+	tr.Save(context.Background(), f)
+	tr.mu.Lock()
+	n, m := len(tr.latest), len(tr.last)
+	tr.mu.Unlock()
+	if n != 0 || m != 0 {
+		t.Fatalf("%d and %d entries left", n, m)
+	}
+}
+
+// Each store call has the time, not the pass: a pass of many chunks, each
+// slower than the time of the pass would be, still finishes.
+func TestEachStoreCallHasItsOwnTimeNotThePass(t *testing.T) {
+	tr, _, _ := setup()
+	for i := range 640 { // ten chunks
+		tr.Mark(fmt.Sprintf("dev-%d", i), "prod", 2, addr)
+	}
+	s := &slowPuts{fake: &fake{}, each: 20 * time.Millisecond}
+	tr.perCall = 100 * time.Millisecond // all ten take 200 ms, over it, each takes a fifth
+	if err := tr.Save(context.Background(), s); err != nil {
+		t.Fatalf("a pass of ten calls of 20 ms with 100 ms for a call: %v", err)
+	}
+	if len(s.fake.uses) != 640 {
+		t.Fatalf("%d uses", len(s.fake.uses))
+	}
+	// and a call over its time is the error
+	tr2, _, _ := setup()
+	tr2.Mark("leaf-01", "prod", 2, addr)
+	tr2.perCall = 5 * time.Millisecond
+	if err := tr2.Save(context.Background(), s); err == nil {
+		t.Fatal("a call over its time must fail")
+	}
+}
+
+type slowPuts struct {
+	*fake
+	each time.Duration
+}
+
+func (s *slowPuts) PutKeyUses(ctx context.Context, us []store.KeyUse) error {
+	select {
+	case <-time.After(s.each):
+		return s.fake.PutKeyUses(ctx, us)
+	case <-ctx.Done():
+		return ctx.Err()
 	}
 }

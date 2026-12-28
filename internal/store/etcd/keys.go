@@ -62,7 +62,7 @@ const (
 	snapMarks         = "ds/m/"         // the marks records: every process writes one, port49d reads every one
 	snapBroker        = "ds/b/"         // a broker's logouts and pins: port49-broker's alone
 	snapDaemon        = "ds/m/port49d@" // the marks records port49d may write
-	famKeyUse         = "ku/"           // ku/d/<key_ref>/<version>/<device>/<server> and ku/s/<server>: which key version each device used (no lease)
+	famKeyUse         = "ku/"           // ku/d/<key_ref>/<version>/<device>/<addr>/<server> and ku/s/<server>: which key version each device used (no lease)
 	famMeta           = "meta/"
 )
 
@@ -130,7 +130,7 @@ func (k keys) keyUseVersion(keyRef string, version int) string {
 	return k.keyUseDevices() + esc(keyRef, strconv.Itoa(version)) + "/"
 }
 func (k keys) keyUse(u store.KeyUse) string {
-	return k.keyUseVersion(u.KeyRef, u.Version) + esc(u.Device, u.Server)
+	return k.keyUseVersion(u.KeyRef, u.Version) + esc(u.Device, u.Addr.String(), u.Server)
 }
 func (k keys) keyReporters() string             { return k.root + famKeyUse + "s/" }
 func (k keys) keyReporter(server string) string { return k.keyReporters() + esc(server) }

@@ -68,7 +68,7 @@ func TestAKeyUseIsStoredInTheClearAndHoldsNoSecret(t *testing.T) {
 			t.Fatalf("%q has a lease: records live until the broker deletes them", kv.Key)
 		}
 	}
-	if !strings.HasSuffix(string(resp.Kvs[0].Key), "/ku/d/prod/2/leaf-01/aaa-1") {
+	if !strings.HasSuffix(string(resp.Kvs[0].Key), "/ku/d/prod/2/leaf-01/192.0.2.7/aaa-1") {
 		t.Fatalf("key shape: %s", resp.Kvs[0].Key)
 	}
 }
@@ -87,10 +87,11 @@ func TestAKeyUseThatDoesNotParseIsSkippedAndNeverEchoed(t *testing.T) {
 	}
 	d := s.k.family(famKeyUse) + "d/"
 	for k, v := range map[string]string{
-		d + "prod/two/dev/srv":          `{"at":"2026-01-01T00:00:00Z"}`, // the version is no number
-		d + "prod/2/onlythree":          `{"at":"2026-01-01T00:00:00Z"}`, // a part short
-		d + "prod/2/badvalue/srv":       `SECRET-NOT-JSON`,
-		s.k.family(famKeyUse) + "s/srv": `SECRET-NOT-JSON`,
+		d + "prod/two/dev/192.0.2.1/srv":    `{"at":"2026-01-01T00:00:00Z"}`, // the version is no number
+		d + "prod/2/onlythree":              `{"at":"2026-01-01T00:00:00Z"}`, // a part short
+		d + "prod/2/badvalue/192.0.2.1/srv": `SECRET-NOT-JSON`,
+		d + "prod/2/badaddr/not-an-ip/srv":  `{"at":"2026-01-01T00:00:00Z"}`,
+		s.k.family(famKeyUse) + "s/srv":     `SECRET-NOT-JSON`,
 	} {
 		if _, err := cli.Put(ctx, k, v); err != nil {
 			t.Fatal(err)
@@ -239,5 +240,58 @@ func TestTheDaemonIsGrantedKeyUseOutsideTheDirectoryOnly(t *testing.T) {
 		if got != nil && (!got.Write || got.RangeEnd != clientv3.GetPrefixRangeEnd(ku)) {
 			t.Errorf("%s: %+v", name, *got)
 		}
+	}
+}
+
+// A record deleted between a put's read and its write (a prune, a version
+// dropped) is not written over a stale read: the put reads again and lands.
+// Not parallel: it sets afterKeyUsePutRead.
+func TestAPutReadsAgainWhenARecordChangedUnderIt(t *testing.T) {
+	cli := etcdtest.Client(t)
+	s := newStore(cli, cli, Config{Prefix: etcdtest.Prefix(), Now: func() time.Time { return t0 }})
+	ctx := context.Background()
+	u := store.KeyUse{Device: "leaf-01", KeyRef: "prod", Version: 2, Server: "s", Addr: netip.MustParseAddr("192.0.2.1"),
+		At: t0, First: t0.Add(-time.Hour)}
+	if err := s.PutKeyUses(ctx, []store.KeyUse{u}); err != nil {
+		t.Fatal(err)
+	}
+	once := true
+	afterKeyUsePutRead = func() {
+		if once {
+			once = false
+			if err := s.DropKeyVersion(ctx, "prod", 2); err != nil {
+				t.Error(err)
+			}
+		}
+	}
+	defer func() { afterKeyUsePutRead = nil }()
+	u.At, u.First = t0.Add(time.Minute), t0.Add(time.Minute)
+	if err := s.PutKeyUses(ctx, []store.KeyUse{u}); err != nil {
+		t.Fatal(err)
+	}
+	us, _, err := s.KeyUses(ctx)
+	// the version was dropped: its old first use is gone with it
+	if err != nil || len(us) != 1 || !us[0].First.Equal(u.First) {
+		t.Fatalf("%+v %v", us, err)
+	}
+}
+
+// A record that changes at every try is an error, not a loop.
+func TestAPutThatKeepsLosingTheRaceGivesUp(t *testing.T) {
+	cli := etcdtest.Client(t)
+	s := newStore(cli, cli, Config{Prefix: etcdtest.Prefix(), Now: func() time.Time { return t0 }})
+	ctx := context.Background()
+	u := store.KeyUse{Device: "leaf-01", KeyRef: "prod", Version: 2, Server: "s", Addr: netip.MustParseAddr("192.0.2.1"), At: t0}
+	if err := s.PutKeyUses(ctx, []store.KeyUse{u}); err != nil {
+		t.Fatal(err)
+	}
+	afterKeyUsePutRead = func() {
+		v := u
+		v.At = v.At.Add(time.Second)
+		_, _ = cli.Put(ctx, s.k.keyUse(v), `{"at":"2026-01-01T00:00:00Z"}`)
+	}
+	defer func() { afterKeyUsePutRead = nil }()
+	if err := s.PutKeyUses(ctx, []store.KeyUse{u}); err == nil {
+		t.Fatal("a put that never got a clean read said it worked")
 	}
 }

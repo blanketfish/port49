@@ -34,6 +34,9 @@ func kuRead(t *testing.T, s store.KeyUses) ([]store.KeyUse, []store.KeyReporter)
 		if a.Device != b.Device {
 			return a.Device < b.Device
 		}
+		if a.Addr != b.Addr {
+			return a.Addr.Less(b.Addr)
+		}
 		return a.Server < b.Server
 	})
 	return us, rs
@@ -51,7 +54,9 @@ func RunKeyUses(t *testing.T, mk func(t *testing.T) store.KeyUses) {
 		{"DropKeyUsesLeavesTheReporters", DropKeyUsesLeavesTheReporters},
 		{"PruneTakesOnlyWhatIsOlder", PruneTakesOnlyWhatIsOlder},
 		{"NamesWithASlashStayApart", NamesWithASlashStayApart},
-		{"ReportersAreKeptAndDropped", ReportersAreKeptAndDropped},
+		{"ReportersAreKept", ReportersAreKept},
+		{"TwoAddressesAreTwoRecords", TwoAddressesAreTwoRecords},
+		{"TheFirstUseIsNeverMovedLater", TheFirstUseIsNeverMovedLater},
 	} {
 		t.Run(p.name, func(t *testing.T) { p.f(t, mk(t)) })
 	}
@@ -73,22 +78,72 @@ func UsesOfTwoServersAreBothKept(t *testing.T, s store.KeyUses) {
 	}
 }
 
-// APutReplacesTheServersOwnUse: a later put of the same server, device, key
-// and version replaces the time and the address.
+// APutReplacesTheServersOwnUse: a later put of the same server, device, key,
+// version and address replaces the time.
 func APutReplacesTheServersOwnUse(t *testing.T, s store.KeyUses) {
 	ctx := context.Background()
 	if err := s.PutKeyUses(ctx, []store.KeyUse{kuUse("leaf-01", "prod", 2, "aaa-1", ku0)}); err != nil {
 		t.Fatal(err)
 	}
 	later := kuUse("leaf-01", "prod", 2, "aaa-1", ku0.Add(10*time.Minute))
-	later.Addr = netip.MustParseAddr("192.0.2.9")
 	if err := s.PutKeyUses(ctx, []store.KeyUse{later}); err != nil {
 		t.Fatal(err)
 	}
 	us, _ := kuRead(t, s)
-	if len(us) != 1 || !us[0].At.Equal(later.At) || us[0].Addr != later.Addr {
+	if len(us) != 1 || !us[0].At.Equal(later.At) {
 		t.Fatalf("want the later use only, got %+v", us)
 	}
+}
+
+// TwoAddressesAreTwoRecords: a device with two addresses (a pair) on two
+// versions at one port49d keeps both uses.
+func TwoAddressesAreTwoRecords(t *testing.T, s store.KeyUses) {
+	ctx := context.Background()
+	a, b := kuUse("fw", "prod", 2, "aaa-1", ku0), kuUse("fw", "prod", 3, "aaa-1", ku0)
+	b.Addr = netip.MustParseAddr("192.0.2.2")
+	c := kuUse("fw", "prod", 2, "aaa-1", ku0.Add(time.Minute))
+	c.Addr = b.Addr
+	if err := s.PutKeyUses(ctx, []store.KeyUse{a, b, c}); err != nil {
+		t.Fatal(err)
+	}
+	us, _ := kuRead(t, s)
+	if len(us) != 3 {
+		t.Fatalf("want a record for each address and version, got %+v", us)
+	}
+}
+
+// TheFirstUseIsNeverMovedLater: a put with a later First, or none, keeps the
+// stored one; a put with an earlier First lowers it; At always follows the put.
+func TheFirstUseIsNeverMovedLater(t *testing.T, s store.KeyUses) {
+	ctx := context.Background()
+	put := func(at, first time.Time) {
+		t.Helper()
+		u := kuUse("leaf-01", "prod", 3, "aaa-1", at)
+		u.First = first
+		if err := s.PutKeyUses(ctx, []store.KeyUse{u}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(at, first time.Time) {
+		t.Helper()
+		us, _ := kuRead(t, s)
+		if len(us) != 1 || !us[0].At.Equal(at) || !us[0].First.Equal(first) {
+			t.Fatalf("want at %v first %v, got %+v", at, first, us)
+		}
+	}
+	put(ku0, ku0.Add(-time.Hour))
+	check(ku0, ku0.Add(-time.Hour))
+	put(ku0.Add(time.Hour), ku0.Add(time.Minute)) // a restart: its own first is later
+	check(ku0.Add(time.Hour), ku0.Add(-time.Hour))
+	put(ku0.Add(2*time.Hour), time.Time{}) // no first given
+	check(ku0.Add(2*time.Hour), ku0.Add(-time.Hour))
+	put(ku0.Add(3*time.Hour), ku0.Add(-2*time.Hour)) // an earlier one is the truth
+	check(ku0.Add(3*time.Hour), ku0.Add(-2*time.Hour))
+	if err := s.DropKeyVersion(ctx, "prod", 3); err != nil { // a version dropped, then declared again
+		t.Fatal(err)
+	}
+	put(ku0.Add(4*time.Hour), ku0.Add(4*time.Hour))
+	check(ku0.Add(4*time.Hour), ku0.Add(4*time.Hour))
 }
 
 // DropKeyVersionTakesThatVersionAlone: version 1 of a key leaves its version
@@ -190,26 +245,17 @@ func NamesWithASlashStayApart(t *testing.T, s store.KeyUses) {
 	}
 }
 
-// ReportersAreKeptAndDropped: a put replaces the server's record; a drop
-// removes it and a second drop is no error.
-func ReportersAreKeptAndDropped(t *testing.T, s store.KeyUses) {
+// ReportersAreKept: a put replaces the server's record, and Stopped is kept.
+func ReportersAreKept(t *testing.T, s store.KeyUses) {
 	ctx := context.Background()
 	if err := s.PutKeyReporter(ctx, store.KeyReporter{Server: "s", At: ku0, Started: ku0}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.PutKeyReporter(ctx, store.KeyReporter{Server: "s", At: ku0.Add(time.Minute), Started: ku0}); err != nil {
+	if err := s.PutKeyReporter(ctx, store.KeyReporter{Server: "s", At: ku0.Add(time.Minute), Started: ku0, Stopped: true}); err != nil {
 		t.Fatal(err)
 	}
 	_, rs := kuRead(t, s)
-	if len(rs) != 1 || !rs[0].At.Equal(ku0.Add(time.Minute)) || !rs[0].Started.Equal(ku0) {
-		t.Fatalf("got %+v", rs)
-	}
-	for range 2 {
-		if err := s.DropKeyReporter(ctx, "s"); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if _, rs := kuRead(t, s); len(rs) != 0 {
+	if len(rs) != 1 || !rs[0].At.Equal(ku0.Add(time.Minute)) || !rs[0].Started.Equal(ku0) || !rs[0].Stopped {
 		t.Fatalf("got %+v", rs)
 	}
 }

@@ -15,25 +15,31 @@ import (
 const (
 	// SaveEvery is how often a pass runs.
 	SaveEvery = 30 * time.Second
-	// RefreshEvery is how often a device on an unchanged version is written.
+	// RefreshEvery is how often an entry that is already stored is written again.
 	RefreshEvery = 10 * time.Minute
+	// Forget is how long an entry may go unused before the tracker and the
+	// broker drop it.
+	Forget = 90 * 24 * time.Hour
 
 	chunk = 64 // puts in one store call
 )
 
-type seen struct {
-	keyRef  string
-	version int
-	addr    netip.Addr
-	at      time.Time
+// useKey is one entry: a device, from one address, on one key version. A
+// device that is a pair has an entry for each address, so the old key on one
+// member is never hidden by the new key on the other.
+type useKey struct {
+	device, keyRef string
+	version        int
+	addr           netip.Addr
 }
 
-// saved is what the store holds for a device, as far as this process knows.
+// seen is the first and the last use of an entry in this process.
+type seen struct{ first, at time.Time }
+
+// saved is what the store holds for an entry, as far as this process knows.
 type saved struct {
-	keyRef  string
-	version int
-	useAt   time.Time // the use that was written
-	passAt  time.Time // when its pass began
+	useAt  time.Time // the use that was written
+	passAt time.Time // when its pass began
 }
 
 type withdrawn struct {
@@ -41,7 +47,11 @@ type withdrawn struct {
 	version int
 }
 
-// Tracker holds one port49d's uses until a pass writes them.
+// Tracker holds one port49d's uses until a pass writes them. Its map has an
+// entry for each device, key, version and source address, so it is bounded by
+// the addresses of the inventory and the versions the policy declares (a
+// packet is only marked after the admission of its address and a valid key),
+// and an entry that has not been used for Forget is dropped by the next pass.
 type Tracker struct {
 	server  string
 	now     func() time.Time
@@ -51,89 +61,115 @@ type Tracker struct {
 	passMu sync.Mutex // one pass at a time; Mark never takes it
 
 	mu        sync.Mutex
-	latest    map[string]seen
-	last      map[string]saved
+	latest    map[useKey]seen
+	last      map[useKey]saved
 	withdrawn []withdrawn
-	failed    bool // the last pass failed
+	failed    bool          // the last pass failed
+	perCall   time.Duration // each store call of a pass may take this long; 0 is the context's
 }
 
 // New returns a tracker for the port49d named server.
 func New(server string, now func() time.Time) *Tracker {
 	return &Tracker{
 		server: server, now: now, started: now(), every: SaveEvery,
-		latest: map[string]seen{}, last: map[string]saved{},
+		latest: map[useKey]seen{}, last: map[useKey]saved{},
 	}
 }
 
 // SetEvery sets how often Run saves; it is SaveEvery unless a test shortens it.
 func (t *Tracker) SetEvery(d time.Duration) { t.every = d }
 
-// Mark notes that a packet from device was opened by this key version.
+// Mark notes that a packet from device at addr was opened by this key version.
 func (t *Tracker) Mark(device, keyRef string, version int, addr netip.Addr) {
 	at := t.now()
+	k := useKey{device, keyRef, version, addr}
 	t.mu.Lock()
-	t.latest[device] = seen{keyRef, version, addr, at}
+	e, ok := t.latest[k]
+	if !ok {
+		e.first = at
+	}
+	e.at = at
+	t.latest[k] = e
 	t.mu.Unlock()
 }
 
 // Withdraw forgets every use of a version that left the policy, and has the
-// next pass delete its records.
+// next pass delete its records. A version that is declared again later starts
+// with a first use of its own.
 func (t *Tracker) Withdraw(keyRef string, version int) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	for d, s := range t.latest {
-		if s.keyRef == keyRef && s.version == version {
-			delete(t.latest, d)
+	for k := range t.latest {
+		if k.keyRef == keyRef && k.version == version {
+			delete(t.latest, k)
 		}
 	}
-	for d, s := range t.last {
-		if s.keyRef == keyRef && s.version == version {
-			delete(t.last, d)
+	for k := range t.last {
+		if k.keyRef == keyRef && k.version == version {
+			delete(t.last, k)
 		}
 	}
 	t.withdrawn = append(t.withdrawn, withdrawn{keyRef, version})
 }
 
+// call is ctx with the time one store call may take.
+func (t *Tracker) call(ctx context.Context) (context.Context, context.CancelFunc) {
+	t.mu.Lock()
+	d := t.perCall
+	t.mu.Unlock()
+	if d <= 0 {
+		return ctx, func() {}
+	}
+	return context.WithTimeout(ctx, d)
+}
+
 type due struct {
-	device string
-	use    store.KeyUse
+	key useKey
+	use store.KeyUse
 }
 
 // Save runs one pass: drop withdrawn versions, put the uses that are due,
 // and last put this server's own record. It stops at the first error, so the
-// record is never newer than what is stored.
+// record is never newer than what is stored. Each store call has its own time.
 func (t *Tracker) Save(ctx context.Context, s store.KeyUses) error {
 	t.passMu.Lock()
 	defer t.passMu.Unlock()
-	err := t.save(ctx, s)
+	err := t.save(ctx, s, false)
 	t.mu.Lock()
 	t.failed = err != nil
 	t.mu.Unlock()
 	return err
 }
 
-func (t *Tracker) save(ctx context.Context, s store.KeyUses) error {
+func (t *Tracker) save(ctx context.Context, s store.KeyUses, stopped bool) error {
 	passAt := t.now()
 
 	t.mu.Lock()
 	drops := append([]withdrawn(nil), t.withdrawn...)
 	var todo []due
-	for d, u := range t.latest {
-		l, ok := t.last[d]
-		if ok && !u.at.After(l.useAt) {
+	for k, e := range t.latest {
+		l, ok := t.last[k]
+		if ok && passAt.Sub(e.at) >= Forget && !e.at.After(l.useAt) {
+			delete(t.latest, k) // unused for Forget and stored: the broker prunes the record too
+			delete(t.last, k)
 			continue
 		}
-		if ok && l.keyRef == u.keyRef && l.version == u.version && passAt.Sub(l.passAt) < RefreshEvery {
+		if ok && !e.at.After(l.useAt) {
 			continue
 		}
-		todo = append(todo, due{d, store.KeyUse{
-			Device: d, KeyRef: u.keyRef, Version: u.version, Server: t.server, Addr: u.addr, At: u.at,
-		}})
+		if ok && passAt.Sub(l.passAt) < RefreshEvery {
+			continue
+		}
+		todo = append(todo, due{k, store.KeyUse{Device: k.device, KeyRef: k.keyRef, Version: k.version,
+			Server: t.server, Addr: k.addr, At: e.at, First: e.first}})
 	}
 	t.mu.Unlock()
 
 	for i, w := range drops {
-		if err := s.DropKeyVersion(ctx, w.keyRef, w.version); err != nil {
+		cctx, cancel := t.call(ctx)
+		err := s.DropKeyVersion(cctx, w.keyRef, w.version)
+		cancel()
+		if err != nil {
 			t.forget(drops[:i])
 			return err
 		}
@@ -148,16 +184,21 @@ func (t *Tracker) save(ctx context.Context, s store.KeyUses) error {
 		for i, d := range batch {
 			us[i] = d.use
 		}
-		if err := s.PutKeyUses(ctx, us); err != nil {
+		cctx, cancel := t.call(ctx)
+		err := s.PutKeyUses(cctx, us)
+		cancel()
+		if err != nil {
 			return err
 		}
 		t.mu.Lock()
 		for _, d := range batch {
-			t.last[d.device] = saved{d.use.KeyRef, d.use.Version, d.use.At, passAt}
+			t.last[d.key] = saved{d.use.At, passAt}
 		}
 		t.mu.Unlock()
 	}
-	return s.PutKeyReporter(ctx, store.KeyReporter{Server: t.server, At: passAt, Started: t.started})
+	cctx, cancel := t.call(ctx)
+	defer cancel()
+	return s.PutKeyReporter(cctx, store.KeyReporter{Server: t.server, At: passAt, Started: t.started, Stopped: stopped})
 }
 
 // forget removes drops that worked from the list still to do.
@@ -170,14 +211,16 @@ func (t *Tracker) forget(done []withdrawn) {
 	t.withdrawn = t.withdrawn[len(done):]
 }
 
-// Run saves every SaveEvery until ctx ends. Each pass gets timeout. say hears
-// the first error of a spell of failures, the same error again every ten
+// Run saves every SaveEvery until ctx ends. Each store call of a pass gets
+// timeout, so a pass of many chunks is not cut short by the time of one. say
+// hears the first error of a spell of failures, the same error again every ten
 // minutes while it lasts, and nil when a pass works again. A Save that failed
 // before Run began is a spell the caller has said already: Run goes on from it.
 func (t *Tracker) Run(ctx context.Context, s store.KeyUses, timeout time.Duration, say func(error)) {
 	tick := time.NewTicker(t.every)
 	defer tick.Stop()
 	t.mu.Lock()
+	t.perCall = timeout
 	failing := t.failed
 	t.mu.Unlock()
 	told := t.now()
@@ -187,9 +230,7 @@ func (t *Tracker) Run(ctx context.Context, s store.KeyUses, timeout time.Duratio
 			return
 		case <-tick.C:
 		}
-		pc, cancel := context.WithTimeout(ctx, timeout)
-		err := t.Save(pc, s)
-		cancel()
+		err := t.Save(ctx, s)
 		if ctx.Err() != nil {
 			return
 		}
@@ -205,11 +246,18 @@ func (t *Tracker) Run(ctx context.Context, s store.KeyUses, timeout time.Duratio
 	}
 }
 
-// Stop saves everything, then deletes this server's record, so a clean stop
-// leaves nothing that looks like a crash. When the save fails the record stays.
+// Stop saves everything, then marks this server's record stopped, so a clean
+// stop is not taken for a crash and does not hold an answer back. The record
+// stays: it says which port49d servers there are. When the save fails the
+// record is left as it was.
 func (t *Tracker) Stop(ctx context.Context, s store.KeyUses) error {
-	if err := t.Save(ctx, s); err != nil {
+	t.passMu.Lock()
+	defer t.passMu.Unlock()
+	if err := t.save(ctx, s, true); err != nil {
+		t.mu.Lock()
+		t.failed = true
+		t.mu.Unlock()
 		return err
 	}
-	return s.DropKeyReporter(ctx, t.server)
+	return nil
 }

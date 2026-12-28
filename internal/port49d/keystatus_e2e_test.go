@@ -101,12 +101,13 @@ func TestAKeyRotationIsFollowedFromLoginToAnswer(t *testing.T) {
 	tr1.Mark("leaf-01", "prod", 3, e2eD1)
 	save(tr1, tr2)
 	st = answerOf(t, raw, clk.Now(), v3, false)
-	if v := oldVersion(t, st, 2); v.Answer != "keep" || v.Devices != 1 || oldVersion(t, st, 3).Devices != 1 {
+	// leaf-01 has the new key, but its old use is within the slack of its first new one, and a day is not over
+	if v := oldVersion(t, st, 2); v.Answer != "keep" || v.Devices != 2 || oldVersion(t, st, 3).Devices != 0 {
 		t.Fatalf("step 2: %+v", st.Keys[0])
 	}
 
-	// 3. The other does so at the other server, past the lag.
-	clk.add(keystatus.Lag + time.Minute)
+	// 3. The other does so at the other server, and a day passes.
+	clk.add(25 * time.Hour)
 	tr2.Mark("leaf-02", "prod", 3, e2eD2)
 	save(tr1, tr2)
 	st = answerOf(t, raw, clk.Now(), v3, false)

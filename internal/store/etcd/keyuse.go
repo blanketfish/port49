@@ -3,6 +3,7 @@ package etcd
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/netip"
 	"net/url"
 	"strconv"
@@ -20,8 +21,8 @@ import (
 // (PruneKeyUses), because records that live for 90 days and are written
 // again every ten minutes would leave a lease for each.
 //
-//	ku/d/<key_ref>/<version>/<device>/<server>   {"at": ..., "addr": ...}
-//	ku/s/<server>                                {"at": ..., "started": ...}
+//	ku/d/<key_ref>/<version>/<device>/<addr>/<server>   {"at": ..., "first": ...}
+//	ku/s/<server>                                       {"at": ..., "started": ..., "stopped": ...}
 //
 // Every call is made with probing(ctx): a refusal of a report is expected
 // where an older role lacks the grant (daemonReports), and is told to no one,
@@ -32,14 +33,24 @@ var _ store.KeyUses = (*Store)(nil)
 const keyUsePage = 1000
 
 type keyUseRec struct {
-	At   time.Time  `json:"at"`
-	Addr netip.Addr `json:"addr"`
+	At    time.Time `json:"at"`
+	First time.Time `json:"first"`
 }
 
 type keyReporterRec struct {
 	At      time.Time `json:"at"`
 	Started time.Time `json:"started"`
+	Stopped bool      `json:"stopped,omitempty"`
 }
+
+// afterKeyUsePutRead runs between a put's read and its guarded write, for a
+// test that changes a record there.
+var afterKeyUsePutRead func()
+
+// keyUsePutTries is how often a put reads again after another write got in
+// between: only a delete (a prune, a version dropped) can, since each server
+// writes its own records.
+const keyUsePutTries = 3
 
 // afterKeyUseRead runs between PruneKeyUses's read and its deletes, for a test
 // that writes there. A package variable: not safe for a test under t.Parallel.
@@ -53,29 +64,74 @@ func (s *Store) KeyUseGrant() Grant {
 	return Grant{Role: RoleDaemon, Key: p, RangeEnd: clientv3.GetPrefixRangeEnd(p), Write: true}
 }
 
+// PutKeyUses writes each use and keeps the earlier First of it and of the
+// record it replaces, so a restart, or a pass that failed, never moves a first
+// use later. A chunk is read in one transaction and written in a second that
+// holds only if none of its keys changed since.
 func (s *Store) PutKeyUses(ctx context.Context, us []store.KeyUse) error {
-	ops := make([]clientv3.Op, 0, len(us))
-	for _, u := range us {
-		body, err := json.Marshal(keyUseRec{At: u.At, Addr: u.Addr})
-		if err != nil {
+	for len(us) > 0 {
+		n := min(len(us), maxTxnOps)
+		if err := s.putKeyUses(probing(ctx), us[:n]); err != nil {
 			return err
 		}
-		ops = append(ops, clientv3.OpPut(s.k.keyUse(u), string(body)))
+		us = us[n:]
 	}
-	return chunked(probing(ctx), s.tok, ops, nil)
+	return nil
+}
+
+func (s *Store) putKeyUses(ctx context.Context, us []store.KeyUse) error {
+	keys := make([]string, len(us))
+	gets := make([]clientv3.Op, len(us))
+	for i, u := range us {
+		keys[i] = s.k.keyUse(u)
+		gets[i] = clientv3.OpGet(keys[i])
+	}
+	for try := 0; try < keyUsePutTries; try++ {
+		resp, err := s.tok.Txn(ctx).Then(gets...).Commit()
+		if err != nil {
+			return unavailable(err)
+		}
+		if afterKeyUsePutRead != nil {
+			afterKeyUsePutRead()
+		}
+		cmps := make([]clientv3.Cmp, len(us))
+		puts := make([]clientv3.Op, len(us))
+		for i, u := range us {
+			first := u.First
+			if first.IsZero() || first.After(u.At) {
+				first = u.At
+			}
+			cmps[i] = clientv3.Compare(clientv3.CreateRevision(keys[i]), "=", 0)
+			if kvs := resp.Responses[i].GetResponseRange().GetKvs(); len(kvs) > 0 {
+				cmps[i] = unchanged(keys[i], kvs[0].ModRevision)
+				var old keyUseRec
+				if json.Unmarshal(kvs[0].Value, &old) == nil && !old.First.IsZero() && old.First.Before(first) {
+					first = old.First
+				}
+			}
+			body, err := json.Marshal(keyUseRec{At: u.At, First: first})
+			if err != nil {
+				return err
+			}
+			puts[i] = clientv3.OpPut(keys[i], string(body))
+		}
+		done, err := s.tok.Txn(ctx).If(cmps...).Then(puts...).Commit()
+		if err != nil {
+			return unavailable(err)
+		}
+		if done.Succeeded {
+			return nil
+		}
+	}
+	return unavailable(errors.New("key-use records changed under the write three times"))
 }
 
 func (s *Store) PutKeyReporter(ctx context.Context, r store.KeyReporter) error {
-	body, err := json.Marshal(keyReporterRec{At: r.At, Started: r.Started})
+	body, err := json.Marshal(keyReporterRec{At: r.At, Started: r.Started, Stopped: r.Stopped})
 	if err != nil {
 		return err
 	}
 	_, err = s.tok.Put(probing(ctx), s.k.keyReporter(r.Server), string(body))
-	return unavailable(err)
-}
-
-func (s *Store) DropKeyReporter(ctx context.Context, server string) error {
-	_, err := s.tok.Delete(probing(ctx), s.k.keyReporter(server))
 	return unavailable(err)
 }
 
@@ -120,10 +176,10 @@ func (s *Store) scanKeyUse(ctx context.Context, prefix string, rev *int64, f fun
 // not parse, which the caller skips.
 func (s *Store) keyUseOf(kv *mvccpb.KeyValue) (store.KeyUse, bool) {
 	parts := strings.Split(strings.TrimPrefix(string(kv.Key), s.k.keyUseDevices()), "/")
-	if len(parts) != 4 {
+	if len(parts) != 5 {
 		return store.KeyUse{}, false
 	}
-	var name [4]string
+	var name [5]string
 	for i, p := range parts {
 		v, err := url.PathUnescape(p)
 		if err != nil {
@@ -132,11 +188,15 @@ func (s *Store) keyUseOf(kv *mvccpb.KeyValue) (store.KeyUse, bool) {
 		name[i] = v
 	}
 	version, err := strconv.Atoi(name[1])
+	addr, aerr := netip.ParseAddr(name[3])
 	var rec keyUseRec
-	if err != nil || json.Unmarshal(kv.Value, &rec) != nil {
+	if err != nil || aerr != nil || json.Unmarshal(kv.Value, &rec) != nil {
 		return store.KeyUse{}, false
 	}
-	return store.KeyUse{KeyRef: name[0], Version: version, Device: name[2], Server: name[3], Addr: rec.Addr, At: rec.At}, true
+	if rec.First.IsZero() || rec.First.After(rec.At) {
+		rec.First = rec.At
+	}
+	return store.KeyUse{KeyRef: name[0], Version: version, Device: name[2], Addr: addr, Server: name[4], At: rec.At, First: rec.First}, true
 }
 
 func (s *Store) keyReporterOf(kv *mvccpb.KeyValue) (store.KeyReporter, bool) {
@@ -145,7 +205,7 @@ func (s *Store) keyReporterOf(kv *mvccpb.KeyValue) (store.KeyReporter, bool) {
 	if err != nil || name == "" || json.Unmarshal(kv.Value, &rec) != nil {
 		return store.KeyReporter{}, false
 	}
-	return store.KeyReporter{Server: name, At: rec.At, Started: rec.Started}, true
+	return store.KeyReporter{Server: name, At: rec.At, Started: rec.Started, Stopped: rec.Stopped}, true
 }
 
 // KeyUses reads the reporters and the uses at one revision. A record that does
