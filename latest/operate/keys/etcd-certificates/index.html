@@ -5691,7 +5691,9 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
    <a href="../../../install/backups/#1-back-up-etcd">take a backup by hand</a>. It proves that <code>root</code>'s new certificate works.</p>
 </li>
 </ol>
-<p>port49-inventory's certificate comes from the same CA. Replace its <a href="../../../reference/config/port49-inventory/#tls_cert_file">two files</a>; it reads them within a minute.</p>
+<p>port49-inventory's certificate comes from the same CA. It reads a new one within a minute, without a restart. Replace its <a href="../../../reference/config/port49-inventory/#tls_cert_file">two files</a>. With External Secrets, save them as <code>port49/inventory/tls</code>.
+With containers, put them in <code>local/etcd/</code> and run <code>docker compose up -d</code>, as in step 2. With Helm, make the Secret <code>port49-inventory-tls</code> again with
+<a href="../../../install/devices/netbox-nautobot/#2-put-the-files-in-place">the command of the install</a> and <code>--dry-run=client -o yaml | kubectl apply -f -</code> at its end.</p>
 <h2 id="replace-the-ca">Replace the CA<a class="headerlink" href="#replace-the-ca" title="Permanent link">&para;</a></h2>
 <p>Do this before the CA ends. port49d and the broker don't start with an expired CA in their file, even beside a valid one.</p>
 <p><strong>Has it ended already?</strong> Then nothing can connect anyway. Put only the new CA and the new certificates in place everywhere, and restart etcd first. We haven't tested this.</p>
@@ -5759,7 +5761,16 @@ and every certificate for step 2. The broker's own files stay in the old folder:
 <p>If you run it, restart <code>port49-inventory</code> before the broker.</p>
 </div>
 <div class="tabbed-block">
-<p><strong>Where you run kubectl and helm</strong>:</p>
+<p>A patch changes <code>ca.crt</code> and leaves the rest of each Secret as it is. <strong>Where you run kubectl and helm</strong>:</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>patch_ca<span class="o">()</span><span class="w"> </span><span class="o">{</span><span class="w"> </span>kubectl<span class="w"> </span>-n<span class="w"> </span><span class="nv">$1</span><span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span><span class="nv">$2</span><span class="w"> </span>--dry-run<span class="o">=</span>client<span class="w"> </span>-o<span class="w"> </span>json<span class="w"> </span>--from-file<span class="o">=</span>ca.crt<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-pki/etcd-ca-both.pem"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="p">|</span><span class="w"> </span>kubectl<span class="w"> </span>-n<span class="w"> </span><span class="nv">$1</span><span class="w"> </span>patch<span class="w"> </span>secret<span class="w"> </span><span class="nv">$2</span><span class="w"> </span>--patch-file<span class="w"> </span>/dev/stdin<span class="p">;</span><span class="w"> </span><span class="o">}</span>
+patch_ca<span class="w"> </span>port49-etcd<span class="w"> </span>etcd-tls<span class="p">;</span><span class="w"> </span>patch_ca<span class="w"> </span>port49-etcd<span class="w"> </span>port49-etcd-root<span class="p">;</span><span class="w"> </span>patch_ca<span class="w"> </span>port49<span class="w"> </span>port49-etcd-root
+patch_ca<span class="w"> </span>port49<span class="w"> </span>port49-etcd-ca<span class="w">     </span><span class="c1"># leave this line out with External Secrets</span>
+</code></pre></div>
+<p><strong>With External Secrets,</strong> a refresh would undo that patch. Save the file in Vault and have the Secret filled, as in step 2 of <a href="#renew">Renew</a>:</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>vault<span class="w"> </span>kv<span class="w"> </span>put<span class="w"> </span>-mount<span class="o">=</span>secret<span class="w"> </span>port49/etcd/ca<span class="w"> </span><span class="nv">value</span><span class="o">=</span>@<span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-pki/etcd-ca-both.pem"</span>
+</code></pre></div>
+<p>After two minutes:</p>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49-etcd<span class="w"> </span>delete<span class="w"> </span>pod<span class="w"> </span>etcd-0
 </code></pre></div>
 <p>Wait until <a href="../../check-health/#store-status"><code>store-status</code></a> says <code>3/3 members</code>. Then do the same with <code>etcd-1</code>, and then <code>etcd-2</code>. Don't use <code>rollout restart</code>
@@ -5776,7 +5787,7 @@ here: the example etcd has no readiness check, so Kubernetes wouldn't wait for e
 <li>
 <p><strong>Renew every certificate,</strong> port49-inventory's too, from the new CA, as in <a href="#renew">the section above</a>.</p>
 </li>
-<li><strong>Take the old CA out</strong> of the files of step 1, and restart everything in the same order.</li>
+<li><strong>Take the old CA out</strong> of the files of step 1, and restart everything in the same order. With Helm, step 2 did the first part; with External Secrets, save <code>etcd-ca.pem</code> as <code>port49/etcd/ca</code> again.</li>
 </ol>
 <p>Check it as in the section above. A server that you forgot can't connect, and its log names the certificate.</p>
 <h2 id="leaked-steps">After a leak<a class="headerlink" href="#leaked-steps" title="Permanent link">&para;</a></h2>
