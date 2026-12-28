@@ -370,7 +370,8 @@ reclaimPolicy: Delete
 		"port49-etcd-broker":  {"tls.crt": s.pkiFile("etcd/port49-broker.pem"), "tls.key": s.pkiFile("etcd/port49-broker-key.pem")},
 		"port49-encryption":   {"encryption.key": s.pkiFile("secrets/encryption.key")},
 		"port49-broker-tls": {"tls.crt": filepath.Join(brokerDir, testpki.LabServerCert),
-			"tls.key": filepath.Join(brokerDir, testpki.LabServerKey), "ca.crt": filepath.Join(brokerDir, testpki.LabCA)},
+			"tls.key": filepath.Join(brokerDir, testpki.LabServerKey)},
+		"port49-people-ca": {"ca.crt": filepath.Join(brokerDir, testpki.LabCA)},
 	}
 	switch {
 	case o.SecretsFromExamples:
@@ -460,6 +461,7 @@ keys: {existingSecret: port49-device-keys}
 encryption: {id: c1, existingSecret: port49-encryption}
 broker:
   tls: {existingSecret: port49-broker-tls}
+  peopleCASecret: port49-people-ca
   attestationRootsConfigMap: port49-attestation
   state: {storageClassName: `+scName+`}
 port49d:
@@ -476,7 +478,7 @@ config:
       certificate_status: {disabled: true}
       identity:
         humans:
-          - {type: x509, trust_anchor_file: /etc/port49/broker/ca.crt}
+          - {type: x509, trust_anchor_file: /etc/port49/people-ca/ca.crt}
           - {type: oidc, issuer: `+s.idp.URL+`, client_id: port49-cli, principal_claim: email,
              principal_domains: [example.com], ca_file: /etc/port49/attestation/idp-ca.pem}
         issuance: {}

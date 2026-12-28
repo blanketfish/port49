@@ -980,6 +980,7 @@ var checks = []struct {
 	name string
 	fn   func(*testing.T, renderer)
 }{
+	{"TestThePeopleCAHasASecretOfItsOwn", checkPeopleCASecret},
 	{"TestTheBrokerPodHasNoFSGroup", checkBrokerFSGroup},
 	{"TestPort49dSetsOnRootMismatch", checkPort49dFSGroup},
 	{"TestBothAreStatefulSetsWithAPVCPerReplica", checkStatefulSets},

@@ -68,6 +68,9 @@ func TestTheDefaultNamesAreTheGuidesNames(t *testing.T) {
 		}
 	}
 	for name, where := range created {
+		if name == "port49-people-ca" {
+			continue // a choice of sign-in, not a default: values.yaml leaves broker.peopleCASecret empty
+		}
 		if !have[name] {
 			t.Errorf("%s creates the Secret %s in the namespace port49, which is no default", where, name)
 		}

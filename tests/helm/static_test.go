@@ -643,9 +643,9 @@ func secretKeysTheChartReads(t *testing.T) map[string]map[string]bool {
 	}
 	_, pub := signingKey(t)
 	files := map[string]string{"1-readme.yaml": readmeValues(t), "2-policy.yaml": string(policy),
-		"3-inventory.yaml": inventoryValues(t, map[string]any{"signingPublicKey": pub}), "4-issuance.yaml": withIssuance("{}")}
+		"3-inventory.yaml": inventoryValues(t, map[string]any{"signingPublicKey": pub}), "4-issuance.yaml": withIssuance("{}"), "5-people.yaml": "broker:\n  peopleCASecret: port49-people-ca\n"}
 	var paths []string
-	for _, n := range []string{"1-readme.yaml", "2-policy.yaml", "3-inventory.yaml", "4-issuance.yaml"} {
+	for _, n := range []string{"1-readme.yaml", "2-policy.yaml", "3-inventory.yaml", "4-issuance.yaml", "5-people.yaml"} {
 		p := filepath.Join(dir, n)
 		if err := os.WriteFile(p, []byte(files[n]), 0o600); err != nil {
 			t.Fatal(err)
@@ -729,7 +729,7 @@ func secretsExamplesMake(t *testing.T, files ...string) map[string]map[string]bo
 func TestEveryChartSecretHasAnExternalSecretExample(t *testing.T) {
 	want := secretKeysTheChartReads(t)
 	for _, s := range []string{"port49-device-keys", "port49-encryption", "port49-etcd-ca", "port49-etcd-port49d", "port49-etcd-broker",
-		"port49-broker-tls", "port49-inventory", "port49-inventory-tls"} {
+		"port49-broker-tls", "port49-people-ca", "port49-inventory", "port49-inventory-tls"} {
 		if want[s] == nil {
 			t.Errorf("the chart does not read %s with the README's values and the inventory service: the test's list is out of date", s)
 		}
@@ -877,8 +877,8 @@ func TestEveryExternalSecretExampleIsSafe(t *testing.T) {
 			}
 		}
 	}
-	if n < 9 {
-		t.Errorf("the examples hold %d ExternalSecrets, want one for each of the 9 Secrets", n)
+	if n < 10 {
+		t.Errorf("the examples hold %d ExternalSecrets, want one for each of the 10 Secrets", n)
 	}
 	// the cluster-wide option can serve any of them: its ExternalSecret names a ClusterSecretStore with conditions (checked above)
 }

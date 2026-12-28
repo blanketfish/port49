@@ -91,8 +91,8 @@ func TestTheExtraObjectsExampleIsTheKubectlExamples(t *testing.T) {
 	for _, d := range v.ExtraObjects {
 		got[kindOf(d)+"/"+nameOf(d)] = norm(d)
 	}
-	if len(want) != 10 {
-		t.Fatalf("the kubectl examples hold %d objects, want the store and nine ExternalSecrets", len(want))
+	if len(want) != 11 {
+		t.Fatalf("the kubectl examples hold %d objects, want the store and ten ExternalSecrets", len(want))
 	}
 	for k, w := range want {
 		if got[k] != w {
@@ -108,8 +108,8 @@ func TestTheExtraObjectsExampleIsTheKubectlExamples(t *testing.T) {
 
 func checkExtraObjectsExample(t *testing.T, r renderer) {
 	docs := render(t, r, read(t, "deploy/helm/port49/examples/values-external-secrets.yaml"))
-	if n := len(of(docs, "ExternalSecret")); n != 9 {
-		t.Errorf("%d ExternalSecrets rendered, want 9", n)
+	if n := len(of(docs, "ExternalSecret")); n != 10 {
+		t.Errorf("%d ExternalSecrets rendered, want 10", n)
 	}
 	one(t, docs, "SecretStore", "port49-vault")
 }

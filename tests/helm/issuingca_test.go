@@ -118,3 +118,40 @@ func checkIssuingCAConfigLoads(t *testing.T, r renderer) {
 		t.Fatalf("the broker does not load with issuing_ca_dir %s", issuingCAMount)
 	}
 }
+
+// The CA of people's certificates has a Secret of its own: only broker.peopleCASecret gives the broker an x509 anchor, and its path is never in
+// the mount of the broker's HTTPS Secret, which cert-manager may manage and write its own ca.crt into.
+func checkPeopleCASecret(t *testing.T, r renderer) {
+	anchors := func(docs []doc) (paths []string) {
+		id, _ := at(cfg(t, docs, "broker"), "broker", "identity").(map[string]any)
+		for _, h := range list(id["humans"]) {
+			if str(at(h, "type")) == "x509" {
+				paths = append(paths, str(at(h, "trust_anchor_file")))
+			}
+		}
+		return paths
+	}
+	docs := render(t, r, "broker:\n  peopleCASecret: people-ca\n")
+	got := anchors(docs)
+	if len(got) != 1 || got[0] != "/etc/port49/people-ca/ca.crt" {
+		t.Fatalf("with broker.peopleCASecret the anchors are %v, want /etc/port49/people-ca/ca.crt", got)
+	}
+	p := pod(one(t, docs, "StatefulSet", "t-broker"))
+	var volume, mounted bool
+	for _, v := range list(at(p, "volumes")) {
+		if str(at(v, "secret", "secretName")) == "people-ca" {
+			volume = true
+		}
+	}
+	for _, m := range list(at(p, "containers", 0, "volumeMounts")) {
+		if str(at(m, "mountPath")) == "/etc/port49/people-ca" {
+			mounted = true
+		}
+		if str(at(m, "mountPath")) == "/etc/port49/broker" && strings.HasPrefix(got[0], "/etc/port49/broker/") {
+			t.Error("the anchor is in the broker's HTTPS mount")
+		}
+	}
+	if !volume || !mounted {
+		t.Errorf("the Secret people-ca is mounted: volume %v, mount %v", volume, mounted)
+	}
+}

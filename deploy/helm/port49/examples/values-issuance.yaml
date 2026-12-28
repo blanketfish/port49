@@ -13,7 +13,7 @@ config:
     broker:
       identity:
         humans:
-          - {type: x509, trust_anchor_file: /etc/port49/broker/ca.crt}
+          - {type: x509, trust_anchor_file: /etc/port49/people-ca/ca.crt}
           - type: oidc
             issuer: https://sso.example.com/realms/corp
             client_id: port49-cli

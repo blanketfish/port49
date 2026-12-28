@@ -217,6 +217,7 @@ The Secrets this release's pods mount, space-separated, from the same values the
 {{- define "port49.secretNames" -}}
 {{- $s := include "port49.inventoryValues" . | fromYaml -}}
 {{ .Values.keys.existingSecret }} {{ .Values.encryption.existingSecret }} {{ .Values.etcd.caSecret }} {{ .Values.etcd.port49d.existingSecret }} {{ .Values.etcd.broker.existingSecret }} {{ .Values.broker.tls.existingSecret }}
+{{- if .Values.broker.peopleCASecret }} {{ .Values.broker.peopleCASecret }}{{ end }}
 {{- if include "port49.issues" . }} {{ .Values.broker.issuingCA.existingSecret }}{{ end }}
 {{- if $s.sync }} {{ $s.existingSecret }} {{ $s.tls.existingSecret }}{{ end }}
 {{- if .Values.tlsListener.enabled }} {{ .Values.tlsListener.existingSecret }}{{ end }}
@@ -245,6 +246,9 @@ the config names, so a drift would fail loudly, not silently). Called with the r
 - {name: etcd-ca, mountPath: /etc/port49/etcd-ca, readOnly: true}
 - {name: etcd-client, mountPath: /etc/port49/etcd, readOnly: true}
 - {name: broker-tls, mountPath: /etc/port49/broker, readOnly: true}
+{{- if .Values.broker.peopleCASecret }}
+- {name: people-ca, mountPath: /etc/port49/people-ca, readOnly: true}
+{{- end }}
 {{- if .Values.broker.attestationRootsConfigMap }}
 - {name: attestation-roots, mountPath: /etc/port49/attestation, readOnly: true}
 {{- end }}
@@ -264,6 +268,10 @@ the config names, so a drift would fail loudly, not silently). Called with the r
   secret: {secretName: {{ .Values.etcd.broker.existingSecret }}, defaultMode: 0440}
 - name: broker-tls
   secret: {secretName: {{ .Values.broker.tls.existingSecret }}, defaultMode: 0440}
+{{- if .Values.broker.peopleCASecret }}
+- name: people-ca
+  secret: {secretName: {{ .Values.broker.peopleCASecret }}, defaultMode: 0440}
+{{- end }}
 {{- if .Values.broker.attestationRootsConfigMap }}
 - name: attestation-roots
   configMap: {name: {{ .Values.broker.attestationRootsConfigMap }}}

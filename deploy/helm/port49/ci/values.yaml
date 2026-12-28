@@ -5,6 +5,7 @@ etcd:
     - https://etcd-0.etcd.port49-etcd.svc:2379
     - https://etcd-1.etcd.port49-etcd.svc:2379
     - https://etcd-2.etcd.port49-etcd.svc:2379
+broker: {peopleCASecret: port49-people-ca}   # a way to sign in is needed: the broker refuses an identity that accepts no one
 config:
   broker:
     broker:

@@ -108,7 +108,11 @@ Every secret is a file in a Kubernetes Secret.
       --from-file=tls.crt="$HOME/port49-pki/broker.pem" --from-file=tls.key="$HOME/port49-pki/broker-key.pem"
     ```
 
-    If people sign in with a certificate, add `--from-file=ca.crt="$HOME/port49-pki/client-ca.pem"` to the last one.
+    If people sign in with a certificate, put their CA in a Secret of its own, so that cert-manager can manage `port49-broker-tls`:
+
+    ```sh title="Where you run kubectl and helm"
+    kubectl -n port49 create secret generic port49-people-ca --from-file=ca.crt="$HOME/port49-pki/client-ca.pem"
+    ```
 5. **Only if people sign in with OIDC or a directory password:** make the issuing CA, which the brokers sign people's certificates with, using
    [`port49d key issuing-ca new`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-issuing-ca-new). Every broker reads this one Secret:
 
@@ -124,7 +128,7 @@ To check, list them:
 kubectl -n port49 get secret
 ```
 
-**You should see:** all six, or seven with the issuing CA. Delete `~/port49-secrets` once your devices have their key and the offline copy is safe.
+**You should see:** all six, plus `port49-people-ca` for certificate sign-in and `port49-issuing-ca` for the others. Delete `~/port49-secrets` once your devices have their key and the offline copy is safe.
 
 ## 4. Write the config
 
@@ -176,7 +180,9 @@ config:
     Write `issuance: {require_hardware_key_touch: true}` in place of `issuance: {}` below. A stolen password or laptop alone then can't create a
     certificate. Everyone needs a YubiKey first ([how it works](https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/#security-key)).
 
-**OIDC.** Add this, and leave `ca.crt` out of the Secret `port49-broker-tls`:
+**Certificates.** Add `broker: {peopleCASecret: port49-people-ca}` at the top of `values.yaml`, and make that Secret (step 3).
+
+**OIDC.** Add this, and make no Secret `port49-people-ca`:
 
 ```yaml title="values.yaml"
 config:
@@ -199,7 +205,7 @@ config:
   and Okta, `preferred_username` with `scopes: [profile]`. Entra ID also needs a setting of its own ([both, untested](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/#set-it-up)).
 - [`principal_domains`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_domains): the domains whose people may sign in
 
-**Directory password.** Add this, and leave `ca.crt` out of the Secret. Add the `directory:` block from
+**Directory password.** Add this, and make no Secret `port49-people-ca`. Add the `directory:` block from
 [Groups from your directory](https://blanketfish.github.io/port49/latest/install/sign-in/groups/) under `config.broker.broker`. In `policy.yaml`, delete `username:` from every
 subject, because the directory supplies the names.
 
@@ -216,7 +222,7 @@ config:
 ```
 
 **More than one.** Put one entry for each way under `humans:`. For certificates that is
-`- {type: x509, trust_anchor_file: /etc/port49/broker/ca.crt}`, with `ca.crt` in the Secret and `certificate_status` as above.
+`- {type: x509, trust_anchor_file: /etc/port49/people-ca/ca.crt}`, with `broker: {peopleCASecret: port49-people-ca}` in `values.yaml` and `certificate_status` as above.
 
 ## 5. Give port49 its etcd roles
 
@@ -562,8 +568,9 @@ starts now is refused. The issuing CA is the Secret `port49-issuing-ca`, and eve
 issuance: the issuing CA in /etc/port49/issuing-ca (sha256:...) is not the one the store records (sha256:..., by ...)
 ```
 
-The first fingerprint is the Secret's, the second the store's. Put back the Secret that has the second. A pod that waits for its Secret has no
-metrics, so port49's alerts do not fire for it; use your cluster's alert for pods that are not ready.
+The first fingerprint is the Secret's, the second the store's. Either the Secret is wrong: put back the right one. Or, after a restore from an old snapshot,
+the store is older than the last rotation: stop every broker, check that all read the same CA, then run `forget-issuing-ca.sh` with the second fingerprint.
+Never put back a CA that leaked.
 
 If no copy of the CA exists, [make a new one and forget the old](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/#if-the-ca-is-lost).
 
@@ -573,7 +580,7 @@ See also [Rotate the issuing CA](https://blanketfish.github.io/port49/latest/ope
 issuance: the store's issuing CA record kept changing under this start; start again
 ```
 
-Two brokers started at once. Wait: Kubernetes starts it again.
+Two brokers started at once. Kubernetes starts it again.
 
 ## The broker can't write its state directory
 
