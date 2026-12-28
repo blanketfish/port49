@@ -152,11 +152,11 @@ func TestL86VerdictD(t *testing.T) {
 	}
 }
 
-// The admin policy loads and gives the subject exactly the two rights.
+// The admin policy loads and gives the subject the two admin rights and sync_inventory.
 func TestL86PolicyGivesTheAdminRights(t *testing.T) {
 	for _, touch := range []bool{false, true} {
 		p := l86Policy(touch)
-		if strings.Count(p, "api: [revoke_others, lift_revocations]") != 1 {
+		if strings.Count(p, "api: [revoke_others, lift_revocations, sync_inventory]") != 1 {
 			t.Fatalf("the policy does not hold the rights once:\n%s", p)
 		}
 		f := filepath.Join(t.TempDir(), "policy.yaml")
