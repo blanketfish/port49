@@ -674,9 +674,9 @@ Results notes: [L108-yubikey-5c-nfc.md](https://github.com/blanketfish/port49/bl
 
 ### [L109](#l109): Removals that wait for approval on NetBox and Nautobot {#l109}
 
-**Open.** Removals over the limit, on NetBox and Nautobot with the service's limit at 2% of 121 devices: three devices deleted in the source wait for approval and stay served, a dry run names them and exits 1, and a plain sync exits 0 and says it once; a new device …
+**Closed**, measured 2026-12-28. Removals over the limit, on NetBox and Nautobot with the service's limit at 2% of 121 devices: three devices deleted in the source wait for approval and stay served, a dry run names them and exits 1, and a plain sync exits 0 and says it once; a new device …
 
-No results note yet.
+Results notes: [L109-nautobot-2.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L109-nautobot-2.md), [L109-nautobot-3.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L109-nautobot-3.md), [L109-netbox-4.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L109-netbox-4.md)
 
 ### [L110](#l110): A device put back from an Oxidized backup {#l110}
 

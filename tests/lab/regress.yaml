@@ -864,6 +864,8 @@ entries:
     notes: [tests/lab/results/L104-cisco_iosxe.md]
 
 excluded:
+  - rows: [L109]
+    reason: driven by tests/lab/sot/run.sh <stack> removals, which owns each NetBox or Nautobot compose stack's lifecycle and runs go test itself. Run by hand per stack before a release.
   - rows: [L110]
     reason: restores a device from an Oxidized backup by the steps of examples/oxidized, one image per run, with a container of Oxidized on this machine. Run by hand before a release with `make lab-l110`, which runs all five images one after the other.
   - rows: [L101]
