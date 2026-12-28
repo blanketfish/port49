@@ -647,17 +647,19 @@ func missedListCases(t *testing.T, fromTheEnd bool) (cases, refused, refusedWith
 				rig.later(time.Minute)
 				rig.src.inv = admission.Inventory{Devices: all}
 				rig.sync(t)
-				gone := 0
+				gone, approved := 0, false
 				for step := 0; step < 40 && gone < len(all)/2; step++ {
 					rig.later(time.Minute)
 					gone++
-					keep := all[:len(all)-gone]
+					// The devices that port49d had go, the added ones stay; or the first ones go, the old ones first.
+					keep := slices.Concat(all[:n-min(gone, n)], all[n:])
 					if !fromTheEnd {
 						keep = all[gone:]
 					}
 					rig.src.inv = admission.Inventory{Devices: keep}
 					res := rig.sync(t)
-					if approve && step == 3 && res.HeldID != "" {
+					if approve && !approved && res.HeldID != "" { // at the first list that waits
+						approved = true
 						rig.later(time.Minute)
 						res = rig.allow(t, res.HeldID)
 					}
@@ -686,19 +688,20 @@ func missedListCases(t *testing.T, fromTheEnd bool) (cases, refused, refusedWith
 	return
 }
 
-func TestPort49dTakesTheListAfterMissingTheOnesInBetweenWhenTheSourceShrinks(t *testing.T) {
-	cases, refused, _, first := missedListCases(t, true)
-	if cases != 18 || refused != 0 {
-		t.Fatalf("%d cases, %d refused: %s", cases, refused, first)
+// With no device added in the hour port49d takes every list, whether the first or the last devices go, with and without an approval at the
+// first list that waits. With devices added, the service counts against the larger size and port49d against the one it had, so port49d refuses
+// each of the 12 such cases, and the way out is to raise the limit.
+func TestPort49dTakesTheListAfterMissingTheOnesInBetweenWhenNoDeviceWasAdded(t *testing.T) {
+	cases, refused, noneAdded, first := missedListCases(t, true)
+	if cases != 18 || noneAdded != 0 || refused != 12 {
+		t.Fatalf("%d cases, %d refused (12 expected, all with devices added), %d with none added: %s", cases, refused, noneAdded, first)
 	}
 }
 
-func TestPort49dMayRefuseAfterMissingListsWhenTheSourceGrewFirstAndLosesItsFirstDevices(t *testing.T) {
+func TestPort49dRefusesAfterMissingListsWhenDevicesWereAddedAndTheFirstOnesGo(t *testing.T) {
 	cases, refused, noneAdded, first := missedListCases(t, false)
-	// Without added devices port49d takes every list. With devices added in the same hour, the service counts against the larger size and
-	// port49d against the smaller one it had: the refusal is loud and names the way out. This test says how often, so a change shows.
-	if cases != 18 || noneAdded != 0 || refused == 0 {
-		t.Fatalf("%d cases, %d refused, %d of them with no device added: %s", cases, refused, noneAdded, first)
+	if cases != 18 || noneAdded != 0 || refused != 12 {
+		t.Fatalf("%d cases, %d refused (12 expected), %d of them with no device added: %s", cases, refused, noneAdded, first)
 	}
 	t.Logf("%d cases, %d refused; the first: %s", cases, refused, first)
 }

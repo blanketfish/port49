@@ -453,9 +453,13 @@ func checkFrom(old, new *policy.Policy, maxRemovedPercent int, fix string, appro
 		msg += fmt.Sprintf(" (%d%%), more than inventory.max_removed_percent (%d%%)", share(gone, was), maxRemovedPercent)
 		if excused > 0 {
 			msg += fmt.Sprintf(" (%d more were approved and are not counted)", excused)
-			if len(removed) > 0 {
-				msg += "; removed and not approved: " + nameList(removed)
+		}
+		if len(removed) > 0 { // whoever has to decide reads these names
+			msg += "; removed"
+			if excused > 0 {
+				msg += " and not approved"
 			}
+			msg += ": " + nameList(removed)
 		}
 		if len(bare) > 0 {
 			msg += "; left with no address: " + nameList(bare)

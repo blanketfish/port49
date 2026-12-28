@@ -310,6 +310,10 @@ func (e *notOpened) Unwrap() []error { return []error{e.err, ErrNotOpened} }
 // errors.Is(err, ErrNotOpened) holds; its text is "path: err".
 func NotOpened(path string, err error) error { return &notOpened{path: path, err: err} }
 
+// syncFile makes a file or a directory durable. It is a variable only so that this package's tests, which write thousands of files, can
+// leave out the disk wait; nothing else sets it.
+var syncFile = (*os.File).Sync
+
 // WriteAtomic writes body to dir/name so that a reader sees the old file or
 // the new one, whole: a temporary file in dir, synced, renamed over name,
 // and the directory synced so the rename survives a crash.
@@ -328,7 +332,7 @@ func WriteAtomic(dir, name string, body []byte, mode os.FileMode) error {
 		f.Close()
 		return err
 	}
-	if err := f.Sync(); err != nil {
+	if err := syncFile(f); err != nil {
 		f.Close()
 		return err
 	}
@@ -343,5 +347,5 @@ func WriteAtomic(dir, name string, body []byte, mode os.FileMode) error {
 		return err
 	}
 	defer d.Close()
-	return d.Sync()
+	return syncFile(d)
 }
