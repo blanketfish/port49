@@ -53,6 +53,9 @@ func keysOnline(form string, stdout, stderr io.Writer) int {
 
 func keyLine(s string) string { return printsafe.Line(s, 300) }
 
+// keySentence is a sentence of the broker's, which may be long: it is cut at 1,500 bytes, not 300.
+func keySentence(s string) string { return printsafe.Line(s, 1500) }
+
 func keyStatusJSON(st api.KeyStatus, stdout, stderr io.Writer) int {
 	out, err := json.MarshalIndent(st, "", "  ")
 	if err != nil {
@@ -99,9 +102,9 @@ func keySentences(st api.KeyStatus, stderr io.Writer) {
 		for _, v := range k.Versions {
 			for i, w := range v.Why {
 				if i == 0 {
-					fmt.Fprintf(stderr, "port49 keys status: %s: %s\n", keyLine(k.KeyRef), keyLine(w))
+					fmt.Fprintf(stderr, "port49 keys status: %s: %s\n", keyLine(k.KeyRef), keySentence(w))
 				} else {
-					fmt.Fprintf(stderr, "port49 keys status:   %s\n", keyLine(w))
+					fmt.Fprintf(stderr, "port49 keys status:   %s\n", keySentence(w))
 				}
 			}
 		}
@@ -192,7 +195,7 @@ func keyStatusTally(st api.KeyStatus, w io.Writer) {
 		}
 		for _, v := range k.Versions {
 			for j, why := range v.Why {
-				text := keyLine(why)
+				text := keySentence(why)
 				switch {
 				case j > 0:
 					text = "  " + text

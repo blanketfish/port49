@@ -258,3 +258,15 @@ func TestJSONHasNoRawControlOrFormatCharacter(t *testing.T) {
 		t.Fatalf("the escapes do not read back: %v %v", err, back.Devices)
 	}
 }
+
+// The can-go sentence is long, and is printed whole.
+func TestACanGoSentenceIsPrintedWhole(t *testing.T) {
+	long := "Version 2 can go: " + strings.Repeat("every device has used version 3 since. ", 12) + "The end."
+	st := api.KeyStatus{At: keyAt, Keys: []api.KeyProgress{{KeyRef: "prod_key", Devices: 1, Versions: []api.KeyVersion{
+		{Version: 3, State: "current", Devices: 1}, {Version: 2, State: "old", Answer: "can_go", Why: []string{long}}}}}}
+	keyStub(t, 200, st)
+	_, out, _ := runKeys(t)
+	if !strings.Contains(out, "The end.") {
+		t.Fatalf("cut: %q", out)
+	}
+}
