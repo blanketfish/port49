@@ -423,6 +423,7 @@
     "sync.[].virtual_machines.filter.status": "reference/config/port49-inventory.md#sync-virtual_machines-filter-status",
     "sync.[].virtual_machines.filter.tags": "reference/config/port49-inventory.md#sync-virtual_machines-filter-tags",
     "sync.[].webhook_secret_ref": "reference/config/port49-inventory.md#sync-webhook_secret_ref",
+    "sync_inventory": "reference/config/policy.md#subjects-api-sync_inventory",
     "sync_timeout": "reference/config/port49-inventory.md#sync_timeout",
     "tests.[].api": "reference/config/policy.md#tests-api",
     "tests.[].command": "reference/config/policy.md#tests-command",

@@ -170,9 +170,12 @@ func (p *Policy) Lint(now time.Time) []Finding {
 			// The admin-level rights each need a security key press on top
 			// (spec §2, §5.1.6): name them, so a reviewer sees which.
 			if admin := slices.DeleteFunc(slices.Clone(sub.API), func(r string) bool {
-				return !slices.Contains(AdminRights, r)
+				return !slices.Contains(AdminRights, r) || r == RightSyncInventory
 			}); len(admin) > 0 {
 				msg += "; admin-level, each call needs a security key press: " + strings.Join(admin, " ")
+			}
+			if slices.Contains(sub.API, RightSyncInventory) {
+				msg += "; " + RightSyncInventory + " starts a sync without a key press and needs one to approve what waits"
 			}
 			add(FindingAPIRights, "%s", msg)
 		}

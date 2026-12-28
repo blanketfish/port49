@@ -243,7 +243,7 @@ defaults.per_login_mfa.applies_to_machines:
   full: "How long a device token lives, `30s` to `900s`. Required on a subject a grant names."
 "subjects.[].api":
   short: "What the subject may ask the broker to do for others. The rights are in the next rows."
-  full: "The broker API rights the subject holds, a list from `revoke_others`, `explain_others`, `lift_revocations`, `forget_principals`, `reset_second_factor`, `unlock_sign_in` and `import_enrollments`."
+  full: "The broker API rights the subject holds, a list from `revoke_others`, `explain_others`, `lift_revocations`, `forget_principals`, `reset_second_factor`, `unlock_sign_in`, `import_enrollments` and `sync_inventory`."
 "subjects.[].api.revoke_others":
   short: "End other people's access with `port49 revoke`. Everyone can end their own without it."
   full: "Lets the subject end other people's access with `port49 revoke`: a person's, a certificate's or one session's. It also lists revocations (`--list`). Each change needs a press of the person's security key. Everyone can end their own sessions (`--mine`) with no right. It does not undo a revocation: that is `lift_revocations`."
@@ -265,6 +265,9 @@ defaults.per_login_mfa.applies_to_machines:
 "subjects.[].api.import_enrollments":
   short: "Run `port49 directory import`, which replaces everyone's second factors."
   full: "Lets the subject run `port49 directory import`, which restores people's second factors from an export and replaces the ones the broker holds. Needs a press of the person's security key."
+"subjects.[].api.sync_inventory":
+  short: "Run `port49 inventory sync` from your own computer. To approve what waits, a press of your security key too."
+  full: "Lets the subject run `port49 inventory sync` through the broker: start a sync, do a dry run with `--dry-run`, and see what waits. That needs no press of the security key. To approve waiting changes and removals with `--approve ID`, the subject needs a press of the person's security key too, so a script with this right can start a sync and never approve one. Nobody has this right unless the policy gives it."
 
 "grants.[].subject":
   short: "Who gets the roles."

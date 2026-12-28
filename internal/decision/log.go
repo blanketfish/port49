@@ -78,6 +78,8 @@ type Record struct {
 	SignIn *SignIn `json:"sign_in,omitempty"`
 	// SecondFactorReset is the second_factor_reset record's body (spec §5.7).
 	SecondFactorReset *SecondFactorReset `json:"second_factor_reset,omitempty"`
+	// InventorySync is the sync_inventory record's body (spec §5.7).
+	InventorySync *InventorySync `json:"inventory_sync,omitempty"`
 	// SignInUnlock is the sign_in_unlock record's body (spec §5.7).
 	SignInUnlock *SignInUnlock `json:"sign_in_unlock,omitempty"`
 	// EnrollmentsImport is the enrollments_import record's body (spec §5.7).
@@ -110,6 +112,19 @@ type SecondFactorReset struct {
 	All          bool   `json:"all,omitempty"`          // reset-second-factor --all
 	Created      bool   `json:"created,omitempty"`      // init-enrollments (D7)
 	Origin       string `json:"origin"`
+}
+
+// MaxSyncDevices bounds the names an InventorySync record carries: the record has the count of all.
+const MaxSyncDevices = 100
+
+// InventorySync is a person's start of a sync, a dry run or an approval through the broker: what was asked, the list, how many
+// devices and which (at most MaxSyncDevices), and the run that the service numbered. Never a token, a key or a proof.
+type InventorySync struct {
+	Operation string   `json:"operation"` // sync, dry_run or approve_inventory
+	ListID    string   `json:"list_id,omitempty"`
+	Count     int      `json:"count,omitempty"`
+	Devices   []string `json:"devices,omitempty"`
+	Run       string   `json:"run,omitempty"`
 }
 
 // SignInUnlock is an operator clearing a principal's failed-attempt count.

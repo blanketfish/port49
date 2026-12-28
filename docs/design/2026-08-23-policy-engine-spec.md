@@ -137,7 +137,7 @@ subjects:
 | `reset_second_factor` | `POST /v1/directory/reset-second-factor`, one principal or `all` | yes |
 | `unlock_sign_in` | `POST /v1/directory/unlock` | yes |
 | `import_enrollments` | `POST /v1/directory/import` | yes |
-| `sync` | reserved: no broker endpoint triggers a sync; the inventory service authorizes `POST /v1/sync` by its own `syncers` list (§10) | reserved |
+| `sync_inventory` | `POST /v1/inventory/sync` (a sync or a dry run), `GET /v1/inventory/runs/{run}` and `GET /v1/inventory/waiting`: no touch. `POST /v1/inventory/approve`: the same right and a touch (§5.1.6). A program with the right starts a sync and never approves | yes, except starting and reading |
 | `keys_show` | reserved: nothing renders a device key's secret (§12) | reserved |
 | `replay` | reserved: no endpoint reads the decision log | reserved |
 
@@ -2514,7 +2514,7 @@ of the product, not a problem to optimize away.
 
 #### Events
 
-One envelope. Twelve decision events, one at each point a decision is made, plus nine report
+One envelope. Thirteen decision events, one at each point a decision is made, plus nine report
 events (`account`, `account_gap`, `blob`, `inventory_change`, `directory_forget`,
 `second_factor_reset`, `sign_in_unlock`, `enrollments_import`, `generic_platform`) that share the envelope and carry no verdict:
 
@@ -2532,6 +2532,7 @@ events (`account`, `account_gap`, `blob`, `inventory_change`, `directory_forget`
 | `issue` | broker | whether a person's sign-in is exchanged for a port49-issued certificate: an OIDC sign-in at `POST /v1/certificate` (§13 decision 43 ruling 8), or a directory-password sign-in at `POST /v1/sign-in` or `/v1/sign-in/confirm` (§13 decision 47): `permit certificate_issued`, carrying `certificate: {serial, issuer, fingerprint, not_after}` (and `touch_proved: true` when the certificate was issued on a security key's touch, §13 decision 77) and `auth.oidc` or `auth.directory_password: {amr, auth_time, entry_sha256}`, or a deny with the refusal's reason. A refusal for `issue_touch_refused` carries `certificate_touch: {why}`, where `why` is one of a closed set of fixed words and never text from the request: `malformed_proof`, `no_exporter`, `touch_slot_chain`, `session_slot_chain`, `device_mismatch`, `touch_policy`, `session_key`, `bad_signature` (the cause text is in the API answer alone). With the setting on, a request whose body never arrives (a missed touch, a cancelled login, a dropped connection) judged no touch and is counted as outcome `abandoned`. With an OIDC sign-in, whose bearer verified, it is recorded as `issue_touch_required`, so nobody tries a stolen one unseen; with a directory password nobody is named yet, and there is no record. A directory sign-in's record carries `sign_in: {source}`, and on a deny `failed` (`name`, `second_factor`, `second_factor_skew`, `password`, `directory_state`, `enrollment`, `principal_limit`, `source_limit`) with `skew_seconds`, `directory_result` and `directory_data` where they apply. It never carries the name typed, the password, the code or the secret. A broker that cannot issue (`issuance_unavailable`) records nothing |
 | `per_login_mfa` | broker | whether a per-login proof posted to `POST /v1/mfa` is accepted (§5.1.5; §13 decision 45): `permit per_login_mfa_proved` or `deny per_login_mfa_refused`, carrying `per_login_mfa: {method, challenge_sha256}`. A proof the broker cannot judge (`store_unavailable`) records that |
 | `admin_touch` | broker | an admin-level call's proof outcome (§5.1.6; §13 decision 54 ruling 15): `deny admin_touch_required` (a challenge was issued, nothing done), `permit admin_touch_proved` (the operation's own record follows), `deny admin_touch_refused` or `deny admin_touch_unavailable`, carrying `admin: {operation, target, challenge_sha256, why}`, where `why` is on a refusal or an unavailable answer one of a closed set of fixed words and never text from the request: `no_roots`, `bearer`, `no_client_certificate`, `no_exporter`, `malformed_proof`, `unknown_challenge`, `touch_slot_chain`, `session_slot_chain`, `device_mismatch`, `touch_policy`, `session_key`, `bad_signature`. A record never carries the challenge, the signature, the attestations or the exporter value; the cause text is in the API answer alone |
+| `sync_inventory` | broker | whether a person may start a sync, a dry run, or approve the changes and removals that wait (`POST /v1/inventory/...`, §5.1.6; §13 decision 85): `permit` once per start, carrying `inventory_sync: {operation: sync, dry_run or approve_inventory, list_id, count, devices (at most 100 names), run}` and the person as `principal`, and `deny api_right_missing` for a caller whose subject lacks `sync_inventory`. The record is written for a start or a refusal, never for a question about a run. A refused proof is an `admin_touch` record |
 | `enroll` | broker | whether a person's TOTP second factor is enrolled (`POST /v1/sign-in/confirm`; §13 decision 47 ruling 4): `permit second_factor_enrolled`, carrying `auth.directory_password` and `sign_in: {source}`, or a deny with the sign-in's reasons. Every enrollment is alertable: inside an enrollment window a stolen password enrolls the thief's authenticator |
 | `blob` | broker | not a decision: the full compiled blob, emitted once per hash so replay depends on the log alone (§5.1.1) |
 
@@ -13670,6 +13671,22 @@ bring back is refused whole, in port49d and in the broker, which after a restore
 `safety.max_removed_percent` is the one limit. Ruling 7: `attribute_lost`, `moved`, `address`, `transport` and `key` are the service's own words, never in the signed list; at an approval the service writes for an entry the first of the reasons that port49d counts
 (`removed`, `refused`, `no_address`, `no_login`, in that order), or none, and the limits of port49d and the brokers compare the device, the source and that reason.
 
+**85. A person starts a sync and approves what waits from their own computer, through the broker** (the owner, 2026-12-27; it overrules decision 64 ruling 8 and decision 69
+rulings 1 to 3, and decision 78 ruling 5 for the right `sync_inventory`). Ruling 1 (the right): `sync_inventory` in a subject's `api:` list lets a person start a sync, do a dry run and read
+the list that waits and a run, through `POST /v1/inventory/sync`, `GET /v1/inventory/runs/{run}` and `GET /v1/inventory/waiting`, with no touch. An approval, `POST /v1/inventory/approve`, needs the same
+right and a touch (§5.1.6, operation `approve_inventory`). A program with the right starts a sync and can't approve, because it can't touch. Nobody holds the right unless the policy says so. Ruling 2 (the
+order): the broker checks the right first; then the ID, the devices and the count against the list the service shows, and answers without a challenge if they are wrong; and only then asks for a touch. The
+touch covers the method, the path and the whole body, which holds the ID, the number of devices and their names, so that one touch can't approve another list, another number or other devices; the agent builds the
+prompt from the request, never from the broker's words. Ruling 3 (who the service believes): port49-inventory takes a run in a person's name only from a name under `brokers` in its configuration (default
+`cn:port49-broker`; for a broker inside port49d, `cn:port49d`), and only with the person's name, which the broker takes from the identity it proved and never from a header or a body. `readers`
+(default `cn:port49d`) only read. A person's certificate never connects to the service: `syncers`, `syncer_ca_file` and `user:` names are gone. A stolen broker certificate could start syncs and approve what
+waits, in any person's name; it can't make a removal or a change that the source of truth doesn't have, and a line in port49-inventory's log with no `admin_touch` record in a broker's log is how it shows.
+Ruling 4 (runs): `POST /v1/runs` starts a run and answers 202 with its number at once; `GET /v1/runs/{run}` answers `waiting`, `running` or `done` with the result; a run belongs to the service, so that a
+command that is stopped, or a broker that goes away, leaves it running. Runs are one at a time; a plain sync that asks while another plain sync waits joins it, at most 8 wait (then `busy`), and the last 32
+finished runs are kept. The list that waits is read without waiting for a sync that runs. Ruling 5 (the record): the broker writes `sync_inventory` once for a start or a refusal (operation `sync`, `dry_run` or
+`approve_inventory`, the list, the number and names of the devices, the run), and port49-inventory's log names the person and the broker, before the run starts and when it is done; a run on the service's own host
+is `local (user N)` and has no broker record.
+
 ## 14. Required test assertions
 
 Beyond those already listed in the design document's §14:
@@ -13803,7 +13820,7 @@ Beyond those already listed in the design document's §14:
 
 **Decision log**
 
-- **One record per evaluation**, at each of the twelve decision events, permits included — a corpus
+- **One record per evaluation**, at each of the thirteen decision events, permits included — a corpus
   exercising the matcher produces exactly as many records as decisions. The two `refresh`
   carve-outs (§5.7) hold: a refresh that finds a context already on the answer the policy in
   force gives writes no record, and nor does a pass a store error stops, for the context it
