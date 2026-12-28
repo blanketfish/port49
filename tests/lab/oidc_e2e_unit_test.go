@@ -51,7 +51,7 @@ func TestOIDCE2EConfigAndPolicyLoad(t *testing.T) {
 		}
 	}
 	for _, f := range []string{"etc/etcd/ca.pem", "etc/etcd/port49d.pem", "etc/etcd/port49d-key.pem", "etc/etcd/port49-broker.pem",
-		"etc/etcd/port49-broker-key.pem", "etc/broker/broker.pem", "etc/broker/broker-key.pem", "etc/broker/broker-ca.pem",
+		"etc/etcd/port49-broker-key.pem", "etc/broker/broker.pem", "etc/broker/broker-key.pem", "etc/broker/client-ca.pem",
 		"oidc/idp-ca.pem"} {
 		if err := os.WriteFile(filepath.Join(dir, f), []byte("x\n"), 0o600); err != nil {
 			t.Fatal(err)
@@ -79,7 +79,7 @@ func TestOIDCE2EConfigAndPolicyLoad(t *testing.T) {
 		t.Fatalf("the broker's config does not load: %v\n%s", err, moved(files["port49-broker.yaml"]))
 	}
 	id := b.Broker.Identity
-	if id == nil || id.Shorthand || id.X509AnchorFile != filepath.Join(dir, "etc", "broker", "broker-ca.pem") || len(id.OIDC) != 2 {
+	if id == nil || id.Shorthand || id.X509AnchorFile != filepath.Join(dir, "etc", "broker", "client-ca.pem") || len(id.OIDC) != 2 {
 		t.Fatalf("the identity block resolved to %+v", id)
 	}
 	issuer := "https://" + kcHost + ":" + kcPort + "/realms/" + kcRealm

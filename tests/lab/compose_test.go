@@ -97,6 +97,12 @@ func composeLabFiles(base, brokerSlice, policy, inventory string) (map[string]st
 	if broker, err = swapLine(broker, `listen: "127.0.0.1:8449"`, `listen: ":8443"`); err != nil {
 		return nil, err
 	}
+	// setup.sh places the broker's client CA as client-ca.pem and no other CA: the slice's broker-ca.pem, which the
+	// agents and the workload verify the broker with, goes there under that name (layOutComposeFiles).
+	if broker, err = swapLine(broker, "  client_ca_file: /etc/port49/broker/broker-ca.pem",
+		"  client_ca_file: /etc/port49/broker/client-ca.pem"); err != nil {
+		return nil, err
+	}
 	// An extra device at the gateway, so a source the userland proxy rewrites
 	// is recorded against it rather than refused as unknown (L39).
 	at := strings.Index(inventory, "\nkey_groups:")
@@ -269,6 +275,22 @@ func composeStates(out string) string {
 		}
 	}
 	return strings.Join(words, " ")
+}
+
+// brokenService is the first service in states (composeStates' words) that is restarting, or has exited with a code
+// other than 0: a one-shot service such as setup exits 0 and is not one. "" if none.
+func brokenService(states string) string {
+	for _, w := range strings.Fields(states) {
+		svc, rest, ok := strings.Cut(w, "=")
+		state, code, ok2 := strings.Cut(rest, "/")
+		if !ok || !ok2 {
+			continue
+		}
+		if state == "restarting" || (state == "exited" && code != "0") {
+			return svc
+		}
+	}
+	return ""
 }
 
 func (c *composeStack) run(args ...string) (string, error) { return c.runIn("", args...) }
@@ -532,45 +554,8 @@ func (l *lab) startComposeWith(t *testing.T, o composeOptions) *composeStack {
 
 	// local/: the stack's PKI and env files, with the broker's PKI the one
 	// the agent reads from slicePKIDir (revokeAgent).
-	if err := testpki.WriteCompose(c.local, sliceEmail, time.Now()); err != nil {
+	if err := layOutComposeFiles(c.local, c.config, filepath.Join(root, slicePKIDir), files, time.Now()); err != nil {
 		t.Fatal(err)
-	}
-	pki := filepath.Join(root, slicePKIDir)
-	if err := testpki.WriteLab(pki, sliceEmail, time.Now()); err != nil {
-		t.Fatal(err)
-	}
-	brokerPKI := filepath.Join(c.local, "broker")
-	if err := os.RemoveAll(brokerPKI); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(brokerPKI, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	ents, err := os.ReadDir(pki)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, e := range ents {
-		raw, err := os.ReadFile(filepath.Join(pki, e.Name()))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(brokerPKI, e.Name()), raw, 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for name, body := range files {
-		dst := filepath.Join(c.config, name)
-		// What setup places from local/: secret and key files (deploy/compose/setup.sh).
-		if strings.HasPrefix(name, "secrets/") || strings.HasPrefix(name, "keys/") {
-			dst = filepath.Join(c.local, name)
-			if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
-				t.Fatal(err)
-			}
-		}
-		if err := os.WriteFile(dst, []byte(body), 0o600); err != nil {
-			t.Fatal(err)
-		}
 	}
 
 	if o.Prepare != nil {
@@ -626,7 +611,16 @@ func (l *lab) startComposeWith(t *testing.T, o composeOptions) *composeStack {
 	}
 	for _, addr := range []string{"127.0.0.1:9050", "127.0.0.1:9049"} {
 		deadline := time.Now().Add(3 * time.Minute)
-		for !httpOK("http://" + addr + "/readyz") {
+		for tries := 0; !httpOK("http://" + addr + "/readyz"); tries++ {
+			// A service that restarts or has died will not become ready: stop at once with what it said.
+			if tries%5 == 4 {
+				if out, err := c.run("ps", "-a", "--format", "{{.Service}}={{.State}}/{{.ExitCode}}"); err == nil {
+					if svc := brokenService(composeStates(out)); svc != "" {
+						t.Fatalf("INVALID: %s is not staying up; services (service=state/exit code): %s; %s\ncompose.log (tail):\n%s", svc,
+							composeStates(out), c.crashes(), c.tail(20))
+					}
+				}
+			}
 			if time.Now().After(deadline) {
 				t.Fatalf("INVALID: %s/readyz not 200 in 3m; services (service=state/exit code): %s; %s\ncompose.log (tail):\n%s", addr,
 					c.states(), c.crashes(), c.tail(40))
@@ -641,4 +635,56 @@ func (l *lab) startComposeWith(t *testing.T, o composeOptions) *composeStack {
 	// own rules exist only now.
 	_ = sudoIptables("-t", "nat", "-S", "POSTROUTING")
 	return c
+}
+
+// layOutComposeFiles writes what deploy/compose/setup.sh places from: local/ (the stack's PKI, the broker's PKI copied from
+// pki, the secret and key files in files) and config/ (the other files). local/broker also holds the lab CA as
+// client-ca.pem, the one CA file setup.sh places for the broker; broker-ca.pem stays beside it for the clients'
+// --broker-ca.
+func layOutComposeFiles(local, config, pki string, files map[string]string, now time.Time) error {
+	if err := testpki.WriteCompose(local, sliceEmail, now); err != nil {
+		return err
+	}
+	if err := testpki.WriteLab(pki, sliceEmail, now); err != nil {
+		return err
+	}
+	brokerPKI := filepath.Join(local, "broker")
+	if err := os.RemoveAll(brokerPKI); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(brokerPKI, 0o700); err != nil {
+		return err
+	}
+	ents, err := os.ReadDir(pki)
+	if err != nil {
+		return err
+	}
+	for _, e := range ents {
+		raw, err := os.ReadFile(filepath.Join(pki, e.Name()))
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(filepath.Join(brokerPKI, e.Name()), raw, 0o600); err != nil {
+			return err
+		}
+		if e.Name() == testpki.LabCA {
+			if err := os.WriteFile(filepath.Join(brokerPKI, "client-ca.pem"), raw, 0o600); err != nil {
+				return err
+			}
+		}
+	}
+	for name, body := range files {
+		dst := filepath.Join(config, name)
+		// What setup places from local/: secret and key files (deploy/compose/setup.sh).
+		if strings.HasPrefix(name, "secrets/") || strings.HasPrefix(name, "keys/") {
+			dst = filepath.Join(local, name)
+			if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
+				return err
+			}
+		}
+		if err := os.WriteFile(dst, []byte(body), 0o600); err != nil {
+			return err
+		}
+	}
+	return nil
 }
