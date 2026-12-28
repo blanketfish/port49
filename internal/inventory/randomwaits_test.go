@@ -1,6 +1,7 @@
 package inventory
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"maps"
@@ -172,6 +173,16 @@ func rwCheck(r *rwRig, was map[string]admission.Device, res Result) (out []strin
 	return
 }
 
+// rwSource is the source that p has the device under.
+func rwSource(p *Published, name string) string {
+	for source, names := range p.Doc.Sources {
+		if slices.Contains(names, name) {
+			return source
+		}
+	}
+	return ""
+}
+
 func rwLost(was, now admission.Device) bool {
 	in := func(d admission.Device) bool { s := d.Attributes["site"]; return s == "room" || s == "core" }
 	return in(was) && !in(now) || was.Attributes["tag"] != "" && now.Attributes["tag"] == ""
@@ -331,6 +342,9 @@ func TestRandomEditsKeepEveryDeviceWholeOrWaiting(t *testing.T) {
 						continue
 					}
 					g, there := given[name]
+					if !there && len(r.src.inv.Devices) == 0 && rwSource(cur, name) == rwSource(prev, name) {
+						continue // the first source answers with no device: what no other source gives stays, so nothing is lost to say
+					}
 					for _, k := range rwLoss(w, g, there) {
 						e, ok := entry[name]
 						if !ok || k == "attr" && !e.Has(AttributeLost) || k != "attr" && e.FirstRemoval() == "" {
@@ -381,6 +395,21 @@ func TestRandomEditsKeepEveryDeviceWholeOrWaiting(t *testing.T) {
 					report(what+": more than the limit in an hour without anybody: "+key, fmt.Sprintf("%d of %d: %v", len(names), top, slices.Sorted(maps.Keys(names))))
 				}
 			}
+			if approving == "" { // a device that another source gives now passes without anyone only if its connection is the same and nothing is lost
+				was := devicesByName(prev.Inv)
+				for _, d := range cur.Inv.Devices {
+					w, ok := was[d.Name]
+					if !ok || rwSource(prev, d.Name) == rwSource(cur, d.Name) {
+						continue
+					}
+					if bundle.AddressList(w.Addresses) != bundle.AddressList(d.Addresses) || cmp.Or(w.Transport, admission.TransportTCP) != cmp.Or(d.Transport, admission.TransportTCP) {
+						report("moved to another source with another connection, and nobody was asked", rwSay(w)+" -> "+rwSay(d))
+					}
+					if len(rwLoss(w, d, true)) > 0 {
+						report("moved to another source with a loss, and nobody was asked", rwSay(w)+" -> "+rwSay(d))
+					}
+				}
+			}
 			if n := rwConn(t, prev.Inv, cur.Inv, r.now); approving == "" && n > 3 {
 				report("more than 3 connection changes without anyone", fmt.Sprint(n))
 			}
@@ -389,7 +418,7 @@ func TestRandomEditsKeepEveryDeviceWholeOrWaiting(t *testing.T) {
 			}
 			last = res
 		}
-		for round := 0; round < 7; round++ {
+		for round := 0; round < 7 && len(r.src.inv.Devices) > 1; round++ {
 			a, b := []admission.Device{}, []admission.Device{}
 			for _, d := range r.src.inv.Devices {
 				a = append(a, rwClone(d))
@@ -457,9 +486,20 @@ func TestRandomEditsKeepEveryDeviceWholeOrWaiting(t *testing.T) {
 					}
 				}
 			}
+			// Sometimes every device moves, and the first source answers with none. A second source needs a restart, so one comes with it.
+			all := len(a) > 1 && rng.Intn(8) == 0
+			if all {
+				for i := range a {
+					if rng.Intn(5) == 0 {
+						a[i].Addresses = addrOf(i, byte(40+rng.Intn(100)))
+					}
+				}
+				b, a = append(b, a...), nil
+				log = append(log, "all move to b")
+			}
 			r.src.inv, r.b.inv = admission.Inventory{Devices: a}, admission.Inventory{Devices: b}
 			r.later([]time.Duration{time.Minute, 20 * time.Minute, 2 * time.Hour}[rng.Intn(3)])
-			if rng.Intn(6) == 0 {
+			if rng.Intn(6) == 0 || all {
 				src := r.s.Sources
 				r.restart(t)
 				r.s.Sources = src
@@ -508,7 +548,7 @@ func TestRandomEditsKeepEveryDeviceWholeOrWaiting(t *testing.T) {
 			}
 			// sometimes an edit between the list and the approval
 			edited := false
-			if rng.Intn(3) == 0 {
+			if rng.Intn(3) == 0 && len(r.src.inv.Devices) > 0 {
 				edited = true
 				d := &r.src.inv.Devices[rng.Intn(len(r.src.inv.Devices))]
 				c := rwClone(*d)
