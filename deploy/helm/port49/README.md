@@ -317,9 +317,6 @@ until the roles are in and etcd's login check is on.
 
 `timed out waiting for the condition`? Run the last line by itself: the log says why.
 
-`timed out waiting for the condition`? `kubectl -n port49-etcd logs job/etcd-init` says why. If there's no log any more, run the last three lines again, and read
-it in a second terminal while they wait.
-
 ## 6. Start port49
 
 1. Put the policy and the inventory into `values.yaml`, under `policy:` and `inventory:`. Run this once:
