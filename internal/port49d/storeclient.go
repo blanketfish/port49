@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"time"
 
 	"github.com/blanketfish/port49/internal/config"
@@ -38,6 +39,12 @@ func liveStoreClient(lf *liveFiles, tc *tls.Config, id config.EtcdIdentity, ref 
 			err := probeTLS(ctx, ref.at+".etcd", ref.cfg.Etcd.Endpoints, probe, 4*ref.cfg.Etcd.CallTimeout)
 			if errors.Is(err, store.ErrUnavailable) {
 				return fmt.Errorf("%w: %v", livecert.ErrNoAnswer, err)
+			}
+			if err != nil && strings.Contains(err.Error(), "unknown authority") {
+				// The members show certificates of a CA that this process doesn't trust: the files may all be right, and what is
+				// missing is a restart, since ca_file is read only at the start.
+				return errors.New("port49 doesn't trust the CA of etcd's own certificate. Put that CA in ca_file and restart port49: " +
+					"ca_file is read only at the start")
 			}
 			return err
 		},

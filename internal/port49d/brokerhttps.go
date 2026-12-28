@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"time"
 
 	"github.com/blanketfish/port49/internal/broker"
 	"github.com/blanketfish/port49/internal/broker/api"
@@ -30,10 +31,11 @@ func liveBrokerHTTPS(cfg config.Config, cert tls.Certificate, srv *http.Server, 
 		fmt.Fprintf(out, procOf(cfg)+": broker: "+format+"\n", args...)
 	}
 	inUse, inUseRefused := bundle, bundleRefused
-	live := livecert.New(cert, livecert.Options{CertFile: bc.TLSCertFile, KeyFile: bc.TLSKeyFile, What: "the broker's HTTPS certificate",
+	var live *livecert.Cert
+	live = livecert.New(cert, livecert.Options{CertFile: bc.TLSCertFile, KeyFile: bc.TLSKeyFile, What: "the broker's HTTPS certificate",
 		Say: say, Accept: livecert.KeepsNames,
 		Probe: func(_ context.Context, pair tls.Certificate) error {
-			return httpsServes(bc.TLSCABundleFile, inUse, inUseRefused, pair)
+			return httpsServes(bc.TLSCABundleFile, inUse, inUseRefused, live.Current(), pair, time.Now())
 		},
 		Note: func(old, next *x509.Certificate) string {
 			if bc.TLSCABundleFile != "" || old.Issuer.String() == next.Issuer.String() {
@@ -93,7 +95,7 @@ func liveBrokerHTTPS(cfg config.Config, cert tls.Certificate, srv *http.Server, 
 // httpsServes is why a new pair is not a certificate to serve to clients, or nil: it must be for servers, and when the broker sends
 // a CA bundle, a client that holds one of the bundle's CAs must be able to verify it. The bundle in use and the one in the file
 // both count, since a rotation puts the new CA in the bundle before or with the certificate.
-func httpsServes(bundleFile string, inUse []byte, inUseRefused bool, pair tls.Certificate) error {
+func httpsServes(bundleFile string, inUse []byte, inUseRefused bool, current, pair tls.Certificate, now time.Time) error {
 	if len(pair.Certificate) == 0 {
 		return errors.New("no certificate")
 	}
@@ -109,13 +111,21 @@ func httpsServes(bundleFile string, inUse []byte, inUseRefused bool, pair tls.Ce
 	if bundleFile == "" {
 		return nil
 	}
-	if !inUseRefused && len(inUse) > 0 {
-		if certs, err := api.ParseCABundle(inUse); err == nil && verifiesServer(certs, pair) == nil {
-			return nil
-		}
+	// The bundle says something about a new certificate only when it covers the one in use: a bundle that was wrong at the start
+	// (said then, and no bundle was sent) or one the old certificate has outlived says nothing, and the renewal is taken, with the
+	// warning about the bundle kept.
+	if old, err := x509.ParseCertificate(current.Certificate[0]); err == nil && now.After(old.NotAfter) {
+		return nil
 	}
-	certs, err := readCABundle(bundleFile)
-	if err == nil && verifiesServer(certs, pair) == nil {
+	var inUseCerts []*x509.Certificate
+	if !inUseRefused && len(inUse) > 0 {
+		inUseCerts, _ = api.ParseCABundle(inUse)
+	}
+	fileCerts, _ := readCABundle(bundleFile)
+	if verifiesServer(inUseCerts, current) != nil && verifiesServer(fileCerts, current) != nil {
+		return nil
+	}
+	if verifiesServer(inUseCerts, pair) == nil || verifiesServer(fileCerts, pair) == nil {
 		return nil
 	}
 	return errors.New("no CA in the CA bundle that clients hold, or in tls_ca_bundle_file, issued it: clients would refuse it. " +

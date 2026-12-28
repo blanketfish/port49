@@ -73,9 +73,9 @@ func (l *directoryLogin) look(ctx context.Context) (notInUse bool) {
 			l.pool.Withdraw()
 			l.dropRetry()
 			l.offeredRaw, l.refusal = nil, false
-			if l.settled != nil {
-				l.settled = livecert.NewSettled(l.inUse)
-			}
+		}
+		if l.settled != nil { // what the file held before is forgotten: the same bad file again is new again
+			l.settled = livecert.NewSettled(l.inUse)
 		}
 		return false
 	}

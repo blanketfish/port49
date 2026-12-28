@@ -410,3 +410,49 @@ func TestASilentEtcdMemberHoldsItsLookForTheProbeTimeoutOnly(t *testing.T) {
 		t.Fatalf("held for %v, other looks %d", time.Since(begun), other)
 	}
 }
+
+// A connection that is reset in the handshake, each time from another local port, is said once, not at every look.
+func TestResetsDuringTheEtcdProbeAreSaidOnce(t *testing.T) {
+	r := newClientRig(t, storeRef{})
+	r.stopServer()
+	ln, err := net.Listen("tcp", r.addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			c.Read(make([]byte, 1))
+			c.(*net.TCPConn).SetLinger(0)
+			c.Close()
+		}
+	}()
+	r.put("port49-daemon", 20)
+	for range 6 {
+		r.look()
+	}
+	if n := strings.Count(r.out.String(), "\n"); n != 1 || r.gauge("store_client") != 1 {
+		t.Fatalf("%d lines, gauge %v:\n%s", n, r.gauge("store_client"), r.out.String())
+	}
+}
+
+// When etcd's own CA changed and this process doesn't trust the new one, the line says what to do: put that CA in ca_file and
+// restart, not that the files are wrong.
+func TestAnEtcdCAThatIsNotTrustedSaysToRestartWithTheNewCA(t *testing.T) {
+	r := newClientRig(t, storeRef{})
+	other, err := testpki.NewCA("another CA", time.Now().Add(-time.Hour), time.Now().Add(1000*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.tc.RootCAs = other.Pool() // the members show a certificate of a CA that port49 doesn't hold
+	r.put("port49-daemon", 20)
+	r.look()
+	if !strings.Contains(r.out.String(), "doesn't trust the CA of etcd's own certificate") || !strings.Contains(r.out.String(), "restart") ||
+		r.gauge("store_client") != 1 {
+		t.Fatalf("gauge %v: %s", r.gauge("store_client"), r.out.String())
+	}
+}

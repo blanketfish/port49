@@ -47,6 +47,7 @@ type Cert struct {
 	refused atomic.Bool
 	fault   string // the last look's, and
 	said    bool   // whether it was said
+	waiting string // the new certificate that no member answered, which was said once, whatever the text of each try
 }
 
 // New is the certificate in o's files, of which cert is the first read.
@@ -114,7 +115,7 @@ func (c *Cert) LookContext(ctx context.Context) (changed bool) {
 		if c.said {
 			c.o.Say("the certificate in %s can be read again", c.o.CertFile)
 		}
-		c.fault, c.said = "", false
+		c.fault, c.said, c.waiting = "", false, ""
 		c.refused.Store(false)
 		return false
 	}
@@ -131,10 +132,13 @@ func (c *Cert) LookContext(ctx context.Context) (changed bool) {
 		if err := c.o.Probe(ctx, cert); err != nil {
 			c.refused.Store(true)
 			text := oneLine(err)
+			if !errors.Is(err, ErrNoAnswer) {
+				c.waiting = ""
+			}
 			if errors.Is(err, ErrNoAnswer) {
-				text = "no member answered the new certificate yet (" + text + ")"
-				if text != c.fault || !c.said {
-					c.fault, c.said = text, true
+				text = "no member answered the new certificate yet"
+				if key := string(cert.Certificate[0]); key != c.waiting {
+					c.fault, c.said, c.waiting = text, true, key
 					c.o.Say("%s in %s is not used yet: %s. The service goes on with the one it has, which is valid until %s, "+
 						"and tries again at the next look", c.o.What, c.o.CertFile, text, c.NotAfter().UTC().Format(time.RFC3339))
 				}
@@ -148,7 +152,7 @@ func (c *Cert) LookContext(ctx context.Context) (changed bool) {
 			return false
 		}
 	}
-	c.fault, c.said = "", false
+	c.fault, c.said, c.waiting = "", false, ""
 	c.refused.Store(false)
 	note := ""
 	if c.o.Note != nil {

@@ -1777,11 +1777,15 @@ port49_broker_tls_certificate_expiry_timestamp_seconds - time() < 30 * 86400
 
 A password or certificate file was changed, and port49 doesn't use the new one. It goes on with the old one, so logins work for now. The `file` label says which, and the log says why. Put the right file in place. port49 looks again every minute.
 
-Don't restart before the right file is in place: a restart reads this file.
+Don't restart before the right file is in place: a restart reads this file. The one exception is a log line that says port49 doesn't trust the CA of etcd's own certificate: put that CA in `ca_file` and restart, since `ca_file` is read only at the start.
 
 **Do:** The `file` label says which, and the log says why. Put the right file in place. port49 looks again every minute. Don't restart before the right file is in place: a restart reads this file.
 
+The one exception is a log line that says port49 doesn't trust the CA of etcd's own certificate: put that CA in `ca_file` and restart, since `ca_file` is read only at the start.
+
 **Why this threshold:** port49 goes on with the old file, so logins work meanwhile. The `file` label says which: `broker_https`, `store_client`, `directory_store_client` or `directory_login`. Don't restart before the right file is in place: a restart reads this file.
+
+The one exception is a log line that says port49 doesn't trust the CA of etcd's own certificate: put that CA in `ca_file` and restart, since `ca_file` is read only at the start.
 
 ```promql title="expr in port49.rules.yaml"
 port49_changed_file_not_in_use == 1

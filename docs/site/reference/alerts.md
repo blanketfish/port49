@@ -671,6 +671,8 @@ port49_broker_tls_certificate_expiry_timestamp_seconds - time() < 30 * 86400
 
 **Do:** The `file` label says which, and the log says why. Put the right file in place. port49 looks again every minute. Don't restart before the right file is in place: a restart reads this file.
 
+The one exception is a log line that says port49 doesn't trust the CA of etcd's own certificate: put that CA in `ca_file` and restart, since `ca_file` is read only at the start.
+
 ```promql title="expr in port49.rules.yaml"
 port49_changed_file_not_in_use == 1
 ```

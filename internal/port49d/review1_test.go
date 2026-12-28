@@ -173,6 +173,15 @@ func TestABadKeytabIsSaidAtOnce(t *testing.T) {
 	if bytes.Count(said.Bytes(), []byte("\n")) != n {
 		t.Fatalf("said again: %s", said.String())
 	}
+	// The old keytab back, and then the same bad one again: it is said again.
+	os.WriteFile(kt, []byte("first"), 0o600)
+	l.look(context.Background())
+	os.WriteFile(kt, []byte("not a keytab"), 0o600)
+	l.look(context.Background())
+	l.look(context.Background())
+	if bytes.Count(said.Bytes(), []byte("\n")) != n+1 {
+		t.Fatalf("the same bad keytab a second time is not said again: %s", said.String())
+	}
 }
 
 // A refused offer is counted.

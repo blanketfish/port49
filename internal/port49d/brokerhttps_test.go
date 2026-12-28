@@ -411,3 +411,61 @@ func TestABundleRefusedAtTheStartIsTakenOnceItIsRight(t *testing.T) {
 		t.Fatalf("the repaired bundle is not sent: gauge %v: %s", r.gauge(), r.lines())
 	}
 }
+
+// A routine renewal from the same CA is taken when the bundle was wrong at the start (no bundle was sent); the warning stays.
+func TestARenewalIsTakenWhenTheBundleWasWrongAtTheStart(t *testing.T) {
+	r := newHTTPSRigWith(t, true, true)
+	cert, _ := r.putCert(r.ca, 30, "a.example")
+	for range 5 {
+		r.look()
+	}
+	if r.serial() != serialOf(t, cert) {
+		t.Fatalf("a routine renewal is refused, gauge %v\n%s", r.gauge(), r.lines())
+	}
+	if got := r.configSent(); got.BrokerCABundle != "" || !got.BrokerCABundleRefused {
+		t.Fatalf("the bundle is still wrong, and clients are not told so: %+v", got)
+	}
+}
+
+// Every order of a rotation of the CA is taken and ends clear.
+func TestEveryOrderOfARotationOfTheCAIsTaken(t *testing.T) {
+	now := time.Now()
+	for name, f := range map[string]func(r *httpsRig, n *testpki.CA) []byte{
+		"both at once, bundle holds only the new CA": func(r *httpsRig, n *testpki.CA) []byte {
+			r.write(r.bundle, n.PEM())
+			c, _ := r.putCert(n, 30, "a.example")
+			return c
+		},
+		"both at once, bundle holds both": func(r *httpsRig, n *testpki.CA) []byte {
+			r.write(r.bundle, append(r.ca.PEM(), n.PEM()...))
+			c, _ := r.putCert(n, 30, "a.example")
+			return c
+		},
+		"bundle first, both CAs, then the certificate": func(r *httpsRig, n *testpki.CA) []byte {
+			r.write(r.bundle, append(r.ca.PEM(), n.PEM()...))
+			r.look()
+			r.look()
+			c, _ := r.putCert(n, 30, "a.example")
+			return c
+		},
+		"certificate first, then the bundle": func(r *httpsRig, n *testpki.CA) []byte {
+			c, _ := r.putCert(n, 30, "a.example")
+			r.look()
+			r.look()
+			r.write(r.bundle, append(r.ca.PEM(), n.PEM()...))
+			return c
+		},
+	} {
+		r := newHTTPSRig(t, true)
+		n, err := testpki.NewCA("new CA", now.Add(-time.Hour), now.Add(1000*time.Hour))
+		if err != nil {
+			t.Fatal(err)
+		}
+		cert := f(r, n)
+		r.look()
+		r.look()
+		if r.serial() != serialOf(t, cert) || r.gauge() != 0 || !strings.Contains(r.configSent().BrokerCABundle, "BEGIN") {
+			t.Errorf("%s: gauge %v\n%s", name, r.gauge(), r.lines())
+		}
+	}
+}
