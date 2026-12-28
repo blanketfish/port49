@@ -260,7 +260,13 @@ if [ "$rc" = 0 ] && [ -n "$test" ]; then
 		L32_HOST_URL="https://127.0.0.1:$L32_HOST_PORT" L32_XFH_URL="https://127.0.0.1:$L32_XFH_PORT" \
 		L32_PLAIN_URL="https://127.0.0.1:$L32_PLAIN_PORT" \
 		L33_DIRECT_URL="http://127.0.0.1:$port" L33_PKI="$pki" L33_HOOK_BIND="$bridge:18444" \
-		timeout 3600 go test -tags lab ./tests/lab/ -run "^$test\$" -count=1 -timeout 55m -v >>"$log" 2>&1 || rc=$?
+		timeout 3600 go test -tags lab ./tests/lab/ -run "^$test\$" -count=1 -timeout 55m -v >"$tmp/gotest.out" 2>&1 || rc=$?
+	cat "$tmp/gotest.out" >>"$log"
+	if [ "$rc" != 0 ] && [ "$legacy" = source-token ]; then
+		# Why it failed, without the log: only the lines that name a failed check or a test file, and none that holds a value of this run.
+		(umask 077; cut -d= -f2- "$envf" | grep . >"$tmp/values")
+		grep -E '_test\.go:[0-9]+:|^(--- |FAIL|panic)' "$tmp/gotest.out" | grep -vFf "$tmp/values" | cut -c1-600 | head -40 || true
+	fi
 	echo "run.sh: $test exit $rc at $(date -u +%FT%TZ)" | tee -a "$log"
 fi
 exit "$rc"
