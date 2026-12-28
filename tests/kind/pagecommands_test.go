@@ -161,16 +161,8 @@ func parseValues(t *testing.T, text string) map[string]any {
 	return values
 }
 
-// podFacts is what a rollout that does not end leaves to look at, as fixed fields from kubectl and nothing else: per pod of the namespace its phase, and
-// per container whether it is ready, its restarts, the reason it waits or ended, and the exit code. No log text, no event text, no name of a Secret.
+// podFacts is the namespace's pods as fixed fields (smoke.podFacts).
 func (p pageCommands) podFacts() string {
 	p.t.Helper()
-	const tmpl = `{{range .items}}{{.metadata.name}} phase={{.status.phase}}{{range .status.containerStatuses}} [{{.name}} ready={{.ready}} restarts={{.restartCount}}` +
-		`{{with .state.waiting}} waiting={{.reason}}{{end}}{{with .state.terminated}} terminated={{.reason}} exit={{.exitCode}}{{end}}` +
-		`{{with .lastState.terminated}} last_exit={{.exitCode}} last={{.reason}}{{end}}]{{end}}{{"\n"}}{{end}}`
-	out, err := p.s.c.KubectlTry("", "-n", ns, "get", "pods", "-o", "go-template="+tmpl)
-	if err != nil {
-		return "(the pods could not be listed)"
-	}
-	return out
+	return p.s.podFacts()
 }

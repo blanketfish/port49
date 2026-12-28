@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/blanketfish/port49/internal/docblocks"
 	"github.com/blanketfish/port49/tests/kind/kindtest"
 	"github.com/blanketfish/port49/tests/shapes/shapetest"
 )
@@ -25,13 +26,15 @@ func (s *smoke) writeShims(t *testing.T, dir string) {
 	}
 }
 
-// etcdInitBlock is the Helm README's block that gives port49 its etcd roles: the one with the Job's delete, its apply and its wait.
+// etcdInitBlock is the Helm README's block that gives port49 its etcd roles: the one with the Job's delete, its apply and its wait. It is the block as
+// the page writes it: pageBlocks' rewrite of port49- names into the release's t- ones is for the release's objects, and etcd's ConfigMap and Secret are not
+// part of the release, so they keep the page's names, which the Job's volumes name.
 func etcdInitBlock(t *testing.T, readme string) string {
 	t.Helper()
 	var found []string
-	for _, b := range pageBlocks(readme) {
-		if strings.Contains(b, "delete job etcd-init --ignore-not-found") {
-			found = append(found, b)
+	for _, b := range docblocks.Lang(readme, "sh") {
+		if strings.Contains(b.Body, "delete job etcd-init --ignore-not-found") {
+			found = append(found, b.Body)
 		}
 	}
 	if len(found) != 1 {
@@ -67,5 +70,23 @@ func (s *smoke) runEtcdInit(roles string) (string, error) {
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "HOME="+home, "PATH="+bin+":"+os.Getenv("PATH"))
 	out, err := cmd.CombinedOutput()
+	if err != nil {
+		out = append(out, []byte("\npods now (fixed fields only):\n"+s.podFacts())...)
+	}
 	return string(out), err
+}
+
+// podFacts is what a rollout or a Job that does not end leaves to look at, as fixed fields from kubectl and nothing else: per pod of the namespace its
+// phase, and per container whether it is ready, its restarts, the reason it waits or ended, and the exit code. No log text, no event text, no name of a
+// Secret.
+func (s *smoke) podFacts() string {
+	s.t.Helper()
+	const tmpl = `{{range .items}}{{.metadata.name}} phase={{.status.phase}}{{range .status.containerStatuses}} [{{.name}} ready={{.ready}} restarts={{.restartCount}}` +
+		`{{with .state.waiting}} waiting={{.reason}}{{end}}{{with .state.terminated}} terminated={{.reason}} exit={{.exitCode}}{{end}}` +
+		`{{with .lastState.terminated}} last_exit={{.exitCode}} last={{.reason}}{{end}}]{{end}}{{"\n"}}{{end}}`
+	out, err := s.c.KubectlTry("", "-n", ns, "get", "pods", "-o", "go-template="+tmpl)
+	if err != nil {
+		return "(the pods could not be listed)"
+	}
+	return out
 }

@@ -2,6 +2,7 @@ package kind
 
 import (
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -53,5 +54,17 @@ func TestTheCellsFindTheirBlocksInThePages(t *testing.T) {
 	}
 	if !strings.Contains(readFile(t, filepath.Join(root, "deploy", "helm", "port49", "examples", "etcd", "etcd-init-job.yaml")), "etcd-init: the roles are applied") {
 		t.Error("the Job's script no longer ends with the line `etcd-init: the roles are applied`")
+	}
+	// Every ConfigMap and Secret that the block creates, as the stack runs it, is one that the Job's volumes name: etcd's objects are not part of the release,
+	// so the block's names are the page's (a rewrite of them into the release's t- names leaves the Job waiting for objects that don't exist).
+	job := readFile(t, filepath.Join(root, "deploy", "helm", "port49", "examples", "etcd", "etcd-init-job.yaml"))
+	made := regexp.MustCompile(`create (?:configmap|secret generic) (\S+)`).FindAllStringSubmatch(block, -1)
+	if len(made) != 2 {
+		t.Fatalf("the block creates %d ConfigMaps and Secrets, want two:\n%s", len(made), block)
+	}
+	for _, m := range made {
+		if !strings.Contains(job, "name: "+m[1]) && !strings.Contains(job, "secretName: "+m[1]) && !strings.Contains(job, "{name: "+m[1]) {
+			t.Errorf("the block creates %s, and the Job's volumes don't name it", m[1])
+		}
 	}
 }
