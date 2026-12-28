@@ -8,13 +8,13 @@ func init() {
 	mustSay["operate/check-health.md"] = append(mustSay["operate/check-health.md"],
 		"port49d store-status", "port49-broker store-status", "logouts pending",
 	)
-	// The outage sections are on fix/etcd.md.
-	mustSay["fix/etcd.md"] = append(mustSay["fix/etcd.md"],
+	// The outage sections are on troubleshoot/etcd.md.
+	mustSay["troubleshoot/etcd.md"] = append(mustSay["troubleshoot/etcd.md"],
 		"port49_store_directory_reachable", "/readyz", "staleness_ceiling",
 	)
 	mustSay["install/tls.md"] = append(mustSay["install/tls.md"],
 		"identity_mismatch", "tls mutual-authentication certificate-id", "no_client_certificate", "listen: none",
-		"Put every name in port49d's certificate", "Devices that still use the shared key lose port49",
+		"Put every name in port49d's certificate", "Devices that still use port 49 lose their logins",
 	)
 	// The "Change the policy or the inventory" sections left the three upgrade guides for this page.
 	mustSay["operate/policy/put-in-place.md"] = append(mustSay["operate/policy/put-in-place.md"],

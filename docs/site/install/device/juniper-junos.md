@@ -5,7 +5,7 @@ description: Set up a Juniper Junos device so people log in through port49, and 
 
 # Juniper Junos
 
-At the end people log in to the device through port49, and your policy decides which commands they may run.
+Set up a Junos device to use port49 for logins. At login, Junos also gets the person's command rules.
 
 ## Before you start
 
@@ -19,7 +19,7 @@ You need:
 
 !!! warning "While port49 answers, the device refuses break-glass"
     It does so [on purpose](index.md#break-glass). To use break-glass, stop every port49d the device uses:
-    [Get in with break-glass](../../fix/break-glass.md).
+    [Get in with break-glass](../../troubleshoot/break-glass.md).
 
 ### A Junos reply over 255 bytes {#junos-reply-size}
 
@@ -29,22 +29,24 @@ You need:
 
 1. Run [`port49 policy test`](../../reference/commands/port49.md#port49-policy-test) with your Junos devices in the inventory.
 
-    ```sh title="In your policy repository"
+    On **your computer**:
+
+    ```sh title="On your computer, in your policy folder"
     port49 policy test --policy policy.yaml --inventory inventory.yaml --config port49d.yaml
     ```
 
 2. Find each `the reply is ... bytes`. port49 warns over 255 but sends the reply anyway.
-3. Shorten every role that is over, and run the test again. Replace a deny with a short list of permits:
+3. Shorten every role that is over: replace a deny with a short list of permits, and test again.
     - `permit: ["show **"]` with `deny: ["show configuration **"]` is 272 bytes.
     - `permit: ["show version", "show interfaces **", "show route **"]` is 118 bytes.
 
     Don't only remove the deny. That also permits what it denied.
 
 - `the reply is at least` leaves out a name that the test can't know. Add the length of your longest user name.
-- Someone who matches several subjects gets one longer reply. To see its size, give one made-up subject all of those grants in a scratch
-  copy of the policy.
+- Someone who matches several subjects gets one longer reply. To see its size, give one made-up subject all those grants in a copy of the
+  policy.
 
-If you can't get under 255, first try that login on a hardware device with a test broker and store of its own.
+Still over 255? First try that login on spare hardware, with its own broker and store.
 
 ### If the device already logs in through port49 {#junos-classes-first}
 
@@ -62,13 +64,22 @@ To go back, do it in reverse: first the old policy, then the old classes. Keep t
 
 ## Load the configuration
 
-Take one file and replace every [placeholder](index.md#placeholders). The device must hold `<SOURCE_ADDRESS>`, or nothing reaches port49.
+Copy the configuration and replace every [placeholder](index.md#placeholders). Use TCP. The device must hold `<SOURCE_ADDRESS>`, or nothing reaches
+port49.
 
-- [`juniper_junos.set`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/juniper_junos.set) uses TACACS+ on port 49. Use
-  this one.
-- [`juniper_junos-tls.set`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/juniper_junos-tls.set) uses TLS.
+=== "TCP (port 49)"
 
-What the file does:
+    ```text title="On the device"
+    --8<-- "deploy/device-aaa/juniper_junos.set"
+    ```
+
+=== "TLS"
+
+    ```text title="On the device"
+    --8<-- "deploy/device-aaa/juniper_junos-tls.set"
+    ```
+
+What it does:
 
 - **Who may log in:** port49 decides, with `authentication-order tacplus` alone. Never add `password`: someone port49 refuses could then use
   a local one.
@@ -79,8 +90,7 @@ What the file does:
 
 ### If you use TLS, do this first
 
-We have no tested way to put the device's certificate on Junos: our lab used a root shell, which isn't for production. Use the file for port
-49. To try TLS anyway, take Junos 26.2R1 or later on a routing or switching platform, and create first what the file's comments say. Set
+We have no tested way to put the device's certificate on Junos: our lab used a root shell, which isn't for production. Use TCP on port 49. To try TLS anyway, take Junos 26.2R1 or later on a routing or switching platform, and create the trusted CA group `port49` before you load it. Set
 `port` to port49d's TLS port, or Junos dials 49. If you set
 [`tls_listener.server_names`](../../reference/config/port49d.md#tls_listener-server_names), list every address the device may dial. port49d
 refuses the others.
@@ -97,25 +107,29 @@ refuses the others.
     ```
 
 2. Log in with break-glass from a second window, and keep both sessions open until the end.
-3. In the first session, start the load, paste the file, and press Ctrl-D on an empty line.
+3. In the first session, start the load, paste the configuration, and press Ctrl-D on an empty line.
 
     ```text title="On the device"
     load set terminal
     ```
 
-    `unknown command: #` for every comment line is harmless. After any other error, type `rollback 0`, correct the file and load it again.
+    `unknown command: #` for every comment line is harmless. After any other error, type `rollback 0`, correct it and load it again.
 
-4. The file has no login classes. Print them with
-   [`port49 platform export --classes`](../../reference/commands/port49.md#port49-platform-export). `inventory.yaml` must list this device:
-   without it, idle sessions stay open for 12 hours, whatever your policy says.
+4. The configuration has no login classes. Print them with
+   [`port49 platform export --classes`](../../reference/commands/port49.md#port49-platform-export). `inventory.yaml` must list this device,
+   or idle sessions stay open for 12 hours.
 
     === "systemd"
 
-        ```sh title="In your policy repository"
+        On **your computer**:
+
+        ```sh title="On your computer, in your policy folder"
         port49 platform export --classes --config port49d.yaml --policy policy.yaml --inventory inventory.yaml juniper_junos
         ```
 
     === "Containers"
+
+        In **the Compose folder**:
 
         ```sh title="On the port49d server, in the Compose folder"
         docker compose exec -T port49d port49 platform export --classes --config /etc/port49/port49d.yaml \
@@ -124,14 +138,18 @@ refuses the others.
 
     === "Helm"
 
+        Changed the policy just now? First [check that the pod has it](../../operate/policy/put-in-place.md).
+
+        **Where you run kubectl and helm**:
+
         ```sh title="Where you run kubectl and helm"
         kubectl -n port49 exec -i port49-port49d-0 -- port49 platform export --classes --config /etc/port49/config/port49d.yaml \
           --policy /etc/port49/config/policy.yaml --inventory /dev/stdin juniper_junos < inventory.yaml
         ```
 
-    Load the `set` and `delete` lines it prints the same way: `load set terminal`, the lines, Ctrl-D.
+    Load the lines it prints the same way (`load set terminal`, Ctrl-D).
 
-5. Read what the commit would change. Nothing has changed on the device yet.
+5. Read what the commit would change. Nothing has changed yet.
 
     ```text title="On the device"
     show | compare
@@ -147,14 +165,16 @@ refuses the others.
 
 7. Add the device to the inventory on every port49d it uses ([how](index.md#add-to-the-inventory)).
 
-We tested loading the TCP file and running with it, not these steps as one procedure.
+We tested loading the TCP configuration and running with it, not all steps together.
 
 ## Check that it works
 
 1. Log in with [`port49 login`](../../reference/commands/port49.md#port49-login) and
    [`port49 ssh`](../../reference/commands/port49.md#port49-ssh). It must print the output.
 
-    ```sh title="On your workstation"
+    On **your computer**:
+
+    ```sh title="On your computer"
     port49 login
     port49 ssh <DEVICE> -- show version
     ```
@@ -191,13 +211,13 @@ We tested loading the TCP file and running with it, not these steps as one proce
 
 **Can you log in with a port49 account that may configure this device?**
 
-**Yes,** or you still have a session open. Load the file again, read it as in step 5, and commit.
+**Yes,** or you still have a session open. Load the configuration again, read it as in step 5, and commit.
 
 **No.** Use break-glass:
 
-1. Stop every port49d the device uses ([the commands](../../fix/break-glass.md#no-token-way-in)). port49 then works for none of their
+1. Stop every port49d the device uses ([the commands](../../troubleshoot/break-glass.md#no-token-way-in)). port49 then works for none of their
    devices, so do it in a maintenance window. We haven't tested on Junos whether taking the device out of the inventory is enough.
-2. Log in over SSH with break-glass, load the file again, read it as in step 5, and commit.
+2. Log in over SSH with break-glass, load the configuration again, read it as in step 5, and commit.
 3. Start port49d again.
 
 ## Turn it off again
@@ -220,6 +240,6 @@ We tested loading the TCP file and running with it, not these steps as one proce
 - The console, a load that stops partway, and a lockout after the commit.
 - Turning port49 off.
 
-[Every measurement for Juniper Junos](../../agents/platforms/juniper-junos.md).
+[Every measurement for Juniper Junos](../../agents/platforms/juniper-junos.md). [Lab register](../../agents/lab-register.md).
 
 Next: [Set up admin access](../admin-access.md).

@@ -140,7 +140,7 @@ func (p *Policy) admit(file) error {
 				// A refused entry carries no key_ref, since a reader takes one as
 				// admitted; the text names the key instead (Task 3 review M3).
 				r.Refused, r.Refusal = fmt.Sprintf("is assigned key_ref %s, which the policy's keys: block does not "+
-					"define, so port49d has no shared key for it", r.KeyRef), admission.RefusedUnknownKey
+					"define, so port49d has no TACACS+ key for it", r.KeyRef), admission.RefusedUnknownKey
 				r.KeyRef = ""
 			}
 		}

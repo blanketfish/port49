@@ -195,7 +195,7 @@ func (r *reloader) judgeConnections(old, base, pol *policy.Policy, doc *inventor
 		// The inventory's own refusal first: it knows a restored service, where leave would lock the devices out.
 		_, err := checkConnections(l, byInventory, d)
 		if len(over) > 0 {
-			err = fmt.Errorf("%w. The new policy, which was tried with this inventory, gives %s another shared key too: %s", err,
+			err = fmt.Errorf("%w. The new policy, which was tried with this inventory, also gives %s another TACACS+ key: %s", err,
 				countOf(len(over), "device"), what)
 		}
 		if len(over) > limit {
@@ -203,10 +203,10 @@ func (r *reloader) judgeConnections(old, base, pol *policy.Policy, doc *inventor
 		}
 		return t, err
 	case len(over) > limit:
-		return t, r.policyMovesKeys(old, pol, moves, fmt.Sprintf("The new one gives %s another shared key, more than "+
+		return t, r.policyMovesKeys(old, pol, moves, fmt.Sprintf("The new one gives %s another TACACS+ key, more than "+
 			"inventory.max_connection_changes (%d): %s", countOf(len(over), "device"), limit, what), d)
 	default:
-		return t, r.policyMovesKeys(old, pol, moves, fmt.Sprintf("The new one and the new inventory together give %s another shared "+
+		return t, r.policyMovesKeys(old, pol, moves, fmt.Sprintf("The new one and the new inventory together give %s another TACACS+ "+
 			"key, transport or address, more than inventory.max_connection_changes (%d). The policy: %s. The inventory: %s",
 			countOf(both(over, byInventory), "device"), limit, what, bundle.ChangesText(byInventory)), d)
 	}
@@ -325,7 +325,7 @@ func (r *reloader) sayBack(file string, back []bundle.ConnectionChange, pol *pol
 	if len(back) == 0 {
 		return nil
 	}
-	line := fmt.Sprintf("%s: %s the shared key, transport or address from before again: %s", file, haveOf(len(back)), bundle.ChangesText(back))
+	line := fmt.Sprintf("%s: %s the TACACS+ key, transport or address from before again: %s", file, haveOf(len(back)), bundle.ChangesText(back))
 	open := slices.DeleteFunc(slices.Clone(back), func(c bundle.ConnectionChange) bool {
 		return slices.ContainsFunc(r.atStart.Changes, func(s bundle.ConnectionChange) bool {
 			return s.Device == c.Device && (!c.MovesKey() || s.To == c.From) && (!c.MovesAddress() || s.ToAddress == c.FromAddress)
@@ -360,7 +360,7 @@ func haveOf(devices int) string {
 	return fmt.Sprintf("%d devices have", devices)
 }
 
-func haveAnotherKey(devices int) string { return haveOf(devices) + " another shared key now" }
+func haveAnotherKey(devices int) string { return haveOf(devices) + " another TACACS+ key now" }
 
 // connectionsAtStart judges the bundle that this start took against the one from before, old, as a reload would, and refuses
 // nothing: it says the changes over the limit and raises port49_connection_changes_unconfirmed. Changes of an earlier start that still
@@ -400,7 +400,7 @@ func (r *reloader) connectionsAtStart(old bundle.Baseline, now time.Time) {
 	if r.cfg.InventoryService == nil || len(byInventory) == 0 {
 		undo += ": for 24 hours after it, port49d takes the old keys and addresses back without asking"
 	}
-	r.sayf("keys: at a start of port49d, %s another shared key, transport or address: %s. Their logins fail until the devices match. port49d "+
+	r.sayf("keys: at a start of port49d, %s another TACACS+ key, transport or address: %s. Their logins fail until the devices match. port49d "+
 		"checks no limit at a start%s. If it is planned, change the devices. The alert port49_connection_changes_unconfirmed ends once you "+
 		"set inventory.allow_changes: %s in port49d.yaml and send SIGHUP\n", gotOf(len(changes)), bundle.ChangesText(changes), undo,
 		bundle.ChangeID(changes))

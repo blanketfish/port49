@@ -5,8 +5,8 @@ description: Set up a Nokia SR Linux device so people log in through port49, and
 
 # Nokia SR Linux
 
-At the end people log in to the device through port49. Your policy decides who gets in and whether they may only read or also change the
-configuration.
+Set up an SR Linux device to use port49 for logins. port49 decides who gets in, and whether they may only read or also change the
+configuration. SR Linux checks the commands itself, with its own roles.
 
 ## Before you start
 
@@ -25,13 +25,15 @@ You need:
 
 !!! warning "While port49 answers, the device refuses break-glass"
     It does so [on purpose](index.md#break-glass). To use break-glass, stop every port49d the device uses:
-    [Get in with break-glass](../../fix/break-glass.md). We haven't tested the console.
+    [Get in with break-glass](../../troubleshoot/break-glass.md). We haven't tested the console.
 
 ## Load the configuration
 
 ### Add SR Linux to your policy first {#policy-block}
 
 Add this block to `policy.yaml` and [put the policy in place](../../operate/policy/put-in-place.md) before the paste.
+
+On **your computer**:
 
 ```yaml title="policy.yaml"
 platforms:
@@ -42,15 +44,17 @@ platforms:
       admin: ["priv-lvl=15"]
 ```
 
-[`platforms`](../../reference/config/policy.md#platforms) says which level each role gets. An operator is read-only here. The block is also
-in [`policy-platforms.yaml`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/policy-platforms.yaml).
+[`platforms`](../../reference/config/policy.md#platforms) says which level each role gets. An operator is read-only here. 
 
-### Take the file
+### The configuration
 
-Take [`nokia_srlinux.cli`](https://github.com/blanketfish/port49/blob/main/deploy/device-aaa/nokia_srlinux.cli), which uses TACACS+ on port
-49, and replace every [placeholder](index.md#placeholders).
+Copy the configuration and replace every [placeholder](index.md#placeholders). It uses TCP on port 49.
 
-What the file does:
+```text title="On the device"
+--8<-- "deploy/device-aaa/nokia_srlinux.cli"
+```
+
+What it does:
 
 - **Who may log in:** port49 decides. Local accounts count only when no port49d answers. Keep `exit-on-reject true`: without it, someone
   port49 refuses can log in with a local account.
@@ -62,7 +66,7 @@ What the file does:
 
 ### If you use TLS, do this first
 
-There is no TLS file for SR Linux. In our one try on 26.7.2, a device set up for TLS sent plain TACACS+ and logged no error. Stay on port
+We have no TLS configuration for SR Linux. In our one try on 26.7.2, a device set up for TLS sent plain TACACS+ and logged no error. Stay on port
 49.
 
 ## Paste it, step by step
@@ -72,13 +76,13 @@ There is no TLS file for SR Linux. In our one try on 26.7.2, a device set up for
 
 1. Check that `<SOURCE_ADDRESS>` is configured on an interface of the network instance. The commit refuses an address that came from DHCP.
    If yours did, first configure it as a static address, with its route, from the console: a mistake there cuts your SSH session.
-2. From your admin login, enter candidate mode, and paste the whole file.
+2. From your admin login, enter candidate mode, and paste the whole configuration.
 
     ```text title="On the device"
     enter candidate
     ```
 
-3. Set the break-glass password. The file creates the account without one.
+3. Set the break-glass password. The configuration creates the account without one.
 
     ```text title="On the device"
     system {
@@ -106,7 +110,9 @@ There is no TLS file for SR Linux. In our one try on 26.7.2, a device set up for
 1. Log in with [`port49 login`](../../reference/commands/port49.md#port49-login) and
    [`port49 ssh`](../../reference/commands/port49.md#port49-ssh). It must print the output.
 
-    ```sh title="On your workstation"
+    On **your computer**:
+
+    ```sh title="On your computer"
     port49 login
     port49 ssh <DEVICE> -- show version
     ```
@@ -134,13 +140,13 @@ There is no TLS file for SR Linux. In our one try on 26.7.2, a device set up for
 
 **Can you log in with a port49 account that may configure this device?**
 
-**Yes.** Log in with it over SSH, type `enter candidate`, paste the file again, and `commit now`.
+**Yes.** Log in with it over SSH, type `enter candidate`, paste the configuration again, and `commit now`.
 
 **No.** Use break-glass:
 
-1. Stop every port49d the device uses ([the commands](../../fix/break-glass.md#no-token-way-in)). port49 then works for none of their
+1. Stop every port49d the device uses ([the commands](../../troubleshoot/break-glass.md#no-token-way-in)). port49 then works for none of their
    devices, so do it in a maintenance window. We haven't tested on SR Linux whether taking the device out of the inventory is enough.
-2. Log in over SSH with break-glass, type `enter candidate`, paste the file again, and `commit now`.
+2. Log in over SSH with break-glass, type `enter candidate`, paste the configuration again, and `commit now`.
 3. Start port49d again.
 
 ## Turn it off again
@@ -150,7 +156,7 @@ There is no TLS file for SR Linux. In our one try on 26.7.2, a device set up for
 
 1. Stop every port49d the device uses, as in [Locked out partway](#locked-out-partway), and log in over SSH with break-glass. We tested this
    part.
-2. In candidate mode, put your old `system aaa` lines back from the copy you saved, and remove the file's. Keep the break-glass account and
+2. In candidate mode, put your old `system aaa` lines back from the copy you saved, and remove the ones of port49. Keep the break-glass account and
    its role.
 3. Read the change before you `commit now`.
 4. Check that break-glass and your old login work over SSH and on the console. Then start port49d again.
@@ -163,6 +169,6 @@ There is no TLS file for SR Linux. In our one try on 26.7.2, a device set up for
 - A server that gives no answer, and a `timeout` line.
 - Turning port49 off.
 
-[Every measurement for Nokia SR Linux](../../agents/platforms/nokia-sr-linux.md).
+[Every measurement for Nokia SR Linux](../../agents/platforms/nokia-sr-linux.md). The [lab register](../../agents/lab-register.md) says what each L-number tested.
 
 Next: [Set up admin access](../admin-access.md).

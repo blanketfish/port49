@@ -7,7 +7,7 @@ description: Every rule, limit, log line and measurement behind the pages on how
 
 This page is for AI agents and for anyone who needs every case. For a task, use the menu. The setup steps are under
 [Which one is yours?](../install/sign-in/which-one-is-yours.md), [TACACS+ over TLS](../install/tls.md) and
-[Scripts and services](../install/scripts-and-services.md).
+[Script and machine identities](../install/script-identities.md).
 
 ## OIDC {#oidc}
 
@@ -186,7 +186,8 @@ is refused and not marked. [Lifting](../operate/people/revoke.md#lifting) says w
 Freshness follows the broker's clock, so a clock step forward can make a fresh list stale. Keep time synchronized.
 
 Watch `time() - port49_crl_next_update_timestamp_seconds > -3600`, `port49_cert_status_unavailable_total` and `port49_crl_loads_total`. All carry a
-`component` label of `broker` or `tls_listener`. The alerts that ship match `tls_listener` only.
+`component` label of `broker` or `tls_listener`. The alerts that ship cover both: `port49_tls_cert_status_unavailable` and
+`port49_crl_next_update_passed` for `tls_listener`, `port49_broker_cert_status_unavailable` and `port49_broker_crl_next_update_passed` for `broker`.
 
 ## Directory password {#directory-password}
 
@@ -287,12 +288,13 @@ An issuer with a multi-valued relative distinguished name has no one string, so 
 
 An admin's key proves that it was made inside a genuine device, with a certificate that must chain to
 [`attestation_roots_file`](../reference/config/port49d.md#broker-identity-per_login_mfa-hardware_key_touch-attestation_roots_file). The shipped file has Yubico's
-certificates for firmware before 5.7.4 and for 5.7.4 and later. Only keys on the earlier firmware have been tried. To trust another maker too, copy the
-file, add that maker's certificates to the copy and name the copy. A package upgrade replaces the shipped file.
+certificates for firmware before 5.7.4 and for 5.7.4 and later. Keys with firmware 5.4.3 and 5.8.0 have been tried. When Yubico publishes a newer certificate, copy the
+file, add it to the copy and name the copy. Other vendors' keys don't work this way: port49 reads the touch policy from an extension that only Yubico's
+attestation has. A package upgrade replaces the shipped file.
 
 === "systemd"
 
-    The shipped `port49-broker.yaml` names `/usr/share/port49/yubico-piv-attestation-roots.pem`. After a tarball install, copy it there first:
+    Without the setting, port49 uses `/usr/share/port49/yubico-piv-attestation-roots.pem`. After a tarball install, copy it there first:
     `sudo install -D -o root -g root -m 0644 share/port49/yubico-piv-attestation-roots.pem /usr/share/port49/yubico-piv-attestation-roots.pem`.
     After you change the path, run `sudo systemctl restart port49-broker`. After you change the file at the same path,
     `sudo systemctl reload port49-broker` is enough. `check-config` warns if the file is missing or unusable.
@@ -310,7 +312,7 @@ file, add that maker's certificates to the copy and name the copy. A package upg
     `kubectl -n <namespace> rollout restart statefulset/<release>-broker`.
 
 A running broker that re-reads a file it can't use keeps the old roots and logs one line. One that starts without usable roots refuses every admin
-call: [An admin command is refused](../fix/admin-command-refused.md).
+call: [An admin command is refused](../troubleshoot/admin-command-refused.md).
 
 ## A security key to get a certificate {#issue-touch}
 
@@ -358,7 +360,7 @@ Each login holds one of its address's `broker.max_pending_conns_per_source` conn
 who is calling. Behind one shared address (an office), more logins than that setting at the same moment are reset: raise it there.
 
 Turn it on at every broker. One without it still issues certificates the others accept (brokers that share an issuing CA, as in
-[a second server](../install/second-server.md), trust each other's certificates).
+[a second server](../install/scaling.md), trust each other's certificates).
 
 **What it does not do.** The broker checks that the key is a genuine security key, not whose it is: anyone with any genuine key under your roots passes until
 keys are registered to people (planned after `v0.1.0`). A certificate from your own CA (`x509` under `humans`) is not port49's to issue, so the setting does not reach
@@ -445,7 +447,7 @@ name in mixed case, such as `NightlyBackupCoreRouters`, looks like a token and i
 
 | Listener | Config key | Default | Device record |
 |---|---|---|---|
-| RFC 8907, a shared key | `listen` | `:49` | `transport: tcp` (the default) |
+| RFC 8907, a TACACS+ key | `listen` | `:49` | `transport: tcp` (the default) |
 | RFC 9887, TLS 1.3 with certificates on both sides | `tls_listener.listen` | `:300` | `transport: tls` |
 
 - The two listeners may not use one address. A file with neither is refused. An edit to a `tls_listener:` key needs a restart.

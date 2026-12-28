@@ -5,8 +5,10 @@ description: Back up a Helm release of port49 with Velero, without losing the ke
 
 # Back up with Velero
 
-At the end of this page Velero, a backup tool for Kubernetes, copies port49's volumes every night. You need a [Helm install](helm.md) and a storage
+Copy port49's volumes every night with Velero, a backup tool for Kubernetes. You need a [Helm install](helm.md) and a storage
 bucket. Keep the [etcd snapshots](backups.md) too: they are the better way to restore etcd.
+
+Run the commands **where you run kubectl and helm**.
 
 ## 1. Protect the bucket
 
@@ -29,6 +31,11 @@ kubectl -n velero create secret generic velero-repo-credentials \
 ```
 
 Keep a copy of `repository-password` outside the cluster: a restore into a new cluster needs it.
+
+### If the password leaks {#repository-password}
+
+Don't just change the Secret: Velero needs the old password for the backups it has already made. Take access to the bucket away from
+everyone but Velero, and replace the secrets that were in the backups. We have no tested way to change the password.
 
 ## 3. Install Velero and its schedule
 

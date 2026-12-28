@@ -5,7 +5,7 @@ description: Choose where port49 gets its list of devices, from NetBox, Nautobot
 
 # File or NetBox?
 
-port49 answers only the devices on its list, the inventory. This page helps you choose where that list comes from.
+port49 answers only the devices on its list, the inventory. Choose where that list comes from.
 
 | Your situation | Use | Start here |
 |---|---|---|

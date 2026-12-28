@@ -1,6 +1,8 @@
 package ci
 
 import (
+	"crypto/rand"
+	"encoding/base64"
 	"fmt"
 	"go/ast"
 	"go/parser"
@@ -10,6 +12,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -140,8 +143,8 @@ func TestBuiltSiteStripsTagsAndEntities(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := string(site["index.html"])
-	if got != "ab <c> & d" {
-		t.Errorf("BuiltSite = %q, want %q", got, "ab <c> & d")
+	if want := "ab <c> & d\u00b6"; got != want {
+		t.Errorf("BuiltSite = %q, want %q", got, want)
 	}
 }
 
@@ -181,6 +184,35 @@ func TestTheLintMirrorsGitleaks(t *testing.T) {
 	}
 }
 
+// The docs' name for the key that a device and port49d share is also how a line with a key begins. The words that may follow it are
+// listed in .gitleaks.toml. A value after it, and a device's own key lines, must still be found.
+func TestTheNameTACACSKeyHidesNoKey(t *testing.T) {
+	b := make([]byte, 9)
+	if _, err := rand.Read(b); err != nil {
+		t.Fatal(err)
+	}
+	name, line := "TACACS+ "+"key", "tacacs-server "+"key" // joined here, or the pre-commit hook takes this file for a config
+	value := "Zq" + base64.RawURLEncoding.EncodeToString(b)
+	fires := func(text string) bool {
+		return slices.ContainsFunc(LintText("p.md", []byte(text)), func(f Finding) bool { return f.Rule == "device_secret" })
+	}
+	for _, text := range []string{
+		"tacacs-server host 192.0.2.10 key " + value, line + " " + value,
+		"The " + name + " " + value, "The " + name + " " + value + " that", name + " 7 " + value, name + " 0 " + value,
+		line + " 7 " + value, " key 0 " + value,
+		name + " that" + value, name + " " + value + "from", line + " that",
+	} {
+		if !fires(text + "\n") {
+			t.Errorf("not found: %s", strings.ReplaceAll(text, value, "<value>"))
+		}
+	}
+	for _, text := range []string{"A " + name + " that no other device has.", "Read the " + name + " from its file."} {
+		if fires(text + "\n") {
+			t.Errorf("a sentence of the docs is taken for a key: %s", text)
+		}
+	}
+}
+
 // metricName is a port49_ word; one followed by "-" is a compose volume (port49_port49d-keys).
 var metricName = regexp.MustCompile(`\bport49_[a-z0-9_]+`)
 
@@ -217,6 +249,7 @@ func TestEveryMetricTheDocsNameIsRegistered(t *testing.T) {
 	// The two etcd role names `port49d store-roles` prints. They are not metrics, but the install page shows
 	// that output as it is.
 	known["port49_daemon"], known["port49_broker"] = true, true
+	known["port49_admins"] = true // the example subject of the admin pages
 	if len(known) < 10 {
 		t.Fatalf("only %d registered names: the list is broken", len(known))
 	}
@@ -584,8 +617,9 @@ func TestTheConfigExamplesAreHeldToTheirFilesRole(t *testing.T) {
 }
 
 // notPort49Config are files an example may be titled with that are not one of port49's config files, so
-// there is no loader to decode them with: the Helm chart's values and Prometheus's own config.
-var notPort49Config = map[string]bool{"values.yaml": true, "prometheus.yml": true}
+// there is no loader to decode them with: the Helm chart's values, Prometheus's own config, a Compose file and entries of the ExternalSecret examples.
+var notPort49Config = map[string]bool{"values.yaml": true, "prometheus.yml": true, "compose.override.yaml": true,
+	"external-secret.yaml": true, "external-secret-install.yaml": true}
 
 func TestEveryConfigExampleDecodes(t *testing.T) {
 	pages, err := DocSources(repoRoot)

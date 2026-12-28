@@ -392,26 +392,25 @@ func AdminBroker(t *testing.T, brokerYAML, rootsInContainer string) string {
 	return strings.Replace(brokerYAML, identity, identity+"    per_login_mfa:\n      hardware_key_touch: {attestation_roots_file: "+rootsInContainer+"}\n", 1)
 }
 
-// AdminPolicy adds subject (AdminSetup's) to the end of policyYAML's subjects
-// list, which the config must hold as the block before `grants:`.
+// AdminPolicy adds subject (AdminSetup's) to the start of policyYAML's subjects list.
 func AdminPolicy(t *testing.T, policyYAML, subject string) string {
 	t.Helper()
-	if strings.Count(policyYAML, "\ngrants:") != 1 {
-		t.Fatal("the policy has no single `grants:` line to put the operator's subject before")
+	if strings.Count(policyYAML, "subjects:\n") != 1 {
+		t.Fatal("the policy has no single `subjects:` line to put the operator's subject after")
 	}
-	return strings.Replace(policyYAML, "\ngrants:", "\n"+subject+"\ngrants:", 1)
+	return strings.Replace(policyYAML, "subjects:\n", "subjects:\n"+subject+"\n", 1)
 }
 
 // WithGrantedSubject adds a subject named name with the given identity, and a grant of role over scope
-// to it, to a policy that holds its subjects as the block before `grants:`: the admin cells revoke and
+// to it: the admin cells revoke and
 // mint as a principal the shipped policy does not name. The compose smoke's policy already holds both.
 func WithGrantedSubject(policyYAML, name, identity, scope, role string) (string, error) {
-	if strings.Count(policyYAML, "\ngrants:\n") != 1 {
-		return "", fmt.Errorf("shapetest: the policy has no single `grants:` line to add %s before", name)
+	if strings.Count(policyYAML, "subjects:\n") != 1 || strings.Count(policyYAML, "\ngrants:\n") != 1 {
+		return "", fmt.Errorf("shapetest: the policy has no single `subjects:` and `grants:` line to add %s after", name)
 	}
 	subject := `  - {name: ` + name + `, identity: ["` + identity + `"], username: ` + name + `, token_ttl: 15m}`
 	grant := `  - {subject: ` + name + `, scope: ` + scope + `, roles: [` + role + `]}`
-	return strings.Replace(policyYAML, "\ngrants:\n", "\n"+subject+"\ngrants:\n"+grant+"\n", 1), nil
+	return strings.NewReplacer("subjects:\n", "subjects:\n"+subject+"\n", "\ngrants:\n", "\ngrants:\n"+grant+"\n").Replace(policyYAML), nil
 }
 
 // AdminNeedsTouch: the operator's POST /v1/tokens/revoke naming principal is

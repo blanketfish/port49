@@ -47,18 +47,18 @@ broker:
   # This broker's directory site (PORT49_SITE); the same for every replica of a release.
   site: ""
   # Admin calls (port49 revoke and the like) check that the person's key is a genuine YubiKey.
-  # Unset, the broker uses Yubico's certificates, which the image carries. To trust other keys
-  # too, put a PEM file named attestation-roots.pem (Yubico's certificates plus yours) in a
-  # ConfigMap and name it here; it replaces the image's file.
+  # Unset, the broker uses Yubico's certificates, which the image carries. For a newer list from
+  # Yubico, put it in a ConfigMap as attestation-roots.pem and name the ConfigMap here. It
+  # replaces the image's file.
   attestationRootsConfigMap: ""
   # A Secret holding the directory bind keytab and krb5.conf; mounted at /etc/port49/directory.
   directory: {keytabSecret: ""}
 
-# The device keys: one key per version in this Secret, named <ref>_v<N> (examples/external-secret.yaml).
+# The TACACS+ keys: one key per version in this Secret, named <ref>_v<N> (examples/external-secret.yaml).
 # Mounted whole at /etc/port49/keys in port49d's pod only, never by subPath.
 keys: {existingSecret: port49-device-keys}
 
-# The sealing key (encryption.key), the same 32 bytes in both pods.
+# The encryption key (encryption.key), the same 32 bytes in both pods.
 encryption:
   id: c1
   key: encryption.key       # the current key's file in the Secret
@@ -142,7 +142,7 @@ inventoryService:
   existingSecret: port49-inventory
   # tls.crt and tls.key, for the name <release>-inventory.<namespace>.svc, from the CA in etcd.caSecret.
   tls: {existingSecret: port49-inventory-tls}
-  # The text of signing.pub: --set-file inventoryService.signingPublicKey=signing.pub
+  # The text of signing.pub (signingPublicKey: |, then the lines of the file).
   signingPublicKey: ""
   # The text of the signing.pub before, while you replace the signing key or after the service's volume came back from
   # a backup. Only the service accepts it, for its saved inventory. port49d and the brokers don't get it.

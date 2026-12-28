@@ -5,8 +5,8 @@ description: Where an AI agent starts, and the pages that hold every case and ev
 
 # For AI agents
 
-The pages in the menu are short, so a person can read them. This area holds the rest: every case, every measurement
-and the rules an agent follows. It is not in the menu. The search finds it, and
+The pages for people are short. The pages listed here hold the rest: every case, every measurement
+and the rules an agent follows. The search finds them, and
 [`llms.txt`](https://blanketfish.github.io/port49/latest/llms.txt) lists it first.
 
 A warning about a lockout, lost data or a security hole is always on the page a person reads too. If this area is the only place
@@ -22,10 +22,10 @@ you find one, tell the person who asked you.
 - [How each platform behaves](platforms/index.md): how to read the platform pages, with a link to each.
 - [Failure matrix](failure-matrix.md): what a device does when each part of port49 is down.
 - [Lab register](lab-register.md): every claim about a device, and whether the lab has measured it.
-- [Move Junos devices to a newer set](platform-sets-junos.md): only for a policy that is still on platform set `1.0.0`.
 
 ## Every case
 
+- [Oxidized: every case](oxidized.md)
 - [Device list: every case](inventory.md)
 - [Sign-in and TLS: every case](sign-in.md)
 - [Servers: every case](servers.md)

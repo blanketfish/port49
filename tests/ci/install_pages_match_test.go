@@ -30,7 +30,7 @@ var installSteps = []string{
 const nextTarget = "/install/sign-in/which-one-is-yours/"
 
 // optionalLinks are the pages "What next" offers for when the reader needs them.
-var optionalLinks = []string{"/install/second-server/", "/install/tls/", "/install/several-regions/", "/install/secret-managers/"}
+var optionalLinks = []string{"/install/scaling/", "/install/tls/", "/install/several-regions/", "/install/secret-managers/"}
 
 const (
 	whatNextHeading = "## What next"

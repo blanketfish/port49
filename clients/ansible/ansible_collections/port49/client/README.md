@@ -11,7 +11,7 @@ You need ansible-core 2.16 or later and the [`port49` client](https://blanketfis
 The `.deb` package of the client already has the collection and its Python library, and the `.rpm` has the collection. If Ansible runs
 in a virtual environment, or you use the `.rpm` or macOS, install what is missing, in the version that `port49 --version` prints:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 pip install 'port49==<version>'        # with pipx: pipx inject ansible-core 'port49==<version>'
 ansible-galaxy collection install 'port49.client:==<version>'
 ```
@@ -67,7 +67,7 @@ log. Before a longer gap, repeat the first task.
 
 ## Run it as a job, with no person
 
-A job signs in with its own certificate ([Scripts and services](https://blanketfish.github.io/port49/latest/install/scripts-and-services/)). Add these four options to the
+A job signs in with its own certificate ([Script and machine identities](https://blanketfish.github.io/port49/latest/install/script-identities/)). Add these four options to the
 lookup. It then runs [`port49 workload token`](https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-workload-token) and needs no `port49 login`:
 
 ```yaml title="play.yml"
@@ -97,7 +97,7 @@ Two settings can send a password to the wrong machine:
 If a device got a new key, the lookup stops with `host_key_changed`. Check the new key on the device's console first, then remove both
 old entries, the name and the address:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 ssh-keygen -R leaf1
 ssh-keygen -R 10.0.0.11
 ```
@@ -108,7 +108,7 @@ Every other case, all options and what we measured are on
 
 ## Tests
 
-```sh title="In a checkout of the port49 repository"
+```sh title="In the port49 folder"
 make test-python                               # stdlib unittest; Ansible is stubbed, none needed
 PORT49_TEST_ANSIBLE_PLAYBOOK=/path/to/venv/bin/ansible-playbook make test-python   # and real ansible-core
 ```

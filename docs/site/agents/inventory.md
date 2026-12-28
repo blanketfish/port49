@@ -7,7 +7,7 @@ description: Every case of the sync from NetBox and Nautobot, held changes, the 
 
 This page is for AI agents and for anyone who needs every case. For a task, use the menu:
 [From NetBox or Nautobot](../install/devices/netbox-nautobot.md), [Add, change or remove a device](../operate/devices/change.md) or
-[A sync fails](../fix/sync-fails.md).
+[A sync fails](../troubleshoot/sync-fails.md).
 
 `port49-inventory` (the service) reads NetBox, Nautobot or files, checks the result against the policy, and publishes a signed list, called a
 bundle, with a sequence number. port49d and port49-broker poll it, verify the signature and apply a newer bundle. NetBox 4.x and Nautobot 2.x and
@@ -99,11 +99,11 @@ They work only if each one has a fixed address of its own that port49 sees. If N
 `type: file` source with it, and keep it out of the synced source with a tag filter, because one name in two sources stops the sync.
 [`port49 ssh`](../reference/commands/port49.md#port49-ssh) connects to the same address, so the device must accept SSH there.
 
-### Add a tag filter to a running service {#tag-filter}
+### Change the tag filter of a running service {#tag-filter}
 
 A working device without the tag is removed and loses its logins, and the log doesn't name it.
 
-1. Tag the devices, set `filter.tags`, and restart the service with the limits as they are.
+1. Tag the devices with the new tag, set `filter.tags`, and restart the service with the limits as they are.
 2. If the sync is refused, the log says how many devices the filter would remove, such as `removes 500 of 2500 devices`. If that is more than you want
    out, some lack the tag. Find them before you go on. Logins go on, but no other change arrives.
 3. [Raise both limits](../operate/devices/remove-many.md#a-deliberate-large-removal), and lower them again after the sync.
@@ -149,23 +149,23 @@ until it is fixed. On a first install there is no list yet, and no device is ser
 ### Change what `site` means on a running system {#change-site}
 
 If you change `site` in place, scopes and key groups that match the old values stop matching. People lose access, a deny on such a scope no longer holds,
-and devices can get another shared key, so that their logins fail. The same goes for changing `region` from `top` to `path`. Do this instead:
+and devices can get another TACACS+ key, so that their logins fail. The same goes for changing `region` from `top` to `path`. Do this instead:
 
-1. Add the new value under another name, such as `main_site: location_type.Site`, and keep `site` as it is. Restart port49-inventory.
+1. Add the new value under another name, such as `campus: location_type.Campus`, and keep `site` as it is. Restart port49-inventory.
 2. [Start a sync](../operate/devices/start-a-sync.md), and wait until every port49d has that bundle
    ([`port49_inventory_bundle_sequence`](../reference/metrics.md)). If the policy changes before that, its new scopes match no device. Then save the list with
    [`port49 inventory export --service URL ... --verify-key FILE --out inventory.yaml`](../reference/commands/port49.md#port49-inventory-export).
-3. In a copy of the policy, change the scopes to match `main_site`. If the rooms of a scope are in two sites, name both: `main_site: [dc1, dc2]`. Leave
+3. In a copy of the policy, change the scopes to match `campus`. If the rooms of a scope are in two sites, name both: `campus: [dc1, dc2]`. Leave
    `key_groups:` as they are. They go on matching `site`, and the devices keep their keys.
 4. Check the copy before you use it:
 
-    ```sh title="In your policy repository"
+    ```sh title="On your computer, in your policy folder"
     port49 policy diff --old policy.yaml --new policy-new.yaml --inventory inventory.yaml
     port49 inventory diff --policy policy.yaml --new-policy policy-new.yaml inventory.yaml inventory.yaml
     ```
 
     The first lists who gains or loses access. A site is wider than a room, so people can gain devices. Read the lines that begin with `access:`, because a
-    gain there doesn't make the command fail. The second must not say `key_ref_changed`: such a device would get another shared key.
+    gain there doesn't make the command fail. The second must not say `key_ref_changed`: such a device would get another TACACS+ key.
 
 Commands: [`port49 policy diff`](../reference/commands/port49.md#port49-policy-diff),
 [`port49 inventory diff`](../reference/commands/port49.md#port49-inventory-diff).
@@ -247,7 +247,7 @@ The service lets 3 devices through in an hour
 applies. Later changes to it are held with it. The alert
 [`port49_inventory_changes_held`](../reference/alerts.md#port49_inventory_changes_held) fires after 10 minutes.
 
-**What counts as a change:** another shared key, a move between TCP and TLS, and an address change where a device had IPv4 addresses and keeps none of them, or the
+**What counts as a change:** another TACACS+ key, a move between TCP and TLS, and an address change where a device had IPv4 addresses and keeps none of them, or the
 same for IPv6. Taking wrong IPv6 addresses away again counts too.
 
 **What doesn't count:**
@@ -340,10 +340,10 @@ port49 compares with the last list it published. In these cases it can't tell th
 
 ## The service's keys {#keys}
 
-The steps are on [A lost or leaked inventory key](../fix/inventory-key.md).
+The steps are on [A lost or leaked inventory key](../troubleshoot/inventory-key.md).
 
 - **An attacker needs both keys and the service's address.** port49d and the broker take a list only from a server with the service's certificate, and only if it is
-  signed. With both, somebody can take devices away, or change their addresses, sites and roles. They can't read or set shared keys.
+  signed. With both, somebody can take devices away, or change their addresses, sites and roles. They can't read or set TACACS+ keys.
 - **How long a leaked signing key is accepted.** With systemd and containers, until the reload in which port49d and the broker lose the old public key. With Helm, until
   the restarts of the step that sets `signingPublicKey` are through, because the pods can't be reloaded.
 - **With Helm and NetBox or Nautobot down there is no quicker way.** Setting the new public key earlier doesn't help: the first restarted pod waits for devices, and

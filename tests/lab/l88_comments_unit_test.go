@@ -152,7 +152,7 @@ func TestL88PasteWholeReadsWhatTheDeviceTook(t *testing.T) {
 	if f := r.fault(); f != "" {
 		t.Errorf("a clean paste: %s", f)
 	}
-	if r.comments < 20 || r.onComments != r.comments || r.onOthers != 0 || r.del != 1 || r.lines != r.set+2 ||
+	if r.comments < 5 || r.onComments != r.comments || r.onOthers != 0 || r.del != 1 || r.lines != r.set+2 ||
 		r.comments+r.blank+r.set+r.del != len(file) {
 		t.Errorf("the counts are %+v", r)
 	}

@@ -181,7 +181,7 @@ func TestKeysStatusShowsRefusedDevicesApart(t *testing.T) {
 		"rotation not finished: Key West 1 (refused by port49d), bad-old (refused by port49d), was-tls (refused by port49d)",
 		"never seen in the log: ok-unseen\n",
 		"refused by port49d, so a login through port49 can't work there:\n",
-		"  Key West 1, bad-old, bad-unseen (never seen in the log): matches no key group, so port49d has no shared key for it\n",
+		"  Key West 1, bad-old, bad-unseen (never seen in the log): matches no key group, so port49d has no TACACS+ key for it\n",
 		"  was-tls: was on TLS, and nothing says tls or tcp for it now.",
 		"  TLS-1, tls-1: is one of tls devices",
 		"  Fix that first, then run this again. Don't retire a key that one of them may still have.\n",

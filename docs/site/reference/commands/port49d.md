@@ -22,14 +22,14 @@ The TACACS+ server. With no command it runs the server. Its commands do one job 
 | [`port49d inventory compare`](#port49d-inventory-compare) | Compare the list from NetBox or Nautobot with the one port49d uses now, before you switch. It changes nothing. |
 | [`port49d key`](#port49d-key) | Make the key files port49 needs. It prints no key. |
 | [`port49d key sealing`](#port49d-key-sealing) | Make the key that port49d and the broker encrypt their stored records with. |
-| [`port49d key device`](#port49d-key-device) | Make a shared key for your devices, in a file of its own. |
+| [`port49d key device`](#port49d-key-device) | Make a TACACS+ key for your devices, in a file of its own. |
 | [`port49d key inventory`](#port49d-key-inventory) | Make the key pair the inventory service signs its inventory with. |
 | [`port49d key issuing-ca`](#port49d-key-issuing-ca) | Make the issuing CA for a Kubernetes Secret or a secrets manager, and rotate it. |
 | [`port49d key issuing-ca new`](#port49d-key-issuing-ca-new) | Print a new issuing CA as a Secret, or as JSON, for a pipe. It never prints to a terminal. |
 | [`port49d key issuing-ca stage`](#port49d-key-issuing-ca-stage) | Add the next issuing CA to the Secret that comes in on standard input, and print the result. |
 | [`port49d key issuing-ca switch`](#port49d-key-issuing-ca-switch) | Make the staged issuing CA the one that signs, in the Secret that comes in, and print the result. |
 | [`port49d key issuing-ca finish`](#port49d-key-issuing-ca-finish) | Drop the previous issuing CA from the Secret that comes in, and print the result. |
-| [`port49d keys-diagnose`](#port49d-keys-diagnose) | Find which shared key a device is using, from a packet capture. |
+| [`port49d keys-diagnose`](#port49d-keys-diagnose) | Find which TACACS+ key a device is using, from a packet capture. |
 | [`port49d revoke`](#port49d-revoke) | Lock someone out, or undo that, while port49d is stopped. |
 | [`port49d rotate-issuing-ca`](#port49d-rotate-issuing-ca) | Replace the CA the broker signs people's certificates with, in two steps. |
 | [`port49d store-roles`](#port49d-store-roles) | Print the commands that create port49's users and roles in etcd. |
@@ -341,7 +341,7 @@ Exit codes:
 
 ## port49d key device {#port49d-key-device}
 
-Make a shared key for your devices, in a file of its own.
+Make a TACACS+ key for your devices, in a file of its own.
 
 Run it on: the port49d server (the machine where you run kubectl and helm, for a Helm install).
 
@@ -375,7 +375,7 @@ Exit codes:
 
 Make the key pair the inventory service signs its inventory with.
 
-Run it on: the inventory sync server (the machine where you run kubectl and helm, for a Helm install).
+Run it on: the inventory server (the machine where you run kubectl and helm, for a Helm install).
 
 ```text title="Usage"
 port49d key inventory --dir DIR
@@ -391,7 +391,7 @@ If you make a new pair, give port49d the new signing.pub before the service uses
 
 Example:
 
-```sh title="On the inventory sync server"
+```sh title="On the inventory server"
 sudo -u port49-inventory port49d key inventory --dir /etc/port49-inventory/signing
 ```
 
@@ -530,7 +530,7 @@ Exit codes:
 
 ## port49d keys-diagnose {#port49d-keys-diagnose}
 
-Find which shared key a device is using, from a packet capture.
+Find which TACACS+ key a device is using, from a packet capture.
 
 Run it on: the port49d server.
 

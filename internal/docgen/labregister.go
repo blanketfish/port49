@@ -9,20 +9,14 @@ import (
 )
 
 // labIntro tells a reader who has never seen the lab register what an L-number is.
-const labIntro = `Every page of this site that says how a device behaves rests on a claim that port49's lab can test.
-Each claim has an ID, an **L-number** such as the ones linked throughout the site, and this page lists them
-all. A claim is one question about a device or a protocol, for example whether a switch shows a message
-port49 sends with a denial, and the lab answers it on real device images.
+const labIntro = `port49's lab runs real device software and checks what it does. Each question it answers has a number that starts with L, and this page lists
+them all. Links with an L-number on this site come here.
 
-- **Open** means the lab has not finished measuring the claim. The documentation never asserts an open
-  claim as fact: where a page mentions one, it says the behavior is unmeasured, or it cites the results
-  note for the platform it measured. A row can be open while one platform is measured and others are not.
-- **Closed** means a lab test passed and a results note records the platform, the image version, what was
-  observed and where the capture is. The note is the evidence.
+**How to read a row:** the title is the question. **Closed** means that we tested it. The results notes under it say on which
+platform and version, and what we saw. **Open** means that we haven't tested it on every platform yet, so don't rely on an answer.
 
-A results note wins over any page: when a note and a page disagree, the page is wrong and is corrected to
-match the note. The register itself is section 15 of [the policy-engine spec](` + specLabURL + `), and the
-rows below are shortened from it. Follow the spec link for a row's full wording.
+If a page and a results note disagree, the note wins. The rows are shortened from section 15 of
+[the specification](` + specLabURL + `), which has the full text.
 `
 
 var (

@@ -28,7 +28,7 @@ func (s *smoke) cellStopPort49d(t *testing.T)            { s.stopPort49d(t, fals
 func (s *smoke) cellStopPort49dAutoscaling(t *testing.T) { s.stopPort49d(t, true) }
 
 func (s *smoke) stopPort49d(t *testing.T, autoscaling bool) {
-	page := readFile(t, filepath.Join(s.root, "docs", "site", "fix", "break-glass.md"))
+	page := readFile(t, filepath.Join(s.root, "docs", "site", "troubleshoot", "break-glass.md"))
 	blocks := stopTabBlocks(page, release)
 	if len(blocks) != 2 {
 		t.Fatalf("the page's Helm tab has %d blocks of commands, want 2", len(blocks))

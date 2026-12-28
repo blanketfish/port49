@@ -359,15 +359,9 @@ func (s *smoke) jobOutcome(name string, within time.Duration) string {
 // the image the cluster holds, and the release's ConfigMap.
 func (s *smoke) example(path string, repl ...string) string {
 	s.t.Helper()
-	body := readFile(s.t, path)
-	body = strings.ReplaceAll(body, "port49-etcd.svc", ns+".svc")
-	body = strings.ReplaceAll(body, "ghcr.io/blanketfish/port49:0.1.0", "port49:dev")
-	body = strings.ReplaceAll(body, "{name: port49-broker}", "{name: "+release+"-broker}")
-	for i := 0; i+1 < len(repl); i += 2 {
-		body = strings.ReplaceAll(body, repl[i], repl[i+1])
-	}
-	if !strings.Contains(body, "namespace:") {
-		body = strings.Replace(body, "kind: CronJob\nmetadata:\n", "kind: CronJob\nmetadata:\n  namespace: "+ns+"\n", 1)
+	body, err := smokeExample(readFile(s.t, path), repl...)
+	if err != nil {
+		s.t.Fatalf("%s: %v", path, err)
 	}
 	return body
 }
@@ -434,9 +428,10 @@ func (s *smoke) cellWorkload(t *testing.T) {
 	ca := readFile(t, filepath.Join(s.brokerDir, testpki.LabCA))
 	file := filepath.Join(s.root, "examples", "kubernetes", "backup-cronjob.yaml")
 	apply := func(broker, cmName string) string {
-		body := s.example(file, "namespace: netops", "namespace: "+ns,
-			"https://port49-broker.netops.svc:8443", broker, "port49:local", "port49:dev",
-			"configMap: {name: port49-backup}", "configMap: {name: "+cmName+"}")
+		body, err := workloadExample(readFile(t, file), broker, cmName)
+		if err != nil {
+			t.Fatalf("%s: %v", file, err)
+		}
 		s.c.Apply(body)
 		return "port49-backup-tokens"
 	}

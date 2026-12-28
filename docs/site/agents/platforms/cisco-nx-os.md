@@ -14,7 +14,7 @@ This page holds the measurements behind the [Cisco NX-OS setup page](../../insta
 ### Denies and errors
 
 - A deny is never tried locally ([L4-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-cisco_nxos.md)).
-- An ERROR does not make break-glass a way around port49's commands: the break-glass login lands and then every command is refused `Error: AAA authorization failed` ([L4-error-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_nxos.md)). [Troubleshooting](../../fix/break-glass.md) says what to do.
+- An ERROR does not make break-glass a way around port49's commands: the break-glass login lands and then every command is refused `Error: AAA authorization failed` ([L4-error-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_nxos.md)). [Troubleshooting](../../troubleshoot/break-glass.md) says what to do.
 
 ### When port49d is stopped or closes its listeners
 
@@ -26,7 +26,7 @@ This page holds the measurements behind the [Cisco NX-OS setup page](../../insta
 - If no port49d in the list gives any answer (a power cut, a dead link), break-glass logs in after about 13 seconds, and each command waits about 11 ([L103-both-silent-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_nxos.md)).
 - With one port49d silent and the other healthy, break-glass is refused after about 13 seconds, every user's login waits 6 to 10 seconds and every command about 6 ([L103-first-silent-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_nxos.md)). NX-OS asks the silent server again for every login and every command.
 - After a port49d came back, a port49 user got in after 7.9 seconds, at the first try ([L103-first-silent-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_nxos.md), cell H0).
-- Measured over plain TCP, by SSH, in December 2026, with the timeouts of the files as shipped. We haven't tested the TLS file for these waits. The break-glass page's [waits section](../../fix/break-glass.md#no-answer) lists the other platforms ([L103-first-silent-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_nxos.md)).
+- Measured over plain TCP, by SSH, in December 2026, with the timeouts of the files as shipped. We haven't tested the TLS file for these waits. The break-glass page's [waits section](../../troubleshoot/break-glass.md#no-answer) lists the other platforms ([L103-first-silent-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_nxos.md)).
 - Break-glass with `single-connection` on, after port49d reset a de-admitted device's connection, was closed with the fix: on every declined path it logged in within 0.5 s of the key miss ([L31-breakglass-cisco-singleconnection.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L31-breakglass-cisco-singleconnection.md)).
 
 ### The console {#break-glass-on-the-console}
@@ -107,6 +107,11 @@ Our file ships without a `deadtime` line. You can add `deadtime 1` to the group 
 
 !!! warning "Unmeasured: a header on the wire"
     Whether a device that reset the connection would have sent a header had the server stayed up was not measured. port49 refuses a `tls` device's packet on the RFC 8907 listener, so a device that falls back is not served, but a header on the wire is still one.
+
+## Why the file looks as it does {#why-the-file}
+
+- For commands, NX-OS falls back to a local role, not to a privilege level. So the break-glass account has `role network-admin` ([L4-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-cisco_nxos.md)).
+- The file has no `deadtime` line ([why](#deadtime)).
 
 ## Traps
 

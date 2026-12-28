@@ -1,12 +1,12 @@
 ---
 title: TACACS+ over TLS
-description: Let devices reach port49d over TLS with a certificate in place of a shared key, beside the port they use today.
+description: Let devices reach port49d over TLS with a certificate in place of a TACACS+ key, beside the port they use today.
 ---
 
 # TACACS+ over TLS
 
-At the end, port49d also listens on port 300 for devices that connect over TLS (RFC 9887). Such a device proves who it is with
-a certificate, so it has no shared key to leak or rotate. Port 49 stays as it is, and you move devices one by one afterwards.
+Let port49d also listen on port 300 for devices that connect over TLS (RFC 9887). Such a device proves who it is with
+a certificate, so it has no TACACS+ key to leak or rotate. Port 49 stays as it is, and you move devices one by one afterwards.
 
 You need:
 
@@ -22,11 +22,11 @@ You need:
 
 === "systemd"
 
-    Put the server certificate, its key and the devices' CA in `/etc/port49/tls/`. The key has mode 0400 and belongs to `port49d`.
+    Put the server certificate, its private key and the devices' CA in `/etc/port49/tls/`. The private key has mode 0400 and belongs to `port49d`.
 
 === "Containers"
 
-    The stack opens port 49 only, so you mount the files yourself. The certificates belong to root, and the key to uid 65532, which
+    The stack opens port 49 only, so you mount the files yourself, in **the Compose folder**. The certificates belong to root, and the private key to uid 65532, which
     port49d runs as:
 
     ```sh title="On the port49d server, in the Compose folder"
@@ -49,6 +49,8 @@ Open TCP port 300 from your devices to port49d.
 
 With systemd, the file already has this block as a comment, with OCSP in place of the list. With containers, use `/run/port49/tls/` in the three paths. Helm writes the block
 itself, with OCSP, so skip this step.
+
+On **every port49d server**:
 
 ```yaml title="port49d.yaml"
 tls_listener:
@@ -76,12 +78,16 @@ Restart one port49d at a time ([`port49d check-config`](../reference/commands/po
 
 === "systemd"
 
+    On **the port49d server**:
+
     ```sh title="On the port49d server"
     sudo -u port49d port49d check-config
     sudo systemctl restart port49d
     ```
 
 === "Containers"
+
+    In **the Compose folder**:
 
     ```sh title="On the port49d server, in the Compose folder"
     docker compose run --rm setup
@@ -91,11 +97,13 @@ Restart one port49d at a time ([`port49d check-config`](../reference/commands/po
 
 === "Helm"
 
+    **Where you run kubectl and helm**:
+
     ```sh title="Where you run kubectl and helm"
-    helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values -f values.yaml
+    helm upgrade port49 deploy/helm/port49 -n port49 -f values.yaml
     ```
 
-Then ask port49d how much of its server certificate's life is left:
+Then, on **the port49d server**, ask port49d how much of its server certificate's life is left:
 
 ```sh title="On the port49d server"
 curl -s 127.0.0.1:9049/metrics | grep '^port49_tls_server_certificate_lifetime_left_ratio'
@@ -104,6 +112,22 @@ curl -s 127.0.0.1:9049/metrics | grep '^port49_tls_server_certificate_lifetime_l
 You should see a number between 0 and 1, such as `0.98`. Exactly `1` means that the listener isn't on. With Helm, read the same port with
 `kubectl get --raw "/api/v1/namespaces/port49/pods/port49-port49d-0:9049/proxy/metrics"`. A test from your own computer fails even when all is well,
 because port49d answers only devices in its inventory.
+
+## Replace the certificate or a CA {#replace}
+
+port49d reads these files again within a minute. It needs no restart. With Helm, Kubernetes first needs up to two minutes to hand them to the pods.
+
+- **Its own certificate:** put the new `server.pem` and its private key in place together. If another CA signed it, first load that CA on the devices. Two
+  alerts watch it: [late](../reference/alerts.md#port49_tls_server_certificate_renewal_late) and
+  [expired](../reference/alerts.md#port49_tls_server_certificate_expired).
+- **The CA of the devices' certificates:** put the old and the new CA in `device-ca.pem`, give each device its new certificate, then take the old CA out. If you
+  use `crls`, add the new CA's list first. Nothing warns you before this CA ends.
+
+<a id="leaked"></a>**If port49d's private key leaked,** a new certificate from the same CA doesn't shut the old one out: we don't know whether devices check for a revoked one. Get the new
+certificate from another CA, and take the old CA off the devices.
+
+With containers, change the files in `local/tls/` and run `docker compose run --rm setup`. We ran only the change of port49d's own certificate, with containers and
+no device on TLS.
 
 Next: [Move devices to TLS](../operate/devices/move-to-tls.md).
 
@@ -118,10 +142,10 @@ On Junos you must also name the certificate on the device (`tls mutual-authentic
 
 ## Close port 49 {#tls-only}
 
-!!! warning "Devices that still use the shared key lose port49"
+!!! warning "Devices that still use port 49 lose their logins"
     They find nothing on port 49 and use their local account at once. Do this only when every device has `transport: tls` and you have
     tested a login on each.
 
 Add [`listen: none`](../reference/config/port49d.md#listen) at the top level of `port49d.yaml`, and restart port49d. Helm always keeps port 49 open.
 
-When you need it: [TLS problems](../fix/tls.md) and [every case](../agents/sign-in.md#tls).
+When you need it: [TLS problems](../troubleshoot/tls.md) and [every case](../agents/sign-in.md#tls).

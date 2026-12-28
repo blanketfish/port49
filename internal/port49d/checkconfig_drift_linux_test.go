@@ -95,16 +95,16 @@ var driftRows = []struct {
 	name   string
 	break_ func(t *testing.T, d *driftTree)
 }{
-	{"device key missing", func(t *testing.T, d *driftTree) { remove(t, d.keyFile) }},
-	{"device key mode", func(t *testing.T, d *driftTree) {
+	{"no TACACS+ key", func(t *testing.T, d *driftTree) { remove(t, d.keyFile) }},
+	{"mode of a TACACS+ key", func(t *testing.T, d *driftTree) {
 		if err := os.Chmod(d.keyFile, 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}},
-	{"device key outside key_secret_refs", func(t *testing.T, d *driftTree) {
+	{"a TACACS+ key not in key_secret_refs", func(t *testing.T, d *driftTree) {
 		d.setPolicy(t, func(s string) string { return strings.ReplaceAll(s, "file:"+d.keyFile, "file:/etc/elsewhere") })
 	}},
-	{"device key empty", func(t *testing.T, d *driftTree) {
+	{"empty TACACS+ key", func(t *testing.T, d *driftTree) {
 		if err := os.WriteFile(d.keyFile, nil, 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -317,12 +317,12 @@ func TestCheckConfigKnownGaps(t *testing.T) {
 				t.Fatal(err)
 			}
 		},
-		"a device key file holding only a newline": func(t *testing.T, d *driftTree) {
+		"a TACACS+ key of a newline alone": func(t *testing.T, d *driftTree) {
 			if err := os.WriteFile(d.keyFile, []byte("\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
 		},
-		"a device key file holding only CRLF": func(t *testing.T, d *driftTree) {
+		"a TACACS+ key of CRLF alone": func(t *testing.T, d *driftTree) {
 			if err := os.WriteFile(d.keyFile, []byte("\r\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}

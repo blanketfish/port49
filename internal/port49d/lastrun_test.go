@@ -45,7 +45,7 @@ func TestARestartDoesNotTakeThePolicyThatPort49dRefused(t *testing.T) {
 	_, stop = startDaemonOn(t, cfgPath, out)
 	inOrder(t, out.String(), "port49d: policy: "+usesLastRun+" ("+engine.HashOf([]byte(sitePolicy))+") and not broker.policy_file "+
 		cfg.Policy.File+" ("+engine.HashOf([]byte(roomToCore()))+")", "takes it without a restart",
-		"The reason then: ", "gives 5 devices another shared key", "under acknowledge:")
+		"The reason then: ", "gives 5 devices another TACACS+ key", "under acknowledge:")
 	waitMetric(t, out, "port49_policy_file_refused 1")
 	waitMetric(t, out, "port49_connection_changes_unconfirmed 0")
 
