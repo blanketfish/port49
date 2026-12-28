@@ -3,6 +3,8 @@
 package lab
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"os"
@@ -347,16 +349,17 @@ func TestShorterByMoreThanTenPercent(t *testing.T) {
 	}
 }
 
-const junosWhole = `## Last commit: 2026-12-28 01:02:03 UTC by someone
+// The secrets of the fixtures are made when the test runs (fixtureSecret), so that no value is in the source.
+const junosTemplate = `## Last commit: 2026-12-28 01:02:03 UTC by someone
 version 23.4R2-S2.1;
 system {
     host-name srx1;
     tacplus-server {
         10.0.0.1 {
-            secret "placeholder-one";
+            secret "@ONE@";
         }
         10.0.0.2 {
-            secret "placeholder-two";
+            secret "@TWO@";
         }
     }
     login {
@@ -371,6 +374,16 @@ interfaces {
     }
 }
 `
+
+// fixtureSecret is a random value of a device's secret, made for one test.
+func fixtureSecret(t *testing.T) string {
+	t.Helper()
+	b := make([]byte, 12)
+	if _, err := rand.Read(b); err != nil {
+		t.Fatal(err)
+	}
+	return hex.EncodeToString(b)
+}
 
 func without(cfg string, drop ...string) string {
 	var out []string
@@ -389,8 +402,10 @@ func without(cfg string, drop ...string) string {
 }
 
 func TestMissingLinesCountsTheSecretsAndNamesNoValue(t *testing.T) {
+	one, two := fixtureSecret(t), fixtureSecret(t)
+	junosWhole := strings.NewReplacer("@ONE@", one, "@TWO@", two).Replace(junosTemplate)
 	// the key lines are the only ones lacking: 2 of 2
-	missing, secrets, blocks, other := missingLines(junosWhole, without(junosWhole, "placeholder-one", "placeholder-two"))
+	missing, secrets, blocks, other := missingLines(junosWhole, without(junosWhole, one, two))
 	if missing != 2 || secrets != 2 || len(blocks) != 0 || other != 0 {
 		t.Errorf("without the keys: %d missing, %d secrets, blocks %v, other %d", missing, secrets, blocks, other)
 	}
@@ -400,7 +415,7 @@ func TestMissingLinesCountsTheSecretsAndNamesNoValue(t *testing.T) {
 		t.Errorf("a changed timestamp counts: %d", missing)
 	}
 	// another line lacking too: it is counted, not a secret, and only its top-level block is named
-	missing, secrets, blocks, other = missingLines(junosWhole, without(junosWhole, "placeholder-one", "placeholder-two", `description "uplink"`))
+	missing, secrets, blocks, other = missingLines(junosWhole, without(junosWhole, one, two, `description "uplink"`))
 	if missing != 3 || secrets != 2 || !slices.Equal(blocks, []string{"interfaces"}) || other != 0 {
 		t.Errorf("one more line lacking: %d missing, %d secrets, blocks %v, other %d", missing, secrets, blocks, other)
 	}
@@ -423,13 +438,11 @@ func TestMissingLinesCountsTheSecretsAndNamesNoValue(t *testing.T) {
 	}
 }
 
-// The fixtures are made-up values; the word is joined so that the secret scanner does not read them as a real key line.
-const kw = "ke" + "y"
-
 func TestMissingLinesOnAristaAndCisco(t *testing.T) {
-	arista := "! Command: show running-config\nhostname leaf1\ntacacs-server host 10.0.0.1 " + kw + " placeholder-arista\naaa authentication login default group tacacs+ local\ninterface Ethernet1\n   description x\n"
-	cisco := "Building configuration...\nhostname r1\ntacacs server t1\n address ipv4 10.0.0.1\n " + kw + " placeholder-cisco\naaa new-model\n"
-	for name, c := range map[string]struct{ cfg, secret string }{"arista": {arista, "placeholder-arista"}, "cisco": {cisco, "placeholder-cisco"}} {
+	va, vc := fixtureSecret(t), fixtureSecret(t)
+	arista := "! Command: show running-config\nhostname leaf1\ntacacs-server host 10.0.0.1 key " + va + "\naaa authentication login default group tacacs+ local\ninterface Ethernet1\n   description x\n"
+	cisco := "Building configuration...\nhostname r1\ntacacs server t1\n address ipv4 10.0.0.1\n key " + vc + "\naaa new-model\n"
+	for name, c := range map[string]struct{ cfg, secret string }{"arista": {arista, va}, "cisco": {cisco, vc}} {
 		if m, s, b, o := missingLines(c.cfg, c.cfg); m != 0 || s != 0 || len(b) != 0 || o != 0 {
 			t.Errorf("%s against itself: %d %d %v %d", name, m, s, b, o)
 		}
