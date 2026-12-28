@@ -118,13 +118,13 @@ var commandNotes = map[string]string{
 		"is there already, so a second run can't replace the CA. The Secret has no namespace, so `kubectl -n` decides. " +
 		"With `--json` it prints one object of file name to PEM text, for one secret in a secrets manager.",
 	"port49d key issuing-ca stage": "Every broker then trusts the new CA too, once restarted, and still signs with the " +
-		"current one. Run it again and it says it is staged already. It refuses a Secret that External Secrets manages: " +
+		"current one. Run it again and it says it is staged already, changes nothing and exits 0, so the restart after it still happens. It refuses a Secret that External Secrets manages: " +
 		"change the secret in your secrets manager, which holds the same files.",
 	"port49d key issuing-ca switch": "Run it only after every broker restarted following `stage`. The new CA then signs, " +
 		"and the old certificate is kept as the previous one, so what the old CA signed still works. The old key is not " +
-		"kept. Restart the brokers one after the other.",
+		"kept. Restart the brokers one after the other. Run again on a Secret that is switched already, it changes nothing and exits 0.",
 	"port49d key issuing-ca finish": "Run it a day after the last restart that followed `switch`, when every certificate " +
-		"the old CA signed has expired. Only the new CA is trusted after the restart that follows.",
+		"the old CA signed has expired. A broker trusts the old CA until it is restarted: look at when the pods started with `kubectl -n port49 get pods`. Run again on a Secret that is finished already, it changes nothing and exits 0.",
 	"port49d keys-diagnose": "Make the capture near the device, with whole packets: tcpdump -s 0 -w leaf1.pcap 'tcp dst port " +
 		"49'. It prints the key's name and version, never the key or the packet.",
 	"port49d store-roles": "It changes nothing and doesn't contact etcd. Read what it prints, then run it as etcd's root user. " +
@@ -153,9 +153,10 @@ var commandNotes = map[string]string{
 		"broker runs as. If the store is already there, it changes nothing and exits 1.",
 	"port49-broker export-enrollments": "Restore it with `port49 directory import`. It opens only with the encryption key the " +
 		"broker has now, so keep that key too.",
-	"port49-broker forget-issuing-ca": "Use it only if no broker and no backup has the old CA. Every certificate that CA signed " +
-		"then stops working, and people must sign in again. Stop every broker first.\n\n" +
-		"If one broker still has the CA, copy its files to the others instead.",
+	"port49-broker forget-issuing-ca": "Use it once the CA the brokers hold is the one you want and the store records another: after a restore " +
+		"from a snapshot older than a rotation, or when no copy of the old CA is left. Every certificate the recorded CA " +
+		"signed then stops working, and people must sign in again. Stop every broker first, and check that all hold the same CA.\n\n" +
+		"If a broker holds the wrong CA, copy the right files to it instead. Never put back a CA that was replaced because it leaked.",
 	"port49-broker store-status": "It asks the broker that is running on this host.",
 	"port49-broker init-issuing-ca": "Needed only with broker.identity.issuance in the config. Run it on one broker, as the user " +
 		"the broker runs as. Copy the two files it names to every other broker, and then restart the brokers, " +

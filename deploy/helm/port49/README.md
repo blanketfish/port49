@@ -306,7 +306,7 @@ Only for a directory password. It holds each person's authenticator.
 !!! warning "Run this once, by hand, never as a Helm hook"
     If the store were ever lost, a hook that makes a new one would hide it, and everyone would lose their authenticator.
 
-1. In `deploy/helm/port49/examples/init-enrollments-job.yaml`, set the image's version. Take out the `attestation-roots` and `directory` volumes and their mounts if
+1. In `deploy/helm/port49/examples/init-enrollments-job.yaml`, set the image's version. Take out the `attestation-roots`, `directory` and `sign-in-ca` volumes and their mounts if
    you made no such ConfigMap or Secret: with a missing one, the Job never starts.
 2. Run [`port49-broker init-enrollments`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-enrollments) in that Job:
 
@@ -515,13 +515,13 @@ config: keys.k version 2 secret_ref file:...: lstat ...: no such file
 
 The Secret `port49-device-keys` has no entry with that name. Make it again with one entry for every version the policy names ([Rotate a device key](https://blanketfish.github.io/port49/latest/operate/keys/device-key/)), or take the policy line that names it out.
 
-A pod that stays in `ContainerCreating` misses a whole Secret or ConfigMap. `kubectl describe pod` names it. [Make it as in the install](https://blanketfish.github.io/port49/latest/install/helm/#3-make-the-secrets).
+A pod in `ContainerCreating` misses a Secret, a ConfigMap, or a file of a Secret: `kubectl describe pod` names it. [Make it as in the install](https://blanketfish.github.io/port49/latest/install/helm/#3-make-the-secrets).
 
 Never make a new encryption key to get past this. port49 can't read what it stored under the old one.
 
 ## A key file is missing after a restart
 
-This is the same case as above. If you sync the keys from Vault, `kubectl -n port49 describe externalsecret <name>` says why the entry didn't arrive.
+As above. With Vault, `kubectl -n port49 describe externalsecret <name>` says why the entry didn't arrive.
 
 ## A directory above a key file can be written by others
 
@@ -552,32 +552,31 @@ port49d waits for etcd for [`start_timeout`](https://blanketfish.github.io/port4
 **Don't restart the brokers that still run.** A running broker read its CA when it started; only the pod that starts now is refused.
 The issuing CA is the Secret `port49-issuing-ca`, and every broker must read the same one.
 
-!!! warning "Don't run `init-issuing-ca` or `forget-issuing-ca` to fix this"
-    The chart reads the CA from the Secret, so `init-issuing-ca` refuses. `forget-issuing-ca.sh` makes the store take the Secret's CA, and every
-    certificate the recorded CA issued stops working. Run it only when the Secret is the right one (below), never to get past a wrong Secret.
+!!! warning "Don't run `init-issuing-ca` or `forget-issuing-ca` until you know which CA is right"
+    `init-issuing-ca` refuses here. `forget-issuing-ca.sh` ends every certificate of the recorded CA. Read the text below first.
 
 | What happened | A new or restarted pod | Way out |
 |---|---|---|
-| The Secret is missing | `ContainerCreating`; `kubectl -n port49 describe pod` says it is not found | Put it back from your secrets manager or a backup. |
-| A Secret lacks a file, such as `people-ca.pem` | `ContainerCreating`, no log; `kubectl -n port49 describe pod <pod>` names the Secret and file | Add the file. The pod starts by itself. |
-| Another CA is in it | `CrashLoopBackOff`; the log names both fingerprints | The same. |
-| A file is damaged, or certificate and key are not a pair | `CrashLoopBackOff`; the log names the file | The same. |
-| An older state of the Secret, from before `switch` | `CrashLoopBackOff`; the log says `is behind a promotion` | The same. |
+| The Secret is missing | `ContainerCreating`; `kubectl -n port49 describe pod` says it is not found | Put it back from your secrets manager or a backup (not a leaked CA). |
+| A Secret lacks a file, such as `people-ca.pem` | `ContainerCreating`, no log; `kubectl -n port49 describe pod <pod>` names it | Add the file. |
+| Another CA is in it | `CrashLoopBackOff`; the log names both fingerprints | See below. |
+| A file is damaged, a certificate and key are no pair, or the Secret is older than `switch` | `CrashLoopBackOff`; the log names the file, or says `is behind a promotion` | Put back the right Secret. |
 
 ```text title="What the log says"
 issuance: the issuing CA in /etc/port49/issuing-ca (sha256:...) is not the one the store records (sha256:..., by ...)
 ```
 
-The first fingerprint is the Secret's, the second the store's. Either the Secret is wrong: put back the right one. Or the store is older than the last rotation (a restore): stop every broker, check that all read the same CA, then run `forget-issuing-ca.sh` with the second fingerprint.
-Never put back a CA that leaked. If `finish` ran too early, put the old certificate (not its key) back as `issuing-ca-previous.pem`.
-
+The first fingerprint is the Secret's, the second the store's. Ask first: was the store's CA replaced because it leaked, or are you not sure? Then put back
+nothing of it, neither key nor certificate: stop every broker, check that all read the CA you want, run `forget-issuing-ca.sh` with the second fingerprint, and people sign in again.
+If it did not leak, the Secret is wrong (put back the right one), or the store is older (a restore): run the script as above.
+If `finish` ran before any broker restarted, you can instead put the old certificate back as `issuing-ca-previous.pem`: it stays trusted until `finish` and a restart of every broker.
 If no copy of the CA exists, [make a new one and forget the old](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/#if-the-ca-is-lost).
 
 ```text title="What the log says"
 issuance: the store's issuing CA record kept changing under this start; start again
 ```
 
-Two brokers started at once. Kubernetes starts it again.
+Two brokers started at once. Kubernetes tries again.
 
 ## The broker can't write its state directory
 

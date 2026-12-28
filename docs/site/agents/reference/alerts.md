@@ -107,17 +107,17 @@ Set the device's source interface (see the [device reference configuration](http
 
 **Do this:** for a retirement, read the decision log for the devices still on the key and move them to the current one before `retire_after`. For a missing CA, read the `issuance:` lines in the broker's log, then:
 
-- **Files missing:** copy `issuing-ca.pem` and `issuing-ca.key` from another broker, or from your backup if
+- **Files missing** (unless that CA leaked: then make a new one): copy `issuing-ca.pem` and `issuing-ca.key` from another broker, or from your backup if
   you run only one, into `broker.state_dir`, and restart the broker. With Helm, put the Secret `port49-issuing-ca` back from your
   secrets manager or a backup; a pod that waits for it starts by itself.
 - **CA expired:** run `port49-broker rotate-issuing-ca` twice, restarting every broker after each run. With Helm, run
   `port49d key issuing-ca stage`, `switch` and `finish`, restarting the brokers after each
   ([key rotation](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/#rotate-issuing-ca)).
 - **CA not valid yet:** check the broker's clock, then restart the broker.
-- **Every broker lost the CA and no copy exists:** this is the one case for `forget-issuing-ca`
+- **The store records another CA than the brokers hold** (a restore from an old snapshot, or no copy of the old CA left): once every broker holds the CA you want, run `forget-issuing-ca`
   ([key rotation](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/#the-issuing-ca)).
 
-**Don't:** run `init-issuing-ca` on a second broker (it makes a different CA), and don't run `forget-issuing-ca` while any copy of the CA exists (every certificate the old CA issued stops working). Don't take a `port49_key_version_devices` gauge that fell after a restart as proof the devices moved: a restart blanks it.
+**Don't:** run `init-issuing-ca` on a second broker (it makes a different CA), and don't run `forget-issuing-ca` before every broker holds the CA you want (every certificate the recorded CA issued stops working), and never put back a CA that leaked. Don't take a `port49_key_version_devices` gauge that fell after a restart as proof the devices moved: a restart blanks it.
 
 Don't restart to "apply" a changed key file until it holds the key you intend.
 
@@ -377,11 +377,11 @@ port49_key_secret_files_changed > 0
 
 A broker has no usable certificate authority (CA) for sign-in certificates, so it refuses OIDC and password sign-ins that need one. Its log says why, at start-up and when it refuses a sign-in: look for `issuance:`. If the CA files are missing, restore them from another broker or your backup, then restart this one.
 
-With Helm, put the Secret `port49-issuing-ca` back from your secrets manager or a backup: a pod waits for it and starts by itself. If the CA expired, follow the key rotation guide. Run `port49-broker init-issuing-ca` only on a new install, because it makes a different CA.
+With Helm, put the Secret `port49-issuing-ca` back from your secrets manager or a backup, unless that CA leaked: a pod waits for it and starts by itself. If the CA expired, follow the key rotation guide. Run `port49-broker init-issuing-ca` only on a new install, because it makes a different CA.
 
-**Do:** Read the `issuance:` lines in its log. Files missing: copy them from another broker or a backup, then restart this one. Expired: [replace the CA](../../operate/keys/issuing-ca.md#rotate-issuing-ca).
+**Do:** Read the `issuance:` lines in its log. Files missing: copy them from another broker or a backup (not a CA that leaked), then restart this one. Expired: [replace the CA](../../operate/keys/issuing-ca.md#rotate-issuing-ca).
 
-**Don't:** run `init-issuing-ca` on a second broker: it makes a different CA. Never run `forget-issuing-ca` while any copy of the CA is left: every certificate from that CA stops working.
+**Don't:** run `init-issuing-ca` on a second broker: it makes a different CA. Run `forget-issuing-ca` only once every broker holds the CA you want: every certificate of the recorded CA stops working. Never put back a CA that leaked.
 
 **Why this threshold:** A rollout takes less than five minutes, and this does not fix itself. The metric is 0 when no CA is loaded and the CA's expiry time otherwise, so the rule covers a missing CA and an expired one. What to do for a missing or expired CA is under [Keys and the issuing CA](https://blanketfish.github.io/port49/latest/reference/alerts/#keys-and-the-issuing-ca).
 

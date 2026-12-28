@@ -39,7 +39,7 @@ broker.state.size:
   full: "The size of the volume that holds each broker's `broker.state_dir`: its revocation marks, its restore witness and, when the broker issues certificates, the issuing CA. Each pod has its own, never shared."
 broker.state.storageClassName: "The storage class of that volume. Empty uses the cluster's default."
 broker.tls.existingSecret:
-  short: "The Secret with the broker's certificate and key (`tls.crt`, `tls.key`) and the CA of people's certificates (`ca.crt`)."
+  short: "The Secret with the broker's certificate and key (`tls.crt`, `tls.key`) and nothing else."
   full: "The name of the Secret that holds the broker API's certificate and key (`tls.crt`, `tls.key`). Only those two: a `ca.crt` in it is ignored, so that cert-manager can manage it."
 broker.signInCASecret:
   short: "The Secret with every CA that decides who signs in. Empty by default."

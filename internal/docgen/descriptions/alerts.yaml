@@ -41,8 +41,8 @@ port49_key_secret_files_changed:
 port49_issuing_ca_missing:
   family: keys-and-the-issuing-ca
   short: "A broker has no usable CA for sign-in certificates, or it has expired. Sign-ins with OIDC or a password fail there."
-  do: "Read the `issuance:` lines in its log. Files missing: copy them from another broker or a backup, then restart this one. Expired: [replace the CA](../operate/keys/issuing-ca.md#rotate-issuing-ca)."
-  dont: "Run `init-issuing-ca` on a second broker: it makes a different CA. Never run `forget-issuing-ca` while any copy of the CA is left: every certificate from that CA stops working."
+  do: "Read the `issuance:` lines in its log. Files missing: copy them from another broker or a backup (not a CA that leaked), then restart this one. Expired: [replace the CA](../operate/keys/issuing-ca.md#rotate-issuing-ca)."
+  dont: "Run `init-issuing-ca` on a second broker: it makes a different CA. Run `forget-issuing-ca` only once every broker holds the CA you want: every certificate of the recorded CA stops working. Never put back a CA that leaked."
 port49_issuing_ca_expiring:
   family: keys-and-the-issuing-ca
   short: "The CA for sign-in certificates expires within 90 days. After that, sign-ins with OIDC or a password fail."

@@ -255,7 +255,7 @@ A device on another Docker network of this same host can't log in: port49d sees 
 Only for OIDC and a directory password. The broker signs a short-lived certificate for each person who signs in, with a CA of its own.
 
 !!! warning "Run `init-issuing-ca` once"
-    A second CA doesn't work with certificates from the first. If the CA is ever lost, restore it from a backup.
+    A second CA doesn't work with certificates from the first. If the CA is ever lost, restore it from a backup, unless it leaked: then make a new one.
 
 1. Make the CA with [`port49-broker init-issuing-ca`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-issuing-ca), and restart the broker to load it:
 
@@ -502,7 +502,7 @@ The issuing CA signs the certificates the broker gives people. Every broker must
 issuance: this broker's issuing CA (...) is not the one the store records (...)
 ```
 
-Either this broker's files are wrong: copy `issuing-ca.pem` and `issuing-ca.key` from [your backup](https://blanketfish.github.io/port49/latest/install/backups/#what-to-back-up). Or, after a restore from an old snapshot, the store is older than the last rotation: stop the broker, then run `forget-issuing-ca` with the fingerprint the log names. Never put back a CA that leaked.
+First ask: was the store's CA replaced because it leaked, or are you not sure? Then put back nothing of it: stop the broker, then run `forget-issuing-ca` with the fingerprint the log names. If it did not leak, either this broker's files are wrong: copy `issuing-ca.pem` and `issuing-ca.key` from [your backup](https://blanketfish.github.io/port49/latest/install/backups/#what-to-back-up). Or, after a restore from an old snapshot, the store is older than the last rotation: run `forget-issuing-ca` as above.
 
 ```text title="What the log says"
 issuance: this broker's issuing CA (...) is behind a promotion: the store records ..., promoted from it by <broker> at <time>. ...

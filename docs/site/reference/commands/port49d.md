@@ -405,7 +405,7 @@ Run it on: the machine where you run kubectl and helm.
 port49d key issuing-ca stage
 ```
 
-Every broker then trusts the new CA too, once restarted, and still signs with the current one. Run it again and it says it is staged already. It refuses a Secret that External Secrets manages: change the secret in your secrets manager, which holds the same files.
+Every broker then trusts the new CA too, once restarted, and still signs with the current one. Run it again and it says it is staged already, changes nothing and exits 0, so the restart after it still happens. It refuses a Secret that External Secrets manages: change the secret in your secrets manager, which holds the same files.
 
 Example:
 
@@ -429,7 +429,7 @@ Run it on: the machine where you run kubectl and helm.
 port49d key issuing-ca switch
 ```
 
-Run it only after every broker restarted following `stage`. The new CA then signs, and the old certificate is kept as the previous one, so what the old CA signed still works. The old key is not kept. Restart the brokers one after the other.
+Run it only after every broker restarted following `stage`. The new CA then signs, and the old certificate is kept as the previous one, so what the old CA signed still works. The old key is not kept. Restart the brokers one after the other. Run again on a Secret that is switched already, it changes nothing and exits 0.
 
 Example:
 
@@ -453,7 +453,7 @@ Run it on: the machine where you run kubectl and helm.
 port49d key issuing-ca finish
 ```
 
-Run it a day after the last restart that followed `switch`, when every certificate the old CA signed has expired. Only the new CA is trusted after the restart that follows.
+Run it a day after the last restart that followed `switch`, when every certificate the old CA signed has expired. A broker trusts the old CA until it is restarted: look at when the pods started with `kubectl -n port49 get pods`. Run again on a Secret that is finished already, it changes nothing and exits 0.
 
 Example:
 

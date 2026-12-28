@@ -123,9 +123,11 @@ Run it on: the broker server.
 port49-broker forget-issuing-ca --current sha256:HEX [--config FILE]
 ```
 
-Use it only if no broker and no backup has the old CA. Every certificate that CA signed then stops working, and people must sign in again. Stop every broker first.
+Use it once the CA the brokers hold is the one you want and the store records another: after a restore from a snapshot older than a rotation, or when no copy of the old CA is left. Every certificate the recorded CA signed then stops working, and people must sign in again.
 
-If one broker still has the CA, copy its files to the others instead.
+Stop every broker first, and check that all hold the same CA.
+
+If a broker holds the wrong CA, copy the right files to it instead. Never put back a CA that was replaced because it leaked.
 
 | Flag | Takes | Meaning |
 |---|---|---|

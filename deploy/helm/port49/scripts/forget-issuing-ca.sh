@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Forgets the store's record of the issuing CA, for when the CA is lost for good: no Secret, no copy, no backup.
+# Forgets the store's record of the issuing CA, for when the Secret holds the CA you want and the store records another: a restore from a snapshot older than a rotation, or a CA lost for good.
 #
 #   forget-issuing-ca.sh <namespace> <release> --current sha256:<64 hex digits>
 #   forget-issuing-ca.sh prod port49 --current sha256:0123...cdef

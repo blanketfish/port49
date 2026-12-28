@@ -219,8 +219,9 @@ func TestARotatedExpiredCAStillMustBeTheRecordedOne(t *testing.T) {
 	if err == nil {
 		t.Fatal("a broker on another CA started")
 	}
-	for _, want := range []string{"is not the one the store records", "Either the files are the wrong ones", "Or the store is older than the last rotation",
-		"keep every broker stopped", "check that all hold the same CA", "forget-issuing-ca --current sha256:someoneelse", "never put it back"} {
+	for _, want := range []string{"is not the one the store records", "Was the recorded CA replaced because it leaked, or are you not sure?",
+		"put back nothing of it, neither key nor certificate", "keep every broker stopped", "check that all hold the CA you want",
+		"forget-issuing-ca --current sha256:someoneelse", "If it did not leak", "the store is older than the last rotation"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Fatalf("the refusal lacks %q:\n%v", want, err)
 		}
@@ -299,10 +300,10 @@ func TestTheRefusalsForAProvidedCASayWhatToPutBack(t *testing.T) {
 		want []string
 	}{
 		{"another CA", heldCA{current: "sha256:f9"}, []string{"in /etc/port49/issuing-ca (sha256:f9)", "is not the one the store records (sha256:f2",
-			"Either the files are the wrong ones: put the CA you meant to use back where /etc/port49/issuing-ca comes from", "starts by itself", "so don't restart those",
-			"Or the store is older than the last rotation", "restored from an old snapshot", "keep every broker stopped", "check that all hold the same CA",
-			"port49-broker forget-issuing-ca --current sha256:f2", "never put it back",
-			"If `finish` ran before every broker restarted", "(not its key) back into /etc/port49/issuing-ca as issuing-ca-previous.pem"}},
+			"Was the recorded CA replaced because it leaked, or are you not sure?", "put back nothing of it, neither key nor certificate",
+			"keep every broker stopped", "check that all hold the CA you want", "port49-broker forget-issuing-ca --current sha256:f2",
+			"If it did not leak", "put the CA you meant to use back where /etc/port49/issuing-ca comes from", "starts by itself", "so don't restart those",
+			"before any broker restarted", "certificate back as issuing-ca-previous.pem", "trusted until `finish` runs again and every broker restarts"}},
 		{"behind", heldCA{current: "sha256:f1"}, []string{"is behind a promotion", "/etc/port49/issuing-ca has an older state",
 			"issuing-ca-previous.pem", "Put the newer one back where it comes from"}},
 	} {

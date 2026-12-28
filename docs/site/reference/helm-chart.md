@@ -113,7 +113,7 @@ deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:b
 | <a id="value-broker-resources"></a>`broker.resources` | `{}` | CPU and memory requests and limits of the broker container, written as in any Kubernetes pod. Empty sets none. |
 | <a id="value-broker-state-size"></a>`broker.state.size` | `"1Gi"` | The size of each broker's own volume. It holds revocations and the issuing CA. |
 | <a id="value-broker-state-storageClassName"></a>`broker.state.storageClassName` | `""` | The storage class of that volume. Empty uses the cluster's default. |
-| <a id="value-broker-tls-existingSecret"></a>`broker.tls.existingSecret` | `"port49-broker-tls"` | The Secret with the broker's certificate and key (`tls.crt`, `tls.key`) and the CA of people's certificates (`ca.crt`). |
+| <a id="value-broker-tls-existingSecret"></a>`broker.tls.existingSecret` | `"port49-broker-tls"` | The Secret with the broker's certificate and key (`tls.crt`, `tls.key`) and nothing else. |
 | <a id="value-broker-signInCASecret"></a>`broker.signInCASecret` | `""` | The Secret with every CA that decides who signs in. Empty by default. |
 | <a id="value-broker-issuingCA-existingSecret"></a>`broker.issuingCA.existingSecret` | `"port49-issuing-ca"` | The Secret with the issuing CA the brokers sign people's certificates with. Used only when `config.broker.broker.identity` has `issuance`. |
 | <a id="value-broker-site"></a>`broker.site` | `""` | The directory site the brokers are in. Servers of that site are used first ([`broker.directory.site`](config/port49d.md#broker-directory-site)). |

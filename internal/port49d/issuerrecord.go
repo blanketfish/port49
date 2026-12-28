@@ -126,26 +126,26 @@ func checkIssuerRecord(ctx context.Context, rec issuerRecorder, held heldCA, who
 			return nil
 		default:
 			// Two causes look the same from here: the files are the wrong ones, or the store is older than the last rotation
-			// (restored from an old snapshot). Putting the recorded CA back is right only for the first, and wrong after a
-			// leak, so the message names both and never recommends the old CA alone.
+			// (restored from an old snapshot, or finish ran too early). Putting the recorded CA back is right only for the first
+			// and never after a leak, so the message asks about the leak first and never recommends the old CA alone.
+			const leaked = "Was the recorded CA replaced because it leaked, or are you not sure? Then put back nothing of it, " +
+				"neither key nor certificate: keep every broker stopped, check that all hold the CA you want, and run " +
+				"`port49-broker forget-issuing-ca --current %s`. Every certificate the recorded CA issued then stops working, and people sign in again. "
 			if where.provided {
 				return fmt.Errorf("issuance: the issuing CA in %s (%s) is not the one the store records (%s, by %s at %s). "+
-					"Either the files are the wrong ones: put the CA you meant to use back where %s comes from, and this broker starts by itself "+
-					"(brokers that still run go on with theirs, so don't restart those). "+
-					"Or the store is older than the last rotation, for example restored from an old snapshot: keep every broker stopped, "+
-					"check that all hold the same CA, then run `port49-broker forget-issuing-ca --current %s`, which makes the store take that CA; "+
-					"every certificate the recorded one issued then stops working, and people must sign in again. "+
-					"If the recorded CA was replaced because it leaked, never put it back. "+
-					"If `finish` ran before every broker restarted on this CA, put the recorded CA's certificate (not its key) back into %s as %s and this broker starts by itself",
-					where.dir, held.current, r.Current, printsafe.Line(r.WrittenBy, 120), r.WrittenAt.Format(time.RFC3339), where.dir, r.Current,
+					leaked+
+					"If it did not leak: either the files are the wrong ones, so put the CA you meant to use back where %s comes from, and this broker "+
+					"starts by itself (brokers that still run go on with theirs, so don't restart those); or `finish` ran before any broker restarted, so "+
+					"you can put the recorded CA's certificate back as %s: it is then trusted until `finish` runs again and every broker restarts",
+					where.dir, held.current, r.Current, printsafe.Line(r.WrittenBy, 120), r.WrittenAt.Format(time.RFC3339), r.Current,
 					where.dir, issuer.PreviousCertFile)
 			}
 			return fmt.Errorf("issuance: this broker's issuing CA (%s) is not the one the store records (%s, by %s at %s). "+
-				"Either the files are the wrong ones: copy the CA you meant to use, %s and %s, from a broker that holds it into broker.state_dir, then start. "+
-				"Or the store is older than the last rotation, for example restored from an old snapshot: keep every broker stopped, check that all hold "+
-				"the same CA, then run `port49-broker forget-issuing-ca --current %s`, which makes the store take that CA; every certificate the "+
-				"recorded one issued then stops working, and people must sign in again. If the recorded CA was replaced because it leaked, never put it back",
-				held.current, r.Current, printsafe.Line(r.WrittenBy, 120), r.WrittenAt.Format(time.RFC3339), issuer.CertFile, issuer.KeyFile, r.Current)
+				leaked+
+				"If it did not leak: either the files are the wrong ones, so copy the CA you meant to use, %s and %s, from a broker that holds it "+
+				"into broker.state_dir, then start; or the store is older than the last rotation, and the CA in use is the one you want, so run "+
+				"`port49-broker forget-issuing-ca --current %s` as above",
+				held.current, r.Current, printsafe.Line(r.WrittenBy, 120), r.WrittenAt.Format(time.RFC3339), r.Current, issuer.CertFile, issuer.KeyFile, r.Current)
 		}
 	}
 	return errors.New("issuance: the store's issuing CA record kept changing under this start; start again")
