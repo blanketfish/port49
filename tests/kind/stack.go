@@ -38,6 +38,7 @@ const (
 // smoke carries the cluster and the files every cell reads.
 type smoke struct {
 	t         *testing.T
+	copies    string // the reader's copies of the ExternalSecret examples (readerCopies)
 	c         *kindtest.Cluster
 	root      string      // the repository
 	cas       testpki.CAs // the CAs of pki, in memory: a cell that renews a certificate signs it with the CA that signed the first

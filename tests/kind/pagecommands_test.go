@@ -23,6 +23,7 @@ type pageCommands struct {
 	s         *smoke
 	home, bin string
 	blocks    []string
+	dir       string // where the commands run, when it isn't the repository: a folder of the reader's own copies
 	steps     []valuesStep
 }
 
@@ -78,6 +79,9 @@ func (p pageCommands) sh(block string) (string, error) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "sh", "-ec", block)
 	cmd.Dir, cmd.WaitDelay = p.s.root, 10*time.Second
+	if p.dir != "" {
+		cmd.Dir = p.dir
+	}
 	cmd.Env = append(os.Environ(), "HOME="+p.home, "PATH="+p.bin+":"+os.Getenv("PATH"))
 	out, err := cmd.CombinedOutput()
 	return string(out), err
