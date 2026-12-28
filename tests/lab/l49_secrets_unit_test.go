@@ -449,3 +449,44 @@ func TestAOneLineJunosSecretIsATacacsSecretInTheComparison(t *testing.T) {
 		t.Errorf("%d missing, %d secrets, blocks %v", missing, secrets, blocks)
 	}
 }
+
+// `snmp-server host` with the community and no keyword before it, and the other algorithm names after `auth`.
+func TestSnmpServerHostWithoutAKeyword(t *testing.T) {
+	for _, line := range []string{
+		"snmp-server host 1.1.1.1 %s\n",
+		"snmp-server host 1.1.1.1 vrf MGMT %s\n",
+		"snmp-server host 1.1.1.1 %s udp-port 1162\n",
+	} {
+		v := fixtureSecret(t)
+		if got := secretCounts(fmt.Sprintf(line, v))["snmp_secret"]; got != (secretCount{1, 0}) {
+			t.Errorf("%q: %+v", strings.Replace(line, "%s", "V", 1), got)
+		}
+		if got := secretCounts(fmt.Sprintf(line, "<secret hidden>"))["snmp_secret"]; got != (secretCount{0, 1}) {
+			t.Errorf("%q hidden: %+v", strings.Replace(line, "%s", "V", 1), got)
+		}
+	}
+	// an option is not a community
+	for _, line := range []string{"snmp-server host 1.1.1.1 use-vrf mgmt\n", "snmp-server host 1.1.1.1 udp-port 1162\n", "snmp-server host 1.1.1.1 vrf MGMT source-interface lo0\n"} {
+		if got := secretCounts(line)["snmp_secret"]; got != (secretCount{}) {
+			t.Errorf("%q: %+v", line, got)
+		}
+	}
+}
+
+func TestEveryAuthAlgorithmNameIsPassedOver(t *testing.T) {
+	for _, alg := range []string{"md5", "sha", "sha-256", "sha224", "sha256", "sha384", "sha512"} {
+		x, y := fixtureSecret(t), fixtureSecret(t)
+		line := fmt.Sprintf("snmp-server user a network-admin auth %s <secret hidden> priv aes-128 %s localizedV2key\n", alg, y)
+		if got := secretCounts(line)["snmp_secret"]; got != (secretCount{1, 0}) {
+			t.Errorf("%s with priv left: %+v", alg, got)
+		}
+		line = fmt.Sprintf("snmp-server user a network-admin auth %s %s localizedkey\n", alg, x)
+		if got := secretCounts(line)["snmp_secret"]; got != (secretCount{1, 0}) {
+			t.Errorf("%s: %+v", alg, got)
+		}
+		line = fmt.Sprintf("snmp-server user a network-admin auth %s <secret hidden> priv aes-128 <secret hidden> localizedV2key\n", alg)
+		if got := secretCounts(line)["snmp_secret"]; got != (secretCount{0, 1}) {
+			t.Errorf("%s both hidden: %+v", alg, got)
+		}
+	}
+}

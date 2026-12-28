@@ -66,7 +66,7 @@ var (
 	userSkip     = regexp.MustCompile(`^(?:\d|sha512|md5|sha256|scrypt)$`)
 	snmpKeywords = regexp.MustCompile(`^(?:auth|priv)$`)
 	// the algorithm (`md5`, `sha`) and, after priv, the cipher (`aes-128`, `aes 128`, `des`) come before the key
-	snmpSkip = regexp.MustCompile(`^(?:md5|sha|sha-1|sha-2|sha256|sha512|aes|aes-?\d*|3?des|\d+)$`)
+	snmpSkip = regexp.MustCompile(`^(?:md5|sha|sha-1|sha-2|sha-256|sha224|sha256|sha384|sha512|aes|aes-?\d*|3?des|\d+)$`)
 )
 
 // hostCommunity is the community of `snmp-server host`: the word after `version 1|2c`, or after `traps` or `informs` when
@@ -80,6 +80,16 @@ func hostCommunity(text string) []string {
 			return []string{w[i+2]}
 		case (w[i] == "traps" || w[i] == "informs") && !options.MatchString(w[i+1]) && !(i+2 < len(w) && w[i+1] == "version"):
 			return []string{w[i+1]}
+		}
+	}
+	// without version 1|2c, traps or informs: the first word after the address (and after `vrf NAME`), unless it is an option
+	if !slices.Contains(w, "version") && len(w) > 3 {
+		i := 3
+		if w[i] == "vrf" && len(w) > i+2 {
+			i += 2
+		}
+		if i < len(w) && !options.MatchString(w[i]) {
+			return []string{w[i]}
 		}
 	}
 	return nil
