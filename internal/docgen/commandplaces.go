@@ -60,7 +60,7 @@ var commandPlaces = func() map[string][]PlaceUse {
 	m["port49 inventory diff"] = []PlaceUse{{inPolicyRepo, ""}, {onWorkstation, "with --service"}}
 
 	for _, c := range []string{"port49d", "port49d check-config", "port49d export-enrollments", "port49d healthcheck",
-		"port49d init-enrollments", "port49d init-issuing-ca", "port49d init-revocations", "port49d key", "port49d keys-diagnose",
+		"port49d init-enrollments", "port49d init-issuing-ca", "port49d init-revocations", "port49d inventory", "port49d inventory compare", "port49d key", "port49d keys-diagnose",
 		"port49d revoke", "port49d rotate-issuing-ca", "port49d store-status"} {
 		m[c] = at(onPort49d)
 	}
