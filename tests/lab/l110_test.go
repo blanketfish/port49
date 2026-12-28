@@ -37,6 +37,9 @@ type l110Platform struct {
 	copyCmds    func(url string) []string  // each way to have the device fetch the file, in order
 	replaceCmds []string                   // each way to replace the running configuration, in order
 	remove      string                     // deletes the file on the device
+	saveCmd     string                     // keeps the device's own configuration, secrets included, in a file on it
+	rollbackCmd string                     // puts that file back as the configuration
+	dropSaved   string                     // deletes that file
 }
 
 const l110File = "l110.restore"
@@ -53,6 +56,9 @@ var l110Platforms = map[string]l110Platform{
 		},
 		replaceCmds: []string{"configure replace flash:" + l110File, "configure replace flash:" + l110File + " ignore-errors"},
 		remove:      "delete flash:" + l110File,
+		saveCmd:     "copy running-config flash:l110.before",
+		rollbackCmd: "configure replace flash:l110.before",
+		dropSaved:   "delete flash:l110.before",
 	},
 	"cisco_nxos": {
 		show:   "show running-config",
@@ -65,6 +71,9 @@ var l110Platforms = map[string]l110Platform{
 		},
 		replaceCmds: []string{"configure replace bootflash:" + l110File + " verbose", "configure replace bootflash:" + l110File + " best-effort verbose"},
 		remove:      "delete bootflash:" + l110File + " no-prompt",
+		saveCmd:     "copy running-config bootflash:l110.before",
+		rollbackCmd: "configure replace bootflash:l110.before verbose",
+		dropSaved:   "delete bootflash:l110.before no-prompt",
 	},
 	"cisco_iosxe": {
 		show:    "show running-config",
@@ -79,6 +88,9 @@ var l110Platforms = map[string]l110Platform{
 		},
 		replaceCmds: []string{"configure replace flash:" + l110File + " force"},
 		remove:      "delete /force flash:" + l110File,
+		saveCmd:     "copy running-config flash:l110.before",
+		rollbackCmd: "configure replace flash:l110.before force",
+		dropSaved:   "delete /force flash:l110.before",
 	},
 	"juniper_vjunos-router": l110Junos,
 	"juniper_vsrx":          l110Junos,
@@ -176,15 +188,19 @@ func l110Exec(c *cliConn, cmd string, within time.Duration, prompts ...string) (
 }
 
 type l110Run struct {
-	t       *testing.T
-	l       *lab
-	obs     strings.Builder
-	ev      stepEvidence
-	secrets []string
-	version string
-	dir     string
-	fatal   error
-	o       *oxidized // the Compose stack, whose port49d holds the TACACS+ port
+	t           *testing.T
+	l           *lab
+	obs         strings.Builder
+	ev          stepEvidence
+	secrets     []string
+	version     string
+	dir         string
+	fatal       error
+	saved       bool // the device's own configuration was kept in a file (Junos: as the rescue configuration) to go back to
+	putBackDone bool
+	reached     bool // the device part ran, so a note is written whatever came after
+	back        runningDiff
+	o           *oxidized // the Compose stack, whose port49d holds the TACACS+ port
 }
 
 // l110Renamed is the host name the device is given before the restore; the file must put the old one back.
@@ -235,7 +251,8 @@ func (r *l110Run) settlePrompt(c *cliConn, hosts ...string) error {
 }
 
 // breakglass runs fn over the break-glass CLI with port49d stopped. In this test port49d is the Compose stack's container, not the
-// harness's own process, so that is the one to stop, and it is started again and waited for before this returns. A failure inside
+// harness's own process, so that is the one to stop, and it is started again and its readiness is waited for before this returns (the device is waited for by the test, not here:
+// a device with no TACACS+ server sends nothing, and that is a finding, not a reason to stop). A failure inside
 // ends the test, and the stack's cleanup takes the stack down and puts the harness's port49d back.
 func (r *l110Run) breakglass(t *testing.T, fn func(*cliConn) error) {
 	t.Helper()
@@ -259,9 +276,6 @@ func (r *l110Run) breakglass(t *testing.T, fn func(*cliConn) error) {
 			}
 			time.Sleep(time.Second)
 		}
-	}
-	if err := l.awaitTACACS(); err != nil {
-		t.Fatal(err)
 	}
 }
 
@@ -291,18 +305,29 @@ func TestL110Restore(t *testing.T) {
 		stop := l.captureFiltered(t, "L110-restore", func() string { return l110CaptureFilter })
 		defer stop()
 		r := &l110Run{t: t, l: l}
+		// The note is written when the device part ran, whatever came after: a failed restore is a finding with its note.
+		defer func() {
+			if !r.reached {
+				return
+			}
+			if t.Failed() {
+				r.say("- **How the run ended:** it did not pass; the lines above say where.")
+			}
+			l.flushCapture(t)
+			if raw, err := os.ReadFile(l.capAbs); err != nil {
+				stop()
+				os.Remove(l.capAbs)
+				t.Errorf("INVALID: the capture cannot be read back to check what it holds: %v", err)
+				return
+			} else if n, err := packetsOutsidePort(raw, l110CapturePort); err != nil || n > 0 {
+				stop()
+				os.Remove(l.capAbs) // so that no copy of it reaches tests/lab/evidence
+				t.Errorf("INVALID: the capture holds %d packets that are not TCP port %d (error: %v); the capture is removed and nothing is written", n, l110CapturePort, err)
+				return
+			}
+			r.write(t, l.captureLine(t)+" "+l110NotRecorded)
+		}()
 		r.run(t)
-		l.flushCapture(t)
-		if raw, err := os.ReadFile(l.capAbs); err != nil {
-			stop()
-			os.Remove(l.capAbs)
-			t.Fatalf("INVALID: the capture cannot be read back to check what it holds: %v", err)
-		} else if n, err := packetsOutsidePort(raw, l110CapturePort); err != nil || n > 0 {
-			stop()
-			os.Remove(l.capAbs) // so that no copy of it reaches tests/lab/evidence
-			t.Fatalf("INVALID: the capture holds %d packets that are not TCP port %d (error: %v); the capture is removed and nothing is written", n, l110CapturePort, err)
-		}
-		r.write(t, l.captureLine(t)+" "+l110NotRecorded)
 	})
 }
 
@@ -438,6 +463,8 @@ func (r *l110Run) run(t *testing.T) {
 		t.Fatalf("INVALID: serving the restored file to the device: %v", err)
 	}
 	defer srv.Close()
+	// The device is put back as it was on every way out, a failed test included (a cleanup runs after the note is written).
+	t.Cleanup(func() { r.putBack(t, pf, pre) })
 	var res l110Device
 	r.breakglass(t, func(c *cliConn) error {
 		res = r.onDevice(c, pf, srv)
@@ -447,51 +474,33 @@ func (r *l110Run) run(t *testing.T) {
 		r.fatal = errors.New(res.openFault)
 	}
 	srv.Close()
+	r.reached = true
+	r.reportRestore(res) // what the restore did is written down before anything waits for the device
 
-	// 5. A login through port49, with the key that was put back.
+	// 5. A login through port49, with the key that was put back; not tried when the device has no TACACS+ server to ask.
 	viaPort49 := false
-	if user, token, err := o.mintLogin(t, node, "L110 restore"); err == nil {
+	if !res.hasServer || res.keysWithValue == 0 {
+		r.say("- **Login through port49 after the restore:** not tried: the configuration after the restore names port49d as a server: %s, and holds a shared secret with a value: %s.",
+			yesNo(res.hasServer), yesNo(res.keysWithValue > 0))
+	} else if user, token, err := o.mintLogin(t, node, "L110 restore"); err == nil {
 		if outs, err := l.loginWithin(user, token, 60*time.Second, pf.show); err == nil && len(outs) > 0 && hostnameLine(outs[0]) != "" {
 			viaPort49 = true
 		}
 	}
 
-	// 6. Whatever the restore did, the device is put back as it was.
-	junos6 := strings.HasPrefix(l.p.name, "juniper")
-	var undone string
-	var undoneErr error
-	r.breakglass(t, func(c *cliConn) error {
-		if strings.HasPrefix(l.p.name, "juniper") {
-			_, _ = c.sendExpect(pf.remove, 60*time.Second, junosOpPrompt)
-			if err := junosPrepare(c); err != nil {
-				return err
-			}
-		} else {
-			_, _ = l110Exec(c, pf.remove, 60*time.Second, c.prompt) // the file, if the run stopped before it was removed
-		}
-		if junos6 && res.rescued {
-			// the rescue configuration holds the device's own secrets, which no note and no backup ever had
-			_ = r.applyLines(c, pf, []string{"rollback rescue"}, true)
-			_, _ = c.sendExpect("request system configuration rescue delete", 60*time.Second, junosOpPrompt)
-		} else {
-			_ = r.applyLines(c, pf, pf.undo(node), true)
-		}
-		var err error
-		if undone, err = r.show(c, pf); err != nil {
-			undoneErr = err
-		}
-		return nil
-	})
-	if undoneErr != nil {
-		t.Fatalf("INVALID: the configuration after the undo lines could not be read, so it is not known whether the device was left as it was: %v", undoneErr)
-	}
-	back := diffRunning(pre, undone)
-	r.say("- **The device after the undo lines** differs from before in %d lines (it must be 0).", back.Differ)
+	// 6. Whatever the restore did, the device is put back as it was, and then it is waited for.
+	back := r.putBack(t, pf, pre)
+	r.say("- **The device after it was put back** differs from before in %d lines (it must be 0).", back.Differ)
 	if back.Differ != 0 {
-		t.Errorf("the device was not left as it was: %d lines differ after the undo lines", back.Differ)
+		t.Errorf("the device was not left as it was: %d lines differ after it was put back", back.Differ)
 	}
+	if err := l.awaitTACACS(); err != nil {
+		r.say("- **After it was put back** the device sent port49d no packet within the wait: %s.", oneLineMax(maskRestoreValues(err.Error(), r.secrets), 200))
+		t.Errorf("INVALID: the device does not speak to port49d after it was put back")
+	}
+	r.say("- **Break-glass login after the restore:** %s. **Login through port49 after the restore:** %s.", yesNo(res.breakglassOK), yesNo(viaPort49))
+	r.ev.add("login", map[string]any{"breakglass_login": res.breakglassOK, "port49_login": viaPort49, "platform": l.p.name})
 
-	r.report(t, res, viaPort49, pre)
 	if r.fatal != nil {
 		t.Fatalf("INVALID: %s", maskRestoreValues(r.fatal.Error(), r.secrets))
 	}
@@ -534,7 +543,8 @@ type l110Device struct {
 	differing                        []string
 	breakglassOK                     bool
 	copyTried, replaceTried          []string
-	rescued                          bool // Junos: the device's configuration was saved as the rescue configuration
+	hasServer, hasGroup              bool // the configuration after the restore names the TACACS+ server, and the aaa group
+	keysWithValue                    int  // TACACS+ keys with a value in the configuration after the restore
 }
 
 // show reads the running configuration over the open CLI. An error is returned, with values masked, never swallowed.
@@ -660,8 +670,17 @@ func (r *l110Run) onDevice(c *cliConn, pf l110Platform, srv *onceServer) (res l1
 	}
 	if junos { // the restore replaces everything, the root password included, so the device's own configuration is kept to go back to
 		out, err := c.sendExpect("request system configuration rescue save", 120*time.Second, junosOpPrompt)
-		res.rescued = err == nil && !strings.Contains(out, "error")
+		r.saved = err == nil && !strings.Contains(out, "error")
+	} else if pf.saveCmd != "" { // the same on the others: the restore puts generated values in the other accounts too
+		out, err := l110Exec(c, pf.saveCmd, 120*time.Second, c.prompt)
+		n, _ := l110Refused(out, nil, 1)
+		r.saved = err == nil && n == 0
 	}
+	defer func() { // a host name the restore left behind is put right on every way out, or the next login finds no prompt it knows
+		if !junos && c.prompt == l110Renamed+"#" {
+			_ = r.rename(c, l110Renamed, l.p.node)
+		}
+	}()
 	before, err := r.show(c, pf)
 	if err != nil {
 		res.openFault = "reading the configuration before the changes: " + err.Error()
@@ -773,6 +792,9 @@ func (r *l110Run) onDevice(c *cliConn, pf l110Platform, srv *onceServer) (res l1
 		res.openFault = "reading the configuration after the restore: " + err.Error()
 		return
 	}
+	res.hasServer = l110HasServer(after)
+	res.hasGroup = strings.Contains(after, "aaa group server tacacs+ port49")
+	res.keysWithValue = secretCounts(after)["tacacs_radius_key"].WithValue
 	res.diff = diffRunning(before, after)
 	res.differing = r.differing(before, after, 10)
 
@@ -851,7 +873,15 @@ func (r *l110Run) differing(before, after string, limit int) []string {
 	return out
 }
 
-func (r *l110Run) report(t *testing.T, res l110Device, viaPort49 bool, pre string) {
+// l110HasServer says whether a configuration names port49d's address as a TACACS+ server.
+func l110HasServer(cfg string) bool {
+	lowered := strings.ToLower(cfg)
+	return strings.Contains(cfg, "172.100.100.1") && (strings.Contains(lowered, "tacacs") || strings.Contains(lowered, "tacplus"))
+}
+
+// reportRestore writes what the restore did, from what the device said: the transfer, each replace command, the lines refused, the
+// configuration afterwards against before, and whether it still names the TACACS+ server, its key by kind and the aaa group.
+func (r *l110Run) reportRestore(res l110Device) {
 	l := r.l
 	r.say("- **Transfer** (the page leaves it to the reader): the device fetched the file with `%s` (tried: %s).", l110OrNone(res.copyWorked), strings.Join(res.copyTried, " | "))
 	r.say("- **Replace** (\"the way you always restore this platform\"): the command that worked: `%s`; commands tried, in order: `%s`.", l110OrNone(res.replaceWorked), strings.Join(res.replaceTried, "`, `"))
@@ -861,15 +891,62 @@ func (r *l110Run) report(t *testing.T, res l110Device, viaPort49 bool, pre strin
 		r.say("- **The platform took the file as it is:** no. Lines of its reply that say a line was refused: %d. The first %d, values hidden: %s.",
 			res.refused, len(res.refusedShown), "`"+strings.Join(res.refusedShown, "`; `")+"`")
 	}
-	r.say("- **Running configuration after the restore against before:** %d lines differ; secret statements the device had and no longer has, by kind: %s; secret statements it has now and had not: %s. Lines that differ (values hidden): %s.",
+	r.say("- **Running configuration after the restore against before:** %d lines differ; secret statements the device had and no longer has, by kind: %s; secret statements it has now and had not: %s. Lines that differ, values hidden: %s.",
 		res.diff.Differ, l110Counts(res.diff.SecretMissing), l110Counts(res.diff.SecretAdded), l110Quoted(res.differing))
-	r.say("- **Break-glass login after the restore:** %s. **Login through port49 after the restore:** %s.", yesNo(res.breakglassOK), yesNo(viaPort49))
+	r.say("- **After the restore the configuration holds** port49d as a server: %s; shared secrets with a value: %d; the aaa group (`port49`): %s.",
+		yesNo(res.hasServer), res.keysWithValue, yesNo(res.hasGroup))
 	r.ev.add("device", map[string]any{
 		"hostname_changed": res.hostChanged, "server_gone": res.serverGone, "copy_command": res.copyWorked, "replace_command": res.replaceWorked,
 		"took_as_is": res.tookAsIs, "refused_lines": res.refused, "lines_differ": res.diff.Differ,
 		"secret_missing_by_kind": res.diff.SecretMissing, "secret_added_by_kind": res.diff.SecretAdded,
-		"breakglass_login": res.breakglassOK, "port49_login": viaPort49, "platform": l.p.name,
+		"has_server": res.hasServer, "has_group": res.hasGroup, "tacacs_keys_with_value": res.keysWithValue, "platform": l.p.name,
 	})
+}
+
+// putBack returns the device to the configuration it had, over the break-glass account with port49d stopped: the file of the
+// restore is deleted, and the configuration the test kept before the changes is put back as it was (Junos: rollback rescue); the
+// plain undo lines are the way only when that was not kept. It runs once, and it reads the device afterwards.
+func (r *l110Run) putBack(t *testing.T, pf l110Platform, pre string) runningDiff {
+	t.Helper()
+	if r.putBackDone {
+		return r.back
+	}
+	r.putBackDone = true
+	l := r.l
+	junos := strings.HasPrefix(l.p.name, "juniper")
+	var undone string
+	var rerr error
+	r.breakglass(t, func(c *cliConn) error {
+		if junos {
+			_, _ = c.sendExpect(pf.remove, 60*time.Second, junosOpPrompt)
+			if err := junosPrepare(c); err != nil {
+				return err
+			}
+			if r.saved {
+				_ = r.applyLines(c, pf, []string{"rollback rescue"}, true)
+				_, _ = c.sendExpect("request system configuration rescue delete", 60*time.Second, junosOpPrompt)
+			} else {
+				_ = r.applyLines(c, pf, pf.undo(l.p.node), true)
+			}
+		} else {
+			_, _ = l110Exec(c, pf.remove, 60*time.Second, c.prompt)
+			if r.saved {
+				_, _ = l110Exec(c, pf.rollbackCmd, 240*time.Second, c.prompt)
+				_, _ = l110Exec(c, pf.dropSaved, 60*time.Second, c.prompt)
+			} else {
+				_ = r.applyLines(c, pf, pf.undo(l.p.node), true)
+			}
+		}
+		undone, rerr = r.show(c, pf)
+		return nil
+	})
+	if rerr != nil {
+		t.Errorf("INVALID: the configuration after putting the device back could not be read, so it is not known whether it was left as it was: %v", rerr)
+		r.say("- **The device after it was put back** could not be read: %s.", rerr)
+		return runningDiff{Differ: -1}
+	}
+	r.back = diffRunning(pre, undone)
+	return r.back
 }
 
 func l110OrNone(s string) string {

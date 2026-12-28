@@ -381,3 +381,34 @@ func TestMaskLeavesOrdinaryWordsAlone(t *testing.T) {
 		t.Errorf("a piece of a word value is hidden: %q", got)
 	}
 }
+
+func TestEveryPlatformCanGoBackToItsOwnConfiguration(t *testing.T) {
+	for name, pf := range l110Platforms {
+		if strings.HasPrefix(name, "juniper") {
+			continue // the rescue configuration
+		}
+		if pf.saveCmd == "" || pf.rollbackCmd == "" || pf.dropSaved == "" {
+			t.Errorf("%s: no way to keep the device's own configuration and go back to it: %+v", name, pf)
+		}
+		if strings.Contains(pf.saveCmd, l110File) || strings.Contains(pf.rollbackCmd, l110File) {
+			t.Errorf("%s: the kept configuration shares a file with the restore's", name)
+		}
+	}
+}
+
+func TestServerStateIsReadFromTheConfiguration(t *testing.T) {
+	for name, tc := range map[string]struct {
+		cfg  string
+		want bool
+	}{
+		"eos":                   {"hostname a\ntacacs-server host 172.100.100.1 key 7 x\n", true},
+		"iosxe":                 {"tacacs server port49-host\n address ipv4 172.100.100.1\n key 7 x\n", true},
+		"junos":                 {"system {\n    tacplus-server {\n        172.100.100.1 {\n", true},
+		"none":                  {"hostname a\ninterface Management1\n ip address 172.100.100.5/24\n", false},
+		"addr without a server": {"ntp server 172.100.100.1\n", false},
+	} {
+		if got := l110HasServer(tc.cfg); got != tc.want {
+			t.Errorf("%s: %v, want %v", name, got, tc.want)
+		}
+	}
+}
