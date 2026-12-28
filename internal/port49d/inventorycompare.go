@@ -527,6 +527,9 @@ func (c *comparison) serviceFault(err error, cr credentials) string {
 	case errors.Is(err, context.DeadlineExceeded):
 		return fmt.Sprintf("the service at %s did not answer within %s. Check that it is running and not overloaded, and that "+
 			"a firewall does not drop the connection after it is made", where, compareWait)
+	case errors.Is(err, inventory.ErrNotListed):
+		return fmt.Sprintf("the service at %s does not list this certificate (%s): add the certificate's name to readers in "+
+			"port49-inventory.yaml and start the service again (%s)", where, cr.cert, text)
 	case errors.Is(err, inventory.ErrNoConnection):
 		return fmt.Sprintf("can't reach the inventory service at %s: %s. Check the address, that port 8445 (8443 on Kubernetes) is open "+
 			"from this host, and that port49-inventory is running", where, text)
