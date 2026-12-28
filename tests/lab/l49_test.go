@@ -400,10 +400,29 @@ func missingBlocks(base []string, cfg string) []string {
 // which is where the timestamps of Junos and IOS XE are) and the closing braces are left out. Junos is read by its
 // braces, Arista and Cisco by their indentation.
 func configLines(cfg string) []string {
-	var lines []string
-	for _, ln := range strings.Split(strings.ReplaceAll(cfg, "\r", ""), "\n") {
+	var out []string
+	for _, st := range configStatements(cfg) {
+		out = append(out, st.Key)
+	}
+	return out
+}
+
+// statement is one line of configLines with where it sits in the configuration: Idx is the index of its line among the lines of
+// the text, after the carriage returns are taken out.
+type statement struct {
+	Idx int
+	Key string
+}
+
+func configStatements(cfg string) []statement {
+	type numbered struct {
+		idx int
+		ln  string
+	}
+	var lines []numbered
+	for i, ln := range strings.Split(strings.ReplaceAll(cfg, "\r", ""), "\n") {
 		if strings.TrimSpace(ln) != "" {
-			lines = append(lines, ln)
+			lines = append(lines, numbered{i, ln})
 		}
 	}
 	braces := isBraceFormat(cfg)
@@ -412,7 +431,7 @@ func configLines(cfg string) []string {
 		text   string
 	}
 	var stack []level
-	var out []string
+	var out []statement
 	pathOf := func() string {
 		var p []string
 		for _, l := range stack {
@@ -420,7 +439,8 @@ func configLines(cfg string) []string {
 		}
 		return strings.Join(p, "\x1f")
 	}
-	for _, ln := range lines {
+	for _, nl := range lines {
+		ln := nl.ln
 		t := withoutSecretMark(ln)
 		if t == "" {
 			continue
@@ -436,10 +456,10 @@ func configLines(cfg string) []string {
 					stack = stack[:len(stack)-1]
 				}
 			case strings.HasSuffix(t, "{"):
-				out = append(out, pathOf()+"\x00"+t)
+				out = append(out, statement{nl.idx, pathOf() + "\x00" + t})
 				stack = append(stack, level{0, strings.TrimSpace(strings.TrimSuffix(t, "{"))})
 			default:
-				out = append(out, pathOf()+"\x00"+t)
+				out = append(out, statement{nl.idx, pathOf() + "\x00" + t})
 			}
 			continue
 		}
@@ -447,7 +467,7 @@ func configLines(cfg string) []string {
 		for len(stack) > 0 && stack[len(stack)-1].indent >= indent {
 			stack = stack[:len(stack)-1]
 		}
-		out = append(out, pathOf()+"\x00"+t)
+		out = append(out, statement{nl.idx, pathOf() + "\x00" + t})
 		stack = append(stack, level{indent, t})
 	}
 	return out
@@ -918,6 +938,9 @@ func (r *l49Run) phaseA(t *testing.T) {
 		r.say("  - The backup: `GET /node/fetch` FAILED: %s", oneLineMax(cerr.Error(), 200))
 	} else {
 		cfg = c
+		if hasOxidizedMark(cfg) {
+			t.Errorf("phase A: the backup holds a mark of Oxidized although the harness set remove_secret to false: the setting is not as the note says")
+		}
 		r.baseDenied = accessDenied(cfg)
 		if r.baseDenied == 0 {
 			r.blocks, r.baseOther = backupBlocks(cfg)
@@ -1093,6 +1116,9 @@ func (r *l49Run) phasesBC(t *testing.T) {
 		// What secrets the backup itself holds, by kind, and which kinds the lab's device has at all.
 		held := secretCounts(cfg)
 		heldC, cBackup = held, cfg
+		if hasOxidizedMark(cfg) {
+			t.Errorf("phase C: the backup holds a mark of Oxidized although the harness set remove_secret to false: the setting is not as the note says")
+		}
 		r.say("  - Secrets in this backup, by kind: %s.", secretsSentence(held))
 		r.say("  - %s", secretFormsSentence())
 		cEv["secrets_by_kind"] = secretsEvidence(held)
@@ -1189,9 +1215,9 @@ func (r *l49Run) phaseE(t *testing.T, o *oxidized, heldC map[string]secretCount,
 	default:
 		r.say("  - This backup differs from phase C's.")
 	}
-	if unchangedByTheSetting(r.l.p.name, cBackup, cfg, heldC) {
-		t.Fatalf("phase E: the backup is the same as phase C's, and C held a value of a kind that remove_secret should hide on %s: "+
-			"the setting did not act or the backup is not a new one (INVALID)", r.l.p.name)
+	if heldC != nil && settingDidNotAct(r.l.p.name, heldC, held) {
+		t.Fatalf("phase E: phase C held a value of a kind that remove_secret should hide on %s, and no such kind has fewer values now: "+
+			"the setting did not act, or this backup is not a new one (INVALID)", r.l.p.name)
 	}
 	still := kindsWithValue(held)
 	r.say("  - On %s, Oxidized left a value of these kinds in: %s.", r.l.p.name, kindsSentence(still))

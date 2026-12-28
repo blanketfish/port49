@@ -43,6 +43,12 @@ import (
 // note reports.
 func (l *lab) capture(t *testing.T, name string) func() {
 	t.Helper()
+	return l.captureFiltered(t, name, func() string { return captureFilter() + l.capExtra })
+}
+
+// captureFiltered is capture with the filter its caller names, fixed at the start and kept to the end.
+func (l *lab) captureFiltered(t *testing.T, name string, filter func() string) func() {
+	t.Helper()
 	l.guardClosed(t, name)
 	dir := filepath.Join(root, "tests", "lab", "captures")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -55,7 +61,7 @@ func (l *lab) capture(t *testing.T, name string) func() {
 	// redacted copy written at the end of the run (writeEvidence) is committed,
 	// holds the same packets, and decodes under the same key.
 	l.evidencePath = filepath.Join("tests/lab/evidence", filepath.Base(abs))
-	return l.captureWith(t, abs, captureFilter()+l.capExtra)
+	return l.captureWith(t, abs, filter())
 }
 
 // captureFilter is the capture's filter: port 300 too when the run is an RFC 9887 run. The run's enrolment comes after the capture

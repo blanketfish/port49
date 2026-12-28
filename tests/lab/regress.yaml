@@ -864,6 +864,8 @@ entries:
     notes: [tests/lab/results/L104-cisco_iosxe.md]
 
 excluded:
+  - rows: [L110]
+    reason: restores a device from an Oxidized backup by the steps of examples/oxidized, one image per run, with a container of Oxidized on this machine. Run by hand before a release with `make lab-l110`, which runs all five images one after the other.
   - rows: [L101]
     reason: moves Junos devices from platform set 1.0.0, which no release has. Its harness and the set are in commit f8c75c3d8f21681b9588e9ef682343eae0be45a0. Check that commit out in a worktree to run it again (`git worktree add ../lab-l101 f8c75c3d8f21681b9588e9ef682343eae0be45a0`, then `make lab-l101 PLATFORM=vjunos` there); the results notes stay.
   - rows: [L108]
