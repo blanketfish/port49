@@ -6138,11 +6138,14 @@ always, whatever the source, rather than falling back to generic in silence; and
 `{"name": "Active"}` on Nautobot 2.4.43 and 3.2.6, L30; `tags`, every one named;
 `has_primary_ip`) is applied to what was read, since the products' filter arguments differ per
 release and L27 measured only `name`'s. Its `map` names, per attribute, a path the profile reads
-(L27, L30, L99): on NetBox `site.slug`, `role.slug`, `platform.slug`, `tenant.slug`, `site.region.top`, `site.region.path`,
+(L27, L30, L99): on NetBox `site.slug`, `location.slug`, `role.slug`, `platform.slug`, `tenant.slug`, `site.region.top`, `site.region.path`,
 `site.group.top`, `site.group.path`; on Nautobot
 `location.name`, `location_type.<type>`, `role.name`, `platform.name`, `platform.network_driver`,
-`tenant.name`; on both `status` and `custom_fields.<key>`. The default map has no tenant, which needs a permission of its own. `platform` names the
-device's platform. A source's `map` adds to the profile's built-in map (`platform`, `site`, `role`): a line for a built-in
+`tenant.name`; on both `status` and `custom_fields.<key>`. The default map has no tenant, which needs a permission of its own. On Nautobot the built-in `site` is `location_type.Site`, the
+site above the room (owner's ruling of 2026-12-27; it was `location.name`, the device's own location, which is often a room, so two
+sites that each had a "Room 1" were one site to a policy); where this Nautobot has no location type of that name, the sync stops
+(below). `platform` names the
+device's platform. A source's `map` adds to the profile's built-in map (`platform`, `site`, `role`, `location`): a line for a built-in
 name wins over it, `<name>: none` leaves a built-in attribute out, and the built-in lines stay when a map names only a custom attribute. `platform: none`, and `none` for a name that is not built in, are refused. A device's addresses are its primary addresses (`primary_ip4`, `primary_ip6`;
 `addresses.primary`, default true) and, where `addresses.interfaces` names interfaces or
 `addresses.all_interfaces` asks for every one, those interfaces' addresses too; `primary: false` is
@@ -6165,11 +6168,62 @@ Nautobot answers a tag that virtual machines may not have with an empty list and
 
 **The site above a room.** `location_type.<type>` (Nautobot) is the name of the nearest location of the type
 of that name, from the device's own location upwards. The lists of locations and of their types are read over REST, after
-the devices, and only if the map names a type. A type that isn't there fails the sync, and the error lists those there
-are. A device with no such location above it leaves the attribute unset, and one line counts these devices when they
-change. A location on the way that the list lacks is asked for by its id, since it may have been made after the list was
-read; if REST doesn't give it, the token can't see it and the sync fails. A location above the one that is found doesn't
-matter.
+the devices, once each whatever the number of devices, and only if the map names a type (the built-in `site` does). A type that
+isn't there fails the sync, and the error lists those there are. So does a token that sees no location type at all, which the
+line says apart from one that sees types and none of that name. *Owner's ruling of 2026-12-27:* there is no fallback. A Nautobot with no type `Site`, or one whose
+type the token can't see, stops that source's sync, on a first install, on a running service and after a restart alike, so nothing
+is remembered between syncs. The error lists the types the token sees and prints the pattern `site: location_type.<type>`; it never picks one, since a
+wrong pick gives every device another place's name, and it never suggests `location.name`, whose value may be a room named like a
+site. A type that was renamed is the likelier cause, and the message says to write its new name; it also says the type may be there
+and hidden, with the permission (`dcim.locationtype`). Only when the token sees no type at all does it mention `site: none`, with its
+consequence. For an attribute of the operator's own, it says to remove the line, since `none` is refused for it. Every stop of this
+section says what still works and what waits: the list in force stays, so everyone on it keeps the access they have; new devices
+don't arrive, and a device removed from the product, such as a stolen one, stays in port49 until this is fixed; and, apart, that on
+a first install there is no list yet and no device is served.
+
+**A source that loses an attribute the policy names.** *Owner's ruling of 2026-12-27.* The limit is the one the other limits have: one device may go while another stays, and a limit of 0 or a source of one device allows none. The service counts the devices that are in the list
+in force and in the new one (as the sources gave it, before devices are held, since a held device keeps its old attributes), and that had
+an attribute set which a scope's `match` or a key group names and have it unset now (`site: none`, `role: none`, a wrong custom field). A
+changed value is no loss, and a removed device is a removal. Each device counts for the source that had it in the list in force, so
+renaming a source hides nothing; every source is judged by its own `safety.max_removed_percent`, and a renamed or unknown source by the
+default. A source is refused when the count is over its limit by the rule of the other limits and more than one device lost the
+attribute, so one cleared flag passes. Those scopes and key groups would select these devices no more: grants stop, and a deny or a second
+factor on them stops applying, which no other limit sees. The list in force stays. The message names the likely cause first (`site: none`, or a
+wrong field in `map`), every lost attribute with its number of devices, the scopes and key groups (cut after three), and the way out,
+`safety.max_removed_percent: 100` for the source. One function returns the reason, so that an approval can replace the way out. *Not covered:*
+a wrong value that is set on every device (`site: location_type.Region`, or any field that has a value) loses nothing, so it passes, and all the
+devices leave a deny or a second factor just the same (a later check could count the devices that leave a scope that carries one); a service with no list in force (a lost `state_dir` is a first sync), an inventory file that port49d reads itself, and a policy edited in the
+same step to name an attribute that nothing has (port49d warns after it loads). With `site` left out or read from a custom field, a device
+that sits directly at its site has the site's name as its `location`, always: nothing else is read to tell it.
+
+A device with no such location above it leaves the attribute
+unset, one line counts these devices when they change, and it never takes its own location's name instead: that name may be a
+site's, and the device would then have that site's people. A location on the way that the list lacks is asked for by its id,
+since it may have been made after the list was read; if REST doesn't give it, the token can't see it and the sync fails. A
+location above the one that is found doesn't matter. A virtual machine is read from its cluster's location, the same way.
+
+**Names that two places share.** *Owner's ruling of 2026-12-27, replacing an earlier one that left `site` unset.* A policy can name
+a site only by its name, so two different locations (by id) with one name stop that source's sync. This holds for the attribute
+`site`, whether it reads `location_type.Site`, the built-in map's own location, or `location.name`, and for any attribute mapped
+to `location_type.Site` (on NetBox, a `site` mapped to `location.slug` is judged by the devices' own locations, since its
+locations are not listed). It is judged over every location of the type that the token sees, whether or not a device is in it:
+a second site with no device would otherwise take the first one's people and key when the first one's devices are filtered
+out or moved. Virtual machines are read the same way. The sync fails as a source that can't be read does: the list in force
+stays, the sync-failing metric and its alert fire, and `sync --dry-run` prints the error, which is
+the only place to see it on a first install. The error names the attribute, the shared name, each place with its parent (by id
+where parents don't tell them apart), at most three names and three places, and what to do: rename all but one, or write another location type for `site`, and what still works and what waits (above). Leaving it unset was refused: an unset `site` stops a scope with `on_missing: exclude`
+from selecting the device, and that is a deny or a second factor lifted from a whole site. A second source's names are not compared
+with the first's: two Nautobots that each have a site `Site A` give one `site` value to a policy (say it in the docs).
+
+A site changed to another type and back while a second site takes its name is the same as two renames: the name is held by one
+site at each sync, so no stop comes, and a policy that names the site gives the second one the first one's people and key. Whoever
+can change a type can rename a site too, and a policy knows a site only by its name. The held-key and removal guards apply.
+
+**The location inside a site.** The built-in `location` is the device's own location: `location.name` on Nautobot, and on NetBox
+the device's Location, `location.slug` (optional, below its site; a virtual machine has none). With the built-in `site`, a device that sits at its site has
+none, so both products mean the same. `location: none` leaves it out. It may repeat: "Room 1" in two sites is normal, and a
+policy says `match: {site: denver, location: room-1}`. Nothing is unset or refused for it. NetBox's answers for `location` were measured in L107: a Location
+may repeat its slug under two parents of one site, and the REST list names a device's location even without `dcim.location`.
 
 **Regions and site groups (NetBox).** A device or virtual machine is in a region and a site group through its site, and both
 are trees. `site.region.top` is the slug of the outermost region above the site, and `site.region.path` the slugs from there
@@ -12696,7 +12750,8 @@ team lead and plan 12c's pre-flight reviews, 2026-11-02).** Each ruling stands. 
   lifted bound, and the next read's scan, if the witness is below the record, guards again until
   that expiry. A minting broker's clock needs no premise, its stamp being the one compared.
 - **16. `port49 hwkey setup` checks a user's security key and writes `issued_key` and `touch_key` (the lead and Ryan, 2026-11-01).**
-  Each user needs one YubiKey with a session key in slot 9a and a touch key in 9c, the pair
+  Each user needs one YubiKey with a session key in slot 9a and a touch key in 9c (or another slot: the
+  spare-slot bullet below, Ryan's ruling of 2026-12-27), the pair
   `hardware_key_touch` proves from (decision 45 ruling 12). The command is `hwkey` because `port49 keys
   status` already names TACACS+ shared keys.
   - **Read-only on the token.** It never generates a key, writes an object, or asks for the PIV management
@@ -12726,7 +12781,62 @@ team lead and plan 12c's pre-flight reviews, 2026-11-02).** Each ruling stands. 
     keeps it there, as L86 did) and 9c (the touch key), and the f9 device certificate. It finds them by the
     fixed slot-to-`CKA_ID` table (`hwkeysetup.SlotIDs`; 9a `0x01`, 9c `0x02`, 9e `0x04` measured in L60,
     9d `0x03` the PIV standard's and unmeasured, used by no default) and builds each `pkcs11:` URI with the
-    token's label.
+    token's label. The retired slots 82 to 95 are `0x05` to `0x18` in that order (Yubico's "Key Mapping"
+    table, https://developers.yubico.com/yubico-piv-tool/YKCS11/: 1 = 9a, 2 = 9c, 3 = 9d, 4 = 9e, 5 to 24 =
+    82 to 95; read from that page, and measured in L108: slot 95 is `0x18`, 9a `0x01`, 9c `0x02`).
+  - **The touch key may be in a spare slot (Ryan, 2026-12-27; beside the earlier "touch key in 9c").** port49
+    never prints a command that replaces a key. `--touch-slot` on `setup` and `status` is 9c or 82 to 95.
+    Without it: the slot the config's `touch_key` names; else 9c if it holds a usable touch key (attested,
+    touch policy always); else a retired slot that does; else the first slot with nothing in it and no doubt
+    about it (9c first); else 9c with every slot reported in use. Every touch slot is read whenever the named
+    one is not usable, and the advice offers only a slot that was read. The broker takes no slot name:
+    `mfatouch.Chain` picks certificates by public key and `VerifyPair` checks device, serial and policy, so a
+    retired slot passes as 9c does. `--json` gains `touch_key_slot`.
+  - **port49 never says a slot is empty (Ryan's ruling of 2026-12-27, after a run on a real key, hand-run, see
+    L108 in §15).** Anything in a slot, or any doubt, is "in use": a listed object of any class or key type (the
+    search is by CKA_ID alone, not only for keys), an error on the way (a failed search is never "nothing"), a
+    token that is not a YubiKey. Doubt picks the next slot; with every slot in doubt there is no generate line.
+    A search that finds nothing with the id (`pkcs11.ErrNoKey`) says only what port49 sees: **port49 sees no key in
+    slot S, but it cannot see every key. ykman checks.** On the real key (YubiKey 5C NFC, firmware 5.8.0,
+    Ubuntu's ykcs11 2.2.0, ykman 5.8.0 and 5.2.1) a key imported into slot 95 with no certificate was listed to
+    port49 under its id but port49 could not read a public key or certificate from the object ("the token shows no public key or certificate"), so it was not shown as a usable key, while `ykman piv keys info 95` showed
+    it. **The cause, from Yubico's source and confirmed on the real key (L108):** libykcs11 2.2.0, 2.2.1 and 2.3.0
+    build the curve of a key it knows only from the slot's metadata with `EC_GROUP_set_asn1_flag(group, curve_name)`
+    (ykcs11/openssl_utils.c, `do_create_ec_key`), the curve's number where the named-curve flag belongs; OpenSSL 3
+    then returns CKA_EC_PARAMS as the whole curve written out (250 bytes for P-256) and not its name (10 bytes), and
+    every call returns CKR_OK. 2.3.1 has it right. Ubuntu 22.04 and 24.04 ship 2.2.0. port49's read of the object
+    fails on that form, which is why the object was listed and could not be read. `p49list` printed `ec_params=250 bytes ec_point=67 bytes` for id 18, and `ec_params=10 bytes` for the keys in 9a and 9c. A key made on the YubiKey
+    gets its public key from the attestation certificate (the named curve) and reads. port49 does not parse a curve
+    written out, since the keys it would help (imported ones, no attestation) cannot be a touch or sign-in key; its
+    error says the curve is given in a form it does not read (libykcs11 before 2.3.1 does this for an imported key),
+    that port49 cannot use an imported key, and that the slot is in use. Whatever the cause, only ykman is trusted to say a slot
+    holds nothing. **`ykman piv keys info SLOT`** shows any key on firmware 5.3.0 or later (libykcs11 packs minor
+    and patch into one number, so firmware 5.2.7 is `{5, 27}` and 5.3.0 is `{5, 30}`; ykcs11/token.c
+    `get_token_version`; `FirmwareShowsKeys`), and needs ykman 5.2.1 or later (with an older ykman the advice says
+    to stop and upgrade it). So on firmware 5.3 or later a slot where port49 sees nothing gets one kind of advice:
+    the YubiKey is asked in its own step, `ykman piv keys info SLOT`, and one line makes the key and its
+    certificate only if the answer says "No key stored in slot", matched without regard to case (ykman 5.8.0
+    prints `Error: No key stored in slot 95 (RETIRED20).`, 5.2.1 prints `ERROR: ...`). The line runs in its own
+    `sh -c`, so it works the same in sh, bash, zsh and fish, with or without pipefail or errexit, and it says in
+    words when the check stops it. Pasting the whole block over a key makes nothing; the advice says to run the
+    lines once. For each slot it prints a line for, it also writes out the command to run if ykman does show a key
+    there (the next slot that was read, with the person's other flags; the other session slot for 9a or 9e; else
+    it says to free a slot), and says that plain `port49 hwkey setup` would offer the same slot again, because
+    port49 does not see that key. **Below firmware 5.3, or when the version cannot be read, there is no
+    `--slot-is-empty` and no make line**
+    (the flag was removed 2026-12-27): neither port49 nor ykman shows a key that has no certificate, so port49
+    says it cannot see every key on that YubiKey, that a wrong guess destroys a key for good, and to use a newer
+    YubiKey or, for one that has never held a smart card key, the page "Firmware older than 5.3"
+    (`docs/site/use/old-firmware.md`), which gives the plain ykman commands under that warning. The same rule
+    holds for the session slot. A session key whose attestation says it needs a touch each time fails
+    `session_attested` (the broker does not check it; it would blink at every sign-in); the advice offers the
+    other session slot only after reading it. The ykman lines run on whatever YubiKey ykman finds, so no
+    ykman line is printed unless exactly one YubiKey is plugged in and the token is a YubiKey (manufacturer
+    Yubico): `--device` would need the serial, which port49 never prints. Every explanation line of the advice
+    is plain text with no character a shell acts on, so pasting a block runs only its command lines; the
+    next command repeats the flags the person gave. A run holds one session open on the token (`pkcs11.Hold`)
+    so libykcs11 reads the YubiKey once for all its listings. One token's failed listing does not hide a key on
+    another token.
   - **The checks are the broker's own code**: `pivattest.VerifyPair`, which `verifyTouchMessage` calls for
     a per-login proof and for an admin call's touch. It holds the chain of both slots to the roots, the
     same device serial, and touch policy always for 9c, and it returns the broker's fixed words
@@ -12751,14 +12861,15 @@ team lead and plan 12c's pre-flight reviews, 2026-11-02).** Each ruling stands. 
     Each run says which roots it used: `roots: from broker <host>` or `roots: --roots <file>`.
   - **For anything missing or wrong** it prints the exact commands to run; ykman, not port49, asks for the
     management key: `ykman piv keys generate --algorithm ECCP256 --pin-policy ONCE --touch-policy NEVER 9a
-    port49-9a.pub.pem`; the same with `--touch-policy ALWAYS 9c port49-9c.pub.pem`; and, for a slot that
+    port49-9a.pub.pem`; the same with `--touch-policy ALWAYS <touch slot> port49-<touch slot>.pub.pem` (each
+    only for a slot the person said is empty, as above, never over a listed key); and, for a slot that
     has a key but no certificate, `ykman piv certificates generate --subject "CN=port49 <slot>" <slot>
     port49-<slot>.pub.pem` (libykcs11 lists a slot's key only with a certificate in it: unmeasured, L91
     cell c). No line names a serial, PIN, PUK or management key.
   - **It never prints a serial.** Every line goes through `serialmask.MaskSerial` (L60's rule, moved into
     `internal/hwkey/serialmask`), error lines included (a `pkcs11.Open` error can name other tokens), and
     every `why` in `--json`.
-  - **When every check passes** it writes `issued_key:` (the session slot's URI) and `touch_key:` (9c's) to
+  - **When every check passes** it writes `issued_key:` (the session slot's URI) and `touch_key:` (the touch slot's) to
     the user's config (`userconfig.Path()`), by line edit: a top-level line is replaced in place or
     appended, every other byte stays, the write is atomic with the file's own mode. If both are present
     and equal it changes nothing and says so. If either differs it shows the old and new values (serial
@@ -14284,6 +14395,8 @@ implemented against a guess. This section is the one place the distinction is ke
 | **L104** | What an operator on IOS XE sees when the session etcd reaches its quota (alarm `NOSPACE`) under a running port49d, and after the recovery that the stores page gives. The shipped plain TCP file, port49d first and an address where nothing listens second; etcd 3.6.15, one member, `--quota-backend-bytes` 16 MiB, no auto-compaction, filled by overwriting one key outside port49's prefix until etcd refuses (`TestL104`). Cells, in order: **S** a port49 user's session, kept open; **W** right after the fill, in that session `show version`, break-glass over SSH and a mint, each with its time from the fill, then the time of port49d's close line; **C** after the close line, the open session, break-glass (MUST get in: a refusal is a FAIL) and a port49 user's token login; **R** the stores page's make-room block, read from the page and run line by line, with each line's exit, time and DB size, then the time from the disarm to the five accepted probes and to the listening line (MUST NOT listen before the disarm); **B** from the listening line, the open session, then a port49 user every 5 s with a new token until in or 3 minutes; **T** filled again, a token login minted before the fill, the time to the close line, and the block a second time. Tokens are minted before each fill, as the broker cannot mint on a full etcd. The note gives for each request what the device said and what port49 recorded. Expected: a close within about a second of a refused write of a request and up to 10.5 s when nothing writes; the opening 50 to 60 seconds after the disarm. Not covered: two port49d on one etcd (`TestTwoDaemonsOnOneFullEtcdBothClose`), corruption, a bare disarm on the device, TLS, the console, other platforms, several etcd members | "When etcd answers reads and takes no writes" and "Make room in a full etcd" on the stores page; the alert `port49_store_refuses_writes`; the break-glass check of the 3am page | Catalyst 8000V 17.13.01a; plain TCP; etcd 3.6.15 (one member) | closed — measured 2026-12-22; tests/lab/results/L104-cisco_iosxe.md (capture tests/lab/evidence/L104-cisco_iosxe.pcap). Every cell is PASS or OBSERVED, at 41f16ddb, first run. **S**: the session opened and ran `show version`. **W**: idle, port49d said it closed 3.1 s after the fill; in the open session `show version` was answered before the close; break-glass over SSH, started 0.3 s after the fill, was refused once by port49d (`token_not_found`, before the close) and in on the client's next try, 4.8 s after it started; a mint (`port49 token`) retried for about 25 s and gave up, with no port49 record. **C**: after the close TACACS+ did not listen; the open session got `% Authorization failed.` with no port49 record; break-glass was in after 0.8 s; a token login minted before the fill was refused, with no port49 record. **R**: every line of the page's block exited 0 (compact `--physical` took the in-use size from 20.2 MB to 0.7 MB, defrag the DB size from 20.7 MB to 0.6 MB); port49d did not listen before the disarm, and said five accepted probes and listened 56.4 s after it. **B**: the open session worked again at once with no new login, and a port49 user's first login after the reopening was in (1.1 s). **T**: a token login right after the second fill was refused, port49 recorded `store_unavailable`, port49d closed 90 ms after that record, and the block worked a second time. Nothing contradicted the stores page except "about 50 seconds" to open, which the page now says as about a minute. |
 | **L105** | A real `port49 login` at a broker with `require_hardware_key_touch` on, with a real YubiKey (a person must be at the machine): (a) a good `--directory` login with the PIN typed: which prompts come, in what order, and how long the key waits for the touch. PASS iff one PIN prompt, one "touch your key now" line, a certificate kept, and `port49 token` then mints. (b) The same with the touch made 12 s after the prompt, over the YubiKey's own wait: PASS iff the broker answers 200 and keeps the certificate. (c) An OIDC login (`--oidc`), and an enrollment's two touches: PASS iff each takes one touch and the certificate's key is the token's. (d) A touch not made: PASS iff the CLI says the touch was not made, exits 1, keeps no certificate, and the broker's log has no `issue_touch_refused` for it. (e) A key that is not set up (no `touch_key`, or a touch policy that is not always): PASS iff the login stops before a browser or password is asked and says to run `port49 hwkey setup`. (f) The broker refuses while the key still waits for the touch: how long until the person sees the refusal (libykcs11 may lock the whole token until the touch window ends). An observation. Cites L86 (a real touch) and L60 (the touch key's policy and attestation on one token). | §13 decision 77 rulings 2 and 5; §5.7's `issue_touch_required` and `issue_touch_refused` | YubiKey 5 (firmware recorded), libykcs11 (version recorded), SER8 | open — partial 2026-12-26, `tests/lab/results/L105-ser8.md`: (a), (c) and (d) passed; open: (b) as written, (e) at a login, (f) |
 | **L106** | How an admin closes a revoked person's open SSH session on Junos and SR Linux, which `port49 revoke` lists as not reached because they ask port49 only at login. Cells, each on vJunos-router, vSRX and SR Linux: **a** user A holds a shell through a port49 token, is revoked with `port49 revoke --principal` through the broker; the answer lists the session as not reached and A's session still runs a show command. **b** B, logged in through port49, closes A's session with the device's own command (Junos `request system logout user <name>`, then `request system logout terminal <tty>` and `request system logout user <name> all` if that fails; SR Linux found from the device's own CLI help, recorded): PASS iff A's SSH connection ends as the client sees it, with the time, and B's session survives. **c** A tries again: PASS iff refused. **d** A has two sessions and an unrelated C one: PASS iff C's survives; the note says which of A's the command closed, and on Junos whether the command takes the login name or the shared template user `remote`. **e** The same close with break-glass and port49d stopped: PASS iff A's session ends. **f** after the close in b, A opens a new session channel on the SSH connection that survived, separately a pty shell and an exec, on this client and on a real OpenSSH with ControlMaster/ControlPersist, and again after 60 s: PASS iff no new channel opens or runs `show version`; if one does, a command that ends the connection itself is found, measured and is the documented one (Junos, in the order tried: `request system logout pid` of the sshd process or its child, before and after `request system logout user <name> all`; `request system process terminate <pid>` of the root `sshd: <name> [priv]` process; the pids come from `show system processes` matched on the exact login name, which is tried with a second logged-in user whose name starts with A's: that user must not be listed and must stay in. SR Linux: `stop` on the sshd row) and the same form runs as break-glass with port49d stopped (e), where the connection must be gone too, and leaves the admin's, an unrelated user's and the similar-named user's sessions alone; no connection may be up at 60 s, no channel may open, and the listing read again must hold no line of A's, and a platform with none stays open. **g** (SR Linux only) A holds the SSH connection with no shell open (OpenSSH ControlMaster, shell closed), so the session table has no row of A's, then A is revoked: B tries what the device's help and a Linux shell offer, least disruptive first (`tools system disconnect`, `info from state system ssh-server`, `ps` and `kill` from `bash` as an admin and as break-glass, disabling and enabling `system ssh-server mgmt`, `tools system app-management application sshd-mgmt restart`), each on a fresh set-up: the note records, for each, the exact command, whether the connection is gone and stays gone at 60 s, and whether B, C and the similar-named user stay in. A command that ends the connection and leaves them is the documented one; if none does, the page says so and says what is not measured. The note records what port49d logged. A failing first command gets device debug evidence before it is called a limitation (`TestL106`). | docs/site/operate/people/revoke.md step 2 | vJunos-router 23.4R2-S2.1, vSRX 21.4R3.15, SR Linux 26.7.2-519 | closed — measured 2026-12-27; `tests/lab/results/L106-juniper_vjunos-router.md`, `tests/lab/results/L106-juniper_vsrx.md`, `tests/lab/results/L106-nokia_srlinux.md` |
+| **L107** | Where a device is, on NetBox and Nautobot: a Region named like a site; two sites of one name; `Room 1` in two sites and in two buildings of one site; a device's `location` over REST and GraphQL with a full token, without view on locations or on location types, and limited to some or none; a virtual chassis (which member carries the primary address, whether two can share one, a member with an address of its own) and a firewall pair as two devices; and what this checkout's connector and service do with them. PASS iff every read is answered in some form, each limited token gets a named stop from the connector and no device, two sites of one name stop the sync on a first install and with a list in force, which stays, and a Nautobot whose type `Site` is renamed stops it too, in the running service and after a restart, with the line to write. | The site above a room, the stop for a shared site name and for a Nautobot with no type `Site`, and the built-in `location` (spec section 10) | NetBox 4.x; Nautobot 2.x and 3.x | closed — measured 2026-12-27; tests/lab/results/L107-netbox.md, L107-nautobot.md. NetBox 4.7.1, Nautobot 2.4.43 and 3.2.6. NetBox refuses two sites of one name; Nautobot allows them under different Regions, and a Region may have a site's name. A Location's slug may repeat under two parents of one site on NetBox. A virtual chassis member is a device, one address is the primary of one member only, and a member may have an address of its own. With a token without `dcim.location` or `dcim.locationtype`, or limited, the connector stops and names the permission. NetBox's `location` over GraphQL and REST, and `location_id=null`, as the notes record. Not measured: a stack whose master has no address |
+| **L108** | What port49 and ykman show of a key with no certificate, and the key port49's own printed line makes, on a real YubiKey, in slot 95 (a retired slot, CKA_ID `0x18`). Cells: **a** slot 95 empty: `port49 hwkey status --touch-slot 95` and `port49 hwkey setup --touch-slot 95` say what port49 sees; `ykman piv keys info 95` says no key is stored (the text of ykman 5.8.0 and of 5.2.1). **b** an ECCP256 key imported into 95 with no certificate: PASS iff port49 shows it as a usable key (`touch_slot` true), and `ykman piv keys info 95` shows it. If port49 does not, the same import is listed by `pkcs11-tool --module <libykcs11> -O`, and by a small listing through port49's own module code (each object's class, id, key type and each return code), side by side with ykman, so the cause is found: libykcs11, or port49's reading. **c** the key port49's own printed line makes in 95 over an empty slot: PASS iff `touch_slot` and `touch_attested` are true and the roots accept the attestation chain that firmware 5.7.4 and later give. **d** the certificate line and `port49 hwkey setup --touch-slot 95` in a private config. **e** each of these only after `ykman piv keys info 95` said no key is stored; the undo leaves `ykman piv info` as at the start. | §13 decision 55 ruling 16 (the touch key in a spare slot; port49 never says a slot is empty) | YubiKey 5C NFC firmware 5.8.0; libykcs11 and ykman versions recorded | closed — measured 2026-12-27; tests/lab/results/L108-yubikey-5c-nfc.md (one run by hand on one key; every cell has a result: b FAILED by its rule, port49 does not show an imported key as usable, and its cause was found, libykcs11 2.2.0 gives the curve written out; a, c, d, e passed; the first run's undo is the evidence for e, the second run's undo output was not kept and the person reported the key clean) |
 
 Every cell of L82–L85 carries its own PASS condition, so a row closes when every cell has a PASS or a FAIL. A FAIL is a measured answer, not an open row. A README names a mechanism only where every one of its cells is PASS.
 

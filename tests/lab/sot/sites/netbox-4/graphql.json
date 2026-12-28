@@ -1,0 +1,490 @@
+[
+  {
+    "step": "devices_places_0",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ device_list(pagination: {offset: 0, limit: 200}) { id name site { id slug } location { id slug name parent { id slug } } virtual_chassis { id name master { id name } } vc_position vc_priority primary_ip4 { address } } }"
+    },
+    "status": 200,
+    "headers": {
+      "Content-Language": "en",
+      "Content-Length": "2540",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Sun, 27 Dec 2026 20:45:05 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "e339172f-1532-4597-861c-02b20b021bb7"
+    },
+    "body": {
+      "data": {
+        "device_list": [
+          {
+            "id": "12",
+            "name": "fw-pair-a",
+            "site": {
+              "id": "1",
+              "slug": "dc1"
+            },
+            "location": null,
+            "virtual_chassis": null,
+            "vc_position": null,
+            "vc_priority": null,
+            "primary_ip4": {
+              "address": "10.9.1.1/32"
+            }
+          },
+          {
+            "id": "13",
+            "name": "fw-pair-b",
+            "site": {
+              "id": "1",
+              "slug": "dc1"
+            },
+            "location": null,
+            "virtual_chassis": null,
+            "vc_position": null,
+            "vc_priority": null,
+            "primary_ip4": {
+              "address": "10.9.1.2/32"
+            }
+          },
+          {
+            "id": "1",
+            "name": "leaf-01",
+            "site": {
+              "id": "1",
+              "slug": "dc1"
+            },
+            "location": null,
+            "virtual_chassis": null,
+            "vc_position": null,
+            "vc_priority": null,
+            "primary_ip4": {
+              "address": "10.0.1.5/32"
+            }
+          },
+          {
+            "id": "2",
+            "name": "leaf-02",
+            "site": {
+              "id": "1",
+              "slug": "dc1"
+            },
+            "location": null,
+            "virtual_chassis": null,
+            "vc_position": null,
+            "vc_priority": null,
+            "primary_ip4": null
+          },
+          {
+            "id": "11",
+            "name": "leaf-dc2",
+            "site": {
+              "id": "2",
+              "slug": "dc2"
+            },
+            "location": null,
+            "virtual_chassis": null,
+            "vc_position": null,
+            "vc_priority": null,
+            "primary_ip4": {
+              "address": "10.9.2.1/32"
+            }
+          },
+          {
+            "id": "3",
+            "name": "pdu-01",
+            "site": {
+              "id": "1",
+              "slug": "dc1"
+            },
+            "location": null,
+            "virtual_chassis": null,
+            "vc_position": null,
+            "vc_priority": null,
+            "primary_ip4": null
+          },
+          {
+            "id": "7",
+            "name": "region-dc1",
+            "site": {
+              "id": "3",
+              "slug": "in-region"
+            },
+            "location": null,
+            "virtual_chassis": null,
+            "vc_position": null,
+            "vc_priority": null,
+            "primary_ip4": null
+          },
+          {
+            "id": "4",
+            "name": "room-a",
+            "site": {
+              "id": "1",
+              "slug": "dc1"
+            },
+            "location": {
+              "id": "3",
+              "slug": "room-1",
+              "name": "Room 1",
+              "parent": {
+                "id": "1",
+                "slug": "building-a"
+              }
+            },
+            "virtual_chassis": null,
+            "vc_position": null,
+            "vc_priority": null,
+            "primary_ip4": null
+          },
+          {
+            "id": "5",
+            "name": "room-b",
+            "site": {
+              "id": "1",
+              "slug": "dc1"
+            },
+            "location": {
+              "id": "4",
+              "slug": "room-1",
+              "name": "Room 1",
+              "parent": {
+                "id": "2",
+                "slug": "building-b"
+              }
+            },
+            "virtual_chassis": null,
+            "vc_position": null,
+            "vc_priority": null,
+            "primary_ip4": null
+          },
+          {
+            "id": "6",
+            "name": "room-dc2",
+            "site": {
+              "id": "2",
+              "slug": "dc2"
+            },
+            "location": {
+              "id": "5",
+              "slug": "room-1",
+              "name": "Room 1",
+              "parent": null
+            },
+            "virtual_chassis": null,
+            "vc_position": null,
+            "vc_priority": null,
+            "primary_ip4": null
+          },
+          {
+            "id": "8",
+            "name": "vc-1",
+            "site": {
+              "id": "1",
+              "slug": "dc1"
+            },
+            "location": null,
+            "virtual_chassis": {
+              "id": "1",
+              "name": "stack-1",
+              "master": {
+                "id": "8",
+                "name": "vc-1"
+              }
+            },
+            "vc_position": 1,
+            "vc_priority": 255,
+            "primary_ip4": {
+              "address": "10.9.0.1/32"
+            }
+          },
+          {
+            "id": "9",
+            "name": "vc-2",
+            "site": {
+              "id": "1",
+              "slug": "dc1"
+            },
+            "location": null,
+            "virtual_chassis": {
+              "id": "1",
+              "name": "stack-1",
+              "master": {
+                "id": "8",
+                "name": "vc-1"
+              }
+            },
+            "vc_position": 2,
+            "vc_priority": 100,
+            "primary_ip4": null
+          },
+          {
+            "id": "10",
+            "name": "vc-3",
+            "site": {
+              "id": "1",
+              "slug": "dc1"
+            },
+            "location": null,
+            "virtual_chassis": {
+              "id": "1",
+              "name": "stack-1",
+              "master": {
+                "id": "8",
+                "name": "vc-1"
+              }
+            },
+            "vc_position": 3,
+            "vc_priority": 50,
+            "primary_ip4": {
+              "address": "10.9.0.3/32"
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "step": "locations_0",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ location_list(pagination: {offset: 0, limit: 200}) { id name slug site { id slug } parent { id slug } } }"
+    },
+    "status": 200,
+    "headers": {
+      "Content-Language": "en",
+      "Content-Length": "536",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Sun, 27 Dec 2026 20:45:05 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "bbaee2e8-ba33-4192-a9e1-24eae46e2d8d"
+    },
+    "body": {
+      "data": {
+        "location_list": [
+          {
+            "id": "1",
+            "name": "Building A",
+            "slug": "building-a",
+            "site": {
+              "id": "1",
+              "slug": "dc1"
+            },
+            "parent": null
+          },
+          {
+            "id": "3",
+            "name": "Room 1",
+            "slug": "room-1",
+            "site": {
+              "id": "1",
+              "slug": "dc1"
+            },
+            "parent": {
+              "id": "1",
+              "slug": "building-a"
+            }
+          },
+          {
+            "id": "2",
+            "name": "Building B",
+            "slug": "building-b",
+            "site": {
+              "id": "1",
+              "slug": "dc1"
+            },
+            "parent": null
+          },
+          {
+            "id": "4",
+            "name": "Room 1",
+            "slug": "room-1",
+            "site": {
+              "id": "1",
+              "slug": "dc1"
+            },
+            "parent": {
+              "id": "2",
+              "slug": "building-b"
+            }
+          },
+          {
+            "id": "5",
+            "name": "Room 1",
+            "slug": "room-1",
+            "site": {
+              "id": "2",
+              "slug": "dc2"
+            },
+            "parent": null
+          }
+        ]
+      }
+    }
+  },
+  {
+    "step": "virtual_chassis_0",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ virtual_chassis_list { id name master { id name } members { id name } } }"
+    },
+    "status": 200,
+    "headers": {
+      "Content-Language": "en",
+      "Content-Length": "185",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Sun, 27 Dec 2026 20:45:05 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "db85c24d-591b-4130-aa93-f19edecbda8f"
+    },
+    "body": {
+      "data": {
+        "virtual_chassis_list": [
+          {
+            "id": "1",
+            "name": "stack-1",
+            "master": {
+              "id": "8",
+              "name": "vc-1"
+            },
+            "members": [
+              {
+                "id": "8",
+                "name": "vc-1"
+              },
+              {
+                "id": "9",
+                "name": "vc-2"
+              },
+              {
+                "id": "10",
+                "name": "vc-3"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  {
+    "step": "virtual_machines_places_0",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ virtual_machine_list(pagination: {offset: 0, limit: 50}) { id name site { id slug } location { id slug } cluster { name } } }"
+    },
+    "status": 200,
+    "headers": {
+      "Content-Language": "en",
+      "Content-Length": "135",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Sun, 27 Dec 2026 20:45:05 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "194ea264-559c-4827-be6f-f33615a6457c"
+    },
+    "body": {
+      "data": null,
+      "errors": [
+        {
+          "message": "Cannot query field 'location' on type 'VirtualMachineType'.",
+          "locations": [
+            {
+              "line": 1,
+              "column": 87
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "step": "virtual_machines_places_1",
+    "method": "POST",
+    "path": "/graphql/",
+    "request": {
+      "query": "{ virtual_machine_list(pagination: {offset: 0, limit: 50}) { id name site { id slug } cluster { name } } }"
+    },
+    "status": 200,
+    "headers": {
+      "Content-Language": "en",
+      "Content-Length": "364",
+      "Content-Type": "application/json",
+      "Cross-Origin-Opener-Policy": "same-origin",
+      "Date": "Sun, 27 Dec 2026 20:45:05 GMT",
+      "Referrer-Policy": "same-origin",
+      "Server": "granian",
+      "Vary": "HX-Request, Accept-Language, Cookie, origin",
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "SAMEORIGIN",
+      "X-Request-Id": "e410832b-e3cf-4c26-9d43-d332b29396f8"
+    },
+    "body": {
+      "data": {
+        "virtual_machine_list": [
+          {
+            "id": "1",
+            "name": "fw-01",
+            "site": {
+              "id": "1",
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            }
+          },
+          {
+            "id": "2",
+            "name": "fw-02",
+            "site": null,
+            "cluster": {
+              "name": "cluster-nowhere"
+            }
+          },
+          {
+            "id": "4",
+            "name": "fw-03",
+            "site": {
+              "id": "1",
+              "slug": "dc1"
+            },
+            "cluster": null
+          },
+          {
+            "id": "3",
+            "name": "leaf-01",
+            "site": {
+              "id": "1",
+              "slug": "dc1"
+            },
+            "cluster": {
+              "name": "cluster-dc1"
+            }
+          }
+        ]
+      }
+    }
+  }
+]
