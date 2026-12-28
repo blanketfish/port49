@@ -272,27 +272,63 @@ func TestABundleIsJudgedAgainstTheCertificateInUse(t *testing.T) {
 	if old == "" || !strings.Contains(old, "BEGIN CERTIFICATE") {
 		t.Fatalf("no bundle at the start: %q %s", old, r.lines())
 	}
-	// The certificate is renewed under another CA, and the bundle file still holds only the old one: the new bundle can't be sent.
+	// The certificate is renewed under another CA, and the bundle file still holds only the old one: clients would refuse the new
+	// certificate, so it is not served, and the old bundle is kept.
 	now := time.Now()
 	ca2, err := testpki.NewCA("https CA 2", now.Add(-time.Hour), now.Add(1000*time.Hour))
 	if err != nil {
 		t.Fatal(err)
 	}
+	first := r.serial()
 	cert, _ := r.putCert(ca2, 20, "a.example")
 	r.look()
 	r.look()
-	if fp() != old || r.gauge() != 1 || strings.Count(r.lines(), "is not used") != 1 ||
-		!strings.Contains(r.lines(), "goes on with the CA bundle it has") {
+	if fp() != old || r.gauge() != 1 || strings.Count(r.lines(), "is not used") != 1 || r.serial() != first {
 		t.Fatalf("gauge %v: %s", r.gauge(), r.lines())
 	}
-	if r.serial() != serialOf(t, cert) {
-		t.Fatal("the certificate itself should have been taken")
-	}
-	// The bundle holds both: it is sent, and the count falls.
+	// The bundle holds both: the certificate is taken, the bundle is sent, and the count falls.
 	r.write(r.bundle, append(r.ca.PEM(), ca2.PEM()...))
 	r.look()
-	if got := fp(); got == old || strings.Count(got, "BEGIN CERTIFICATE") != 2 || r.gauge() != 0 {
+	if got := fp(); got == old || strings.Count(got, "BEGIN CERTIFICATE") != 2 || r.gauge() != 0 || r.serial() != serialOf(t, cert) {
 		t.Fatalf("gauge %v: %s", r.gauge(), r.lines())
+	}
+}
+
+// A certificate for clients only is never served, and without a bundle a change of issuer is named in the line.
+func TestACertificateForClientsOnlyIsNeverServed(t *testing.T) {
+	r := newHTTPSRig(t, false)
+	first := r.serial()
+	now := time.Now()
+	c, err := r.ca.Issue(testpki.Leaf{CommonName: "broker", Client: true, DNSNames: []string{"a.example"}, IPs: testpki.Loopback(),
+		NotBefore: now.Add(-time.Hour), NotAfter: now.Add(24 * time.Hour)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cert, key, _ := testpki.PEMs(c)
+	r.write(r.certFile, cert)
+	r.write(r.keyFile, key)
+	r.look()
+	if r.serial() != first || r.gauge() != 1 || !strings.Contains(r.lines(), "not for servers") {
+		t.Fatalf("gauge %v: %s", r.gauge(), r.lines())
+	}
+}
+
+func TestAChangeOfIssuerIsNamedWhenThereIsNoBundle(t *testing.T) {
+	r := newHTTPSRig(t, false)
+	ca2, err := testpki.NewCA("second https CA", time.Now().Add(-time.Hour), time.Now().Add(1000*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.putCert(ca2, 20, "a.example")
+	r.look()
+	if r.gauge() != 0 || !strings.Contains(r.lines(), "second https CA") {
+		t.Fatalf("gauge %v: %s", r.gauge(), r.lines())
+	}
+	r.said.Reset()
+	r.putCert(ca2, 30, "a.example") // the same issuer: nothing more to say
+	r.look()
+	if strings.Contains(r.lines(), "issued by") {
+		t.Fatalf("%s", r.lines())
 	}
 }
 

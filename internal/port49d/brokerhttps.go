@@ -4,10 +4,14 @@ import (
 	"bytes"
 	"context"
 	"crypto/tls"
+	"crypto/x509"
+	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 
 	"github.com/blanketfish/port49/internal/broker"
+	"github.com/blanketfish/port49/internal/broker/api"
 	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/daemon/metrics"
 	"github.com/blanketfish/port49/internal/livecert"
@@ -25,8 +29,19 @@ func liveBrokerHTTPS(cfg config.Config, cert tls.Certificate, srv *http.Server, 
 	say := func(format string, args ...any) {
 		fmt.Fprintf(out, procOf(cfg)+": broker: "+format+"\n", args...)
 	}
+	inUse, inUseRefused := bundle, bundleRefused
 	live := livecert.New(cert, livecert.Options{CertFile: bc.TLSCertFile, KeyFile: bc.TLSKeyFile, What: "the broker's HTTPS certificate",
-		Say: say, Accept: livecert.KeepsNames})
+		Say: say, Accept: livecert.KeepsNames,
+		Probe: func(_ context.Context, pair tls.Certificate) error {
+			return httpsServes(bc.TLSCABundleFile, inUse, inUseRefused, pair)
+		},
+		Note: func(old, next *x509.Certificate) string {
+			if bc.TLSCABundleFile != "" || old.Issuer.String() == next.Issuer.String() {
+				return ""
+			}
+			return fmt.Sprintf(". It is issued by %q, and the old one was by %q: a client that trusts only the old CA refuses it, and "+
+				"tls_ca_bundle_file would give clients the new CA", next.Issuer.CommonName, old.Issuer.CommonName)
+		}})
 	srv.TLSConfig.Certificates, srv.TLSConfig.GetCertificate = nil, live.Get
 	if lf == nil {
 		return
@@ -38,10 +53,9 @@ func liveBrokerHTTPS(cfg config.Config, cert tls.Certificate, srv *http.Server, 
 			startFault = oneLineErr(err)
 		}
 	}
-	inUse, inUseRefused := bundle, bundleRefused
 	pending, saidPending := startFault, startFault != ""
 	lf.add("broker_https", func(ctx context.Context) bool {
-		live.Look()
+		live.LookContext(ctx)
 		m.BrokerTLSCertExpiry.WithLabelValues().Set(float64(leafEnd(live.Current())))
 		notInUse := live.Refused()
 		if bc.TLSCABundleFile == "" {
@@ -74,4 +88,36 @@ func liveBrokerHTTPS(cfg config.Config, cert tls.Certificate, srv *http.Server, 
 		}
 		return notInUse
 	})
+}
+
+// httpsServes is why a new pair is not a certificate to serve to clients, or nil: it must be for servers, and when the broker sends
+// a CA bundle, a client that holds one of the bundle's CAs must be able to verify it. The bundle in use and the one in the file
+// both count, since a rotation puts the new CA in the bundle before or with the certificate.
+func httpsServes(bundleFile string, inUse []byte, inUseRefused bool, pair tls.Certificate) error {
+	if len(pair.Certificate) == 0 {
+		return errors.New("no certificate")
+	}
+	leaf, err := x509.ParseCertificate(pair.Certificate[0])
+	if err != nil {
+		return err
+	}
+	if len(leaf.ExtKeyUsage) > 0 && !slices.ContainsFunc(leaf.ExtKeyUsage, func(u x509.ExtKeyUsage) bool {
+		return u == x509.ExtKeyUsageServerAuth || u == x509.ExtKeyUsageAny
+	}) {
+		return errors.New("it is not for servers (its key usage lacks server authentication): a client refuses it")
+	}
+	if bundleFile == "" {
+		return nil
+	}
+	if !inUseRefused && len(inUse) > 0 {
+		if certs, err := api.ParseCABundle(inUse); err == nil && verifiesServer(certs, pair) == nil {
+			return nil
+		}
+	}
+	certs, err := readCABundle(bundleFile)
+	if err == nil && verifiesServer(certs, pair) == nil {
+		return nil
+	}
+	return errors.New("no CA in the CA bundle that clients hold, or in tls_ca_bundle_file, issued it: clients would refuse it. " +
+		"Put its CA in tls_ca_bundle_file first")
 }

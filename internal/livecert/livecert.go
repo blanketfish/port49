@@ -33,6 +33,8 @@ type Options struct {
 	// get it. An error wrapping ErrNoAnswer is no verdict: the pair is not used yet, and is tried again at the next look. Any
 	// other error is the service's refusal, and is the reason in the log line.
 	Probe func(ctx context.Context, pair tls.Certificate) error
+	// Note, when set, is text added to the line that says the new certificate is in use, such as a change of issuer.
+	Note func(old, new *x509.Certificate) string
 }
 
 // ErrNoAnswer is what a Probe returns when nothing answered it, which says nothing about the pair.
@@ -148,8 +150,14 @@ func (c *Cert) LookContext(ctx context.Context) (changed bool) {
 	}
 	c.fault, c.said = "", false
 	c.refused.Store(false)
+	note := ""
+	if c.o.Note != nil {
+		if old, err := x509.ParseCertificate(c.cur.Load().Certificate[0]); err == nil {
+			note = c.o.Note(old, leaf)
+		}
+	}
 	c.cur.Store(&cert)
-	c.o.Say("new connections get the new certificate in %s, valid until %s", c.o.CertFile, c.NotAfter().UTC().Format(time.RFC3339))
+	c.o.Say("new connections get the new certificate in %s, valid until %s%s", c.o.CertFile, c.NotAfter().UTC().Format(time.RFC3339), note)
 	return true
 }
 
