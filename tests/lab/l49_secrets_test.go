@@ -182,40 +182,44 @@ func secretCounts(cfg string) map[string]secretCount {
 		out[k] = secretCount{}
 	}
 	for _, line := range configLines(stripBlockComments(cfg)) {
-		path, text, _ := strings.Cut(line, "\x00")
-		masked := isMasked(text)
-		blocks := strings.Split(path, "\x1f")
-		for _, rule := range secretRules {
-			if len(rule.under) > 0 && !underAny(blocks, rule.under) {
-				continue
-			}
-			m := rule.re.FindStringSubmatch(text)
-			if m == nil {
-				continue
-			}
-			v := strings.Trim(typeDigit.ReplaceAllString(strings.TrimSpace(m[rule.re.SubexpIndex("v")]), ""), `"`)
-			c := out[rule.kind]
-			if rule.values != nil {
-				// one statement, several possible secrets: a value counts as long as one of them is still there
-				vals := rule.values(text)
-				if len(vals) == 0 {
-					break // the line names no secret at all
-				}
-				if !anyValueLeft(vals) {
-					c.Masked++
-				} else {
-					c.WithValue++
-				}
-			} else if v == "" || maskedValue.MatchString(text) || masked {
+		if kind, masked, ok := classifyStatement(line); ok {
+			c := out[kind]
+			if masked {
 				c.Masked++
 			} else {
 				c.WithValue++
 			}
-			out[rule.kind] = c
-			break
+			out[kind] = c
 		}
 	}
 	return out
+}
+
+// classifyStatement says whether a line of configLines is a statement that holds a secret: its kind, and whether the value is
+// masked (replaced by a mark, or missing). ok is false for any other line.
+func classifyStatement(line string) (kind string, masked, ok bool) {
+	path, text, _ := strings.Cut(line, "\x00")
+	masked0 := isMasked(text)
+	blocks := strings.Split(path, "\x1f")
+	for _, rule := range secretRules {
+		if len(rule.under) > 0 && !underAny(blocks, rule.under) {
+			continue
+		}
+		m := rule.re.FindStringSubmatch(text)
+		if m == nil {
+			continue
+		}
+		v := strings.Trim(typeDigit.ReplaceAllString(strings.TrimSpace(m[rule.re.SubexpIndex("v")]), ""), `"`)
+		if rule.values != nil {
+			vals := rule.values(text)
+			if len(vals) == 0 {
+				return "", false, false // the line names no secret at all
+			}
+			return rule.kind, !anyValueLeft(vals), true
+		}
+		return rule.kind, v == "" || maskedValue.MatchString(text) || masked0, true
+	}
+	return "", false, false
 }
 
 // anyValueLeft reports a value among the words that is not a mark.

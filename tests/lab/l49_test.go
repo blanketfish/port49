@@ -400,10 +400,29 @@ func missingBlocks(base []string, cfg string) []string {
 // which is where the timestamps of Junos and IOS XE are) and the closing braces are left out. Junos is read by its
 // braces, Arista and Cisco by their indentation.
 func configLines(cfg string) []string {
-	var lines []string
-	for _, ln := range strings.Split(strings.ReplaceAll(cfg, "\r", ""), "\n") {
+	var out []string
+	for _, st := range configStatements(cfg) {
+		out = append(out, st.Key)
+	}
+	return out
+}
+
+// statement is one line of configLines with where it sits in the configuration: Idx is the index of its line among the lines of
+// the text, after the carriage returns are taken out.
+type statement struct {
+	Idx int
+	Key string
+}
+
+func configStatements(cfg string) []statement {
+	type numbered struct {
+		idx int
+		ln  string
+	}
+	var lines []numbered
+	for i, ln := range strings.Split(strings.ReplaceAll(cfg, "\r", ""), "\n") {
 		if strings.TrimSpace(ln) != "" {
-			lines = append(lines, ln)
+			lines = append(lines, numbered{i, ln})
 		}
 	}
 	braces := isBraceFormat(cfg)
@@ -412,7 +431,7 @@ func configLines(cfg string) []string {
 		text   string
 	}
 	var stack []level
-	var out []string
+	var out []statement
 	pathOf := func() string {
 		var p []string
 		for _, l := range stack {
@@ -420,7 +439,8 @@ func configLines(cfg string) []string {
 		}
 		return strings.Join(p, "\x1f")
 	}
-	for _, ln := range lines {
+	for _, nl := range lines {
+		ln := nl.ln
 		t := withoutSecretMark(ln)
 		if t == "" {
 			continue
@@ -436,10 +456,10 @@ func configLines(cfg string) []string {
 					stack = stack[:len(stack)-1]
 				}
 			case strings.HasSuffix(t, "{"):
-				out = append(out, pathOf()+"\x00"+t)
+				out = append(out, statement{nl.idx, pathOf() + "\x00" + t})
 				stack = append(stack, level{0, strings.TrimSpace(strings.TrimSuffix(t, "{"))})
 			default:
-				out = append(out, pathOf()+"\x00"+t)
+				out = append(out, statement{nl.idx, pathOf() + "\x00" + t})
 			}
 			continue
 		}
@@ -447,7 +467,7 @@ func configLines(cfg string) []string {
 		for len(stack) > 0 && stack[len(stack)-1].indent >= indent {
 			stack = stack[:len(stack)-1]
 		}
-		out = append(out, pathOf()+"\x00"+t)
+		out = append(out, statement{nl.idx, pathOf() + "\x00" + t})
 		stack = append(stack, level{indent, t})
 	}
 	return out
