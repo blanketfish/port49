@@ -207,8 +207,15 @@ func entries(in entryInput) []HeldRemoval {
 			out = append(out, h)
 		}
 	}
-	slices.SortFunc(out, func(a, b HeldRemoval) int { return strings.Compare(a.Device, b.Device) })
-	return out
+	return sortEntries(out)
+}
+
+// sortEntries sorts by device, and by source for a device that two sources give, so that the order never depends on a map.
+func sortEntries(es []HeldRemoval) []HeldRemoval {
+	slices.SortFunc(es, func(a, b HeldRemoval) int {
+		return cmp.Or(strings.Compare(a.Device, b.Device), strings.Compare(a.Source, b.Source))
+	})
+	return es
 }
 
 // connectionDiffers is whether changes move a device to another transport, or to another shared key.

@@ -109,14 +109,14 @@ func TestRemovalsSessionWritesUnderTheRepositoryRoot(t *testing.T) {
 }
 
 func TestRemovalsRowCountCountsTheRowOfADeviceAndNothingElse(t *testing.T) {
-	text := "Waiting for approval: 3 devices\n  no addr   leaf-003  arista_eos  has no address any more; lost an attribute\n  move      leaf-002  arista_eos  from lab2, was in lab\n" +
-		"  change    leaf-004  key a → key b\n\nOnly one?      Add --device leaf-003.\nApproved: 1 device\n  moved     leaf-002\n  changed   leaf-002: address none → 10.88.0.2\n"
+	text := "Waiting for approval: 3 devices\n  no address  leaf-003  arista_eos  has no address any more; lost an attribute\n  move        leaf-002  arista_eos  from lab2, was in lab\n" +
+		"  change      leaf-004  key a → key b\n\nOnly one?      Add --device leaf-003.\nApproved: 1 device\n  moved     leaf-002\n  changed   leaf-002: address none → 10.88.0.2\n"
 	for device, want := range map[string]int{"leaf-003": 1, "leaf-002": 1, "leaf-004": 1, "leaf-005": 0, "leaf-00": 0} {
 		if got := removalsRowCount(text, device); got != want {
 			t.Errorf("%s: %d rows, want %d", device, got, want)
 		}
 	}
-	if got := removalsRowCount(text+"  remove    leaf-003  arista_eos  no longer in lab\n", "leaf-003"); got != 2 {
+	if got := removalsRowCount(text+"  remove      leaf-003  arista_eos  no longer in lab\n", "leaf-003"); got != 2 {
 		t.Errorf("a device listed twice has two rows, counted %d", got)
 	}
 }

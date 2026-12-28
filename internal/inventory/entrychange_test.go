@@ -256,7 +256,7 @@ func TestAnEmptiedSourceStopsTheApprovalOfAListWithChangesAndNamesTheDevicesThat
 	}
 	rig.later(time.Minute)
 	got := rig.allow(t, res.HeldID)
-	if got.Outcome != OutcomeFailed || len(got.ApprovedRemovals) != 0 || !strings.Contains(got.Reason, "add --device spine-01 spine-02 spine-03") {
+	if got.Outcome != OutcomeFailed || len(got.ApprovedRemovals) != 0 || !strings.Contains(got.Reason, "add --device spine-01 --device spine-02 --device spine-03") {
 		t.Fatalf("the whole list: %s %q", got.Outcome, got.Reason)
 	}
 	rig.later(time.Minute)

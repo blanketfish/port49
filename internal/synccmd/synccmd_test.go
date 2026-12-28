@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 
@@ -250,7 +251,7 @@ func TestWaitingDevicesSayWhatPort49WouldDoAndWhy(t *testing.T) {
 		Held: []inventory.HeldChange{{Device: "leaf-04", From: "key core", To: "key lab_key"}}}
 	var b bytes.Buffer
 	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
-	for _, want := range []string{"Waiting for approval: 4 devices", "  change     leaf-04", "  lost attr  leaf-01", "  refuse     leaf-02", "  remove     leaf-03",
+	for _, want := range []string{"Waiting for approval: 4 devices", "  change          leaf-04", "  lost attribute  leaf-01", "  refuse          leaf-02", "  remove          leaf-03",
 		"3 of 10 devices of lab lost site, which scope guarded names", "it came up while someone approved another list, and goes with the next sync if it is under the limit (2%)"} {
 		if !strings.Contains(b.String(), want) {
 			t.Errorf("want %q in:\n%s", want, b.String())
@@ -422,5 +423,36 @@ func TestADeviceThatWaitsWithItsChangeSaysWhyInItsRow(t *testing.T) {
 		if !strings.Contains(b.String(), want) {
 			t.Errorf("want %q in:\n%s", want, b.String())
 		}
+	}
+}
+
+// The flags that a message prints are the flags of the command: parsed by it, they name each device once.
+func TestTheDeviceFlagsThatAMessagePrintsAreParsedByTheCommand(t *testing.T) {
+	names := []string{"spine-01", "spine-02", "spine-03"}
+	fs := flag.NewFlagSet("port49-inventory sync", flag.ContinueOnError)
+	f := Register(fs)
+	args := append([]string{"--approve", "0123456789abcdef"}, strings.Fields(inventory.DeviceFlags(names))...)
+	if err := fs.Parse(args); err != nil || fs.NArg() != 0 || !slices.Equal(f.devices, names) || f.Wrong(fs) != "" {
+		t.Fatalf("%v: %v %v %q", args, err, f.devices, f.Wrong(fs))
+	}
+	// The line below the list: "Add --device NAME."
+	fs = flag.NewFlagSet("port49-inventory sync", flag.ContinueOnError)
+	f = Register(fs)
+	res := inventory.Result{Outcome: "unchanged", HeldID: "83a94fbb50416621", RemovalLimit: 10, HeldRemovals: []inventory.HeldRemoval{removal("leaf-02", "a", "removed")}}
+	var b bytes.Buffer
+	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
+	line := ""
+	for _, l := range strings.Split(b.String(), "\n") {
+		if strings.HasPrefix(l, "Only one?") {
+			line = l
+		}
+	}
+	i := strings.Index(line, "--device ")
+	if i < 0 {
+		t.Fatalf("%s", b.String())
+	}
+	if err := fs.Parse(append([]string{"--approve", "83a94fbb50416621"}, strings.Fields(strings.TrimSuffix(strings.Fields(line[i:])[0]+" "+strings.Fields(line[i:])[1], "."))...)); err != nil ||
+		!slices.Equal(f.devices, []string{"leaf-02"}) {
+		t.Fatalf("%q: %v %v", line, err, f.devices)
 	}
 }

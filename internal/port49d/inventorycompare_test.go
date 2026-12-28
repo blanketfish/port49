@@ -899,6 +899,8 @@ func TestCompareNextStepsFitTheInstall(t *testing.T) {
 		{"more than inventory.max_removed_percent (10%)", "raise inventory.max_removed_percent"},
 		{"more than inventory.max_connection_changes (3)", "inventory.approve_changes"},
 		{"the new inventory names no device", "Tag devices in NetBox or Nautobot"},
+		{"port49-inventory was restored from an older copy, and its inventory brings back 1 device", "port49-inventory sync --dry-run"},
+		{"nothing that you change reaches port49 now. The service's sequence went back to or below 42; the new inventory gives 5 devices another shared key, more than inventory.max_connection_changes (3)", "port49-inventory sync --approve ID --device NAME"},
 		{"is published 2h0m0s, more than 5m0s after this host's clock", "Check the clocks"},
 		{"bundle 3 is not later than bundle 3", "Check the clocks"},
 		{"keys.lab_key version 1 secret_ref file:/x: no such file", "Put the key file where the policy's secret_ref says"},
@@ -1373,5 +1375,23 @@ func TestCompareJudgesApprovedRemovalsAsAReloadDoes(t *testing.T) {
 	code, out, errOut = f.compare("--json")
 	if !strings.Contains(out, `"accepted": true`) {
 		t.Fatalf("approved: exit %d\n%s%s", code, out, errOut)
+	}
+}
+
+// The list that port49d has in force is confirmed by a reload, not judged: compare says so and exits as for a safe list, though the same
+// list is not later than itself.
+func TestCompareSaysWhenPort49dAlreadyUsesThisList(t *testing.T) {
+	f := newCmpFixture(t, cmpDevices(cmpRange(1, 20)...), cmpDevices(cmpRange(1, 20)...), true)
+	f.storeServiceList()
+	f.useService()
+	code, out, errOut := f.compare()
+	if first, _, _ := strings.Cut(out, "\n"); code != 0 || first != "port49d already uses this list; nothing would change." {
+		t.Fatalf("exit %d\n%s%s", code, out, errOut)
+	}
+	if strings.Contains(out, "restored") || strings.Contains(out, "would refuse") {
+		t.Errorf("%s", out)
+	}
+	if code, out, _ = f.compare("--json"); code != 0 || !strings.Contains(out, `"accepted": true`) || !strings.Contains(out, `"verdict": "safe"`) {
+		t.Errorf("exit %d\n%s", code, out)
 	}
 }

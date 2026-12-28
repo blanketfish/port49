@@ -2,7 +2,6 @@ package inventory
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -516,7 +515,7 @@ func (v *verdict) holdBack(policyRaw []byte, prev *Published, prevPol *policy.Po
 				again = true
 				if !known {
 					v.leftOut[d.Name] = fmt.Sprintf("is left out: it has %s, the old address of %s, whose change is held. Until someone "+
-						"allows or undoes that, port49 treats whatever connects from %s as %s", d.Addresses[i], keeps[d.Addresses[i]],
+						"approves or undoes that, port49 treats whatever connects from %s as %s", d.Addresses[i], keeps[d.Addresses[i]],
 						d.Addresses[i], keeps[d.Addresses[i]])
 					continue
 				}
@@ -578,6 +577,8 @@ func (v *verdict) holdBack(policyRaw []byte, prev *Published, prevPol *policy.Po
 
 // joinEntries is waiting with the entries of the devices in joined that didn't wait yet: a device with an entry whose change is held
 // waits with it, whole, and counts in no hourly count. Each says in its Held why its change waits, with the real limit.
+// A device that joins here was counted in the limit decision of the others, which only errs towards waiting: when that count is over the limit, all
+// of them wait, this one with them.
 func (v *verdict) joinEntries(waiting []HeldRemoval, j judged, limit, changed int, noRecord bool) []HeldRemoval {
 	done := map[string]bool{}
 	for _, c := range v.joined {
@@ -590,6 +591,9 @@ func (v *verdict) joinEntries(waiting []HeldRemoval, j judged, limit, changed in
 		}
 		e := j.all[c.Device]
 		e.Note, e.Held = NoteChange, changeWaits(c, limit, changed, noRecord)
+		if e.Change == "" { // a device with no address has none to change on: say what it would get
+			e.Held += "; it would get " + c.Text()
+		}
 		waiting = append(waiting, e)
 	}
 	v.gone = slices.DeleteFunc(slices.Clone(j.gone), func(g goneRecord) bool { return done[g.Device] })
@@ -605,10 +609,7 @@ func (v *verdict) joinEntries(waiting []HeldRemoval, j judged, limit, changed in
 			}
 		}
 	}
-	slices.SortFunc(waiting, func(a, b HeldRemoval) int {
-		return cmp.Or(strings.Compare(a.Device, b.Device), strings.Compare(a.Source, b.Source))
-	})
-	return waiting
+	return sortEntries(waiting)
 }
 
 // changeWaits is why c, the key, transport or address change of a device that waits with its entry, is held.
@@ -779,7 +780,7 @@ func heldLine(held []HeldChange, limit int, noCount bool) string {
 // sayHeld says the held list when it changes, what an operator allowed, and each device released.
 func (s *Syncer) sayHeld(res Result, allow *allowance) {
 	if allow != nil && len(res.Allowed) > 0 {
-		fmt.Fprintf(s.Log, "port49-inventory: bundle %d: %s allowed change %s: %s. Their logins fail until the devices match\n",
+		fmt.Fprintf(s.Log, "port49-inventory: bundle %d: %s approved change %s: %s. Their logins fail until the devices match\n",
 			res.Sequence, allow.caller, allow.id, bundle.ChangesText(res.Allowed))
 	}
 	if allow != nil && len(res.ApprovedRemovals) > 0 {
@@ -787,7 +788,7 @@ func (s *Syncer) sayHeld(res Result, allow *allowance) {
 		for i, r := range res.ApprovedRemovals {
 			names[i] = r.Device
 		}
-		fmt.Fprintf(s.Log, "port49-inventory: bundle %d: %s approved the removal of %s: %s\n",
+		fmt.Fprintf(s.Log, "port49-inventory: bundle %d: %s approved %s: %s\n",
 			res.Sequence, allow.caller, countOf(len(names)), upTo(names, maxLostNamed))
 	}
 	for _, l := range res.Released {

@@ -211,8 +211,8 @@ func whyRemoval(r inventory.HeldRemoval, limit int) string {
 }
 
 // kindWords is the word in front of a waiting device: what port49 would do with it.
-var kindWords = map[string]string{bundle.Removed: "remove", bundle.Refused: "refuse", bundle.NoAddress: "no addr", bundle.NoLogin: "no login",
-	inventory.AttributeLost: "lost attr", inventory.ReasonMoved: "move"}
+var kindWords = map[string]string{bundle.Removed: "remove", bundle.Refused: "refuse", bundle.NoAddress: "no address", bundle.NoLogin: "no login",
+	inventory.AttributeLost: "lost attribute", inventory.ReasonMoved: "move"}
 
 // removalKind is the word for a device that waits: a moved one says so first, for it comes from another source; any other, its first reason.
 func removalKind(r inventory.HeldRemoval) string {
@@ -374,8 +374,10 @@ func printWaiting(w io.Writer, res inventory.Result, full bool, name string, st 
 	for _, line := range limitLines(res) {
 		fmt.Fprintln(w, line)
 	}
-	if len(res.Held) > 0 {
-		fmt.Fprintf(w, "%s.\n", inventory.WhyChangesWait(len(res.Held), res.ChangeLimit, res.ChangeCountLost))
+	// A short list that only waits for someone has its sentence below; the others say why they wait.
+	if why := inventory.WhyChangesWait(len(res.Held), res.ChangeLimit, res.ChangeCountLost); len(res.Held) > 0 &&
+		(len(res.Held) > res.ChangeLimit || res.ChangeLimit == 0 || res.ChangeCountLost) {
+		fmt.Fprintf(w, "%s.\n", why)
 	}
 	if len(res.Held) > 0 || slices.ContainsFunc(res.HeldRemovals, func(r inventory.HeldRemoval) bool { return r.Note != inventory.NoteUnseen }) {
 		fmt.Fprintln(w, "Until someone approves, these devices stay as they were, and logins on them go on.")

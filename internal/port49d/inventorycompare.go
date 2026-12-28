@@ -127,6 +127,7 @@ type compareReport struct {
 	// attrDevices counts the kept devices whose attributes differ, attrNames the attributes, and asked the questions put to the policy.
 	attrDevices, asked int
 	skipped            bool
+	already            bool
 	attrNames          []string
 
 	// Verdict is safe, check_first, dont_switch or refused; Answer is the first line of the text output.
@@ -287,6 +288,7 @@ func (c *comparison) run() int {
 		r.Same = j.next.Bundle == have.old.Bundle
 	}
 	r.Accepted = j.refusal == nil
+	r.already = j.already
 	if j.limit != nil {
 		line := platform.RedactQuoted(have.old.Redactions(), oneLine(quotesCut{j.limit}))
 		r.Notes = append(r.Notes, "A reload would refuse this list ("+strings.TrimSuffix(inventory.Printable(line), ".")+
@@ -882,6 +884,8 @@ func plural(n int) string {
 // finish sets the verdict, the first line and the next step.
 func (r *compareReport) finish(fromFile bool) {
 	switch {
+	case r.already:
+		r.Verdict, r.Answer = "safe", "port49d already uses this list; nothing would change."
 	case !r.Accepted:
 		r.Verdict, r.Answer = "refused", "port49d would refuse this list: "+r.Refusal+"."
 	case r.LoginsWouldStop:
@@ -983,6 +987,11 @@ func stopStep(stops []stopLine) string {
 // refusalStep is what to do about a refusal, from what it says is wrong.
 func refusalStep(why string) string {
 	switch {
+	case strings.Contains(why, "restored from an older copy"), strings.Contains(why, "sequence went back"):
+		// The same step as the refusal itself gives: the service's host decides, not NetBox or Nautobot alone.
+		return "On the port49-inventory host, run `port49-inventory sync --dry-run` and check that the devices it lists should really go. " +
+			"If they should, run `port49-inventory sync --approve ID --device NAME` with the ID the dry run prints; if one should stay, put it back " +
+			"in NetBox or Nautobot. Then run this command again."
 	case strings.Contains(why, "max_removed_percent"):
 		return "Put the devices that the list drops back into NetBox or Nautobot. If they are meant to go, a person approves them in the service (`port49-inventory sync --approve ID`), " +
 			"or raise inventory.max_removed_percent in port49d.yaml for this one list and put it back afterwards, then run this command again."

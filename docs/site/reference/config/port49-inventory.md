@@ -67,7 +67,7 @@ safety:
 
 | Key | Type | Default | What it is for |
 |---|---|---|---|
-| <a id="safety-max_removed_percent"></a>`safety.max_removed_percent` | integer | `10` | The largest share of a source's devices, in percent, that the syncs of one hour together may take out of service. More wait for your approval, and the rest of the sync goes through. `100` turns the limit off. [Remove many devices](../../operate/devices/remove-many.md). |
+| <a id="safety-max_removed_percent"></a>`safety.max_removed_percent` | integer | `10` | The largest share of a source's devices, in percent, that the syncs of one hour together may take out of service. More wait for your approval, and the rest of the sync goes through. `100` turns the limit off. [When port49 needs your approval](../../operate/devices/held-changes.md#held-changes). |
 | <a id="safety-max_connection_changes"></a>`safety.max_connection_changes` | integer | `3` | How many devices may get another key or address, or move between TCP and TLS, in one hour. The service holds back more than that until someone [approves or undoes it](../../operate/devices/held-changes.md#held-changes); those devices go on working. `0` holds every change. |
 
 ## `sync`

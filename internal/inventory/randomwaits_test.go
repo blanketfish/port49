@@ -1,6 +1,7 @@
 package inventory
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"math/rand"
@@ -72,7 +73,11 @@ func rwSay(d admission.Device) string {
 			a = append(a, k+"="+v)
 		}
 	}
-	return fmt.Sprintf("%s %s %s [%s]", d.Name, strings.TrimSpace(strings.Join(a, ",")), d.Transport, bundle.AddressList(d.Addresses))
+	tr := d.Transport // no transport is the default one
+	if tr == "" {
+		tr = admission.TransportTCP
+	}
+	return fmt.Sprintf("%s %s %s [%s]", d.Name, strings.TrimSpace(strings.Join(a, ",")), tr, bundle.AddressList(d.Addresses))
 }
 
 func rwWaits(res Result) string {
@@ -181,162 +186,6 @@ func rwConn(t *testing.T, was, now admission.Inventory, at time.Time) int {
 	return len(bundle.ConnectionChanges(p, n, at))
 }
 
-// TestRandomEditsKeepEveryDeviceWholeOrWaiting makes random edits to two sources over three rounds each, then syncs, syncs again, approves a
-// part and then the rest. Whatever a sync says waits is as it was, whatever it says is allowed or approved is in force as the source gives
-// it, nothing is approved that was not named, no more than three connection changes go through unasked, and port49d takes every list.
-// It runs the seeds 1 to 50. To run others: P49_RANDOM_RUNS=500 P49_RANDOM_FIRST=51 go test -run '^TestRandomEdits' ./internal/inventory
-func TestRandomEditsKeepEveryDeviceWholeOrWaiting(t *testing.T) {
-	runs, first := 50, int64(1)
-	if n, err := strconv.Atoi(os.Getenv("P49_RANDOM_RUNS")); err == nil && n > 0 {
-		runs = n
-	}
-	if n, err := strconv.Atoi(os.Getenv("P49_RANDOM_FIRST")); err == nil && n > 0 {
-		first = int64(n)
-	}
-	kinds := map[string]int{}
-	example := map[string]string{}
-	for seed := first; seed < first+int64(runs); seed++ {
-		rng := rand.New(rand.NewSource(seed))
-		size := []int{8, 20, 40}[rng.Intn(3)]
-		r := newRW(t, size)
-		log := []string{fmt.Sprintf("seed %d, %d devices", seed, size)}
-		report := func(kind string, text string) {
-			kinds[kind]++
-			if example[kind] == "" {
-				example[kind] = strings.Join(append(slices.Clone(log), "=> "+text), "\n      ")
-			}
-		}
-		for round := 0; round < 3; round++ {
-			// edits
-			a, b := []admission.Device{}, []admission.Device{}
-			for _, d := range r.src.inv.Devices {
-				a = append(a, rwClone(d))
-			}
-			for _, d := range r.b.inv.Devices {
-				b = append(b, rwClone(d))
-			}
-			for k := 1 + rng.Intn(6); k > 0 && len(a) > 3; k-- {
-				i := rng.Intn(len(a))
-				d := &a[i]
-				switch what := rng.Intn(9); what {
-				case 0:
-					log = append(log, "remove "+d.Name)
-					a = slices.Delete(a, i, i+1)
-				case 1:
-					d.Attributes["site"] = []string{"room", "core", "lab", ""}[rng.Intn(4)]
-					log = append(log, d.Name+" site "+d.Attributes["site"])
-				case 2:
-					delete(d.Attributes, "tag")
-					log = append(log, d.Name+" loses tag")
-				case 3:
-					d.Addresses = []netip.Addr{netip.AddrFrom4([4]byte{10, 9, byte(rng.Intn(200)), byte(rng.Intn(200) + 1)})}
-					log = append(log, d.Name+" address "+bundle.AddressList(d.Addresses))
-				case 4:
-					j := rng.Intn(len(a))
-					d.Addresses, a[j].Addresses = a[j].Addresses, d.Addresses
-					log = append(log, "swap "+d.Name+" and "+a[j].Name)
-				case 5:
-					log = append(log, "move "+d.Name)
-					b = append(b, *d)
-					a = slices.Delete(a, i, i+1)
-				case 6:
-					d.Addresses = nil
-					log = append(log, d.Name+" no address")
-				case 7:
-					j := rng.Intn(len(a))
-					if j != i {
-						d.Addresses = a[j].Addresses
-						log = append(log, d.Name+" takes the address of "+a[j].Name+", which goes")
-						a = slices.Delete(a, j, j+1)
-					}
-				case 8:
-					old := d.Name
-					d.Name = fmt.Sprintf("n-%d-%d-%d", seed, round, k)
-					log = append(log, "rename "+old+" to "+d.Name)
-				}
-			}
-			r.src.inv, r.b.inv = admission.Inventory{Devices: a}, admission.Inventory{Devices: b}
-			r.later([]time.Duration{time.Minute, 20 * time.Minute, 2 * time.Hour}[rng.Intn(3)])
-			prev := r.s.Current()
-			res := r.sync(t)
-			log = append(log, "sync: "+rwWaits(res))
-			for _, p := range rwCheck(r, devicesByName(prev.Inv), res) {
-				report("sync: "+rwKind(p), p)
-			}
-			if res.Outcome == OutcomeRefused || res.Outcome == OutcomeFailed {
-				break
-			}
-			if err := rwTakes(t, rwPolicy, prev, r.s.Current(), r.now); err != nil {
-				report("port49d refuses", err.Error())
-			}
-			if n := rwConn(t, prev.Inv, r.s.Current().Inv, r.now); n > 3 {
-				report("more than 3 connection changes without anyone", fmt.Sprint(n))
-			}
-			if res.HeldID == "" {
-				continue
-			}
-			prev = r.s.Current()
-			r.later(time.Minute)
-			same := r.sync(t)
-			if same.HeldID != res.HeldID {
-				log = append(log, "sync again: "+rwWaits(same))
-				report("the ID changes by itself", res.HeldID+" "+same.HeldID)
-			}
-			prev = r.s.Current()
-			r.later(time.Minute)
-			if names := slices.Collect(func(y func(string) bool) {
-				for _, n := range r.s.changes.Held {
-					if rng.Intn(2) == 0 && !y(n) {
-						return
-					}
-				}
-			}); rng.Intn(3) == 0 && len(names) > 0 {
-				part := r.allow(t, same.HeldID, names...)
-				log = append(log, fmt.Sprintf("approve %v: %s waits %s", names, part.Approval, rwWaits(part)))
-				for _, p := range rwCheck(r, devicesByName(prev.Inv), part) {
-					report("part: "+rwKind(p), p)
-				}
-				for _, e := range slices.Concat(part.ApprovedRemovals) {
-					if !slices.Contains(names, e.Device) {
-						report("part: approved one that was not named", e.Device)
-					}
-				}
-				for _, c := range part.Allowed {
-					if !slices.Contains(names, c.Device) {
-						report("part: allowed one that was not named", c.Device)
-					}
-				}
-				prev = r.s.Current()
-				if same = part; same.HeldID == "" {
-					continue
-				}
-			}
-			done := r.allow(t, same.HeldID)
-			log = append(log, "approve: "+done.Approval+" waits "+rwWaits(done))
-			for _, p := range rwCheck(r, devicesByName(prev.Inv), done) {
-				report("approval: "+rwKind(p), p)
-			}
-			if done.HeldID != "" {
-				report("one approval of the whole list is not enough", rwWaits(done))
-			}
-			if err := rwTakes(t, rwPolicy, prev, r.s.Current(), r.now); err != nil {
-				report("port49d refuses an approval", err.Error())
-			}
-			for i := 0; i < 5 && done.HeldID != ""; i++ {
-				r.later(time.Minute)
-				done = r.allow(t, done.HeldID)
-				log = append(log, "approve again: "+rwWaits(done))
-				if i == 4 && done.HeldID != "" {
-					report("five more approvals are not enough", rwWaits(done))
-				}
-			}
-		}
-	}
-	for _, k := range slices.Sorted(maps.Keys(kinds)) {
-		t.Errorf("%d times: %s\n      %s", kinds[k], k, example[k])
-	}
-}
-
 func rwKind(p string) string {
 	f := strings.Fields(p)
 	if f[0] == "outcome" {
@@ -350,4 +199,344 @@ func rwKind(p string) string {
 		out = append(out, strings.TrimSuffix(w, ","))
 	}
 	return strings.Join(out[:min(4, len(out))], " ")
+}
+
+// kinds of loss from was to now, told apart without the product's entries.
+func rwLoss(was admission.Device, now admission.Device, there bool) (out []string) {
+	in := func(d admission.Device) bool { s := d.Attributes["site"]; return s == "room" || s == "core" }
+	switch {
+	case !there:
+		return []string{"gone"}
+	case len(was.Addresses) > 0 && len(now.Addresses) == 0:
+		out = append(out, "gone")
+	case len(was.Addresses) > 0 && in(was) && !in(now):
+		out = append(out, "login")
+	}
+	for _, k := range []string{"tag", "site"} {
+		if was.Attributes[k] != "" && now.Attributes[k] == "" {
+			out = append(out, "attr")
+			break
+		}
+	}
+	return
+}
+
+type rwGone struct {
+	at   time.Time
+	name string
+}
+
+// TestRandomEditsKeepEveryDeviceWholeOrWaiting makes random edits to two sources over seven rounds each (removals, other sites, lost tags,
+// other addresses and transports, swaps, moves, no address, an address taken, a device back as it was, a restart, a source that is down, an
+// edit between the list and its approval), syncs, and approves the whole list or a part. After each sync and each approval it checks that:
+// whatever waits is as it was, whole, and is on the list once; whatever is said approved or allowed is in force as the source gives it, and
+// nothing that was not named; every lost login, removal and attribute in force is in the answer, and an approved one in its entry with its
+// reason; nothing that waits counts for the hour; no more than the limit goes in an hour without anybody; no more than three connection
+// changes go unasked; and port49d takes every list. It runs the seeds 1 to 50 and prints the seed and the steps of a failing run. Others:
+//
+//	P49_RANDOM_RUNS=500 P49_RANDOM_FIRST=51 go test -count=1 -run '^TestRandomEdits' ./internal/inventory
+func TestRandomEditsKeepEveryDeviceWholeOrWaiting(t *testing.T) {
+	runs, first := 50, int64(1)
+	if n, _ := strconv.Atoi(os.Getenv("P49_RANDOM_RUNS")); n > 0 {
+		runs = n
+	}
+	if n, _ := strconv.Atoi(os.Getenv("P49_RANDOM_FIRST")); n > 0 {
+		first = int64(n)
+	}
+	kinds, example, seen := map[string]int{}, map[string]string{}, map[string]int{}
+	for seed := first; seed < first+int64(runs); seed++ {
+		rng := rand.New(rand.NewSource(seed))
+		size := []int{8, 20, 40}[rng.Intn(3)]
+		r := newRW(t, size)
+		log := []string{fmt.Sprintf("seed %d, %d devices", seed, size)}
+		report := func(kind, text string) {
+			kinds[kind]++
+			if example[kind] == "" {
+				example[kind] = strings.Join(append(slices.Clone(log), "=> "+text), "\n      ")
+			}
+		}
+		passed := map[string][]rwGone{}
+		biggest := map[string][]rwGone{} // name unused; size in name
+		orig := map[string]admission.Device{}
+		for _, d := range r.src.inv.Devices {
+			orig[d.Name] = d
+		}
+		shownBy := map[string]Result{}
+		var last Result
+		check := func(what string, prev *Published, res Result, approving string) {
+			cur := r.s.Current()
+			if res.HeldID != "" {
+				shownBy[res.HeldID] = res
+			}
+			was, now, given := devicesByName(prev.Inv), devicesByName(cur.Inv), rwGiven(r)
+			srcOf := map[string]string{}
+			for s, names := range prev.Doc.Sources {
+				for _, n := range names {
+					srcOf[n] = s
+				}
+				biggest[s] = append(biggest[s], rwGone{r.now, fmt.Sprint(len(names))})
+			}
+			entry := map[string]HeldRemoval{}
+			for _, e := range res.HeldRemovals {
+				entry[e.Device] = e
+			}
+			text := strings.Join(res.NoAccess, " ") + " " + res.Summary + " " + strings.Join(res.LostDevices, " ") + " " + fmt.Sprint(res.Changes)
+			for name, w := range was {
+				n, there := now[name]
+				l := rwLoss(w, n, there)
+				if len(l) == 0 {
+					continue
+				}
+				seen["loss in force after "+what]++
+				if _, waits := entry[name]; waits {
+					report(what+": waits and has lost something", name)
+				}
+				if approving == "" {
+					if (l[0] == "login" || l[0] == "gone") && !strings.Contains(text, name) {
+						report(what+": lost "+l[0]+" and nothing says it", name+" "+text)
+					}
+					for _, k := range l {
+						key := srcOf[name] + map[bool]string{true: "/attr", false: "/gone"}[k == "attr"]
+						passed[key] = append(passed[key], rwGone{r.now, name})
+					}
+				} else {
+					var e *HeldRemoval
+					for _, x := range shownBy[approving].HeldRemovals {
+						if x.Device == name {
+							e = &x
+						}
+					}
+					if e == nil {
+						report(what+": lost "+l[0]+" by an approval whose list did not have it", name)
+						continue
+					}
+					for _, k := range l {
+						if k == "attr" && !e.Has(AttributeLost) || k != "attr" && e.FirstRemoval() == "" {
+							report(what+": the approved entry did not say "+k, fmt.Sprintf("%s %v", name, e.Reasons))
+						}
+					}
+				}
+			}
+			// What the first test of this file checked alone: what waits is as it was, whatever is allowed or approved is in force as given.
+			if r.src.err == nil && r.b.err == nil {
+				for _, p := range rwCheck(r, was, res) {
+					report(what+": "+rwKind(p), p)
+				}
+			}
+			// what waits says every loss
+			if r.src.err == nil && r.b.err == nil {
+				for _, name := range append(rwChangeNames(res.Held), rwNames(res.HeldRemovals)...) {
+					w, known := was[name]
+					if !known {
+						continue
+					}
+					g, there := given[name]
+					for _, k := range rwLoss(w, g, there) {
+						e, ok := entry[name]
+						if !ok || k == "attr" && !e.Has(AttributeLost) || k != "attr" && e.FirstRemoval() == "" {
+							report(what+": waits and hides "+k, fmt.Sprintf("%s: %s", name, rwWaits(res)))
+						}
+						seen["waiting with a loss"]++
+						if e.Note == NoteChange {
+							seen["note change"]++
+							if e.Held == "" || e.Change == "" && !strings.Contains(e.Held, "→") {
+								report("note change without words", fmt.Sprintf("held %q change %q was %s given %s", e.Held, e.Change, rwSay(w), rwSay(g)))
+							}
+						}
+					}
+				}
+			}
+			// never two rows, never counted
+			c := map[string]int{}
+			for _, n := range append(rwChangeNames(res.Held), rwNames(res.HeldRemovals)...) {
+				if c[n]++; c[n] > 1 {
+					report(what+": twice on the list", n+": "+rwWaits(res))
+				}
+			}
+			for _, g := range r.s.changes.Gone {
+				if _, waits := entry[g.Device]; waits && g.At.Equal(r.now) {
+					report(what+": waits and is counted for the hour", g.Device)
+				}
+			}
+			for _, x := range r.s.changes.Changed {
+				if c[x.Device] > 0 && x.At.Equal(r.now) {
+					report(what+": change waits and is counted for the hour", x.Device)
+				}
+			}
+			// no more than the limit without anybody
+			for key, list := range passed {
+				src := strings.Split(key, "/")[0]
+				names, top := map[string]bool{}, 0
+				for _, g := range list {
+					if r.now.Sub(g.at) < time.Hour {
+						names[g.name] = true
+					}
+				}
+				for _, g := range biggest[src] {
+					if n, _ := strconv.Atoi(g.name); r.now.Sub(g.at) < 61*time.Minute {
+						top = max(top, n)
+					}
+				}
+				if len(names)*100 > top*10 && len(names) > 1 {
+					report(what+": more than the limit in an hour without anybody: "+key, fmt.Sprintf("%d of %d: %v", len(names), top, slices.Sorted(maps.Keys(names))))
+				}
+			}
+			if n := rwConn(t, prev.Inv, cur.Inv, r.now); approving == "" && n > 3 {
+				report("more than 3 connection changes without anyone", fmt.Sprint(n))
+			}
+			if err := rwTakes(t, rwPolicy, prev, cur, r.now); err != nil && !strings.Contains(err.Error(), "no device") {
+				report(what+": port49d refuses", err.Error())
+			}
+			last = res
+		}
+		for round := 0; round < 7; round++ {
+			a, b := []admission.Device{}, []admission.Device{}
+			for _, d := range r.src.inv.Devices {
+				a = append(a, rwClone(d))
+			}
+			for _, d := range r.b.inv.Devices {
+				b = append(b, rwClone(d))
+			}
+			for k := rng.Intn(6); k > 0 && len(a) > 4; k-- {
+				i := rng.Intn(len(a))
+				d := &a[i]
+				j := rng.Intn(len(a))
+				switch rng.Intn(13) {
+				case 0:
+					log = append(log, "remove "+d.Name)
+					a = slices.Delete(a, i, i+1)
+				case 1, 2:
+					d.Attributes["site"] = []string{"room", "core", "lab", ""}[rng.Intn(4)]
+					log = append(log, d.Name+" site "+d.Attributes["site"])
+				case 3:
+					delete(d.Attributes, "tag")
+					log = append(log, d.Name+" loses tag")
+				case 4, 5:
+					d.Addresses = []netip.Addr{netip.AddrFrom4([4]byte{10, 9, byte(rng.Intn(200)), byte(rng.Intn(200) + 1)})}
+					log = append(log, d.Name+" address "+bundle.AddressList(d.Addresses))
+				case 6:
+					d.Addresses, a[j].Addresses = a[j].Addresses, d.Addresses
+					log = append(log, "swap "+d.Name+" and "+a[j].Name)
+				case 7:
+					log = append(log, "move "+d.Name)
+					b = append(b, *d)
+					a = slices.Delete(a, i, i+1)
+				case 8:
+					d.Addresses = nil
+					log = append(log, d.Name+" no address")
+				case 9:
+					if j != i {
+						d.Addresses = a[j].Addresses
+						log = append(log, d.Name+" takes the address of "+a[j].Name+", which goes")
+						a = slices.Delete(a, j, j+1)
+					}
+				case 10:
+					if d.Transport == admission.TransportTLS {
+						d.Transport = ""
+					} else {
+						d.Transport = admission.TransportTLS
+					}
+					log = append(log, d.Name+" transport "+string(d.Transport))
+				case 11: // three devices go back to what they were
+					used := map[netip.Addr]string{}
+					for _, x := range append(slices.Clone(a), b...) {
+						for _, ip := range x.Addresses {
+							used[ip] = x.Name
+						}
+					}
+					o, ok := orig[d.Name]
+					if ok && (used[o.Addresses[0]] == "" || used[o.Addresses[0]] == d.Name) {
+						*d = rwClone(o)
+						log = append(log, d.Name+" back as it was")
+					}
+				case 12:
+					if len(a) > 0 && len(b) > 1 {
+						log = append(log, "move back "+b[1].Name)
+						a = append(a, b[1])
+						b = slices.Delete(b, 1, 2)
+					}
+				}
+			}
+			r.src.inv, r.b.inv = admission.Inventory{Devices: a}, admission.Inventory{Devices: b}
+			r.later([]time.Duration{time.Minute, 20 * time.Minute, 2 * time.Hour}[rng.Intn(3)])
+			if rng.Intn(6) == 0 {
+				src := r.s.Sources
+				r.restart(t)
+				r.s.Sources = src
+				log = append(log, "restart")
+			}
+			r.src.err, r.b.err = nil, nil
+			switch rng.Intn(8) {
+			case 0:
+				r.src.err = errors.New("down")
+				log = append(log, "a is down")
+			case 1:
+				r.b.err = errors.New("down")
+				log = append(log, "b is down")
+			}
+			prev := r.s.Current()
+			res := r.sync(t)
+			log = append(log, "sync: "+string(res.Outcome)+" "+rwWaits(res))
+			seen[fmt.Sprint("sync ", res.Outcome)]++
+			if res.Outcome != OutcomePublished && res.Outcome != OutcomeUnchanged {
+				continue
+			}
+			check("sync", prev, res, "")
+			if res.HeldID != "" && r.src.err == nil && r.b.err == nil { // the same list again: the same ID
+				prevAgain := r.s.Current()
+				r.later(time.Minute)
+				again := r.sync(t)
+				log = append(log, "sync again: "+rwWaits(again))
+				if again.HeldID != res.HeldID && again.Outcome != OutcomeFailed && again.Outcome != OutcomeRefused {
+					report("the ID changes by itself", res.HeldID+" "+again.HeldID)
+				}
+				if again.Outcome == OutcomePublished || again.Outcome == OutcomeUnchanged {
+					check("sync again", prevAgain, again, "")
+					res = again
+				}
+			}
+			if last.HeldID == "" || rng.Intn(2) == 0 {
+				continue
+			}
+			var names []string
+			if rng.Intn(2) == 0 {
+				for _, n := range r.s.changes.Held {
+					if rng.Intn(2) == 0 {
+						names = append(names, n)
+					}
+				}
+			}
+			// sometimes an edit between the list and the approval
+			edited := false
+			if rng.Intn(3) == 0 {
+				edited = true
+				d := &r.src.inv.Devices[rng.Intn(len(r.src.inv.Devices))]
+				c := rwClone(*d)
+				c.Attributes["site"] = "lab"
+				*d = c
+				log = append(log, "before the approval "+d.Name+" site lab")
+			}
+			r.later(time.Minute)
+			prev = r.s.Current()
+			id := last.HeldID
+			done := r.allow(t, id, names...)
+			log = append(log, fmt.Sprintf("approve %v: %s %s waits %s", names, done.Outcome, done.Approval, rwWaits(done)))
+			seen["approval "+string(done.Outcome)+" "+string(done.Approval)]++
+			if done.Outcome == OutcomePublished || done.Outcome == OutcomeUnchanged {
+				check("approval", prev, done, id)
+				if len(names) == 0 && !edited && r.src.err == nil && r.b.err == nil && done.HeldID != "" {
+					report("one approval of the whole list is not enough", rwWaits(done))
+				}
+				for _, e := range done.ApprovedRemovals {
+					if len(names) > 0 && !slices.Contains(names, e.Device) {
+						report("approved one that was not named", e.Device)
+					}
+				}
+			}
+		}
+	}
+	for _, k := range slices.Sorted(maps.Keys(kinds)) {
+		t.Errorf("%d times: %s\n      %s", kinds[k], k, example[k])
+	}
+	t.Logf("%d runs from seed %d, reached %v", runs, first, seen)
 }

@@ -1105,8 +1105,11 @@ func (r *reloader) loadDocument(ctx context.Context, trigger string, d received)
 				r.sayf("%s\n", r.refusedFirst(old, pub.Inv, err))
 				return
 			}
-			r.sayf("inventory reload (%s) refused; still serving bundle %s (%d): %s\n", label,
-				old.Bundle, r.seq, oneLine(quotesCut{err}))
+			line := oneLine(quotesCut{err})
+			if r.procName() == "port49-broker" {
+				line = brokerWording(line)
+			}
+			r.sayf("inventory reload (%s) refused; still serving bundle %s (%d): %s\n", label, old.Bundle, r.seq, line)
 		}
 		return
 	}
@@ -1837,6 +1840,7 @@ func brokerWording(line string) string {
 	for _, r := range [][2]string{
 		{bundle.RaiseBound, strings.ReplaceAll(bundle.RaiseBound, "port49d.yaml", "port49-broker.yaml")},
 		{"in port49d.yaml and send SIGHUP", "in port49-broker.yaml and send SIGHUP"},
+		{"Logins go on", "Tokens go on"},
 		{bundle.StopLast, "to take the last device off port49, stop every port49d (port49-broker serves no device); " +
 			"each device then uses its local account"},
 		{bundle.StopFleet, "to take the whole fleet off deliberately, stop every port49d (port49-broker serves no device)"},

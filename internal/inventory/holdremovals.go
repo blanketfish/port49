@@ -60,6 +60,9 @@ func (s *Syncer) judge(ents []HeldRemoval, prev *Published, st changeState, allo
 		e := &ents[i]
 		e.Note = note
 		if was, ok := before[e.Device]; ok { // what it said when it began to wait stays, the numbers with it
+			if was.Note == NoteChange && note == NoteWaited && e.Now != "" && e.Now == was.Now { // and the words of its change that waits with it, while the source gives the same record
+				e.Note, e.Held = NoteChange, was.Held
+			}
 			for k, reason := range e.Reasons {
 				if w := was.WhyOf(reason); w != "" {
 					e.Why[k] = w
@@ -124,7 +127,18 @@ func (s *Syncer) judge(ents []HeldRemoval, prev *Published, st changeState, allo
 			}
 			return len(hourNames), min(oldest.Base, size+len(hourNames))
 		}
-		inHour, base := hour("", inRemovals)
+		// A device that waits is counted in no sync, so what it went for in the hour stays in the hour: only devices counted in this sync
+		// are left out of it, and one that went, is back and goes again counts once.
+		counting := func(l []int) map[string]bool {
+			m := map[string]bool{}
+			for _, i := range l {
+				if !j.waits[ents[i].Device] {
+					m[ents[i].Device] = true
+				}
+			}
+			return m
+		}
+		inHour, base := hour("", counting(removal))
 		if len(inRemovals) > 0 {
 			counted := slices.DeleteFunc(slices.Clone(removal), func(i int) bool { return j.waits[ents[i].Device] })
 			over := bundle.OverLimit(len(counted)+inHour, base, limit, false)
@@ -140,7 +154,7 @@ func (s *Syncer) judge(ents []HeldRemoval, prev *Published, st changeState, allo
 				}
 			}
 		}
-		hourLost, baseLost := hour("lost", inLosses)
+		hourLost, baseLost := hour("lost", counting(loss))
 		if len(inLosses) > 0 {
 			counted := slices.DeleteFunc(slices.Clone(loss), func(i int) bool { return j.waits[ents[i].Device] })
 			over := bundle.OverLimit(len(counted), size, limit, true) || hourLost > 0 && bundle.OverLimit(len(counted)+hourLost, baseLost, limit, false)
@@ -276,7 +290,22 @@ func (a *allowance) movedOutOf(source string) string {
 		return ""
 	}
 	slices.Sort(names)
-	return ". This approval lists changes of other devices as well, so it needs " + source + "'s answer. To approve only the devices that moved out of it, add --device " + strings.Join(names, " ")
+	more := ""
+	if len(names) > maxLostNamed {
+		more = fmt.Sprintf(", and give --device for each of the other %d too", len(names)-maxLostNamed)
+		names = names[:maxLostNamed]
+	}
+	return ". This approval lists changes of other devices as well, so it needs " + source + "'s answer. To approve only the devices that moved out of it, add " +
+		DeviceFlags(names) + more
+}
+
+// DeviceFlags is the flags that name names for an approval: --device is given once for each device.
+func DeviceFlags(names []string) string {
+	var out []string
+	for _, n := range names {
+		out = append(out, "--device", n)
+	}
+	return strings.Join(out, " ")
 }
 
 // waitingLine is the log's line about what waits for approval, once for each list: how many, which, what to run and by whom, and what

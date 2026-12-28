@@ -202,7 +202,7 @@ func TestOneEditOfManyDevicesHoldsThemAllAndNothingElse(t *testing.T) {
 	if res := rig.allow(t, res.HeldID); len(res.Held) != 0 || len(res.Allowed) != 49 || strings.Contains(rig.sites(), "room") {
 		t.Errorf("held %d, allowed %d: %s", len(res.Held), len(res.Allowed), rig.sites())
 	}
-	if !strings.Contains(rig.out.String(), "user:alice@example.com allowed change "+res.HeldID) {
+	if !strings.Contains(rig.out.String(), "user:alice@example.com approved change "+res.HeldID) {
 		t.Errorf("%s", rig.out)
 	}
 	if n := testutil.ToFloat64(rig.s.Metrics.DevicesHeld); n != 0 {
