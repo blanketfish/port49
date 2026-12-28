@@ -490,6 +490,9 @@ func TestSystemdSmoke(t *testing.T) {
 	// 5d. The shipped export and snapshot units, and the directories tmpfiles.d makes for them.
 	backupsCell(t, u)
 
+	// 5e. The issuing CA's rotation, by the commands of its page.
+	issuingCARotationCell(t, u)
+
 	// 6. The admin calls: an unproved revoke is 401 with a challenge; then the break-glass with the
 	// broker stopped, as the page on revoking access writes it (sudo -u port49-broker ...), revokes bob, and --lift lifts it.
 	// As root the same command refuses and revokes nothing: the owner check comes before the write.

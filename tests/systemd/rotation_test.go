@@ -1,0 +1,211 @@
+//go:build systemd
+
+package systemd
+
+import (
+	"net"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/blanketfish/port49/internal/oidc/oidctest"
+	"github.com/blanketfish/port49/internal/testpki"
+	"github.com/blanketfish/port49/tests/shapes/shapetest"
+)
+
+// sshShim stands in for ssh to the other servers of a page's steps: the other server is this one. It drops ssh's options and the host and
+// runs the command in the shell, in the directory the page's command runs in, which is the home of the person who types it.
+const sshShim = `#!/bin/sh
+while [ $# -gt 0 ]; do case "$1" in -*) shift ;; *) break ;; esac; done
+shift
+exec sh -c "$*"
+`
+
+// pageHome is where the cells run a page's commands: the folder the page's `ssh host 'cat > file'` lines write to.
+const pageHome = "/root"
+
+// runPage runs one block of a page as written, in pageHome, and stops the test with the output, filtered, when the block fails. A failing
+// page command is the result: the test does not change the command to make it pass.
+func (b box) runPage(page, what, block string) {
+	b.t.Helper()
+	if out, err := b.exec("", "sh", "-c", "set -e; cd "+pageHome+"; "+block); err != nil {
+		b.t.Fatalf("the command of %s (%s) failed: %v\n%s\n%s", page, what, err, block, filter(out))
+	}
+}
+
+// installShim puts the ssh stand-in in place.
+func (b box) installShim() { b.put("/usr/local/bin/ssh", "root:root", "0755", sshShim) }
+
+var issuingAsRE = regexp.MustCompile(`issuing as .*\(sha256:([0-9a-f]+)\)`)
+
+// issuingAs is the fingerprint the broker's last start said it issues as.
+func issuingAs(b box) string {
+	b.t.Helper()
+	all := issuingAsRE.FindAllStringSubmatch(b.journal("port49-broker", 0), -1)
+	if len(all) == 0 {
+		b.t.Fatal("the broker's journal has no `issuing as ... (sha256:...)` line")
+	}
+	return all[len(all)-1][1]
+}
+
+// stateFile is the owner, group and mode of a file of the broker's state directory, or "" when it is not there.
+func stateFile(b box, name string) string {
+	out, _ := b.exec("", "stat", "-c", "%U:%G %a", "/var/lib/port49-broker/"+name)
+	if strings.Contains(out, "No such file") {
+		return ""
+	}
+	return strings.TrimSpace(out)
+}
+
+// idpPort is where the cell's identity provider listens on the host, so that the broker in the container reaches it at the bridge's gateway.
+const idpPort = "18444"
+
+// startIdentityProvider serves the identity provider that alice signs in at, with a certificate of its own CA, and puts that CA in the box.
+func startIdentityProvider(t *testing.T, b box) (idp *oidctest.Issuer, caPath string) {
+	t.Helper()
+	from, until := time.Now().Add(-time.Hour), time.Now().Add(24*time.Hour)
+	ca, err := testpki.NewCA("systemd smoke identity provider CA", from, until)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cert, err := ca.Issue(testpki.Leaf{CommonName: "idp", IPs: []net.IP{net.ParseIP(gateway)}, NotBefore: from, NotAfter: until})
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := net.Listen("tcp", net.JoinHostPort(gateway, idpPort))
+	if err != nil {
+		t.Fatalf("an identity provider at %s:%s: %v", gateway, idpPort, err)
+	}
+	idp = oidctest.NewIssuerOn(t, l, cert)
+	caPath = "/etc/port49/broker/idp-ca.pem"
+	b.put(caPath, "root:root", "0644", string(ca.PEM()))
+	return idp, caPath
+}
+
+// withSignIn is the broker's config with a sign-in through the identity provider at url, and the issuing CA's `issuance: {}`.
+func withSignIn(t *testing.T, cfg, url, idpCA string) string {
+	t.Helper()
+	const humans, identity = "    humans:\n", "\n  identity:\n"
+	if strings.Count(cfg, humans) != 1 || strings.Count(cfg, identity) != 1 {
+		t.Fatal("the broker config has no single `identity:` block with `humans:`")
+	}
+	cfg = strings.Replace(cfg, humans, humans+"      - {type: oidc, issuer: "+url+", client_id: port49-cli, principal_claim: email, principal_domains: [example.com], ca_file: "+idpCA+"}\n", 1)
+	return strings.Replace(cfg, identity, identity+"    issuance: {}\n", 1)
+}
+
+// issuingCARotationCell is operate/keys/issuing-ca.md's systemd steps, as the page writes them, on a broker that signs people in with OIDC.
+// alice has a certificate from the first CA (C1) before the rotation. After stage and a restart the broker trusts the next CA; after switch and a restart it
+// signs with the new one, and C1 still gets a token; after the last step and a restart C1 is refused, and a new sign-in works.
+func issuingCARotationCell(t *testing.T, u stack) {
+	t.Helper()
+	b := u.b
+	b.installShim()
+	page := docPage(t, issuingCAPage)
+	blocks, text := systemdBlocks(t, page, rotateHeading)
+	if len(blocks) != 3 {
+		t.Fatalf("the systemd tab of %s has %d blocks, want 3", issuingCAPage, len(blocks))
+	}
+	restart := inlineCommand(t, text, "sudo systemctl restart port49-broker")
+
+	// The broker as the install guide leaves it for OIDC: the sign-in, the CA made by step 7 of the README, and the broker restarted.
+	idp, idpCA := startIdentityProvider(t, b)
+	orig := b.sh("cat /etc/port49/port49-broker.yaml")
+	t.Cleanup(func() {
+		b.put("/etc/port49/port49-broker.yaml", "root:root", "0644", orig)
+		b.exec("", "sh", "-c", "systemctl restart port49-broker")
+	})
+	b.put("/etc/port49/port49-broker.yaml", "root:root", "0644", withSignIn(t, orig, idp.URL, idpCA))
+	readme := readHost(t, filepath.Join(u.root, "deploy", "systemd", "README.md"))
+	init := shBlocks(section(t, readme, "7. Make the issuing CA"))
+	if len(init) != 1 || !strings.Contains(init[0], "port49-broker init-issuing-ca") {
+		t.Fatalf("step 7 of the README has %d blocks of commands, want the one that runs init-issuing-ca", len(init))
+	}
+	b.runPage("deploy/systemd/README.md", "step 7", init[0])
+	shapetest.Ready(t, "127.0.0.1:9050")
+	first := issuingAs(b)
+
+	signIn := func() shapetest.Person {
+		t.Helper()
+		return shapetest.SignIn(t, idp, u.brokerDir, "127.0.0.1:8443", "alice@example.com")
+	}
+	mints := func(p shapetest.Person) bool {
+		a := shapetest.MintAnswerWith(t, u.brokerDir, p, "127.0.0.1:8443", "smoke1")
+		return a.Status == 200 && a.Login
+	}
+	c1 := signIn()
+	if !mints(c1) {
+		t.Fatal("C1, a certificate of the first CA, got no token before the rotation")
+	}
+	restartAndWait := func() {
+		t.Helper()
+		b.runPage(issuingCAPage, "the restart", restart)
+		shapetest.Ready(t, "127.0.0.1:9050")
+	}
+
+	// 1. Make the new CA, copy its certificate. Only the certificate goes to the other server.
+	b.runPage(issuingCAPage, "step 1", blocks[0])
+	if got := stateFile(b, "issuing-ca-next.pem"); got != "port49-broker:port49-broker 600" {
+		t.Fatalf("issuing-ca-next.pem is %q, want port49-broker:port49-broker 600", got)
+	}
+	// 2. Restart: the broker says it trusts the staged CA, and still signs with the first.
+	since := b.epoch()
+	restartAndWait()
+	if !strings.Contains(b.journal("port49-broker", since), "trusting the staged next CA too") {
+		t.Fatal("after step 2 the broker's journal lacks `trusting the staged next CA too`")
+	}
+	if now := issuingAs(b); now != first {
+		t.Fatalf("after step 2 the broker issues as %s, want the first CA %s", now, first)
+	}
+
+	// 3. Switch, copy three files. 4. Restart again.
+	b.runPage(issuingCAPage, "step 3", blocks[1])
+	for _, f := range []string{"issuing-ca.pem", "issuing-ca.key", "issuing-ca-previous.pem"} {
+		if got := stateFile(b, f); got != "port49-broker:port49-broker 600" {
+			t.Fatalf("%s is %q after the switch, want port49-broker:port49-broker 600", f, got)
+		}
+	}
+	if got := stateFile(b, "issuing-ca-next.pem"); got != "" {
+		t.Fatalf("issuing-ca-next.pem is still there after the switch: %q", got)
+	}
+	if left := strings.TrimSpace(b.sh("ls " + pageHome + "/issuing-ca* 2>/dev/null || true")); left != "" {
+		t.Fatalf("the page's copies are still in %s after its shred: %s", pageHome, left)
+	}
+	restartAndWait()
+	second := issuingAs(b)
+	if second == first {
+		t.Fatalf("after step 4 the broker still issues as the first CA %s", first)
+	}
+	if !mints(c1) {
+		t.Fatal("C1 got no token after the switch: people lose their session before the old CA is removed")
+	}
+	c2 := signIn()
+	if !mints(c2) {
+		t.Fatal("a certificate of the new CA got no token after the switch")
+	}
+
+	// 5. A day later (the wait is not run; the state after it is): remove the old CA and restart.
+	if !strings.Contains(text, "restart") {
+		t.Fatal("the page's step 5 no longer says to restart the brokers")
+	}
+	b.runPage(issuingCAPage, "step 5", blocks[2])
+	restartAndWait()
+	if now := issuingAs(b); now != second {
+		t.Fatalf("after step 5 the broker issues as %s, want %s", now, second)
+	}
+	if got := stateFile(b, "issuing-ca-previous.pem"); got != "" {
+		t.Fatalf("issuing-ca-previous.pem is still there after step 5: %q", got)
+	}
+	// The ending is a login that works and an old certificate that does not. A control comes first: a refusal during a failed connection
+	// would prove nothing.
+	if !mints(signIn()) {
+		t.Fatal("a new sign-in got no token after the old CA was removed")
+	}
+	if mints(c1) {
+		t.Fatal("C1, a certificate of the first CA, still gets a token after the old CA was removed")
+	}
+	if !mints(c2) {
+		t.Fatal("C2, a certificate of the new CA, got no token after the old CA was removed")
+	}
+}
