@@ -5562,7 +5562,7 @@
 <h1 id="replace-the-brokers-https-certificate">Replace the broker's HTTPS certificate<a class="headerlink" href="#replace-the-brokers-https-certificate" title="Permanent link">&para;</a></h1>
 <p>Give the broker a new certificate before the old one ends. People's computers check it each time they connect. When it ends, everyone's
 session ends too, and nobody gets a token for any device.</p>
-<p>An <a href="../../../reference/alerts/#port49_broker_tls_certificate_expiring">alert</a> warns 30 days before. The broker reads the files only when it starts.</p>
+<p>An <a href="../../../reference/alerts/#port49_broker_tls_certificate_expiring">alert</a> warns 30 days before.</p>
 <h2 id="leaked">If it leaked<a class="headerlink" href="#leaked" title="Permanent link">&para;</a></h2>
 <ol>
 <li><strong>Close the access that leaked it,</strong> or the new one leaks too.</li>
@@ -5602,13 +5602,14 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 </div>
 </li>
 <li>
-<p>Wait for the broker to take it (with Helm, up to three minutes). Then, on <strong>your computer</strong>, check that the broker shows the new one. <code>Could not find certificate</code> or the old date means that it isn't taken yet: try again. If the broker's log says <code>is not used</code>, it names why, and the old certificate stays in use. With several brokers, put
+<p>Wait for the broker to take it (with Helm, up to three minutes). Then, on <strong>your computer</strong>, check that the broker shows the new one. <code>Could not find certificate</code> or the old date means that it isn't taken yet: try again. If the broker's log says <code>can't be read again</code> or <code>is not used</code>, it names why, and the old certificate stays in use. Correct the files before the next restart: the broker doesn't start with them. With several brokers, put
    each server's own name in <code>-connect</code>.</p>
 <div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>openssl<span class="w"> </span>s_client<span class="w"> </span>-connect<span class="w"> </span>broker.example.com:8443<span class="w"> </span>&lt;/dev/null<span class="w"> </span><span class="m">2</span>&gt;/dev/null<span class="w"> </span><span class="p">|</span><span class="w"> </span>openssl<span class="w"> </span>x509<span class="w"> </span>-noout<span class="w"> </span>-enddate
 </code></pre></div>
 </li>
 </ol>
-<p><a href="../../../reference/commands/port49-broker/#port49-broker-check-config"><code>port49-broker check-config</code></a> reads the files as the broker does.</p>
+<p><a href="../../../reference/commands/port49-broker/#port49-broker-check-config"><code>port49-broker check-config</code></a> finds a missing file or a wrong mode. It doesn't read the private key, so it can't tell you that the key
+belongs to another certificate. The broker's log does, within two minutes.</p>
 <h2 id="another-ca">From another CA<a class="headerlink" href="#another-ca" title="Permanent link">&para;</a></h2>
 <p>People's computers know only the old CA. Teach them the new one first, or everyone's session ends and nobody can come back.</p>
 <ol>
@@ -5674,7 +5675,8 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 </li>
 <li>Change the certificate, as in <a href="#with-the-same-ca">the steps above</a>.</li>
 <li>People run <a href="../../../reference/commands/port49/#port49-login"><code>port49 login</code></a> again. They need no new file. Give the new CA file to anyone who didn't log in during step 2, and to every script.</li>
-<li>When everyone has the new CA, take the setting out.</li>
+<li>When everyone has the new CA, take the setting out and restart the brokers. With systemd and Helm, run the last commands of step 1 again. With containers,
+   in <strong>the Compose folder</strong>: <code>docker compose run --rm setup &amp;&amp; docker compose restart port49-broker</code>.</li>
 </ol>
 <h2 id="leaked-steps">After a leak: shut the old certificate out<a class="headerlink" href="#leaked-steps" title="Permanent link">&para;</a></h2>
 <ul>
