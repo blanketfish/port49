@@ -53,3 +53,4 @@
 | [L103 (closed)](../lab-register.md#l103) | cisco_nxos | Nexus 9300v 10.4(2)F | 2026-12-20 | [L103-both-silent-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_nxos.md) |
 | [L103 (closed)](../lab-register.md#l103) | cisco_nxos | Nexus 9300v 10.4(2)F | 2026-12-20 | [L103-first-silent-cisco_nxos-deadtime1.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_nxos-deadtime1.md) |
 | [L103 (closed)](../lab-register.md#l103) | cisco_nxos | Nexus 9300v 10.4(2)F | 2026-12-20 | [L103-first-silent-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_nxos.md) |
+| [L110 (closed)](../lab-register.md#l110) | cisco_nxos | Nexus 9300v 10.4(2)F | 2026-12-28 | [L110-restore-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L110-restore-cisco_nxos.md) |
