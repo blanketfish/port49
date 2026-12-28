@@ -13603,12 +13603,18 @@ the issuer when it changes. Open connections made with the old certificate are n
 name is never taken. Someone who changes names on purpose restarts. `tls_ca_bundle_file` is read at the same look, after the certificate, and judged against
 it as at the start. Ruling 3, the directory's login: the broker offers a changed credential to one server with one bind, even during a hold-off. Accepted:
 it is the credential from now on and every hold-off ends. Refused: the old one stays, one log line, and the new one is tried in place of the old when the old
-is refused, inside the existing hold-off, with no extra bind. Every LDAP result code the server sent is a refusal, except busy (51) and unavailable (52), which are no answer; only a network error or a timeout is
-no answer, and no answer is no verdict and is tried at the next look. An offer is bounded by the directory health timeout, and counts in
+is refused, inside the existing hold-off, with no extra bind. Every LDAP result code the server sent is a refusal, except busy (51), unavailable (52), other (80) and time limit exceeded (3), which are no answer; only a
+network error or a timeout is no answer too, and no answer is no verdict and is tried at the next look. An offer is bounded by the directory health timeout, and counts in
 `port49_directory_queries_total{outcome="refused"}` when refused. A file that holds the login in use again withdraws a refused offer (it is never tried
 again), and a password put back and written later must settle again. A bind that began before the login changed steps no hold-off and changes no login.
-The connection bound with the replaced login is closed when its queries are done, and a replaced Kerberos client is destroyed when no bind uses it, so
-the old key is not used again. Every broker makes its own bind, so a wrong new password costs one failed bind per broker. Both orders work, file first or directory
+A connection bound with the replaced login is closed once no query holds it and a bind with the new login has worked on that server: until then it
+goes on serving, since a replica may not have the new password yet, and one that stays in use because queries always overlap stays open meanwhile. A
+replaced Kerberos client is destroyed when no bind and no such connection uses it, so the old key is not used again. A login that at least one server has
+accepted holds off only the servers that refuse it, and those share one backoff (1 to 15 minutes, as today; one of them gets each try, in turn), so one
+account sees the refused binds of one lagging server, 7 in the first hour, however many servers lag (the hold-off for all servers made 21 for three);
+health checks are counted. If the accepting servers later refuse the login too, it counts as accepted by none, and the hold-off for all servers returns.
+A login that no server has accepted keeps the hold-off for all servers, which protects the account from the directory's lockout. Several port49
+processes multiply the number as they do today. Every broker makes its own bind, so a wrong new password costs one failed bind per broker. Both orders work, file first or directory
 first, and a wrong password in the file costs one failed bind. `port49_directory_server_up` is 0 when the server refused port49's last login or its breaker is
 open, so `port49_directory_server_down` fires after 10 minutes while an old connection still answers (this amends the directory's decision 9, which
 left it at 1). Ruling 4: the CAs that port49 trusts for people and for scripts (`trust_anchor_file`) are still read only at the start. A CA decides who
