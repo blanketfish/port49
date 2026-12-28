@@ -158,7 +158,7 @@ func TestTheSetsConfigIsTheFloor(t *testing.T) {
 	if !reflect.DeepEqual(got.LocalAccounts, []string{`^username\s+(\S+)`, `^user (\S+)`}) {
 		t.Errorf("local_accounts %q", got.LocalAccounts)
 	}
-	if !reflect.DeepEqual(ConfigFloor(ref, ref), ref) || !reflect.DeepEqual(ref, shipped140["arista_eos"]) {
+	if !reflect.DeepEqual(ConfigFloor(ref, ref), ref) || !reflect.DeepEqual(ref, shipped["arista_eos"]) {
 		t.Fatal("the floor under the set's own adapter is that adapter, and it shares nothing")
 	}
 }

@@ -353,7 +353,7 @@ func labRuns(t *testing.T) map[string][][]byte {
 // The shipped Junos tree is exactly what the lab's captures and overlays
 // merge to (tests/lab/cmd/junos-keywords), each overlay laid over every run
 // of its image: L26b's words proven on both images are keywords, `save`
-// (proven on vJunos only) and every `show configuration` hierarchy are not,
+// (proven on both by L58, added at the root) and every `show configuration` hierarchy are not,
 // no argument follows `show`, and `show rsvp interface` (proven by one vSRX
 // run of two) is not a keyword.
 func TestTheShippedJunosTreeIsTheLabs(t *testing.T) {
@@ -369,18 +369,22 @@ func TestTheShippedJunosTreeIsTheLabs(t *testing.T) {
 		}
 		trees = append(trees, ks...)
 	}
-	want := MarshalKeywords("juniper_junos", MergeKeywords(trees...))
-	got, err := fs.ReadFile(platforms.Keywords, "keywords/1.1.0/juniper_junos.yaml")
-	if err != nil || string(got) != string(want) {
-		t.Fatalf("platforms/keywords/1.1.0/juniper_junos.yaml is not the merge (%v): rerun tests/lab/cmd/junos-keywords", err)
+	merged := string(MarshalKeywords("juniper_junos", MergeKeywords(trees...)))
+	want := strings.Replace(merged, `"restart", "scp"`, `"restart", "save", "scp"`, 1)
+	if want == merged {
+		t.Fatal("the merge has no `restart`, `scp` to put `save` between")
 	}
-	k := KeywordsFor("1.1.0", "juniper_junos")
+	got, err := fs.ReadFile(platforms.Keywords, "keywords/"+DefaultSet+"/juniper_junos.yaml")
+	if err != nil || string(got) != want {
+		t.Fatalf("platforms/keywords/%s/juniper_junos.yaml is not the merge with `save` at the root (%v): rerun tests/lab/cmd/junos-keywords", DefaultSet, err)
+	}
+	k := KeywordsFor(DefaultSet, "juniper_junos")
 	for _, w := range []string{"cli", "host", "ingress-replication", "policy", "task", "version", "interfaces"} {
 		if !k.Keyword([]string{"show"}, w) {
 			t.Errorf("show %s is not a keyword", w)
 		}
 	}
-	if !k.Keyword(nil, "exit") || !k.Keyword([]string{"set"}, "cli") || k.Keyword(nil, "save") ||
+	if !k.Keyword(nil, "exit") || !k.Keyword([]string{"set"}, "cli") || !k.Keyword(nil, "save") ||
 		k.Keyword([]string{"show", "configuration"}, "system") || !k.TakesArgument([]string{"show", "configuration"}) ||
 		k.TakesArgument([]string{"show"}) || k.TakesArgument(nil) ||
 		k.Keyword([]string{"show", "rsvp"}, "interface") || !k.TakesArgument([]string{"show", "rsvp"}) {
@@ -390,33 +394,11 @@ func TestTheShippedJunosTreeIsTheLabs(t *testing.T) {
 
 // releasedKeywords is each released set's keyword tree by the sha256 of its
 // file: a released set's tree is never edited, and a new capture ships in a
-// new set. 1.1.0's is the merge of every L26 run on both images with the L26b
-// overlays (tests/lab/results/L26*-keywords-*.yaml; spec §15, L26), frozen
-// by plan 5b Task 20.
+// new set. The tree is the merge of every L26 run on both images with the L26b
+// overlays (tests/lab/results/L26*-keywords-*.yaml; spec §15, L26), and `save`
+// at the root, which L58 proved on both images (decision 44 ruling 10).
 var releasedKeywords = map[string]string{
-	"1.1.0/juniper_junos": "aa1440897d46146ee4f6ae0b5be8b0ec89643b95f0bd0992b5062c142a4b0168",
-	"1.2.0/juniper_junos": "2017ca9e10d5e3e7c53fb78cd65a5480aa91387212cef7a6924aa87110912688",
-	"1.3.0/juniper_junos": "2017ca9e10d5e3e7c53fb78cd65a5480aa91387212cef7a6924aa87110912688",
 	"1.4.0/juniper_junos": "2017ca9e10d5e3e7c53fb78cd65a5480aa91387212cef7a6924aa87110912688",
-}
-
-// Set 1.4.0's Junos tree is 1.3.0's, byte for byte (decision 70 changes no keyword).
-func TestTheSet140JunosTreeIsSet130s(t *testing.T) {
-	was, err1 := fs.ReadFile(platforms.Keywords, "keywords/1.3.0/juniper_junos.yaml")
-	is, err2 := fs.ReadFile(platforms.Keywords, "keywords/1.4.0/juniper_junos.yaml")
-	if err1 != nil || err2 != nil || string(is) != string(was) {
-		t.Fatal("platforms/keywords/1.4.0/juniper_junos.yaml is not 1.3.0's", err1, err2)
-	}
-}
-
-// Set 1.3.0's Junos tree is 1.2.0's, byte for byte (decision 48 changes no
-// keyword).
-func TestTheSet130JunosTreeIsSet120s(t *testing.T) {
-	was, err1 := fs.ReadFile(platforms.Keywords, "keywords/1.2.0/juniper_junos.yaml")
-	is, err2 := fs.ReadFile(platforms.Keywords, "keywords/1.3.0/juniper_junos.yaml")
-	if err1 != nil || err2 != nil || string(is) != string(was) {
-		t.Fatal("platforms/keywords/1.3.0/juniper_junos.yaml is not 1.2.0's", err1, err2)
-	}
 }
 
 func TestReleasedKeywordTreesAreFrozen(t *testing.T) {
@@ -443,23 +425,5 @@ func TestReleasedKeywordTreesAreFrozen(t *testing.T) {
 		if got := fmt.Sprintf("%x", sha256.Sum256(raw)); got != want {
 			t.Errorf("%s: sha256 %s, released as %s: a released tree is never edited; ship a new set", file, got, want)
 		}
-	}
-}
-
-// Set 1.2.0's Junos tree is 1.1.0's and `save` at the root, which L58 proved
-// on both images (tests/lab/results/L58-juniper_*.md; decision 44 ruling 10):
-// nothing else moves.
-func TestTheSet120JunosTreeIsSet110AndSave(t *testing.T) {
-	was, err1 := fs.ReadFile(platforms.Keywords, "keywords/1.1.0/juniper_junos.yaml")
-	is, err2 := fs.ReadFile(platforms.Keywords, "keywords/1.2.0/juniper_junos.yaml")
-	if err1 != nil || err2 != nil {
-		t.Fatal(err1, err2)
-	}
-	want := strings.Replace(string(was), `"restart", "scp"`, `"restart", "save", "scp"`, 1)
-	if want == string(was) || string(is) != want {
-		t.Fatal("platforms/keywords/1.2.0/juniper_junos.yaml is not 1.1.0's with `save` at the root")
-	}
-	if !KeywordsFor("1.2.0", "juniper_junos").Keyword(nil, "save") || KeywordsFor("1.1.0", "juniper_junos").Keyword(nil, "save") {
-		t.Error("save is a keyword in 1.2.0's tree only")
 	}
 }

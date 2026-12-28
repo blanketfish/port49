@@ -497,7 +497,7 @@ func TestAQuotedRegexIsRedactedAsProse(t *testing.T) {
 			t.Errorf("%s -> %s", line, got)
 		}
 	}
-	shippedLine := strconv.Quote(`^aaa authentication enable default .*\b(local|enable)\s*$`)
+	shippedLine := strconv.Quote(`^aaa authentication enable default\s+(?:.*\s)?(?:enable|line|local|local-case|none)(?:\s|$)`)
 	if got := RedactQuoted(all, shippedLine); got != shippedLine {
 		t.Errorf("a shipped match: %s", got)
 	}
@@ -742,7 +742,7 @@ func TestAnIPv6LiteralIsNotReadAsAGluedKeyword(t *testing.T) {
 				t.Errorf("%s: Redact(%q) = %q", name, line, got[0])
 			}
 			// A hidden value is learned by the CLI writer and blanked wherever
-			// it prints: `1` would turn `platform_set: 1.3.0` into `«redacted».3.0`.
+			// it prints: `1` would turn `platform_set: 1.4.0` into `«redacted».4.0`.
 			if v := HiddenValues(rules, strings.Fields(line)); len(v) != 0 {
 				t.Errorf("%s: HiddenValues(%q) = %q", name, line, v)
 			}

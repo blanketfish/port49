@@ -148,7 +148,7 @@ func TestLintReportsAPolicyWithNoTests(t *testing.T) {
 // inventory does not limit device privilege there, and is reported (review
 // I2; spec §7).
 func TestLintReportsACeilingThatDoesNotLimitDevicePrivilege(t *testing.T) {
-	p := mustParse(t, `
+	p := mustParseOlder(t, `
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: ro, privilege: readonly, permit: [show **]}]
 subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
@@ -166,7 +166,7 @@ grants: [{subject: s, scope: all_devices, roles: [ro], max_privilege: operator}]
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("got %q", got)
 	}
-	if slices.ContainsFunc(mustParse(t, scopeOK+roleOK+subjOK+grantOK).Lint(noon), func(f Finding) bool {
+	if slices.ContainsFunc(mustParseOlder(t, scopeOK+roleOK+subjOK+grantOK).Lint(noon), func(f Finding) bool {
 		return f.Kind == FindingCeilingIndistinct
 	}) {
 		t.Fatal("no ceiling, nothing to report")
@@ -235,14 +235,14 @@ func TestADeviceConfigSecretLiteralIsReportedRedacted(t *testing.T) {
 func TestAConfigCheckSecretLiteralIsReportedRedacted(t *testing.T) {
 	p := mustParse(t, "platforms:\n  arista_eos:\n    config_checks:\n"+
 		"      - {match: '^snmp-server community Hunter2', says: 'falls back to a local secret: x'}\n"+
-		"      - {match: '^aaa authentication enable default .*\\b(local|enable)\\s*$', says: \"enable falls back to a local "+
+		"      - {match: '^aaa authentication enable default\\s+(?:.*\\s)?(?:enable|line|local|local-case|none)(?:\\s|$)', says: \"enable falls back to a local "+
 		"secret: a session that reaches enable through it holds the port49 context's level unchecked (spec §5.6)\"}\n"+
 		"      - {match: '^logging host', says: 'the secret word in prose'}\n"+
 		// A regex's escapes are not words: none of these carries a secret
 		// (task 15 re-review 2, R1).
 		"      - {match: '^aaa authorization exec default\\s+group \\S+ none$', says: x}\n"+
 		"      - {match: '^aaa authorization commands \\S+ default .*\\b(none|if-authenticated)\\s*$', says: x}\n"+
-		"      - {match: '^aaa authentication enable default .*\\b(local|enable)\\s*$', says: x}\n"+
+		"      - {match: '^aaa authentication enable default\\s+(?:.*\\s)?(?:enable|line|local|local-case|none)(?:\\s|$)', says: x}\n"+
 		"      - {match: 'authentication-order .*\\bpassword\\b', says: x}\n"+
 		"      - {match: '^username\\s+\\S+\\s+privilege\\s+\\d+$', says: x}\n"+good)
 	var got []string

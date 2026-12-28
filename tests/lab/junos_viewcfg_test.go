@@ -426,11 +426,11 @@ func l68Guard(t *testing.T) {
 	}
 }
 
-// l68Reference is set 1.2.0's reference configuration for juniper_junos:
+// l68Reference is the shipped set's reference configuration for juniper_junos:
 // remote in the bitless p49-remote, as the projection differential applies it.
 func l68Reference(t *testing.T) []string {
 	t.Helper()
-	set, _ := adapter.Set("1.2.0")
+	set, _ := adapter.Set(adapter.DefaultSet)
 	ref, err := adapter.ReferenceClasses(set["juniper_junos"], adapter.ClassAges{Default: 12 * time.Hour})
 	if err != nil {
 		t.Fatal(err)
@@ -603,7 +603,7 @@ func TestL68ViewConfigurationCLI(t *testing.T) {
 			}
 		}
 		files := l.l68Files(t)
-		set, _ := adapter.Set("1.2.0")
+		set, _ := adapter.Set(adapter.DefaultSet)
 		gi, stopped, operator, verdicts := l68Gate(runs, surveys["C"], surveys["Vc"],
 			set["juniper_junos"].Bits["view-configuration"])
 		invalid = append(invalid, gi...)

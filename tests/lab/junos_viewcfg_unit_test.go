@@ -14,11 +14,10 @@ import (
 	"github.com/blanketfish/port49/internal/projection"
 )
 
-// l68Shipped renders a juniper_junos composition at level on set version, as
-// the policy layer hands the projection one (internal/projection's `shipped`
-// helper).
-func l68Shipped(version, level string, rules ...engine.Rule) (projection.Result, error) {
-	set, _ := adapter.Set(version)
+// l68Shipped renders a juniper_junos composition at level on a variant of the shipped set (projectionVariants), as
+// the policy layer hands the projection one (internal/projection's `shipped` helper).
+func l68Shipped(variant, level string, rules ...engine.Rule) (projection.Result, error) {
+	set, _ := variantSet(variant)
 	d := set["juniper_junos"]
 	return projection.Project(projection.Input{
 		Platform:  "juniper_junos",
@@ -28,7 +27,7 @@ func l68Shipped(version, level string, rules ...engine.Rule) (projection.Result,
 		Rules:     rules,
 		Normalize: engine.Normalize{PipeToken: "|", StripCR: true, SessionOnly: true},
 		Facts:     projection.JunosFacts,
-		Keywords:  adapter.KeywordsFor(version, "juniper_junos"),
+		Keywords:  adapter.KeywordsFor(adapter.DefaultSet, "juniper_junos"),
 	})
 }
 
@@ -50,7 +49,7 @@ func TestL68ProjectedIsSet120sRender(t *testing.T) {
 	} {
 		rules := append([]engine.Rule{l68Rule(engine.Permit, "show **"), l68Rule(engine.Deny, "show security **"),
 			l68Rule(engine.Deny, "monitor **")}, c.extra...)
-		res, err := l68Shipped("1.2.0", c.level, rules...)
+		res, err := l68Shipped("no-reach-denies", c.level, rules...)
 		if err != nil || res.Shape != projection.ShapeCapability || !slices.Equal(res.Attributes, []string{c.bits, l68Projected}) {
 			t.Fatalf("%s: %s %q %+v %v", c.level, res.Shape, res.Attributes, res.Refusal, err)
 		}
@@ -68,7 +67,7 @@ func TestL68HandFitsAndCoversTheReach(t *testing.T) {
 		t.Fatalf("H's deny-commands is %d bytes", len(l68Hand))
 	}
 	re := regexp.MustCompile(strings.TrimPrefix(l68Hand, "deny-commands="))
-	set, _ := adapter.Set("1.2.0")
+	set, _ := adapter.Set(adapter.DefaultSet)
 	d := set["juniper_junos"]
 	for _, r := range d.Bits["view-configuration"] {
 		if slices.Contains(d.CarveOuts["view-configuration"], r) {
@@ -293,7 +292,7 @@ func TestL68ProjectedIsSet130sRender(t *testing.T) {
 	} {
 		rules := append([]engine.Rule{l68Rule(engine.Permit, "show **"), l68Rule(engine.Deny, "show security **")},
 			c.extra...)
-		res, err := l68Shipped("1.3.0", c.level, rules...)
+		res, err := l68Shipped("shipped", c.level, rules...)
 		if err != nil || !slices.Equal(res.Attributes, []string{c.bits, l68Projected}) {
 			t.Fatalf("%s: %s %q %+v %v", c.level, res.Shape, res.Attributes, res.Refusal, err)
 		}

@@ -21,7 +21,7 @@ func TestAGluedCredentialIsNeverPrinted(t *testing.T) {
 	}
 	write := func(name, permit string) string {
 		path := filepath.Join(dir, name)
-		body := "platform_set: 1.3.0\nscopes: [{name: all_devices, match: {}}]\n" +
+		body := "platform_set: 1.4.0\nscopes: [{name: all_devices, match: {}}]\n" +
 			"roles: [{name: r, privilege: readonly, permit: [\"show **\"" + permit + "]}]\n" +
 			"subjects: [{name: noc, identity: \"user:noc@example.com\", username: noc, token_ttl: 60s}]\n" +
 			"grants: [{subject: noc, scope: all_devices, roles: [r]}]\n"

@@ -72,7 +72,7 @@ func TestWrongArgumentsSayWhatIsWrong(t *testing.T) {
 		{"inventory sync", "--service https://x", "it needs --ca, --cert and --key"},
 		{"inventory export", svc, "it needs --verify-key"},
 		{"inventory export", svc + " --verify-key cmd/none --from 0", "--from must be 1 or more: the number of an older published inventory"},
-		{"platform list", "--set 1.3.0 --policy p", "use --set, or --policy and --inventory, not both"},
+		{"platform list", "--set 1.4.0 --policy p", "use --set, or --policy and --inventory, not both"},
 		{"platform show", "", "name the platform"},
 		{"platform show", "a b", oneWord},
 		{"platform export", "--all", "--all needs --dir"},

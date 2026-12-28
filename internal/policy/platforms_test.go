@@ -167,7 +167,7 @@ func TestAPlatformBlockIsRefusedByName(t *testing.T) {
 			"platforms.x.inert_attributes: PRIV-LVL and priv-lvl"},
 		{"replace and based_on", "  x: {replace: true, based_on: arista_eos}\n", "platforms.x: replace starts from nothing"},
 		{"based_on a shipped name", "  cisco_nxos: {based_on: arista_eos}\n", "platforms.cisco_nxos: based_on declares a variant"},
-		{"based_on nothing shipped", "  x: {based_on: arista}\n", `platforms.x: based_on "arista" is not a platform in set 1.0.0`},
+		{"based_on nothing shipped", "  x: {based_on: arista}\n", `platforms.x: based_on "arista" is not a platform in set ` + platform.DefaultSet},
 		{"an invalid adapter", "  x: {entity_classes: {mgmt: ['(']}}\n", "platforms.x.entity_classes.mgmt"},
 		{"an unknown key", "  arista_eos: {entity_class: {}}\n", "an unknown field; check the key's spelling and indentation"},
 		{"the attributes key", "  all: {supports: [session]}\n", "platforms.all: all is reserved"},
@@ -205,7 +205,7 @@ func TestAPlatformBlockIsRefusedByName(t *testing.T) {
 			"platforms.x.privilege.readonly: x-role=super ranks above admin's x-role=basic"},
 		{"the set's role_order reversed", "  arista_eos: {role_order: {roles: [network-admin, network-operator]}}\n",
 			"platforms.arista_eos.role_order.roles: network-operator is ranked above network-admin, and platform set " +
-				"1.0.0 ranks it below"},
+				"" + platform.DefaultSet + " ranks it below"},
 		{"a variant's role_order reversed", "  wb: {based_on: cisco_nxos, role_order: {shell:roles: [network-admin, network-operator]}}\n",
 			"platforms.wb.role_order.shell:roles: network-operator is ranked above network-admin"},
 		// What the set measured about a device is a floor or a ceiling a block
@@ -224,39 +224,39 @@ func TestAPlatformBlockIsRefusedByName(t *testing.T) {
 		// (spec §6), and replace would inherit the generic adapter's
 		// home-directory (final review M5).
 		{"an inert name the set holds bearing", "  cisco_iosxe: {inert_attributes: [idletime]}\n",
-			"platforms.cisco_iosxe.inert_attributes: idletime is not listed inert by platform set 1.0.0 on cisco_iosxe"},
+			"platforms.cisco_iosxe.inert_attributes: idletime is not listed inert by platform set " + platform.DefaultSet + " on cisco_iosxe"},
 		{"an inert name the set does not list", "  cisco_nxos: {inert_attributes: [home-directory, x-label]}\n",
-			"platforms.cisco_nxos.inert_attributes: x-label is not listed inert by platform set 1.0.0 on cisco_nxos"},
+			"platforms.cisco_nxos.inert_attributes: x-label is not listed inert by platform set " + platform.DefaultSet + " on cisco_nxos"},
 		{"an inert name a variant's base holds bearing", "  wb: {based_on: cisco_iosxe, inert_attributes: [home-directory]}\n",
-			"platforms.wb.inert_attributes: home-directory is not listed inert by platform set 1.0.0 on cisco_iosxe"},
+			"platforms.wb.inert_attributes: home-directory is not listed inert by platform set " + platform.DefaultSet + " on cisco_iosxe"},
 		{"generic's inert list inherited by replace", "  cisco_iosxe: {replace: true, supports: [session, commands], " +
 			"accepted_attributes: [priv-lvl], privilege: {readonly: [priv-lvl=1], operator: [priv-lvl=7], admin: [priv-lvl=15]}}\n",
-			"platforms.cisco_iosxe.inert_attributes: home-directory is not listed inert by platform set 1.0.0 on cisco_iosxe"},
+			"platforms.cisco_iosxe.inert_attributes: home-directory is not listed inert by platform set " + platform.DefaultSet + " on cisco_iosxe"},
 		{"a set's privilege attribute dropped", "  cisco_nxos: {privilege_attributes: [priv-lvl, shell:roles]}\n",
 			"platforms.cisco_nxos.privilege_attributes: cisco-av-pair is missing"},
 		{"accepted_attributes widened", "  cisco_iosxe: {accepted_attributes: [priv-lvl, roles]}\n",
-			"platforms.cisco_iosxe.accepted_attributes: roles is not in platform set 1.0.0's"},
+			"platforms.cisco_iosxe.accepted_attributes: roles is not in platform set " + platform.DefaultSet + "'s"},
 		{"accepted_attributes widened on a variant", "  wb: {based_on: cisco_iosxe, accepted_attributes: [priv-lvl, roles]}\n",
-			"platforms.wb.accepted_attributes: roles is not in platform set 1.0.0's"},
+			"platforms.wb.accepted_attributes: roles is not in platform set " + platform.DefaultSet + "'s"},
 		{"accepted_attributes dropped by replace", "  cisco_iosxe: {replace: true, supports: [session, commands], " +
 			"privilege: {readonly: [priv-lvl=1], operator: [priv-lvl=7], admin: [priv-lvl=15]}}\n",
-			"platforms.cisco_iosxe.accepted_attributes: platform set 1.0.0 lists what cisco_iosxe takes"},
+			"platforms.cisco_iosxe.accepted_attributes: platform set " + platform.DefaultSet + " lists what cisco_iosxe takes"},
 		{"a capability the set did not measure", "  juniper_junos: {supports: [session, commands]}\n",
 			"platforms.juniper_junos.supports: commands is not"},
 		{"pipe_authorized claimed", "  arista_eos: {pipe_authorized: true}\n",
-			"platforms.arista_eos.pipe_authorized: platform set 1.0.0 measured false"},
+			"platforms.arista_eos.pipe_authorized: platform set " + platform.DefaultSet + " measured false"},
 		{"expands_abbreviations claimed", "  juniper_junos: {expands_abbreviations: true}\n",
-			"platforms.juniper_junos.expands_abbreviations: platform set 1.0.0 measured false"},
+			"platforms.juniper_junos.expands_abbreviations: platform set " + platform.DefaultSet + " measured false"},
 		{"splits_interface_names dropped", "  cisco_iosxe: {splits_interface_names: false}\n",
-			"platforms.cisco_iosxe.splits_interface_names: platform set 1.0.0 measured true"},
+			"platforms.cisco_iosxe.splits_interface_names: platform set " + platform.DefaultSet + " measured true"},
 		{"strip_cr dropped", "  cisco_iosxe: {strip_cr: false}\n",
-			"platforms.cisco_iosxe.strip_cr: platform set 1.0.0 measured true"},
+			"platforms.cisco_iosxe.strip_cr: platform set " + platform.DefaultSet + " measured true"},
 		// The token cuts a command before any rule reads it, so a different one
 		// splits a deny's vector apart (task 7 re-review): no tighter value.
 		{"pipe_token changed", "  arista_eos: {pipe_token: running-config}\n",
-			"platforms.arista_eos.pipe_token: platform set 1.0.0 measured \"|\" on arista_eos"},
+			"platforms.arista_eos.pipe_token: platform set " + platform.DefaultSet + " measured \"|\" on arista_eos"},
 		{"pipe_token changed on a variant", "  wb: {based_on: cisco_nxos, pipe_token: \"||\"}\n",
-			"platforms.wb.pipe_token: platform set 1.0.0 measured \"|\" on cisco_nxos"},
+			"platforms.wb.pipe_token: platform set " + platform.DefaultSet + " measured \"|\" on cisco_nxos"},
 		// A typo is a level nobody has (task 7 review I2).
 		{"a privilege entry for an undeclared level", "  cisco_iosxe: {privilege: {admn: [\"priv-lvl=7\"]}}\n",
 			"platforms.cisco_iosxe.privilege.admn: level admn is not declared"},
@@ -270,7 +270,11 @@ func TestAPlatformBlockIsRefusedByName(t *testing.T) {
 		{"the set's role_order reversed under replace", "  cisco_nxos: {replace: true, role_order: {shell:roles: [network-admin, network-operator]}}\n",
 			"platforms.cisco_nxos.role_order.shell:roles: network-operator is ranked above network-admin"},
 	} {
-		if _, err := parseSet([]byte("platforms:\n"+tt.block+rest), env()); err == nil || !strings.Contains(err.Error(), tt.want) {
+		parse := parseSet
+		if tt.name == "a capability the set did not measure" {
+			parse = parseOlder // the newest set projects Junos, so its supports is [session] and says why
+		}
+		if _, err := parse([]byte("platforms:\n"+tt.block+rest), env()); err == nil || !strings.Contains(err.Error(), tt.want) {
 			t.Errorf("%s: %v, want %q", tt.name, err, tt.want)
 		}
 	}
@@ -389,7 +393,7 @@ func TestARedundantOverrideIsReported(t *testing.T) {
 	p := mustParse(t, "platforms:\n  arista_eos:\n    expands_abbreviations: true\n    shows_server_msg: false\n"+
 		scopeOK+roleOK+subjOK+grantOK)
 	got := findings(p, FindingPlatformOverride)
-	if len(got) != 1 || !strings.Contains(got[0], "platforms.arista_eos.expands_abbreviations says what platform set 1.0.0") {
+	if len(got) != 1 || !strings.Contains(got[0], "platforms.arista_eos.expands_abbreviations says what platform set "+platform.DefaultSet) {
 		t.Fatalf("%q", got)
 	}
 }
@@ -400,23 +404,23 @@ func TestARedundantOverrideIsReported(t *testing.T) {
 // and Reach says what a change touches. This build ships one set, so the
 // environment stands up a second.
 func TestAPinMoveIsReportedKeyByKey(t *testing.T) {
-	first, _ := platform.Set("1.0.0")
-	second, _ := platform.Set("1.0.0")
+	first, _ := platform.Set(platform.DefaultSet)
+	second, _ := platform.Set(platform.DefaultSet)
 	eos, xe := second["arista_eos"], second["cisco_iosxe"]
 	eos.EntityClasses = map[string][]string{"management": {"^Management1$"}, "loopback": eos.EntityClasses["loopback"],
 		"physical": eos.EntityClasses["physical"]}
 	xe.DeviceConfig = append(xe.DeviceConfig, "privilege exec level 7 show logging")
 	second["arista_eos"], second["cisco_iosxe"] = eos, xe
 	e := env()
-	e.Sets = map[string]map[string]platform.Dialect{"1.0.0": first, "1.1.0": second}
+	e.Sets = map[string]map[string]platform.Dialect{platform.DefaultSet: first, "9.0.0": second}
 	body := "platforms:\n  arista_eos:\n    entity_classes: {management: ['^Management[12]$']}\n" + scopeOK + roleOK +
 		subjOK + grantOK
-	before, err := parseSet([]byte("platform_set: 1.0.0\n"+body), e)
+	before, err := parseSet([]byte("platform_set: "+platform.DefaultSet+"\n"+body), e)
 	if err != nil {
 		t.Fatal(err)
 	}
-	moved, err := SetPlatformSet([]byte("platform_set: 1.0.0\n"+body), "1.1.0")
-	if err != nil || !strings.HasPrefix(string(moved), "platform_set: 1.1.0\nplatforms:\n") {
+	moved, err := SetPlatformSet([]byte("platform_set: "+platform.DefaultSet+"\n"+body), "9.0.0")
+	if err != nil || !strings.HasPrefix(string(moved), "platform_set: 9.0.0\nplatforms:\n") {
 		t.Fatalf("%v\n%s", err, moved)
 	}
 	after, err := parseSet(moved, e)
@@ -431,14 +435,14 @@ func TestAPinMoveIsReportedKeyByKey(t *testing.T) {
 	// The entry `platform upgrade` prints, pasted, acknowledges the move.
 	a := d.Adapters[0]
 	acked, err := parseSet(append(moved, fmt.Sprintf("acknowledge:\n  - {platform: %s, field: %s, sha256: %s, reason: "+
-		"set 1.1.0}\n", a.Platform, a.Field, a.Sha256)...), e)
+		"set 9.0.0}\n", a.Platform, a.Field, a.Sha256)...), e)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if d := Compare(before, acked, noon); d.UnacknowledgedAdapters() != 0 || len(d.StaleAcknowledgments) != 0 {
 		t.Fatalf("acknowledged: %+v stale %+v", d.Adapters, d.StaleAcknowledgments)
 	}
-	if got := after.ShadowedBuiltIns("1.0.0"); !reflect.DeepEqual(got, []string{"platforms.arista_eos.entity_classes"}) {
+	if got := after.ShadowedBuiltIns(platform.DefaultSet); !reflect.DeepEqual(got, []string{"platforms.arista_eos.entity_classes"}) {
 		t.Fatalf("shadowed: %q", got)
 	}
 	if devices, subjects := before.Reach("arista_eos", noon); devices != 2 || subjects != 1 {
@@ -478,14 +482,14 @@ func TestReachCountsOnlyTheSubjectsAChangeTouches(t *testing.T) {
 // yet (owner's ruling 2026-09-24); a block over it that keeps its own value
 // hides the change and is named for it; and the acknowledge: entries clear it.
 func TestAPinMoveGatesTheGenericAdapter(t *testing.T) {
-	first, _ := platform.Set("1.0.0")
-	g1, _ := platform.Generic("1.0.0")
-	g2, _ := platform.Generic("1.0.0")
+	first, _ := platform.Set(platform.DefaultSet)
+	g1, _ := platform.Generic(platform.DefaultSet)
+	g2, _ := platform.Generic(platform.DefaultSet)
 	g2.EntityClasses = map[string][]string{"management": {"^mgmt$"}}
 	g2.DeviceConfig = []string{"aaa authorization exec default group port49 local"}
 	g2.Supports = []string{"session", "commands"}
-	sets := map[string]map[string]platform.Dialect{"1.0.0": first, "1.1.0": first}
-	generics := map[string]platform.Dialect{"1.0.0": g1, "1.1.0": g2}
+	sets := map[string]map[string]platform.Dialect{platform.DefaultSet: first, "9.0.0": first}
+	generics := map[string]platform.Dialect{platform.DefaultSet: g1, "9.0.0": g2}
 	type change struct{ platform, field string }
 	for _, c := range []struct {
 		name  string
@@ -504,11 +508,11 @@ func TestAPinMoveGatesTheGenericAdapter(t *testing.T) {
 			e := c.env
 			e.Sets, e.Generics = sets, generics
 			body := c.block + scopeOK + roleOK + subjOK + grantOK
-			before, err := parseSet([]byte("platform_set: 1.0.0\n"+body), e)
+			before, err := parseSet([]byte("platform_set: "+platform.DefaultSet+"\n"+body), e)
 			if err != nil {
 				t.Fatal(err)
 			}
-			moved, _ := SetPlatformSet([]byte("platform_set: 1.0.0\n"+body), "1.1.0")
+			moved, _ := SetPlatformSet([]byte("platform_set: "+platform.DefaultSet+"\n"+body), "9.0.0")
 			after, err := parseSet(moved, e)
 			if err != nil {
 				t.Fatal(err)
@@ -521,7 +525,7 @@ func TestAPinMoveGatesTheGenericAdapter(t *testing.T) {
 					t.Fatalf("every change is gated and unacknowledged: %+v", a)
 				}
 				got = append(got, change{a.Platform, a.Field})
-				acks += fmt.Sprintf("  - {platform: %s, field: %s, sha256: %s, reason: set 1.1.0}\n", a.Platform,
+				acks += fmt.Sprintf("  - {platform: %s, field: %s, sha256: %s, reason: set 9.0.0}\n", a.Platform,
 					a.Field, a.Sha256)
 			}
 			if !reflect.DeepEqual(got, c.want) {
@@ -537,7 +541,7 @@ func TestAPinMoveGatesTheGenericAdapter(t *testing.T) {
 			if c.block == "" {
 				return
 			}
-			if got := after.ShadowedBuiltIns("1.0.0"); !reflect.DeepEqual(got,
+			if got := after.ShadowedBuiltIns(platform.DefaultSet); !reflect.DeepEqual(got,
 				[]string{"platforms.acme_os.entity_classes"}) {
 				t.Fatalf("shadowed: %q", got)
 			}
@@ -555,48 +559,48 @@ func TestAPinMoveGatesTheGenericAdapter(t *testing.T) {
 // SetPlatformSet rewrites the pin and nothing else, or adds one where the
 // file pins none.
 func TestSetPlatformSetTouchesOnlyThePin(t *testing.T) {
-	raw := "# the policy\nscopes: []\nplatform_set: 1.0.0   # pinned 2026-09-24\nroles: []\n"
-	got, err := SetPlatformSet([]byte(raw), "1.1.0")
-	if err != nil || string(got) != "# the policy\nscopes: []\nplatform_set: 1.1.0\nroles: []\n" {
+	raw := "# the policy\nscopes: []\nplatform_set: 1.4.0   # pinned 2026-09-24\nroles: []\n"
+	got, err := SetPlatformSet([]byte(raw), "1.5.0")
+	if err != nil || string(got) != "# the policy\nscopes: []\nplatform_set: 1.5.0\nroles: []\n" {
 		t.Fatalf("%v %q", err, got)
 	}
-	if got, _ := SetPlatformSet([]byte("roles: []\n"), "1.0.0"); string(got) != "platform_set: 1.0.0\nroles: []\n" {
+	if got, _ := SetPlatformSet([]byte("roles: []\n"), "1.4.0"); string(got) != "platform_set: 1.4.0\nroles: []\n" {
 		t.Fatalf("%q", got)
 	}
-	if _, err := SetPlatformSet([]byte("platform_set:\n  - 1.0.0\n"), "1.1.0"); err == nil {
+	if _, err := SetPlatformSet([]byte("platform_set:\n  - 1.4.0\n"), "1.5.0"); err == nil {
 		t.Fatal("a pin that is not one line is refused")
 	}
-	if _, err := SetPlatformSet([]byte("{platform_set: 1.0.0, roles: []}\n"), "1.1.0"); err == nil {
+	if _, err := SetPlatformSet([]byte("{platform_set: 1.4.0, roles: []}\n"), "1.5.0"); err == nil {
 		t.Fatal("a flow mapping, whose one line holds every key, is refused")
 	}
-	if _, err := SetPlatformSet([]byte("roles: []\n"), "1.1.0\nroles: [x]"); err == nil {
+	if _, err := SetPlatformSet([]byte("roles: []\n"), "1.5.0\nroles: [x]"); err == nil {
 		t.Fatal("a version that is not dotted numbers is refused")
 	}
 	// A pin the file lacks goes after a leading document marker, so the file
 	// stays one document; one it has is rewritten where it is, its line
 	// ending kept (task 13 review I1, M7).
 	for raw, want := range map[string]string{
-		"---\nroles: []\n":                      "---\nplatform_set: 1.1.0\nroles: []\n",
-		"# c\n---\nroles: []\n":                 "# c\n---\nplatform_set: 1.1.0\nroles: []\n",
-		"--- # doc\n# roles\nroles: []\n":       "--- # doc\nplatform_set: 1.1.0\n# roles\nroles: []\n",
-		"---\nplatform_set: 1.0.0\nroles: []\n": "---\nplatform_set: 1.1.0\nroles: []\n",
-		"roles: []\r\nplatform_set: 1.0.0\r\n":  "roles: []\r\nplatform_set: 1.1.0\r\n",
-		"roles: []\r\n":                         "platform_set: 1.1.0\r\nroles: []\r\n",
+		"---\nroles: []\n":                      "---\nplatform_set: 1.5.0\nroles: []\n",
+		"# c\n---\nroles: []\n":                 "# c\n---\nplatform_set: 1.5.0\nroles: []\n",
+		"--- # doc\n# roles\nroles: []\n":       "--- # doc\nplatform_set: 1.5.0\n# roles\nroles: []\n",
+		"---\nplatform_set: 1.4.0\nroles: []\n": "---\nplatform_set: 1.5.0\nroles: []\n",
+		"roles: []\r\nplatform_set: 1.4.0\r\n":  "roles: []\r\nplatform_set: 1.5.0\r\n",
+		"roles: []\r\n":                         "platform_set: 1.5.0\r\nroles: []\r\n",
 	} {
-		got, err := SetPlatformSet([]byte(raw), "1.1.0")
+		got, err := SetPlatformSet([]byte(raw), "1.5.0")
 		if err != nil || string(got) != want {
 			t.Errorf("%q: %v %q", raw, err, got)
 			continue
 		}
 		var f file
-		if err := yaml.Unmarshal(got, &f); err != nil || f.PlatformSet != "1.1.0" {
+		if err := yaml.Unmarshal(got, &f); err != nil || f.PlatformSet != "1.5.0" {
 			t.Errorf("%q does not read back pinned: %v %+v", got, err, f.PlatformSet)
 		}
 	}
 	// A value that spans lines is refused, not half rewritten (review M1).
-	for _, raw := range []string{"platform_set: >-\n  1.0.0\n", "platform_set: |\n  1.0.0\n",
-		"platform_set: 1.0.0\n  continued\nroles: []\n"} {
-		if got, err := SetPlatformSet([]byte(raw), "1.1.0"); err == nil {
+	for _, raw := range []string{"platform_set: >-\n  1.4.0\n", "platform_set: |\n  1.4.0\n",
+		"platform_set: 1.4.0\n  continued\nroles: []\n"} {
+		if got, err := SetPlatformSet([]byte(raw), "1.5.0"); err == nil {
 			t.Errorf("%q: %q", raw, got)
 		}
 	}
@@ -607,7 +611,7 @@ func TestSetPlatformSetTouchesOnlyThePin(t *testing.T) {
 // rewrite panicked with nothing written. It is refused, naming the line
 // endings (task 13 review, parked).
 func TestSetPlatformSetRefusesCROnlyLineEndings(t *testing.T) {
-	raw := []byte("scopes: [{name: all_devices, match: {}}]\rplatform_set: 1.0.0\rsubjects: []\r")
+	raw := []byte("scopes: [{name: all_devices, match: {}}]\rplatform_set: 1.4.0\rsubjects: []\r")
 	out, err := SetPlatformSet(raw, "1.1.0")
 	if err == nil || out != nil || !strings.Contains(err.Error(), "line endings") {
 		t.Fatalf("%q, %v", out, err)
@@ -646,7 +650,7 @@ func TestAVariantsRuleSecretIsHiddenAsJunoss(t *testing.T) {
 	e.Devices = []admission.Device{{Name: "srx-var-1", Platform: "srx_variant",
 		Addresses: []netip.Addr{netip.MustParseAddr("10.0.5.50")}}}
 	p, err := parseSet([]byte(`
-platform_set: 1.1.0
+platform_set: 1.4.0
 platforms:
   srx_variant: {based_on: juniper_junos}
 scopes: [{name: all_devices, match: {}}]
@@ -700,7 +704,7 @@ func TestAJunosVariantProjectsWithJunossKeywordTree(t *testing.T) {
 		Addresses: []netip.Addr{netip.MustParseAddr("10.0.5.50")}})
 	for _, deny := range []string{"restart **", "request system reboot", "set system root-authentication **"} {
 		p, err := parseSet([]byte(`
-platform_set: 1.1.0
+platform_set: 1.4.0
 platforms:
   srx_variant: {based_on: juniper_junos}
 scopes: [{name: all_devices, match: {}}]
@@ -732,11 +736,11 @@ grants: [{subject: s, scope: all_devices, roles: [r]}]
 	}
 }
 
-// A block may drop set 1.3.0's deny_reach_bits and never add a bit the set
+// A block may drop the shipped reply's deny_reach_bits and never add a bit the set
 // did not measure; a platform the set does not project may not carry it
 // (decision 48 ruling 3).
 func TestABlockMayDropDenyReachBitsNotAddOne(t *testing.T) {
-	head := "platform_set: 1.3.0\nplatforms:\n  juniper_junos:\n"
+	head := "platform_set: 1.4.0\nplatforms:\n  juniper_junos:\n"
 	for _, c := range []struct {
 		block string
 		ok    bool
@@ -751,7 +755,7 @@ func TestABlockMayDropDenyReachBitsNotAddOne(t *testing.T) {
 			t.Errorf("%q: %v", c.block, err)
 		}
 	}
-	_, err := parseSet([]byte("platform_set: 1.3.0\nplatforms:\n  arista_eos:\n    deny_reach_bits: [view]\n"+
+	_, err := parseSet([]byte("platform_set: 1.4.0\nplatforms:\n  arista_eos:\n    deny_reach_bits: [view]\n"+
 		scopeOK+"roles:\n  - {name: r, permit: [\"show **\"]}\n"+subjOK+grantOK), env())
 	if err == nil || !strings.Contains(err.Error(), "deny_reach_bits") {
 		t.Errorf("a platform the set does not project: %v", err)
@@ -759,10 +763,10 @@ func TestABlockMayDropDenyReachBitsNotAddOne(t *testing.T) {
 }
 
 // A block that drops view-configuration's carve-out leaves deny_reach_bits
-// inert: the policy loads on 1.3.0, so `platform upgrade --to 1.3.0` is not
+// inert: the policy loads on 1.4.0, so `platform upgrade --to 1.4.0` is not
 // refused (pre-flight M3). reachDenies finds no carve-out to need the bit.
 func TestABlockDroppingTheCarveOutLoadsOn130(t *testing.T) {
-	_, err := parseSet([]byte("platform_set: 1.3.0\nplatforms:\n  juniper_junos:\n    carve_outs: {view-configuration: []}\n"+
+	_, err := parseSet([]byte("platform_set: 1.4.0\nplatforms:\n  juniper_junos:\n    carve_outs: {view-configuration: []}\n"+
 		scopeOK+"roles:\n  - {name: r, privilege: readonly, permit: [\"show **\"], deny: [\"show security **\"]}\n"+
 		subjOK+grantOK), env())
 	if err != nil {
@@ -770,11 +774,11 @@ func TestABlockDroppingTheCarveOutLoadsOn130(t *testing.T) {
 	}
 }
 
-// A block keeps set 1.2.0's whole entry deny list or drops it with `[]`, and
+// A block keeps the no-reach-denies reply's whole entry deny list or drops it with `[]`, and
 // never adds one the set did not measure; a partial list leaves an RPC entry
 // open and is refused, naming what it left out (decision 44 ruling 5).
 func TestABlockKeepsTheWholeEntryDenyListOrDropsIt(t *testing.T) {
-	head := "platform_set: 1.2.0\nplatforms:\n  juniper_junos:\n"
+	head := "platform_set: 1.4.0\nplatforms:\n  juniper_junos:\n"
 	for _, c := range []struct {
 		block string
 		ok    bool
@@ -785,7 +789,7 @@ func TestABlockKeepsTheWholeEntryDenyListOrDropsIt(t *testing.T) {
 		{"    rpc_entry_denies: [\"junoscript **\"]\n", false, []string{"entries left out: op **",
 			"partial list leaves an RPC entry open",
 			// What `[]` costs, so the remedy the message offers is not taken blind (F14).
-			"the platform then renders as set 1.1.0 does: a deny beneath a sent bit fails closed, and " +
+			"the platform then sends no entry deny: a deny beneath a sent bit fails closed, and " +
 				"check-config requires NETCONF off"}},
 		{"    rpc_entry_denies: [\"op **\"]\n", false, []string{"entries left out: junoscript **"}},
 		{"    rpc_entry_denies: [\"junoscript **\", \"op **\", \"start **\"]\n", false, []string{"rpc_entry_denies[2]"}},
@@ -804,7 +808,7 @@ func TestABlockKeepsTheWholeEntryDenyListOrDropsIt(t *testing.T) {
 			}
 		}
 	}
-	// A dropped list is empty, and the platform renders as set 1.1.0 does: an
+	// A dropped list is empty, and the platform renders as the no-entry-denies reply does: an
 	// operator granted everything but `show configuration` fails closed.
 	for _, c := range []struct {
 		block string
@@ -833,7 +837,7 @@ func TestABlockKeepsTheWholeEntryDenyListOrDropsIt(t *testing.T) {
 			t.Errorf("%q: %s %q", c.block, res.Projection.Shape, res.Projection.Attributes)
 		}
 	}
-	_, err := parseSet([]byte("platform_set: 1.1.0\nplatforms:\n  arista_eos:\n    rpc_entry_denies: [\"x **\"]\n"+
+	_, err := parseSet([]byte("platform_set: 1.4.0\nplatforms:\n  arista_eos:\n    rpc_entry_denies: [\"x **\"]\n"+
 		scopeOK+"roles:\n  - {name: r, permit: [\"show **\"]}\n"+subjOK+grantOK), env())
 	if err == nil || !strings.Contains(err.Error(), "rpc_entry_denies") {
 		t.Errorf("a platform the set does not project: %v", err)

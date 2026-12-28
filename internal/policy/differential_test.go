@@ -234,7 +234,7 @@ func randomSpec(r *rand.Rand) fleetSpec {
 
 func (s fleetSpec) render() string {
 	var b strings.Builder
-	b.WriteString("platform_set: 1.1.0\nplatforms:\n  srx_variant: {based_on: juniper_junos, redact: [{match: ['**'], after: interfaces}]}\n")
+	b.WriteString("platform_set: 1.4.0\nplatforms:\n  srx_variant: {based_on: juniper_junos, redact: [{match: ['**'], after: interfaces}]}\n")
 	b.WriteString("  arista_eos:\n    entity_classes:\n      uplink: ['^Ethernet(49|50)$']\n")
 	if s.custom {
 		b.WriteString("privilege_levels: [{name: readonly}, {name: operator}, {name: admin}, {name: netops, parent: operator}]\n")
