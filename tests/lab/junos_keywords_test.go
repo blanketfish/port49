@@ -55,7 +55,7 @@ import (
 //
 // It writes tests/lab/results/L26-keywords-<image>.yaml, the tree in the
 // format platform.ParseKeywords reads, and the note. Task 14 merges the two
-// images' files into platforms/keywords/1.1.0/juniper_junos.yaml.
+// images' files into platforms/keywords/1.4.0/juniper_junos.yaml.
 
 const (
 	junosKeywordBreadth  = 2

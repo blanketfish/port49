@@ -15,7 +15,7 @@ import (
 )
 
 // junosBitReach is each permission bit's reach in rule form, the candidate
-// this test verifies as an upper bound and platforms/1.1.0/juniper_junos.yaml
+// this test verifies as an upper bound and platforms/1.4.0/juniper_junos.yaml
 // ships under `bits:` (spec §8, §15 L12). `baseline` is what a class with no
 // bits runs, held by every session. A bit that reaches a command no rule here
 // holds fails the test: widen the rule, here and in the adapter. Reach is a
@@ -310,7 +310,7 @@ func TestL12JunosBits(t *testing.T) {
 				strings.Join(junosBitReach[bit], "`, `"), heldCell(unheld))
 			if len(unheld) > 0 {
 				t.Errorf("%s reaches %v, which its candidate reach does not hold: add each to junosBitReach[%q] "+
-					"and to platforms/1.1.0/juniper_junos.yaml's bits.%s", bit, unheld, bit, bit)
+					"and to platforms/1.4.0/juniper_junos.yaml's bits.%s", bit, unheld, bit, bit)
 			}
 		}
 		check("baseline", reach["none"])

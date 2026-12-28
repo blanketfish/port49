@@ -26,7 +26,7 @@ func (l *lab) l58ShippedReadonlyDeny(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	body := "platform_set: 1.2.0\nscopes:\n  - {name: all_devices, match: {}}\nroles:\n" +
+	body := "platform_set: 1.4.0\nscopes:\n  - {name: all_devices, match: {}}\nroles:\n" +
 		"  - {name: r, privilege: readonly, permit: [\"show **\"], deny: [\"show configuration **\"]}\n" +
 		"subjects:\n  - {name: slice_operator, identity: [\"" + slicePrincipal + "\"], username: " + sliceUser +
 		", enable: none, token_ttl: 60s}\ngrants:\n  - {subject: slice_operator, scope: all_devices, roles: [r]}\n"
