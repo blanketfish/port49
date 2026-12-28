@@ -5394,7 +5394,7 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 </li>
 <li>
 <p>Restore into a new folder. Take the <code>initial-</code> values from <code>/etc/etcd/etcd-1.yaml</code>:</p>
-<div class="highlight"><span class="filename">On an etcd server</span><pre><span></span><code>sudo<span class="w"> </span>etcdutl<span class="w"> </span>snapshot<span class="w"> </span>restore<span class="w"> </span>/var/backups/port49/etcd-&lt;date&gt;.db<span class="w"> </span><span class="se">\</span>
+<div class="highlight"><span class="filename">On an etcd server</span><pre><span></span><code>sudo<span class="w"> </span>etcdutl<span class="w"> </span>snapshot<span class="w"> </span>restore<span class="w"> </span>/var/backups/port49/etcd-&lt;time&gt;.db<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--name<span class="w"> </span>etcd-1<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--initial-cluster<span class="w"> </span>etcd-1<span class="o">=</span>https://etcd-1.example.com:2380,etcd-2<span class="o">=</span>https://etcd-2.example.com:2380,etcd-3<span class="o">=</span>https://etcd-3.example.com:2380<span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--initial-advertise-peer-urls<span class="w"> </span>https://etcd-1.example.com:2380<span class="w"> </span><span class="se">\</span>
@@ -5428,7 +5428,7 @@ etcdctl<span class="w"> </span>endpoint<span class="w"> </span>status<span class
 <ol>
 <li>
 <p>Restore each member into a new folder in its volume:</p>
-<div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">SNAP</span><span class="o">=</span>/var/backups/port49/etcd-&lt;date&gt;.db
+<div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">SNAP</span><span class="o">=</span>/var/backups/port49/etcd-&lt;time&gt;.db
 docker<span class="w"> </span>compose<span class="w"> </span>stop<span class="w"> </span>etcd-1<span class="w"> </span>etcd-2<span class="w"> </span>etcd-3
 <span class="k">for</span><span class="w"> </span>n<span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="m">3</span><span class="p">;</span><span class="w"> </span><span class="k">do</span>
 <span class="w">  </span>docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>-T<span class="w"> </span>--rm<span class="w"> </span>--no-deps<span class="w"> </span>--user<span class="w"> </span><span class="m">0</span><span class="w"> </span>-v<span class="w"> </span><span class="s2">"</span><span class="nv">$SNAP</span><span class="s2">:/snap.db:ro"</span><span class="w"> </span>--entrypoint<span class="w"> </span>etcdutl<span class="w"> </span>etcd-<span class="nv">$n</span><span class="w"> </span><span class="se">\</span>
