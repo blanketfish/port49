@@ -74,3 +74,72 @@ func TestTheRestorePageHasTheBlocksTheRestoreRunUses(t *testing.T) {
 		t.Errorf("the stop is %q", stop)
 	}
 }
+
+// containerBlocks are the shell blocks of the Containers tab of the part of a page below heading, and the tab's text; ok is false when the part has no
+// Containers tab. A page that has none yet is not an error here: the test that needs it says so and stops.
+func containerBlocks(t *testing.T, path, heading string) (blocks []string, text string, ok bool) {
+	t.Helper()
+	body, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, after, found := strings.Cut(string(body), "\n"+heading)
+	if !found {
+		t.Fatalf("%s has no heading %q", path, heading)
+	}
+	if i := strings.Index(after[1:], "\n## "); i >= 0 {
+		after = after[:i+1]
+	}
+	text, ok = docblocks.Tabs(after, "Containers")
+	for _, b := range docblocks.Lang(text, "sh") {
+		blocks = append(blocks, b.Body)
+	}
+	return blocks, text, ok
+}
+
+const (
+	issuingCAPage     = "../../docs/site/operate/keys/issuing-ca.md"
+	encryptionKeyPage = "../../docs/site/operate/keys/encryption-key.md"
+)
+
+// "If the CA is lost" has a Containers tab with the blocks that find the old fingerprint, clear the volume and make the new CA, and forget the old one; the
+// encryption key page has a block that puts a saved key back. Both are written after this test; until then it skips, saying why.
+func TestTheKeyPagesHaveTheCompleteContainerBlocks(t *testing.T) {
+	blocks, _, ok := containerBlocks(t, issuingCAPage, "## If the CA is lost {#if-the-ca-is-lost}")
+	if !ok {
+		t.Skip("operate/keys/issuing-ca.md has no Containers tab under \"If the CA is lost\" yet (accuracy finding 3)")
+	}
+	all := strings.Join(blocks, "\n")
+	for _, w := range []string{"issuing as", "docker compose stop port49-broker", "port49_broker-state", "init-issuing-ca", "forget-issuing-ca --current sha256:<the old fingerprint>", "docker compose start port49-broker"} {
+		if !strings.Contains(all, w) {
+			t.Errorf("the Containers tab of \"If the CA is lost\" lacks %q:\n%s", w, all)
+		}
+	}
+	body, err := os.ReadFile(encryptionKeyPage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(body), "{#put-back}") {
+		t.Skip("operate/keys/encryption-key.md has no section \"Put a saved key back\" yet (accuracy finding 8)")
+	}
+	put := pageBlockAfter(t, string(body), "{#put-back}")
+	for _, w := range []string{"docker compose run --rm setup", "tar -C", "key sealing --id e2 --import", "port49_port49d-etc", "port49_broker-etc"} {
+		if !strings.Contains(put, w) {
+			t.Errorf("the block that puts a saved key back lacks %q:\n%s", w, put)
+		}
+	}
+}
+
+// pageBlockAfter is the first shell block below marker.
+func pageBlockAfter(t *testing.T, page, marker string) string {
+	t.Helper()
+	_, after, ok := strings.Cut(page, marker)
+	if !ok {
+		t.Fatalf("no %q", marker)
+	}
+	bs := docblocks.Lang(after, "sh")
+	if len(bs) == 0 {
+		t.Fatalf("no shell block below %q", marker)
+	}
+	return bs[0].Body
+}

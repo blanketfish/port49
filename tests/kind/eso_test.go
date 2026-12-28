@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -149,4 +150,52 @@ func (s *smoke) cellESOEncryptionKey(t *testing.T) {
 	if hash(enc, "encryption-e2") == original {
 		t.Error("the second entry holds the first key's bytes")
 	}
+
+	// Step 3 of the rotation, with External Secrets: the old entry is taken out of the ExternalSecret and the file applied, in place of a patch of the
+	// Secret. The old key's file leaves the Secret, and a sync that is asked for does not bring it back (the store still holds the first key).
+	var withoutOld map[string]any
+	if err := json.Unmarshal([]byte(edited), &withoutOld); err != nil {
+		t.Fatal(err)
+	}
+	spec := withoutOld["spec"].(map[string]any)
+	var kept []any
+	for _, d := range spec["data"].([]any) {
+		if d.(map[string]any)["secretKey"] != "encryption.key" {
+			kept = append(kept, d)
+		}
+	}
+	if len(kept) != len(spec["data"].([]any))-1 {
+		t.Fatalf("the ExternalSecret has no entry for encryption.key to take out: %d of %d entries kept", len(kept), len(spec["data"].([]any)))
+	}
+	spec["data"] = kept
+	b, err := json.Marshal(withoutOld)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.c.KubectlTry(string(b), "-n", ns, "apply", "-f", "-"); err != nil {
+		t.Fatal(err)
+	}
+	shapetest.WaitFor(t, "the old entry to leave the Secret", 3*time.Minute, func() bool {
+		return !strings.Contains(keyNames(), "encryption.key")
+	})
+	e2 := hash(enc, "encryption-e2")
+	refreshed := func() string {
+		return s.c.Kubectl("-n", ns, "get", "externalsecret", enc, "-o", "jsonpath={.status.refreshTime}")
+	}
+	was := refreshed()
+	s.c.Kubectl("-n", ns, "annotate", "externalsecret", enc, "force-sync="+strconv.FormatInt(time.Now().Unix(), 10), "--overwrite")
+	shapetest.WaitFor(t, "the ExternalSecret to sync again when asked", 3*time.Minute, func() bool { return refreshed() != was })
+	time.Sleep(20 * time.Second)
+	if names := strings.Fields(keyNames()); len(names) != 1 || names[0] != "encryption-e2" {
+		t.Fatalf("after a sync the Secret holds %v, want only encryption-e2", names)
+	}
+	if hash(enc, "encryption-e2") != e2 {
+		t.Error("a sync changed the new key's bytes")
+	}
+
+	// The release still names the first key (its values are the stack's): the entry goes back, so that the cell after this one starts brokers that can read it.
+	if _, err := s.c.KubectlTry(edited, "-n", ns, "apply", "-f", "-"); err != nil {
+		t.Fatal(err)
+	}
+	shapetest.WaitFor(t, "the first key's entry to come back", 3*time.Minute, func() bool { return strings.Contains(keyNames(), "encryption.key") })
 }

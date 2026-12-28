@@ -17,9 +17,10 @@ import (
 // restoreRun runs the page's blocks from a folder that holds the stack's local/, as an operator in the Compose folder would, with the environment that
 // names this test's project and files.
 type restoreRun struct {
-	t   *testing.T
-	s   stack
-	dir string
+	t    *testing.T
+	s    stack
+	dir  string
+	home string // HOME of the commands, for the pages' ~/port49-secrets; empty keeps the test's own
 }
 
 func newRestoreRun(t *testing.T, s stack) restoreRun {
@@ -38,6 +39,9 @@ func (r restoreRun) sh(script string) (string, error) {
 	cmd.Dir = r.dir
 	cmd.Env = append(os.Environ(), "COMPOSE_PROJECT_NAME="+project, "COMPOSE_FILE="+r.s.file,
 		"PORT49_COMPOSE_LOCAL="+r.s.local, "PORT49_COMPOSE_CONFIG="+r.s.config)
+	if r.home != "" {
+		cmd.Env = append(cmd.Env, "HOME="+r.home)
+	}
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
 	err := cmd.Run()

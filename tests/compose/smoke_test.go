@@ -37,8 +37,9 @@ const (
 type stack struct {
 	t                   *testing.T
 	file, local, config string
-	inventory           bool     // compose.inventory.yaml too
-	extra               []string // more compose files, after the others
+	inventory           bool        // compose.inventory.yaml too
+	extra               []string    // more compose files, after the others
+	cas                 testpki.CAs // the CAs of local, in memory
 }
 
 func (s stack) run(args ...string) string {
@@ -79,7 +80,8 @@ func newStack(t *testing.T) stack {
 		t.Fatal(err)
 	}
 	local := t.TempDir()
-	if err := testpki.WriteCompose(local, "alice@example.com", time.Now()); err != nil {
+	cas, err := testpki.WriteComposeCAs(local, "alice@example.com", time.Now())
+	if err != nil {
 		t.Fatal(err)
 	}
 	_, subject := shapetest.AdminSetup(t, filepath.Join(local, "broker"))
@@ -108,7 +110,7 @@ func newStack(t *testing.T) stack {
 			t.Fatal(err)
 		}
 	}
-	s := stack{t: t, file: filepath.Join(root, "deploy", "compose", "compose.yaml"), local: local, config: cfg}
+	s := stack{t: t, file: filepath.Join(root, "deploy", "compose", "compose.yaml"), local: local, config: cfg, cas: cas}
 	// A run that was killed leaves its project, volumes included, behind: start from nothing.
 	s.down()
 	t.Cleanup(func() {
@@ -395,6 +397,7 @@ func TestComposeSmoke(t *testing.T) {
 		}
 	}
 	rotateEncryptionKey(t, s, dev, mint)
+	putBackCell(t, s, dev, mint)
 	fmt.Fprintln(os.Stderr, "compose smoke: login, floor line, recreate, session kept, token redeemed, state_dir kept, key version added, admin cells, encryption key rotated")
 }
 
