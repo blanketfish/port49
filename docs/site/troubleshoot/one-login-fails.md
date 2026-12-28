@@ -70,7 +70,7 @@ Look at `reason`, or at `unvalidated.diagnosis`:
 | `identity_unmapped` | Their directory entry is missing, or was deleted and made again. | [A directory entry was re-created](../operate/people/recreated-directory-entry.md) |
 | `sign_in_refused` | The name, password or code was wrong. `sign_in.failed` says which. | Sign in again. |
 | `sign_in_throttled` or `enrollment_closed` | Too many wrong tries, or no authenticator yet. | [Reset a second factor](../operate/people/reset-second-factor.md) |
-| `no_known_key_matches` or `matches_retired` | The device has a wrong or old TACACS+ key. | [Put the current key on it](../operate/keys/device-key.md). |
+| `no_known_key_matches` or `matches_retired` | The device has a wrong or old TACACS+ key. | [Find out which](#which-key), and [put the current key on it](../operate/keys/device-key.md). |
 | `unadmitted_source` | The device connects from an address port49 doesn't know. | Correct [the address](../operate/devices/change.md) in the inventory, or set the source interface on the device. |
 | `transport_mismatch` | The device uses the TCP port and should use the TLS one, or the other way round. | Correct the port on the device. |
 | `tls_refused` | The TLS connection failed. | [TLS problems](tls.md). |
@@ -120,3 +120,39 @@ getcap $(command -v port49)
 
 You should see `-rwxr-xr-x`, and nothing from `getcap`. If not, [install the client again](../use/install-client.md). Don't put a
 password in a script instead.
+
+## Which key a device uses {#which-key}
+
+1. Capture a login attempt of the device, here `10.0.0.5`, and stop the capture with Ctrl-C. Do it on **the port49d server**. With Helm, do it on the node that runs the port49d pod:
+
+    ```sh title="On the port49d server"
+    sudo tcpdump -s 0 -w leaf1.pcap 'tcp dst port 49 and src host 10.0.0.5'
+    ```
+
+2. Ask [`port49d keys-diagnose`](../reference/commands/port49d.md#port49d-keys-diagnose) which key the device uses:
+
+    === "systemd"
+
+        On **the port49d server**:
+
+        ```sh title="On the port49d server"
+        sudo -u port49d port49d keys-diagnose --device leaf1 --capture - < leaf1.pcap
+        ```
+
+    === "Containers"
+
+        In **the Compose folder**:
+
+        ```sh title="On the port49d server, in the Compose folder"
+        docker compose exec -T port49d port49d keys-diagnose --device leaf1 --capture - < leaf1.pcap
+        ```
+
+    === "Helm"
+
+        **Where you run kubectl and helm**:
+
+        ```sh title="Where you run kubectl and helm"
+        kubectl -n port49 exec -i port49-port49d-0 -- port49d keys-diagnose --config /etc/port49/config/port49d.yaml --device leaf1 --capture - < leaf1.pcap
+        ```
+
+We haven't run the container and Helm commands of step 2.

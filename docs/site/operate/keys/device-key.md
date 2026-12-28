@@ -11,21 +11,13 @@ Replace the TACACS+ key, the secret that port49d and your devices share. Nothing
 ## If it leaked {#leaked}
 
 1. **Close the access that leaked it,** or the new one leaks too.
-2. **Shut the old key out.** The steps below keep it working until its last day, for whoever has it too. So change them:
-    - **Nobody seems to be using it:** in step 2, write today as the last day. Change the devices at once, then do step 6.
-    - **Someone is using it now:** in step 2, leave out the `accept:` lines. port49d refuses the old key as soon as the policy is in place. Until a device has the
-      new key, only [break-glass](../../troubleshoot/break-glass.md) gets in. First check on one device that you can get in with break-glass.
-3. **Look at what was done with it.** Whoever has it can read TACACS+ traffic they capture, and can answer a device in port49d's place. In each device's own log, look for logins that
-   port49's [decision log](../../reference/decision-log.md) doesn't have.
-
-At the end, no line in `keys:` may name the leaked file. If one stays, a later edit of `key_groups:` can give that key to devices again.
+2. **Shut the old key out.** Do the steps below, but [with these changes](#leaked-steps). Unchanged, they let the leaked key work until its last day.
+3. **Look at what was done with it:** [logins that port49 doesn't know](#leaked-steps).
 
 ## 1. Make the new key {#add-a-version-with-a-new-file}
 
-Every version is a new file, with [the next number](#next-number) in its name. Never edit a key file: at its next restart port49d takes the change, and devices
-can't log in ([alert](../../reference/alerts.md#port49_key_secret_files_changed)).
-
-[`port49d key device`](../../reference/commands/port49d.md#port49d-key-device) makes it, and never prints it.
+Every version is a new file, with [the next number](#next-number) in its name. Never edit a key file: after port49d's next restart, devices
+can't log in ([alert](../../reference/alerts.md#port49_key_secret_files_changed)). [`port49d key device`](../../reference/commands/port49d.md#port49d-key-device) makes the file.
 
 === "systemd"
 
@@ -85,7 +77,7 @@ can't log in ([alert](../../reference/alerts.md#port49_key_secret_files_changed)
     kubectl -n port49 describe secret port49-device-keys
     ```
 
-    **By hand,** make the Secret again. Write one `--from-file` line for every key that the policy names, the old one too. port49d doesn't start without a key that the policy names:
+    **By hand,** make the Secret again, with a `--from-file` line for every key that the policy names, the old one too. Without one of them port49d doesn't start:
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49 create secret generic port49-device-keys \
@@ -103,7 +95,7 @@ can't log in ([alert](../../reference/alerts.md#port49_key_secret_files_changed)
     A port49d that restarts while the policy names a missing file doesn't start (`lstat ...: no such file`)
     ([systemd](../../troubleshoot/wont-start-systemd.md#a-key-file-is-missing-after-a-restart), [containers](../../troubleshoot/wont-start-containers.md#a-key-file-is-missing-after-a-restart), [Helm](../../troubleshoot/wont-start-helm.md#a-key-file-is-missing-after-a-restart)).
 
-On **your computer**, edit `policy.yaml`. The new key becomes `current`. The old one moves to `accept`, with the last day it may be used. Use your own names. The Compose stack calls the key set `k`.
+On **your computer**, edit `policy.yaml`, with your own names (the Compose stack calls the key set `k`). The new key becomes `current`. The old one moves to `accept`.
 
 <a id="next-number"></a>Use the next number after the highest one you have ever used, also if that key is long gone. The example goes from 1 to 2.
 
@@ -116,16 +108,15 @@ keys:
 ```
 
 - [`secret_ref`](../../reference/config/policy.md#keys-name-current-secret_ref): the key's file
-- [`retire_after`](../../reference/config/policy.md#keys-name-accept-retire_after): the last day (UTC) the old key works. After it, port49d refuses
-  devices that still have the old key, so leave yourself enough time.
+- [`retire_after`](../../reference/config/policy.md#keys-name-accept-retire_after): the last day (UTC) the old key works. Leave yourself enough time to change
+  every device.
 
 ## 3. Put the policy in place
 
 Follow [Put a policy in place](../policy/put-in-place.md). port49d logs `version N added`, with your number. If the key's file is missing, it tries again every 30 seconds.
 
-If the line doesn't come, look for `refused` in the log: the old policy is still in force, and nothing has changed for your devices
-([what to do](../policy/put-in-place.md#refused)). Go to step 4 only when every port49d has logged the line. One that
-restarted after the change doesn't write it: there, no `refused` in the log is enough.
+Go to step 4 only when every port49d has logged the line. One that restarted after the change doesn't write it: there, no `refused` in the log is enough. After a
+[`refused`](../policy/put-in-place.md#refused) the old policy is still in force, and nothing has changed for your devices.
 
 ## 4. Change the devices
 
@@ -182,8 +173,7 @@ It lists the version that each device used last:
 | `(not in the inventory)` | Nothing, if you removed it. |
 
 !!! warning "Don't go on with an incomplete report"
-    If it couldn't read a line, or can't tell which device a record is from, a device with the old key may be hidden there. It says what to do
-    ([every case](../../agents/operate.md#device-keys)).
+    If it says that it couldn't read a line or place a record, a device with the old key may be hidden there ([every case](../../agents/operate.md#device-keys)).
 
 ## 6. Take the old key away
 
@@ -212,40 +202,17 @@ It lists the version that each device used last:
         **With External Secrets,** take the entry `core_v1` out of the ExternalSecret, and apply the file as in step 1. Otherwise the old key comes back. **By hand,** make the Secret
         again as in step 1, without the old key's `--from-file` line.
 
+## After a leak: what changes {#leaked-steps}
+
+- **Nobody seems to be using the key:** in step 2, write today as the last day. Change the devices at once, then do step 6.
+- **Someone is using it now:** in step 2, leave out the `accept:` lines. port49d refuses the old key as soon as the policy is in place. Until a device has the new key, only
+  [break-glass](../../troubleshoot/break-glass.md) gets in. First check on one device that you can get in with break-glass.
+- **At the end,** no line in `keys:` may name the leaked file. If one stays, a later edit of `key_groups:` can give that key to devices again.
+- **What was done with it:** whoever has the key can read TACACS+ traffic they capture, and can answer a device in port49d's place. In each device's own log, look for logins that
+  port49's [decision log](../../reference/decision-log.md) doesn't have.
+
 ## A device can't log in afterwards
 
-1. Capture a login attempt of the device, here `10.0.0.5`, and stop the capture with Ctrl-C. Do it on **the port49d server**. With Helm, do it on the node that runs the port49d pod:
-
-    ```sh title="On the port49d server"
-    sudo tcpdump -s 0 -w leaf1.pcap 'tcp dst port 49 and src host 10.0.0.5'
-    ```
-
-2. Ask [`port49d keys-diagnose`](../../reference/commands/port49d.md#port49d-keys-diagnose) which key the device uses:
-
-    === "systemd"
-
-        On **the port49d server**:
-
-        ```sh title="On the port49d server"
-        sudo -u port49d port49d keys-diagnose --device leaf1 --capture - < leaf1.pcap
-        ```
-
-    === "Containers"
-
-        In **the Compose folder**:
-
-        ```sh title="On the port49d server, in the Compose folder"
-        docker compose exec -T port49d port49d keys-diagnose --device leaf1 --capture - < leaf1.pcap
-        ```
-
-    === "Helm"
-
-        **Where you run kubectl and helm**:
-
-        ```sh title="Where you run kubectl and helm"
-        kubectl -n port49 exec -i port49-port49d-0 -- port49d keys-diagnose --config /etc/port49/config/port49d.yaml --device leaf1 --capture - < leaf1.pcap
-        ```
-
-We haven't run the container and Helm commands of step 2.
+[Find out which key it uses](../../troubleshoot/one-login-fails.md#which-key).
 
 We haven't tested the whole procedure with systemd or Helm.

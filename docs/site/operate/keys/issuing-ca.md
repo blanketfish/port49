@@ -17,24 +17,10 @@ With systemd and containers the CA is two files in each broker's [state director
 
 ## If it leaked {#leaked}
 
-A leaked key makes a certificate in anyone's name.
-
 1. **Close the access that leaked it,** or the new one leaks too.
-2. **Shut the old CA out.** If a new CA was already staged, its key leaked too: remove both staged files, then stage again:
-
-    | Install | Remove the staged files |
-    |---|---|
-    | Helm | `kubectl -n port49 patch secret port49-issuing-ca --type=json -p '[{"op":"remove","path":"/data/issuing-ca-next.pem"},{"op":"remove","path":"/data/issuing-ca-next.key"}]'` |
-    | External Secrets | write the secret again without those two fields |
-    | systemd | On every broker server: `sudo rm -f /var/lib/port49-broker/issuing-ca-next.pem /var/lib/port49-broker/issuing-ca-next.key` |
-    | Containers | On the broker server: `docker run --rm -v port49_broker-state:/a alpine:3.22 rm -f /a/issuing-ca-next.pem /a/issuing-ca-next.key` |
-
-    **If the last rotation isn't finished,** `issuing-ca-previous.pem` is still there. Finish it first, without the day's wait: remove that file, or run `finish` with Helm, and restart every
-    broker. A message may tell you to wait. That is for a CA that didn't leak.
-
-    Then do the steps below without the day's wait: once every broker has restarted with the new CA, remove the old one (`issuing-ca-previous.pem`, or `finish`
-    with Helm) and restart. Not sooner. Everyone signs in again.
-3. **Look at what was done with it.** Close open device sessions you don't recognise.
+2. **Shut the old CA out.** Whoever has its key can make a certificate in anyone's name. [Remove what is left of an earlier rotation](#leaked-steps), then do the steps
+   below without the day's wait.
+3. **Look at open device sessions,** and close those you don't recognise.
 
 ## Rotate it {#rotate-issuing-ca}
 
@@ -142,9 +128,25 @@ With systemd and containers, no `issuing-ca-next` file may be left at the end. W
 Every broker logs `issuing as ... (sha256:...)` at its start, with the same new fingerprint on each. For `issuance: this broker's issuing CA (...)`, see the page for [systemd](../../troubleshoot/wont-start-systemd.md#the-broker-refuses-its-issuing-ca),
 [containers](../../troubleshoot/wont-start-containers.md#the-broker-refuses-its-issuing-ca) or [Helm](../../troubleshoot/wont-start-helm.md#the-broker-refuses-its-issuing-ca).
 
+## After a leak: what changes {#leaked-steps}
+
+1. **A new CA was already staged?** Its key leaked too. Remove both staged files:
+
+   | Install | Remove the staged files |
+   |---|---|
+   | Helm | `kubectl -n port49 patch secret port49-issuing-ca --type=json -p '[{"op":"remove","path":"/data/issuing-ca-next.pem"},{"op":"remove","path":"/data/issuing-ca-next.key"}]'` |
+   | External Secrets | write the secret again without those two fields |
+   | systemd | On every broker server: `sudo rm -f /var/lib/port49-broker/issuing-ca-next.pem /var/lib/port49-broker/issuing-ca-next.key` |
+   | Containers | On the broker server: `docker run --rm -v port49_broker-state:/a alpine:3.22 rm -f /a/issuing-ca-next.pem /a/issuing-ca-next.key` |
+
+2. **If the last rotation isn't finished,** `issuing-ca-previous.pem` is still there. Finish it now: remove that file, or run `finish` with Helm, and restart every broker. A message may
+   tell you to wait. That is for a CA that didn't leak.
+3. **Rotate.** Once every broker has restarted with the new CA, and not sooner, remove the old one (`issuing-ca-previous.pem`, or `finish` with Helm) and restart. Don't wait a day.
+   Everyone signs in again.
+
 ## If the CA has expired {#expired}
 
-An expired CA starts and logs `expired`. Nobody signs in with OIDC or a password until the switch is done. Do the same steps, without the day's wait.
+Nobody signs in with OIDC or a password until the switch is done. [Rotate it](#rotate-issuing-ca) without the day's wait.
 
 ## If the CA is lost {#if-the-ca-is-lost}
 

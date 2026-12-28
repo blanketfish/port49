@@ -15,13 +15,10 @@ Renew the certificates for port49's etcd, or replace the CA that signs them. Mad
 
 ## If it leaked {#leaked}
 
-A new certificate doesn't stop the old one: etcd accepts every certificate from its CA until it ends. Only a new CA shuts it out.
-
 1. **Close the access that leaked it,** or the new one leaks too.
-2. **Shut the old one out.** Do all three steps of [Replace the CA](#replace-the-ca) without a pause, also if only one certificate's key leaked. The leaked key works until every etcd
-   member has restarted in step 3.
-3. **Look at what was done with it.** With the key of `root`, the broker or the CA, someone may have changed the revocations. Compare
-   [`port49 revoke --list`](../../reference/commands/port49.md#port49-revoke) with your own records, and revoke again what is missing.
+2. **Shut the old one out:** [replace the CA](#replace-the-ca), all three steps without a pause, also if only one certificate leaked. A renewal doesn't help: etcd
+   accepts the old certificate until it ends.
+3. **Look at the revocations.** Someone may have changed them. Compare [`port49 revoke --list`](../../reference/commands/port49.md#port49-revoke) with your own records.
 
 ## See when they end
 
@@ -89,8 +86,8 @@ Do this a month before they end. The CA stays the same. The same steps bring bac
         ```
 
         **By hand,** make each other Secret again with the command that made it
-        ([steps 2, 3 and 5 of the install](../../install/helm.md#2-set-up-etcd)), and add `--dry-run=client -o yaml | kubectl apply -f -` at the command's end,
-        because the Secret exists. Etcd's own, `etcd-tls` and `port49-etcd-root`, are always made this way. The backup job has its own `port49-etcd-root` in the namespace `port49`.
+        ([steps 2, 3 and 5 of the install](../../install/helm.md#2-set-up-etcd)) and `--dry-run=client -o yaml | kubectl apply -f -` at its end. This is also the way for
+        etcd's own, `etcd-tls` and `port49-etcd-root`. The backup job has its own `port49-etcd-root` in the namespace `port49`.
 
 3. Restart port49d and the broker, one server at a time. They read their certificate only when they start. etcd needs no restart: it reads the new files
    by itself.
@@ -205,5 +202,11 @@ In each step, change one etcd member or server at a time, and check that it is h
 3. **Take the old CA out** of the files of step 1, and restart everything in the same order.
 
 Check it as in the section above. A server that you forgot can't connect, and its log names the certificate.
+
+## After a leak {#leaked-steps}
+
+The leaked key works until every etcd member has restarted in step 3 of [Replace the CA](#replace-the-ca).
+
+With the key of `root`, the broker or the CA, someone may have changed the revocations. Revoke again what is missing in `port49 revoke --list`.
 
 We ran both procedures on the container stack, without port49-inventory. We haven't tested them with systemd or Helm.
