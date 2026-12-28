@@ -760,6 +760,7 @@ func (s *Syncer) allowance(caller, id string, devices []string) (*allowance, err
 		}
 	}
 	for _, r := range shown[i].Removals {
+		r.Cause = "" // why it waited is no part of what was shown
 		if len(devices) == 0 || slices.Contains(devices, r.Device) {
 			allow.removals[r], found[r.Device] = true, true
 		}

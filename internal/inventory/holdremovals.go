@@ -61,20 +61,34 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 		}
 		// The removals of the last hour count together, against the size of the source when the hour began, so that many small syncs
 		// do not add up to a mass removal that nobody was asked about.
-		base, inHour := len(prev.Doc.Sources[source]), 0
+		// The base is the size of the source when the hour began: the smaller of what the oldest record of the hour says and what the
+		// source has now plus what went in the hour, so that the check of the service's own list can never disagree.
+		size := len(prev.Doc.Sources[source])
+		oldest := goneRecord{At: now, Base: size}
+		inHourNames, entryNames := map[string]bool{}, map[string]bool{}
+		for _, r := range entries {
+			entryNames[r.Device] = true
+		}
 		for _, g := range v.state.Gone {
-			if g.Source == source {
-				base = max(base, g.Base)
-				inHour++
+			if g.Source != source {
+				continue
+			}
+			if g.At.Before(oldest.At) {
+				oldest = g
+			}
+			if !entryNames[g.Device] { // a device that went and is back and gone again counts once
+				inHourNames[g.Device] = true
 			}
 		}
-		fresh := 0 // what is not waiting for the limit already: what waits stays held, and is no part of the count of a new removal
+		inHour := len(inHourNames)
+		base := min(oldest.Base, size+inHour)
+		fresh := map[string]bool{} // what is not waiting for the limit already: what waits stays held, and is no part of the count of a new removal
 		for _, r := range entries {
 			if !before[key{r.Source, r.Device}] {
-				fresh++
+				fresh[r.Device] = true
 			}
 		}
-		over := bundle.OverLimit(fresh+inHour, base, limit, false)
+		over := bundle.OverLimit(len(fresh)+inHour, base, limit, false)
 		for _, r := range entries {
 			must := over || now.Before(v.state.FullUntil) || before[key{r.Source, r.Device}]
 			if (must || allow != nil) && !allow.approves(r) {
@@ -83,7 +97,7 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 				}
 				held = append(held, r)
 			} else if !allow.approves(r) {
-				v.gone = append(v.gone, goneRecord{Device: r.Device, Source: r.Source, At: now, Base: base})
+				v.gone = append(v.gone, goneRecord{Device: r.Device, Source: r.Source, At: now, Base: size})
 			}
 		}
 	}
@@ -162,7 +176,10 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 }
 
 // approves is whether the approval lists r: the whole entry, as it was shown.
-func (a *allowance) approves(r HeldRemoval) bool { return a != nil && a.removals[r] }
+func (a *allowance) approves(r HeldRemoval) bool {
+	r.Cause = "" // why it waited is no part of what was shown
+	return a != nil && a.removals[r]
+}
 
 // covers is whether the approval lists a removal of this device that shows this very change of its key, transport or address, which the
 // approval lets through with it. A change that is another one now was not shown.

@@ -2,6 +2,7 @@ package inventory
 
 import (
 	"errors"
+	"math/rand"
 	"os"
 	"path/filepath"
 	"slices"
@@ -462,6 +463,71 @@ func TestTwoListsTenSecondsApartAreNeverMoreThanTheLimit(t *testing.T) {
 		}
 		if err := bundle.CheckFrom(old, cur, 10, "fix", nil, time.Now()); err != nil {
 			t.Errorf("port49d at %d devices: %v (sequence %d)", from, err, seq)
+		}
+	}
+}
+
+// A device that waits only because nobody saw it during an approval is approved with its ID like any other.
+func TestADeviceThatWaitsOnlyForNotBeingSeenCanBeApproved(t *testing.T) {
+	rig := newHoldRig(t, 100)
+	rig.src.inv = at("room", 80)
+	shown := rig.sync(t)
+	rig.later(time.Minute)
+	rig.src.inv = at("room", 79)
+	res := rig.allow(t, shown.HeldID)
+	if len(res.HeldRemovals) != 1 || res.HeldRemovals[0].Cause != CauseUnseen {
+		t.Fatalf("%+v", res.HeldRemovals)
+	}
+	rig.later(time.Minute)
+	last := rig.allow(t, res.HeldID)
+	if last.Approval != ApprovalDone || len(last.HeldRemovals) != 0 || rig.inForce("leaf-80") {
+		t.Fatalf("%q %+v", last.Approval, last.HeldRemovals)
+	}
+}
+
+// One device that goes, comes back and goes again counts once in the hour.
+func TestADeviceThatGoesAndComesBackAndGoesAgainCountsOnce(t *testing.T) {
+	rig := newHoldRig(t, 10)
+	for step, n := range []int{9, 10, 9} {
+		rig.later(time.Minute)
+		rig.src.inv = at("room", n)
+		if res := rig.sync(t); len(res.HeldRemovals) != 0 {
+			t.Fatalf("step %d, %d devices: %+v", step, n, res.HeldRemovals)
+		}
+	}
+	if rig.inForce("leaf-10") {
+		t.Fatal("leaf-10 is still in force")
+	}
+}
+
+// Whatever the service lets through, its own check of the list agrees: trickles, bursts, approvals and added devices never end in a refusal
+// that calls itself a fault in port49.
+func TestTheServicesLimitAndItsOwnCheckNeverDisagree(t *testing.T) {
+	for seed := int64(1); seed <= 40; seed++ {
+		rng := rand.New(rand.NewSource(seed))
+		rig := newHoldRig(t, 100)
+		n, shown := 100, ""
+		for step := 0; step < 60; step++ {
+			rig.later(time.Duration(rng.Intn(400)) * time.Second)
+			switch rng.Intn(5) {
+			case 0, 1: // a trickle
+				n = max(5, n-rng.Intn(3))
+			case 2: // a burst
+				n = max(5, n-rng.Intn(15))
+			case 3: // devices are added
+				n += rng.Intn(20)
+			}
+			rig.src.inv = at("room", n)
+			var res Result
+			if shown != "" && rng.Intn(3) == 0 {
+				res = rig.allow(t, shown)
+			} else {
+				res = rig.sync(t)
+			}
+			if strings.Contains(res.Reason, "fault in port49") || res.Outcome == OutcomeRefused {
+				t.Fatalf("seed %d step %d (%d devices): %s", seed, step, n, res.Reason)
+			}
+			shown = res.HeldID
 		}
 	}
 }
