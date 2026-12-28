@@ -8,15 +8,16 @@ import (
 	"github.com/blanketfish/port49/internal/platform"
 )
 
-// What a report says of a platform that is sent no command rules. The set notice and UnenforcedRules share it.
+// What UnenforcedRules says of a platform that is sent no command rules.
 const (
 	rulesNotSent = "the permit and deny rules"
 	deviceRules  = "what a user can run there depends on the login class on the device and on any attributes: in this policy"
 )
 
-// JunosSetPage says how to move Junos devices already in use on the oldest set. In the wrong order people can run
-// nothing or get more rights than before (L101), so a message links to the steps and gives no command.
-const JunosSetPage = "https://blanketfish.github.io/port49/latest/agents/platform-sets-junos/#junos-from-1-0-0"
+// JunosClassesPage says why the login classes go on the devices before the policy, and how. Where Junos gets other
+// replies than before, people can be locked out or get more rights in the wrong order (L101), so a message links to
+// the steps and gives no command.
+const JunosClassesPage = "https://blanketfish.github.io/port49/latest/install/device/juniper-junos/#junos-classes-first"
 
 // ErrNoPlatformSet is what a policy file with no platform_set line is refused with (spec §8). A policy that names
 // none would render with the oldest set, and the operator would get old device settings without knowing.
@@ -72,7 +73,7 @@ func (p *Policy) classesFirst(f file) string {
 	}
 	return fmt.Sprintf(". The policy covers %s. If people already log in to %s through port49, load the login classes on "+
 		"the devices first, or people can be locked out or get more rights than before: %s", strings.Join(on, " and "), them,
-		JunosSetPage)
+		JunosClassesPage)
 }
 
 func plural(n int, noun string) string {
@@ -80,26 +81,4 @@ func plural(n int, noun string) string {
 		return "1 " + noun
 	}
 	return fmt.Sprintf("%d %ss", n, noun)
-}
-
-// newestSends is whether the newest set sends a platform its command rules and the policy's set does not, though
-// the device never asks about a command.
-func (p *Policy) newestSends(name string) bool {
-	d := p.dialect(name)
-	if d.Authorizes("commands") || d.Projected() {
-		return false
-	}
-	base, ok := p.baseUnder(name, p.overrides[name], platform.DefaultSet)
-	return ok && base.Projected()
-}
-
-// newestSendsTo is whether the newest set sends a platform its command rules and the oldest set does not, though
-// the device never asks about a command; b is the policy's platforms: block for it, if any.
-func (p *Policy) newestSendsTo(name string, b filePlatform) bool {
-	old, ok := p.baseUnder(name, b, platform.OldestSet)
-	if !ok || old.Authorizes("commands") || old.Projected() {
-		return false
-	}
-	base, ok := p.baseUnder(name, b, platform.DefaultSet)
-	return ok && base.Projected()
 }

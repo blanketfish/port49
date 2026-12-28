@@ -36,7 +36,7 @@ func TestAPolicyWithoutAPlatformSetIsRefused(t *testing.T) {
 		" at the top of the policy file"
 	write := "Write platform_set: " + platform.DefaultSet + " in the policy file and run port49 policy test before you deploy it"
 	first := ". The policy covers 4 juniper_junos devices. If people already log in to them through port49, load the " +
-		"login classes on the devices first, or people can be locked out or get more rights than before: " + JunosSetPage
+		"login classes on the devices first, or people can be locked out or get more rights than before: " + JunosClassesPage
 	based := "platforms:\n  lab_junos: {based_on: juniper_junos}\n"
 	basedEnv := env()
 	basedEnv.Devices = []admission.Device{{Name: "j-1", Platform: "lab_junos", Addresses: inventory()[4].Addresses},
@@ -53,7 +53,7 @@ func TestAPolicyWithoutAPlatformSetIsRefused(t *testing.T) {
 		{"no set, no devices", "", body, none, missing},
 		{"no set, a platform based on Junos", "", based + body, basedEnv, missing +
 			". The policy covers 2 lab_junos devices. If people already log in to them through port49, load the login classes " +
-			"on the devices first, or people can be locked out or get more rights than before: " + JunosSetPage},
+			"on the devices first, or people can be locked out or get more rights than before: " + JunosClassesPage},
 		{"a set port49 does not have", "0.1.0", body, env(), "platform_set: this port49 has no platform set 0.1.0. It has " +
 			sets + ". " + write + first},
 		{"a set port49 does not have, no Junos", "0.1.0", body, only("cisco_nxos"), "platform_set: this port49 has no platform set 0.1.0. It has " +

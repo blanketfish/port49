@@ -17,7 +17,7 @@ func TestAMovedSetSaysWhatItDidNotAskAbout(t *testing.T) {
 		unused = "no device in the inventory has this platform"
 		stop   = "if you do have juniper_junos devices in use, don't deploy this policy: they are missing from this inventory, and the move can lock " +
 			"people out of them. Use the inventory that port49d has now. If you run the inventory service, port49 inventory export " +
-			"saves it. Then read " + policy.JunosSetPage + "\n"
+			"saves it. Then read " + policy.JunosClassesPage + "\n"
 		gate = "port49 policy diff fails on the move until every gated entry above"
 	)
 	for _, c := range []struct {

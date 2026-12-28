@@ -454,7 +454,7 @@ func printUnused(w io.Writer, indent string, d policy.Diff, after *policy.Policy
 	for _, name := range starts {
 		fmt.Fprintf(w, "%sif you do have %s devices in use, don't deploy this policy: they are missing from this inventory, and the move can lock people "+
 			"out of them. Use the inventory that port49d has now. If you run the inventory service, port49 inventory export "+
-			"saves it. Then read %s\n", indent, name, policy.JunosSetPage)
+			"saves it. Then read %s\n", indent, name, policy.JunosClassesPage)
 	}
 }
 

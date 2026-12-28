@@ -51,7 +51,7 @@ func TestAJunosPlatformDefinedFromNothingIsReported(t *testing.T) {
 		{"a grant sends it", "1.0.0", "  junos_old: {supports: [session]}", "", `junos_old: ["local-user-name=netops"]`, says},
 		{"a role sends it", "1.0.0", "  junos_old: {supports: [session]}", `junos_old: ["allow-commands=^show"]`, "", says},
 		{"a set that sends Junos its rules", "1.4.0", keys, "", "",
-			says + " With platform set 1.4.0 the devices then get other replies, so read " + JunosSetPage + " first."},
+			says + " The devices then get other replies, so load the login classes first: " + JunosClassesPage},
 		{"a variant is served as Junos", "1.0.0", "  junos_old: {based_on: juniper_junos}", "", "", ""},
 		{"nothing says it is Junos", "1.0.0", "  junos_old: {supports: [session]}", "", "", ""},
 		{"no device has it", "1.0.0", strings.Replace(keys, "junos_old", "junos_spare", 1) + "\n  junos_old: {based_on: juniper_junos}", "", "", ""},

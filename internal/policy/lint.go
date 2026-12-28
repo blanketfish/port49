@@ -63,10 +63,6 @@ const (
 	// neither asks port49 about a command nor has them projected into its
 	// session reply: they decide nothing there (spec §9, "CI").
 	FindingUnenforcedRules = "unenforced_rules"
-	// FindingDenyNotSent is a role's deny that does nothing on Junos, because
-	// the policy's platform set sends the devices no rules. port49d says it
-	// at a start and a reload as well (spec §12).
-	FindingDenyNotSent = "deny_not_sent"
 	// FindingPinAbsent is a scope pinning a name the inventory lacks: it
 	// selects nothing there. A warning, not a failure, since a device may be
 	// pinned before it is onboarded (spec §10).
@@ -262,7 +258,6 @@ func (p *Policy) Lint(now time.Time) []Finding {
 	out = append(out, p.redundantOverrides()...)
 	out = append(out, p.Projections(now)...)
 	out = append(out, p.UnenforcedRules(now)...)
-	out = append(out, p.DeniesNotSent(now)...)
 	out = append(out, p.intersections(now)...)
 	if len(p.tests) == 0 {
 		add(FindingNoTests, "the policy has no tests: nothing in it acknowledges a shadowed deny, an expansion or "+
@@ -1335,8 +1330,8 @@ func ShortfallText(narrower, unreached []string) string {
 // a platform that authorizes no command and projects none into its session
 // reply (spec §9, "CI: a granted role carries command rules that the
 // platform's supports cannot enforce"), once per subject and platform: the
-// device never asks, so the rules decide nothing there. On a pinned set that
-// projects the platform the rules are its reply, and nothing is reported.
+// device never asks, so the rules decide nothing there. A platform whose rules
+// are projected into its reply is not reported.
 func (p *Policy) UnenforcedRules(now time.Time) []Finding {
 	var out []Finding
 	seen := map[string]bool{}
@@ -1354,10 +1349,6 @@ func (p *Policy) UnenforcedRules(now time.Time) []Finding {
 				seen[name+"\x00"+d.Platform] = true
 				msg := fmt.Sprintf("subject %q on %s: the device never asks port49 about a command, and port49 does not "+
 					"send %s of its roles (%d) there: %s", name, d.Platform, rulesNotSent, len(res.Blob.Rules), deviceRules)
-				if p.newestSends(d.Platform) {
-					msg += fmt.Sprintf(". This policy uses platform set %s; platform set %s sends them. Before you change "+
-						"it, read %s", p.set, platform.DefaultSet, JunosSetPage)
-				}
 				out = append(out, Finding{Kind: FindingUnenforcedRules, Message: msg})
 				break
 			}
