@@ -280,18 +280,20 @@ func useLine(in Input, d Device, u store.KeyUse, why, current int) string {
 // "" when u is the ordinary leftover from before the change (decision 83).
 func blockLine(in Input, d Device, current int, u store.KeyUse, first, firstHere, lastHere time.Time) string {
 	age := in.Now.Sub(u.At)
+	started, known := in.started[u.Server]
+	lost := known && started.After(u.At) && minTime(started, u.At.Add(Lag)).After(first.Add(-Skew)) && age < unknownFor
 	if lastHere.After(u.At) { // this port49d saw the newer version later: one clock
 		if (u.At.After(firstHere) || u.At.After(first.Add(Skew))) && age < unknownFor {
 			return useLine(in, d, u, whyAfter, current)
 		}
 		return ""
 	}
-	switch started, known := in.started[u.Server]; {
+	switch {
 	case u.At.After(first.Add(Skew)):
 		return useLine(in, d, u, whyAfter, current)
 	case age < Lag:
 		return useLine(in, d, u, whyUnwritten, current)
-	case known && started.After(u.At) && minTime(started, u.At.Add(Lag)).After(first.Add(-Skew)) && age < unknownFor:
+	case lost:
 		return useLine(in, d, u, whyRestarted, current)
 	case !u.At.Before(first.Add(-Skew)) && !u.At.After(first.Add(Skew)) && age < unknownFor:
 		return useLine(in, d, u, whyClocks, current)

@@ -181,7 +181,7 @@ func (t *Tracker) save(ctx context.Context, s store.KeyUses, stopped bool) error
 		if ok && !e.at.After(l.useAt) {
 			continue
 		}
-		if ok && !e.urgent && passAt.Sub(l.passAt) < RefreshEvery {
+		if ok && !e.urgent && !stopped && passAt.Sub(l.passAt) < RefreshEvery {
 			continue
 		}
 		todo = append(todo, due{k, store.KeyUse{Device: k.device, KeyRef: k.keyRef, Version: k.version,

@@ -248,8 +248,8 @@ func TestWhatBlocksAnOldVersion(t *testing.T) {
 		{"3c: the port49d restarted since and may have lost a later use (the old use within the lag and the skew before the first new one)", []store.KeyUse{old(20 * h), use(3, "aaa-1", m, 19*h+50*m)}, 10 * h, true},
 		{"3c: over a day old", []store.KeyUse{old(25 * h), use(3, "aaa-1", m, 24*h+50*m)}, 10 * h, false},
 		{"3c: it started before the old use", []store.KeyUse{old(20 * h), use(3, "aaa-1", m, 19*h+50*m)}, 21 * h, false},
-		{"3d: within the clocks of the first new one", []store.KeyUse{old(20 * h), use(3, "aaa-1", m, 20*h-m)}, 0, true},
-		{"3d: over a day old", []store.KeyUse{old(30 * h), use(3, "aaa-1", m, 30*h-m)}, 0, false},
+		{"3d: within the clocks of the first new one", []store.KeyUse{old(20 * h), use(3, "aaa-1", m, 20*h-m)}, 21 * h, true},
+		{"3d: over a day old", []store.KeyUse{old(30 * h), use(3, "aaa-1", m, 30*h-m)}, 31 * h, false},
 		{"3e: an ordinary leftover from before the change", []store.KeyUse{old(3 * 24 * h), use(3, "aaa-1", m, 24*h)}, 0, false},
 	} {
 		in := cIn()

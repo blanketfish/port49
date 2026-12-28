@@ -593,3 +593,21 @@ func TestAChangeOfVersionForADeviceAndAddressIsWrittenAtOnce(t *testing.T) {
 		t.Fatalf("a steady device must wait for the refresh: %+v", f.uses)
 	}
 }
+
+// A clean stop writes the latest use of every entry, even one written a minute ago:
+// nothing will write it after.
+func TestStopWritesTheLatestUseEvenJustAfterAPass(t *testing.T) {
+	tr, f, c := setup()
+	tr.Mark("leaf-01", "prod", 2, addr)
+	tr.Save(context.Background(), f)
+	f.reset()
+	c.add(5 * time.Minute)
+	tr.Mark("leaf-01", "prod", 2, addr)
+	c.add(time.Minute)
+	if err := tr.Stop(context.Background(), f); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.uses) != 1 || !f.uses[0].At.Equal(c.now().Add(-time.Minute)) {
+		t.Fatalf("the last use must be written at the stop: %+v", f.uses)
+	}
+}

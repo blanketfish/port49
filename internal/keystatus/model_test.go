@@ -67,12 +67,15 @@ type fleet struct {
 	isNew   map[mkey]bool // the key that (device, address, server) has now
 
 	// what the model knows to be stored: marks of a pass that worked
-	pending [][]mark // by server, since its last good pass
-	oldAt   map[mkey]time.Time
-	newAt   map[[2]int]time.Time // first new use of (device, address), any server
-	seenAt  map[[2]int]bool      // (device, address) has used anything
-	trace   []string
-	started []time.Time // when each server last started, in true time
+	pending  [][]mark // by server, since its last good pass
+	oldAt    map[mkey]time.Time
+	newLast  map[mkey]time.Time   // the last new use at each device, address and server
+	newFirst map[mkey]time.Time   // and the first
+	newAt    map[[2]int]time.Time // first new use of (device, address), any server
+	seenAt   map[[2]int]bool      // (device, address) has used anything
+	trace    []string
+	started  []time.Time // when each server last started, in true time
+	busy     bool        // short steps and many packets, so a stored time lags the truth
 }
 
 type mark struct {
@@ -84,7 +87,7 @@ type mark struct {
 func newFleet(t *testing.T, seed int64) *fleet {
 	f := &fleet{t: t, rnd: rand.New(rand.NewSource(seed)), now: cNow,
 		srvName: []string{"aaa-1", "aaa-2", "aaa-3"}, isNew: map[mkey]bool{},
-		oldAt: map[mkey]time.Time{}, newAt: map[[2]int]time.Time{}, seenAt: map[[2]int]bool{},
+		oldAt: map[mkey]time.Time{}, newLast: map[mkey]time.Time{}, newFirst: map[mkey]time.Time{}, newAt: map[[2]int]time.Time{}, seenAt: map[[2]int]bool{},
 		mem: &flaky{Store: memory.New(func() time.Time { return cNow })}}
 	n := len(f.srvName)
 	f.off, f.up, f.trk, f.pending = make([]time.Duration, n), make([]bool, n), make([]*keyuse.Tracker, n), make([][]mark, n)
@@ -94,7 +97,7 @@ func newFleet(t *testing.T, seed int64) *fleet {
 		f.start(i)
 	}
 	addr := 1
-	for d := range 4 {
+	for d := range 1 + f.rnd.Intn(3) {
 		dev := Device{Name: fmt.Sprintf("dev-%d", d), KeyRef: "prod"}
 		for range 1 + f.rnd.Intn(2) {
 			dev.Addresses = append(dev.Addresses, ipOf(addr))
@@ -138,6 +141,12 @@ func (f *fleet) learn(m mark) {
 	da := [2]int{m.k.dev, m.k.addr}
 	f.seenAt[da] = true
 	if m.new {
+		if m.at.After(f.newLast[m.k]) {
+			f.newLast[m.k] = m.at
+		}
+		if first, ok := f.newFirst[m.k]; !ok || m.at.Before(first) {
+			f.newFirst[m.k] = m.at
+		}
 		if first, ok := f.newAt[da]; !ok || m.at.Before(first) {
 			f.newAt[da] = m.at
 		}
@@ -173,12 +182,13 @@ func (f *fleet) count() (answer string, in Input) {
 	return cVersion(f.t, s, "prod", 2).Answer, in
 }
 
-// wrong is why a "can go" now is wrong, or "".
+// wrong is why a "can go" now is wrong, or "". An old use matters when the
+// device had not moved on at that port49d afterwards: old is its latest use
+// there and came after the first new use anywhere, or it went back after its first
+// new use there (and a day has not passed). A device that used the old key at one
+// port49d, then the new one there later, has only changed its keys one port49d
+// after the other.
 func (f *fleet) wrong() string {
-	for k, isNew := range f.isNew {
-		_ = k
-		_ = isNew
-	}
 	for d, dev := range f.devs {
 		for a := range dev.Addresses {
 			da := [2]int{d, a}
@@ -188,14 +198,21 @@ func (f *fleet) wrong() string {
 			first, hasNew := f.newAt[da]
 			for s := range f.srvName {
 				k := mkey{d, a, s}
-				if f.isNew[k] {
-					continue
-				}
-				if !hasNew {
+				at, usedOld := f.oldAt[k]
+				if !hasNew && !f.isNew[k] {
 					return fmt.Sprintf("%s from %v used a key and never a new one, and still has the old key at %s", dev.Name, dev.Addresses[a], f.srvName[s])
 				}
-				if at, ok := f.oldAt[k]; ok && at.After(first) && !f.excused(at, first, s) {
-					return fmt.Sprintf("%s from %v used the old key at %s at %v, after its first new use at %v", dev.Name, dev.Addresses[a], f.srvName[s], at, first)
+				if !usedOld || f.excused(k, at, first) {
+					continue
+				}
+				last, movedOn := f.newLast[k]
+				switch {
+				case !movedOn || last.Before(at):
+					if at.After(first) {
+						return fmt.Sprintf("%s from %v used the old key at %s at %v, after its first new use at %v", dev.Name, dev.Addresses[a], f.srvName[s], at, first)
+					}
+				case at.After(f.newFirst[k]) && f.now.Sub(at) < 24*time.Hour:
+					return fmt.Sprintf("%s from %v went back to the old key at %s at %v, after using the new one there at %v", dev.Name, dev.Addresses[a], f.srvName[s], at, f.newFirst[k])
 				}
 			}
 		}
@@ -203,11 +220,13 @@ func (f *fleet) wrong() string {
 	return ""
 }
 
-// excused is the two cases that decision 83 accepts after a day: an old use
+// excused is the cases that decision 83 accepts after a day: a later new use at
+// the same port49d (rule 2), an old use
 // within the clocks' difference of the first new one, and an old use at a port49d
 // that has restarted since, close before the first new one (it may have lost a later
 // use). The clocks are off by up to 100 seconds between two servers.
-func (f *fleet) excused(old, first time.Time, srv int) bool {
+func (f *fleet) excused(k mkey, old, first time.Time) bool {
+	srv := k.srv
 	if f.now.Sub(old) < 24*time.Hour {
 		return false
 	}
@@ -218,8 +237,34 @@ func (f *fleet) excused(old, first time.Time, srv int) bool {
 	return f.started[srv].After(old) && !old.Before(first.Add(-(Skew + Lag + 100*time.Second)))
 }
 
+// advance moves the time on, with the passes that run meanwhile: one every
+// keyuse.SaveEvery, as in port49d. After RefreshEvery of that nothing more can be
+// due, so the rest of a long wait is one jump and a last pass.
+func (f *fleet) advance(d time.Duration) {
+	for waited := time.Duration(0); d > 0; {
+		slice := min(d, keyuse.SaveEvery)
+		if waited >= keyuse.RefreshEvery+keyuse.SaveEvery {
+			slice = d
+		}
+		f.now = f.now.Add(slice)
+		d -= slice
+		waited += slice
+		f.flush()
+	}
+}
+
 func (f *fleet) step() {
-	switch r := f.rnd.Intn(100); {
+	r := f.rnd.Intn(100)
+	if f.busy && r < 40 { // a busy fleet: most steps are a packet, and a version goes back and forth
+		k := f.randKey()
+		if f.rnd.Intn(6) == 0 {
+			f.isNew[k] = !f.isNew[k]
+		}
+		f.say("packet %v new=%v", k, f.isNew[k])
+		f.packet(k)
+		return
+	}
+	switch {
 	case r < 45:
 		k := f.randKey()
 		f.say("packet %v new=%v", k, f.isNew[k])
@@ -267,21 +312,26 @@ func (f *fleet) step() {
 		}
 	default:
 		d := time.Duration(f.rnd.Intn(30*60)) * time.Second
+		if f.busy {
+			d = time.Duration(1+f.rnd.Intn(150)) * time.Second
+		}
 		if f.rnd.Intn(8) == 0 {
 			d = time.Duration(f.rnd.Intn(30*3600)) * time.Second
 		}
 		f.say("advance %v", d)
-		f.now = f.now.Add(d)
+		f.advance(d)
 	}
 }
 
 func TestTheRuleNeverSaysCanGoWhileTheOldKeyIsStillUsedAndAlwaysEventually(t *testing.T) {
-	seeds, steps := 300, 200
+	seeds, steps := 1500, 300
 	if testing.Short() {
-		seeds = 40
+		seeds = 150
 	}
+	canGoChecks := 0
 	for seed := range int64(seeds) {
 		f := newFleet(t, seed)
+		f.busy = seed%2 == 1
 		for i := range steps {
 			f.step()
 			// a stop that failed, or a crash, leaves a pass to learn at the flush; the model
@@ -289,9 +339,18 @@ func TestTheRuleNeverSaysCanGoWhileTheOldKeyIsStillUsedAndAlwaysEventually(t *te
 			f.flush()
 			answer, _ := f.count()
 			if answer == "can_go" {
+				canGoChecks++
 				if why := f.wrong(); why != "" {
+					us, rs, _ := f.mem.KeyUses(context.Background())
+					for _, u := range us {
+						t.Logf("stored %s v%d %v at %v first %v", u.Server, u.Version, u.Addr, u.At, u.First)
+					}
+					for _, r := range rs {
+						t.Logf("reporter %+v", r)
+					}
+					t.Logf("now %v", f.now)
 					t.Fatalf("seed %d step %d: version 2 can go, and %s\nlast steps:\n%s", seed, i, why,
-						strings.Join(f.trace[max(0, len(f.trace)-12):], "\n"))
+						strings.Join(f.trace[max(0, len(f.trace)-30):], "\n"))
 				}
 			}
 		}
@@ -317,9 +376,10 @@ func TestTheRuleNeverSaysCanGoWhileTheOldKeyIsStillUsedAndAlwaysEventually(t *te
 		f.flush()
 		if answer, in := f.count(); answer != "can_go" {
 			t.Fatalf("seed %d: everything changed, used at every server, a day gone, and the answer is %s\n%+v\nlast steps:\n%s",
-				seed, answer, Count(in).Keys[0].Versions[1].Why, strings.Join(f.trace[max(0, len(f.trace)-12):], "\n"))
+				seed, answer, Count(in).Keys[0].Versions[1].Why, strings.Join(f.trace[max(0, len(f.trace)-30):], "\n"))
 		}
 	}
+	t.Logf("%d checks of a \"can go\" answer in %d fleets", canGoChecks, seeds)
 }
 
 var _ = netip.Addr{}
