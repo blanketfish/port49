@@ -582,3 +582,29 @@ func TestAStartWhoseAnswerWasLostLeavesARecordWithNoRun(t *testing.T) {
 		t.Fatalf("%d records", n)
 	}
 }
+
+// A read that times out before any touch started nothing, and says so; an answer from the service that is a refusal is an answer, not
+// silence: no record with no run, and no "may have started".
+func TestWhatTheServiceAnswersIsNotSilence(t *testing.T) {
+	f := newMFAFixture(t, withAllAdminRights())
+	svc := withInventory(f)
+	svc.waitErr = errors.New("context deadline exceeded")
+	code, raw := f.alice.conn.post(t, invAppPath, nil, approveBody(t, listID, 3))
+	ans := decodeAdminAnswer(t, raw)
+	if code != 503 || ans.Error != "inventory_unanswered" || strings.Contains(ans.Detail, "may have started") || ans.Admin != nil ||
+		!strings.Contains(ans.Detail, "Nothing was approved") {
+		t.Errorf("a read that timed out: %d %s %q", code, ans.Error, ans.Detail)
+	}
+	svc.waitErr = nil
+	for name, err := range map[string]error{"stopping": inventory.ErrNoRun, "bad_request": inventory.Answered(400, "bad_request")} {
+		svc.startErr = err
+		code, raw := f.alice.conn.post(t, invSyncPath, nil, `{}`)
+		ans := decodeAdminAnswer(t, raw)
+		if code != 503 || strings.Contains(ans.Detail, "may have started") || strings.Contains(ans.Detail, "No sync was asked for") {
+			t.Errorf("%s: %d %s %q", name, code, ans.Error, ans.Detail)
+		}
+	}
+	if n := len(syncRecords(t, f)); n != 0 {
+		t.Fatalf("%d records for answers that started nothing", n)
+	}
+}

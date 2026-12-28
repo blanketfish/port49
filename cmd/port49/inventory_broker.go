@@ -111,6 +111,9 @@ func (s *brokerSync) refused(req agent.AdminRequest, resp agent.AdminResponse) s
 	_ = json.Unmarshal(resp.Body, &e)
 	detail := printsafe.Line(e.Detail, 600)
 	switch {
+	case s.started && resp.Status == 403 && e.Error == "api_right_missing":
+		return "your right sync_inventory was taken away while this ran. The sync goes on at port49-inventory, and its result can't be read now: " +
+			"look in port49-inventory's log, or run the command again when you have the right"
 	case resp.Status == 403 && e.Error == "api_right_missing":
 		return "refused: you need the right sync_inventory. Ask whoever owns the policy to add it under your subject's api:. No touch was asked for"
 	case resp.Status == 503 && e.Error == "directory_unavailable":
@@ -121,7 +124,7 @@ func (s *brokerSync) refused(req agent.AdminRequest, resp agent.AdminResponse) s
 			"Run the command again"
 	case e.Error == "no_inventory_service", e.Error == "broker_not_listed", e.Error == "busy", e.Error == "unknown_list",
 		e.Error == "not_on_list", e.Error == "wrong_count", e.Error == "too_many_devices", e.Error == "inventory_unreachable",
-		e.Error == "inventory_unanswered", e.Error == "inventory_reply_too_large", e.Error == "inventory_too_old":
+		e.Error == "inventory_unanswered", e.Error == "inventory_reply_too_large", e.Error == "inventory_too_old", e.Error == "inventory_stopping", e.Error == "inventory_refused":
 		return detail
 	}
 	var b bytes.Buffer

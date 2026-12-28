@@ -71,6 +71,15 @@ func (e *answeredError) Error() string {
 	return fmt.Sprintf("the inventory service answered %d (%s)", e.code, e.word)
 }
 
+// Answered is an error for the service's answer with this status and word, for a test of what a caller does with one.
+func Answered(code int, word string) error { return &answeredError{code: code, word: word} }
+
+// IsAnswer is whether err is the service's own answer, which is none of the words it knows: it was not silent.
+func IsAnswer(err error) bool {
+	var a *answeredError
+	return errors.As(err, &a)
+}
+
 func (e *answeredError) Is(target error) bool {
 	return target == ErrNotFound && e.code == http.StatusNotFound && e.word == "not_found"
 }

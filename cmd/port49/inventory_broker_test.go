@@ -439,3 +439,31 @@ func TestALookAtOneBrokerAndAnApprovalAtAnother(t *testing.T) {
 		t.Fatalf("held %v, approved %v", cur.HeldRemovals, cur.ApprovedRemovals)
 	}
 }
+
+// A right that is taken away while an approval runs: the person is told that the sync goes on and that its result can't be read now, not
+// that no touch was asked for.
+func TestARightTakenAwayDuringARunIsSaid(t *testing.T) {
+	var polls int
+	front := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if strings.HasPrefix(r.URL.Path, "/v1/inventory/runs/") {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(403)
+				fmt.Fprintln(w, `{"error":"api_right_missing","detail":"needs the right"}`)
+				polls++
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+	withNoQuestion(t)
+	m := newMFALabWith(t, true, nil, "", labOpts{admin: true, front: front})
+	t.Setenv("PORT49_TEST_AGENT_SOCKET", m.socket)
+	m.b.Inventory = &viaBroker{inner: startService(t).broker}
+	code, _, se := cli("inventory", "sync")
+	want := "port49 inventory sync: your right sync_inventory was taken away while this ran. The sync goes on at port49-inventory, and its result " +
+		"can't be read now: look in port49-inventory's log, or run the command again when you have the right\n"
+	if code != 1 || se != want {
+		t.Fatalf("exit %d\n%q\nwant %q", code, se, want)
+	}
+}

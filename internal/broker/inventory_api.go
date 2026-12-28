@@ -54,6 +54,9 @@ func (b *Broker) inventoryRecord(c caller, op string, req api.InventoryApproveRe
 // sentUnanswered is whether a failed start may have run: the request was sent and no answer came. A record with no run says so. A
 // refusal, and a connection that was never made, ran nothing.
 func sentUnanswered(err error) bool {
+	if inventory.IsAnswer(err) {
+		return false
+	}
 	for _, never := range []error{inventory.ErrNoConnection, inventory.ErrNotListed, inventory.ErrBusy, inventory.ErrUnknownChange,
 		inventory.ErrNotOnList, inventory.ErrWrongCount, inventory.ErrTooManyToApprove, inventory.ErrNotFound, inventory.ErrNoRun} {
 		if errors.Is(err, never) {
@@ -116,6 +119,21 @@ func (b *Broker) inventoryFailed(w http.ResponseWriter, what string, err error, 
 		b.logf("broker: %s: port49-inventory has no such path: it is older than this broker", what)
 		writeError(w, http.StatusConflict, "inventory_too_old", "port49-inventory is older than this broker and doesn't know this call. "+
 			"Upgrade port49-inventory to the version of the broker, then run the command again")
+		return
+	case errors.Is(err, inventory.ErrNoRun):
+		writeError(w, http.StatusServiceUnavailable, "inventory_stopping", "port49-inventory is stopping, so nothing was started. "+
+			"Run the command again when it is back")
+		return
+	case inventory.IsAnswer(err):
+		b.logf("broker: %s: port49-inventory answered: %s", what, printsafe.Line(err.Error(), 300))
+		writeError(w, http.StatusServiceUnavailable, "inventory_refused", "port49-inventory answered with something this broker doesn't "+
+			"take as a start, so it is not known to have started anything. Its log says what it did; if the broker and the service are not the same version, "+
+			"upgrade the older one")
+		return
+	case strings.HasPrefix(what, "reading the list"):
+		b.logf("broker: %s: %s", what, printsafe.Line(err.Error(), 300))
+		writeError(w, http.StatusServiceUnavailable, "inventory_unanswered", "port49-inventory did not answer. Nothing was approved, and no "+
+			"touch was asked for. Run the command again")
 		return
 	case what == "asking about a run":
 		// The run began: a sync that the person asked for is, or was, running there.
