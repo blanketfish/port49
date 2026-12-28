@@ -27,7 +27,10 @@ func TestDevicesMoveToAnotherSourceInOneEdit(t *testing.T) {
 	m.restart(t)
 	want(t, m.log.String(), "18 devices now come from another source", "published bundle 2 ")
 	said = m.sync(t, 0)
-	want(t, said, "Waiting for approval: 1 device\n", "move  leaf-02")
+	want(t, said, "Waiting for approval: 1 device\n", "move  leaf-02", "Not planned?   Undo it in new_file. The next sync clears it.")
+	// One device waits of the twenty: that is no reason to doubt a source, and lab_file isn't there to look into.
+	never(t, said, "Check in", "in lab_file.")
+	want(t, m.log.String(), "Not planned? Undo it in new_file\n")
 	m.approve(t, said, "moved    leaf-02", "address 10.0.0.2 → 10.0.9.2")
 	want(t, m.sync(t, 0, "--dry-run"), "nothing would change, bundle 3 is current")
 
@@ -51,9 +54,19 @@ func TestAMoveThatLacksManyDevicesRemovesNone(t *testing.T) {
 		}
 		said := m.sync(t, 1, "--dry-run")
 		want(t, said, "Waiting for approval: 3 devices", "remove  leaf-03", "remove  leaf-05", "3 of 20 devices of lab_file would be gone")
-		never(t, said, "device removed")
+		want(t, said, "leaf-03  arista_eos  10.0.0.3  was in lab_file", "lab_file isn't in port49-inventory.yaml any more. To keep leaf-03, leaf-04, leaf-05, add them in new_file")
+		never(t, said, "device removed", "no longer in lab_file", "Undo it in", "Check in")
 	}
-	m.approve(t, m.sync(t, 0), "removed", "leaf-03", "leaf-05")
+	want(t, m.log.String(), "Not planned? lab_file isn't in port49-inventory.yaml any more. To keep leaf-03, leaf-04, leaf-05, add them in new_file\n")
+
+	// What the output says to do for a missing device works: it is added in the new source, and doesn't wait any more.
+	if err := os.Rename(m.write(t, "fewer.yaml", "leaf-04", "leaf-05"), filepath.Join(m.f.dir, "few.yaml")); err != nil {
+		t.Fatal(err)
+	}
+	said := m.sync(t, 0)
+	want(t, said, "Waiting for approval: 2 devices", "To keep leaf-04, leaf-05, add them in new_file")
+	never(t, said, "leaf-03")
+	m.approve(t, said, "removed", "leaf-04", "leaf-05")
 	want(t, m.sync(t, 0, "--dry-run"), "nothing would change")
 }
 
