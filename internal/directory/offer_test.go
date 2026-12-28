@@ -166,6 +166,9 @@ func TestFileFirstThenDirectory(t *testing.T) {
 	if !errors.Is(err, ErrLoginRefused) {
 		t.Fatalf("the directory has the old password: %v", err)
 	}
+	if !r.p.Offered() {
+		t.Fatal("a refused offer isn't kept")
+	}
 	if r.a.by("new") != 1 || r.up() != 1 || r.p.holding() {
 		t.Fatalf("a refused offer: %d binds, up %v, holding %v", r.a.by("new"), r.up(), r.p.holding())
 	}
@@ -189,8 +192,8 @@ func TestFileFirstThenDirectory(t *testing.T) {
 	if r.a.by("old") != oldBinds || r.a.by("new") != 2 {
 		t.Fatalf("the probe used the old password again: old %d (was %d), new %d", r.a.by("old"), oldBinds, r.a.by("new"))
 	}
-	if r.up() != 1 || r.p.holding() {
-		t.Fatalf("after the new password was accepted: up %v, holding %v", r.up(), r.p.holding())
+	if r.up() != 1 || r.p.holding() || r.p.Offered() {
+		t.Fatalf("after the new password was accepted: up %v, holding %v, still offered %v", r.up(), r.p.holding(), r.p.Offered())
 	}
 	// It is the password from now on.
 	r.a.dropConns()

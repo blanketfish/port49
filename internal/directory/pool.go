@@ -683,6 +683,14 @@ func (p *Pool) Offer(ctx context.Context, dial Dialer) error {
 	return fmt.Errorf("directory: %s did not answer the new login: %s", s.Label(), printsafe.Line(err.Error(), 300))
 }
 
+// Offered is whether a changed credential that the directory refused is waiting for the day it takes it: the file has a credential
+// that is not in use.
+func (p *Pool) Offered() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.offered != nil
+}
+
 // bindDoneLocked ends a bind attempt, under the lock that ended the dial so
 // no other bind starts between the dial's end and the step it causes
 // (Re-review I-3). An accepted bind clears the pool's hold-off and the

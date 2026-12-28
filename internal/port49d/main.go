@@ -377,6 +377,14 @@ func buildBrokerFrom(cfg config.Config, in startInputs, st store.Store, minter *
 	}); err != nil {
 		return nil, nil, nil, err
 	}
+	if lf != nil && b.Directory != nil {
+		// The bind's password, keytab or certificate is read again each minute (decision 82).
+		if dl := newDirectoryLogin(cfg, b.Directory.Pool, m, func(format string, args ...any) {
+			fmt.Fprintf(stderr, proc+": "+format+"\n", args...)
+		}); dl != nil {
+			lf.add("directory_login", dl.look)
+		}
+	}
 	announceDirectory(stderr, proc, cfg, pol)
 	announceWorkloadIdentities(stderr, proc, cfg, pol)
 	announceServiceAccountIdentities(stderr, proc, cfg, pol)
