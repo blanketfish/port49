@@ -281,6 +281,7 @@ func maskRestoreValues(s string, values []string) string {
 			s = strings.ReplaceAll(s, v, "<value>")
 		}
 	}
+	s = l110HashToken.ReplaceAllString(s, "<hash>")
 	// A device may echo a value in another form: NX-OS shortens a long token, Junos prints the token it stopped at. So every piece
 	// of a long value that is restoreWindow characters or more is hidden too, wherever it appears.
 	for _, v := range values {

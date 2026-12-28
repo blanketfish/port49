@@ -412,3 +412,33 @@ func TestServerStateIsReadFromTheConfiguration(t *testing.T) {
 		}
 	}
 }
+
+func TestJunosHashIsTheQuotedHashNotAWordOfAComment(t *testing.T) {
+	hash := randomHash()
+	cfg := "system {\n    login {\n        user breakglass {\n            authentication {\n" +
+		"                /* The plain form is not converted\n                   encrypted-password at commit; on that image it does not, and\n                   so on. */\n" +
+		"                encrypted-password \"" + hash + "\";\n            }\n        }\n    }\n}\n"
+	if got := junosHashOf(cfg, "breakglass"); got != hash {
+		t.Errorf("got an entry of %d characters, want the hash of %d", len(got), len(hash))
+	}
+	if got := junosHashOf("system {\n login {\n  user breakglass {\n   authentication {\n    encrypted-password at commit; no hash here\n   }\n  }\n }\n}\n", "breakglass"); got != "" {
+		t.Errorf("a line of prose is taken for a hash: %d characters", len(got))
+	}
+}
+
+func TestOddSecretsAreNamedByPositionAndLengthOnly(t *testing.T) {
+	good := []string{fixtureSecret(t), randomHash()}
+	if odd := l110OddSecrets(good); len(odd) != 0 {
+		t.Errorf("good values called odd: %v", odd)
+	}
+	word := "encrypted-password at commit; no"
+	odd := l110OddSecrets(append(append([]string{}, good...), word, "ab"))
+	if len(odd) != 2 || !strings.Contains(odd[0], "entry 3 of 4 has 32 characters") || !strings.Contains(odd[1], "entry 4 of 4 has 2 characters") {
+		t.Errorf("odd entries: %v", odd)
+	}
+	for _, o := range odd {
+		if strings.Contains(o, "commit") {
+			t.Errorf("a value is in the message: %q", o)
+		}
+	}
+}

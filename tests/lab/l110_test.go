@@ -196,7 +196,8 @@ type l110Run struct {
 	version     string
 	dir         string
 	fatal       error
-	saved       bool // the device's own configuration was kept in a file (Junos: as the rescue configuration) to go back to
+	restored    string // the file that is put back, values in it: never printed
+	saved       bool   // the device's own configuration was kept in a file (Junos: as the rescue configuration) to go back to
 	putBackDone bool
 	reached     bool // the device part ran, so a note is written whatever came after
 	back        runningDiff
@@ -369,16 +370,35 @@ func l110RunSecrets(values []string, password, sharedSecret, hash string) []stri
 	return out
 }
 
+// l110OddSecrets says which entries of the list of secrets cannot be a key, a password or a hash (they hold white space, or are
+// shorter than four characters), by position and length only: such an entry hides ordinary text and a real value may be missing.
+func l110OddSecrets(secrets []string) []string {
+	var odd []string
+	for i, v := range secrets {
+		if strings.ContainsAny(v, " \t\r\n") || len(v) < 4 {
+			odd = append(odd, fmt.Sprintf("entry %d of %d has %d characters", i+1, len(secrets), len(v)))
+		}
+	}
+	return odd
+}
+
 // junosHashOf is the encrypted password of a user in a Junos configuration, "" for none.
 func junosHashOf(cfg, user string) string {
 	for _, l := range configLines(cfg) {
 		path, text, _ := strings.Cut(l, "\x00")
-		if strings.Contains(path, "user "+user) && strings.HasPrefix(text, "encrypted-password ") {
-			return strings.Trim(strings.TrimSuffix(strings.TrimSpace(strings.TrimPrefix(text, "encrypted-password ")), ";"), `"`)
+		if !strings.Contains(path, "user "+user) {
+			continue
+		}
+		// a line of a comment that starts with the same words (the startup config's comment does) is not a statement
+		if m := junosHashLine.FindStringSubmatch(strings.TrimSpace(text)); m != nil {
+			return m[1]
 		}
 	}
 	return ""
 }
+
+// junosHashLine is the statement that holds a crypt hash: `encrypted-password "$6$salt$hash";`.
+var junosHashLine = regexp.MustCompile(`^encrypted-password "(\$[0-9a-z]+\$[^"\s]+)";?$`)
 
 func (r *l110Run) run(t *testing.T) {
 	l := r.l
@@ -440,7 +460,11 @@ func (r *l110Run) run(t *testing.T) {
 		}
 	}
 	restored, rep := restoreFromBackup(string(backup), rs)
+	r.restored = restored
 	r.secrets = append(r.secrets, l110RunSecrets(rep.Values, breakglassPassword, labKeyDefault, rs.BreakglassHash)...)
+	if odd := l110OddSecrets(r.secrets); len(odd) > 0 {
+		t.Fatalf("INVALID: the list of values to hide holds entries that are not values: %s", strings.Join(odd, "; "))
+	}
 	if err := os.WriteFile(copyPath, []byte(restored), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -543,6 +567,7 @@ type l110Device struct {
 	differing                        []string
 	breakglassOK                     bool
 	copyTried, replaceTried          []string
+	copyIdx                          int  // which of the copy commands worked
 	hasServer, hasGroup              bool // the configuration after the restore names the TACACS+ server, and the aaa group
 	keysWithValue                    int  // TACACS+ keys with a value in the configuration after the restore
 }
@@ -686,6 +711,9 @@ func (r *l110Run) onDevice(c *cliConn, pf l110Platform, srv *onceServer) (res l1
 		res.openFault = "reading the configuration before the changes: " + err.Error()
 		return
 	}
+	if junos {
+		r.junosCheckNow(c, "on the device's own configuration, before the changes")
+	}
 	if len(pf.prepare) > 0 {
 		if err := r.applyLines(c, pf, pf.prepare, true); err != nil {
 			res.openFault = "the lines the transfer needs: " + err.Error()
@@ -714,6 +742,9 @@ func (r *l110Run) onDevice(c *cliConn, pf l110Platform, srv *onceServer) (res l1
 		res.openFault = "reading the configuration after the changes: " + err.Error()
 		return
 	}
+	if junos {
+		r.junosCheckNow(c, "after the changes, before the restore")
+	}
 	res.mutated = true
 	res.hostChanged = hostnameLine(mutated) != hostnameLine(before)
 	res.serverGone = secretCounts(mutated)["tacacs_radius_key"].WithValue < secretCounts(before)["tacacs_radius_key"].WithValue
@@ -727,7 +758,7 @@ func (r *l110Run) onDevice(c *cliConn, pf l110Platform, srv *onceServer) (res l1
 
 	// The file reaches the device: the device fetches it from this host.
 	urlText := srv.URL
-	for _, cmd := range pf.copyCmds(urlText) {
+	for ci, cmd := range pf.copyCmds(urlText) {
 		res.copyTried = append(res.copyTried, strings.ReplaceAll(cmd, urlText, "http://HOST:PORT/"+l110File))
 		var out string
 		var err error
@@ -748,6 +779,7 @@ func (r *l110Run) onDevice(c *cliConn, pf l110Platform, srv *onceServer) (res l1
 		}
 		if fetched && err == nil {
 			res.copyWorked = res.copyTried[len(res.copyTried)-1]
+			res.copyIdx = ci
 			break
 		}
 	}
@@ -780,6 +812,9 @@ func (r *l110Run) onDevice(c *cliConn, pf l110Platform, srv *onceServer) (res l1
 			res.replaceWorked = cmd
 			break
 		}
+	}
+	if junos && res.replaceWorked == "" {
+		r.junosBisect(c, pf, res.copyIdx, before)
 	}
 	if !junos {
 		if err := r.settlePrompt(c, l.p.node, l110Renamed); err != nil {
@@ -818,28 +853,6 @@ func (r *l110Run) onDevice(c *cliConn, pf l110Platform, srv *onceServer) (res l1
 		_, _ = l110Exec(c, pf.remove, 60*time.Second, c.prompt)
 	}
 	return
-}
-
-// junosLoad is `load override FILE`, `commit check` and `commit`, in configuration mode, and leaves it.
-func (r *l110Run) junosLoad(c *cliConn, loadCmd string) (string, error) {
-	var all strings.Builder
-	if out, err := c.sendExpect("configure", 60*time.Second, junosCfgPrompt); err != nil {
-		return out, err
-	}
-	for _, step := range []struct{ cmd, ok string }{{loadCmd, "load complete"}, {"commit check", "configuration check succeeds"}, {"commit", "commit complete"}} {
-		out, err := c.sendExpect(step.cmd, 240*time.Second, junosCfgPrompt)
-		all.WriteString(out)
-		if err != nil {
-			return all.String(), err
-		}
-		if !strings.Contains(out, step.ok) {
-			_, _ = c.sendExpect("rollback 0", 60*time.Second, junosCfgPrompt)
-			_, _ = c.sendExpect("exit", 60*time.Second, junosOpPrompt)
-			return all.String(), fmt.Errorf("%q did not say %q", step.cmd, step.ok)
-		}
-	}
-	_, err := c.sendExpect("exit", 60*time.Second, junosOpPrompt)
-	return all.String(), err
 }
 
 // l110FreshLogin logs in as the break-glass account over a new connection.
