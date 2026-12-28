@@ -39,7 +39,6 @@ func TestTheCellsFindTheirBlocksInThePages(t *testing.T) {
 		{"the backup page's Helm tab, run once", backups, "delete job snapshot-check --ignore-not-found"},
 		{"the Helm README's init-enrollments Job", readme, "delete job port49-init-enrollments --ignore-not-found"},
 		{"the broker certificate page's check, in the whole section", pageBlocks(same), "openssl s_client -connect"},
-		{"the broker certificate page's restart, in the Helm tab", helmBlocks, "rollout restart statefulset/t-broker"},
 	} {
 		if n := blocksWith(c.blocks, c.text); n != 1 {
 			t.Errorf("%s: %d blocks have %q, want one", c.what, n, c.text)
@@ -117,5 +116,10 @@ func TestTheCellsFindTheirBlocksInThePages(t *testing.T) {
 	}
 	if !strings.Contains(caPage, "| Helm | `kubectl -n port49 patch secret port49-issuing-ca --type=json") {
 		t.Error("the issuing CA page's leak table has no Helm row with the kubectl patch that removes the staged files")
+	}
+	// The broker takes its certificate without a restart, and the page says so: a restart in the Helm tab, or anywhere in "With the same CA", is
+	// the old page, and the cell broker_certificate proves that nothing is restarted.
+	if n := blocksWith(helmBlocks, "rollout restart") + blocksWith(pageBlocks(same), "rollout restart"); n != 0 {
+		t.Errorf("the broker certificate page restarts the brokers again in \"With the same CA\" (%d blocks): the cell proves that it needs no restart", n)
 	}
 }

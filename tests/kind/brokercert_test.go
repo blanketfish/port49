@@ -3,6 +3,7 @@
 package kind
 
 import (
+	"bufio"
 	"crypto/sha256"
 	"crypto/tls"
 	"github.com/blanketfish/port49/internal/docblocks"
@@ -33,8 +34,9 @@ func servedBy(t *testing.T, addr string) (fingerprint string, notAfter time.Time
 }
 
 // Cell broker_certificate: operate/keys/broker-certificate.md, "With the same CA", on Helm, as the page writes it. The Secret port49-broker-tls
-// is made again with the install's command and the page's `--dry-run=client -o yaml | kubectl apply -f -`; the brokers are restarted with the page's
-// block; the page's check shows the new end date. The certificate is the lab CA's, so every client already trusts it and the cells after need no
+// is made again with the install's command and the page's `--dry-run=client -o yaml | kubectl apply -f -`; nothing is restarted, as the page says: every
+// broker pod serves the new certificate within the page's three minutes (and a reserve for the kubelet), with the same UID and restart count, and a
+// connection opened before the change still works; the page's check shows the new end date. The certificate is the lab CA's, so every client already trusts it and the cells after need no
 // restoring: the served certificate is the new one, the old one is not served, and a person signs in and gets a token through it.
 func (s *smoke) cellBrokerCertificate(t *testing.T) {
 	page := readFile(t, filepath.Join(s.root, "docs", "site", "operate", "keys", "broker-certificate.md"))
@@ -74,11 +76,19 @@ func (s *smoke) cellBrokerCertificate(t *testing.T) {
 		if out, err := tab.sh(secretCommand); err != nil {
 			t.Fatalf("the install's command for port49-broker-tls, made again: %v: %s", err, kindtest.Filter(out))
 		}
-		tab.run("rollout restart")
 	}
 	served := func() (string, time.Time) { return servedBy(t, s.forward("pod/t-broker-0", 8443)) }
 
 	oldPrint, _ := served()
+	pods := []string{"t-broker-0", "t-broker-1"}
+	before := s.podIdentities(t, pods)
+	// A connection opened before the change, with the old certificate: it goes on working.
+	old, err := tls.DialWithDialer(&net.Dialer{Timeout: 10 * time.Second}, "tcp", s.forward("pod/t-broker-0", 8443),
+		&tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS13})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer old.Close()
 	// The same CA, as the page's first case: a new certificate for the same names and a new key. The lab certificate's names: the broker's name,
 	// the service names of the namespace, and the loopback address the port-forward is reached at.
 	from, until := time.Now().Add(-time.Hour), time.Now().Add(20*time.Hour)
@@ -92,12 +102,37 @@ func (s *smoke) cellBrokerCertificate(t *testing.T) {
 		t.Fatal(err)
 	}
 	put(certPEM, keyPEM)
+	// The page: the pods have the new Secret within about two minutes and each broker takes it within one more; up to three minutes, and a
+	// reserve for the kubelet. Every pod, not only the first.
+	want := sha256.Sum256(leaf.Certificate[0])
+	deadline := time.Now().Add(4*time.Minute + 30*time.Second)
+	for _, pod := range pods {
+		for {
+			got, _ := servedBy(t, s.forward("pod/"+pod, 8443))
+			if got == string(want[:]) {
+				break
+			}
+			if got != oldPrint {
+				t.Fatalf("%s serves a certificate that is neither the old one nor the new one", pod)
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("%s still serves the old certificate %s after the page's three minutes", pod, time.Since(deadline.Add(-4*time.Minute-30*time.Second)))
+			}
+			time.Sleep(10 * time.Second)
+		}
+	}
+	if after := s.podIdentities(t, pods); after != before {
+		t.Fatalf("the brokers were restarted: before\n%s\nafter\n%s", before, after)
+	}
+	if _, err := old.Write([]byte("GET /v1/config HTTP/1.1\r\nHost: broker\r\n\r\n")); err != nil {
+		t.Fatalf("the connection opened before the change broke: %v", err)
+	}
+	if line, err := bufio.NewReader(old).ReadString('\n'); err != nil || !strings.HasPrefix(line, "HTTP/1.1 200") {
+		t.Fatalf("the connection opened before the change got %q: %v", line, err)
+	}
 	newPrint, end := served()
 	if newPrint == oldPrint {
-		t.Fatal("after the page's restart the broker still serves the old certificate")
-	}
-	if sum := sha256.Sum256(leaf.Certificate[0]); string(sum[:]) != newPrint {
-		t.Fatal("the broker serves a certificate that is neither the old one nor the new one")
+		t.Fatal("the broker serves the old certificate")
 	}
 	// The check is outside the tabs, so it comes from the whole section.
 	out, err := s.newPageCommands(t, same).try("openssl s_client -connect", pageHost, s.forward("pod/t-broker-0", 8443))
@@ -112,4 +147,18 @@ func (s *smoke) cellBrokerCertificate(t *testing.T) {
 	if a := shapetest.MintAnswerWith(t, s.brokerDir, p, addr, "smoke1"); a.Status != 200 || !a.Login {
 		t.Fatalf("with the new certificate a person got no token: %s", a.Why())
 	}
+}
+
+// podIdentities is each pod's UID and restart count: a pod that was restarted or made again shows a difference.
+func (s *smoke) podIdentities(t *testing.T, pods []string) string {
+	t.Helper()
+	var b strings.Builder
+	for _, pod := range pods {
+		out, err := s.c.KubectlTry("", "-n", ns, "get", "pod", pod, "-o", "jsonpath={.metadata.uid} {range .status.containerStatuses[*]}{.name}={.restartCount} {end}")
+		if err != nil {
+			t.Fatalf("pod %s: %v", pod, err)
+		}
+		b.WriteString(pod + " " + strings.TrimSpace(out) + "\n")
+	}
+	return b.String()
 }
