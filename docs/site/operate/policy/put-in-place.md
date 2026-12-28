@@ -103,7 +103,7 @@ them there instead ([Add, change or remove a device](../devices/change.md)).
         done
         ```
 
-        A pod that started after the change has no such line.
+        Another hash? The pods don't have the new file yet: wait until two minutes have passed, and run it again. A pod that started after the change has no such line.
 
     You should see one line for each process, with your hash and `reloaded`, `in force again` or `unchanged ... in force`. For an inventory file, look for
     `inventory reloaded` in the log. The hashes there aren't your file's.
