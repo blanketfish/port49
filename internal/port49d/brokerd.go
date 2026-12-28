@@ -517,6 +517,8 @@ func runBroker(parent context.Context, cfgPath string) error {
 	defer cancel()
 	reg := prometheus.NewRegistry()
 	m := metrics.New(reg)
+	lf := newLiveFiles(m) // the files that are read again while this runs (decision 82)
+	ctx = withLiveFiles(ctx, lf)
 	mln, err := net.Listen("tcp", cfg.MetricsListen)
 	if err != nil {
 		return listenfault.Refused(procOf(cfg), "metrics_listen", cfg.MetricsListen, err)
@@ -645,7 +647,7 @@ func runBroker(parent context.Context, cfgPath string) error {
 	go func() { defer wg.Done(); bs.raw.FollowWitnessLive(ctx, wit.followed) }()
 
 	minter := token.NewMinter(bs.st, log, rand.Reader, tagKey, time.Now, cfg.Token.CandidateCap)
-	brokerSrv, brk, anchors, err := buildBrokerFrom(cfg, in, bs.st, minter, log, m, bs.issuer)
+	brokerSrv, brk, anchors, err := buildBrokerFrom(cfg, in, bs.st, minter, log, m, bs.issuer, lf)
 	if err != nil {
 		return err
 	}
@@ -1039,6 +1041,9 @@ func runBroker(parent context.Context, cfgPath string) error {
 		rel.addAttestationRootsReload(procOf(cfg), id, brk, brk.Policy.Load, brokerSay)
 	}
 	rel.fullPass, rel.whole = make(chan fullPassOwed), rn.whole
+	rel.addHUP(func() { lf.look(ctx) })
+	wg.Add(1)
+	go func() { defer wg.Done(); lf.run(ctx, liveFileEvery) }()
 	rel.onSwap = func(pol *policy.Policy) {
 		select {
 		case swapped <- struct{}{}:

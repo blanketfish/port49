@@ -11,6 +11,7 @@ import (
 	"cmp"
 	"context"
 	"crypto/ed25519"
+	"crypto/tls"
 	"errors"
 	"flag"
 	"fmt"
@@ -39,6 +40,7 @@ import (
 	"github.com/blanketfish/port49/internal/inventory"
 	"github.com/blanketfish/port49/internal/keyfile"
 	"github.com/blanketfish/port49/internal/listenfault"
+	"github.com/blanketfish/port49/internal/livecert"
 	"github.com/blanketfish/port49/internal/panicsafe"
 	"github.com/blanketfish/port49/internal/synccmd"
 	"github.com/blanketfish/port49/internal/version"
@@ -224,13 +226,18 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 	// The webhook's certificate: the API's, or its own (decision 31), read
 	// before any listener opens.
 	wcert := cert
-	certs := map[string]*inventory.LiveCert{"api": inventory.NewLiveCert(cert, cfg.TLSCertFile, cfg.TLSKeyFile, stderr)}
+	liveCert := func(cert tls.Certificate, certFile, keyFile string) *livecert.Cert {
+		return livecert.New(cert, livecert.Options{CertFile: certFile, KeyFile: keyFile, What: "the certificate",
+			Accept: livecert.KeepsNames,
+			Say:    func(format string, args ...any) { fmt.Fprintf(stderr, prefix+format+"\n", args...) }})
+	}
+	certs := map[string]*livecert.Cert{"api": liveCert(cert, cfg.TLSCertFile, cfg.TLSKeyFile)}
 	if cfg.WebhookTLSCertFile != "" {
 		if wcert, err = keyfile.LoadX509KeyPair(cfg.WebhookTLSCertFile, cfg.WebhookTLSKeyFile); err != nil {
 			return fmt.Errorf("webhook_tls_cert_file %s, webhook_tls_key_file %s: %w", cfg.WebhookTLSCertFile,
 				cfg.WebhookTLSKeyFile, err)
 		}
-		certs["webhook"] = inventory.NewLiveCert(wcert, cfg.WebhookTLSCertFile, cfg.WebhookTLSKeyFile, stderr)
+		certs["webhook"] = liveCert(wcert, cfg.WebhookTLSCertFile, cfg.WebhookTLSKeyFile)
 	}
 	sources, err := newSources(cfg.Sync, stderr)
 	if err != nil {

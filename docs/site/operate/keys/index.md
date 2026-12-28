@@ -16,7 +16,7 @@ The paths are those of a systemd install. With containers, the files are under `
 
 | Certificate | Where | If it ends | What warns you | Replace it |
 |---|---|---|---|---|
-| port49d's and the broker's, for etcd | `/etc/port49/etcd/` | Open connections go on. After the next restart or broken connection, nobody can log in | [an alert, 30 days before](../../reference/alerts.md#port49_store_client_cert_expiring) | [Renew](etcd-certificates.md#renew). [If it leaked](etcd-certificates.md#leaked) |
+| port49d's and the broker's, for etcd | `/etc/port49/etcd/` | Open connections go on. When port49 can't connect again, nobody can log in | [an alert, 30 days before](../../reference/alerts.md#port49_store_client_cert_expiring) | [Renew](etcd-certificates.md#renew). [If it leaked](etcd-certificates.md#leaked) |
 | etcd's three members | `/etc/etcd/pki/` | The same | [an alert, 30 days before](../../reference/alerts.md#port49_store_member_cert_expiring) | [Renew](etcd-certificates.md#renew). [If it leaked](etcd-certificates.md#leaked) |
 | etcd's `root` | where the backup job runs | The etcd backups stop | **nothing**. The failed backup raises an alert with [systemd](../../reference/alerts.md#port49_backup_unit_failed) and [Helm](../../reference/alerts.md#port49_backup_job_failed), and none with containers | [Renew](etcd-certificates.md#renew). [If it leaked](etcd-certificates.md#leaked) |
 | etcd's CA | `ca.pem` beside each of these | port49d and the broker don't start | [an alert, 90 days before](../../reference/alerts.md#port49_store_ca_cert_expiring) | [Replace the CA](etcd-certificates.md#replace-the-ca). [If it leaked](etcd-certificates.md#leaked) |

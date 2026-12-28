@@ -48,6 +48,7 @@ func openDirectory(cfg config.Config, st store.Store, live *policy.Live, m *metr
 		return nil, err
 	}
 	pool := directory.NewPool(*d, dial, directory.RootDSE, time.Now, m, say)
+	pool.SetRetire(cr.Close)
 	return &directory.Resolver{Cfg: *d, Pool: pool, Store: st, Now: time.Now, M: m, Say: say,
 		// Read at each check, so a reload's declarations are the next
 		// collision check's.

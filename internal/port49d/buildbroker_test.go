@@ -37,5 +37,5 @@ func buildBrokerAnchor(cfg config.Config, inventoryFrom string, st store.Store, 
 	if len(errs) > 0 {
 		return nil, nil, nil, errs[0]
 	}
-	return buildBrokerFrom(cfg, startInputs{pol: pol, broker: files}, st, minter, log, m, nil)
+	return buildBrokerFrom(cfg, startInputs{pol: pol, broker: files}, st, minter, log, m, nil, nil)
 }

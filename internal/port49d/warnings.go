@@ -139,12 +139,12 @@ func unknownPlatform(name string, devices int, pol *policy.Policy) string {
 }
 
 // serverCertWarning is the broker's server certificate outside its validity, or "".
-func serverCertWarning(leaf *x509.Certificate, file string, inMemory bool, now time.Time) string {
+func serverCertWarning(leaf *x509.Certificate, file string, now time.Time) string {
 	switch {
 	case leaf == nil:
 	case now.After(leaf.NotAfter):
 		return fmt.Sprintf("broker: server certificate expired at %s (tls_cert_file %s); logins will fail until you "+
-			"replace it and restart "+advice.Restart(inMemory), leaf.NotAfter.UTC().Format(time.RFC3339), file)
+			"replace it; the broker uses the new certificate within two minutes", leaf.NotAfter.UTC().Format(time.RFC3339), file)
 	case now.Before(leaf.NotBefore):
 		return fmt.Sprintf("broker: server certificate is not valid until %s (tls_cert_file %s); logins will fail "+
 			"until then; check this host's clock", leaf.NotBefore.UTC().Format(time.RFC3339), file)
@@ -156,7 +156,7 @@ func serverCertWarning(leaf *x509.Certificate, file string, inMemory bool, now t
 // workloads against, which the handshake refuses every certificate from.
 func brokerWarnings(cfg config.Config, f *brokerFiles, now time.Time) []string {
 	var out []string
-	if w := serverCertWarning(f.leaf, cfg.Broker.TLSCertFile, sessionsInMemory(cfg), now); w != "" {
+	if w := serverCertWarning(f.leaf, cfg.Broker.TLSCertFile, now); w != "" {
 		out = append(out, w)
 	}
 	ca := func(a namedAnchor, who string) {
