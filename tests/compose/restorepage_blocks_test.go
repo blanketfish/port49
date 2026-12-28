@@ -198,3 +198,20 @@ func readText(t *testing.T, path string) string {
 	}
 	return string(b)
 }
+
+// The inventory's certificate step runs the Containers tab of "Renew the certificates": three blocks, the first of them `docker compose up -d`, and the page's
+// sentence about port49-inventory names local/etcd and that command.
+func TestTheEtcdCertificatesPageHasTheBlocksTheInventoryStepUses(t *testing.T) {
+	const page = "../../docs/site/operate/keys/etcd-certificates.md"
+	renew, _, ok := containerBlocks(t, page, "## Renew the certificates {#renew}")
+	if !ok || len(renew) != 3 || strings.TrimSpace(renew[0]) != "docker compose up -d" {
+		t.Fatalf("the Containers tab of \"Renew the certificates\" has %d blocks (found: %t) and the first is not `docker compose up -d`", len(renew), ok)
+	}
+	raw, err := os.ReadFile(page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), "port49-inventory's certificate comes from the same CA") || !strings.Contains(string(raw), "put them in `local/etcd/` and run `docker compose up -d`") {
+		t.Error("the page no longer says how containers replace port49-inventory's certificate")
+	}
+}
