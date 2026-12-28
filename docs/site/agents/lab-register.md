@@ -677,3 +677,9 @@ Results notes: [L107-nautobot.md](https://github.com/blanketfish/port49/blob/mai
 **Closed**, measured 2026-12-27. What port49 and ykman show of a key with no certificate, and the key port49's own printed line makes, on a real YubiKey, in slot 95 (a retired slot, CKA_ID `0x18`).
 
 Results notes: [L108-yubikey-5c-nfc.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L108-yubikey-5c-nfc.md)
+
+### [L110](#l110): A device put back from an Oxidized backup {#l110}
+
+**Open.** A device put back from an Oxidized backup, by the page's own steps (`examples/oxidized/README.md`, "Put a device back from a backup"), on each platform, with the shipped Oxidized example (`remove_secret: true`) and the example's role.
+
+No results note yet.
