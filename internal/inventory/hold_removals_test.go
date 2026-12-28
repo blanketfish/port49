@@ -531,3 +531,88 @@ func TestTheServicesLimitAndItsOwnCheckNeverDisagree(t *testing.T) {
 		}
 	}
 }
+
+// The hour's record is written to the file: after a restart the removals of the hour still count.
+func TestTheHoursRemovalsCountAfterARestart(t *testing.T) {
+	rig := newHoldRig(t, 100)
+	rig.later(time.Minute)
+	rig.src.inv = at("room", 91)
+	if res := rig.sync(t); len(res.HeldRemovals) != 0 {
+		t.Fatalf("%+v", res)
+	}
+	rig.restart(t)
+	rig.later(time.Minute)
+	rig.src.inv = at("room", 82)
+	if res := rig.sync(t); len(res.HeldRemovals) != 9 {
+		t.Fatalf("9 more in the same hour after a restart must wait: %+v", res)
+	}
+}
+
+// The base is the size of the source when the hour began: 9 and then 1 more of 100 is 10 of 100, the limit, and goes.
+func TestTheHoursBaseIsTheSizeWhenTheHourBegan(t *testing.T) {
+	rig := newHoldRig(t, 100)
+	rig.later(time.Minute)
+	rig.src.inv = at("room", 91)
+	rig.sync(t)
+	rig.later(time.Minute)
+	rig.src.inv = at("room", 90)
+	if res := rig.sync(t); len(res.HeldRemovals) != 0 || len(rig.s.Current().Doc.Sources["a"]) != 90 {
+		t.Fatalf("%+v", res)
+	}
+}
+
+// Each source has its own count: one removal in a source, and a minute later one in another, are within the limit of each.
+func TestEachSourceHasItsOwnHourlyCount(t *testing.T) {
+	rig := newUnreadRig(t)
+	rig.later(time.Minute)
+	rig.src.inv = at("room", 9)
+	if res := rig.sync(t); len(res.HeldRemovals) != 0 || rig.has("leaf-10") {
+		t.Fatalf("%+v", res)
+	}
+	rig.later(time.Minute)
+	rig.b.inv = spines(9)
+	if res := rig.sync(t); len(res.HeldRemovals) != 0 || rig.has("spine-10") {
+		t.Fatalf("%+v", res)
+	}
+}
+
+// A record of the hour with a time in the future, after the clock went back, still counts, as now.
+func TestARecordOfTheHourFromTheFutureStillCounts(t *testing.T) {
+	now := time.Now()
+	st := changeState{Gone: []goneRecord{{Device: "leaf-01", Source: "a", At: now.Add(2 * time.Hour), Base: 10}}}
+	if got := st.at(now).Gone; len(got) != 1 || !got[0].At.Equal(now) {
+		t.Fatalf("%+v", got)
+	}
+	if got := st.at(now.Add(3 * time.Hour)).Gone; len(got) != 0 {
+		t.Fatalf("an hour later it is over: %+v", got)
+	}
+}
+
+// An approval covers a change of the entry only if it is the very change that was shown, on the record that was shown.
+func TestAnApprovalCoversOnlyTheChangeThatWasShown(t *testing.T) {
+	a := &allowance{removals: map[HeldRemoval]bool{{Device: "leaf-01", Source: "a", How: "no_login", Change: "address 10.0.0.1 → 10.9.0.1", Now: "h1"}: true}}
+	for _, c := range []struct {
+		change, now string
+		want        bool
+	}{{"address 10.0.0.1 → 10.9.0.1", "h1", true}, {"address 10.0.0.1 → 10.9.0.2", "h1", false}, {"address 10.0.0.1 → 10.9.0.1", "h2", false}} {
+		if got := a.covers("leaf-01", c.change, c.now); got != c.want {
+			t.Errorf("%+v: %v", c, got)
+		}
+	}
+	if a.covers("leaf-02", "address 10.0.0.1 → 10.9.0.1", "h1") {
+		t.Error("another device")
+	}
+}
+
+// The ID of a list is the hash of its entries, the hashes of the records too: two lists that differ only in the source's record are two lists.
+func TestTheIDOfAListChangesWithTheRecordsHashes(t *testing.T) {
+	a := []HeldRemoval{{Device: "leaf-01", Source: "a", How: "no_login", Was: "w", Now: "n1"}}
+	b := []HeldRemoval{{Device: "leaf-01", Source: "a", How: "no_login", Was: "w", Now: "n2"}}
+	if listID(nil, a) == listID(nil, b) {
+		t.Fatal("the same ID for another record")
+	}
+	c := []HeldRemoval{{Device: "leaf-01", Source: "a", How: "no_login", Was: "w", Now: "n1", Cause: CauseUnseen}}
+	if listID(nil, a) != listID(nil, c) {
+		t.Fatal("why it waits is no part of the ID")
+	}
+}

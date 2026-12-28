@@ -128,3 +128,19 @@ func TestADeviceThatBothAFailingSourceAndAnotherHaveIsStillRefused(t *testing.T)
 		t.Fatalf("%+v\n%s", res, rig.out)
 	}
 }
+
+// A source that answers again is judged as any: the names that two sources give are refused once it gives its devices back.
+func TestASourceThatAnswersAgainIsNoLongerTreatedAsMoved(t *testing.T) {
+	rig := newUnreadRig(t)
+	rig.later(12 * time.Minute)
+	rig.b.inv = admission.Inventory{}
+	rig.src.inv = admission.Inventory{Devices: append(slices.Clone(at("room", 10).Devices), spines(10).Devices...)}
+	if res := rig.sync(t); res.Outcome != OutcomePublished {
+		t.Fatalf("the move: %+v", res)
+	}
+	rig.later(12 * time.Minute)
+	rig.b.inv = spines(10)
+	if res := rig.sync(t); res.Outcome != OutcomeRefused {
+		t.Fatalf("both sources give spine-01 again, so port49 can't tell them apart: %+v", res)
+	}
+}
