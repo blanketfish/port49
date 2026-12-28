@@ -741,7 +741,7 @@ func newTree(t *testing.T) *tree {
 	}{
 		{"/etc/port49", 0o755}, {"/etc/port49/config", 0o755}, {"/etc/port49/secrets", 0o755},
 		{"/etc/port49/etcd-ca", 0o755}, {"/etc/port49/etcd", 0o755}, {"/etc/port49/broker", 0o755},
-		{"/etc/port49/tls", 0o755}, {"/etc/port49/attestation", 0o755},
+		{"/etc/port49/tls", 0o755}, {"/etc/port49/attestation", 0o755}, {"/etc/port49/issuing-ca", 0o755},
 		{"/etc/port49/keys", 0o750}, {"/var/spool/port49d", 0o700}, {"/var/spool/port49d/data", 0o700},
 		{"/var/lib/port49-broker", 0o700}, {"/var/lib/port49-broker/state", 0o700},
 		{"/etc/port49-inventory", 0o755}, {"/etc/port49/inventory", 0o755}, {"/etc/port49/inventory-tls", 0o755}, {"/var/lib/port49-inventory/state", 0o700},
@@ -756,7 +756,7 @@ func newTree(t *testing.T) *tree {
 	}
 	for _, f := range []string{
 		"/etc/port49/etcd-ca/ca.crt", "/etc/port49/etcd/tls.crt", "/etc/port49/etcd/tls.key",
-		"/etc/port49/broker/tls.crt", "/etc/port49/broker/tls.key", "/etc/port49/broker/ca.crt",
+		"/etc/port49/broker/tls.crt", "/etc/port49/broker/tls.key",
 		"/etc/port49/tls/tls.crt", "/etc/port49/tls/tls.key", "/etc/port49/tls/ca.crt",
 		"/etc/port49/attestation/attestation-roots.pem",
 	} {
@@ -846,10 +846,8 @@ func checkMultiRegion(t *testing.T, r renderer) {
 	}
 }
 
-// copy-issuer.sh runs init-issuer, which refuses a broker with no broker.identity.issuance (kind run
-// 41137349855). Issuance needs a human OIDC verifier, so the chart cannot turn it on by default; the
-// README's issuing CA section sends the operator to examples/values-issuance.yaml first, and that
-// example must render a broker config that loads with issuance on and its x509 anchor kept.
+// Issuance needs a human OIDC verifier, so the chart cannot turn it on by default; the README's issuing CA
+// section sends the operator to examples/values-issuance.yaml, and that example must render a broker config that loads with issuance on and its x509 anchor kept.
 func checkIssuanceExample(t *testing.T, r renderer) {
 	raw := read(t, "deploy/helm/port49/examples/values-issuance.yaml")
 	_, b := newTree(t).load(render(t, r, raw))
@@ -869,7 +867,7 @@ func checkIssuanceExample(t *testing.T, r renderer) {
 		section = section[:end+3]
 	}
 	if !strings.Contains(section, "`issuance: {}` in step 4") {
-		t.Error("the README's issuing CA section must say that step 4 adds `issuance: {}`, which init-issuer needs")
+		t.Error("the README's issuing CA section must say that step 4 adds `issuance: {}`, which init-issuing-ca needs")
 	}
 }
 
@@ -969,7 +967,7 @@ func checkAnycast(t *testing.T, r renderer) {
 const clientCAFileOwn = "config:\n  broker:\n    broker:\n      client_ca_file: /etc/my-ca/ca.pem\n"
 
 // clientCAFileWants are the words the refusal must carry: the key, why, and the two fixes.
-var clientCAFileWants = []string{"config.broker.broker.client_ca_file", "identity", "identity.humans", "trust_anchor_file", "ca.crt"}
+var clientCAFileWants = []string{"config.broker.broker.client_ca_file", "identity", "identity.humans", "trust_anchor_file", "people-ca.pem"}
 
 // enrollmentsOn turns the enrollments CronJob on; the chart refuses it without the directory_password
 // verifier whose store it exports, so the values carry one (it renders; loading it needs a directory).
@@ -982,6 +980,9 @@ var checks = []struct {
 	name string
 	fn   func(*testing.T, renderer)
 }{
+	{"TestEveryCAThatDecidesWhoSignsInIsOneSecret", checkSignInCASecret},
+	{"TestEveryNamedCAIsMountedOrRefused", checkEveryNamedCAIsMountedOrRefused},
+	{"TestTheEnrollmentsJobMountsWhatTheBrokerDoes", checkTheEnrollmentsJobMountsWhatTheBrokerDoes},
 	{"TestTheBrokerPodHasNoFSGroup", checkBrokerFSGroup},
 	{"TestPort49dSetsOnRootMismatch", checkPort49dFSGroup},
 	{"TestBothAreStatefulSetsWithAPVCPerReplica", checkStatefulSets},
@@ -1010,4 +1011,7 @@ var checks = []struct {
 	{"TestExtraObjectsAreRenderedThroughTpl", checkExtraObjects},
 	{"TestNoHookNoJobAndNoOptionalSecret", checkNoHooksAndNoJobs},
 	{"TestTheExtraObjectsExampleRenders", checkExtraObjectsExample},
+	{"TestTheBrokersGetTheIssuingCAFromASecretWhenTheyIssue", checkIssuingCASecret},
+	{"TestTheIssuingCAFolderLoads", checkIssuingCAConfigLoads},
+	{"TestTheInventoryServiceIsOnPort8445", checkInventoryPort},
 }

@@ -82,7 +82,7 @@ keys:
 // rewriteBrokerConfig turns deploy/compose's port49-broker.yaml (certificate
 // clients alone, in a broker.identity block) into the L62 broker: the realm
 // as a second human provider beside the x509 entry, and certificate issuance,
-// its CA made by init-issuer. The x509 anchor the original named stays, as
+// its CA made by init-issuing-ca. The x509 anchor the original named stays, as
 // L56's does, and so does everything else in its identity block (the
 // attestation roots among it).
 func rewriteBrokerConfig(base string) (string, error) {

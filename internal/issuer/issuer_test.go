@@ -105,7 +105,7 @@ func TestACertificateNeverOutlivesItsCA(t *testing.T) {
 func TestLoadSaysWhatIsMissing(t *testing.T) {
 	now := time.Now()
 	c, lines := Load(Mem(nil), now)
-	if c.Unavailable == nil || len(c.Trusted) != 0 || !strings.Contains(strings.Join(lines, "\n"), "run init-issuer once") {
+	if c.Unavailable == nil || len(c.Trusted) != 0 || !strings.Contains(strings.Join(lines, "\n"), "run init-issuing-ca once") {
 		t.Fatalf("no files: %v %q", c.Unavailable, lines)
 	}
 	if _, err := c.Issue(newKey(t).Public(), alice(now), now, time.Hour); err == nil {
@@ -478,5 +478,58 @@ func TestAnExpiredPreviousCAIsForTheRecordOnly(t *testing.T) {
 	}
 	if !strings.Contains(strings.Join(lines, "\n"), "has expired") {
 		t.Fatalf("not said: %v", lines)
+	}
+}
+
+// NotValidNow marks a CA that is whole and only outside its validity, which a broker given its CA still
+// starts with; every other fault leaves it false.
+func TestNotValidNowIsSetOnlyForACAOutsideItsValidity(t *testing.T) {
+	now := time.Now()
+	load := func(at time.Time, drop string) *CA {
+		cert, key, err := New(at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := map[string][]byte{CertFile: cert, KeyFile: key}
+		delete(m, drop)
+		c, _ := Load(Mem(m), now)
+		return c
+	}
+	for _, c := range []struct {
+		name string
+		ca   *CA
+		want bool
+	}{
+		{"expired", load(now.AddDate(-6, 0, 0), ""), true},
+		{"not valid yet", load(now.AddDate(10, 0, 0), ""), true},
+		{"good", load(now, ""), false},
+		{"no key", load(now, KeyFile), false},
+		{"no certificate", load(now, CertFile), false},
+	} {
+		if c.ca.NotValidNow != c.want || (c.name != "good" && c.ca.Unavailable == nil) {
+			t.Errorf("%s: NotValidNow %v, unavailable %v", c.name, c.ca.NotValidNow, c.ca.Unavailable)
+		}
+	}
+}
+
+// An expired CA in a folder that something else fills (a Kubernetes Secret): the line names the commands that work there, never the
+// ones that refuse there, and the other install's line is as it was.
+func TestTheExpiredCALineNamesTheCommandsOfTheInstallInUse(t *testing.T) {
+	now := time.Now()
+	later := now.Add(6 * 365 * 24 * time.Hour)
+	for provided, want := range map[bool][2]string{
+		true:  {"port49d key issuing-ca stage, switch and finish", "rotate-issuing-ca"},
+		false: {"run rotate-issuing-ca twice", "port49d key issuing-ca"},
+	} {
+		f := Mem(files(t, now))
+		f.Provided = provided
+		_, lines := Load(f, later)
+		text := strings.Join(lines, "\n")
+		if !strings.Contains(text, want[0]) || strings.Contains(text, want[1]) && provided {
+			t.Errorf("provided %v: the line is %q, want it to say %q", provided, text, want[0])
+		}
+		if !provided && strings.Contains(text, want[1]) {
+			t.Errorf("a state_dir line names %q: %q", want[1], text)
+		}
 	}
 }

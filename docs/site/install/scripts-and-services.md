@@ -67,7 +67,7 @@ Keep the entries you have under `humans:`. Put the CA file where the broker read
 - **systemd:** at the path above, readable by the user `port49-broker`.
 - **Containers:** mount it into the service `port49-broker`, as `./local/workload-ca.pem:/run/port49/workload-ca.pem:ro`, and use that second path in
   the config. The file must belong to root. We haven't tested this.
-- **Helm:** add it as a key to the Secret `port49-broker-tls`. The key `workload-ca.pem` becomes `/etc/port49/broker/workload-ca.pem`.
+- **Helm:** add it as the key `workload-ca.pem` of the Secret `port49-sign-in-ca`, which `broker.signInCASecret` names. The path is `/etc/port49/sign-in-ca/workload-ca.pem`.
 
 Then [check the config](../reference/commands/port49-broker.md#port49-broker-check-config) and restart the broker.
 

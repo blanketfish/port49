@@ -51,8 +51,8 @@ var daemonSubcmds = map[string]subcmd{
 	"keys-diagnose":      {},
 	"store-roles":        {args: []string{"--broker-config", "{broker}"}},
 	"store-status":       {},
-	"init-issuer":        {},
-	"rotate-issuer":      {},
+	"init-issuing-ca":    {},
+	"rotate-issuing-ca":  {},
 }
 
 var brokerSubcmds = map[string]subcmd{
@@ -60,11 +60,11 @@ var brokerSubcmds = map[string]subcmd{
 	"check-config":       {},
 	"init-enrollments":   {},
 	"export-enrollments": {},
-	"forget-issuer":      {},
+	"forget-issuing-ca":  {},
 	"healthcheck":        {},
 	"store-status":       {},
-	"init-issuer":        {},
-	"rotate-issuer":      {},
+	"init-issuing-ca":    {},
+	"rotate-issuing-ca":  {},
 }
 
 func TestEverySubcommandIsInTheTable(t *testing.T) {

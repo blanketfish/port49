@@ -65,7 +65,11 @@ func (s *smoke) fillFromExamples(have map[string]map[string]string, files ...str
 	var entries []ESOEntry
 	var manifests [][]byte
 	for _, f := range files {
-		ex, err := ParseESOExample(f, []byte(readFile(t, filepath.Join(s.root, "deploy", "helm", "port49", "examples", f))))
+		body, err := UseCommentedEntries(f, readFile(t, filepath.Join(s.root, "deploy", "helm", "port49", "examples", f)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		ex, err := ParseESOExample(f, []byte(body))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -128,6 +132,9 @@ func (s *smoke) fillFromExamples(have map[string]map[string]string, files ...str
 			}
 			got := s.c.Kubectl("-n", ns, "get", "secret", name, "-o", "jsonpath={.data."+strings.ReplaceAll(key, ".", `\.`)+"}")
 			if got != base64.StdEncoding.EncodeToString(raw) {
+				if got == "" {
+					t.Fatalf("the Secret %s lacks %s, which the stack's config names", name, key)
+				}
 				t.Fatalf("the Secret %s holds other bytes in %s than the stack's file (%d bytes expected)", name, key, len(raw))
 			}
 		}

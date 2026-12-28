@@ -87,7 +87,9 @@ There is one `previous` slot, so step 1 of the next rotation drops the key it he
 
 ## The issuing CA
 
-The steps are on [Rotate the issuing CA](../operate/keys/issuing-ca.md). A broker reads these files in `broker.state_dir` only when it starts:
+The steps are on [Rotate the issuing CA](../operate/keys/issuing-ca.md). A broker reads these files in `broker.state_dir` only when it starts. With Helm they are
+the keys of the Secret `port49-issuing-ca`, which every broker reads in place from [`broker.issuing_ca_dir`](../reference/config/port49d.md#broker-issuing_ca_dir)
+(five files, read twice until both reads agree), and `port49d key issuing-ca stage`, `switch` and `finish` replace the second `rotate-issuing-ca`:
 
 | File | What it is |
 |---|---|
@@ -95,7 +97,9 @@ The steps are on [Rotate the issuing CA](../operate/keys/issuing-ca.md). A broke
 | `issuing-ca-next.pem`, `issuing-ca-next.key` | the new CA, before the switch. Other brokers get only the `.pem`. |
 | `issuing-ca-previous.pem` | the old CA, still trusted after the switch |
 
-- The second `rotate-issuer` is the switch. It is refused while an earlier `issuing-ca-previous.pem` is there. If it was interrupted, run it again.
+- A pod that waits for its Secret has no metrics, so port49's alerts do not fire for it; use your cluster's alert for pods that are not ready.
+- With `issuing_ca_dir` set, a broker whose CA is missing, unreadable or not a pair refuses to start, and `init-issuing-ca` and `rotate-issuing-ca` refuse and name `port49d key issuing-ca`. `forget-issuing-ca` does not refuse: it only changes the store's record, and it is the step after a restore from an older snapshot. An expired CA or one not valid yet still starts.
+- The second `rotate-issuing-ca` is the switch. It is refused while an earlier `issuing-ca-previous.pem` is there. If it was interrupted, run it again.
 - After the switch, a broker that restarts with the old files refuses to start and says that it `is behind a promotion`. So the files go to every broker
   before any restart.
 - With an expired CA the broker runs, issues nothing, and accepts no certificate that this CA issued.
