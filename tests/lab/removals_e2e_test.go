@@ -455,9 +455,7 @@ func TestRemovalsEndToEnd(t *testing.T) {
 		t.Fatalf("the source that reads the active devices: %s", res.Reason)
 	}
 	for _, name := range was {
-		if removalsGuardDelete(name) != nil {
-			continue // leaf-01 keeps its status: the seed's other objects hang on it
-		}
+		// Every device moves, leaf-01 too (its status only changes), so that the first source answers with no device at all.
 		d, err := admin.first("/api/dcim/devices/?name=" + url.QueryEscape(name))
 		if err != nil {
 			t.Fatalf("looking for %s to move it: %v", name, err)
@@ -471,7 +469,7 @@ func TestRemovalsEndToEnd(t *testing.T) {
 			t.Fatalf("moving %s: %v", name, err)
 		}
 	}
-	say("-- every seeded device but leaf-01 has status offline in %s now", stack)
+	say("-- every device has status offline in %s now", stack)
 	two := &inventory.Syncer{Sources: []inventory.Source{readsOnly("lab", "active"), readsOnly("lab2", "offline")}, MaxRemovedPercent: 2, MaxConnectionChanges: 50,
 		PolicyFile: pol, Key: key, State: state, Metrics: inventory.NewMetrics(prometheus.NewRegistry()), Now: time.Now, Log: out}
 	if err := two.Restore(ctx); err != nil {
@@ -480,7 +478,7 @@ func TestRemovalsEndToEnd(t *testing.T) {
 	out.Reset()
 	res = two.Sync(ctx, "lab")
 	text, code = print(res, false)
-	say("\n== all devices but one move to a second source: port49-inventory sync (exit %d)\n%s", code, text)
+	say("\n== all devices move to a second source: port49-inventory sync (exit %d)\n%s", code, text)
 	now2 := names2(two.Current().Inv.Devices)
 	check("all devices that move to a second source stay, and the one with another address waits", "published or unchanged, only leaf-002 waits (it would come from lab2 instead of lab, with another address), every device that was in force still is",
 		(res.Outcome == inventory.OutcomePublished || res.Outcome == inventory.OutcomeUnchanged) && slices.Equal(names(res.HeldRemovals), []string{"leaf-002"}) &&

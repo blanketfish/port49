@@ -2,6 +2,7 @@ package inventory
 
 import (
 	"errors"
+	"fmt"
 	"math/rand"
 	"os"
 	"path/filepath"
@@ -615,4 +616,78 @@ func TestTheIDOfAListChangesWithTheRecordsHashes(t *testing.T) {
 	if listID(nil, a) != listID(nil, c) {
 		t.Fatal("why it waits is no part of the ID")
 	}
+}
+
+// port49d missed every list in between and sees only the one in force, against the list it had. For 20 to 60 devices, 0, 10 or 40 added in
+// the same hour, with and without an approval on the way, the sources lose devices one by one until something waits: counted per case, how
+// often port49d would refuse the list the service published.
+func missedListCases(t *testing.T, fromTheEnd bool) (cases, refused, refusedWithNoneAdded int, first string) {
+	for _, n := range []int{20, 40, 60} {
+		for _, added := range []int{0, 10, 40} {
+			for _, approve := range []bool{false, true} {
+				cases++
+				rig := newHoldRig(t, n)
+				start := rig.s.Current()
+				oldPol, err := bundle.Parse([]byte(syncPolicy), start.Inv, policy.Env{})
+				if err != nil {
+					t.Fatal(err)
+				}
+				all := at("room", n+added).Devices
+				rig.later(time.Minute)
+				rig.src.inv = admission.Inventory{Devices: all}
+				rig.sync(t)
+				gone := 0
+				for step := 0; step < 40 && gone < len(all)/2; step++ {
+					rig.later(time.Minute)
+					gone++
+					keep := all[:len(all)-gone]
+					if !fromTheEnd {
+						keep = all[gone:]
+					}
+					rig.src.inv = admission.Inventory{Devices: keep}
+					res := rig.sync(t)
+					if approve && step == 3 && res.HeldID != "" {
+						rig.later(time.Minute)
+						res = rig.allow(t, res.HeldID)
+					}
+					if len(res.HeldRemovals) > 0 && !approve {
+						break
+					}
+					cur := rig.s.Current()
+					newPol, err := bundle.Parse([]byte(syncPolicy), cur.Inv, policy.Env{})
+					if err != nil {
+						t.Fatal(err)
+					}
+					if err := bundle.CheckFrom(oldPol, newPol, 10, "fix", cur.Doc.ApprovedSince(start.Doc.PublishedAt), rig.now); err != nil {
+						refused++
+						if added == 0 {
+							refusedWithNoneAdded++
+						}
+						if first == "" {
+							first = fmt.Sprintf("%d devices, %d added, approve %v, after %d removals: %v", n, added, approve, gone, err)
+						}
+						break
+					}
+				}
+			}
+		}
+	}
+	return
+}
+
+func TestPort49dTakesTheListAfterMissingTheOnesInBetweenWhenTheSourceShrinks(t *testing.T) {
+	cases, refused, _, first := missedListCases(t, true)
+	if cases != 18 || refused != 0 {
+		t.Fatalf("%d cases, %d refused: %s", cases, refused, first)
+	}
+}
+
+func TestPort49dMayRefuseAfterMissingListsWhenTheSourceGrewFirstAndLosesItsFirstDevices(t *testing.T) {
+	cases, refused, noneAdded, first := missedListCases(t, false)
+	// Without added devices port49d takes every list. With devices added in the same hour, the service counts against the larger size and
+	// port49d against the smaller one it had: the refusal is loud and names the way out. This test says how often, so a change shows.
+	if cases != 18 || noneAdded != 0 || refused == 0 {
+		t.Fatalf("%d cases, %d refused, %d of them with no device added: %s", cases, refused, noneAdded, first)
+	}
+	t.Logf("%d cases, %d refused; the first: %s", cases, refused, first)
 }
