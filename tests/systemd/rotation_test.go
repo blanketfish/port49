@@ -401,6 +401,14 @@ func deviceKeyCell(t *testing.T, u stack) {
 	own := strings.NewReplacer("example-v1", "tacacs_v1", "  example:", "  k:")
 	tomorrow := time.Now().UTC().Add(24 * time.Hour).Format("2006-01-02")
 	withAccept := regexp.MustCompile(`retire_after: "[0-9-]+"`).ReplaceAllString(own.Replace(yml), `retire_after: "`+tomorrow+`"`)
+	// The smoke's port49d has held version 2 (the file tacacs_v2, from the rotation cell before this one) since it started, and a version's file never
+	// changes: a policy that names another file for version 2 is refused ("add a new version instead", internal/port49d/livekeys.go). The page's
+	// version 2 is "the next number" for a person at version 1, so here it is 3. (This is also why the page should say "the next number".)
+	const newVersion = "3"
+	if !strings.Contains(withAccept, "current: {version: 2,") {
+		t.Fatalf("the page's policy block no longer has `current: {version: 2,`:\n%s", withAccept)
+	}
+	withAccept = strings.Replace(withAccept, "current: {version: 2,", "current: {version: "+newVersion+",", 1)
 	if strings.Contains(withAccept, "example") && !strings.Contains(withAccept, "example-v2") {
 		t.Fatalf("the cell could not read the page's names as its own:\n%s", withAccept)
 	}
@@ -443,10 +451,13 @@ func deviceKeyCell(t *testing.T, u stack) {
 		t.Fatal("the smoke's policy has no keys: block to put the page's in place of")
 	}
 	b.put("/etc/port49/policy.yaml", "root:root", "0644", pol)
+	// The page says port49d logs it. The key is tried after that line and not before: each try with a key the policy does not hold yet is a strike
+	// against the source (internal/daemon/limits/limits.go), which holds its next connections for at most malformed_backoff_max (5 s); a try made
+	// while it is held is refused at Accept and counts for nothing (internal/daemon/server/server.go), so waiting costs seconds, not minutes.
+	shapetest.WaitFor(t, "port49d to log `version "+newVersion+" added`", 60*time.Second, func() bool {
+		return strings.Contains(b.journal("port49d", since), "version "+newVersion+" added")
+	})
 	waitLogin("the new key to log in", v2Key, 60*time.Second)
-	if !strings.Contains(b.journal("port49d", since), "version 2 added") {
-		t.Fatal("port49d did not log `version 2 added`")
-	}
 	waitLogin("the old key to log in while it is accepted", v1Key, 30*time.Second)
 
 	// 5. The log of who used which version, as the page saves it.
