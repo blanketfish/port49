@@ -155,7 +155,9 @@ func (c *brokerCert) badPair(ca *testpki.CA) {
 	if err != nil {
 		c.t.Fatal(err)
 	}
-	logs := func() int { return strings.Count(c.s.run("logs", "--no-color", "port49-broker"), "can't be read again: tls: private key does not match public key") }
+	logs := func() int {
+		return strings.Count(c.s.run("logs", "--no-color", "port49-broker"), "can't be read again: tls: private key does not match public key")
+	}
 	was, started := logs(), c.started()
 	c.write(cp, c.oldKey) // the new certificate with the first key: not a pair
 	c.r.must("the page's block with a pair that does not belong together", c.same)
