@@ -78,6 +78,7 @@ func TestKindSmoke(t *testing.T) {
 	cell(t, "policy_edit", s.cellPolicyEdit)
 	cell(t, "rotate", s.cellRotate)
 	cell(t, "subpath", s.cellSubPath)
+	cell(t, "broker_certificate", s.cellBrokerCertificate)
 	cell(t, "revoke", func(t *testing.T) { s.cellRevoke(s.brokerDir) })
 	cell(t, "backups", s.cellBackups)
 	cell(t, "workload_cronjob", s.cellWorkload)
@@ -95,7 +96,8 @@ func TestKindSmoke(t *testing.T) {
 	cell(t, "eso_login", s.cellLogin)
 	cell(t, "eso_inventory", s.cellESOInventory)
 	cell(t, "eso_encryption_key", s.cellESOEncryptionKey)
-	cell(t, "eso_issuing_ca", s.cellESOIssuingCA) // after eso_encryption_key: it leaves the release on three brokers and a new CA
+	cell(t, "eso_issuing_ca", s.cellESOIssuingCA)   // after eso_encryption_key: it leaves the release on three brokers and a new CA
+	cell(t, "eso_sealing_key", s.cellESOSealingKey) // last of its group: it leaves the release on its second sealing key
 	// A group that names a cell this function does not call would pass having run less (groups_test.go
 	// checks the text; this checks the run).
 	if only != nil && ran != len(only) {
@@ -418,6 +420,15 @@ spec:
 		}
 		s.debugPod("clear-"+b.cron, "port49-backups", "rm -f /v/"+b.stale, false)
 	}
+	// The page's run-once block, twice: it deletes the job of an earlier run first, so a second run is no error. The example file it applies is
+	// the test's own, with the images of this cluster.
+	tab := s.newPageCommands(t, helmTabs(readFile(t, filepath.Join(s.root, "docs", "site", "install", "backups.md"))))
+	cronjob := s.writeTemp("backup-cronjob.yaml", s.example(filepath.Join(chart, "examples", "backup-cronjob.yaml")), 0o600)
+	for run := 1; run <= 2; run++ {
+		if out, err := tab.try("delete job snapshot-check --ignore-not-found", "deploy/helm/port49/examples/backup-cronjob.yaml", cronjob); err != nil || !strings.Contains(out, "condition met") {
+			t.Fatalf("the backup page's run-once block, run %d: %v: %s", run, err, kindtest.Filter(out))
+		}
+	}
 }
 
 // Cell 8: a CronJob mints with its projected service account token, inside the cluster against the
@@ -448,7 +459,7 @@ func (s *smoke) cellWorkload(t *testing.T) {
 	config("port49-backup")
 	cron := apply("https://"+release+"-broker."+ns+".svc:8443", "port49-backup")
 	if got := s.backup(cron, "inside-1"); got != "succeeded" {
-		t.Fatalf("the CronJob's Job against the in-cluster broker %s", got)
+		t.Fatalf("the CronJob's Job against the in-cluster broker %s:\n%s", got, s.c.PodReport(ns, jobPod(s, "inside-1")))
 	}
 	logs := s.c.Kubectl("-n", ns, "logs", "t-broker-0") + s.c.Kubectl("-n", ns, "logs", "t-broker-1")
 	// The decision record of a permitted mint: event mint, verdict permit, principal (minter.go:557;
@@ -534,7 +545,7 @@ broker:
 	config("port49-backup-outside")
 	apply("https://"+net.JoinHostPort(s.gateway, fmt.Sprint(port)), "port49-backup-outside")
 	if got := s.backup(cron, "outside-1"); got != "succeeded" {
-		t.Fatalf("the CronJob's Job against the host broker %s", got)
+		t.Fatalf("the CronJob's Job against the host broker %s:\n%s", got, s.c.PodReport(ns, jobPod(s, "outside-1")))
 	}
 	said, _ := os.ReadFile(filepath.Join(dir, "port49d.err"))
 	if !kindtest.PermitMint(string(said), principal) {

@@ -32,7 +32,7 @@ spec:
   template:
     spec:
       automountServiceAccountToken: false   # etcdctl does not call the Kubernetes API
-      restartPolicy: OnFailure
+      restartPolicy: Never                  # a failed pod stays, and its log says why
       containers:
         - name: etcd-init
           image: alpine:3.22@sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f
@@ -77,6 +77,7 @@ spec:
               apply etcdctl user add root --no-password
               apply etcdctl user grant-role root root
               etcdctl auth enable
+              echo "etcd-init: the roles are applied"
           securityContext:
             runAsUser: 0
             allowPrivilegeEscalation: false

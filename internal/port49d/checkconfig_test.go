@@ -288,3 +288,28 @@ func TestCheckConfigSaysWhatAStartDoesWithTheIssuingCA(t *testing.T) {
 		t.Errorf("issuing_ca_dir:\n%s", said)
 	}
 }
+
+// A key that is a systemd credential lives below /run/credentials/ only while the service runs. check-config, run from a shell, says that, and does not
+// send the reader to a backup for a file that is fine.
+func TestCheckConfigOfACredentialPathOutsideTheUnitSaysSo(t *testing.T) {
+	t.Setenv("CREDENTIALS_DIRECTORY", "")
+	cfgPath := writeRunConfig(t, brokerConfig(t, minimalPolicy).Broker)
+	b, err := os.ReadFile(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cfgPath, []byte(strings.Replace(string(b), "env:T_RUN_ENC", "file:/run/credentials/port49d.service/encryption.key", 1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if n := checkConfig(cfgPath, config.RoleDaemon, &out); n == 0 {
+		t.Fatalf("no refusal:\n%s", out.String())
+	}
+	s := out.String()
+	if !strings.Contains(s, "exists only while the service runs") {
+		t.Errorf("the refusal does not say the credential exists only while the service runs:\n%s", s)
+	}
+	if strings.Contains(s, "from a backup") {
+		t.Errorf("the refusal sends the reader to a backup:\n%s", s)
+	}
+}

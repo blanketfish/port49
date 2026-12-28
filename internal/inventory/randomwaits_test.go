@@ -342,8 +342,9 @@ func TestRandomEditsKeepEveryDeviceWholeOrWaiting(t *testing.T) {
 						continue
 					}
 					g, there := given[name]
-					if !there && len(r.src.inv.Devices) == 0 && rwSource(cur, name) == rwSource(prev, name) {
-						continue // the first source answers with no device: what no other source gives stays, so nothing is lost to say
+					if !there && len(r.src.inv.Devices) == 0 && rwSource(prev, name) == r.src.Name() && rwSource(cur, name) == r.src.Name() &&
+						rwSay(devicesByName(cur.Inv)[name]) == rwSay(w) {
+						continue // the first source answers with no device: what no other source gives stays as it was, so nothing is lost to say
 					}
 					for _, k := range rwLoss(w, g, there) {
 						e, ok := entry[name]
@@ -486,7 +487,7 @@ func TestRandomEditsKeepEveryDeviceWholeOrWaiting(t *testing.T) {
 					}
 				}
 			}
-			// Sometimes every device moves, and the first source answers with none. A second source needs a restart, so one comes with it.
+			// Sometimes every device moves, and the first source answers with none. A second source that is new comes with a restart, one that was there before comes without.
 			all := len(a) > 1 && rng.Intn(8) == 0
 			if all {
 				for i := range a {
@@ -499,7 +500,7 @@ func TestRandomEditsKeepEveryDeviceWholeOrWaiting(t *testing.T) {
 			}
 			r.src.inv, r.b.inv = admission.Inventory{Devices: a}, admission.Inventory{Devices: b}
 			r.later([]time.Duration{time.Minute, 20 * time.Minute, 2 * time.Hour}[rng.Intn(3)])
-			if rng.Intn(6) == 0 || all {
+			if rng.Intn(6) == 0 || all && rng.Intn(2) == 0 {
 				src := r.s.Sources
 				r.restart(t)
 				r.s.Sources = src
@@ -562,6 +563,12 @@ func TestRandomEditsKeepEveryDeviceWholeOrWaiting(t *testing.T) {
 			done := r.allow(t, id, names...)
 			log = append(log, fmt.Sprintf("approve %v: %s %s waits %s", names, done.Outcome, done.Approval, rwWaits(done)))
 			seen["approval "+string(done.Outcome)+" "+string(done.Approval)]++
+			// With both sources answering, an approval has one reason to fail: the first source has no device any more, and the list has more than
+			// moves out of it.
+			onlyMoves := len(last.Held) == 0 && !slices.ContainsFunc(last.HeldRemovals, func(e HeldRemoval) bool { return e.To == "" })
+			if done.Outcome == OutcomeFailed && r.src.err == nil && r.b.err == nil && (len(r.src.inv.Devices) > 0 || onlyMoves) {
+				report("an approval failed with both sources answering", done.Reason)
+			}
 			if done.Outcome == OutcomePublished || done.Outcome == OutcomeUnchanged {
 				check("approval", prev, done, id)
 				if len(names) == 0 && !edited && r.src.err == nil && r.b.err == nil && done.HeldID != "" {
@@ -572,6 +579,24 @@ func TestRandomEditsKeepEveryDeviceWholeOrWaiting(t *testing.T) {
 						report("approved one that was not named", e.Device)
 					}
 				}
+			}
+		}
+		// After a full move, devices are taken out of the new source: none of them comes back from what the first source gave before.
+		for n := 0; n < 3 && len(r.src.inv.Devices) == 0 && len(r.b.inv.Devices) > 2; n++ {
+			r.src.err, r.b.err = nil, nil
+			gone := r.b.inv.Devices[rng.Intn(len(r.b.inv.Devices))].Name
+			r.b.inv = admission.Inventory{Devices: slices.DeleteFunc(slices.Clone(r.b.inv.Devices), func(d admission.Device) bool { return d.Name == gone })}
+			log = append(log, "after the move, remove "+gone+" from b")
+			r.later(2 * time.Hour)
+			prev := r.s.Current()
+			res := r.sync(t)
+			log = append(log, "sync: "+string(res.Outcome)+" "+rwWaits(res))
+			if res.Outcome != OutcomePublished && res.Outcome != OutcomeUnchanged || rwSource(prev, gone) != r.b.Name() {
+				continue
+			}
+			seen["removed after a full move"]++
+			if r.inForce(gone) && !slices.ContainsFunc(res.HeldRemovals, func(e HeldRemoval) bool { return e.Device == gone && e.To == "" && e.Source == r.b.Name() }) {
+				report("removed from its new source, and it stays without a removal that waits", gone)
 			}
 		}
 	}

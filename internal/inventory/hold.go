@@ -931,6 +931,13 @@ type Reread struct {
 	Same                 bool
 }
 
+// CommandWait is how long the sync commands wait for the service's answer: longer than the sync_timeout default, 5m, which bounds the sync
+// itself. The commands (internal/synccmd) and a dry run share it, so that a dry run never keeps the service busy after the command gave up.
+const CommandWait = 6 * time.Minute
+
+// DryRunMax is the longest a dry run takes, whatever sync_timeout an edited file says. A variable for the test.
+var DryRunMax = CommandWait
+
 // Preview is what a sync of every source would do now. It reads the sources through copies of what they remember, and
 // leaves nothing behind but the list it shows, so that its ID can be allowed. It waits for a sync that runs.
 func (s *Syncer) Preview(ctx context.Context) Result {
@@ -939,6 +946,7 @@ func (s *Syncer) Preview(ctx context.Context) Result {
 	s.loadChanges(s.Now())
 	sources, filters, percent, changes := s.Sources, s.FilterLines, s.MaxRemovedPercent, s.MaxConnectionChanges
 	policyFile, timeout := s.PolicyFile, s.Timeout
+	fileTimeout := time.Duration(0) // the edited file's sync_timeout, when the cap below is shorter
 	changedFile, edited := "", false
 	if s.Reread != nil {
 		switch rr, err := s.Reread(); {
@@ -954,6 +962,10 @@ func (s *Syncer) Preview(ctx context.Context) Result {
 			}
 			changedFile, edited = "port49-inventory.yaml or a secret it names has changed since the service started; this is what it would do after a restart", true
 		}
+	}
+	// The command gives up after CommandWait, and the dry run holds the service's lock while it reads: it stops there too.
+	if t := (&Syncer{Timeout: timeout}).timeout(); t > DryRunMax {
+		fileTimeout, timeout = t, DryRunMax
 	}
 	dry := &Syncer{MaxRemovedPercent: percent, MaxConnectionChanges: changes, PolicyFile: policyFile,
 		Key: s.Key, VerifyKeys: s.VerifyKeys, Timeout: timeout, State: s.State, Metrics: NewMetrics(prometheus.NewRegistry()),
@@ -993,6 +1005,10 @@ func (s *Syncer) Preview(ctx context.Context) Result {
 	res := dry.sync(bounded, ctx, "api", nil, nil)
 	dry.mu.Unlock()
 	res.DryRun = true
+	if fileTimeout != 0 { // the cap ended it, not the file's timeout: say so in the words the person reads
+		res.Reason = strings.ReplaceAll(res.Reason, fmt.Sprintf("sync_timeout (%s)", timeout),
+			fmt.Sprintf("%s, the longest a dry run waits (sync_timeout in the file is %s)", timeout, fileTimeout))
+	}
 	res.Filters = slices.Clone(filters)
 	res.ConfigChanged, res.ConfigEdited = changedFile, edited
 	if edited && res.HeldID != "" { // a list with an ID follows: it can't be approved yet

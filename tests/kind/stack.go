@@ -38,9 +38,11 @@ const (
 // smoke carries the cluster and the files every cell reads.
 type smoke struct {
 	t         *testing.T
+	copies    string // the reader's copies of the ExternalSecret examples (readerCopies)
 	c         *kindtest.Cluster
-	root      string // the repository
-	pki       string // testpki.WriteKind's directory
+	root      string      // the repository
+	cas       testpki.CAs // the CAs of pki, in memory: a cell that renews a certificate signs it with the CA that signed the first
+	pki       string      // testpki.WriteKind's directory
 	chart     string
 	helm      string
 	policy    string
@@ -247,8 +249,13 @@ func (s *smoke) applyRoles() {
 	if p, _ := s.c.Pod(ns, "store-roles"); p.Phase != "Succeeded" || !strings.Contains(roles, "etcdctl") {
 		s.t.Fatalf("store-roles did not produce etcdctl commands (phase %s)\n%s", p.Phase, s.c.PodReport(ns, "store-roles"))
 	}
-	s.c.Kubectl("-n", ns, "create", "configmap", "port49-etcd-roles", "--from-file=roles.sh="+s.writeTemp("roles.sh", roles, 0o600))
-	s.applyExample("examples/etcd/etcd-init-job.yaml")
+	// The README's block, twice: the second run deletes the Job and the Secret it made and makes them again, and ends with the same line.
+	for run := 1; run <= 2; run++ {
+		out, err := s.runEtcdInit(roles)
+		if err != nil || !strings.HasSuffix(strings.TrimSpace(out), "etcd-init: the roles are applied") {
+			s.t.Fatalf("the README's block for etcd's roles, run %d: %v\n%s", run, err, kindtest.Filter(out))
+		}
+	}
 }
 
 // brokerConfigForRoles is the broker's config with its etcd client files named in the directory
@@ -319,7 +326,9 @@ func bringUp(t *testing.T, name string, o Options) *smoke {
 	root := kindtest.Root()
 	s := &smoke{t: t, root: root, chart: filepath.Join(root, "deploy", "helm", "port49"), helm: "helm", rolesSecret: o.StoreRolesSecret}
 	s.pki = t.TempDir()
-	if err := testpki.WriteKind(s.pki, ns, 3, "alice@example.com", time.Now()); err != nil {
+	cas, err := testpki.WriteKindCAs(s.pki, ns, 3, "alice@example.com", time.Now())
+	s.cas = cas
+	if err != nil {
 		t.Fatal(err)
 	}
 	brokerDir := filepath.Join(s.pki, "broker")
@@ -434,7 +443,7 @@ reclaimPolicy: Delete
 		deviceNet, deviceAddr = o.DeviceNet, o.DeviceAddr
 	}
 	pol = shapetest.AdminPolicy(t, pol, subject+"\n  - {name: svc_backup, identity: [\"system:serviceaccount:"+ns+":oxidized\"], username: svc-backup, token_ttl: 900s}")
-	pol, err := smokePolicy(pol, deviceNet, o.KeysFrom != nil || o.SecretsFromExamples)
+	pol, err = smokePolicy(pol, deviceNet, o.KeysFrom != nil || o.SecretsFromExamples)
 	if err != nil {
 		t.Fatalf("the shipped policy: %v", err)
 	}
