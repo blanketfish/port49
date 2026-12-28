@@ -5,8 +5,8 @@ description: "What your policy can use from NetBox or Nautobot, which devices po
 
 # What the sync reads
 
-Most networks need no setting here. Add one when your policy needs something that port49 doesn't read by itself, when a platform has another
-name, or when you log in to virtual routers and firewalls.
+Most networks need no setting here. Add one when your policy needs something port49 doesn't read, when a platform has another name, or when
+you log in to virtual routers and firewalls.
 
 ## What your policy can use {#custom-fields}
 
@@ -31,7 +31,7 @@ set them in the policy's [`key_groups`](../../reference/config/policy.md#key_gro
 
 ## Where the settings are {#where}
 
-Every setting on this page is in port49's inventory settings, on **the inventory server**. In NetBox or Nautobot you only make tags and custom fields.
+Every setting on this page is in port49's inventory settings, on **the inventory server**. NetBox and Nautobot only get tags and custom fields.
 
 | Installed with | File |
 |---|---|
@@ -61,7 +61,7 @@ A change is in force after a restart of the inventory service. Its [log](../../t
 
 === "Containers"
 
-    1. In **the Compose folder**, edit the file, and see what it would do. This also puts your `policy.yaml` in place, so finish or undo an edit there first:
+    1. In **the Compose folder**, edit the file, and see what it would do. This also puts your `policy.yaml`, tokens, CAs and certificate (from `local/`) in place, so finish or undo an edit there first:
 
         ```sh title="On the inventory server, in the Compose folder"
         docker compose run --rm setup /usr/local/bin/setup.sh inventory
