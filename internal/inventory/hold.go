@@ -203,6 +203,9 @@ type verdict struct {
 	released                []string
 	// removals is the removals that wait, and before the ones that waited before this sync.
 	removals, before []HeldRemoval
+	// source is the sources' records as they are given, and sourcePol the policy over them, before any hold put an old record back.
+	source    admission.Inventory
+	sourcePol *policy.Policy
 	// approved is the removals that the approval let through, and back the devices it named that the sources have in service again.
 	approved []HeldRemoval
 	back     []string
@@ -221,7 +224,7 @@ type verdict struct {
 // unserved the ones the sources gave that port49 can't serve. Called under mu.
 func (s *Syncer) hold(policyRaw []byte, prev *Published, prevPol, next *policy.Policy, inv admission.Inventory,
 	unserved []admission.Device, filled map[string]bool, allow *allowance, now time.Time) (verdict, error) {
-	v := verdict{next: next, inv: inv, state: s.changes.at(now)}
+	v := verdict{next: next, inv: inv, source: inv, sourcePol: next, state: s.changes.at(now)}
 	v.before = v.state.Removals
 	if prev == nil {
 		return v, nil
@@ -241,9 +244,13 @@ func (s *Syncer) hold(policyRaw []byte, prev *Published, prevPol, next *policy.P
 	var rest []HeldChange
 	stays := len(unseen) > 0 // something held before is held still
 	old, new := devicesByName(prev.Inv), devicesByName(inv)
+	byDevice := map[string][]HeldChange{}
+	for _, c := range bundle.ConnectionChanges(prevPol, next, now) {
+		byDevice[c.Device] = append(byDevice[c.Device], c)
+	}
 	for _, c := range bundle.ConnectionChanges(prevPol, next, now) {
 		// The list may have had it with the addresses, because another device on it had a claim to one.
-		if allow != nil && (allow.changes[c] || allow.changes[bundle.Readdressed(c, next, c.Device, old[c.Device].Addresses, new[c.Device].Addresses)]) {
+		if allow != nil && (allow.changes[c] || allow.covers(c.Device, bundle.ChangesText(byDevice[c.Device])) || allow.changes[bundle.Readdressed(c, next, c.Device, old[c.Device].Addresses, new[c.Device].Addresses)]) {
 			v.allowed = append(v.allowed, c)
 			continue
 		}

@@ -32,7 +32,14 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 		before[key{r.Source, r.Device}] = true
 	}
 	bySource := map[string][]HeldRemoval{}
-	for _, r := range removals(prev, prevPol, v.next, present, now) {
+	changes := map[string][]HeldChange{}
+	for _, c := range bundle.ConnectionChanges(prevPol, v.sourcePol, now) {
+		changes[c.Device] = append(changes[c.Device], c)
+	}
+	for _, r := range removalsFrom(prev, prevPol, v.next, devicesByName(v.source), present, now) {
+		if r.How != bundle.Removed && len(changes[r.Device]) > 0 {
+			r.Change = bundle.ChangesText(changes[r.Device])
+		}
 		bySource[r.Source] = append(bySource[r.Source], r)
 	}
 	var held []HeldRemoval
@@ -60,6 +67,9 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 	for _, d := range v.next.Devices() {
 		nowAttrs[d.Name] = d
 	}
+	for name, d := range devicesByName(v.source) {
+		nowAttrs[name] = d // as the sources give it, which a hold may have put back in v.next
+	}
 	was := map[string]admission.Device{}
 	for _, d := range prev.Inv.Devices {
 		was[d.Name] = d
@@ -72,10 +82,13 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 			seen[key{loss.Source, name}] = true
 			r := HeldRemoval{Device: name, Source: loss.Source, How: AttributeLost, Platform: was[name].Platform,
 				Addresses: bundle.AddressList(was[name].Addresses), Was: recordHash(was[name]), Now: recordHash(nowAttrs[name]), Why: loss.Reason}
+			if len(changes[name]) > 0 {
+				r.Change = bundle.ChangesText(changes[name])
+			}
 			if slices.ContainsFunc(held, func(h HeldRemoval) bool { return h.Device == name && h.Source == loss.Source }) {
 				continue // already waiting for a reason that port49d counts
 			}
-			if (loss.Over || allow != nil || now.Before(v.state.FullUntil) || before[key{loss.Source, name}]) && !allow.approves(r) {
+			if (loss.Over || allow != nil || now.Before(v.state.FullUntil) || before[key{loss.Source, name}]) && !allow.approvesDevice(loss.Source, name) {
 				held = append(held, r)
 			}
 		}
@@ -100,6 +113,11 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 		}
 		return strings.Compare(a.Source, b.Source)
 	})
+	// Approved is what really went through: a device that still waits, for any reason, is not.
+	v.approved = slices.DeleteFunc(v.approved, func(r HeldRemoval) bool {
+		return slices.ContainsFunc(held, func(h HeldRemoval) bool { return h.Device == r.Device }) ||
+			slices.ContainsFunc(v.held, func(c HeldChange) bool { return c.Device == r.Device })
+	})
 	v.removals = held
 	if len(held) > 0 {
 		if err := v.holdBack(policyRaw, prev, prevPol, nil, held, now); err != nil {
@@ -112,6 +130,34 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 
 // approves is whether the approval lists r: the whole entry, as it was shown.
 func (a *allowance) approves(r HeldRemoval) bool { return a != nil && a.removals[r] }
+
+// approvesDevice is whether the approval lists a removal of this device in source, for whatever reason: a device that is approved is
+// approved for every reason that it waits.
+func (a *allowance) approvesDevice(source, device string) bool {
+	if a == nil {
+		return false
+	}
+	for r := range a.removals {
+		if r.Source == source && r.Device == device {
+			return true
+		}
+	}
+	return false
+}
+
+// covers is whether the approval lists a removal of this device that shows this very change of its key, transport or address, which the
+// approval lets through with it. A change that is another one now was not shown.
+func (a *allowance) covers(device, change string) bool {
+	if a == nil {
+		return false
+	}
+	for r := range a.removals {
+		if r.Device == device && r.Change != "" && r.Change == change {
+			return true
+		}
+	}
+	return false
+}
 
 // needs is whether the approval needs source's answer: it names a change, which carries no source, or a removal of that source.
 func (a *allowance) needs(source string) bool {

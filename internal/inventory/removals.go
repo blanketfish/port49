@@ -26,12 +26,24 @@ type HeldRemoval struct {
 	Now       string `json:"now,omitempty"` // hash of the source's record; empty for How == removed
 	// Why is the policy's text for How == refused: what a person must read to see the cause, such as a line lost from the configuration.
 	Why string `json:"why,omitempty"`
+	// Change is what else the sources give the device now, a key, transport or address, in the words of a held change. An approval of the
+	// entry lets that through too, so the list shows it.
+	Change string `json:"change,omitempty"`
 }
 
 // removals is every device of prev that next takes out of service: one entry per source that had it, sorted by device and source, each
 // device under one reason, in the order removed, refused, no address, nobody can log in. present is the names the sources give now.
 // A device that moved to another source is present, so it has no entry; a source the configuration no longer names has all of its.
 func removals(prev *Published, prevPol, next *policy.Policy, present map[string]bool, at time.Time) []HeldRemoval {
+	if prev == nil {
+		return nil
+	}
+	return removalsFrom(prev, prevPol, next, nil, present, at)
+}
+
+// removalsFrom is removals with source the records as the sources give them, by name, for the hash of what the device is now. With none, it is the
+// record that next has, which a hold may have changed back, so the hash would differ between the look and the approval.
+func removalsFrom(prev *Published, prevPol, next *policy.Policy, source map[string]admission.Device, present map[string]bool, at time.Time) []HeldRemoval {
 	if prev == nil {
 		return nil
 	}
@@ -57,6 +69,9 @@ func removals(prev *Published, prevPol, next *policy.Policy, present map[string]
 	now := map[string]admission.Device{}
 	for _, d := range next.Devices() {
 		now[d.Name] = d
+	}
+	for name, d := range source {
+		now[name] = d
 	}
 	var out []HeldRemoval
 	for source, names := range prev.Doc.Sources {

@@ -1,9 +1,11 @@
 package inventory
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"math/rand"
+	"net/netip"
 	"slices"
 	"sync"
 	"testing"
@@ -358,5 +360,51 @@ func TestAnApprovalSaysIfItApprovedNothing(t *testing.T) {
 	rig.later(time.Minute)
 	if res := rig.allow(t, shown.HeldID); res.Approval != ApprovalAlready {
 		t.Fatalf("the old ID with nothing waiting: %q", res.Approval)
+	}
+}
+
+// A device with two reasons to wait is approved with one command, once, and then it is through: a site that is cleared takes the
+// attribute and the key group of its devices, and a site that is moved with a new address changes the address too.
+func TestADeviceWithTwoReasonsToWaitIsApprovedOnce(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		edit func(admission.Inventory) admission.Inventory
+	}{
+		{"site cleared: an attribute lost and a key from another group", func(inv admission.Inventory) admission.Inventory {
+			return setAttr(inv, "site", "", 0, 1, 2)
+		}},
+		{"site cleared, and a new address", func(inv admission.Inventory) admission.Inventory {
+			out := setAttr(inv, "site", "", 0, 1, 2)
+			for i := 0; i < 3; i++ {
+				out.Devices[i].Addresses = []netip.Addr{netip.AddrFrom4([4]byte{10, 9, 0, byte(i + 1)})}
+			}
+			return out
+		}},
+	} {
+		for _, only := range []string{"", "leaf-01"} {
+			name := c.name + " " + only
+			rig := lostRig(t, guardedPolicy("", true), setAttr(at("room", 10), "site", "core"))
+			rig.src.inv = c.edit(rig.src.inv)
+			shown := rig.sync(t)
+			if len(shown.HeldRemovals) != 3 || shown.HeldID == "" {
+				t.Fatalf("%s: nothing waits: %+v", name, shown)
+			}
+			var devices []string
+			if only != "" {
+				devices = []string{only}
+			}
+			res, err := rig.s.Approve(context.Background(), "t", shown.HeldID, devices)
+			wantWaiting := 0
+			if only != "" {
+				wantWaiting = 2
+			}
+			if err != nil || res.Approval != ApprovalDone || heldDevices(res) != wantWaiting {
+				t.Fatalf("%s: one approval: %v %q, waiting %d removals and %d changes\n%s", name, err, res.Approval, len(res.HeldRemovals), len(res.Held), rig.out)
+			}
+			in := devicesByName(rig.s.Current().Inv)
+			if _, same := in["leaf-01"].Attributes["site"]; same {
+				t.Errorf("%s: leaf-01 still has the old record", name)
+			}
+		}
 	}
 }
