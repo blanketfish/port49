@@ -5,7 +5,7 @@ description: Run port49 in more than one region, with one directory etcd stretch
 
 # Several regions
 
-At the end of this page each region has its own port49d and broker, and a region that is cut off from the others keeps logging people in. You
+Give each region its own port49d and broker, so that a region that is cut off from the others keeps logging people in. You
 need a working [install](index.md) in one region, and servers for etcd in each. We tested this with three simulated regions, never with real ones.
 
 There are two kinds of etcd here:
@@ -33,12 +33,16 @@ There are two kinds of etcd here:
 
     !!! warning "With two regions, put the third member in a third place"
         etcd needs two of its three members. If two are in the region you lose, nobody can revoke access until it is back.
-2. In each region, set up a session etcd of three members ([step 2 of the install](systemd.md#2-set-up-etcd)), with certificates from the same CA.
+2. In each region, set up a session etcd of three members ([step 2 of the install](systemd.md#2-set-up-etcd)), with certificates from the same CA. The name in each
+   certificate must be the member's name in `endpoints` below.
+3. If people sign in with OIDC or a directory password, give the brokers of every region the same issuing CA. The directory etcd records one, and a broker with another
+   doesn't start. With Helm, put the same Secret `port49-issuing-ca` in every cluster, from one secrets manager. [Rotate it](../operate/keys/issuing-ca.md)
+   once, in that manager, and then restart the brokers of each region.
 
 ## 2. Point each region at its etcd clusters
 
 In every region, the config of port49d and the broker names both. Only the session etcd's servers differ between regions. Start from the files in
-`/usr/share/doc/port49-server/examples/stores/multi-region/`. This is port49d's part:
+`/usr/share/doc/port49-server/examples/stores/multi-region/`. This is port49d's part, for **every port49d server**:
 
 ```yaml title="/etc/port49/port49d.yaml"
 stores:
@@ -67,7 +71,7 @@ stores:
 This ends every open session, and people log in again. Revocations stay in force.
 
 1. Stop port49d and the broker everywhere. Until step 4 below, only [break-glass](device/index.md#break-glass) works.
-2. With the new config in place, print the roles with [`port49d store-roles`](../reference/commands/port49d.md#port49d-store-roles), and split
+2. With the new config in place, on **the port49d server**, print the roles with [`port49d store-roles`](../reference/commands/port49d.md#port49d-store-roles), and split
    them into one file for each kind of etcd:
 
     ```sh title="On the port49d server"

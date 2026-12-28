@@ -5,8 +5,8 @@ description: Schedule the etcd and enrollment backups, and keep the other things
 
 # Turn on backups
 
-At the end of this page your backups run by themselves, and you know what else to keep. If you lose etcd without
-them, people whose access you revoked can get back in, and everyone's second factor is gone. You need a working [install](index.md).
+Set up backups that run by themselves, and save the files they don't cover. If you lose etcd without a backup, people whose access you
+revoked can get back in, and everyone's second factor is gone. You need a working [install](index.md).
 
 !!! warning "What warns you when a backup fails"
     With [monitoring](monitoring.md) on, a failed backup raises a ticket alert on Helm and on systemd, not on containers. No alert
@@ -19,11 +19,11 @@ A snapshot holds everything in etcd, with your people and devices in readable fo
 
 === "systemd"
 
-    Do this on two of your etcd servers, so that backups go on when one is down. The timer runs every hour and keeps
-    one file for each of the last 14 days.
+    Do this on two of your etcd servers, so that backups go on when one is down. The timer writes a new file every hour
+    and keeps 14 days, which is 336 files.
 
     1. Put `root.pem` and `root-key.pem` in `/root/port49-etcd` (mode 0700), as in [step 2 of the install](systemd.md#2-set-up-etcd).
-    2. As root, install the timer and tell it how to log in to etcd. Use this server's own name:
+    2. As root, install the timer and tell it how to log in to etcd. On **an etcd server**, use this server's own name:
 
         ```sh title="On an etcd server"
         cd /usr/share/doc/port49-server/examples/systemd
@@ -46,35 +46,35 @@ A snapshot holds everything in etcd, with your people and devices in readable fo
         systemctl enable --now port49-etcd-snapshot.timer
         ```
 
-        **You should see:** one file `etcd-<date>.db`.
+        **You should see:** one file `etcd-<time>.db`, with the time in UTC. Each file is about this big, so check that the disk has room for 336.
     4. Copy `/var/backups/port49/` to another computer every day.
 
     A failed run raises [port49_backup_unit_failed](../reference/alerts.md#port49_backup_unit_failed), if node_exporter runs with `--collector.systemd`.
 
 === "Containers"
 
-    The stack has no backup job, so you schedule this yourself. Set `MAILTO=` in the crontab.
+    The stack has no backup job, so you schedule this yourself. No alert tells you when it fails: set `MAILTO=you@example.com` in the crontab.
 
-    1. Take a snapshot:
+    1. In **the Compose folder**, take a snapshot:
 
         ```sh title="On the port49d server, in the Compose folder"
         sudo install -d -m 700 /var/backups/port49
         docker compose run -T --rm --no-deps -v /var/backups/port49:/snap \
           -e ETCDCTL_ENDPOINTS=https://etcd-1:2379 \
           -e ETCDCTL_CACERT=/etcd-root/ca.pem -e ETCDCTL_CERT=/etcd-root/root.pem -e ETCDCTL_KEY=/etcd-root/root-key.pem \
-          --entrypoint etcdctl etcd-init snapshot save "/snap/etcd-$(date +%Y%m%dT%H%M%S).db"
+          --entrypoint etcdctl etcd-init snapshot save "/snap/etcd-$(date -u +%Y%m%dT%H%M%SZ).db"
         ```
 
         **You should see:** `Snapshot saved at /snap/etcd-...db`.
     2. Run the second command every hour from root's cron, in the Compose folder. In a crontab, write each `%` as `\%`.
-    3. Copy `/var/backups/port49/` to another computer every day, and delete files older than 14 days.
+    3. Copy `/var/backups/port49/` to another computer every day, and delete files older than 14 days. That is 336 files, so check that the disk has room.
 
 === "Helm"
 
-    The example job runs every 6 hours and keeps 14 days. It needs a PersistentVolumeClaim of its own, named `port49-backups`,
+    The example job runs every 6 hours and keeps 14 days, which is 56 files. It needs a PersistentVolumeClaim with room for them, named `port49-backups`,
     in the namespace `port49`.
 
-    1. Give the job etcd's root certificate:
+    1. **Where you run kubectl and helm**, give the job etcd's root certificate:
 
         ```sh title="Where you run kubectl and helm"
         kubectl -n port49 create secret generic port49-etcd-root --from-file=ca.crt="$HOME/port49-pki/etcd-ca.pem" \
@@ -84,11 +84,12 @@ A snapshot holds everything in etcd, with your people and devices in readable fo
 
         ```sh title="Where you run kubectl and helm"
         kubectl -n port49 apply -f deploy/helm/port49/examples/backup-cronjob.yaml
-        kubectl -n port49 create job snapshot-check --from=cronjob/port49-etcd-snapshot
-        kubectl -n port49 wait --for=condition=complete job/snapshot-check --timeout=300s
+        kubectl -n port49 delete job snapshot-check --ignore-not-found
+        kubectl -n port49 create job snapshot-check --from=cronjob/port49-etcd-snapshot &&
+          kubectl -n port49 wait --for=condition=complete job/snapshot-check --timeout=300s
         ```
 
-        **You should see:** `condition met`.
+        **You should see:** `condition met`. `timed out waiting for the condition`? `kubectl -n port49 logs job/snapshot-check --all-containers` says why.
     3. Copy the volume's files out of the cluster every day.
 
     A failed run raises [port49_backup_job_failed](../reference/alerts.md#port49_backup_job_failed), if kube-state-metrics runs.
@@ -96,12 +97,14 @@ A snapshot holds everything in etcd, with your people and devices in readable fo
 ## 2. Back up the enrollment store
 
 Only if people sign in with a directory password. This keeps everyone's second factor in a file, for 14 days, with
-[`port49-broker export-enrollments`](../reference/commands/port49-broker.md#port49-broker-export-enrollments). We haven't tested it with
-enrolled people in the store, so try a restore first.
+[`port49-broker export-enrollments`](../reference/commands/port49-broker.md#port49-broker-export-enrollments). We've tested
+the export with one person in the store, and never an import, so try a restore first.
 
 === "systemd"
 
-    Install the timer as root on every broker server and run it once. We haven't run this timer on a real server.
+    Install the timer as root on every broker server and run it. We haven't run this timer on a server.
+
+    On **the broker server**:
 
     ```sh title="On the broker server"
     cd /usr/share/doc/port49-server/examples/systemd
@@ -118,18 +121,20 @@ enrolled people in the store, so try a restore first.
 
     Make a volume that the broker may write, then export into it daily from cron. Copy the files elsewhere, and delete old ones.
 
+    In **the Compose folder**:
+
     ```sh title="On the broker server, in the Compose folder"
     docker volume create port49-exports
     docker run --rm -v port49-exports:/out --entrypoint chown port49-setup:dev 65532:65532 /out
     docker compose run -T --rm --no-deps -v port49-exports:/out port49-broker \
-      export-enrollments --out "/out/enrollments-$(date +%Y%m%dT%H%M%S).json"
+      export-enrollments --out "/out/enrollments-$(date -u +%Y%m%dT%H%M%SZ).json"
     ```
 
     **You should see:** no error. The command never replaces a file.
 
 === "Helm"
 
-    1. Add this to `values.yaml`, and run `helm upgrade` with the same options as in [step 6 of the install](helm.md#6-start-port49):
+    1. **Where you run kubectl and helm**, add this to `values.yaml`, and run `helm upgrade` as in [step 6 of the install](helm.md#6-start-port49):
 
         ```yaml title="values.yaml"
         backup:
@@ -138,11 +143,12 @@ enrolled people in the store, so try a restore first.
     2. Run it once:
 
         ```sh title="Where you run kubectl and helm"
-        kubectl -n port49 create job export-check --from=cronjob/port49-enrollments-export
-        kubectl -n port49 wait --for=condition=complete job/export-check --timeout=300s
+        kubectl -n port49 delete job export-check --ignore-not-found
+        kubectl -n port49 create job export-check --from=cronjob/port49-enrollments-export &&
+          kubectl -n port49 wait --for=condition=complete job/export-check --timeout=300s
         ```
 
-        **You should see:** `condition met`.
+        **You should see:** `condition met`. `timed out waiting for the condition`? `kubectl -n port49 logs job/export-check --all-containers` says why.
 
 ## 3. Keep the other things a restore needs {#what-to-back-up}
 
@@ -150,8 +156,8 @@ Copy these off the server as often as the snapshot:
 
 | What | systemd | Containers | Helm |
 |---|---|---|---|
-| The encryption key, **offline and never beside the snapshots** | `/etc/port49/secrets/encryption.key` | `local/secrets/encryption.key` | Secret `port49-encryption` |
-| Every broker's [state folder](../reference/config/port49d.md#broker-state_dir). It holds the issuing CA's key. | `/var/lib/port49-broker` | volume `broker-state` | each broker's volume |
+| The encryption key, **offline and never beside the snapshots** | every key file that [`encryption:`](../reference/config/port49d.md#encryption-current) names in `port49d.yaml` and `port49-broker.yaml` | the same. One you made later is only in the volumes and [your copy](../operate/keys/encryption-key.md#put-back) | Secret `port49-encryption` |
+| Every broker's [state folder](../reference/config/port49d.md#broker-state_dir). It holds the issuing CA's key (Helm: a Secret). | `/var/lib/port49-broker` | volume `broker-state` | each broker's volume |
 | port49d's accounting records that aren't sent yet | `/var/spool/port49d` | volume `port49d-spool` | each port49d's volume |
 | Your config, policy and other keys | `/etc/port49` | `config/`, `local/`, `.env` | `values.yaml`, the policy and the Secrets |
 | Only with port49-inventory: its signing key | `/etc/port49-inventory/signing` | `local/port49-signing.tar` | Secret `port49-inventory` |
@@ -176,7 +182,7 @@ Keep an old encryption key for as long as you keep a backup from its time
 
 === "Helm"
 
-    Read the log with `kubectl -n port49 logs job/<name> -c stale-check`. A failed run can leave a `.new` file,
+    Read the log with `kubectl -n port49 logs job/<name> --all-containers`. A failed run can leave a `.new` file,
     which stops the next runs until it is a day old. To go on sooner, delete it from a temporary pod that mounts the backup volume.
 
 **Next:** [Turn on monitoring](monitoring.md).

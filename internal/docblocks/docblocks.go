@@ -71,3 +71,26 @@ func After(text, marker string) (string, bool) {
 	_, after, ok := strings.Cut(text, marker)
 	return after, ok
 }
+
+// Tabs returns the text of every tab of text that is named name, one after the other, and false when there is none. A tab starts at a line
+// `=== "name"`, at any indent, and holds the lines after it that are blank or indented deeper than it: a step with two places for its commands has
+// two such tabs.
+func Tabs(text, name string) (string, bool) {
+	lines := strings.Split(text, "\n")
+	var all []string
+	found := false
+	for i, l := range lines {
+		if strings.TrimSpace(l) != `=== "`+name+`"` {
+			continue
+		}
+		found = true
+		indent := len(l) - len(strings.TrimLeft(l, " "))
+		for _, m := range lines[i+1:] {
+			if strings.TrimSpace(m) != "" && len(m)-len(strings.TrimLeft(m, " ")) <= indent {
+				break
+			}
+			all = append(all, m)
+		}
+	}
+	return strings.Join(all, "\n"), found
+}

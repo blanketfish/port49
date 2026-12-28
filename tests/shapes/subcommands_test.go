@@ -34,6 +34,7 @@ import (
 // A subcommand that is not in this table fails the test, so a new one is put in a row, with the words it needs to get past
 // its own flags.
 type subcmd struct {
+	sub    string   // a word of its own that comes before --config, as in `port49d inventory compare`
 	args   []string // after the subcommand's name; --config is added
 	noFile bool     // reads no config file at all
 }
@@ -45,12 +46,13 @@ var daemonSubcmds = map[string]subcmd{
 	"export-enrollments": {},
 	"healthcheck":        {},
 	"check-config":       {},
+	"inventory":          {sub: "compare", args: []string{"https://127.0.0.1:1"}},
 	"key":                {noFile: true},
 	"keys-diagnose":      {},
 	"store-roles":        {args: []string{"--broker-config", "{broker}"}},
 	"store-status":       {},
-	"init-issuer":        {},
-	"rotate-issuer":      {},
+	"init-issuing-ca":    {},
+	"rotate-issuing-ca":  {},
 }
 
 var brokerSubcmds = map[string]subcmd{
@@ -58,11 +60,11 @@ var brokerSubcmds = map[string]subcmd{
 	"check-config":       {},
 	"init-enrollments":   {},
 	"export-enrollments": {},
-	"forget-issuer":      {},
+	"forget-issuing-ca":  {},
 	"healthcheck":        {},
 	"store-status":       {},
-	"init-issuer":        {},
-	"rotate-issuer":      {},
+	"init-issuing-ca":    {},
+	"rotate-issuing-ca":  {},
 }
 
 func TestEverySubcommandIsInTheTable(t *testing.T) {
@@ -153,7 +155,11 @@ func TestNoSubcommandSaysADefaultIsMissingOnTheShippedConfigs(t *testing.T) {
 					if sc.noFile {
 						continue
 					}
-					args := []string{name, "--config", c.cfg}
+					args := []string{name}
+					if sc.sub != "" {
+						args = append(args, sc.sub)
+					}
+					args = append(args, "--config", c.cfg)
 					for _, a := range sc.args {
 						args = append(args, strings.ReplaceAll(a, "{broker}", bp))
 					}
@@ -207,8 +213,9 @@ func TestEveryReaderOfTheRawFileIsInTheTable(t *testing.T) {
 					continue
 				}
 				first := fn.Type.Params.List[0]
+				// Any exported function that takes bytes first, whatever the parameter is called, reads a file's bytes.
 				at, ok := first.Type.(*ast.ArrayType)
-				if !ok || len(first.Names) != 1 || first.Names[0].Name != "raw" {
+				if !ok {
 					continue
 				}
 				if id, isID := at.Elt.(*ast.Ident); !isID || id.Name != "byte" {

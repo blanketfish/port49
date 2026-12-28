@@ -17,7 +17,7 @@ import (
 )
 
 const keysPolicy = `
-platform_set: 1.0.0
+platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: readonly, permit: [show **]}]
 subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
@@ -244,7 +244,7 @@ func TestKeysShowSaysATLSDeviceHasNoKey(t *testing.T) {
 	if code := run([]string{"keys", "show", "--policy", pol, "--inventory", inv, "tls-7"}, &out, &errOut); code != 0 {
 		t.Fatalf("exit %d: %s", code, errOut.String())
 	}
-	if want := "tls-7: transport tls (RFC 9887): no shared key; its credential is its certificate"; !strings.Contains(out.String(), want) {
+	if want := "tls-7: transport tls (RFC 9887): no TACACS+ key; its credential is its certificate"; !strings.Contains(out.String(), want) {
 		t.Fatalf("got %q", out.String())
 	}
 }

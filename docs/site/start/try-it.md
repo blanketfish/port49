@@ -5,8 +5,8 @@ description: Run all of port49 on one machine with Docker Compose and throwaway 
 
 # Try it on your laptop
 
-At the end the whole of port49 runs on your machine, and you are signed in to it. There is no device in this trial:
-[A small pilot](pilot.md) adds a real switch.
+Run all of port49 on your own computer, sign in, and get a one-time password for a pretend switch. To log in to a real one, go on to
+[A small pilot](pilot.md).
 
 --8<-- "deploy/compose/README.md:trial"
 

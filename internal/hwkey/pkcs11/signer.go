@@ -145,7 +145,13 @@ func (m *Module) probe(u URI, slot uint, ti *ckTokenInfo) (*candidate, error) {
 	if c.loginRequired {
 		for _, class := range []uint{ckoPublicKey, ckoCertificate} {
 			objs, err := m.findObjects(session, u.selector(class, u.ID))
-			if err == nil && len(objs) > 0 {
+			if err != nil {
+				// An error is never "nothing there": libykcs11 hides private objects before a login, so these
+				// two searches are the evidence.
+				m.closeSession(session)
+				return nil, err
+			}
+			if len(objs) > 0 {
 				if id, err := m.attrValue(session, objs[0], ckaID); err == nil && len(id) > 0 {
 					c.id = id
 				}
@@ -154,8 +160,25 @@ func (m *Module) probe(u URI, slot uint, ti *ckTokenInfo) (*candidate, error) {
 			}
 		}
 	}
-	m.closeSession(session)
-	return nil, nil
+	return m.nothingFound(u, session)
+}
+
+// nothingFound closes the session and says what a search with no hit means: port49 sees nothing with the id, of any
+// class or key type (anything listed is something in the slot, not nothing). That is ErrNoKey, which says no more than
+// that: a key libykcs11 does not list looks the same.
+func (m *Module) nothingFound(u URI, session uint) (*candidate, error) {
+	defer m.closeSession(session)
+	if len(u.ID) == 0 || u.Object != "" {
+		return nil, fmt.Errorf("pkcs11: no key matches %s, and without an id port49 cannot look at the slot", u)
+	}
+	objs, err := m.findObjects(session, []attr{{ckaID, u.ID}})
+	if err != nil {
+		return nil, err
+	}
+	if len(objs) > 0 {
+		return nil, fmt.Errorf("pkcs11: %d object(s) are listed in that slot, none a key port49 can use", len(objs))
+	}
+	return nil, ErrNoKey
 }
 
 // shownPublic is the public key a public key object or a certificate shows,
@@ -229,7 +252,9 @@ func open(u URI, pin []byte, unattended bool) (*Signer, error) {
 			m.closeSession(c.session)
 		}
 	}
-	present := false // a token the URI's selectors match is in a slot
+	present := false   // a token the URI's selectors match is in a slot
+	blank := false     // one of them could not be listed because it is blank or gone
+	var firstErr error // the first token whose listing failed
 	var others []hwkey.TokenInfo
 	for _, slot := range slots {
 		ti, err := m.tokenInfo(slot)
@@ -244,12 +269,20 @@ func open(u URI, pin []byte, unattended bool) (*Signer, error) {
 		}
 		present = true
 		c, err := m.probe(u, slot, ti)
+		if errors.Is(err, ErrNoKey) {
+			continue
+		}
 		if blankToken(err) {
+			blank = true
 			continue // a slot whose token is blank or gone holds no key
 		}
 		if err != nil {
-			closeAll()
-			return nil, err
+			// One token's error must not hide a key on another token: remember it, and return it only if no token
+			// holds the key.
+			if firstErr == nil {
+				firstErr = err
+			}
+			continue
 		}
 		if c != nil {
 			found = append(found, c)
@@ -263,7 +296,13 @@ func open(u URI, pin []byte, unattended bool) (*Signer, error) {
 			// so a wrong reference can be told from a token that is out.
 			return nil, fmt.Errorf("pkcs11: no token matching %s is present: %w", u, &hwkey.NoMatchError{Present: others})
 		}
-		return nil, fmt.Errorf("pkcs11: no token holds a key matching %s", u)
+		if firstErr != nil {
+			return nil, firstErr
+		}
+		if blank {
+			return nil, fmt.Errorf("pkcs11: no token holds a key matching %s (a token in a slot is blank or not recognized)", u)
+		}
+		return nil, fmt.Errorf("pkcs11: no token shows a key matching %s: %w", u, ErrNoKey)
 	case 1:
 	default:
 		names := make([]string, len(found))
@@ -344,10 +383,15 @@ func (s *Signer) readTouchPolicyLocked() {
 // object, else its certificate, else (RSA) the private key's own attributes.
 func (s *Signer) readPublic() error {
 	m, sess := s.m, s.session
-	if objs, err := m.findObjects(sess, s.uri.selector(ckoPublicKey, s.id)); err == nil && len(objs) > 0 {
-		if pub, kt, err := m.publicFromKeyObject(sess, objs[0]); err == nil {
+	var why error // what stopped the public key object being read, said in the error if nothing else shows the key
+	if objs, err := m.findObjects(sess, s.uri.selector(ckoPublicKey, s.id)); err != nil {
+		why = err
+	} else if len(objs) > 0 {
+		pub, kt, err := m.publicFromKeyObject(sess, objs[0])
+		if err == nil {
 			return s.setPublic(pub, kt)
 		}
+		why = err
 	}
 	if certs, err := s.certificatesLocked(s.id); err == nil && len(certs) > 0 {
 		// A slot attestation is never the client certificate (Certificate
@@ -371,6 +415,9 @@ func (s *Signer) readPublic() error {
 			return s.setPublic(pub, kt)
 		}
 	}
+	if why != nil {
+		return fmt.Errorf("pkcs11: the token lists a public key for %s but port49 could not read it (%v), and shows no certificate; port49 needs one to know the key's type", s.uri, why)
+	}
 	return fmt.Errorf("pkcs11: the token shows no public key or certificate for %s; port49 needs one to know the key's type", s.uri)
 }
 
@@ -387,8 +434,11 @@ var oidECPublicKey = asn1.ObjectIdentifier{1, 2, 840, 10045, 2, 1}
 // publicFromKeyObject reads a key object's public half.
 func (m *Module) publicFromKeyObject(session, obj uint) (crypto.PublicKey, uint, error) {
 	kt, err := m.attrValue(session, obj, ckaKeyType)
-	if err != nil || len(kt) != 8 {
-		return nil, 0, errors.New("pkcs11: the key's type is unreadable")
+	if err != nil {
+		return nil, 0, fmt.Errorf("its type: %w", err)
+	}
+	if len(kt) != 8 {
+		return nil, 0, fmt.Errorf("its type has %d bytes, not 8", len(kt))
 	}
 	keyType := uint(binary.NativeEndian.Uint64(kt))
 	switch keyType {
@@ -396,14 +446,14 @@ func (m *Module) publicFromKeyObject(session, obj uint) (crypto.PublicKey, uint,
 		n, err1 := m.attrValue(session, obj, ckaModulus)
 		e, err2 := m.attrValue(session, obj, ckaPublicExponent)
 		if err1 != nil || err2 != nil {
-			return nil, 0, errors.New("pkcs11: the RSA key's modulus is unreadable")
+			return nil, 0, fmt.Errorf("the RSA modulus or exponent: %w", errors.Join(err1, err2))
 		}
 		return &rsa.PublicKey{N: new(big.Int).SetBytes(n), E: int(new(big.Int).SetBytes(e).Int64())}, keyType, nil
 	case ckkEC, ckkECEdwards:
 		params, err1 := m.attrValue(session, obj, ckaECParams)
 		point, err2 := m.attrValue(session, obj, ckaECPoint)
 		if err1 != nil || err2 != nil {
-			return nil, 0, errors.New("pkcs11: the EC key's point is unreadable")
+			return nil, 0, fmt.Errorf("the EC parameters or point: %w", errors.Join(err1, err2))
 		}
 		pub, err := ecPublic(keyType, params, point)
 		return pub, keyType, err
@@ -428,6 +478,14 @@ func ecPublic(keyType uint, params, point []byte) (crypto.PublicKey, error) {
 			return nil, errors.New("pkcs11: the Ed25519 point is not 32 bytes")
 		}
 		return ed25519.PublicKey(append([]byte(nil), raw...)), nil
+	}
+	if len(params) > 0 && params[0] != 0x06 {
+		// A curve is named by an OBJECT IDENTIFIER (tag 0x06). libykcs11 2.2.0 to 2.3.0 write the whole curve out for a
+		// key it knows only from the slot's metadata (ykcs11/openssl_utils.c, EC_GROUP_set_asn1_flag(group, curve_name):
+		// the curve's number where the named-curve flag belongs), and 2.3.1 fixes it. port49 does not read a curve
+		// written out: a key like that is an imported one, which port49 cannot use as a touch or sign-in key anyway.
+		return nil, errors.New("the key's curve is given in a form port49 does not read (libykcs11 before 2.3.1 does this for an imported key). " +
+			"port49 cannot use an imported key; the slot is in use")
 	}
 	spki := func(pt []byte) (crypto.PublicKey, error) {
 		der, err := asn1.Marshal(struct {
@@ -907,4 +965,31 @@ func (s *Signer) readyLocked() error {
 		return hwkey.ErrKeyAbsent
 	}
 	return nil
+}
+
+// Hold opens one session, with no login, on the token the URI's token, serial, model and manufacturer fields name
+// (the first one), and keeps it until the returned function is called. libykcs11 reads the whole YubiKey when a
+// session opens and keeps what it read while one is open, so a command that lists many slots opens one of these first
+// and its listings do not each read the token again.
+func Hold(u URI) (release func(), err error) {
+	m, err := Load(u.ModulePath)
+	if err != nil {
+		return nil, err
+	}
+	slots, err := m.slotList()
+	if err != nil {
+		return nil, err
+	}
+	for _, slot := range slots {
+		ti, err := m.tokenInfo(slot)
+		if err != nil || !u.matches(slot, ti) {
+			continue
+		}
+		session, err := m.openSession(slot, false)
+		if err != nil {
+			return nil, err
+		}
+		return func() { m.closeSession(session) }, nil
+	}
+	return nil, fmt.Errorf("pkcs11: no token matching %s is present", u)
 }

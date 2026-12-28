@@ -5,39 +5,46 @@ description: Install the port49 client, sign in once, and get into a switch or r
 
 # Log in to a device
 
-This page gets you to the prompt of a switch or router, logged in as yourself. You sign in once. After that
-`port49 ssh` makes a password for each login and types it for you.
+Log in to a switch or router as yourself. You sign in once a day. After that `port49 ssh` makes a password for each login and types it for you.
 
 You need:
 
-- a Linux computer or a Mac. There is no Windows client, and we haven't tested WSL.
+- a Linux computer or a Mac, or [WSL on Windows](hardware-keys.md#windows)
 - OpenSSH 8.5 or later (`ssh -V` prints the version)
-- two files from whoever runs port49 at your company: `config.yaml` and `broker-ca.pem`
+
+Run the commands on **your computer**.
 
 ## 1. Install the client
 
 Download the `port49` package from the [releases page](https://github.com/blanketfish/port49/releases) and install it. On a Mac, or
 without a package, use [the archive](install-client.md#from-the-archive).
 
-```sh title="On your workstation"
+```sh title="On your computer"
 sudo apt install ./port49_<version>_amd64.deb    # Debian, Ubuntu
 sudo dnf install ./port49_<version>_amd64.rpm    # Fedora, RHEL
 ```
 
-## 2. Put the two files in place
+## 2. Get your settings {#2-put-the-two-files-in-place}
 
-Run this in the folder that holds them. It also makes sure nobody else can change them, because port49 refuses them otherwise:
+Whoever runs port49 gives you two files. They're the same for everyone: `config.yaml` (which broker to use and how you sign in) and
+`broker-ca.pem` (how port49 checks that it's talking to the real broker).
 
-```sh title="On your workstation"
+**Already set up on your computer?** If `/etc/port49/config.yaml` exists, skip this step.
+
+Run this in the folder that holds the two files. port49 refuses them if anyone else can change them:
+
+```sh title="On your computer"
 mkdir -p -m 700 ~/.port49
 install -m 600 config.yaml broker-ca.pem ~/.port49/
 ```
+
+**You run port49 yourself?** [Set up your own client](../install/your-client.md) shows how to write both.
 
 ## 3. Sign in {#sign-in}
 
 This is [`port49 login`](../reference/commands/port49.md#port49-login):
 
-```sh title="On your workstation"
+```sh title="On your computer"
 port49 login
 ```
 
@@ -47,22 +54,22 @@ What you see depends on how your company set it up:
   and says how to bring the answer back.
 - **Directory password:** port49 asks for your directory username (not your e-mail address), your password and a code from your
   authenticator app. The first time, leave the code empty: port49 shows a QR code to scan with the app.
-- **Certificate:** port49 uses your certificate. `config.yaml` says where its files must be. If it is on a [hardware key](hardware-keys.md), it asks for the PIN.
+- **Certificate:** port49 uses your certificate. `config.yaml` says where its files must be. If your key is on a [YubiKey](hardware-keys.md), it asks for the PIN.
 
-With a hardware key for your sign-in key, the PIN comes last: after your password and code, right before the touch ([Hardware keys](hardware-keys.md#log-in)).
+With your sign-in key on a YubiKey, the PIN comes last: after your password and code, right before the touch ([how](hardware-keys.md#log-in)).
 
-**You should see:** `Signed in as <you> until 08:49 tomorrow (12h)`, in your local time. (Piped or in a script, it prints `port49: logged in to <broker>; the session ends at <time>` instead.) Until then you don't sign in again, in any terminal.
+**You should see:** `Signed in as <you> until 08:49 tomorrow (12h)`, in your local time. Until then you don't sign in again, in any terminal.
 
 ## 4. Connect {#connect-to-a-device}
 
 Give [`port49 ssh`](../reference/commands/port49.md#port49-ssh) the device's name, not its address:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 port49 ssh core-sw01                    # a prompt on the device
 port49 ssh core-sw01 -- show version    # one command
 ```
 
-**You should see** the device's prompt, with no password to type. Some devices ask for a second factor first: touch your key when
+**You should see** the device's prompt, with no password to type. Some devices ask for a second factor first: touch your YubiKey when
 port49 says so, or sign in again in the browser.
 
 ## If it doesn't work
@@ -82,22 +89,22 @@ port49 says so, or sign in again in the browser.
 The first time you connect, ssh saves the device's host key. If the device later shows another key, ssh stops before port49 sends
 anything.
 
-!!! warning "Check the new key before you remove the old one"
+!!! warning "Check the new SSH host key before you remove the old one"
     Another machine may be answering at the device's address. Ask whoever runs the device whether its key changed, and compare the new
     key with the one on its console.
 
-Then remove the old key and connect again. The error message has the exact command:
+Then remove the old host key and connect again. The error message has the exact command:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 ssh-keygen -R core-sw01
 ```
 
-## Use another SSH program
+## Use another SSH program {#other-ssh-program}
 
-[`port49 token`](../reference/commands/port49.md#port49-token) gives you the password for one login. Paste it where the device asks for a
-password:
+Anything that asks for a password works too, such as PuTTY or a console cable. [`port49 token`](../reference/commands/port49.md#port49-token)
+gives you the password for one login. Paste it where the device asks for your password:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 port49 token core-sw01           # the password only
 port49 token --json core-sw01    # also the user name, the address and when it expires
 ```
@@ -110,6 +117,6 @@ Use it right away: it expires within minutes. Anyone who gets hold of it can log
 - **Sign out now:** [`port49 logout`](../reference/commands/port49.md#port49-logout). It stops your agent and deletes the certificate port49 issued
   you, so the next `port49 login` asks for your password again. Device sessions you have open stay until they time out: run
   `port49 revoke --mine` first to end them.
-- **Lost your laptop or your key?** Tell whoever runs port49 right away. They can end your access everywhere.
+- **Lost your laptop or your YubiKey?** Tell whoever runs port49 right away. They can end your access everywhere.
 
 When you need it: [Hardware keys](hardware-keys.md), [Python library](python.md), [Ansible collection](ansible.md).

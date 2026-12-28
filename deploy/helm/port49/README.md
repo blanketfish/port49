@@ -4,13 +4,15 @@ The chart runs `port49d` and `port49-broker` as two StatefulSets, a PVC per repl
 supply.
 
 <!-- --8<-- [start:install] -->
-At the end of this page port49d (the TACACS+ server) and the broker (the program that signs people in) run in your cluster, two pods of
-each, with their own three-member etcd.
+Install port49d (the TACACS+ server) and the broker (the program that signs people in) in your cluster, two pods of each, with their own
+three-member etcd.
 
 You need everything on [Before you start](https://blanketfish.github.io/port49/latest/install/), above all [the certificates](https://blanketfish.github.io/port49/latest/install/#the-certificates).
 
-Run every command where you run `kubectl` and `helm`, in the root of the repository. The examples use the namespace `port49`, the release
+Run every command where you run `kubectl` and `helm`, in the `port49` folder from step 1. The examples use the namespace `port49`, the release
 name `port49`, and `port49-etcd` for etcd.
+
+Run the commands **where you run kubectl and helm**.
 
 ## 1. Get the software
 
@@ -74,7 +76,7 @@ Every secret is a file in a Kubernetes Secret.
 1. Make a folder for the two keys, outside the repository:
 
     ```sh title="Where you run kubectl and helm"
-    mkdir -m 0700 ~/port49-secrets
+    mkdir -m 0700 -p ~/port49-secrets
     ```
 2. Make the encryption key with [`port49d key sealing`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-sealing). It encrypts what port49
    keeps in etcd:
@@ -94,29 +96,91 @@ Every secret is a file in a Kubernetes Secret.
     ```
 
     You type this key into each device later. `cat ~/port49-secrets/core_v1` shows it: do that where nobody else sees your screen.
-4. Put the keys and certificates into the six Secrets that the chart reads:
+
+### Put them in the cluster: with External Secrets (recommended)
+
+[External Secrets Operator](https://external-secrets.io) copies your secrets from a secrets manager into the cluster. The examples use Vault. For another manager, change
+the store in your copy of `external-secret.yaml` (step 5).
+
+1. Install External Secrets Operator, and give it a Vault role that may read only port49's secrets:
 
     ```sh title="Where you run kubectl and helm"
-    kubectl -n port49 create secret generic port49-device-keys --from-file=core_v1="$HOME/port49-secrets/core_v1"
-    kubectl -n port49 create secret generic port49-encryption --from-file=encryption.key="$HOME/port49-secrets/encryption.key"
-    kubectl -n port49 create secret generic port49-etcd-ca --from-file=ca.crt="$HOME/port49-pki/etcd-ca.pem"
-    kubectl -n port49 create secret generic port49-etcd-port49d \
-      --from-file=tls.crt="$HOME/port49-pki/port49d.pem" --from-file=tls.key="$HOME/port49-pki/port49d-key.pem"
-    kubectl -n port49 create secret generic port49-etcd-broker \
-      --from-file=tls.crt="$HOME/port49-pki/port49-broker.pem" --from-file=tls.key="$HOME/port49-pki/port49-broker-key.pem"
-    kubectl -n port49 create secret generic port49-broker-tls \
-      --from-file=tls.crt="$HOME/port49-pki/broker.pem" --from-file=tls.key="$HOME/port49-pki/broker-key.pem"
+    kubectl -n port49 create serviceaccount port49-vault-auth      # bind it to the Vault role
+    ```
+2. Save the files in Vault. The encryption key goes in as base64, because Vault stores text:
+
+    ```sh title="Where you run kubectl and helm"
+    base64 -w0 ~/port49-secrets/encryption.key | vault kv put -mount=secret port49/encryption/c1 value=-
+    vault kv put -mount=secret port49/devices/core-v1 value=@"$HOME/port49-secrets/core_v1"
+    vault kv put -mount=secret port49/etcd/ca value=@"$HOME/port49-pki/etcd-ca.pem"
+    vault kv put -mount=secret port49/etcd/port49d tls_crt=@"$HOME/port49-pki/port49d.pem" tls_key=@"$HOME/port49-pki/port49d-key.pem"
+    vault kv put -mount=secret port49/etcd/broker tls_crt=@"$HOME/port49-pki/port49-broker.pem" tls_key=@"$HOME/port49-pki/port49-broker-key.pem"
+    vault kv put -mount=secret port49/broker/tls tls_crt=@"$HOME/port49-pki/broker.pem" tls_key=@"$HOME/port49-pki/broker-key.pem"
     ```
 
-    If people sign in with a certificate, add `--from-file=ca.crt="$HOME/port49-pki/client-ca.pem"` to the last one.
+    If people sign in with a certificate, save its CA too: `vault kv put -mount=secret port49/broker/client-ca value=@"$HOME/port49-pki/client-ca.pem"`.
+3. **Only if people sign in with OIDC or a directory password:** make the issuing CA with
+   [`port49d key issuing-ca new`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-issuing-ca-new). Run it once: `-cas=0` refuses to replace a CA.
 
-To check, list them:
+    ```sh title="Where you run kubectl and helm"
+    port49d key issuing-ca new --json | vault kv put -mount=secret -cas=0 port49/issuing-ca -
+    ```
+4. Copy the two examples, and keep the copies beside your `values.yaml`. A new version of port49 replaces the files in `examples/`:
+
+    ```sh title="Where you run kubectl and helm"
+    cp deploy/helm/port49/examples/external-secret.yaml deploy/helm/port49/examples/external-secret-install.yaml .
+    ```
+5. Edit your copies: your Vault's address, and one entry for each TACACS+ key you have. Delete the ExternalSecret `port49-sign-in-ca` if nobody signs in with a
+   certificate, and `port49-issuing-ca` if everyone does. Then apply them:
+
+    ```sh title="Where you run kubectl and helm"
+    kubectl -n port49 apply -f external-secret.yaml -f external-secret-install.yaml
+    kubectl -n port49 get externalsecret
+    kubectl -n port49 describe secret port49-encryption
+    ```
+
+    **You should see:** `SecretSynced` for each one, and `encryption.key: 32 bytes`.
+
+With Argo CD or Flux, put the same objects under `extraObjects:` in `values.yaml` in place of steps 4 and 5 (`examples/values-external-secrets.yaml` has them).
+
+### Put them in the cluster: by hand
+
+Put the keys and certificates into the six Secrets that the chart reads:
+
+```sh title="Where you run kubectl and helm"
+kubectl -n port49 create secret generic port49-device-keys --from-file=core_v1="$HOME/port49-secrets/core_v1"
+kubectl -n port49 create secret generic port49-encryption --from-file=encryption.key="$HOME/port49-secrets/encryption.key"
+kubectl -n port49 create secret generic port49-etcd-ca --from-file=ca.crt="$HOME/port49-pki/etcd-ca.pem"
+kubectl -n port49 create secret generic port49-etcd-port49d \
+  --from-file=tls.crt="$HOME/port49-pki/port49d.pem" --from-file=tls.key="$HOME/port49-pki/port49d-key.pem"
+kubectl -n port49 create secret generic port49-etcd-broker \
+  --from-file=tls.crt="$HOME/port49-pki/port49-broker.pem" --from-file=tls.key="$HOME/port49-pki/port49-broker-key.pem"
+kubectl -n port49 create secret generic port49-broker-tls \
+  --from-file=tls.crt="$HOME/port49-pki/broker.pem" --from-file=tls.key="$HOME/port49-pki/broker-key.pem"
+```
+
+If people sign in with a certificate, put their CA in a Secret of its own:
+
+```sh title="Where you run kubectl and helm"
+kubectl -n port49 create secret generic port49-sign-in-ca --from-file=people-ca.pem="$HOME/port49-pki/client-ca.pem"
+```
+
+If they sign in with OIDC or a directory password, make the issuing CA with
+[`port49d key issuing-ca new`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-issuing-ca-new):
+
+```sh title="Where you run kubectl and helm"
+port49d key issuing-ca new | kubectl -n port49 create -f -
+```
+
+Run it once. If the Secret exists already, `kubectl` refuses, and that is right.
+
+### Check them
 
 ```sh title="Where you run kubectl and helm"
 kubectl -n port49 get secret
 ```
 
-**You should see:** all six. Delete `~/port49-secrets` once your devices have their key and the offline copy is safe.
+**You should see:** all six, and `port49-sign-in-ca` or `port49-issuing-ca` if you made it. Delete `~/port49-secrets` once your devices have their key and the offline copy is safe.
 
 ## 4. Write the config
 
@@ -130,23 +194,16 @@ kubectl -n port49 get secret
    outside it.
 3. Leave `inventory.yaml` with its empty list, `devices: []`. A device goes in later, on its own setup page, so that port49d doesn't
    answer it while you change it. Devices from [NetBox or Nautobot](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/) come later too.
-4. Write `values.yaml`. If you run your own etcd, name its members instead. In
+4. Write `values.yaml`. It is the one file you keep: every later change goes in here. If you run your own etcd, name its members instead. In
    [`local_usernames`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#decision_log-local_usernames) put the name of your devices' local emergency account, so that
    you can find its logins in port49's log:
 
     ```yaml title="values.yaml"
-    keys: {existingSecret: port49-device-keys}
-    encryption: {existingSecret: port49-encryption}
     etcd:
       endpoints:
         - https://etcd-0.etcd.port49-etcd.svc:2379
         - https://etcd-1.etcd.port49-etcd.svc:2379
         - https://etcd-2.etcd.port49-etcd.svc:2379
-      caSecret: port49-etcd-ca
-      port49d: {existingSecret: port49-etcd-port49d}
-      broker: {existingSecret: port49-etcd-broker}
-    broker:
-      tls: {existingSecret: port49-broker-tls}
     brokerService: {type: LoadBalancer}      # people reach the broker from outside the cluster
     config:
       port49d:
@@ -155,13 +212,15 @@ kubectl -n port49 get secret
 
 ### How people sign in
 
-Add one of these to `values.yaml` now, under the same `config:`. The broker doesn't start with a half-made choice. Not sure? See
+Add one of these to `values.yaml` now, under the same `config:`. The broker doesn't start with a half-made choice. To give access by group, connect your
+[directory](https://blanketfish.github.io/port49/latest/install/sign-in/groups/) too, now or later. Not sure? See
 [Which one is yours?](https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/)
 
 **Client certificates.** Add this if your CA runs an OCSP responder, a service that says whether a certificate was revoked. Many don't, AD CS
 and step-ca among them. Then use `crls:`, or every sign-in is refused ([how](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificate/)).
 
 ```yaml title="values.yaml"
+broker: {signInCASecret: port49-sign-in-ca}      # from step 3
 config:
   broker:
     broker:
@@ -173,9 +232,9 @@ config:
 
 !!! tip "Highly recommended with OIDC or a directory password: require a YubiKey touch"
     Write `issuance: {require_hardware_key_touch: true}` in place of `issuance: {}` below. A stolen password or laptop alone then can't create a
-    certificate. Everyone needs a YubiKey first ([how it works](https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/#security-key)).
+    certificate. Everyone needs a YubiKey first ([how it works](https://blanketfish.github.io/port49/latest/install/sign-in/security-key/)).
 
-**OIDC.** Add this, and leave `ca.crt` out of the Secret `port49-broker-tls`:
+**OIDC.** Add this. A private CA of your provider goes in `port49-sign-in-ca` as `idp-ca.pem`, named by `ca_file: /etc/port49/sign-in-ca/idp-ca.pem`:
 
 ```yaml title="values.yaml"
 config:
@@ -198,7 +257,7 @@ config:
   and Okta, `preferred_username` with `scopes: [profile]`. Entra ID also needs a setting of its own ([both, untested](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/#set-it-up)).
 - [`principal_domains`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_domains): the domains whose people may sign in
 
-**Directory password.** Add this, and leave `ca.crt` out of the Secret. Add the `directory:` block from
+**Directory password.** Add this, and the `directory:` block from
 [Groups from your directory](https://blanketfish.github.io/port49/latest/install/sign-in/groups/) under `config.broker.broker`. In `policy.yaml`, delete `username:` from every
 subject, because the directory supplies the names.
 
@@ -215,7 +274,7 @@ config:
 ```
 
 **More than one.** Put one entry for each way under `humans:`. For certificates that is
-`- {type: x509, trust_anchor_file: /etc/port49/broker/ca.crt}`, with `ca.crt` in the Secret and `certificate_status` as above.
+`- {type: x509, trust_anchor_file: /etc/port49/sign-in-ca/people-ca.pem}`, with `signInCASecret` and `certificate_status` as above.
 
 ## 5. Give port49 its etcd roles
 
@@ -239,62 +298,68 @@ until the roles are in and etcd's login check is on.
     port49d store-roles --config stores.yaml > roles.sh
     ```
 
-    An error and no commands? See [`store-roles` refuses](https://blanketfish.github.io/port49/latest/fix/wont-start-helm/#store-roles-refuses-and-prints-no-commands).
+    An error and no commands? See [`store-roles` refuses](https://blanketfish.github.io/port49/latest/troubleshoot/wont-start-helm/#store-roles-refuses-and-prints-no-commands).
 2. Run them as etcd's root, in a Job. It also turns on etcd's login check. The Job downloads `etcdctl` from Alpine's package mirror, so
    it needs internet access:
 
     ```sh title="Where you run kubectl and helm"
-    kubectl -n port49-etcd create configmap port49-etcd-roles --from-file=roles.sh
+    kubectl -n port49-etcd create configmap port49-etcd-roles --from-file=roles.sh --dry-run=client -o yaml | kubectl apply -f -
+    kubectl -n port49-etcd delete secret port49-etcd-root --ignore-not-found
     kubectl -n port49-etcd create secret generic port49-etcd-root --from-file=ca.crt="$HOME/port49-pki/etcd-ca.pem" \
       --from-file=tls.crt="$HOME/port49-pki/root.pem" --from-file=tls.key="$HOME/port49-pki/root-key.pem"
+    kubectl -n port49-etcd delete job etcd-init --ignore-not-found
     kubectl -n port49-etcd apply -f deploy/helm/port49/examples/etcd/etcd-init-job.yaml
     kubectl -n port49-etcd wait --for=condition=complete job/etcd-init --timeout=300s
+    kubectl -n port49-etcd logs job/etcd-init
     ```
 
-**You should see:** `job.batch/etcd-init condition met`.
+**You should see:** `job.batch/etcd-init condition met`, and then `etcd-init: the roles are applied`.
+
+`timed out waiting for the condition`? Run the last line by itself: the log says why.
 
 ## 6. Start port49
 
-1. Install the chart. It has no check of its own before the start: a config that port49 refuses shows as a pod that keeps restarting.
+1. Put the policy and the inventory into `values.yaml`, under `policy:` and `inventory:`. Run this once:
+
+    ```sh title="Where you run kubectl and helm"
+    { echo 'policy: |'; sed 's/^/  /' policy.yaml; echo 'inventory: |'; sed 's/^/  /' inventory.yaml; } >> values.yaml
+    ```
+2. Install the chart. It has no check of its own before the start: a config that port49 refuses shows as a pod that keeps restarting.
 
     !!! warning "Keep `externalTrafficPolicy: Local`, the chart's default"
         port49d knows a device by its source address. With `Cluster` it sees the cluster's address instead, and every login fails. We haven't
         tested a cloud load balancer.
 
     ```sh title="Where you run kubectl and helm"
-    helm install port49 deploy/helm/port49 -n port49 \
-      -f values.yaml --set-file policy=policy.yaml --set-file inventory=inventory.yaml
+    helm install port49 deploy/helm/port49 -n port49 -f values.yaml
     ```
-2. Wait a minute, and ask if it is ready:
+
+    For every later change, edit `values.yaml` and run `helm upgrade port49 deploy/helm/port49 -n port49 -f values.yaml`, or let Argo CD or Flux do it.
+3. Wait a minute, and check that it's ready:
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49 get pods,services
     ```
 
     **You should see:** four pods, all `1/1`, and an external address for `port49-port49d` and `port49-broker`. With OIDC or a directory
-    password the broker's log says its issuing CA is missing. Step 7 makes it.
-3. Give your devices the external address of `port49-port49d`, never a node's. Give the broker's address the name that is in its
+    password, step 7 checks the issuing CA.
+4. Give your devices the external address of `port49-port49d`, never a node's. Give the broker's address the name that is in its
    certificate. We haven't tested the broker's `LoadBalancer`. An ingress works only if it
    passes TLS through.
 
-If a pod doesn't start, see [port49 won't start](https://blanketfish.github.io/port49/latest/fix/wont-start-helm/).
+If a pod doesn't start, see [port49 won't start](https://blanketfish.github.io/port49/latest/troubleshoot/wont-start-helm/).
 
 ## 7. Make the issuing CA
 
-Only for OIDC and a directory password, which have `issuance: {}` in step 4. The broker signs a short-lived certificate for each person who
-signs in, with a CA of its own.
+Only for OIDC and a directory password, which have `issuance: {}` in step 4. The brokers sign people's certificates with this CA. You made it in step 3. Check both brokers:
 
-!!! warning "Run `init-issuer` once"
-    A second CA doesn't work with certificates from the first. If the CA is ever lost, restore it from a backup or another broker.
+```sh title="Where you run kubectl and helm"
+kubectl -n port49 logs port49-broker-0 | grep 'issuing as'
+kubectl -n port49 logs port49-broker-1 | grep 'issuing as'
+```
 
-1. Run this script. It makes the CA with [`port49-broker init-issuer`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-issuer) on the
-   first broker, copies it to the other, and restarts both. It never replaces a CA:
-
-    ```sh title="Where you run kubectl and helm"
-    deploy/helm/port49/scripts/copy-issuer.sh port49 port49 --from 0
-    ```
-
-**You should see:** a line `issuing as ... (sha256:...)` for each broker, with the same fingerprint.
+**You should see:** a line `issuing as ... (sha256:...)` for each broker, with the same fingerprint. If a broker refuses its CA, see
+[the broker refuses its issuing CA](https://blanketfish.github.io/port49/latest/troubleshoot/wont-start-helm/#the-broker-refuses-its-issuing-ca).
 
 ## 8. Create the enrollment store
 
@@ -303,11 +368,12 @@ Only for a directory password. It holds each person's authenticator.
 !!! warning "Run this once, by hand, never as a Helm hook"
     If the store were ever lost, a hook that makes a new one would hide it, and everyone would lose their authenticator.
 
-1. In `deploy/helm/port49/examples/init-enrollments-job.yaml`, set the image's version. Take out the `attestation-roots` and `directory` volumes and their mounts if
+1. In `deploy/helm/port49/examples/init-enrollments-job.yaml`, set the image's version. Take out the `attestation-roots`, `directory` and `sign-in-ca` volumes and their mounts if
    you made no such ConfigMap or Secret: with a missing one, the Job never starts.
 2. Run [`port49-broker init-enrollments`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-enrollments) in that Job:
 
     ```sh title="Where you run kubectl and helm"
+    kubectl -n port49 delete job port49-init-enrollments --ignore-not-found
     kubectl -n port49 apply -f deploy/helm/port49/examples/init-enrollments-job.yaml
     kubectl -n port49 wait --for=condition=complete job/port49-init-enrollments --timeout=300s
     kubectl -n port49 logs job/port49-init-enrollments
@@ -315,11 +381,13 @@ Only for a directory password. It holds each person's authenticator.
 
 **You should see:** `created the enrollment store; password sign-in is on`. The broker finds the store within 30 seconds.
 
+`timed out waiting for the condition`? Run the last line by itself. `the enrollment store is already there` means that this step is done.
+
 ## What next
 
 **Next:** [Choose how people sign in](https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/) has the provider's side of the choice you made in step 4.
 
-When you need it: [a second server](https://blanketfish.github.io/port49/latest/install/second-server/), [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/install/tls/),
+When you need it: [more servers](https://blanketfish.github.io/port49/latest/install/scaling/), [TACACS+ over TLS](https://blanketfish.github.io/port49/latest/install/tls/),
 [several regions](https://blanketfish.github.io/port49/latest/install/several-regions/), [secrets in a secrets manager](https://blanketfish.github.io/port49/latest/install/secret-managers/), and the
 [chart's settings](https://blanketfish.github.io/port49/latest/reference/helm-chart/).
 <!-- --8<-- [end:install] -->
@@ -338,8 +406,9 @@ When you need it: [a second server](https://blanketfish.github.io/port49/latest/
   renders none.
 - **Devices from NetBox or Nautobot.** `inventoryService.sync` adds port49-inventory, and port49d and the brokers take their devices from it
   in place of `inventory`. `examples/values-inventory.yaml` has a filled one. [From NetBox or Nautobot](https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/)
-  has the steps. Only the service's pod mounts the Secret with the signing key. Whoever may run `kubectl exec` in that pod can allow
-  [held changes](https://blanketfish.github.io/port49/latest/operate/devices/held-changes/).
+  has the steps. Only the service's pod mounts the Secret with the signing key. Whoever may run `kubectl exec` in that pod can
+  [approve changes](https://blanketfish.github.io/port49/latest/operate/devices/held-changes/).
+- **More brokers.** Set `broker: {replicas: 3}` in `values.yaml`. Every broker reads the same issuing CA Secret, so there is nothing to copy.
 - **TACACS+ over TLS.** `tlsListener.enabled` adds port 300 and needs `tlsListener.existingSecret`.
 - **Several regions.** `examples/values-multi-region.yaml` gives the session store its own etcd per region.
 - **Issuer discovery.** `issuerDiscovery.enabled` (off) binds `system:unauthenticated` to the issuer-discovery
@@ -348,7 +417,7 @@ When you need it: [a second server](https://blanketfish.github.io/port49/latest/
 
 ## Key versions
 
-Adding a version of the TACACS+ keys, and the order that avoids a crash-loop: [Rotate a device key](https://blanketfish.github.io/port49/latest/operate/keys/device-key/).
+Adding a version of the TACACS+ keys, and the order that avoids a crash-loop: [Rotate a TACACS+ key](https://blanketfish.github.io/port49/latest/operate/keys/device-key/).
 
 Rotating the `encryption:` key: [Rotate the encryption key](https://blanketfish.github.io/port49/latest/operate/keys/encryption-key/).
 
@@ -391,17 +460,19 @@ comm -23 \
 Break-glass revoke with no broker reachable: [Someone left the company or lost a laptop](https://blanketfish.github.io/port49/latest/operate/people/revoke/).
 
 <!-- --8<-- [start:upgrade] -->
-This page upgrades a Helm install of port49. At the end every pod runs the new version. Devices that list a second port49d use it while the first restarts.
+Upgrade port49 where it runs with Helm. Logins go on while the pods restart one after the other.
 
 !!! warning "With only one port49d pod, nobody can log in while it restarts"
-    Have the [break-glass](https://blanketfish.github.io/port49/latest/fix/break-glass/) password at hand.
+    Have the [break-glass](https://blanketfish.github.io/port49/latest/troubleshoot/break-glass/) password at hand.
 
 Read the [release notes](https://github.com/blanketfish/port49/releases) of every version you skip. They say whether you must change a role, a setting or a key
 ([how versions work](https://blanketfish.github.io/port49/latest/reference/versions/)).
 
+Run the commands **where you run kubectl and helm**.
+
 ## 1. Check out the release
 
-The chart comes from your checkout. Use a release, never a branch, which can hold unreleased code:
+The chart comes from your `port49` folder. Use a release, never a branch, which can hold unreleased code:
 
 ```sh title="Where you run kubectl and helm"
 git fetch --tags
@@ -410,7 +481,7 @@ git checkout v<version>
 
 ## 2. Take a snapshot
 
-[Save etcd](https://blanketfish.github.io/port49/latest/install/backups/). Then save your values, and note the revision to go back to:
+[Save etcd](https://blanketfish.github.io/port49/latest/install/backups/). Then compare the values in use with your `values.yaml`, and note the revision to go back to:
 
 ```sh title="Where you run kubectl and helm"
 helm -n port49 get values port49 > values-before.yaml
@@ -424,28 +495,29 @@ Do this before the upgrade: a new port49d can refuse to start for a grant the ol
 1. Install the new `port49d` where you run `kubectl`, and make `roles.sh` with
    [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles), as in point 1 of
    [step 5 of the install](https://blanketfish.github.io/port49/latest/install/helm/#5-give-port49-its-etcd-roles).
-2. Start the pod [`etcd-root-shell`](https://blanketfish.github.io/port49/latest/fix/etcd/#make-room-containers-helm), and run the file in it as etcd's root. The Job of the install can do this too, but a Job runs once: replace the ConfigMap `port49-etcd-roles` with the new `roles.sh`, delete the Job
-   `etcd-init`, and apply
-   `examples/etcd/etcd-init-job.yaml` again. It applies the roles as etcd's root. The pod below does it by hand, and `already exists` errors are normal.
+2. Start the pod [`etcd-root-shell`](https://blanketfish.github.io/port49/latest/troubleshoot/etcd/#make-room-containers-helm), and run the file in it as etcd's root. `already exists` errors are normal:
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49-etcd exec -i etcd-root-shell -- sh < roles.sh
     kubectl -n port49-etcd delete pod etcd-root-shell
     ```
 
+    Or use the install's Job. It runs only once, so replace the ConfigMap `port49-etcd-roles` with the new `roles.sh`, delete the Job `etcd-init`, and apply
+    `examples/etcd/etcd-init-job.yaml` again.
+
 We haven't tested this step on a cluster.
 
 ## 4. Upgrade the release
 
 ```sh title="Where you run kubectl and helm"
-helm upgrade port49 deploy/helm/port49 -n port49 --reset-then-reuse-values
+helm upgrade port49 deploy/helm/port49 -n port49 -f values.yaml
 kubectl -n port49 rollout status statefulset/port49-port49d
 kubectl -n port49 rollout status statefulset/port49-broker
 kubectl -n port49 exec port49-port49d-0 -- port49d --version
 ```
 
-You should see both rollouts end, and the new version. Keep `--reset-then-reuse-values` (Helm 3.14 or later): with `--reuse-values`, new settings of
-the chart would be missing.
+You should see both rollouts end, and the new version. `values.yaml` must be the whole file you installed with: a setting that isn't in it goes back to the
+chart's default.
 
 There is no `check-config` before a Helm upgrade. If a pod refuses its config, the rollout stops there, and the other pods go on serving.
 `kubectl -n port49 logs --previous <pod>` shows why.
@@ -481,8 +553,10 @@ If you run two separate releases, for example a lab and production, upgrade one,
 <!-- --8<-- [end:upgrade] -->
 
 <!-- --8<-- [start:troubleshoot] -->
-Use this page when a `port49d` or `port49-broker` pod won't start or doesn't become `Ready`. While port49d is down, devices use
-[break-glass](https://blanketfish.github.io/port49/latest/fix/break-glass/). Run every command here where you run `kubectl`.
+Find out why a `port49d` or `port49-broker` pod doesn't start or doesn't become `Ready`, and fix it. While port49d is down, devices use
+[break-glass](https://blanketfish.github.io/port49/latest/troubleshoot/break-glass/). Run every command here where you run `kubectl`.
+
+Run the commands **where you run kubectl and helm**.
 
 ## Find the cause
 
@@ -509,15 +583,17 @@ Use this page when a `port49d` or `port49-broker` pod won't start or doesn't bec
 config: keys.k version 2 secret_ref file:...: lstat ...: no such file
 ```
 
-The Secret `port49-device-keys` has no entry with that name. Make it again with one entry for every version the policy names ([Rotate a device key](https://blanketfish.github.io/port49/latest/operate/keys/device-key/)), or take the policy line that names it out.
+The Secret `port49-device-keys` has no entry with that name. Make it again with one entry for every version the policy names ([Rotate a TACACS+ key](https://blanketfish.github.io/port49/latest/operate/keys/device-key/)).
 
-A pod that stays in `ContainerCreating` misses a whole Secret or ConfigMap. `kubectl describe pod` names it. [Make it as in the install](https://blanketfish.github.io/port49/latest/install/helm/#3-make-the-secrets).
+If the key is lost, take the policy line that names it out. port49d then starts, but it refuses every device that still has that key, until you put another key on it.
+
+A pod in `ContainerCreating` misses a Secret, ConfigMap or Secret file: `kubectl describe pod` names it. [Make it as in the install](https://blanketfish.github.io/port49/latest/install/helm/#3-make-the-secrets).
 
 Never make a new encryption key to get past this. port49 can't read what it stored under the old one.
 
 ## A key file is missing after a restart
 
-This is the same case as above. If you sync the keys from Vault, `kubectl -n port49 describe externalsecret <name>` says why the entry didn't arrive.
+As above. With Vault, `kubectl -n port49 describe externalsecret <name>` says why the entry didn't arrive.
 
 ## A directory above a key file can be written by others
 
@@ -541,45 +617,38 @@ Upgrade the etcd member that the line names.
 
 ## etcd can't be reached at boot
 
-port49d waits for etcd for [`start_timeout`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#stores-session-etcd-start_timeout) (30 seconds unless you set it), then stops, and Kubernetes starts it again. Nothing is wrong with port49. [Bring etcd back](https://blanketfish.github.io/port49/latest/fix/etcd/).
+port49d waits for etcd for [`start_timeout`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#stores-session-etcd-start_timeout) (30 seconds unless you set it), then stops, and Kubernetes starts it again. Nothing is wrong with port49. [Bring etcd back](https://blanketfish.github.io/port49/latest/troubleshoot/etcd/).
 
 ## The broker refuses its issuing CA
 
-The issuing CA signs the certificates the broker gives people. Every broker must hold the same one.
+**Don't restart the brokers that still run:** they read their CA at the start; only the new pod is refused.
+The issuing CA is the Secret `port49-issuing-ca`, and every broker must read the same one.
 
-!!! warning "Don't run `init-issuer` or `forget-issuer` to fix this"
-    `init-issuer` makes a different CA. After `forget-issuer`, every certificate the old CA issued stops working.
+!!! warning "Don't run `init-issuing-ca` or `forget-issuing-ca` until you know which CA is right"
+    `init-issuing-ca` refuses here. `forget-issuing-ca.sh` ends every certificate of the recorded CA. Read on first.
 
-```text title="What the log says"
-issuance: this broker's issuing CA (...) is not the one the store records (...)
-```
-
-If this broker's volume is empty, copy the CA from a broker that starts:
-
-```sh title="Where you run kubectl and helm"
-deploy/helm/port49/scripts/copy-issuer.sh port49 port49 --from <number> --to <number>
-```
-
-The script never replaces a CA. If this broker holds a different one, it stops and names both.
+| What happened | A new or restarted pod | Way out |
+|---|---|---|
+| The Secret is missing | `ContainerCreating`; `kubectl -n port49 describe pod` says it is not found | Put it back from your secrets manager or a backup (not a leaked CA). |
+| A Secret lacks a file, such as `people-ca.pem` | `ContainerCreating`, no log; `kubectl -n port49 describe pod <pod>` names it | Add the file. |
+| Another CA is in it | `CrashLoopBackOff`; the log names both fingerprints | See below. |
+| A file is damaged, a certificate and key are no pair, or the Secret is older than `switch` | `CrashLoopBackOff`; the log names the file, or says `is behind a promotion` | Put back the right Secret. |
 
 ```text title="What the log says"
-issuance: this broker's issuing CA (...) is behind a promotion: the store records ..., promoted from it by <broker> at <time>. ...
+issuance: the issuing CA in /etc/port49/issuing-ca (sha256:...) is not the one the store records (sha256:..., by ...)
 ```
 
-This broker missed a change of the CA, and the script can't fix that. Copy the files by hand. We haven't tested these steps.
-
-1. Find the two volume claims, `data-port49-broker-<number>`: one of the broker the line names, one of this broker.
-2. Start a debug pod with a shell, such as `alpine`, for each claim. Set its `nodeName` to the node of the broker pod that uses the claim, and mount the source `readOnly: true`.
-3. Copy `issuing-ca.pem`, `issuing-ca.key` and `issuing-ca-previous.pem` from the folder `state/` of the source to `state/` of this broker, owned by 65532:65532 and with mode 0600.
-4. Delete the debug pods. The broker starts by itself. Every broker's log must show the same `issuing as ... (sha256:<fingerprint>)`.
-
-See also [Rotate the issuing CA](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/).
+The first fingerprint is the Secret's, the second the store's. Ask first: was the store's CA replaced because it leaked, or are you not sure? Then put back
+nothing of it, neither key nor certificate: stop every broker, check that all read the CA you want, run `forget-issuing-ca.sh` with the second fingerprint, and people sign in again.
+If it did not leak, the Secret is wrong (put back the right one), or the store is older ([a restore](https://blanketfish.github.io/port49/latest/operate/servers/restore/#issuing-ca-changed)): run the script as above.
+If `finish` ran before any broker restarted and the CA did not leak, you can instead put the old certificate back as `issuing-ca-previous.pem`: it stays trusted until `finish` and a restart of every broker.
+No copy of the CA left: [make a new one and forget the old](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/#if-the-ca-is-lost).
 
 ```text title="What the log says"
 issuance: the store's issuing CA record kept changing under this start; start again
 ```
 
-Two brokers started at once. Wait: Kubernetes starts it again.
+Two brokers started together. Kubernetes tries again.
 
 ## The broker can't write its state directory
 
@@ -633,7 +702,7 @@ kubectl -n port49 logs <pod> -c data-dir-owner
 
 ## A pod is running but not Ready
 
-[Ask port49d why](https://blanketfish.github.io/port49/latest/fix/nobody-can-log-in/#check-port49d). The answer says what it waits for.
+[Ask port49d why](https://blanketfish.github.io/port49/latest/troubleshoot/nobody-can-log-in/#check-port49d). The answer says what it waits for.
 <!-- --8<-- [end:troubleshoot] -->
 
 ## More

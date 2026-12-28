@@ -1,8 +1,10 @@
 package inventory
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -39,10 +41,12 @@ const (
 )
 
 var (
-	// ErrUnknownChange is Allow's refusal of an ID that the service does not keep.
+	// ErrUnknownChange is Approve's refusal of an ID that the service does not keep.
 	ErrUnknownChange = errors.New("no list of held changes with this ID is kept")
-	// ErrNotOnList is Allow's refusal of a device that the ID's list does not have.
+	// ErrNotOnList is Approve's refusal of a device that the ID's list does not have.
 	ErrNotOnList = errors.New("a device named is not on the list of this ID")
+	// ErrTooManyToApprove is Approve's refusal of more removals than one list may name; port49d would count the rest and refuse the list.
+	ErrTooManyToApprove = errors.New("more removals than one approval may name")
 )
 
 // HeldChange is one device's change of key, transport or address.
@@ -53,10 +57,29 @@ type countedChange struct {
 	At     time.Time `json:"at"`
 }
 
+// goneRecord is a removal that went through under the limit, with how many devices its source had when the hour of removals began.
+type goneRecord struct {
+	Device string    `json:"device"`
+	Source string    `json:"source"`
+	At     time.Time `json:"at"`
+	Base   int       `json:"base"`
+	// Kind is empty for a removal and "lost" for a device that lost an attribute that a scope or a key group names: each has a count of its own.
+	Kind string `json:"kind,omitempty"`
+}
+
+// HourCount is a source's removals in the last hour: Would be gone, Gone already, and the Size of the source when the hour began.
+type HourCount struct {
+	Would int `json:"would_be_gone"`
+	Gone  int `json:"gone_already"`
+	Size  int `json:"size"`
+}
+
 type shownList struct {
 	ID      string       `json:"id"`
 	At      time.Time    `json:"at"`
 	Changes []HeldChange `json:"changes"`
+	// Removals is the removals that wait on the same list. A file from before them has none.
+	Removals []HeldRemoval `json:"removals,omitempty"`
 }
 
 // changeState is connection_changes.json. Nothing in it is written to once it is set: every change of it is a new value.
@@ -65,7 +88,12 @@ type changeState struct {
 	FullUntil time.Time `json:"full_until"`
 	// Changed is each device let through in the last hour by the limit, not by an operator.
 	Changed []countedChange `json:"changed"`
-	Held    []string        `json:"held"`
+	// Held is the names of the devices that wait, changes and removals.
+	Held []string `json:"held"`
+	// Removals is the removals that wait now, kept for good until they are approved or undone.
+	Removals []HeldRemoval `json:"removals,omitempty"`
+	// Gone is each removal that the limit let through, not an approval, in the last hour: together they are judged by the limit too.
+	Gone []goneRecord `json:"gone,omitempty"`
 	// HeldID is the ID of the list held now, which stays in Shown however old it is.
 	HeldID string      `json:"held_id"`
 	Shown  []shownList `json:"shown"`
@@ -75,7 +103,15 @@ type changeState struct {
 
 // at is st at now: what is over is dropped, and a time in the future, after the clock went back, is now.
 func (st changeState) at(now time.Time) changeState {
-	out := changeState{FullUntil: st.FullUntil, Held: st.Held, HeldID: st.HeldID, Claims: st.Claims}
+	out := changeState{FullUntil: st.FullUntil, Held: st.Held, Removals: st.Removals, HeldID: st.HeldID, Claims: st.Claims}
+	for _, g := range st.Gone {
+		if g.At.After(now) {
+			g.At = now
+		}
+		if now.Sub(g.At) < changeHour {
+			out.Gone = append(out.Gone, g)
+		}
+	}
 	if latest := now.Add(changeHour); out.FullUntil.After(latest) {
 		out.FullUntil = latest
 	}
@@ -98,10 +134,38 @@ func (st changeState) at(now time.Time) changeState {
 	return out
 }
 
-// showing is st with changes shown under id at now, as the newest list.
-func (st changeState) showing(id string, changes []HeldChange, now time.Time) changeState {
+// listID is the ID of a list of held changes and removals. With no removal it is bundle.ChangeID of the changes, which is the ID that
+// port49d shows for the same changes, so that one ID means one list in both.
+func listID(changes []HeldChange, removals []HeldRemoval) string {
+	if len(removals) == 0 {
+		return bundle.ChangeID(changes)
+	}
+	// What an approval compares and nothing else: the numbers in the reasons change from one sync to the next, and the list is the same.
+	type entry struct {
+		Device  string   `json:"device"`
+		Source  string   `json:"source"`
+		To      string   `json:"to,omitempty"`
+		Reasons []string `json:"reasons"`
+		Was     string   `json:"was"`
+		Now     string   `json:"now,omitempty"`
+		Change  string   `json:"change,omitempty"`
+	}
+	same := make([]entry, len(removals))
+	for i, r := range removals {
+		same[i] = entry{r.Device, r.Source, r.To, r.Reasons, r.Was, r.Now, r.Change}
+	}
+	raw, _ := json.Marshal(struct {
+		Changes  []HeldChange `json:"changes"`
+		Removals []entry      `json:"removals"`
+	}{changes, same})
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:8])
+}
+
+// showing is st with changes and removals shown under id at now, as the newest list.
+func (st changeState) showing(id string, changes []HeldChange, removals []HeldRemoval, now time.Time) changeState {
 	lists := slices.DeleteFunc(slices.Clone(st.Shown), func(l shownList) bool { return l.ID == id })
-	lists = append(lists, shownList{ID: id, At: now, Changes: changes})
+	lists = append(lists, shownList{ID: id, At: now, Changes: changes, Removals: removals})
 	for i := 0; len(lists) > maxShown; {
 		if lists[i].ID == st.HeldID {
 			i++
@@ -139,8 +203,8 @@ func (s *Syncer) loadChanges(now time.Time) {
 		if errors.Is(err, fs.ErrNotExist) {
 			why = "is missing, as after an update or a restore"
 		}
-		fmt.Fprintf(s.Log, "port49-inventory: %s in state_dir %s, so port49 doesn't know how many devices got another shared "+
-			"key, transport or address in the last hour. For one hour it holds every such change until someone allows it. Logins go on\n",
+		fmt.Fprintf(s.Log, "port49-inventory: %s in state_dir %s, so port49 doesn't know how many devices got another TACACS+ "+
+			"key, transport or address in the last hour, or how many were removed. For one hour it holds every such change and removal until someone approves it. Logins go on\n",
 			changesName, why)
 	}
 	s.changes = &st
@@ -169,6 +233,7 @@ func (s *Syncer) saveChanges(st changeState) error {
 type allowance struct {
 	caller, id string
 	changes    map[HeldChange]bool
+	removals   map[string]HeldRemoval // by device: an approval lists one entry for each
 }
 
 // verdict is what a sync publishes once the changes to hold are held.
@@ -177,22 +242,43 @@ type verdict struct {
 	inv                     admission.Inventory
 	held, allowed, loosened []HeldChange
 	released                []string
-	replaced                string // replacedLine
-	state                   changeState
+	// removals is the removals that wait, and before the ones that waited before this sync.
+	removals, before []HeldRemoval
+	// gone is the removals that this sync lets through under the limit, to be counted for the hour.
+	gone             []goneRecord
+	hours, lossHours map[string]HourCount
+	// approved is the removals that the approval let through, and back the devices it named that the sources have in service again.
+	approved []HeldRemoval
+	back     []string
+	replaced string // replacedLine
+	state    changeState
 	// leftOut is why each new device that has a held device's old address is left out, and claims each such address, also one that a
 	// known device has.
 	leftOut map[string]string
 	claims  []AddressClaim
 	// pulled is each device whose change an operator allowed and that is held for its new address all the same.
 	pulled map[string]bool
+	// whole is each device whose entry an approval let through: all of its record or none goes, so if it is held after all, it is held whole.
+	whole map[string]bool
+	// entry is each device that has an entry, and joined the changes of those that are held all the same, by the limit or by another
+	// device's address: such a device waits with its entry, whole, and is on the list once.
+	entry  map[string]bool
+	joined []HeldChange
 }
 
 // hold is spec §10's rule over next, the sources' inventory under the policy, against prev, the bundle in force. inv is
 // not written to. filled is the devices of sources that can't be read yet, as prev has them, and
 // unserved the ones the sources gave that port49 can't serve. Called under mu.
 func (s *Syncer) hold(policyRaw []byte, prev *Published, prevPol, next *policy.Policy, inv admission.Inventory,
-	unserved []admission.Device, filled map[string]bool, allow *allowance, now time.Time) (verdict, error) {
-	v := verdict{next: next, inv: inv, state: s.changes.at(now)}
+	unserved []admission.Device, filled map[string]bool, allow *allowance, j judged, now time.Time) (verdict, error) {
+	v := verdict{next: next, inv: inv, state: s.changes.at(now), whole: map[string]bool{}, entry: map[string]bool{}}
+	for device := range j.approved {
+		v.whole[device] = true
+	}
+	for device := range j.all {
+		v.entry[device] = true
+	}
+	v.before = v.state.Removals
 	if prev == nil {
 		return v, nil
 	}
@@ -212,6 +298,14 @@ func (s *Syncer) hold(policyRaw []byte, prev *Published, prevPol, next *policy.P
 	stays := len(unseen) > 0 // something held before is held still
 	old, new := devicesByName(prev.Inv), devicesByName(inv)
 	for _, c := range bundle.ConnectionChanges(prevPol, next, now) {
+		// A device with an entry has its change judged with the entry: it goes with an approval of the entry, waits with it, and counts in
+		// no hourly count. One whose entry passes is judged as any other.
+		if _, entry := j.all[c.Device]; entry && j.approved[c.Device] {
+			v.allowed = append(v.allowed, c)
+			continue
+		} else if entry && j.waits[c.Device] {
+			continue
+		}
 		// The list may have had it with the addresses, because another device on it had a claim to one.
 		if allow != nil && (allow.changes[c] || allow.changes[bundle.Readdressed(c, next, c.Device, old[c.Device].Addresses, new[c.Device].Addresses)]) {
 			v.allowed = append(v.allowed, c)
@@ -229,18 +323,33 @@ func (s *Syncer) hold(policyRaw []byte, prev *Published, prevPol, next *policy.P
 	}
 	v.loosened = rest
 	// With an allowance, what isn't on its list was not shown to anybody, however few there are.
+	var hold []HeldChange
 	if len(rest) > 0 && (allow != nil || stays || now.Before(v.state.FullUntil) || len(counted) > s.MaxConnectionChanges) {
-		if err := v.holdBack(policyRaw, prev, prevPol, rest, now); err != nil {
-			return verdict{}, err
+		hold = rest
+	}
+	// The entries that wait, and the ones of sources that can't be read, which wait as before: their devices keep their whole old record.
+	waiting := slices.Clone(j.list)
+	for _, r := range v.before {
+		if filled[r.Device] && !slices.ContainsFunc(waiting, func(h HeldRemoval) bool { return h.Device == r.Device }) {
+			waiting = append(waiting, r) // its source is not read, so nothing says that it is back or gone
 		}
 	}
+	if len(hold)+len(waiting) > 0 {
+		if err := v.holdBack(policyRaw, prev, prevPol, hold, waiting, now); err != nil {
+			return verdict{}, err
+		}
+		if hold == nil { // the changes under the limit still count, but not the ones that a claim held
+			v.loosened = slices.DeleteFunc(slices.Clone(rest), func(c HeldChange) bool {
+				return slices.ContainsFunc(v.joined, func(o HeldChange) bool { return o.Device == c.Device }) ||
+					slices.ContainsFunc(v.held, func(o HeldChange) bool { return o.Device == c.Device })
+			})
+		}
+	}
+	waiting = v.joinEntries(waiting, j, s.MaxConnectionChanges, len(counted), now.Before(v.state.FullUntil))
+	v.removals = waiting
 	v.held = append(v.held, unseen...)
 	slices.SortFunc(v.held, func(a, b HeldChange) int { return strings.Compare(a.Device, b.Device) })
 	v.moreClaims(inv, unserved, filled)
-	v.state.Held, v.state.HeldID, v.state.Claims = nil, "", v.claims
-	for _, c := range v.held {
-		v.state.Held = append(v.state.Held, c.Device)
-	}
 	for _, c := range v.loosened {
 		v.state.Changed = slices.DeleteFunc(slices.Clone(v.state.Changed), func(have countedChange) bool { return have.Device == c.Device })
 		v.state.Changed = append(v.state.Changed, countedChange{Device: c.Device, At: now})
@@ -254,14 +363,30 @@ func (s *Syncer) hold(policyRaw []byte, prev *Published, prevPol, next *policy.P
 	}
 	slices.Sort(v.released)
 	v.replaced = v.replacedLine(shown)
-	if len(v.held) > 0 {
-		id := bundle.ChangeID(v.held)
-		if !slices.ContainsFunc(v.state.Shown, func(l shownList) bool { return l.ID == id }) {
-			v.state = v.state.showing(id, v.held, now)
-		}
-		v.state.HeldID = id
-	}
+	v.settle(now)
 	return v, nil
+}
+
+// settle writes the list that waits into v's state: the names, the removals, the claims, and the list's ID, which is kept shown.
+func (v *verdict) settle(now time.Time) {
+	v.state.Held, v.state.HeldID, v.state.Claims, v.state.Removals = nil, "", v.claims, v.removals
+	slices.SortFunc(v.held, func(a, b HeldChange) int { return strings.Compare(a.Device, b.Device) })
+	names := map[string]bool{}
+	for _, c := range v.held {
+		names[c.Device] = true
+	}
+	for _, r := range v.removals {
+		names[r.Device] = true
+	}
+	v.state.Held = slices.Sorted(maps.Keys(names))
+	if len(names) == 0 {
+		return
+	}
+	id := listID(v.held, v.removals)
+	if !slices.ContainsFunc(v.state.Shown, func(l shownList) bool { return l.ID == id }) {
+		v.state = v.state.showing(id, v.held, v.removals, now)
+	}
+	v.state.HeldID = id
 }
 
 // moreClaims adds the claims that holdBack can't see. unserved is the devices that the sources gave and port49 can't serve, such as one
@@ -319,13 +444,13 @@ func (v *verdict) replacedLine(shown []HeldChange) string {
 	if len(replaced) == 1 {
 		do, get = "doesn't", "it"
 	}
-	return fmt.Sprintf("%s that this service holds back %s keep the old shared key any longer, because the policy now gives %s another one: "+
+	return fmt.Sprintf("%s that this service holds back %s keep the old TACACS+ key any longer, because the policy now gives %s another one: "+
 		"%s. Logins there fail once port49d has this policy. Put the key groups for the old values back until the change is allowed or undone",
 		countOf(len(replaced)), do, get, bundle.ChangesText(replaced))
 }
 
 func releasedLine(device, why string) string {
-	return fmt.Sprintf("%s gets its new shared key, transport or address, although the change was held: %s. Its logins fail until the "+
+	return fmt.Sprintf("%s gets its new TACACS+ key, transport or address, although the change was held: %s. Its logins fail until the "+
 		"device matches", device, why)
 }
 
@@ -333,7 +458,7 @@ func releasedLine(device, why string) string {
 // about. What is published is always valid, because a held device's old address can't be another's too. A device that port49 knows and
 // that has it now keeps its own old addresses as well, also if an operator allowed its change. A new device is left out. Each round adds
 // to what is kept, so it ends.
-func (v *verdict) holdBack(policyRaw []byte, prev *Published, prevPol *policy.Policy, changes []HeldChange, now time.Time) error {
+func (v *verdict) holdBack(policyRaw []byte, prev *Published, prevPol *policy.Policy, changes []HeldChange, removals []HeldRemoval, now time.Time) error {
 	source, sourcePol := v.inv, v.next
 	was, is := devicesByName(prev.Inv), devicesByName(source)
 	held, record, address := map[string]HeldChange{}, map[string]bool{}, map[string]bool{}
@@ -341,14 +466,30 @@ func (v *verdict) holdBack(policyRaw []byte, prev *Published, prevPol *policy.Po
 	for _, c := range v.allowed {
 		allowed[c.Device] = c
 	}
+	// A device with an entry is held whole, whatever its change is.
 	hold := func(c HeldChange) {
 		held[c.Device] = c
-		record[c.Device], address[c.Device] = c.MovesKey(), c.MovesAddress()
+		record[c.Device], address[c.Device] = c.MovesKey() || v.entry[c.Device], c.MovesAddress() || v.entry[c.Device]
+	}
+	// A change that passed is the device's own as well, if another held device takes its address.
+	passed := map[string]HeldChange{}
+	for _, c := range bundle.ConnectionChanges(prevPol, v.next, now) {
+		passed[c.Device] = c
 	}
 	for _, c := range changes {
 		hold(c)
 	}
-	v.leftOut, v.pulled = map[string]string{}, map[string]bool{}
+	// A removal keeps the whole old record, the address too, so that a new device can't take it over. A removed device is not in
+	// the source: it is put back as it was.
+	for _, r := range removals {
+		record[r.Device], address[r.Device] = true, true
+	}
+	if v.leftOut == nil {
+		v.leftOut = map[string]string{}
+	}
+	if v.pulled == nil {
+		v.pulled = map[string]bool{}
+	}
 	for again := true; again; {
 		again = false
 		inv := admission.Inventory{KeyGroups: source.KeyGroups}
@@ -374,15 +515,18 @@ func (v *verdict) holdBack(policyRaw []byte, prev *Published, prevPol *policy.Po
 				again = true
 				if !known {
 					v.leftOut[d.Name] = fmt.Sprintf("is left out: it has %s, the old address of %s, whose change is held. Until someone "+
-						"allows or undoes that, port49 treats whatever connects from %s as %s", d.Addresses[i], keeps[d.Addresses[i]],
+						"approves or undoes that, port49 treats whatever connects from %s as %s", d.Addresses[i], keeps[d.Addresses[i]],
 						d.Addresses[i], keeps[d.Addresses[i]])
 					continue
 				}
 				c, ok := held[d.Name]
 				if !ok {
-					c = allowed[d.Name]
+					c, ok = allowed[d.Name]
 				}
-				whole := record[d.Name]
+				if !ok {
+					c = passed[d.Name]
+				}
+				whole := record[d.Name] || v.whole[d.Name]
 				hold(bundle.Readdressed(c, sourcePol, d.Name, old.Addresses, is[d.Name].Addresses))
 				record[d.Name] = record[d.Name] || whole
 			}
@@ -390,6 +534,11 @@ func (v *verdict) holdBack(policyRaw []byte, prev *Published, prevPol *policy.Po
 		}
 		if again {
 			continue
+		}
+		for _, r := range removals {
+			if _, there := is[r.Device]; !there && r.Has(bundle.Removed) {
+				inv.Devices = append(inv.Devices, was[r.Device])
+			}
 		}
 		next, err := bundle.Parse(policyRaw, inv, policy.Env{})
 		if err != nil {
@@ -413,11 +562,86 @@ func (v *verdict) holdBack(policyRaw []byte, prev *Published, prevPol *policy.Po
 	}
 	v.loosened = nil
 	for _, c := range held {
+		if v.entry[c.Device] {
+			v.joined = append(v.joined, c)
+			continue
+		}
 		v.held = append(v.held, c)
 	}
 	v.allowed = slices.DeleteFunc(v.allowed, func(c HeldChange) bool { _, v.pulled[c.Device] = held[c.Device]; return v.pulled[c.Device] })
-	v.claims = bundle.AddressClaims(v.inv, source)
+	v.claims = append(v.claims, bundle.AddressClaims(v.inv, source)...)
+	slices.SortFunc(v.claims, bundle.CompareClaims)
+	v.claims = slices.Compact(v.claims)
 	return nil
+}
+
+// joinEntries is waiting with the entries of the devices in joined that didn't wait yet: a device with an entry whose change is held
+// waits with it, whole, and counts in no hourly count. Each says in its Held why its change waits, with the real limit.
+// A device that joins here was counted in the limit decision of the others, which only errs towards waiting: when that count is over the limit, all
+// of them wait, this one with them.
+func (v *verdict) joinEntries(waiting []HeldRemoval, j judged, limit, changed int, noRecord bool) []HeldRemoval {
+	done := map[string]bool{}
+	for _, c := range v.joined {
+		if done[c.Device] {
+			continue
+		}
+		done[c.Device] = true
+		if j.waits[c.Device] {
+			continue
+		}
+		e := j.all[c.Device]
+		e.Note, e.Held = NoteChange, changeWaits(c, limit, changed, noRecord)
+		if e.Change == "" { // a device with no address has none to change on: say what it would get
+			e.Held += "; it would get " + c.Text()
+		}
+		waiting = append(waiting, e)
+	}
+	v.gone = slices.DeleteFunc(slices.Clone(j.gone), func(g goneRecord) bool { return done[g.Device] })
+	// What waits counts in no hourly count.
+	for _, e := range waiting {
+		if e.Note != NoteChange || j.waits[e.Device] { // one that waited before was left out of the count then
+			continue
+		}
+		for hours, has := range map[*map[string]HourCount]bool{&j.hours: e.FirstRemoval() != "", &j.lossHours: e.Has(AttributeLost)} {
+			if h, ok := (*hours)[e.Source]; ok && has && h.Would > 0 {
+				h.Would--
+				(*hours)[e.Source] = h
+			}
+		}
+	}
+	return sortEntries(waiting)
+}
+
+// changeWaits is why c, the key, transport or address change of a device that waits with its entry, is held.
+func changeWaits(c HeldChange, limit, changed int, noRecord bool) string {
+	what := "address"
+	if c.MovesKey() {
+		what = "transport"
+		if strings.HasPrefix(c.From, "key") && strings.HasPrefix(c.To, "key") {
+			what = "key"
+		}
+		if c.MovesAddress() {
+			what += " and address"
+		}
+	}
+	switch {
+	case limit == 0:
+		return fmt.Sprintf("its %s change is held: port49 holds back every such change (safety.max_connection_changes: 0)", what)
+	case noRecord:
+		return fmt.Sprintf("its %s change is held: port49 has no record of the last hour", what)
+	case changed > limit:
+		return fmt.Sprintf("its %s change is over the limit of %d an hour (safety.max_connection_changes)", what, limit)
+	}
+	return fmt.Sprintf("its %s change is held: another device has its address, or a longer list of changes waits", what)
+}
+
+// changeText is what a device's changes are, in the words of a held change: the key and the address it would get.
+func changeText(changes []HeldChange) string {
+	var out []string
+	for _, c := range changes {
+		out = append(out, c.Text())
+	}
+	return strings.Join(out, "; ")
 }
 
 func devicesByName(inv admission.Inventory) map[string]admission.Device {
@@ -461,7 +685,10 @@ func (v *verdict) stillHeld(allow *allowance) (still, with []string) {
 }
 
 // stillHeldLine is the line about stillHeld.
-func stillHeldLine(still, with []string) string {
+func stillHeldLine(still, with []string) string { return StillHeldLine(still, with) }
+
+// StillHeldLine is the line about devices that an approval named and that stay held, with the ones to approve together with them.
+func StillHeldLine(still, with []string) string {
 	if len(still) == 0 {
 		return ""
 	}
@@ -469,7 +696,7 @@ func stillHeldLine(still, with []string) string {
 	if len(still) > 1 {
 		stays, whose = "stay held, because their new addresses still belong to devices whose change is held", "them"
 	}
-	return fmt.Sprintf("%s %s. Allow %s together with %s: give --device for each one, or leave --device out to allow the whole list",
+	return fmt.Sprintf("%s %s. Approve %s together with %s: give --device for each one, or leave --device out to approve the whole list",
 		upTo(still, maxLostNamed), stays, whose, upTo(with, maxLostNamed))
 }
 
@@ -496,7 +723,7 @@ func claimsLine(claims, said []AddressClaim, id string) string {
 	case n > 1:
 		more = fmt.Sprintf(". The same goes for %d more addresses: `port49-inventory sync --dry-run` lists them all", n)
 	}
-	return fmt.Sprintf("%s%s. Planned? Allow the held change on port49-inventory's host with `port49-inventory sync --allow-changes %s`. Not planned? Undo the edit "+
+	return fmt.Sprintf("%s%s. Planned? Allow the held change on port49-inventory's host with `port49-inventory sync --approve %s`. Not planned? Undo the edit "+
 		"in your source of truth", first.Line(), more, id)
 }
 
@@ -507,27 +734,33 @@ func countOf(n int) string {
 	return fmt.Sprintf("%d devices", n)
 }
 
+// WhyChangesWait is why n changes of a key, transport or address wait, with limit the devices that may change so in an hour and noCount
+// that the count of the last hour is lost.
+func WhyChangesWait(n, limit int, noCount bool) string {
+	switch {
+	case limit == 0:
+		return "port49 holds back every such change (safety.max_connection_changes: 0)"
+	case noCount:
+		return "port49 holds back every such change in the first hour without " + changesName
+	case n <= limit: // left of a longer list, or of that hour
+		return "port49 holds back such a change until someone approves or undoes it"
+	}
+	return fmt.Sprintf("port49 lets at most %d devices change so in an hour (safety.max_connection_changes)", limit)
+}
+
 // heldLine is the line about held, as the log, `port49 inventory sync` and a dry run say it. noCount is a service that
 // doesn't know yet what changed in the last hour, because changesName was missing.
 func heldLine(held []HeldChange, limit int, noCount bool) string {
 	if len(held) == 0 {
 		return ""
 	}
-	why := fmt.Sprintf("port49 lets at most %d devices change so in an hour (safety.max_connection_changes)", limit)
-	switch {
-	case limit == 0:
-		why = "port49 holds back every such change (safety.max_connection_changes: 0)"
-	case noCount:
-		why = "port49 holds back every such change in the first hour without " + changesName
-	case len(held) <= limit: // left of a longer list, or of that hour
-		why = "port49 holds back such a change until someone allows or undoes it"
-	}
+	why := WhyChangesWait(len(held), limit, noCount)
 	key := slices.ContainsFunc(held, HeldChange.MovesKey)
-	what := "shared key and transport"
+	what := "TACACS+ key and transport"
 	if slices.ContainsFunc(held, HeldChange.MovesAddress) {
 		what = "address"
 		if key {
-			what = "shared key, transport and address"
+			what = "TACACS+ key, transport and address"
 		}
 	}
 	n := countOf(len(held)) + " keep their old " + what + ", and their logins go on. The source of truth now gives them others"
@@ -539,7 +772,7 @@ func heldLine(held []HeldChange, limit int, noCount bool) string {
 		n = "1 device keeps its old " + what + ", and its logins go on. The source of truth now gives it " + other
 	}
 	return fmt.Sprintf("%s, and %s: %s. Not planned? Undo the edit in your source of truth. Planned? On port49-inventory's host, run `port49-inventory sync "+
-		"--dry-run` to see every device, then `port49-inventory sync --allow-changes %s`, then change the devices. Until then the "+
+		"--dry-run` to see every device, then `port49-inventory sync --approve %s`, then change the devices. Until then the "+
 		"same people may log in to them, a device you already changed can't log in, and the policy must keep the key groups for "+
 		"the old values", n, why, bundle.ChangesText(held), bundle.ChangeID(held))
 }
@@ -547,8 +780,16 @@ func heldLine(held []HeldChange, limit int, noCount bool) string {
 // sayHeld says the held list when it changes, what an operator allowed, and each device released.
 func (s *Syncer) sayHeld(res Result, allow *allowance) {
 	if allow != nil && len(res.Allowed) > 0 {
-		fmt.Fprintf(s.Log, "port49-inventory: bundle %d: %s allowed change %s: %s. Their logins fail until the devices match\n",
+		fmt.Fprintf(s.Log, "port49-inventory: bundle %d: %s approved change %s: %s. Their logins fail until the devices match\n",
 			res.Sequence, allow.caller, allow.id, bundle.ChangesText(res.Allowed))
+	}
+	if allow != nil && len(res.ApprovedRemovals) > 0 {
+		names := make([]string, len(res.ApprovedRemovals))
+		for i, r := range res.ApprovedRemovals {
+			names[i] = r.Device
+		}
+		fmt.Fprintf(s.Log, "port49-inventory: bundle %d: %s approved %s: %s\n",
+			res.Sequence, allow.caller, countOf(len(names)), upTo(names, maxLostNamed))
 	}
 	for _, l := range res.Released {
 		fmt.Fprintf(s.Log, "port49-inventory: bundle %d: %s\n", res.Sequence, l)
@@ -570,9 +811,10 @@ func (s *Syncer) sayHeld(res Result, allow *allowance) {
 	s.claimsSaid = res.Claims
 }
 
-// Allow runs one sync of every source that lets through the changes of the list shown as id that are still the same, or
-// of those only the ones of devices. Everything else stays held.
-func (s *Syncer) Allow(ctx context.Context, caller, id string, devices []string) (Result, error) {
+// Approve runs one sync that lets through the changes and removals of the list shown as id that are still the same, or of those
+// only the ones of devices. It reads the sources of what it approves, and every source when it approves a change. Everything else
+// stays held.
+func (s *Syncer) Approve(ctx context.Context, caller, id string, devices []string) (Result, error) {
 	allow, err := s.allowance(caller, id, devices)
 	if err != nil {
 		return Result{}, err
@@ -581,7 +823,62 @@ func (s *Syncer) Allow(ctx context.Context, caller, id string, devices []string)
 	if !quiet {
 		s.mirror(ctx)
 	}
+	res.Approval, res.Approving, res.ApprovingDevices = approvalOf(res, allow), id, len(allow.devices())
+	s.sayApproval(res, allow)
 	return res, nil
+}
+
+// The words of Result.Approval.
+const (
+	ApprovalDone    = "approved"
+	ApprovalGone    = "nothing_left"
+	ApprovalChanged = "list_changed"
+)
+
+// devices is the devices of the entries that the approval names, sorted.
+func (a *allowance) devices() []string {
+	names := map[string]bool{}
+	for c := range a.changes {
+		names[c.Device] = true
+	}
+	for device := range a.removals {
+		names[device] = true
+	}
+	return slices.Sorted(maps.Keys(names))
+}
+
+// approvalOf says what an approval's sync did. A sync that failed says nothing: its reason is the answer.
+func approvalOf(res Result, allow *allowance) string {
+	if res.Outcome != OutcomePublished && res.Outcome != OutcomeUnchanged {
+		return ""
+	}
+	if len(res.Allowed) > 0 || len(res.ApprovedRemovals) > 0 || len(res.Back) > 0 {
+		return ApprovalDone
+	}
+	waits := map[string]bool{}
+	for _, c := range res.Held {
+		waits[c.Device] = true
+	}
+	for _, r := range res.HeldRemovals {
+		waits[r.Device] = true
+	}
+	for _, name := range allow.devices() {
+		if waits[name] {
+			return ApprovalChanged
+		}
+	}
+	return ApprovalGone
+}
+
+// sayApproval is the log's line for an approval that let nothing through.
+func (s *Syncer) sayApproval(res Result, allow *allowance) {
+	switch res.Approval {
+	case ApprovalGone:
+		fmt.Fprintf(s.Log, "port49-inventory: %s asked to approve list %s: its %s are already gone, so there was nothing left to approve\n",
+			allow.caller, allow.id, countOf(res.ApprovingDevices))
+	case ApprovalChanged:
+		fmt.Fprintf(s.Log, "port49-inventory: %s asked to approve list %s: it changed since it was shown, so nothing was approved\n", allow.caller, allow.id)
+	}
 }
 
 func (s *Syncer) allowance(caller, id string, devices []string) (*allowance, error) {
@@ -593,17 +890,25 @@ func (s *Syncer) allowance(caller, id string, devices []string) (*allowance, err
 	if i < 0 {
 		return nil, ErrUnknownChange
 	}
-	allow := &allowance{caller: caller, id: id, changes: map[HeldChange]bool{}}
+	allow := &allowance{caller: caller, id: id, changes: map[HeldChange]bool{}, removals: map[string]HeldRemoval{}}
 	found := map[string]bool{}
 	for _, c := range shown[i].Changes {
 		if len(devices) == 0 || slices.Contains(devices, c.Device) {
 			allow.changes[c], found[c.Device] = true, true
 		}
 	}
+	for _, r := range shown[i].Removals {
+		if len(devices) == 0 || slices.Contains(devices, r.Device) {
+			allow.removals[r.Device], found[r.Device] = r, true
+		}
+	}
 	for _, d := range devices {
 		if !found[d] {
 			return nil, ErrNotOnList
 		}
+	}
+	if len(allow.removals) > bundle.MaxRemovals {
+		return nil, ErrTooManyToApprove
 	}
 	return allow, nil
 }
@@ -614,7 +919,7 @@ func (s *Syncer) Preview(ctx context.Context) Result {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.loadChanges(s.Now())
-	dry := &Syncer{Bounds: s.Bounds, Default: s.Default, MaxConnectionChanges: s.MaxConnectionChanges, PolicyFile: s.PolicyFile,
+	dry := &Syncer{MaxRemovedPercent: s.MaxRemovedPercent, MaxConnectionChanges: s.MaxConnectionChanges, PolicyFile: s.PolicyFile,
 		Key: s.Key, VerifyKeys: s.VerifyKeys, Timeout: s.Timeout, State: s.State, Metrics: NewMetrics(prometheus.NewRegistry()),
 		Now: s.Now, Log: io.Discard, changes: s.changes, changesSum: s.changesSum, dry: true,
 		leftOutSaid: maps.Clone(s.leftOutSaid), failing: maps.Clone(s.failing), out: map[string]*fetchOut{},
@@ -629,9 +934,16 @@ func (s *Syncer) Preview(ctx context.Context) Result {
 	for name, o := range s.out {
 		dry.out[name] = &fetchOut{done: o.done, abandoned: o.abandoned}
 	}
+	var notes []*bytes.Buffer
 	for _, src := range s.Sources {
-		if c, ok := src.(*sot.Source); ok {
-			src = c.Copy(io.Discard)
+		buf := &bytes.Buffer{}
+		switch c := src.(type) {
+		case DryCopier:
+			notes = append(notes, buf)
+			src = c.DryCopy(buf)
+		case *sot.Source:
+			notes = append(notes, buf)
+			src = c.Copy(buf)
 		}
 		dry.Sources = append(dry.Sources, src)
 	}
@@ -647,10 +959,29 @@ func (s *Syncer) Preview(ctx context.Context) Result {
 			res.Filters = append(res.Filters, l)
 		}
 	}
-	if len(res.Held) > 0 {
-		if err := s.saveChanges(s.changes.at(s.Now()).showing(res.HeldID, res.Held, s.Now())); err != nil {
+	// What the sources would say that they have not said: a name that two places share, for one, which no change of a device explains.
+	for _, buf := range notes {
+		for _, line := range strings.Split(strings.TrimSpace(buf.String()), "\n") {
+			line = strings.TrimPrefix(line, "port49-inventory: ")
+			if line != "" && len(res.SourceNotes) < maxSourceNotes && !alreadySaid(res, line) {
+				res.SourceNotes = append(res.SourceNotes, line)
+			}
+		}
+	}
+	if len(res.Held)+len(res.HeldRemovals) > 0 {
+		if err := s.saveChanges(s.changes.at(s.Now()).showing(res.HeldID, res.Held, res.HeldRemovals, s.Now())); err != nil {
 			res.Outcome, res.Reason = OutcomeFailed, "state_dir "+s.State.Dir+": "+oneLine(err)
 		}
 	}
 	return res
+}
+
+// alreadySaid is whether the reason or a filter line of res has the words of a source's note: the log says "source a: text", and
+// the others "source a text".
+func alreadySaid(res Result, line string) bool {
+	plain := strings.Replace(line, ": ", " ", 1)
+	if strings.Contains(res.Reason, plain) {
+		return true
+	}
+	return slices.ContainsFunc(res.Filters, func(f string) bool { return strings.Contains(f, plain) })
 }

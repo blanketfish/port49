@@ -34,7 +34,7 @@ func fleetPolicy(tb testing.TB, devices int) *Policy {
 		"snmp"} {
 		shows = append(shows, `"show `+w+` **"`)
 	}
-	body := `platform_set: 1.1.0
+	body := `platform_set: 1.4.0
 scopes:
   - {name: all_devices, match: {}}
   - {name: dc_fabric, match: {site: [dc1, dc2], role: [leaf, spine]}}
@@ -209,7 +209,7 @@ func TestTheSignatureHoldsEveryInputResolveReads(t *testing.T) {
 	// and one it does not select is not. The variant hides the word after
 	// "interfaces", which makes sp's deny a secret_rule refusal there.
 	p, err := parseSet([]byte(`
-platform_set: 1.1.0
+platform_set: 1.4.0
 platforms:
   srx_variant: {based_on: juniper_junos, redact: [{match: ['**'], after: interfaces}]}
 scopes:

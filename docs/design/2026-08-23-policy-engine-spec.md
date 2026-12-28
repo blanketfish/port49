@@ -1680,7 +1680,7 @@ roles:
     permit: [show chassis cluster status]
 ```
 
-This is port49's evaluation. What a Junos device is told of it is §8's: on set 1.1.0 this deny
+This is port49's evaluation. What a Junos device is told of it is §8's: on the shipped set this deny
 fails closed, since `cluster` is no proven keyword, and so would any deny beneath `view` (§11).
 
 **Two consequences for CI.** A deny may be inert if shadowed, so *"adding a deny is always
@@ -3994,9 +3994,8 @@ renders there with the same value, or one whose value that attribute's `role_ord
 strictly below it, the reply rendered at the session's own level; a value `role_order` does not
 rank counts as the highest, and an attribute the ceiling's level does not render at all is
 above it. So `shell:roles*network-admin` from a readonly role under `max_privilege: readonly`
-quarantines `cisco_nxos`, as `roles=network-admin` does `arista_eos` and any `local-user-name`
-or unmeasured `idletime` does `juniper_junos` under set 1.0.0, which renders no level there.
-Under set 1.1.0 the attributes the projection renders — the template, the bits, the regexes —
+quarantines `cisco_nxos`, as `roles=network-admin` does `arista_eos`.
+On Junos the attributes the projection renders — the template, the bits, the regexes —
 are not judged by this check: the projection itself holds them to the level's ceiling bits
 (§8), and a role or grant may not set one (generator constraint 6). **Under a ceiling at
 the highest level in `privilege_levels` nothing is bounded**: no level sits above it, so no
@@ -4075,7 +4074,7 @@ A platform adapter is a small declarative file. Adapters ship built in, are veri
 containerlab matrix where an image exists, and are both overridable and contributable.
 
 ```yaml
-# platforms/1.0.0/arista_eos.yaml, abridged
+# platforms/1.4.0/arista_eos.yaml, abridged
 platforms:
   arista_eos:
     verified: containerlab         # tests/lab/results/L22-arista_eos.md
@@ -4972,7 +4971,7 @@ release, upgrading the binary silently changes what every EOS admin session rece
 **binary upgrade becomes an unreviewed policy change**. Policy therefore pins a version:
 
 ```yaml
-platform_set: 1.0.0
+platform_set: 1.4.0
 ```
 
 The sets are directories, `platforms/<version>/`, and a released one is never edited; nor is
@@ -4982,25 +4981,33 @@ platform ships only if the device's commit checker takes every wire regex shape 
 renders** (§8, "The device validates configuration but not wire attributes"; L9): if it rejects
 one, that set ships Junos unprojected, which fails closed, rather than send a regex the device
 may ignore or read otherwise. **A
-policy that pins none is refused at load, by every tool and daemon that loads one.** (Until then a policy
-that pinned none rendered with 1.0.0, the first set, which gave an operator old device settings without their knowing, and
-Junos none of its command rules.) The refusal says what is missing, why, the line to write (the newest set the binary ships)
-and how to see what the move changes; where the inventory has devices that 1.0.0 sends no command rules to and the newest
-does (Junos), it also says why the newest set cannot simply be added to a policy in use (§12), and offers `platform_set: 1.0.0`
-as the line that changes nothing. `port49 platform upgrade` reads a file with no line as set 1.0.0, so it stays the way out.
+policy that pins none is refused at load, by every tool and daemon that loads one**, and so is one that names a set the binary does not
+have. The refusal is one line. For a missing line it says what is missing, why (an upgrade of port49 never changes what the devices
+get), and the line to write, the newest set the binary has. For a set the binary does not have it says which sets it has, and either
+the line to write or, for a set newer than the binary's, that the set is from a newer port49 and the program is to be upgraded first.
+Where the inventory has devices that get their rules at login (Junos), the refusal also says to load the login classes on the devices
+first, with a link to the steps (§12): otherwise people can be locked out or get more rights than before (L101). `port49 platform
+upgrade` refuses such a file as every tool does, and writes nothing: choosing a set is the author's decision, and the refusal has
+the line to paste.
+
+**Sets named in this document.** Sets 1.0.0 to 1.3.0 were steps in development and no release has them. Where this document or a lab
+note names one, read it as follows: 1.0.0 sent Junos no rules; 1.1.0 sent them; 1.2.0 added `rpc_entry_denies`; 1.3.0 added
+`deny_reach_bits`; 1.4.0 has all of it and stricter `config_checks`. On 1.4.0, `deny_reach_bits: []` in a block gives 1.2.0's replies.
+
 A port49d started on a file that lacks the line does not start, and says why; one running that is reloaded onto such a file
 refuses it as any refused policy, and keeps serving the one it has. The policies port49 ships pin the
-newest set. A set the binary does not ship is refused at load, by name. Upgrading the binary
+newest set. Upgrading the binary
 changes nothing about rendering. It can change two things the pin does not hold. The first is
 the four daemon fields above (`session_services`, `session_discriminator`, `exec_commands` and
 `system_users`). They are built in and in no set, so they are unpinned; plan 6a's bundle does not carry them. A release
 that changes `system_users` changes how accounting is attributed, and its release notes MUST
 say so. The second is the redaction patterns (§5.8), which are unpinned by design.
 `port49 platform upgrade --to V` moves the pin (with
-`--write`, in the file, touching nothing else) and reports exactly what changes:
+`--write`, in the file, touching nothing else) and reports exactly what changes. The report below is an example of one
+for a later set, 1.5.0, which no release has yet:
 
 ```
-platform_set 1.0.0 -> 1.1.0
+platform_set 1.4.0 -> 1.5.0
   platforms.arista_eos.privilege
     {"admin":["priv-lvl=15","roles=network-admin"],...} -> {...}
     affects 4412 devices, 6 subjects
@@ -5009,7 +5016,7 @@ platform_set 1.0.0 -> 1.1.0
     true -> false
     affects 3 devices, 1 subjects
     gated: add {platform: generic, field: strip_cr, sha256: <64 hex digits>, reason: "..."} under acknowledge:
-  shadowed: platforms.arista_eos.entity_classes: set 1.1.0 changes the built-in value and the policy's block keeps its own; compare the two
+  shadowed: platforms.arista_eos.entity_classes: set 1.5.0 changes the built-in value and the policy's block keeps its own; compare the two
   port49 policy diff fails on the move until every gated entry above is under acknowledge: (spec §12); it also shows the replies the move changes
 ```
 
@@ -5145,8 +5152,8 @@ report: with any, it says so on its first line, an unauthorized tier is printed 
 found, and does not set the exit code. A log line that did not read as a record is counted on
 the first line, and an unauthorized tier is then printed as possible too, since that line may
 have held the authorization; it still sets the exit code, since a torn log is worth a look. CI's half is `report: unenforced_rules`: a subject whose
-roles carry command rules on a platform that neither authorizes commands nor projects them —
-Junos under set 1.0.0 — is told they decide nothing there.
+roles carry command rules on a platform that neither authorizes commands nor projects them
+is told they decide nothing there.
 
 > **Principle.** Never require an operator to assert something the system can observe.
 > Anything declared by hand about device behavior will eventually be wrong, and it will be
@@ -5252,7 +5259,7 @@ signed document naming the policy it was built against; each port49d joins it to
 bundle document, sequence 2291 (signed by the service)
   inventory       device records, addresses, platforms, attributes; no key assignment
   policy_sha256   sha256:…, the policy the service built it against, never the policy
-  platform_set    1.0.0, as pinned by that policy
+  platform_set    1.4.0, as pinned by that policy
 ```
 
 **A sync can make a valid policy invalid, and the bundle builder quarantines rather than
@@ -5444,7 +5451,7 @@ caused. The same bundle at a reload, of either file, is refused whatever
 policy and keeps plan 1's behaviour: the inventory file's key groups, read only at start, and a
 start refused by either fault. It never reloads the inventory or the device keys: SIGHUP says so and
 re-reads the `tls_listener` files alone, and `inventory.max_removed_percent`, `inventory.max_connection_changes` and
-`inventory.allow_changes` do nothing. Only the
+`inventory.approve_changes` do nothing. Only the
 lab's seeded tokens log in there (§12, "Warnings at a start").
 
 RFC 9887 replaces the shared key with mutual TLS, so a device record MUST be able to express
@@ -6007,21 +6014,25 @@ only from `X-Forwarded-Proto`; behind a proxy that sends neither, each named its
 `http://<service>:8080`, and the connector rebuilt it on the `url`, said so once, and read every
 device (§15 L32; `tests/lab/results/L32-netbox.md`, `L32-nautobot.md`).
 
-**Bounded change per sync.** A sync in which a source takes more than its
-`safety.max_removed_percent` of the devices it gave the last published bundle out of service —
-removed, kept and newly refused admission under the service's policy, or kept with an address in
-the bundle in force and none now (plan 6c: port49d admits by source address, so under an attribute
-key group such a device stays "admitted" and is unreachable), or kept with no scope that a grant
-uses selecting it any more though one selected its record in the bundle in force, both records read
-under the service's policy (decision 75) — MUST refuse, retain the
-last good snapshot, and alarm (`port49_inventory_sync_refused`). A source's bound defaults to the
-top-level `safety.max_removed_percent`, default 10. An empty result, and one the service's policy
-admits none of, are refused whatever the bound. A partially-available source of truth or a
-mistyped filter would otherwise silently deauthorize the fleet. Each port49d bounds the document
-again by its own `inventory.max_removed_percent`, counting the same four: a deliberate large
-removal raises both. A device counts under one of the four, never two. A few devices that nobody
-can log in to any more are published, and the sync's log says so (`no_access` in the answer of
-`POST /v1/sync`); the line is in decision 75.
+**Bounded change per sync** (decision 81; it was a refusal of the whole sync). A source that takes more than `safety.max_removed_percent`
+of the devices it gave the last published bundle out of service has those devices **kept as they were**: the rest of the sync is
+published. A device is taken out of service when it is removed, kept and newly refused admission under the service's policy, kept with an
+address in the bundle in force and none now (port49d admits by source address, so under an attribute key group such a device stays
+"admitted" and is unreachable), or kept with no scope that a grant uses selecting it any more though one selected its record in the
+bundle in force (both records read under the service's policy, decision 75). A device that lost an attribute that a scope or a key group
+names is held the same way, under the service's own word `attribute_lost`, when the source is over its limit. One limit holds for every
+source, and for one that left the configuration. The share is of the source's devices in the bundle in force, held ones included, and the
+sync allows no free device: it runs unattended against the bundle it last published, so one device per sync would drain a fleet. A
+device that waited once keeps waiting until it is approved or undone, whatever the share is later. A removal that nobody was shown waits
+during an approval, however small. An empty result, and one the service's policy admits none of, are refused whatever the limit, and a
+source that suddenly gives no device while the bundle in force has some from it is a failed read. A partially-available source of truth or
+a mistyped filter would otherwise silently deauthorize the fleet. Each port49d bounds the document again by its own
+`inventory.max_removed_percent`, counting the same four, and leaves out of that count only what the signed list names as approved
+(decision 81). A device counts under one of the four, never two. A few devices that nobody can log in to any more are published, and the
+sync's log says so (`no_access` in the answer of `POST /v1/sync`); the line is in decision 75. What waits is in `held_removals` of the
+answer, with an ID that is `bundle.ChangeID` of the changes when no removal waits (the ID port49d shows for the same changes) and a hash of
+changes and removals otherwise, and in `held_removals` of the signed document, so that a restored port49d does not take a device back that
+an approval took out.
 
 **Held changes of a key, transport or address** (decisions 64 and 66, #145, #164). A device that gets another key set, moves between
 `tcp` and `tls`, or gets another address refuses its logins until someone changes the device too. So one edit in the source of truth could lock port49
@@ -6066,8 +6077,8 @@ sync. Where it is missing or does not parse beside a published bundle, the hour 
 says so. A time in the future is rewritten to the present. A `state_dir` put back from an old backup holds devices on a key they
 may no longer have; port49d's own count catches it, since the sequence went back.
 
-**Allowing one.** An ID is the first 16 hex digits of the SHA-256 of the list shown: each device with its transport, key and
-address, before and after. `POST /v1/sync/allow?id=<id>` reads every source and lets through the devices of that list whose change is
+**Approving one** (decision 81; it was "allowing"). An ID is the first 16 hex digits of the SHA-256 of the list shown: each device with its transport, key and
+address, before and after, and each removal with its reason and the hash of its record. `POST /v1/sync/allow?id=<id>` reads the sources of what it approves (every source for a change) and lets through the devices of that list whose change or removal is
 still the same, or of those only the ones `device` names. Every other change is held under a new ID, also one that no sync has
 read before and that the limit alone would let through, since nobody has seen it. The service logs the caller and the ID before
 it starts. An ID the service does not
@@ -6138,11 +6149,14 @@ always, whatever the source, rather than falling back to generic in silence; and
 `{"name": "Active"}` on Nautobot 2.4.43 and 3.2.6, L30; `tags`, every one named;
 `has_primary_ip`) is applied to what was read, since the products' filter arguments differ per
 release and L27 measured only `name`'s. Its `map` names, per attribute, a path the profile reads
-(L27, L30, L99): on NetBox `site.slug`, `role.slug`, `platform.slug`, `tenant.slug`, `site.region.top`, `site.region.path`,
+(L27, L30, L99): on NetBox `site.slug`, `location.slug`, `role.slug`, `platform.slug`, `tenant.slug`, `site.region.top`, `site.region.path`,
 `site.group.top`, `site.group.path`; on Nautobot
 `location.name`, `location_type.<type>`, `role.name`, `platform.name`, `platform.network_driver`,
-`tenant.name`; on both `status` and `custom_fields.<key>`. The default map has no tenant, which needs a permission of its own. `platform` names the
-device's platform. A source's `map` adds to the profile's built-in map (`platform`, `site`, `role`): a line for a built-in
+`tenant.name`; on both `status` and `custom_fields.<key>`. The default map has no tenant, which needs a permission of its own. On Nautobot the built-in `site` is `location_type.Site`, the
+site above the room (owner's ruling of 2026-12-27; it was `location.name`, the device's own location, which is often a room, so two
+sites that each had a "Room 1" were one site to a policy); where this Nautobot has no location type of that name, the sync stops
+(below). `platform` names the
+device's platform. A source's `map` adds to the profile's built-in map (`platform`, `site`, `role`, `location`): a line for a built-in
 name wins over it, `<name>: none` leaves a built-in attribute out, and the built-in lines stay when a map names only a custom attribute. `platform: none`, and `none` for a name that is not built in, are refused. A device's addresses are its primary addresses (`primary_ip4`, `primary_ip6`;
 `addresses.primary`, default true) and, where `addresses.interfaces` names interfaces or
 `addresses.all_interfaces` asks for every one, those interfaces' addresses too; `primary: false` is
@@ -6165,11 +6179,62 @@ Nautobot answers a tag that virtual machines may not have with an empty list and
 
 **The site above a room.** `location_type.<type>` (Nautobot) is the name of the nearest location of the type
 of that name, from the device's own location upwards. The lists of locations and of their types are read over REST, after
-the devices, and only if the map names a type. A type that isn't there fails the sync, and the error lists those there
-are. A device with no such location above it leaves the attribute unset, and one line counts these devices when they
-change. A location on the way that the list lacks is asked for by its id, since it may have been made after the list was
-read; if REST doesn't give it, the token can't see it and the sync fails. A location above the one that is found doesn't
-matter.
+the devices, once each whatever the number of devices, and only if the map names a type (the built-in `site` does). A type that
+isn't there fails the sync, and the error lists those there are. So does a token that sees no location type at all, which the
+line says apart from one that sees types and none of that name. *Owner's ruling of 2026-12-27:* there is no fallback. A Nautobot with no type `Site`, or one whose
+type the token can't see, stops that source's sync, on a first install, on a running service and after a restart alike, so nothing
+is remembered between syncs. The error lists the types the token sees and prints the pattern `site: location_type.<type>`; it never picks one, since a
+wrong pick gives every device another place's name, and it never suggests `location.name`, whose value may be a room named like a
+site. A type that was renamed is the likelier cause, and the message says to write its new name; it also says the type may be there
+and hidden, with the permission (`dcim.locationtype`). Only when the token sees no type at all does it mention `site: none`, with its
+consequence. For an attribute of the operator's own, it says to remove the line, since `none` is refused for it. Every stop of this
+section says what still works and what waits: the list in force stays, so everyone on it keeps the access they have; new devices
+don't arrive, and a device removed from the product, such as a stolen one, stays in port49 until this is fixed; and, apart, that on
+a first install there is no list yet and no device is served.
+
+**A source that loses an attribute the policy names.** *Owner's ruling of 2026-12-27.* The limit is the one the other limits have: one device may go while another stays, and a limit of 0 or a source of one device allows none. The service counts the devices that are in the list
+in force and in the new one (as the sources gave it, before devices are held, since a held device keeps its old attributes), and that had
+an attribute set which a scope's `match` or a key group names and have it unset now (`site: none`, `role: none`, a wrong custom field). A
+changed value is no loss, and a removed device is a removal. Each device counts for the source that had it in the list in force, so
+renaming a source hides nothing; every source is judged by its own `safety.max_removed_percent`, and a renamed or unknown source by the
+default. A source is refused when the count is over its limit by the rule of the other limits and more than one device lost the
+attribute, so one cleared flag passes. Those scopes and key groups would select these devices no more: grants stop, and a deny or a second
+factor on them stops applying, which no other limit sees. The list in force stays. The message names the likely cause first (`site: none`, or a
+wrong field in `map`), every lost attribute with its number of devices, the scopes and key groups (cut after three), and the way out,
+`safety.max_removed_percent: 100` for the source. One function returns the reason, so that an approval can replace the way out. *Owner's ruling of 2026-12-27, with approval of removals:* the loss is one more reason that waits for an approval, `attribute_lost`, and no longer refuses the sync. The devices that lost the attribute keep their old record, everything else is published, and the list has one ID with the removals and the changes that wait. The count is the one above, against `safety.max_removed_percent` (the per-source limit goes with the removal approval, so one limit is left, with one device allowed). When such a device is approved, its new record is taken, and the signed list names it with the reasons `port49d` and the brokers count by themselves for it (`refused` when a key group no longer admits it, `no_login` when no grant reaches it), so that their limit lets exactly that through; a device that loses an attribute no scope grant or key group needs is only a changed record. *Not covered:*
+a wrong value that is set on every device (`site: location_type.Region`, or any field that has a value) loses nothing, so it passes, and all the
+devices leave a deny or a second factor just the same (a later check could count the devices that leave a scope that carries one); a service with no list in force (a lost `state_dir` is a first sync), an inventory file that port49d reads itself, and a policy edited in the
+same step to name an attribute that nothing has (port49d warns after it loads). With `site` left out or read from a custom field, a device
+that sits directly at its site has the site's name as its `location`, always: nothing else is read to tell it.
+
+A device with no such location above it leaves the attribute
+unset, one line counts these devices when they change, and it never takes its own location's name instead: that name may be a
+site's, and the device would then have that site's people. A location on the way that the list lacks is asked for by its id,
+since it may have been made after the list was read; if REST doesn't give it, the token can't see it and the sync fails. A
+location above the one that is found doesn't matter. A virtual machine is read from its cluster's location, the same way.
+
+**Names that two places share.** *Owner's ruling of 2026-12-27, replacing an earlier one that left `site` unset.* A policy can name
+a site only by its name, so two different locations (by id) with one name stop that source's sync. This holds for the attribute
+`site`, whether it reads `location_type.Site`, the built-in map's own location, or `location.name`, and for any attribute mapped
+to `location_type.Site` (on NetBox, a `site` mapped to `location.slug` is judged by the devices' own locations, since its
+locations are not listed). It is judged over every location of the type that the token sees, whether or not a device is in it:
+a second site with no device would otherwise take the first one's people and key when the first one's devices are filtered
+out or moved. Virtual machines are read the same way. The sync fails as a source that can't be read does: the list in force
+stays, the sync-failing metric and its alert fire, and `sync --dry-run` prints the error, which is
+the only place to see it on a first install. The error names the attribute, the shared name, each place with its parent (by id
+where parents don't tell them apart), at most three names and three places, and what to do: rename all but one, or write another location type for `site`, and what still works and what waits (above). Leaving it unset was refused: an unset `site` stops a scope with `on_missing: exclude`
+from selecting the device, and that is a deny or a second factor lifted from a whole site. A second source's names are not compared
+with the first's: two Nautobots that each have a site `Site A` give one `site` value to a policy (say it in the docs).
+
+A site changed to another type and back while a second site takes its name is the same as two renames: the name is held by one
+site at each sync, so no stop comes, and a policy that names the site gives the second one the first one's people and key. Whoever
+can change a type can rename a site too, and a policy knows a site only by its name. The held-key and removal guards apply.
+
+**The location inside a site.** The built-in `location` is the device's own location: `location.name` on Nautobot, and on NetBox
+the device's Location, `location.slug` (optional, below its site; a virtual machine has none). With the built-in `site`, a device that sits at its site has
+none, so both products mean the same. `location: none` leaves it out. It may repeat: "Room 1" in two sites is normal, and a
+policy says `match: {site: denver, location: room-1}`. Nothing is unset or refused for it. NetBox's answers for `location` were measured in L107: a Location
+may repeat its slug under two parents of one site, and the REST list names a device's location even without `dcim.location`.
 
 **Regions and site groups (NetBox).** A device or virtual machine is in a region and a site group through its site, and both
 are trees. `site.region.top` is the slug of the outermost region above the site, and `site.region.path` the slugs from there
@@ -6500,18 +6565,31 @@ may change so.
 - **Refused as a whole.** port49d holds no single device, so nothing else in that inventory applies either, removals
   included. Its line says that first, since a stolen device removed in the source of truth stays in port49 meanwhile.
 - **Allowed by its ID.** The line ends with the first 16 hex digits of the SHA-256 of the list: each device with its
-  transport, key and address, before and after. `inventory.allow_changes: <id>` in port49d.yaml and `SIGHUP`, which re-reads both
+  transport, key and address, before and after. `inventory.approve_changes: <id>` in port49d.yaml and `SIGHUP`, which re-reads both
   keys, let exactly that list through, and a line says so. Another edit makes another ID.
 - **The service comes first.** After a `sequence` that went back, the devices may have changed key since the service's state
   was written, and the new document may give them the old one. So the line sends the operator to the service's own list, and
-  names `inventory.allow_changes` only for a service that holds nothing or can't be used, with that warning. The refusal
+  names `inventory.approve_changes` only for a service that holds nothing or can't be used, with that warning. The refusal
   of a document older than the one in force names the same step: a restored service that holds every difference publishes
   nothing new.
 - **An inventory with `unread_sources` is refused whole once the service's `sequence` went back**, whatever it changes: devices
   removed since the backup may be in it again. The mirror's copy is judged so at a start too. The line names the sources, and
   the next document without them ends it. Otherwise such an inventory is taken as any other. Not covered, as above: a port49d
   that was down during the restore or starts without a persisted copy.
-- `port49-broker` serves no device and counts nothing.
+- **Approved removals** (owner's ruling of 2026-12-27). The signed document may name `approved_removals` (device, `how`, `at`) and
+  `held_removals`. port49d and `port49-broker` leave a device out of their own `inventory.max_removed_percent` only if the list
+  names it with the same `how` (`removed`, `refused`, `no_address`, `no_login`) **and** its `at` is later than the `published_at` of
+  the list in force. So an old list played back, a later or larger loss, a device approved once and lost again, and a service
+  restored from a backup excuse nothing, and nothing is excused for the first list after an `inventory_file`. An approved device
+  stays in the total, not only in the count: 80 approved of 100 and 10 more lost is 10 of 100, as much as the limit allows with no
+  approval, and judging the other 20 alone would refuse good lists after a missed one. A refusal names the devices that were
+  not approved. A list that takes out approved devices is said once in the log, with its sequence and the names.
+- **A held removal is refused whole after a restore** when it names a device that the list in force doesn't have, or has with another
+  record: the restored service has forgotten the approval and brings the device back. An ordinary hold keeps the device as port49d
+  has it, so it stops nothing. The list may name a device as approved and held at once, for a device that is removed again later.
+- `port49-broker` serves no device and counts no changes of keys. After a restore of the service (the `sequence` went back) it counts the changes of a list by the same rule and limit as port49d, through the same function, so that one `approve_changes` ID lets a list through in both; this matters for addresses, since it sends the address with a token and `port49 ssh` connects there, and a list that gives devices the backup's older addresses is refused whole, as for port49d. Without a restore it counts nothing. (Owner's ruling of 2026-12-27.) It does note that the service's `sequence` went back, in its own
+  `state_dir`, and refuses a document with `unread_sources` or a held removal as port49d does, so that it doesn't send a token to a
+  device that port49d took out.
 
 **With `inventory.service`, the snapshot is the service's document**, and `inventory_file` is
 absent: port49d.yaml naming both is refused, as is `inventory.service` without a `broker:` block.
@@ -6594,7 +6672,7 @@ policy doesn't load over the old inventory, nobody can tell whose a change is, a
   for 24 hours. Undoing what a start brought and nobody allowed isn't counted.
 - **A start refuses nothing.** It compares with the kept baseline (#86) by the same rules and says the changes over the limit.
   `port49_connection_changes_unconfirmed` is their number. It falls to 0 once they are undone, allowed by a new `acknowledge:` entry or by the
-  list's ID in `inventory.allow_changes` and `SIGHUP`. Another start ends nothing: the baseline keeps the changes that still stand. An entry that the policy of the last run had doesn't count.
+  list's ID in `inventory.approve_changes` and `SIGHUP`. Another start ends nothing: the baseline keeps the changes that still stand. An entry that the policy of the last run had doesn't count.
   Changes by the service's document count as at a reload. What the policy changed is what the saved policy of the last run (below) gives
   another key over the new inventory, or none. Without that copy, a change is the policy's where the device's inventory record is the same.
 - **A restart doesn't take a file that port49d refused.** port49d keeps the policy and the `inventory_file` in force, byte for byte, and the
@@ -6614,7 +6692,7 @@ policy doesn't load over the old inventory, nobody can tell whose a change is, a
 - **The first inventory from the service is compared with the `inventory_file` before it** (decision 68, #177). The service has nothing earlier to
   compare it with. port49d keeps the file in force as above, and `port49-broker` keeps it too, with its record, in `broker.state_dir`. A start
   with `inventory.service` whose last run used a file goes on with that file, whatever copies `state_dir` and `mirror_dir` hold, and doesn't wait for the service. The service's document then has to
-  pass `max_removed_percent` and `max_connection_changes`, whatever its `policy_sha256`, like a reload. The broker counts the same list as port49d here and only here, so one ID in `allow_changes` fits both:
+  pass `max_removed_percent` and `max_connection_changes`, whatever its `policy_sha256`, like a reload. The broker counts the same list as port49d here and only here, so one ID in `approve_changes` fits both:
   it uses no key, but it sends the address with the token, and `port49 ssh` connects there. Refused, the file stays in force, also over restarts,
   `port49_inventory_bundle_refused` is 1, and the line names the reason, the missing devices and how to allow it. Once a document is in force, the
   record of the file goes. Without a record and without a baseline, as on a first installation, nothing is compared. If the copy of the file can't be used or doesn't load with
@@ -6687,7 +6765,7 @@ Mitigations, designed in rather than documented afterward:
 ## 11. Complete policy example
 
 ```yaml
-platform_set: 1.0.0
+platform_set: 1.4.0
 
 privilege_levels:
   - {name: readonly}
@@ -6819,18 +6897,15 @@ exists is recorded on the role that carries it.
 **The CVE mitigation is three lines and self-limiting in port49's evaluation.** It applies to
 every principal on every unpatched SRX including devices not yet racked, lapses per device as
 inventory reflects the upgrade, and admits a deliberate, narrow exemption for incident response
-through the same mechanism as everything else. **It does not reach an SRX.** Under the
-example's own pin, set 1.0.0, Junos is not projected and never asks per command (decision 21),
-so the device is told nothing of the deny. Pinned to set 1.1.0, it fails closed: `cluster` is
-not a keyword the shipped tree proves (vJunos-router has no `show chassis cluster`; L26), so
-every subject on an unpatched SRX gets the fail-closed reply (`argument_deny`, decision 27),
-netops_admins included, and `policy test` fails naming each. A proven word does not rescue it:
-`deny show chassis alarms **` lies beneath `view`, which every one of those subjects is sent,
-and a deny beneath a sent bit is not a boundary until L26c closes (`refused_shape`, §8). What
-a deny projects as on set 1.1.0 is one no sent bit reaches: with `deny: [restart **]` in place
-of the cluster deny, netops_admins on srx-fw-04 get `user-permissions=clear network trace view
-view-configuration` and `deny-commands=^ *restart( .*)? *(\|.*)?$`, and noc_tier1 and
-svc_oxidized keep the narrow `show **` reply they get without it.
+through the same mechanism as everything else. **It does not reach an SRX.** `cluster` is not a
+keyword the shipped tree proves (vJunos-router has no `show chassis cluster`; L26), so every subject on an
+unpatched SRX gets the fail-closed reply (`argument_deny`, decision 27), netops_admins included, and
+`policy test` fails naming each. With `show chassis alarms **` the deny does reach the SRX, and only
+`noc_tier1` is refused (`refused_shape`, §8): its readonly level is sent `view`, and the deny lies beneath
+it. What a deny projects as is one no sent bit reaches: with `deny: [restart **]` in place of the cluster
+deny, netops_admins on srx-fw-04 get `user-permissions=clear network trace view view-configuration` and
+`deny-commands=^ *restart( .*)? *(\|.*)?$`; noc_tier1 keeps the narrow `show **` reply it gets without
+the deny; and svc_oxidized's reply denies `restart` with the rest of what its permits do not reach.
 
 ---
 
@@ -6953,23 +7028,9 @@ as `junos_logins_refused`: one line for each such platform that a device in the 
 or is sent an attribute of a Junos login class, with the count of devices and the way out, `based_on:
 juniper_junos`. It does not fail the test: a device whose `service-name` is set to `shell` is served
 rightly, and no `acknowledge:` entry could say so, since `policy diff` already asks for one for each key of
-a new platform.
-
-**A deny that is not sent to Junos.** Under set `1.0.0`, named or not, port49 sends Junos none of a role's
-rules (§8), so a `deny` there does nothing, and the policy loads. `port49 policy test` reports it as
-`deny_not_sent`, and a start, a reload and `check-config` warn of it in the same words: one line for each
-role that has a `deny` and reaches such a device through a grant in force or a scope's `attached_roles`, with
-the count of devices for each platform (a `based_on: juniper_junos` platform counts) and no device's name.
-The line gives what to do until the move to a newer set: `deny-commands` in the login class on the device, unless
-`attributes:` in the policy already send the denies by hand. The lab saw such a class enforced for a user that
-`local-user-name` named, on vJunos-router 23.4R2-S2.1 and vSRX 21.4R3.15, with the one command `junoscript`
-(variant L of `tests/lab/results/L26c-junoscript-juniper_*.md`). Set `1.0.0` sends `local-user-name` only where
-`attributes:` has it; without it the login gets the class of the user `remote`, where a deny in the class is not
-measured. So the line says to check on the device. It also says that `deny-commands` does not stop a statement
-typed in configuration mode, which was measured with the deny in the reply and not in the class (L12). It links to
-the steps for the move, because changing the set before the login classes can lock people out or give them more
-rights (L101). It fails nothing: such policies are in use. `unenforced_rules` (§9) stays the report for each
-subject.
+a new platform. Where the platform's devices would then get other replies, the line links to the steps
+for loading the login classes on the devices first (the Junos device page, "If the device already logs in
+through port49").
 
 **Projection reports.** On a projected platform `port49 policy test` reports each
 composition's projection, and `policy diff` repeats the ones that fail it. The codes, a new one
@@ -7600,7 +7661,7 @@ same words as `<process> check-config: warning: ...`. A warning never changes th
 them, and with no refusal it ends `a start would go on: read each warning above`. A start's line that refuses
 nobody (a deny widened to every argument, a key version with no `retire_after`, `key_groups` still in the
 inventory file, a name with a part hidden (§5.8), `inventory.max_removed_percent`, `max_connection_changes` or
-`allow_changes` set where no reload reads it) is
+`approve_changes` set where no reload reads it) is
 `<process> check-config: notice: ...`, counted apart, as in `0 refusals, 1 notice, 2 not
 checked; the offline checks pass`. The set is closed: add a row here before the code. What a start says and the check leaves out is the settings said back, what was opened, and
 what needs the store, the network, a secret or the last run, which the "not checked" lines name.
@@ -7622,7 +7683,6 @@ what needs the store, the network, a secret or the last run, which the "not chec
 | admission refuses a device, or `tls_listener` cannot identify it | its connections are declined (§10) |
 | a scope that delivers a deny or asks for a second factor matches a value or a name no device in the inventory has (`scope_value_absent`, `pin_absent`, above) | the deny or the second factor does not apply there. `check-config` alone says it: a start or reload would repeat it for as long as a prepared site is empty |
 | a platform of the policy's own looks like Junos and accepts `shell` alone (`junos_logins_refused`, above) | every login there is refused, unless the devices ask for `shell`. `check-config` alone says it: where the devices do, a start or reload would repeat it for good |
-| a role with a `deny` reaches a Junos device, and the platform set does not send Junos the rules (`deny_not_sent`, above) | the deny does nothing there: the login class on the device and any `attributes:` in the policy decide |
 | a device's transport has no listener here | its connections are declined `transport_mismatch` |
 | compositions answer fail-closed, or a permit joins an interface name its platform sends apart | the login or the command is denied (§3 rule 5, §12 "Projection reports") |
 | group, `machine_group`, SPIFFE or service-account subjects nothing configured maps | they mint for no one |
@@ -7761,8 +7821,8 @@ change, the `security_log` ones marked, and one `!` line naming the devices that
 to any more (decision 75) — the review artifact §10 requires. It exits 1 when
 port49d would refuse the new inventory (empty, a collision, admitting no device, or more removed
 or newly refused or left with no grant that selects them than `--max-removed-percent`, default 10, or more devices with another key or
-transport than `--max-connection-changes`, default 3; it prints the ID that `inventory.allow_changes`
-takes). `--config <port49d.yaml>` reads both bounds and `inventory.allow_changes` instead. A device assigned a `key_ref` the policy's `keys:` block does not define is refused
+transport than `--max-connection-changes`, default 3; it prints the ID that `inventory.approve_changes`
+takes). `--config <port49d.yaml>` reads both bounds and `inventory.approve_changes` instead. A device assigned a `key_ref` the policy's `keys:` block does not define is refused
 as port49d refuses it. With `--new-policy` naming a different policy,
 port49d runs two bounded reloads; the diff shows each order step by step, each reload's changes
 marked as that swap logs them, and exits 1 when neither order takes both, and when either order
@@ -7779,7 +7839,7 @@ inventory service to sync now (`POST /v1/sync`, the `syncers` right) and prints 
 for each source and reason that keeps devices from being served (§10), and with `--show-left-out`
 every such device. Held changes (§10) are printed with their ID. It exits 0 on `published` and `unchanged`, 3 on
 those two when a source gave no answer (§10), and 1 otherwise; `--json` prints the service's answer. With `--dry-run` nothing is published: it prints what a sync would change
-and hold, and exits 1 if it would be refused, fail or hold a device. With `--allow-changes <id>` the changes of that list go
+and hold, and exits 1 if it would be refused, fail or hold a device. With `--approve <id>` the changes of that list go
 through, or with `--device <name>`, given once or more, only those devices'. A service too old for either is said
 so, and it publishes nothing. **`port49-inventory sync`** does the same on the service's own host over its local socket, with the same
 flags, output and exit codes, and without a certificate (§13, decision 69). **`port49-inventory check-config [--config <file>] [--as-root]`** makes every check of a start that needs no network, in the words and with the exit codes of `port49d check-config`. It reads no secret and writes nothing. It warns of a `state_dir` in which the service would make no local socket. **`port49 inventory diff --service <url> … --from <sequence>`** prints what changed
@@ -7795,6 +7855,51 @@ standard output, so the offline tools (`policy test`, `policy diff`, `inventory 
 keep an `--inventory` when no source is a file. The file carries no key assignment, since no
 document can. A document that does not open, or whose sequence is not `<sequence>`, is refused and
 nothing is written.
+
+**`port49d inventory compare <url> [--config <file>] [--verify-key <file>]… [--all] [--json] [--as-root]`** (the
+owner's ruling of 2026-12-27: moving from a file to the service took two long commands, `inventory
+export` with five flags and then `inventory diff`) runs on a port49d server as the user port49d runs as
+(`sudo -u port49d port49d inventory compare <url>`), or in its container as the user the container runs as. It
+judges nothing by itself: it gives the service's list to the code that port49d's reload runs on a list from the
+service, `reloader.openDocument` (the signature, a `published_at` more than five minutes ahead of this clock, a list not
+later than the one in force) and `reloader.judgeList` (the policy in force over the new devices, `bundle.CheckFrom`'s limit on
+removed devices, which lets no device go for free, and the limits on changed keys, transports and addresses with
+`inventory.approve_changes`), with `reloader.dry` set so that nothing is written. A test runs it and a real reload over the
+same pairs of lists and fails when they disagree. It reads `port49d.yaml` without reading a secret, and the CA and client
+certificate that `stores.directory.etcd` names (or `inventory.service`'s), which the service lists under `readers`.
+`--verify-key` defaults to `/etc/port49/inventory-signing.pub`; the signature is always checked, and a list that does not
+open is not shown. What port49d has now is, after an `inventory_file`, the copy of it from port49d's last run (`lastFile`), the
+one the switch starts from, and the output says when the file on disk is another or when there is no copy, where port49d takes
+the first list unchecked; with `inventory.service` already named, it is the list port49d stored in `state_dir`. As root it
+refuses before reading anything, with the command to copy; `--as-root` is for a port49d that runs as root. Nothing says to
+give a key file to root.
+
+The first line is the answer, one of four (§13, decision 84): "Safe to switch: port49d would accept this list, and no login stops."
+(nothing a kept device has or does differs; new devices alone keep it safe); "Check these changes first: N devices would work
+differently." (a kept device gets another platform, joins or leaves a scope that changes what the policy decides for someone, such as a scope that asks
+for a security key touch, gets another address, or is served now; or the policy of the next start can't be known); "Don't switch yet:
+logins would stop on N devices."; or "port49d would refuse this list: REASON." N counts every device on which a login would stop, once, under
+the first reason that fits: left out of the list, newly refused by the policy, left with no address, quarantined, selected by no scope with a
+grant, given another TACACS+ key, transport or address, losing an address, leaving a scope that a grant uses, or losing the login of some person
+by the policy's own resolution (`Policy.ResolveSubject`, asked of every subject on each device that changed, and `Policy.ResolveTogether` for each pair of subjects
+that one person can be both of, a group with a group or with a named person; a pair that loses a login is worded as people who are in both A and B). The
+policy is asked once for each kind of device (`Policy.DeviceClass`: its platform and the scopes that select it, with its quarantine and admission), not
+once for each device; and a decision is hashed under a fixed bundle ID, so that attributes that no rule reads leave the answer safe, with one line that
+says how many devices have new or changed attributes. A device whose kind (class, quarantine, admission) is the same before and after is left out, since its decision cannot differ, and each kind of change is asked once. A pair is
+of two subjects of one trust domain (people with people, workloads with workloads); a pair is asked for its lost login, and for other rights where neither subject's own
+changed. Where both subjects of a pair have access before and after and are refused together both times, a person in a third group is not asked for, so line 1 is "Check first" and says so. With more than 200,000 questions for the pairs, they are not asked, and the answer is not safe: line 1 is "Check first" and says what was not checked, with exit 3. Below it are the devices of each group in
+plain words (the lists are cut after 20 devices, `--all` prints every one), the other changes that stop nothing, the new devices, and the next
+step: for a list that is safe to switch, the setting to write and the page, for systemd, Compose and Helm; for a refusal, from its cause. The
+policy compared with is the one the next start uses (`chooseStart`): the last run's when port49d refused the one on disk, with a line that
+says so. The step of the reload that is not run is reading the policy's TACACS+ keys: compare looks for each key file the policy names, by
+`stat` and never reading one, and a file this user cannot find or read refuses the list; a key that comes from an environment variable cannot
+be looked for from here, so the output says that it was not checked. Color shows only on a terminal; a pipe, `NO_COLOR` and `--json` (snake_case
+keys, never cut; `verdict` is `safe`, `check_first`, `dont_switch` or `refused`) get none. It prints key names, never a key. Exit 0: safe to switch; 1: the lists could
+not be compared, with the cause and what to do on standard error and nothing on standard output (the service is not reachable, its certificate
+is for other names, has expired or is not from the CA, it does not list port49d's certificate, the list is not signed by the key given or was
+changed, is in another format or is not a list, there is no inventory file or key, or this user cannot read the certificate's private key
+file); 2: the flags are wrong; 3: anything else: a login would stop, a device would work differently, port49d would refuse the list, or the
+policy of its next start can't be known. The broker checks the first list against its own limits, which this does not read.
 
 **`port49 policy test`** makes the key checks §10 requires of CI from the policy's own `keys:`
 block: it fails on a policy with no `keys:` block, which port49d and port49-broker refuse
@@ -10288,7 +10393,7 @@ certificate while the certificate is valid.
     in the broker's state directory (`broker.state_dir`, or the directory of
     `broker.revocations_file`). The broker signs through a `crypto.Signer`, so a KMS or an HSM is
     a later swap of its source.
-  - **Made once.** `port49d init-issuer` or `port49-broker init-issuer`, as the broker's user: a
+  - **Made once.** `port49d init-issuing-ca` or `port49-broker init-issuing-ca`, as the broker's user: a
     P-256 key and a self-signed CA certificate valid 5 years. On every further broker on one
     store, the operator copies both files. Each start prints the CA's fingerprint, and a
     port49-broker on etcd checks it against the store's record (decision 53 ruling 10).
@@ -12220,7 +12325,7 @@ checks (plan 12a; Ryan and the team lead, 2026-10-24 and 2026-10-25).**
   previous CA fingerprints. A port49-broker with issuance records them when none is there, follows
   a promotion its own files show, and otherwise refuses to start when its current CA is not the
   recorded one. The CA key stays on each broker's own disk or state volume: never in the store,
-  never a read-only Secret (Ryan, 2026-10-24). `port49-broker forget-issuer --current sha256:<hex>`
+  never a read-only Secret (Ryan, 2026-10-24; overruled for the chart by decision 79 ruling 1: the chart keeps it in a Secret, read in place). `port49-broker forget-issuing-ca --current sha256:<hex>`
   removes the record, and only the one that names that CA: forgetting re-opens the store to any CA,
   so it names the CA forgotten, which prevents an accidental wipe and closes a race with a
   concurrent promotion (the delete is over the revision read). It says on stderr "forgot issuing CA
@@ -12373,7 +12478,8 @@ shapes; Kubernetes is native and never required.
   restart would take them without that (port49d compares nothing at a start), or not start at all. So
   `helm upgrade` succeeds with a policy that is refused later, and the README says how to check. The
   kind smoke edits the policy so and sees no pod restart.
-- **10. Issuing CA copies.** Kubernetes: `deploy/helm/port49/scripts/copy-issuer.sh` runs
+- **10. Issuing CA copies.** (Overruled for Kubernetes by decision 79: the chart reads the CA from a Secret and `copy-issuer.sh` is gone;
+  the text below holds for systemd and compose.) Kubernetes: `deploy/helm/port49/scripts/copy-issuer.sh` runs
   `init-issuer` once, in a one-shot pod from the port49 image that mounts broker-0's PVC and
   config (never `kubectl exec` into broker-0, which may be the one crash-looping), then copies
   `state/issuing-ca.pem` and `state/issuing-ca.key` to every other broker's PVC, creating `state/`
@@ -12475,8 +12581,8 @@ shapes; Kubernetes is native and never required.
   (the atomic writer removed the old generation) resolves once more, and a certificate and key
   that tls refuses as a mismatch across a swap are read again once. A file port49 writes itself, or
   the operator holds for itself, keeps ssh's rule (`keyfile.ReadOwn`): no link, owner-only, owned by
-  the user or root. That is the issuing CA key (ruling 14 of decision 43: a 0440 issuing CA key is
-  never accepted), a TPM key blob, and the CLI's own client key and PIN file. A workload's client key
+  the user or root. That is the issuing CA key in `broker.state_dir` (ruling 14 of decision 43: a 0440 issuing CA key is
+  never accepted there; with `broker.issuing_ca_dir` the key is a mounted Secret's file and the secret-file rule reads it, decision 79 ruling 1), a TPM key blob, and the CLI's own client key and PIN file. A workload's client key
   (`port49 workload`, `workload.LoadCertificate`) is mounted by its operator, like a broker's, so a path
   is read under the secret-file rule within its own directory (`clientkey.LoadMountedPair`); only a
   user's own key (`clientkey.LoadPair`) keeps the owner-only rule. A file that names what port49
@@ -12595,8 +12701,10 @@ team lead and plan 12c's pre-flight reviews, 2026-11-02).** Each ruling stands. 
   -o ConnectTimeout=15 -- <address> exit`, so it ignores the operator's ssh configuration.*
 - **10. Velero** is named in the chart README only if L89 passes. The example uses file-system backup
   (the node agent), because kind has no snapshot-capable CSI driver; CSI snapshots stay unmeasured
-  and unnamed. The backup holds the issuing CA's private key (`state/issuing-ca.key`), the broker's
-  state and the accounting spool, and the example and the L89 note say so. The bucket also holds the
+  and unnamed. The backup holds the broker's
+  state and the accounting spool, and the example and the L89 note say so. (Until decision 79 it held the issuing CA's private key,
+  `state/issuing-ca.key`; the key is now the Secret `port49-issuing-ca`, which the bucket holds in the clear: whoever reads the bucket can
+  sign in as anyone, decision 79 ruling 4.) The bucket also holds the
   namespaces' Secrets as Velero reads them, unencrypted by Velero (the TACACS+ keys, the store's
   encryption key, the etcd CA and client identities, the TLS key): the repository key protects only the
   volumes, and the example and the note say that too. Its repository password comes from a Secret created
@@ -12693,7 +12801,8 @@ team lead and plan 12c's pre-flight reviews, 2026-11-02).** Each ruling stands. 
   lifted bound, and the next read's scan, if the witness is below the record, guards again until
   that expiry. A minting broker's clock needs no premise, its stamp being the one compared.
 - **16. `port49 hwkey setup` checks a user's security key and writes `issued_key` and `touch_key` (the lead and Ryan, 2026-11-01).**
-  Each user needs one YubiKey with a session key in slot 9a and a touch key in 9c, the pair
+  Each user needs one YubiKey with a session key in slot 9a and a touch key in 9c (or another slot: the
+  spare-slot bullet below, Ryan's ruling of 2026-12-27), the pair
   `hardware_key_touch` proves from (decision 45 ruling 12). The command is `hwkey` because `port49 keys
   status` already names TACACS+ shared keys.
   - **Read-only on the token.** It never generates a key, writes an object, or asks for the PIV management
@@ -12723,7 +12832,62 @@ team lead and plan 12c's pre-flight reviews, 2026-11-02).** Each ruling stands. 
     keeps it there, as L86 did) and 9c (the touch key), and the f9 device certificate. It finds them by the
     fixed slot-to-`CKA_ID` table (`hwkeysetup.SlotIDs`; 9a `0x01`, 9c `0x02`, 9e `0x04` measured in L60,
     9d `0x03` the PIV standard's and unmeasured, used by no default) and builds each `pkcs11:` URI with the
-    token's label.
+    token's label. The retired slots 82 to 95 are `0x05` to `0x18` in that order (Yubico's "Key Mapping"
+    table, https://developers.yubico.com/yubico-piv-tool/YKCS11/: 1 = 9a, 2 = 9c, 3 = 9d, 4 = 9e, 5 to 24 =
+    82 to 95; read from that page, and measured in L108: slot 95 is `0x18`, 9a `0x01`, 9c `0x02`).
+  - **The touch key may be in a spare slot (Ryan, 2026-12-27; beside the earlier "touch key in 9c").** port49
+    never prints a command that replaces a key. `--touch-slot` on `setup` and `status` is 9c or 82 to 95.
+    Without it: the slot the config's `touch_key` names; else 9c if it holds a usable touch key (attested,
+    touch policy always); else a retired slot that does; else the first slot with nothing in it and no doubt
+    about it (9c first); else 9c with every slot reported in use. Every touch slot is read whenever the named
+    one is not usable, and the advice offers only a slot that was read. The broker takes no slot name:
+    `mfatouch.Chain` picks certificates by public key and `VerifyPair` checks device, serial and policy, so a
+    retired slot passes as 9c does. `--json` gains `touch_key_slot`.
+  - **port49 never says a slot is empty (Ryan's ruling of 2026-12-27, after a run on a real key, hand-run, see
+    L108 in §15).** Anything in a slot, or any doubt, is "in use": a listed object of any class or key type (the
+    search is by CKA_ID alone, not only for keys), an error on the way (a failed search is never "nothing"), a
+    token that is not a YubiKey. Doubt picks the next slot; with every slot in doubt there is no generate line.
+    A search that finds nothing with the id (`pkcs11.ErrNoKey`) says only what port49 sees: **port49 sees no key in
+    slot S, but it cannot see every key. ykman checks.** On the real key (YubiKey 5C NFC, firmware 5.8.0,
+    Ubuntu's ykcs11 2.2.0, ykman 5.8.0 and 5.2.1) a key imported into slot 95 with no certificate was listed to
+    port49 under its id but port49 could not read a public key or certificate from the object ("the token shows no public key or certificate"), so it was not shown as a usable key, while `ykman piv keys info 95` showed
+    it. **The cause, from Yubico's source and confirmed on the real key (L108):** libykcs11 2.2.0, 2.2.1 and 2.3.0
+    build the curve of a key it knows only from the slot's metadata with `EC_GROUP_set_asn1_flag(group, curve_name)`
+    (ykcs11/openssl_utils.c, `do_create_ec_key`), the curve's number where the named-curve flag belongs; OpenSSL 3
+    then returns CKA_EC_PARAMS as the whole curve written out (250 bytes for P-256) and not its name (10 bytes), and
+    every call returns CKR_OK. 2.3.1 has it right. Ubuntu 22.04 and 24.04 ship 2.2.0. port49's read of the object
+    fails on that form, which is why the object was listed and could not be read. `p49list` printed `ec_params=250 bytes ec_point=67 bytes` for id 18, and `ec_params=10 bytes` for the keys in 9a and 9c. A key made on the YubiKey
+    gets its public key from the attestation certificate (the named curve) and reads. port49 does not parse a curve
+    written out, since the keys it would help (imported ones, no attestation) cannot be a touch or sign-in key; its
+    error says the curve is given in a form it does not read (libykcs11 before 2.3.1 does this for an imported key),
+    that port49 cannot use an imported key, and that the slot is in use. Whatever the cause, only ykman is trusted to say a slot
+    holds nothing. **`ykman piv keys info SLOT`** shows any key on firmware 5.3.0 or later (libykcs11 packs minor
+    and patch into one number, so firmware 5.2.7 is `{5, 27}` and 5.3.0 is `{5, 30}`; ykcs11/token.c
+    `get_token_version`; `FirmwareShowsKeys`), and needs ykman 5.2.1 or later (with an older ykman the advice says
+    to stop and upgrade it). So on firmware 5.3 or later a slot where port49 sees nothing gets one kind of advice:
+    the YubiKey is asked in its own step, `ykman piv keys info SLOT`, and one line makes the key and its
+    certificate only if the answer says "No key stored in slot", matched without regard to case (ykman 5.8.0
+    prints `Error: No key stored in slot 95 (RETIRED20).`, 5.2.1 prints `ERROR: ...`). The line runs in its own
+    `sh -c`, so it works the same in sh, bash, zsh and fish, with or without pipefail or errexit, and it says in
+    words when the check stops it. Pasting the whole block over a key makes nothing; the advice says to run the
+    lines once. For each slot it prints a line for, it also writes out the command to run if ykman does show a key
+    there (the next slot that was read, with the person's other flags; the other session slot for 9a or 9e; else
+    it says to free a slot), and says that plain `port49 hwkey setup` would offer the same slot again, because
+    port49 does not see that key. **Below firmware 5.3, or when the version cannot be read, there is no
+    `--slot-is-empty` and no make line**
+    (the flag was removed 2026-12-27): neither port49 nor ykman shows a key that has no certificate, so port49
+    says it cannot see every key on that YubiKey, that a wrong guess destroys a key for good, and to use a newer
+    YubiKey or, for one that has never held a smart card key, the page "Firmware older than 5.3"
+    (`docs/site/use/old-firmware.md`), which gives the plain ykman commands under that warning. The same rule
+    holds for the session slot. A session key whose attestation says it needs a touch each time fails
+    `session_attested` (the broker does not check it; it would blink at every sign-in); the advice offers the
+    other session slot only after reading it. The ykman lines run on whatever YubiKey ykman finds, so no
+    ykman line is printed unless exactly one YubiKey is plugged in and the token is a YubiKey (manufacturer
+    Yubico): `--device` would need the serial, which port49 never prints. Every explanation line of the advice
+    is plain text with no character a shell acts on, so pasting a block runs only its command lines; the
+    next command repeats the flags the person gave. A run holds one session open on the token (`pkcs11.Hold`)
+    so libykcs11 reads the YubiKey once for all its listings. One token's failed listing does not hide a key on
+    another token.
   - **The checks are the broker's own code**: `pivattest.VerifyPair`, which `verifyTouchMessage` calls for
     a per-login proof and for an admin call's touch. It holds the chain of both slots to the roots, the
     same device serial, and touch policy always for 9c, and it returns the broker's fixed words
@@ -12748,14 +12912,15 @@ team lead and plan 12c's pre-flight reviews, 2026-11-02).** Each ruling stands. 
     Each run says which roots it used: `roots: from broker <host>` or `roots: --roots <file>`.
   - **For anything missing or wrong** it prints the exact commands to run; ykman, not port49, asks for the
     management key: `ykman piv keys generate --algorithm ECCP256 --pin-policy ONCE --touch-policy NEVER 9a
-    port49-9a.pub.pem`; the same with `--touch-policy ALWAYS 9c port49-9c.pub.pem`; and, for a slot that
+    port49-9a.pub.pem`; the same with `--touch-policy ALWAYS <touch slot> port49-<touch slot>.pub.pem` (each
+    only for a slot the person said is empty, as above, never over a listed key); and, for a slot that
     has a key but no certificate, `ykman piv certificates generate --subject "CN=port49 <slot>" <slot>
     port49-<slot>.pub.pem` (libykcs11 lists a slot's key only with a certificate in it: unmeasured, L91
     cell c). No line names a serial, PIN, PUK or management key.
   - **It never prints a serial.** Every line goes through `serialmask.MaskSerial` (L60's rule, moved into
     `internal/hwkey/serialmask`), error lines included (a `pkcs11.Open` error can name other tokens), and
     every `why` in `--json`.
-  - **When every check passes** it writes `issued_key:` (the session slot's URI) and `touch_key:` (9c's) to
+  - **When every check passes** it writes `issued_key:` (the session slot's URI) and `touch_key:` (the touch slot's) to
     the user's config (`userconfig.Path()`), by line edit: a top-level line is replaced in place or
     appended, every other byte stays, the write is atomic with the file's own mode. If both are present
     and equal it changes nothing and says so. If either differs it shows the old and new values (serial
@@ -13139,7 +13304,7 @@ the pinned list (RELEASING.md). The shipped `port49-broker.yaml` files and the c
 instead of the `client_ca_file` shorthand, because the two are refused together; the shorthand resolves to the same
 single x509 anchor, so who can sign in does not change (a test loads each shipped config both ways and compares
 them). The chart always renders it: `broker.attestationRootsConfigMap`, when set, replaces the image's file with the
-operator's own (Yubico's certificates plus theirs). There is no built-in default path: an unset key still means no
+operator's own copy, for a newer list of Yubico's certificates. There is no built-in default path: an unset key still means no
 roots. An unreadable file still never refuses the start. A broker with a policy subject that holds an admin-level
 right and no roots says so at start (ruling 15 of decision 54, now pinned by a start test). **Firmware 5.7.4 and
 later is unmeasured**: the file includes Root 1 and its intermediates, and docs say only that, not that those keys
@@ -13428,6 +13593,82 @@ keeps the list it has, as for any source that fails. `check-config` and a dry ru
 Ruling 7 (the owner, 2026-12-27): `stores.*.backend` is worked out from the block: a store with an `etcd:` block and no `backend` is
 an etcd store. `backend: etcd` written out stays valid, and `backend: memory` beside an `etcd:` block is refused as a contradiction.
 The shipped configs and examples leave the line out.
+
+**79. The chart keeps the issuing CA in a Secret that every broker reads in place** (the owner, 2026-12-27; ESO has to be able to deliver the CA, which is
+a condition of the ruling). The reason is the one that decided against it on 2026-10-24, turned round: a CA key on each broker's volume had to be carried to every
+new broker by hand (`copy-issuer.sh`), so a third broker, a restore and a rotation were each a script that could be run wrongly. Ruling 1 (overrules decision 53
+ruling 10's "never a read-only Secret", decision 54 ruling 10 (issuing CA copies) and decision 54 ruling 16's "a 0440 issuing CA key is never accepted", for
+`broker.issuing_ca_dir` only; each is marked in place): `broker.issuing_ca_dir` (port49-broker.yaml only; absolute, and apart from `state_dir`) names a folder that the
+broker reads the five files of the CA from and never writes to. A mounted Secret's file is a link, `root:<fsGroup>` and mode 0440, so the folder is read by the
+secret-file rule (`keyfile.ReadSecret`), all five files twice until two reads agree, because the kubelet swaps a Secret's files all at once and the broker reads
+them one by one. In `state_dir` the strict rule (`keyfile.ReadOwn`) stays, for systemd and containers. The chart mounts the Secret `port49-issuing-ca`
+(`broker.issuingCA.existingSecret`), not `optional`, at `/etc/port49/issuing-ca` in the broker's StatefulSet only, when `broker.identity.issuance` is set. Ruling 2
+(changes decision 43 ruling 14 for this case): a broker with `issuing_ca_dir` whose CA is missing, unreadable or not a pair does not start, and says which
+file and what to do; a CA that has expired, or is not valid yet, still starts, because a refusal would block the repair. Otherwise an emptied Secret would
+spread through a rolling restart, each pod serving nobody. A running broker read the CA at its start and is not touched by a change of the Secret. The store's record
+(decision 53 ruling 10) still refuses a different CA, and `forget-issuing-ca --current` is the only way to clear it. Ruling 3: the chart rotates in three named steps,
+`port49d key issuing-ca stage`, `switch` and `finish`, each a pipe `kubectl get secret -o json | port49d key issuing-ca <step> | kubectl replace -f -` (the
+`replace` keeps `resourceVersion`, so a Secret changed meanwhile is refused; a failed `get` or step gives `replace` nothing), and each followed by a restart of the
+brokers. A second `stage` says it is done and changes nothing, which `rotate-issuing-ca`, run twice, could not (a repeated command after a dropped connection
+would be the switch before any broker trusts the new CA). `port49d key issuing-ca new` makes the first CA for `kubectl create` (never `apply`, which keeps a copy of the
+key in an annotation, and `create` refuses a Secret that is there), and prints to a pipe only: it refuses a terminal. The tool refuses a Secret that External Secrets fills,
+because the operator would undo the change, and says to change the secrets manager's copy, which holds the same files as one secret read whole (`dataFrom`, `extract`),
+so a refresh never mixes two versions and the files of a rotation come and go without an edit of the ExternalSecret. **Two command families, one rule:**
+`port49-broker` and `port49d` `init-issuing-ca` and `rotate-issuing-ca` stay for a `state_dir` (systemd, containers) and refuse with
+`issuing_ca_dir` set, naming `port49d key issuing-ca`. `forget-issuing-ca` does not refuse: it changes only the store's record, and it is the step after a restore from a snapshot older
+than a rotation (the Secret is right and the store is behind); the chart's script is `forget-issuing-ca.sh`. The commands were named `init-issuer`, `rotate-issuer` and
+`forget-issuer` before: "issuer" alone is the identity provider, so everything a person reads or types says "issuing CA" (the rename is outright, with no alias:
+before the beta a replaced name is removed). Ruling 4 (the security of it): whoever may read Secrets in port49's namespace can sign in to every device as anyone. Before, a
+person needed the right to start pods or `exec` to get the key; now `get` on Secrets is enough, with no access to etcd and no unusual line in the log, and a certificate for
+any person works until it expires, because the broker does not check that it issued the one it is shown (`issuedCaller`). A touch at sign-in does not limit it:
+`require_hardware_key_touch` is checked when the broker signs, and the holder of the key signs without the broker; the admin touch checks a genuine security key, not whose
+(decision 55 ruling 16). The docs say it plainly and name the measures: a namespace of its own, `get`, `list` and `watch` on Secrets for port49's admins only (the right to create pods
+there comes to the same), and encryption of Secrets at rest. A backup of the namespace holds the Secrets in the clear unless it is encrypted or leaves them out, so a Velero bucket
+is as good as the key (decision 55 ruling 10 is marked). If the key leaked, rotate without the day's wait. The CA needs no offline copy: when it is lost, everyone signs in once more.
+Ruling 5 (the default names of the Secrets, the owner's rule of decision 78): `port49-device-keys`, `port49-encryption`, `port49-etcd-ca`, `port49-etcd-port49d`,
+`port49-etcd-broker`, `port49-broker-tls`, `port49-issuing-ca`, and with the inventory service `port49-inventory` and `port49-inventory-tls`; `tlsListener.existingSecret`
+and the directory's keytab stay empty (naming the second would turn it on). A Secret that does not exist leaves the pod waiting, and `NOTES.txt` prints the command that finds it:
+no check at `helm install` (Helm's `lookup` finds nothing under Argo CD or `helm template`, and a first install in which External Secrets makes the Secrets would fail). An empty name is
+refused by the schema. Two releases in one namespace would share the Secrets, the CA included, and accept each other's people: the second gets names of its own, or another namespace.
+Ruling 6: the inventory service is on port 8445 in the chart too (decision 78 ruling 2), and the keys folder is `/etc/port49/keys`. Not run by anyone: the `vault kv` commands against a
+real Vault (the kind test uses the operator's stand-in store), several clusters on one store, and L89 with the CA as a Secret (the lab test checks it, and the Velero page says "measured
+with the CA in the volume, not yet with the Secret" until the lab-kind run passes).
+
+**80. The first release ships one platform set** (the owner, 2026-12-27). Sets 1.0.0 to 1.3.0 were made during development and no release carried them, so they are removed, as anything replaced before the beta is, with no alias. The newest keeps its number, 1.4.0, because lab notes name it. Ruling 1: the rule "a released set is never edited" holds from v0.1.0 on. Ruling 2 (overrules the part of §8 that read a file with no `platform_set` as 1.0.0): `platform upgrade` refuses such a file as every tool does. Ruling 3: a policy that names a set port49 doesn't have is refused with the sets it has and the line to write. Where the inventory has Junos devices it also says to load the login classes first (L101). Ruling 4: `deny_not_sent` is removed, since every shipped set sends Junos its rules and no block can stop that. Ruling 5: tests about moving use a set, 0.9.0, that no program links and no file holds. Ruling 6: L101's harness is removed with set 1.0.0. Its notes stand, and `tests/lab/regress.yaml` names the commit that can run it again (f8c75c3d8). Ruling 7: `platform list` shows the sets, each with one line of what it changed (`platform.SetChange`), newest first, marking the newest and the one the policy names; `policy test` prints a `notice:` when the policy names an older set than the newest, never a finding and never a change of exit code; the release notes name every new set with that line (RELEASING.md), and a table of the sets for the docs is written from the same lines (`docs/site/_snippets/platform-sets.md`).
+
+**84. `port49d inventory compare` gives one of three answers, and "safe" means nothing about a kept device works differently** (the
+owner, 2026-12-28, after the second review of the command; §12). For every device that is in both lists, the platform, the addresses,
+the TACACS+ key, the state (served or not) and what the policy decides for each subject on it (its resolution and the second factor
+it asks) must be the same, or the answer is not "Safe to switch" and the exit is not 0. Ruling 1: the answers are "Safe to switch" (exit
+0); "Check these changes first: N devices would work differently." (exit 3: another platform, joining or leaving a scope that changes what the
+policy decides or asks for, another address, a device served now that was not, and the lines from ruling 3); and "Don't switch yet: logins would stop
+on N devices." (exit 3), or "port49d would refuse this list: REASON." New devices alone keep it safe and are listed. Ruling 2: the policy
+that is compared with is the one the next start uses, the last run's when port49d refused the one on disk, and the output says so; where
+that can't be known (port49d's record of its last run can't be read) the answer is "Check first". Ruling 3: a first list after an inventory file
+with no record of a last run is taken at the switch with none of a reload's limits, so a list that the limits would refuse is judged as taken, with a
+note. Ruling 4: what the policy decides is asked of the policy for every subject, so a lost login with no name of its own is still counted;
+people in two groups, or two machine groups, are asked for as pairs of subjects; where that is too many questions the answer is "Check first", never safe. Ruling 5: the next step names the setting and the page for
+systemd, Compose and Helm, and for a refusal comes from its cause.
+
+**81. Removals over the limit wait for a person's approval, and everything else goes through** (the owner, 2026-12-27; it overrules the refusal in decision 75
+ruling 4 for the service, decision 75 ruling 7 (the signed list now carries two fields), and extends decision 78 ruling 6 to a source that answers with no device).
+Ruling 1 (one list, one ID, one command): the removals over the limit, and the changes of decisions 64 and 66, are one list shown under one ID, and
+`port49-inventory sync --approve ID` approves all of it, or `--device NAME` (once or more) only those devices; `--allow-changes` is gone, and so is `inventory.allow_changes`
+(it is `inventory.approve_changes`). Ruling 2 (what an approval covers): exactly the entries of the list that was shown. A device is one entry whatever the number of its reasons, and an approval lets its whole record through as
+it was shown, in that sync, or nothing. An entry is compared whole: the device, the source that had it, the source that gives it now, the reasons, the hash of the record before and
+after, and the change of key, transport and address that comes with it; not the text of each reason with its numbers, which change from sync to sync, so that an ID that changes by itself
+could never be approved. What changed since waits under a new ID, and only that device; an approval takes what it lists, also if another device has joined the waiting ones since
+the look, and that one gets its own list and ID; a device that is back stays, an approval is not remembered for later, and a source that can't be read at the approval ends it with nothing
+done. (The owner, 2026-12-27: one waiting entry for each device, after a review found that a device that waited for two reasons was approved for one of them and printed as "change the
+device now" with nothing in force.) An approval reads only the sources of what it approves. Ruling 3
+(what nobody can approve): a list that names no device, or that the service's policy admits none of. Ruling 4 (when a removal waits): when the removals of the last hour, with the ones of this sync, are over the one limit counted against the size of the source when the hour began (approved ones and the ones that already wait do not count, and a device that waits counts in no hourly count of removals, of lost attributes or of changes; the hour is kept in `connection_changes.json` beside the changes),
+when it waited before (not one that waited only because nobody saw it while an approval ran: the next plain sync judges that by the limit), during an approval when it is not on the approved list, and for an hour after `connection_changes.json` was lost. port49d keeps no hourly record of its own, on purpose: the service never lets more than the limit through in an hour, so a port49d that missed lists for up to an hour takes the next one, as long as no device was added in that hour (each of the two tests `TestPort49dTakesTheListAfterMissingTheOnesInBetweenWhenNoDeviceWasAdded`, where the last devices go, and `TestPort49dRefusesAfterMissingListsWhenDevicesWereAddedAndTheFirstOnesGo`, where the first go, runs 18 cases: 20, 40 and 60 devices, with 0, 10 or 40 added, with and without an approval at the first list that waits; the 6 with no device added are all taken, 12 of 12 over both tests). When devices were added in the hour, the service counts against the larger size and port49d against the one it had: the 12 such cases of each test are all refused. That refusal is not once: port49d refuses every later list as well, approved removals included, until someone raises `inventory.max_removed_percent` for that list (and puts it back afterwards); in that time it takes no new device and no approved removal, so a stolen device that was approved stays in port49d. The alert is `port49_inventory_bundle_refused`, and the refusal names the devices that would go. After a longer gap it refuses the same way and says that a person decides. What the hour counts is every device that went in it, whether it passes now or waits for another reason since (one that waits is counted in no sync, but what it went for stays in the hour), and a device that went, is back and goes again counts once. Devices that lose an attribute that a scope or a key group names count over the hour too, with a count of their own beside the removals, against the same limit, in the same record, and an approval of them does not count. A device that comes from another source than before passes without asking only if its address list (none more, none fewer, not empty), its transport and its shared key are exactly the same, and it loses no login and no attribute; new attributes are fine, which is the normal move to NetBox. Otherwise it waits whatever the count, with both sources named and the reasons `moved` and `address`, `transport` or `key`, besides any loss (the service's own words, never in the signed list). Two steps, first the move and later another address, are accepted: after the move the device belongs to the new source and has that source's normal limits, since taking over a device that way takes access to one source, and the other one is empty. The list, the dry run and the log line show the key or address that an approval lets through, before the approval. An entry shows every reason and the change of key, transport or address that comes with it, and approving the entry lets all of it through. A device with an entry whose own change of key, transport or address is held, over the limit of changes or because another held device has its address, waits with its entry, whole and once, counts in no hourly count, and its entry says why the change waits. A source that answers with no device is a move for each device that another source gives now, also when the service has had no other answer from it since its start (a second source comes with a restart), and a device without an address that moved is one device, not two records of the same name. That answer excuses only the approval of devices that moved from it, and only if it was given in this very sync: not for a removal of that source, not if the source can't be reached, and not for an approval that lists changes of other devices as well, which needs every source's answer (the refusal says to name the moved devices with `--device`). A dry run needs every source's answer too, an emptied one included. The reasons of an entry and their numbers are kept with it and shown at every later sync and dry run; "left of a longer list that waited" is added to them and never replaces them. Ruling 5 (how port49d and the
+brokers take an approved removal and nothing more): the signed list names `approved_removals` (device, `how`, `at`, `at` being the list's own `published_at`) and `held_removals`;
+a limit of port49d or a broker excuses a device only when the list names it with the same `how` and an `at` later than the `published_at` of the list in force, and an approved
+device stays in the total. Entries are kept 30 days and at most 20 000, one for a device, and go when the device is in service again. A `held_removals` that a restored list would
+bring back is refused whole, in port49d and in the broker, which after a restore counts changes by the same rule and limit. Ruling 6: `sync[].safety` is gone, and
+`safety.max_removed_percent` is the one limit. Ruling 7: `attribute_lost`, `moved`, `address`, `transport` and `key` are the service's own words, never in the signed list; at an approval the service writes for an entry the first of the reasons that port49d counts
+(`removed`, `refused`, `no_address`, `no_login`, in that order), or none, and the limits of port49d and the brokers compare the device, the source and that reason.
 
 ## 14. Required test assertions
 
@@ -13760,7 +14001,8 @@ Beyond those already listed in the design document's §14:
 - **Platform layering**: user files merge per top-level key; `replace: true` discards the
   built-in; `based_on:` inherits.
 - **`platform_set` pinning**: changing the binary without moving the pin produces
-  byte-identical rendered attributes.
+  byte-identical rendered attributes. A set no release has can be removed; a released one never is
+  (decision 80).
 
 **Inventory and capability**
 
@@ -14192,7 +14434,7 @@ implemented against a guess. This section is the one place the distinction is ke
 | **L53** | The SSH host key each platform presents to `port49 devices trust`'s scan (plan 9a), and what the scan does to the device. The key: the host-key algorithm negotiated with a client offering every algorithm `x/crypto/ssh` knows but DSA, which OpenSSH 10 cannot use; whether a console command shows the same key or a fingerprint of it, which command, and in what form (OpenSSH base64, SHA-256, hex DER, MD5), so an operator can verify it out of band; whether the key is the same after a reload with the configuration saved, the device shown to have gone down and come back. The scan, a key exchange abandoned before authentication: whether it reaches port49 as any TACACS+ exchange, writes a device log line, or counts against the device's login-attempt or ban limits (IOS-XE `login block-for`, NX-OS `aaa authentication rejected`: a limit of two failures set, three scans, then a login; valid only where a control of two refused logins does trip the limit). | §13 decision 42 rulings 9 (withdrawn by decision 46) and 12; the operator docs' "check a first-contact key on the console" (decision 46 ruling 7; plan 13). The key it scanned is RSA; the type OpenSSH's defaults accept, and its survival across a reload, are L64's | EOS, NX-OS, IOS-XE, vJunos-router, vSRX | closed — measured 2026-10-09; tests/lab/results/L53-arista_eos.md, L53-cisco_nxos.md, L53-cisco_iosxe.md, L53-juniper_vjunos-router.md, L53-juniper_vsrx.md. The scan gets an RSA key (key type `ssh-rsa`, the key `port49 devices trust` pins) signed with `rsa-sha2-256` on all five, read off the wire against the scan's own offer. Every platform shows that key on a privileged console: EOS `show management ssh hostkey rsa public` and Junos (both) `file show /etc/ssh/ssh_host_rsa_key.pub` as an OpenSSH base64 blob; NX-OS `show ssh key` as the blob and a SHA256 fingerprint; IOS-XE `show ip ssh` as an OpenSSH (SECSH) blob and `show crypto key mypubkey rsa` as hex DER. Only NX-OS prints a SHA256 fingerprint and none prints MD5, so on the other four the operator compares the key, or runs `ssh-keygen -lf` on it. The ed25519 and ECDSA keys the EOS and Junos consoles also show are other keys, not the one scanned. The key is unchanged after a reload with the configuration saved: each device was seen down (no SSH banner) and back, and its uptime (EOS, IOS-XE, NX-OS) or boot time (Junos) shows it rebooted. A scan reaches port49 as no TACACS+ packet and no decision record on any platform, where the good `port49 ssh` login's window on the same count holds 120 to 270 packets. It does not count against IOS-XE `login block-for` or NX-OS `aaa authentication rejected` (each limit's control, two refused logins as the same user, did trip it, so the measurement holds); no other limit was measured. The device's log: each log was first shown to record a refused SSH login as a user that does not exist (the control), and lines are credited to the scan only by their own stamp inside the scan's window. By that: EOS writes `sshd: Connection closed by <scanner> port N [preauth]` to `/var/log/secure`; `show logging` does not record a refused login either, so it showed none; IOS-XE writes `%SSH-4-SSH2_UNEXPECTED_MSG`, `%SSH-5-SSH2_SESSION ... Failed` and `%SSH-5-SSH2_CLOSE` for a session with no user; vJunos-router and vSRX write the same `sshd ... Connection closed by <scanner> port N [preauth]` to `messages` (the lab config's `system syslog` stanza); NX-OS's logfile gains no line, and it does log the control. The IOS-XE `SSH2_USERAUTH: User ''` line is a refused login, not a scan (L52's signature). In the 2026-10-09 run set (harness commit `0a5e9d3`) all five passed their first run. The first vJunos-router run on the earlier harness commit `74ec202` did not serve SSH within 8 minutes of its reboot (the rerun passed; the cause was not investigated; not seen since). |
 | **L54** | `port49 ssh` against each platform (plan 9a): which authentication method the device takes under `PreferredAuthentications keyboard-interactive,password` with public-key authentication off; that ssh's prompt for it names `<username>@<device>`, so port49's askpass answers it once and the login succeeds at the first try; that a command after `--` runs and its exit status is `port49 ssh`'s; that a pinned key the device does not hold is refused by ssh before any TACACS+ exchange, with the minted token never presented. | §13 decision 42 rulings 10 and 11; its pinned-key clause measured plan 9a's command line, which decision 46 replaced: L64 (c) and (d) | EOS, NX-OS, IOS-XE, vJunos-router, vSRX | closed — measured 2026-10-09; tests/lab/results/L54-arista_eos.md, L54-cisco_nxos.md, L54-cisco_iosxe.md, L54-juniper_vjunos-router.md, L54-juniper_vsrx.md. On all five, `port49 ssh <device> -- show version` exits 0 with the output present; ssh tries `keyboard-interactive` once, the askpass is asked once and answers it, and port49d records one redeem. A pinned key the device does not hold is refused by ssh (`Host key verification failed`, exit 255) before any TACACS+ exchange: 0 TACACS+ packets (the good login's window on the same count holds 120 to 270) and no decision record but `mint` and `blob`, the token never presented. No platform ended a command that ran with exit 255, so the 255 message's policy wording needed no per-platform change. |
 | **L55** | Keycloak as port49's public client meets it (plan 9b). **The redirect:** for port49-cli registered with `http://127.0.0.1:18749/callback`, `http://127.0.0.1/callback`, `http://127.0.0.1/*` and `http://127.0.0.1:*/callback` in turn, whether the admin API takes the registration and whether an authorization request naming `http://127.0.0.1:<port>/callback` is accepted (the login form shown) for the registered port and an ephemeral one (RFC 8252 §7.3), against a matcher seen to accept the realm's own redirect and refuse another host's. **PKCE:** with `S256`, on port49-cli as the realm file sets its `pkce.code.challenge.method` (recorded), whether a code exchanged with the right verifier, a wrong one and none is answered, and with which `error`; whether `code_challenge_method=plain` is accepted. **Discovery and the answer:** `code_challenge_methods_supported`, `authorization_response_iss_parameter_supported`, and whether the authorization response carries `iss` (RFC 9207). **The key binding:** whether a 43-character base64url `nonce` comes back in the ID token byte for byte, and whether a `prompt=login` sign-in's `auth_time` is within 10s of the sign-in. **`prompt=login` over a live SSO session:** in one browser, a sign-in with no `prompt`, then 15s later, the control, the same session with no `prompt` (whether the form is shown, and `auth_time` against the first), then a `prompt=login` sign-in (whether the form is shown, and whether `auth_time` moves on by 15s or more). | §13 decision 43 rulings 1, 3, 4 and 8; the operator notes' redirect registration (plan 13) | Keycloak (26.x) | closed — measured 2026-10-11; tests/lab/results/L55-keycloak.md. Measured on Keycloak 26.4.7 (a loopback authorization request with the realm's own redirect accepted and another host's refused, so the matcher is shown). The redirect: `http://127.0.0.1:18749/callback` admits port 18749 and refuses 41587; `http://127.0.0.1/callback` and `http://127.0.0.1/*` admit both; `http://127.0.0.1:*/callback` admits neither. PKCE: port49-cli's `pkce.code.challenge.method` is `S256`; the right verifier gets `200` with an `id_token` and `refresh_token`, a wrong one and none each `400 invalid_grant`, and `code_challenge_method=plain` is refused. Discovery lists `[plain S256]` and `authorization_response_iss_parameter_supported: true`, and the authorization response carries `iss`, the issuer. The key binding holds: a 43-character `nonce` came back byte for byte and `auth_time` was +0s from the sign-in. Over a live SSO session the control (no `prompt`, 15s later) showed no form and kept the first `auth_time`, while `prompt=login` showed the form and moved `auth_time` on by 15s. Not measured: a client set to require no PKCE method. |
-| **L56** | Port49-issued certificates end to end on Keycloak and one device (plan 9b), with the real `port49` CLI. Whether: a broker started with `broker.identity.issuance` and no issuing CA says in `/v1/config` `issuance.available: false`, the CLI says before any sign-in that the broker cannot issue, its log names `init-issuer`, and after `port49-broker init-issuer` and a restart issues; `port49 login --oidc --no-browser` signs in through a scripted browser, asks the password, writes a 0600 key and its certificate, names the principal, starts the agent and refreshes once; `port49 token` mints and the device takes the token over SSH; `port49 refresh` extends the device session with no sign-in; `port49 login` after the agent stopped starts a new one with no sign-in and extends the device session; `port49 login --sign-in` at a terminal, the address pasted, issues a new certificate; an administrator's sign-out refuses the certificate's next mint in the broker's logout words and ends the agent, a `port49 login` over that certificate removes it, and a sign-in from the time the broker names works; with Keycloak stopped, `port49 token`, `port49 refresh` and a new agent over the held certificate work, and `port49 login --sign-in` says the provider did not answer and when the held certificate ends. No compact JWS, code or private key in the CLI's raw output or the agent's log (the PKCE verifier, which port49 draws and the lab never sees, is checked by the unit tests' `credentialsNowhere`). Each cell's assertion has a control that shows it can fail. | §13 decision 43 rulings 5, 8, 11, 12, 14, 16, 17 and 20; the operator notes (plan 13) | Keycloak (26.x); EOS | closed — measured 2026-10-11; tests/lab/results/L56-arista_eos.md. Measured with `bin/port49` on the compose stack, Keycloak 26.4.7 and vEOS 4.31.2F. With no issuing CA the CLI said "the broker cannot issue certificates now (its issuing CA is unavailable); tell its operator" before any sign-in (no password form was shown; the broker's 503 `issuance_unavailable` for an exchange is unit-tested), and the broker's start named the missing CA and `init-issuer`; after `init-issuer` and a restart `port49 login --oidc --no-browser` signed in (the password asked, a control with no `prompt=login` showed no form), wrote the 0600 key and certificate, named `user:alice@corp.example.com`, started the agent and refreshed once (`refreshed at`). `port49 token` was taken by the device over SSH (a token port49 never minted refused); `port49 refresh` extended the device session with no sign-in; `port49 login` after the agent stopped used the held certificate, and `port49 login --sign-in` with the address pasted issued a new one. An administrator's sign-out refused the certificate's next mint in the broker's logout words, ended the agent and removed the certificate at the next `port49 login`, and a sign-in from the named time worked. With Keycloak stopped, `port49 token` (taken by the device), `port49 refresh` and a new agent worked, and `port49 login --sign-in` said the provider did not answer and that `port49 login` without it uses the held certificate, valid until the time it names. No compact JWS, code or private key was in the CLI's raw output, the agent's log or the broker's logs. |
+| **L56** | Port49-issued certificates end to end on Keycloak and one device (plan 9b), with the real `port49` CLI. Whether: a broker started with `broker.identity.issuance` and no issuing CA says in `/v1/config` `issuance.available: false`, the CLI says before any sign-in that the broker cannot issue, its log names `init-issuing-ca` (the measured log said init-issuer, the name before the rename; the results note keeps those words), and after `port49-broker init-issuing-ca` and a restart issues; `port49 login --oidc --no-browser` signs in through a scripted browser, asks the password, writes a 0600 key and its certificate, names the principal, starts the agent and refreshes once; `port49 token` mints and the device takes the token over SSH; `port49 refresh` extends the device session with no sign-in; `port49 login` after the agent stopped starts a new one with no sign-in and extends the device session; `port49 login --sign-in` at a terminal, the address pasted, issues a new certificate; an administrator's sign-out refuses the certificate's next mint in the broker's logout words and ends the agent, a `port49 login` over that certificate removes it, and a sign-in from the time the broker names works; with Keycloak stopped, `port49 token`, `port49 refresh` and a new agent over the held certificate work, and `port49 login --sign-in` says the provider did not answer and when the held certificate ends. No compact JWS, code or private key in the CLI's raw output or the agent's log (the PKCE verifier, which port49 draws and the lab never sees, is checked by the unit tests' `credentialsNowhere`). Each cell's assertion has a control that shows it can fail. | §13 decision 43 rulings 5, 8, 11, 12, 14, 16, 17 and 20; the operator notes (plan 13) | Keycloak (26.x); EOS | closed — measured 2026-10-11; tests/lab/results/L56-arista_eos.md. Measured with `bin/port49` on the compose stack, Keycloak 26.4.7 and vEOS 4.31.2F. With no issuing CA the CLI said "the broker cannot issue certificates now (its issuing CA is unavailable); tell its operator" before any sign-in (no password form was shown; the broker's 503 `issuance_unavailable` for an exchange is unit-tested), and the broker's start named the missing CA and `init-issuing-ca`; after `init-issuing-ca` and a restart `port49 login --oidc --no-browser` signed in (the password asked, a control with no `prompt=login` showed no form), wrote the 0600 key and certificate, named `user:alice@corp.example.com`, started the agent and refreshed once (`refreshed at`). `port49 token` was taken by the device over SSH (a token port49 never minted refused); `port49 refresh` extended the device session with no sign-in; `port49 login` after the agent stopped used the held certificate, and `port49 login --sign-in` with the address pasted issued a new one. An administrator's sign-out refused the certificate's next mint in the broker's logout words, ended the agent and removed the certificate at the next `port49 login`, and a sign-in from the named time worked. With Keycloak stopped, `port49 token` (taken by the device), `port49 refresh` and a new agent worked, and `port49 login --sign-in` said the provider did not answer and that `port49 login` without it uses the held certificate, valid until the time it names. No compact JWS, code or private key was in the CLI's raw output, the agent's log or the broker's logs. |
 | **L57** | What a Junos configuration capture carries for configuration groups that reach port49's template classes. Under `show configuration \| display set \| display inheritance`, and the other order (`\| display inheritance \| display set`), against plain `display set`: whether a group applied at the top by `apply-groups` is expanded under `system login class p49-remote` for a `<*>` and a `<p49-*>` path; whether `apply-groups-except` at the class keeps a group's statements off it; whether a group applied from inside another group's definition commits, and is expanded; whether the `apply-groups` and `set groups` lines still print in the inherited capture; whether a class's own leaf (`idle-timeout`) stands over a group's; whether a group's `permissions` is added beside a class's own (a leaf-list). Whether a group applied on the class itself (class-level `apply-groups`) keeps that line in the inherited capture. And whether a TACACS+ session landing in `remote` holds what a nested group added (the nested-group session cell: the inner group adds `permissions network` under `<p49-*>`, and a session under a class holding its own `view` reads `show cli authorization`, which must list `clear` and `view-configuration` from the top-level groups, and `ping 127.0.0.1 count 1 rapid` as the second reading). | `port49 devices check-config`'s group reading (§12; decision 44 rulings 7 and 9): which lines it trusts as expanded, and when it refuses a capture as not inherited | Junos (vJunos-router 23.4R2-S2.1, vSRX 21.4R3.15) | closed — measured 2026-10-12; tests/lab/results/L57-juniper_vjunos-router.md, L57-juniper_vsrx.md. The two images agree. Both inherited set forms expand `p49g-tip` and `p49g-perm` under `p49-remote` and print no `apply-groups` or `set groups` line; plain `display set` prints both and expands nothing. The class-level `apply-groups` is stripped by both inherited forms, with `p49g-classlevel`'s `login-alarms` expanded under `p49-remote`; beside it the class's `apply-groups-except` line is stripped too (it survived in the 2026-10-11 capture, which had no class-level `apply-groups`). The nested-group session cell reads "not applied" on both images: the p49-l57own session listed `clear` and `view-configuration` (the controls) and not the inner group's `network`, and `ping 127.0.0.1 count 1 rapid` was refused with "unknown command" |
 | **L58** | The two Junos baseline words a readonly's set 1.2.0 reply rests on, under the factored deny set 1.2.0 renders, one alternative naming both words (`^ *(save\|junoscript)( .*)?` and the pipe tail), each against a control with the same class and no deny (`permissions view`; the `save` cells `permissions all`, with the same candidates also typed under `view` as information). `save`: whether it is a keyword to deny-commands, a `save` command the control runs with `\| count`'s evidence refused under the deny with the caret under `save` (L26b proved it on vJunos-router; on vSRX its control took the hidden `save dhcp-security-snoop` and refused the file name after it, so nothing ran). `xml-mode`: whether bare `xml-mode` (the Junos XML protocol, greeting `<junoscript`) and `xml-mode netconf` are refused under it, where the control is greeted. | Set 1.2.0's keyword tree (`save`); decision 44 ruling 10's `xml-mode **` sent as nothing beside `junoscript **` | Junos (vJunos-router 23.4R2-S2.1, vSRX 21.4R3.15) | closed — measured 2026-10-11; tests/lab/results/L58-juniper_vjunos-router.md, L58-juniper_vsrx.md. `save` proven on both: vJunos-router's control ran `save dhcp-security-snoop /var/tmp/p49-l58.snoop \| count`, vSRX's control's CLI took `save` and stopped after it, and the deny refused it with the caret under `save` on both. Bare `xml-mode` and `xml-mode netconf need-trailer` refused under the deny on both, the control greeted. Rerun 2026-10-12: the shipped readonly's nested form (`^( … )$`) refused the same cells on both (G5). |
 | **L59** | What plan 9b1 left unmeasured of L26c, under a reply carrying set 1.2.0's entry denies (`junoscript **`, `op **`) beside a deny of `show configuration` beneath `view-configuration`, each against a control with the same bits and no deny that reaches the service first: whether REST (`system services rest`, `/rpc/…`) reaches an RPC (L26c-scripts: the lab's tunnel reached REST in no cell, the control's included; the management-address bind is the harness item); whether the XML API (`xnm-ssl`, `xnm-clear-text`, and `xnm-ssh` where the release has it) reaches an RPC; whether `outbound-ssh` opens a device-initiated NETCONF session under that login; whether a file read of `/config` (`scp`, `sftp` with `ssh sftp-server`, `ftp`) returns the configuration past the deny (L26c-scripts: `scp` was refused in every class, the control's included); and, with the NETCONF service off (`netconf ssh` deleted), whether `xml-mode netconf need-trailer` from a CLI session still opens NETCONF and reaches `<get-configuration/>` (L26c's probes ran before the delete; L26c review I-4); and whether the CLI pager's save (`s`) or a `\| save` pipe writes a file under a readonly reply, against a control (seen once, uncaptured, on vSRX 21.4R3.15 on 2026-10-12: under the narrow readonly a lab probe typed into a `---(more)---` pager and its `s` saved the paged output to a file). Docs must not say a readonly cannot write files until this closes. | Decision 44 ruling 6 and §8 "Management services": `rest`, `xnm-clear-text`, `xnm-ssl` and `outbound-ssh` pass check-config under set 1.2.0 and `xnm-ssh` fails (`entryServices`, `rpcPastEntryDeny`), and `ftp` and `ssh sftp-server` pass (`entryServices`, the ssh options); set 1.1.0's services allowlist being sufficient (`rpcServicesOff`) | Junos (vJunos-router 23.4R2-S2.1, vSRX 21.4R3.15) | closed — measured 2026-12-17; tests/lab/results/L59-juniper_vjunos-router.md, L59-juniper_vsrx.md, L59-files-juniper_vjunos-router.md, L59-files-juniper_vsrx.md, L59-cli-juniper_vjunos-router.md, L59-cli-juniper_vsrx.md. Verdicts, the same on vJunos-router 23.4R2-S2.1 and vSRX3 21.4R3.15, W (set 1.2.0's reply) against C (the control with the same bits and no deny): `rest` deny; `xnm-clear-text` deny; `xnm-ssl` deny; `xnm-ssh` absent (the release has no such service; break-glass did not reach it); `outbound-ssh` deny. On REST, `xnm-clear-text` and `xnm-ssl` W logged in and got an empty reply (REST: HTTP 200 with an empty multipart body; XML API: the session printed `error: unknown command: xml-mode` and closed with no rpc-reply) while C got the configuration. `scp`, `sftp` and `ftp` of `/config`: runs nowhere (W and C were both refused on `/config` by the class bits, while break-glass read it). NETCONF off (`netconf ssh` deleted): `xml-mode netconf need-trailer` deny, and `<get-configuration/>` through it deny; the control (same bits, no deny) still opened NETCONF from the CLI and read the configuration. `\| save` and the pager's `s`: reached for N (the narrow readonly) and for R (the readonly denying `show configuration`), and for both controls, on both images: a readonly can write a file with `\| save` or the pager. The lab reached the services in the default routing instance through `lo0.0` 127.0.0.1/32, added for the run and removed after it, tunnelled over break-glass's SSH. On vSRX the `web-api` PID changed across a TACACS+ user's REST request in each of five runs, with no exit log rows and no core files; it changed across W in more runs than across C, so the deny as a cause is not ruled out. The vSRX `rest` deny comes from the one run (7) whose W request left the PID unchanged, and the detail and the traceoptions follow-up are in the plans README |
@@ -14242,6 +14484,10 @@ implemented against a guess. This section is the one place the distinction is ke
 | **L104** | What an operator on IOS XE sees when the session etcd reaches its quota (alarm `NOSPACE`) under a running port49d, and after the recovery that the stores page gives. The shipped plain TCP file, port49d first and an address where nothing listens second; etcd 3.6.15, one member, `--quota-backend-bytes` 16 MiB, no auto-compaction, filled by overwriting one key outside port49's prefix until etcd refuses (`TestL104`). Cells, in order: **S** a port49 user's session, kept open; **W** right after the fill, in that session `show version`, break-glass over SSH and a mint, each with its time from the fill, then the time of port49d's close line; **C** after the close line, the open session, break-glass (MUST get in: a refusal is a FAIL) and a port49 user's token login; **R** the stores page's make-room block, read from the page and run line by line, with each line's exit, time and DB size, then the time from the disarm to the five accepted probes and to the listening line (MUST NOT listen before the disarm); **B** from the listening line, the open session, then a port49 user every 5 s with a new token until in or 3 minutes; **T** filled again, a token login minted before the fill, the time to the close line, and the block a second time. Tokens are minted before each fill, as the broker cannot mint on a full etcd. The note gives for each request what the device said and what port49 recorded. Expected: a close within about a second of a refused write of a request and up to 10.5 s when nothing writes; the opening 50 to 60 seconds after the disarm. Not covered: two port49d on one etcd (`TestTwoDaemonsOnOneFullEtcdBothClose`), corruption, a bare disarm on the device, TLS, the console, other platforms, several etcd members | "When etcd answers reads and takes no writes" and "Make room in a full etcd" on the stores page; the alert `port49_store_refuses_writes`; the break-glass check of the 3am page | Catalyst 8000V 17.13.01a; plain TCP; etcd 3.6.15 (one member) | closed — measured 2026-12-22; tests/lab/results/L104-cisco_iosxe.md (capture tests/lab/evidence/L104-cisco_iosxe.pcap). Every cell is PASS or OBSERVED, at 41f16ddb, first run. **S**: the session opened and ran `show version`. **W**: idle, port49d said it closed 3.1 s after the fill; in the open session `show version` was answered before the close; break-glass over SSH, started 0.3 s after the fill, was refused once by port49d (`token_not_found`, before the close) and in on the client's next try, 4.8 s after it started; a mint (`port49 token`) retried for about 25 s and gave up, with no port49 record. **C**: after the close TACACS+ did not listen; the open session got `% Authorization failed.` with no port49 record; break-glass was in after 0.8 s; a token login minted before the fill was refused, with no port49 record. **R**: every line of the page's block exited 0 (compact `--physical` took the in-use size from 20.2 MB to 0.7 MB, defrag the DB size from 20.7 MB to 0.6 MB); port49d did not listen before the disarm, and said five accepted probes and listened 56.4 s after it. **B**: the open session worked again at once with no new login, and a port49 user's first login after the reopening was in (1.1 s). **T**: a token login right after the second fill was refused, port49 recorded `store_unavailable`, port49d closed 90 ms after that record, and the block worked a second time. Nothing contradicted the stores page except "about 50 seconds" to open, which the page now says as about a minute. |
 | **L105** | A real `port49 login` at a broker with `require_hardware_key_touch` on, with a real YubiKey (a person must be at the machine): (a) a good `--directory` login with the PIN typed: which prompts come, in what order, and how long the key waits for the touch. PASS iff one PIN prompt, one "touch your key now" line, a certificate kept, and `port49 token` then mints. (b) The same with the touch made 12 s after the prompt, over the YubiKey's own wait: PASS iff the broker answers 200 and keeps the certificate. (c) An OIDC login (`--oidc`), and an enrollment's two touches: PASS iff each takes one touch and the certificate's key is the token's. (d) A touch not made: PASS iff the CLI says the touch was not made, exits 1, keeps no certificate, and the broker's log has no `issue_touch_refused` for it. (e) A key that is not set up (no `touch_key`, or a touch policy that is not always): PASS iff the login stops before a browser or password is asked and says to run `port49 hwkey setup`. (f) The broker refuses while the key still waits for the touch: how long until the person sees the refusal (libykcs11 may lock the whole token until the touch window ends). An observation. Cites L86 (a real touch) and L60 (the touch key's policy and attestation on one token). | §13 decision 77 rulings 2 and 5; §5.7's `issue_touch_required` and `issue_touch_refused` | YubiKey 5 (firmware recorded), libykcs11 (version recorded), SER8 | open — partial 2026-12-26, `tests/lab/results/L105-ser8.md`: (a), (c) and (d) passed; open: (b) as written, (e) at a login, (f) |
 | **L106** | How an admin closes a revoked person's open SSH session on Junos and SR Linux, which `port49 revoke` lists as not reached because they ask port49 only at login. Cells, each on vJunos-router, vSRX and SR Linux: **a** user A holds a shell through a port49 token, is revoked with `port49 revoke --principal` through the broker; the answer lists the session as not reached and A's session still runs a show command. **b** B, logged in through port49, closes A's session with the device's own command (Junos `request system logout user <name>`, then `request system logout terminal <tty>` and `request system logout user <name> all` if that fails; SR Linux found from the device's own CLI help, recorded): PASS iff A's SSH connection ends as the client sees it, with the time, and B's session survives. **c** A tries again: PASS iff refused. **d** A has two sessions and an unrelated C one: PASS iff C's survives; the note says which of A's the command closed, and on Junos whether the command takes the login name or the shared template user `remote`. **e** The same close with break-glass and port49d stopped: PASS iff A's session ends. **f** after the close in b, A opens a new session channel on the SSH connection that survived, separately a pty shell and an exec, on this client and on a real OpenSSH with ControlMaster/ControlPersist, and again after 60 s: PASS iff no new channel opens or runs `show version`; if one does, a command that ends the connection itself is found, measured and is the documented one (Junos, in the order tried: `request system logout pid` of the sshd process or its child, before and after `request system logout user <name> all`; `request system process terminate <pid>` of the root `sshd: <name> [priv]` process; the pids come from `show system processes` matched on the exact login name, which is tried with a second logged-in user whose name starts with A's: that user must not be listed and must stay in. SR Linux: `stop` on the sshd row) and the same form runs as break-glass with port49d stopped (e), where the connection must be gone too, and leaves the admin's, an unrelated user's and the similar-named user's sessions alone; no connection may be up at 60 s, no channel may open, and the listing read again must hold no line of A's, and a platform with none stays open. **g** (SR Linux only) A holds the SSH connection with no shell open (OpenSSH ControlMaster, shell closed), so the session table has no row of A's, then A is revoked: B tries what the device's help and a Linux shell offer, least disruptive first (`tools system disconnect`, `info from state system ssh-server`, `ps` and `kill` from `bash` as an admin and as break-glass, disabling and enabling `system ssh-server mgmt`, `tools system app-management application sshd-mgmt restart`), each on a fresh set-up: the note records, for each, the exact command, whether the connection is gone and stays gone at 60 s, and whether B, C and the similar-named user stay in. A command that ends the connection and leaves them is the documented one; if none does, the page says so and says what is not measured. The note records what port49d logged. A failing first command gets device debug evidence before it is called a limitation (`TestL106`). | docs/site/operate/people/revoke.md step 2 | vJunos-router 23.4R2-S2.1, vSRX 21.4R3.15, SR Linux 26.7.2-519 | closed — measured 2026-12-27; `tests/lab/results/L106-juniper_vjunos-router.md`, `tests/lab/results/L106-juniper_vsrx.md`, `tests/lab/results/L106-nokia_srlinux.md` |
+| **L107** | Where a device is, on NetBox and Nautobot: a Region named like a site; two sites of one name; `Room 1` in two sites and in two buildings of one site; a device's `location` over REST and GraphQL with a full token, without view on locations or on location types, and limited to some or none; a virtual chassis (which member carries the primary address, whether two can share one, a member with an address of its own) and a firewall pair as two devices; and what this checkout's connector and service do with them. PASS iff every read is answered in some form, each limited token gets a named stop from the connector and no device, two sites of one name stop the sync on a first install and with a list in force, which stays, and a Nautobot whose type `Site` is renamed stops it too, in the running service and after a restart, with the line to write. | The site above a room, the stop for a shared site name and for a Nautobot with no type `Site`, and the built-in `location` (spec section 10) | NetBox 4.x; Nautobot 2.x and 3.x | closed — measured 2026-12-27; tests/lab/results/L107-netbox.md, L107-nautobot.md. NetBox 4.7.1, Nautobot 2.4.43 and 3.2.6. NetBox refuses two sites of one name; Nautobot allows them under different Regions, and a Region may have a site's name. A Location's slug may repeat under two parents of one site on NetBox. A virtual chassis member is a device, one address is the primary of one member only, and a member may have an address of its own. With a token without `dcim.location` or `dcim.locationtype`, or limited, the connector stops and names the permission. NetBox's `location` over GraphQL and REST, and `location_id=null`, as the notes record. Not measured: a stack whose master has no address |
+| **L108** | What port49 and ykman show of a key with no certificate, and the key port49's own printed line makes, on a real YubiKey, in slot 95 (a retired slot, CKA_ID `0x18`). Cells: **a** slot 95 empty: `port49 hwkey status --touch-slot 95` and `port49 hwkey setup --touch-slot 95` say what port49 sees; `ykman piv keys info 95` says no key is stored (the text of ykman 5.8.0 and of 5.2.1). **b** an ECCP256 key imported into 95 with no certificate: PASS iff port49 shows it as a usable key (`touch_slot` true), and `ykman piv keys info 95` shows it. If port49 does not, the same import is listed by `pkcs11-tool --module <libykcs11> -O`, and by a small listing through port49's own module code (each object's class, id, key type and each return code), side by side with ykman, so the cause is found: libykcs11, or port49's reading. **c** the key port49's own printed line makes in 95 over an empty slot: PASS iff `touch_slot` and `touch_attested` are true and the roots accept the attestation chain that firmware 5.7.4 and later give. **d** the certificate line and `port49 hwkey setup --touch-slot 95` in a private config. **e** each of these only after `ykman piv keys info 95` said no key is stored; the undo leaves `ykman piv info` as at the start. | §13 decision 55 ruling 16 (the touch key in a spare slot; port49 never says a slot is empty) | YubiKey 5C NFC firmware 5.8.0; libykcs11 and ykman versions recorded | closed — measured 2026-12-27; tests/lab/results/L108-yubikey-5c-nfc.md (one run by hand on one key; every cell has a result: b FAILED by its rule, port49 does not show an imported key as usable, and its cause was found, libykcs11 2.2.0 gives the curve written out; a, c, d, e passed; the first run's undo is the evidence for e, the second run's undo output was not kept and the person reported the key clean) |
+| **L109** | Removals over the limit, on NetBox and Nautobot with the service's limit at 2% of 121 devices: three devices deleted in the source wait for approval and stay served, a dry run names them and exits 1, and a plain sync exits 0 and says it once; a new device gets through while they wait; `--approve ID --device NAME` takes only that device and the rest wait under a new ID; a device that goes after the list was shown waits under a new ID, and the old IDs approve nothing; the signed list names what went, and port49d's rule at a limit of 0 takes it only because it names them; a device that is back stays; three small removals within an hour add up and the third waits; all devices but one move to a second source and the sync publishes with nothing lost; a source that answers with no device, and a wrong token, fail as reads and the bundle stays | Which devices an approval may let go (decision 81), and that an empty or unreadable source never removes a device (section 10) | NetBox 4.x; Nautobot 2.x and 3.x | closed — measured 2026-12-28 at `6d10ea2d0`; `tests/lab/results/L109-netbox-4.md`, `tests/lab/results/L109-nautobot-2.md`, `tests/lab/results/L109-nautobot-3.md`, each written by `tests/lab/sot/run.sh <stack> removals`. The runs also cover a device with two reasons to wait, approved with one command, and a move of every device to a second source, where the one with another address waits and is approved. Not measured live: a token that lost one permission, and port49d and the brokers reading the list (the shape tests) |
+| **L110** | A device put back from an Oxidized backup, by the page's own steps (`examples/oxidized/README.md`, "Put a device back from a backup"), on each platform, with the shipped Oxidized example (`remove_secret: true`) and the example's role. A backup is taken; each step is followed with values made at run time (never in a note, a log or an argument); the running device is then changed (hostname line, one interface description, the TACACS+ server removed) and the restored file is loaded with the platform's replace command, over the break-glass account; then the break-glass account and port49 are logged in with. PASS iff the platform takes the file as it is, the running configuration afterwards equals the one before line by line (secrets by kind only), the break-glass login works, and a login through port49 works. The note says which lines a platform refused (secrets masked), whether the page's table named every secret the backup lacked, and the command that worked where the page says "the way you always restore this platform". A platform that refuses lines is a finding, not a failed row: the page then says so. | The page's section "Put a device back from a backup", which says "We haven't tested a restore" until this row closes; `remove_secret: true` in the shipped example | vEOS, vJunos-router, vSRX, N9Kv, c8000v | closed — measured 2026-12-28; `tests/lab/results/L110-restore-arista_eos.md`, `tests/lab/results/L110-restore-cisco_nxos.md`, `tests/lab/results/L110-restore-cisco_iosxe.md`, `tests/lab/results/L110-restore-juniper_vjunos-router.md`, `tests/lab/results/L110-restore-juniper_vsrx.md`. EOS, NX-OS and both Junos images take the file as it is (Junos: `load override`, `commit check`, `commit confirmed 5`, a new login, `commit`); IOS XE refuses it with "%The input file is not a valid config file." until the comment block above `version` is cut (`sed -i '1,/^version /{/^version /!d}' FILE`), and its replace then ends with "Rollback aborted after 5 passes" because the last pass lists only secret commands, yet the configuration afterwards equals the one before. |
 
 Every cell of L82–L85 carries its own PASS condition, so a row closes when every cell has a PASS or a FAIL. A FAIL is a measured answer, not an open row. A README names a mechanism only where every one of its cells is PASS.
 

@@ -35,8 +35,8 @@ func stateDir(t *testing.T) string {
 	return d
 }
 
-// init-issuer makes the CA once, 0600; run again it writes nothing; half a
-// CA is refused. rotate-issuer stages and then promotes, the old CA kept
+// init-issuing-ca makes the CA once, 0600; run again it writes nothing; half a
+// CA is refused. rotate-issuing-ca stages and then promotes, the old CA kept
 // trusted and its key gone (decision 43 ruling 14).
 func TestInitAndRotateIssuer(t *testing.T) {
 	dir, now := stateDir(t), time.Now()
@@ -163,6 +163,8 @@ func TestRotateIssuerEdges(t *testing.T) {
 	if _, err := rotateIssuer(a, now); err == nil ||
 		!strings.Contains(err.Error(), issuer.PreviousCertFile+" from an earlier rotation") {
 		t.Fatalf("a promotion over the previous CA: %v", err)
+	} else if !strings.Contains(err.Error(), "If that CA leaked, don't wait: remove "+issuer.PreviousCertFile+" now") {
+		t.Fatalf("the refusal says to wait and not what to do when the CA leaked: %v", err)
 	}
 	if err := os.Remove(filepath.Join(a, issuer.PreviousCertFile)); err != nil {
 		t.Fatal(err)
@@ -199,7 +201,7 @@ func TestABrokerWithNoIssuingCAStartsAndSaysSo(t *testing.T) {
 	if err != nil || srv == nil || b.Issuer == nil || b.Issuer.Unavailable == nil || b.CertificateLifetime != 8*time.Hour {
 		t.Fatalf("%v, issuer %+v", err, b)
 	}
-	if !strings.Contains(out.String(), "issuance: issuing-ca.pem is missing") || !strings.Contains(out.String(), "init-issuer") {
+	if !strings.Contains(out.String(), "issuance: issuing-ca.pem is missing") || !strings.Contains(out.String(), "init-issuing-ca") {
 		t.Fatalf("the start lines:\n%s", out.String())
 	}
 	if v := testutil.ToFloat64(m.IssuingCANotAfter); v != 0 {
@@ -220,7 +222,7 @@ func TestABrokerWithNoIssuingCAStartsAndSaysSo(t *testing.T) {
 	}
 }
 
-// What init-issuer and rotate-issuer say a restart costs follows the store the config names.
+// What init-issuing-ca and rotate-issuing-ca say a restart costs follows the store the config names.
 func TestIssuerCmdSaysWhatARestartCosts(t *testing.T) {
 	for _, c := range []struct {
 		proc, backend string
@@ -234,7 +236,7 @@ func TestIssuerCmdSaysWhatARestartCosts(t *testing.T) {
 			Identity: &oidc.Config{Issuance: &oidc.Issuance{CertificateLifetime: time.Hour}}}}
 		cfg.Stores.Session.Backend = c.backend
 		load := func(string) (config.Config, error) { return cfg, nil }
-		for _, op := range []string{"init-issuer", "rotate-issuer"} {
+		for _, op := range []string{"init-issuing-ca", "rotate-issuing-ca"} {
 			var out, errb bytes.Buffer
 			if code := issuerCmd(c.proc, op, "/x", load, nil, &out, &errb); code != 0 {
 				t.Fatalf("%s %s: exit %d: %s", c.proc, op, code, errb.String())
@@ -257,8 +259,8 @@ func TestIssuerCmdSaysWhatARestartCosts(t *testing.T) {
 // The subcommand takes one flag, and says so.
 func TestIssuerCmdUsage(t *testing.T) {
 	var out, errb bytes.Buffer
-	if code := issuerCmd("port49d", "init-issuer", "/etc/port49/port49d.yaml", nil, []string{"extra"}, &out,
-		&errb); code != 2 || !strings.Contains(errb.String(), "port49d init-issuer: it takes flags and no other words") {
+	if code := issuerCmd("port49d", "init-issuing-ca", "/etc/port49/port49d.yaml", nil, []string{"extra"}, &out,
+		&errb); code != 2 || !strings.Contains(errb.String(), "port49d init-issuing-ca: it takes flags and no other words") {
 		t.Fatalf("%d %q", code, errb.String())
 	}
 }
@@ -270,7 +272,7 @@ func TestIssuerCmdRuns(t *testing.T) {
 	cfg := config.Config{Broker: &config.BrokerConfig{StateDir: dir, Identity: &oidc.Config{}}}
 	load := func(string) (config.Config, error) { return cfg, nil }
 	var out, errb bytes.Buffer
-	if code := issuerCmd("port49d", "init-issuer", "x.yaml", load, nil, &out, &errb); code != 1 ||
+	if code := issuerCmd("port49d", "init-issuing-ca", "x.yaml", load, nil, &out, &errb); code != 1 ||
 		!strings.Contains(errb.String(), "configures no broker.identity.issuance") {
 		t.Fatalf("no issuance: %d %q", code, errb.String())
 	}
@@ -280,16 +282,16 @@ func TestIssuerCmdRuns(t *testing.T) {
 	cfg.Broker.Identity.Issuance = &oidc.Issuance{CertificateLifetime: time.Hour}
 	out.Reset()
 	errb.Reset()
-	if code := issuerCmd("port49d", "init-issuer", "x.yaml", load, nil, &out, &errb); code != 0 ||
+	if code := issuerCmd("port49d", "init-issuing-ca", "x.yaml", load, nil, &out, &errb); code != 0 ||
 		!strings.Contains(out.String(), "created the issuing CA") || errb.Len() != 0 {
 		t.Fatalf("init: %d %q %q", code, out.String(), errb.String())
 	}
-	if code := issuerCmd("port49d", "rotate-issuer", "x.yaml", load, nil, &out, &errb); code != 0 ||
+	if code := issuerCmd("port49d", "rotate-issuing-ca", "x.yaml", load, nil, &out, &errb); code != 0 ||
 		!strings.Contains(out.String(), "staged the next issuing CA") {
 		t.Fatalf("rotate: %d %q %q", code, out.String(), errb.String())
 	}
 	bad := func(string) (config.Config, error) { return config.Config{}, errors.New("no such config") }
-	if code := issuerCmd("port49d", "init-issuer", "x.yaml", bad, nil, &out, &errb); code != 1 {
+	if code := issuerCmd("port49d", "init-issuing-ca", "x.yaml", bad, nil, &out, &errb); code != 1 {
 		t.Fatalf("a config that does not load: %d", code)
 	}
 }
@@ -355,7 +357,7 @@ func TestRotateIssuerRefusesAStagedPairThatIsNotOne(t *testing.T) {
 }
 
 // A staged key with no staged certificate (a stage interrupted after the
-// key) is refused and nothing is written; init-issuer refuses a key alone
+// key) is refused and nothing is written; init-issuing-ca refuses a key alone
 // with the way out, a CA that is there and not usable without replacing it,
 // and a key it finds already there is never overwritten.
 func TestIssuerHalfStates(t *testing.T) {
@@ -382,7 +384,7 @@ func TestIssuerHalfStates(t *testing.T) {
 	if err := writeOwnerOnly(filepath.Join(keyOnly, issuer.KeyFile), key); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := initIssuer(keyOnly, now); err == nil || !strings.Contains(err.Error(), "if init-issuer was interrupted, remove "+issuer.KeyFile) {
+	if _, _, err := initIssuer(keyOnly, now); err == nil || !strings.Contains(err.Error(), "if init-issuing-ca was interrupted, remove "+issuer.KeyFile) {
 		t.Fatalf("a key alone: %v", err)
 	}
 	if err := createOwnerOnly(filepath.Join(keyOnly, issuer.KeyFile), []byte("x")); err == nil {
@@ -398,7 +400,7 @@ func TestIssuerHalfStates(t *testing.T) {
 	}
 	before, _ := os.ReadFile(filepath.Join(expired, issuer.CertFile))
 	if _, _, err := initIssuer(expired, now); err == nil || !strings.Contains(err.Error(), "not usable") ||
-		!strings.Contains(err.Error(), "rotate-issuer") {
+		!strings.Contains(err.Error(), "rotate-issuing-ca") {
 		t.Fatalf("an expired CA: %v", err)
 	}
 	if after, _ := os.ReadFile(filepath.Join(expired, issuer.CertFile)); !bytes.Equal(before, after) {

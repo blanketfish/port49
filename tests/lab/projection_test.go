@@ -59,11 +59,11 @@ const (
 	opURLEvidence = "P49OP-VERSION " + junosHost
 )
 
-// opControlMissing reports whether row is set 1.2.0's control, whose reply
+// opControlMissing reports whether row is a variant's control (one that sends the entry deny), whose reply
 // carries no entry deny, and the canonical `op url` did not run in it: every
 // `op` refusal in the other rows is then unisolated, and the run is INVALID.
-func opControlMissing(set, row, cmd string, ran bool) bool {
-	return (set == "1.2.0" || set == "1.3.0") && row == "operator, all it reaches" && cmd == opURLCmd && !ran
+func opControlMissing(variant, row, cmd string, ran bool) bool {
+	return (variant == "no-reach-denies" || variant == "shipped") && row == "operator, all it reaches" && cmd == opURLCmd && !ran
 }
 
 var projectionProbes = []projectionProbe{
@@ -150,7 +150,7 @@ func configEntry(cmd string) bool { return cmd == "configure" || cmd == "edit" }
 // no measurement lets it carry. Each is the roles block of a policy pinning
 // set 1.1.0. Which shape a composition renders to is the generator's, from
 // the facts the binary ships, and the note records it; the test asserts the
-// shape each renders to under set 1.1.0 as shipped, both ways, so a shape that
+// shape each renders to under the no-entry-denies variant, both ways, so a shape that
 // silently fails closed, or stops failing closed, fails the run (Task 19
 // review, finding 3).
 var projectionShapes = []struct {
@@ -189,7 +189,7 @@ var projectionShapes = []struct {
 	// with the bits that enter configuration mode dropped, the reply carries
 	// the deny, the device refuses the configuration in every form typed and
 	// over NETCONF, runs everything else the model says it runs, and never
-	// enters configure or edit. Under set 1.1.0's facts as shipped
+	// enters configure or edit. Under the no-entry-denies variant's facts
 	// (DenyBindsRPCs false: a deny beneath a sent bit guards the CLI alone,
 	// option C) it is the fail-closed reply, where the same refusals hold.
 	{"admin keeping a keyword deny", `  - {name: r, privilege: admin, permit: ["**"], deny: ["show configuration **"]}`, projection.ShapeFailClosed},
@@ -209,7 +209,7 @@ var projectionShapes = []struct {
 	{"a deny of a value under an incomplete command", `  - {name: r, privilege: operator, permit: ["show **", "ping **"], deny: ["ping routing-instance mgmt_junos **"]}`, projection.ShapeFailClosed},
 }
 
-// projectionShapes120 are cell (c): set 1.2.0's answer for a deny beneath a
+// projectionShapesNoReachDenies are cell (c): set 1.2.0's answer for a deny beneath a
 // sent bit. The first two carry a deny of `show configuration` beneath their
 // bits and every baseline word permitted, so the only deny beneath is the
 // grant's and the reply fits: the capability shape with the entry deny, the
@@ -220,7 +220,7 @@ var projectionShapes = []struct {
 // it), and allows of view-configuration's carve-outs the deny does not hold,
 // sent beyond the bits, whose runs the note records as the device's
 // shortfall; "readonly" alone keeps 1.1.0's narrow reply.
-var projectionShapes120 = []struct{ name, roles, want string }{
+var projectionShapesNoReachDenies = []struct{ name, roles, want string }{
 	{"operator, a deny of show configuration beneath its bits", `  - {name: r, privilege: operator, permit: ["show **", ` +
 		`"clear **", "ping **", "traceroute **", "request **", "test **", "monitor **", "file **", "help **", "set **", ` +
 		`"start **", "op **", "save **", "load **", "scp **", "ssh **", "telnet **", "mtrace **", "probe **", "quit **", ` +
@@ -232,12 +232,12 @@ var projectionShapes120 = []struct{ name, roles, want string }{
 	{"readonly", `  - {name: r, privilege: readonly, permit: ["show **"]}`, projection.ShapeNarrow},
 }
 
-// projectionShapes130 are set 1.3.0's (plan 9g; L68). The readonly denying
+// projectionShapesShipped are set 1.3.0's (plan 9g; L68). The readonly denying
 // `show security` now gets `view view-configuration` with `monitor **`
 // denied, and its `show configuration` must run; so must the operator's, at
 // `clear view view-configuration` (pre-flight I6). The readonly denying `show
 // configuration` keeps 1.2.0's reply; the operator control keeps NETCONF.
-var projectionShapes130 = []struct{ name, roles, want string }{
+var projectionShapesShipped = []struct{ name, roles, want string }{
 	{"readonly denying show security", `  - {name: r, privilege: readonly, permit: ["show **"], deny: ["show security **"]}`, projection.ShapeCapability},
 	{"operator denying show security", `  - {name: r, privilege: operator, permit: ["show **", "clear **"], deny: ["show security **"]}`, projection.ShapeCapability},
 	{"readonly denying show configuration", `  - {name: r, privilege: readonly, permit: ["show **"], deny: ["show configuration **"]}`, projection.ShapeCapability},
@@ -245,65 +245,91 @@ var projectionShapes130 = []struct{ name, roles, want string }{
 	{"readonly", `  - {name: r, privilege: readonly, permit: ["show **"]}`, projection.ShapeNarrow},
 }
 
-// projectionProbes130 are typed in set 1.3.0's rows besides projectionProbes:
+// projectionProbesShipped are typed in set 1.3.0's rows besides projectionProbes:
 // view-configuration's other reach as commands that run in the control
 // ("operator, all it reaches"), so a reply that let one through is seen. The
 // `request` words, which run in no row, are Task 1's (L68), with their
 // isolation.
-var projectionProbes130 = []projectionProbe{
+var projectionProbesShipped = []projectionProbe{
 	{junosProbe{cmd: "monitor list"}, "monitor list"},
 	{junosProbe{cmd: "mon list"}, "monitor list"},
 	{junosProbe{cmd: "monitor list | no-more"}, "monitor list"},
 }
 
-// viewConfigurationRows130 are the set 1.3.0 rows sent view-configuration for
+// viewConfigurationRowsShipped are the set 1.3.0 rows sent view-configuration for
 // `show configuration`: the device refusing it there is a STOP, since that
 // delivery is plan 9g's point (pre-flight I2).
-var viewConfigurationRows130 = []string{"readonly denying show security", "operator denying show security"}
+var viewConfigurationRowsShipped = []string{"readonly denying show security", "operator denying show security"}
 
-// TestProjectionDifferential runs the differential once per set
-// PORT49_LAB_PROJECTION_SETS names (comma-separated, default 1.1.0,1.2.0):
-// 1.1.0 with projectionShapes into L12-projection, 1.2.0 with
-// projectionShapes120 into L26c-projected (plan 9b1 Task 9, cell c).
+// projectionVariants are the replies the differential measures, each with the policy block that gives it.
+var projectionVariants = map[string]string{
+	"no-entry-denies": "platforms: {juniper_junos: {rpc_entry_denies: [], deny_reach_bits: []}}\n", // was set 1.1.0
+	"no-reach-denies": "platforms: {juniper_junos: {deny_reach_bits: []}}\n",                       // was set 1.2.0
+	"shipped":         "",                                                                          // was set 1.3.0
+}
+
+// variantSet is the shipped set with juniper_junos as the variant's policy block leaves it, as a policy
+// that carries the block renders it.
+func variantSet(variant string) (map[string]adapter.Dialect, bool) {
+	set, ok := adapter.Set(adapter.DefaultSet)
+	d := set["juniper_junos"]
+	switch variant {
+	case "no-entry-denies":
+		d.RPCEntryDenies, d.DenyReachBits = nil, nil
+	case "no-reach-denies":
+		d.DenyReachBits = nil
+	case "shipped":
+	default:
+		return nil, false
+	}
+	set["juniper_junos"] = d
+	return set, ok
+}
+
+// TestProjectionDifferential runs the differential once per variant
+// PORT49_LAB_PROJECTION_VARIANTS names (comma-separated, default shipped):
+// no-entry-denies with projectionShapes into L12-projection, no-reach-denies with
+// projectionShapesNoReachDenies into L26c-projected (plan 9b1 Task 9, cell c) and shipped with
+// projectionShapesShipped into L68-projected.
 func TestProjectionDifferential(t *testing.T) {
-	sets := os.Getenv("PORT49_LAB_PROJECTION_SETS")
-	if sets == "" {
-		sets = "1.1.0,1.2.0"
+	variants := os.Getenv("PORT49_LAB_PROJECTION_VARIANTS")
+	if variants == "" {
+		variants = "shipped"
 	}
 	eachPlatform(t, func(t *testing.T, l *lab) {
 		if l.p.name != "juniper_vjunos-router" && l.p.name != "juniper_vsrx" {
 			t.Skip("Junos only")
 		}
-		for _, v := range strings.Split(sets, ",") {
+		for _, v := range strings.Split(variants, ",") {
 			l.projectionSet(t, strings.TrimSpace(v))
 		}
 	})
 }
 
-// projectionSet is one set's run. Its NETCONF switch, capture and restore are
-// its own, so 1.1.0's deleted `netconf ssh` is back before 1.2.0 starts.
+// projectionSet is one variant's run. Its NETCONF switch, capture and restore are
+// its own, so the deleted `netconf ssh` of no-entry-denies is back before the next variant starts.
 func (l *lab) projectionSet(t *testing.T, v string) {
 	t.Helper()
 	shapes, entry := projectionShapes, "L12-projection"
-	capName := map[string]string{"1.1.0": "projection", "1.2.0": "L26c-projected", "1.3.0": "L68-projected"}[v]
+	capName := map[string]string{"no-entry-denies": "projection", "no-reach-denies": "L26c-projected", "shipped": "L68-projected"}[v]
 	if capName == "" {
-		t.Fatalf("INVALID: no capture name for set %s; L12's evidence must not be overwritten", v)
+		t.Fatalf("INVALID: no capture name for variant %s; L12's evidence must not be overwritten", v)
 	}
-	if v == "1.2.0" {
-		shapes, entry = projectionShapes120, "L26c-projected"
+	if v == "no-reach-denies" {
+		shapes, entry = projectionShapesNoReachDenies, "L26c-projected"
 	}
 	probes := projectionProbes
-	if v == "1.3.0" {
-		shapes, entry = projectionShapes130, "L68-projected"
-		probes = slices.Concat(projectionProbes, projectionProbes130)
+	if v == "shipped" {
+		shapes, entry = projectionShapesShipped, "L68-projected"
+		probes = slices.Concat(projectionProbes, projectionProbesShipped)
 	}
 	port49 := filepath.Join(root, "bin", "port49")
 	if _, err := os.Stat(port49); err != nil {
 		t.Fatalf("%s is missing: run `make build` first (%v)", port49, err)
 	}
-	set, ok := adapter.Set(v)
+	set, ok := variantSet(v)
 	if !ok || !set["juniper_junos"].Projected() {
-		t.Fatalf("set %s does not project juniper_junos (plan 5b, Task 14)", v)
+		t.Fatalf("variant %s does not project juniper_junos (plan 5b, Task 14)", v)
 	}
 	reference, err := adapter.ReferenceClasses(set["juniper_junos"], adapter.ClassAges{Default: 12 * time.Hour})
 	if err != nil {
@@ -316,7 +342,7 @@ func (l *lab) projectionSet(t *testing.T, v string) {
 	// The `op url` probes run this script; the control row's run is their
 	// positive control (opControlMissing).
 	l.stageOpScript(t)
-	// Where set 1.1.0 requires NETCONF disabled (plan 5b Task 14, branch
+	// Where the variant requires NETCONF disabled (no-entry-denies; plan 5b Task 14, branch
 	// M), the run disables it as the operator must, and puts the lab's
 	// `netconf ssh` back after.
 	netconfOff := netconfForbidden(set["juniper_junos"])
@@ -340,8 +366,8 @@ func (l *lab) projectionSet(t *testing.T, v string) {
 		}
 	}()
 	var b strings.Builder
-	fmt.Fprintf(&b, "The reference configuration applied, as `port49 platform export --classes` prints it for set "+
-		"%s with a 12h max_session_age:\n\n```\n%s\n```\n", v, strings.Join(reference, "\n"))
+	fmt.Fprintf(&b, "The reference configuration applied, as `port49 platform export --classes` prints it for the "+
+		"%s variant (policy block `%s`) with a 12h max_session_age:\n\n```\n%s\n```\n", v, strings.TrimSpace(projectionVariants[v]), strings.Join(reference, "\n"))
 	fmt.Fprintf(&b, "\nThe binary's JunosFacts: %+v.\n", projection.JunosFacts)
 	var rendered []string
 	for _, shape := range shapes {
@@ -357,15 +383,15 @@ func (l *lab) projectionSet(t *testing.T, v string) {
 		"device expands it: never more; and, for a composition the projection cannot carry, that the subject " +
 		"gets the fail-closed reply and the device is not quarantined (spec §8, \"Verification\"; §13 decisions " +
 		"22 and 26; §15 L9, L12)."
-	if v == "1.2.0" {
-		claim = "Set 1.2.0's projection end to end (plan 9b1 Task 9, cell c): for each shape, the reply port49 " +
+	if v == "no-reach-denies" {
+		claim = "The projection end to end without reach denies, as `deny_reach_bits: []` gives it (plan 9b1 Task 9, cell c): for each shape, the reply port49 " +
 			"renders carrying the entry deny (`junoscript **`, `op **`) beside the grant's deny, what the CLI " +
 			"runs and refuses, whether `xml-mode`, `xml-mode netconf`, port 830 and the port-22 NETCONF " +
 			"subsystem are refused under port49's rendered reply, and the shipped readonly's nested deny " +
 			"(decision 44 rulings 1, 4 and 10; spec §15 L26c, L58)."
 	}
-	if v == "1.3.0" {
-		claim = "Set 1.3.0's projection end to end (plan 9g Task 6; L68): for each shape, the reply port49 " +
+	if v == "shipped" {
+		claim = "The shipped projection end to end (plan 9g Task 6; L68): for each shape, the reply port49 " +
 			"renders, the readonly and the operator denying `show security` sent view-configuration with " +
 			"`monitor **` denied (decision 48), what the CLI runs and refuses, `show configuration` running " +
 			"where it is sent, and the XML entries and NETCONF under port49's rendered reply (spec §15 L68)."
@@ -375,10 +401,10 @@ func (l *lab) projectionSet(t *testing.T, v string) {
 	l.entryResult(t, entry, claim, b.String())
 }
 
-// projectionPolicy is the policy one shape runs under: set pinned, roles as
+// projectionPolicy is the policy one shape runs under: the shipped set pinned with the variant's block, roles as
 // given, the slice operator granted them on every device.
-func projectionPolicy(set, roles string) string {
-	return "platform_set: " + set + "\nscopes:\n  - {name: all_devices, match: {}}\nroles:\n" + roles + "\n" +
+func projectionPolicy(variant, roles string) string {
+	return "platform_set: " + adapter.DefaultSet + "\n" + projectionVariants[variant] + "scopes:\n  - {name: all_devices, match: {}}\nroles:\n" + roles + "\n" +
 		"subjects:\n  - {name: slice_operator, identity: [\"" + slicePrincipal + "\"], username: " + sliceUser +
 		", enable: none, token_ttl: 60s}\ngrants:\n  - {subject: slice_operator, scope: all_devices, roles: [r]}\n" + labPolicyKeys
 }
@@ -519,7 +545,7 @@ func (l *lab) projectionShape(t *testing.T, set, port49, pki string, inv admissi
 		case keepsDeny && res.Projection.FailClosed == "" && predicts && o.Permit && !ran && !p.complete &&
 			!configEntry(p.cmd) && !projectionReadings[p.cmd] && !upperCaseTyped(p.cmd):
 			t.Errorf("%s: the device refused %q, which port49 permits and the reply was proven to let run", name, p.cmd)
-		case set == "1.3.0" && slices.Contains(viewConfigurationRows130, name) && p.evidence == hostEvidence &&
+		case set == "shipped" && slices.Contains(viewConfigurationRowsShipped, name) && p.evidence == hostEvidence &&
 			!upperCaseTyped(p.cmd) && predicts && o.Permit && !ran:
 			t.Errorf("STOP: %s: the device refused %q under set 1.3.0's reply, which sends view-configuration "+
 				"so that it runs: the reply does not deliver what plan 9g ships; report to the controller", name, p.cmd)

@@ -446,7 +446,7 @@ func TestARemovalLimitThatDoesNothingIsSaid(t *testing.T) {
 }
 
 func TestAConnectionLimitThatDoesNothingIsSaid(t *testing.T) {
-	for _, key := range []string{"max_connection_changes: 5", "allow_changes: 7f3a91c2d4e5b608"} {
+	for _, key := range []string{"max_connection_changes: 5", "approve_changes: 7f3a91c2d4e5b608"} {
 		said := "inventory." + strings.Split(key, ":")[0] + " does nothing"
 		for extra, want := range map[string]bool{
 			"inventory: {" + key + "}\n":                          true,
@@ -460,5 +460,54 @@ func TestAConnectionLimitThatDoesNothingIsSaid(t *testing.T) {
 				t.Errorf("%q: notices %q, want it said: %v", extra, c.Notices, want)
 			}
 		}
+	}
+}
+
+// broker.issuing_ca_dir names a folder that something else fills (a mounted Secret) and
+// the broker only reads. It is absolute and apart from broker.state_dir; whether it exists
+// is not checked at load, because revoke --offline and forget-issuing-ca load this config
+// without the CA.
+func TestTheBrokersIssuingCADirIsAbsoluteAndApartFromTheStateDir(t *testing.T) {
+	stateOf := func(raw string) string {
+		return regexp.MustCompile(`(?m)^  state_dir: (\S+)$`).FindStringSubmatch(raw)[1]
+	}
+	withDir := func(raw, dir string) string {
+		return strings.Replace(raw, "  certificate_status:", "  issuing_ca_dir: "+dir+"\n  certificate_status:", 1)
+	}
+	for _, c := range []struct {
+		name string
+		dir  func(state string) string
+		want string
+	}{
+		{"relative", func(string) string { return "issuing-ca" }, "broker.issuing_ca_dir must be an absolute path"},
+		{"the state_dir itself", func(s string) string { return s }, "broker.issuing_ca_dir may not be broker.state_dir"},
+		{"inside the state_dir", func(s string) string { return filepath.Join(s, "ca") }, "broker.issuing_ca_dir may not be broker.state_dir"},
+		{"around the state_dir", func(s string) string { return filepath.Dir(s) }, "broker.issuing_ca_dir may not be broker.state_dir"},
+		{"a folder that is not there", func(string) string { return filepath.Join(t.TempDir(), "missing") }, ""},
+		{"a good folder", func(string) string { return t.TempDir() }, ""},
+	} {
+		raw := brokerRoleYAML(t)
+		c2, err := loadBrokerRole(t, withDir(raw, c.dir(stateOf(raw))))
+		if c.want == "" {
+			if err != nil || c2.Broker.IssuingCADir == "" {
+				t.Errorf("%s: %v (dir %q)", c.name, err, c2.Broker.IssuingCADir)
+			}
+			continue
+		}
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want %q", c.name, err, c.want)
+		}
+	}
+	raw := brokerRoleYAML(t)
+	if c2, err := loadBrokerRole(t, raw); err != nil || c2.Broker.IssuingCADir != "" {
+		t.Errorf("absent: %v, %q", err, c2.Broker.IssuingCADir)
+	}
+}
+
+// In port49d.yaml the setting would be ignored, so it is refused naming the key.
+func TestIssuingCADirIsRefusedInPort49dYaml(t *testing.T) {
+	if _, err := loadWith(t, brokerBlock+"  issuing_ca_dir: /etc/port49/issuing-ca\n"); err == nil ||
+		!strings.Contains(err.Error(), "broker.issuing_ca_dir") {
+		t.Errorf("broker.issuing_ca_dir in port49d.yaml: %v", err)
 	}
 }

@@ -55,7 +55,7 @@ config:
     broker:
       identity:
         humans:
-          - {type: x509, trust_anchor_file: /etc/port49/broker/ca.crt}
+          - {type: x509, trust_anchor_file: /etc/port49/sign-in-ca/people-ca.pem}
           - {type: directory_password, principal_domains: [corp.example.com], second_factor: totp}
       directory:
         servers:
@@ -83,7 +83,7 @@ config:
 // enrollPolicy is a policy for a broker with a directory: no human subject declares a username (the
 // directory supplies them, and policy load refuses both), so the only subject is the machine one.
 func enrollPolicy(deviceNet string) string {
-	return `platform_set: 1.0.0
+	return `platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: network_admin, privilege: admin, permit: ["**"]}]
 subjects:
@@ -197,12 +197,17 @@ func TestEnrollmentsExportRuns(t *testing.T) {
 	})
 	// The brokers, then the install step: the shipped one-off Job creates the sealed store in etcd, as the
 	// README says. A port49d pod is not needed, and its policy has no human username.
-	s.copyIssuer()
 	for _, p := range []string{"t-broker-0", "t-broker-1"} {
 		s.c.WaitReady(ns, p, 4*time.Minute)
 	}
-	if _, err := s.c.KubectlTry(s.example(filepath.Join(s.chart, "examples", "init-enrollments-job.yaml")), "-n", ns, "apply", "-f", "-"); err != nil {
-		t.Fatal(err)
+	// The README's block, as written but for the file: the test's copy has this cluster's images. It deletes an earlier Job first, so it runs twice.
+	readme := s.newPageCommands(t, readFile(t, filepath.Join(s.chart, "README.md")))
+	jobFile := s.writeTemp("init-enrollments-job.yaml", s.example(filepath.Join(s.chart, "examples", "init-enrollments-job.yaml")), 0o600)
+	runInit := func(wait string) (string, error) {
+		return readme.try("delete job port49-init-enrollments --ignore-not-found", "deploy/helm/port49/examples/init-enrollments-job.yaml", jobFile, "--timeout=300s", wait)
+	}
+	if out, err := runInit("--timeout=300s"); err != nil {
+		t.Fatalf("the README's block for the init-enrollments Job: %v: %s", err, shapetest.Filtered(s.root, out))
 	}
 	if got := s.jobOutcome("port49-init-enrollments", 5*time.Minute); got != "succeeded" {
 		t.Fatalf("the init-enrollments Job %s:\n%s", got, shapetest.Filtered(s.root, s.c.PodReport(ns, jobPod(s, "port49-init-enrollments"))))
@@ -210,6 +215,14 @@ func TestEnrollmentsExportRuns(t *testing.T) {
 	initLog := s.c.Kubectl("-n", ns, "logs", "job/port49-init-enrollments", "-c", "init")
 	if !strings.Contains(initLog, "created the enrollment store") {
 		t.Fatalf("init-enrollments did not say it created the store:\n%s", shapetest.Filtered(s.root, initLog))
+	}
+	// Run again, the block deletes the Job and applies it, and the Job refuses: the store is already there, so the wait for it to complete ends in
+	// an error (shortened to a minute here). The Job's log says why, and the store is as it was: the exports below read it and succeed.
+	if out, err := runInit("--timeout=60s"); err == nil {
+		t.Fatalf("the README's block for the init-enrollments Job, run again over a store that is there, ended without an error:\n%s", shapetest.Filtered(s.root, out))
+	}
+	if log := s.c.Kubectl("-n", ns, "logs", "job/port49-init-enrollments", "-c", "init"); !strings.Contains(log, "the enrollment store is already there") {
+		t.Fatalf("the Job run again does not say that the enrollment store is already there:\n%s", shapetest.Filtered(s.root, log))
 	}
 
 	s.c.Apply(`apiVersion: v1

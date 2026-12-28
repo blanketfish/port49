@@ -125,22 +125,22 @@ func echoedPaste(raw []string, node string, width, refuseAt int) string {
 	return b.String() + node + "(config)#"
 }
 
-// What the old reading did: it classified the whole echoed transcript, and the files' comments quote a refusal.
+// l98QuotingComment is a comment that quotes a refusal, as an operator's own notes in a pasted file may.
+const l98QuotingComment = "! A refused line answers: % Invalid input detected at '^' marker."
+
+// What the old reading did: it classified the whole echoed transcript, and a comment can quote a refusal.
 func TestL98ClassifyingTheWholeEchoedTranscriptWouldHaveRefusedACleanPaste(t *testing.T) {
-	raw := l98WithComments(t, "cisco_iosxe")
+	raw := append([]string{l98QuotingComment}, l98WithComments(t, "cisco_iosxe")...)
 	if l98Classify(echoedPaste(raw, "xe1", 0, 0)) != "refused" {
-		t.Skip("the comments no longer quote a refusal in words the classifier knows; the test below then checks nothing either")
+		t.Error("the comment quotes no refusal in words the classifier knows, so the test below checks nothing")
 	}
 }
 
-// The files' comments quote what a refused line looks like ("% Invalid input detected"). F pastes them, the device echoes them,
+// F pastes the files' comments and one that quotes a refused line, the device echoes them,
 // and a clean paste must still read as accepted, wrapped or not; one real refusal must still be found and name its command.
 func TestL98PasteOfTheRealFilesWithTheirCommentsIsNotRefused(t *testing.T) {
 	for _, tc := range []struct{ ref, node string }{{"cisco_iosxe", "xe1"}, {"arista_eos", "leaf1"}} {
-		raw := l98WithComments(t, tc.ref)
-		if !slices.ContainsFunc(raw, func(s string) bool { return strings.Contains(s, "% Invalid input") }) {
-			t.Fatalf("%s: the file's comments no longer quote a refusal, so this test checks nothing", tc.ref)
-		}
+		raw := append([]string{l98QuotingComment}, l98WithComments(t, tc.ref)...)
 		var cmds []string
 		for _, ln := range raw {
 			if t := strings.TrimSpace(ln); t != "" && !strings.HasPrefix(t, "!") && !strings.HasPrefix(t, "#") {

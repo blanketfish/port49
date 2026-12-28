@@ -246,7 +246,15 @@ func TestLoginOIDCIssuesACertificateAndMints(t *testing.T) {
 func TestTheSystemFileAloneIsAFirstLogin(t *testing.T) {
 	o := newOIDCLab(t, true)
 	sys := filepath.Join(privateDir(t), "config.yaml")
-	if err := os.WriteFile(sys, []byte("broker: "+o.url+"\nbroker_ca: "+filepath.Join(o.dir, testpki.LabCA)+
+	// The CA lies beside the config, named by a relative path, both 0644, as docs/site/install/your-client.md says.
+	ca, err := os.ReadFile(filepath.Join(o.dir, testpki.LabCA))
+	if err == nil {
+		err = os.WriteFile(filepath.Join(filepath.Dir(sys), "broker-ca.pem"), ca, 0o644)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(sys, []byte("broker: "+o.url+"\nbroker_ca: broker-ca.pem"+
 		"\nmethod: oidc\noidc_ca: "+o.idpCA+"\noidc_redirect_port: 0\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}

@@ -151,15 +151,25 @@ func TestASiteNameCannotWriteALogLine(t *testing.T) {
 
 // A served device that becomes one of such a pair is out of service: counted, named and bounded like any other.
 func TestAServedDeviceThatIsLeftOutForItsNameIsLost(t *testing.T) {
-	rig := duplicateRig(t, record("leaf-x", "12", "dc1", "10.0.1.1"))
-	rig.sync(t)
-	rig.out.Reset()
-	rig.src.inv.Devices = append(devices(30).Devices, record("leaf-x", "12", "dc1", ""), record("leaf-x", "57", "dc2", ""))
-	rig.s.Bounds["a"] = 1
-	if res := rig.sync(t); res.Outcome != OutcomeRefused || !strings.Contains(res.Reason, "removes 1 of 31 devices") {
-		t.Fatalf("%s %s", res.Outcome, res.Reason)
+	setup := func(bound int) *syncRig {
+		rig := duplicateRig(t, record("leaf-x", "12", "dc1", "10.0.1.1"))
+		rig.sync(t)
+		rig.out.Reset()
+		rest := devices(30)
+		rest.Devices[0].Attributes = map[string]string{"site": "dc1"} // a site stays set on another device, or the loss of the attribute is refused
+		rig.src.inv.Devices = append(rest.Devices, record("leaf-x", "12", "dc1", ""), record("leaf-x", "57", "dc2", ""))
+		rig.s.MaxRemovedPercent = bound
+		return rig
 	}
-	rig.s.Bounds["a"] = 10
+	// Over the bound it waits for approval, served as it was, and nothing is lost.
+	if rig := setup(1); true {
+		res := rig.sync(t)
+		if res.Outcome != OutcomePublished || len(res.HeldRemovals) != 1 || res.HeldRemovals[0].Device != "leaf-x" ||
+			testutil.ToFloat64(rig.s.Metrics.ServedLost) != 0 {
+			t.Fatalf("%s %s %+v", res.Outcome, res.Reason, res.HeldRemovals)
+		}
+	}
+	rig := setup(10)
 	res := rig.sync(t)
 	if res.Outcome != OutcomePublished || len(linesWith(rig.out.String(), "leaf-x is left out because it has no address that port49 can use")) != 1 ||
 		testutil.ToFloat64(rig.s.Metrics.ServedLost) != 1 {
@@ -189,8 +199,13 @@ func TestNetBoxDevicesOfOneNameAreFoundByTheirIDs(t *testing.T) {
 			nb := sottest.New(t, stack, 6)
 			nb.View.Names = map[int]string{5: sottest.Name(2)}
 			product, _, _ := strings.Cut(stack, "-")
+			m := sot.Mapping{Addresses: sot.Addresses{Primary: true}}
+			if product == "nautobot" {
+				// As the recording was read: it has no list of location types.
+				m.Map = map[string]string{"site": "role.name"} // a name the line can show, with no list of locations
+			}
 			src, err := sot.New(sot.Config{Name: "a", Product: product, URL: nb.URL, CAFile: nb.CAFile, Token: sot.NewSecret("t"), API: "auto",
-				PageSize: 50, Log: rig.out, Mapping: sot.Mapping{Addresses: sot.Addresses{Primary: true}}})
+				PageSize: 50, Log: rig.out, Mapping: m})
 			if err != nil {
 				t.Fatal(err)
 			}

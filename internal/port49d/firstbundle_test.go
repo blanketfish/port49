@@ -70,9 +70,9 @@ func TestTheFirstInventoryFromTheServiceIsHeldToTheLimitOnKeys(t *testing.T) {
 	if rig.keyOf("sw1") != "k" || testutil.ToFloat64(rig.m.InventoryBundleRefused) != 1 {
 		t.Fatalf("five devices got another key: %s", out)
 	}
-	inOrder(t, out, "doesn't take the first inventory", "gives 5 devices another shared key", "correct them in your source of truth",
-		"set inventory.allow_changes: ", "send SIGHUP", "their logins fail until they match")
-	rig.sighupWith(t, "allow_changes: "+rig.idSaid(t))
+	inOrder(t, out, "doesn't take the first inventory", "gives 5 devices another TACACS+ key", "correct them in your source of truth",
+		"set inventory.approve_changes: ", "send SIGHUP", "their logins fail until they match")
+	rig.sighupWith(t, "approve_changes: "+rig.idSaid(t))
 	if rig.keyOf("sw1") != "core" || rig.r.onFile {
 		t.Fatalf("not allowed by its ID: %s", rig.out.String())
 	}
@@ -101,12 +101,12 @@ func TestTheFirstInventoryFromTheServiceIsHeldToTheLimitOnAddressesInBoth(t *tes
 		if first() != "10.0.0.1" || testutil.ToFloat64(rig.m.InventoryBundleRefused) != 1 {
 			t.Fatalf("%s took ten other addresses: %s", proc, out)
 		}
-		inOrder(t, out, "doesn't take the first inventory", "gives 10 devices another shared key, transport or address",
-			"set inventory.allow_changes: ", " in "+proc+".yaml and send SIGHUP")
+		inOrder(t, out, "doesn't take the first inventory", "gives 10 devices another TACACS+ key, transport or address",
+			"set inventory.approve_changes: ", " in "+proc+".yaml and send SIGHUP")
 		id := rig.idSaid(t)
 		ids[id] = true
-		rig.sighupWith(t, "allow_changes: "+id)
-		if first() != "10.0.7.1" || !strings.Contains(rig.out.String(), "inventory.allow_changes "+id+" lets this change through") {
+		rig.sighupWith(t, "approve_changes: "+id)
+		if first() != "10.0.7.1" || !strings.Contains(rig.out.String(), "inventory.approve_changes "+id+" lets this change through") {
 			t.Fatalf("%s: not allowed by its ID: %s", proc, rig.out.String())
 		}
 		// From then on the service counts, and the broker doesn't.

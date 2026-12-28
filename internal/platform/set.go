@@ -15,10 +15,12 @@ import (
 // shows and exports unless asked for another.
 const DefaultSet = "1.4.0"
 
-// OldestSet is the first set, 1.0.0. A policy must name its set (spec §8), so none gets it by default: it is what
-// a policy file with no platform_set line was read with before the line was required, and so what `port49
-// platform upgrade` compares such a file with, and the line the refusal offers to leave a policy unchanged.
-const OldestSet = "1.0.0"
+// setChanges is what each set changed for a person's devices, in one line. `platform list`, the docs and the release
+// notes say it. A new set adds its line here.
+var setChanges = map[string]string{"1.4.0": "The first set port49 ships."}
+
+// SetChange is that line, or "" for a set port49 doesn't have.
+func SetChange(version string) string { return setChanges[version] }
 
 // sets is every built-in platform set, by version, parsed and validated once.
 // An embedded file that does not load is a build defect, never an operator's
@@ -54,7 +56,7 @@ func LoadSets(fsys fs.FS) (map[string]map[string]Dialect, error) {
 		}
 		version := dir.Name()
 		if _, ok := parseVersion(version); !ok {
-			return nil, fmt.Errorf("platform set %q: a set is named by its version, e.g. 1.0.0", version)
+			return nil, fmt.Errorf("platform set %q: a set is named by its version, e.g. 1.4.0", version)
 		}
 		generic, ok := generics[version]
 		if !ok {

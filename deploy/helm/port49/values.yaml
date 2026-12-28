@@ -1,7 +1,10 @@
 # port49 on Kubernetes (plan 12b, Task 10). Every secret is a Secret you create (or External
-# Secrets renders: examples/external-secret.yaml) and name here; none is a value in this file
-# and none is in a container's environment. Keys required to install are empty and refused by
-# values.schema.json until set.
+# Secrets renders: examples/external-secret.yaml); none is a value in this file and none is in a container's
+# environment. Each Secret has the name that the install guide gives it, so an install with the guide's names
+# writes none. A Secret that isn't there yet makes its pod wait (ContainerCreating) and start by itself once it is.
+# A second release in the same namespace would share these Secrets, the issuing CA included, and then accept
+# the other's people: give the second release names of its own, or better, another namespace.
+# etcd.endpoints is the one value everybody writes. An empty name is refused by values.schema.json.
 
 image:
   repository: ghcr.io/blanketfish/port49
@@ -28,28 +31,38 @@ broker:
   resources: {}
   # broker.state_dir: one PVC per replica, never shared.
   state: {size: 1Gi, storageClassName: ""}
-  # The broker's API serving certificate and key (tls.crt, tls.key) and the CA that signs the
-  # people's client certificates (ca.crt). Required.
-  tls: {existingSecret: ""}
+  # The broker's API serving certificate and key (tls.crt, tls.key), and nothing else, so that cert-manager or External Secrets can own the Secret whole.
+  tls: {existingSecret: port49-broker-tls}
+  # Every CA that decides who signs in, in one Secret: people-ca.pem (the CA of the client certificates of people who sign in with one),
+  # workload-ca.pem (scripts' certificates) and idp-ca.pem (an identity provider's private CA). Each key is optional: the chart mounts, at
+  # /etc/port49/sign-in-ca, only the keys that the broker config names, and a pod whose Secret lacks one waits and says which. Empty: none
+  # of them, which is right for OIDC with a public CA, or a directory password, alone.
+  signInCASecret: ""
+  # The issuing CA: a certificate and key with which the brokers sign a certificate for each person who signs in with OIDC or a
+  # directory password. A Secret made once, before the install: `port49d key issuing-ca new` prints it, `kubectl create` reads it.
+  # Every broker reads the same one, so more brokers is only a higher broker.replicas. Mounted at /etc/port49/issuing-ca in the
+  # brokers' pods only, and only when config.broker.broker.identity has `issuance` (examples/values-issuance.yaml). The Secret has
+  # to exist: a pod waits for it, so a restart after someone deleted it never starts a broker with no CA.
+  issuingCA: {existingSecret: port49-issuing-ca}
   # This broker's directory site (PORT49_SITE); the same for every replica of a release.
   site: ""
   # Admin calls (port49 revoke and the like) check that the person's key is a genuine YubiKey.
-  # Unset, the broker uses Yubico's certificates, which the image carries. To trust other keys
-  # too, put a PEM file named attestation-roots.pem (Yubico's certificates plus yours) in a
-  # ConfigMap and name it here; it replaces the image's file.
+  # Unset, the broker uses Yubico's certificates, which the image carries. For a newer list from
+  # Yubico, put it in a ConfigMap as attestation-roots.pem and name the ConfigMap here. It
+  # replaces the image's file.
   attestationRootsConfigMap: ""
   # A Secret holding the directory bind keytab and krb5.conf; mounted at /etc/port49/directory.
   directory: {keytabSecret: ""}
 
-# The device keys: one key per version in this Secret, named <ref>_v<N> (examples/external-secret.yaml).
-# Mounted whole at /etc/port49/keys in port49d's pod only, never by subPath. Required.
-keys: {existingSecret: ""}
+# The TACACS+ keys: one key per version in this Secret, named <ref>_v<N> (examples/external-secret.yaml).
+# Mounted whole at /etc/port49/keys in port49d's pod only, never by subPath.
+keys: {existingSecret: port49-device-keys}
 
-# The sealing key (encryption.key), the same 32 bytes in both pods. Required.
+# The encryption key (encryption.key), the same 32 bytes in both pods.
 encryption:
   id: c1
   key: encryption.key       # the current key's file in the Secret
-  existingSecret: ""
+  existingSecret: port49-encryption
   # Set during a rotation only (README, Rotating the encryption key): the old key's id and its file in the same Secret.
   previous: {id: "", key: ""}
 
@@ -57,9 +70,9 @@ encryption:
 # VIP): port49d prints each one's version at its start and refuses one below the floor.
 etcd:
   endpoints: []
-  caSecret: ""            # ca.crt; mounted in both pods
-  port49d: {existingSecret: ""}   # tls.crt, tls.key: port49d's client identity; port49d's pod only
-  broker: {existingSecret: ""}    # tls.crt, tls.key: the broker's client identity; the broker's pod only
+  caSecret: port49-etcd-ca        # ca.crt; mounted in both pods
+  port49d: {existingSecret: port49-etcd-port49d}   # tls.crt, tls.key: port49d's client identity; port49d's pod only
+  broker: {existingSecret: port49-etcd-broker}     # tls.crt, tls.key: the broker's client identity; the broker's pod only
 
 tlsListener:
   enabled: false
@@ -126,15 +139,15 @@ inventoryService:
   startOnly: false
   # signing.key (port49d key inventory), and the token and the CA of each source. Mounted in the
   # service's pod only: whoever has signing.key can make an inventory that port49d accepts.
-  existingSecret: ""
+  existingSecret: port49-inventory
   # tls.crt and tls.key, for the name <release>-inventory.<namespace>.svc, from the CA in etcd.caSecret.
-  tls: {existingSecret: ""}
-  # The text of signing.pub: --set-file inventoryService.signingPublicKey=signing.pub
+  tls: {existingSecret: port49-inventory-tls}
+  # The text of signing.pub (signingPublicKey: |, then the lines of the file).
   signingPublicKey: ""
   # The text of the signing.pub before, while you replace the signing key or after the service's volume came back from
   # a backup. Only the service accepts it, for its saved inventory. port49d and the brokers don't get it.
   backupSigningPublicKey: ""
-  # Where port49d and the brokers ask the service. Empty is https://<release>-inventory.<namespace>.svc:8443. Set it if the
+  # Where port49d and the brokers ask the service. Empty is https://<release>-inventory.<namespace>.svc:8445. Set it if the
   # service needs another name, because the private key of its certificate leaked.
   url: ""
   resources: {}

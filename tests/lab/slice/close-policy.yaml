@@ -11,10 +11,12 @@
 # log in under it.
 #
 # `all_devices` is declared: since plan 4 it is an ordinary scope (spec §5.5).
-# The set this policy was read with before the line was required.
-platform_set: 1.0.0
+# The shipped platform set. Junos is sent its rules at login, so it is left out of the denies below.
+platform_set: 1.4.0
 scopes:
   - {name: all_devices, match: {}}
+  # Junos gets its rules at login and can't be told of these two denies.
+  - {name: asks_for_commands, match: {platform: {re: "^(arista|cisco|nokia)_"}}, on_missing: exclude}
 roles:
   - {name: network_admin, privilege: admin, permit: ["**"]}
   - {name: slice_denies, deny: ["show hostname", "show users"]}
@@ -30,7 +32,8 @@ subjects:
   # names the first must leave this one alone.
   - {name: slice_similar, identity: ["user:dave@slice.port49.test"], username: slice012, token_ttl: 60s}
 grants:
-  - {subject: slice_operator, scope: all_devices, roles: [network_admin, slice_denies], max_privilege: admin}
+  - {subject: slice_operator, scope: all_devices, roles: [network_admin], max_privilege: admin}
+  - {subject: slice_operator, scope: asks_for_commands, roles: [slice_denies], max_privilege: admin}
   - {subject: slice_oncall, scope: all_devices, roles: [network_admin], max_privilege: admin}
   - {subject: slice_peer, scope: all_devices, roles: [network_admin], max_privilege: admin}
   - {subject: slice_similar, scope: all_devices, roles: [network_admin], max_privilege: admin}

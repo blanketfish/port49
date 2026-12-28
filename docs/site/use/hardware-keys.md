@@ -5,84 +5,101 @@ description: Keep your port49 sign-in key on a YubiKey, check it with port49 hwk
 
 # Hardware keys
 
-This page puts your port49 key on a YubiKey, so a stolen laptop isn't enough to log in as you. It also lets you log in to devices whose
-policy asks for a touch. At the end [`port49 hwkey status`](../reference/commands/port49.md#port49-hwkey-status) prints `Ready.`
+Keep your port49 key on a YubiKey, so a stolen laptop isn't enough to log in as you. You also need one for devices whose
+policy asks for a touch, and for admin commands.
 
-We've tested one model, a YubiKey 5C Nano FIPS, on Linux. We haven't run `port49 hwkey` itself on a real key, and we haven't tested a
-YubiKey on a Mac ([what we measured](../agents/client.md#hardware-keys)).
+We've tested a YubiKey 5C Nano FIPS (firmware 5.4.3) and a YubiKey 5C NFC (firmware 5.8.0), on Linux, the second one in WSL. We haven't
+tested a YubiKey on a Mac ([what we measured](../agents/client.md#hardware-keys)).
 
 !!! warning "Some devices may accept only a touch"
     If a device's policy accepts only `hardware_key_touch`, you can't log in to it with a key kept in a file or in your computer's TPM.
     Set up the YubiKey before such a policy goes live.
 
+Run the commands on **your computer**.
+
 ## What you need
 
 - the `port49` package or archive ([Install the client](install-client.md)). The one in `port49-server` can't read a YubiKey.
 - a working `~/.port49/config.yaml` ([Log in to a device](log-in.md)) that signs you in with your company login or directory password
-- `ykman`, Yubico's own tool, and the key's PIN and management key
-- Yubico's PKCS#11 module, `libykcs11`, which lets programs use the key:
+- `ykman`, Yubico's own tool, version 5.2.1 or later
+- firmware 5.3 or later, which `ykman info` shows ([older firmware](old-firmware.md))
+- Yubico's PKCS#11 module, `libykcs11` (port49 finds it, except on macOS):
 
-| System | Install | Then |
-|---|---|---|
-| Debian, Ubuntu | `ykcs11` | port49 finds it |
-| Fedora, RHEL | `yubico-piv-tool` | port49 finds it |
-| macOS | `yubico-piv-tool` from Homebrew | add `--module <path-to>/libykcs11.dylib` to the `port49 hwkey` commands |
+| System | Install |
+|---|---|
+| Debian, Ubuntu | `ykcs11` |
+| Fedora, RHEL | `yubico-piv-tool` |
+| macOS | `yubico-piv-tool` from Homebrew, then add `--module <path-to>/libykcs11.dylib` to the `port49 hwkey` commands |
 
-If you sign in with a certificate of your own that is already on the key, skip the steps: set
-[`key`](../reference/config/client.md#key) to its `pkcs11:` address.
+A certificate of your own that is already on the YubiKey needs no steps: set [`key`](../reference/config/client.md#key) to its `pkcs11:` address.
 
-## 1. Set the key up
+## 1. Look at the YubiKey first
 
-!!! warning "Change the factory PIN and PUK first"
-    A new YubiKey has the PIN `123456` and the PUK `12345678`. Anyone who holds the key can use them. Change both before anything else:
+port49 uses the part of the YubiKey called PIV, the smart card. See whether it is on, and whether it already holds keys:
 
-    ```sh title="On your workstation"
+```sh title="On your computer"
+ykman info
+ykman piv info
+```
+
+- **`PIV` is `Disabled` for USB:** port49 can't find the YubiKey. Turn it on with `ykman config usb --enable PIV`. If someone else manages your
+  YubiKey, ask them first.
+- **Slot `9a` or `9c` already holds a key:** something else may use it. Leave it alone. Step 2 finds another slot for the touch key. For the sign-in key, add
+  `--session-slot 9e` to `port49 hwkey setup`.
+
+!!! warning "Change the factory PIN, PUK and management key first"
+    A new YubiKey has the PIN `123456` and the PUK `12345678`, and its management key is known too. Anyone who holds the YubiKey can use them:
+
+    ```sh title="On your computer"
     ykman piv access change-pin
     ykman piv access change-puk
+    ykman piv access change-management-key --generate --protect --touch
     ```
 
-    This is the PIN of the smart card (PIV). It is not the one for websites and passkeys. port49 can't tell whether you still have the
-    factory PIN, and it never tries it.
+    This is the PIN of the smart card, not the one for websites and passkeys. Some FIPS models refuse a simple PIN.
 
-port49 uses two keys on the YubiKey. The one in slot `9a` is who you are, and port49 uses it all day. The one in slot `9c` is that you are
-there now, and it needs a touch each time.
+## 2. Set the keys up
+
+port49 uses two keys on the YubiKey. The **sign-in key**, in slot `9a`, says who you are, and port49 uses it all day. The **touch key**, in slot
+`9c`, says that you are there now, and it needs a touch each time. If `9c` holds another key, port49 uses a spare slot, `82` to `95`.
 
 Plug the YubiKey in and run [`port49 hwkey setup`](../reference/commands/port49.md#port49-hwkey-setup). It changes nothing on the
 YubiKey:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 port49 hwkey setup
 ```
 
 - **If both keys are there,** it writes them to your config file, as [`issued_key`](../reference/config/client.md#issued_key) and
   [`touch_key`](../reference/config/client.md#touch_key).
-- **If a key is missing,** it prints the `ykman` commands that make it, for `9a` and then `9c`: first `keys generate`, then
-  `certificates generate`. The last one needs a touch. Run them, then run `port49 hwkey setup` again.
+- **If a key is missing,** it prints the `ykman` commands that make it. Touch the YubiKey each time it blinks. Run them once, then run
+  `port49 hwkey setup` again. Plug in one YubiKey only.
 
-!!! warning "`ykman piv keys generate` replaces the key in the slot"
-    The old key is gone for good, with everything that used it. If `ykman piv info` shows that a slot already holds a key, skip its
-    `keys generate` line and run only its `certificates generate` line.
+!!! warning "port49 never replaces a key"
+    `ykman piv keys generate` replaces the key in the slot for good, so the line port49 prints does nothing if the slot holds one.
 
-## 2. Check it
+## 3. Check it
 
-```sh title="On your workstation"
+This is [`port49 hwkey status`](../reference/commands/port49.md#port49-hwkey-status):
+
+```sh title="On your computer"
 port49 hwkey status
 ```
 
-**You should see** a short head (which key, where the roots came from), one line for each check with a green check mark or a red cross and, under a cross, what to do, and `Ready.` at the end. Piped, or with `--json`, it prints the check ids as before.
+**You should see** a green check mark on each line, and `Ready.` at the end. Under a red cross it says what to do.
 
 To check that the keys were made on a real YubiKey, port49 gets Yubico's certificates from your broker. If it can't, the message
 offers `--roots FILE`. Take that file only from whoever runs port49.
 
-## 3. Log in {#log-in}
+## 4. Log in {#log-in}
 
-Run `port49 login`. If your key is on the YubiKey, port49 asks for the PIN last: after your name, password and code, and right before the
+Run `port49 login`. port49 asks for the PIN last: after your name, password and code, and right before the
 touch. When you connect to a device that asks for a touch, port49 says `touch your key now` and the key blinks. You have about 15
 seconds. If you miss it, run the command again.
 
-!!! warning "Too many wrong PINs lock the key"
-    At a terminal, a wrong PIN says `Wrong PIN. Try again:` and asks once more, but not when the next wrong PIN would lock the key. Three wrong PINs in a row, in any programs, lock a YubiKey. Elsewhere port49 asks once. A wrong PIN sends nothing to the broker. To unlock the key you need its PUK:
-    `ykman piv access unblock-pin`. Never let a script try PINs.
+!!! warning "Too many wrong PINs lock the YubiKey"
+    Three wrong PINs in a row do, in any programs together. After a wrong PIN at a terminal, port49 asks once more, but not when the next one would
+    lock the YubiKey. To unlock it you need the PUK: `ykman piv access unblock-pin`. Never let a script try PINs.
 
 ## If your broker needs a touch to log in {#login-needs-touch}
 
@@ -91,19 +108,50 @@ browser or asks for a password. If they aren't set up, it stops and tells you to
 
 1. your name, password and code, or the browser
 2. the PIN
-3. `touch your key now`: touch the key once
+3. `touch your key now`: touch the YubiKey once
 
-A first-time enrollment asks the PIN once, before its first touch, and touches again at the end of its second step. A wrong PIN costs no
-password attempt and no code. If you miss the touch, at a terminal port49 says `No touch in time. Press Enter to try again, or Ctrl-C to stop.` You can try up to
-three times, with the same sign-in. If you pull the key, or you are not at a terminal, run `port49 login` again.
+The first time you sign in with a directory password, you touch twice. A wrong PIN costs no password attempt and no code. If you miss the touch at a terminal, port49 says
+`No touch in time. Press Enter to try again, or Ctrl-C to stop.` You can try up to three times. If you pull the YubiKey, or aren't at a terminal, run `port49 login` again.
+
+## On Windows, in WSL {#windows}
+
+Run port49 in WSL2 with Ubuntu 24.04 or later. There is no native Windows version yet. Windows holds the YubiKey until you hand it to WSL:
+
+1. Install [usbipd-win](https://github.com/dorssel/usbipd-win) on Windows. Find the YubiKey's `BUSID`, and share it once, in PowerShell as administrator:
+
+    ```powershell title="On your computer"
+    usbipd list
+    usbipd bind --busid <BUSID>
+    ```
+
+2. Attach it to WSL. Do this again each time you unplug the YubiKey, swap it or restart WSL:
+
+    ```powershell title="On your computer"
+    usbipd attach --wsl --busid <BUSID>
+    ```
+
+3. In WSL, install the smart card service. By its own rules only someone at the computer's own screen may use it, and WSL doesn't count as that, so allow
+   your user:
+
+    ```sh title="On your computer"
+    sudo apt install pcscd ykcs11 yubikey-manager
+    sudo tee /etc/polkit-1/rules.d/50-pcscd.rules > /dev/null <<EOF
+    polkit.addRule(function(action, subject) {
+      if (action.id.indexOf("org.debian.pcsc-lite.") == 0 && subject.user == "$USER") { return polkit.Result.YES; }
+    });
+    EOF
+    sudo service pcscd restart
+    ```
+
+While WSL has the YubiKey, Windows programs don't see it. `usbipd detach --busid <BUSID>` gives it back.
 
 ## Good to know
 
 - **A wrong PIN in one program can lock out another.** After a wrong PIN anywhere on the computer, port49 may say `your key needs its
   PIN`. Run `port49 login` to log in again.
-- **Your key and its PIN are your login.** Never lend them. If the key is lost, tell whoever runs port49 right away. They
+- **Your key and its PIN are your login.** Never lend them. If the YubiKey is lost, tell whoever runs port49 right away. They
   [revoke it](../operate/people/revoke.md).
 - **To sign out,** run [`port49 logout`](../reference/commands/port49.md#port49-logout). It stops your agent and deletes the certificate port49
   issued you, never the key on the YubiKey. It doesn't end device sessions that are open.
-- **Before an Ansible play or a script** that reaches such devices, run `port49 ssh <device>` once and touch the key. Whether that
+- **Before an Ansible play or a script** that reaches such devices, run `port49 ssh <device>` once and touch the YubiKey. Whether that
   touch also covers the play depends on the policy ([`reuse_for`](../reference/config/policy.md#roles-per_login_mfa-reuse_for)).

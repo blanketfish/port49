@@ -16,6 +16,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/admission"
 	"github.com/blanketfish/port49/internal/platform"
+	"github.com/blanketfish/port49/internal/platform/platformtest"
 	"github.com/blanketfish/port49/internal/policy"
 )
 
@@ -60,9 +61,9 @@ func TestPlatformListSaysWhereEachAdapterComesFrom(t *testing.T) {
 	// show prints what the daemon renders: the block merged over the set, a
 	// variant's inherited keys, and the generic adapter for the rest.
 	for name, wants := range map[string][]string{
-		"arista_eos":       {"# arista_eos: overridden, platform set 1.0.0\n", "      uplink:\n        - ^Ethernet49$\n", "      physical:\n"},
-		"whitebox_nos":     {"# whitebox_nos: variant, platform set 1.0.0\n", "      physical:\n"},
-		"fortinet_fortios": {"# fortinet_fortios: generic, platform set 1.0.0\n", "    supports:\n      - session\n"},
+		"arista_eos":       {"# arista_eos: overridden, platform set " + platform.DefaultSet + "\n", "      uplink:\n        - ^Ethernet49$\n", "      physical:\n"},
+		"whitebox_nos":     {"# whitebox_nos: variant, platform set " + platform.DefaultSet + "\n", "      physical:\n"},
+		"fortinet_fortios": {"# fortinet_fortios: generic, platform set " + platform.DefaultSet + "\n", "    supports:\n      - session\n"},
 	} {
 		out.Reset()
 		if code := run([]string{"platform", "show", "--policy", pol, "--inventory", inv, name}, &out, &errb); code != 0 {
@@ -81,11 +82,11 @@ func TestPlatformListSaysWhereEachAdapterComesFrom(t *testing.T) {
 	if code := run([]string{"platform", "show", "--policy", pol, "--inventory", inv, "junos"}, &out, &errb); code != 1 {
 		t.Errorf("a platform neither adapted nor in the inventory: code %d", code)
 	}
-	if code := run([]string{"platform", "list", "--set", "1.0.0", "--policy", pol, "--inventory", inv}, &out, &errb); code != 2 {
+	if code := run([]string{"platform", "list", "--set", platform.DefaultSet, "--policy", pol, "--inventory", inv}, &out, &errb); code != 2 {
 		t.Errorf("--set with --policy: code %d", code)
 	}
 	if code := run([]string{"platform", "list", "--set", "0.1.0"}, &out, &errb); code != 1 ||
-		!strings.Contains(errb.String(), "--set must be a version this port49 has: 1.0.0, ") {
+		!strings.Contains(errb.String(), "--set must be a version this port49 has: 0.9.0, ") {
 		t.Fatalf("code %d %s", code, errb.String())
 	}
 }
@@ -247,7 +248,7 @@ func TestAdapterFileLeavesTheAdapterAlone(t *testing.T) {
 // fit for platforms/ in an upstream pull request.
 func TestPlatformExportAllWritesASet(t *testing.T) {
 	root := t.TempDir()
-	dir := filepath.Join(root, "1.0.0")
+	dir := filepath.Join(root, "1.4.0")
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -260,8 +261,8 @@ func TestPlatformExportAllWritesASet(t *testing.T) {
 		t.Fatal(err)
 	}
 	want, _ := platform.Set(platform.DefaultSet)
-	if !reflect.DeepEqual(sets["1.0.0"], want) {
-		t.Fatalf("the exported set reads back differently:\n%+v", sets["1.0.0"])
+	if !reflect.DeepEqual(sets["1.4.0"], want) {
+		t.Fatalf("the exported set reads back differently:\n%+v", sets["1.4.0"])
 	}
 	// A directory already holding files would read back as a different set.
 	if code := run([]string{"platform", "export", "--all", "--dir", dir}, &out, &errb); code != 1 ||
@@ -303,43 +304,66 @@ func listRow(out, name string) string {
 }
 
 // `port49 platform upgrade` reports what moving the pin changes and, with
-// --write, rewrites the pin alone. A set this binary does not ship is not a
-// pin the policy can load on, and nothing is written.
+// --write, rewrites the pin alone. A policy that names no set, or one port49 does not have, is refused as every
+// command refuses it, and nothing is written.
 func TestPlatformUpgradeMovesThePin(t *testing.T) {
 	pol, inv := policyFixture(t)
-	// A policy with no platform_set is refused everywhere else, and this command is the way out of it: it reads
-	// the file as set 1.0.0, says so, and --write adds the line.
-	raw := bytes.Replace(readFile(t, pol), []byte("platform_set: 1.0.0\n"), nil, 1)
-	if err := os.WriteFile(pol, raw, 0o600); err != nil {
+	good := readFile(t, pol)
+	unpinned := bytes.Replace(good, []byte("platform_set: 1.4.0\n"), nil, 1)
+	// No platform_set: the line to write is in the refusal, and the file stays as it is, with --write too.
+	if err := os.WriteFile(pol, unpinned, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, write := range []bool{false, true} {
+		args := []string{"platform", "upgrade", "--policy", pol, "--inventory", inv, "--to", platform.DefaultSet}
+		if write {
+			args = append(args, "--write")
+		}
+		var out, errb bytes.Buffer
+		if code := run(args, &out, &errb); code != 1 || !strings.Contains(errb.String(), "platform_set is missing") ||
+			!strings.Contains(errb.String(), "Write platform_set: "+platform.DefaultSet+" at the top of the policy file") ||
+			strings.Contains(errb.String(), "compared with") || out.Len() != 0 {
+			t.Fatalf("--write %v: code %d\n%s%s", write, code, out.String(), errb.String())
+		}
+		if got := readFile(t, pol); !bytes.Equal(got, unpinned) {
+			t.Fatalf("--write %v: a refused move wrote the file: %s", write, got)
+		}
+	}
+	// A move from a set that is there changes the line alone.
+	old := append([]byte("platform_set: "+platformtest.Version+"\n"), unpinned...)
+	if err := os.WriteFile(pol, old, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var out, errb bytes.Buffer
-	if code := run([]string{"platform", "upgrade", "--policy", pol, "--inventory", inv, "--to", "1.0.0", "--write"},
-		&out, &errb); code != 0 || out.String() != "the policy names no platform_set; the move is compared with set 1.0.0, the oldest\n"+
-		"platform_set 1.0.0 -> 1.0.0\n  no adapter changes\n" {
+	if code := run([]string{"platform", "upgrade", "--policy", pol, "--inventory", inv, "--to", platform.DefaultSet, "--write"},
+		&out, &errb); code != 0 || !strings.HasPrefix(out.String(), "platform_set "+platformtest.Version+" -> "+platform.DefaultSet+"\n") {
 		t.Fatalf("code %d\n%s%s", code, out.String(), errb.String())
 	}
 	pinned := readFile(t, pol)
-	if string(pinned) != "platform_set: 1.0.0\n"+string(raw) {
+	if want := "platform_set: " + platform.DefaultSet + "\n" + string(unpinned); string(pinned) != want {
 		t.Fatalf("%s", pinned)
 	}
 	if code := run([]string{"platform", "upgrade", "--policy", pol, "--inventory", inv, "--to", "9.9.9", "--write"},
-		&out, &errb); code != 1 || !strings.Contains(errb.String(), "--to must be a version this port49 has: 1.0.0, ") ||
+		&out, &errb); code != 1 || !strings.Contains(errb.String(), "--to must be a version this port49 has: 0.9.0, ") ||
 		strings.Contains(errb.String(), "9.9.9") {
 		t.Fatalf("code %d %s", code, errb.String())
 	}
 	if got := readFile(t, pol); !bytes.Equal(got, pinned) {
 		t.Fatalf("a refused move wrote the file: %s", got)
 	}
-	// A pin this binary no longer ships leaves nothing to compare against;
-	// the operator is told which binary to run.
-	if err := os.WriteFile(pol, append([]byte("platform_set: 0.9.0\n"), raw...), 0o600); err != nil {
+	// A pin port49 does not have leaves nothing to compare against: the refusal says what to write.
+	gone := append([]byte("platform_set: 0.8.0\n"), unpinned...)
+	if err := os.WriteFile(pol, gone, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	errb.Reset()
-	if code := run([]string{"platform", "upgrade", "--policy", pol, "--inventory", inv, "--to", "1.0.0"}, &out,
-		&errb); code != 1 || !strings.Contains(errb.String(), "run the upgrade with a binary that ships both sets") {
+	if code := run([]string{"platform", "upgrade", "--policy", pol, "--inventory", inv, "--to", platform.DefaultSet, "--write"}, &out,
+		&errb); code != 1 || !strings.Contains(errb.String(), "platform_set: this port49 has no platform set 0.8.0. It has ") ||
+		strings.Contains(errb.String(), "ships both sets") {
 		t.Fatalf("code %d %s", code, errb.String())
+	}
+	if got := readFile(t, pol); !bytes.Equal(got, gone) {
+		t.Fatalf("a refused move wrote the file: %s", got)
 	}
 	if code := run([]string{"platform", "upgrade", "--policy", pol, "--inventory", inv}, &out, &errb); code != 2 {
 		t.Fatalf("no --to: code %d", code)
@@ -356,22 +380,22 @@ func TestTheUpgradeReportPrintsPasteReadyAcknowledgments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	first, _ := platform.Set("1.0.0")
-	second, _ := platform.Set("1.0.0")
+	first, _ := platform.Set(platform.DefaultSet)
+	second, _ := platform.Set(platform.DefaultSet)
 	eos := second["arista_eos"]
 	eos.DeviceConfig = append(eos.DeviceConfig, "aaa accounting exec default start-stop group port49")
 	second["arista_eos"] = eos
-	g1, _ := platform.Generic("1.0.0")
-	g2, _ := platform.Generic("1.0.0")
+	g1, _ := platform.Generic(platform.DefaultSet)
+	g2, _ := platform.Generic(platform.DefaultSet)
 	g2.StripCR = !g2.StripCR
-	e := policy.Env{Devices: devices.Devices, Sets: map[string]map[string]platform.Dialect{"1.0.0": first,
-		"1.1.0": second}, Generics: map[string]platform.Dialect{"1.0.0": g1, "1.1.0": g2}}
+	e := policy.Env{Devices: devices.Devices, Sets: map[string]map[string]platform.Dialect{platform.DefaultSet: first,
+		"9.0.0": second}, Generics: map[string]platform.Dialect{platform.DefaultSet: g1, "9.0.0": g2}}
 	raw := readFile(t, pol)
 	before, err := policy.Parse(raw, e)
 	if err != nil {
 		t.Fatal(err)
 	}
-	moved, err := policy.SetPlatformSet(raw, "1.1.0")
+	moved, err := policy.SetPlatformSet(raw, "9.0.0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -385,7 +409,7 @@ func TestTheUpgradeReportPrintsPasteReadyAcknowledgments(t *testing.T) {
 	newValue, _ := json.Marshal(eos.DeviceConfig)
 	entry := fmt.Sprintf("{platform: arista_eos, field: device_config, sha256: %x, reason: \"...\"}",
 		sha256.Sum256(newValue))
-	for _, want := range []string{"platform_set 1.0.0 -> 1.1.0\n  platforms.arista_eos.device_config\n",
+	for _, want := range []string{"platform_set " + platform.DefaultSet + " -> 9.0.0\n  platforms.arista_eos.device_config\n",
 		"    affects 1 devices, 2 subjects\n", "    gated: add " + entry + " under acknowledge:\n",
 		"  generic.strip_cr\n", "    affects 0 devices, 0 subjects\n",
 		"    gated: add {platform: generic, field: strip_cr, sha256: ",
@@ -396,7 +420,7 @@ func TestTheUpgradeReportPrintsPasteReadyAcknowledgments(t *testing.T) {
 	}
 	acks := "acknowledge:\n"
 	for _, m := range regexp.MustCompile(`add (\{.*\}) under acknowledge:`).FindAllStringSubmatch(out.String(), -1) {
-		acks += "  - " + strings.Replace(m[1], "...", "set 1.1.0 adds exec accounting", 1) + "\n"
+		acks += "  - " + strings.Replace(m[1], "...", "set 9.0.0 adds exec accounting", 1) + "\n"
 	}
 	acked, err := policy.Parse(append(moved, acks...), e)
 	if err != nil {
@@ -404,7 +428,7 @@ func TestTheUpgradeReportPrintsPasteReadyAcknowledgments(t *testing.T) {
 	}
 	out.Reset()
 	upgradeReport(&out, before, acked, now)
-	if strings.Count(out.String(), "    gated, acknowledged: set 1.1.0 adds exec accounting\n") != 2 ||
+	if strings.Count(out.String(), "    gated, acknowledged: set 9.0.0 adds exec accounting\n") != 2 ||
 		strings.Contains(out.String(), "policy diff fails") ||
 		!strings.Contains(out.String(), "  port49 policy diff on the move also shows the replies it changes\n") {
 		t.Fatalf("%s", out.String())
@@ -560,22 +584,22 @@ func TestTheUpgradeReportNeverPrintsABlockSecret(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	first, _ := platform.Set("1.0.0")
-	second, _ := platform.Set("1.0.0")
+	first, _ := platform.Set(platform.DefaultSet)
+	second, _ := platform.Set(platform.DefaultSet)
 	eos := second["arista_eos"]
 	eos.EntityClasses = map[string][]string{"management": {"^Management[0-9]+$"}, "loopback": {"^Loopback[0-9]+$"},
 		"physical": {"^Ethernet[0-9/.]+$"}}
 	second["arista_eos"] = eos
-	g, _ := platform.Generic("1.0.0")
-	e := policy.Env{Devices: devices.Devices, Sets: map[string]map[string]platform.Dialect{"1.0.0": first,
-		"1.1.0": second}, Generics: map[string]platform.Dialect{"1.0.0": g, "1.1.0": g}}
+	g, _ := platform.Generic(platform.DefaultSet)
+	e := policy.Env{Devices: devices.Devices, Sets: map[string]map[string]platform.Dialect{platform.DefaultSet: first,
+		"9.0.0": second}, Generics: map[string]platform.Dialect{platform.DefaultSet: g, "9.0.0": g}}
 	raw := append([]byte("platforms:\n  arista_eos:\n    entity_classes: {secret_pattern: ['^snmp-server community Hunter2$']}\n"),
 		readFile(t, pol)...)
 	before, err := policy.Parse(raw, e)
 	if err != nil {
 		t.Fatal(err)
 	}
-	moved, err := policy.SetPlatformSet(raw, "1.1.0")
+	moved, err := policy.SetPlatformSet(raw, "9.0.0")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -659,9 +683,9 @@ func TestPlatformExportClasses(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, errb bytes.Buffer
-	if code := run([]string{"platform", "export", "--set", "1.0.0", "--classes", "--config", cfg, "juniper_junos"},
+	if code := run([]string{"platform", "export", "--set", platformtest.Version, "--classes", "--config", cfg, "juniper_junos"},
 		&out, &errb); code != 1 || !strings.Contains(errb.String(), "projects nothing") {
-		t.Fatalf("1.0.0: code %d\n%s%s", code, out.String(), errb.String())
+		t.Fatalf("test set: code %d\n%s%s", code, out.String(), errb.String())
 	}
 	out.Reset()
 	errb.Reset()
@@ -762,25 +786,21 @@ func TestReferenceDeviceConfigNamesTheRedactedLines(t *testing.T) {
 	}
 }
 
-// Moving a policy from 1.0.0 to 1.1.0 turns the Junos projection on, and
-// every key that does so is gated: the move is reviewed like any adapter edit
-// (spec §8, §12).
+// Moving a policy from the older set to the newest turns the Junos projection on, and every key that does so is
+// gated: the move is reviewed like any adapter edit (spec §8, §12).
 func TestUpgradingToTheProjectedSet(t *testing.T) {
 	pol, inv := policyFixture(t)
+	if err := os.WriteFile(pol, bytes.Replace(readFile(t, pol), []byte("platform_set: 1.4.0\n"),
+		[]byte("platform_set: "+platformtest.Version+"\n"), 1), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(inv, []byte(strings.Replace(string(readFile(t, inv)), "devices:\n",
 		"devices:\n  - {name: srx-01, platform: juniper_junos, addresses: [10.0.0.9]}\n", 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var out, errb bytes.Buffer
-	run([]string{"platform", "upgrade", "--policy", pol, "--inventory", inv, "--to", "1.1.0"}, &out, &errb)
-	keys := []string{"command_projection", "bits", "bit_delivery", "privilege"}
-	if d, _ := platform.DialectFor("juniper_junos"); len(d.LocalUserNames) > 0 {
-		keys = append(keys, "local_user_names")
-	}
-	if d, _ := platform.DialectFor("juniper_junos"); len(d.CarveOuts) > 0 {
-		keys = append(keys, "carve_outs")
-	}
-	for _, key := range keys {
+	run([]string{"platform", "upgrade", "--policy", pol, "--inventory", inv, "--to", platform.DefaultSet}, &out, &errb)
+	for _, key := range []string{"command_projection", "bits", "bit_delivery", "privilege", "carve_outs"} {
 		if !strings.Contains(out.String(), "platforms.juniper_junos."+key+"\n") ||
 			!strings.Contains(out.String(), "field: "+key+", sha256:") {
 			t.Errorf("%s is not reported gated:\n%s%s", key, out.String(), errb.String())
@@ -788,7 +808,7 @@ func TestUpgradingToTheProjectedSet(t *testing.T) {
 	}
 }
 
-// junosFixture is a policy pinned to 1.1.0 with one Junos device: noc
+// junosFixture is a policy on the shipped set with one Junos device: noc
 // permitted every show command, which renders whatever L9 and L12 measured,
 // and for ops a composition the projection cannot carry under any of them,
 // the refused shape (spec §8).
@@ -798,7 +818,7 @@ func junosFixture(t *testing.T) (pol, inv, cfg string) {
 	pol, inv, cfg = filepath.Join(dir, "policy.yaml"), filepath.Join(dir, "inventory.yaml"),
 		filepath.Join(dir, "port49d.yaml")
 	for path, body := range map[string]string{
-		pol: `platform_set: 1.1.0
+		pol: `platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles:
   - {name: read_only, privilege: readonly, permit: ["show **"]}
@@ -849,23 +869,23 @@ func TestAProjectionRefusalFailsTheGates(t *testing.T) {
 	if code != 1 {
 		t.Fatalf("policy test: code %d", code)
 	}
-	unpinned := filepath.Join(t.TempDir(), "policy.yaml")
-	if err := os.WriteFile(unpinned, []byte(strings.Replace(string(readFile(t, pol)), "platform_set: 1.1.0\n", "platform_set: 1.0.0\n", 1)),
-		0o600); err != nil {
+	older := filepath.Join(t.TempDir(), "policy.yaml")
+	if err := os.WriteFile(older, []byte(strings.Replace(string(readFile(t, pol)), "platform_set: "+platform.DefaultSet+"\n",
+		"platform_set: "+platformtest.Version+"\n", 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	// The move from 1.0.0 projects noc, which the diff prints, and refuses
+	// The move from the older set projects noc, which the diff prints, and refuses
 	// ops, which fails it.
 	out.Reset()
-	if code := run([]string{"policy", "diff", "--old", unpinned, "--new", pol, "--inventory", inv}, &out, &errb); code != 1 ||
+	if code := run([]string{"policy", "diff", "--old", older, "--new", pol, "--inventory", inv}, &out, &errb); code != 1 ||
 		!strings.Contains(out.String(), `REFUSED: projection_refused: subject "ops" on juniper_junos gets the fail-closed reply (refused_shape)`) ||
 		!strings.Contains(out.String(), "projection: noc on srx-01: none -> ") {
 		t.Fatalf("policy diff: code %d\n%s%s", code, out.String(), errb.String())
 	}
 	out.Reset()
-	if code := run([]string{"platform", "upgrade", "--policy", unpinned, "--inventory", inv, "--to", "1.1.0"}, &out,
+	if code := run([]string{"platform", "upgrade", "--policy", older, "--inventory", inv, "--to", platform.DefaultSet}, &out,
 		&errb); code != 0 || !strings.Contains(out.String(),
-		`  projection_refused on 1.1.0: subject "ops" on juniper_junos gets the fail-closed reply (refused_shape)`) {
+		`  projection_refused on `+platform.DefaultSet+`: subject "ops" on juniper_junos gets the fail-closed reply (refused_shape)`) {
 		t.Fatalf("platform upgrade: code %d\n%s%s", code, out.String(), errb.String())
 	}
 }
@@ -876,6 +896,12 @@ func TestAProjectionRefusalFailsTheGates(t *testing.T) {
 // fails a management service but the CLI's (branch M; Task 13a).
 func TestCheckConfigHoldsAJunosDeviceToTheReference(t *testing.T) {
 	pol, inv, cfg := junosFixture(t)
+	// The block that drops the entry deny gives the strict services list, as a block with no entry denies does.
+	const withBlock = "platforms:\n  juniper_junos:\n    rpc_entry_denies: []\n"
+	if err := os.WriteFile(pol, bytes.Replace(readFile(t, pol), []byte("platform_set: 1.4.0\n"),
+		[]byte("platform_set: "+platform.DefaultSet+"\n"+withBlock), 1), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	var ref, errb bytes.Buffer
 	if code := run([]string{"platform", "export", "--policy", pol, "--inventory", inv, "--classes", "--config", cfg,
 		"juniper_junos"}, &ref, &errb); code != 0 {
@@ -917,38 +943,22 @@ func TestCheckConfigHoldsAJunosDeviceToTheReference(t *testing.T) {
 		!strings.Contains(out.String(), "SERVICE: "+device+":") {
 		t.Fatalf("netconf: code %d\n%s%s", code, out.String(), errb.String())
 	}
-	// The finding's second remedy is the command it prints: run as written,
-	// with the files filled in and --write, it makes the same capture pass.
-	_, cmd, ok := strings.Cut(out.String(), "port49 platform upgrade ")
-	cmd, _, closed := strings.Cut(cmd, " shows what changes")
-	if !ok || !closed {
-		t.Fatalf("no upgrade command in:\n%s", out.String())
+	// The finding's second remedy is to take the key out of the block: with it gone, the same capture passes.
+	if !strings.Contains(out.String(), "take rpc_entry_denies out of the platforms: block") ||
+		strings.Contains(out.String(), "port49 platform upgrade") {
+		t.Fatalf("the finding does not give the remedy:\n%s", out.String())
 	}
-	upgrade := []string{"platform", "upgrade"}
-	for _, w := range strings.Fields(strings.Replace(strings.Replace(cmd, "--policy FILE", "--policy "+pol, 1),
-		"--inventory FILE", "--inventory "+inv, 1)) {
-		upgrade = append(upgrade, w)
-	}
-	out.Reset()
-	if code := run(upgrade, &out, &errb); code != 0 {
-		t.Fatalf("%q: code %d\n%s%s", upgrade, code, out.String(), errb.String())
-	}
-	if code := run(append(args, "--config", cfg, device), &out, &errb); code != 1 {
-		t.Fatalf("the upgrade without --write changed the policy: code %d", code)
-	}
-	if code := run(append(upgrade, "--write"), &out, &errb); code != 0 {
-		t.Fatalf("--write: code %d\n%s%s", code, out.String(), errb.String())
+	if err := os.WriteFile(pol, bytes.Replace(readFile(t, pol), []byte(withBlock), nil, 1), 0o600); err != nil {
+		t.Fatal(err)
 	}
 	out.Reset()
 	if code := run(append(args, "--config", cfg, device), &out, &errb); code != 0 {
-		t.Fatalf("netconf after the upgrade: code %d\n%s%s", code, out.String(), errb.String())
+		t.Fatalf("netconf after the key is out of the block: code %d\n%s%s", code, out.String(), errb.String())
 	}
 }
 
-// Under set 1.2.0, NETCONF no longer fails check-config, because the reply
-// closes the entry points; a block that drops the entry denies with `[]`
-// renders the platform as set 1.1.0 does, and check-config holds it to 1.1.0's
-// NETCONF-off allowlist again (decision 44 ruling 5; final review F11).
+// NETCONF does not fail check-config, because the reply closes the entry points; a block that drops the entry
+// denies with `[]` sends no entry deny, and check-config holds it to the NETCONF-off allowlist (decision 44 ruling 5; final review F11).
 func TestCheckConfigWithoutEntryDenyListForbidsNetconf(t *testing.T) {
 	pol, inv, cfg := junosFixture(t)
 	body, err := os.ReadFile(pol)
@@ -957,8 +967,8 @@ func TestCheckConfigWithoutEntryDenyListForbidsNetconf(t *testing.T) {
 	}
 	pin := func(block string) {
 		t.Helper()
-		head := "platform_set: 1.2.0\n" + block
-		if err := os.WriteFile(pol, []byte(strings.Replace(string(body), "platform_set: 1.1.0\n", head, 1)), 0o600); err != nil {
+		head := "platform_set: " + platform.DefaultSet + "\n" + block
+		if err := os.WriteFile(pol, []byte(strings.Replace(string(body), "platform_set: 1.4.0\n", head, 1)), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -985,11 +995,11 @@ func TestCheckConfigWithoutEntryDenyListForbidsNetconf(t *testing.T) {
 	}
 	pin("")
 	if code, out := check("set system services netconf ssh"); code != 0 {
-		t.Fatalf("1.2.0, NETCONF on: code %d\n%s", code, out)
+		t.Fatalf("with the entry deny, NETCONF on: code %d\n%s", code, out)
 	}
 	pin("platforms:\n  juniper_junos:\n    rpc_entry_denies: []\n")
 	if code, out := check("set system services netconf ssh"); code != 1 || !strings.Contains(out, "SERVICE: ") {
-		t.Fatalf("1.2.0 with rpc_entry_denies []: code %d\n%s", code, out)
+		t.Fatalf("with rpc_entry_denies []: code %d\n%s", code, out)
 	}
 }
 
@@ -1088,10 +1098,10 @@ key_groups:
 	}
 }
 
-// Moving a pin from 1.2.0 to 1.3.0 reports juniper_junos's deny_reach_bits as
-// a gated adapter change, with the acknowledge entry that clears it
-// (decision 48 ruling 2).
-func TestPlatformUpgradeTo130GatesDenyReachBits(t *testing.T) {
+// A move to the newest set reports juniper_junos's deny_reach_bits as a gated adapter change, with the acknowledge
+// entry that clears it (decision 48 ruling 2), and previews projection_reach_deny_overflow: a subject whose reply
+// would pass 255 bytes with the reach denies stays on the reply without them, and the report says so.
+func TestPlatformUpgradeGatesDenyReachBitsAndPreviewsTheOverflow(t *testing.T) {
 	dir := t.TempDir()
 	inv := filepath.Join(dir, "inventory.yaml")
 	if err := os.WriteFile(inv, []byte("devices:\n  - {name: jx-01, platform: juniper_junos, addresses: [10.0.0.2]}\n"+
@@ -1099,32 +1109,7 @@ func TestPlatformUpgradeTo130GatesDenyReachBits(t *testing.T) {
 		t.Fatal(err)
 	}
 	pol := filepath.Join(dir, "policy.yaml")
-	if err := os.WriteFile(pol, []byte("platform_set: 1.2.0\nscopes: [{name: all_devices, match: {}}]\n"+
-		"roles: [{name: r, privilege: readonly, permit: [\"show **\"], deny: [\"show security **\"]}]\n"+
-		"subjects: [{name: noc, identity: \"user:noc@example.com\", username: noc, token_ttl: 60s}]\n"+
-		"grants: [{subject: noc, scope: all_devices, roles: [r]}]\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	var out, errb bytes.Buffer
-	if code := run([]string{"platform", "upgrade", "--policy", pol, "--inventory", inv, "--to", "1.3.0"}, &out,
-		&errb); code != 0 || !strings.Contains(out.String(), "platform_set 1.2.0 -> 1.3.0\n") ||
-		!strings.Contains(out.String(), "field: deny_reach_bits") {
-		t.Fatalf("code %d\n%s%s", code, out.String(), errb.String())
-	}
-}
-
-// platform upgrade previews projection_reach_deny_overflow too: a subject
-// whose 1.3.0 reply would pass 255 bytes stays on the 1.2.0-style reply, and
-// the report the operator notes send people to first says so.
-func TestPlatformUpgradeTo130PreviewsReachDenyOverflow(t *testing.T) {
-	dir := t.TempDir()
-	inv := filepath.Join(dir, "inventory.yaml")
-	if err := os.WriteFile(inv, []byte("devices:\n  - {name: jx-01, platform: juniper_junos, addresses: [10.0.0.2]}\n"+
-		"key_groups:\n  - {match: {cidr: 10.0.0.0/8}, key_ref: k}\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	pol := filepath.Join(dir, "policy.yaml")
-	if err := os.WriteFile(pol, []byte("platform_set: 1.2.0\nscopes: [{name: all_devices, match: {}}]\n"+
+	if err := os.WriteFile(pol, []byte("platform_set: "+platformtest.Version+"\nscopes: [{name: all_devices, match: {}}]\n"+
 		"roles: [{name: r, privilege: readonly, permit: [\"show **\"], deny: [\"show security **\", "+
 		"\"show route **\", \"show bgp **\", \"show ospf **\"]}]\n"+
 		"subjects: [{name: noc, identity: \"user:noc@example.com\", username: noc, token_ttl: 60s}]\n"+
@@ -1132,8 +1117,10 @@ func TestPlatformUpgradeTo130PreviewsReachDenyOverflow(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, errb bytes.Buffer
-	if code := run([]string{"platform", "upgrade", "--policy", pol, "--inventory", inv, "--to", "1.3.0"}, &out,
-		&errb); code != 0 || !strings.Contains(out.String(), "  projection_reach_deny_overflow on 1.3.0: subject \"noc\"") {
+	if code := run([]string{"platform", "upgrade", "--policy", pol, "--inventory", inv, "--to", platform.DefaultSet}, &out,
+		&errb); code != 0 || !strings.Contains(out.String(), "platform_set "+platformtest.Version+" -> "+platform.DefaultSet+"\n") ||
+		!strings.Contains(out.String(), "field: deny_reach_bits") ||
+		!strings.Contains(out.String(), "  projection_reach_deny_overflow on "+platform.DefaultSet+": subject \"noc\"") {
 		t.Fatalf("code %d\n%s%s", code, out.String(), errb.String())
 	}
 }
@@ -1195,5 +1182,59 @@ func TestExportWithoutAPolicySaysNoPolicyWasRead(t *testing.T) {
 		if strings.Contains(header, bad) {
 			t.Errorf("header claims %q with no policy:\n%s", bad, header)
 		}
+	}
+}
+
+// `platform list` ends with the platform sets, newest first, each with its line. With the test set 0.9.0 installed
+// there are two: the marks are the newest and, with --policy, the set the policy names, on one line when it is one set.
+func TestPlatformListEndsWithThePlatformSets(t *testing.T) {
+	setRows := func(out string) []string {
+		_, after, ok := strings.Cut(out, "\n\nPLATFORM SET")
+		if !ok {
+			t.Fatalf("no set table in\n%s", out)
+		}
+		var rows []string
+		for _, ln := range strings.Split(strings.TrimSpace("PLATFORM SET"+after), "\n") {
+			rows = append(rows, strings.Join(strings.Fields(ln), " "))
+		}
+		return rows
+	}
+	var out, errb bytes.Buffer
+	if code := run([]string{"platform", "list"}, &out, &errb); code != 0 {
+		t.Fatalf("code %d %s", code, errb.String())
+	}
+	want := []string{"PLATFORM SET THIS ONE IS WHAT IT CHANGED", "1.4.0 the newest The first set port49 ships.", "0.9.0 — For tests."}
+	if got := setRows(out.String()); !slices.Equal(got, want) {
+		t.Errorf("without a policy:\n%q\nwant\n%q", got, want)
+	}
+	pol, inv := policyFixture(t)
+	for _, c := range []struct{ pin, old, new string }{
+		{platform.DefaultSet, "0.9.0 — For tests.", "1.4.0 the newest, your policy's The first set port49 ships."},
+		{platformtest.Version, "0.9.0 your policy's For tests.", "1.4.0 the newest The first set port49 ships."},
+	} {
+		raw := strings.Replace(string(readFile(t, pol)), "platform_set: "+platform.DefaultSet, "platform_set: "+c.pin, 1)
+		raw = strings.Replace(raw, "platform_set: "+platformtest.Version, "platform_set: "+c.pin, 1)
+		if err := os.WriteFile(pol, []byte(raw), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		out.Reset()
+		if code := run([]string{"platform", "list", "--policy", pol, "--inventory", inv}, &out, &errb); code != 0 {
+			t.Fatalf("pin %s: code %d %s", c.pin, code, errb.String())
+		}
+		if got := setRows(out.String()); len(got) < 3 || got[1] != c.new || got[2] != c.old {
+			t.Errorf("pin %s: %q", c.pin, got)
+		}
+		// a policy on an older set is told how to see what moving would change, with its own paths
+		cmd := "port49 platform upgrade --policy " + pol + " --inventory " + inv + " --to " + platform.DefaultSet
+		if has := strings.Contains(out.String(), "Your policy uses platform set 0.9.0. Nothing changes until you move. To see what would change, run:\n  "+cmd+"\n"); has != (c.pin == platformtest.Version) {
+			t.Errorf("pin %s: the upgrade line is %v in\n%s", c.pin, has, out.String())
+		}
+	}
+	out.Reset()
+	if code := run([]string{"platform", "list", "--set", platformtest.Version}, &out, &errb); code != 0 {
+		t.Fatalf("--set: code %d", code)
+	}
+	if got := setRows(out.String()); got[2] != "0.9.0 — For tests." || strings.Contains(strings.Join(got, "\n"), "your policy's") {
+		t.Errorf("--set marks nothing for itself: %q", got)
 	}
 }

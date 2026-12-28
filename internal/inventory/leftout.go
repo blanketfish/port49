@@ -261,3 +261,6 @@ func lost(old, new *policy.Policy, source map[string]string, problems map[string
 	}
 	return out, len(names)
 }
+
+// maxSourceNotes is the most lines of what the sources would say that a dry run carries.
+const maxSourceNotes = 20

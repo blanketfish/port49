@@ -251,7 +251,7 @@ func field(m *yaml.Node, key string) string {
 // rather than written.
 func SetPlatformSet(raw []byte, version string) ([]byte, error) {
 	if !setVersionShape.MatchString(version) {
-		return nil, fmt.Errorf("%q is not a platform set version: dotted numbers, as 1.0.0", version)
+		return nil, fmt.Errorf("%q is not a platform set version: dotted numbers, as 1.4.0", version)
 	}
 	var doc yaml.Node
 	if err := yaml.Unmarshal(raw, &doc); err != nil {
@@ -283,7 +283,7 @@ func SetPlatformSet(raw []byte, version string) ([]byte, error) {
 			continue
 		}
 		if value.Kind != yaml.ScalarNode || value.Line != key.Line || value.Style&(yaml.LiteralStyle|yaml.FoldedStyle) != 0 {
-			return nil, errors.New("platform_set is not a one-line value; write it as `platform_set: 1.0.0`")
+			return nil, errors.New("platform_set is not a one-line value; write it as `platform_set: 1.4.0`")
 		}
 		if bytes.HasSuffix(lines[key.Line-1], []byte("\r\n")) {
 			eol = "\r\n"

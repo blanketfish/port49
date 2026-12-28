@@ -6,60 +6,60 @@
 port49_target_down:
   family: scrape-and-process
   short: "Prometheus can't reach a port49d or a broker; the `job` label says which. Without port49d, devices try their next TACACS+ server, then their local accounts. Without the broker, nobody gets a new token."
-  do: "Check that the process runs, then that Prometheus reaches its metrics port."
+  do: "Run [the check](../operate/check-health.md) on that server. If it answers, Prometheus doesn't reach the metrics port ([monitoring](../install/monitoring.md)). If not, [find out what is down](../troubleshoot/nobody-can-log-in.md#what-the-check-tells-you)."
 port49_target_absent:
   family: scrape-and-process
   short: "Prometheus is not watching any port49d. Either none runs, or the scrape job is missing or has another name."
-  do: "Check that port49d runs, then that the job is named `port49d`."
+  do: "Run [the check](../operate/check-health.md) on a port49d server. If it answers, look at the job's name in Prometheus: it must be `port49d`."
   dont: "Take it as proof that port49d is down: a wrong job name raises it too."
 port49_broker_target_absent:
   family: scrape-and-process
   short: "Prometheus is not watching any broker. Either none runs, and nobody can get a new token, or the scrape job is missing or has another name."
-  do: "Check that a broker runs, then that the job is named `port49-broker`. If the broker runs inside port49d (the trial), silence this alert."
+  do: "Run [the check](../operate/check-health.md) on a broker server. If it answers, look at the job's name in Prometheus: it must be `port49-broker`. If the broker runs inside port49d (the trial), silence this alert."
 port49_global_cap_shedding:
   family: connections
   short: "port49d turns devices away because it has reached its connection limit. They try their next TACACS+ server, then their local accounts."
-  do: "See whether a few addresses hold most connections (`ss -tn` on the host). Then add a replica, or raise [`limits.max_connections`](config/port49d.md#limits-max_connections) ([more](log-lines.md#shedding))."
+  do: "Run `ss -tn` on the server, to see whether a few addresses hold most connections. Then [add a replica](../install/scaling.md), or raise [`limits.max_connections`](config/port49d.md#limits-max_connections) ([more](log-lines.md#shedding))."
   dont: "Restart port49d to clear it. That closes every connection and leaves the limit as it is."
 port49_connections_near_cap:
   family: connections
   short: "A port49d uses more than 80% of its connection limit. At the limit it turns devices away."
-  do: "Add a replica, or raise [`limits.max_connections`](config/port49d.md#limits-max_connections). That needs a restart, which closes every connection."
+  do: "[Add a replica](../install/scaling.md), or raise [`limits.max_connections`](config/port49d.md#limits-max_connections). The setting needs a restart, which closes every connection."
 port49_unadmitted_source:
   family: connections
   short: "Something connected from an address that is not in the inventory. If it is one of your devices, logins on it fail."
-  do: "Find the address in the decision log (`unvalidated.source`). Correct the device's source interface, or add the address to the inventory. If you don't know it, find out what it is."
+  do: "[List the addresses](../troubleshoot/one-login-fails.md#find-the-attempt). Correct the device's source interface, or add the address to the inventory. If you don't know an address, find out what it is."
 port49_token_clock_skew:
   family: policy-mint-and-admin-calls
   short: "A broker's clock is ahead of this port49d's, so its tokens last longer than they should."
   do: "Check NTP on every broker and port49d host, for example with `chronyc tracking`. The alert can't see a clock that is behind."
 port49_key_secret_files_changed:
   family: keys-and-the-issuing-ca
-  short: "A device key file has changed, or can't be read any more. Logins still work, because port49d uses the key it read before."
-  do: "Put the original file back before the next restart. For a new key, add a new file and a new version in the policy."
+  short: "The file of a TACACS+ key has changed, or can't be read any more. Logins still work, because port49d uses the key it read before."
+  do: "[Read port49d's log](../troubleshoot/index.md#read-the-log): it names the file. Put the original back before the next restart. For a new key, [add a new version](../operate/keys/device-key.md)."
   dont: "Restart port49d first: it would use the changed key, or not start."
 port49_issuing_ca_missing:
   family: keys-and-the-issuing-ca
   short: "A broker has no usable CA for sign-in certificates, or it has expired. Sign-ins with OIDC or a password fail there."
-  do: "Read the `issuance:` lines in its log. Files missing: copy them from another broker or a backup, then restart this one. Expired: [replace the CA](../operate/keys/issuing-ca.md#rotate-issuer)."
-  dont: "Run `init-issuer` on a second broker: it makes a different CA. Never run `forget-issuer` while any copy of the CA is left: every certificate from that CA stops working."
+  do: "[Read the broker's log](../troubleshoot/index.md#read-the-log), the `issuance:` lines. Files missing: copy them from another broker or a backup (not a CA that leaked), then restart this one. With Helm, put the Secret `port49-issuing-ca` back. Expired: [replace the CA](../operate/keys/issuing-ca.md#expired)."
+  dont: "Run `init-issuing-ca` on a second broker: it makes a different CA. Run `forget-issuing-ca` only once every broker holds the CA you want: every certificate of the recorded CA stops working. Never put back a CA that leaked."
 port49_issuing_ca_expiring:
   family: keys-and-the-issuing-ca
   short: "The CA for sign-in certificates expires within 90 days. After that, sign-ins with OIDC or a password fail."
-  do: "[Replace it](../operate/keys/issuing-ca.md#rotate-issuer) with `port49-broker rotate-issuer`. The order matters."
+  do: "[Replace it](../operate/keys/issuing-ca.md#rotate-issuing-ca), with `port49-broker rotate-issuing-ca`, or with Helm `port49d key issuing-ca stage`, `switch` and `finish`. The order matters."
 port49_key_retirement_within_7d:
   family: keys-and-the-issuing-ca
-  short: "An old device key stops working within 7 days, and some devices still use it."
+  short: "An old TACACS+ key is about to stop working, within 7 days, and some devices still use it."
   do: "List them with [`port49 keys status`](commands/port49.md#port49-keys-status), and put the current key on each."
 port49_key_retirement_within_1d:
   family: keys-and-the-issuing-ca
-  short: "An old device key stops working within a day, or already has, and some devices still use it. Logins on them then fail."
+  short: "An old TACACS+ key is about to stop working, within a day, or already has, and some devices still use it. Logins on them then fail."
   do: "List them with [`port49 keys status`](commands/port49.md#port49-keys-status), and put the current key on each. For more time, if the key has not leaked, set a later `retire_after` in the policy."
   dont: "Take a count that dropped after a restart as proof. A restart clears it."
 port49_admin_touch_refused:
   family: policy-mint-and-admin-calls
   short: "An admin command failed its security key check. Someone may have an admin's login but not the key."
-  do: "Find the `admin_touch` record in the decision log, which names the person, and ask them. If it wasn't them, run [`port49 revoke`](commands/port49.md#port49-revoke)."
+  do: "Find the `admin_touch` record in the [decision log](decision-log.md#find-a-record), which names the person, and ask them. If it wasn't them, run [`port49 revoke`](commands/port49.md#port49-revoke)."
   dont: "Take it for a broken key before you have asked."
 port49_policy_fail_closed_compositions:
   family: policy-mint-and-admin-calls
@@ -77,7 +77,7 @@ port49_policy_refresh_pending:
 port49_policy_bundle_mismatch:
   family: policy-mint-and-admin-calls
   short: "This process uses another policy than the broker that does the store's upkeep, so access depends on which one handles a login."
-  do: "Put the same policy file on every port49d (`policy.file`) and broker (`broker.policy_file`). They load it without a restart."
+  do: "[Put the same policy file](../operate/policy/put-in-place.md) on every port49d (`policy.file`) and broker (`broker.policy_file`). They load it without a restart."
 port49_broker_mint_gate_closed:
   family: policy-mint-and-admin-calls
   short: "A broker has issued no tokens for over a minute."
@@ -85,19 +85,19 @@ port49_broker_mint_gate_closed:
 port49_devices_generic_platform:
   family: policy-mint-and-admin-calls
   short: "port49 doesn't know the platform of some devices. It sends them no privilege level, and some then refuse logins or commands."
-  do: "Find the `generic_platform` records in the decision log. Correct the platform in the inventory, or describe it under `platforms:` in the policy."
+  do: "[Make the platform known](../install/device/other-platforms.md). The `generic_platform` records in the [decision log](decision-log.md#find-a-record) name the devices."
 port49_context_refreshes_failed:
   family: policy-mint-and-admin-calls
   short: "port49 couldn't bring an open session up to date with the policy. It ended the session, or will try again."
-  do: "The log names the person and the cause. If it says that a key is not held, compare `encryption.current` on every port49 process."
+  do: "[Read the log](../troubleshoot/index.md#read-the-log): it names the person and the cause. If it says that a key is not held, compare `encryption.current` on every port49 process."
 port49_per_login_mfa_refused:
   family: policy-mint-and-admin-calls
   short: "Several second-factor checks failed in 10 minutes. Someone may be trying another person's key or sign-in."
-  do: "Find the `per_login_mfa` records in the decision log and ask the people they name. If it wasn't them, run [`port49 revoke`](commands/port49.md#port49-revoke)."
+  do: "Find the `per_login_mfa` records in the [decision log](decision-log.md#find-a-record) and ask the people they name. If it wasn't them, run [`port49 revoke`](commands/port49.md#port49-revoke)."
 port49_store_directory_unreachable:
   family: stores
   short: "This process can't reach the store with the revocations. Someone revoked in another region may still have access here. With a single etcd, all logins fail too."
-  do: "Run [`port49d store-status`](commands/port49d.md#port49d-store-status), then [restore the connection](../fix/etcd.md#a-region-loses-the-directory). To end someone's access here now, remove their grants from this region's policy."
+  do: "Run [`port49d store-status`](commands/port49d.md#port49d-store-status), then [restore the connection](../troubleshoot/etcd.md#a-region-loses-the-directory). To end someone's access here now, remove their grants from this region's policy."
   dont: "Restart port49: it may then not serve at all."
 port49_store_directory_stale:
   family: stores
@@ -119,7 +119,7 @@ port49_store_feed_down:
 port49_store_feed_legs_colocated:
   family: stores
   short: "Both of port49's connections for one kind of update go to the same etcd member. If it stops, those updates stop."
-  do: "Check that the other etcd members run and that this host reaches them."
+  do: "Run [`port49d store-status`](commands/port49d.md#port49d-store-status), which counts the etcd members that answer. [Start the others](../troubleshoot/etcd.md#when-the-session-store-is-the-one-that-is-down), and check that this host reaches them."
 port49_store_circuit_open:
   family: stores
   short: "port49 has paused one kind of request to the store, because it kept failing. On port49d, `token` or `context` means that logins or commands fail; `bulk` doesn't affect logins. On a broker, new tokens or revocations fail."
@@ -127,11 +127,11 @@ port49_store_circuit_open:
 port49_contexts_reindexed:
   family: stores
   short: "Records of open sessions were missing or changed in the store. A revocation could have missed those sessions. port49 doesn't do this itself."
-  do: "Check who and what can write to port49's etcd. The log names each session."
+  do: "[Read the log](../troubleshoot/index.md#read-the-log): it names each session. Then find out who and what can write to port49's etcd."
 port49_contexts_reindex_failures:
   family: stores
   short: "port49 found an open session that it can neither repair nor check. A revocation may miss it."
-  do: "Check that `encryption.current` and `encryption.previous` hold the keys the store was written with."
+  do: "[Read the log](../troubleshoot/index.md#read-the-log): it names the device and the person. Then check that `encryption.current` and `encryption.previous` hold the keys the store was written with."
 port49_store_calls_refused:
   family: stores
   short: "etcd refuses port49's requests because of permissions. Logins, tokens or revocations fail, and waiting doesn't help."
@@ -143,16 +143,16 @@ port49_store_keyspace_unheld:
 port49_store_client_cert_expiring:
   family: stores
   short: "A certificate that port49 shows etcd expires within 30 days. After that, logins (`daemon`), tokens (`broker`) or revocations (`_directory`) fail."
-  do: "Renew it, then restart that process, one replica at a time."
+  do: "[Renew it](../operate/keys/etcd-certificates.md#renew), then restart that process, one replica at a time."
 port49_crypt_store_key_unknown:
   family: stores
   short: "This process doesn't hold the key the session store was encrypted with. It refuses those sessions and deletes nothing."
-  do: "Compare `encryption.current` on every port49 process, and correct the one that differs (or its `PORT49_ENC_V1`). During a rotation, give every process both keys, `encryption.current` and `encryption.previous`. Restart each one you change."
+  do: "[Read the log](../troubleshoot/index.md#read-the-log): it says what to compare. Correct the process whose `encryption.current` differs (or its `PORT49_ENC_V1`). During [a rotation](../operate/keys/encryption-key.md), give every process both keys, `encryption.current` and `encryption.previous`. Restart each one you change."
   dont: "Give a new key an old key's id."
 port49_crypt_context_open_failures:
   family: stores
   short: "This process couldn't decrypt an open session, and refuses its commands."
-  do: "Read the cause in its log. A key it doesn't hold: compare `encryption.current` on every port49 process. A changed record: check who can write to etcd."
+  do: "[Read the log](../troubleshoot/index.md#read-the-log): it gives the cause. A key it doesn't hold: compare `encryption.current` on every port49 process. A changed record: check who can write to etcd."
 port49_crypt_token_open_failures:
   family: stores
   short: "port49 couldn't decrypt a token, so nobody can log in with it."
@@ -164,7 +164,7 @@ port49_directory_pins_unopenable:
 port49_store_feed_rescans:
   family: stores
   short: "port49 fell so far behind on updates that it had to read everything again. Once is harmless."
-  do: "If it repeats, check the load on this host and etcd, and the network between them."
+  do: "If it repeats, run [`port49d store-status`](commands/port49d.md#port49d-store-status). Check the load on this host and etcd, and the network between them."
 port49_ledger_pending:
   family: stores
   short: "The broker can't save its list of session versions, which protects against old copies of a session. No login is refused."
@@ -178,17 +178,17 @@ port49_ledger_behind:
 port49_store_health_failures_close:
   family: stores
   short: "port49d has closed its listeners, because its session store stopped answering. Devices try their next TACACS+ server, then their local accounts."
-  do: "Run [`port49d store-status`](commands/port49d.md#port49d-store-status) and [bring etcd back](../fix/etcd.md#when-the-session-store-is-the-one-that-is-down). The listeners open again by themselves."
+  do: "Run [`port49d store-status`](commands/port49d.md#port49d-store-status) and [bring etcd back](../troubleshoot/etcd.md#when-the-session-store-is-the-one-that-is-down). The listeners open again by themselves."
   dont: "Restart port49d: it doesn't help."
 port49_store_refuses_writes:
   family: stores
   short: "etcd takes no writes, so no token login works. port49d closes its listeners, and devices try their next TACACS+ server, then their local accounts."
-  do: "port49d's log says which of four causes it is. [The steps for each](../fix/etcd.md#etcd-takes-no-writes)."
+  do: "[Follow the steps for its cause](../troubleshoot/etcd.md#etcd-takes-no-writes). port49d's log says which of four it is."
   dont: "Restart port49d: it opens its listeners again by itself."
 port49_store_grants_missing:
   family: stores
   short: "etcd refuses port49d a read that only some logins need. A job that uses its token twice fails, and port49d won't start again until this is fixed."
-  do: "Run the `etcdctl` command that port49d's log shows. [`port49d store-roles`](commands/port49d.md#port49d-store-roles) prints every permission."
+  do: "[Read port49d's log](../troubleshoot/index.md#read-the-log), and run the `etcdctl` command it shows. [`port49d store-roles`](commands/port49d.md#port49d-store-roles) prints every permission."
   dont: "Restart port49d before it is fixed."
 port49_store_health_check_failing:
   family: stores
@@ -201,58 +201,58 @@ port49_context_cache_stale:
 port49_tls_handshake_failures:
   family: tls-rfc-9887
   short: "port49d refuses TLS connections from some devices, so logins on them fail."
-  do: "Look up the `outcome` label in [TLS problems](../fix/tls.md). The `tls_refused` records in the decision log name the devices. If all of them fail, check port49d's own certificate."
+  do: "Look up the `outcome` label in [TLS problems](../troubleshoot/tls.md). The `tls_refused` records in the decision log name the devices. If all of them fail, check port49d's own certificate."
   dont: "Move devices to plain TCP as a way around it: port49d refuses them there."
 port49_tls_device_certificate_renewal_late:
   family: tls-rfc-9887
   short: "A device's certificate should have been renewed by now. If it expires, logins on that device fail."
-  do: "port49d's log names the device. Fix its renewal. The alert can take a day to clear."
+  do: "[Read port49d's log](../troubleshoot/index.md#read-the-log): it names the device. Fix its renewal. The alert can take a day to clear."
 port49_tls_server_certificate_renewal_late:
   family: tls-rfc-9887
   short: "port49d's own certificate should have been renewed by now. If it expires, no device can connect over TLS."
-  do: "Replace the files in [`tls_listener.cert_file`](config/port49d.md#tls_listener-cert_file) and `tls_listener.key_file`. No restart is needed."
+  do: "[Replace the certificate](../install/tls.md#replace). No restart is needed."
 port49_tls_server_certificate_expired:
   family: tls-rfc-9887
   short: "port49d's own certificate has expired. Devices on TLS try their next TACACS+ server, then their local accounts."
-  do: "Replace the files in [`tls_listener.cert_file`](config/port49d.md#tls_listener-cert_file) and `tls_listener.key_file`. No restart is needed."
+  do: "[Replace the certificate](../install/tls.md#replace). No restart is needed."
 port49_tls_cert_status_unavailable:
   family: tls-rfc-9887
   short: "port49d couldn't check whether a device's certificate is revoked. By default it refuses that device."
-  do: "Check that port49d reaches the CRL or OCSP server in `tls_listener.certificate_status`. Its log says which check failed."
+  do: "[Read port49d's log](../troubleshoot/index.md#read-the-log): it says which check failed. Check that port49d reaches the CRL or OCSP server in `tls_listener.certificate_status`."
 port49_crl_next_update_passed:
   family: tls-rfc-9887
   short: "A revocation list for device certificates expires within an hour, or has expired; the `crl` label says which. By default port49d then refuses the devices it can't check."
-  do: "See that the CA has published a new list and that port49d can get it."
+  do: "[Read port49d's log](../troubleshoot/index.md#read-the-log): it says which fetch failed. Check that the CA has published a new list, and that port49d can get it."
 port49_inventory_transport_changed:
   family: tls-rfc-9887
   short: "An inventory change moved a device between TLS and TCP. Its logins fail until the device is changed too. TCP also has no TLS protection."
-  do: "Find the `inventory_change` record with kind `transport_changed`, which names the device. If it was a mistake, undo it in your source of truth."
+  do: "Find the `inventory_change` record with kind `transport_changed` in the [decision log](decision-log.md#find-a-record). It names the device. If it was a mistake, undo it in your source of truth."
 port49_oidc_keys_stale:
   family: identity-providers-and-restores
   short: "The broker hasn't been able to fetch an identity provider's signing keys for over 12 hours. After 24 hours sign-ins there fail."
-  do: "Check that the broker reaches the provider in the `issuer` label. Its log gives the error."
+  do: "Run `curl <issuer>/.well-known/openid-configuration` on the broker server, with the address in the `issuer` label, without a `/` at its end. If the issuer has a `ca_file` in the config, add `--cacert` with it. For a Kubernetes issuer, use the address in its `jwks` instead. [The broker's log](../troubleshoot/index.md#read-the-log) gives the error."
 port49_oidc_logouts_failing:
   family: identity-providers-and-restores
   short: "Someone signed out at your identity provider, and port49 couldn't end all their sessions, because its store didn't answer."
-  do: "Fix the store. If the provider doesn't try again, the broker's log gives [the commands to run](log-lines.md#a-logout-did-not-land)."
+  do: "Run [`port49-broker store-status`](commands/port49-broker.md#port49-broker-store-status) and fix the store. If the provider doesn't try again, the broker's log gives [the commands to run](log-lines.md#a-logout-did-not-land)."
 port49_oidc_tokens_unavailable:
   family: identity-providers-and-restores
   short: "The broker refuses sign-ins, because it has no usable keys from an identity provider."
-  do: "Check that the broker reaches the provider in the `issuer` label. It recovers by itself."
+  do: "Run `curl <issuer>/.well-known/openid-configuration` on the broker server, with the address in the `issuer` label, without a `/` at its end. If the issuer has a `ca_file` in the config, add `--cacert` with it. For a Kubernetes issuer, use the address in its `jwks` instead. The broker recovers by itself."
 port49_issue_touch_attestation_refused:
   family: identity-providers-and-restores
   short: "Three or more certificate requests in an hour were refused because the security key's proof does not trace back to the Yubico certificates the broker trusts. Most likely something other than `port49 login` is sending them, or someone is trying a key that is not a YubiKey."
-  do: "Look at the `issue` and `enroll` records with `issue_touch_refused` in the decision log: `certificate_touch.why` says which check failed, and a password sign-in's `sign_in.source` says where it came from. People with a newer YubiKey are stopped by `port49 login` itself and will tell you what it said. Only then, replace the file `attestation_roots_file` names with Yubico's own current published file."
+  do: "Look at the `issue` and `enroll` records with `issue_touch_refused` in the [decision log](decision-log.md#find-a-record): `certificate_touch.why` says which check failed, and a password sign-in's `sign_in.source` says where it came from. People with a newer YubiKey are stopped by `port49 login` itself and will tell you what it said. Only then, replace the file `attestation_roots_file` names with Yubico's own current published file."
   dont: "Change the trusted certificates because of this alert alone, or take it for an attack before you have looked at the source: anyone who can reach the broker can cause it, and it says nothing about anyone's password."
 port49_workload_certificates_renewal_late:
   family: identity-providers-and-restores
   short: "A script or service uses a certificate that should have been renewed. When it expires, the job gets no tokens."
-  do: "The broker's log names it. Fix its renewal."
+  do: "[Read the broker's log](../troubleshoot/index.md#read-the-log): it names the script. Fix its renewal."
 port49_redemption_restore_unjudged:
   family: identity-providers-and-restores
-  short: "port49d can't tell whether the store was restored from a backup, so it refuses every token login. Some devices, such as IOS XE, refuse local accounts too."
-  do: "Run [`port49d store-status`](commands/port49d.md#port49d-store-status). Fix etcd, or port49d's permission to read `meta/witness`. Stopping port49d opens local accounts: first check that you have one that works."
-  dont: "Expect a restart to clear it."
+  short: "port49d can't tell whether the store was restored from a backup, so it refuses every token login. Within about a minute it closes its listeners, and devices use their next TACACS+ server, then their local accounts."
+  do: "Run [`port49d store-status`](commands/port49d.md#port49d-store-status). If etcd doesn't answer, [bring it back](../troubleshoot/etcd.md#when-the-session-store-is-the-one-that-is-down). If it does, let port49d read `meta/witness`: [`port49d store-roles`](commands/port49d.md#port49d-store-roles) prints the permission."
+  dont: "Restart port49d: it doesn't clear it."
 port49_store_restore_detected:
   family: identity-providers-and-restores
   short: "The session store was restored from a backup. People need new tokens. Revocations made after the backup may be lost, so someone you revoked may have access again."
@@ -265,127 +265,127 @@ port49_directory_refresh_stale:
 port49_directory_refresh_half_ceiling:
   family: directory-and-password-sign-in
   short: "port49 hasn't checked everyone with an open session for over 2 hours. After 4 hours (`session.staleness_ceiling`) it refuses their commands."
-  do: "Get the broker, the directory servers and the store working before then. If you can't, read [the two ways to keep people working](#directory-and-password-sign-in)."
+  do: "Run [`port49-broker store-status`](commands/port49-broker.md#port49-broker-store-status), and get the broker, the directory servers and the store working before then. If you can't, read [the two ways to keep people working](#directory-and-password-sign-in)."
   dont: "Stop or restart port49d before you have read them."
 port49_directory_lookups_ambiguous:
   family: directory-and-password-sign-in
   short: "Two directory entries match one person or workload, so port49 refused them. It can be a mistake, or someone trying to pass as another person."
-  do: "Find `identity_ambiguous` in the decision log, then correct the duplicate in the directory."
+  do: "Find `identity_ambiguous` in the [decision log](decision-log.md#find-a-record), then correct the duplicate in the directory."
 port49_directory_server_down:
   family: directory-and-password-sign-in
   short: "A directory server keeps failing, so port49 uses your others. If none is left, password sign-ins fail, and other logins work from saved data for up to 4 hours."
-  do: "Check the server in the `server` label, the network to it, and port49's account on it."
+  do: "Run `openssl s_client -connect <server> </dev/null` on the broker server, with the `server` label as it is: it has the port. If the server has `start_tls: true` in the config, add `-starttls ldap`. It tests the network and shows the server's certificate. If the directory refuses port49's password or keytab, this alert doesn't fire: [change it](../install/sign-in/groups.md#change-the-password)."
 port49_directory_group_names_ambiguous:
   family: directory-and-password-sign-in
   short: "Two directory groups have the same name, so port49 ignores it, and people miss access your policy gives them."
-  do: "The broker's log lists the names. Use the group's full DN in the policy, or rename one."
+  do: "[Read the broker's log](../troubleshoot/index.md#read-the-log): it lists the names. Use the group's full DN in the policy, or rename one."
 port49_directory_enrollment_store_lost:
   family: directory-and-password-sign-in
   short: "A broker can't use its store of second factors, so every password sign-in fails. Other sign-ins work."
-  do: "Read the reason in its log. Fix it, or [restore your export](../operate/servers/restore.md#restore-the-enrollment-store)."
+  do: "[Read the broker's log](../troubleshoot/index.md#read-the-log): it gives the reason. Fix it, or [restore your export](../operate/servers/restore.md#restore-the-enrollment-store)."
   dont: "Run `init-enrollments` where people had enrolled: everyone has to enroll again."
 port49_sign_ins_throttled:
   family: directory-and-password-sign-in
   short: "Too many failed password sign-ins for a person or an address. Someone may be guessing, or a script has an old password."
-  do: "Find `sign_in_throttled` in the decision log. The block ends by itself. For a real person, run [`port49 directory unlock`](commands/port49.md#port49-directory-unlock); it doesn't clear an address."
+  do: "Find `sign_in_throttled` in the [decision log](decision-log.md#find-a-record). The block ends by itself. For a real person, run [`port49 directory unlock`](commands/port49.md#port49-directory-unlock); it doesn't clear an address."
 port49_sign_ins_enrollment_store_lost:
   family: directory-and-password-sign-in
   short: "A password sign-in failed because the broker can't use its store of second factors. Every other one there fails too."
-  do: "Read the reason in its log. Fix it, or [restore your export](../operate/servers/restore.md#restore-the-enrollment-store)."
+  do: "[Read the broker's log](../troubleshoot/index.md#read-the-log): it gives the reason. Fix it, or [restore your export](../operate/servers/restore.md#restore-the-enrollment-store)."
   dont: "Run `init-enrollments` where people had enrolled: everyone has to enroll again."
 port49_accounting_spool_drops:
   family: accounting-and-the-decision-log
   short: "port49d couldn't keep an accounting record; the `stage` label says where. With `offer_refused` the device may send it again. With the other two it is missing from the log."
-  do: "Check free space and permissions on [`accounting.spool_path`](config/port49d.md#accounting-spool_path). Keep any `.unencodable` file beside it."
+  do: "Run `df -h` on the port49d server, and check the permissions on [`accounting.spool_path`](config/port49d.md#accounting-spool_path). Keep any `.unencodable` file beside it."
 port49_accounting_spool_disk_slow:
   family: accounting-and-the-decision-log
   short: "The disk for accounting records is too slow. Devices wait for it."
-  do: "See what else uses that disk, or move [`accounting.spool_path`](config/port49d.md#accounting-spool_path) to a faster one."
+  do: "Run `df -h /var/spool/port49d` to see which disk it is. Find out what else uses it, or move [`accounting.spool_path`](config/port49d.md#accounting-spool_path) to a faster one."
 port49_decision_log_write_failures:
   family: accounting-and-the-decision-log
   short: "port49 couldn't write to its decision log. Some logins and commands may have no record, and that can't be repaired later."
-  do: "The log goes to standard output. Check that whatever collects it runs, and that its disk isn't full."
+  do: "Run `df -h` on that server. The log goes to standard output, so check that whatever collects it runs, too."
   dont: "Leave it for later."
 port49_accounting_foreign:
   family: accounting-and-the-decision-log
   short: "A device reported a session that port49 never saw start, under the name of someone who has one there. It can be a local account or a console login."
-  do: "Find the records with attribution `foreign` in the decision log. Ask the person, and check the device's local accounts. After an outage, local logins are expected."
+  do: "Find the records with attribution `foreign` in the [decision log](decision-log.md#find-a-record). Ask the person, and check the device's local accounts. After an outage, local logins are expected."
 port49_inventory_sync_failing:
   family: inventory
   short: "The inventory service can't finish a sync. Logins go on, but new, changed or removed devices are not picked up."
-  do: "Its log names what failed: a source, the policy file or its state folder. [A sync fails](../fix/sync-fails.md)."
+  do: "[Find the reason and its fix](../troubleshoot/sync-fails.md). The service's log names what failed: a source, the policy file or its state folder."
 port49_inventory_sync_refused:
   family: inventory
-  short: "The inventory service refused the latest data, for example because too many devices disappeared. Logins go on with the last good list."
-  do: "Its log gives the reason. Correct the data in your source of truth. [A sync fails](../fix/sync-fails.md)."
+  short: "The inventory service refused the latest data, for example because two sources list the same device, or one lists none. Logins go on with the last good list."
+  do: "[Find the reason and its fix](../troubleshoot/sync-fails.md). Most often you correct the data in your source of truth."
 port49_inventory_changes_held:
   family: inventory
-  short: "Too many devices would get another key, address or transport in one hour. The service holds the change back, and those devices go on working."
-  do: "List them with `port49-inventory sync --dry-run` on its host. [Allow the change or undo it](../operate/devices/held-changes.md#held-changes)."
+  short: "Devices wait for approval: many were removed at once, or would get another TACACS+ key, address or transport. port49 keeps them as they were, also a stolen one."
+  do: "List them with `port49-inventory sync --dry-run` on its host. [Approve them or undo the edit](../operate/devices/held-changes.md#held-changes)."
 port49_inventory_held_address_claimed:
   family: inventory
-  short: "A held change gives one device's address to another. port49 still takes whoever connects from it for the old device. If they share a key, people get into the other one with the old one's rights."
-  do: "The log names both devices. [Allow the change or undo it](../operate/devices/held-changes.md#held-changes), before other held changes."
+  short: "A change that waits for approval gives one device's address to another. port49 still takes whoever connects from it for the old device. If they share a key, people get into the other one with the old one's rights."
+  do: "[Approve the change or undo it](../operate/devices/held-changes.md#held-changes) before any other. The log names both devices."
 port49_inventory_bundle_refused:
   family: inventory
   short: "A port49d or broker refused an inventory. It keeps the old one, so a stolen device that you remove stays in port49."
-  do: "Its log gives the reason. If it is the signing key, find out who replaced it."
+  do: "[Read its log](../troubleshoot/index.md#read-the-log): it gives the reason. If it is the signing key, find out who replaced it. For too many changed or removed devices, see [port49d refuses a list or a policy](../troubleshoot/list-refused.md)."
   dont: "Add a new key to `inventory.service.verify_key_files` unless you know who made it."
 port49_inventory_file_refused:
   family: inventory
   short: "port49 refused the inventory file, or it keeps changing. The old list stays, so a stolen device that you remove stays in port49."
-  do: "Its log gives the reason. Fix the file."
+  do: "[Read its log](../troubleshoot/index.md#read-the-log): it gives the reason. Fix the file."
   dont: "Restart port49d first: it may load the file without comparing it, or not start."
 port49_connection_changes_unconfirmed:
   family: inventory
   short: "Many devices got another key, address or transport, at a start or because a change was undone. Logins fail on every device that doesn't match."
-  do: "The log says which, and how to go back or forward. If the new state is right, set [`inventory.allow_changes`](config/port49d.md#inventory-allow_changes) to the ID in the log and send SIGHUP."
+  do: "[Read the log](../troubleshoot/index.md#read-the-log): it says which devices, and how to go back or forward. If the new state is right, set [`inventory.approve_changes`](config/port49d.md#inventory-approve_changes) to the ID in the log and send SIGHUP."
 port49_start_took_refused_file:
   family: inventory
   short: "port49d started with a policy or inventory file it had refused before. The refused change is now in force, and some may have lost access."
-  do: "The log names the file and the reason. Check it, and undo a change nobody planned."
+  do: "[Read port49d's log](../troubleshoot/index.md#read-the-log): it names the file and the reason. Check it, and undo a change nobody planned."
 port49_start_took_unchecked_inventory:
   family: inventory
   short: "port49 started with an inventory it couldn't compare with the last one. Devices may be missing or have a wrong address."
-  do: "Compare the inventory with your old file, and correct NetBox or Nautobot."
+  do: "[Read the log](../troubleshoot/index.md#read-the-log): it says why it couldn't compare. Compare the inventory with your old file, and correct NetBox or Nautobot."
   dont: "Take the end of the alert after a restart for a repair."
 port49_inventory_server_cert_expiring:
   family: inventory
   short: "The inventory service's certificate expires within 30 days. After that, port49 gets no new inventory, so a device that you remove stays in port49."
-  do: "Replace the certificate and key files. The `listener` label says which. No restart is needed."
+  do: "[Renew the certificate](../operate/keys/etcd-certificates.md#renew). The `listener` label says which. No restart is needed."
 port49_inventory_mirror_behind:
   family: inventory
   short: "The second copy of the inventory (`mirror_dir`) is out of date. Logins are not affected."
-  do: "Check that the folder is mounted, writable and not full."
+  do: "Run `df -h` on the inventory server, and check that the folder is mounted and writable."
 port49_inventory_persist_failed:
   family: inventory
   short: "This process can't save the inventory to its own disk. Logins are not affected now."
-  do: "Check free space and permissions on [`inventory.service.state_dir`](config/port49d.md#inventory-service-state_dir)."
+  do: "Run `df -h` on that server, and check the permissions on [`inventory.service.state_dir`](config/port49d.md#inventory-service-state_dir)."
   dont: "Restart it first: it could start with an older device list, or wait."
 port49_inventory_snapshot_stale:
   family: inventory
   short: "This process hasn't confirmed its device list for over a day, or has none. With none, port49d serves no device and a broker issues no tokens."
-  do: "Check that the inventory service runs and that this host reaches it. The log says what it waits for."
+  do: "[Check the inventory service](../troubleshoot/sync-fails.md#service-fails), and that this host reaches it. This process's log says what it waits for."
 port49_inventory_policy_mismatch:
   family: inventory
   short: "The inventory service has another policy than this process, so its check of the devices may have missed a problem."
-  do: "Put the same policy file on all of them."
+  do: "[Put the same policy file](../operate/policy/put-in-place.md) on all of them."
 port49_inventory_privilege_changes:
   family: inventory
   short: "An inventory change may have given someone more access to a device: it got another key, platform or address, or joined a scope."
-  do: "Read the `inventory_change` records, which name the device, and check that someone meant it."
+  do: "Read the `inventory_change` records in the [decision log](decision-log.md#find-a-record). They name the device. Check that someone meant it."
 port49_inventory_address_moved:
   family: inventory
   short: "An address moved from one device to another. If the two share a key, the hardware at that address now has the other device's rules."
-  do: "Find the `inventory_change` record with kind `address_moved`: it names both. Undo the change if nobody meant it."
+  do: "Find the `inventory_change` record with kind `address_moved` in the [decision log](decision-log.md#find-a-record): it names both. Undo the change if nobody meant it."
 port49_inventory_devices_hidden:
   family: inventory
   short: "The inventory service leaves devices out, because its token can't see one of their fields. Logins on them fail."
-  do: "Its log names them and the missing permission. `port49-inventory sync --show-left-out` lists them. [The token's permissions](../install/devices/what-the-sync-reads.md#token-permissions)."
+  do: "Run `port49-inventory sync --show-left-out`, which lists them. The service's log names the missing permission. [Give it to the token](../troubleshoot/sync-fails.md#token-cant-see)."
 port49_inventory_served_device_lost:
   family: inventory
   short: "A device that worked before lost its address or was left out. Logins on it fail."
-  do: "The inventory service's log names it (`no longer serves it`). If nobody meant it, correct the device in the source of truth. The next sync brings it back."
+  do: "[Read the inventory service's log](../troubleshoot/index.md#read-the-log): it names the device (`no longer serves it`). If nobody meant it, correct the device in the source of truth. The next sync brings it back."
 port49_backup_job_failed:
   family: backups
   short: "The newest run of the etcd snapshot or the enrollments export failed, and none has succeeded since. Until one does, your newest backup is older than it should be."
@@ -397,33 +397,33 @@ port49_backup_unit_failed:
 port49_broker_crl_next_update_passed:
   family: broker-certificates
   short: "A revocation list for people's or workloads' certificates expires within an hour, or has expired; the `crl` label says which. By default the broker then refuses tokens to certificates it can't check."
-  do: "See that the CA has published a new list and that the broker can get it. Its log says which fetch failed."
+  do: "[Read the broker's log](../troubleshoot/index.md#read-the-log): it says which fetch failed. Check that the CA has published a new list, and that the broker can get it."
 port49_broker_cert_status_unavailable:
   family: broker-certificates
   short: "The broker couldn't check whether a certificate is revoked. By default it refuses that certificate, so the person or workload gets no token."
-  do: "Check that the broker reaches the CRL or OCSP server in `broker.certificate_status`, and that its lists haven't expired. Its log says which check failed."
+  do: "[Read the broker's log](../troubleshoot/index.md#read-the-log): it says which check failed. Check that the broker reaches the CRL or OCSP server in `broker.certificate_status`, and that its lists haven't expired."
 port49_store_member_cert_expiring:
   family: stores
   short: "The certificate one of etcd's members showed port49 expires within 30 days. After that, port49 refuses that member; with every member refused, logins, tokens and revocations fail."
-  do: "Renew the certificate on that etcd member (`member` counts from 1 in `etcd.endpoints`), then restart the member. Restart the port49 process too, one replica at a time, so it reads the new one."
+  do: "[Renew the certificate](../operate/keys/etcd-certificates.md#renew) on that etcd member (`member` counts from 1 in `etcd.endpoints`), then restart the member. Restart the port49 process too, one replica at a time, so it reads the new one."
 port49_store_ca_cert_expiring:
   family: stores
   short: "A CA certificate above etcd's member certificates expires within 90 days. After that, port49 refuses every member and the store is unreachable."
-  do: "Plan the change of CA now: put the new CA beside the old in every port49 process's and every etcd member's CA file, renew the certificates, and restart one by one."
+  do: "[Replace the CA](../operate/keys/etcd-certificates.md#replace-the-ca) now: first the new one beside the old in every CA file, then new certificates, then a restart one by one."
   dont: "Wait until the last month: every etcd member and every port49 process changes."
 port49_broker_tls_certificate_expiring:
   family: broker-certificates
   short: "The broker's own HTTPS certificate expires within 30 days. After that, clients refuse to connect, and nobody gets a new token."
-  do: "Put the renewed certificate and key in the files named in `broker.tls_cert_file` and `broker.tls_key_file`, then restart the broker, one replica at a time."
+  do: "[Replace the certificate](../operate/keys/broker-certificate.md#with-the-same-ca), then restart the broker, one replica at a time."
 etcd_no_leader:
   family: etcd
   short: "An etcd member has lost contact with the others. If most members still work, port49 goes on. If not, that store has stopped, and devices may use their local accounts."
-  do: "See which members run and reach each other, and bring back a majority."
+  do: "[Bring etcd back](../troubleshoot/etcd.md#when-the-session-store-is-the-one-that-is-down): two of three members must run and reach each other."
   dont: "Restart all of them at once."
 etcd_db_nearly_full:
   family: etcd
   short: "etcd's database uses more than 80% of its size limit. At the limit logins, tokens and revocations fail."
-  do: "[Make room in etcd](../fix/etcd.md#etcd-make-room)."
+  do: "[Make room in etcd](../troubleshoot/etcd.md#etcd-make-room)."
 etcd_disk_slow:
   family: etcd
   short: "etcd's disk is too slow. Logins can be slow or fail."
@@ -431,7 +431,7 @@ etcd_disk_slow:
 etcd_leader_changes:
   family: etcd
   short: "etcd changed its leader more than 3 times in an hour. Each change holds up logins for a moment."
-  do: "Check the network between the members and their disks, and whether someone restarted them."
+  do: "Run `etcdctl endpoint status --cluster -w table` ([get an etcdctl](../troubleshoot/etcd.md#make-room-containers-helm)). Then check the network between the members and their disks, and whether someone restarted them."
 _intro: |
   An alert's `runbook_url` leads to its entry here: what it means, what to do, and what to leave alone. The expression that
   raised it comes last.

@@ -8,7 +8,7 @@ var commandPurposes = map[string]string{
 	"port49-inventory":              "The inventory service, which collects your devices and publishes one signed inventory.",
 	"port49-inventory check-config": "Check that the inventory service could start with this config. It starts nothing.",
 	"port49-inventory healthcheck":  "Check that the inventory service is running, for a container's health check.",
-	"port49-inventory sync":         "Make the inventory service on this host read its sources now, or let a held change through.",
+	"port49-inventory sync":         "Make the inventory service on this host read its sources now, or approve what waits.",
 }
 
 var commandUsage = map[string]string{
@@ -17,7 +17,7 @@ var commandUsage = map[string]string{
 	"port49-inventory healthcheck":  "port49-inventory healthcheck [--ready] [--config FILE]",
 	"port49-inventory sync": "port49-inventory sync [--config FILE] [--show-left-out] [--json]\n" +
 		"port49-inventory sync --dry-run [--config FILE] [--json]\n" +
-		"port49-inventory sync --allow-changes ID [--device NAME] [--config FILE] [--json]",
+		"port49-inventory sync --approve ID [--device NAME] [--config FILE] [--json]",
 }
 
 var commandNotes = map[string]string{
@@ -28,8 +28,8 @@ var commandNotes = map[string]string{
 		"config uses, and says which ones the config leaves to a default.",
 	"port49-inventory sync": "Run it on the service's host, as root or as the user the service runs as. It needs no certificate. To do the same from another " +
 		"computer, use `port49 inventory sync`. It waits up to 6 minutes.\n\n" +
-		"If many devices would get another shared key or address, or move between TCP and TLS, the service holds that back and prints an " +
-		"ID. Look at the devices with --dry-run, and let them through with --allow-changes and the ID.",
+		"If many devices disappear from your source of truth, or would get another TACACS+ key or address, or move between TCP and TLS, the " +
+		"service keeps them as they were and prints an ID. Look at the devices with --dry-run, and approve them with --approve and the ID.",
 }
 
 var commandExamples = map[string]string{

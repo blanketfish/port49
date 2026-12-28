@@ -100,7 +100,7 @@ func NewMetrics(reg prometheus.Registerer) *Metrics {
 	m.WithoutAddress = prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_devices_without_address",
 		Help: "Devices in the last sync that have no address, so port49 can't serve them."})
 	m.DevicesHeld = prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_devices_held",
-		Help: "Devices whose new shared key, transport or address the service holds back until someone allows or undoes the change. They keep working as before."})
+		Help: "Devices that wait for approval: removed ones, or ones with a new TACACS+ key, transport or address. They stay as they were."})
 	m.AddressesClaimed = prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_held_addresses_claimed",
 		Help: "Old addresses of held devices that the source of truth gives to another device now. port49 still treats whoever connects from one as the held device."})
 	m.DevicesHidden = prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_inventory_devices_hidden",

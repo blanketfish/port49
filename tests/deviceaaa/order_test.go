@@ -15,8 +15,8 @@ import (
 // that was added; this list can. The TLS files carry the same order after their TLS setup lines, which were not measured.
 //
 // The IOS XE lists were measured with the console's own lists in them (iosxeConsoleLists, twelve lines ahead of `aaa authorization
-// console`). The files ship those twelve commented out (decision 74), and TestTheIOSXEConsoleListsShipOff holds them to the
-// measured place. The file without them is measured by the same two lab tests.
+// console`). The files don't have those twelve (decision 74): the setup page does, and TestTheIOSXEConsoleListsShipOff holds them to the
+// measured order. The file without them is measured by the same two lab tests.
 //
 // Change a list only with the file, and run the L98 lab tests again for it: TestL98 on each image, and TestL98StopPass.
 var measuredLines = map[string][]string{
@@ -24,11 +24,11 @@ var measuredLines = map[string][]string{
 		"aaa new-model",
 		"tacacs server port49-1",
 		" address ipv4 <PORT49_1>",
-		" key 0 <KEY>",
+		" key 0 <TACACS_KEY>",
 		" timeout 5",
 		"tacacs server port49-2",
 		" address ipv4 <PORT49_2>",
-		" key 0 <KEY>",
+		" key 0 <TACACS_KEY>",
 		" timeout 5",
 		"aaa group server tacacs+ port49",
 		" server name port49-1",
@@ -51,8 +51,8 @@ var measuredLines = map[string][]string{
 	},
 	"arista_eos/tcp": {
 		"ip tacacs vrf <MGMT_VRF> source-interface <SOURCE_INTERFACE>",
-		"tacacs-server host <PORT49_1> vrf <MGMT_VRF> key 0 <KEY>",
-		"tacacs-server host <PORT49_2> vrf <MGMT_VRF> key 0 <KEY>",
+		"tacacs-server host <PORT49_1> vrf <MGMT_VRF> key 0 <TACACS_KEY>",
+		"tacacs-server host <PORT49_2> vrf <MGMT_VRF> key 0 <TACACS_KEY>",
 		"aaa group server tacacs+ port49",
 		"   server <PORT49_1> vrf <MGMT_VRF>",
 		"   server <PORT49_2> vrf <MGMT_VRF>",

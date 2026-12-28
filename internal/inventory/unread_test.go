@@ -129,7 +129,7 @@ func TestTheLimitIsJudgedOnlyAtTheStart(t *testing.T) {
 		t.Fatalf("%+v", res)
 	}
 	for _, part := range []string{"source a: a is down", "more than 24 hours before this start (2026-12-18T05:00:00Z)",
-		"changes from the other sources wait for it too, removals included", "its 10 devices", "max_removed_percent"} {
+		"changes from the other sources wait for it too, removals included", "its 10 devices", "wait for your approval"} {
 		if !strings.Contains(res.Reason, part) {
 			t.Errorf("want %q in:\n%s", part, res.Reason)
 		}
@@ -192,7 +192,8 @@ func TestASourceWithNothingPublishedIsNotFilledIn(t *testing.T) {
 	}
 	rig.s.Sources = []Source{rig.b, &memSource{name: "d", inv: admission.Inventory{}}}
 	rig.again(t, time.Hour)
-	if res := rig.sync(t); res.Outcome != OutcomeRefused || !strings.Contains(res.Reason, "source a removes 10 of 10") {
+	// Its devices are removals now, and wait for approval: nothing is lost, and nothing is filled in from a source that isn't there.
+	if res := rig.sync(t); len(res.HeldRemovals) != 10 || res.HeldRemovals[0].Source != "a" {
 		t.Fatalf("%+v", res)
 	}
 }
@@ -297,12 +298,12 @@ func TestTwoUnreadSourcesAreReadAgainOneByOne(t *testing.T) {
 	}
 }
 
-// What a refused sync read is not what is published, so its time isn't kept.
+// What a sync read of a source with removals that wait is not what is published of it, so its time isn't kept.
 func TestARefusedSyncKeepsNoTime(t *testing.T) {
 	rig := newUnreadRig(t)
 	rig.later(20 * time.Hour)
 	rig.src.inv = at("room", 3)
-	if res := rig.sync(t); res.Outcome != OutcomeRefused {
+	if res := rig.sync(t); len(res.HeldRemovals) != 7 {
 		t.Fatalf("%+v", res)
 	}
 	rig.src.err = errors.New("a is down")

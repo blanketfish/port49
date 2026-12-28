@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -75,7 +74,8 @@ func (a *adapters) load() (*policy.Policy, map[string]platform.Dialect, error) {
 }
 
 // platformList prints one line per platform: where its adapter comes from,
-// how it was verified, and what it authorizes. A built-in adapter an
+// how it was verified, and what it authorizes, then one line per platform set,
+// newest first, with which one is the newest and which one the policy uses. A built-in adapter an
 // operator's block changed is not the one the lab verified, so it prints `—`.
 func platformList(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 platform list", flag.ContinueOnError)
@@ -110,6 +110,32 @@ func platformList(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\n", name, source, verified, strings.Join(d.Supports, ","))
 	}
 	tw.Flush()
+	// The sets, newest first, in a table of their own so that the columns above do not move.
+	fmt.Fprintln(stdout)
+	sw := tabwriter.NewWriter(stdout, 0, 0, 3, ' ', 0)
+	fmt.Fprintln(sw, "PLATFORM SET\tTHIS ONE IS\tWHAT IT CHANGED")
+	all := platform.Sets()
+	for i := len(all) - 1; i >= 0; i-- {
+		var which []string
+		if i == len(all)-1 {
+			which = append(which, "the newest")
+		}
+		if p != nil && p.PlatformSet() == all[i] {
+			which = append(which, "your policy's")
+		}
+		mark := "—"
+		if len(which) > 0 {
+			mark = strings.Join(which, ", ")
+		}
+		fmt.Fprintf(sw, "%s\t%s\t%s\n", all[i], mark, platform.SetChange(all[i]))
+	}
+	sw.Flush()
+	if p != nil {
+		if cmd := p.UpgradeCommand(a.files.policy, a.files.inventory); cmd != "" {
+			fmt.Fprintf(stdout, "\nYour policy uses platform set %s. Nothing changes until you move. To see what would change, run:\n  %s\n",
+				p.PlatformSet(), cmd)
+		}
+	}
 	return 0
 }
 
@@ -266,7 +292,7 @@ func platformUpgrade(args []string, stdout, stderr io.Writer) int {
 	setHelp(fs, stderr)
 	var files policyFiles
 	files.register(fs)
-	to := fs.String("to", "", "The version of the platform set to compare with, such as 1.3.0.")
+	to := fs.String("to", "", "The platform set to move to, such as 1.4.0.")
 	write := fs.Bool("write", false, "Also change platform_set in the policy file to that version. It writes even when the "+
 		"report lists problems, and port49d uses the new version when it next loads the policy.")
 	if err := cmdhelp.Parse(fs, args); err != nil {
@@ -300,21 +326,10 @@ func platformUpgrade(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	before, err := bundle.Parse(raw, inv, policy.Env{})
-	unpinned := errors.Is(err, policy.ErrNoPlatformSet)
-	if unpinned {
-		// A file with no platform_set is refused everywhere else, and this is the way out of it: the move is
-		// compared with set 1.0.0, the one such a file was read with before the line was required.
-		var pinned []byte
-		if pinned, err = policy.SetPlatformSet(raw, platform.OldestSet); err == nil {
-			before, err = bundle.Parse(pinned, inv, policy.Env{})
-		}
-	}
 	if err != nil {
-		// Nothing to compare against: a pin this binary no longer ships is
-		// moved by the binary that still ships it (spec §8).
-		fmt.Fprintf(stderr, "port49 platform upgrade: the policy as it is does not load, so there is nothing to "+
-			"compare the move against: %v; if its platform_set is one this binary no longer ships, run the upgrade "+
-			"with a binary that ships both sets\n", err)
+		// A policy that names no set, or one port49 does not have, is refused here as everywhere: the error says
+		// what to write, and a move needs a policy that loads to compare against.
+		fmt.Fprintln(stderr, "port49 platform upgrade:", err)
 		return 1
 	}
 	moved, err := policy.SetPlatformSet(raw, *to)
@@ -335,10 +350,6 @@ func platformUpgrade(args []string, stdout, stderr io.Writer) int {
 	}
 	out.learn(before, after)
 	errOut.learn(before, after)
-	if unpinned {
-		fmt.Fprintf(stdout, "the policy names no platform_set; the move is compared with set %s, the oldest\n",
-			platform.OldestSet)
-	}
 	d := upgradeReport(stdout, before, after, time.Now())
 	if *write {
 		if err := replaceFile(files.policy, moved); err != nil {
@@ -470,7 +481,7 @@ func printUnused(w io.Writer, indent string, d policy.Diff, after *policy.Policy
 	for _, name := range starts {
 		fmt.Fprintf(w, "%sif you do have %s devices in use, don't deploy this policy: they are missing from this inventory, and the move can lock people "+
 			"out of them. Use the inventory that port49d has now. If you run the inventory service, port49 inventory export "+
-			"saves it. Then read %s\n", indent, name, policy.JunosSetPage)
+			"saves it. Then read %s\n", indent, name, policy.JunosClassesPage)
 	}
 }
 

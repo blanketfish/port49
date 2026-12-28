@@ -84,17 +84,18 @@ var daemonSubcommands = map[string]func(args []string) int{
 	"check-config": func(a []string) int {
 		return checkConfigCmd("port49d", config.RoleDaemon, "/etc/port49/port49d.yaml", a, os.Stdout, os.Stderr)
 	},
+	"inventory":     func(a []string) int { return inventoryCmd(a, osCompareEnv()) },
 	"key":           func(a []string) int { return keyCmd(a, os.Stdout, os.Stderr) },
 	"keys-diagnose": func(a []string) int { return keysDiagnoseCmd(a, os.Stdin, os.Stdout, os.Stderr) },
 	"store-roles":   func(a []string) int { return storeRolesCmd(a, os.Stdout, os.Stderr) },
 	"store-status": func(a []string) int {
 		return storeStatusCmd("port49d", "127.0.0.1:9049", a, os.Stdout, os.Stderr)
 	},
-	"init-issuer": func(a []string) int {
-		return issuerCmd("port49d", "init-issuer", "/etc/port49/port49d.yaml", config.Load, a, os.Stdout, os.Stderr)
+	"init-issuing-ca": func(a []string) int {
+		return issuerCmd("port49d", "init-issuing-ca", "/etc/port49/port49d.yaml", config.Load, a, os.Stdout, os.Stderr)
 	},
-	"rotate-issuer": func(a []string) int {
-		return issuerCmd("port49d", "rotate-issuer", "/etc/port49/port49d.yaml", config.Load, a, os.Stdout, os.Stderr)
+	"rotate-issuing-ca": func(a []string) int {
+		return issuerCmd("port49d", "rotate-issuing-ca", "/etc/port49/port49d.yaml", config.Load, a, os.Stdout, os.Stderr)
 	},
 }
 
@@ -577,7 +578,7 @@ func parseBundle(cfg config.Config, raw []byte, inv admission.Inventory) (*polic
 		return nil, err
 	}
 	if !pol.KeysDeclared() {
-		return nil, fmt.Errorf("%s %s: the policy declares no keys: block, so %s has no shared keys for your "+
+		return nil, fmt.Errorf("%s %s: the policy declares no keys: block, so %s has no TACACS+ keys for your "+
 			"devices; add one beside key_groups, or write `keys: {}` if every device connects over TLS",
 			policyKey(cfg), cfg.Policy.File, procOf(cfg))
 	}
@@ -687,11 +688,6 @@ func policyLines(pol *policy.Policy, now time.Time) []startLine {
 	for _, r := range pol.AdmissionRefusals() {
 		add(fault, "admission: device %s (%s) is refused: %s", platform.Name(r.Device.Name), platform.Name(r.Device.Platform),
 			r.Refused)
-	}
-	// A deny that the policy's platform set does not send to Junos does
-	// nothing there (spec §12); say which role's.
-	for _, f := range pol.DeniesNotSent(now) {
-		add(fault, "policy: %s", f.Message)
 	}
 	for _, n := range pol.Notices() {
 		add(notice, "policy: %s", n)
@@ -1677,7 +1673,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 					if tl != nil {
 						tl.reload("SIGHUP")
 					}
-					fmt.Fprintln(stderr, "port49d: SIGHUP: the inventory file and the device keys were not reloaded, because "+
+					fmt.Fprintln(stderr, "port49d: SIGHUP: the inventory file and the TACACS+ keys were not reloaded, because "+
 						"the config has no `broker:` or `policy:` block. port49d still answers a device you removed from the "+
 						"inventory. To load both, run `port49d check-config`, then restart port49d "+advice.Restart(sessionsInMemory(cfg)))
 				}

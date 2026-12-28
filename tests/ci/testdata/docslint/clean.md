@@ -4,7 +4,7 @@ A placeholder token: `xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx`
 
 A mixed placeholder: `xxxxXXXX0000xxxxXXXX0000xxxxXX`
 
-A bracketed placeholder: `<TOKEN>` and a key line `tacacs-server key <KEY>`
+A bracketed placeholder: `<TOKEN>` and a key line `tacacs-server key <TACACS_KEY>`
 
 A home path: `/home/<user>/.config` and `~/.config`
 

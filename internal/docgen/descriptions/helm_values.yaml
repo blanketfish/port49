@@ -6,11 +6,11 @@ _intro:
   short: |
     Every value of the chart, and its two scripts. To install, follow [Install with Helm](../install/helm.md).
 
-    Put your values in a file and pass it with `helm install -f my-values.yaml`. The chart refuses to install when a required value is missing. A secret is never a value: you create each Secret yourself and name it here.
+    Put your values in a file and pass it with `helm install -f my-values.yaml`. The chart refuses to install when a required value is missing. A secret is never a value: you create each Secret yourself. Each has the name the install guide gives it, so you name one only if yours differs.
   full: |
     This page lists everything you can set when you install port49 with Helm: the two scripts that come with the chart, and every value with its default and what it does. Use it to look up one value. The steps to install are in [Install with Helm](../install/helm.md).
 
-    Put the values you change in a file and pass it with `helm install -f my-values.yaml`, or set one with `--set`. The chart refuses to install when a required value is missing or wrong, and names it. Every Secret is one you create and name here: no secret is a value in this file, and none is in a container's environment.
+    Put the values you change in a file and pass it with `helm install -f my-values.yaml`, or set one with `--set`. The chart refuses to install when a required value is missing or wrong, and names it. Every Secret is one you create, under the name the install guide gives it, or under a name you set here. No secret is a value in this file, and none is in a container's environment. A pod waits in `ContainerCreating` until its Secret exists, and starts by itself then. Two releases in one namespace would share these Secrets, the issuing CA included: give the second one names of its own, or another namespace.
 
 image.repository: "The container image that port49d, the broker and the inventory service run."
 image.tag: "The tag of that image. Empty uses the chart's `appVersion`."
@@ -39,21 +39,27 @@ broker.state.size:
   full: "The size of the volume that holds each broker's `broker.state_dir`: its revocation marks, its restore witness and, when the broker issues certificates, the issuing CA. Each pod has its own, never shared."
 broker.state.storageClassName: "The storage class of that volume. Empty uses the cluster's default."
 broker.tls.existingSecret:
-  short: "The Secret with the broker's certificate and key (`tls.crt`, `tls.key`) and the CA of people's certificates (`ca.crt`)."
-  full: "The name of the Secret that holds the broker API's certificate and key (`tls.crt`, `tls.key`) and the CA that signed your people's client certificates (`ca.crt`)."
+  short: "The Secret with the broker's certificate and key (`tls.crt`, `tls.key`) and nothing else."
+  full: "The name of the Secret that holds the broker API's certificate and key (`tls.crt`, `tls.key`). Only those two: a `ca.crt` in it is ignored, so that cert-manager can manage it."
+broker.signInCASecret:
+  short: "The Secret with every CA that decides who signs in. Empty by default."
+  full: "The name of the Secret that holds the CAs that decide who signs in, as keys: `people-ca.pem` (the CA of the client certificates of people who sign in with a certificate of their own), `workload-ca.pem` (scripts' certificates) and `idp-ca.pem` (an identity provider's private CA). Every key is optional: the chart mounts at `/etc/port49/sign-in-ca` only the keys that the broker config names, and a pod whose Secret lacks one waits, and its events name the Secret and the key. With this set, the chart trusts `people-ca.pem` for certificate sign-in. Leave it empty when people sign in with OIDC (a public CA) or a directory password alone. It is a Secret of its own so that cert-manager or External Secrets can own `broker.tls.existingSecret` whole."
+broker.issuingCA.existingSecret:
+  short: "The Secret with the issuing CA the brokers sign people's certificates with. Used only when `config.broker.broker.identity` has `issuance`."
+  full: "The name of the Secret that holds the issuing CA: `issuing-ca.pem` and `issuing-ca.key`, and during a rotation `issuing-ca-next.pem`, `issuing-ca-next.key` and `issuing-ca-previous.pem`. Make it once, before the install: [`port49d key issuing-ca new`](commands/port49d.md#port49d-key-issuing-ca-new) prints it, and `kubectl create` reads it from the pipe. Every broker reads the same one, at its start, so more brokers is only a higher `broker.replicas`. It is mounted at `/etc/port49/issuing-ca` in the brokers' pods only, and only when `config.broker.broker.identity` has `issuance`. The Secret has to exist: a pod waits for it, and starts by itself when it is there. A broker whose CA is missing, damaged or not the one the store records doesn't start."
 broker.site:
   short: "The directory site the brokers are in. Servers of that site are used first ([`broker.directory.site`](config/port49d.md#broker-directory-site))."
   full: "The directory site this release's brokers run in, passed to each as `PORT49_SITE`. The same for every replica. Only directory sign-in uses it: directory servers in the same site are preferred ([`broker.directory.site`](config/port49d.md#broker-directory-site))."
 broker.attestationRootsConfigMap:
-  short: "A ConfigMap with `attestation-roots.pem`, to trust other security keys than YubiKeys. It replaces the image's file, so put Yubico's certificates in it too."
-  full: "The name of a ConfigMap with a file `attestation-roots.pem`. Admin calls such as `port49 revoke` check that the person's key is a genuine YubiKey. Empty, the broker uses Yubico's certificates, which the image carries. To trust other keys too, put Yubico's certificates and yours in that file. It replaces the image's file."
+  short: "A ConfigMap with `attestation-roots.pem`, a newer list of Yubico's certificates than the image has. It replaces the image's file."
+  full: "The name of a ConfigMap with a file `attestation-roots.pem`. Admin calls such as `port49 revoke` check that the person's key is a genuine YubiKey. Empty, the broker uses Yubico's certificates, which the image carries. Set it only for a newer list of Yubico's certificates. It replaces the image's file, and it can't add another vendor's keys."
 broker.directory.keytabSecret:
   short: "The Secret with the Kerberos keytab and `krb5.conf` for the directory."
   full: "The name of a Secret with the directory bind keytab and `krb5.conf`, mounted in the broker at `/etc/port49/directory`. Only for directory sign-in."
 
 keys.existingSecret:
-  short: "The Secret with your device keys, one entry for each version, named `<name>_v<N>`. A version you add needs no restart."
-  full: "The name of the Secret that holds your device keys: one entry for each key version, named `<name>_v<N>`. It is mounted in port49d's pod only, at `/etc/port49/keys`. A version you add to the Secret reaches port49d without a restart."
+  short: "The Secret with your TACACS+ keys, one entry for each version, named `<name>_v<N>`. A version you add needs no restart."
+  full: "The name of the Secret that holds your TACACS+ keys: one entry for each version, named `<name>_v<N>`. It is mounted in port49d's pod only, at `/etc/port49/keys`. A version you add to the Secret reaches port49d without a restart."
 
 encryption.id:
   short: "The name of the encryption key. Give every new key a new name."
@@ -156,7 +162,7 @@ inventoryService.backupSigningPublicKey:
   full: "The text of the `signing.pub` from before, while you replace the signing key, or after the service's volume came back from a backup. Only the service accepts it, for its saved inventory. port49d and the brokers don't get it."
 inventoryService.url:
   short: "Where port49d and the brokers ask the service. Leave it empty unless the service needs another name."
-  full: "Where port49d and the brokers ask the service. Empty means `https://<release>-inventory.<namespace>.svc:8443`. Set it when the service needs another name, for example because the private key of its certificate leaked. It must start with `https://`."
+  full: "Where port49d and the brokers ask the service. Empty means `https://<release>-inventory.<namespace>.svc:8445`. Set it when the service needs another name, for example because the private key of its certificate leaked. It must start with `https://`."
 inventoryService.resources: "CPU and memory requests and limits of the inventory service container. Empty sets none."
 inventoryService.state.size: "The size of the volume that holds the service's saved inventory and its record of changes."
 inventoryService.state.storageClassName: "The storage class of that volume. Empty uses the cluster's default."

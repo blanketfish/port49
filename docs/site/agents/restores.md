@@ -30,6 +30,7 @@ re-issued before any broker starts, and port49d starts after the first broker.
 | A revocation of one device session, `--mine`, an OIDC session or a provider's logout | gone. It leaves no mark, so the session is live again until its idle limit | Revoke it again. |
 | A lifted revocation | in force again | `port49 revoke --lift` again. |
 | `port49 directory forget` | the old link to the directory entry is back | Run it again. |
+| The issuing CA record | as it was at the snapshot. After a rotation since then, a broker refuses to start and names two fingerprints | [`forget-issuing-ca`](../operate/servers/restore.md#issuing-ca-changed), once every broker holds the CA you want. Put back nothing of a CA that leaked. |
 | A redeemed token | unspent again | The delete in step 3, and the three defences below. |
 
 A broker with an empty or new `broker.state_dir` that starts first puts nothing back and logs `had no marks.json at this start`. If no broker's
@@ -126,7 +127,7 @@ The next purge writes it again. This fault only stops logins. It never lets anyo
   session etcd. Never copy a member's data volume instead.
 - **`broker.state_dir`:** `marks.json` puts back the revocations a restore lost, and `witness.json` is how a broker tells a restore. When the
   broker issues certificates it also holds `issuing-ca.pem` and `issuing-ca.key`: whoever reads the backup can issue certificates your devices
-  trust. Back it up with the broker's host. After a restore, the broker whose `state_dir` survived puts back the revocations the store lost, so it starts first.
+  trust. With Helm the CA is the Secret `port49-issuing-ca`, which a backup of the namespace holds in the clear. Back it up with the broker's host. After a restore, the broker whose `state_dir` survived puts back the revocations the store lost, so it starts first.
 - **port49d's spool directory:** accounting records, and `<accounting.spool_path>.restore.json`, port49d's record of the store's last state, so
   a restart still knows the store was restored. Two port49d with spools in one directory each keep their own record. The copies of the policy
   and the inventory (`.last_policy.yaml`, `.last_inventory.yaml`) and `.last_run.json` need no restore. port49d uses them only if the file on
@@ -135,10 +136,10 @@ The next purge writes it again. This fault only stops logins. It never lets anyo
 - **port49-inventory's [`state_dir`](../reference/config/port49-inventory.md#state_dir)** (`/var/lib/port49-inventory`, the volume
   `inventory-state`, or the claim `data-<release>-inventory-0`): optional. It has the last inventory and the record of changes that the next sync is
   compared with. Without it, the service reads all devices again:
-  [If port49-inventory doesn't start](../fix/inventory-key.md#service-does-not-start). After a restore, start the service only when it can read
-  NetBox or Nautobot: [A sync is held or refused](../operate/devices/held-changes.md#held-changes) says why.
+  [If port49-inventory doesn't start](../troubleshoot/inventory-key.md#service-does-not-start). After a restore, start the service only when it can read
+  NetBox or Nautobot: [When port49 needs your approval](../operate/devices/held-changes.md#held-changes) says why.
 - **port49-inventory's signing key:** port49d and the broker take only lists signed with it. Without a copy, a lost key means
-  [a new one](../fix/inventory-key.md#new-signing-key). Keep it in another place than the key of the service's certificate, because whoever has
+  [a new one](../troubleshoot/inventory-key.md#new-signing-key). Keep it in another place than the key of the service's certificate, because whoever has
   both can give port49d other devices. The certificate's key needs no backup: you can issue a new certificate.
 - **An enrollments export:** the second factors, sealed. The store it reads is made once by
   [`port49-broker init-enrollments`](../reference/commands/port49-broker.md#port49-broker-init-enrollments). The export seals only its
@@ -148,4 +149,4 @@ The next purge writes it again. This fault only stops logins. It never lets anyo
   (with `-next` or `-previous` copies during a CA rotation).
 
 On Helm, a backup job that did not finish leaves `etcd-snapshot.new` (or `.new.part`) or `enrollments.new` on the volume, and every later run stops at
-its first container until that file is removed. port49 has no alert for a failed or missing backup.
+its first container until that file is a day old. The next run then removes it. To go on sooner, remove it yourself. [`port49_backup_job_failed`](../reference/alerts.md#port49_backup_job_failed) and [`port49_backup_unit_failed`](../reference/alerts.md#port49_backup_unit_failed) fire for a failed backup. Nothing warns about one that never ran.

@@ -94,7 +94,7 @@ func checkInventoryService(t *testing.T, r renderer) {
 		t.Errorf("another name for the service: port49d %+v, the broker %+v", d2.InventoryService, b2.InventoryService)
 	}
 	// Without another name nothing changes, also after an upgrade from a chart that didn't have the value. So no pod restarts.
-	for name, url := range map[string]any{"empty": "", "missing": nil, "the same": "https://t-inventory.port49.svc:8443"} {
+	for name, url := range map[string]any{"empty": "", "missing": nil, "the same": "https://t-inventory.port49.svc:8445"} {
 		same := render(t, r, inventoryValues(t, map[string]any{"signingPublicKey": pub, "url": url})+
 			"config: {port49d: {inventory: {max_removed_percent: 20}}, inventory: {interval: 5m}}\n")
 		if !reflect.DeepEqual(docs, same) {
@@ -270,7 +270,7 @@ func inventoryRefusals(t *testing.T) map[string]inventoryRefusal {
 	return map[string]inventoryRefusal{
 		"no Secret":                            {on(map[string]any{"existingSecret": ""}), "inventoryService.existingSecret"},
 		"no certificate":                       {on(map[string]any{"tls": map[string]any{"existingSecret": ""}}), "inventoryService.tls.existingSecret"},
-		"no public key":                        {on(map[string]any{"signingPublicKey": ""}), "--set-file inventoryService.signingPublicKey=signing.pub"},
+		"no public key":                        {on(map[string]any{"signingPublicKey": ""}), "the text of signing.pub"},
 		"the private key":                      {on(map[string]any{"signingPublicKey": key}), "inventoryService.signingPublicKey isn't a public key"},
 		"both keys":                            {on(map[string]any{"signingPublicKey": pub + key}), "inventoryService.signingPublicKey isn't a public key"},
 		"no https":                             {on(map[string]any{"url": "port49-inventory.port49.svc.cluster.local:8443"}), "inventoryService.url has to begin with https://"},
@@ -318,6 +318,64 @@ func TestAnInventoryServiceElsewhereStillRenders(t *testing.T) {
 	for cm, file := range map[string]string{"t-port49d": "port49d.yaml", "t-broker": "port49-broker.yaml"} {
 		if got := str(at(one(t, docs, "ConfigMap", cm), "data", file)); !strings.Contains(got, "url: https://x:8443") {
 			t.Errorf("%s has no service: %s", file, got)
+		}
+	}
+}
+
+// The inventory service listens on 8445: 8443 is the broker's port and 8444 the webhook's. The service's own listen setting, its
+// container port, its Service and the address that port49d and the brokers ask are one port, checked against each other, and the broker
+// stays on 8443.
+func checkInventoryPort(t *testing.T, r renderer) {
+	docs := render(t, r, inventoryOn(t))
+	const port = "8445"
+	var cfgListen string
+	var inv map[string]any
+	if err := yaml.Unmarshal([]byte(str(at(one(t, docs, "ConfigMap", "t-inventory"), "data", "port49-inventory.yaml"))), &inv); err != nil {
+		t.Fatal(err)
+	}
+	cfgListen = str(inv["listen"])
+	if cfgListen != ":"+port {
+		t.Errorf("the service's listen is %q, want :%s", cfgListen, port)
+	}
+	sts := pod(one(t, docs, "StatefulSet", "t-inventory"))
+	var api any
+	for _, p := range list(at(sts, "containers", 0, "ports")) {
+		if str(at(p, "name")) == "api" {
+			api = p
+		}
+	}
+	if str(at(api, "containerPort")) != port {
+		t.Errorf("the service's container port is %v, want %s", at(api, "containerPort"), port)
+	}
+	svc := one(t, docs, "Service", "t-inventory")
+	var svcPort any
+	for _, p := range list(at(svc, "spec", "ports")) {
+		if str(at(p, "name")) == "api" {
+			svcPort = p
+		}
+	}
+	if str(at(svcPort, "port")) != port || str(at(svcPort, "targetPort")) != "api" {
+		t.Errorf("the service's Service is %v, want port %s to the container port api", svcPort, port)
+	}
+	d, b := newTree(t).load(docs)
+	want := "https://t-inventory.port49.svc:" + port
+	if d.InventoryService == nil || b.InventoryService == nil {
+		t.Fatal("port49d or the broker has no inventory service")
+	}
+	if d.InventoryService.URL != want || b.InventoryService.URL != want {
+		t.Errorf("port49d asks %s and the brokers ask %s, want %s", d.InventoryService.URL, b.InventoryService.URL, want)
+	}
+	// The broker is on 8443, in its container, its Service and its config.
+	brokerPorts := list(at(pod(one(t, docs, "StatefulSet", "t-broker")), "containers", 0, "ports"))
+	if len(brokerPorts) == 0 || str(at(brokerPorts[0], "containerPort")) != "8443" {
+		t.Errorf("the broker's ports are %v, want 8443 first", brokerPorts)
+	}
+	if got := str(at(cfg(t, docs, "broker"), "broker", "listen")); got != ":8443" {
+		t.Errorf("the broker listens on %q, want :8443", got)
+	}
+	for _, p := range list(at(one(t, docs, "Service", "t-broker"), "spec", "ports")) {
+		if str(at(p, "port")) != "8443" {
+			t.Errorf("the broker's Service port is %v, want 8443", at(p, "port"))
 		}
 	}
 }

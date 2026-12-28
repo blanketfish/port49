@@ -228,6 +228,10 @@ type BrokerConfig struct {
 	// crl-<name>.der; required under the broker's role, which has no
 	// revocations file (plan 7e, Ruling 12).
 	StateDir string `yaml:"state_dir"`
+	// IssuingCADir is a folder that something else fills with the issuing CA, such as a
+	// mounted Kubernetes Secret. The broker only reads it, at its start. Optional; without it
+	// the CA is in StateDir. port49-broker.yaml only.
+	IssuingCADir string `yaml:"issuing_ca_dir"`
 	// Directory is broker.directory resolved (plan 7g): nil is no
 	// directory, and the slice's email-SAN principal and declared human
 	// usernames stand.
@@ -531,7 +535,7 @@ type fileConfig struct {
 type inventoryYAML struct {
 	MaxRemovedPercent    *int                    `yaml:"max_removed_percent"`
 	MaxConnectionChanges *int                    `yaml:"max_connection_changes"`
-	AllowChanges         *string                 `yaml:"allow_changes"`
+	ApproveChanges       *string                 `yaml:"approve_changes"`
 	Service              *InventoryServiceConfig `yaml:"service"`
 }
 
@@ -545,8 +549,8 @@ type InventoryLimits struct {
 	MaxRemovedPercent int
 	// MaxConnectionChanges is how many devices a reload may give another shared key, transport or address. Default 3.
 	MaxConnectionChanges int
-	// AllowChanges is the ID of the one list of such changes let through whatever its length (bundle.ChangeID), or "".
-	AllowChanges string
+	// ApproveChanges is the ID of the one list of such changes let through whatever its length (bundle.ChangeID), or "".
+	ApproveChanges string
 }
 
 // InventoryServiceConfig is where port49d takes its inventory from when the
@@ -735,12 +739,12 @@ func inventoryLimits(o inventoryYAML) (InventoryLimits, error) {
 		}
 		l.MaxConnectionChanges = *n
 	}
-	if id := o.AllowChanges; id != nil {
+	if id := o.ApproveChanges; id != nil {
 		if *id != "" && !changeID.MatchString(*id) {
-			return InventoryLimits{}, errors.New("config: inventory.allow_changes must be the ID that port49d or " +
+			return InventoryLimits{}, errors.New("config: inventory.approve_changes must be the ID that port49d or " +
 				"`port49 inventory diff` printed for the change: 16 characters, 0-9 and a-f")
 		}
-		l.AllowChanges = *id
+		l.ApproveChanges = *id
 	}
 	return l, nil
 }
@@ -923,7 +927,7 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 	}{
 		{"inventory.max_removed_percent", f.InventoryOpts.MaxRemovedPercent != nil},
 		{"inventory.max_connection_changes", f.InventoryOpts.MaxConnectionChanges != nil},
-		{"inventory.allow_changes", f.InventoryOpts.AllowChanges != nil},
+		{"inventory.approve_changes", f.InventoryOpts.ApproveChanges != nil},
 	} {
 		if k.set && role == RoleDaemon && !hasPolicy {
 			c.Notices = append(c.Notices, k.key+" does nothing in this config: it limits a reload of "+
@@ -1207,7 +1211,7 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 			}
 		}
 		if !resolved {
-			return Config{}, fmt.Errorf("inventory: device %q matches no key group, so port49d has no shared key for "+
+			return Config{}, fmt.Errorf("inventory: device %q matches no key group, so port49d has no TACACS+ key for "+
 				"it: add a key_groups entry in %s that covers its address, or give the device a key_ref", d.Name,
 				c.InventoryFile)
 		}
@@ -1341,6 +1345,18 @@ func checkBroker(c Config, b BrokerConfig, role Role) (*BrokerConfig, error) {
 			return nil, fmt.Errorf("config: broker.state_dir %s is writable by its group or others (mode %04o): "+
 				"port49-broker's own state is kept there; chmod 0700 it, or point broker.state_dir at a 0700 directory "+
 				"of its own inside the volume", b.StateDir, fi.Mode().Perm())
+		}
+		// Apart from the state directory: the broker writes there and never into this one.
+		// Whether it exists is not checked: revoke --offline and forget-issuing-ca load this
+		// config without the CA.
+		if b.IssuingCADir != "" {
+			if !filepath.IsAbs(b.IssuingCADir) {
+				return nil, errors.New("config: broker.issuing_ca_dir must be an absolute path")
+			}
+			if within(b.IssuingCADir, b.StateDir) || within(b.StateDir, b.IssuingCADir) {
+				return nil, fmt.Errorf("config: broker.issuing_ca_dir may not be broker.state_dir, nor inside it, nor hold it: "+
+					"the broker writes to broker.state_dir and only reads the issuing CA. Give %s a folder of its own", b.IssuingCADir)
+			}
 		}
 		// Nor inside, nor around, a directory the inventory service and
 		// port49d rewrite.
@@ -1491,7 +1507,7 @@ func brokerRefusalTable(f fileConfig) []brokerRefusal {
 	return []brokerRefusal{
 		{"listen", f.Listen != "", "port49-broker never speaks TACACS+; that is port49d's"},
 		{"tls_listener", f.TLSListener != nil, "port49-broker never speaks TACACS+; that is port49d's"},
-		{"keys:", len(f.Keys) > 0, "device keys are the policy file's keys: block"},
+		{"keys:", len(f.Keys) > 0, "TACACS+ keys are the policy file's keys: block"},
 		{"key_secret_refs", f.KeySecretRefs != nil, "port49-broker reads key names, never a key's secret"},
 		{"accounting", f.Accounting != (AccountingConfig{}), "accounting is port49d's"},
 		{"decision_log", f.DecisionLog != nil, "port49-broker never logs a username as it was typed"},
@@ -2113,6 +2129,10 @@ func decodeChecked(raw []byte, role Role, path string) (fileConfig, error) {
 		if f.Broker != nil && f.Broker.StateDir != "" {
 			return f, errors.New("config: broker.state_dir is port49-broker.yaml's: the in-process broker " +
 				"keeps its CRLs beside broker.revocations_file; remove it")
+		}
+		if f.Broker != nil && f.Broker.IssuingCADir != "" {
+			return f, errors.New("config: broker.issuing_ca_dir is port49-broker.yaml's: the in-process broker " +
+				"keeps its issuing CA in its own state; remove it")
 		}
 	}
 

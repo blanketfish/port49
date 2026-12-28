@@ -13,43 +13,42 @@ The complete entries of [Helm chart](../../reference/helm-chart.md), under the s
 
 This page lists everything you can set when you install port49 with Helm: the two scripts that come with the chart, and every value with its default and what it does. Use it to look up one value. The steps to install are in [Install with Helm](../../install/helm.md).
 
-Put the values you change in a file and pass it with `helm install -f my-values.yaml`, or set one with `--set`. The chart refuses to install when a required value is missing or wrong, and names it.
+Put the values you change in a file and pass it with `helm install -f my-values.yaml`, or set one with `--set`. The chart refuses to install when a required value is missing or wrong, and names it. Every Secret is one you create, under the name the install guide gives it, or under a name you set here.
 
-Every Secret is one you create and name here: no secret is a value in this file, and none is in a container's environment.
+No secret is a value in this file, and none is in a container's environment. A pod waits in `ContainerCreating` until its Secret exists, and starts by itself then. Two releases in one namespace would share these Secrets, the issuing CA included: give the second one names of its own, or another namespace.
 
 ## Scripts
 
 Two scripts come with the chart, in `deploy/helm/port49/scripts/` of the port49 repository.
 
-### copy-issuer.sh {#copy-issuer-sh}
+### forget-issuing-ca.sh {#forget-issuing-ca-sh}
 
-Make the broker's issuing CA once, and copy it to every other broker. It never replaces a CA.
+Let the brokers start with a new issuing CA, after the old one is lost for good.
 
 Run it on: the machine where you run kubectl and helm.
 
 ```text title="Usage"
-copy-issuer.sh NAMESPACE RELEASE --from ORDINAL [--to ORDINAL]...
+forget-issuing-ca.sh NAMESPACE RELEASE --current sha256:FINGERPRINT
 ```
 
 | Argument | Meaning |
 |---|---|
 | `NAMESPACE` | The Kubernetes namespace of the release. |
 | `RELEASE` | The Helm release name. |
-| `--from ORDINAL` | The broker whose CA is the one to keep, by its number: `0` is `<release>-broker-0`. If no broker has a CA yet, the script makes it here with `port49-broker init-issuer`. |
-| `--to ORDINAL` | A broker that gets the CA. Repeat it for more than one. Without it, every other broker gets it. |
+| `--current sha256:FINGERPRINT` | The fingerprint of the old CA, which the log of a broker that can't start prints as the one the store records: `sha256:` and 64 lowercase hex digits. The script checks its form before it stops anything. |
 
-Every broker of a release must hold the same CA, or it refuses to start. The script looks at every broker's volume first, from short-lived read-only pods, so it works while a broker is crash-looping.
+Use it only when no Secret, no secrets manager and no backup has the old CA. Every certificate that CA signed stops working, and people sign in again. Make the new CA first with [`port49d key issuing-ca new`](commands/port49d.md#port49d-key-issuing-ca-new).
 
-Then it copies the CA's files, restarts the brokers and prints each one's issuing CA line.
+The brokers that start with another CA than the store records crash-loop, and the image has no shell, so the script does it for you: it scales the brokers to 0, runs [`port49-broker forget-issuing-ca`](commands/port49-broker.md#port49-broker-forget-issuing-ca) in a one-shot pod on broker-0's volume, and scales them back to the count it found, on every exit.
 
-It stops and says why instead of making a second CA. That happens when the source has no CA and another broker does (it names that broker), and when a broker you copy to holds a different CA (it names both, with their sha256).
+The command never reads the CA, so the pod doesn't wait for the issuing CA's Secret.
 
-It copies a file only where the name is free. Never run `port49-broker init-issuer` again by hand, and not `port49-broker forget-issuer`.
+If a controller (a GitOps tool, an HPA) holds the replica count, it scales the brokers back itself.
 
 Example:
 
 ```sh title="Where you run kubectl and helm"
-deploy/helm/port49/scripts/copy-issuer.sh port49 port49 --from 0
+deploy/helm/port49/scripts/forget-issuing-ca.sh port49 port49 --current sha256:FINGERPRINT
 ```
 
 ### revoke-offline.sh {#revoke-offline-sh}
@@ -118,16 +117,18 @@ deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:b
 | <a id="value-broker-resources"></a>`broker.resources` | `{}` | CPU and memory requests and limits of the broker container, written as in any Kubernetes pod. Empty sets none. |
 | <a id="value-broker-state-size"></a>`broker.state.size` | `"1Gi"` | The size of the volume that holds each broker's `broker.state_dir`: its revocation marks, its restore witness and, when the broker issues certificates, the issuing CA. Each pod has its own, never shared. |
 | <a id="value-broker-state-storageClassName"></a>`broker.state.storageClassName` | `""` | The storage class of that volume. Empty uses the cluster's default. |
-| <a id="value-broker-tls-existingSecret"></a>`broker.tls.existingSecret` | `""` | Required. The name of the Secret that holds the broker API's certificate and key (`tls.crt`, `tls.key`) and the CA that signed your people's client certificates (`ca.crt`). |
+| <a id="value-broker-tls-existingSecret"></a>`broker.tls.existingSecret` | `"port49-broker-tls"` | The name of the Secret that holds the broker API's certificate and key (`tls.crt`, `tls.key`). Only those two: a `ca.crt` in it is ignored, so that cert-manager can manage it. |
+| <a id="value-broker-signInCASecret"></a>`broker.signInCASecret` | `""` | The name of the Secret that holds the CAs that decide who signs in, as keys: `people-ca.pem` (the CA of the client certificates of people who sign in with a certificate of their own), `workload-ca.pem` (scripts' certificates) and `idp-ca.pem` (an identity provider's private CA).<br><br>Every key is optional: the chart mounts at `/etc/port49/sign-in-ca` only the keys that the broker config names, and a pod whose Secret lacks one waits, and its events name the Secret and the key. With this set, the chart trusts `people-ca.pem` for certificate sign-in.<br><br>Leave it empty when people sign in with OIDC (a public CA) or a directory password alone. It is a Secret of its own so that cert-manager or External Secrets can own `broker.tls.existingSecret` whole. |
+| <a id="value-broker-issuingCA-existingSecret"></a>`broker.issuingCA.existingSecret` | `"port49-issuing-ca"` | The name of the Secret that holds the issuing CA: `issuing-ca.pem` and `issuing-ca.key`, and during a rotation `issuing-ca-next.pem`, `issuing-ca-next.key` and `issuing-ca-previous.pem`. Make it once, before the install: [`port49d key issuing-ca new`](commands/port49d.md#port49d-key-issuing-ca-new) prints it, and `kubectl create` reads it from the pipe. Every broker reads the same one, at its start, so more brokers is only a higher `broker.replicas`.<br><br>It is mounted at `/etc/port49/issuing-ca` in the brokers' pods only, and only when `config.broker.broker.identity` has `issuance`. The Secret has to exist: a pod waits for it, and starts by itself when it is there. A broker whose CA is missing, damaged or not the one the store records doesn't start. |
 | <a id="value-broker-site"></a>`broker.site` | `""` | The directory site this release's brokers run in, passed to each as `PORT49_SITE`. The same for every replica. Only directory sign-in uses it: directory servers in the same site are preferred ([`broker.directory.site`](config/port49d.md#broker-directory-site)). |
-| <a id="value-broker-attestationRootsConfigMap"></a>`broker.attestationRootsConfigMap` | `""` | The name of a ConfigMap with a file `attestation-roots.pem`. Admin calls such as `port49 revoke` check that the person's key is a genuine YubiKey. Empty, the broker uses Yubico's certificates, which the image carries. To trust other keys too, put Yubico's certificates and yours in that file. It replaces the image's file. |
+| <a id="value-broker-attestationRootsConfigMap"></a>`broker.attestationRootsConfigMap` | `""` | The name of a ConfigMap with a file `attestation-roots.pem`. Admin calls such as `port49 revoke` check that the person's key is a genuine YubiKey. Empty, the broker uses Yubico's certificates, which the image carries. Set it only for a newer list of Yubico's certificates. It replaces the image's file, and it can't add another vendor's keys. |
 | <a id="value-broker-directory-keytabSecret"></a>`broker.directory.keytabSecret` | `""` | The name of a Secret with the directory bind keytab and `krb5.conf`, mounted in the broker at `/etc/port49/directory`. Only for directory sign-in. |
 
 ### `keys`
 
 | Value | Default | What it does |
 |---|---|---|
-| <a id="value-keys-existingSecret"></a>`keys.existingSecret` | `""` | Required. The name of the Secret that holds your device keys: one entry for each key version, named `<name>_v<N>`. It is mounted in port49d's pod only, at `/etc/port49/keys`. A version you add to the Secret reaches port49d without a restart. |
+| <a id="value-keys-existingSecret"></a>`keys.existingSecret` | `"port49-device-keys"` | The name of the Secret that holds your TACACS+ keys: one entry for each version, named `<name>_v<N>`. It is mounted in port49d's pod only, at `/etc/port49/keys`. A version you add to the Secret reaches port49d without a restart. |
 
 ### `encryption`
 
@@ -135,7 +136,7 @@ deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:b
 |---|---|---|
 | <a id="value-encryption-id"></a>`encryption.id` | `"c1"` | The name of the current encryption key, written to `encryption.current.id`. Give every new key a new name. |
 | <a id="value-encryption-key"></a>`encryption.key` | `"encryption.key"` | The file in `encryption.existingSecret` that holds the current key's 32 bytes. |
-| <a id="value-encryption-existingSecret"></a>`encryption.existingSecret` | `""` | Required. The name of the Secret with the encryption keys. Both pods mount it, and both need the same 32 bytes. |
+| <a id="value-encryption-existingSecret"></a>`encryption.existingSecret` | `"port49-encryption"` | The name of the Secret with the encryption keys. Both pods mount it, and both need the same 32 bytes. |
 | <a id="value-encryption-previous-id"></a>`encryption.previous.id` | `""` | The name of the old key, only while you rotate. It needs `previous.key` and must differ from `encryption.id`. |
 | <a id="value-encryption-previous-key"></a>`encryption.previous.key` | `""` | The file in the same Secret that holds the old key. It must be another file than `encryption.key`. Empty it again when the rotation is done. |
 
@@ -144,9 +145,9 @@ deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:b
 | Value | Default | What it does |
 |---|---|---|
 | <a id="value-etcd-endpoints"></a>`etcd.endpoints` | `[]` | Required. The URL of every member of port49's own etcd, never the control plane's: at least three, each starting with `https://`. List each member and not a Service or a virtual address, because port49d prints every member's version at start and refuses one below the minimum. |
-| <a id="value-etcd-caSecret"></a>`etcd.caSecret` | `""` | Required. The name of the Secret with `ca.crt`, the CA that issued the etcd certificates. Both pods mount it. |
-| <a id="value-etcd-port49d-existingSecret"></a>`etcd.port49d.existingSecret` | `""` | Required. The name of the Secret with port49d's etcd client certificate and key (`tls.crt`, `tls.key`). Only port49d's pod mounts it. |
-| <a id="value-etcd-broker-existingSecret"></a>`etcd.broker.existingSecret` | `""` | Required. The name of the Secret with the broker's etcd client certificate and key (`tls.crt`, `tls.key`). Only the broker's pod mounts it. |
+| <a id="value-etcd-caSecret"></a>`etcd.caSecret` | `"port49-etcd-ca"` | The name of the Secret with `ca.crt`, the CA that issued the etcd certificates. Both pods mount it. |
+| <a id="value-etcd-port49d-existingSecret"></a>`etcd.port49d.existingSecret` | `"port49-etcd-port49d"` | The name of the Secret with port49d's etcd client certificate and key (`tls.crt`, `tls.key`). Only port49d's pod mounts it. |
+| <a id="value-etcd-broker-existingSecret"></a>`etcd.broker.existingSecret` | `"port49-etcd-broker"` | The name of the Secret with the broker's etcd client certificate and key (`tls.crt`, `tls.key`). Only the broker's pod mounts it. |
 
 ### `tlsListener`
 
@@ -209,11 +210,11 @@ deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:b
 |---|---|---|
 | <a id="value-inventoryService-sync"></a>`inventoryService.sync` | `[]` | The sources the inventory service reads, as under [`sync`](config/port49-inventory.md#sync-name) in port49-inventory.yaml. A list with entries turns the service on, and then `inventoryService.existingSecret`, `.tls.existingSecret` and `.signingPublicKey` are needed. The files of `existingSecret` are in `/etc/port49/inventory`. |
 | <a id="value-inventoryService-startOnly"></a>`inventoryService.startOnly` | `false` | `true` starts the service alone. port49d and the brokers stay on `inventory`, so that you can compare the two before you switch. |
-| <a id="value-inventoryService-existingSecret"></a>`inventoryService.existingSecret` | `""` | The name of the Secret with `signing.key` and the token and CA of each source. Only the service's pod mounts it: whoever has `signing.key` can make an inventory that port49d accepts. Make the key with [`port49d key inventory`](commands/port49d.md#port49d-key-inventory). |
-| <a id="value-inventoryService-tls-existingSecret"></a>`inventoryService.tls.existingSecret` | `""` | The name of the Secret with `tls.crt` and `tls.key` for the name `<release>-inventory.<namespace>.svc`, issued by the CA in `etcd.caSecret`. |
+| <a id="value-inventoryService-existingSecret"></a>`inventoryService.existingSecret` | `"port49-inventory"` | The name of the Secret with `signing.key` and the token and CA of each source. Only the service's pod mounts it: whoever has `signing.key` can make an inventory that port49d accepts. Make the key with [`port49d key inventory`](commands/port49d.md#port49d-key-inventory). |
+| <a id="value-inventoryService-tls-existingSecret"></a>`inventoryService.tls.existingSecret` | `"port49-inventory-tls"` | The name of the Secret with `tls.crt` and `tls.key` for the name `<release>-inventory.<namespace>.svc`, issued by the CA in `etcd.caSecret`. |
 | <a id="value-inventoryService-signingPublicKey"></a>`inventoryService.signingPublicKey` | `""` | The text of `signing.pub`, passed with `--set-file inventoryService.signingPublicKey=signing.pub`. port49d and the brokers use it to check the inventory. The chart refuses text that is a private key. |
 | <a id="value-inventoryService-backupSigningPublicKey"></a>`inventoryService.backupSigningPublicKey` | `""` | The text of the `signing.pub` from before, while you replace the signing key, or after the service's volume came back from a backup. Only the service accepts it, for its saved inventory. port49d and the brokers don't get it. |
-| <a id="value-inventoryService-url"></a>`inventoryService.url` | `""` | Where port49d and the brokers ask the service. Empty means `https://<release>-inventory.<namespace>.svc:8443`. Set it when the service needs another name, for example because the private key of its certificate leaked. It must start with `https://`. |
+| <a id="value-inventoryService-url"></a>`inventoryService.url` | `""` | Where port49d and the brokers ask the service. Empty means `https://<release>-inventory.<namespace>.svc:8445`. Set it when the service needs another name, for example because the private key of its certificate leaked. It must start with `https://`. |
 | <a id="value-inventoryService-resources"></a>`inventoryService.resources` | `{}` | CPU and memory requests and limits of the inventory service container. Empty sets none. |
 | <a id="value-inventoryService-state-size"></a>`inventoryService.state.size` | `"1Gi"` | The size of the volume that holds the service's saved inventory and its record of changes. |
 | <a id="value-inventoryService-state-storageClassName"></a>`inventoryService.state.storageClassName` | `""` | The storage class of that volume. Empty uses the cluster's default. |

@@ -34,7 +34,30 @@ import (
 // table: 0x01, 0x02, 0x04, and f9 at 0x19), and the L91 capture of the same
 // token lists the same IDs (a capture, not a lab measurement of hwkey). 9d is
 // the PIV standard's and unmeasured, and no default uses it.
-var SlotIDs = map[string]byte{"9a": 0x01, "9c": 0x02, "9d": 0x03, "9e": 0x04}
+//
+// The retired slots 82 to 95 are 0x05 to 0x18, in that order: Yubico's "Key Mapping"
+// table (https://developers.yubico.com/yubico-piv-tool/YKCS11/: 1 = 9a, 2 = 9c,
+// 3 = 9d, 4 = 9e, 5 to 24 = 82 to 95). Read from that page, not yet measured on a
+// token: the owner's key test (touch-slot test script) checks it.
+var SlotIDs = func() map[string]byte {
+	m := map[string]byte{"9a": 0x01, "9c": 0x02, "9d": 0x03, "9e": 0x04}
+	for i, s := range RetiredSlots {
+		m[s] = byte(0x05 + i)
+	}
+	return m
+}()
+
+// RetiredSlots are the PIV retired key-management slots, 82 to 95 (hex), in order.
+var RetiredSlots = func() []string {
+	var out []string
+	for n := 0x82; n <= 0x95; n++ {
+		out = append(out, fmt.Sprintf("%02x", n))
+	}
+	return out
+}()
+
+// TouchSlots are the slots the touch key may be in, in the order they are tried: 9c, then 82 to 95.
+var TouchSlots = append([]string{"9c"}, RetiredSlots...)
 
 // SlotURI is the pkcs11: reference of the key in slot on the token labelled
 // tokenLabel, through module, built by pkcs11's own encoder. It can carry the
@@ -42,7 +65,7 @@ var SlotIDs = map[string]byte{"9a": 0x01, "9c": 0x02, "9d": 0x03, "9e": 0x04}
 func SlotURI(module, tokenLabel, slot string) (string, error) {
 	id, ok := SlotIDs[slot]
 	if !ok {
-		return "", fmt.Errorf("%q is not a PIV slot port49 knows (9a, 9c, 9d or 9e)", slot)
+		return "", fmt.Errorf("%q is not a PIV slot port49 knows (9a, 9c, 9d, 9e or 82 to 95)", slot)
 	}
 	return pkcs11.URI{Token: tokenLabel, ID: []byte{id}, ModulePath: module}.String(), nil
 }
@@ -86,12 +109,24 @@ type Report struct {
 	Roots  string  `json:"roots"`
 	Checks []Check `json:"checks"`
 	Ready  bool    `json:"ready"`
+	// TouchKeySlot is the slot the touch key was looked for in (9c, or 82 to 95).
+	TouchKeySlot string `json:"touch_key_slot,omitempty"`
 }
 
 // Failed is the check named name, if it failed.
 func (r Report) Failed(name string) bool {
 	for _, c := range r.Checks {
 		if c.Name == name && !c.OK {
+			return true
+		}
+	}
+	return false
+}
+
+// failedForReal is Failed, except a check that was only not made because an earlier one failed.
+func (r Report) failedForReal(name string) bool {
+	for _, c := range r.Checks {
+		if c.Name == name && !c.OK && !strings.HasPrefix(c.Why, "not checked") {
 			return true
 		}
 	}
@@ -110,7 +145,7 @@ func (r Report) FirstFailure() (Check, bool) {
 }
 
 // ChainFailure is, in plain words, why a key is refused when the cause is that its attestation does not chain
-// to the roots in hand (the broker's list of the certificates of your key makers), and "" for any other cause.
+// to the roots in hand (the broker's list of Yubico's certificates), and "" for any other cause.
 func (r Report) ChainFailure() string {
 	c, ok := r.FirstFailure()
 	if !ok || (c.Name != CheckTouchAttested && c.Name != CheckSessionAttested) || !strings.Contains(c.Why, "does not verify against the roots") {
@@ -137,6 +172,8 @@ type Keys struct {
 	Session, Touch         hwkey.Key
 	SessionWhy, TouchWhy   string
 	SessionSlot, RootsFrom string
+	// TouchSlot is where the touch key is looked for: 9c when empty.
+	TouchSlot string
 }
 
 // Inspect runs the checks of ruling 16 on k against anchors (nil for none) at
@@ -144,12 +181,14 @@ type Keys struct {
 // so: nothing unverified counts as passed.
 func Inspect(k Keys, anchors *pivattest.Anchors, now time.Time) Report {
 	var r Report
+	touchSlot := cmpOr(k.TouchSlot, "9c")
+	r.TouchKeySlot = touchSlot
 	add := func(name string, ok bool, why string) {
 		r.Checks = append(r.Checks, Check{Name: name, OK: ok, Why: serialmask.MaskSerial(why)})
 	}
 	slot := cmpOr(k.SessionSlot, "9a")
 	add(CheckSessionSlot, k.Session != nil, ifNil(k.Session, cmpOr(k.SessionWhy, "slot "+slot+" holds no key libykcs11 lists")))
-	add(CheckTouchSlot, k.Touch != nil, ifNil(k.Touch, cmpOr(k.TouchWhy, "slot 9c holds no key libykcs11 lists")))
+	add(CheckTouchSlot, k.Touch != nil, ifNil(k.Touch, cmpOr(k.TouchWhy, "slot "+touchSlot+" holds no key libykcs11 lists")))
 	rootsOK := anchors != nil && anchors.Roots != nil
 	add(CheckAttestationRoots, rootsOK, ifBool(!rootsOK, "no attestation roots"))
 
@@ -186,7 +225,7 @@ func Inspect(k Keys, anchors *pivattest.Anchors, now time.Time) Report {
 		notReached("an attestation certificate does not parse")
 		return finish(r)
 	}
-	_, _, why, verr := pivattest.VerifyPair(*anchors, deviceC, sessionC, touchC, now)
+	sessionAtt, _, why, verr := pivattest.VerifyPair(*anchors, deviceC, sessionC, touchC, now)
 	detail := func() string {
 		return "does not verify against the roots (" + cmpOr(k.RootsFrom, "the roots given") + "): " + short(verr)
 	}
@@ -204,7 +243,14 @@ func Inspect(k Keys, anchors *pivattest.Anchors, now time.Time) Report {
 		add(CheckSameToken, false, "not checked: the session slot's attestation failed")
 		return finish(r)
 	}
-	add(CheckSessionAttested, true, "")
+	// The broker does not look at the session key's touch policy; port49 signs with it all day, so a key
+	// that needs a touch each time would blink at every sign-in.
+	if sessionAtt.TouchPolicy != 0 && sessionAtt.TouchPolicy != pivattest.TouchNever {
+		add(CheckSessionAttested, false, "the sign-in key in slot "+cmpOr(k.SessionSlot, "9a")+" needs a touch each time it signs (touch policy "+
+			pivattest.TouchPolicyName(sessionAtt.TouchPolicy)+"), and port49 signs with it all day: it must be made with touch policy never")
+	} else {
+		add(CheckSessionAttested, true, "")
+	}
 	add(CheckTouchAttested, true, "")
 	if why == "touch_policy" {
 		add(CheckTouchPolicy, false, "the touch key must be made with touch policy always: "+short(verr))
@@ -448,4 +494,83 @@ func FindModule(root, goos, goarch string, check func(string) error, say func(st
 		return p, nil
 	}
 	return "", ErrNoModule
+}
+
+// FirmwareShowsKeys is whether the YubiKey's own firmware (5.3.0 and later) lets ykman show any key in a slot,
+// with or without a certificate. libykcs11 packs a version's minor and patch into one number
+// (ykcs11/token.c get_token_version: minor = 10 * minor + patch), so firmware 5.3.0 is {5, 30}. A version that was
+// not read is {0, 0}, which is not enough.
+func FirmwareShowsKeys(firmware [2]int) bool {
+	return firmware[0] > 5 || firmware[0] == 5 && firmware[1] >= 30
+}
+
+// TouchUsable is whether k settles the choice of the touch slot: it is attested by the device certificate the
+// token lists, with touch policy always, or its attestation does not verify against the roots in hand (a
+// problem with the roots, which the report names, not with the slot). A key with no attestation, or made with
+// another touch policy, is not usable: it is someone's other key. It looks at no other key.
+func TouchUsable(k hwkey.Key, anchors *pivattest.Anchors, now time.Time) bool {
+	if k == nil || anchors == nil || anchors.Roots == nil {
+		return false
+	}
+	chain, err := mfatouch.Chain(union(k), k.Public(), k.Public())
+	if err != nil {
+		return false
+	}
+	touchC, deviceC, _, err := decode(chain)
+	if err != nil {
+		return false
+	}
+	_, _, why, _ := pivattest.VerifyPair(*anchors, deviceC, touchC, touchC, now)
+	return why == "" || why == "touch_slot_chain"
+}
+
+// ChooseTouch is the slot the touch key is in, with the key opened there. want is --touch-slot, configured the
+// slot the config's touch_key names; either is taken as it is. Without one: 9c if it holds a usable touch key,
+// else a retired slot that does, else the first slot that holds no key libykcs11 lists (which may still hold a
+// key it cannot list: see Advice), else 9c, every slot in use. open returns the key in a slot or why it
+// has none; holds is set for each slot opened.
+func ChooseTouch(want, configured string, open func(slot string) (hwkey.Key, string), usable func(hwkey.Key) bool,
+	doubt func(slot string) bool, holds map[string]bool) (slot string, k hwkey.Key, why string) {
+	if doubt == nil {
+		doubt = func(string) bool { return false }
+	}
+	type tried struct {
+		k   hwkey.Key
+		why string
+	}
+	seen := map[string]tried{}
+	try := func(s string) tried {
+		if t, ok := seen[s]; ok {
+			return t
+		}
+		k, why := open(s)
+		seen[s] = tried{k, why}
+		// A slot that could not be read is in use, as one that holds a key is.
+		holds[s] = k != nil || doubt(s)
+		return seen[s]
+	}
+	for _, fixed := range []string{want, configured} {
+		if fixed == "" {
+			continue
+		}
+		t := try(fixed)
+		if t.k == nil || !usable(t.k) {
+			// Every other slot is read too, so the advice only offers a slot that was looked at.
+			for _, s := range TouchSlots {
+				try(s)
+			}
+		}
+		return fixed, t.k, t.why
+	}
+	for _, s := range TouchSlots {
+		if t := try(s); t.k != nil && usable(t.k) {
+			return s, t.k, ""
+		}
+	}
+	for _, s := range TouchSlots {
+		if !holds[s] {
+			return s, nil, seen[s].why
+		}
+	}
+	return "9c", seen["9c"].k, ""
 }

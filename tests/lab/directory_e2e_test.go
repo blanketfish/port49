@@ -66,7 +66,7 @@ const (
 // network_admin on every device, and bob as an identity subject with no
 // username (the directory supplies it).
 const e2ePolicy = `# The directory end-to-end lab's policy (plan 7g, Task 18).
-platform_set: 1.0.0
+platform_set: 1.4.0
 scopes:
   - {name: all_devices, match: {}}
 roles:
@@ -117,7 +117,7 @@ func e2eDirectoryBlock(dir string) string {
 // derived it) and trusts the users CA, not the slice's, for client
 // certificates: alice's is issued by it.
 func e2eBrokerYAML(broker, dir string) (string, error) {
-	out, err := swapLine(broker, "  client_ca_file: /etc/port49/broker/broker-ca.pem",
+	out, err := swapLine(broker, "  client_ca_file: /etc/port49/broker/client-ca.pem",
 		"  client_ca_file: "+dir+"/users-ca.pem")
 	if err != nil {
 		return "", err

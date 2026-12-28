@@ -11,6 +11,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -21,6 +22,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -160,6 +162,12 @@ func mintRaw(t *testing.T, brokerDir, cert, key, addr, device string) (int, []by
 		resp, err := c.Post("https://"+addr+"/v1/tokens", "application/json",
 			bytes.NewReader([]byte(`{"devices":["`+device+`"]}`)))
 		if err != nil {
+			// A broker that is not listening yet (a restart on its way) refuses the connection: that is tried again for the same
+			// time as the start gate. No other error is: a handshake failure or a reset is a finding.
+			if errors.Is(err, syscall.ECONNREFUSED) && time.Now().Before(deadline) {
+				t.Logf("mint: the connection was refused, the broker is not listening; trying again")
+				continue
+			}
 			t.Fatal(err)
 		}
 		body, err := io.ReadAll(resp.Body)
@@ -238,7 +246,9 @@ func mintItem(t *testing.T, brokerDir, cert, key, addr, device string) api.MintI
 
 // Mint asks the broker at addr for a token on device with the trial's own
 // client certificate (testpki.LabClientCert) and returns it. It is never
-// printed.
+// printed. It is the strict form: a refusal, store_unavailable included, fails the
+// test, so use it wherever the store is expected to be up. Right after a start on
+// purpose, use MintAfterStart.
 func Mint(t *testing.T, brokerDir, brokerAddr, device string) string {
 	t.Helper()
 	it := mintItem(t, brokerDir, testpki.LabClientCert, testpki.LabClientKey, brokerAddr, device)
@@ -256,6 +266,24 @@ func mintAs(t *testing.T, brokerDir, principal, brokerAddr, device string) api.M
 	t.Helper()
 	cert, key := testpki.LabClientFiles(strings.TrimPrefix(principal, "user:"))
 	return mintItem(t, brokerDir, cert, key, brokerAddr, device)
+}
+
+// MintAfterStart is Mint for a call right after a broker started, when the broker has not yet recorded what it serves in the store and answers
+// store_unavailable ("retry shortly"): that, and only that, is tried again for up to a minute. Any other refusal fails at once. Do not use it
+// where a store fault is what the test looks for: it would wait the fault out unseen.
+func MintAfterStart(t *testing.T, brokerDir, brokerAddr, device string) string {
+	t.Helper()
+	cert, key := testpki.LabClientCert, testpki.LabClientKey
+	it := mintItem(t, brokerDir, cert, key, brokerAddr, device)
+	for deadline := time.Now().Add(time.Minute); it.Login == "" && (it.Error == "store_unavailable" || it.Reason == "store_unavailable") && time.Now().Before(deadline); {
+		time.Sleep(time.Second)
+		t.Logf("mint: store_unavailable, the broker's start gate; trying again")
+		it = mintItem(t, brokerDir, cert, key, brokerAddr, device)
+	}
+	if it.Login == "" {
+		t.Fatalf("mint: %v", it) // MintItem.String withholds the login
+	}
+	return it.Login
 }
 
 // Ready waits up to 3 minutes for /readyz at metricsAddr to answer 200.
@@ -392,26 +420,25 @@ func AdminBroker(t *testing.T, brokerYAML, rootsInContainer string) string {
 	return strings.Replace(brokerYAML, identity, identity+"    per_login_mfa:\n      hardware_key_touch: {attestation_roots_file: "+rootsInContainer+"}\n", 1)
 }
 
-// AdminPolicy adds subject (AdminSetup's) to the end of policyYAML's subjects
-// list, which the config must hold as the block before `grants:`.
+// AdminPolicy adds subject (AdminSetup's) to the start of policyYAML's subjects list.
 func AdminPolicy(t *testing.T, policyYAML, subject string) string {
 	t.Helper()
-	if strings.Count(policyYAML, "\ngrants:") != 1 {
-		t.Fatal("the policy has no single `grants:` line to put the operator's subject before")
+	if strings.Count(policyYAML, "subjects:\n") != 1 {
+		t.Fatal("the policy has no single `subjects:` line to put the operator's subject after")
 	}
-	return strings.Replace(policyYAML, "\ngrants:", "\n"+subject+"\ngrants:", 1)
+	return strings.Replace(policyYAML, "subjects:\n", "subjects:\n"+subject+"\n", 1)
 }
 
 // WithGrantedSubject adds a subject named name with the given identity, and a grant of role over scope
-// to it, to a policy that holds its subjects as the block before `grants:`: the admin cells revoke and
+// to it: the admin cells revoke and
 // mint as a principal the shipped policy does not name. The compose smoke's policy already holds both.
 func WithGrantedSubject(policyYAML, name, identity, scope, role string) (string, error) {
-	if strings.Count(policyYAML, "\ngrants:\n") != 1 {
-		return "", fmt.Errorf("shapetest: the policy has no single `grants:` line to add %s before", name)
+	if strings.Count(policyYAML, "subjects:\n") != 1 || strings.Count(policyYAML, "\ngrants:\n") != 1 {
+		return "", fmt.Errorf("shapetest: the policy has no single `subjects:` and `grants:` line to add %s after", name)
 	}
 	subject := `  - {name: ` + name + `, identity: ["` + identity + `"], username: ` + name + `, token_ttl: 15m}`
 	grant := `  - {subject: ` + name + `, scope: ` + scope + `, roles: [` + role + `]}`
-	return strings.Replace(policyYAML, "\ngrants:\n", "\n"+subject+"\ngrants:\n"+grant+"\n", 1), nil
+	return strings.NewReplacer("subjects:\n", "subjects:\n"+subject+"\n", "\ngrants:\n", "\ngrants:\n"+grant+"\n").Replace(policyYAML), nil
 }
 
 // AdminNeedsTouch: the operator's POST /v1/tokens/revoke naming principal is

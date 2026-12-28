@@ -151,11 +151,16 @@ func TestComposeInventory(t *testing.T) {
 	if out, err := diff.CombinedOutput(); err == nil || !strings.Contains(string(out), "device removed smoke1") || !strings.Contains(string(out), "refused") {
 		t.Fatalf("the diff must name smoke1 and refuse the move (%v): %s", err, filtered(string(out)))
 	}
+	// The page's own command for the same question.
+	if out, err := s.compose("exec", "-T", "port49d", "port49d", "inventory", "compare", "https://port49-inventory:8445").CombinedOutput(); err == nil ||
+		!strings.Contains(string(out), "smoke1") || (!strings.Contains(string(out), "Don't switch yet") && !strings.Contains(string(out), "would refuse this list")) {
+		t.Fatalf("compare must name smoke1 and not call the move safe (%v): %s", err, filtered(string(out)))
+	}
 	s.run("up", "-d")
 	s.ready(broker)
 	s.ready(daemon)
 	m := shapetest.Move{NetBox: nb, Self: gateway, Daemon: daemon, Broker: broker, Login: login, Sync: sync}
-	m.Held(t, m.Run(t, filtered), filtered)
+	m.Removed(t, m.Held(t, m.Run(t, filtered), filtered), filtered)
 
 	// 3. The service may be down while the two restart. Another up keeps the signing key.
 	s.run("stop", "port49-inventory")
@@ -340,7 +345,7 @@ func newPageCommands(t *testing.T, s stack) pageCommands {
 	t.Helper()
 	var raw []byte
 	for _, name := range []string{"install/devices/netbox-nautobot.md", "operate/devices/start-a-sync.md", "install/devices/move-from-a-file.md",
-		"fix/inventory-key.md"} {
+		"troubleshoot/inventory-key.md"} {
 		b, err := os.ReadFile(filepath.Join("../../docs/site", name))
 		if err != nil {
 			t.Fatal(err)

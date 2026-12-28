@@ -1,12 +1,12 @@
 ---
 title: "Problems: every case"
-description: The timings, rare cases and tests behind the Fix pages, for break-glass, etcd, store_unavailable and TLS.
+description: The timings, rare cases and tests behind the Troubleshoot pages, for break-glass, etcd, store_unavailable and TLS.
 ---
 
 # Problems: every case
 
 This page is for AI agents and for anyone who needs every case. To fix a problem, start at
-[Fix a problem](../fix/index.md). What a device does when a part of port49 is down is in the
+[Troubleshoot](../troubleshoot/index.md). What a device does when a part of port49 is down is in the
 [failure matrix](failure-matrix.md).
 
 It has [break-glass per platform](#break-glass-timings),
@@ -16,7 +16,7 @@ It has [break-glass per platform](#break-glass-timings),
 
 ## Break-glass: what each platform does {#break-glass-timings}
 
-The steps are on [Get in with break-glass](../fix/break-glass.md). While a port49d answers, every platform refuses break-glass. A
+The steps are on [Get in with break-glass](../troubleshoot/break-glass.md). While a port49d answers, every platform refuses break-glass. A
 port49d whose store is failing closes its listeners after about 5 seconds (at most 11), and that is the wait in the middle column.
 
 | Platform | How you get in once port49d no longer answers | On the console |
@@ -135,14 +135,14 @@ is no, port49d closes every listener, as it does for a store that is down.
 
 | What is wrong | When port49d closes its listeners | What to do |
 |---|---|---|
-| etcd is full (alarm `NOSPACE`) | At once when a request's write is refused, otherwise at the next question: within about 10 seconds. | [Make room, then disarm](../fix/etcd.md#etcd-make-room). |
-| etcd reports corruption (alarm `CORRUPT`) | The same. | See [etcd reports corruption](../fix/etcd.md#etcd-corrupt). |
+| etcd is full (alarm `NOSPACE`) | At once when a request's write is refused, otherwise at the next question: within about 10 seconds. | [Make room, then disarm](../troubleshoot/etcd.md#etcd-make-room). |
+| etcd reports corruption (alarm `CORRUPT`) | The same. | See [etcd reports corruption](../troubleshoot/etcd.md#etcd-corrupt). |
 | port49d's etcd role may not write, or may not read what every token login reads (`t/`, `r/`, `c/`, `x/`, `meta/witness`, and in a single store `rv/`) | After 5 questions in a row were refused: about a minute. | Run the etcdctl line port49d prints, or give the role the grants [`port49d store-roles`](../reference/commands/port49d.md#port49d-store-roles) prints. |
 | Writes hang while reads answer | After 5 questions in a row got no answer: about a minute. An etcd that answers nothing is left to the checks above and their settings. | Check that every etcd member is healthy and that its disk keeps up. |
 
 What you see:
 
-- port49d says the cause on stderr, which is in [its log](../fix/index.md#read-the-log).
+- port49d says the cause on stderr, which is in [its log](../troubleshoot/index.md#read-the-log).
   [`port49d healthcheck --ready`](../reference/commands/port49d.md#port49d-healthcheck) fails with the same sentence, and
   `port49_store_writable` is 0. Run it where port49d runs: on the port49d server, in the Compose folder with
   `docker compose exec port49d port49d healthcheck --ready`, or with `kubectl -n port49 exec port49-port49d-0 -- port49d healthcheck --ready`.
@@ -159,7 +159,7 @@ What to expect:
   still refused after a minute, stop every port49d the device uses.
 - **Opening again.** port49d goes on asking. It opens its listeners by itself after 5 questions in a row were
   accepted, about a minute after etcd takes writes again. You do not restart it.
-- **Disarming is not enough.** `etcdctl alarm disarm` without [making room](../fix/etcd.md#etcd-make-room) leaves
+- **Disarming is not enough.** `etcdctl alarm disarm` without [making room](../troubleshoot/etcd.md#etcd-make-room) leaves
   etcd over its quota. etcd raises the alarm again at the next write, and port49d stays closed. If etcd is only
   a few kilobytes under its quota, it can take small writes for a while: port49d then opens after about a
   minute and closes again at the next refused write.
@@ -209,7 +209,6 @@ can log in with a token on any device that uses them.
 |---|---|
 | etcd fails on and off | Each passing check starts the count again. |
 | etcd is full: it answers reads and refuses writes | It stays open only until a request's write is refused or port49d asks again, within about 10 seconds. Then port49d closes its listeners, and opens them by itself once etcd has room. See [when etcd takes no writes](#writes). |
-| port49d's etcd role can't read `meta/witness` | The checks read another key. Every token login gets an error. See [port49_redemption_restore_unjudged](../reference/alerts.md#port49_redemption_restore_unjudged). |
 | The directory store is down and the session store answers | The checks are on the session store. A port49d that was not restarted goes on serving token logins. |
 | You use the memory store | It runs inside port49d: there is no outside store to fail, and no checks. |
 
@@ -235,7 +234,7 @@ This table comes from port49d's code, not from a test.
 | Someone is revoked in region A while C cannot reach the directory | A and B deny the next command. C does not: open sessions keep working, and earlier tokens still log in. | Remove the person's grants from the policy file C loads (live within two watch intervals), or stop C's port49d. |
 | A lift made in A while C could not reach the directory for a long time | When the link comes back, C's broker logs `... in broker.state_dir/marks.json were missing from the store (...) and are put back`. | Lift it again in any region ([`port49 revoke --lift`](../reference/commands/port49.md#port49-revoke)). |
 | A password and TOTP sign-in in the region that lost the directory | 503 `store_unavailable`. | Use a certificate, OIDC or a hardware key, or break-glass. Password sign-in refuses, so that one code never signs in twice across regions. |
-| `port49 revoke`, [`port49 directory unlock`](../reference/commands/port49.md#port49-directory-unlock), `reset-second-factor` or `import` in that region | It fails with "the directory store did not answer, so nothing changed". | Run it from a region that reaches the directory. |
+| `port49 revoke`, [`port49 directory unlock`](../reference/commands/port49.md#port49-directory-unlock), `reset-second-factor` or `import` in that region | It fails with "did not answer, so nothing changed". | Run it from a region that reaches the directory. |
 | [`port49-broker init-enrollments`](../reference/commands/port49-broker.md#port49-broker-init-enrollments) on a broker host in that region | It exits 1 with "init-enrollments failed, so nothing was created", or "directory store:" when it cannot open the store. | Run it on a broker host in a region that reaches the directory. |
 | A restart while the directory is unreachable | It serves from a saved copy, and `port49d store-status` shows `cache <age> (snapshot)`. | Nothing, while the copy is younger than [`session.staleness_ceiling`](../reference/config/port49d.md#session-staleness_ceiling) (4 hours). |
 | A restarted process whose saved copy is older than that, or that finds no copy younger than that | port49d closes its listeners (`past session.staleness_ceiling`, or `no snapshot in the session store is younger than session.staleness_ceiling`), so devices use their local login. port49-broker answers every mint and sign-in 503 `store_unavailable`. A cold start exits 1 after [`start_timeout`](../reference/config/port49d.md#stores-session-etcd-start_timeout). Processes that never restarted keep serving. | Restore the link, or raise `session.staleness_ceiling` and restart if you know the copy is current. |
@@ -267,7 +266,7 @@ Read `store_outcome` first. It is the same word as the `outcome` label of [port4
 |---|---|---|
 | `timeout` | etcd answered too slowly: the call hit [`etcd.call_timeout`](../reference/config/port49d.md#stores-session-etcd-call_timeout). | Look at etcd's disk latency and at `port49_store_call_seconds`. One of these in an otherwise healthy hour is a slow moment, and the person can try again. Raise `etcd.call_timeout` only once you know why the store is slow. |
 | `circuit_open` | port49 had stopped sending this kind of call, because several in a row failed. It did not send this one. | The failures before it are the cause. Read the broker's standard error for the line from when port49 stopped sending these calls: it names the cause. See [port49_store_circuit_open](../reference/alerts.md#port49_store_circuit_open). |
-| `unavailable` | etcd said it cannot serve: no leader, or a member is gone. Or etcd is full: the broker's standard error then says `etcd, the session store, is full` (or `the directory store`). | If it says full, [make room and disarm](../fix/etcd.md#etcd-make-room). Otherwise run [`port49d store-status`](../reference/commands/port49d.md#port49d-store-status) and check the etcd members. See [when the session store is down](#session-store). |
+| `unavailable` | etcd said it cannot serve: no leader, or a member is gone. Or etcd is full: the broker's standard error then says `etcd, the session store, is full` (or `the directory store`). | If it says full, [make room and disarm](../troubleshoot/etcd.md#etcd-make-room). Otherwise run [`port49d store-status`](../reference/commands/port49d.md#port49d-store-status) and check the etcd members. See [when the session store is down](#session-store). |
 | `refused` | etcd's access control refused port49's identity. This is configuration, not an outage. | Check the etcd role and the certificate or password port49 uses. |
 | `saturated` | Every slot for this kind of call was busy for as long as the call could wait, so port49 never sent it. | The store is slow or the load is high. Look at `port49_store_call_seconds` and at how many logins ran at once. |
 | `deadline_on_entry` | The request had already run out of time before this call began. | The store may be fine. Earlier steps used the time. Look at what else the request waited for. |
@@ -322,7 +321,7 @@ its store.
 
 ## Every TLS case {#tls}
 
-The common ones are on [TLS problems](../fix/tls.md).
+The common ones are on [TLS problems](../troubleshoot/tls.md).
 
 | You see | What it means | What to do |
 |---|---|---|

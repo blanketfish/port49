@@ -7,7 +7,7 @@ func init() {
 		"Run `port49 revoke` for everyone who leaves", "The name decides who a person is",
 	)
 	mustSay["install/sign-in/client-certificate.md"] = append(mustSay["install/sign-in/client-certificate.md"],
-		"The wrong choice refuses everyone", "name the root's list too", "A list that runs out locks everyone out", `component="broker"`,
+		"The wrong choice refuses everyone", "name the root's list too", "A list that runs out locks everyone out", "port49_broker_crl_next_update_passed",
 	)
 	mustSay["install/sign-in/groups.md"] = append(mustSay["install/sign-in/groups.md"],
 		"Do this before the restart", "nested_groups", "userAccountControl", "Whoever can write these fields can become someone else",
@@ -17,9 +17,9 @@ func init() {
 		"enrollment_closed", "the password alone is enough", "**Wrong passwords.**", "reset-second-factor --all",
 	)
 	mustSay["install/admin-access.md"] = append(mustSay["install/admin-access.md"],
-		"attestation_roots_file", "revoke_others", "lift_revocations", "Name at least two admins by `identity:`", "`group:`",
+		"revoke_others", "lift_revocations", "Choose at least two port49 admins", "group: ", "identity: [", "If your directory is down",
 	)
-	mustSay["install/scripts-and-services.md"] = append(mustSay["install/scripts-and-services.md"],
+	mustSay["install/script-identities.md"] = append(mustSay["install/script-identities.md"],
 		"machine_group", "step-ca", "step-ca-workload.tpl", "Use a separate CA", "wWWHomePage",
 	)
 	mustSay["agents/sign-in.md"] = append(mustSay["agents/sign-in.md"],
@@ -34,7 +34,7 @@ func init() {
 		"We don't know whether Junos, NX-OS and XRd check",
 	)
 	mustSay["install/devices/index.md"] = append(mustSay["install/devices/index.md"], "inventory.service")
-	mustSay["fix/devices-left-out.md"] = append(mustSay["fix/devices-left-out.md"], "device_quarantined")
+	mustSay["troubleshoot/devices-left-out.md"] = append(mustSay["troubleshoot/devices-left-out.md"], "device_quarantined")
 	mustSay["start/background/identities.md"] = append(mustSay["start/background/identities.md"], "quarantine")
 	mustSay["operate/devices/remove-many.md"] = append(mustSay["operate/devices/remove-many.md"], "max_removed_percent")
 	mustSay["operate/devices/start-a-sync.md"] = append(mustSay["operate/devices/start-a-sync.md"], "`interval`")

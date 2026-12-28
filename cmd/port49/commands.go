@@ -26,14 +26,14 @@ var commandPurposes = map[string]string{
 	"inventory export":              "Save what the inventory service publishes as an inventory file.",
 	"access review":                 "List everything the policy grants one subject.",
 	"grants remove":                 "Remove a subject, and everything it is granted, from the policy.",
-	"platform list":                 "List the device platforms port49 knows, and how each was tested.",
+	"platform list":                 "List the device platforms and the platform sets port49 knows.",
 	"platform show":                 "Print how port49 handles one platform.",
 	"platform export":               "Write platform definitions as files, or the login classes a device needs.",
 	"platform upgrade":              "Show what a newer platform set would change, and switch to it with --write.",
 	"devices check-config":          "Check a device's saved configuration against what port49 needs on it.",
 	"devices capabilities":          "Find devices whose logs contradict what the inventory says they support.",
-	"keys status":                   "Show which devices still use an old version of their shared key.",
-	"keys show":                     "Show which shared key, and which version, to put on a device.",
+	"keys status":                   "Show which devices still use an old version of their TACACS+ key.",
+	"keys show":                     "Show which TACACS+ key, and which version, to put on a device.",
 	"hwkey setup":                   "Check your security key, and save its two keys in your config file.",
 	"hwkey status":                  "Check that your security key is ready for port49. It changes nothing.",
 	"revoke":                        "End access now: a person's, a certificate's or one session's. Or undo that.",
@@ -77,14 +77,14 @@ var commandNotes = map[string]string{
 		"Give --policy and --inventory only when a record can't be checked because the log hides part of it. They must " +
 		"be the files that were in use then.",
 	"policy diff": "It fails on new access that no test in the new policy expects. Run it in CI on every policy change.\n\n" +
-		"It also fails if many devices would get another shared key, because their logins fail until you change the devices. If " +
+		"It also fails if many devices would get another TACACS+ key, because their logins fail until you change the devices. If " +
 		"that is planned, it prints the line to add to the policy.",
 	"inventory diff": "Give two files, or use --service to compare an older published inventory with the current " +
 		"one. With --service it waits up to 1 minute for an answer.",
 	"inventory sync": "It waits up to 6 minutes. The service must list your certificate's name under syncers. " +
 		"On the service's own host, use `port49-inventory sync`, which needs no certificate.\n\n" +
-		"If many devices would get another shared key or address, or move between TCP and TLS, the service holds that back and prints an " +
-		"ID. Look at the devices with --dry-run, and let them through with --allow-changes and the ID.",
+		"If many devices disappear from your source of truth, or would get another TACACS+ key or address, or move between TCP and TLS, the " +
+		"service keeps them as they were and prints an ID. Look at the devices with --dry-run, and approve them with --approve and the ID.",
 	"inventory export": "The other commands can then use the file as --inventory. Nothing is written if the " +
 		"signature doesn't match --verify-key.",
 	"grants remove": "By default this changes nothing: it prints the new policy. It removes every grant that names " +

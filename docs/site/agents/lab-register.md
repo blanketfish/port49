@@ -7,20 +7,14 @@ description: "What each L-number on this site means, whether the lab has measure
 
 # Lab register
 
-Every page of this site that says how a device behaves rests on a claim that port49's lab can test.
-Each claim has an ID, an **L-number** such as the ones linked throughout the site, and this page lists them
-all. A claim is one question about a device or a protocol, for example whether a switch shows a message
-port49 sends with a denial, and the lab answers it on real device images.
+port49's lab runs real device software and checks what it does. Each question it answers has a number that starts with L, and this page lists
+them all. Links with an L-number on this site come here.
 
-- **Open** means the lab has not finished measuring the claim. The documentation never asserts an open
-  claim as fact: where a page mentions one, it says the behavior is unmeasured, or it cites the results
-  note for the platform it measured. A row can be open while one platform is measured and others are not.
-- **Closed** means a lab test passed and a results note records the platform, the image version, what was
-  observed and where the capture is. The note is the evidence.
+**How to read a row:** the title is the question. **Closed** means that we tested it. The results notes under it say on which
+platform and version, and what we saw. **Open** means that we haven't tested it on every platform yet, so don't rely on an answer.
 
-A results note wins over any page: when a note and a page disagree, the page is wrong and is corrected to
-match the note. The register itself is section 15 of [the policy-engine spec](https://github.com/blanketfish/port49/blob/main/docs/design/2026-08-23-policy-engine-spec.md#15-lab-register), and the
-rows below are shortened from it. Follow the spec link for a row's full wording.
+If a page and a results note disagree, the note wins. The rows are shortened from section 15 of
+[the specification](https://github.com/blanketfish/port49/blob/main/docs/design/2026-08-23-policy-engine-spec.md#15-lab-register), which has the full text.
 
 ## The register
 
@@ -665,3 +659,27 @@ Results notes: [L105-ser8.md](https://github.com/blanketfish/port49/blob/main/te
 **Closed**, measured 2026-12-27. How an admin closes a revoked person's open SSH session on Junos and SR Linux, which `port49 revoke` lists as not reached because they ask port49 only at login.
 
 Results notes: [L106-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L106-juniper_vjunos-router.md), [L106-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L106-juniper_vsrx.md), [L106-nokia_srlinux.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L106-nokia_srlinux.md)
+
+### [L107](#l107): Sites, rooms and stacks on NetBox and Nautobot {#l107}
+
+**Closed**, measured 2026-12-27. Where a device is, on NetBox and Nautobot: a Region named like a site; two sites of one name; `Room 1` in two sites and in two buildings of one site; a device's `location` over REST and GraphQL with a full token, without view on locations or on location …
+
+Results notes: [L107-nautobot.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L107-nautobot.md), [L107-netbox.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L107-netbox.md)
+
+### [L108](#l108): A key with no certificate on a real YubiKey {#l108}
+
+**Closed**, measured 2026-12-27. What port49 and ykman show of a key with no certificate, and the key port49's own printed line makes, on a real YubiKey, in slot 95 (a retired slot, CKA_ID `0x18`).
+
+Results notes: [L108-yubikey-5c-nfc.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L108-yubikey-5c-nfc.md)
+
+### [L109](#l109): Removals that wait for approval on NetBox and Nautobot {#l109}
+
+**Closed**, measured 2026-12-28. Removals over the limit, on NetBox and Nautobot with the service's limit at 2% of 121 devices: three devices deleted in the source wait for approval and stay served, a dry run names them and exits 1, and a plain sync exits 0 and says it once; a new device …
+
+Results notes: [L109-nautobot-2.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L109-nautobot-2.md), [L109-nautobot-3.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L109-nautobot-3.md), [L109-netbox-4.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L109-netbox-4.md)
+
+### [L110](#l110): A device put back from an Oxidized backup {#l110}
+
+**Closed**, measured 2026-12-28. A device put back from an Oxidized backup, by the page's own steps (`examples/oxidized/README.md`, "Put a device back from a backup"), on each platform, with the shipped Oxidized example (`remove_secret: true`) and the example's role.
+
+Results notes: [L110-restore-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L110-restore-arista_eos.md), [L110-restore-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L110-restore-cisco_iosxe.md), [L110-restore-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L110-restore-cisco_nxos.md), [L110-restore-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L110-restore-juniper_vjunos-router.md), [L110-restore-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L110-restore-juniper_vsrx.md)

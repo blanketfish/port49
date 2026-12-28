@@ -33,7 +33,7 @@ import (
 )
 
 const servicePolicy = `
-platform_set: 1.0.0
+platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
 subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
@@ -76,7 +76,7 @@ func startService(t *testing.T) *testService {
 	s.writeSource(t, leaf01)
 	m := inventory.NewMetrics(prometheus.NewRegistry())
 	s.syncer = &inventory.Syncer{Sources: []inventory.Source{inventory.FileSource{SourceName: "lab_file",
-		Path: filepath.Join(dir, "inventory.yaml")}}, Bounds: map[string]int{}, Default: 10,
+		Path: filepath.Join(dir, "inventory.yaml")}}, MaxRemovedPercent: 10,
 		PolicyFile: filepath.Join(dir, "policy.yaml"), Key: key, Metrics: m, Now: time.Now, Log: io.Discard,
 		State: inventory.State{Dir: filepath.Join(dir, "state"), Keep: 64}}
 	api := &inventory.API{Syncer: s.syncer, Syncers: []string{"user:alice@slice.port49.test"}, Now: time.Now,
@@ -136,10 +136,10 @@ func TestInventorySyncPrintsWhatTheServiceDid(t *testing.T) {
 	if code := run(args, &out, &errOut); code != 0 || !strings.Contains(out.String(), "unchanged: bundle 1 is current") {
 		t.Fatalf("exit %d: %s", code, out.String())
 	}
-	svc.writeSource(t, "") // no device: refused
+	svc.writeSource(t, "") // a source that suddenly has no device is a failed read, and nothing of it is removed
 	out.Reset()
 	if code := run(args, &out, &errOut); code != 1 ||
-		!strings.Contains(out.String(), "refused; still publishing bundle 1: the sources name no device") {
+		!strings.Contains(out.String(), "failed; still publishing bundle 1: source lab_file: it answered with no device") {
 		t.Fatalf("exit %d: %s", code, out.String())
 	}
 }
@@ -159,7 +159,7 @@ func TestInventoryDiffAgainstTheService(t *testing.T) {
 
 func TestInventoryDiffAgainstTheServiceSaysWhenNobodyCanLogInAnyMore(t *testing.T) {
 	svc := startService(t)
-	sitePolicy := "platform_set: 1.0.0\nscopes: [{name: dc1, match: {site: dc1}, on_missing: exclude}]\n" +
+	sitePolicy := "platform_set: 1.4.0\nscopes: [{name: dc1, match: {site: dc1}, on_missing: exclude}]\n" +
 		"roles: [{name: r, privilege: admin, permit: [\"**\"]}]\n" +
 		"subjects: [{name: s, identity: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}]\n" +
 		"grants: [{subject: s, scope: dc1, roles: [r]}]\nkey_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: lab_key}]\n"

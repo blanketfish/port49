@@ -60,7 +60,7 @@ type Env struct {
 	// Sets and Generics replace the built-in platform sets and their generic
 	// adapters, by version, when Sets is non-nil: tests use them to stand up
 	// a second set, since this build ships one. A set Generics leaves out
-	// has the oldest set's generic adapter.
+	// has the newest set's generic adapter.
 	Sets     map[string]map[string]platform.Dialect
 	Generics map[string]platform.Dialect
 	// Directory is whether the process loading this policy resolves humans
@@ -382,7 +382,7 @@ func Parse(raw []byte, env Env) (*Policy, error) {
 func (p *Policy) buildKeys(f file) error {
 	if f.Keys == nil {
 		if bareKeys(p.raw) {
-			return errors.New("keys: is empty; list your devices' shared keys there, or write `keys: {}` if every " +
+			return errors.New("keys: is empty; list your devices' TACACS+ keys there, or write `keys: {}` if every " +
 				"device connects over TLS")
 		}
 		return nil // no keys: block
@@ -578,8 +578,7 @@ func (p *Policy) buildPlatforms(f file) error {
 	p.set = f.PlatformSet
 	set, ok := p.builtinSet(p.set)
 	if !ok {
-		return fmt.Errorf("platform_set: %s is not a set this binary ships; it ships %s. Pin one of those, or run "+
-			"a binary that ships %s", p.set, strings.Join(platform.Sets(), ", "), p.set)
+		return p.noSuchSet(f)
 	}
 	builtin, _ := p.builtinSet(p.set)
 	generic, _ := p.builtinGeneric(p.set)
@@ -894,8 +893,8 @@ func keepsProjection(at, shippedAs string, d, ref platform.Dialect, version stri
 		}
 		if len(left) > 0 {
 			faults = append(faults, fmt.Sprintf("%s.rpc_entry_denies: entries left out: %s; a partial list leaves an "+
-				"RPC entry open, so keep platform set %s's whole list or write `[]` (the platform then renders as set "+
-				"1.1.0 does: a deny beneath a sent bit fails closed, and check-config requires NETCONF off)", at, strings.Join(left, ", "), version))
+				"RPC entry open, so keep platform set %s's whole list or write `[]` (the platform then sends no entry "+
+				"deny: a deny beneath a sent bit fails closed, and check-config requires NETCONF off)", at, strings.Join(left, ", "), version))
 		}
 	}
 	if len(faults) > 0 {
@@ -956,7 +955,7 @@ func (p *Policy) builtinSet(version string) (map[string]platform.Dialect, bool) 
 }
 
 // builtinGeneric is a set's generic adapter by version: the environment's
-// where it gives sets, and there the oldest set's where it gives no generic
+// where it gives sets, and there the newest set's where it gives no generic
 // for the version, so a test's second set changes the generic adapter only
 // where it says so; the binary's otherwise.
 func (p *Policy) builtinGeneric(version string) (platform.Dialect, bool) {
@@ -969,7 +968,7 @@ func (p *Policy) builtinGeneric(version string) (platform.Dialect, bool) {
 	if _, ok := p.env.Sets[version]; !ok {
 		return platform.Dialect{}, false
 	}
-	return platform.Generic(platform.OldestSet)
+	return platform.Generic(platform.DefaultSet)
 }
 
 // platformNameShape is how an inventory writes a platform.

@@ -86,16 +86,21 @@ func (o *oxidized) learnTokens() {
 	o.secrets = append(o.secrets, routerDBSecrets(string(raw))...)
 }
 
+// exampleJunosRole is the example's role for Junos devices, which examples/oxidized/policy.yaml grants with
+// max_privilege: readonly. Junos is sent its rules at login, so a CLI role granted there is what it gets.
+const exampleJunosRole = "config_backup_junos"
+
 // exampleRole is the role block of examples/oxidized/policy.yaml (raw): the
-// text between "roles:" and "subjects:", comment lines dropped, and its name.
-func exampleRole(raw string) (block, name string, err error) {
+// text between "roles:" and "subjects:", comment lines dropped, and the names
+// of its roles in order (the CLI role first, then the Junos one).
+func exampleRole(raw string) (block string, names []string, err error) {
 	_, after, ok := strings.Cut(raw, "\nroles:\n")
 	if !ok {
-		return "", "", errors.New("examples/oxidized/policy.yaml has no roles: block")
+		return "", nil, errors.New("examples/oxidized/policy.yaml has no roles: block")
 	}
 	body, _, ok := strings.Cut(after, "\nsubjects:")
 	if !ok {
-		return "", "", errors.New("examples/oxidized/policy.yaml has no subjects: block after its roles")
+		return "", nil, errors.New("examples/oxidized/policy.yaml has no subjects: block after its roles")
 	}
 	var lines []string
 	for _, ln := range strings.Split(body, "\n") {
@@ -105,9 +110,17 @@ func exampleRole(raw string) (block, name string, err error) {
 		lines = append(lines, ln)
 	}
 	if len(lines) == 0 || !strings.HasPrefix(lines[0], "  - name: ") {
-		return "", "", errors.New("examples/oxidized/policy.yaml's role does not start with `  - name:`")
+		return "", nil, errors.New("examples/oxidized/policy.yaml's role does not start with `  - name:`")
 	}
-	return strings.Join(lines, "\n") + "\n", strings.TrimPrefix(lines[0], "  - name: "), nil
+	for _, ln := range lines {
+		if name, ok := strings.CutPrefix(ln, "  - name: "); ok {
+			names = append(names, name)
+		}
+	}
+	if len(names) != 2 || names[1] != exampleJunosRole {
+		return "", nil, fmt.Errorf("examples/oxidized/policy.yaml's roles are %q, want the CLI role and %s", names, exampleJunosRole)
+	}
+	return strings.Join(lines, "\n") + "\n", names, nil
 }
 
 // workloadE2EFiles gives the compose stack's broker the identity block (the
@@ -116,7 +129,10 @@ func exampleRole(raw string) (block, name string, err error) {
 // on every device. roleBlock, with the name roleName, is the role it gets: a
 // `permit: ["**"]` one for phase A, examples/oxidized/policy.yaml's for the
 // rest.
-func workloadE2EFiles(files map[string]string, roleBlock, roleName string) error {
+func workloadE2EFiles(files map[string]string, roleBlock string, roleNames ...string) error {
+	if len(roleNames) != 1 && len(roleNames) != 2 {
+		return fmt.Errorf("workloadE2EFiles takes one role, or the CLI role and the Junos role: %q", roleNames)
+	}
 	b := files["port49-broker.yaml"]
 	i := strings.Index(b, "  client_ca_file:")
 	if i < 0 {
@@ -126,10 +142,21 @@ func workloadE2EFiles(files map[string]string, roleBlock, roleName string) error
 	anchor := strings.TrimSpace(strings.TrimPrefix(b[i:j-1], "  client_ca_file:"))
 	files["port49-broker.yaml"] = b[:i] + "  identity:\n    humans:\n      - {type: x509, trust_anchor_file: " + anchor + "}\n" +
 		"    machines:\n      - {type: x509, trust_anchor_file: " + oxidizedAnchor + ", spiffe_trust_domains: [port49.lab]}\n" + b[j:]
+	// One role goes to every device. Two go as examples/oxidized/policy.yaml grants them: the CLI role to the
+	// platforms that ask for commands, the Junos role, at readonly, to Junos, which is sent its rules at login.
+	grants := fmt.Sprintf("  - {subject: svc_oxidized, scope: all_devices, roles: [%s], max_privilege: admin}\n", roleNames[0])
+	scopes := ""
+	if len(roleNames) == 2 {
+		scopes = "  - {name: oxidized_cli, match: {platform: {re: \"^(arista|cisco|nokia)_\"}}, on_missing: exclude}\n" +
+			"  - {name: oxidized_junos, match: {platform: {re: \"^juniper_\"}}, on_missing: exclude}\n"
+		grants = fmt.Sprintf("  - {subject: svc_oxidized, scope: oxidized_cli, roles: [%s], max_privilege: admin}\n", roleNames[0]) +
+			fmt.Sprintf("  - {subject: svc_oxidized, scope: oxidized_junos, roles: [%s], max_privilege: readonly}\n", roleNames[1])
+	}
 	for _, add := range []struct{ key, entries string }{
+		{"scopes:\n", scopes},
 		{"roles:\n", roleBlock},
 		{"subjects:\n", fmt.Sprintf("  - {name: svc_oxidized, identity: [%q], username: %s, token_ttl: 900s}\n", l48ID, oxidizedUser)},
-		{"grants:\n", fmt.Sprintf("  - {subject: svc_oxidized, scope: all_devices, roles: [%s], max_privilege: admin}\n", roleName)},
+		{"grants:\n", grants},
 	} {
 		if !strings.Contains(files["policy.yaml"], add.key) {
 			return fmt.Errorf("policy.yaml has no %q block to add to", strings.TrimSpace(add.key))
@@ -171,13 +198,13 @@ func startOxidized(t *testing.T, l *lab, restricted bool, phase string, edit *ox
 	if err != nil {
 		t.Fatal(err)
 	}
-	roleBlock, roleName := allRole, "oxidized_all"
+	roleBlock, roleNames := allRole, []string{"oxidized_all"}
 	if restricted {
 		raw, err := os.ReadFile(filepath.Join(repo, "examples", "oxidized", "policy.yaml"))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if roleBlock, roleName, err = exampleRole(string(raw)); err != nil {
+		if roleBlock, roleNames, err = exampleRole(string(raw)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -193,7 +220,7 @@ func startOxidized(t *testing.T, l *lab, restricted bool, phase string, edit *ox
 	t.Setenv("PORT49_LAB_GID", strconv.Itoa(os.Getgid()))
 	o.c = l.startComposeWith(t, composeOptions{Overlay: "oxidized.yaml", Phase: phase,
 		Files: func(files map[string]string) error {
-			if err := workloadE2EFiles(files, roleBlock, roleName); err != nil {
+			if err := workloadE2EFiles(files, roleBlock, roleNames...); err != nil {
 				return err
 			}
 			if restricted {
@@ -336,11 +363,11 @@ func (o *oxidized) prepare(c *composeStack) error {
 	if err != nil {
 		return err
 	}
-	cfg := string(raw)
-	if !strings.Contains(cfg, "rest: 127.0.0.1:8888\n") {
-		return errors.New("examples/oxidized/config has no `rest: 127.0.0.1:8888` line")
+	// The stacks start with remove_secret false, so that a backup is whole, and phase E of L49 puts the example's own value back.
+	cfg, err := harnessOxidizedConfig(string(raw), false)
+	if err != nil {
+		return err
 	}
-	cfg = strings.Replace(cfg, "rest: 127.0.0.1:8888\n", "rest: 127.0.0.1:18888\n", 1)
 	known, err := o.keyscan(o.l.p.addr, 90*time.Second)
 	if err != nil {
 		return err
@@ -574,4 +601,37 @@ func (o *oxidized) wrapperKH() string {
 		return o.wrapperKnownHosts
 	}
 	return filepath.Join(o.dir, "known_hosts")
+}
+
+// oxidizedText is the configuration in an answer to `?format=json`, and the
+// form it had. oxidized-web sends a list of lines, each with its line end; one
+// string is read too. Any other form is an error: read as text, it is one long
+// line in which no line of the configuration is found.
+func oxidizedText(body []byte) (text, form string, err error) {
+	var lines []string
+	if json.Unmarshal(body, &lines) == nil && len(lines) > 0 {
+		return strings.Join(lines, ""), "a list of lines", nil
+	}
+	if json.Unmarshal(body, &text) == nil && text != "" {
+		return text, "one string", nil
+	}
+	return "", "", fmt.Errorf("the backup is neither a JSON list of lines nor a JSON string, or it is empty (%d bytes)", len(body))
+}
+
+// harnessOxidizedConfig is examples/oxidized/config as the lab runs it: Oxidized's REST on the harness's port, and
+// vars.remove_secret as the harness says. The example ships it true, which leaves secrets out of a backup; the stacks run it
+// false so that a backup is whole, and L49's phase E runs it true, as the example is.
+func harnessOxidizedConfig(example string, removeSecret bool) (string, error) {
+	if !strings.Contains(example, "rest: 127.0.0.1:8888\n") {
+		return "", errors.New("examples/oxidized/config has no `rest: 127.0.0.1:8888` line")
+	}
+	const shipped = "\nvars:\n  remove_secret: true\n"
+	if !strings.Contains(example, shipped) {
+		return "", errors.New("examples/oxidized/config has no `vars: {remove_secret: true}`: the example ships the setting, and the lab changes it from there")
+	}
+	cfg := strings.Replace(example, "rest: 127.0.0.1:8888\n", "rest: 127.0.0.1:18888\n", 1)
+	if !removeSecret {
+		cfg = strings.Replace(cfg, shipped, "\nvars:\n  remove_secret: false\n", 1)
+	}
+	return cfg, nil
 }

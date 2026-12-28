@@ -216,7 +216,7 @@ func TestTheEtcdAndBackupExamples(t *testing.T) {
 	if v, _ := snap.one(t, "Service", "UMask"); v != "0077" {
 		t.Errorf("the snapshot unit's UMask=%q", v)
 	}
-	if v, _ := snap.one(t, "Service", "ExecStart"); v != `/bin/sh -c 'etcdctl snapshot save /var/backups/port49/etcd-$$(date +%%F).db'` {
+	if v, _ := snap.one(t, "Service", "ExecStart"); v != `/bin/sh -c 'etcdctl snapshot save /var/backups/port49/etcd-$$(date -u +%%Y%%m%%dT%%H%%M%%SZ).db'` {
 		t.Errorf("the snapshot unit's ExecStart=%q", v)
 	}
 	// Each day's snapshot replaces the last, so a prune is for the days a host was off or the
@@ -257,9 +257,9 @@ func TestTheKeyRotationPageStatesTheKeyOrder(t *testing.T) {
 		"take the policy line out first, then the file",
 		"`lstat ...: no such file`",
 		"doesn't start",
-		"fix/wont-start-systemd.md#a-key-file-is-missing-after-a-restart",
-		"fix/wont-start-containers.md#a-key-file-is-missing-after-a-restart",
-		"fix/wont-start-helm.md#a-key-file-is-missing-after-a-restart",
+		"troubleshoot/wont-start-systemd.md#a-key-file-is-missing-after-a-restart",
+		"troubleshoot/wont-start-containers.md#a-key-file-is-missing-after-a-restart",
+		"troubleshoot/wont-start-helm.md#a-key-file-is-missing-after-a-restart",
 	} {
 		if !strings.Contains(doc, want) {
 			t.Errorf("%s does not say %q", rel, want)

@@ -7,11 +7,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -181,17 +183,13 @@ func authMethodsLine(platform, offered string, ok bool) string {
 
 // authorizationLine is the note line for a run that produced no
 // authorize_command record, which is a measurement: "" when n > 0. Junos
-// sends no per-command TACACS+ authorization for these commands, as the
-// snippet's unenforced_rules say; no other platform is said to agree.
+// sends no per-command TACACS+ authorization (its rules are sent at login),
+// and the line says only what was seen.
 func authorizationLine(platform string, n int) string {
 	if n > 0 {
 		return ""
 	}
-	s := "The device sent no per-command authorization for Oxidized's commands (no authorize_command record)."
-	if strings.HasPrefix(platform, "juniper_") {
-		s += " This is consistent with the snippet's `unenforced_rules` on Junos."
-	}
-	return s
+	return "The device sent no per-command authorization for Oxidized's commands (no authorize_command record)."
 }
 
 // processCrashed is whether ROOT/crash exists: the single file cli.rb writes
@@ -341,6 +339,269 @@ func hostnameLine(cfg string) string {
 	}
 	return ""
 }
+
+// knownBlocks are the words a configuration of the lab's platforms starts a top-level line or block with. Only these
+// are ever named in a note or a message; any other first word (the text of a banner, a value) is counted and not
+// printed.
+var knownBlocks = map[string]bool{
+	// Junos
+	"version": true, "system": true, "chassis": true, "interfaces": true, "snmp": true, "forwarding-options": true,
+	"routing-options": true, "protocols": true, "policy-options": true, "security": true, "firewall": true, "services": true,
+	"groups": true, "apply-groups": true, "class-of-service": true, "event-options": true, "vlans": true, "access": true,
+	"routing-instances": true, "switch-options": true, "ethernet-switching-options": true, "applications": true,
+	"schedulers": true, "accounting-options": true, "bridge-domains": true, "multi-chassis": true, "poe": true,
+	// Arista EOS, Cisco NX-OS and IOS XE
+	"hostname": true, "interface": true, "aaa": true, "username": true, "ip": true, "ipv6": true, "router": true, "vrf": true,
+	"line": true, "logging": true, "snmp-server": true, "ntp": true, "spanning-tree": true, "vlan": true, "management": true,
+	"tacacs-server": true, "radius-server": true, "enable": true, "boot": true, "service": true, "clock": true,
+	"transceiver": true, "end": true, "no": true, "feature": true, "banner": true, "role": true, "control-plane": true,
+	"mpls": true, "monitor": true, "errdisable": true, "platform": true, "event-handler": true, "daemon": true, "cdp": true,
+	"lldp": true, "license": true, "boot-start-marker": true, "boot-end-marker": true, "ssh": true, "crypto": true,
+	"multilink": true, "archive": true, "redundancy": true, "tacacs": true, "password": true, "mac": true, "terminal": true,
+}
+
+// backupBlocks are the known top-level words of a configuration, sorted and once each: the first word of every line
+// that starts in column 0 (`system {` and `interfaces {` on Junos, `interface Ethernet1` and `aaa ...` on Arista and
+// Cisco). Comments, closing braces and blank lines are not words. other counts the lines that start with a word not in
+// knownBlocks; those words are never returned.
+func backupBlocks(cfg string) (known []string, other int) {
+	seen := map[string]bool{}
+	for _, ln := range strings.Split(strings.ReplaceAll(cfg, "\r", ""), "\n") {
+		if ln == "" || ln[0] == ' ' || ln[0] == '\t' || strings.ContainsRune("#!}{/", rune(ln[0])) {
+			continue
+		}
+		w := strings.Fields(ln)
+		if len(w) == 0 {
+			continue
+		}
+		if knownBlocks[w[0]] {
+			seen[w[0]] = true
+		} else {
+			other++
+		}
+	}
+	return slices.Sorted(maps.Keys(seen)), other
+}
+
+// missingBlocks are the known words in base that cfg lacks.
+func missingBlocks(base []string, cfg string) []string {
+	have, _ := backupBlocks(cfg)
+	var out []string
+	for _, b := range base {
+		if !slices.Contains(have, b) {
+			out = append(out, b)
+		}
+	}
+	return out
+}
+
+// configLines are the lines of a configuration that carry a setting, each as the path of blocks above it and its text,
+// joined by a NUL: the key that two backups of one device are compared by. Blank lines, comments (`#`, `##`, `!`, `/*`,
+// which is where the timestamps of Junos and IOS XE are) and the closing braces are left out. Junos is read by its
+// braces, Arista and Cisco by their indentation.
+func configLines(cfg string) []string {
+	var out []string
+	for _, st := range configStatements(cfg) {
+		out = append(out, st.Key)
+	}
+	return out
+}
+
+// statement is one line of configLines with where it sits in the configuration: Idx is the index of its line among the lines of
+// the text, after the carriage returns are taken out.
+type statement struct {
+	Idx int
+	Key string
+}
+
+func configStatements(cfg string) []statement {
+	type numbered struct {
+		idx int
+		ln  string
+	}
+	var lines []numbered
+	for i, ln := range strings.Split(strings.ReplaceAll(cfg, "\r", ""), "\n") {
+		if strings.TrimSpace(ln) != "" {
+			lines = append(lines, numbered{i, ln})
+		}
+	}
+	braces := isBraceFormat(cfg)
+	type level struct {
+		indent int
+		text   string
+	}
+	var stack []level
+	var out []statement
+	pathOf := func() string {
+		var p []string
+		for _, l := range stack {
+			p = append(p, l.text)
+		}
+		return strings.Join(p, "\x1f")
+	}
+	for _, nl := range lines {
+		ln := nl.ln
+		t := withoutSecretMark(ln)
+		if t == "" {
+			continue
+		}
+		if strings.ContainsRune("#!*", rune(t[0])) || strings.HasPrefix(t, "/*") ||
+			strings.HasPrefix(t, "Building configuration") || strings.HasPrefix(t, "Current configuration") {
+			continue
+		}
+		if braces {
+			switch {
+			case strings.HasPrefix(t, "}"):
+				if len(stack) > 0 {
+					stack = stack[:len(stack)-1]
+				}
+			case strings.HasSuffix(t, "{"):
+				out = append(out, statement{nl.idx, pathOf() + "\x00" + t})
+				stack = append(stack, level{0, strings.TrimSpace(strings.TrimSuffix(t, "{"))})
+			default:
+				out = append(out, statement{nl.idx, pathOf() + "\x00" + t})
+			}
+			continue
+		}
+		indent := len(ln) - len(strings.TrimLeft(ln, " \t"))
+		for len(stack) > 0 && stack[len(stack)-1].indent >= indent {
+			stack = stack[:len(stack)-1]
+		}
+		out = append(out, statement{nl.idx, pathOf() + "\x00" + t})
+		stack = append(stack, level{indent, t})
+	}
+	return out
+}
+
+// underAccountingServer reports a path with `tacplus` and then `server` in it: `system accounting destination tacplus
+// server ADDRESS`, whose secret is the accounting key.
+func underAccountingServer(path string) bool {
+	parts := strings.Split(path, "\x1f")
+	for i := 0; i+1 < len(parts); i++ {
+		if parts[i] == "tacplus" && (parts[i+1] == "server" || strings.HasPrefix(parts[i+1], "server ")) {
+			return true
+		}
+	}
+	return false
+}
+
+// isMasked reports a value that Junos replaced for this reader: `/* SECRET-DATA */` in its place. A line that ends in
+// `## SECRET-DATA` is not masked: Junos writes that after every secret, with the value in front of it when the reader may
+// see it.
+func isMasked(text string) bool { return strings.Contains(text, "/* SECRET-DATA */") }
+
+// withoutSecretMark is a line without the `## SECRET-DATA` that Junos puts after a secret: the comment is no difference
+// between two backups.
+func withoutSecretMark(text string) string {
+	return strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(text), "## SECRET-DATA"))
+}
+
+// maskedKey names the statement of a masked line: its path and its first word, which is what both backups share.
+func maskedKey(line string) string {
+	path, text, _ := strings.Cut(line, "\x00")
+	f, _, _ := strings.Cut(strings.TrimSpace(text), " ")
+	return path + "\x00" + f
+}
+
+// isBraceFormat reports a Junos configuration: a line that ends in `{` and a line that is only `}`. A line that ends in
+// `{` alone (a banner, a regular expression) does not make an Arista or Cisco configuration one.
+func isBraceFormat(cfg string) bool {
+	open, closed := false, false
+	for _, ln := range strings.Split(strings.ReplaceAll(cfg, "\r", ""), "\n") {
+		t := strings.TrimSpace(ln)
+		open = open || strings.HasSuffix(t, "{")
+		closed = closed || t == "}"
+	}
+	return open && closed
+}
+
+// oneLineSecret is Junos's `ADDRESS secret "...";` on one line.
+var oneLineSecret = regexp.MustCompile(`^\S+\s+secret\s`)
+
+// isTacacsSecret reports whether a line of configLines is the secret of a TACACS+ server: `secret` under a Junos
+// `tacplus-server`, a `key` under an IOS XE or NX-OS `tacacs server`, or the `key` of a `tacacs-server` line.
+func isTacacsSecret(line string) bool {
+	path, text, _ := strings.Cut(line, "\x00")
+	under := func(prefix string) bool {
+		for _, p := range strings.Split(path, "\x1f") {
+			if p == prefix || strings.HasPrefix(p, prefix+" ") {
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case (strings.HasPrefix(text, "secret ") || oneLineSecret.MatchString(text)) && (under("tacplus-server") || underAccountingServer(path)):
+		return true
+	case strings.HasPrefix(text, "key ") && (under("tacacs server") || under("tacacs-server host")):
+		return true
+	case strings.HasPrefix(text, "tacacs-server key "):
+		return true
+	case strings.HasPrefix(text, "tacacs-server host ") && strings.Contains(text, " key "):
+		return true
+	}
+	return false
+}
+
+// missingLines compares two backups of one device line by line: how many lines base has that got lacks (a line that is
+// in base twice and in got once is missing once), how many of them are the secret of a TACACS+ server, and how many
+// lines of got hold a value that the device masked for this reader (`/* SECRET-DATA */` or `## SECRET-DATA`). A masked
+// statement is compared by its path and first word only, in both backups: its value is not what the comparison is
+// about, and a statement that is really gone still counts as missing. The known top-level words of the blocks the other
+// missing lines are in are returned; other counts the missing lines whose block is not in knownBlocks. No line, path or
+// value is returned.
+func missingLines(base, got string) (missing, secrets, masked int, blocks []string, other int) {
+	baseLines, gotLines := configLines(base), configLines(got)
+	maskedKeys := map[string]bool{}
+	for _, l := range append(slices.Clone(baseLines), gotLines...) {
+		if _, text, _ := strings.Cut(l, "\x00"); isMasked(text) {
+			maskedKeys[maskedKey(l)] = true
+		}
+	}
+	mark := func(l string) string {
+		if k := maskedKey(l); maskedKeys[k] {
+			return k + " <masked>"
+		}
+		return l
+	}
+	have := map[string]int{}
+	for _, l := range gotLines {
+		if _, text, _ := strings.Cut(l, "\x00"); isMasked(text) {
+			masked++
+		}
+		have[mark(l)]++
+	}
+	seen := map[string]bool{}
+	for _, l := range baseLines {
+		if m := mark(l); have[m] > 0 {
+			have[m]--
+			continue
+		}
+		missing++
+		if isTacacsSecret(l) {
+			secrets++
+			continue
+		}
+		path, text, _ := strings.Cut(l, "\x00")
+		top, _, _ := strings.Cut(path, "\x1f")
+		if top == "" {
+			top = text
+		}
+		if f := strings.Fields(top); len(f) > 0 && knownBlocks[f[0]] {
+			seen[f[0]] = true
+		} else {
+			other++
+		}
+	}
+	return missing, secrets, masked, slices.Sorted(maps.Keys(seen)), other
+}
+
+// accessDenied is how many times Junos wrote ACCESS-DENIED in a configuration: it keeps the name of a section whose
+// content the login class may not read and writes that in its place (L26c, L68). A whole backup has none.
+func accessDenied(cfg string) int { return strings.Count(cfg, "ACCESS-DENIED") }
+
+// shorterByMoreThan reports whether got is more than percent percent smaller than base.
+func shorterByMoreThan(base, got, percent int) bool { return base > 0 && got*100 < base*(100-percent) }
 
 // startupFault is a setup fault in Oxidized's startup run, which logs in with
 // the setup run's live token: a run that did not end, or one that put no
@@ -505,6 +766,13 @@ type l49Run struct {
 	version string
 	startup string // the last stack's startup run, for the note
 	edit    *oxidizedEdit
+	// blocks, baseBytes: the known top-level words and the size of phase A's backup of this device. nil and 0: phase A
+	// had no whole backup to compare with, and phase C is then INVALID.
+	blocks     []string
+	baseBytes  int
+	baseCfg    string // phase A's backup, kept in memory for the line comparison and never printed
+	baseOther  int    // lines of phase A's backup that start with a word outside knownBlocks
+	baseDenied int
 }
 
 func (r *l49Run) say(format string, a ...any) { fmt.Fprintf(&r.obs, format+"\n", a...) }
@@ -633,7 +901,7 @@ func (r *l49Run) phaseA(t *testing.T) {
 	if err := wrapperFault(o.runWrapper("15m")); err != nil {
 		t.Fatalf("phase A: %v", err)
 	}
-	r.say("- **A. What Oxidized sends** (role `**`, `port49-oxidized-run` with `PORT49_TTL=15m`):")
+	r.say("- **A. What Oxidized sends** (role `**`, `port49-oxidized-run` with `PORT49_TTL=15m`; Oxidized runs with `vars: {remove_secret: false}`, which the harness sets, because the example ships `true` and A to C compare whole backups; phase E runs the example as it ships):")
 	offered, offeredOK := r.deviceOffers()
 	r.say("  - %s", authMethodsLine(r.l.p.name, offered, offeredOK))
 	r.ev.add("a_ssh_methods", map[string]any{"offered_for_none": offered, "read": offeredOK})
@@ -670,6 +938,17 @@ func (r *l49Run) phaseA(t *testing.T) {
 		r.say("  - The backup: `GET /node/fetch` FAILED: %s", oneLineMax(cerr.Error(), 200))
 	} else {
 		cfg = c
+		if hasOxidizedMark(cfg) {
+			t.Errorf("phase A: the backup holds a mark of Oxidized although the harness set remove_secret to false: the setting is not as the note says")
+		}
+		r.baseDenied = accessDenied(cfg)
+		if r.baseDenied == 0 {
+			r.blocks, r.baseOther = backupBlocks(cfg)
+			r.baseBytes = len(cfg)
+			r.baseCfg = cfg
+		} else {
+			r.say("  - Phase A's backup holds ACCESS-DENIED %d times: it is no backup to compare phase C's with.", r.baseDenied)
+		}
 		r.say("  - The backup holds the device's own line `%s`: %s; it is %d bytes (over 1 KiB: %s).", hostname,
 			yesNo(strings.Contains(cfg, hostname)), len(cfg), yesNo(len(cfg) > 1024))
 	}
@@ -789,8 +1068,180 @@ func (r *l49Run) phasesBC(t *testing.T) {
 	} else {
 		r.say("  - The snippet lacks: `%s`.", strings.Join(denied, "`, `"))
 	}
-	r.ev.add("c_example_role", map[string]any{"status": cStatus, "ended": cEnded, "command_verdicts": rows, "denied": denied})
+	// A backup that ran is not a backup that holds the device's configuration: a role that is refused the command that
+	// prints it can still end `success`, and Junos keeps the name of a section it refuses and writes ACCESS-DENIED in
+	// its place. So phase C's backup is read as a whole: no ACCESS-DENIED, a hostname line, every known top-level word
+	// of phase A's backup of the same device and not more than 10% smaller than it. Only names from knownBlocks, counts
+	// and sizes are said, never content. Without a whole phase A backup there is nothing to compare with, and the phase is
+	// INVALID. Where the run did not end `success`, nobody looked, and the evidence says so.
+	var heldC map[string]secretCount // phase C's count, nil when its backup was not read
+	var cBackup string               // phase C's backup, in memory for phase E and never printed
+	cEv := map[string]any{"status": cStatus, "ended": cEnded, "command_verdicts": rows, "denied": denied, "backup_checked": false}
+	if cStatus == "success" {
+		cfg, cerr := o.fetchConfig(node)
+		if cerr != nil {
+			t.Fatalf("phase C: `GET /node/fetch` failed: %s (INVALID, not a measured no)", oneLineMax(cerr.Error(), 200))
+		}
+		if r.blocks == nil {
+			t.Fatalf("phase C: phase A left no whole backup of this device (ACCESS-DENIED %d times in it, or none read), so phase C's "+
+				"has nothing to be compared with (INVALID, not a measured yes)", r.baseDenied)
+		}
+		have, other := backupBlocks(cfg)
+		denied := accessDenied(cfg)
+		hasConfig := hostnameLine(cfg) != ""
+		missing := missingBlocks(r.blocks, cfg)
+		short := shorterByMoreThan(r.baseBytes, len(cfg), 10)
+		r.say("  - The backup holds a hostname line (`hostname` or `host-name`): %s; ACCESS-DENIED in it: %d times; it is %d bytes, "+
+			"phase A's was %d.", yesNo(hasConfig), denied, len(cfg), r.baseBytes)
+		if len(missing) > 0 {
+			r.say("  - Top-level words of phase A's backup that this one lacks: `%s`.", strings.Join(missing, "`, `"))
+		} else {
+			r.say("  - Every known top-level word of phase A's backup (%d) is in this one.", len(r.blocks))
+		}
+		// A platform whose words are missing from knownBlocks shows here as many lines that were not compared.
+		r.say("  - %d lines of this backup start with a word that is not in the list of known top-level words, and %d of phase A's: "+
+			"those lines were counted and not compared.", other, r.baseOther)
+		cEv["backup_checked"], cEv["blocks_compared"] = true, true
+		cEv["backup_has_hostname_line"], cEv["backup_bytes"], cEv["phase_a_bytes"] = hasConfig, len(cfg), r.baseBytes
+		cEv["backup_access_denied"], cEv["backup_blocks_missing"], cEv["backup_blocks_other_lines"] = denied, missing, other
+		cEv["phase_a_blocks_other_lines"] = r.baseOther
+		cEv["backup_blocks"] = have
+		// Line by line, each line with the blocks above it: what phase A's backup has and this one lacks. The note and the
+		// evidence get the two numbers. On Junos only the secret of a TACACS+ server may be missing (the device writes
+		// it for a reader who has the right, L68); another line fails the phase and names only its top-level block.
+		lost, secrets, masked, lostBlocks, lostOther := missingLines(r.baseCfg, cfg)
+		r.say("  - Lines of phase A's backup that this one lacks: %d, of them the secret of a TACACS+ server: %d. Lines whose value "+
+			"the device masked in this backup: %d (a configuration restored from it lacks those values).", lost, secrets, masked)
+		cEv["lines_missing"], cEv["lines_missing_secret"], cEv["lines_masked"] = lost, secrets, masked
+		// What secrets the backup itself holds, by kind, and which kinds the lab's device has at all.
+		held := secretCounts(cfg)
+		heldC, cBackup = held, cfg
+		if hasOxidizedMark(cfg) {
+			t.Errorf("phase C: the backup holds a mark of Oxidized although the harness set remove_secret to false: the setting is not as the note says")
+		}
+		r.say("  - Secrets in this backup, by kind: %s.", secretsSentence(held))
+		r.say("  - %s", secretFormsSentence())
+		cEv["secrets_by_kind"] = secretsEvidence(held)
+		if kinds, kerr := r.labConfigKinds(); kerr != nil {
+			r.say("  - The kinds of secret in the lab device's own startup config were not read (%s), so a 0 above is not known to "+
+				"mean \"left out\".", oneLineMax(kerr.Error(), 120))
+		} else {
+			rootNote := ""
+			if strings.HasPrefix(r.l.p.name, "juniper") {
+				rootNote = " (the device also has a root password that the file does not hold)"
+			}
+			r.say("  - The lab's startup config has a value of these kinds: %s%s. It has none of the others; the device may have more.",
+				kindsSentence(kinds), rootNote)
+			cEv["lab_config_kinds"] = kinds
+		}
+		junos := strings.HasPrefix(r.l.p.name, "juniper")
+		if lost > secrets && junos {
+			t.Errorf("phase C: the backup lacks %d lines of phase A's that are not a TACACS+ secret, in the blocks: %s (%d in a block "+
+				"that is not in the list; content not printed)", lost-secrets, strings.Join(lostBlocks, ", "), lostOther)
+		}
+		switch {
+		case denied > 0:
+			t.Errorf("phase C: the backup holds ACCESS-DENIED %d times: the example's role is refused part of the configuration on %s "+
+				"(content not printed)", denied, r.l.p.name)
+		case !hasConfig:
+			t.Errorf("phase C: the run ended `success` and the backup has no hostname line: the example's role does not reach the "+
+				"device's configuration on %s (%d bytes; content not printed)", r.l.p.name, len(cfg))
+		case len(missing) > 0:
+			t.Errorf("phase C: the backup lacks top-level words that phase A's has on %s: %s (content not printed)",
+				r.l.p.name, strings.Join(missing, ", "))
+		case short:
+			t.Errorf("phase C: the backup is %d bytes and phase A's %d, more than 10%% smaller, on %s (content not printed)",
+				len(cfg), r.baseBytes, r.l.p.name)
+		}
+	}
+	r.ev.add("c_example_role", cEv)
+	r.phaseE(t, o, heldC, cBackup)
 	r.finish(o, "B and C")
+}
+
+// phaseE is phase C's stack with the example's own `vars: {remove_secret: true}` (phases A to C ran with it false, set by the harness): one more backup, and the same count of
+// secrets by kind. Oxidized's config is changed in the running stack and only Oxidized is restarted. It records what
+// Oxidized leaves in and fails on nothing of that; a backup that did not run or came back empty is INVALID.
+func (r *l49Run) phaseE(t *testing.T, o *oxidized, heldC map[string]secretCount, cBackup string) {
+	t.Helper()
+	node := r.l.p.node
+	cfgPath := filepath.Join(o.dir, "config")
+	example, err := os.ReadFile(filepath.Join(o.repo, "examples", "oxidized", "config"))
+	if err != nil {
+		t.Fatalf("phase E: %v (INVALID)", err)
+	}
+	// the example as it ships, with only the lab's REST port changed
+	shipped, err := harnessOxidizedConfig(string(example), true)
+	if err != nil {
+		t.Fatalf("phase E: %v (INVALID)", err)
+	}
+	if err := os.WriteFile(cfgPath, []byte(shipped), 0o600); err != nil {
+		t.Fatalf("phase E: %v (INVALID)", err)
+	}
+	restarted := time.Now()
+	if out, err := o.c.run("--profile", "oxidized", "restart", "oxidized"); err != nil {
+		t.Fatalf("phase E: restarting Oxidized: %v\n%s (INVALID)", err, tailOf(out, 500))
+	}
+	if err := o.awaitREST(3 * time.Minute); err != nil {
+		t.Fatalf("phase E: Oxidized's REST API never answered after the restart: %v (INVALID)", err)
+	}
+	// Oxidized runs the node once at its start, with the token of phase C's run; let that end before this phase's own.
+	o.awaitRun(node, restarted, 5*time.Minute)
+	start := time.Now()
+	if err := wrapperFault(o.runWrapper("15m")); err != nil {
+		t.Fatalf("phase E: %v (INVALID)", err)
+	}
+	status, ended := o.awaitRun(node, start, 5*time.Minute)
+	r.say("- **E. Oxidized's `remove_secret: true`** (the same stack and role as C; only Oxidized restarted, with `examples/oxidized/config` as it ships: `vars: {remove_secret: true}`. Phases A to C ran with `remove_secret: false`, which the harness sets, so that their backups are whole):")
+	r.say("  - The run %s with status `%s`.", endedWord(ended, 5*time.Minute), status)
+	if !ended || status != "success" {
+		t.Fatalf("phase E: the backup did not run (status %q, ended %v) (INVALID, not a measured result)", status, ended)
+	}
+	cfg, cerr := o.fetchConfig(node)
+	if cerr != nil {
+		t.Fatalf("phase E: `GET /node/fetch` failed: %s (INVALID)", oneLineMax(cerr.Error(), 200))
+	}
+	if strings.TrimSpace(cfg) == "" {
+		t.Fatal("phase E: the backup came back empty (INVALID)")
+	}
+	held := secretCounts(cfg)
+	r.say("  - The backup is %d bytes. Secrets in it, by kind (the forms counted are those of phase C): %s.", len(cfg), secretsSentence(held))
+	same := cBackup != "" && cBackup == cfg
+	switch {
+	case cBackup == "":
+		r.say("  - Phase C's backup was not read, so whether this one differs from it is not known.")
+	case same:
+		r.say("  - This backup is the same as phase C's.")
+	default:
+		r.say("  - This backup differs from phase C's.")
+	}
+	if heldC != nil && settingDidNotAct(r.l.p.name, heldC, held) {
+		t.Fatalf("phase E: phase C held a value of a kind that remove_secret should hide on %s, and no such kind has fewer values now: "+
+			"the setting did not act, or this backup is not a new one (INVALID)", r.l.p.name)
+	}
+	still := kindsWithValue(held)
+	r.say("  - On %s, Oxidized left a value of these kinds in: %s.", r.l.p.name, kindsSentence(still))
+	// Whether the setting took effect. What the backups show: a kind that had values in C and has fewer in E. What else is
+	// known: the file the container reads holds the setting, and Oxidized was restarted after it was written.
+	inFile, fileWord := false, "could not be read in the container"
+	if out, gerr := o.c.run("--profile", "oxidized", "exec", "-T", "oxidized", "grep", "-c", "remove_secret: true",
+		"/oxhome/.config/oxidized/config"); gerr == nil {
+		inFile = strings.TrimSpace(out) == "1"
+		fileWord = yesNo(inFile)
+	}
+	dropped := heldC != nil && secretsDropped(heldC, held)
+	switch {
+	case heldC == nil:
+		r.say("  - Phase C's backup was not counted, so the two cannot be compared; that the setting took effect is not shown.")
+	case dropped:
+		r.say("  - A kind had fewer values in E than in C: the setting took effect.")
+	default:
+		r.say("  - No kind has fewer values in E than in C, so nothing in the backups shows that the setting took effect (not shown). "+
+			"What is known: the config file Oxidized's container reads holds `remove_secret: true`: %s; Oxidized was restarted after it "+
+			"was written.", fileWord)
+	}
+	r.ev.add("e_remove_secret", map[string]any{"status": status, "backup_bytes": len(cfg), "secrets_by_kind": secretsEvidence(held),
+		"kinds_with_value": still, "phase_c_counted": heldC != nil, "fewer_values_than_c": dropped, "same_as_phase_c": same, "setting_in_config_file": inFile})
 }
 
 // TestL49Oxidized measures L49 (policy engine spec §15) on each selected

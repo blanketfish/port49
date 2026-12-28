@@ -62,6 +62,10 @@ func TestTheDefaultMapReadsEachProfile(t *testing.T) {
 		if err := m.check(p, c.api); err != nil {
 			t.Fatal(err)
 		}
+		if c.profile == Nautobot2 {
+			// The site above the room comes from the lists of locations (place_test.go), not from the device.
+			m.places = map[string]map[string]string{"location_type.Site": {p.ownLocation(raw(t, c.body)): "dc1"}}
+		}
 		d, keep, notes := m.device(p, c.api, raw(t, c.body))
 		if !keep || len(notes) != 0 || d.Name != "leaf-01" || d.Platform != "arista_eos" ||
 			d.Attributes["site"] != "dc1" || d.Attributes["role"] != "leaf" || addrs(d.Addresses) != "10.0.1.5" ||
@@ -82,7 +86,7 @@ func TestAPathAProfileDoesNotGiveIsRefused(t *testing.T) {
 	if err := (Mapping{Map: map[string]string{"platform": "platform.slug", "site": "location.name"}}).check(
 		profiles[NetBox4], "graphql"); err == nil ||
 		!strings.Contains(err.Error(), "map.site: location.name is not read on profile netbox_4; it reads "+
-			"platform.slug, role.slug, site.group.path, site.group.top, site.region.path, site.region.top, site.slug, tenant.slug") {
+			"location.slug, platform.slug, role.slug, site.group.path, site.group.top, site.region.path, site.region.top, site.slug, tenant.slug") {
 		t.Fatalf("got %v", err)
 	}
 	if err := (Mapping{Addresses: Addresses{AllInterfaces: true}}).check(profiles[NetBox4], "rest"); err == nil ||
@@ -171,7 +175,7 @@ func TestCustomFieldsAndStatusMapToAttributes(t *testing.T) {
 		!strings.Contains(notes[0], "custom field owner is not a string, number or boolean; attribute owner is left unset") {
 		t.Fatalf("%+v %v", d.Attributes, notes)
 	}
-	if got := m.selection(p).String(); got != "custom_fields id name platform { slug } primary_ip4 { address } "+
+	if got := m.selection(p).String(); got != "custom_fields id location { id slug } name platform { slug } primary_ip4 { address } "+
 		"primary_ip6 { address } status" {
 		t.Fatalf("%q", got)
 	}
@@ -320,5 +324,40 @@ func TestAMapAddsToTheBuiltInMap(t *testing.T) {
 				t.Errorf("%s: attribute %s = %q, want %q (%v)", c.name, k, d.Attributes[k], v, d.Attributes)
 			}
 		}
+	}
+}
+
+// NetBox's location is read like its other related objects: by its slug, absent for a device at its site, and a hidden one is
+// counted against the permission. These answers are shaped as tenant's are, and not yet measured (spec §10, "The location inside
+// a site").
+func TestNetBoxsLocationIsReadLikeTenant(t *testing.T) {
+	p := profiles[NetBox4]
+	m := Mapping{Addresses: Addresses{Primary: true}}
+	with := `{"name": "a", "status": "active", "platform": {"slug": "eos"}, "site": {"slug": "dc1"}, "role": {"slug": "leaf"},
+		"location": {"id": 7, "slug": "room-1"}, "primary_ip4": {"address": "10.0.1.5/32"}}`
+	d, _, _ := m.device(p, "graphql", raw(t, with))
+	if d.Attributes["location"] != "room-1" || d.Attributes["site"] != "dc1" {
+		t.Errorf("%v", d.Attributes)
+	}
+	without := strings.Replace(with, `"location": {"id": 7, "slug": "room-1"}`, `"location": null`, 1)
+	if d, _, _ := m.device(p, "graphql", raw(t, without)); d.Attributes["location"] != "" {
+		t.Errorf("a device at its site has no location: %v", d.Attributes)
+	}
+	var found bool
+	for _, w := range m.inUse(p) {
+		if w.key == "location" {
+			found = w.permission == "dcim.location" && w.empty == "location_id=null" && slices.Contains(w.attrs, "location")
+		}
+	}
+	if !found {
+		t.Errorf("a hidden location is not told from none: %+v", m.inUse(p))
+	}
+	// Two rooms of one slug in one site are told apart by id, so the query asks for it.
+	if sel := m.selection(p).String(); !strings.Contains(sel, "location { id slug }") {
+		t.Errorf("%s", sel)
+	}
+	// A virtual machine has none to read.
+	if _, ok := p.virtualMachines().defaultMap["location"]; ok {
+		t.Error("a NetBox virtual machine has no location")
 	}
 }

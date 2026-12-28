@@ -2,7 +2,6 @@ package platform
 
 import (
 	"encoding/json"
-	"io/fs"
 	"os"
 	"reflect"
 	"slices"
@@ -13,9 +12,10 @@ import (
 	"github.com/blanketfish/port49/platforms"
 )
 
-// shipped is set 1.0.0, value for value: the table plan 4 compiled into the
-// binary, and each change plan 5a made to it with the note behind it.
-var shipped = map[string]Dialect{
+// shippedBase is the first of the steps the shipped set was built in: the table plan 4 compiled into the
+// binary, and each change plan 5a made to it with the note behind it. `shipped` below is the set
+// the binary ships, value for value, after every step.
+var shippedBase = map[string]Dialect{
 	"arista_eos": {
 		PipeToken: "|", StripCR: true, ExpandsAbbreviations: true, ShowsServerMsg: true,
 		Supports: []string{"session", "commands"},
@@ -123,15 +123,15 @@ var shipped = map[string]Dialect{
 	},
 }
 
-// shipped110 is set 1.1.0, value for value: 1.0.0 with juniper_junos
+// shippedProjected is the step after shippedBase: juniper_junos
 // projected (plan 5b; spec §8, §13 decision 22).
-var shipped110 = func() map[string]Dialect {
+var shippedProjected = func() map[string]Dialect {
 	out := map[string]Dialect{}
-	for name, d := range shipped {
+	for name, d := range shippedBase {
 		out[name] = d.clone()
 	}
 	j := out["juniper_junos"]
-	// What 1.1.0 changes in juniper_junos: the projection and what it rests on.
+	// What this step changes in juniper_junos: the projection and what it rests on.
 	j.CommandProjection, j.BitDelivery = ProjectionJunosRegex, BitDeliveryUserPermissions
 	j.Bits = map[string][]string{
 		BaselineBit: {"help **", "quit **", "exit **", "set cli **", "show cli **", "file **", "load **", "op **",
@@ -161,11 +161,11 @@ var shipped110 = func() map[string]Dialect {
 	return out
 }()
 
-// shipped120 is set 1.2.0, value for value: 1.1.0 and juniper_junos's entry
+// shippedEntryDenies is the step after that: juniper_junos's entry
 // denies (decision 44 ruling 5; L26c-scripts: `op` reached past `junoscript`).
-var shipped120 = func() map[string]Dialect {
+var shippedEntryDenies = func() map[string]Dialect {
 	out := map[string]Dialect{}
-	for name, d := range shipped110 {
+	for name, d := range shippedProjected {
 		out[name] = d.clone()
 	}
 	j := out["juniper_junos"]
@@ -174,11 +174,11 @@ var shipped120 = func() map[string]Dialect {
 	return out
 }()
 
-// shipped130 is set 1.3.0, value for value: 1.2.0 and juniper_junos's
+// shippedReachBits is the step after that: juniper_junos's
 // deny_reach_bits (decision 48).
-var shipped130 = func() map[string]Dialect {
+var shippedReachBits = func() map[string]Dialect {
 	out := map[string]Dialect{}
-	for name, d := range shipped120 {
+	for name, d := range shippedEntryDenies {
 		out[name] = d.clone()
 	}
 	j := out["juniper_junos"]
@@ -186,71 +186,6 @@ var shipped130 = func() map[string]Dialect {
 	out["juniper_junos"] = j
 	return out
 }()
-
-// Set 1.3.0's files are 1.2.0's, byte for byte, but for juniper_junos's
-// deny_reach_bits block after rpc_entry_denies: nothing else moves.
-func TestTheSet130FilesAreSet120AndDenyReachBits(t *testing.T) {
-	for _, name := range []string{"arista_eos", "cisco_iosxe", "cisco_nxos", "juniper_junos"} {
-		was, err1 := fs.ReadFile(platforms.FS, "1.2.0/"+name+".yaml")
-		is, err2 := fs.ReadFile(platforms.FS, "1.3.0/"+name+".yaml")
-		if err1 != nil || err2 != nil {
-			t.Fatal(name, err1, err2)
-		}
-		want := string(was)
-		if name == "juniper_junos" {
-			const at = "    rpc_entry_denies: [\"junoscript **\", \"op **\"]\n"
-			want = strings.Replace(want, at, at+denyReachBlock, 1)
-		}
-		if string(is) != want {
-			t.Errorf("platforms/1.3.0/%s.yaml is not 1.2.0's%s", name,
-				map[bool]string{true: " with the deny_reach_bits block", false: ""}[name == "juniper_junos"])
-		}
-	}
-}
-
-const denyReachBlock = `    # Set 1.3.0: the bits a reply may send where the grant permits a carve-out
-    # of the bit that an allow past the bits is not measured to run, with the
-    # rest of the bit's reach the grant decides nothing of denied on the wire
-    # (decision 48). view-configuration is the one: under view alone an allow
-    # of show configuration was refused on both images
-    # (tests/lab/results/L26c-projected-juniper_*.md), and under view and
-    # view-configuration with its other reach denied, show configuration ran
-    # and that reach, NETCONF and op url were refused on both images
-    # (tests/lab/results/L68-juniper_*.md, L68-netconf-juniper_*.md). Read only
-    # where rpc_entry_denies is kept: a wire deny binds no native RPC. A block
-    # may drop an entry, never add one.
-    deny_reach_bits: [view-configuration]
-`
-
-// Set 1.4.0's cisco_nxos and juniper_junos files are 1.3.0's, byte for byte; arista_eos and cisco_iosxe differ in
-// the enable list check, and arista_eos adds the console check, and nothing else moves (decision 70).
-func TestTheSet140FilesAreSet130AndTheEnableChecks(t *testing.T) {
-	for _, name := range []string{"cisco_nxos", "juniper_junos"} {
-		was, err1 := fs.ReadFile(platforms.FS, "1.3.0/"+name+".yaml")
-		is, err2 := fs.ReadFile(platforms.FS, "1.4.0/"+name+".yaml")
-		if err1 != nil || err2 != nil || string(is) != string(was) {
-			t.Errorf("platforms/1.4.0/%s.yaml is not 1.3.0's: %v %v", name, err1, err2)
-		}
-	}
-	for _, name := range []string{"arista_eos", "cisco_iosxe"} {
-		was, _ := fs.ReadFile(platforms.FS, "1.3.0/"+name+".yaml")
-		is, _ := fs.ReadFile(platforms.FS, "1.4.0/"+name+".yaml")
-		a, b := strings.Split(string(was), "\n"), strings.Split(string(is), "\n")
-		// Every line of 1.3.0 is in 1.4.0 but the two enable lines (match and says).
-		kept := 0
-		for _, l := range a {
-			if !strings.Contains(l, "enable default") && !strings.Contains(l, "enable falls back to a local secret") {
-				if !slices.Contains(b, l) {
-					t.Errorf("%s: 1.4.0 lacks 1.3.0's line %q", name, l)
-				}
-				kept++
-			}
-		}
-		if kept < len(a)-3 {
-			t.Errorf("%s: %d of %d lines kept", name, kept, len(a))
-		}
-	}
-}
 
 // Every bit a released set lists in deny_reach_bits has a carve-out: no
 // permit could need it sent otherwise (decision 48).
@@ -268,7 +203,7 @@ func TestShippedReachBitsHaveCarveOuts(t *testing.T) {
 
 // deny_reach_bits is read only with command_projection.
 func TestDenyReachBitsNeedAProjection(t *testing.T) {
-	d, _ := Generic("1.2.0")
+	d, _ := Generic(DefaultSet)
 	d.DenyReachBits = []string{"view"}
 	if err := Validate("x", d); err == nil || !strings.Contains(err.Error(), "deny_reach_bits is read only with "+
 		"command_projection") {
@@ -276,13 +211,13 @@ func TestDenyReachBitsNeedAProjection(t *testing.T) {
 	}
 }
 
-// shipped140 is set 1.4.0, value for value: 1.3.0, with the enable list check
+// shipped is the set the binary ships (1.4.0), value for value: shippedReachBits, with the enable list check
 // reading every method word that is not port49's, arista_eos's console check
 // that needs the enable password line to be absent, and cisco_iosxe's two that
 // need the enable secret to be (decision 70).
-var shipped140 = func() map[string]Dialect {
+var shipped = func() map[string]Dialect {
 	out := map[string]Dialect{}
-	for name, d := range shipped130 {
+	for name, d := range shippedReachBits {
 		out[name] = d.clone()
 	}
 	const wide = `^aaa authentication enable default\s+(?:.*\s)?(?:enable|line|local|local-case|none)(?:\s|$)`
@@ -332,10 +267,10 @@ var shipped140 = func() map[string]Dialect {
 
 func TestTheDefaultSetValueForValue(t *testing.T) {
 	got := Dialects()
-	if len(got) != len(shipped140) {
-		t.Fatalf("%d platforms, want %d", len(got), len(shipped140))
+	if len(got) != len(shipped) {
+		t.Fatalf("%d platforms, want %d", len(got), len(shipped))
 	}
-	for name, want := range shipped140 {
+	for name, want := range shipped {
 		if !reflect.DeepEqual(got[name], want) {
 			t.Errorf("%s:\n got %+v\nwant %+v", name, got[name], want)
 		}
@@ -344,11 +279,10 @@ func TestTheDefaultSetValueForValue(t *testing.T) {
 
 // released is every released platform set, value for value. A released set is
 // never edited (spec §8, "the platform set is pinned"): when a later set
-// becomes the default, 1.0.0's entry stays here as it is and the new set is
+// becomes the default, the first entry stays here as it is and the new set is
 // added beside it, so a binary upgrade cannot change what a pinned policy
 // renders without this test failing.
-var released = map[string]map[string]Dialect{"1.0.0": shipped, "1.1.0": shipped110, "1.2.0": shipped120,
-	"1.3.0": shipped130, "1.4.0": shipped140}
+var released = map[string]map[string]Dialect{DefaultSet: shipped}
 
 func TestEveryReleasedSetIsFrozen(t *testing.T) {
 	for version, want := range released {
@@ -370,18 +304,6 @@ func TestEveryReleasedSetIsFrozen(t *testing.T) {
 // so a device on a platform missing from a pinned set renders the same on
 // every later binary; a new set with a different generic adds its own entry.
 var releasedGeneric = map[string]Dialect{
-	"1.0.0": {PipeToken: "|", StripCR: true, Supports: []string{"session"},
-		PrivilegeAttributes: []string{"priv-lvl"}, InertAttributes: []string{"home-directory"},
-	},
-	"1.1.0": {PipeToken: "|", StripCR: true, Supports: []string{"session"},
-		PrivilegeAttributes: []string{"priv-lvl"}, InertAttributes: []string{"home-directory"},
-	},
-	"1.2.0": {PipeToken: "|", StripCR: true, Supports: []string{"session"},
-		PrivilegeAttributes: []string{"priv-lvl"}, InertAttributes: []string{"home-directory"},
-	},
-	"1.3.0": {PipeToken: "|", StripCR: true, Supports: []string{"session"},
-		PrivilegeAttributes: []string{"priv-lvl"}, InertAttributes: []string{"home-directory"},
-	},
 	"1.4.0": {PipeToken: "|", StripCR: true, Supports: []string{"session"},
 		PrivilegeAttributes: []string{"priv-lvl"}, InertAttributes: []string{"home-directory"},
 	},
@@ -420,7 +342,7 @@ func TestEmbeddedSetsLoad(t *testing.T) {
 	if _, ok := all[DefaultSet]; !ok {
 		t.Fatalf("no set %s in %v", DefaultSet, Sets())
 	}
-	if !reflect.DeepEqual(Sets(), []string{"1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0"}) {
+	if !reflect.DeepEqual(Sets(), []string{"1.4.0"}) {
 		t.Fatalf("sets: %v", Sets())
 	}
 	set, ok := Set(DefaultSet)
@@ -442,25 +364,25 @@ func TestLoadSetsRefusesAMisfiledAdapter(t *testing.T) {
 	good := "platforms:\n  meinberg_lantime:\n    supports: [session]\n"
 	for name, fsys := range map[string]fstest.MapFS{
 		"a set not named by a version": {"latest/meinberg_lantime.yaml": {Data: []byte(good)}},
-		"a file named for another":     {"1.0.0/lantime.yaml": {Data: []byte(good)}},
-		"a file defining two": {"1.0.0/meinberg_lantime.yaml": {Data: []byte(good +
+		"a file named for another":     {"1.4.0/lantime.yaml": {Data: []byte(good)}},
+		"a file defining two": {"1.4.0/meinberg_lantime.yaml": {Data: []byte(good +
 			"  other:\n    supports: [session]\n")}},
-		"an invalid adapter": {"1.0.0/meinberg_lantime.yaml": {Data: []byte(
+		"an invalid adapter": {"1.4.0/meinberg_lantime.yaml": {Data: []byte(
 			"platforms:\n  meinberg_lantime:\n    supports: [telnet]\n")}},
 		// A set is laid over its own generic adapter, so one with none
 		// frozen for it has nothing to stand on.
 		"a set with no generic adapter": {"9.9.9/meinberg_lantime.yaml": {Data: []byte(good)}},
 		// A file the loader would skip reads as part of the set to whoever
 		// wrote it (task 2 review minor 4).
-		"a .yml file": {"1.0.0/meinberg_lantime.yml": {Data: []byte(good)}},
-		"a directory": {"1.0.0/extra/meinberg_lantime.yaml": {Data: []byte(good)}},
+		"a .yml file": {"1.4.0/meinberg_lantime.yml": {Data: []byte(good)}},
+		"a directory": {"1.4.0/extra/meinberg_lantime.yaml": {Data: []byte(good)}},
 	} {
 		if _, err := LoadSets(fsys); err == nil {
 			t.Errorf("%s: loaded", name)
 		}
 	}
-	all, err := LoadSets(fstest.MapFS{"1.0.0/meinberg_lantime.yaml": {Data: []byte(good)}})
-	if err != nil || !reflect.DeepEqual(all["1.0.0"]["meinberg_lantime"].Supports, []string{"session"}) {
+	all, err := LoadSets(fstest.MapFS{"1.4.0/meinberg_lantime.yaml": {Data: []byte(good)}})
+	if err != nil || !reflect.DeepEqual(all["1.4.0"]["meinberg_lantime"].Supports, []string{"session"}) {
 		t.Fatalf("%v %+v", err, all)
 	}
 }
@@ -790,32 +712,17 @@ func TestAdapterValuesMarshalSnakeCase(t *testing.T) {
 	}
 }
 
-// Set 1.2.0 is 1.1.0 and one key: juniper_junos's entry deny (decision 44
-// ruling 5). Every other platform, and every other Junos key, is 1.1.0's, so
-// the pin move changes one gated key and nothing else.
-func TestSet120IsSet110AndTheEntryDeny(t *testing.T) {
-	was, ok1 := Set("1.1.0")
-	is, ok2 := Set("1.2.0")
-	if !ok1 || !ok2 {
-		t.Fatalf("sets: %v %v", ok1, ok2)
+// The shipped juniper_junos sends the entry deny (decision 44 ruling 5) and has a keyword tree.
+func TestTheShippedJunosSendsTheEntryDeny(t *testing.T) {
+	is, ok := Set(DefaultSet)
+	if !ok {
+		t.Fatal("no shipped set")
 	}
-	for name, d := range was {
-		got := is[name]
-		if name == "juniper_junos" {
-			if len(got.RPCEntryDenies) == 0 || got.RPCEntryDenies[0] != "junoscript **" {
-				t.Errorf("juniper_junos rpc_entry_denies: %q", got.RPCEntryDenies)
-			}
-			got.RPCEntryDenies = nil
-		}
-		if !reflect.DeepEqual(SpecOf(d), SpecOf(got)) {
-			t.Errorf("%s differs between 1.1.0 and 1.2.0 beyond rpc_entry_denies", name)
-		}
+	if got := is["juniper_junos"].RPCEntryDenies; len(got) == 0 || got[0] != "junoscript **" {
+		t.Errorf("juniper_junos rpc_entry_denies: %q", got)
 	}
-	if len(was["juniper_junos"].RPCEntryDenies) != 0 {
-		t.Error("set 1.1.0 was edited: it sends no entry deny")
-	}
-	if KeywordsFor("1.2.0", "juniper_junos") == nil {
-		t.Error("set 1.2.0 ships no keyword tree")
+	if KeywordsFor(DefaultSet, "juniper_junos") == nil {
+		t.Error("the shipped set has no keyword tree")
 	}
 }
 

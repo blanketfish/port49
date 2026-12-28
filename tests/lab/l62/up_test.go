@@ -94,12 +94,12 @@ func TestL62Up(t *testing.T) {
 		return err
 	})
 
-	// init-issuer writes the issuing CA once and says "already there" after,
+	// init-issuing-ca writes the issuing CA once and says "already there" after,
 	// so it runs at every start. A new CA ends every certificate issued by the
 	// old one, which the operator must hear.
-	out, err := s.compose("run", "--rm", "--no-deps", "-T", "port49-broker", "init-issuer")
+	out, err := s.compose("run", "--rm", "--no-deps", "-T", "port49-broker", "init-issuing-ca")
 	if err != nil {
-		t.Fatalf("port49-broker init-issuer: %v\n%s", err, out)
+		t.Fatalf("port49-broker init-issuing-ca: %v\n%s", err, out)
 	}
 	ca := "reused (already there)"
 	if strings.Contains(out, "created the issuing CA") {

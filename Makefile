@@ -1,4 +1,4 @@
-.PHONY: requirements-release yubico-roots-check yubico-roots-update docs docs-build docs-serve qual qual-vet qual-update qual-fleet qualified-platforms test test-rest race-rest test-shard race-shard test-root test-python test-race test-hw lab-unit lab-l62-up vet fuzz lab lab-regress lab-qualify lab-directory lab-regions lab-load lab-l50 lab-l67 lab-l80 lab-l84 lab-l84-systemd lab-l84-host lab-l67-windows lab-oidc lab-oidc-l55 lab-mfa-idp lab-oidc-agent lab-workload lab-oxidized lab-ssh lab-ansible lab-k8s build build-client l86-build check-static check-darwin evidence image image-check compose-smoke leaks leaks-staged hooks packages packages-check release-packages helm-test alerts-check kind-smoke kind-smoke-red kind-enrollments systemd-smoke smoke-keyhost lab-l82 lab-l83 lab-l85 lab-l39 lab-l89 lab-l87 lab-l88 lab-l88-comments lab-l90 lab-l93 lab-l95 lab-l96 lab-l97 lab-l98 lab-l98-stops lab-l98-backout lab-l102-console-lists lab-l100 lab-l100-console lab-l100-console-lines failure-matrix lab-l100-console-tls lab-l103 lab-l103-paste lab-l104
+.PHONY: requirements-release yubico-roots-check yubico-roots-update docs docs-build docs-serve qual qual-vet qual-update qual-fleet qualified-platforms test test-rest race-rest test-shard race-shard test-root test-python test-race test-hw lab-unit lab-l62-up vet fuzz lab lab-regress lab-qualify lab-directory lab-regions lab-load lab-l50 lab-l67 lab-l80 lab-l84 lab-l84-systemd lab-l84-host lab-l67-windows lab-oidc lab-oidc-l55 lab-mfa-idp lab-oidc-agent lab-workload lab-oxidized lab-l110 lab-ssh lab-ansible lab-k8s build build-client l86-build check-static check-darwin evidence image image-check compose-smoke leaks leaks-staged hooks packages packages-check release-packages helm-test alerts-check kind-smoke kind-smoke-red kind-enrollments systemd-smoke smoke-keyhost lab-l82 lab-l83 lab-l85 lab-l39 lab-l89 lab-l87 lab-l88 lab-l88-comments lab-l90 lab-l93 lab-l95 lab-l96 lab-l97 lab-l98 lab-l98-stops lab-l98-backout lab-l102-console-lists lab-l100 lab-l100-console lab-l100-console-lines failure-matrix lab-l100-console-tls lab-l103 lab-l103-paste lab-l104
 
 # The static build (plan 9c, ruling 22): CGO_ENABLED=0 and no tag, whatever the
 # environment says, so these are the four static binaries the image carries.
@@ -327,17 +327,6 @@ lab-l88-comments: build
 	@test -n "$(PLATFORM)" || { echo "usage: make lab-l88-comments PLATFORM=vsrx|vjunos"; exit 2; }
 	PORT49_LAB_L88_COMMENTS=1 PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL88Comments$$' -count=1 -v -timeout 60m
 
-# L101: a Junos device moves from platform set 1.0.0 to a newer one and back, then a backup with Oxidized.
-# SHORT=1 runs the move, the way back and one trap; STEPS="T2 T2s" repeats single traps. One image per run:
-#   make lab-l101 PLATFORM=vjunos
-lab-l101: build
-	@test -n "$(PLATFORM)" || { echo "usage: make lab-l101 PLATFORM=vjunos|vsrx|vjunos26 [SHORT=1]"; exit 2; }
-	PORT49_LAB_L101=1 PORT49_LAB_L101_SHORT=$(SHORT) PORT49_LAB_L101_STEPS="$(STEPS)" PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL101Move$$' -count=1 -v -timeout 240m
-
-lab-l101-oxidized: build
-	@test -n "$(PLATFORM)" || { echo "usage: make lab-l101-oxidized PLATFORM=vjunos|vsrx"; exit 2; }
-	PORT49_LAB_L101=1 PORT49_LAB_PLATFORMS=$(PLATFORM) go test -tags lab ./tests/lab/ -run '^TestL101Oxidized$$' -count=1 -v -timeout 120m
-
 # L87: SR Linux with exit-on-reject true on an ERROR and once port49d is dark. Cell (b) needs
 # PORT49_LAB_ETCD_BIN (the directory holding etcd, etcdctl and etcdutl v3.6.15); the test refuses
 # as INVALID without it.
@@ -516,6 +505,18 @@ lab-oxidized:
 	  echo "=== lab-oxidized platform: $$p ==="; \
 	  if ! PORT49_LAB_PLATFORMS=$$p go test -tags lab ./tests/lab/ -run 'TestL49' -count=1 -v -timeout 90m; then \
 	    echo "=== lab-oxidized platform $$p FAILED; the platforms after it were not run ==="; \
+	    exit 1; \
+	  fi; \
+	done
+
+# L110: a device put back from an Oxidized backup, by the page's own steps, on each platform. Needs containerlab,
+# the platform's image and `make build`; one platform at a time, as L49.
+lab-l110: build
+	@set -e; \
+	for p in $$(echo "$${PORT49_LAB_PLATFORMS:-$(LAB_PLATFORMS)}" | tr ',' ' '); do \
+	  echo "=== lab-l110 platform: $$p ==="; \
+	  if ! PORT49_LAB_PLATFORMS=$$p go test -tags lab ./tests/lab/ -run '^TestL110Restore$$' -count=1 -v -timeout 90m; then \
+	    echo "=== lab-l110 platform $$p FAILED; the platforms after it were not run ==="; \
 	    exit 1; \
 	  fi; \
 	done

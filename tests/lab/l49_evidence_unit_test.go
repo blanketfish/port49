@@ -3,9 +3,13 @@
 package lab
 
 import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -230,12 +234,12 @@ func TestAuthorizationLine(t *testing.T) {
 		t.Errorf("records arrived, nothing to add: %q", got)
 	}
 	junos := authorizationLine("juniper_vjunos-router", 0)
-	if !strings.Contains(junos, "sent no per-command authorization for Oxidized's commands") || !strings.Contains(junos, "unenforced_rules") {
-		t.Errorf("junos: %q", junos)
+	if !strings.Contains(junos, "sent no per-command authorization for Oxidized's commands") || strings.Contains(junos, "unenforced_rules") {
+		t.Errorf("junos is sent its rules at login, so no snippet report is cited: %q", junos)
 	}
 	eos := authorizationLine("arista_eos", 0)
 	if !strings.Contains(eos, "sent no per-command authorization for Oxidized's commands") || strings.Contains(eos, "unenforced_rules") {
-		t.Errorf("a platform other than Junos is not said to be consistent with unenforced_rules: %q", eos)
+		t.Errorf("no platform is said to be consistent with unenforced_rules: %q", eos)
 	}
 }
 
@@ -263,5 +267,281 @@ func TestSettleOnRedeemAloneTakesLateAuthorizeCommand(t *testing.T) {
 	got, ok = settleRecordsFn(only, wantsEvents(oxidizedUser, "redeem"), 100*time.Millisecond, 5*time.Second)
 	if !ok || len(got) != 1 || time.Since(begin) > time.Second {
 		t.Errorf("ok=%v, %d records, %v", ok, len(got), time.Since(begin))
+	}
+}
+
+// The checks of a backup see lines, whichever form the answer has.
+func TestOxidizedTextIsTheLinesOfTheBackup(t *testing.T) {
+	const cfg = "# Model: vmx\nsystem {\n    host-name srx1;\n}\n"
+	for form, v := range map[string]any{"a list of lines": strings.SplitAfter(cfg, "\n"), "one string": cfg} {
+		body, err := json.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, said, err := oxidizedText(body)
+		if err != nil || got != cfg || said != form {
+			t.Fatalf("%s: %q, %q, %v", form, got, said, err)
+		}
+	}
+	for _, bad := range []string{cfg, `{"system":1}`, `[1]`, `[]`, `""`, `null`, ""} {
+		if got, _, err := oxidizedText([]byte(bad)); err == nil || got != "" || strings.Contains(err.Error(), "system") {
+			t.Errorf("%q was read as %q, %v", bad, got, err)
+		}
+	}
+}
+
+// A backup is compared with phase A's by the known words its top-level lines start with, on Junos and on the other
+// platforms; only known words, counts and sizes are said.
+func TestBackupBlocksAreTheTopLevelNamesAndNothingElse(t *testing.T) {
+	junos := "## Last commit: today\nversion 23.4R2;\nsystem {\n    host-name srx1;\n    login {\n        user x;\n    }\n}\ninterfaces {\n    fxp0 {\n    }\n}\n"
+	if got, other := backupBlocks(junos); strings.Join(got, ",") != "interfaces,system,version" || other != 0 {
+		t.Errorf("junos blocks: %v %d", got, other)
+	}
+	eos := "! Command: show running-config\nhostname leaf1\ninterface Ethernet1\n   no shutdown\ninterface Ethernet2\naaa authorization exec default local\nend\n"
+	if got, _ := backupBlocks(eos); strings.Join(got, ",") != "aaa,end,hostname,interface" {
+		t.Errorf("eos blocks: %v", got)
+	}
+	// The text of a banner starts in column 0: its words are counted, never returned.
+	banner := "hostname leaf1\nbanner login\nWelcome to leaf1\nEOF\ninterface Ethernet1\n"
+	got, other := backupBlocks(banner)
+	if strings.Join(got, ",") != "banner,hostname,interface" || other != 2 {
+		t.Errorf("banner: %v, %d other lines", got, other)
+	}
+	whole, _ := backupBlocks(junos)
+	if m := missingBlocks(whole, junos); len(m) != 0 {
+		t.Errorf("a whole backup lacks %v", m)
+	}
+	cut := "version 23.4R2;\nsystem {\n    host-name srx1;\n}\n"
+	if m := strings.Join(missingBlocks(whole, cut), ","); m != "interfaces" {
+		t.Errorf("a backup with a host-name and no interfaces lacks %q, want interfaces", m)
+	}
+	if missingBlocks(whole, "") == nil {
+		t.Error("an empty backup lacks nothing")
+	}
+}
+
+// Junos keeps the name of a section it refuses and writes ACCESS-DENIED in its place, so the names all count as there:
+// the count of ACCESS-DENIED is what shows it (L26c, L68).
+func TestAccessDeniedSectionsAreCountedWhateverTheirNames(t *testing.T) {
+	refused := "version /* ACCESS-DENIED */;\nsystem {\n    host-name srx1;\n}\ninterfaces { /* ACCESS-DENIED */ };\nsecurity { /* ACCESS-DENIED */ };\n"
+	whole := "version 23.4R2;\nsystem {\n    host-name srx1;\n}\ninterfaces {\n    fxp0 {\n    }\n}\nsecurity {\n    x;\n}\n"
+	base, _ := backupBlocks(whole)
+	if m := missingBlocks(base, refused); len(m) != 0 {
+		t.Fatalf("the names are all there, as the comparison sees it: %v", m)
+	}
+	if n := accessDenied(refused); n != 3 {
+		t.Errorf("ACCESS-DENIED counted %d times, want 3", n)
+	}
+	if n := accessDenied(whole); n != 0 {
+		t.Errorf("a whole backup has %d", n)
+	}
+}
+
+// A backup more than 10% smaller than phase A's is not whole.
+func TestShorterByMoreThanTenPercent(t *testing.T) {
+	for _, c := range []struct {
+		base, got int
+		want      bool
+	}{{1000, 1000, false}, {1000, 900, false}, {1000, 899, true}, {1000, 1200, false}, {0, 0, false}} {
+		if got := shorterByMoreThan(c.base, c.got, 10); got != c.want {
+			t.Errorf("base %d, got %d: %v, want %v", c.base, c.got, got, c.want)
+		}
+	}
+}
+
+// The secrets of the fixtures are made when the test runs (fixtureSecret), so that no value is in the source.
+const junosTemplate = `## Last commit: 2026-12-28 01:02:03 UTC by someone
+version 23.4R2-S2.1;
+system {
+    host-name srx1;
+    tacplus-server {
+        10.0.0.1 {
+            secret "@ONE@";
+        }
+    }
+    radius-server {
+        10.0.0.4 {
+            secret "@RADIUS@";
+        }
+    }
+    accounting {
+        destination {
+            tacplus {
+                server {
+                    10.0.0.1 {
+                        secret "@TWO@";
+                    }
+                }
+            }
+        }
+    }
+    login {
+        user oxidized {
+            class readonly;
+            authentication {
+                encrypted-password "@PW1@";
+            }
+        }
+        user admin {
+            class super-user;
+            authentication {
+                encrypted-password "@PW2@";
+            }
+        }
+    }
+}
+interfaces {
+    ge-0/0/0 {
+        description "uplink";
+    }
+}
+`
+
+// fixtureSecret is a random value of a device's secret, made for one test.
+func fixtureSecret(t *testing.T) string {
+	t.Helper()
+	b := make([]byte, 12)
+	if _, err := rand.Read(b); err != nil {
+		t.Fatal(err)
+	}
+	return hex.EncodeToString(b)
+}
+
+func without(cfg string, drop ...string) string {
+	var out []string
+	for _, ln := range strings.Split(cfg, "\n") {
+		keep := true
+		for _, d := range drop {
+			if strings.Contains(ln, d) {
+				keep = false
+			}
+		}
+		if keep {
+			out = append(out, ln)
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
+// junosFixture is the backup of phase A, with the values of this test.
+type junosValues struct{ one, two, radius, pw1, pw2 string }
+
+func junosFixture(t *testing.T) (string, junosValues) {
+	t.Helper()
+	v := junosValues{fixtureSecret(t), fixtureSecret(t), fixtureSecret(t), fixtureSecret(t), fixtureSecret(t)}
+	return strings.NewReplacer("@ONE@", v.one, "@TWO@", v.two, "@RADIUS@", v.radius, "@PW1@", v.pw1, "@PW2@", v.pw2).Replace(junosTemplate), v
+}
+
+// maskPasswords is a backup as the readonly role gets it: the password of each user is a comment.
+func maskPasswords(cfg string, v junosValues) string {
+	for _, pw := range []string{v.pw1, v.pw2} {
+		cfg = strings.Replace(cfg, `encrypted-password "`+pw+`";`, `encrypted-password /* SECRET-DATA */;`, 1)
+	}
+	return cfg
+}
+
+func TestMissingLinesCountsTheSecretsAndNamesNoValue(t *testing.T) {
+	whole, v := junosFixture(t)
+	// as L101 measured: both TACACS+ secrets gone, the passwords masked: 2 of 2, and 2 masked lines
+	l101 := maskPasswords(without(whole, v.one, v.two), v)
+	missing, secrets, masked, blocks, other := missingLines(whole, l101)
+	if missing != 2 || secrets != 2 || masked != 2 || len(blocks) != 0 || other != 0 {
+		t.Errorf("as L101 measured: %d missing, %d secrets, %d masked, blocks %v, other %d", missing, secrets, masked, blocks, other)
+	}
+	// the mark Junos puts after a secret is no difference; a value that differs is
+	trailing := strings.Replace(whole, `encrypted-password "`+v.pw1+`";`, `encrypted-password "`+v.pw1+`"; ## SECRET-DATA`, 1)
+	if missing, _, masked, _, _ = missingLines(whole, trailing); missing != 0 || masked != 0 {
+		t.Errorf("a value followed by the mark: %d missing, %d masked", missing, masked)
+	}
+	another := strings.Replace(whole, `encrypted-password "`+v.pw1+`";`, `encrypted-password "`+fixtureSecret(t)+`"; ## SECRET-DATA`, 1)
+	if missing, _, masked, _, _ = missingLines(whole, another); missing != 1 || masked != 0 {
+		t.Errorf("another value: %d missing, %d masked", missing, masked)
+	}
+	// a password line that is really gone is missing, and is no TACACS+ secret
+	gone := without(maskPasswords(whole, v), "encrypted-password /* SECRET-DATA */")
+	if missing, secrets, masked, blocks, _ = missingLines(whole, gone); missing != 2 || secrets != 0 || masked != 0 || !slices.Equal(blocks, []string{"system"}) {
+		t.Errorf("passwords gone: %d missing, %d secrets, %d masked, blocks %v", missing, secrets, masked, blocks)
+	}
+	// a RADIUS secret that is missing is no TACACS+ secret: it counts as missing and fails
+	missing, secrets, _, blocks, _ = missingLines(whole, without(whole, v.radius))
+	if missing != 1 || secrets != 0 || !slices.Equal(blocks, []string{"system"}) {
+		t.Errorf("a RADIUS secret: %d missing, %d secrets, blocks %v", missing, secrets, blocks)
+	}
+	// each TACACS+ secret alone
+	for name, drop := range map[string]string{"tacplus-server": v.one, "accounting": v.two} {
+		if missing, secrets, _, _, _ = missingLines(whole, without(whole, drop)); missing != 1 || secrets != 1 {
+			t.Errorf("the %s secret alone: %d missing, %d secrets", name, missing, secrets)
+		}
+	}
+	// a timestamp that differs is no line
+	if missing, _, _, _, _ = missingLines(whole, strings.Replace(whole, "01:02:03", "09:09:09", 1)); missing != 0 {
+		t.Errorf("a changed timestamp counts: %d", missing)
+	}
+	// another line lacking too: it is counted, not a secret, and only its top-level block is named
+	missing, secrets, _, blocks, other = missingLines(whole, without(whole, v.one, v.two, `description "uplink"`))
+	if missing != 3 || secrets != 2 || !slices.Equal(blocks, []string{"interfaces"}) || other != 0 {
+		t.Errorf("one more line lacking: %d missing, %d secrets, blocks %v, other %d", missing, secrets, blocks, other)
+	}
+	// the same line under another block is another line
+	moved := strings.Replace(whole, `class readonly;`, `class super-user;`, 1)
+	if missing, secrets, _, blocks, _ = missingLines(whole, moved); missing != 1 || secrets != 0 || !slices.Equal(blocks, []string{"system"}) {
+		t.Errorf("a changed line: %d %d %v", missing, secrets, blocks)
+	}
+	// a line present twice in phase A and once in this one is missing once
+	twice := whole + "interfaces {\n    ge-0/0/0 {\n        description \"uplink\";\n    }\n}\n"
+	if missing, _, _, _, _ = missingLines(twice, whole); missing != 3 {
+		// the repeated block, its inner block and the description
+		t.Errorf("a repeated block: %d", missing)
+	}
+	// no result holds a value: the only strings returned are words of knownBlocks
+	for _, b := range blocks {
+		if !knownBlocks[b] {
+			t.Errorf("%q is not a known block word", b)
+		}
+	}
+}
+
+func TestMissingLinesOnAristaAndCisco(t *testing.T) {
+	va, vc := fixtureSecret(t), fixtureSecret(t)
+	arista := "! Command: show running-config\nhostname leaf1\ntacacs-server host 10.0.0.1 key " + va + "\naaa authentication login default group tacacs+ local\ninterface Ethernet1\n   description x\n"
+	cisco := "Building configuration...\nhostname r1\ntacacs server t1\n address ipv4 10.0.0.1\n key " + vc + "\naaa new-model\n"
+	for name, c := range map[string]struct{ cfg, secret string }{"arista": {arista, va}, "cisco": {cisco, vc}} {
+		if m, s, _, b, o := missingLines(c.cfg, c.cfg); m != 0 || s != 0 || len(b) != 0 || o != 0 {
+			t.Errorf("%s against itself: %d %d %v %d", name, m, s, b, o)
+		}
+		if m, s, _, _, _ := missingLines(c.cfg, without(c.cfg, c.secret)); m != 1 || s != 1 {
+			t.Errorf("%s without its key: %d missing, %d secrets", name, m, s)
+		}
+		if m, s, _, b, _ := missingLines(c.cfg, without(c.cfg, c.secret, "aaa ")); m != 2 || s != 1 || !slices.Equal(b, []string{"aaa"}) {
+			t.Errorf("%s without a key and an aaa line: %d %d %v", name, m, s, b)
+		}
+	}
+}
+
+// The config the lab runs is the example with the REST port changed, and remove_secret false in phases A to C and the example's own
+// true in phase E.
+func TestTheLabRunsTheExampleWithRemoveSecretAsThePhaseSays(t *testing.T) {
+	raw, err := os.ReadFile("../../examples/oxidized/config")
+	if err != nil {
+		t.Fatal(err)
+	}
+	example := string(raw)
+	shipped, err := harnessOxidizedConfig(example, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := strings.Replace(example, "rest: 127.0.0.1:8888\n", "rest: 127.0.0.1:18888\n", 1); shipped != want {
+		t.Error("phase E's config is not the example as it ships, with only the REST port changed")
+	}
+	whole, err := harnessOxidizedConfig(example, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := strings.Replace(shipped, "remove_secret: true", "remove_secret: false", 1); whole != want || !strings.Contains(whole, "remove_secret: false") {
+		t.Error("phases A to C do not run the example with remove_secret false and nothing else changed")
+	}
+	// an example without the setting is refused, so that the lab cannot start from a config that no longer ships it
+	if _, err := harnessOxidizedConfig(strings.Replace(example, "remove_secret: true", "remove_secret: false", 1), true); err == nil {
+		t.Error("an example that does not ship remove_secret: true was accepted")
 	}
 }

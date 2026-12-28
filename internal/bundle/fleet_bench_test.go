@@ -159,7 +159,7 @@ func BenchmarkPolicyEditLoad(b *testing.B) {
 	for range b.N {
 		pol, err := Parse([]byte(edited), inv, policy.Env{Now: now})
 		if err == nil {
-			err = CheckFrom(old, pol, 10, "fix the file", time.Now())
+			err = CheckFrom(old, pol, 10, "fix the file", nil, time.Now())
 		}
 		if err != nil {
 			b.Fatal(err)

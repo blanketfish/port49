@@ -31,6 +31,8 @@ type serviceRig struct {
 	*reloadRig
 	key ed25519.PrivateKey
 	pub ed25519.PublicKey
+	// start is the rig's clock when it was made.
+	start time.Time
 }
 
 // newServiceRig is a reload rig whose inventory comes from the service: no
@@ -38,6 +40,7 @@ type serviceRig struct {
 func newServiceRig(t *testing.T, policyBody string) *serviceRig {
 	t.Helper()
 	rig := &serviceRig{reloadRig: newReloadRig(t, policyBody)}
+	rig.start = rig.now
 	rig.pub, rig.key, _ = ed25519.GenerateKey(rand.Reader)
 	rig.cfg.InventoryFile = ""
 	rig.cfg.InventoryService = &config.InventoryServiceConfig{URL: "https://inv.test:8443",
@@ -58,7 +61,7 @@ func (rig *serviceRig) doc(t *testing.T, seq int64, policyBody string, n int, ex
 			Addresses: []netip.Addr{netip.AddrFrom4([4]byte{10, 0, 0, byte(i)})}, Transport: admission.TransportTCP})
 	}
 	inv.Devices = append(inv.Devices, extra...)
-	raw, err := bundle.Seal(bundle.NewDocument(seq, rig.now, []byte(policyBody), "1.1.0", inv, nil), rig.key)
+	raw, err := bundle.Seal(bundle.NewDocument(seq, rig.now, []byte(policyBody), "1.4.0", inv, nil), rig.key)
 	if err != nil {
 		t.Fatal(err)
 	}

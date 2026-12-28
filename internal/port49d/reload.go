@@ -75,6 +75,8 @@ func settleAfter(interval time.Duration) time.Duration {
 // pointer (policy.Live).
 type reloader struct {
 	cfg config.Config
+	// dry is set by `port49d inventory compare`, which judges a list as a reload does and writes nothing.
+	dry bool
 	// proc names the process its lines are said for, procOf(cfg) when
 	// empty: tests set it.
 	proc string
@@ -730,11 +732,15 @@ func (r *reloader) loadBoth(ctx context.Context, trigger string, from combinedFr
 	if d != nil {
 		fix = "fix the source of truth"
 	}
+	var approved map[string]string
+	if d != nil {
+		approved = r.approvedFor(d.pub) // before this list is in force: its time is the reference
+	}
 	pol, err := parseBundle(r.cfg, raw, inv)
 	if err == nil && d == nil {
 		err = bundle.Check(old, pol, r.cfg.MaxRemovedPercent, r.now())
 	} else if err == nil {
-		err = bundle.CheckFrom(old, pol, r.cfg.MaxRemovedPercent, fix, r.now())
+		err = bundle.CheckFrom(old, pol, r.cfg.MaxRemovedPercent, fix, approved, r.now())
 	}
 	var taken keyChangesTaken
 	if err == nil {
@@ -832,6 +838,9 @@ func (r *reloader) loadBoth(ctx context.Context, trigger string, from combinedFr
 	r.sayf("policy and inventory reloaded together (%s): %s replaces %s; %s; %d device(s) "+
 		"quarantined now, %d before; %d refused admission\n", trigger, pol.Source, old.Source, rep.Summary(),
 		quarantinedAt(pol, now), quarantinedAt(old, now), len(pol.AdmissionRefusals()))
+	if d != nil {
+		r.sayApproved(old, pol, approved, d.pub.Doc.Sequence, now)
+	}
 	r.tookConnections(taken, old, pol, now)
 	r.after(ctx, "policy and inventory", rep, base, old, pol, now)
 	r.sayPolicyMatch()
@@ -855,8 +864,8 @@ func (r *reloader) rereadLimits() {
 	was := r.cfg.InventoryLimits
 	if err != nil {
 		r.sayf("SIGHUP: the inventory limits are not re-read from %s (%s); keeping max_removed_percent %d%%, "+
-			"max_connection_changes %d, allow_changes %s\n", r.cfgPath, oneLine(err), was.MaxRemovedPercent,
-			was.MaxConnectionChanges, idOrNotSet(was.AllowChanges))
+			"max_connection_changes %d, approve_changes %s\n", r.cfgPath, oneLine(err), was.MaxRemovedPercent,
+			was.MaxConnectionChanges, idOrNotSet(was.ApproveChanges))
 		return
 	}
 	if l.MaxRemovedPercent != was.MaxRemovedPercent {
@@ -865,8 +874,8 @@ func (r *reloader) rereadLimits() {
 	if l.MaxConnectionChanges != was.MaxConnectionChanges {
 		r.sayf("SIGHUP: inventory.max_connection_changes is now %d (was %d)\n", l.MaxConnectionChanges, was.MaxConnectionChanges)
 	}
-	if l.AllowChanges != was.AllowChanges {
-		r.sayf("SIGHUP: inventory.allow_changes is now %s (was %s)\n", idOrNotSet(l.AllowChanges), idOrNotSet(was.AllowChanges))
+	if l.ApproveChanges != was.ApproveChanges {
+		r.sayf("SIGHUP: inventory.approve_changes is now %s (was %s)\n", idOrNotSet(l.ApproveChanges), idOrNotSet(was.ApproveChanges))
 	}
 	r.cfg.InventoryLimits = l
 	r.settleUnconfirmed()
@@ -994,6 +1003,11 @@ func (r *reloader) openDocument(raw []byte) (*inventory.Published, error) {
 	case errors.Is(err, bundle.ErrUnknownKey):
 		return nil, fmt.Errorf("the document does not open (%w); if the service's signing key was rotated, add "+
 			"its public key to inventory.service.verify_key_files and send SIGHUP", err)
+	case err != nil && !bundle.SignatureFailed(err):
+		// Signed by a key port49d holds, and its content is refused: a fault in the service or a newer one than port49d.
+		return nil, fmt.Errorf("the document does not open (%w); it is signed by the service's key, so port49-inventory "+
+			"published something that this port49d does not take. Check that port49d and port49-inventory are the same version, "+
+			"and read port49-inventory's log", err)
 	case err != nil:
 		// Not a rotation: a signature that does not verify under a key
 		// port49d holds is tampering or a foreign signer (pre-flight minor 4).
@@ -1012,11 +1026,27 @@ func (r *reloader) openDocument(raw []byte) (*inventory.Published, error) {
 		return pub, fmt.Errorf("bundle %d, published %s, is not later than bundle %d in force, published %s: "+
 			"port49-inventory was restored from an older copy, or its clock went back, or someone sends an older document "+
 			"again. If it was restored, run `port49-inventory sync --dry-run` on its host, and if that shows held changes, let them through "+
-			"with `port49-inventory sync --allow-changes` and the ID it prints. If not, investigate the service and whoever can "+
+			"with `port49-inventory sync --approve` and the ID it prints. If not, investigate the service and whoever can "+
 			"answer as it", doc.Sequence, doc.PublishedAt.Format(time.RFC3339), r.seq,
 			r.inForceAt.Format(time.RFC3339))
 	}
 	return pub, nil
+}
+
+// judgeList is what a reload judges of the opened list pub against the policy in force, old, before it reads a key: the list
+// loaded over old's policy, the limit on removed devices, and the limits on changed keys, transports and addresses. `port49d
+// inventory compare` calls it too, so it says what a reload would say. A list refused before the changes of keys are counted
+// leaves the claims of addresses as they were.
+func (r *reloader) judgeList(old *policy.Policy, pub *inventory.Published, approved map[string]string) (pol *policy.Policy, taken keyChangesTaken, err error) {
+	if pol, err = bundle.Parse(old.Raw(), pub.Inv, policyEnv(r.cfg)); err == nil {
+		err = bundle.CheckFrom(old, pol, r.cfg.MaxRemovedPercent, "fix the source of truth", approved, r.now())
+	}
+	if err != nil {
+		r.stillClaimed(old, pub.Inv)
+		return pol, taken, err
+	}
+	taken, err = r.connections(old, old, pol, pub)
+	return pol, taken, err
 }
 
 // loadDocument puts the service's document in force, as loadInventory puts a
@@ -1036,22 +1066,18 @@ func (r *reloader) loadDocument(ctx context.Context, trigger string, d received)
 	if pub != nil {
 		label = fmt.Sprintf("%s, bundle %d", trigger, pub.Doc.Sequence)
 	}
+	var approved map[string]string
+	if pub != nil {
+		approved = r.approvedFor(pub) // before this list is in force: its time is the reference
+	}
 	var pa *publishedAhead
 	ahead := errors.As(err, &pa)
 	stillAhead := ahead && r.latestAhead && d.etag == r.docRefused
 	r.latestAhead = ahead
 	opened := err == nil
-	if err == nil {
-		pol, err = bundle.Parse(old.Raw(), pub.Inv, policyEnv(r.cfg))
-	}
-	if err == nil {
-		err = bundle.CheckFrom(old, pol, r.cfg.MaxRemovedPercent, "fix the source of truth", r.now())
-	}
 	var taken keyChangesTaken
 	if err == nil {
-		taken, err = r.connections(old, old, pol, pub)
-	} else if opened {
-		r.stillClaimed(old, pub.Inv)
+		pol, taken, err = r.judgeList(old, pub, approved)
 	}
 	var kb keyBuild
 	if err == nil {
@@ -1079,8 +1105,11 @@ func (r *reloader) loadDocument(ctx context.Context, trigger string, d received)
 				r.sayf("%s\n", r.refusedFirst(old, pub.Inv, err))
 				return
 			}
-			r.sayf("inventory reload (%s) refused; still serving bundle %s (%d): %s\n", label,
-				old.Bundle, r.seq, oneLine(quotesCut{err}))
+			line := oneLine(quotesCut{err})
+			if r.procName() == "port49-broker" {
+				line = brokerWording(line)
+			}
+			r.sayf("inventory reload (%s) refused; still serving bundle %s (%d): %s\n", label, old.Bundle, r.seq, line)
 		}
 		return
 	}
@@ -1109,6 +1138,7 @@ func (r *reloader) loadDocument(ctx context.Context, trigger string, d received)
 	rep, base := r.swapDiff(old, pol, now)
 	r.sayf("inventory reloaded (%s): %s; %d device(s) quarantined now, %d before; %d refused "+
 		"admission\n", label, rep.Summary(), quarantinedAt(pol, now), quarantinedAt(old, now), len(pol.AdmissionRefusals()))
+	r.sayApproved(old, pol, approved, pub.Doc.Sequence, now)
 	r.tookConnections(taken, old, pol, now)
 	r.after(ctx, "inventory", rep, base, old, pol, now)
 	r.sayPolicyMatch()
@@ -1810,6 +1840,8 @@ func brokerWording(line string) string {
 	for _, r := range [][2]string{
 		{bundle.RaiseBound, strings.ReplaceAll(bundle.RaiseBound, "port49d.yaml", "port49-broker.yaml")},
 		{"in port49d.yaml and send SIGHUP", "in port49-broker.yaml and send SIGHUP"},
+		{"Logins go on", "Tokens go on"},
+		{"port49d missed lists", "port49-broker missed lists"},
 		{bundle.StopLast, "to take the last device off port49, stop every port49d (port49-broker serves no device); " +
 			"each device then uses its local account"},
 		{bundle.StopFleet, "to take the whole fleet off deliberately, stop every port49d (port49-broker serves no device)"},

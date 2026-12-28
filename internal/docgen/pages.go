@@ -221,7 +221,7 @@ func KeyAnchor(path string) string {
 func BrokerSection() string {
 	var b strings.Builder
 	b.WriteString("\n## port49-broker.yaml\n\n" +
-		"The broker never speaks TACACS+ and never holds a device key. So `port49-broker.yaml` can't have the keys below: " +
+		"The broker never speaks TACACS+ and never holds a TACACS+ key. So `port49-broker.yaml` can't have the keys below: " +
 		"with one of them, the broker doesn't start, and the error names it. The entries above say which other keys are only for " +
 		"`port49d.yaml`.\n\n" +
 		"| Refused key | Why |\n|---|---|\n")
@@ -324,6 +324,7 @@ func Pages(root string) (map[string]string, error) {
 		}
 	}
 	out[refusalsSnippet] = RefusalsSnippet()
+	out[platformSetsSnippet] = PlatformSetsSnippet()
 	out[pythonRefusals] = PythonRefusals()
 	cs, err := Commands(root)
 	if err != nil {

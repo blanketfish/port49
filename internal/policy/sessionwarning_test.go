@@ -8,6 +8,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/engine"
 	"github.com/blanketfish/port49/internal/platform"
+	"github.com/blanketfish/port49/internal/platform/platformtest"
 	"github.com/blanketfish/port49/internal/tacacs/wire"
 )
 
@@ -119,8 +120,8 @@ func TestTheSessionWarningNotice(t *testing.T) {
 			&SessionWarning{30 * time.Minute, []string{"srx_variant", "juniper_junos"}}, "juniper_junos and srx_variant"},
 		{"turned off", pinned, env(), &SessionWarning{0, []string{"juniper_junos"}}, ""},
 		{"another platform listed", pinned, env(), &SessionWarning{30 * time.Minute, []string{"arista_eos"}}, ""},
-		// Set 1.0.0 sends Junos no rules, so its replies are short.
-		{"a set that sends no rules", "", env(), &SessionWarning{30 * time.Minute, []string{"juniper_junos"}}, ""},
+		// A set that sends Junos no rules has short replies.
+		{"a set that sends no rules", "platform_set: " + platformtest.Version + "\n", env(), &SessionWarning{30 * time.Minute, []string{"juniper_junos"}}, ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			c.env.SessionWarning = c.w

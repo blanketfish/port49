@@ -46,7 +46,7 @@ interval: 10m
 | <a id="client_ca_file"></a>`client_ca_file` | string | `/etc/port49/etcd/ca.pem` | The CA of port49d's and the broker's etcd certificates. With such a certificate they may read the inventory. |
 | <a id="syncer_ca_file"></a>`syncer_ca_file` | string |  | The CA of the people and automation that may start a sync from another computer. Never etcd's CA. Without it, only [`port49-inventory sync`](../commands/port49-inventory.md#port49-inventory-sync) on the service's host works. |
 | <a id="readers"></a>`readers` | list of string |  | Who may read the inventory, by the name in their certificate, such as `cn:port49d`. Your list replaces the default, `cn:port49d` and `cn:port49-broker`. |
-| <a id="syncers"></a>`syncers` | list of string |  | Who may start a sync and [allow a held change](../../operate/devices/held-changes.md#held-changes), as `user:<email>` or a URI SAN. The default is nobody. Needs `syncer_ca_file`. |
+| <a id="syncers"></a>`syncers` | list of string |  | Who may start a sync and [approve a change](../../operate/devices/held-changes.md#held-changes), as `user:<email>` or a URI SAN. The default is nobody. Needs `syncer_ca_file`. |
 | <a id="signing_key_file"></a>`signing_key_file` | string | `/etc/port49-inventory/signing/signing.key` | The private key that signs the inventory. Whoever has it can make an inventory that port49d accepts. |
 | <a id="verify_key_files"></a>`verify_key_files` | list of string |  | The old public key, while you replace the signing key, so that the service can still read what it saved. SIGHUP does not re-read it. |
 | <a id="sync_timeout"></a>`sync_timeout` | duration | `5m` | How long one sync may run, `10s` to `1h`. |
@@ -67,8 +67,8 @@ safety:
 
 | Key | Type | Default | What it is for |
 |---|---|---|---|
-| <a id="safety-max_removed_percent"></a>`safety.max_removed_percent` | integer | `10` | The largest share of one source's devices, in percent, that a sync may take out of service. The service refuses more, so with fewer than ten devices raise it to remove even one. `100` turns the limit off. [Remove many devices](../../operate/devices/remove-many.md). |
-| <a id="safety-max_connection_changes"></a>`safety.max_connection_changes` | integer | `3` | How many devices may get another key or address, or move between TCP and TLS, in one hour. The service holds back more than that until someone [allows or undoes it](../../operate/devices/held-changes.md#held-changes); those devices go on working. `0` holds every change. |
+| <a id="safety-max_removed_percent"></a>`safety.max_removed_percent` | integer | `10` | The largest share of a source's devices, in percent, that the syncs of one hour together may take out of service. More wait for your approval, and the rest of the sync goes through. `100` turns the limit off. [When port49 needs your approval](../../operate/devices/held-changes.md#held-changes). |
+| <a id="safety-max_connection_changes"></a>`safety.max_connection_changes` | integer | `3` | How many devices may get another key or address, or move between TCP and TLS, in one hour. The service holds back more than that until someone [approves or undoes it](../../operate/devices/held-changes.md#held-changes); those devices go on working. `0` holds every change. |
 
 ## `sync`
 
@@ -90,7 +90,6 @@ sync:
 | <a id="sync-type"></a>`sync.[].type` | string | required | `file`, `netbox` or `nautobot`. |
 | <a id="sync-path"></a>`sync.[].path` | string |  | `file`, required: the inventory file, as an absolute path. |
 | <a id="sync-interval"></a>`sync.[].interval` | duration |  | How often this source is read, `1m` to `24h`. Without it, the top-level `interval`. |
-| <a id="sync-safety-max_removed_percent"></a>`sync.[].safety.max_removed_percent` | integer |  | This source's own removal limit, `0` to `100`. |
 | <a id="sync-url"></a>`sync.[].url` | string |  | Required for NetBox and Nautobot: its address. A proxy comes from `HTTPS_PROXY` in the service's environment. |
 | <a id="sync-ca_file"></a>`sync.[].ca_file` | string |  | Required for NetBox and Nautobot: the CA of its certificate, as an absolute path. |
 | <a id="sync-token_secret_ref"></a>`sync.[].token_secret_ref` | secret reference |  | Required for NetBox and Nautobot: where the API token is, as `env:NAME` or `file:/absolute/path`. |
@@ -104,10 +103,10 @@ sync:
 | <a id="sync-virtual_machines-filter-status"></a>`sync.[].virtual_machines.filter.status` | string or list of string | `[active]` | Only virtual machines with one of these statuses. |
 | <a id="sync-virtual_machines-filter-tags"></a>`sync.[].virtual_machines.filter.tags` | list of string | `[port49]` | Read virtual machines too, those with every one of these tags. Default `[port49]`; `[]` reads all of them. Without `virtual_machines`, none is read. [Virtual machines](../../install/devices/what-the-sync-reads.md#virtual-machines). |
 | <a id="sync-virtual_machines-filter-has_primary_ip"></a>`sync.[].virtual_machines.filter.has_primary_ip` | boolean |  | `true` reads only virtual machines with a primary IP. |
-| <a id="sync-map"></a>`sync.[].map` | map of string |  | Which field of NetBox or Nautobot fills each device attribute, for example `site: site.slug`. It adds to the built-in `platform`, `site` and `role`; `role: none` leaves one out. [What the sync reads](../../install/devices/what-the-sync-reads.md). |
+| <a id="sync-map"></a>`sync.[].map` | map of string |  | Which field of NetBox or Nautobot fills each device attribute, for example `site: site.slug`. It adds to the built-in `platform`, `site`, `role` and `location`; `role: none` leaves one out. [What the sync reads](../../install/devices/what-the-sync-reads.md). |
 | <a id="sync-addresses-primary"></a>`sync.[].addresses.primary` | boolean | `true` | Whether the primary IP is an address of the device. |
 | <a id="sync-addresses-interfaces"></a>`sync.[].addresses.interfaces` | list of string |  | Interfaces whose addresses also count, by name. |
 | <a id="sync-addresses-all_interfaces"></a>`sync.[].addresses.all_interfaces` | boolean |  | `true` takes the addresses of every interface, except loopback, link-local and multicast ones. |
 | <a id="sync-platform_aliases"></a>`sync.[].platform_aliases` | map of string |  | The policy's name for a platform slug, as `slug: platform_name`. port49 already knows the usual ones. |
-| <a id="sync-transport"></a>`sync.[].transport` | string | `tcp` | How this source's devices speak TACACS+: `tcp` with a shared key, or `tls`. Changing it moves all of them, so the service [holds the change](../../operate/devices/held-changes.md#held-changes) until someone allows it. |
+| <a id="sync-transport"></a>`sync.[].transport` | string | `tcp` | How this source's devices speak TACACS+: `tcp` with a TACACS+ key, or `tls`. Changing it moves all of them, so the service [holds the change](../../operate/devices/held-changes.md#held-changes) until someone allows it. |
 | <a id="sync-transport_field"></a>`sync.[].transport_field` | string |  | A custom field with one device's own transport, as `custom_fields.<key>`: `tcp`, `tls` or empty. [Move devices to TLS](../../operate/devices/move-to-tls.md#synced-transport). |

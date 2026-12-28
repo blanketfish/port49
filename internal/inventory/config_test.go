@@ -43,7 +43,7 @@ func TestTheMinimalConfigLoadsWithItsDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	if c.MetricsListen != "127.0.0.1:9051" || c.Interval != 10*time.Minute || c.MaxRemovedPercent != 10 ||
-		c.Bounds()["lab_file"] != 10 || c.MirrorDir != "" || c.SyncTimeout != 5*time.Minute ||
+		c.MirrorDir != "" || c.SyncTimeout != 5*time.Minute ||
 		len(c.VerifyKeyFiles) != 0 {
 		t.Fatalf("%+v", c)
 	}
@@ -80,21 +80,15 @@ func TestAPerSourceIntervalOverridesTheDefault(t *testing.T) {
 	}
 }
 
-func TestASourceBoundOverridesTheDefault(t *testing.T) {
-	c, err := loadString(t, strings.Replace(minimalConfig, "path: /etc/i/inventory.yaml}",
-		"path: /etc/i/inventory.yaml, safety: {max_removed_percent: 30}}", 1)+"safety: {max_removed_percent: 5}\n")
-	if err != nil {
-		t.Fatal(err)
+// One limit holds for every source, and a source has none of its own: the sync[].safety key is unknown.
+func TestASourceHasNoLimitOfItsOwn(t *testing.T) {
+	_, err := loadString(t, strings.Replace(minimalConfig, "path: /etc/i/inventory.yaml}",
+		"path: /etc/i/inventory.yaml, safety: {max_removed_percent: 30}}", 1))
+	if err == nil || !strings.Contains(err.Error(), "an unknown field") {
+		t.Fatalf("got %v", err)
 	}
-	if c.MaxRemovedPercent != 5 || c.Bounds()["lab_file"] != 30 {
-		t.Fatalf("%+v", c)
-	}
-}
-
-// A source without its own bound takes the top-level one, not the default.
-func TestASourceInheritsTheTopLevelBound(t *testing.T) {
 	c, err := loadString(t, minimalConfig+"safety: {max_removed_percent: 5}\n")
-	if err != nil || c.Bounds()["lab_file"] != 5 {
+	if err != nil || c.MaxRemovedPercent != 5 {
 		t.Fatalf("%+v %v", c, err)
 	}
 }
@@ -201,8 +195,6 @@ func TestWhatTheServiceCannotRunWithoutIsRefused(t *testing.T) {
 		"a bad identity":            {`"user:alice@example.com"`, `"alice"`, "syncers[0]"},
 		"interval too fast":         {"state_dir:", "interval: 10s\nstate_dir:", "interval must be between 1m and 24h"},
 		"sync_timeout":              {"state_dir:", "sync_timeout: 2h\nstate_dir:", "sync_timeout must be between 10s and 1h"},
-		"source bound over 100": {"path: /etc/i/inventory.yaml}", "path: /etc/i/inventory.yaml, safety: {max_removed_percent: 101}}",
-			"sync[0].safety.max_removed_percent must be between 0 and 100"},
 		"negative bound": {"state_dir:", "safety: {max_removed_percent: -1}\nstate_dir:",
 			"safety.max_removed_percent must be between 0 and 100"},
 		"negative changes": {"state_dir:", "safety: {max_connection_changes: -1}\nstate_dir:",
@@ -277,7 +269,7 @@ func TestANetboxSourceLoadsWithItsDefaults(t *testing.T) {
 	}
 	s := c.Sync[1]
 	if s.Type != "netbox" || s.URL != "https://netbox.example.com" || s.API != "auto" || s.PageSize != 500 ||
-		s.Interval != 10*time.Minute || s.MaxRemovedPercent != 10 || s.Token.Reveal() != testToken ||
+		s.Interval != 10*time.Minute || s.Token.Reveal() != testToken ||
 		!s.WebhookSecret.Empty() || strings.Join(s.Mapping.Filter.Status, ",") != "active" ||
 		!s.Mapping.Addresses.Primary || s.Mapping.Map != nil {
 		t.Fatalf("%+v", s)
@@ -632,9 +624,9 @@ func TestTheLimitOfChangedConnections(t *testing.T) {
 func TestAMapAddsToTheBuiltInMap(t *testing.T) {
 	t.Setenv("PORT49_TEST_NETBOX_TOKEN", testToken)
 	for name, c := range map[string]struct{ line, want string }{
-		"adds":      {"{tenant: tenant.slug}", "platform=platform.slug role=role.slug site=site.slug tenant=tenant.slug"},
-		"overrides": {"{site: site.region.top}", "platform=platform.slug role=role.slug site=site.region.top"},
-		"drops":     {"{role: none}", "platform=platform.slug site=site.slug"},
+		"adds":      {"{tenant: tenant.slug}", "location=location.slug platform=platform.slug role=role.slug site=site.slug tenant=tenant.slug"},
+		"overrides": {"{site: site.region.top}", "location=location.slug platform=platform.slug role=role.slug site=site.region.top"},
+		"drops":     {"{role: none}", "location=location.slug platform=platform.slug site=site.slug"},
 	} {
 		cfg, err := loadString(t, minimalConfig+netboxSource+"    map: "+c.line+"\n")
 		if err != nil {

@@ -10,6 +10,7 @@
 package kind
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
@@ -22,6 +23,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/blanketfish/port49/internal/oidc/oidctest"
 	"github.com/blanketfish/port49/internal/testpki"
 	"github.com/blanketfish/port49/tests/kind/kindtest"
 	"github.com/blanketfish/port49/tests/shapes/shapetest"
@@ -36,9 +38,11 @@ const (
 // smoke carries the cluster and the files every cell reads.
 type smoke struct {
 	t         *testing.T
+	copies    string // the reader's copies of the ExternalSecret examples (readerCopies)
 	c         *kindtest.Cluster
-	root      string // the repository
-	pki       string // testpki.WriteKind's directory
+	root      string      // the repository
+	cas       testpki.CAs // the CAs of pki, in memory: a cell that renews a certificate signs it with the CA that signed the first
+	pki       string      // testpki.WriteKind's directory
 	chart     string
 	helm      string
 	policy    string
@@ -50,7 +54,12 @@ type smoke struct {
 	rolesSecret string
 	// esoData is the fake store's data, remote key -> field -> value (eso.go); it holds secrets, and is never printed.
 	esoData map[string]map[string]string
+	// idp is the identity provider that people sign in at, on the kind network's gateway (idpPort), so that the brokers' pods reach it.
+	idp *oidctest.Issuer
 }
+
+// idpPort is the port of the smoke's identity provider on the host.
+const idpPort = "18444"
 
 // oldRoot is the red run of the fsGroup cell: KIND_OLD_ROOT=1 installs the first design's chart.
 func oldRoot() bool { return os.Getenv("KIND_OLD_ROOT") == "1" }
@@ -180,15 +189,12 @@ func (s *smoke) clusterCA() string {
 	return s.writeTemp("cluster-ca.pem", string(pem), 0o600)
 }
 
-// applyExample applies a chart example with port49-etcd made the smoke's namespace and the other
-// replacements given (old -> new).
-func (s *smoke) applyExample(rel string, repl map[string]string) {
+// applyExample applies an etcd example of the chart in the smoke's namespace, with the pairs of old and new text in repl.
+func (s *smoke) applyExample(rel string, repl ...string) {
 	s.t.Helper()
-	body := readFile(s.t, filepath.Join(s.chart, rel))
-	body = strings.ReplaceAll(body, "port49-etcd.svc", ns+".svc")
-	body = strings.ReplaceAll(body, "namespace: port49-etcd", "namespace: "+ns)
-	for o, n := range repl {
-		body = strings.ReplaceAll(body, o, n)
+	body, err := etcdExample(readFile(s.t, filepath.Join(s.chart, rel)), repl...)
+	if err != nil {
+		s.t.Fatalf("%s: %v", rel, err)
 	}
 	s.c.Apply(body)
 }
@@ -243,8 +249,13 @@ func (s *smoke) applyRoles() {
 	if p, _ := s.c.Pod(ns, "store-roles"); p.Phase != "Succeeded" || !strings.Contains(roles, "etcdctl") {
 		s.t.Fatalf("store-roles did not produce etcdctl commands (phase %s)\n%s", p.Phase, s.c.PodReport(ns, "store-roles"))
 	}
-	s.c.Kubectl("-n", ns, "create", "configmap", "port49-etcd-roles", "--from-file=roles.sh="+s.writeTemp("roles.sh", roles, 0o600))
-	s.applyExample("examples/etcd/etcd-init-job.yaml", nil)
+	// The README's block, twice: the second run deletes the Job and the Secret it made and makes them again, and ends with the same line.
+	for run := 1; run <= 2; run++ {
+		out, err := s.runEtcdInit(roles)
+		if err != nil || !strings.HasSuffix(strings.TrimSpace(out), "etcd-init: the roles are applied") {
+			s.t.Fatalf("the README's block for etcd's roles, run %d: %v\n%s", run, err, kindtest.Filter(out))
+		}
+	}
 }
 
 // brokerConfigForRoles is the broker's config with its etcd client files named in the directory
@@ -315,7 +326,9 @@ func bringUp(t *testing.T, name string, o Options) *smoke {
 	root := kindtest.Root()
 	s := &smoke{t: t, root: root, chart: filepath.Join(root, "deploy", "helm", "port49"), helm: "helm", rolesSecret: o.StoreRolesSecret}
 	s.pki = t.TempDir()
-	if err := testpki.WriteKind(s.pki, ns, 3, "alice@example.com", time.Now()); err != nil {
+	cas, err := testpki.WriteKindCAs(s.pki, ns, 3, "alice@example.com", time.Now())
+	s.cas = cas
+	if err != nil {
 		t.Fatal(err)
 	}
 	brokerDir := filepath.Join(s.pki, "broker")
@@ -357,13 +370,15 @@ reclaimPolicy: Delete
 	}
 	s.secretFrom("etcd-tls", etcdTLS)
 	s.secretFrom("port49-etcd-root", map[string]string{"ca.crt": s.pkiFile("etcd/ca.pem"), "tls.crt": s.pkiFile("etcd/root.pem"), "tls.key": s.pkiFile("etcd/root-key.pem")})
+	idpCAFile := s.startIdentityProvider()
 	chartSecrets := map[string]map[string]string{
 		"port49-etcd-ca":      {"ca.crt": s.pkiFile("etcd/ca.pem")},
 		"port49-etcd-port49d": {"tls.crt": s.pkiFile("etcd/port49d.pem"), "tls.key": s.pkiFile("etcd/port49d-key.pem")},
 		"port49-etcd-broker":  {"tls.crt": s.pkiFile("etcd/port49-broker.pem"), "tls.key": s.pkiFile("etcd/port49-broker-key.pem")},
 		"port49-encryption":   {"encryption.key": s.pkiFile("secrets/encryption.key")},
 		"port49-broker-tls": {"tls.crt": filepath.Join(brokerDir, testpki.LabServerCert),
-			"tls.key": filepath.Join(brokerDir, testpki.LabServerKey), "ca.crt": filepath.Join(brokerDir, testpki.LabCA)},
+			"tls.key": filepath.Join(brokerDir, testpki.LabServerKey)},
+		"port49-sign-in-ca": {"people-ca.pem": filepath.Join(brokerDir, testpki.LabCA), "idp-ca.pem": idpCAFile},
 	}
 	switch {
 	case o.SecretsFromExamples:
@@ -377,6 +392,7 @@ reclaimPolicy: Delete
 			}
 		}
 		chartSecrets["port49-encryption"] = map[string]string{"encryption.key": s.writeTemp("encryption.key", string(raw), 0o600)}
+		chartSecrets["port49-issuing-ca"] = s.issuingCAFiles()
 		s.installESO()
 		s.fillFromExamples(chartSecrets, "external-secret.yaml", "external-secret-install.yaml")
 	case o.KeysFrom == nil:
@@ -395,6 +411,8 @@ reclaimPolicy: Delete
 		for name, files := range chartSecrets {
 			s.secretFrom(name, files)
 		}
+		// The issuing CA, with the README's own command, before the install: every broker reads this one Secret.
+		s.makeIssuingCA()
 	}
 
 	// The cluster's CA beside the attestation roots, in the one ConfigMap the chart mounts: the
@@ -404,12 +422,12 @@ reclaimPolicy: Delete
 		"--from-file=attestation-roots.pem="+rootsFile, "--from-file=cluster-ca.pem="+clusterCA)
 
 	// etcd: examples/etcd with its namespace made port49 (the PKI's SANs name .port49.svc).
-	s.applyExample("examples/etcd/service.yaml", nil)
-	etcdSTS := map[string]string{}
+	s.applyExample("examples/etcd/service.yaml")
+	var etcdSTS []string
 	if o.EtcdOnLocalVolumes {
-		etcdSTS["accessModes: [ReadWriteOnce]"] = "accessModes: [ReadWriteOnce]\n        storageClassName: " + scName
+		etcdSTS = localVolumes()
 	}
-	s.applyExample("examples/etcd/statefulset.yaml", etcdSTS)
+	s.applyExample("examples/etcd/statefulset.yaml", etcdSTS...)
 	for i := 0; i < 3; i++ {
 		s.c.WaitReady(ns, fmt.Sprintf("etcd-%d", i), 3*time.Minute)
 	}
@@ -424,13 +442,11 @@ reclaimPolicy: Delete
 	if o.DeviceAddr != "" {
 		deviceNet, deviceAddr = o.DeviceNet, o.DeviceAddr
 	}
-	pol = strings.ReplaceAll(pol, "172.30.49.0/24", deviceNet)
 	pol = shapetest.AdminPolicy(t, pol, subject+"\n  - {name: svc_backup, identity: [\"system:serviceaccount:"+ns+":oxidized\"], username: svc-backup, token_ttl: 900s}")
-	if o.KeysFrom != nil || o.SecretsFromExamples {
-		// the shipped ESO example names its key files core_v1 and core_v2
-		pol = strings.ReplaceAll(pol, "keys/tacacs_v1", "keys/core_v1")
+	pol, err = smokePolicy(pol, deviceNet, o.KeysFrom != nil || o.SecretsFromExamples)
+	if err != nil {
+		t.Fatalf("the shipped policy: %v", err)
 	}
-	pol = strings.Replace(pol, "\ngrants:\n", "\ngrants:\n  - {subject: svc_backup, scope: all_devices, roles: [network_admin]}\n", 1)
 	if o.Policy != nil {
 		pol = o.Policy(deviceNet)
 	}
@@ -449,6 +465,7 @@ keys: {existingSecret: port49-device-keys}
 encryption: {id: c1, existingSecret: port49-encryption}
 broker:
   tls: {existingSecret: port49-broker-tls}
+  signInCASecret: port49-sign-in-ca
   attestationRootsConfigMap: port49-attestation
   state: {storageClassName: `+scName+`}
 port49d:
@@ -465,9 +482,9 @@ config:
       certificate_status: {disabled: true}
       identity:
         humans:
-          - {type: x509, trust_anchor_file: /etc/port49/broker/ca.crt}
-          - {type: oidc, issuer: https://idp.smoke.example, client_id: port49-cli, principal_claim: email,
-             principal_domains: [example.com]}
+          - {type: x509, trust_anchor_file: /etc/port49/sign-in-ca/people-ca.pem}
+          - {type: oidc, issuer: `+s.idp.URL+`, client_id: port49-cli, principal_claim: email,
+             principal_domains: [example.com], ca_file: /etc/port49/sign-in-ca/idp-ca.pem}
         issuance: {}
         machines:
           - {type: k8s, cluster: kind, issuer: https://kubernetes.default.svc.cluster.local,
@@ -488,24 +505,91 @@ config:
 	return s
 }
 
-// copyIssuer makes the issuing CA on broker-0 and copies it to the rest, so that every broker is the
-// same CA (cell 6 asserts it).
-func (s *smoke) copyIssuer() {
+// startIdentityProvider serves the identity provider that people sign in at, on the gateway of the kind network, with a certificate of its own
+// CA, and returns the file with that CA (the brokers' verifier trusts it by ca_file). Before this, the stack's provider was an address that
+// does not exist, so nobody could get a certificate.
+func (s *smoke) startIdentityProvider() string {
 	t := s.t
 	t.Helper()
-	script := filepath.Join(s.chart, "scripts", "copy-issuer.sh")
-	cmd := exec.Command("bash", script, ns, release, "--from", "0")
-	cmd.Env = append(os.Environ(), "KUBECONFIG="+s.c.Kubeconfig, "PATH="+filepath.Dir(kindtest.Bin(t, "KUBECTL_BIN"))+":"+os.Getenv("PATH"))
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("copy-issuer.sh: %v\n%s", err, kindtest.Filter(string(out)))
+	from, until := time.Now().Add(-time.Hour), time.Now().Add(24*time.Hour)
+	ca, err := testpki.NewCA("smoke identity provider CA", from, until)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cert, err := ca.Issue(testpki.Leaf{CommonName: "idp", IPs: []net.IP{net.ParseIP(s.gateway)}, NotBefore: from, NotAfter: until})
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := net.Listen("tcp", net.JoinHostPort(s.gateway, idpPort))
+	if err != nil {
+		t.Fatalf("an identity provider at %s:%s: %v", s.gateway, idpPort, err)
+	}
+	s.idp = oidctest.NewIssuerOn(t, l, cert)
+	return s.writeTemp("idp-ca.pem", string(ca.PEM()), 0o600)
+}
+
+// makeIssuingCA makes the Secret port49-issuing-ca as the Helm README does, before the install: `port49d key issuing-ca new` into
+// `kubectl -n port49 create -f -`. The key goes through a pipe and is on no disk, no command line and no screen.
+// (static_test.go checks that the README's command is this one.)
+func (s *smoke) makeIssuingCA() {
+	t := s.t
+	t.Helper()
+	newCA := exec.Command(filepath.Join(s.root, "bin", "port49d"), "key", "issuing-ca", "new")
+	create := exec.Command(kindtest.Bin(t, "KUBECTL_BIN"), "--kubeconfig", s.c.Kubeconfig, "--context", s.c.Context(), "-n", ns, "create", "-f", "-")
+	pipe, err := newCA.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	create.Stdin = pipe
+	var said, made bytes.Buffer
+	newCA.Stderr, create.Stdout, create.Stderr = &said, &made, &made
+	if err := create.Start(); err != nil {
+		t.Fatal(err)
+	}
+	if err := newCA.Run(); err != nil {
+		create.Process.Kill()
+		t.Fatalf("port49d key issuing-ca new: %v\n%s", err, kindtest.Filter(said.String()))
+	}
+	if err := create.Wait(); err != nil {
+		t.Fatalf("kubectl create of the issuing CA: %v\n%s", err, kindtest.Filter(made.String()))
 	}
 }
 
-// issuerAndPods copies the issuing CA once and waits for both port49d pods and both brokers.
+// issuingCAFiles is a new issuing CA as files in a folder of its own, mode 0700, for the group whose Secrets a secrets manager
+// fills: `port49d key issuing-ca new --json`, read from a pipe, one file for each field, in files of mode 0600.
+func (s *smoke) issuingCAFiles() map[string]string {
+	t := s.t
+	t.Helper()
+	var out bytes.Buffer
+	cmd := exec.Command(filepath.Join(s.root, "bin", "port49d"), "key", "issuing-ca", "new", "--json")
+	cmd.Stdout = &out
+	if err := cmd.Run(); err != nil {
+		t.Fatalf("port49d key issuing-ca new --json: %v", err)
+	}
+	var fields map[string]string
+	if err := json.Unmarshal(out.Bytes(), &fields); err != nil {
+		t.Fatal("port49d key issuing-ca new --json printed no JSON object of text")
+	}
+	dir, err := os.MkdirTemp("", "issuing-ca-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	files := map[string]string{}
+	for name, body := range fields {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		files[name] = p
+	}
+	return files
+}
+
+// issuerAndPods waits for both port49d pods and both brokers: the brokers read the one Secret, so there is nothing to copy.
 func (s *smoke) issuerAndPods() {
 	t := s.t
 	t.Helper()
-	s.copyIssuer()
 	for _, p := range []string{"t-port49d-0", "t-port49d-1", "t-broker-0", "t-broker-1"} {
 		s.c.WaitReady(ns, p, 4*time.Minute)
 	}

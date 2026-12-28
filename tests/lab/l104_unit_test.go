@@ -404,7 +404,7 @@ func TestL104TheBlockIsReadFromThePage(t *testing.T) {
 		t.Error("an absent page: no error")
 	}
 	// The real page has one, and every line is something the harness can tell apart.
-	lines, err := l104Block("../../docs/site/fix/etcd.md")
+	lines, err := l104Block("../../docs/site/troubleshoot/etcd.md")
 	if err != nil {
 		t.Fatal(err)
 	}
