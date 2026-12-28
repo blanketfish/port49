@@ -249,47 +249,60 @@ func TestAnOldUseStoredTenMinutesBehindStillBlocks(t *testing.T) {
 }
 
 // The everyday case: a thousand devices that a poller visits every five minutes
-// at one port49d, changed one after the other. "Can go" comes no later than 15
-// minutes after the last one's first use of the new key, not a day.
+// at each port49d, changed one after the other (a device gets its new key for
+// every port49d at once). "Can go" comes no later than 15 minutes after the last
+// device's first use of the new key, not a day.
 func TestAPolledFleetCanGoWithinFifteenMinutesOfTheLastChange(t *testing.T) {
-	const n = 1000
-	now := cNow
-	clk := func() time.Time { return now }
-	mem := memory.New(clk)
-	tr := keyuse.New("aaa-1", clk)
-	ctx := context.Background()
-	in := Input{Keys: cKeys(), Now: now}
-	for i := range n {
-		in.Devices = append(in.Devices, Device{Name: fmt.Sprintf("dev-%d", i), KeyRef: "prod", Addresses: []netip.Addr{netip.AddrFrom4([4]byte{10, 0, byte(i / 250), byte(i%250 + 1)})}})
-	}
-	changeAt := func(i int) time.Duration { return time.Hour + time.Duration(i)*3*time.Second } // all changed within the hour after
-	var lastChange time.Time
-	canGo := time.Time{}
-	for step := 0; step < 2*60*3; step++ { // three hours of half minutes
-		since := now.Sub(cNow)
-		for i := range n {
-			if (step*30)%300 != (i%10)*30 { // each device is polled every five minutes, spread over ten half minutes
-				continue
+	for _, servers := range []int{1, 2} {
+		t.Run(fmt.Sprintf("%d port49d", servers), func(t *testing.T) {
+			const n = 1000
+			now := cNow
+			clk := func() time.Time { return now }
+			mem := memory.New(clk)
+			trs := make([]*keyuse.Tracker, servers)
+			for i := range trs {
+				trs[i] = keyuse.New(fmt.Sprintf("aaa-%d", i+1), clk)
 			}
-			v := 2
-			if since >= changeAt(i) {
-				v = 3
-				if lastChange.Before(now) && i == n-1 {
-					lastChange = now
+			ctx := context.Background()
+			in := Input{Keys: cKeys(), Now: now}
+			for i := range n {
+				in.Devices = append(in.Devices, Device{Name: fmt.Sprintf("dev-%d", i), KeyRef: "prod", Addresses: []netip.Addr{netip.AddrFrom4([4]byte{10, 0, byte(i / 250), byte(i%250 + 1)})}})
+			}
+			changeAt := func(i int) time.Duration { return time.Hour + time.Duration(i)*3*time.Second }
+			var lastNew, canGo time.Time
+			for step := 0; step < 2*60*4; step++ { // four hours in half minutes
+				since := now.Sub(cNow)
+				for i := range n {
+					if (step*30)%300 != (i%10)*30 { // polled every five minutes, spread over ten half minutes
+						continue
+					}
+					v := 2
+					if since >= changeAt(i) {
+						v = 3
+						if i == n-1 && lastNew.IsZero() {
+							lastNew = now
+						}
+					}
+					for _, tr := range trs {
+						tr.Mark(in.Devices[i].Name, "prod", v, in.Devices[i].Addresses[0])
+					}
 				}
+				for _, tr := range trs {
+					if err := tr.Save(ctx, mem); err != nil {
+						t.Fatal(err)
+					}
+				}
+				in.Uses, in.Reporters, _ = mem.KeyUses(ctx)
+				in.Now = now
+				if !lastNew.IsZero() && canGo.IsZero() && cVersion(t, Count(in), "prod", 2).Answer == "can_go" {
+					canGo = now
+				}
+				now = now.Add(30 * time.Second)
 			}
-			tr.Mark(in.Devices[i].Name, "prod", v, in.Devices[i].Addresses[0])
-		}
-		_ = tr.Save(ctx, mem)
-		in.Uses, in.Reporters, _ = mem.KeyUses(ctx)
-		in.Now = now
-		if since > 0 && !lastChange.IsZero() && canGo.IsZero() &&
-			cVersion(t, Count(in), "prod", 2).Answer == "can_go" {
-			canGo = now
-		}
-		now = now.Add(30 * time.Second)
-	}
-	if lastChange.IsZero() || canGo.IsZero() || canGo.Sub(lastChange) > 15*time.Minute {
-		t.Fatalf("the last device's first new use at %v, can go at %v", lastChange, canGo)
+			if lastNew.IsZero() || canGo.IsZero() || canGo.Sub(lastNew) > 15*time.Minute {
+				t.Fatalf("the last device's first new use at %v, can go at %v", lastNew, canGo)
+			}
+			t.Logf("%d port49d: the last device changed at %v, can go %v later", servers, lastNew.Sub(cNow), canGo.Sub(lastNew))
+		})
 	}
 }

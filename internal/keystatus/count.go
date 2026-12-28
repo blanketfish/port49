@@ -250,7 +250,7 @@ const (
 )
 
 // useLine says one old use that blocks.
-func useLine(in Input, d Device, u store.KeyUse, why int) string {
+func useLine(in Input, d Device, u store.KeyUse, why, current int) string {
 	from, tail := "", " yet."
 	multi := len(d.Addresses) > 1
 	if multi {
@@ -261,40 +261,40 @@ func useLine(in Input, d Device, u store.KeyUse, why int) string {
 	switch why {
 	case whyAfter:
 		if multi {
-			return line + ", after it used a newer version from that address."
+			return line + fmt.Sprintf(", after it first used version %d or a later one from that address.", current)
 		}
-		return line + ", after it used a newer version."
+		return line + fmt.Sprintf(", after it first used version %d or a later one.", current)
 	case whyUnwritten:
 		return line + ", and that port49d may not have written its latest use yet."
 	case whyRestarted:
 		return line + ", and that port49d restarted since, so it may have lost a later use."
 	case whyClocks:
-		return line + ", at about the time it first used a newer version, which the clocks can't put in order."
+		return line + fmt.Sprintf(", at about the time it first used version %d or a later one, which the clocks can't put in order.", current)
 	}
-	return line + ", and has not used a newer version" + tail
+	return line + fmt.Sprintf(", and hasn't used version %d", current) + tail
 }
 
 // blockLine is the line for an old use u of a device that has used a newer
 // version from the same address: first is its first such use at any port49d,
 // firstHere and lastHere those at u's own port49d (zero when it has none). It is
 // "" when u is the ordinary leftover from before the change (decision 83).
-func blockLine(in Input, d Device, u store.KeyUse, first, firstHere, lastHere time.Time) string {
+func blockLine(in Input, d Device, current int, u store.KeyUse, first, firstHere, lastHere time.Time) string {
 	age := in.Now.Sub(u.At)
 	if lastHere.After(u.At) { // this port49d saw the newer version later: one clock
 		if (u.At.After(firstHere) || u.At.After(first.Add(Skew))) && age < unknownFor {
-			return useLine(in, d, u, whyAfter)
+			return useLine(in, d, u, whyAfter, current)
 		}
 		return ""
 	}
 	switch started, known := in.started[u.Server]; {
 	case u.At.After(first.Add(Skew)):
-		return useLine(in, d, u, whyAfter)
+		return useLine(in, d, u, whyAfter, current)
 	case age < Lag:
-		return useLine(in, d, u, whyUnwritten)
+		return useLine(in, d, u, whyUnwritten, current)
 	case known && started.After(u.At) && minTime(started, u.At.Add(Lag)).After(first.Add(-Skew)) && age < unknownFor:
-		return useLine(in, d, u, whyRestarted)
+		return useLine(in, d, u, whyRestarted, current)
 	case !u.At.Before(first.Add(-Skew)) && !u.At.After(first.Add(Skew)) && age < unknownFor:
-		return useLine(in, d, u, whyClocks)
+		return useLine(in, d, u, whyClocks, current)
 	}
 	return ""
 }
@@ -350,9 +350,9 @@ func place(in Input, k *keyInfo, d Device, uses []store.KeyUse) placed {
 		f, seen := firstNew[u.Addr]
 		var line string
 		if !seen {
-			line = useLine(in, d, u, whyNoNew)
+			line = useLine(in, d, u, whyNoNew, k.current)
 		} else {
-			line = blockLine(in, d, u, f, firstAt[at{u.Addr.String(), u.Server}], lastAt[at{u.Addr.String(), u.Server}])
+			line = blockLine(in, d, k.current, u, f, firstAt[at{u.Addr.String(), u.Server}], lastAt[at{u.Addr.String(), u.Server}])
 		}
 		if line == "" {
 			continue // the ordinary leftover from before the change
@@ -551,7 +551,7 @@ func judge(v *api.KeyVersion, k *keyInfo, pr api.KeyProgress, holders int, block
 		if len(running) > 1 {
 			who = fmt.Sprintf("these port49d servers are reporting: %s", joinNames(running))
 		}
-		sentence = fmt.Sprintf("Version %d can go: every device has used version %d since, and %s. A server that a device "+
+		sentence = fmt.Sprintf("Version %d can go: every device has used version %d (the current one) or a later one, and %s. A server that a device "+
 			"has not used since the change can't be seen, so check that each device has version %d for every port49d server it knows. "+
 			"Then take version %d out of `accept` in the policy, put the policy in place, and delete its key file.",
 			v.Version, k.current, who, k.current, v.Version)

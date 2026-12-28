@@ -137,7 +137,7 @@ func TestKeysStatusDoneIsGreenOnlyAtATerminal(t *testing.T) {
 	done := api.KeyStatus{At: keyAt, Keys: []api.KeyProgress{{KeyRef: "prod_key", Devices: 3, Versions: []api.KeyVersion{
 		{Version: 3, State: "current", Devices: 3},
 		{Version: 2, State: "old", LastDay: "2027-01-31", Answer: "can_go",
-			Why: []string{"Version 2 can go: every device has used version 3 since, and all 3 port49d servers are reporting."}},
+			Why: []string{"Version 2 can go: every device has used version 3 (the current one) or a later one, and all 3 port49d servers are reporting."}},
 	}}}}
 	keyStub(t, 200, done)
 	_, out, _ := runKeys(t)
@@ -261,7 +261,7 @@ func TestJSONHasNoRawControlOrFormatCharacter(t *testing.T) {
 
 // The can-go sentence is long, and is printed whole.
 func TestACanGoSentenceIsPrintedWhole(t *testing.T) {
-	long := "Version 2 can go: " + strings.Repeat("every device has used version 3 since. ", 12) + "The end."
+	long := "Version 2 can go: " + strings.Repeat("every device has used version 3 or a later one. ", 12) + "The end."
 	st := api.KeyStatus{At: keyAt, Keys: []api.KeyProgress{{KeyRef: "prod_key", Devices: 1, Versions: []api.KeyVersion{
 		{Version: 3, State: "current", Devices: 1}, {Version: 2, State: "old", Answer: "can_go", Why: []string{long}}}}}}
 	keyStub(t, 200, st)
