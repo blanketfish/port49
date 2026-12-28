@@ -154,7 +154,7 @@ Read the new TACACS+ key from its file, and set it on each device ([device pages
         Do the same for each other port49d pod.
 
 2. Give all the files to [`port49 keys status`](../../reference/commands/port49.md#port49-keys-status). With NetBox or Nautobot,
-   [export the inventory](../../install/devices/move-from-a-file.md#moving-from-a-file) first.
+   [export the inventory](../../install/devices/move-from-a-file.md#export) first.
 
     On **your computer**:
 

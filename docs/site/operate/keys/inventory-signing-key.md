@@ -14,7 +14,7 @@ Whoever has it can give port49 a false device list. Don't use the steps in the n
 
 1. **Close the access that leaked it,** or the new one leaks too.
 2. **Shut the old key out.** Follow [Make a new signing key](../../troubleshoot/inventory-key.md#new-signing-key), the way for a key that leaked.
-3. **Look at what was done with it.** [Export the inventory](../../install/devices/move-from-a-file.md#moving-from-a-file), and look for devices and addresses that NetBox or Nautobot doesn't have.
+3. **Look at what was done with it.** [Export the inventory](../../install/devices/move-from-a-file.md#export), and look for devices and addresses that NetBox or Nautobot doesn't have.
 
 ## Change it {#change-it}
 

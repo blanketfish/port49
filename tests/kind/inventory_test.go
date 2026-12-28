@@ -88,8 +88,9 @@ func (s *smoke) cellInventory(t *testing.T) {
 	if uids() != before {
 		t.Error("starting the service alone replaced another pod")
 	}
-	if out, err := page.try("exec -i t-port49d-0"); err == nil || !strings.Contains(out, "device removed smoke1") || !strings.Contains(out, "refused") {
-		t.Fatalf("the diff must name smoke1 and refuse the move (%v): %s", err, kindtest.Filter(out))
+	if out, err := page.try("inventory compare --config"); err == nil || !strings.Contains(out, "smoke1") ||
+		(!strings.Contains(out, "Don't switch yet") && !strings.Contains(out, "would refuse this list")) {
+		t.Fatalf("compare must name smoke1 and not call the move safe (%v): %s", err, kindtest.Filter(out))
 	}
 
 	// The switch.
