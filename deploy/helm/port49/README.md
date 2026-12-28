@@ -304,14 +304,18 @@ until the roles are in and etcd's login check is on.
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49-etcd create configmap port49-etcd-roles --from-file=roles.sh --dry-run=client -o yaml | kubectl apply -f -
+    kubectl -n port49-etcd delete secret port49-etcd-root --ignore-not-found
     kubectl -n port49-etcd create secret generic port49-etcd-root --from-file=ca.crt="$HOME/port49-pki/etcd-ca.pem" \
       --from-file=tls.crt="$HOME/port49-pki/root.pem" --from-file=tls.key="$HOME/port49-pki/root-key.pem"
     kubectl -n port49-etcd delete job etcd-init --ignore-not-found
     kubectl -n port49-etcd apply -f deploy/helm/port49/examples/etcd/etcd-init-job.yaml
     kubectl -n port49-etcd wait --for=condition=complete job/etcd-init --timeout=300s
+    kubectl -n port49-etcd logs job/etcd-init
     ```
 
-**You should see:** `job.batch/etcd-init condition met`.
+**You should see:** `job.batch/etcd-init condition met`, and then `etcd-init: the roles are applied`.
+
+`timed out waiting for the condition`? Run the last line by itself: the log says why.
 
 `timed out waiting for the condition`? `kubectl -n port49-etcd logs job/etcd-init` says why. If there's no log any more, run the last three lines again, and read
 it in a second terminal while they wait.

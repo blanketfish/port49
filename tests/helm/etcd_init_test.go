@@ -43,6 +43,9 @@ func TestTheEtcdInitJobAppliesRolesAgainWhenAuthIsOn(t *testing.T) {
 	if err := yaml.Unmarshal([]byte(read(t, "deploy/helm/port49/examples/etcd/etcd-init-job.yaml")), &job); err != nil {
 		t.Fatal(err)
 	}
+	if got := str(at(job, "spec", "template", "spec", "restartPolicy")); got != "Never" {
+		t.Errorf("restartPolicy is %q, want Never: OnFailure deletes the pod when the Job gives up, and the log with its reason", got)
+	}
 	script := str(at(job, "spec", "template", "spec", "containers", 0, "command", 2))
 	if script == "" {
 		t.Fatal("no etcd-init script")
@@ -83,6 +86,8 @@ func TestTheEtcdInitJobAppliesRolesAgainWhenAuthIsOn(t *testing.T) {
 	// 1. Auth off: the roles, the root user, then auth enable.
 	if out, err := run(first); err != nil {
 		t.Fatalf("the first run: %v\n%s", err, out)
+	} else if !strings.HasSuffix(out, "etcd-init: the roles are applied\n") {
+		t.Errorf("the README says that the log ends with \"the roles are applied\", got:\n%s", out)
 	}
 	if _, err := os.Stat(filepath.Join(state, "auth")); err != nil {
 		t.Fatal("the first run did not enable auth")
