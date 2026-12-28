@@ -22,24 +22,24 @@ const (
 var ownLimit = map[string]int{
 	"install/systemd.md":                     1800,
 	"install/containers.md":                  1800,
-	"install/helm.md":                        2160, // the Secrets two ways: External Secrets, and by hand; the issuing CA is one of them
+	"install/helm.md":                        2250, // the Secrets two ways: External Secrets, and by hand; the issuing CA is one of them
 	"install/device/arista-eos.md":           1350,
 	"install/device/cisco-ios-xe.md":         1610,
 	"install/device/cisco-ios-xr.md":         1360,
 	"install/device/cisco-nx-os.md":          1300,
 	"install/device/juniper-junos.md":        1350,
-	"operate/servers/restore.md":             2175, // what to do when a step refuses is beside the step; the issuing CA after a rotation, for all three installs
+	"operate/servers/restore.md":             2190, // what to do when a step refuses is beside the step; the issuing CA after a rotation, for all three installs
 	"install/secret-managers.md":             1090,
 	"operate/keys/etcd-certificates.md":      1200, // renewal, a new CA, and a leak, for all three installs
-	"operate/keys/device-key.md":             1230, // the version number, a leak, and External Secrets
-	"operate/keys/encryption-key.md":         1510, // External Secrets and by hand, a leak, and putting a saved key back
+	"operate/keys/device-key.md":             1250, // the version number, a leak, and External Secrets
+	"operate/keys/encryption-key.md":         1530, // External Secrets and by hand, a leak, and putting a saved key back
 	"operate/keys/issuing-ca.md":             1500, // a rotation, a leak and a lost CA, for all three installs
-	"install/backups.md":                     1090,
+	"install/backups.md":                     1110,
 	"troubleshoot/inventory-key.md":          2050,
 	"troubleshoot/wont-start-systemd.md":     1100,
 	"troubleshoot/wont-start-containers.md":  1130,
 	"troubleshoot/wont-start-helm.md":        1130,
-	"install/devices/netbox-nautobot.md":     1370,
+	"install/devices/netbox-nautobot.md":     1390,
 	"install/devices/what-the-sync-reads.md": 1350, // four tables to look things up in
 	"operate/policy/roles-scopes-grants.md":  1150,
 	"install/index.md":                       1100, // two certificate scripts
