@@ -56,7 +56,19 @@ func TestOneLookAtATimeAndRunStopsWithItsContext(t *testing.T) {
 	}
 	cancel()
 	wg.Wait()
-	if most.Load() != 1 || n.Load() < 5 {
+	// How many of the five looked is chance: one that comes while the file is being looked at is skipped.
+	if most.Load() != 1 || n.Load() < 1 {
 		t.Fatalf("at most %d looks at once, %d looks", most.Load(), n.Load())
+	}
+	for deadline := time.Now().Add(10 * time.Second); in.Load() != 0; time.Sleep(time.Millisecond) { // one that was running at the stop ends by itself
+		if time.Now().After(deadline) {
+			t.Fatal("a look never ended")
+		}
+	}
+	time.Sleep(10 * time.Millisecond)
+	before := n.Load()
+	time.Sleep(20 * time.Millisecond) // ten intervals
+	if n.Load() != before {
+		t.Fatalf("it went on looking after its context ended: %d, then %d", before, n.Load())
 	}
 }

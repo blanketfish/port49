@@ -13708,7 +13708,7 @@ goes on serving, since a replica may not have the new password yet, and one that
 replaced Kerberos client is destroyed when no bind and no such connection uses it, so the old key is not used again. A login that at least one server has
 accepted holds off only the servers that refuse it, and those share one backoff (1 to 15 minutes, as today; one of them gets each try, in turn), so one
 account sees the refused binds of one lagging server, 7 in the first hour, however many servers lag (the hold-off for all servers made 21 for three);
-health checks are counted. If the accepting servers later refuse the login too, it counts as accepted by none, and the hold-off for all servers returns.
+health checks are counted. If one server that had accepted the login later refuses it (not under `external`), the login counts as accepted by none, and the hold-off for all servers returns at once.
 A login that no server has accepted keeps the hold-off for all servers, which protects the account from the directory's lockout. Several port49
 processes multiply the number as they do today. Every broker makes its own bind, so a wrong new password costs one failed bind per broker. Both orders work, file first or directory
 first, and a wrong password in the file costs one failed bind. `port49_directory_server_up` is 0 when the server refused port49's last login or its breaker is
