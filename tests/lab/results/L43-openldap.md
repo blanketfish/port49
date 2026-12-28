@@ -1,9 +1,9 @@
 # L43 — openldap
 
-- **Date measured:** 2026-11-07
+- **Date measured:** 2026-12-28
 - **Platform:** openldap, as a container on `tests/lab/directory/compose.yaml` (no network device)
-- **Image version:** @(#) $OpenLDAP: slapd 2.5.13+dfsg-5 (Feb  8 2023 01:56:12) $; image `port49lab/openldap:bookworm` (port49lab/openldap@sha256:07de18910747015054f5a0d18322bfd589b2ac262702a3d94e9fea2e0abee9b1), built on debian@sha256:3783cc01769c7b2b1b83a5c5ad96c815348e28ed7da68e2e3687004faa906251
-- **Run:** commit `40b86b32e432ee6ead36ebe83ea7cca0bf3c3288`, `go test -tags lab ./tests/lab/ -run 'TestL42|TestL43'`
+- **Image version:** @(#) $OpenLDAP: slapd 2.5.13+dfsg-5 (Feb  8 2023 01:56:12) $; image `port49lab/openldap:bookworm` (port49lab/openldap@sha256:0b1d0b465ec766148efdaef44b4d7185faf713195bcf8f10304f9685f3afa019), built on debian@sha256:3783cc01769c7b2b1b83a5c5ad96c815348e28ed7da68e2e3687004faa906251
+- **Run:** commit `8258fb641eee14b442bd786f75b8733cd6cc01cb`, `go test -tags lab ./tests/lab/ -run 'TestL42|TestL43'`
 - **Capture:** `tests/lab/evidence/L43-openldap.json`: one JSON line per search, bind and step, with the base, scope, filter, the DNs returned, the LDAP result code and the duration, recorded by the broker's own client (the wire is LDAPS, so a pcap would be encrypted).
 - **Credentials:** none appear here or in the evidence. The bind password is generated for each run and never printed; the keytab and every ticket stay on the host that ran it.
 
@@ -25,10 +25,10 @@ Which bind mechanisms each directory accepts from port49-broker, and how each re
 
 | mechanism | outcome | LDAP result | time |
 |---|---|---|---|
-| SASL EXTERNAL over LDAPS, the broker's certificate | accepted; a search for alice found 1 entry | 0 | 3ms |
+| SASL EXTERNAL over LDAPS, the broker's certificate | accepted; a search for alice found 1 entry | 0 | 4ms |
 | simple bind over LDAPS | accepted; a search for alice found 1 entry | 0 | 1ms |
 | GSSAPI | not run: the OpenLDAP container has no KDC | n/a | n/a |
-| simple bind over plain LDAP, built by hand | refused: `LDAP Result Code 13 "Confidentiality Required": TLS confidentiality required` | 13 | 0s |
+| simple bind over plain LDAP, built by hand | refused: `LDAP Result Code 13 "Confidentiality Required": TLS confidentiality required` | 13 | 1ms |
 
 Whether the directory's LDAPS asked the client for a certificate (what EXTERNAL needs): the server sent a CertificateRequest listing 1 acceptable CA name(s).
 
@@ -38,7 +38,7 @@ Whether the directory's LDAPS asked the client for a certificate (what EXTERNAL 
 |---|---|
 | `Resolver.Verify` | `directory: no server answered (the last: localhost:10636: LDAP Result Code 49 "Invalid Credentials": bind simple as cn=port49,ou=Svc,dc=corp,dc=example,dc=com: LDAP result 49)` |
 | `Resolver.Map`, nothing stored | `directory: no server answered: no membership is stored for this certificate (directory: no server answered (the last: a directory server refused the bind; no server is bound until the hold-off ends))` |
-| counters | queries{refused}=1, queries{fault}=0, server_up=1 |
+| counters | queries{refused}=1, queries{fault}=0, server_up=0 |
 | lines the pool said | 4, none holding a password |
 
 ### Also asserted: port49's mapping guarantees (not part of L43's claim)
