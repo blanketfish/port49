@@ -29,7 +29,9 @@ The steps are on [Rotate a TACACS+ key](../operate/keys/device-key.md).
 
 ### What `port49 keys status` can't tell
 
-[The report](../reference/commands/port49.md#port49-keys-status) takes the version from each device's last valid login. It needs every port49d's log
+Run on your workstation, `port49 keys status` asks the broker. port49d stores the version each device used in etcd, so a restart doesn't clear it, and a device counts after its next login. Times can be 10 minutes behind. It needs the `read_key_status` right. It says "can go" only with proof, and a device it has not seen is "not seen yet". With one port49d on the memory store a restart empties it, and with a session store for each region it covers one region: run it in each. For those cases and a broker that is down, the report below reads the logs.
+
+[The log report](../reference/commands/port49.md#port49-keys-status) takes the version from each device's last valid login. It needs every port49d's log
 since before the rotation, rotated files too, and it stops at a compressed file.
 
 - A live log's last line is often half written. Run the report again.
