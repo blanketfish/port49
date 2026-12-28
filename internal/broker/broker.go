@@ -114,6 +114,9 @@ type Broker struct {
 	// CABundleRefused is a tls_ca_bundle_file configured and refused at
 	// start: GET /v1/config says so, and clients keep what they hold.
 	CABundleRefused bool
+	// caBundle, once set by SetCABundle, is what GET /v1/config sends, in place of the two fields above: the file is read
+	// again while the broker runs (decision 82).
+	caBundle atomic.Pointer[caBundleSent]
 	// Workload is the workload certificate verifier (plan 8; decision 40):
 	// x509 under broker.identity.machines. Nil reads every certificate as a
 	// person's, as before plan 8.
@@ -379,7 +382,11 @@ func (b *Broker) config(w http.ResponseWriter, _ *http.Request) {
 		c.Issuance = &api.Issuance{CertificateLifetimeSeconds: int(b.certificateLifetime() / time.Second),
 			Available: &available, HardwareKeyTouchRequired: b.RequireHardwareKeyTouch}
 	}
-	c.BrokerCABundle, c.BrokerCABundleRefused = string(b.CABundle), b.CABundleRefused
+	pem, refused := b.CABundle, b.CABundleRefused
+	if sent := b.caBundle.Load(); sent != nil {
+		pem, refused = sent.pem, sent.refused
+	}
+	c.BrokerCABundle, c.BrokerCABundleRefused = string(pem), refused
 	c.PerLoginMFA = b.mfaConfig()
 	// The roots served are the roots checked: one pointer, swapped together
 	// by SetAttestationRoots (decision 55 ruling 16).
@@ -1942,3 +1949,12 @@ func classMintFailure(err error) mintFailureKind {
 	}
 	return mintFailsInBroker
 }
+
+// caBundleSent is what GET /v1/config says of broker.tls_ca_bundle_file.
+type caBundleSent struct {
+	pem     []byte
+	refused bool
+}
+
+// SetCABundle changes what GET /v1/config sends, while the broker serves.
+func (b *Broker) SetCABundle(pem []byte, refused bool) { b.caBundle.Store(&caBundleSent{pem, refused}) }
