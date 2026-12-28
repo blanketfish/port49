@@ -188,7 +188,7 @@ func (s *smoke) cellInventory(t *testing.T) {
 	// file. So the upgrade stops before any pod does, and the two flags in its message take the service out.
 	before = uids()
 	own := exec.Command(filepath.Join(page.bin, "helm"), "upgrade", release, "deploy/helm/port49", "-n", ns, "--reuse-values",
-		"--set", "config.port49d.inventory.service.url=https://t-inventory."+ns+".svc.cluster.local:8443") // the one in use
+		"--set", "config.port49d.inventory.service.url=https://t-inventory."+ns+".svc.cluster.local:8445") // the one in use
 	own.Dir = s.root
 	if out, err := own.CombinedOutput(); err != nil {
 		t.Fatalf("helm upgrade: %v: %s", err, kindtest.Filter(string(out)))

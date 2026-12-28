@@ -65,9 +65,18 @@ spec:
           {{- end }}
           volumeMounts:
             {{- include "port49.brokerMounts" . | nindent 12 }}
+            {{- if include "port49.issues" . }}
+            # The issuing CA, read once at the start and never written. Only this pod has it: not the backup CronJob, not port49d.
+            - {name: issuing-ca, mountPath: /etc/port49/issuing-ca, readOnly: true}
+            {{- end }}
             - {name: data, mountPath: /var/lib/port49-broker}
       volumes:
         {{- include "port49.brokerVolumes" . | nindent 8 }}
+        {{- if include "port49.issues" . }}
+        # Not optional: a restart after someone deleted the Secret then waits here, instead of starting a broker with no CA.
+        - name: issuing-ca
+          secret: {secretName: {{ .Values.broker.issuingCA.existingSecret }}, defaultMode: 0440}
+        {{- end }}
   volumeClaimTemplates:
     - metadata:
         name: data

@@ -22,5 +22,6 @@ func AddTestSet(version string, set map[string]Dialect, generic Dialect) {
 		copied[name] = d.clone()
 	}
 	sets[version] = copied
+	setChanges[version] = "For tests."
 	generics[version] = generic.clone()
 }

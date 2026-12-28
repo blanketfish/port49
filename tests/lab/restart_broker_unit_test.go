@@ -12,7 +12,7 @@ import (
 
 // docker logs -f ends with the container it followed, and a restarted broker is a new process whose
 // records nobody reads unless the log is followed again. The OIDC end to end restarts the broker
-// after init-issuer and then waits on its revoke records in broker.log; with no second follower
+// after init-issuing-ca and then waits on its revoke records in broker.log; with no second follower
 // every wait ran out (the 2026-11-05 run). restartBroker restarts and follows again from before
 // the restart, appending to the same files.
 func TestRestartBrokerFollowsTheNewProcessAgain(t *testing.T) {

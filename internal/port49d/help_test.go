@@ -41,7 +41,7 @@ func TestEachHelpSaysWhatTheCommandIsFor(t *testing.T) {
 		if !strings.Contains(help, "\nUsage:\n") || strings.Contains(help, "Usage of") {
 			t.Errorf("%s --help is not the command's own:\n%s", name, help)
 		}
-		if name != "port49d key" && !strings.Contains(help, "\nExample:\n") {
+		if name != "port49d key" && name != "port49d inventory" && !strings.Contains(help, "\nExample:\n") {
 			t.Errorf("%s --help has no example", name)
 		}
 		if bad := plainwords.Find(help); len(bad) != 0 {
@@ -53,7 +53,7 @@ func TestEachHelpSaysWhatTheCommandIsFor(t *testing.T) {
 			}
 		}
 	}
-	for _, name := range []string{"port49d", "port49-broker", "port49d key"} {
+	for _, name := range []string{"port49d", "port49-broker", "port49d key", "port49d inventory"} {
 		help, _ := runAs(t, append(strings.Fields(name), "--help"))
 		for _, c := range helpFor(name).Commands {
 			if !strings.Contains(help, "\n  "+strings.TrimPrefix(c.Name, strings.Fields(name)[0]+" ")+" ") {
@@ -103,6 +103,16 @@ func TestEachExampleIsAccepted(t *testing.T) {
 		for _, r := range []string{" > ", " < "} {
 			line, _, _ = strings.Cut(line, r)
 		}
+		// A pipeline: the one command of ours in it is what runs here.
+		for _, part := range strings.Split(line, " | ") {
+			if strings.HasPrefix(part, name) {
+				line = part
+				break
+			}
+		}
+		if strings.Contains(line, "issuing-ca new") {
+			continue // it prints a new CA, key and all, whatever its files: tests in keyissuer_test.go run it, and nothing here prints it
+		}
 		f := strings.Fields(line)
 		if f[0] == "sudo" {
 			if f = f[1:]; f[0] == "-u" {
@@ -125,7 +135,7 @@ func TestEachExampleIsAccepted(t *testing.T) {
 		}
 	}
 	for name := range commandPurposes {
-		if name != "port49d key" && commandExamples[name] == "" {
+		if name != "port49d key" && name != "port49d inventory" && commandExamples[name] == "" {
 			t.Errorf("%s has no example", name)
 		}
 	}

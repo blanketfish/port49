@@ -36,6 +36,7 @@ var keyNameRe = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,127}$`)
 // host's; groups, nil, makes euid and groups the host's as well.
 type keyEnv struct {
 	rand   io.Reader                           // the key source: crypto/rand
+	in     io.Reader                           // standard input: os.Stdin
 	euid   int                                 // who this runs as
 	groups []int                               // that user's groups
 	link   func(oldname, newname string) error // the hard link that puts a file in place: os.Link
@@ -54,6 +55,9 @@ type keyEnv struct {
 func (e keyEnv) withHost() keyEnv {
 	if e.rand == nil {
 		e.rand = rand.Reader
+	}
+	if e.in == nil {
+		e.in = os.Stdin
 	}
 	if e.groups == nil {
 		e.euid = os.Geteuid()
@@ -113,12 +117,14 @@ func (e keyEnv) mayChown(uid, gid int) bool {
 	return e.euid == 0 || (uid == e.euid && slices.Contains(e.groups, gid))
 }
 
-// keyCmd is `port49d key sealing|device|inventory ...` (spec §12): it makes the secret files an
+// keyCmd is `port49d key sealing|device|inventory|issuing-ca ...` (spec §12): it makes the secret files an
 // operator would otherwise make by shell recipe. sealing and device create each file new in its
 // destination directory, private while it is written, and link it into place only when it is
 // complete and only if the name is free, and leave nothing behind on a failure; inventory creates
 // each file O_EXCL at its final mode and removes what it wrote when the second file or the
-// directory sync fails (keyinventory.go). It reads no config and prints no key.
+// directory sync fails (keyinventory.go). It reads no config. Only issuing-ca prints a key: on standard
+// output, for a pipe into kubectl or a secrets manager, and never to a terminal (keyissuer.go). The
+// others print none.
 func keyCmd(args []string, stdout, stderr io.Writer) int {
 	return keyCmdWith(args, stdout, stderr, keyEnv{})
 }
@@ -128,7 +134,7 @@ func keyCmdWith(args []string, stdout, stderr io.Writer, env keyEnv) int {
 	fs := flag.NewFlagSet("port49d key", flag.ContinueOnError)
 	setHelp(fs, stderr)
 	if len(args) == 0 {
-		return cmdhelp.Wrong(fs, "say which key to make: sealing, device or inventory")
+		return cmdhelp.Wrong(fs, "say which key to make: sealing, device, inventory or issuing-ca")
 	}
 	if makeKey, ok := keyCommands[args[0]]; ok {
 		return makeKey(k, args[1:])
@@ -137,14 +143,15 @@ func keyCmdWith(args []string, stdout, stderr io.Writer, env keyEnv) int {
 		fs.Usage()
 		return 2
 	}
-	return cmdhelp.Wrong(fs, "say which key to make: sealing, device or inventory")
+	return cmdhelp.Wrong(fs, "say which key to make: sealing, device, inventory or issuing-ca")
 }
 
 // keyCommands is every command `port49d key` runs, by name.
 var keyCommands = map[string]func(k keyRun, args []string) int{
-	"sealing":   keyRun.sealing,
-	"device":    keyRun.device,
-	"inventory": keyRun.inventory,
+	"sealing":    keyRun.sealing,
+	"device":     keyRun.device,
+	"inventory":  keyRun.inventory,
+	"issuing-ca": keyRun.issuingCA,
 }
 
 type keyRun struct {

@@ -3,9 +3,11 @@ package oidctest
 import (
 	"cmp"
 	"crypto"
+	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"sync"
@@ -45,6 +47,18 @@ type held struct {
 
 // NewIssuer starts a provider publishing one RS256 key, kid "k1".
 func NewIssuer(t testing.TB) *Issuer {
+	t.Helper()
+	return newIssuer(t, nil, nil)
+}
+
+// NewIssuerOn is NewIssuer on the listener l, with the certificate cert in place of the test server's own: for a provider that a cluster's
+// pods reach at an address of the host (the kind smoke's identity provider). Its URL is https:// and the listener's address.
+func NewIssuerOn(t testing.TB, l net.Listener, cert tls.Certificate) *Issuer {
+	t.Helper()
+	return newIssuer(t, l, &cert)
+}
+
+func newIssuer(t testing.TB, l net.Listener, cert *tls.Certificate) *Issuer {
 	t.Helper()
 	i := &Issuer{keys: map[string]held{}, published: map[string]bool{}}
 	mux := http.NewServeMux()
@@ -134,7 +148,14 @@ func NewIssuer(t testing.TB) *Issuer {
 		}
 		a.token(w, r)
 	})
-	i.srv = httptest.NewTLSServer(mux)
+	if l == nil {
+		i.srv = httptest.NewTLSServer(mux)
+	} else {
+		i.srv = httptest.NewUnstartedServer(mux)
+		i.srv.Listener = l
+		i.srv.TLS = &tls.Config{Certificates: []tls.Certificate{*cert}}
+		i.srv.StartTLS()
+	}
 	i.URL = i.srv.URL
 	i.AddKey(t, "k1", oidc.RS256)
 	t.Cleanup(i.Close)

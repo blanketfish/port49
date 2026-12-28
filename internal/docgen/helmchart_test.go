@@ -60,8 +60,8 @@ func TestEveryChartValueHasARow(t *testing.T) {
 	}
 }
 
-// The values the schema requires and values.yaml leaves empty are marked Required, and a value that has a
-// default is not.
+// The values the schema requires and values.yaml leaves empty are marked Required (etcd.endpoints), and a value that has
+// a default is not.
 func TestRequiredChartValuesAreMarked(t *testing.T) {
 	values, schema, desc := helmInputs(t)
 	r, err := HelmChartPage(values, schema, desc)
@@ -77,10 +77,15 @@ func TestRequiredChartValuesAreMarked(t *testing.T) {
 		t.Fatalf("no row for %s", path)
 		return ""
 	}
-	for _, p := range []string{"broker.tls.existingSecret", "keys.existingSecret", "encryption.existingSecret", "etcd.endpoints",
-		"etcd.caSecret", "etcd.port49d.existingSecret", "etcd.broker.existingSecret"} {
-		if !strings.Contains(row(p), "| Required. ") {
-			t.Errorf("%s is required by the schema and its row does not say so", p)
+	// etcd.endpoints is the one value everybody writes. A Secret has the name that the install guide gives it: it
+	// is required by the schema only to stay present and not empty, and not for you to set.
+	if !strings.Contains(row("etcd.endpoints"), "| Required. ") {
+		t.Error("etcd.endpoints is required by the schema and its row does not say so")
+	}
+	for _, p := range []string{"broker.tls.existingSecret", "keys.existingSecret", "encryption.existingSecret",
+		"etcd.caSecret", "etcd.port49d.existingSecret", "etcd.broker.existingSecret", "broker.issuingCA.existingSecret"} {
+		if strings.Contains(row(p), "Required.") {
+			t.Errorf("%s has a default name and its row says it is Required", p)
 		}
 	}
 	if strings.Contains(row("image.repository"), "Required.") {

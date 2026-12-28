@@ -84,17 +84,18 @@ var daemonSubcommands = map[string]func(args []string) int{
 	"check-config": func(a []string) int {
 		return checkConfigCmd("port49d", config.RoleDaemon, "/etc/port49/port49d.yaml", a, os.Stdout, os.Stderr)
 	},
+	"inventory":     func(a []string) int { return inventoryCmd(a, osCompareEnv()) },
 	"key":           func(a []string) int { return keyCmd(a, os.Stdout, os.Stderr) },
 	"keys-diagnose": func(a []string) int { return keysDiagnoseCmd(a, os.Stdin, os.Stdout, os.Stderr) },
 	"store-roles":   func(a []string) int { return storeRolesCmd(a, os.Stdout, os.Stderr) },
 	"store-status": func(a []string) int {
 		return storeStatusCmd("port49d", "127.0.0.1:9049", a, os.Stdout, os.Stderr)
 	},
-	"init-issuer": func(a []string) int {
-		return issuerCmd("port49d", "init-issuer", "/etc/port49/port49d.yaml", config.Load, a, os.Stdout, os.Stderr)
+	"init-issuing-ca": func(a []string) int {
+		return issuerCmd("port49d", "init-issuing-ca", "/etc/port49/port49d.yaml", config.Load, a, os.Stdout, os.Stderr)
 	},
-	"rotate-issuer": func(a []string) int {
-		return issuerCmd("port49d", "rotate-issuer", "/etc/port49/port49d.yaml", config.Load, a, os.Stdout, os.Stderr)
+	"rotate-issuing-ca": func(a []string) int {
+		return issuerCmd("port49d", "rotate-issuing-ca", "/etc/port49/port49d.yaml", config.Load, a, os.Stdout, os.Stderr)
 	},
 }
 

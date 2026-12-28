@@ -224,7 +224,7 @@ The stolen certificate works until it expires, but only for the names in it. So 
 === "Containers"
 
     You need no new name, because the service answers only inside the stack. Put a new certificate with a new private key in `local/etcd/`, and run
-    `docker compose up -d`. If you opened the service's port 8443 to other hosts, follow the systemd steps for the port49d and broker there.
+    `docker compose up -d`. If you opened the service's port 8445 to other hosts, follow the systemd steps for the port49d and broker there.
 
     If someone got into the Docker host or a container, set the host up again.
 
@@ -260,7 +260,7 @@ The stolen certificate works until it expires, but only for the names in it. So 
 
         ```sh title="Where you run kubectl and helm"
         helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
-          --set inventoryService.url=https://port49-inventory.port49.svc.cluster.local:8443
+          --set inventoryService.url=https://port49-inventory.port49.svc.cluster.local:8445
         kubectl -n port49 rollout status statefulset/port49-port49d
         kubectl -n port49 rollout status statefulset/port49-broker
         ```

@@ -550,6 +550,10 @@ const wentBackName = "sequence_went_back"
 
 // setWentBack sets r.wentBack and its file; 0 is none.
 func (r *reloader) setWentBack(seq int64) {
+	if r.dry {
+		r.wentBack = seq // `port49d inventory compare` judges and writes nothing
+		return
+	}
 	if seq == r.wentBack && !r.wentBackOwed {
 		return
 	}

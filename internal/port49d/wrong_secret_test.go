@@ -39,7 +39,7 @@ func TestNoCommandPrintsAnArgumentItDidNotUnderstand(t *testing.T) {
 		check(secret, "a name with a space", []string{"port49d", "key", "device", secret + " x", "--dir", none})
 		for _, name := range commands {
 			words, before := 0, []string(nil)
-			if strings.HasPrefix(name, "port49d key ") {
+			if strings.HasPrefix(name, "port49d key ") && !strings.HasPrefix(name, "port49d key issuing-ca") {
 				before = []string{"--dir", none} // so that no case can write a key
 			}
 			if name == "port49d key device" {

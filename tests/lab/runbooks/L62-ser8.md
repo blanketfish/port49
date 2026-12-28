@@ -27,7 +27,7 @@ torn-down stack). Gated by `PORT49_L62_UP=1`, it:
   `port49-lab`, `port49-cli` redirect `http://127.0.0.1:18749/callback`) on `127.0.0.1:18443`,
   and `port49-broker` on `127.0.0.1:8449` (its certificate names IP `127.0.0.1`) with
   `broker.identity.issuance: {certificate_lifetime: 24h}`, the realm as its provider, and its
-  CA made by `init-issuer`;
+  CA made by `init-issuing-ca`;
 - keeps the PKI and the broker's state in `~/.cache/port49-l62/` and reuses them on the
   next run. A certificate issued before the reboot then stays valid after it.
   `PORT49_L62_FRESH=1` starts over. The lab PKI lasts 24h: a kept state is reused only with at

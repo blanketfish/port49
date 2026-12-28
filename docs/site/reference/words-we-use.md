@@ -27,7 +27,7 @@ Look up a word here. To see them in use, read [How a login works](../start/how-a
 | hardware key, security key | A small USB key that holds your sign-in key and must be touched, such as a YubiKey. [Set one up](../use/hardware-keys.md). |
 | identity provider | Your company's sign-in service, such as Keycloak. port49 talks to it with OIDC, a common standard for signing in through the browser. |
 | inventory | The list of devices port49 knows, from a file, NetBox or Nautobot. |
-| issuing CA | The broker's own certificate authority. It signs the certificate you get after an OIDC or directory password sign-in. You make it once, with [`port49-broker init-issuer`](commands/port49-broker.md#port49-broker-init-issuer). |
+| issuing CA | The broker's own certificate authority. It signs the certificate you get after an OIDC or directory password sign-in. You make it once, with [`port49-broker init-issuing-ca`](commands/port49-broker.md#port49-broker-init-issuing-ca). |
 | mint | To make a token. The broker does it. |
 | platform set | A numbered version of what port49 knows about each platform. The policy names one, in [`platform_set`](config/policy.md#platform_set). |
 | port49d | The TACACS+ server that the devices talk to. |
