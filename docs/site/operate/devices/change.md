@@ -61,7 +61,7 @@ name at an old address. That is expected here.
 port49 limits how many devices can go at once:
 
 - **File:** one device can always go, as long as another one stays. More than one can go if they are at most 10% of the list.
-- **NetBox or Nautobot:** at most 10% go without you. So with fewer than ten devices even one waits, and you
+- **NetBox or Nautobot:** at most 10% go without you in an hour, all syncs of that hour together. So with fewer than ten devices even one waits, and you
   [approve it](held-changes.md#allow-a-held-change). That also takes a stolen device out at once.
 - **The last device** can't be removed. To take it off port49, stop port49d. The device then uses its local accounts.
 

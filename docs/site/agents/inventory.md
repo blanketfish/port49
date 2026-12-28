@@ -219,8 +219,9 @@ port49 can't notice these:
 - With several sources, if the last good read of one is more than 24 hours old at a start, the service publishes no change from any source until that one
   answers. The same happens if port49 has no device from it yet, or if `source_reads.json` or `connection_changes.json` in
   [`state_dir`](../reference/config/port49-inventory.md#state_dir) is missing or damaged.
-- If a device moved from the failing source to another one, it waits for approval, and the rest of the sync goes through.
-- `--dry-run` and `--approve` need an answer from every source.
+- If a device moved from the failing source to another one, port49 has it twice until the failing source answers, and the sync is refused. Take the device out of the one that fails.
+- A source that answers with no device, and another source that gives its devices now, is a move: nothing is lost, and the sync goes through.
+- `--dry-run` needs an answer from every source. `--approve` needs the sources of the devices it approves.
 
 ## The limit on removed devices {#removal-limit}
 

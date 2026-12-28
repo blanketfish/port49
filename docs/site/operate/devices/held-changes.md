@@ -7,7 +7,7 @@ description: What to do when port49 keeps devices as they were and waits for you
 
 A sync from NetBox or Nautobot waits for you in two cases:
 
-- **Removals:** it takes more than 10% of a source's devices out of service. That is often a broken filter or a half-read NetBox.
+- **Removals:** it takes more than 10% of a source's devices out of service in an hour. That is often a broken filter or a half-read NetBox.
 - **Changes:** more than three devices get another shared key or address, or move between TCP and TLS in an hour. Such a device can't log
   anyone in until you change the device too.
 
