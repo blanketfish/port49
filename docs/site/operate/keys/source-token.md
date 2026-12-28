@@ -56,7 +56,8 @@ has.
 
 3. [Run a dry sync](../devices/start-a-sync.md). If it reads your devices, delete the old token.
 
-We haven't run these steps against a NetBox or Nautobot.
+A sync with a deleted or wrong token fails with `the token is wrong or has expired` and changes nothing: port49 keeps its devices. If a sync says
+`Waiting for approval` for most of your devices, the new token has fewer rights than the old one. Don't approve: make a token with the same rights.
 
 ## The webhook secret {#webhook-secret}
 

@@ -683,3 +683,9 @@ Results notes: [L109-nautobot-2.md](https://github.com/blanketfish/port49/blob/m
 **Closed**, measured 2026-12-28. A device put back from an Oxidized backup, by the page's own steps (`examples/oxidized/README.md`, "Put a device back from a backup"), on each platform, with the shipped Oxidized example (`remove_secret: true`) and the example's role.
 
 Results notes: [L110-restore-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L110-restore-arista_eos.md), [L110-restore-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L110-restore-cisco_iosxe.md), [L110-restore-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L110-restore-cisco_nxos.md), [L110-restore-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L110-restore-juniper_vjunos-router.md), [L110-restore-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L110-restore-juniper_vsrx.md)
+
+### [L111](#l111): Replacing the source token on NetBox and Nautobot {#l111}
+
+**Closed**, measured 2026-12-28. The page "Replace the token for NetBox or Nautobot" (`docs/site/operate/keys/source-token.md`), run step by step against the real `port49-inventory` with a token file: a second token with the same rights is put in the file and read only after a restart …
+
+Results notes: [L111-nautobot-2.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L111-nautobot-2.md), [L111-nautobot-3.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L111-nautobot-3.md), [L111-netbox-4.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L111-netbox-4.md)
