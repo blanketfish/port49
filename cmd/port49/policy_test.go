@@ -19,6 +19,7 @@ import (
 	"github.com/blanketfish/port49/internal/decision"
 	"github.com/blanketfish/port49/internal/engine"
 	"github.com/blanketfish/port49/internal/platform"
+	"github.com/blanketfish/port49/internal/platform/platformtest"
 	"github.com/blanketfish/port49/internal/policy"
 )
 
@@ -1429,7 +1430,7 @@ func TestPolicyDiffNamesTheInventoryForAnInventoryFault(t *testing.T) {
 func TestToolsNameTheInventoryFileOnItsFault(t *testing.T) {
 	for _, args := range [][]string{
 		{"grants", "remove", "--subject", "noc"},
-		{"platform", "upgrade", "--to", "1.0.0"},
+		{"platform", "upgrade", "--to", platformtest.Version},
 	} {
 		pol, inv := policyFixture(t)
 		if err := os.WriteFile(inv, []byte("devices: [{name: a, platform: arista_eos, addresses: [10.0.0.1]},\n"+

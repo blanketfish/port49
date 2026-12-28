@@ -60,7 +60,7 @@ type Env struct {
 	// Sets and Generics replace the built-in platform sets and their generic
 	// adapters, by version, when Sets is non-nil: tests use them to stand up
 	// a second set, since this build ships one. A set Generics leaves out
-	// has the oldest set's generic adapter.
+	// has the newest set's generic adapter.
 	Sets     map[string]map[string]platform.Dialect
 	Generics map[string]platform.Dialect
 	// Directory is whether the process loading this policy resolves humans
@@ -893,8 +893,8 @@ func keepsProjection(at, shippedAs string, d, ref platform.Dialect, version stri
 		}
 		if len(left) > 0 {
 			faults = append(faults, fmt.Sprintf("%s.rpc_entry_denies: entries left out: %s; a partial list leaves an "+
-				"RPC entry open, so keep platform set %s's whole list or write `[]` (the platform then renders as set "+
-				"1.1.0 does: a deny beneath a sent bit fails closed, and check-config requires NETCONF off)", at, strings.Join(left, ", "), version))
+				"RPC entry open, so keep platform set %s's whole list or write `[]` (the platform then sends no entry "+
+				"deny: a deny beneath a sent bit fails closed, and check-config requires NETCONF off)", at, strings.Join(left, ", "), version))
 		}
 	}
 	if len(faults) > 0 {
@@ -955,7 +955,7 @@ func (p *Policy) builtinSet(version string) (map[string]platform.Dialect, bool) 
 }
 
 // builtinGeneric is a set's generic adapter by version: the environment's
-// where it gives sets, and there the oldest set's where it gives no generic
+// where it gives sets, and there the newest set's where it gives no generic
 // for the version, so a test's second set changes the generic adapter only
 // where it says so; the binary's otherwise.
 func (p *Policy) builtinGeneric(version string) (platform.Dialect, bool) {

@@ -1,7 +1,6 @@
 package platformtest_test
 
 import (
-	"reflect"
 	"slices"
 	"testing"
 
@@ -11,15 +10,14 @@ import (
 
 func init() { platformtest.Install() }
 
-// The test set stands for the first set: the same Junos adapter.
-func TestOlderIsTheFirstSetsJunos(t *testing.T) {
-	first, ok := platform.Set("1.0.0")
-	if !ok {
-		t.Fatal("no set 1.0.0")
+// The test set is the shipped one with Junos not sent its rules.
+func TestOlderLeavesJunosUnprojected(t *testing.T) {
+	shipped, _ := platform.Set(platform.DefaultSet)
+	if !shipped["juniper_junos"].Projected() {
+		t.Fatal("the shipped juniper_junos is not projected")
 	}
-	got := platformtest.Older()["juniper_junos"]
-	if !reflect.DeepEqual(got, first["juniper_junos"]) {
-		t.Fatalf("the test set's juniper_junos is not set 1.0.0's:\n got %#v\nwant %#v", got, first["juniper_junos"])
+	if platformtest.Older()["juniper_junos"].Projected() {
+		t.Fatal("the test set's juniper_junos is projected")
 	}
 }
 

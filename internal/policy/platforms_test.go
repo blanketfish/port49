@@ -736,7 +736,7 @@ grants: [{subject: s, scope: all_devices, roles: [r]}]
 	}
 }
 
-// A block may drop set 1.3.0's deny_reach_bits and never add a bit the set
+// A block may drop the shipped reply's deny_reach_bits and never add a bit the set
 // did not measure; a platform the set does not project may not carry it
 // (decision 48 ruling 3).
 func TestABlockMayDropDenyReachBitsNotAddOne(t *testing.T) {
@@ -774,7 +774,7 @@ func TestABlockDroppingTheCarveOutLoadsOn130(t *testing.T) {
 	}
 }
 
-// A block keeps set 1.2.0's whole entry deny list or drops it with `[]`, and
+// A block keeps the no-reach-denies reply's whole entry deny list or drops it with `[]`, and
 // never adds one the set did not measure; a partial list leaves an RPC entry
 // open and is refused, naming what it left out (decision 44 ruling 5).
 func TestABlockKeepsTheWholeEntryDenyListOrDropsIt(t *testing.T) {
@@ -789,7 +789,7 @@ func TestABlockKeepsTheWholeEntryDenyListOrDropsIt(t *testing.T) {
 		{"    rpc_entry_denies: [\"junoscript **\"]\n", false, []string{"entries left out: op **",
 			"partial list leaves an RPC entry open",
 			// What `[]` costs, so the remedy the message offers is not taken blind (F14).
-			"the platform then renders as set 1.1.0 does: a deny beneath a sent bit fails closed, and " +
+			"the platform then sends no entry deny: a deny beneath a sent bit fails closed, and " +
 				"check-config requires NETCONF off"}},
 		{"    rpc_entry_denies: [\"op **\"]\n", false, []string{"entries left out: junoscript **"}},
 		{"    rpc_entry_denies: [\"junoscript **\", \"op **\", \"start **\"]\n", false, []string{"rpc_entry_denies[2]"}},
@@ -808,7 +808,7 @@ func TestABlockKeepsTheWholeEntryDenyListOrDropsIt(t *testing.T) {
 			}
 		}
 	}
-	// A dropped list is empty, and the platform renders as set 1.1.0 does: an
+	// A dropped list is empty, and the platform renders as the no-entry-denies reply does: an
 	// operator granted everything but `show configuration` fails closed.
 	for _, c := range []struct {
 		block string

@@ -27,21 +27,21 @@ func TestAMovedSetSaysWhatItDidNotAskAbout(t *testing.T) {
 		code                      int // policy diff's
 		want, never               []string
 	}{
-		{"only Junos", "  - {name: a, platform: juniper_junos, addresses: [10.0.0.1]}\n", "1.3.0", "1.4.0", 0,
+		{"only Junos", "  - {name: a, platform: juniper_junos, addresses: [10.0.0.1]}\n", "0.9.0", "1.4.0", 1,
 			[]string{unused, "inventory: 1 device: 1 juniper_junos. Check that no platform you use is missing\n"},
-			[]string{"under acknowledge:", "if you do have", "Did you mean"}},
+			[]string{"if you do have", "Did you mean"}},
 		{"Arista and a misspelled one", "  - {name: a, platform: arista_eos, addresses: [10.0.0.1]}\n" +
 			"  - {name: b, platform: Arista-EOS, addresses: [10.0.0.2]}\n  - {name: c, platform: arista_eos, addresses: [10.0.0.3]}\n",
-			"1.0.0", "1.3.0", 0,
+			"0.9.0", "1.4.0", 1,
 			[]string{"inventory: 3 devices: 1 Arista-EOS, 2 arista_eos. Check that no platform you use is missing. " +
-				"port49 has no settings for Arista-EOS. Did you mean arista_eos?\n", stop}, []string{"under acknowledge:"}},
-		{"one Arista", "  - {name: a, platform: arista_eos, addresses: [10.0.0.1]}\n", "1.3.0", "1.4.0", 1,
-			[]string{unused, "{platform: arista_eos, field: config_checks,"}, []string{"{platform: cisco_iosxe,", "if you do have"}},
-		{"no devices", "", "1.0.0", "1.4.0", 1,
+				"port49 has no settings for Arista-EOS. Did you mean arista_eos?\n", stop}, nil},
+		{"one Arista", "  - {name: a, platform: arista_eos, addresses: [10.0.0.1]}\n", "0.9.0", "1.4.0", 1,
+			[]string{unused, "{platform: arista_eos, field: config_checks,"}, nil},
+		{"no devices", "", "0.9.0", "1.4.0", 1,
 			[]string{"inventory: it has no devices, so port49 asks about every platform. Check that it is the right file\n",
 				"{platform: juniper_junos, field: bits,"}, []string{unused, "if you do have"}},
-		{"back", "  - {name: a, platform: arista_eos, addresses: [10.0.0.1]}\n", "1.3.0", "1.0.0", 1,
-			[]string{"{platform: juniper_junos, field: command_projection,"}, []string{unused, "if you do have", "inventory: "}},
+		{"back", "  - {name: a, platform: arista_eos, addresses: [10.0.0.1]}\n", "1.4.0", "0.9.0", 1,
+			[]string{"{platform: juniper_junos, field: command_projection,"}, []string{unused, "inventory: "}},
 	} {
 		t.Run(c.what, func(t *testing.T) {
 			pol, _ := policyFixture(t)

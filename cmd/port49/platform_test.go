@@ -248,7 +248,7 @@ func TestAdapterFileLeavesTheAdapterAlone(t *testing.T) {
 // fit for platforms/ in an upstream pull request.
 func TestPlatformExportAllWritesASet(t *testing.T) {
 	root := t.TempDir()
-	dir := filepath.Join(root, "1.0.0")
+	dir := filepath.Join(root, "1.4.0")
 	if err := os.Mkdir(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -261,8 +261,8 @@ func TestPlatformExportAllWritesASet(t *testing.T) {
 		t.Fatal(err)
 	}
 	want, _ := platform.Set(platform.DefaultSet)
-	if !reflect.DeepEqual(sets["1.0.0"], want) {
-		t.Fatalf("the exported set reads back differently:\n%+v", sets["1.0.0"])
+	if !reflect.DeepEqual(sets["1.4.0"], want) {
+		t.Fatalf("the exported set reads back differently:\n%+v", sets["1.4.0"])
 	}
 	// A directory already holding files would read back as a different set.
 	if code := run([]string{"platform", "export", "--all", "--dir", dir}, &out, &errb); code != 1 ||
@@ -683,9 +683,9 @@ func TestPlatformExportClasses(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, errb bytes.Buffer
-	if code := run([]string{"platform", "export", "--set", "1.0.0", "--classes", "--config", cfg, "juniper_junos"},
+	if code := run([]string{"platform", "export", "--set", platformtest.Version, "--classes", "--config", cfg, "juniper_junos"},
 		&out, &errb); code != 1 || !strings.Contains(errb.String(), "projects nothing") {
-		t.Fatalf("1.0.0: code %d\n%s%s", code, out.String(), errb.String())
+		t.Fatalf("test set: code %d\n%s%s", code, out.String(), errb.String())
 	}
 	out.Reset()
 	errb.Reset()
@@ -896,7 +896,7 @@ func TestAProjectionRefusalFailsTheGates(t *testing.T) {
 // fails a management service but the CLI's (branch M; Task 13a).
 func TestCheckConfigHoldsAJunosDeviceToTheReference(t *testing.T) {
 	pol, inv, cfg := junosFixture(t)
-	// The block that drops the entry deny gives the strict services list, as the fixture's set 1.1.0 did.
+	// The block that drops the entry deny gives the strict services list, as a block with no entry denies does.
 	const withBlock = "platforms:\n  juniper_junos:\n    rpc_entry_denies: []\n"
 	if err := os.WriteFile(pol, bytes.Replace(readFile(t, pol), []byte("platform_set: 1.4.0\n"),
 		[]byte("platform_set: "+platform.DefaultSet+"\n"+withBlock), 1), 0o600); err != nil {
