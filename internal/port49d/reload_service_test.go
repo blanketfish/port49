@@ -61,7 +61,7 @@ func (rig *serviceRig) doc(t *testing.T, seq int64, policyBody string, n int, ex
 			Addresses: []netip.Addr{netip.AddrFrom4([4]byte{10, 0, 0, byte(i)})}, Transport: admission.TransportTCP})
 	}
 	inv.Devices = append(inv.Devices, extra...)
-	raw, err := bundle.Seal(bundle.NewDocument(seq, rig.now, []byte(policyBody), "1.1.0", inv, nil), rig.key)
+	raw, err := bundle.Seal(bundle.NewDocument(seq, rig.now, []byte(policyBody), "1.4.0", inv, nil), rig.key)
 	if err != nil {
 		t.Fatal(err)
 	}

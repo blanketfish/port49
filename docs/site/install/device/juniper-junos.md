@@ -46,6 +46,20 @@ You need:
 
 If you can't get under 255, first try that login on a hardware device with a test broker and store of its own.
 
+### If the device already logs in through port49 {#junos-classes-first}
+
+A change of [`platform_set`](../../reference/config/policy.md#platform_set) or of the device's platform can change what port49 sends to Junos.
+
+!!! warning "First the login classes on every device, then the policy"
+    In the other order, people can be locked out or get more rights than before.
+
+1. Print the login classes with the new policy, as in step 4 of [Paste it, step by step](#paste-it-step-by-step).
+2. Load and commit them on every device. Until step 3, people may be refused every command.
+3. Put the new policy in place on every port49d and broker.
+4. Log in as someone with full access and as someone with a limited role.
+
+To go back, do it in reverse: first the old policy, then the old classes. Keep the user `remote`: without it the device ends every new login.
+
 ## Load the configuration
 
 Take one file and replace every [placeholder](index.md#placeholders). The device must hold `<SOURCE_ADDRESS>`, or nothing reaches port49.

@@ -147,7 +147,7 @@ func l75ShareIssuer(from, to string) error {
 }
 
 func l75Policy() string {
-	return `platform_set: 1.0.0
+	return `platform_set: 1.4.0
 scopes:
   - {name: all, match: {}}
 roles:

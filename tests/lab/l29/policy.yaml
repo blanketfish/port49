@@ -13,10 +13,12 @@
 # log in under it.
 #
 # `all_devices` is declared: since plan 4 it is an ordinary scope (spec §5.5).
-# The set this policy was read with before the line was required.
-platform_set: 1.0.0
+# The shipped platform set. Junos is sent its rules at login, so it is left out of the denies below.
+platform_set: 1.4.0
 scopes:
   - {name: all_devices, match: {}}
+  # Junos gets its rules at login and can't be told of these two denies.
+  - {name: asks_for_commands, match: {platform: {re: "^(arista|cisco|nokia)_"}}, on_missing: exclude}
 roles:
   - {name: network_admin, privilege: admin, permit: ["**"]}
   - {name: slice_denies, deny: ["show hostname", "show users"]}
@@ -24,7 +26,8 @@ subjects:
   - {name: slice_operator, identity: ["user:alice@slice.port49.test"], username: slice01,
      enable: token, token_ttl: 60s}
 grants:
-  - {subject: slice_operator, scope: all_devices, roles: [network_admin, slice_denies], max_privilege: admin}
+  - {subject: slice_operator, scope: all_devices, roles: [network_admin], max_privilege: admin}
+  - {subject: slice_operator, scope: asks_for_commands, roles: [slice_denies], max_privilege: admin}
 # The device key sets live in the policy (decision 53 ruling 3); the secret is
 # the one the lab harness sets for port49d.
 keys:

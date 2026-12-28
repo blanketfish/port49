@@ -850,7 +850,7 @@ func authorOutcome(status uint8) string {
 // shutdownWriteBound is how long a shutdown waits for a reply write already
 // under way before it closes a TLS connection over it: a device that stopped
 // reading must not hold the shutdown.
-var shutdownWriteBound = 2 * time.Second
+const shutdownWriteBound = 2 * time.Second
 
 // awaitOwedReplies is the first step of both shutdown closes, TLS and plain
 // (decision 59 rulings 3 and 4: any close other than a drop waits for owed
