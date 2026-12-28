@@ -69,7 +69,6 @@ func TestWrongArgumentsSayWhatIsWrong(t *testing.T) {
 		{"inventory diff", svc, "--from must be 1 or more: the number of the older published inventory"},
 		{"inventory diff", svc + " --from 3 --policy p", "--policy doesn't go with --service"},
 		{"inventory diff", "--policy p --from 3 old new", "--from needs --service"},
-		{"inventory sync", "--service https://x", "it needs --ca, --cert and --key"},
 		{"inventory export", svc, "it needs --verify-key"},
 		{"inventory export", svc + " --verify-key cmd/none --from 0", "--from must be 1 or more: the number of an older published inventory"},
 		{"platform list", "--set 1.4.0 --policy p", "use --set, or --policy and --inventory, not both"},

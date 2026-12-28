@@ -48,6 +48,7 @@ type testService struct {
 	url, ca, cert, key, dir, pub string
 	syncer                       *inventory.Syncer
 	local                        *inventory.Client // the service over its local socket
+	broker                       *inventory.Client // the service as a broker asks it
 }
 
 func startService(t *testing.T) *testService {
@@ -81,7 +82,7 @@ func startService(t *testing.T) *testService {
 		State: inventory.State{Dir: filepath.Join(dir, "state"), Keep: 64}}
 	runs := inventory.NewRuns(s.syncer, io.Discard)
 	t.Cleanup(runs.Close)
-	api := &inventory.API{Syncer: s.syncer, Runs: runs, Readers: []string{testpki.InvDaemonID}, Now: time.Now,
+	api := &inventory.API{Syncer: s.syncer, Runs: runs, Readers: []string{testpki.InvDaemonID}, Brokers: []string{testpki.InvBrokerID}, Now: time.Now,
 		Log: io.Discard, Metrics: m}
 	s.url = serveTLS(t, pki, func(cas *inventory.ClientCAs) http.Handler { api.CAs = cas; return api.Handler() })
 	// The local socket's path is short: a socket's path may have at most 107 characters.
@@ -98,6 +99,9 @@ func startService(t *testing.T) *testService {
 	go lsrv.Serve(ln)
 	t.Cleanup(func() { lsrv.Close() })
 	s.local = inventory.NewLocalClient(sock)
+	if s.broker, err = inventory.NewClient(s.url, s.ca, filepath.Join(pki, testpki.InvBrokerCert), filepath.Join(pki, testpki.InvBrokerKey)); err != nil {
+		t.Fatal(err)
+	}
 	return s
 }
 

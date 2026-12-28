@@ -75,7 +75,7 @@ const usage = `usage:
                         [--max-removed-percent N] [--max-connection-changes N] | [--config PORT49D_YAML]
                         OLD_INVENTORY NEW_INVENTORY
   port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQUENCE
-  port49 inventory sync --service URL --ca FILE --cert FILE --key FILE [--show-left-out] [--json]
+  port49 inventory sync [--dry-run | --approve ID [--device NAME]...] [--show-left-out] [--json]
     [--dry-run | --approve ID [--device NAME]...]
   port49 inventory export --service URL --ca FILE --cert FILE --key FILE --verify-key FILE
                           [--from SEQUENCE] [--out FILE]

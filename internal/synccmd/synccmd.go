@@ -37,7 +37,17 @@ type Flags struct {
 	showLeftOut, dryRun, asJSON bool
 	allow                       string
 	devices                     stringsFlag
+	// Context ends the command early, as Ctrl-C does; nil is never.
+	Context context.Context
+	// Touch is set where an approval asks for a touch: a refusal then says that no touch was asked for.
+	Touch bool
 }
+
+// notOnList is a device named with --device that the list does not have.
+type notOnList struct{ device string }
+
+func (e *notOnList) Error() string { return e.device + " is not on the list" }
+func (e *notOnList) Unwrap() error { return inventory.ErrNotOnList }
 
 // stringsFlag is a flag given once per value.
 type stringsFlag []string
@@ -100,23 +110,40 @@ func (f *Flags) Run(svc Service, name, after string, stdout, stderr io.Writer) i
 			if err != nil {
 				return inventory.Result{}, err
 			}
+			if len(wt.Devices()) == 0 {
+				return inventory.Result{}, errNothingWaits
+			}
 			a := &inventory.Approval{ID: f.allow, Devices: slices.Clone(f.devices)}
 			if len(a.Devices) == 0 {
 				a.Count = len(wt.Devices())
-			} else if a.Count = len(slices.Compact(slices.Sorted(slices.Values(a.Devices)))); !onList(wt, a.Devices) {
-				return inventory.Result{}, inventory.ErrNotOnList
+			} else {
+				a.Count = len(slices.Compact(slices.Sorted(slices.Values(a.Devices))))
+				if d, ok := offList(wt, a.Devices); ok {
+					return inventory.Result{}, &notOnList{d}
+				}
 			}
-			PrintApproving(stdout, wt, a.Devices)
+			if f.asJSON {
+				PrintApproving(stderr, wt, a.Devices) // standard output is the result alone
+			} else {
+				PrintApproving(stdout, wt, a.Devices)
+			}
 			req.Approve = a
 		}
 		return Ask(ctx, svc, req, name, stderr)
 	}, name, after, stdout, stderr)
 }
 
-// onList is whether every device is on the list.
-func onList(wt inventory.Waiting, devices []string) bool {
+// errNothingWaits is a list that is kept and has nothing left on it: not a failure.
+var errNothingWaits = errors.New("nothing on this list waits any more")
+
+// offList is the first device that is not on the list.
+func offList(wt inventory.Waiting, devices []string) (string, bool) {
 	all := wt.Devices()
-	return !slices.ContainsFunc(devices, func(d string) bool { return !slices.Contains(all, d) })
+	i := slices.IndexFunc(devices, func(d string) bool { return !slices.Contains(all, d) })
+	if i < 0 {
+		return "", false
+	}
+	return devices[i], true
 }
 
 // Ask starts a run and asks about it until it is done, once a second. After StillWaiting it says, once, that it still waits.
@@ -189,10 +216,22 @@ func PrintApproving(w io.Writer, wt inventory.Waiting, devices []string) {
 
 // RunWith is Run with ask in place of the service's answer, for a test.
 func (f *Flags) RunWith(ask func(context.Context) (inventory.Result, error), name, after string, stdout, stderr io.Writer) int {
-	ctx, cancel := context.WithTimeout(context.Background(), Wait)
+	parent := f.Context
+	if parent == nil {
+		parent = context.Background()
+	}
+	ctx, cancel := context.WithTimeout(parent, Wait)
 	defer cancel()
 	res, err := ask(ctx)
 	if err != nil {
+		if errors.Is(err, errNothingWaits) {
+			fmt.Fprintf(stdout, "%s\n", err)
+			return 0
+		}
+		if parent.Err() != nil {
+			fmt.Fprintf(stderr, "%s: stopped. The sync goes on at port49-inventory. Run the command again to see the result\n", name)
+			return 130
+		}
 		// A connection never made asked for nothing. Only an ask sent and
 		// not answered in time may still be running at the service.
 		var ne net.Error
@@ -203,6 +242,10 @@ func (f *Flags) RunWith(ask func(context.Context) (inventory.Result, error), nam
 			fmt.Fprintf(stderr, "%s: there is no list %s any more, so nothing was approved. A list is kept for a day after it changed. "+
 				"See what waits now: %s --dry-run. An ID from port49d is for inventory.approve_changes in port49d.yaml, not for this "+
 				"command\n", name, f.allow, name)
+		case errors.Is(err, inventory.ErrNotOnList) && f.Touch:
+			var n *notOnList
+			errors.As(err, &n)
+			fmt.Fprintf(stderr, "%s: %s is not on list %s. No touch was asked for\n", name, inventory.Printable(n.device), f.allow)
 		case errors.Is(err, inventory.ErrNotOnList):
 			fmt.Fprintf(stderr, "%s: a device you named is not on list %s, so nothing was approved. `%s --dry-run` shows the devices\n",
 				name, f.allow, name)

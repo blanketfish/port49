@@ -485,3 +485,16 @@ func TestAnApprovalOfManyDevicesFitsAndTooManyDoesNot(t *testing.T) {
 		t.Fatalf("a body over the limit: %d", code)
 	}
 }
+
+// A list that changed between the check and the start is refused after the touch with words that say nothing was approved.
+func TestAListThatChangedAfterTheTouchIsRefusedInWords(t *testing.T) {
+	f := newMFAFixture(t, withAllAdminRights())
+	svc := withInventory(f)
+	svc.startErr = inventory.ErrWrongCount
+	code, raw := f.adminCall(t, f.alice, f.alice.conn, invAppPath, approveBody(t, listID, 3))
+	ans := decodeAdminAnswer(t, raw)
+	if code != 409 || ans.Error != "wrong_count" || ans.Detail != "list "+listID+" has changed since it was shown to you, so nothing was approved. "+
+		"See what waits now: port49 inventory sync --dry-run" || recordsWith(t, f, "sync_inventory", "") != 0 {
+		t.Fatalf("%d %s %q", code, ans.Error, ans.Detail)
+	}
+}

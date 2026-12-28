@@ -298,9 +298,23 @@ func (b *Broker) inventoryApprove(w http.ResponseWriter, r *http.Request) {
 	}
 	st, err := b.Inventory.Start(ctx, inventory.RunRequest{Person: c.principal, Approve: &approval})
 	if err != nil {
-		b.inventoryFailed(w, "approving", err, req.ID)
+		b.approvalFailed(w, err, req.ID)
 		return
 	}
 	b.emit(b.inventoryRecord(c, api.InventoryApproveOperation, req, st.Run))
 	writeInventory(w, http.StatusAccepted, st)
+}
+
+// approvalFailed answers an approval that the service refused after the touch: the list changed in the time between, or was never as
+// shown. Nothing was approved, and the touch was spent, which the words say.
+func (b *Broker) approvalFailed(w http.ResponseWriter, err error, id string) {
+	const next = "See what waits now: port49 inventory sync --dry-run"
+	switch {
+	case errors.Is(err, inventory.ErrUnknownChange):
+		writeError(w, http.StatusConflict, "unknown_list", fmt.Sprintf("there is no list %s any more, so nothing was approved. %s", id, next))
+	case errors.Is(err, inventory.ErrWrongCount), errors.Is(err, inventory.ErrNotOnList), errors.Is(err, inventory.ErrTooManyToApprove):
+		writeError(w, http.StatusConflict, "wrong_count", fmt.Sprintf("list %s has changed since it was shown to you, so nothing was approved. %s", id, next))
+	default:
+		b.inventoryFailed(w, "approving", err, id)
+	}
 }
