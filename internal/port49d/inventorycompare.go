@@ -126,6 +126,7 @@ type compareSide struct {
 type compareReport struct {
 	// attrDevices counts the kept devices whose attributes differ, attrNames the attributes, and asked the questions put to the policy.
 	attrDevices, asked int
+	skipped            bool
 	attrNames          []string
 
 	// Verdict is safe, check_first, dont_switch or refused; Answer is the first line of the text output.
@@ -278,7 +279,7 @@ func (c *comparison) run() int {
 	now := c.env.now()
 	j := judgeCompare(cfg, have, keys, got.Raw, now)
 	r := compareReport{Service: c.origin(), Current: side, Notes: notes, Stops: []stopLine{}, Changes: []changeLine{},
-		Added: []deviceLine{}, Other: []string{}}
+		Added: []deviceLine{}, Other: []string{}, CannotTell: []string{}}
 	r.Current.Devices = len(have.old.Devices())
 	r.New = compareSide{Source: "the inventory service's list", Devices: len(got.Inv.Devices), List: got.Doc.Sequence}
 	if j.next != nil {
@@ -291,7 +292,6 @@ func (c *comparison) run() int {
 		r.Notes = append(r.Notes, "A reload would refuse this list ("+strings.TrimSuffix(inventory.Printable(line), ".")+
 			"), but port49d takes the first list without these limits, so it takes it and what is listed here happens")
 	}
-	r.CannotTell = []string{}
 	for _, u := range have.unsure {
 		r.CannotTell = append(r.CannotTell, inventory.Printable(oneLine(quotesCut{errors.New(u)})))
 	}
@@ -664,9 +664,9 @@ func (c *comparison) describe(r *compareReport, old, next *policy.Policy, now ti
 		e, ok := effects[name]
 		switch {
 		case ok && len(e.lost) > 0:
-			stop(name, stopPeople, "no login any more for "+inventory.Printable(strings.Join(e.lost, ", ")))
+			stop(name, stopPeople, "no login any more for "+inventory.Printable(listed(e.lost)))
 		case ok && len(e.lostPairs) > 0:
-			stop(name, stopPeople, "no login any more for people who are in both "+inventory.Printable(strings.Join(e.lostPairs, "; and in both ")))
+			stop(name, stopPeople, "no login any more for people who are in both "+inventory.Printable(listed(e.lostPairs)))
 		}
 	}
 	slices.SortFunc(r.Stops, func(a, b stopLine) int {
@@ -706,10 +706,10 @@ func (c *comparison) describe(r *compareReport, old, next *policy.Policy, now ti
 			review(name, kindTouch, "Their logins would then need "+e.touch, "needs "+e.touch)
 		}
 		if len(e.rules) > 0 {
-			review(name, kindRules, groupRules, "other rules for "+strings.Join(e.rules, ", "))
+			review(name, kindRules, groupRules, "other rules for "+listed(e.rules))
 		}
 		if len(e.gained) > 0 {
-			review(name, kindMore, groupMore, "now open to "+strings.Join(e.gained, ", "))
+			review(name, kindMore, groupMore, "now open to "+listed(e.gained))
 		}
 	}
 	slices.SortStableFunc(r.Changes, func(a, b changeLine) int {
@@ -728,8 +728,10 @@ func (c *comparison) describe(r *compareReport, old, next *policy.Policy, now ti
 	}
 	r.DevicesChanging = len(seen)
 	if found.pairsSkipped {
-		r.Notes = append(r.Notes, fmt.Sprintf("Not checked: people who are in two groups. The policy has %d pairs of subjects that one person could be, and asking for each "+
-			"on each kind of changed device is more than %d questions. A person in two groups can lose a login where the two disagree", found.pairs, maxPairAsks))
+		r.skipped = true
+		r.CannotTell = append(r.CannotTell, fmt.Sprintf("people who are in two groups were not checked: the policy has %s of subjects that one person could be, and asking for each on "+
+			"%s of changed device is more than %d questions, and a person in two groups can lose a login where the two disagree",
+			counted(found.pairs, "pair"), counted(found.kinds, "kind"), maxPairAsks))
 	}
 	// Attributes that no rule reads change nothing for anyone; they are one line, not a line for each device.
 	var attrDevices int
@@ -846,6 +848,22 @@ func printables(in []string) []string {
 	return out
 }
 
+// counted is "1 pair" or "N pairs".
+func counted(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
+}
+
+// listed is names joined, the first three and the number of the rest.
+func listed(names []string) string {
+	if len(names) <= 3 {
+		return strings.Join(names, ", ")
+	}
+	return strings.Join(names[:3], ", ") + fmt.Sprintf(" and %d more", len(names)-3)
+}
+
 // plural is "1 device" or "N devices".
 func plural(n int) string {
 	if n == 1 {
@@ -861,6 +879,8 @@ func (r *compareReport) finish(fromFile bool) {
 		r.Verdict, r.Answer = "refused", "port49d would refuse this list: "+r.Refusal+"."
 	case r.LoginsWouldStop:
 		r.Verdict, r.Answer = "dont_switch", fmt.Sprintf("Don't switch yet: logins would stop on %s.", plural(r.DevicesStopping))
+	case r.skipped:
+		r.Verdict, r.Answer = "check_first", "Check first: "+strings.TrimSuffix(r.CannotTell[len(r.CannotTell)-1], ".")+"."
 	case r.DevicesChanging > 0:
 		r.Verdict, r.Answer = "check_first", fmt.Sprintf("Check these changes first: %s would work differently.", plural(r.DevicesChanging))
 	case len(r.CannotTell) > 0:
@@ -869,7 +889,11 @@ func (r *compareReport) finish(fromFile bool) {
 		r.Verdict, r.Answer = "safe", "Safe to switch: port49d would accept this list, and no login stops."
 	}
 	if r.attrDevices > 0 {
-		line := fmt.Sprintf("%s have new or changed attributes (%s)", plural(r.attrDevices), strings.Join(r.attrNames, ", "))
+		verb := "have"
+		if r.attrDevices == 1 {
+			verb = "has"
+		}
+		line := fmt.Sprintf("%s %s new or changed attributes (%s)", plural(r.attrDevices), verb, strings.Join(r.attrNames, ", "))
 		if r.Verdict == "safe" {
 			line += "; no rule in your policy treats them differently"
 		}
@@ -898,6 +922,9 @@ func (r *compareReport) nextStep(fromFile bool) string {
 		return refusalStep(r.Refusal)
 	case r.LoginsWouldStop:
 		return stopStep(r.Stops)
+	case r.skipped:
+		return "This can't check people in two groups for so many changes. Move fewer devices at a time, or look at the grants of your groups on the " +
+			"devices that change, then run this command again."
 	case r.DevicesChanging > 0:
 		if fromFile {
 			return "Read the changes above. If each is meant, " + lowerFirst(switchStep()) + " If one is not, correct it in NetBox or Nautobot, then run this command again."

@@ -1120,21 +1120,133 @@ func TestAStartIsRefusedForAKeyFileThatIsNotThereWithoutReadingOne(t *testing.T)
 	}
 }
 
-// Too many pairs to ask for: the output says at what size, and that a person in two groups can lose a login.
-func TestCompareSaysWhenThereAreTooManyPairsToAsk(t *testing.T) {
+// reviewerPairs is two groups of people. g1's grants give priv-lvl 15 on scopes a and zz; g2 is held to readonly, with priv-lvl 1, on m. A person in both is
+// let in while the device is in a and m, and refused when it joins zz, though neither group alone changes.
+func reviewerPairs(grantsExtra string) string {
+	return reviewerPairsOf("group", "", "g1", "g2", grantsExtra)
+}
+
+// reviewerPairsOf is reviewerPairs with the kind of the two subjects (group or machine_group), their names, and other subjects.
+func reviewerPairsOf(kind, others, n1, n2, grantsExtra string) string {
+	return "platform_set: 1.4.0\n" +
+		"scopes: [{name: a, match: {za: yes}}, {name: m, match: {za: yes}}, {name: zz, match: {zz: yes}}]\n" +
+		"roles: [{name: r, privilege: readonly, permit: [\"show **\"]}]\n" +
+		"subjects: [{name: \"" + n1 + "\", " + kind + ": netops-a, token_ttl: 5m}, {name: \"" + n2 + "\", " + kind + ": netops-b, token_ttl: 5m}" + others + "]\n" +
+		"grants: [{subject: \"" + n1 + "\", scope: a, roles: [r], attributes: {arista_eos: [\"priv-lvl*15\"]}}, " +
+		"{subject: \"" + n1 + "\", scope: zz, roles: [r], attributes: {arista_eos: [\"priv-lvl*15\"]}}, " +
+		"{subject: \"" + n2 + "\", scope: m, roles: [r]" + grantsExtra + "}]\n" + cmpKeys
+}
+
+// Too many pairs to ask for: the answer is not Safe. Line 1 says what was not checked, the exit is 3, and the output says at what size.
+func TestCompareIsNotSafeWhenItCannotAskForPairs(t *testing.T) {
 	old := maxPairAsks
 	maxPairAsks = 1
 	defer func() { maxPairAsks = old }()
-	pol := "platform_set: 1.4.0\n" +
-		"scopes: [{name: za, match: {za: yes}}, {name: zb, match: {zb: yes}}]\n" +
-		"roles: [{name: r1, privilege: admin, permit: [\"**\"], per_login_mfa: {accept: [idp_mfa]}}, " +
-		"{name: r2, privilege: admin, permit: [\"**\"], per_login_mfa: {accept: [hardware_key_touch]}}]\n" +
-		"subjects: [{name: g1, group: netops-a, token_ttl: 5m}, {name: g2, group: netops-b, token_ttl: 5m}]\n" +
-		"grants: [{subject: g1, scope: za, roles: [r1]}, {subject: g2, scope: zb, roles: [r2]}]\n" + cmpKeys
-	f := newCmpFixtureWith(t, pol, cmpDevices(cmpAt(1, 3, "arista_eos", "za: yes")...), cmpDevices(cmpAt(1, 3, "arista_eos", "za: yes, zb: yes")...), true)
+	pol := reviewerPairs(", max_privilege: readonly, attributes: {arista_eos: [\"priv-lvl*1\"]}")
+	f := newCmpFixtureWith(t, pol, cmpDevices(cmpAt(1, 3, "arista_eos", "za: yes")...), cmpDevices(cmpAt(1, 3, "arista_eos", "za: yes, zz: yes")...), true)
+	code, out, _ := f.compare()
+	first, _, _ := strings.Cut(out, "\n")
+	if code != 3 || !strings.HasPrefix(first, "Check first: people who are in two groups were not checked: the policy has 1 pair of subjects") ||
+		!strings.Contains(first, "more than 1 questions") || !strings.Contains(first, "can lose a login where the two disagree") ||
+		strings.Contains(out, "Safe to switch") {
+		t.Fatalf("exit %d\n%s", code, out)
+	}
+	// With the pairs asked, the same list is where a login stops.
+	maxPairAsks = old
+	code, out, _ = f.compare()
+	if code != 3 || !strings.HasPrefix(out, "Don't switch yet: logins would stop on 3 devices.") || !strings.Contains(out, "people who are in both g1 and g2") {
+		t.Fatalf("exit %d\n%s", code, out)
+	}
+}
+
+// Nothing about the devices' kinds changes, so there is nothing to ask for, and many groups do not stop a list from being safe.
+func TestCompareStaysSafeWhenNoKindOfDeviceChangesThoughPairsAreTooMany(t *testing.T) {
+	old := maxPairAsks
+	maxPairAsks = 1
+	defer func() { maxPairAsks = old }()
+	pol := reviewerPairs(", max_privilege: readonly, attributes: {arista_eos: [\"priv-lvl*1\"]}")
+	f := newCmpFixtureWith(t, pol, cmpDevices(cmpAt(1, 3, "arista_eos", "za: yes")...), cmpDevices(cmpAt(1, 3, "arista_eos", "za: yes, rack: 4")...), true)
+	code, out, _ := f.compare()
+	if code != 0 || !strings.HasPrefix(out, "Safe to switch") || !strings.Contains(out, "3 devices have new or changed attributes (rack); no rule in your policy treats them differently") {
+		t.Fatalf("exit %d\n%s", code, out)
+	}
+}
+
+const ceiling1 = ", max_privilege: readonly, attributes: {arista_eos: [\"priv-lvl*1\"]}"
+
+var (
+	pairCur  = cmpDevices(cmpAt(1, 3, "arista_eos", "za: yes")...)
+	pairNext = cmpDevices(cmpAt(1, 3, "arista_eos", "za: yes, zz: yes")...)
+)
+
+// Two workloads in two machine groups lose their login together, as two groups of people do.
+func TestCompareAsksForWorkloadsInTwoMachineGroups(t *testing.T) {
+	f := newCmpFixtureWith(t, reviewerPairsOf("machine_group", "", "w1", "w2", ceiling1), pairCur, pairNext, true)
+	code, out, errOut := f.compare()
+	if code != 3 || !strings.HasPrefix(out, "Don't switch yet: logins would stop on 3 devices.") || !strings.Contains(out, "people who are in both w1 and w2") {
+		t.Fatalf("exit %d\n%s%s", code, out, errOut)
+	}
+}
+
+// Nobody is both a workload and a person: a group of people next to a machine group is not a pair.
+func TestCompareDoesNotPairAWorkloadWithAGroupOfPeople(t *testing.T) {
+	others := ", {name: p1, group: netops-p, token_ttl: 5m}"
+	pol := reviewerPairsOf("machine_group", others, "w1", "w2", ", max_privilege: readonly, attributes: {arista_eos: [\"priv-lvl*1\"]}")
+	pol = strings.Replace(pol, "grants: [", "grants: [{subject: p1, scope: a, roles: [r], attributes: {arista_eos: [\"priv-lvl*15\"]}}, "+
+		"{subject: p1, scope: m, roles: [r], max_privilege: readonly, attributes: {arista_eos: [\"priv-lvl*1\"]}}, ", 1)
+	f := newCmpFixtureWith(t, pol, pairCur, pairNext, true)
 	_, out, _ := f.compare()
-	if !strings.Contains(out, "Not checked: people who are in two groups. The policy has 1 pairs of subjects") ||
-		!strings.Contains(out, "more than 1 questions") || !strings.Contains(out, "can lose a login where the two disagree") {
+	if strings.Contains(out, "p1 and w") || strings.Contains(out, "w1 and p1") || strings.Contains(out, "w2 and p1") {
+		t.Fatalf("a workload and a group of people are paired:\n%s", out)
+	}
+}
+
+// A pair that keeps its login and gets other rights is said, though neither group's own rights change.
+func TestCompareSaysWhenAPairGetsOtherRights(t *testing.T) {
+	f := newCmpFixtureWith(t, reviewerPairs(", attributes: {arista_eos: [\"priv-lvl*1\"]}"), pairCur, pairNext, true)
+	code, out, errOut := f.compare()
+	if code != 3 || !strings.HasPrefix(out, "Check these changes first: 3 devices would work differently.") || !strings.Contains(out, "other rules for g1 and g2") {
+		t.Fatalf("exit %d\n%s%s", code, out, errOut)
+	}
+}
+
+// A subject whose name is two others' joined must not take their answer.
+func TestComparePairAndASubjectOfTheJoinedNameAreAskedApart(t *testing.T) {
+	pol := reviewerPairsOf("group", ", {name: \"ga&gb\", group: netops-c, token_ttl: 5m}", "ga", "gb", ceiling1)
+	f := newCmpFixtureWith(t, pol, pairCur, pairNext, true)
+	code, out, errOut := f.compare()
+	if code != 3 || !strings.HasPrefix(out, "Don't switch yet: logins would stop on 3 devices.") || !strings.Contains(out, "ga and gb") {
+		t.Fatalf("exit %d\n%s%s", code, out, errOut)
+	}
+}
+
+// Two devices of one class, the first refused by admission (no key group for its address), the second served. Both join a scope with another
+// role: the second is reported, and the first's "no login" is not handed to it.
+func TestCompareDoesNotGiveAServedDeviceTheAnswerOfARefusedOne(t *testing.T) {
+	pol := "platform_set: 1.4.0\nscopes: [{name: all_devices, match: {}}, {name: hq, match: {site: hq}, on_missing: exclude}]\n" +
+		"roles: [{name: r, privilege: admin, permit: [\"**\"]}, {name: short, privilege: admin, max_session_age: 5m}]\n" +
+		"subjects: [{name: s, identity: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}]\n" +
+		"grants: [{subject: s, scope: all_devices, roles: [r]}, {subject: s, scope: hq, roles: [short]}]\n" + cmpKeys
+	cur := cmpDevices(cmpPinned("leaf-01", "arista_eos", "172.16.0.1", "attributes: {x: 1}"), cmpPinned("leaf-02", "arista_eos", "10.0.0.2", "attributes: {x: 1}"))
+	next := cmpDevices(cmpPinned("leaf-01", "arista_eos", "172.16.0.1", "attributes: {site: hq}"), cmpPinned("leaf-02", "arista_eos", "10.0.0.2", "attributes: {site: hq}"))
+	f := newCmpFixtureWith(t, pol, cur, next, true)
+	f.write(f.cfg, f.config("inventory_file: "+f.inv+"\n"+"inventory: {max_removed_percent: 100}\n"), 0o600)
+	code, out, errOut := f.compare()
+	if code != 3 || !strings.HasPrefix(out, "Check these changes first: 1 device would work differently.") || !strings.Contains(out, "leaf-02") {
+		t.Fatalf("exit %d\n%s%s", code, out, errOut)
+	}
+}
+
+// Not asking for pairs is said in line 1 even where other devices are listed as working differently.
+func TestCompareSaysItDidNotAskForPairsBeforeTheCountOfChanges(t *testing.T) {
+	old := maxPairAsks
+	maxPairAsks = 1
+	defer func() { maxPairAsks = old }()
+	pol := reviewerPairs(ceiling1)
+	next := cmpDevices(append(cmpAt(1, 2, "arista_eos", "za: yes, zz: yes"), cmpAt(3, 3, "cisco_nxos", "za: yes, zz: yes")...)...)
+	f := newCmpFixtureWith(t, pol, pairCur, next, true)
+	_, out, _ := f.compare()
+	if first, _, _ := strings.Cut(out, "\n"); !strings.HasPrefix(first, "Check first: people who are in two groups were not checked") {
 		t.Fatalf("%s", out)
 	}
 }

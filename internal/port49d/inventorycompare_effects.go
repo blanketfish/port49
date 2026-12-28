@@ -34,7 +34,7 @@ func stateOf(res policy.Resolution, err error) loginState {
 	if herr != nil {
 		hash = "unhashed"
 	}
-	sig := strings.Join([]string{hash, res.Username, res.Level, res.Ceiling, strconv.Itoa(int(res.MaxPrivilege)),
+	sig := strings.Join([]string{hash, res.Level, res.Ceiling, strconv.Itoa(int(res.MaxPrivilege)),
 		strconv.FormatBool(res.HasCeiling), res.TokenTTL.String(), res.SessionAge.String()}, "|")
 	return loginState{ok: true, sig: sig, mfa: res.PerLoginMFA}
 }
@@ -54,8 +54,8 @@ type effects struct {
 	by map[string]deviceEffect
 	// asked is how many times the policy was asked; pairs is how many pairs of subjects a person could be both of, and pairsSkipped
 	// is set when asking for them would take more than maxPairAsks questions.
-	asked, pairs int
-	pairsSkipped bool
+	asked, pairs, kinds int
+	pairsSkipped        bool
 }
 
 // maxPairAsks (a variable, so that a test can lower it) is the most questions that pairs of subjects are asked in one run: the pairs times the kinds of device that changed.
@@ -72,10 +72,17 @@ type asker struct {
 	nomemo bool // a test turns the memory off, and the answers must not change
 }
 
+// kind is what a decision for d depends on, in one string: its class, its quarantine and whether admission refuses it.
+func (a *asker) kind(d admission.Device) string {
+	_, quarantined := a.p.Quarantined(d.Name, a.now)
+	adm, ok := a.p.Admitted(d.Name)
+	return a.p.DeviceClass(d) + "\x00" + strconv.FormatBool(quarantined) + strconv.FormatBool(ok && adm.Refused == "")
+}
+
 func (a *asker) state(subjects []string, d admission.Device) loginState {
 	_, quarantined := a.p.Quarantined(d.Name, a.now)
 	adm, ok := a.p.Admitted(d.Name)
-	key := a.side + "|" + strings.Join(subjects, "&") + "|" + a.p.DeviceClass(d) + "|" + strconv.FormatBool(quarantined) +
+	key := a.side + "|" + strings.Join(subjects, "\x00") + "|" + a.p.DeviceClass(d) + "|" + strconv.FormatBool(quarantined) +
 		strconv.FormatBool(ok && adm.Refused == "")
 	if v, hit := a.memo[key]; hit && !a.nomemo {
 		return v
@@ -93,17 +100,19 @@ func (a *asker) state(subjects []string, d admission.Device) loginState {
 	return v
 }
 
-// pairsOf is each pair of subjects that one person could be both of: a group with another group, or with a subject that names a person.
+// pairsOf is each pair of subjects that one person, or one workload, could be both of: a group with another group or with a subject that
+// names one, of the same trust domain.
 func pairsOf(p *policy.Policy) [][]string {
-	groups := p.GroupSubjects()
 	all := p.SubjectNames()
 	var out [][]string
-	for i, g := range groups {
-		for _, s := range all {
-			if s == g || (slices.Contains(groups, s) && slices.Index(groups, s) < i) {
-				continue
+	for _, groups := range [][]string{p.GroupSubjects(), p.MachineGroupSubjects()} {
+		for i, g := range groups {
+			for _, s := range all {
+				if s == g || p.SubjectDomain(s) != p.SubjectDomain(g) || (slices.Contains(groups, s) && slices.Index(groups, s) < i) {
+					continue
+				}
+				out = append(out, []string{g, s})
 			}
-			out = append(out, []string{g, s})
 		}
 	}
 	return out
@@ -128,56 +137,106 @@ func effectsWith(old, next *policy.Policy, names []string, now time.Time, nomemo
 	res := effects{by: map[string]deviceEffect{}}
 	before := &asker{p: old, side: "old", now: now, memo: map[string]loginState{}, asked: &res.asked, nomemo: nomemo}
 	after := &asker{p: next, side: "new", now: now, memo: map[string]loginState{}, asked: &res.asked, nomemo: nomemo}
-	subjects := next.SubjectNames()
-	pairs := pairsOf(next)
-	res.pairs = len(pairs)
-	if len(pairs) > 0 {
-		kinds := map[string]bool{}
-		for _, name := range names {
-			if o, ok := was[name]; ok {
-				kinds["o"+old.DeviceClass(o)] = true
-			}
-			if n, ok := later[name]; ok {
-				kinds["n"+next.DeviceClass(n)] = true
-			}
-		}
-		if len(pairs)*len(kinds) > maxPairAsks {
-			res.pairsSkipped, pairs = true, nil
-		}
-	}
+	// The policy is the same on both sides, so a device that stays of the same kind (class, quarantine, admission) gets the same decision
+	// from every subject, and one question per kind of change is all that is needed: the first device of each is asked, and the others
+	// have its answer.
+	type change struct{ from, to string }
+	rep := map[string]string{}
+	first := map[change]string{}
+	var asked []string
+	kinds := map[string]bool{}
 	for _, name := range names {
 		o, ok1 := was[name]
 		n, ok2 := later[name]
 		if !ok1 || !ok2 {
 			continue
 		}
+		c := change{before.kind(o), after.kind(n)}
+		if c.from == c.to {
+			continue
+		}
+		f, seen := first[c]
+		if !seen {
+			first[c], f = name, name
+			asked = append(asked, name)
+			kinds["o"+c.from], kinds["n"+c.to] = true, true
+		}
+		rep[name] = f
+	}
+	subjects := next.SubjectNames()
+	pairs := pairsOf(next)
+	res.pairs, res.kinds = len(pairs), len(kinds)
+	if len(pairs)*len(kinds) > maxPairAsks {
+		res.pairsSkipped, pairs = true, nil
+	}
+	done := map[string]deviceEffect{}
+	for _, name := range asked {
+		o, n := was[name], later[name]
 		var e deviceEffect
+		bs, as := map[string]loginState{}, map[string]loginState{}
 		for _, s := range subjects {
 			b, a := before.state([]string{s}, o), after.state([]string{s}, n)
-			switch {
-			case b.ok && !a.ok:
-				e.lost = append(e.lost, s)
-			case !b.ok && a.ok:
-				e.gained = append(e.gained, s)
-			case b.ok && a.ok:
-				if !reflect.DeepEqual(b.mfa, a.mfa) {
-					e.touch = mfaWords(a.mfa)
-				}
-				if b.sig != a.sig {
-					e.rules = append(e.rules, s)
-				}
-			}
+			bs[s], as[s] = b, a
+			e.add(s, b, a, true)
+		}
+		unchanged := func(s string) bool {
+			return bs[s].ok == as[s].ok && bs[s].sig == as[s].sig && reflect.DeepEqual(bs[s].mfa, as[s].mfa)
 		}
 		for _, pr := range pairs {
-			if b, a := before.state(pr, o), after.state(pr, n); b.ok && !a.ok {
-				e.lostPairs = append(e.lostPairs, pr[0]+" and "+pr[1])
+			b, a := pairState(before, pr, o, bs), pairState(after, pr, n, as)
+			// A lost login is always said. Other rights are said for a pair only where neither subject's own changed: else they are said already.
+			if (b.ok && !a.ok) || (unchanged(pr[0]) && unchanged(pr[1])) {
+				e.add(pr[0]+" and "+pr[1], b, a, false)
 			}
 		}
-		if len(e.lost)+len(e.lostPairs)+len(e.gained)+len(e.rules) > 0 || e.touch != "" {
+		done[name] = e
+	}
+	for name, f := range rep {
+		if e := done[f]; e.any() {
 			res.by[name] = e
 		}
 	}
 	return res
+}
+
+// pairState is what a person who is both subjects of pr is held to on d. Where only one of them has any access there, that is the one's
+// own decision; only where both do is the policy asked for them together.
+func pairState(a *asker, pr []string, d admission.Device, single map[string]loginState) loginState {
+	x, y := single[pr[0]], single[pr[1]]
+	switch {
+	case x.ok && y.ok:
+		return a.state(pr, d)
+	case x.ok:
+		return x
+	case y.ok:
+		return y
+	}
+	return loginState{}
+}
+
+// add puts what changed between a (before) and b (after) for who into e. A lost login is a person lost for a subject, or for a pair.
+func (e *deviceEffect) add(who string, b, a loginState, single bool) {
+	switch {
+	case b.ok && !a.ok:
+		if single {
+			e.lost = append(e.lost, who)
+		} else {
+			e.lostPairs = append(e.lostPairs, who)
+		}
+	case !b.ok && a.ok:
+		e.gained = append(e.gained, who)
+	case b.ok && a.ok:
+		if !reflect.DeepEqual(b.mfa, a.mfa) {
+			e.touch = mfaWords(a.mfa)
+		}
+		if b.sig != a.sig {
+			e.rules = append(e.rules, who)
+		}
+	}
+}
+
+func (e deviceEffect) any() bool {
+	return len(e.lost)+len(e.lostPairs)+len(e.gained)+len(e.rules) > 0 || e.touch != ""
 }
 
 // mfaWords says what a login is held to, in the words of someone who logs in.

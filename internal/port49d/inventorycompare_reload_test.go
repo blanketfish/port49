@@ -5,6 +5,7 @@ package port49d
 import (
 	"crypto/ed25519"
 	"fmt"
+	"math/rand"
 	"net/netip"
 	"reflect"
 	"slices"
@@ -428,4 +429,120 @@ func TestTheMemoryOfAnswersChangesNoEffect(t *testing.T) {
 	if len(with.by) == 0 || with.asked >= without.asked {
 		t.Fatalf("asked %d with the memory and %d without, %d devices found", with.asked, without.asked, len(with.by))
 	}
+}
+
+// randomPolicy is a policy of four scopes, roles of other rights and sessions, three groups of people and a named person, with grants
+// that carry a ceiling or a privilege level, from the seed.
+func randomPolicy(rnd *rand.Rand) string {
+	var b strings.Builder
+	b.WriteString("platform_set: 1.4.0\nscopes:\n  - {name: s0, match: {}}\n  - {name: s1, match: {a: yes}}\n  - {name: s2, match: {b: yes}}\n  - {name: s3, match: {a: yes, b: yes}}\n")
+	b.WriteString("roles:\n  - {name: r1, privilege: readonly, permit: [\"show **\"]}\n  - {name: r2, privilege: readonly, permit: [\"show **\"], max_session_age: 5m}\n" +
+		"  - {name: r3, privilege: readonly, permit: [\"show **\"], deny: [\"show secret\"]}\n")
+	b.WriteString("subjects:\n  - {name: g1, group: ga, token_ttl: 5m}\n  - {name: g2, group: gb, token_ttl: 5m}\n  - {name: g3, group: gc, token_ttl: 5m}\n" +
+		"  - {name: n, identity: [\"user:n@example.com\"], username: nn, token_ttl: 5m}\n")
+	b.WriteString("grants:\n")
+	scopes, roles := []string{"s0", "s1", "s2", "s3"}, []string{"r1", "r2", "r3"}
+	for _, sub := range []string{"g1", "g2", "g3", "n"} {
+		for _, sc := range scopes {
+			if rnd.Intn(5) < 2 {
+				continue
+			}
+			g := fmt.Sprintf("  - {subject: %s, scope: %s, roles: [%s]", sub, sc, roles[rnd.Intn(3)])
+			if sub != "g1" && rnd.Intn(5) < 2 {
+				g += ", max_privilege: readonly"
+			}
+			switch rnd.Intn(3) {
+			case 0:
+				g += ", attributes: {arista_eos: [\"priv-lvl*1\"]}"
+			case 1:
+				g += ", attributes: {arista_eos: [\"priv-lvl*15\"]}"
+			}
+			b.WriteString(g + "}\n")
+		}
+	}
+	return b.String() + cmpKeys
+}
+
+// Against the policy's own decisions asked directly, for every subject and every pair of subjects on every device, with no memory of answers
+// and no leaving out of devices: whatever differs for a kept device is found by effectsOf, or the pairs were too many and it says so.
+func TestEffectsFindWhateverTheRealDecisionsDoWithPairs(t *testing.T) {
+	rnd := rand.New(rand.NewSource(49))
+	now := time.Now()
+	ran, differed, onlyPairs := 0, 0, 0
+	for i := 0; i < 3000 && ran < 300; i++ {
+		raw := randomPolicy(rnd)
+		var old, next []admission.Device
+		for j := 1; j <= 10; j++ {
+			d := deviceAt(fmt.Sprintf("sw%d", j), fmt.Sprintf("10.0.0.%d", j))
+			if rnd.Intn(2) == 0 {
+				d.Platform = "cisco_nxos"
+			}
+			attrs := func() map[string]string {
+				m := map[string]string{}
+				for _, k := range []string{"a", "b"} {
+					if rnd.Intn(2) == 0 {
+						m[k] = "yes"
+					}
+				}
+				return m
+			}
+			o, n := d, d
+			o.Attributes, n.Attributes = attrs(), attrs()
+			old, next = append(old, o), append(next, n)
+		}
+		po, err1 := policy.Parse([]byte(raw), policy.Env{Devices: old})
+		pn, err2 := policy.Parse([]byte(raw), policy.Env{Devices: next})
+		if err1 != nil || err2 != nil {
+			continue
+		}
+		ran++
+		var names []string
+		for _, d := range next {
+			names = append(names, d.Name)
+		}
+		found := effectsOf(po, pn, names, now)
+		oracle := func(p *policy.Policy, d admission.Device) map[string]loginState {
+			out := map[string]loginState{}
+			for _, s := range pn.SubjectNames() {
+				res, err := p.ResolveSubject(s, d, now)
+				out[s] = stateOf(res, err)
+			}
+			for _, pr := range pairsOf(pn) {
+				res, err := p.ResolveTogether(pr, d, now)
+				out[pr[0]+"&"+pr[1]] = stateOf(res, err)
+			}
+			return out
+		}
+		for j := range old {
+			a, b := oracle(po, old[j]), oracle(pn, next[j])
+			if _, said := found.by[old[j].Name]; said {
+				said2, pairOnly := false, true
+				for k := range a {
+					if (a[k].ok != b[k].ok || (a[k].ok && a[k].sig != b[k].sig)) && !strings.Contains(k, "&") {
+						pairOnly = false
+					}
+					said2 = said2 || a[k].ok != b[k].ok || a[k].sig != b[k].sig
+				}
+				if said2 && pairOnly {
+					onlyPairs++
+				}
+				continue
+			}
+			for k := range a {
+				if a[k].ok != b[k].ok || (a[k].ok && (a[k].sig != b[k].sig || !reflect.DeepEqual(a[k].mfa, b[k].mfa))) {
+					// A pair that differs only because the subjects of the pair do is said under the subjects.
+					differed++
+					t.Errorf("policy %d, %s: %q decides differently and effectsOf says nothing:\n%s", i, old[j].Name, k, raw)
+					break
+				}
+			}
+		}
+	}
+	if ran < 20 {
+		t.Fatalf("only %d of the random policies load", ran)
+	}
+	if onlyPairs == 0 {
+		t.Fatal("no random device differed for a pair alone: the search does not reach what it is for")
+	}
+	t.Logf("%d policies, %d devices where the decision differs and nothing was said, %d found only for a pair", ran, differed, onlyPairs)
 }

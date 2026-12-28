@@ -7868,8 +7868,9 @@ by the policy's own resolution (`Policy.ResolveSubject`, asked of every subject 
 that one person can be both of, a group with a group or with a named person; a pair that loses a login is worded as people who are in both A and B). The
 policy is asked once for each kind of device (`Policy.DeviceClass`: its platform and the scopes that select it, with its quarantine and admission), not
 once for each device; and a decision is hashed under a fixed bundle ID, so that attributes that no rule reads leave the answer safe, with one line that
-says how many devices have new or changed attributes. With more than 200,000 questions for the pairs, they are not asked, and a note says so and says that
-a person in two groups can lose a login where the two disagree. Below it are the devices of each group in
+says how many devices have new or changed attributes. A device whose kind (class, quarantine, admission) is the same before and after is left out, since its decision cannot differ, and each kind of change is asked once. A pair is
+of two subjects of one trust domain (people with people, workloads with workloads); a pair is asked for its lost login, and for other rights where neither subject's own
+changed. With more than 200,000 questions for the pairs, they are not asked, and the answer is not safe: line 1 is "Check first" and says what was not checked, with exit 3. Below it are the devices of each group in
 plain words (the lists are cut after 20 devices, `--all` prints every one), the other changes that stop nothing, the new devices, and the next
 step: for a list that is safe to switch, the setting to write and the page, for systemd, Compose and Helm; for a refusal, from its cause. The
 policy compared with is the one the next start uses (`chooseStart`): the last run's when port49d refused the one on disk, with a line that
@@ -13586,7 +13587,7 @@ that is compared with is the one the next start uses, the last run's when port49
 that can't be known (port49d's record of its last run can't be read) the answer is "Check first". Ruling 3: a first list after an inventory file
 with no record of a last run is taken at the switch with none of a reload's limits, so a list that the limits would refuse is judged as taken, with a
 note. Ruling 4: what the policy decides is asked of the policy for every subject, so a lost login with no name of its own is still counted;
-people in two groups are asked for as pairs of subjects, up to a size that the output states. Ruling 5: the next step names the setting and the page for
+people in two groups, or two machine groups, are asked for as pairs of subjects; where that is too many questions the answer is "Check first", never safe. Ruling 5: the next step names the setting and the page for
 systemd, Compose and Helm, and for a refusal comes from its cause.
 
 ## 14. Required test assertions
