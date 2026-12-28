@@ -28,12 +28,26 @@ exec sh -c "$*"
 // pageHome is where the cells run a page's commands: the folder the page's `ssh host 'cat > file'` lines write to.
 const pageHome = "/root"
 
+var (
+	hiddenWordRE = regexp.MustCompile(`(?i)password|token|secret`)
+	longHexRE    = regexp.MustCompile(`[0-9a-fA-F]{16,}`)
+)
+
+// lastLine is the last line a command printed, for a failure message that CI's filter would otherwise empty: long hex runs are masked and the words
+// the filter hides are replaced, so what is left is the refusal's wording, not a value.
+func lastLine(out string) string {
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	l := strings.TrimSpace(lines[len(lines)-1])
+	l = longHexRE.ReplaceAllString(l, "<hex>")
+	return hiddenWordRE.ReplaceAllString(l, "<word>")
+}
+
 // runPage runs one block of a page as written, in pageHome, and stops the test with the output, filtered, when the block fails. A failing
 // page command is the result: the test does not change the command to make it pass.
 func (b box) runPage(page, what, block string) {
 	b.t.Helper()
 	if out, err := b.exec("", "sh", "-c", "set -e; cd "+pageHome+"; "+block); err != nil {
-		b.t.Fatalf("the command of %s (%s) failed: %v\n%s\n%s", page, what, err, block, filter(out))
+		b.t.Fatalf("the command of %s (%s) failed: %v\n%s\n%s\nlast line, masked: %s", page, what, err, block, filter(out), lastLine(out))
 	}
 }
 
@@ -124,7 +138,18 @@ func issuingCARotationCell(t *testing.T, u stack) {
 	if len(init) != 1 || !strings.Contains(init[0], "port49-broker init-issuing-ca") {
 		t.Fatalf("step 7 of the README has %d blocks of commands, want the one that runs init-issuing-ca", len(init))
 	}
-	b.runPage("deploy/systemd/README.md", "step 7", init[0])
+	// The block makes the CA, restarts the broker and looks in the journal for `issuing as`. The look comes right after the restart, before the broker
+	// has said it (it waits for etcd), and finds nothing: the first CI run stopped there with grep's exit 1. So the cell runs the first two lines, and
+	// the look until it finds the line.
+	initLines := strings.Split(strings.TrimSpace(init[0]), "\n")
+	if len(initLines) != 3 || !strings.Contains(initLines[2], "grep 'issuing as'") {
+		t.Fatalf("step 7's block is not init, restart, look in the journal:\n%s", init[0])
+	}
+	b.runPage("deploy/systemd/README.md", "step 7", strings.Join(initLines[:2], "\n"))
+	shapetest.WaitFor(t, "the broker's journal to say `issuing as` (step 7's last line)", 2*time.Minute, func() bool {
+		_, err := b.exec("", "sh", "-c", initLines[2])
+		return err == nil
+	})
 	shapetest.Ready(t, "127.0.0.1:9050")
 	first := issuingAs(b)
 
