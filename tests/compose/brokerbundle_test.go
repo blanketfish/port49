@@ -5,6 +5,7 @@ package compose
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -79,7 +80,7 @@ func brokerBundleCell(t *testing.T, s stack, dev shapetest.Device, mint func() s
 	if err := os.WriteFile(cfgPath, original, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	r.must("the broker restarted without the setting", "docker compose restart port49-broker")
+	r.must("step 5, the page's command without the setting", stepFive(t))
 	s.ready("127.0.0.1:9050")
 	if got := shapetest.BrokerCABundle(t, shapetest.TrustDir(t, filepath.Join(s.local, "broker"), other.PEM()), brokerCertAddr); got != "" {
 		t.Fatal("the broker still sends a CA bundle after the setting was taken out")
@@ -88,3 +89,25 @@ func brokerBundleCell(t *testing.T, s stack, dev shapetest.Device, mint func() s
 	back()
 	loginOnceTheStoreAnswers(t, dev, mint)
 }
+
+// stepFive is the command that step 5 of "From another CA" has for containers, in its text: a restart alone would keep the setting, because the broker reads
+// its config from the volume that `setup` fills.
+func stepFive(t *testing.T) string {
+	t.Helper()
+	page, err := os.ReadFile(brokerCertificatePage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, step, ok := strings.Cut(string(page), "\n5. When everyone has the new CA, take the setting out")
+	if !ok {
+		t.Fatal("the page has no step 5 that takes the setting out")
+	}
+	step, _, _ = strings.Cut(step, "\n## ")
+	m := regexp.MustCompile("`(docker compose [^`]*)`").FindAllStringSubmatch(step, -1)
+	if len(m) != 1 || !strings.Contains(m[0][1], "setup") {
+		t.Fatalf("step 5 has %d commands for containers, want one that runs setup and restarts the broker", len(m))
+	}
+	return m[0][1]
+}
+
+func TestTheBrokerCertificatePageHasStepFiveForContainers(t *testing.T) { stepFive(t) }
