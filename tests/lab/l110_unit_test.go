@@ -533,3 +533,31 @@ func TestCommentLinesOfABackupGetNoValue(t *testing.T) {
 		}
 	}
 }
+
+func TestRollbackAbortIsJudgedByTheConfigurationNotTheMessage(t *testing.T) {
+	secret := fixtureSecret(t)
+	out := "configure replace flash:l110.restore force\r\nThis may take a few minutes...\r\nThe rollback configlet from the last pass is listed below:\r\n********\r\n!List of Rollback Commands:\r\n" +
+		"username breakglass privilege 15 secret 0 " + secret + "\r\nenable secret 0 " + secret + "\r\ninterface GigabitEthernet1\r\n ip nat outside\r\nend\r\n********\r\nRollback aborted after 5 passes\r\nxe1#"
+	if l110AbortPasses(out) != 5 || l110AbortPasses("Rollback Done") != 0 {
+		t.Errorf("passes %d", l110AbortPasses(out))
+	}
+	if n, _ := l110Refused(out, []string{secret}, 5); n != 0 {
+		t.Errorf("the abort message is counted as %d refusals", n)
+	}
+	if n, _ := l110Refused(out+"\r\n%The input file is not a valid config file.", nil, 5); n != 1 {
+		t.Errorf("a real refusal next to it is counted as %d", n)
+	}
+	cmds := l110Configlet(out)
+	kinds, other := l110ConfigletSummary(cmds, []string{secret})
+	if kinds["local_password"] != 1 || kinds["enable_or_root_password"] != 1 {
+		t.Errorf("kinds %v", kinds)
+	}
+	if strings.Join(other, "|") != "interface GigabitEthernet1|ip nat outside" {
+		t.Errorf("other commands %q", other)
+	}
+	for _, o := range other {
+		if strings.Contains(o, secret) {
+			t.Error("a value in the listing")
+		}
+	}
+}

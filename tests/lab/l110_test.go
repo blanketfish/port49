@@ -131,8 +131,8 @@ var l110Refusal = regexp.MustCompile(`(?i)(^%|invalid input|error|failed|unable|
 func l110Refused(reply string, values []string, limit int) (count int, shown []string) {
 	for _, ln := range strings.Split(strings.ReplaceAll(reply, "\r", ""), "\n") {
 		ln = strings.TrimSpace(ln)
-		if ln == "" || !l110Refusal.MatchString(ln) {
-			continue
+		if ln == "" || !l110Refusal.MatchString(ln) || l110Aborted.MatchString(ln) {
+			continue // "Rollback aborted after N passes" is judged by the configuration that results, not by the message
 		}
 		count++
 		if len(shown) < limit {
@@ -578,6 +578,7 @@ type l110Device struct {
 	differing                        []string
 	breakglassOK                     bool
 	copyTried, replaceTried          []string
+	abortPasses                      int  // "Rollback aborted after N passes": N, 0 for no such message
 	copyIdx                          int  // which of the copy commands worked
 	hasServer, hasGroup              bool // the configuration after the restore names the TACACS+ server, and the aaa group
 	keysWithValue                    int  // TACACS+ keys with a value in the configuration after the restore
@@ -671,7 +672,7 @@ func (r *l110Run) applyLines(c *cliConn, pf l110Platform, lines []string, lenien
 		_, err := junosConfigure(c, lines...)
 		return err
 	}
-	cfg := l.p.node + "(config"
+	cfg := strings.TrimSuffix(c.prompt, "#") + "(config" // the prompt carries the host name the device has now
 	if _, err := c.sendExpect("configure terminal", 45*time.Second, cfg); err != nil {
 		return err
 	}
@@ -823,6 +824,7 @@ func (r *l110Run) onDevice(c *cliConn, pf l110Platform, srv *onceServer) (res l1
 			count++
 			shown = append(shown, oneLineMax(maskRestoreValues(err.Error(), r.secrets), 160))
 		}
+		r.noteAbort(&res, out)
 		if i == 0 {
 			res.refused, res.refusedShown = count, shown
 			res.tookAsIs = count == 0
@@ -839,7 +841,7 @@ func (r *l110Run) onDevice(c *cliConn, pf l110Platform, srv *onceServer) (res l1
 		r.junosBisect(c, pf, res.copyIdx, before)
 	}
 	if !junos && res.replaceWorked == "" && len(pf.replaceCmds) > 0 {
-		r.tryEdits(c, pf, &res)
+		r.tryEdits(c, pf, &res, before)
 	}
 	if !junos {
 		if err := r.settlePrompt(c, l.p.node, l110Renamed); err != nil {
@@ -857,6 +859,9 @@ func (r *l110Run) onDevice(c *cliConn, pf l110Platform, srv *onceServer) (res l1
 	res.keysWithValue = secretCounts(after)["tacacs_radius_key"].WithValue
 	res.diff = diffRunning(before, after)
 	res.differing = r.differing(before, after, 10)
+	if res.abortPasses > 0 && res.diff.Differ != 0 {
+		res.tookAsIs = false // the message said the replace gave up, and the configuration is not the one that was meant
+	}
 
 	// A restore that left the new host name is put right in this session, after the comparison above: a login looks for the
 	// device's own prompt, and the undo lines at the end need the login too.

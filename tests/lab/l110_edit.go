@@ -7,6 +7,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -48,7 +50,7 @@ func l110EditedCommand(i int) string {
 // tryEdits puts the restored file through the edits one at a time, copies it to the device and runs the platform's first replace
 // command, until one is accepted. Nothing in a refused attempt is applied. Whether the platform offers a merge of the file into the
 // running configuration is only looked up in its help, never used (a merge adds lines and removes none).
-func (r *l110Run) tryEdits(c *cliConn, pf l110Platform, res *l110Device) {
+func (r *l110Run) tryEdits(c *cliConn, pf l110Platform, res *l110Device, before string) {
 	l := r.l
 	work := filepath.Join(r.dir, "edited.restore")
 	if err := os.WriteFile(work, []byte(r.restored), 0o600); err != nil {
@@ -65,20 +67,32 @@ func (r *l110Run) tryEdits(c *cliConn, pf l110Platform, res *l110Device) {
 			r.say("- **Edit %d:** not tried, no server for the file: %s.", i+1, r.masked(err))
 			return
 		}
+		// what the transfer needs is put in again: a replace removes the lines that were added for it (the HTTP client's source
+		// interface), and a copy without them does not reach this host
+		if err := r.settlePrompt(c, l.p.node, l110Renamed); err != nil {
+			srv.Close()
+			r.say("- **Edit %d:** not tried, no prompt: %s.", i+1, r.masked(err))
+			return
+		}
+		if len(pf.prepare) > 0 {
+			_ = r.applyLines(c, pf, pf.prepare, true)
+		}
 		_, _ = l110Exec(c, pf.remove, 60*time.Second, l.p.node+"#", l110Renamed+"#")
 		cmds := pf.copyCmds(srv.URL)
 		if res.copyIdx >= len(cmds) {
 			srv.Close()
 			return
 		}
-		_, cerr := l110Exec(c, cmds[res.copyIdx], 120*time.Second, l.p.node+"#", l110Renamed+"#")
+		cout, cerr := l110Exec(c, cmds[res.copyIdx], 120*time.Second, l.p.node+"#", l110Renamed+"#")
+		fetched := false
 		select {
 		case <-srv.Done:
+			fetched = true
 		case <-time.After(20 * time.Second):
 		}
 		srv.Close()
-		if cerr != nil {
-			r.say("- **Edit %d:** the copy to the device did not finish: %s.", i+1, r.masked(cerr))
+		if n, shown := l110Refused(cout, r.secrets, 3); cerr != nil || !fetched || n > 0 {
+			r.say("- **Edit %d:** the copy to the device did not take: it asked this host for the file: %s; lines that say it failed: %s.", i+1, yesNo(fetched), l110QuotedLines(shown))
 			return
 		}
 		cmd := pf.replaceCmds[0]
@@ -89,10 +103,24 @@ func (r *l110Run) tryEdits(c *cliConn, pf l110Platform, res *l110Device) {
 			shown = append(shown, oneLineMax(maskRestoreValues(err.Error(), r.secrets), 160))
 		}
 		res.editsTried = append(res.editsTried, e.Label)
+		r.noteAbort(res, out)
+		if count == 0 && res.abortPasses > 0 {
+			// the replace said it gave up after some passes: only the configuration that results says whether it is the one meant
+			if err := r.settlePrompt(c, l.p.node, l110Renamed); err == nil {
+				if after, err := r.show(c, pf); err == nil && diffRunning(before, after).Differ != 0 {
+					count = 1
+					shown = []string{fmt.Sprintf("the replace gave up after %d passes and %d lines differ", res.abortPasses, diffRunning(before, after).Differ)}
+				}
+			}
+		}
 		if count == 0 {
 			res.editWorked, res.editCommand = e.Label, l110EditedCommand(i)
 			res.replaceWorked = cmd + " (after the edit)"
 			res.tookWithEdit = true
+			if res.abortPasses > 0 { // the same replace once more: does it say the same, and is the configuration still the one meant
+				out2, _ := l110Exec(c, cmd, 240*time.Second, l.p.node+"#", l110Renamed+"#")
+				r.say("- **The same replace run a second time:** it gave up again: %s; it said: %s.", yesNo(l110AbortPasses(out2) > 0), l110QuotedLines(l110Said(out2, r.secrets, 4, true)))
+			}
 			return
 		}
 		r.say("- **Edit %d** (%s) is refused as well: %d lines of the reply say so; the first, values hidden: %s.", i+1, e.Label, count, l110QuotedLines(shown))
@@ -143,4 +171,66 @@ func l110Shape(text string) string {
 	}
 	return fmt.Sprintf("%s, %d lines, %d carriage returns, %d characters outside ASCII, ends in a newline: %s, last three lines: %s",
 		aboveWord, len(lines), strings.Count(text, "\r"), nonASCII, yesNo(strings.HasSuffix(text, "\n")), strings.Join(last, ", "))
+}
+
+// l110Aborted matches the line IOS XE ends a replace with when it gave up after some passes.
+var l110Aborted = regexp.MustCompile(`(?i)rollback aborted after (\d+) passes?`)
+
+// l110AbortPasses is N of "Rollback aborted after N passes" in a reply, 0 for none.
+func l110AbortPasses(out string) int {
+	if m := l110Aborted.FindStringSubmatch(out); m != nil {
+		n, _ := strconv.Atoi(m[1])
+		return n
+	}
+	return 0
+}
+
+// l110Configlet is the commands IOS XE lists after a replace that gave up: "the rollback configlet from the last pass". Each is a
+// line between that sentence and the end of the reply, without the rows of asterisks and the headings.
+func l110Configlet(out string) []string {
+	var cmds []string
+	in := false
+	for _, ln := range strings.Split(strings.ReplaceAll(out, "\r", ""), "\n") {
+		t := strings.TrimSpace(ln)
+		switch {
+		case strings.Contains(strings.ToLower(t), "rollback configlet"):
+			in = true
+		case !in || t == "" || strings.Trim(t, "*") == "" || strings.HasPrefix(strings.ToLower(t), "!list of") || l110Aborted.MatchString(t):
+		case strings.HasPrefix(t, "%") || strings.HasSuffix(t, "#"):
+			in = false
+		default:
+			cmds = append(cmds, t)
+		}
+	}
+	return cmds
+}
+
+// l110ConfigletSummary counts the commands by secret kind and returns the others, values hidden: `end` and comments are not counted.
+func l110ConfigletSummary(cmds, secrets []string) (kinds map[string]int, other []string) {
+	kinds = map[string]int{}
+	for _, c := range cmds {
+		if c == "end" || strings.HasPrefix(c, "!") {
+			continue
+		}
+		if kind, _, ok := classifyStatement("\x00" + c); ok && kind != "" {
+			kinds[kind]++
+			continue
+		}
+		other = append(other, oneLineMax(maskRestoreValues(c, secrets), 100))
+	}
+	return
+}
+
+// noteAbort records, once, what a replace that gave up listed as its last pass: the number of passes and the commands by kind.
+func (r *l110Run) noteAbort(res *l110Device, out string) {
+	n := l110AbortPasses(out)
+	if n == 0 || res.abortPasses > 0 {
+		return
+	}
+	res.abortPasses = n
+	cmds := l110Configlet(out)
+	kinds, other := l110ConfigletSummary(cmds, r.secrets)
+	r.say("- **The replace said it gave up after %d passes.** The commands it listed for the last pass: %d; secret commands by kind: %s; commands that are not secrets: %s.",
+		n, len(cmds), l110Counts(kinds), l110QuotedLines(other))
+	r.ev.add("rollback_aborted", map[string]any{"passes": n, "last_pass_commands": len(cmds), "secret_kinds": kinds, "other_commands": len(other)})
 }
