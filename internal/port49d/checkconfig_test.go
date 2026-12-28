@@ -313,3 +313,12 @@ func TestCheckConfigOfACredentialPathOutsideTheUnitSaysSo(t *testing.T) {
 		t.Errorf("the refusal sends the reader to a backup:\n%s", s)
 	}
 }
+
+// The drift tree's policy names nobody who can end another person's access, so each check of it says no_admin once
+// (spec §12; decision 86). An admin there would add the warning that no attestation roots are loaded, because this
+// tree's config has no identity block to name them; TestCheckConfigPassesAPolicyWithAdminsAndRoots holds the clean
+// verdict. A test counts the warnings beside that one.
+const baselineWarnings = 1
+
+// warningLines is how many warnings the check says.
+func warningLines(check string) int { return strings.Count(check, "check-config: warning: ") }

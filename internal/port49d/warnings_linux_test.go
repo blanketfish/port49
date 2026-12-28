@@ -20,15 +20,6 @@ import (
 	"github.com/blanketfish/port49/internal/testpki"
 )
 
-// The drift tree's policy names nobody who can end another person's access, so each check of it says no_admin once
-// (spec §12; decision 86). An admin there would add the warning that no attestation roots are loaded, because this
-// tree's config has no identity block to name them; TestCheckConfigPassesAPolicyWithAdminsAndRoots holds the clean
-// verdict. A test counts the warnings beside that one.
-const baselineWarnings = 1
-
-// warningLines is how many warnings the check says.
-func warningLines(check string) int { return strings.Count(check, "check-config: warning: ") }
-
 // warned starts d's tree, and checks it, and returns what each said. Both must go on.
 func warned(t *testing.T, d *driftTree) (start, check string) {
 	t.Helper()
