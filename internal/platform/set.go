@@ -15,6 +15,13 @@ import (
 // shows and exports unless asked for another.
 const DefaultSet = "1.4.0"
 
+// setChanges is what each set changed for a person's devices, in one line. `platform list`, the docs and the release
+// notes say it. A new set adds its line here.
+var setChanges = map[string]string{"1.4.0": "The first set port49 ships."}
+
+// SetChange is that line, or "" for a set port49 doesn't have.
+func SetChange(version string) string { return setChanges[version] }
+
 // sets is every built-in platform set, by version, parsed and validated once.
 // An embedded file that does not load is a build defect, never an operator's
 // error, so it panics at start rather than degrading; TestEmbeddedSetsLoad is

@@ -31,7 +31,7 @@ A script should read a command's exit code, not its text: the words are for a pe
 | [`port49 inventory export`](#port49-inventory-export) | Save what the inventory service publishes as an inventory file. |
 | [`port49 access review`](#port49-access-review) | List everything the policy grants one subject. |
 | [`port49 grants remove`](#port49-grants-remove) | Remove a subject, and everything it is granted, from the policy. |
-| [`port49 platform list`](#port49-platform-list) | List the device platforms port49 knows, and how each was tested. |
+| [`port49 platform list`](#port49-platform-list) | List the device platforms and the platform sets port49 knows. |
 | [`port49 platform show`](#port49-platform-show) | Print how port49 handles one platform. |
 | [`port49 platform export`](#port49-platform-export) | Write platform definitions as files, or the login classes a device needs. |
 | [`port49 platform upgrade`](#port49-platform-upgrade) | Show what a newer platform set would change, and switch to it with --write. |
@@ -626,7 +626,7 @@ port49 grants remove --policy policy.yaml --inventory inventory.yaml \
 
 ## port49 platform list {#port49-platform-list}
 
-List the device platforms port49 knows, and how each was tested.
+List the device platforms and the platform sets port49 knows.
 
 Run it on: your policy repository.
 

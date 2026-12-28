@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -2436,4 +2437,99 @@ func TestTheConfigHelpNamesTheDefaultKeyFolder(t *testing.T) {
 	if !strings.Contains(text, "/etc/port49/keys") || strings.Contains(text, "config file in the packages") {
 		t.Errorf("the help of policy test --config: %s", text)
 	}
+}
+
+// `policy test` on a policy that names an older platform set prints one notice, right after the platform_set line, and
+// the exit code does not change; a policy on the newest set gets none. The command in the notice is taken out of the
+// output and run exactly as it stands, with a policy file whose path needs quoting.
+func TestPolicyTestSaysWhenThePolicyIsOnAnOlderSet(t *testing.T) {
+	pol0, inv0 := policyFixture(t)
+	dir := filepath.Join(t.TempDir(), "my policies")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	pol, inv := filepath.Join(dir, "policy's.yaml"), filepath.Join(dir, "inventory.yaml")
+	for from, to := range map[string]string{pol0: pol, inv0: inv} {
+		if err := os.WriteFile(to, readFile(t, from), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pin := func(set, extra string) {
+		raw := strings.Replace(string(readFile(t, pol)), "platform_set: "+platform.DefaultSet, "platform_set: "+set, 1)
+		raw = strings.Replace(raw, "platform_set: "+platformtest.Version, "platform_set: "+set, 1) + extra
+		if err := os.WriteFile(pol, []byte(raw), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	test := func() (int, string) {
+		var out, errb bytes.Buffer
+		code := run([]string{"policy", "test", "--policy", pol, "--inventory", inv}, &out, &errb)
+		return code, out.String()
+	}
+	want, newest := test()
+	if strings.Contains(newest, "this policy uses platform set") {
+		t.Errorf("the newest set gets a notice:\n%s", newest)
+	}
+	pin(platformtest.Version, "")
+	code, out := test()
+	if code != want || strings.Count(out, "this policy uses platform set") != 1 ||
+		!strings.Contains(out, "platform_set: 0.9.0\nnotice: this policy uses platform set 0.9.0, and the newest in this port49 is 1.4.0. ") {
+		t.Errorf("on 0.9.0: exit %d, want %d\n%s", code, want, out)
+	}
+	// A policy that fails for another reason keeps its exit code, and still says it.
+	pin(platformtest.Version, "  - {subject: noc, device: leaf-01, command: \"show version\", expect: deny}\n")
+	if code, out = test(); code != 1 || !strings.Contains(out, "notice: this policy uses platform set 0.9.0") {
+		t.Errorf("a failing test on 0.9.0: exit %d\n%s", code, out)
+	}
+	// The command is the one in the output, run as it stands.
+	pin(platformtest.Version, "")
+	_, out = test()
+	_, cmd, ok := strings.Cut(out, "run port49 ")
+	if !ok {
+		t.Fatalf("no command in\n%s", out)
+	}
+	args, err := shellFields(strings.TrimSpace(strings.SplitN(cmd, "\n", 2)[0]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"platform", "upgrade", "--policy", pol, "--inventory", inv, "--to", platform.DefaultSet}; !slices.Equal(args, want) {
+		t.Fatalf("the command is %q, want %q", args, want)
+	}
+	var up, errb bytes.Buffer
+	if code := run(args, &up, &errb); code != 0 {
+		t.Errorf("the command in the notice: exit %d %s", code, errb.String())
+	}
+}
+
+// shellFields splits a line as a POSIX shell does for words that are bare or in single quotes, with \' for a quote.
+func shellFields(s string) ([]string, error) {
+	var out []string
+	var cur strings.Builder
+	in, started := false, false
+	rs := []rune(s)
+	for i := 0; i < len(rs); i++ {
+		r := rs[i]
+		switch {
+		case r == '\'':
+			in, started = !in, true
+		case r == ' ' && !in:
+			if started {
+				out, cur, started = append(out, cur.String()), strings.Builder{}, false
+			}
+		case r == '\\' && !in && i+1 < len(rs):
+			i++
+			cur.WriteRune(rs[i])
+			started = true
+		default:
+			cur.WriteRune(r)
+			started = true
+		}
+	}
+	if in {
+		return nil, fmt.Errorf("an unclosed quote in %q", s)
+	}
+	if started {
+		out = append(out, cur.String())
+	}
+	return out, nil
 }

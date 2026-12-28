@@ -25,7 +25,7 @@
         "show inventory",
         "show running-config"
       ],
-      "config_bytes": 2225,
+      "config_bytes": 1948,
       "ended": true,
       "hostname_checked": "hostname leaf1",
       "mint_principals": [
@@ -49,7 +49,7 @@
       "crashfile_written_by_stale_run": true,
       "crashfiles_total": 1,
       "first_status": "success",
-      "oxidized_log_excerpt": "2026-11-06 05:56:20.421231 E [7:Job 'leaf1' node.rb:92] Oxidized::Node -- 172.100.100.11 raised Errno::ENOTTY with msg Inappropriate ioctl for device, creating crashfile\n2026-11-06 05:56:20.421650 E [7:Job 'leaf1' node.rb:108] Oxidized::Node -- 172.100.100.11 raised Errno::ENOTTY with msg \"Inappropriate ioctl for device\", 172.100.100.11 saved",
+      "oxidized_log_excerpt": "2026-12-28 03:40:40.836061 E [7:Job 'leaf1' node.rb:92] Oxidized::Node -- 172.100.100.11 raised Errno::ENOTTY with msg Inappropriate ioctl for device, creating crashfile\n2026-12-28 03:40:40.836413 E [7:Job 'leaf1' node.rb:108] Oxidized::Node -- 172.100.100.11 raised Errno::ENOTTY with msg \"Inappropriate ioctl for device\", 172.100.100.11 saved",
       "process_crash_file": false,
       "receipt_idle_ttl": "2m",
       "stale_redeem_by_verdict_reason": {
@@ -63,6 +63,28 @@
   {
     "step": "c_example_role",
     "value": {
+      "backup_access_denied": 0,
+      "backup_blocks": [
+        "aaa",
+        "end",
+        "hostname",
+        "interface",
+        "ip",
+        "management",
+        "no",
+        "service",
+        "spanning-tree",
+        "system",
+        "tacacs-server",
+        "transceiver",
+        "username"
+      ],
+      "backup_blocks_missing": null,
+      "backup_blocks_other_lines": 0,
+      "backup_bytes": 1948,
+      "backup_checked": true,
+      "backup_has_hostname_line": true,
+      "blocks_compared": true,
       "command_verdicts": [
         {
           "command": "show inventory",
@@ -77,6 +99,81 @@
       ],
       "denied": null,
       "ended": true,
+      "lab_config_kinds": [
+        "tacacs_radius_key",
+        "local_password"
+      ],
+      "lines_masked": 0,
+      "lines_missing": 0,
+      "lines_missing_secret": 0,
+      "phase_a_blocks_other_lines": 0,
+      "phase_a_bytes": 1948,
+      "secrets_by_kind": {
+        "enable_or_root_password": {
+          "masked_or_missing": 0,
+          "with_value": 0
+        },
+        "local_password": {
+          "masked_or_missing": 0,
+          "with_value": 2
+        },
+        "private_key_or_certificate": {
+          "masked_or_missing": 0,
+          "with_value": 0
+        },
+        "routing_protocol_key": {
+          "masked_or_missing": 0,
+          "with_value": 0
+        },
+        "snmp_secret": {
+          "masked_or_missing": 0,
+          "with_value": 0
+        },
+        "tacacs_radius_key": {
+          "masked_or_missing": 0,
+          "with_value": 1
+        }
+      },
+      "status": "success"
+    }
+  },
+  {
+    "step": "e_remove_secret",
+    "value": {
+      "backup_bytes": 1766,
+      "fewer_values_than_c": true,
+      "kinds_with_value": [
+        "tacacs_radius_key"
+      ],
+      "phase_c_counted": true,
+      "same_as_phase_c": false,
+      "secrets_by_kind": {
+        "enable_or_root_password": {
+          "masked_or_missing": 0,
+          "with_value": 0
+        },
+        "local_password": {
+          "masked_or_missing": 2,
+          "with_value": 0
+        },
+        "private_key_or_certificate": {
+          "masked_or_missing": 0,
+          "with_value": 0
+        },
+        "routing_protocol_key": {
+          "masked_or_missing": 0,
+          "with_value": 0
+        },
+        "snmp_secret": {
+          "masked_or_missing": 0,
+          "with_value": 0
+        },
+        "tacacs_radius_key": {
+          "masked_or_missing": 0,
+          "with_value": 1
+        }
+      },
+      "setting_in_config_file": true,
       "status": "success"
     }
   }
