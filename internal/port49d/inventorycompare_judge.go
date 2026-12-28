@@ -38,6 +38,8 @@ type compareHave struct {
 type compareJudged struct {
 	pub  *inventory.Published
 	next *policy.Policy
+	// already is that port49d has exactly this list in force: a reload confirms such a list and changes nothing.
+	already bool
 	// refusal is why a reload would not take the list; nil if it would. limit is the part of it that is the reload's own limits on a
 	// list that opened and parsed: the first list after a file has none.
 	refusal error
@@ -63,13 +65,18 @@ func judgeCompare(cfg config.Config, have compareHave, keys []ed25519.PublicKey,
 		r.wentBack = have.wentBack
 	}
 	var j compareJudged
+	if p := have.inForce; p != nil && bundle.ETag(raw) == bundle.ETag(p.Raw) {
+		// A reload never judges the list it has: it sees the same ETag and confirms it.
+		j.pub, j.next, j.already = p, have.old, true
+		return j
+	}
 	pub, err := r.openDocument(raw)
 	j.pub = pub
 	if err != nil {
 		j.refusal = err
 		return j
 	}
-	j.next, j.taken, j.refusal = r.judgeList(have.old, pub)
+	j.next, j.taken, j.refusal = r.judgeList(have.old, pub, r.approvedFor(pub))
 	if j.next != nil && j.refusal != nil && have.unlimited {
 		// The first list after a file with no record of the last run is taken at the start, with none of a reload's limits.
 		j.limit, j.refusal = j.refusal, nil

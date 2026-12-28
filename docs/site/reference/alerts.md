@@ -932,7 +932,7 @@ port49_inventory_sync_failing == 1
 
 ### port49_inventory_sync_refused {#port49_inventory_sync_refused}
 
-**ticket**, after 10m. The inventory service refused the latest data, for example because too many devices disappeared. Logins go on with the last good list.
+**ticket**, after 10m. The inventory service refused the latest data, for example because two sources list the same device, or one lists none. Logins go on with the last good list.
 
 **Do:** [Find the reason and its fix](../troubleshoot/sync-fails.md). Most often you correct the data in your source of truth.
 
@@ -942,9 +942,9 @@ port49_inventory_sync_refused == 1
 
 ### port49_inventory_changes_held {#port49_inventory_changes_held}
 
-**ticket**, after 10m. Too many devices would get another key, address or transport in one hour. The service holds the change back, and those devices go on working.
+**ticket**, after 10m. Devices wait for approval: many were removed at once, or would get another TACACS+ key, address or transport. port49 keeps them as they were, also a stolen one.
 
-**Do:** List them with `port49-inventory sync --dry-run` on its host. [Approve the change or undo it](../operate/devices/held-changes.md#held-changes).
+**Do:** List them with `port49-inventory sync --dry-run` on its host. [Approve them or undo the edit](../operate/devices/held-changes.md#held-changes).
 
 ```promql title="expr in port49.rules.yaml"
 port49_inventory_devices_held > 0
@@ -964,7 +964,7 @@ port49_inventory_held_addresses_claimed > 0
 
 **ticket**, after 5m. A port49d or broker refused an inventory. It keeps the old one, so a stolen device that you remove stays in port49.
 
-**Do:** [Read its log](../troubleshoot/index.md#read-the-log): it gives the reason. If it is the signing key, find out who replaced it.
+**Do:** [Read its log](../troubleshoot/index.md#read-the-log): it gives the reason. If it is the signing key, find out who replaced it. For too many changed or removed devices, see [port49d refuses a list or a policy](../troubleshoot/list-refused.md).
 
 **Don't:** add a new key to `inventory.service.verify_key_files` unless you know who made it.
 
@@ -988,7 +988,7 @@ port49_inventory_file_refused == 1
 
 **ticket**, after 5m. Many devices got another key, address or transport, at a start or because a change was undone. Logins fail on every device that doesn't match.
 
-**Do:** [Read the log](../troubleshoot/index.md#read-the-log): it says which devices, and how to go back or forward. If the new state is right, set [`inventory.allow_changes`](config/port49d.md#inventory-allow_changes) to the ID in the log and send SIGHUP.
+**Do:** [Read the log](../troubleshoot/index.md#read-the-log): it says which devices, and how to go back or forward. If the new state is right, set [`inventory.approve_changes`](config/port49d.md#inventory-approve_changes) to the ID in the log and send SIGHUP.
 
 ```promql title="expr in port49.rules.yaml"
 port49_connection_changes_unconfirmed > 0

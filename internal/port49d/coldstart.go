@@ -378,8 +378,9 @@ func startCopy(cfg config.Config, picks []coldPick, m *metrics.Metrics) (coldPic
 		if err == nil && pk.from == "the mirror's copy" {
 			for j := i + 1; j < len(picks); j++ {
 				if picks[j].from == "the persisted copy" && errs[j] == nil {
-					err = bundle.CheckFrom(pols[j], pols[i], cfg.MaxRemovedPercent, "fix the source of truth", coldNow())
-					if err == nil && procOf(cfg) != "port49-broker" {
+					err = bundle.CheckFrom(pols[j], pols[i], cfg.MaxRemovedPercent, "fix the source of truth",
+						pk.p.Doc.ApprovedSince(picks[j].p.Doc.PublishedAt), coldNow())
+					if err == nil {
 						err = mirrorConnections(cfg, picks[j].p, pk.p, pols[j], pols[i])
 					}
 				}

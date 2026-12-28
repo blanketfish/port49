@@ -1,7 +1,7 @@
 #!/bin/bash
 # run.sh: record one L27 stack (spec §15 L27, plan 6a Task 2). See README.md.
 #
-#   tests/lab/sot/run.sh <stack> [l30|l32|l33|e2e|fields|limits|places]
+#   tests/lab/sot/run.sh <stack> [l30|l32|l33|e2e|removals|fields|limits|places|sites]
 #   stack: netbox-4 | nautobot-2 | nautobot-3
 #
 # l30 (spec §15 L30, plan 6b Task 2) also seeds 120 devices, reads the list
@@ -11,6 +11,10 @@
 # l32, l33 and e2e (plan 6c) seed 120 devices into tests/lab/logs, bring up
 # the l32 profile's three TLS proxies, and run one Go test against the stack:
 # TestL32Connector, TestL33Webhooks or TestSoTDeviceEndToEnd.
+#
+# removals (plan approve-removals) seeds 120 devices, brings up the l32 profile, and runs TestRemovalsEndToEnd: devices are deleted and
+# put back through the stack's API, and the service's one limit (2%) holds them for approval. The test writes its own note,
+# tests/lab/results/<row>-<stack>.md, and tests/lab/sot/removals/<stack>/session.txt; no value of the run is in either.
 #
 # fields (spec §15 L99) records tenants, the location tree, virtual machines
 # and what a token that can only view gets, into tests/lab/sot/fields/<stack>/.
@@ -34,7 +38,7 @@
 # (or under `sg docker -c`).
 set -euo pipefail
 
-stack=${1:?usage: run.sh <netbox-4|nautobot-2|nautobot-3> [l30|l32|l33|e2e|fields|limits|places|sites]}
+stack=${1:?usage: run.sh <netbox-4|nautobot-2|nautobot-3> [l30|l32|l33|e2e|removals|fields|limits|places|sites]}
 legacy=${2:-}
 case $stack in
 netbox-4) product=netbox port=18080 project=port49-l27-netbox4 ;;
@@ -43,8 +47,8 @@ nautobot-3) product=nautobot port=18030 project=port49-l27-nautobot3 ;;
 *) echo "run.sh: unknown stack $stack. port49 supports NetBox 4.x and Nautobot 2.x and 3.x: netbox-4, nautobot-2 or nautobot-3" >&2; exit 64 ;;
 esac
 case $legacy in
-"" | l30 | l32 | l33 | e2e | fields | limits | places | sites) ;;
-*) echo "run.sh: second argument is 'l30', 'l32', 'l33', 'e2e', 'fields', 'limits', 'places' or nothing" >&2; exit 64 ;;
+"" | l30 | l32 | l33 | e2e | removals | fields | limits | places | sites) ;;
+*) echo "run.sh: second argument is 'l30', 'l32', 'l33', 'e2e', 'removals', 'fields', 'limits', 'places' or nothing" >&2; exit 64 ;;
 esac
 
 root=$(pwd)
@@ -92,7 +96,7 @@ if [ "$legacy" = l30 ]; then
 fi
 [ "$legacy" = sites ] && project=port49-sites-${stack//-/} # its own project, so no other run is touched
 case $legacy in
-l32 | l33 | e2e)
+l32 | l33 | e2e | removals)
 	# The recorder seeds 120 devices and records into logs, never into the
 	# committed fixtures; the Go test after it is the run's measurement.
 	out=$root/tests/lab/logs/$legacy-$stack-seed
@@ -241,7 +245,7 @@ if [[ "$legacy" =~ ^(fields|limits|places|sites)$ ]] && [ "$rc" = 0 ]; then
 	mv "$out" "$final"
 	echo "run.sh: recorded in tests/lab/sot/$legacy/$stack" | tee -a "$log"
 fi
-case $legacy in sites) test=TestSitesEndToEnd ;; l32) test=TestL32Connector ;; l33) test=TestL33Webhooks ;; e2e) test=TestSoTDeviceEndToEnd ;; *) test="" ;; esac
+case $legacy in sites) test=TestSitesEndToEnd ;; l32) test=TestL32Connector ;; l33) test=TestL33Webhooks ;; e2e) test=TestSoTDeviceEndToEnd ;; removals) test=TestRemovalsEndToEnd ;; *) test="" ;; esac
 if [ "$rc" = 0 ] && [ -n "$test" ]; then
 	# The host's docker0 address: host-gateway, as the worker resolves
 	# port49-inventory.lab.

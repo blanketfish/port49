@@ -1,0 +1,90 @@
+[
+  {
+    "step": "git_show",
+    "value": {
+      "bytes": 12200,
+      "worked_as_written": true
+    }
+  },
+  {
+    "step": "restore_file",
+    "value": {
+      "added": {
+        "tacacs_radius_key": 2
+      },
+      "found": {
+        "enable_or_root_password": 1,
+        "local_password": 2
+      },
+      "left": {},
+      "put": {
+        "enable_or_root_password": 1,
+        "local_password": 2
+      }
+    }
+  },
+  {
+    "step": "page_table",
+    "value": {
+      "lost_kinds": [
+        "tacacs_radius_key",
+        "local_password",
+        "enable_or_root_password"
+      ],
+      "named_not_lost": null,
+      "not_named_by_page": null,
+      "table_complete": true
+    }
+  },
+  {
+    "step": "junos_check_on_the_device's_own_configuration,_before_the_changes",
+    "value": {
+      "succeeds": true
+    }
+  },
+  {
+    "step": "junos_check_after_the_changes,_before_the_restore",
+    "value": {
+      "succeeds": true
+    }
+  },
+  {
+    "step": "junos_load",
+    "value": {
+      "check_succeeds": true,
+      "commit_completed": true,
+      "confirmed": true,
+      "lines_changed": 105,
+      "loaded": true
+    }
+  },
+  {
+    "step": "device",
+    "value": {
+      "copy_command": "file copy http://HOST:PORT/l110.restore /var/tmp/l110.restore routing-instance mgmt_junos",
+      "edit": "",
+      "edit_command": "",
+      "has_group": false,
+      "has_server": true,
+      "hostname_changed": true,
+      "lines_differ": 0,
+      "platform": "juniper_vsrx",
+      "refused_lines": 0,
+      "replace_command": "load override /var/tmp/l110.restore; commit check; commit confirmed 5; a new login; commit",
+      "secret_added_by_kind": {},
+      "secret_missing_by_kind": {},
+      "server_gone": true,
+      "tacacs_keys_with_value": 2,
+      "took_as_is": true,
+      "took_with_edit": false
+    }
+  },
+  {
+    "step": "login",
+    "value": {
+      "breakglass_login": true,
+      "platform": "juniper_vsrx",
+      "port49_login": true
+    }
+  }
+]

@@ -182,7 +182,7 @@ func TestASyncWithoutASourceKeepsTheLimits(t *testing.T) {
 		t.Fatalf("allowed without a's answer: %+v", res)
 	}
 	rig.b.inv = admission.Inventory{Devices: spines(10).Devices[:5]}
-	if res := rig.sync(t); res.Outcome != OutcomeRefused || !rig.has("spine-10") || len(res.Unread) != 1 {
+	if res := rig.sync(t); len(res.HeldRemovals) != 5 || !rig.has("spine-10") || len(res.Unread) != 1 {
 		t.Fatalf("%+v", res)
 	}
 }

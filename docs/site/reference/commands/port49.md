@@ -486,7 +486,7 @@ Give two files, or use --service to compare an older published inventory with th
 |---|---|---|
 | `--ca` | `FILE` | A PEM file with the CA that issued the service's certificate. Needed even for a public CA. |
 | `--cert` | `FILE` | Your client certificate, a PEM file. The service must list its name: under syncers for `port49 inventory sync`, under readers or syncers for the other commands. |
-| `--config` | `PORT49D_YAML` | Read both limits and inventory.allow_changes from this port49d.yaml instead. No secret is read. |
+| `--config` | `PORT49D_YAML` | Read both limits and inventory.approve_changes from this port49d.yaml instead. No secret is read. |
 | `--from` | `SEQUENCE` | With --service: the number of the older published inventory to compare with, 1 or more. |
 | `--key` | `FILE` | The private key of --cert, a PEM file. It is refused if every user on this computer can read it. |
 | `--max-connection-changes` | `N` | Refuse a new inventory that gives more than this many devices another TACACS+ key, transport or address. port49d does the same, so use the number in your port49d.yaml (inventory.max_connection_changes). Default: 3. |
@@ -509,21 +509,21 @@ Run it on: your computer.
 
 ```text title="Usage"
 port49 inventory sync --service URL --ca FILE --cert FILE --key FILE [--show-left-out] [--json]
-  [--dry-run | --allow-changes ID [--device NAME]...]
+  [--dry-run | --approve ID [--device NAME]...]
 ```
 
 It waits up to 6 minutes. The service must list your certificate's name under syncers. On the service's own host, use `port49-inventory sync`, which needs no certificate.
 
-If many devices would get another TACACS+ key or address, or move between TCP and TLS, the service holds that back and prints an ID. Look at the devices with --dry-run, and let them through with --allow-changes and the ID.
+If many devices disappear from your source of truth, or would get another TACACS+ key or address, or move between TCP and TLS, the service keeps them as they were and prints an ID. Look at the devices with --dry-run, and approve them with --approve and the ID.
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--allow-changes` | `ID` | The ID of the held changes you looked at: sync, and let the ones on that list through. Change the devices right after, because their logins fail until they match. |
+| `--approve` | `ID` | The ID of the list of waiting changes and removals that you looked at: sync, and let the ones on that list through. After a change, change the device right away, because its logins fail until it matches. |
 | `--ca` | `FILE` | A PEM file with the CA that issued the service's certificate. Needed even for a public CA. |
 | `--cert` | `FILE` | Your client certificate, a PEM file. The service must list its name: under syncers for `port49 inventory sync`, under readers or syncers for the other commands. |
-| `--device` | `NAME` | With --allow-changes: let through only this device's change. Give the flag again for each further device. |
+| `--device` | `NAME` | With --approve: approve only this device. Give the flag again for each further device. A stolen device goes out at once this way. |
 | `--dry-run` | nothing | Publish nothing. Show what a sync would change, and which new TACACS+ keys, transports and addresses it would hold back. |
-| `--json` | nothing | Print the service's whole answer as JSON. `allow_id` in it is the ID for --allow-changes. |
+| `--json` | nothing | Print the service's whole answer as JSON. `approve_id` in it is the ID for --approve, and `held_removals` and `held` are what waits. |
 | `--key` | `FILE` | The private key of --cert, a PEM file. It is refused if every user on this computer can read it. |
 | `--service` | `URL` | The inventory service's address, https://HOST[:PORT]. |
 | `--show-left-out` | nothing | Also list every device that port49 can't serve: the ones it left out, with the reason, and the ones with no address. If the sync is refused because a name or an address is there more than once, list each device that has it. Nothing is listed for another refusal. |

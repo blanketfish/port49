@@ -17,18 +17,18 @@ import (
 
 // Check is what port49d's reload of the inventory alone refuses: too many devices taken out of
 // service (bundle.Check), and more changed keys, transports or addresses than the limit allows,
-// unless inventory.allow_changes names exactly this change. nil means port49d would take new.
+// unless inventory.approve_changes names exactly this change. nil means port49d would take new.
 func Check(old, new *policy.Policy, l config.InventoryLimits, now time.Time) error {
 	if err := bundle.Check(old, new, l.MaxRemovedPercent, now); err != nil {
 		return err
 	}
 	changes := bundle.ConnectionChanges(old, new, now)
 	id := bundle.ChangeID(changes)
-	if len(changes) <= l.MaxConnectionChanges || id == l.AllowChanges {
+	if len(changes) <= l.MaxConnectionChanges || id == l.ApproveChanges {
 		return nil
 	}
 	return fmt.Errorf("%s; those devices can't log in until each one is changed too; if that is planned, set "+
-		"inventory.allow_changes: %s in port49d.yaml and send SIGHUP, and port49d takes exactly this change",
+		"inventory.approve_changes: %s in port49d.yaml and send SIGHUP, and port49d takes exactly this change",
 		bundle.TooManyConnectionChanges(changes, l.MaxConnectionChanges), id)
 }
 

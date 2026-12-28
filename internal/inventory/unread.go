@@ -108,8 +108,8 @@ func (s *Syncer) whyAllWait(name string, prev *Published, all bool) string {
 	}
 	n := countOf(len(prev.Doc.Sources[name]))
 	return fmt.Sprintf(". %s%s. Logins go on as before. Get %s working again. If it is gone for good, take it out of "+
-		"port49-inventory.yaml and restart port49-inventory: that removes its %s from port49, and their logins fail. The service "+
-		"refuses that while safety.max_removed_percent is under 100, and so does each port49d with its own limit", since, wait, name, n)
+		"port49-inventory.yaml and restart port49-inventory: its %s then wait for your approval, and logins on them go on. Run "+
+		"`port49-inventory sync --dry-run` to see them, and `port49-inventory sync --approve ID` to remove them", since, wait, name, n)
 }
 
 // unreadSources is each source whose devices come from the bundle in force, with its line at now.
@@ -165,11 +165,12 @@ func (s *Syncer) sayUnread(res Result, now time.Time) {
 }
 
 // keepReads writes when each source was last read, once what they gave is published or found unchanged. A source that
-// is filled in keeps its old time. A write that fails fails no sync. Called under mu.
-func (s *Syncer) keepReads() {
+// is filled in keeps its old time, and so does one with removals that wait: what was published of it is not what it gave. A write
+// that fails fails no sync. Called under mu.
+func (s *Syncer) keepReads(waiting []HeldRemoval) {
 	kept := sourceReads{Sources: map[string]time.Time{}}
 	for _, name := range s.names() {
-		if at, ok := s.readAt[name]; ok {
+		if at, ok := s.readAt[name]; ok && !slices.ContainsFunc(waiting, func(r HeldRemoval) bool { return r.Source == name }) {
 			s.lastRead[name] = at
 		}
 		if at, ok := s.lastRead[name]; ok {

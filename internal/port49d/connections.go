@@ -1,6 +1,7 @@
 package port49d
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -36,19 +37,24 @@ type distrust struct {
 	first bool
 }
 
-// checkConnections refuses changes over l's limit, unless they are the list that l.AllowChanges names; for that list it
+// checkConnections refuses changes over l's limit, unless they are the list that l.ApproveChanges names; for that list it
 // returns the line to say once it is in force.
 func checkConnections(l config.InventoryLimits, changes []bundle.ConnectionChange, d distrust) (string, error) {
 	if len(changes) <= l.MaxConnectionChanges {
 		return "", nil
 	}
 	id := bundle.ChangeID(changes)
-	if l.AllowChanges == id {
-		return fmt.Sprintf("inventory: inventory.allow_changes %s lets this change through: %s. These logins fail until the "+
+	if l.ApproveChanges == id {
+		return fmt.Sprintf("inventory: inventory.approve_changes %s lets this change through: %s. These logins fail until the "+
 			"devices match", id, bundle.ChangesText(changes)), nil
 	}
 	tooMany := bundle.TooManyConnectionChanges(changes, l.MaxConnectionChanges)
-	allow := fmt.Sprintf("set inventory.allow_changes: %s in port49d.yaml and send SIGHUP", id)
+	if l.ApproveChanges != "" {
+		// An ID that port49-inventory printed for a list that also removes devices is another one, and fits only `port49-inventory sync --approve`.
+		tooMany += fmt.Sprintf(". inventory.approve_changes is %s, which is not this list's ID (%s). An ID from `port49-inventory sync "+
+			"--dry-run` for a list that also removes devices is for `port49-inventory sync --approve ID`, not for this setting", l.ApproveChanges, id)
+	}
+	allow := fmt.Sprintf("set inventory.approve_changes: %s in port49d.yaml and send SIGHUP", id)
 	const stuck = "nothing that you change in your source of truth reaches port49 now, so a stolen device that you remove there " +
 		"stays in port49. Logins go on as before. The reason: "
 	switch {
@@ -64,7 +70,7 @@ func checkConnections(l config.InventoryLimits, changes []bundle.ConnectionChang
 		return "", fmt.Errorf(stuck+"%s. The service's sequence went back to or below %d, which is in force here, so "+
 			"port49-inventory lost its state or was restored from an older copy, and it may give devices a key or an address they no longer "+
 			"have. On port49-inventory's host, run `port49-inventory sync --dry-run`. If that shows held changes, let them through with `port49-inventory "+
-			"sync --allow-changes` and the ID it prints. Only if it holds nothing, or you can't use the service, compare the list "+
+			"sync --approve` and the ID it prints. Only if it holds nothing, or you can't use the service, compare the list "+
 			"with the devices. If the new values are right, %s. If they are old ones, that stops those logins", tooMany,
 			d.wentBack, allow)
 	}
@@ -78,17 +84,76 @@ func checkConnections(l config.InventoryLimits, changes []bundle.ConnectionChang
 		". If they are old ones, that stops those logins")
 }
 
-// unreadAfterRestore refuses doc if the service's sequence went back and doc has sources that the service could not read since:
-// their devices are the ones of the backup, so one that was removed after it may be back.
-func unreadAfterRestore(doc *inventory.Published, d distrust) error {
-	if d.wentBack == 0 || len(doc.Doc.UnreadSources) == 0 {
+// staleAfterRestore refuses doc if the service's sequence went back and doc has sources that the service could not read since,
+// or holds a removal of a device that inForce, the list this process has, doesn't have as the list does: a restored service
+// has forgotten what was approved, so it brings back a device that was taken out, and it may be a stolen one. An ordinary hold
+// keeps the device's record as it is in force, so it is no reason to refuse. proc is port49d or port49-broker, which both
+// follow this rule.
+func staleAfterRestore(doc *inventory.Published, d distrust, inForce *policy.Policy, proc string) error {
+	if d.wentBack == 0 {
 		return nil
 	}
-	names := strings.Join(doc.Doc.UnreadSources, ", ")
-	return fmt.Errorf("port49-inventory was restored from an older copy while %s can't be read, so a device that you removed since, "+
-		"such as a stolen one, may be back in this inventory. Logins go on with the inventory port49d has, and changes from every "+
-		"source wait, removals included. Get %s working again, then port49-inventory publishes a new inventory and this ends by itself",
-		names, names)
+	goes := "Logins go on with the inventory port49d has"
+	if proc == "port49-broker" {
+		goes = "Tokens go on with the inventory port49-broker has"
+	}
+	if len(doc.Doc.UnreadSources) > 0 {
+		names := strings.Join(doc.Doc.UnreadSources, ", ")
+		return fmt.Errorf("port49-inventory was restored from an older copy while %s can't be read, so a device that you removed since, "+
+			"such as a stolen one, may be back in this inventory. %s, and changes from every "+
+			"source wait, removals included. Get %s working again, then port49-inventory publishes a new inventory and this ends by itself",
+			names, goes, names)
+	}
+	have := map[string][]byte{}
+	for _, dev := range inForce.Inventory().Devices {
+		have[dev.Name] = recordOf(dev)
+	}
+	listed := make(map[string]int, len(doc.Inv.Devices))
+	for i, dev := range doc.Inv.Devices {
+		listed[dev.Name] = i
+	}
+	var back []string
+	for _, name := range doc.Doc.HeldRemovals {
+		i, there := listed[name]
+		if !there {
+			continue
+		}
+		if rec, ok := have[name]; !ok || !bytes.Equal(rec, recordOf(doc.Inv.Devices[i])) {
+			back = append(back, name)
+		}
+	}
+	if len(back) > 0 {
+		return fmt.Errorf("port49-inventory was restored from an older copy, and its inventory brings back %s that %s took out or "+
+			"changed since: %s. Nothing else from your source of truth reaches %s until this is settled. %s. First check that "+
+			"these devices should really go. On the port49-inventory host, run `port49-inventory sync --dry-run`. If the devices should go, "+
+			"run `port49-inventory sync --approve ID --device NAME` with the ID that the dry run prints, for these devices only (%s). "+
+			"If one should stay, put it back in your source of truth, and the next list ends this",
+			countOf(len(back), "device"), proc, bundle.NameList(back), proc, goes, bundle.NameList(back))
+	}
+	return nil
+}
+
+// recordOf is the bytes of one device's record in the inventory, as the bundle's name is made of them.
+func recordOf(dev admission.Device) []byte {
+	return bundle.Canonical(admission.Inventory{Devices: []admission.Device{dev}})
+}
+
+// approvedFor is the removals doc names that port49d excuses from its own limit: those newer than the list in force. With an
+// inventory_file in force nothing is excused, because nobody has counted what the service takes out first.
+func (r *reloader) approvedFor(doc *inventory.Published) map[string]string {
+	if doc == nil || r.onFile {
+		return nil
+	}
+	return doc.Doc.ApprovedSince(r.inForceAt)
+}
+
+// sayApproved says once, when a list is in force, which devices it took out that a person had approved: the first thing to look at
+// if a list took out many devices and nobody remembers approving them.
+func (r *reloader) sayApproved(old, pol *policy.Policy, approved map[string]string, seq int64, now time.Time) {
+	if names := bundle.ApprovedUsed(old, pol, approved, now); len(names) > 0 {
+		r.sayf("inventory: bundle %d took out %s that a person approved: %s\n", seq, countOf(len(names), "device"),
+			bundle.NameList(names))
+	}
 }
 
 // keyChangesTaken is what a reload that passed connections changes, for tookConnections.
@@ -107,9 +172,24 @@ type keyChangesTaken struct {
 func (r *reloader) connections(old, base, pol *policy.Policy, doc *inventory.Published) (keyChangesTaken, error) {
 	if r.procName() == "port49-broker" {
 		// It serves no device, but it sends the address with the token, and `port49 ssh` connects there. Nobody has counted the first
-		// inventory after an inventory_file. The list is port49d's, so that one ID lets it through in both.
-		if doc == nil || !r.onFile {
+		// inventory after an inventory_file. The list is port49d's, so that one ID lets it through in both. After a restore of the
+		// service it refuses what port49d refuses: a device that port49d took out, and addresses that the backup had.
+		if doc == nil {
 			return keyChangesTaken{}, nil
+		}
+		if !r.onFile {
+			d := distrust{service: true, wentBack: r.wentBack}
+			if err := staleAfterRestore(doc, d, old, r.procName()); err != nil {
+				return keyChangesTaken{}, err
+			}
+			if d.wentBack == 0 {
+				return keyChangesTaken{}, nil
+			}
+			// After a restore the list may give devices the backup's older addresses, and `port49 ssh` would send a token there.
+			// The same function and limit as port49d's, so that one ID lets a list through in both.
+			_, byInventory := bundle.SplitConnectionChanges(old, base, pol, r.now())
+			allowed, err := checkConnections(r.cfg.InventoryLimits, byInventory, d)
+			return keyChangesTaken{allowed: allowed}, err
 		}
 		_, byInventory := bundle.SplitConnectionChanges(old, base, pol, r.now())
 		allowed, err := checkConnections(r.cfg.InventoryLimits, byInventory, distrust{service: true, first: true})
@@ -172,7 +252,7 @@ func (r *reloader) judgeConnections(old, base, pol *policy.Policy, doc *inventor
 		if d.unsplit = base == nil; !d.unsplit {
 			byInventory = nil // the service counted
 		}
-	} else if err := unreadAfterRestore(doc, d); err != nil {
+	} else if err := staleAfterRestore(doc, d, old, r.procName()); err != nil {
 		return t, err
 	}
 	t.back, t.moved = r.keysBefore.WaysBack(byPolicy, pol, now)
@@ -183,7 +263,7 @@ func (r *reloader) judgeConnections(old, base, pol *policy.Policy, doc *inventor
 	if both(over, byInventory) <= limit {
 		return t, nil
 	}
-	if len(byInventory) > 0 && l.AllowChanges == bundle.ChangeID(byInventory) {
+	if len(byInventory) > 0 && l.ApproveChanges == bundle.ChangeID(byInventory) {
 		l.MaxConnectionChanges = 0 // for the line
 		t.allowed, _ = checkConnections(l, byInventory, d)
 		if byInventory = nil; len(over) <= limit {
@@ -315,7 +395,7 @@ func (r *reloader) tookBack(byPolicy, byFile []bundle.ConnectionChange, pol *pol
 	}
 	sortByDevice(open)
 	r.undone = bundle.UnconfirmedChanges{Changes: open, Acks: bundle.KeyAcks(pol), Until: now.Add(24 * time.Hour)}
-	r.sayf("keys: if undoing this was right, set inventory.allow_changes: %s in port49d.yaml and send SIGHUP. That ends the alert "+
+	r.sayf("keys: if undoing this was right, set inventory.approve_changes: %s in port49d.yaml and send SIGHUP. That ends the alert "+
 		"port49_connection_changes_unconfirmed, which ends by itself after 24 hours\n", bundle.ChangeID(open))
 }
 
@@ -402,7 +482,7 @@ func (r *reloader) connectionsAtStart(old bundle.Baseline, now time.Time) {
 	}
 	r.sayf("keys: at a start of port49d, %s another TACACS+ key, transport or address: %s. Their logins fail until the devices match. port49d "+
 		"checks no limit at a start%s. If it is planned, change the devices. The alert port49_connection_changes_unconfirmed ends once you "+
-		"set inventory.allow_changes: %s in port49d.yaml and send SIGHUP\n", gotOf(len(changes)), bundle.ChangesText(changes), undo,
+		"set inventory.approve_changes: %s in port49d.yaml and send SIGHUP\n", gotOf(len(changes)), bundle.ChangesText(changes), undo,
 		bundle.ChangeID(changes))
 }
 
@@ -430,7 +510,7 @@ func (r *reloader) judgeUnconfirmed() (settled bool) {
 			continue
 		}
 		left := len(u.Left(pol))
-		if left <= l.MaxConnectionChanges || l.AllowChanges == bundle.ChangeID(u.Changes) || u.Over(now) {
+		if left <= l.MaxConnectionChanges || l.ApproveChanges == bundle.ChangeID(u.Changes) || u.Over(now) {
 			*u, settled = bundle.UnconfirmedChanges{}, true
 			continue
 		}
@@ -451,8 +531,8 @@ func mirrorConnections(cfg config.Config, persisted, mirror *inventory.Published
 	} else if mirror.Doc.PolicySHA256 == pol.Source {
 		return nil
 	}
-	err := unreadAfterRestore(mirror, d)
-	if err == nil {
+	err := staleAfterRestore(mirror, d, old, procOf(cfg))
+	if err == nil && (procOf(cfg) != "port49-broker" || d.wentBack > 0) { // the broker counts only after a restore
 		_, err = checkConnections(cfg.InventoryLimits, bundle.ConnectionChanges(old, pol, coldNow()), d)
 	}
 	if err != nil && d.wentBack > 0 {
@@ -474,8 +554,8 @@ func (r *reloader) setWentBack(seq int64) {
 		r.wentBack = seq // `port49d inventory compare` judges and writes nothing
 		return
 	}
-	if seq == r.wentBack && !r.wentBackOwed || r.procName() == "port49-broker" {
-		return // the broker serves no device and counts nothing
+	if seq == r.wentBack && !r.wentBackOwed {
+		return
 	}
 	said := seq == r.wentBack
 	r.wentBack = seq
@@ -485,11 +565,11 @@ func (r *reloader) setWentBack(seq int64) {
 	case err != nil && said:
 		// Tried again, and said at the first try.
 	case err != nil && seq == 0:
-		r.sayf("inventory: state_dir %s: %s; port49d goes on, and at its next start it checks changes of keys itself until it "+
-			"applies an inventory\n", r.cfg.InventoryService.StateDir, oneLine(err))
+		r.sayf("inventory: state_dir %s: %s; %s goes on, and at its next start it checks the inventory itself until it "+
+			"applies one\n", r.cfg.InventoryService.StateDir, oneLine(err), r.procName())
 	case err != nil:
-		r.sayf("inventory: state_dir %s: %s; port49d can't save that port49-inventory's sequence went back. Mend state_dir now: "+
-			"after its next start port49d could take an old key for many devices from that service\n", r.cfg.InventoryService.StateDir, oneLine(err))
+		r.sayf("inventory: state_dir %s: %s; %s can't save that port49-inventory's sequence went back. Mend state_dir now: "+
+			"after its next start it could take devices back from that service that were taken out\n", r.cfg.InventoryService.StateDir, oneLine(err), r.procName())
 	}
 }
 

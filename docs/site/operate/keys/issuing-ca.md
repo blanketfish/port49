@@ -231,5 +231,3 @@ Do this only when no broker and no backup has the CA any more, or when the copy 
 
 **No log with the old fingerprint?** With systemd and containers, run `forget-issuing-ca` with `sha256:` and any 64 digits. It removes nothing, and prints the one that etcd has. Then run it again
 with that one.
-
-We haven't tested the systemd and container steps.

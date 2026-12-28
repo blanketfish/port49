@@ -105,7 +105,7 @@ func startServiceSigning(t *testing.T, dir, addr string, key ed25519.PrivateKey)
 	}
 	m := inventory.NewMetrics(prometheus.NewRegistry())
 	s.syncer = &inventory.Syncer{Sources: []inventory.Source{inventory.FileSource{SourceName: "lab_file",
-		Path: filepath.Join(dir, "inventory.yaml")}}, Bounds: map[string]int{}, Default: 10,
+		Path: filepath.Join(dir, "inventory.yaml")}}, MaxRemovedPercent: 10,
 		PolicyFile: filepath.Join(dir, "policy.yaml"), Key: key, VerifyKeys: verify, Metrics: m, Now: time.Now,
 		Log: s.log, State: inventory.State{Dir: filepath.Join(dir, "state"), MirrorDir: filepath.Join(dir, "mirror"),
 			Keep: 64}}

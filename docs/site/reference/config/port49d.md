@@ -445,7 +445,7 @@ inventory:
 |---|---|---|---|
 | <a id="inventory-max_removed_percent"></a>`inventory.max_removed_percent` | integer | `10` | The largest share of your devices, in percent, that one inventory change may take out of service. port49d refuses more and keeps the old list. From `inventory_file`, one device can always go while another stays, unless this is `0`. `100` turns the limit off. SIGHUP re-reads it. [Remove many devices](../../operate/devices/remove-many.md). |
 | <a id="inventory-max_connection_changes"></a>`inventory.max_connection_changes` | integer | `3` | How many devices one inventory or policy change may give another key or address, or move between TCP and TLS. port49d refuses more and keeps the old list, because those devices can't log in until someone changes them too. `0` refuses all. SIGHUP re-reads it. [What to do then](../../operate/devices/held-changes.md). |
-| <a id="inventory-allow_changes"></a>`inventory.allow_changes` | string |  | The ID of one refused change to let through, from port49d's log or `port49 inventory diff`. It allows only that change. With `inventory.service`, [look at the service first](../../operate/devices/held-changes.md#changed-keys). SIGHUP re-reads it. |
+| <a id="inventory-approve_changes"></a>`inventory.approve_changes` | string |  | The ID of one refused change to let through, from port49d's log or `port49 inventory diff`. It allows only that change. With `inventory.service`, [look at the service first](../../troubleshoot/list-refused.md#changed-keys). SIGHUP re-reads it. |
 
 ## `inventory.service`
 

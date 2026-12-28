@@ -671,3 +671,15 @@ Results notes: [L107-nautobot.md](https://github.com/blanketfish/port49/blob/mai
 **Closed**, measured 2026-12-27. What port49 and ykman show of a key with no certificate, and the key port49's own printed line makes, on a real YubiKey, in slot 95 (a retired slot, CKA_ID `0x18`).
 
 Results notes: [L108-yubikey-5c-nfc.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L108-yubikey-5c-nfc.md)
+
+### [L109](#l109): Removals that wait for approval on NetBox and Nautobot {#l109}
+
+**Closed**, measured 2026-12-28. Removals over the limit, on NetBox and Nautobot with the service's limit at 2% of 121 devices: three devices deleted in the source wait for approval and stay served, a dry run names them and exits 1, and a plain sync exits 0 and says it once; a new device …
+
+Results notes: [L109-nautobot-2.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L109-nautobot-2.md), [L109-nautobot-3.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L109-nautobot-3.md), [L109-netbox-4.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L109-netbox-4.md)
+
+### [L110](#l110): A device put back from an Oxidized backup {#l110}
+
+**Closed**, measured 2026-12-28. A device put back from an Oxidized backup, by the page's own steps (`examples/oxidized/README.md`, "Put a device back from a backup"), on each platform, with the shipped Oxidized example (`remove_secret: true`) and the example's role.
+
+Results notes: [L110-restore-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L110-restore-arista_eos.md), [L110-restore-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L110-restore-cisco_iosxe.md), [L110-restore-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L110-restore-cisco_nxos.md), [L110-restore-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L110-restore-juniper_vjunos-router.md), [L110-restore-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L110-restore-juniper_vsrx.md)

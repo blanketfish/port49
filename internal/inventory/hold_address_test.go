@@ -117,7 +117,7 @@ func TestANewDeviceWithAHeldAddressIsLeftOutAndNamed(t *testing.T) {
 		t.Fatalf("%+v %s", res, rig.addresses())
 	}
 	for _, want := range []string{"port49 still treats whoever connects from 10.0.0.1 as leaf-01. The inventory says it's edge-09 now",
-		"--allow-changes " + held.HeldID, "Undo the edit", "1 device is left out", "Allow or undo that change, and port49 serves it"} {
+		"--approve " + held.HeldID, "Undo the edit", "1 device is left out", "Allow or undo that change, and port49 serves it"} {
 		if strings.Count(rig.out.String(), want) != 1 {
 			t.Errorf("want %q once in:\n%s", want, rig.out)
 		}

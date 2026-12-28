@@ -27,11 +27,12 @@ way 3 there.
 
 1. [Remove the device](../operate/devices/change.md#remove-a-device). If your devices come from NetBox or Nautobot, remove it
    there, or the next sync brings it back.
-2. Wait for `inventory reloaded` in the [log](index.md#read-the-log) of every port49d the device uses. If the log says `refused`,
-   or your devices come from NetBox or Nautobot and you have fewer than ten,
-   [raise the limit](../operate/devices/remove-many.md#a-deliberate-large-removal) for this change. In that second case the sync is refused,
-   and port49d's log says nothing. port49 never accepts an empty list, so your only device needs way 3.
-3. Wait one minute, or two if the device uses TLS. Then log in with break-glass.
+2. **NetBox or Nautobot with fewer than ten devices:** [approve the removal](../operate/devices/held-changes.md#allow-a-held-change). Until
+   then the device stays in.
+3. Wait for `inventory reloaded` in the [log](index.md#read-the-log) of every port49d the device uses. If the log says `refused`,
+   [raise the limit](../operate/devices/remove-many.md#a-deliberate-large-removal) for this change. port49 never accepts an empty list, so your only
+   device needs way 3.
+4. Wait one minute, or two if the device uses TLS. Then log in with break-glass.
 
 !!! warning "Don't restart port49d while its log says a file `is NOT what is serving`"
     A restart loads the refused file without the limit, and can take most of your devices out of port49. Fix the file first.
