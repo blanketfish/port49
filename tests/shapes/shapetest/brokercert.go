@@ -22,9 +22,14 @@ import (
 // The request is made with the lab client certificate and trusts what brokerDir's CA file holds.
 func BrokerCABundle(t *testing.T, brokerDir, brokerAddr string) string {
 	t.Helper()
-	resp, err := brokerClient(t, brokerDir, testpki.LabClientCert, testpki.LabClientKey).Get("https://" + brokerAddr + "/v1/config")
+	client := brokerClient(t, brokerDir, testpki.LabClientCert, testpki.LabClientKey)
+	resp, err := client.Get("https://" + brokerAddr + "/v1/config")
+	for deadline := time.Now().Add(time.Minute); err != nil && time.Now().Before(deadline); { // a broker that has just restarted doesn't listen yet
+		time.Sleep(time.Second)
+		resp, err = client.Get("https://" + brokerAddr + "/v1/config")
+	}
 	if err != nil {
-		t.Fatalf("GET /v1/config: %v", err)
+		t.Fatalf("GET /v1/config, for a minute: %v", err)
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(resp.Body)
