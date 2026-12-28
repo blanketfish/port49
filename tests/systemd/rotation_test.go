@@ -151,36 +151,7 @@ func issuingCARotationCell(t *testing.T, u stack) {
 	restart := inlineCommand(t, text, "sudo systemctl restart port49-broker")
 
 	// The broker as the install guide leaves it for OIDC: the sign-in, the CA made by step 7 of the README, and the broker restarted.
-	idp, idpCA := startIdentityProvider(t, b)
-	orig := b.sh("cat /etc/port49/port49-broker.yaml")
-	t.Cleanup(func() {
-		b.put("/etc/port49/port49-broker.yaml", "root:root", "0644", orig)
-		b.exec("", "sh", "-c", "systemctl restart port49-broker")
-	})
-	b.put("/etc/port49/port49-broker.yaml", "root:root", "0644", withSignIn(t, orig, idp.URL, idpCA))
-	readme := readHost(t, filepath.Join(u.root, "deploy", "systemd", "README.md"))
-	// Step 7 is the commands that make the CA and restart the broker and, in the same block or in one after "Wait a few seconds", the look in the
-	// journal for `issuing as`. The look comes before the broker has said it when it follows the restart at once, and finds nothing: the first CI run
-	// stopped there with grep's exit 1. So the lines that are not the look run once, and the look is repeated until it finds the line.
-	var once, look []string
-	for _, blk := range shBlocks(section(t, readme, "7. Make the issuing CA")) {
-		for _, l := range strings.Split(strings.TrimSpace(blk), "\n") {
-			if strings.Contains(l, "grep 'issuing as'") {
-				look = append(look, l)
-			} else {
-				once = append(once, l)
-			}
-		}
-	}
-	if len(look) != 1 || len(once) < 2 || !strings.Contains(strings.Join(once, "\n"), "port49-broker init-issuing-ca") {
-		t.Fatalf("step 7 of the README has %d lines that look for `issuing as` and %d others, want 1 and the commands that run init-issuing-ca and restart", len(look), len(once))
-	}
-	b.runPage("deploy/systemd/README.md", "step 7", strings.Join(once, "\n"))
-	shapetest.WaitFor(t, "the broker's journal to say `issuing as` (step 7's look)", 2*time.Minute, func() bool {
-		_, err := b.exec("", "sh", "-c", look[0])
-		return err == nil
-	})
-	shapetest.Ready(t, "127.0.0.1:9050")
+	idp := oidcBroker(t, u).idp
 	first := issuingAs(b)
 
 	signIn := func() shapetest.Person {
@@ -669,4 +640,51 @@ func etcdCertificatesCell(t *testing.T, u stack) {
 			t.Fatal(err)
 		}
 	}
+}
+
+// oidcState is the broker's OIDC sign-in once a cell has put it in place: the identity provider that people sign in at.
+type oidcState struct{ idp *oidctest.Issuer }
+
+// oidcBroker puts the broker where an install that signs people in with OIDC leaves it, once for the whole smoke: the identity provider, the broker's
+// config with the sign-in and `issuance: {}`, the issuing CA made by step 7 of the README, and the broker restarted and ready. The config is put back
+// when the smoke ends. A cell after the first gets what the first made.
+func oidcBroker(t *testing.T, u stack) *oidcState {
+	t.Helper()
+	if u.oidc.idp != nil {
+		return u.oidc
+	}
+	b := u.b
+	b.installShim()
+	idp, idpCA := startIdentityProvider(t, b)
+	u.oidc.idp = idp
+	orig := b.sh("cat /etc/port49/port49-broker.yaml")
+	t.Cleanup(func() {
+		b.put("/etc/port49/port49-broker.yaml", "root:root", "0644", orig)
+		b.exec("", "sh", "-c", "systemctl restart port49-broker")
+	})
+	b.put("/etc/port49/port49-broker.yaml", "root:root", "0644", withSignIn(t, orig, idp.URL, idpCA))
+	readme := readHost(t, filepath.Join(u.root, "deploy", "systemd", "README.md"))
+	// Step 7 is the commands that make the CA and restart the broker and, in the same block or in one after "Wait a few seconds", the look in the
+	// journal for `issuing as`. The look comes before the broker has said it when it follows the restart at once, and finds nothing: the first CI run
+	// stopped there with grep's exit 1. So the lines that are not the look run once, and the look is repeated until it finds the line.
+	var once, look []string
+	for _, blk := range shBlocks(section(t, readme, "7. Make the issuing CA")) {
+		for _, l := range strings.Split(strings.TrimSpace(blk), "\n") {
+			if strings.Contains(l, "grep 'issuing as'") {
+				look = append(look, l)
+			} else {
+				once = append(once, l)
+			}
+		}
+	}
+	if len(look) != 1 || len(once) < 2 || !strings.Contains(strings.Join(once, "\n"), "port49-broker init-issuing-ca") {
+		t.Fatalf("step 7 of the README has %d lines that look for `issuing as` and %d others, want 1 and the commands that run init-issuing-ca and restart", len(look), len(once))
+	}
+	b.runPage("deploy/systemd/README.md", "step 7", strings.Join(once, "\n"))
+	shapetest.WaitFor(t, "the broker's journal to say `issuing as` (step 7's look)", 2*time.Minute, func() bool {
+		_, err := b.exec("", "sh", "-c", look[0])
+		return err == nil
+	})
+	shapetest.Ready(t, "127.0.0.1:9050")
+	return u.oidc
 }

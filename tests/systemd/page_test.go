@@ -205,3 +205,22 @@ func TestTheEtcdCertificatesPageHasTheCellsBlocks(t *testing.T) {
 		t.Errorf("the backup page has no `systemctl start port49-etcd-snapshot.service` in its systemd tab: %q", backup)
 	}
 }
+
+// "If the CA is lost" has a systemd tab with the blocks that look at the journal, clear what is left, and make the new CA and forget the old one; "If the CA's
+// key leaked" says what to do when the last rotation is not finished. Both are written after this test; until then it skips, saying why.
+func TestTheIssuingCAPageHasTheBadDayBlocks(t *testing.T) {
+	page := docPage(t, issuingCAPage)
+	text, ok := docblocks.Tabs(section(t, page, lostHeading), "systemd")
+	if !ok {
+		t.Skip("operate/keys/issuing-ca.md has no systemd tab under \"If the CA is lost\" yet (accuracy finding 3)")
+	}
+	all := strings.Join(shBlocks(text), "\n")
+	for _, w := range []string{"issuing as", "systemctl stop port49-broker", "rm -f", "init-issuing-ca", "forget-issuing-ca --current sha256:<the old fingerprint>"} {
+		if !strings.Contains(all, w) {
+			t.Errorf("the systemd tab of \"If the CA is lost\" lacks %q:\n%s", w, all)
+		}
+	}
+	if sec := section(t, page, "{#leaked}"); !strings.Contains(sec, "If the last rotation isn't finished") || !strings.Contains(sec, "issuing-ca-previous.pem") {
+		t.Skip("the section on a leak does not say what to do before the last rotation is finished yet (accuracy finding 4)")
+	}
+}

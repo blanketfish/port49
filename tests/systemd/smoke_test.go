@@ -241,6 +241,7 @@ type stack struct {
 	brokerDir       string
 	policy, subject string
 	cas             testpki.CAs // the CAs of pki, in memory, for the cells that renew from the same CA
+	oidc            *oidcState  // the OIDC sign-in the issuing CA cells share, filled by the first of them
 	dev             shapetest.Device
 	mint            func() string
 }
@@ -385,7 +386,7 @@ func bringUp(t *testing.T) stack {
 	key := []byte(readHost(t, filepath.Join(pki, "keys", "tacacs_v1")))
 	dev := shapetest.Device{T: t, Addr: "127.0.0.1:49", Key: key}
 	mint := func() string { return shapetest.Mint(t, brokerDir, "127.0.0.1:8443", "smoke1") }
-	return stack{b: b, root: root, pki: pki, cas: cas, brokerDir: brokerDir, policy: policy, subject: subject, dev: dev, mint: mint}
+	return stack{b: b, root: root, pki: pki, cas: cas, oidc: &oidcState{}, brokerDir: brokerDir, policy: policy, subject: subject, dev: dev, mint: mint}
 }
 
 func TestSystemdSmoke(t *testing.T) {
@@ -497,6 +498,10 @@ func TestSystemdSmoke(t *testing.T) {
 
 	// 5f. The encryption key's rotation, by the commands of its page.
 	encryptionKeyCell(t, u)
+
+	// 5e2. The issuing CA lost, and leaked in the middle of a rotation, by the commands of its page.
+	issuingCALostCell(t, u)
+	issuingCALeakCell(t, u)
 
 	// 5g. The TACACS+ key's rotation, by the commands of its page.
 	deviceKeyCell(t, u)
