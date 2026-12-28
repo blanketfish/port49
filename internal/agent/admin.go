@@ -493,8 +493,9 @@ func (a *Agent) adminAsk(ctx context.Context, req AdminRequest, proof *adminProo
 		if errors.As(err, &no) {
 			return adminReply{}, nil, no
 		}
-		// A call that writes may have run, with a proof or not: only a read that failed is "unreachable".
-		if (proof != nil || req.Method != http.MethodGet) && sent.Load() {
+		// A call with a proof may have run, and so may a plain sync, the one call that needs none. The first request of every other call only
+		// fetches a challenge and can do nothing: it is "unreachable".
+		if (proof != nil || req.Path == api.InventorySyncPath) && sent.Load() {
 			return adminReply{}, nil, &UnansweredAdminError{Err: err}
 		}
 		var hup *hangUpError
@@ -507,7 +508,7 @@ func (a *Agent) adminAsk(ctx context.Context, req AdminRequest, proof *adminProo
 	defer drain(resp.Body)
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, adminReplyMax))
 	if err != nil {
-		if proof != nil || req.Method != http.MethodGet {
+		if proof != nil || req.Path == api.InventorySyncPath {
 			return adminReply{}, nil, &UnansweredAdminError{Err: err}
 		}
 		return adminReply{}, nil, fmt.Errorf("agent: the broker's answer: %w", err)

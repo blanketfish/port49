@@ -219,3 +219,24 @@ func TestAPlainSyncWhoseAnswerIsLostMayHaveStarted(t *testing.T) {
 		t.Fatalf("got %v, started %d, want an *UnansweredAdminError and one run", err, svc.n())
 	}
 }
+
+// The first request of a call that needs a touch only fetches a challenge and can do nothing: when its answer is lost the broker is
+// unreachable, and nothing may have run. Only a plain sync may have started with no proof.
+func TestALostChallengeIsAnUnreachableBroker(t *testing.T) {
+	front := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			if req.URL.Path == api.InventoryApprovePath || req.URL.Path == "/v1/tokens/revoke" {
+				panic(http.ErrAbortHandler)
+			}
+			next.ServeHTTP(w, req)
+		})
+	}
+	r := newRealRigWith(t, realOpts{mfa: true, admin: true, inventory: &invFake{}, front: front})
+	for _, req := range []AdminRequest{approveReq(t, invList, 3), revokeCall(bobBody)} {
+		_, err := r.a.Admin(context.Background(), req)
+		var lost *UnansweredAdminError
+		if err == nil || errors.As(err, &lost) {
+			t.Errorf("%s: got %v, want a broker that did not answer, and no word that it may have run", req.Path, err)
+		}
+	}
+}
