@@ -72,7 +72,8 @@ func (a AlreadyDone) Error() string { return a.Done }
 
 func unfinished() error {
 	return fmt.Errorf("the last rotation isn't finished: %s is still there. Restart every broker, wait until no "+
-		"certificate the old CA signed is left (certificate_lifetime after the restart), then run finish, then run stage again", PreviousCertFile)
+		"certificate the old CA signed is left (certificate_lifetime after the restart), then run finish, then run stage again. If that CA leaked, "+
+		"don't wait: run finish now, restart every broker, then run stage again", PreviousCertFile)
 }
 
 // signs is the CA that signs now, for a message: its fingerprint and the day it was made. A certificate is public, so this is safe to print.

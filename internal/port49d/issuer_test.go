@@ -163,6 +163,8 @@ func TestRotateIssuerEdges(t *testing.T) {
 	if _, err := rotateIssuer(a, now); err == nil ||
 		!strings.Contains(err.Error(), issuer.PreviousCertFile+" from an earlier rotation") {
 		t.Fatalf("a promotion over the previous CA: %v", err)
+	} else if !strings.Contains(err.Error(), "If that CA leaked, don't wait: remove "+issuer.PreviousCertFile+" now") {
+		t.Fatalf("the refusal says to wait and not what to do when the CA leaked: %v", err)
 	}
 	if err := os.Remove(filepath.Join(a, issuer.PreviousCertFile)); err != nil {
 		t.Fatal(err)
