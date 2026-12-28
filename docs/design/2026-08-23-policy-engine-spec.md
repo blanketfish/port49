@@ -5651,21 +5651,36 @@ The 41 devices MUST be nameable, not merely counted — a rotation stalls on a s
 boxes someone has to go and fix, and a count alone cannot be actioned.
 
 **The store's record beside the log's** (decision 83). The log is read from files; a second record
-answers without them. Each port49d notes in memory which key version each device last used, and
-writes it to the session store in the background, never in a login's path: a login does one map
-write under a mutex and waits for nothing. A pass runs every 30 seconds. A device whose version changed is
-written at once, one on the same version at most every 10 minutes, and last the port49d's own record,
-whose time says "what I saw before this is stored". A use is a packet whose body a key version opened,
-every such packet and not only the first, whether or not the login was then refused. The broker reads
-the records, compares them with the policy and inventory in force and answers `GET /v1/keys/status`
-under the right `read_key_status`; `port49 keys status` prints it. A version is said to be able to go
-only on positive proof: every admitted device has used another accepted version, at least one port49d
-reports and every one of them did in the last 2 minutes, no clock is off, and the broker sees every port49d.
-A missing record is "not seen yet", never "done", so lost data can only make the answer more careful. The records
-are not encrypted (they name a device, a key name, a version and a time, which are in clear in the
-keys of other families), live under `ku/` with no lease, go when the version leaves the policy, after 90
-days unused, or 7 days after a port49d's last report, and are all deleted after a restore. Seeding the count
-from the log of an earlier release is future work.
+answers without them. Each port49d notes in memory, for each device, key, version and source address, the time
+of the first and of the last use, and writes them to the session store in the background, never in a login's
+path: a login does one map write under a mutex and waits for nothing. A pass runs every 30 seconds. A use that
+is new is written at once, one already written at most every 10 minutes, and last the port49d's own record,
+whose time says "what I saw before this is stored". The first use is written once and the store keeps the
+earlier of two: a restart, a failed pass or a second pass never moves it later. A use is a packet whose body a
+key version opened, every such packet and not only the first, whether or not the login was then refused. The
+broker reads the records, compares them with the policy and inventory in force and answers `GET /v1/keys/status`
+under the right `read_key_status`; `port49 keys status` prints it.
+
+*When a version can go.* For a key whose current version is C, a version is **current** (C), **next** (in
+`accept`, higher than C, with no `retire_after`) or **old** (every other declared version: lower than C, or with a
+`retire_after`, or `retired`). A use of the current or a next version is a **new** use. An old use O, by device D
+from address A at port49d S, **blocks** O's version when (1) D has no new use from A at any port49d, or (2) O came
+after D's first new use from A (less a slack of 13 minutes: a record that is not re-written for 10 minutes, a
+port49d that is 2 minutes silent, a clock a minute off) and either S has no new use from A later than O, or O is
+less than 24 hours old. Every other old use is the ordinary leftover from before the change. (1) is the second
+member of a pair, still on the old key. (2) is a device with one key for each port49d that was changed at one of
+them, or two devices behind one address: the old key was used after the new one, so somebody still has it. A
+rollback and a second change settle themselves after a day. A server that the device has not used since the
+change can't be seen, so the answer says: give each device the new key for every port49d it knows. A version is
+said to be able to go only on positive proof: nothing blocks it; every device has a new use; at least one port49d
+reports, every one with a record reports in the last 2 minutes (a clean stop marks the record stopped, which is no
+problem), no clock is off, and the broker sees every port49d; some device in the inventory has the key; and no
+port49d has uses from the last 7 days and no record of its own. A use in the last 24 hours of an old version by a
+name the inventory lacks, or has under another `key_ref`, blocks it too. A missing record is "not seen yet", never
+"done", so lost data can only make the answer more careful. The records are not encrypted (they name a device, an
+address, a key name, a version and times, which are in clear in the keys of other families), live under `ku/` with
+no lease, go when the version leaves the policy, after 90 days unused, or 7 days after a port49d's last report, and
+are all deleted after a restore. Seeding the count from the log of an earlier release is future work.
 
 #### Devices presenting a key that does not validate
 
@@ -13790,22 +13805,26 @@ is `local (user N)` and has no broker record.
 
 Beyond those already listed in the design document's §14:
 
-**83. port49d stores which key version each device used, and the broker answers `port49 keys status` from it** (the owner, 2026-12-27; §2, §5.7, §10,
+**83. port49d stores which key version each device used, and the broker answers `port49 keys status` from it** (the owner, 2026-12-27, ruled again 2026-12-28 after review; §2, §5.7, §10,
 §12). It does not change the decision log or what validates. Ruling 1 (what port49d writes, and when): a login makes one map write under a mutex and never waits for the
-store or hears its error. One goroutine per port49d writes every 30 seconds, and once before the listeners open: a device whose version changed at once, one on the same version
-at most every 10 minutes, then this port49d's own record, timed from before the pass. A clean stop writes everything first, within 2 seconds, and deletes its own record. Ruling 2 (what
-counts as a use): a packet whose body a key version opened, every such packet; a refused login still counts. A sender no key opens, or only a retired one, is never recorded. A device
-counts by the addresses the inventory gives it now, and by its present `key_ref`; a device on TLS is no part of a key's tally. A device that port49d refuses, or has in quarantine,
-is counted apart and blocks "can go". Ruling 3 (when the answer is "can go"): only on positive proof for every device, and with every port49d that has a record reporting in the last 2 minutes, no
-clock off by more than a minute, and the broker seeing every port49d. A missing record is "not seen yet", so lost data only makes the answer more careful. A use by a name the inventory lacks, on an old version in the last 24
-hours, blocks it. Another port49d's older use of an old version counts for 12 minutes, until the other server has had time to write a later one. A silent port49d stops counting 7 days after its last report; there is no setting for it.
-Ruling 4 (when records go): at the reload that takes a version out of the policy, each port49d deletes that version's records; a record not used for 90 days is deleted by the broker, once a day; a restore
-deletes them all. Ruling 5 (who may ask): the right `read_key_status` (§2), a read with no touch, because the answer says which devices still take an old key. A refusal is recorded as `read_key_status` /
-`api_right_missing`. Ruling 6 (the etcd role): `port49_daemon` has read-write on `ku/` in a shared or session keyspace, printed by `store-roles` and never required at a start and not in the write probe, so an
-older role starts, serves and says the one `etcdctl` line that is missing. The records are not encrypted, have no lease, and hold no key, `secret_ref` or person (a record has a device's address; the answer to the broker's caller has none). Ruling 7 (one
+store or hears its error. The map has one entry for each device, key, version and source address, so it is bounded by the inventory's addresses and the declared versions; an entry unused for 90 days is dropped. One
+goroutine per port49d writes every 30 seconds, and once before the listeners open: a new entry at once, one already written at most every 10 minutes, then this port49d's own record, timed from before the pass. Each
+record holds the time of the last use and of the first, and the store keeps the earlier first of two writes. Each store call has its own timeout, not the pass. A clean stop writes everything first, within 2 seconds,
+and marks its own record stopped; it does not delete it. Ruling 2 (what counts as a use): a packet whose body a key version opened, every such packet; a refused login still counts. A sender no key opens, or only a
+retired one, is never recorded. A device counts by the addresses the inventory gives it now, and by its present `key_ref`; a device on TLS is no part of a key's tally. A device that port49d refuses, or has in
+quarantine, is counted apart and blocks "can go". Ruling 3 (when the answer is "can go"): the rule of §10, which replaces "the newest use wins" and the 12 minutes that another port49d's older use counted: a version is
+current, next or old; an old use blocks when the device has no new use from that address, or when it came after the device's first new use from that address (less 13 minutes) and the same port49d has seen no later new
+use, or it is less than a day old. Only on positive proof for every device, with every port49d that has a record reporting in the last 2 minutes and at least one reporting, no clock off by more than a minute,
+the broker seeing every port49d and none that stored uses without a record, and some device with the key in the inventory. A missing record is "not seen yet", so lost data only makes the answer more careful. A use of an old
+version in the last 24 hours by a name the inventory lacks, or has under another `key_ref`, blocks it. A silent port49d stops counting 7 days after its last report; there is no setting for it. The answer names what
+blocks: the device, the address when the device has several, the port49d, and how long ago. Ruling 4 (when records go): at the reload that takes a version out of the policy, each port49d deletes that version's records; a
+record not used for 90 days is deleted by the broker, once a day; a restore deletes the uses. Ruling 5 (who may ask): the right `read_key_status` (§2), a read with no touch, because the answer says which devices still
+take an old key. A refusal is recorded as `read_key_status` / `api_right_missing`. Ruling 6 (the etcd role): `port49_daemon` has read-write on `ku/` in a shared or session keyspace, printed by `store-roles` and never
+required at a start and not in the write probe, so an older role starts, serves and says the one `etcdctl` line that is missing. The records are not encrypted, have no lease, and hold no key, `secret_ref` or person (a
+record has a device's address; the answer to the broker's caller has the address of a device that has several, in the line that says what blocks). Ruling 7 (one
 server without etcd, and a store per region): without etcd the same code runs on the memory store, and a restart empties it; with a session store of its own for each region the answer covers one region, never says that the
 old version can go, and says to ask a broker in each region. Adding regions together is not built. Ruling 8 (the form for files stays): `port49 keys status` with log files, `--policy` and `--inventory` works as it did, for the broker
-being down, a restart of a port49d without etcd, or several regions; `--csv` is a form of the new command. The metric `port49_key_version_devices` stays as it is.
+being down, a restart of a port49d without etcd, or several regions; `--csv` is a form of the new command, and a cell that a spreadsheet would run as a formula starts with `'`. The metric `port49_key_version_devices` stays as it is.
 
 **Matching and precedence**
 
