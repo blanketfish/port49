@@ -4369,6 +4369,8 @@
       
         
       
+        
+      
     
     
     
@@ -4427,6 +4429,34 @@
     
   
     A sync fails
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshoot/list-refused/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    port49d refuses a list or a policy
   
 
     
@@ -5606,8 +5636,8 @@ name at an old address. That is expected here.</p>
 <p>port49 limits how many devices can go at once:</p>
 <ul>
 <li><strong>File:</strong> one device can always go, as long as another one stays. More than one can go if they are at most 10% of the list.</li>
-<li><strong>NetBox or Nautobot:</strong> at most 10% can go. So with fewer than ten devices even one is refused, and you
-  <a href="../remove-many/#a-deliberate-large-removal">raise the limit</a> first.</li>
+<li><strong>NetBox or Nautobot:</strong> up to 10% of a source's devices can go in an hour. For more, and with fewer than ten devices for each one, port49
+  <a href="../held-changes/#allow-a-held-change">needs your approval</a>. Until then the devices stay in port49, also a stolen one.</li>
 <li><strong>The last device</strong> can't be removed. To take it off port49, stop port49d. The device then uses its local accounts.</li>
 </ul>
 <p>Someone who is logged in when the device goes keeps the session, and the device alone decides what they can do in it.</p>
@@ -5615,7 +5645,7 @@ name at an old address. That is expected here.</p>
 <ol>
 <li>
 <p><strong>NetBox or Nautobot:</strong> <a href="../start-a-sync/">start a sync</a>, or wait up to ten minutes. The answer is <code>published bundle</code> and a number. If it
-   says <code>keep their old</code> or <code>refused</code>, go to <a href="../held-changes/">When port49 needs your approval</a>.</p>
+   says <code>Waiting for approval</code> or <code>refused</code>, go to <a href="../held-changes/">When port49 needs your approval</a>.</p>
 <p><strong>File:</strong> <a href="../../policy/put-in-place/">put it in place</a> on every port49d and broker server.
 2. Within 30 seconds, or a few seconds with a file, port49d's and the broker's <a href="../../../troubleshoot/#read-the-log">log</a> says
    <code>inventory reloaded</code>. With Helm and a file, it can take two minutes.</p>

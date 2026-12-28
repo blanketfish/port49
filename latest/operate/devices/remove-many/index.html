@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Raise port49's limit on removed devices for one planned change, and put it back afterwards.">
+        <meta name="description" content="Approve a planned removal of many devices, or raise the limit for an inventory file and put it back afterwards.">
       
       
       
@@ -2859,17 +2859,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#a-small-network-with-netbox-or-nautobot" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        A small network with NetBox or Nautobot
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#nobody-can-log-in" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -4347,6 +4336,8 @@
       
         
       
+        
+      
     
     
     
@@ -4405,6 +4396,34 @@
     
   
     A sync fails
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshoot/list-refused/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    port49d refuses a list or a policy
   
 
     
@@ -5458,17 +5477,6 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#a-small-network-with-netbox-or-nautobot" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        A small network with NetBox or Nautobot
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#nobody-can-log-in" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5500,53 +5508,24 @@
 
 
 <h1 id="remove-many-devices">Remove many devices<a class="headerlink" href="#remove-many-devices" title="Permanent link">&para;</a></h1>
-<p>port49 refuses a new list that takes more than 10% of your devices away, because that is usually a broken filter or a half-read NetBox.
-Logins go on with the old list. Here you raise the limit for one planned removal, and lower it again.</p>
-<p>With an inventory file, a single device can always go, as long as another one stays. A sync from NetBox or Nautobot has no such
-exception: it runs unattended, and could otherwise empty a small network one device at a time.</p>
+<p><strong>With NetBox or Nautobot,</strong> make your edit there and <a href="../held-changes/#allow-a-held-change">approve the list</a>. There's no limit to raise.</p>
+<p><strong>With an inventory file,</strong> port49d refuses a new list that takes more than 10% of your devices away, because that is usually a broken edit.
+Logins go on with the old list. Raise the limit for one planned removal, and lower it again. A single device can always go, as long as another
+one stays.</p>
 <h2 id="look-at-the-change-first">Look at the change first<a class="headerlink" href="#look-at-the-change-first" title="Permanent link">&para;</a></h2>
-<ul>
-<li>
-<p><strong>File:</strong> compare the two files on <strong>your computer</strong>. The last line says <code>ok</code> or <code>refused</code>:</p>
+<p>On <strong>your computer</strong>, compare the two files. The last line says <code>ok</code> or <code>refused</code>:</p>
 <div class="highlight"><span class="filename">On your computer, in your policy folder</span><pre><span></span><code>port49<span class="w"> </span>inventory<span class="w"> </span>diff<span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>old.yaml<span class="w"> </span>new.yaml
 </code></pre></div>
-</li>
-<li>
-<p><strong>NetBox or Nautobot:</strong> make your edit there, and run <a href="../start-a-sync/">the sync with <code>--dry-run</code></a>. It says how many devices would go.</p>
-</li>
-</ul>
 <p>Reference: <a href="../../../reference/commands/port49/#port49-inventory-diff"><code>port49 inventory diff</code></a>.</p>
 <h2 id="a-deliberate-large-removal">Raise the limit, remove, lower it again<a class="headerlink" href="#a-deliberate-large-removal" title="Permanent link">&para;</a></h2>
 <div class="admonition warning">
-<p class="admonition-title">Don't stop after step 3</p>
-<p>While the limit is at 100, one wrong edit can take almost every device out of port49. Step 4 brings the protection back.</p>
+<p class="admonition-title">Don't stop after step 2</p>
+<p>While the limit is at 100, one wrong edit can take almost every device out of port49. Step 3 brings the protection back.</p>
 </div>
 <ol>
 <li>
-<p><strong>Only with NetBox or Nautobot:</strong> set the service's
-   <a href="../../../reference/config/port49-inventory/#safety-max_removed_percent"><code>safety.max_removed_percent</code></a> to 100, and restart the service:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">systemd</label><label for="__tabbed_1_2">Containers</label><label for="__tabbed_1_3">Helm</label></div>
-<div class="tabbed-content">
-<div class="tabbed-block">
-<p>Add <code>safety: {max_removed_percent: 100}</code> to <code>/etc/port49-inventory/port49-inventory.yaml</code>.</p>
-<div class="highlight"><span class="filename">On the inventory server</span><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class="w"> </span>port49-inventory
-</code></pre></div>
-</div>
-<div class="tabbed-block">
-<p>Add <code>safety: {max_removed_percent: 100}</code> to <code>config/port49-inventory.yaml</code>.</p>
-<div class="highlight"><span class="filename">On the inventory server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>setup
-docker<span class="w"> </span>compose<span class="w"> </span>restart<span class="w"> </span>port49-inventory
-</code></pre></div>
-</div>
-<div class="tabbed-block">
-<p>Step 2 does both.</p>
-</div>
-</div>
-</div>
-</li>
-<li>
 <p>Set <a href="../../../reference/config/port49d/#inventory-max_removed_percent"><code>inventory.max_removed_percent</code></a> to 100 for port49d and the broker:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="2:3"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><input id="__tabbed_2_3" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">systemd</label><label for="__tabbed_2_2">Containers</label><label for="__tabbed_2_3">Helm</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">systemd</label><label for="__tabbed_1_2">Containers</label><label for="__tabbed_1_3">Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>Add <code>inventory: {max_removed_percent: 100}</code> to <code>port49d.yaml</code> and <code>port49-broker.yaml</code> in <code>/etc/port49/</code>. If the file has an
@@ -5564,7 +5543,6 @@ docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">ki
 <div class="highlight"><span class="filename">values.yaml</span><pre><span></span><code><span class="nt">config</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">port49d</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">inventory</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">max_removed_percent</span><span class="p">:</span><span class="w"> </span><span class="nv">100</span><span class="p p-Indicator">}}</span>
 <span class="w">  </span><span class="nt">broker</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">inventory</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">max_removed_percent</span><span class="p">:</span><span class="w"> </span><span class="nv">100</span><span class="p p-Indicator">}}</span>
-<span class="w">  </span><span class="nt">inventory</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">safety</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">max_removed_percent</span><span class="p">:</span><span class="w"> </span><span class="nv">100</span><span class="p p-Indicator">}}</span><span class="w">      </span><span class="c1"># only with NetBox or Nautobot</span>
 </code></pre></div>
 <p>The pods restart one after the other, and logins go on:</p>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>helm<span class="w"> </span>upgrade<span class="w"> </span>port49<span class="w"> </span>deploy/helm/port49<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>-f<span class="w"> </span>values.yaml
@@ -5578,14 +5556,11 @@ running.</p>
 <li>
 <p>Remove the devices, and <a href="../change/#check-that-port49-took-it">check that port49 took it</a>.</p>
 </li>
-<li>Do steps 1 and 2 again with <code>10</code> in place of <code>100</code>. With Helm, take the three lines out again.</li>
+<li>Do step 1 again with <code>10</code> in place of <code>100</code>. With Helm, take the two lines out again.</li>
 </ol>
-<h2 id="a-small-network-with-netbox-or-nautobot">A small network with NetBox or Nautobot<a class="headerlink" href="#a-small-network-with-netbox-or-nautobot" title="Permanent link">&para;</a></h2>
-<p>With fewer than ten devices, 10% is less than one device, so every removal is refused. You can set both limits for good to the share of
-one device: <code>20</code> for five devices, <code>34</code> for three. The price is that a broken source could then take one device away at each sync.</p>
 <h2 id="nobody-can-log-in">A device that nobody can log in to<a class="headerlink" href="#nobody-can-log-in" title="Permanent link">&para;</a></h2>
 <p>The log says <code>nobody can log in to mx1 any more</code>. The device is still on the list, but no scope that gives access matches it now, because its
-platform, <code>site</code> or another field changed. Correct the field, or change the scope. If you meant it, do nothing.</p>
+platform, <code>site</code> or another field changed. Correct the field, or change the scope. If you meant it, do nothing, or approve it if it waits.</p>
 <p>Such devices count toward the limit as removed ones do. So does a device that lost its address, or that the policy now refuses.
 <a href="../../../agents/inventory/#removal-limit">Every case</a>.</p>
 

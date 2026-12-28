@@ -4251,6 +4251,8 @@
       
         
       
+        
+      
     
     
     
@@ -4309,6 +4311,34 @@
     
   
     A sync fails
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshoot/list-refused/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    port49d refuses a list or a policy
   
 
     
@@ -5529,7 +5559,7 @@
 </tr>
 <tr>
 <td><a href="#port49-inventory-sync"><code>port49-inventory sync</code></a></td>
-<td>Make the inventory service on this host read its sources now, or let a held change through.</td>
+<td>Make the inventory service on this host read its sources now, or approve what waits.</td>
 </tr>
 </tbody>
 </table>
@@ -5639,14 +5669,14 @@ port49-inventory sync [FLAGS]
 <li><code>1</code>: it failed, or the flags are wrong.</li>
 </ul>
 <h2 id="port49-inventory-sync">port49-inventory sync<a class="headerlink" href="#port49-inventory-sync" title="Permanent link">&para;</a></h2>
-<p>Make the inventory service on this host read its sources now, or let a held change through.</p>
+<p>Make the inventory service on this host read its sources now, or approve what waits.</p>
 <p>Run it on: the inventory server.</p>
 <div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49-inventory sync [--config FILE] [--show-left-out] [--json]
 port49-inventory sync --dry-run [--config FILE] [--json]
-port49-inventory sync --allow-changes ID [--device NAME] [--config FILE] [--json]
+port49-inventory sync --approve ID [--device NAME] [--config FILE] [--json]
 </code></pre></div>
 <p>Run it on the service's host, as root or as the user the service runs as. It needs no certificate. To do the same from another computer, use <a href="../port49/#port49-inventory-sync"><code>port49 inventory sync</code></a>. It waits up to 6 minutes.</p>
-<p>If many devices would get another TACACS+ key or address, or move between TCP and TLS, the service holds that back and prints an ID. Look at the devices with --dry-run, and let them through with --allow-changes and the ID.</p>
+<p>If many devices disappear from your source of truth, or would get another TACACS+ key or address, or move between TCP and TLS, the service keeps them as they were and prints an ID. Look at the devices with --dry-run, and approve them with --approve and the ID.</p>
 <table>
 <thead>
 <tr>
@@ -5657,9 +5687,9 @@ port49-inventory sync --allow-changes ID [--device NAME] [--config FILE] [--json
 </thead>
 <tbody>
 <tr>
-<td><code>--allow-changes</code></td>
+<td><code>--approve</code></td>
 <td><code>ID</code></td>
-<td>The ID of the held changes you looked at: sync, and let the ones on that list through. Change the devices right after, because their logins fail until they match.</td>
+<td>The ID of the list of waiting changes and removals that you looked at: sync, and let the ones on that list through. After a change, change the device right away, because its logins fail until it matches.</td>
 </tr>
 <tr>
 <td><code>--config</code></td>
@@ -5669,7 +5699,7 @@ port49-inventory sync --allow-changes ID [--device NAME] [--config FILE] [--json
 <tr>
 <td><code>--device</code></td>
 <td><code>NAME</code></td>
-<td>With --allow-changes: let through only this device's change. Give the flag again for each further device.</td>
+<td>With --approve: approve only this device. Give the flag again for each further device. A stolen device goes out at once this way.</td>
 </tr>
 <tr>
 <td><code>--dry-run</code></td>
@@ -5679,7 +5709,7 @@ port49-inventory sync --allow-changes ID [--device NAME] [--config FILE] [--json
 <tr>
 <td><code>--json</code></td>
 <td>nothing</td>
-<td>Print the service's whole answer as JSON. <code>allow_id</code> in it is the ID for --allow-changes.</td>
+<td>Print the service's whole answer as JSON. <code>approve_id</code> in it is the ID for --approve, and <code>held_removals</code> and <code>held</code> are what waits.</td>
 </tr>
 <tr>
 <td><code>--show-left-out</code></td>

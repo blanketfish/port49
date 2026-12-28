@@ -4442,6 +4442,8 @@
       
         
       
+        
+      
     
     
     
@@ -4500,6 +4502,34 @@
     
   
     A sync fails
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshoot/list-refused/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    port49d refuses a list or a policy
   
 
     
@@ -5870,8 +5900,8 @@ show running-config | include ^enable password
 <ol>
 <li>Take the switch out of the inventory on every port49d it uses. If it comes from NetBox or Nautobot, change it there, or the next sync
    puts the switch back.</li>
-<li>Check that each port49d has loaded the change: its log says <code>inventory reloaded</code>. If it refuses to remove that many devices, or you have fewer than ten from NetBox or Nautobot,
-   <a href="../../../operate/devices/remove-many/#a-deliberate-large-removal">raise the limit for this change</a>. Then wait 1 minute over TCP, or 2
+<li>Check that each port49d has loaded the change: its log says <code>inventory reloaded</code>. With fewer than ten devices from NetBox or Nautobot, <a href="../../../operate/devices/held-changes/#allow-a-held-change">approve the removal</a>
+   first. If port49d refuses the change, <a href="../../../operate/devices/remove-many/#a-deliberate-large-removal">raise the limit</a>. Then wait 1 minute over TCP, or 2
    minutes over TLS.</li>
 <li>Log in over SSH with break-glass. Type <code>enable</code>, then <code>configure</code>, and paste the whole configuration again.</li>
 <li>Put the switch back in the inventory, and lower the limit again if you raised it. Go on with step 4 of the paste.</li>

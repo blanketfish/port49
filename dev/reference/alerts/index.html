@@ -4251,6 +4251,8 @@
       
         
       
+        
+      
     
     
     
@@ -4309,6 +4311,34 @@
     
   
     A sync fails
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../troubleshoot/list-refused/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    port49d refuses a list or a policy
   
 
     
@@ -8610,13 +8640,13 @@
 <div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="nv">port49_inventory_sync_failing</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
 </code></pre></div>
 <h3 id="port49_inventory_sync_refused">port49_inventory_sync_refused<a class="headerlink" href="#port49_inventory_sync_refused" title="Permanent link">&para;</a></h3>
-<p><strong>ticket</strong>, after 10m. The inventory service refused the latest data, for example because too many devices disappeared. Logins go on with the last good list.</p>
+<p><strong>ticket</strong>, after 10m. The inventory service refused the latest data, for example because two sources list the same device, or one lists none. Logins go on with the last good list.</p>
 <p><strong>Do:</strong> <a href="../../troubleshoot/sync-fails/">Find the reason and its fix</a>. Most often you correct the data in your source of truth.</p>
 <div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="nv">port49_inventory_sync_refused</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
 </code></pre></div>
 <h3 id="port49_inventory_changes_held">port49_inventory_changes_held<a class="headerlink" href="#port49_inventory_changes_held" title="Permanent link">&para;</a></h3>
-<p><strong>ticket</strong>, after 10m. Too many devices would get another key, address or transport in one hour. The service holds the change back, and those devices go on working.</p>
-<p><strong>Do:</strong> List them with <a href="../commands/port49-inventory/#port49-inventory-sync"><code>port49-inventory sync --dry-run</code></a> on its host. <a href="../../operate/devices/held-changes/#held-changes">Approve the change or undo it</a>.</p>
+<p><strong>ticket</strong>, after 10m. Devices wait for approval: many were removed at once, or would get another TACACS+ key, address or transport. port49 keeps them as they were, also a stolen one.</p>
+<p><strong>Do:</strong> List them with <a href="../commands/port49-inventory/#port49-inventory-sync"><code>port49-inventory sync --dry-run</code></a> on its host. <a href="../../operate/devices/held-changes/#held-changes">Approve them or undo the edit</a>.</p>
 <div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="nv">port49_inventory_devices_held</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <h3 id="port49_inventory_held_address_claimed">port49_inventory_held_address_claimed<a class="headerlink" href="#port49_inventory_held_address_claimed" title="Permanent link">&para;</a></h3>
@@ -8626,7 +8656,7 @@
 </code></pre></div>
 <h3 id="port49_inventory_bundle_refused">port49_inventory_bundle_refused<a class="headerlink" href="#port49_inventory_bundle_refused" title="Permanent link">&para;</a></h3>
 <p><strong>ticket</strong>, after 5m. A port49d or broker refused an inventory. It keeps the old one, so a stolen device that you remove stays in port49.</p>
-<p><strong>Do:</strong> <a href="../../troubleshoot/#read-the-log">Read its log</a>: it gives the reason. If it is the signing key, find out who replaced it.</p>
+<p><strong>Do:</strong> <a href="../../troubleshoot/#read-the-log">Read its log</a>: it gives the reason. If it is the signing key, find out who replaced it. For too many changed or removed devices, see <a href="../../troubleshoot/list-refused/">port49d refuses a list or a policy</a>.</p>
 <p><strong>Don't:</strong> add a new key to <a href="../config/port49d/#inventory-service-verify_key_files"><code>inventory.service.verify_key_files</code></a> unless you know who made it.</p>
 <div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="nv">port49_inventory_bundle_refused</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
 </code></pre></div>
@@ -8638,7 +8668,7 @@
 </code></pre></div>
 <h3 id="port49_connection_changes_unconfirmed">port49_connection_changes_unconfirmed<a class="headerlink" href="#port49_connection_changes_unconfirmed" title="Permanent link">&para;</a></h3>
 <p><strong>ticket</strong>, after 5m. Many devices got another key, address or transport, at a start or because a change was undone. Logins fail on every device that doesn't match.</p>
-<p><strong>Do:</strong> <a href="../../troubleshoot/#read-the-log">Read the log</a>: it says which devices, and how to go back or forward. If the new state is right, set <a href="../config/port49d/#inventory-allow_changes"><code>inventory.allow_changes</code></a> to the ID in the log and send SIGHUP.</p>
+<p><strong>Do:</strong> <a href="../../troubleshoot/#read-the-log">Read the log</a>: it says which devices, and how to go back or forward. If the new state is right, set <a href="../config/port49d/#inventory-approve_changes"><code>inventory.approve_changes</code></a> to the ID in the log and send SIGHUP.</p>
 <div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="nv">port49_connection_changes_unconfirmed</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <h3 id="port49_start_took_refused_file">port49_start_took_refused_file<a class="headerlink" href="#port49_start_took_refused_file" title="Permanent link">&para;</a></h3>

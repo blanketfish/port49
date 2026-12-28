@@ -4392,6 +4392,8 @@
       
         
       
+        
+      
     
     
     
@@ -4450,6 +4452,34 @@
     
   
     A sync fails
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../list-refused/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    port49d refuses a list or a policy
   
 
     
@@ -5605,10 +5635,11 @@ way 3 there.</p>
 <ol>
 <li><a href="../../operate/devices/change/#remove-a-device">Remove the device</a>. If your devices come from NetBox or Nautobot, remove it
    there, or the next sync brings it back.</li>
+<li><strong>NetBox or Nautobot with fewer than ten devices:</strong> <a href="../../operate/devices/held-changes/#allow-a-held-change">approve the removal</a>. Until
+   then the device stays in.</li>
 <li>Wait for <code>inventory reloaded</code> in the <a href="../#read-the-log">log</a> of every port49d the device uses. If the log says <code>refused</code>,
-   or your devices come from NetBox or Nautobot and you have fewer than ten,
-   <a href="../../operate/devices/remove-many/#a-deliberate-large-removal">raise the limit</a> for this change. In that second case the sync is refused,
-   and port49d's log says nothing. port49 never accepts an empty list, so your only device needs way 3.</li>
+   <a href="../../operate/devices/remove-many/#a-deliberate-large-removal">raise the limit</a> for this change. port49 never accepts an empty list, so your only
+   device needs way 3.</li>
 <li>Wait one minute, or two if the device uses TLS. Then log in with break-glass.</li>
 </ol>
 <div class="admonition warning">

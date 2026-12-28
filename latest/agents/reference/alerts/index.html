@@ -4243,6 +4243,8 @@
       
         
       
+        
+      
     
     
     
@@ -4301,6 +4303,34 @@
     
   
     A sync fails
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshoot/list-refused/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    port49d refuses a list or a policy
   
 
     
@@ -6877,7 +6907,7 @@
 <span class="w">    </span><span class="no">and on(instance, job) (time() - process_start_time_seconds) &lt; 3600)</span>
 <span class="w">  </span><span class="nt">labels</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">severity</span><span class="p">:</span><span class="w"> </span><span class="nv">ticket</span><span class="p p-Indicator">}</span>
 </code></pre></div>
-<p>For the page <code>port49_inventory_held_address_claimed</code>, look at the <code>job</code> label. For port49-inventory, run <a href="../../../reference/commands/port49-inventory/#port49-inventory-sync"><code>port49-inventory sync --dry-run</code></a> on its host. It lists each address with both devices. For port49d, the line about the refused inventory names the first address, and with <a href="../../../reference/config/port49d/#inventory_file"><code>inventory_file</code></a>, <a href="../../../reference/commands/port49/#port49-inventory-diff"><code>port49 inventory diff</code></a> shows them all. If someone planned the change, allow it and change the devices.</p>
+<p>For the page <code>port49_inventory_held_address_claimed</code>, look at the <code>job</code> label. For port49-inventory, run <a href="../../../reference/commands/port49-inventory/#port49-inventory-sync"><code>port49-inventory sync --dry-run</code></a> on its host. It lists each address with both devices. For port49d, the line about the refused inventory names the first address, and with <a href="../../../reference/config/port49d/#inventory_file"><code>inventory_file</code></a>, <a href="../../../reference/commands/port49/#port49-inventory-diff"><code>port49 inventory diff</code></a> shows them all. If someone planned the change, approve it and change the devices.</p>
 <p>If not, undo it. Do this before you approve other changes (<a href="https://blanketfish.github.io/port49/latest/operate/devices/held-changes/#held-changes">When port49 needs your approval</a>).</p>
 <p>For the page <code>port49_inventory_address_moved</code>, an address moved from one device to another in a single change or restart. Find the <code>inventory_change</code> record with <code>change.kind: address_moved</code>: <code>change.address</code> is the address, <code>change.from</code> the device that held it and <code>change.to</code> the device that holds it now.</p>
 <p>Two separate edits, one that removes the address and a later one that adds it elsewhere, open the ticket <code>port49_inventory_privilege_changes</code> instead. If both devices use the same key (from a key group, with <code>transport: tcp</code>), the hardware at that address now gets the new name's access. Ask who edited the source of truth.</p>
@@ -7462,7 +7492,7 @@
 </code></pre></div>
 <h3 id="port49_inventory_sync_refused">port49_inventory_sync_refused<a class="headerlink" href="#port49_inventory_sync_refused" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 10m. <strong>Family:</strong> <a href="#inventory">Inventory</a>.</p>
-<p>The inventory service rejected the latest device data, for example because two sources list the same device or too many devices disappeared at once. Logins continue with the last good inventory, but recent device changes are not in force. The inventory service's log gives the reason. Correct the data in your source of truth.</p>
+<p>The inventory service rejected the latest device data, for example because two sources list the same device, or one lists none. Logins continue with the last good inventory, but recent device changes are not in force. The inventory service's log gives the reason. Correct the data in your source of truth.</p>
 <p><strong>Do:</strong> <a href="../../../troubleshoot/sync-fails/">Find the reason and its fix</a>. Most often you correct the data in your source of truth.</p>
 <p><strong>Why this threshold:</strong> The service reads the sources again every five minutes, so a refusal from an edit that was still under way clears within ten minutes.</p>
 <p>One cause is a change that leaves many devices that nobody can log in to: the log line says <code>nobody could log in to</code>, and the fix is the devices' platform or attributes in the source.</p>
@@ -7470,25 +7500,25 @@
 </code></pre></div>
 <h3 id="port49_inventory_changes_held">port49_inventory_changes_held<a class="headerlink" href="#port49_inventory_changes_held" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 10m. <strong>Family:</strong> <a href="#inventory">Inventory</a>.</p>
-<p>The inventory service holds back a change of the TACACS+ key, the transport (TCP or TLS) or the address of some devices, because too many changed within an hour. Their logins go on. They keep their old key, transport and address, and the same people may log in to them. On port49-inventory's host, <a href="../../../reference/commands/port49-inventory/#port49-inventory-sync"><code>port49-inventory sync --dry-run</code></a> lists the devices.</p>
-<p>If nobody planned the change, undo it in your source of truth. If someone did, allow it with <a href="../../../reference/commands/port49-inventory/#port49-inventory-sync"><code>port49-inventory sync --allow-changes</code></a>, and then change the devices.</p>
-<p><strong>Do:</strong> List them with <a href="../../../reference/commands/port49-inventory/#port49-inventory-sync"><code>port49-inventory sync --dry-run</code></a> on its host. <a href="../../../operate/devices/held-changes/#held-changes">Approve the change or undo it</a>.</p>
+<p>port49 keeps some devices as they were until someone approves what changed in your source of truth: for example, many were removed at once, or would get another TACACS+ key, address or transport (TCP or TLS). Logins on them go on, also on a stolen one. A device that you already changed can't log anyone in.</p>
+<p>On port49-inventory's host, <a href="../../../reference/commands/port49-inventory/#port49-inventory-sync"><code>port49-inventory sync --dry-run</code></a> lists the devices. If nobody planned it, undo it in your source of truth. If someone did, approve it with <a href="../../../reference/commands/port49-inventory/#port49-inventory-sync"><code>port49-inventory sync --approve</code></a> and the ID. If a device gets another key, address or transport, change it right after.</p>
+<p><strong>Do:</strong> List them with <a href="../../../reference/commands/port49-inventory/#port49-inventory-sync"><code>port49-inventory sync --dry-run</code></a> on its host. <a href="../../../operate/devices/held-changes/#held-changes">Approve them or undo the edit</a>.</p>
 <p><strong>Why this threshold:</strong> The devices go on working, so it can wait for working hours. An edit undone at once clears within ten minutes.</p>
 <div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="nv">port49_inventory_devices_held</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <h3 id="port49_inventory_held_address_claimed">port49_inventory_held_address_claimed<a class="headerlink" href="#port49_inventory_held_address_claimed" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> page. <strong>For:</strong> none. <strong>Family:</strong> <a href="#inventory">Inventory</a>.</p>
 <p>The latest device data gives the address of one device to another, and port49 holds that change back. port49 still treats whoever connects from that address as the old device. If the two share a TACACS+ key, people who may log in to the old device get into the other one with the same rights.</p>
-<p>The log names both: the job label says whether it is port49-inventory's or port49d's. If someone planned the change, allow it with the ID in the log. If not, undo the edit.</p>
+<p>The log names both: the job label says whether it is port49-inventory's or port49d's. If someone planned the change, approve it with the ID in the log. If not, undo the edit.</p>
 <p><strong>Do:</strong> <a href="../../../operate/devices/held-changes/#held-changes">Approve the change or undo it</a> before any other. The log names both devices.</p>
-<p><strong>Why this threshold:</strong> A page, because port49 takes the other device for the held one until someone allows or undoes the change. A swap of two devices doesn't raise it, unless a change is held already.</p>
+<p><strong>Why this threshold:</strong> A page, because port49 takes the other device for the held one until someone approves or undoes the change. A swap of two devices doesn't raise it, unless a change is held already.</p>
 <div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="nv">port49_inventory_held_addresses_claimed</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <h3 id="port49_inventory_bundle_refused">port49_inventory_bundle_refused<a class="headerlink" href="#port49_inventory_bundle_refused" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 5m. <strong>Family:</strong> <a href="#inventory">Inventory</a>.</p>
 <p>While this lasts, port49 gets no change from your source of truth, so a stolen device that you remove there stays in port49. A port49d or broker (the job label says which) rejected an inventory it was given. If it had a good one, it keeps using that, without recent device changes. If not, it does not serve yet.</p>
 <p>Its log gives the reason. If the signing key changed, did you replace it yourself? Only once you have confirmed that, add the new public key to <a href="../../../reference/config/port49d/#inventory-service-verify_key_files"><code>inventory.service.verify_key_files</code></a>.</p>
-<p><strong>Do:</strong> <a href="../../../troubleshoot/#read-the-log">Read its log</a>: it gives the reason. If it is the signing key, find out who replaced it.</p>
+<p><strong>Do:</strong> <a href="../../../troubleshoot/#read-the-log">Read its log</a>: it gives the reason. If it is the signing key, find out who replaced it. For too many changed or removed devices, see <a href="../../../troubleshoot/list-refused/">port49d refuses a list or a policy</a>.</p>
 <p><strong>Don't:</strong> add a new key to <a href="../../../reference/config/port49d/#inventory-service-verify_key_files"><code>inventory.service.verify_key_files</code></a> unless you know who made it.</p>
 <p><strong>Why this threshold:</strong> A ticket, because port49 keeps using the inventory it has. A rollout takes less than five minutes. The refusal can also be for many devices that nobody can log in to, and it names them.</p>
 <div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="nv">port49_inventory_bundle_refused</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
@@ -7505,8 +7535,8 @@
 <h3 id="port49_connection_changes_unconfirmed">port49_connection_changes_unconfirmed<a class="headerlink" href="#port49_connection_changes_unconfirmed" title="Permanent link">&para;</a></h3>
 <p><strong>Severity:</strong> ticket. <strong>For:</strong> 5m. <strong>Family:</strong> <a href="#inventory">Inventory</a>.</p>
 <p>Many devices got another TACACS+ key or address, or moved between TCP and TLS, and nobody has confirmed it. Either port49d started with a changed policy or inventory, or someone undid a change. Logins through port49 fail on every device that does not match. The log says which devices and how to go back or forward.</p>
-<p>If the new state is right, set <a href="../../../reference/config/port49d/#inventory-allow_changes"><code>inventory.allow_changes</code></a> in port49d.yaml to the ID in the log and send SIGHUP. That ends this alert. After an undone change it also ends by itself after 24 hours.</p>
-<p><strong>Do:</strong> <a href="../../../troubleshoot/#read-the-log">Read the log</a>: it says which devices, and how to go back or forward. If the new state is right, set <a href="../config/port49d/#inventory-allow_changes"><code>inventory.allow_changes</code></a> to the ID in the log and send SIGHUP.</p>
+<p>If the new state is right, set <a href="../../../reference/config/port49d/#inventory-approve_changes"><code>inventory.approve_changes</code></a> in port49d.yaml to the ID in the log and send SIGHUP. That ends this alert. After an undone change it also ends by itself after 24 hours.</p>
+<p><strong>Do:</strong> <a href="../../../troubleshoot/#read-the-log">Read the log</a>: it says which devices, and how to go back or forward. If the new state is right, set <a href="../config/port49d/#inventory-approve_changes"><code>inventory.approve_changes</code></a> to the ID in the log and send SIGHUP.</p>
 <p><strong>Why this threshold:</strong> port49d checks no limit at a start or for an undo, so this is how you hear of it. Change it to a page if a failed login there is urgent for you.</p>
 <div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="nv">port49_connection_changes_unconfirmed</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>

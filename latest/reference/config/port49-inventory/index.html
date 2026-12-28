@@ -4251,6 +4251,8 @@
       
         
       
+        
+      
     
     
     
@@ -4309,6 +4311,34 @@
     
   
     A sync fails
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshoot/list-refused/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    port49d refuses a list or a policy
   
 
     
@@ -5643,13 +5673,13 @@
 <td><a id="safety-max_removed_percent"></a><code>safety.max_removed_percent</code></td>
 <td>integer</td>
 <td><code>10</code></td>
-<td>The largest share of one source's devices, in percent, that a sync may take out of service. The service refuses more, so with fewer than ten devices raise it to remove even one. <code>100</code> turns the limit off. <a href="../../../operate/devices/remove-many/">Remove many devices</a>.</td>
+<td>The largest share of a source's devices, in percent, that the syncs of one hour together may take out of service. More wait for your approval, and the rest of the sync goes through. <code>100</code> turns the limit off. <a href="../../../operate/devices/held-changes/#held-changes">When port49 needs your approval</a>.</td>
 </tr>
 <tr>
 <td><a id="safety-max_connection_changes"></a><code>safety.max_connection_changes</code></td>
 <td>integer</td>
 <td><code>3</code></td>
-<td>How many devices may get another key or address, or move between TCP and TLS, in one hour. The service holds back more than that until someone <a href="../../../operate/devices/held-changes/#held-changes">allows or undoes it</a>; those devices go on working. <code>0</code> holds every change.</td>
+<td>How many devices may get another key or address, or move between TCP and TLS, in one hour. The service holds back more than that until someone <a href="../../../operate/devices/held-changes/#held-changes">approves or undoes it</a>; those devices go on working. <code>0</code> holds every change.</td>
 </tr>
 </tbody>
 </table>
@@ -5696,12 +5726,6 @@
 <td>duration</td>
 <td></td>
 <td>How often this source is read, <code>1m</code> to <code>24h</code>. Without it, the top-level <code>interval</code>.</td>
-</tr>
-<tr>
-<td><a id="sync-safety-max_removed_percent"></a><code>sync.[].safety.max_removed_percent</code></td>
-<td>integer</td>
-<td></td>
-<td>This source's own removal limit, <code>0</code> to <code>100</code>.</td>
 </tr>
 <tr>
 <td><a id="sync-url"></a><code>sync.[].url</code></td>

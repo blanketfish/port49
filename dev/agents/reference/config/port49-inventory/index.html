@@ -4243,6 +4243,8 @@
       
         
       
+        
+      
     
     
     
@@ -4301,6 +4303,34 @@
     
   
     A sync fails
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../../troubleshoot/list-refused/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    port49d refuses a list or a policy
   
 
     
@@ -5522,7 +5552,7 @@
 <tr>
 <td><a id="safety-max_removed_percent"></a><a href="../../../../reference/config/port49-inventory/#safety-max_removed_percent"><code>safety.max_removed_percent</code></a></td>
 <td>integer</td>
-<td>The largest share of one source's devices, in percent (<code>0</code> to <code>100</code>), that a sync may take out of service: removed, newly refused by the policy, or left with no address. The service refuses a sync that takes more. Default <code>10</code>; <code>100</code> turns the limit off.<br><br>There is no exception for one device, so with fewer than ten devices a source can remove none until you raise the limit; a sync runs unattended, and one device per sync would empty a fleet step by step. A sync that leaves no device, or none the policy accepts, is always refused.<br><br>It applies to every source without a limit of its own.</td>
+<td>The largest share of one source's devices, in percent (<code>0</code> to <code>100</code>), that the syncs of one hour together may take out of service, counted against the size of the source when the hour began: removed, newly refused by the policy, or left with no address.<br><br>A sync that goes over it removes none: those devices stay as they were until someone <a href="../../../../operate/devices/held-changes/#held-changes">approves</a> them, and the rest of the sync is published. Default <code>10</code>; <code>100</code> turns the limit off.<br><br>There is no exception for one device, so with fewer than ten devices a source removes none until someone approves: a sync runs unattended, and one device per sync would empty a fleet step by step. A sync that leaves no device, or none the policy accepts, is always refused.<br><br>One limit holds for every source, including one you took out of the configuration.</td>
 </tr>
 <tr>
 <td><a id="safety-max_connection_changes"></a><a href="../../../../reference/config/port49-inventory/#safety-max_connection_changes"><code>safety.max_connection_changes</code></a></td>
@@ -5569,11 +5599,6 @@
 <td><a id="sync-interval"></a><a href="../../../../reference/config/port49-inventory/#sync-interval"><code>sync.[].interval</code></a></td>
 <td>duration</td>
 <td>How often this source is synced. Default: the top-level <code>interval</code>; <code>1m</code> to <code>24h</code>.</td>
-</tr>
-<tr>
-<td><a id="sync-safety-max_removed_percent"></a><a href="../../../../reference/config/port49-inventory/#sync-safety-max_removed_percent"><code>sync.[].safety.max_removed_percent</code></a></td>
-<td>integer</td>
-<td>This source's own removal limit, <code>0</code> to <code>100</code>. Default: the top-level limit.</td>
 </tr>
 <tr>
 <td><a id="sync-url"></a><a href="../../../../reference/config/port49-inventory/#sync-url"><code>sync.[].url</code></a></td>

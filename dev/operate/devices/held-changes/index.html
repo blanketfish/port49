@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="See which changes of an address or a TACACS+ key are waiting for your approval, and approve or undo them.">
+        <meta name="description" content="See which removed or changed devices wait for your approval, and approve or undo them.">
       
       
       
@@ -2828,25 +2828,25 @@
     </span>
   </a>
   
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#changed-keys" class="md-nav__link">
+    <nav class="md-nav" aria-label="Approve a planned change">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rows" class="md-nav__link">
     <span class="md-ellipsis">
       
-        port49d refuses the list
+        What a row says
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="port49d refuses the list">
-      <ul class="md-nav__list">
+</li>
         
           <li class="md-nav__item">
-  <a href="#missing-after-lost-state" class="md-nav__link">
+  <a href="#not-asked" class="md-nav__link">
     <span class="md-ellipsis">
       
-        After the service lost its saved state
+        Changes port49 can't check
       
     </span>
   </a>
@@ -2855,17 +2855,6 @@
         
       </ul>
     </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#policy-key-changes" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        port49d refuses a policy
-      
-    </span>
-  </a>
   
 </li>
       
@@ -4364,6 +4353,8 @@
       
         
       
+        
+      
     
     
     
@@ -4422,6 +4413,34 @@
     
   
     A sync fails
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshoot/list-refused/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    port49d refuses a list or a policy
   
 
     
@@ -5472,25 +5491,25 @@
     </span>
   </a>
   
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#changed-keys" class="md-nav__link">
+    <nav class="md-nav" aria-label="Approve a planned change">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#rows" class="md-nav__link">
     <span class="md-ellipsis">
       
-        port49d refuses the list
+        What a row says
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="port49d refuses the list">
-      <ul class="md-nav__list">
+</li>
         
           <li class="md-nav__item">
-  <a href="#missing-after-lost-state" class="md-nav__link">
+  <a href="#not-asked" class="md-nav__link">
     <span class="md-ellipsis">
       
-        After the service lost its saved state
+        Changes port49 can't check
       
     </span>
   </a>
@@ -5499,17 +5518,6 @@
         
       </ul>
     </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#policy-key-changes" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        port49d refuses a policy
-      
-    </span>
-  </a>
   
 </li>
       
@@ -5534,8 +5542,36 @@
 
 
 <h1 id="held-changes">When port49 needs your approval<a class="headerlink" href="#held-changes" title="Permanent link">&para;</a></h1>
-<p>port49 asks first when more than three devices it already knows get a new address or a new TACACS+ key, or move between TCP and TLS. For NetBox and
-Nautobot, that's three in an hour, for the whole install. One approval covers the whole list. New devices never need approval.</p>
+<p>With NetBox or Nautobot, port49 asks before it does one of these:</p>
+<table>
+<thead>
+<tr>
+<th>Change</th>
+<th>port49 asks when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Devices go, or nobody could log in to them any more</td>
+<td>it's more than 10% of a source's devices in an hour. With fewer than ten devices, that's every removal</td>
+</tr>
+<tr>
+<td>Devices get another address or TACACS+ key, or move between TCP and TLS</td>
+<td>it's more than three devices in an hour, for the whole install</td>
+</tr>
+<tr>
+<td>Devices lose an attribute that your policy uses, such as <code>site</code></td>
+<td>it's more than one device, and more than 10% of a source's devices in an hour</td>
+</tr>
+<tr>
+<td>A device comes from another source, and its address, TACACS+ key or access changes with it</td>
+<td>always</td>
+</tr>
+</tbody>
+</table>
+<p>You see this rarely. New devices never need approval, and the rest of the sync goes through. The limits are
+<a href="../../../reference/config/port49-inventory/#safety-max_removed_percent"><code>safety.max_removed_percent</code></a> and
+<a href="../../../reference/config/port49-inventory/#safety-max_connection_changes"><code>safety.max_connection_changes</code></a>.</p>
 <p><strong>Already changed the devices? Logins on them fail until you approve</strong>, so <a href="#allow-a-held-change">approve</a> right away.</p>
 <table>
 <thead>
@@ -5546,19 +5582,15 @@ Nautobot, that's three in an hour, for the whole install. One approval covers th
 </thead>
 <tbody>
 <tr>
-<td>devices <code>keep their old</code> address, key or transport</td>
-<td><a href="#what-held-means">Until you approve</a></td>
+<td><code>Waiting for approval</code>, <code>wait for approval</code> or <code>keep their old</code></td>
+<td><a href="#allow-a-held-change">Approve a planned change</a></td>
 </tr>
 <tr>
-<td><code>more than inventory.max_connection_changes</code>, and it names an inventory</td>
-<td><a href="#changed-keys">port49d refuses the list</a></td>
+<td><code>more than inventory.max_connection_changes</code>, or <code>missed lists</code></td>
+<td><a href="../../../troubleshoot/list-refused/">port49d refuses a list or a policy</a></td>
 </tr>
 <tr>
-<td>the same, and it names a policy</td>
-<td><a href="#policy-key-changes">port49d refuses a policy</a></td>
-</tr>
-<tr>
-<td><code>removes N of M devices</code></td>
+<td><code>removes N of M devices</code>, with an inventory file</td>
 <td><a href="../remove-many/">Remove many devices</a></td>
 </tr>
 <tr>
@@ -5568,8 +5600,8 @@ Nautobot, that's three in an hour, for the whole install. One approval covers th
 </tbody>
 </table>
 <h2 id="what-held-means">Until you approve<a class="headerlink" href="#what-held-means" title="Permanent link">&para;</a></h2>
-<p>port49 keeps using the old values for the devices on the list: address, TACACS+ key, site, role and everything else. Devices you haven't changed yet
-work as before. New devices and all other changes still go through.</p>
+<p>port49 keeps the devices on the list as they were: address, TACACS+ key, site, role and everything else. If only the address changed, port49 keeps the old address and takes the rest of the edit, unless the list gives another reason too. Devices you haven't changed yet work as
+before.</p>
 <table>
 <thead>
 <tr>
@@ -5578,6 +5610,10 @@ work as before. New devices and all other changes still go through.</p>
 </tr>
 </thead>
 <tbody>
+<tr>
+<td>you removed a device because it was stolen</td>
+<td>it's still in port49. Approve it alone, with <code>--device</code></td>
+</tr>
 <tr>
 <td>you have already changed the devices</td>
 <td>their logins fail</td>
@@ -5593,9 +5629,9 @@ work as before. New devices and all other changes still go through.</p>
 </tbody>
 </table>
 <p>Otherwise there's no hurry.</p>
-<p><strong>Nobody planned it?</strong> Undo it in <strong>NetBox</strong> or <strong>Nautobot</strong>. The next sync clears it.</p>
+<p><strong>Nobody planned it?</strong> Undo it in <strong>NetBox</strong> or <strong>Nautobot</strong>. The next sync clears it. The last line of the list says which source to edit.</p>
 <h2 id="allow-a-held-change">Approve a planned change<a class="headerlink" href="#allow-a-held-change" title="Permanent link">&para;</a></h2>
-<p>Approve the change and change the devices in the same maintenance window.</p>
+<p>If devices get another address or TACACS+ key, approve the list and change the devices in the same maintenance window.</p>
 <ol>
 <li>
 <p>See what waits for approval. Nothing changes yet:</p>
@@ -5618,27 +5654,76 @@ work as before. New devices and all other changes still go through.</p>
 </div>
 </div>
 </div>
-<p>You see one line for each device, and an ID:</p>
-<div class="highlight"><span class="filename">You should see</span><pre><span></span><code>... `port49-inventory sync --allow-changes 6760526c7322eac5`, then change the devices. ...
-  held: leaf-002: address 10.5.0.3 → 10.5.9.2
-  held: leaf-003: address 10.5.0.4 → 10.5.9.3
+<p>You see one row for each device, and an ID:</p>
+<div class="highlight"><span class="filename">You should see</span><pre><span></span><code>Waiting for approval: 5 devices
+  remove  leaf-07  arista_eos  10.5.0.7  no longer in netbox
+  change  leaf-11  address 10.5.0.11 → 10.5.9.11
+  change  leaf-12  address 10.5.0.12 → 10.5.9.12
+  ...
+Right?         port49-inventory sync --approve 3f2a9c01d4e5b678
+Only one?      Add --device leaf-07. A stolen device goes out at once that way.
+Not planned?   Undo it in netbox. The next sync clears it.
 </code></pre></div>
+<p>It ends with exit code 1 while something waits. That's expected.</p>
 </li>
 <li>
-<p>Check that the list has your devices and no others.</p>
+<p>Check that the list has your devices and no others (<a href="#rows">what a row says</a>). If it has half of a source or more, check the source first: a token
+   that lost a permission looks the same.</p>
 <div class="admonition warning">
-<p class="admonition-title">After step 3, logins on these devices fail until you do step 4</p>
+<p class="admonition-title">After step 3, logins on a changed device fail until you do step 4</p>
 <p>Take a few at a time, and have the local account ready. For a move to TLS, add the TLS server to the device before step 3.</p>
 </div>
 </li>
 <li>
-<p>Run the same command with <code>--allow-changes</code> and the ID in place of <code>--dry-run</code>. For part of the list, add <code>--device leaf-002</code>, once for
-   each device. What is left gets a new ID.</p>
+<p>Run the same command with <code>--approve</code> and the ID in place of <code>--dry-run</code>. For part of the list, add <code>--device leaf-07</code>, once for
+   each device. What is left gets a new ID. port49d and the broker follow within 30 seconds.</p>
 </li>
-<li>Change the devices, and log in to one.</li>
+<li>Change each device the answer marks with <code>change the device now</code>, and log in to one.</li>
 </ol>
 <p>If a device still waits although you named it, its new address still belongs to another device on the list. The answer names the devices to approve
 together. Reference: <a href="../../../reference/commands/port49-inventory/#port49-inventory-sync"><code>port49-inventory sync</code></a>.</p>
+<h3 id="rows">What a row says<a class="headerlink" href="#rows" title="Permanent link">&para;</a></h3>
+<p>An approval lets everything in a device's row through, or nothing. If the device changes again before you approve, it keeps waiting, on a list with a new ID.</p>
+<table>
+<thead>
+<tr>
+<th>First word</th>
+<th>Once you approve</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>remove</code></td>
+<td>the device leaves port49. It isn't in NetBox or Nautobot any more, or not active with your tag</td>
+</tr>
+<tr>
+<td><code>refuse</code></td>
+<td>port49 refuses the device, because your policy does. The reason is below the list</td>
+</tr>
+<tr>
+<td><code>no address</code></td>
+<td>port49 can't serve the device: it has no address any more</td>
+</tr>
+<tr>
+<td><code>no login</code></td>
+<td>nobody can log in: no scope that gives access matches the device</td>
+</tr>
+<tr>
+<td><code>lost attribute</code></td>
+<td>the device loses an attribute that your policy uses. Its name is below the list</td>
+</tr>
+<tr>
+<td><code>move</code></td>
+<td>the device comes from the other source from then on</td>
+</tr>
+<tr>
+<td><code>change</code></td>
+<td>the device gets the new address, TACACS+ key or transport</td>
+</tr>
+</tbody>
+</table>
+<p>If a row also has <code>approving it also gives it</code>, change the device right after you approve.</p>
+<h3 id="not-asked">Changes port49 can't check<a class="headerlink" href="#not-asked" title="Permanent link">&para;</a></h3>
 <div class="admonition warning">
 <p class="admonition-title">port49 doesn't ask about every change that stops logins</p>
 <p>If a device keeps one address but loses the one it connects from, the change goes straight through, and its logins fail.</p>
@@ -5647,42 +5732,6 @@ together. Reference: <a href="../../../reference/commands/port49-inventory/#port
 <a href="../../../reference/config/port49-inventory/#sync-addresses-interfaces"><code>addresses.interfaces</code></a>. port49 doesn't ask about a device that keeps one of its addresses.</p>
 <p><strong>Leave the old <a href="../../../reference/config/policy/#key_groups-match-cidr"><code>key_groups</code></a> in the policy</strong> until the change is through. Without
 them port49 can't keep the old TACACS+ key, and logins fail.</p>
-<h2 id="changed-keys">port49d refuses the list<a class="headerlink" href="#changed-keys" title="Permanent link">&para;</a></h2>
-<p>port49d checks an inventory file by itself, and the service's list when it has reason to doubt it. It goes on with the old list. That
-stops removals too: a stolen device you took out stays in until this is solved.</p>
-<p><strong>With an inventory file:</strong> undo the edit, or approve it:</p>
-<ol>
-<li>
-<p>On <strong>your computer</strong>, run this, and check the list:</p>
-<div class="highlight"><span class="filename">On your computer, in your policy folder</span><pre><span></span><code>port49<span class="w"> </span>inventory<span class="w"> </span>diff<span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--config<span class="w"> </span>port49d.yaml<span class="w"> </span>old.yaml<span class="w"> </span>new.yaml
-</code></pre></div>
-</li>
-<li>
-<p>Put the ID it prints in <a href="../../../reference/config/port49d/#inventory-allow_changes"><code>inventory.allow_changes</code></a> in <code>port49d.yaml</code>, and
-   <a href="../../policy/put-in-place/">make port49d read it</a>. Logins on these devices now fail until you change them.</p>
-</li>
-</ol>
-<p>Reference: <a href="../../../reference/commands/port49/#port49-inventory-diff"><code>port49 inventory diff</code></a>.</p>
-<p><strong>With NetBox or Nautobot,</strong> the log says why:</p>
-<ul>
-<li><strong>The sequence went back:</strong> the service was restored from an old copy, and may have old keys and addresses. Run the dry run above, and approve
-  the list if the values are right.</li>
-<li><strong>A source can't be read:</strong> get it working.</li>
-<li><strong>The first list after a file:</strong> compare the values, then use <a href="../../../reference/config/port49d/#inventory-allow_changes"><code>inventory.allow_changes</code></a>, in <code>port49-broker.yaml</code> as well.</li>
-<li><strong>Another policy than the service:</strong> give both the same one.</li>
-</ul>
-<h3 id="missing-after-lost-state">After the service lost its saved state<a class="headerlink" href="#missing-after-lost-state" title="Permanent link">&para;</a></h3>
-<div class="admonition warning">
-<p class="admonition-title">After a restore, start the service only when it can read every source</p>
-<p>Otherwise devices you removed since the backup, also a stolen one, can come back.</p>
-</div>
-<p>port49d may refuse the service's first list because devices are missing. <strong>Don't raise the limit here:</strong> the missing devices would lose their
-logins. Get the service to read everything (<a href="../../../troubleshoot/sync-fails/#token-cant-see">A sync fails</a>), and the next list has them again.</p>
-<h2 id="policy-key-changes">port49d refuses a policy<a class="headerlink" href="#policy-key-changes" title="Permanent link">&para;</a></h2>
-<p>An edit of <code>key_groups</code> gives more than three devices another key. If nobody planned that, undo it. If it is planned, add
-<a href="../../policy/test-and-review/#many-devices-get-another-shared-key">the <code>acknowledge:</code> entry</a> that the log prints.</p>
-<p>Until then, access that the new policy takes away ends, but a device you meant to shut out with it stays in. Remove it from the inventory instead.</p>
-<p>If a wrong change got through, put the old policy or inventory file back within 24 hours. port49d takes it without an ID.</p>
 <p>More: <a href="../../../agents/inventory/#held-changes">what counts as a change, and what happens after a restore</a>.</p>
 
 

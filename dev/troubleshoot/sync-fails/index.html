@@ -16,7 +16,7 @@
         <link rel="prev" href="../admin-command-refused/">
       
       
-        <link rel="next" href="../devices-left-out/">
+        <link rel="next" href="../list-refused/">
       
       
         
@@ -4256,6 +4256,8 @@
       
         
       
+        
+      
     
     
     
@@ -4402,6 +4404,34 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../list-refused/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    port49d refuses a list or a policy
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -5508,16 +5538,20 @@
 <td><a href="#token-cant-see">Give the token that permission</a>.</td>
 </tr>
 <tr>
-<td><code>the sources name no device</code></td>
-<td>No active device has your tag. Tag one.</td>
+<td><code>the sources name no device</code>, or <code>answered with no device</code></td>
+<td>No active device has your tag, or a source that had devices gives none now. Tag one, or fix the filter or the token.</td>
 </tr>
 <tr>
-<td><code>has no location type</code>, two sites with one name, or devices that <code>would lose an attribute</code></td>
+<td><code>has no location type</code>, or two sites with one name</td>
 <td><a href="../../install/devices/what-the-sync-reads/#site-region-and-room">Fix <code>site</code></a>.</td>
 </tr>
 <tr>
-<td><code>removes N of M devices</code></td>
-<td>If it's a mistake, undo the edit in NetBox or Nautobot. If you meant it, <a href="../../operate/devices/remove-many/">raise the limit</a>.</td>
+<td><code>Waiting for approval</code>, <code>wait for approval</code> or <code>keep their old</code></td>
+<td>port49 <a href="../../operate/devices/held-changes/">needs your approval</a>. Everything else went through.</td>
+</tr>
+<tr>
+<td><code>removes N of M devices</code>, with an inventory file</td>
+<td>If it's a mistake, undo the edit. If you meant it, <a href="../../operate/devices/remove-many/">raise the limit</a>.</td>
 </tr>
 <tr>
 <td>two devices with one name or address</td>
@@ -5526,10 +5560,6 @@
 <tr>
 <td><code>the service's policy admits none</code></td>
 <td>Your policy's <a href="../../reference/config/policy/#key_groups-match-cidr"><code>key_groups</code></a> don't cover the devices' addresses.</td>
-</tr>
-<tr>
-<td>devices <code>keep their old</code> key or address</td>
-<td>port49 <a href="../../operate/devices/held-changes/">needs your approval</a>.</td>
 </tr>
 </tbody>
 </table>
@@ -5560,8 +5590,8 @@ requests to its REST API. <a href="../../agents/inventory/#token-cases">Every ca
 <li><strong>To publish a change from a working source now,</strong> such as a stolen device you took out of a file, run
   <a href="../../operate/devices/start-a-sync/"><code>port49-inventory sync</code></a>. It names the source it couldn't read and ends with exit code 3.</li>
 <li><strong>Don't restart the service when the source has been down for a day.</strong> It then publishes nothing from any source until that one answers.</li>
-<li><strong>If the source is gone for good,</strong> take it out of <code>port49-inventory.yaml</code>. That removes its devices, so
-  <a href="../../operate/devices/remove-many/#a-deliberate-large-removal">raise the limit</a> for it.</li>
+<li><strong>If the source is gone for good,</strong> take it out of <code>port49-inventory.yaml</code>. Its devices then wait for you, and logins on them go on until you
+  <a href="../../operate/devices/held-changes/#allow-a-held-change">approve the removal</a>.</li>
 </ul>
 <h2 id="service-fails">The service isn't healthy<a class="headerlink" href="#service-fails" title="Permanent link">&para;</a></h2>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">systemd</label><label for="__tabbed_1_2">Containers</label><label for="__tabbed_1_3">Helm</label></div>

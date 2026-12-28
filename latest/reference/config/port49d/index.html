@@ -4251,6 +4251,8 @@
       
         
       
+        
+      
     
     
     
@@ -4309,6 +4311,34 @@
     
   
     A sync fails
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshoot/list-refused/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    port49d refuses a list or a policy
   
 
     
@@ -7420,10 +7450,10 @@
 <td>How many devices one inventory or policy change may give another key or address, or move between TCP and TLS. port49d refuses more and keeps the old list, because those devices can't log in until someone changes them too. <code>0</code> refuses all. SIGHUP re-reads it. <a href="../../../operate/devices/held-changes/">What to do then</a>.</td>
 </tr>
 <tr>
-<td><a id="inventory-allow_changes"></a><code>inventory.allow_changes</code></td>
+<td><a id="inventory-approve_changes"></a><code>inventory.approve_changes</code></td>
 <td>string</td>
 <td></td>
-<td>The ID of one refused change to let through, from port49d's log or <a href="../../commands/port49/#port49-inventory-diff"><code>port49 inventory diff</code></a>. It allows only that change. With <code>inventory.service</code>, <a href="../../../operate/devices/held-changes/#changed-keys">look at the service first</a>. SIGHUP re-reads it.</td>
+<td>The ID of one refused change to let through, from port49d's log or <a href="../../commands/port49/#port49-inventory-diff"><code>port49 inventory diff</code></a>. It allows only that change. With <code>inventory.service</code>, <a href="../../../troubleshoot/list-refused/#changed-keys">look at the service first</a>. SIGHUP re-reads it.</td>
 </tr>
 </tbody>
 </table>

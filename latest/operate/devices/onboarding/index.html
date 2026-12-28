@@ -4336,6 +4336,8 @@
       
         
       
+        
+      
     
     
     
@@ -4394,6 +4396,34 @@
     
   
     A sync fails
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshoot/list-refused/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    port49d refuses a list or a policy
   
 
     
@@ -5509,9 +5539,9 @@ account is refused.</p>
 <h2 id="take-a-device-back-out">Take a device back out<a class="headerlink" href="#take-a-device-back-out" title="Permanent link">&para;</a></h2>
 <p>In <strong>NetBox</strong> or <strong>Nautobot</strong>, take the tag off. After the next sync its local account works again, because port49d no longer answers it.</p>
 <div class="admonition warning">
-<p class="admonition-title">With fewer than 10 devices, port49 doesn't remove one by itself</p>
-<p>One device is then more than 10% of the list, and port49 keeps the whole old list. New devices don't get in either, until you put the tag back or
-<a href="../remove-many/">allow the removal</a>. The last device can't be removed at all.</p>
+<p class="admonition-title">With fewer than 10 devices, port49 asks before it removes one</p>
+<p>One device is then more than 10% of the list. It stays in port49 until you <a href="../held-changes/#allow-a-held-change">approve the removal</a>. Everything else
+in the sync goes through. The last device can't be removed at all.</p>
 </div>
 
 

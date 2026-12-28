@@ -4251,6 +4251,8 @@
       
         
       
+        
+      
     
     
     
@@ -4309,6 +4311,34 @@
     
   
     A sync fails
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../troubleshoot/list-refused/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    port49d refuses a list or a policy
   
 
     
@@ -7112,7 +7142,7 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <tr>
 <td><code>--config</code></td>
 <td><code>PORT49D_YAML</code></td>
-<td>Read both limits and inventory.allow_changes from this port49d.yaml instead. No secret is read.</td>
+<td>Read both limits and inventory.approve_changes from this port49d.yaml instead. No secret is read.</td>
 </tr>
 <tr>
 <td><code>--from</code></td>
@@ -7158,10 +7188,10 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <p>Make the inventory service read its sources now.</p>
 <p>Run it on: your computer.</p>
 <div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49 inventory sync --service URL --ca FILE --cert FILE --key FILE [--show-left-out] [--json]
-  [--dry-run | --allow-changes ID [--device NAME]...]
+  [--dry-run | --approve ID [--device NAME]...]
 </code></pre></div>
 <p>It waits up to 6 minutes. The service must list your certificate's name under syncers. On the service's own host, use <a href="../port49-inventory/#port49-inventory-sync"><code>port49-inventory sync</code></a>, which needs no certificate.</p>
-<p>If many devices would get another TACACS+ key or address, or move between TCP and TLS, the service holds that back and prints an ID. Look at the devices with --dry-run, and let them through with --allow-changes and the ID.</p>
+<p>If many devices disappear from your source of truth, or would get another TACACS+ key or address, or move between TCP and TLS, the service keeps them as they were and prints an ID. Look at the devices with --dry-run, and approve them with --approve and the ID.</p>
 <table>
 <thead>
 <tr>
@@ -7172,9 +7202,9 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 </thead>
 <tbody>
 <tr>
-<td><code>--allow-changes</code></td>
+<td><code>--approve</code></td>
 <td><code>ID</code></td>
-<td>The ID of the held changes you looked at: sync, and let the ones on that list through. Change the devices right after, because their logins fail until they match.</td>
+<td>The ID of the list of waiting changes and removals that you looked at: sync, and let the ones on that list through. After a change, change the device right away, because its logins fail until it matches.</td>
 </tr>
 <tr>
 <td><code>--ca</code></td>
@@ -7189,7 +7219,7 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <tr>
 <td><code>--device</code></td>
 <td><code>NAME</code></td>
-<td>With --allow-changes: let through only this device's change. Give the flag again for each further device.</td>
+<td>With --approve: approve only this device. Give the flag again for each further device. A stolen device goes out at once this way.</td>
 </tr>
 <tr>
 <td><code>--dry-run</code></td>
@@ -7199,7 +7229,7 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <tr>
 <td><code>--json</code></td>
 <td>nothing</td>
-<td>Print the service's whole answer as JSON. <code>allow_id</code> in it is the ID for --allow-changes.</td>
+<td>Print the service's whole answer as JSON. <code>approve_id</code> in it is the ID for --approve, and <code>held_removals</code> and <code>held</code> are what waits.</td>
 </tr>
 <tr>
 <td><code>--key</code></td>
