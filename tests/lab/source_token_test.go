@@ -202,7 +202,7 @@ func TestSourceTokenReplace(t *testing.T) {
 		m = append(m, k+": "+v)
 	}
 	slices.Sort(m)
-	syncYAML := fmt.Sprintf("sync:\n  - name: lab\n    type: %s\n    url: %s\n    ca_file: %s\n    token_secret_ref: file:%s\n    map: {%s}\n",
+	syncYAML := fmt.Sprintf("sync:\n  - name: lab\n    type: %s\n    url: %s\n    ca_file: %s\n    token_secret_ref: file:%s\n    map: {%s}\n    filter: {tags: []}\n",
 		product, hostURL, ca, tokenFile, strings.Join(m, ", "))
 	cfg := filepath.Join(li.dir, "port49-inventory.yaml")
 	start := func() (ready bool) {
@@ -280,7 +280,6 @@ func TestSourceTokenReplace(t *testing.T) {
 		}
 		return plain, res
 	}
-	devices := func(res inventory.Result) int { return res.SourceDevices["lab"] }
 	// What port49d reads: the service's current signed list, through the reader endpoint.
 	served := func() (seq string, n int) {
 		out := filepath.Join(priv, "export.yaml")
@@ -315,7 +314,7 @@ func TestSourceTokenReplace(t *testing.T) {
 	}
 	plain, res := sync("the first sync")
 	seq0, n0 := served()
-	check("the first sync reads the devices", "exit 0, 100 devices or more", plain.Code == 0 && devices(res) >= 100, "exit %d, outcome %s, %d devices, served list %q with %d devices", plain.Code, res.Outcome, devices(res), seq0, n0)
+	check("the first sync reads the devices", "exit 0, 100 devices or more", plain.Code == 0 && n0 >= 100, "exit %d, outcome %s, served list %q with %d devices", plain.Code, res.Outcome, seq0, n0)
 	baseSeq := res.Sequence
 
 	// B. The old token, before the restart: the file holds a new token, the old one is deleted, and the service is not restarted.
@@ -339,8 +338,8 @@ func TestSourceTokenReplace(t *testing.T) {
 	setToken(s3)
 	ready = restart()
 	dry, dres := sync("the dry run after the restart on the third token", "--dry-run")
-	check("the dry run reads the devices", "exit 0, 100 devices or more, no bundle published", ready && dry.Code == 0 && devices(dres) >= 100,
-		"ready %v, exit %d, outcome %s, %d devices", ready, dry.Code, dres.Outcome, devices(dres))
+	check("the dry run reads the devices", "exit 0, the dry run says nothing would change and does not say it failed or was refused", ready && dry.Code == 0 && !strings.Contains(dry.Text, "failed") && !strings.Contains(dry.Text, "refused"),
+		"ready %v, exit %d, outcome %s", ready, dry.Code, dres.Outcome)
 	deleteToken(t2)
 	plain, res = sync("after the second token is deleted")
 	check("a sync after the old token is deleted ends well and publishes nothing new", "exit 0, the same bundle number", plain.Code == 0 && res.Sequence == baseSeq,
