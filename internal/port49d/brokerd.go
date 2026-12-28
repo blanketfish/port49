@@ -667,6 +667,9 @@ func runBroker(parent context.Context, cfgPath string) error {
 	brk.RevokeTimeout = revokeRunTimeout
 	brk.Proc = "port49-broker"
 	brk.OnLift = marksCopy.Lifted // a lift over the API leaves the copy
+	if client != nil {
+		brk.Inventory = client // a person's sync and approval go to the service this process reads its list from
+	}
 	// MarkChanged's lines, a held connection closed and a lift a reload
 	// found, go to port49-broker's stderr (Ruling T9-c).
 	brk.Say = func(format string, args ...any) { fmt.Fprintf(stderr, "port49-broker: "+format+"\n", args...) }

@@ -272,8 +272,14 @@ func (s *Syncer) Waiting(id string) (Waiting, bool) {
 // one list may name, and a count other than the devices the person was shown. It reads the list that was shown, so it does not wait
 // for a sync.
 func (s *Syncer) CheckApproval(a Approval) error {
-	w, ok := s.Waiting(a.ID)
-	if !ok || w.ID != a.ID {
+	w, _ := s.Waiting(a.ID)
+	return CheckApprovalOn(w, a)
+}
+
+// CheckApprovalOn is CheckApproval against the list w, which is the zero value where the service has none under the ID: the broker
+// asks it of the list that the service shows before it asks for a touch, and the service asks it again when the run starts.
+func CheckApprovalOn(w Waiting, a Approval) error {
+	if w.ID == "" || w.ID != a.ID {
 		return ErrUnknownChange
 	}
 	all := w.Devices()

@@ -55,6 +55,9 @@ const (
 // not the kernel's minutes (pre-flight minor 5). A variable for the test.
 var dialTimeout = 10 * time.Second
 
+// ErrNotListed is a service that took the caller's certificate and refused it: its name is not under brokers (or readers).
+var ErrNotListed = errors.New("the inventory service does not list this caller")
+
 // ErrNoConnection is a dial or a TLS handshake that failed: the ask was never
 // sent, so the service did nothing for it.
 var ErrNoConnection = errors.New("no connection to the inventory service")
@@ -236,6 +239,9 @@ func answer(resp *http.Response, v any, max int64) error {
 		_ = json.Unmarshal(body, &e)
 		if e.Error == "no_bundle" {
 			return ErrNoBundle
+		}
+		if resp.StatusCode == http.StatusForbidden && e.Error == "forbidden" {
+			return ErrNotListed
 		}
 		for _, known := range []error{ErrUnknownChange, ErrNotOnList, ErrTooManyToApprove, ErrWrongCount, ErrBusy, ErrUnknownRun} {
 			if e.Error == allowErrors[known] {
