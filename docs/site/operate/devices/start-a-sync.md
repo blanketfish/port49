@@ -26,16 +26,34 @@ Your agent asks a broker, and the broker asks port49-inventory in your name. No 
         sudo port49-inventory sync
         ```
 
+        To look first, add `--dry-run`:
+
+        ```sh title="On the inventory server"
+        sudo port49-inventory sync --dry-run
+        ```
+
     === "Containers"
 
         ```sh title="On the inventory server, in the Compose folder"
         docker compose exec port49-inventory port49-inventory sync
         ```
 
+        To look first, add `--dry-run`:
+
+        ```sh title="On the inventory server, in the Compose folder"
+        docker compose exec port49-inventory port49-inventory sync --dry-run
+        ```
+
     === "Helm"
 
         ```sh title="Where you run kubectl and helm"
         kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync
+        ```
+
+        To look first, add `--dry-run`:
+
+        ```sh title="Where you run kubectl and helm"
+        kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync --dry-run
         ```
 
 It answers with one of these, and port49d and the broker follow within 30 seconds:
