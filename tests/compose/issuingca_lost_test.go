@@ -131,10 +131,10 @@ func TestComposeIssuingCAIsLostAndMadeAgain(t *testing.T) {
 	}
 	c1 := shapetest.SignIn(t, idp, brokerDir, "127.0.0.1:8443", "alice@example.com")
 	mints := func(p shapetest.Person) bool {
-		a := shapetest.MintAnswerWith(t, brokerDir, p, "127.0.0.1:8443", "smoke1")
+		a := shapetest.MintAnswerAfterStart(t, brokerDir, p, "127.0.0.1:8443", "smoke1")
 		return a.Status == 200 && a.Login
 	}
-	if a := shapetest.MintAnswerWith(t, brokerDir, c1, "127.0.0.1:8443", "smoke1"); a.Status != 200 || !a.Login {
+	if a := shapetest.MintAnswerAfterStart(t, brokerDir, c1, "127.0.0.1:8443", "smoke1"); a.Status != 200 || !a.Login {
 		// The broker's JSON records, decoded; only four fixed fields are printed (closed values, no free text), and no line of the log as it is.
 		reasons := ""
 		for _, l := range strings.Split(s.run("logs", "--no-color", "port49-broker"), "\n") {

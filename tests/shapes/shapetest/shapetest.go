@@ -246,17 +246,12 @@ func mintItem(t *testing.T, brokerDir, cert, key, addr, device string) api.MintI
 
 // Mint asks the broker at addr for a token on device with the trial's own
 // client certificate (testpki.LabClientCert) and returns it. It is never
-// printed.
+// printed. It is the strict form: a refusal, store_unavailable included, fails the
+// test, so use it wherever the store is expected to be up. Right after a start on
+// purpose, use MintAfterStart.
 func Mint(t *testing.T, brokerDir, brokerAddr, device string) string {
 	t.Helper()
 	it := mintItem(t, brokerDir, testpki.LabClientCert, testpki.LabClientKey, brokerAddr, device)
-	// A broker just started answers store_unavailable until it has recorded what it serves ("retry shortly"): that is tried again for a minute. Any
-	// other refusal fails at once.
-	for deadline := time.Now().Add(time.Minute); it.Login == "" && (it.Error == "store_unavailable" || it.Reason == "store_unavailable") && time.Now().Before(deadline); {
-		time.Sleep(time.Second)
-		t.Logf("mint: store_unavailable, the broker's start gate; trying again")
-		it = mintItem(t, brokerDir, testpki.LabClientCert, testpki.LabClientKey, brokerAddr, device)
-	}
 	if it.Login == "" {
 		// MintItem.String withholds tokens (internal/broker/api/api.go), so %v
 		// names the refusal and prints no credential.
@@ -271,6 +266,24 @@ func mintAs(t *testing.T, brokerDir, principal, brokerAddr, device string) api.M
 	t.Helper()
 	cert, key := testpki.LabClientFiles(strings.TrimPrefix(principal, "user:"))
 	return mintItem(t, brokerDir, cert, key, brokerAddr, device)
+}
+
+// MintAfterStart is Mint for a call right after a broker started, when the broker has not yet recorded what it serves in the store and answers
+// store_unavailable ("retry shortly"): that, and only that, is tried again for up to a minute. Any other refusal fails at once. Do not use it
+// where a store fault is what the test looks for: it would wait the fault out unseen.
+func MintAfterStart(t *testing.T, brokerDir, brokerAddr, device string) string {
+	t.Helper()
+	cert, key := testpki.LabClientCert, testpki.LabClientKey
+	it := mintItem(t, brokerDir, cert, key, brokerAddr, device)
+	for deadline := time.Now().Add(time.Minute); it.Login == "" && (it.Error == "store_unavailable" || it.Reason == "store_unavailable") && time.Now().Before(deadline); {
+		time.Sleep(time.Second)
+		t.Logf("mint: store_unavailable, the broker's start gate; trying again")
+		it = mintItem(t, brokerDir, cert, key, brokerAddr, device)
+	}
+	if it.Login == "" {
+		t.Fatalf("mint: %v", it) // MintItem.String withholds the login
+	}
+	return it.Login
 }
 
 // Ready waits up to 3 minutes for /readyz at metricsAddr to answer 200.
