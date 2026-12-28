@@ -310,19 +310,27 @@ func hidesKinds(platformName string) []string {
 	return nil
 }
 
-// unchangedByTheSetting reports phase E's backup equal to phase C's although C held a value of a kind the setting should
-// hide: then the setting did not act, or the backup is not a new one.
-func unchangedByTheSetting(platformName, cBackup, eBackup string, heldC map[string]secretCount) bool {
-	if cBackup == "" || cBackup != eBackup {
-		return false
-	}
+// settingDidNotAct reports that phase C held a value of a kind that remove_secret should hide on the platform, and no such kind
+// has fewer values in phase E: the setting did not act, whatever the two backups look like.
+func settingDidNotAct(platformName string, heldC, heldE map[string]secretCount) bool {
+	had := false
 	for _, k := range hidesKinds(platformName) {
-		if heldC[k].WithValue > 0 {
-			return true
+		if heldC[k].WithValue == 0 {
+			continue
+		}
+		had = true
+		if heldE[k].WithValue < heldC[k].WithValue {
+			return false
 		}
 	}
-	return false
+	return had
 }
+
+// oxidizedMark is what Oxidized puts in place of a value it hides (its 0.37.0 filters). Junos's own mark is not one.
+var oxidizedMark = regexp.MustCompile(`<(?:secret hidden|secret removed|configuration removed|radius secret hidden|hidden)>`)
+
+// hasOxidizedMark reports a mark of Oxidized in a backup: with remove_secret false there must be none.
+func hasOxidizedMark(cfg string) bool { return oxidizedMark.MatchString(cfg) }
 
 // kindsSentence names kinds, or says there are none.
 func kindsSentence(kinds []string) string {

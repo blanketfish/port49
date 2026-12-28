@@ -938,6 +938,9 @@ func (r *l49Run) phaseA(t *testing.T) {
 		r.say("  - The backup: `GET /node/fetch` FAILED: %s", oneLineMax(cerr.Error(), 200))
 	} else {
 		cfg = c
+		if hasOxidizedMark(cfg) {
+			t.Errorf("phase A: the backup holds a mark of Oxidized although the harness set remove_secret to false: the setting is not as the note says")
+		}
 		r.baseDenied = accessDenied(cfg)
 		if r.baseDenied == 0 {
 			r.blocks, r.baseOther = backupBlocks(cfg)
@@ -1113,6 +1116,9 @@ func (r *l49Run) phasesBC(t *testing.T) {
 		// What secrets the backup itself holds, by kind, and which kinds the lab's device has at all.
 		held := secretCounts(cfg)
 		heldC, cBackup = held, cfg
+		if hasOxidizedMark(cfg) {
+			t.Errorf("phase C: the backup holds a mark of Oxidized although the harness set remove_secret to false: the setting is not as the note says")
+		}
 		r.say("  - Secrets in this backup, by kind: %s.", secretsSentence(held))
 		r.say("  - %s", secretFormsSentence())
 		cEv["secrets_by_kind"] = secretsEvidence(held)
@@ -1209,9 +1215,9 @@ func (r *l49Run) phaseE(t *testing.T, o *oxidized, heldC map[string]secretCount,
 	default:
 		r.say("  - This backup differs from phase C's.")
 	}
-	if unchangedByTheSetting(r.l.p.name, cBackup, cfg, heldC) {
-		t.Fatalf("phase E: the backup is the same as phase C's, and C held a value of a kind that remove_secret should hide on %s: "+
-			"the setting did not act or the backup is not a new one (INVALID)", r.l.p.name)
+	if heldC != nil && settingDidNotAct(r.l.p.name, heldC, held) {
+		t.Fatalf("phase E: phase C held a value of a kind that remove_secret should hide on %s, and no such kind has fewer values now: "+
+			"the setting did not act, or this backup is not a new one (INVALID)", r.l.p.name)
 	}
 	still := kindsWithValue(held)
 	r.say("  - On %s, Oxidized left a value of these kinds in: %s.", r.l.p.name, kindsSentence(still))
