@@ -343,6 +343,8 @@ sudo cp -a /etc/port49 /root/port49-etc-before-<version>
 
 Do this before any restart: a new port49d can refuse to start for a grant the old roles lack. port49d doesn't apply them for you.
 
+A release that stores which key version each device used adds one grant to the `port49_daemon` role (read-write on `ku/`). Without it port49d starts and serves logins, and `port49 keys status` can't answer; port49d's log prints the one `etcdctl` command that is missing, and `store-roles` prints it with the others.
+
 1. On one port49d server, install the new package (the first command of step 4). Nothing restarts.
 2. Print the roles with [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles) and run them as etcd's root,
    as in points 1 and 2 of [step 5 of the install](https://blanketfish.github.io/port49/latest/install/systemd/#5-give-port49-its-etcd-roles). `already exists` errors are normal.
