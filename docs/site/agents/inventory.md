@@ -103,9 +103,9 @@ They work only if each one has a fixed address of its own that port49 sees. If N
 
 A working device without the tag is removed and loses its logins, and the log doesn't name it.
 
-1. Tag the devices with the new tag, set `filter.tags`, and restart the service.
-2. The devices that the filter would take out wait for approval, as `Waiting for approval: 500 devices`. If that is more than you want out, some lack the
-   tag. Find them before you go on. Logins go on, and the rest of the sync goes through.
+1. Tag the devices with the new tag, set `filter.tags`, and [try the change](../install/devices/what-the-sync-reads.md#try-a-change). It lists the devices that the
+   filter would take out. If one of them should stay, tag it. Then restart the service.
+2. More than 10% wait for approval, as `Waiting for approval: 500 devices`. Logins go on, and the rest of the sync goes through.
 3. [Approve the list](../operate/devices/held-changes.md#allow-a-held-change) when it is right.
 4. Run [`port49 inventory diff --service URL ... --from SEQUENCE`](../reference/commands/port49.md#port49-inventory-diff) with the sequence from before. It
    lists each removed device.
@@ -151,7 +151,8 @@ until it is fixed. On a first install there is no list yet, and no device is ser
 If you change `site` in place, scopes and key groups that match the old values stop matching. People lose access, a deny on such a scope no longer holds,
 and devices can get another TACACS+ key, so that their logins fail. The same goes for changing `region` from `top` to `path`. Do this instead:
 
-1. Add the new value under another name, such as `campus: location_type.Campus`, and keep `site` as it is. Restart port49-inventory.
+1. Add the new value under another name, such as `campus: location_type.Campus`, and keep `site` as it is. [Try the change](../install/devices/what-the-sync-reads.md#try-a-change):
+   no device may change its TACACS+ key. Then restart port49-inventory.
 2. [Start a sync](../operate/devices/start-a-sync.md), and wait until every port49d has that bundle
    ([`port49_inventory_bundle_sequence`](../reference/metrics.md)). If the policy changes before that, its new scopes match no device. Then save the list with
    [`port49 inventory export --service URL ... --verify-key FILE --out inventory.yaml`](../reference/commands/port49.md#port49-inventory-export).
