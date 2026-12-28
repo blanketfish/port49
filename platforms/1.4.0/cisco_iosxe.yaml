@@ -86,14 +86,14 @@ platforms:
     config_checks:
       - match: '^aaa authorization commands \d+ default .*\b(none|if-authenticated)\s*$'
         says: "the command method list falls back to none or if-authenticated: an ERROR or an outage then permits every command at that level (tests/lab/results/L4-error-cisco_iosxe.md); end it in local"
-      # Set 1.4.0: the enable list's last method is any word that is not
-      # port49's, with any number of groups before it (1.3.0 read only local
-      # and enable, so `group port49 none` passed). tests/lab/results/L96-*.md.
+      # The enable list's last method is any word that is not port49's, with
+      # any number of groups before it (reading only local and enable would
+      # pass `group port49 none`). tests/lab/results/L96-*.md.
       - match: '^aaa authentication enable default\s+(?:.*\s)?(?:enable|line|local|local-case|none)(?:\s|$)'
         says: "the enable list ends in a method that is not port49's (local, enable, line or none): a session that reaches enable through it holds the port49 context's level unchecked, or with none no password at all (spec §5.6)"
       - match: '^aaa authentication login\s+\S+\s+(?:.*\s)?none(?:\s|$)'
         says: "the login list holds none: none is no authentication, so anyone who can reach the login gets in with no password"
-      # Set 1.4.0: no enable secret. With aaa new-model and no enable list,
+      # No enable secret. With aaa new-model and no enable list,
       # `enable` on the console gives full control and asks for nothing; with
       # the list at port49 alone, or port49 then enable, it is refused instead
       # (measured on 17.13.01a with port49d stopped). A secret set for another

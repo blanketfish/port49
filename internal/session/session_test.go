@@ -521,3 +521,36 @@ func TestAddSidIndexesBesideTheOld(t *testing.T) {
 		t.Fatalf("an empty sid: %v", err)
 	}
 }
+
+// Every index entry the manager writes lives as long as the idle TTL it was given, so that a context kept alive by activity is
+// still found by a revocation: an entry that aged out first would let "0 touched" read as "already gone".
+func TestEveryIndexEntryTheManagerWritesLivesAsLongAsTheIdleTTL(t *testing.T) {
+	ctx := context.Background()
+	for name, write := range map[string]func(m *Manager, now time.Time) (sid string, err error){
+		"AddSid": func(m *Manager, now time.Time) (string, error) {
+			return "s9", m.AddSid(ctx, "user:alice@example.com", "s9", ref)
+		},
+		"Reindex": func(m *Manager, now time.Time) (string, error) {
+			c, err := m.store.GetContext(ctx, key(ref))
+			c.Credential.Sid = "s8"
+			return "s8", errors.Join(err, m.Reindex(ctx, ref, c))
+		},
+		"Refresh with a new sid": func(m *Manager, now time.Time) (string, error) {
+			_, err := m.Refresh(ctx, "user:alice@example.com", now, now.Add(-10*time.Minute), "sha256:new", "s1", "s2")
+			return "s2", err
+		},
+	} {
+		now := time.Unix(1_000_000, 0)
+		s := memory.New(func() time.Time { return now })
+		seed(t, s, now)
+		m := New(s, func() time.Time { return now }, time.Hour)
+		sid, err := write(m, now)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		now = now.Add(30 * time.Minute) // the context, put for an hour, is alive; so must its entry be
+		if refs, err := m.RevokeBySid(ctx, sid); err != nil || len(refs) != 1 {
+			t.Errorf("%s: half an hour later the entry for %s finds %d context(s), %v: want 1", name, sid, len(refs), err)
+		}
+	}
+}

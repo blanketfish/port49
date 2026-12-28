@@ -20,12 +20,12 @@ import (
 	"github.com/blanketfish/port49/internal/store/memory"
 )
 
-// failClosedPolicy is a policy on platform set 1.1.0 where subject s is
+// failClosedPolicy is a policy where subject s is
 // admin and subject t holds role long, whose body is role; expiry, when set,
 // ends t's grant ("" or ", expires: <time>").
 func failClosedPolicy(role, expiry string) string {
 	return `
-platform_set: 1.1.0
+platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles:
   - {name: r, privilege: admin, permit: ["**"]}
@@ -341,7 +341,7 @@ func TestAFailClosedFindingFromALaterMomentIsSaidAndNotCounted(t *testing.T) {
 	rig := failClosedRig(t, 2)
 	lapse := rig.now.Add(time.Hour).UTC()
 	swapTo(t, rig, `
-platform_set: 1.1.0
+platform_set: 1.4.0
 privilege_levels: [{name: readonly}, {name: operator}, {name: unmapped}, {name: admin}]
 scopes: [{name: all_devices, match: {}}]
 roles:
@@ -368,7 +368,7 @@ key_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: lab_key}]
 // admin until e1: from e1 t's composition is fail-closed. u holds r until e2.
 func lapsePolicy(e1, e2 time.Time) string {
 	return `
-platform_set: 1.1.0
+platform_set: 1.4.0
 privilege_levels: [{name: readonly}, {name: operator}, {name: unmapped}, {name: admin}]
 scopes: [{name: all_devices, match: {}}]
 roles:

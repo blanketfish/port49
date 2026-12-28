@@ -260,8 +260,8 @@ func (r *l89Run) cellOrder(t *testing.T, cell *l82.Cell, fallback bool) {
 	// empty when its restore hangs, and run 42053716808's (d) stopped reading them (a broker's state/ was
 	// not there)
 	fpBefore := r.fpBefore
-	if fpBefore[0] == "" || fpBefore[0] != fpBefore[1] {
-		r.setupFail(t, cell, "cell (a) never recorded one CA for both brokers before the backup")
+	if len(fpBefore) != 1 || fpBefore[0] == sha256Empty {
+		r.setupFail(t, cell, "cell (a) never recorded the issuing CA's certificate in its Secret before the backup")
 	}
 
 	// (d) after (c): (c)'s restore at 0 replicas hangs (run 42053716808) and holds Velero, which restores

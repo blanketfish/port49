@@ -1,17 +1,11 @@
-# The values `helm lint` and the render tests install with. Every name is fake; no secret is here.
+# The values `helm lint` and the render tests install with: only what has no default. No secret is here.
 image: {repository: ghcr.io/blanketfish/port49, tag: "0.1.0"}
-keys: {existingSecret: port49-device-keys}
-encryption: {id: c1, existingSecret: port49-encryption}
-broker:
-  tls: {existingSecret: port49-broker-tls}
 etcd:
   endpoints:
     - https://etcd-0.etcd.port49-etcd.svc:2379
     - https://etcd-1.etcd.port49-etcd.svc:2379
     - https://etcd-2.etcd.port49-etcd.svc:2379
-  caSecret: port49-etcd-ca
-  port49d: {existingSecret: port49-etcd-port49d}
-  broker: {existingSecret: port49-etcd-broker}
+broker: {signInCASecret: port49-sign-in-ca}   # a way to sign in is needed: the broker refuses an identity that accepts no one
 config:
   broker:
     broker:

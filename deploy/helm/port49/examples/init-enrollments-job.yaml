@@ -10,8 +10,9 @@
 # It mounts what the broker's pod does (the chart's port49.brokerMounts), so the names below are the
 # chart values' own: change `port49-broker` to `<release>-broker`, and the Secrets and the ConfigMap to
 # the ones you set (encryption.existingSecret, etcd.caSecret, etcd.broker.existingSecret,
-# broker.tls.existingSecret, broker.attestationRootsConfigMap, broker.directory.keytabSecret). Drop the
-# attestation volume if you set none. A second run is refused ("the enrollment store is already there")
+# broker.tls.existingSecret, broker.signInCASecret, broker.attestationRootsConfigMap, broker.directory.keytabSecret).
+# Drop the attestation volume if you set none, and the sign-in-ca volume if your config names no file in /etc/port49/sign-in-ca
+# (it needs people-ca.pem, idp-ca.pem or workload-ca.pem there, and the config does not load without them). A second run is refused ("the enrollment store is already there")
 # and writes nothing. The Job's log holds no secret.
 apiVersion: batch/v1
 kind: Job
@@ -59,6 +60,7 @@ spec:
             - {name: etcd-ca, mountPath: /etc/port49/etcd-ca, readOnly: true}
             - {name: etcd-client, mountPath: /etc/port49/etcd, readOnly: true}
             - {name: broker-tls, mountPath: /etc/port49/broker, readOnly: true}
+            - {name: sign-in-ca, mountPath: /etc/port49/sign-in-ca, readOnly: true}
             - {name: attestation-roots, mountPath: /etc/port49/attestation, readOnly: true}
             - {name: directory, mountPath: /etc/port49/directory, readOnly: true}
             - {name: state, mountPath: /var/lib/port49-broker}
@@ -73,6 +75,8 @@ spec:
           secret: {secretName: port49-etcd-broker, defaultMode: 0440}
         - name: broker-tls
           secret: {secretName: port49-broker-tls, defaultMode: 0440}
+        - name: sign-in-ca
+          secret: {secretName: port49-sign-in-ca, defaultMode: 0440}
         - name: attestation-roots
           configMap: {name: port49-attestation}
         - name: directory

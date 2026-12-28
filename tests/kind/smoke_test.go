@@ -78,7 +78,6 @@ func TestKindSmoke(t *testing.T) {
 	cell(t, "policy_edit", s.cellPolicyEdit)
 	cell(t, "rotate", s.cellRotate)
 	cell(t, "subpath", s.cellSubPath)
-	cell(t, "issuer_copy", s.cellIssuerCopy)
 	cell(t, "revoke", func(t *testing.T) { s.cellRevoke(s.brokerDir) })
 	cell(t, "backups", s.cellBackups)
 	cell(t, "workload_cronjob", s.cellWorkload)
@@ -87,10 +86,16 @@ func TestKindSmoke(t *testing.T) {
 	cell(t, "stop_port49d", s.cellStopPort49d)
 	cell(t, "stop_port49d_autoscaling", s.cellStopPort49dAutoscaling)
 	cell(t, "sealing_key", s.cellSealingKey) // last of its group: it leaves other values and another Secret than the stack's
+	// The group issuer: the issuing CA as a Secret. issuer_forget leaves a new CA, so it is the last of its group.
+	cell(t, "issuer_scale", s.cellIssuerScale)
+	cell(t, "issuer_rotate", s.cellIssuerRotate)
+	cell(t, "issuer_wrong_secret", s.cellIssuerWrongSecret)
+	cell(t, "issuer_forget", s.cellIssuerForget)
 	// The group eso, on a cluster whose Secrets the shipped examples made (eso.go): the login, and the inventory service.
 	cell(t, "eso_login", s.cellLogin)
 	cell(t, "eso_inventory", s.cellESOInventory)
 	cell(t, "eso_encryption_key", s.cellESOEncryptionKey)
+	cell(t, "eso_issuing_ca", s.cellESOIssuingCA) // after eso_encryption_key: it leaves the release on three brokers and a new CA
 	// A group that names a cell this function does not call would pass having run less (groups_test.go
 	// checks the text; this checks the run).
 	if only != nil && ran != len(only) {
@@ -310,32 +315,6 @@ func (s *smoke) cellSubPath(t *testing.T) {
 	}
 }
 
-// Cell 6: the issuing CA is the same on every broker's PVC, and the key is 600 65532.
-func (s *smoke) cellIssuerCopy(t *testing.T) {
-	var sums []string
-	for _, pvc := range []string{"data-t-broker-0", "data-t-broker-1"} {
-		out := s.debugPod("ca-"+pvc, pvc, "sha256sum /v/state/issuing-ca.pem | cut -d' ' -f1", true)
-		sums = append(sums, strings.TrimSpace(out))
-		st := s.statOn(pvc, "/v/state/issuing-ca.key")
-		if err := st[0].Want("600", 65532, 65532); err != nil {
-			t.Error(err)
-		}
-	}
-	if len(sums) != 2 || sums[0] == "" || sums[0] != sums[1] {
-		t.Fatalf("issuing-ca.pem differs between the brokers' volumes: %v", sums)
-	}
-	// Run again, it changes nothing: the target holds the same CA, so it is skipped (review I-1). Run from
-	// the other broker, it is the same CA too. (The refusal of a different CA is the fake-kubectl tests'.)
-	for _, from := range []string{"0", "1"} {
-		cmd := exec.Command("bash", filepath.Join(s.chart, "scripts", "copy-issuer.sh"), ns, release, "--from", from)
-		cmd.Env = append(os.Environ(), "KUBECONFIG="+s.c.Kubeconfig, "PATH="+filepath.Dir(kindtest.Bin(t, "KUBECTL_BIN"))+":"+os.Getenv("PATH"))
-		out, err := cmd.CombinedOutput()
-		if err != nil || !strings.Contains(string(out), "already holds this issuing CA") {
-			t.Fatalf("copy-issuer.sh --from %s again: %v\n%s", from, err, kindtest.Filter(string(out)))
-		}
-	}
-}
-
 // Cell 7: an unproved revoke is 401 (the roots are in a ConfigMap, the subject in the policy), then
 // the break-glass revoke-offline.sh exits 0, the brokers come back, and OfflineRevoked holds.
 func (s *smoke) cellRevoke(brokerDir string) {
@@ -499,7 +478,7 @@ func (s *smoke) cellWorkload(t *testing.T) {
 	l.Close()
 	server := strings.TrimSpace(s.c.Kubectl("config", "view", "--raw", "--minify", "-o", "jsonpath={.clusters[0].cluster.server}"))
 	writeFile(t, filepath.Join(dir, "inventory.yaml"), "devices:\n  - {name: smoke1, platform: arista_eos, addresses: ["+s.gateway+"]}\n")
-	writeFile(t, filepath.Join(dir, "policy.yaml"), `platform_set: 1.0.0
+	writeFile(t, filepath.Join(dir, "policy.yaml"), `platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: network_admin, privilege: admin, permit: ["**"]}]
 subjects:
@@ -571,14 +550,27 @@ broker:
 // brokerPod is the StatefulSet pod the fsGroup cells regenerate.
 const brokerPod = "t-broker-0"
 
+// fsGroupSentinel is a file that the cells put in state/ to show what the kubelet's walk does to the modes there. The broker doesn't write
+// it, and no Secret's file is there any more (the issuing CA is a mounted Secret), so it stands for the files the broker keeps.
+const fsGroupSentinel = "/v/state/fsgroup-sentinel"
+
+// plantSentinel makes the sentinel from a debug pod, owned by 65532 and mode 600, as the broker's own files are.
+func (s *smoke) plantSentinel(pvc string) {
+	s.t.Helper()
+	s.debugPod("sentinel", pvc, "echo sentinel > "+fsGroupSentinel+" && chown 65532:65532 "+fsGroupSentinel+" && chmod 0600 "+fsGroupSentinel, false)
+	if err := s.statOn(pvc, fsGroupSentinel)[0].Want("600", 65532, 65532); err != nil {
+		s.t.Fatalf("the sentinel was not made as expected: %v", err)
+	}
+}
+
 // Cell 9, green: two more pod generations on the one PVC. After each the broker is Ready, with no
-// state_dir refusal, state/ is 700 and issuing-ca.key 600 owned by 65532; the second generation
+// state_dir refusal, state/ is 700 and the sentinel 600 owned by 65532; the second generation
 // follows a forced kubelet walk (the volume root's group set back to 0, so the mount is a mismatch
 // and the kubelet walks) that the init container's every-start repair must undo.
 func (s *smoke) cellFSGroup(t *testing.T) {
 	const pvc = "data-" + brokerPod
 	want := func(when string) {
-		st := s.statOn(pvc, "/v/state", "/v/state/issuing-ca.key")
+		st := s.statOn(pvc, "/v/state", fsGroupSentinel)
 		if err := st[0].Want("700", 65532, 65532); err != nil {
 			t.Errorf("%s: %v", when, err)
 		}
@@ -594,6 +586,7 @@ func (s *smoke) cellFSGroup(t *testing.T) {
 		}
 		want(when)
 	}
+	s.plantSentinel(pvc)
 	want("before")
 	regen("second generation")
 	// A probe the init container never touches (it repairs state/ and the root only): root-owned,
@@ -611,38 +604,27 @@ func (s *smoke) cellFSGroup(t *testing.T) {
 	}
 }
 
-// Cell 9, red (KIND_OLD_ROOT=1): the first design's 2755 root, with issuance on and the issuing CA
-// copied in. Every mount under that root is a kubelet walk (the old init puts the root back to 2755
-// at each start), and the walk gives issuing-ca.key group write, which the old init does not undo
-// below the data directory. The strict reader refuses the key, and the broker, which never fails to
-// start over its CA, says so and issues nothing. A generation after the copy shows it; one more is
-// tried if the copy's own restart did not. (The broker does not crash-loop: the old init's
-// `install -d -m 0700` still repairs state/, which this cell's first version expected to be refused.)
-// The green cell's `want` is the same file at 600.
+// Cell 9, red (KIND_OLD_ROOT=1): the first design's 2755 root. Every mount under that root is a kubelet walk (the old init puts the
+// root back to 2755 at each start), and the walk gives the files below the data directory group write, which the old init does not undo.
+// The sentinel in state/ is such a file: 600 before the restart, 660 after it. A generation after the plant shows it; one more is tried
+// if the first restart did not. The green cell's `want` is the same file at 600.
 func (s *smoke) cellFSGroupRed() {
 	t := s.t
+	const pvc = "data-" + brokerPod
 	shapetest.WaitFor(t, brokerPod+"'s init container to finish", 5*time.Minute, func() bool {
 		p, err := s.c.Pod(ns, brokerPod)
 		return err == nil && p.Phase == "Running" && p.InitWaiting == ""
 	})
-	s.c.RequireLocalPV(ns, "data-"+brokerPod)
-	s.copyIssuer()
-	var log string
+	s.c.RequireLocalPV(ns, pvc)
+	s.plantSentinel(pvc) // 600 here, so a 660 later is the walk's and not a mistake of the plant
 	for gen := 1; gen <= 2; gen++ {
-		if gen > 1 {
-			s.c.Kubectl("-n", ns, "delete", "pod", brokerPod)
-		}
+		s.c.Kubectl("-n", ns, "delete", "pod", brokerPod)
 		s.c.WaitReady(ns, brokerPod, 4*time.Minute)
-		log, _ = s.c.KubectlTry("", "-n", ns, "logs", brokerPod)
-		if kindtest.IssuerWalked.MatchString(log) && !kindtest.IssuerIssuing.MatchString(log) {
-			// The reason, not only the line: the key is 0660, as the walk leaves it.
-			if err := s.statOn("data-"+brokerPod, "/v/state/issuing-ca.key")[0].Want("660", 65532, 65532); err != nil {
-				t.Fatalf("the broker refused the key, but not for the walk's mode: %v", err)
-			}
-			t.Logf("RED as expected: the 2755 root's walk leaves issuing-ca.key unusable (generation %d after the copy)", gen)
+		if err := s.statOn(pvc, fsGroupSentinel)[0].Want("660", 65532, 65532); err == nil {
+			t.Logf("RED as expected: the 2755 root's walk gives the sentinel group write (generation %d after the plant)", gen)
 			return
 		}
 	}
-	t.Fatalf("%s still issues after two generations under the old 2755 root: the walk was expected to leave "+
-		"issuing-ca.key unusable (a green here means the red is not red); its log, filtered:\n%s", brokerPod, kindtest.Filter(log))
+	t.Fatalf("the sentinel in state/ is still 600 after two generations under the old 2755 root: the walk was expected to give it group " +
+		"write (a green here means the red is not red)")
 }

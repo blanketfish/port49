@@ -227,16 +227,18 @@ or put the new address in the source of truth.
 **Do this:** for a retirement, read the decision log for the devices still on the key and move them to the
 current one before `retire_after`. For a missing CA, read the `issuance:` lines in the broker's log, then:
 
-- **Files missing:** copy `issuing-ca.pem` and `issuing-ca.key` from another broker, or from your backup if
-  you run only one, into `broker.state_dir`, and restart the broker.
-- **CA expired:** run `port49-broker rotate-issuer` twice, restarting every broker after each run
-  ([key rotation](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/#rotate-issuer)).
+- **Files missing** (unless that CA leaked: then make a new one): copy `issuing-ca.pem` and `issuing-ca.key` from another broker, or from your backup if
+  you run only one, into `broker.state_dir`, and restart the broker. With Helm, put the Secret `port49-issuing-ca` back from your
+  secrets manager or a backup; a pod that waits for it starts by itself.
+- **CA expired:** run `port49-broker rotate-issuing-ca` twice, restarting every broker after each run. With Helm, run
+  `port49d key issuing-ca stage`, `switch` and `finish`, restarting the brokers after each
+  ([key rotation](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/#rotate-issuing-ca)).
 - **CA not valid yet:** check the broker's clock, then restart the broker.
-- **Every broker lost the CA and no copy exists:** this is the one case for `forget-issuer`
+- **The store records another CA than the brokers hold** (a restore from an old snapshot, or no copy of the old CA left): once every broker holds the CA you want, run `forget-issuing-ca`
   ([key rotation](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/#the-issuing-ca)).
 
-**Don't:** run `init-issuer` on a second broker (it makes a different CA), and don't run `forget-issuer`
-while any copy of the CA exists (every certificate the old CA issued stops working). Don't take a `port49_key_version_devices` gauge that
+**Don't:** run `init-issuing-ca` on a second broker (it makes a different CA), and don't run `forget-issuing-ca`
+before every broker holds the CA you want (every certificate the recorded CA issued stops working), and never put back a CA that leaked. Don't take a `port49_key_version_devices` gauge that
 fell after a restart as proof the devices moved: a restart blanks it. Don't restart to "apply" a changed key
 file until it holds the key you intend.
 

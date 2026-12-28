@@ -104,6 +104,8 @@ var netboxFields = map[string]field{
 	"role.slug":     both("role", "slug"),
 	"platform.slug": both("platform", "slug"),
 	"tenant.slug":   both("tenant", "slug"),
+	// A device's Location, below its site and optional (L107: a slug may repeat under two parents of one site).
+	"location.slug": both("location", "slug"),
 }
 
 // netboxHides is L99's, on 4.7.1; the filters are limits/netbox-4's.
@@ -111,6 +113,7 @@ var netboxHides = []related{
 	{key: "platform", value: "slug", label: "platform", permission: "dcim.platform", empty: "platform_id=null"},
 	{key: "role", value: "slug", label: "role", permission: "dcim.devicerole"},
 	{key: "site", value: "slug", label: "site", permission: "dcim.site"},
+	{key: "location", value: "slug", label: "location", permission: "dcim.location", empty: "location_id=null"},
 	{key: "tenant", value: "slug", label: "tenant", permission: "tenancy.tenant", empty: "tenant_id=null"},
 	{key: "primary_ip4", value: "address", label: "primary IPv4 address", permission: "ipam.ipaddress", empty: "primary_ip4_id=null"},
 	{key: "primary_ip6", value: "address", label: "primary IPv6 address", permission: "ipam.ipaddress", empty: "primary_ip6_id=null"},
@@ -137,7 +140,7 @@ var profiles = map[string]Profile{
 	NetBox4: {Name: NetBox4, Product: "netbox", graphqlPath: "/graphql/", list: "device_list", paging: pageNested,
 		tagKey: "slug", status: field{[]string{"status"}, []string{"status", "value"}},
 		customFields: both("custom_fields"), fields: netboxFields,
-		defaultMap: map[string]string{"platform": "platform.slug", "site": "site.slug", "role": "role.slug"},
+		defaultMap: map[string]string{"platform": "platform.slug", "site": "site.slug", "role": "role.slug", "location": "location.slug"},
 		hides:      netboxHides, idsPerRequest: 50, tagFilter: "tag", regions: true},
 	// L27, L30: Nautobot 2.4.43 and 3.2.6 take role and location, no slug;
 	// _custom_field_data over GraphQL, custom_fields over REST; REST names a
@@ -152,7 +155,7 @@ var profiles = map[string]Profile{
 			"tenant.name":             both("tenant", "name"),
 			"platform.network_driver": both("platform", "network_driver"),
 		},
-		defaultMap: map[string]string{"platform": "platform.network_driver", "site": "location.name", "role": "role.name"},
+		defaultMap: map[string]string{"platform": "platform.network_driver", "site": "location_type.Site", "role": "role.name", "location": "location.name"},
 		// Nautobot's own uwsgi.ini takes 4096 bytes of URL and headers, the query counted twice, and an id is 36.
 		hides: nautobotHides, idsPerRequest: 20, tagFilter: "tags", locations: true},
 }

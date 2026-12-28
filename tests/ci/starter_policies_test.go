@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
@@ -155,45 +154,19 @@ func TestEveryShippedPolicyNamesTheNewestPlatformSet(t *testing.T) {
 	}
 }
 
-// The platform sets page says which platforms differ between the oldest set and the newest, and the set files agree.
-func TestThePlatformSetsPageSaysWhatTheOldestSetLacks(t *testing.T) {
-	page, err := os.ReadFile(filepath.Join(docsRoot, "operate", "policy", "platform-sets.md"))
+// The messages that tell people to load the login classes first link to sections that are there.
+func TestTheJunosMessagesLinkToSectionsThatAreThere(t *testing.T) {
+	_, anchor, _ := strings.Cut(policy.JunosClassesPage, "#")
+	if anchor != "junos-classes-first" || !strings.HasPrefix(policy.JunosClassesPage, "https://blanketfish.github.io/port49/latest/install/device/juniper-junos/#") {
+		t.Fatalf("JunosClassesPage is %s", policy.JunosClassesPage)
+	}
+	text, err := os.ReadFile(filepath.Join(docsRoot, "install", "device", "juniper-junos.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The messages link to sections that are there, and the page names the newest set where it says what to move to.
-	_, anchor, _ := strings.Cut(policy.JunosSetPage, "#")
-	// The messages link to the Junos pages, and each anchor is there.
-	for _, pg := range []struct{ file, id string }{{"agents/platform-sets-junos.md", anchor}, {"install/device/juniper-junos.md", "junos-reply-size"}} {
-		text, err := os.ReadFile(filepath.Join(docsRoot, filepath.FromSlash(pg.file)))
-		if err != nil {
-			t.Fatal(err)
+	for _, id := range []string{anchor, "junos-reply-size"} {
+		if !strings.Contains(string(text), "{#"+id+"}") {
+			t.Errorf("install/device/juniper-junos.md has no anchor %q", id)
 		}
-		if !strings.Contains(string(text), "{#"+pg.id+"}") {
-			t.Errorf("%s has no anchor %q", pg.file, pg.id)
-		}
-	}
-	for _, want := range []string{"the newest set, `" + platform.DefaultSet + "`", "--to " + platform.DefaultSet + "\n"} {
-		if !strings.Contains(string(page), want) {
-			t.Errorf("the page does not say %q", want)
-		}
-	}
-	oldest, _ := platform.Set(platform.OldestSet)
-	newest, _ := platform.Set(platform.DefaultSet)
-	for name := range newest {
-		row := regexp.MustCompile("(?m)^\\| `" + name + "` \\| (.*) \\|$").FindSubmatch(page)
-		if row == nil {
-			t.Errorf("the page's table has no row for %s", name)
-			continue
-		}
-		same := reflect.DeepEqual(oldest[name], newest[name])
-		if says := strings.HasPrefix(string(row[1]), "Nothing"); says != same {
-			t.Errorf("%s: the sets agree: %v, and the page says %q", name, same, row[1])
-		}
-	}
-	a, _ := platform.Generic(platform.OldestSet)
-	b, _ := platform.Generic(platform.DefaultSet)
-	if !reflect.DeepEqual(a, b) {
-		t.Error("the generic settings differ between the sets, and the page says they don't")
 	}
 }

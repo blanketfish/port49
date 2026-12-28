@@ -664,7 +664,7 @@ func sotSource(res *secretref.Resolver, i int, s sourceYAML) (SourceConfig, erro
 						"Give the path to read it from, or remove the line to keep the built-in one")
 				}
 				if !sot.BuiltIn(attr) {
-					return fail("map.%s: none leaves out a built-in attribute, and %s is not one (site, role): remove the line",
+					return fail("map.%s: none leaves out a built-in attribute, and %s is not one (site, role, location): remove the line",
 						attr, attr)
 				}
 				continue

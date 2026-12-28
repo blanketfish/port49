@@ -55,7 +55,7 @@ config:
     broker:
       identity:
         humans:
-          - {type: x509, trust_anchor_file: /etc/port49/broker/ca.crt}
+          - {type: x509, trust_anchor_file: /etc/port49/sign-in-ca/people-ca.pem}
           - {type: directory_password, principal_domains: [corp.example.com], second_factor: totp}
       directory:
         servers:
@@ -83,7 +83,7 @@ config:
 // enrollPolicy is a policy for a broker with a directory: no human subject declares a username (the
 // directory supplies them, and policy load refuses both), so the only subject is the machine one.
 func enrollPolicy(deviceNet string) string {
-	return `platform_set: 1.0.0
+	return `platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: network_admin, privilege: admin, permit: ["**"]}]
 subjects:
@@ -197,7 +197,6 @@ func TestEnrollmentsExportRuns(t *testing.T) {
 	})
 	// The brokers, then the install step: the shipped one-off Job creates the sealed store in etcd, as the
 	// README says. A port49d pod is not needed, and its policy has no human username.
-	s.copyIssuer()
 	for _, p := range []string{"t-broker-0", "t-broker-1"} {
 		s.c.WaitReady(ns, p, 4*time.Minute)
 	}

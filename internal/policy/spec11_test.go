@@ -76,8 +76,10 @@ func TestTheCompletePolicyExamplePassesItsOwnTests(t *testing.T) {
 	if c := results[2].Caveats; len(c) != 1 || !strings.Contains(c[0], "pipe_authorized: false") {
 		t.Errorf("caveats on the redirect test: %q", c)
 	}
-	// And Junos never asks at all (decision 21).
-	if c := results[4].Caveats; len(c) != 1 || !strings.Contains(c[0], "does not send per-command authorization") {
+	// And Junos never asks at all (decision 21): the rules are its reply, and this subject's reply is the fail-closed one
+	// (`cluster` is no proven keyword), which the last caveat says.
+	if c := results[4].Caveats; len(c) != 4 || !strings.Contains(c[0], "does not send per-command authorization") ||
+		!strings.Contains(c[3], "the device refuses it, which fails closed") {
 		t.Errorf("caveats on the SRX test: %q", c)
 	}
 }
@@ -198,15 +200,14 @@ func TestTheCompletePolicyExampleReportsWhatItShould(t *testing.T) {
 	// Two exposures on EOS: svc_oxidized at admin, and noc_tier1 at operator,
 	// whose network-operator still ran clear counters and clear ip bgp * with
 	// port49 down (tests/lab/results/L22-arista_eos.md).
-	// And the example pins no set, so it renders with 1.0.0, which projects
-	// nothing onto Junos: each subject granted there with rules is told its
-	// rules decide nothing on the SRXs (spec §9), and so is each of the two
-	// roles there that deny something (spec §12). This
-	// inventory has no spine and no dc2, which dc_fabric matches too.
-	want := []string{FindingDenyNotSent, FindingDenyNotSent, FindingFallbackExposure, FindingFallbackExposure, FindingGroupSubject, FindingGroupSubject,
-		FindingGroupSubject, FindingIncomparableVersion, FindingScopeValueAbsent, FindingScopeValueAbsent,
-		FindingUnenforcedRules, FindingUnenforcedRules,
-		FindingUnenforcedRules, FindingUnenforcedRules}
+	// The example names the shipped set, which sends Junos its rules: three subjects get a projection report, one has a
+	// permit with an argument, two keep NETCONF closed, and `show chassis cluster **` is refused for all four subjects on
+	// an unpatched SRX (spec §11). This inventory has no spine and no dc2, which dc_fabric matches too.
+	want := []string{FindingFallbackExposure, FindingFallbackExposure, FindingGroupSubject, FindingGroupSubject,
+		FindingGroupSubject, FindingIncomparableVersion, FindingProjection, FindingProjection, FindingProjection,
+		FindingProjectionArgumentAllow, FindingProjectionNetconfClosed, FindingProjectionNetconfClosed,
+		FindingProjectionRefused, FindingProjectionRefused, FindingProjectionRefused, FindingProjectionRefused,
+		FindingScopeValueAbsent, FindingScopeValueAbsent}
 	if !reflect.DeepEqual(kinds, want) {
 		t.Fatalf("findings %q, want %q", kinds, want)
 	}
@@ -314,12 +315,12 @@ func shuffleDeep(r *rand.Rand, n *yaml.Node) {
 	}
 }
 
-// What spec §11 says its CVE mitigation does pinned to the shipped set 1.1.0
-// (final review I-2): `cluster` is no proven keyword, so every subject on an
-// unpatched SRX gets the fail-closed reply; a proven word beneath `view`
-// fails closed too (option C); a deny no sent bit reaches projects.
+// What spec §11 says its CVE mitigation does on the shipped set (final review I-2): `cluster` is no proven
+// keyword, so every subject on an unpatched SRX gets the fail-closed reply, and policy test fails naming each; with
+// `show chassis alarms **`, a proven word, the reply is sent and only noc_tier1, whose deny is beneath `view`, is refused
+// (option C); a deny no sent bit reaches projects.
 func TestTheCompletePolicyExampleOnTheShippedSet(t *testing.T) {
-	raw := strings.Replace(string(spec11Raw(t)), "\nplatform_set: 1.0.0\n", "\nplatform_set: 1.1.0\n", 1)
+	raw := string(spec11Raw(t))
 	srx := func(p *Policy, subject string) Resolution {
 		t.Helper()
 		for _, d := range p.env.Devices {
@@ -335,18 +336,18 @@ func TestTheCompletePolicyExampleOnTheShippedSet(t *testing.T) {
 		return Resolution{}
 	}
 	subjects := []string{"netops_admins", "noc_tier1", "security_ir", "svc_oxidized"}
-	for deny, want := range map[string]string{"show chassis cluster **": "argument_deny",
-		"show chassis alarms **": "refused_shape"} {
+	for deny, wants := range map[string]map[string]string{
+		"show chassis cluster **": {"netops_admins": "argument_deny", "noc_tier1": "argument_deny", "security_ir": "argument_deny", "svc_oxidized": "argument_deny"},
+		"show chassis alarms **":  {"noc_tier1": "refused_shape"},
+	} {
 		p := spec11(t, []byte(strings.Replace(raw, "show chassis cluster **", deny, 1)))
 		if q := p.Quarantines(noon); len(q) != 0 {
 			t.Fatalf("%s: %+v", deny, q)
 		}
 		for _, s := range subjects {
-			if s == "security_ir" && want == "refused_shape" {
-				continue // its permit is unsent, so no deny meets it
-			}
-			if res := srx(p, s); res.Blob.FailClosed != want {
-				t.Errorf("deny %s, %s: %q %q", deny, s, res.Blob.Attributes, res.Blob.FailClosed)
+			if want := wants[s]; srx(p, s).Blob.FailClosed != want {
+				res := srx(p, s)
+				t.Errorf("deny %s, %s: %q %q, want %q", deny, s, res.Blob.Attributes, res.Blob.FailClosed, wants[s])
 			}
 		}
 	}
@@ -354,8 +355,10 @@ func TestTheCompletePolicyExampleOnTheShippedSet(t *testing.T) {
 	for s, want := range map[string][]string{
 		"netops_admins": {"user-permissions=clear network trace view view-configuration",
 			`deny-commands=^ *restart( .*)? *(\|.*)?$`},
-		"noc_tier1":    {"user-permissions=view view-configuration", "deny-commands=^.*$", "allow-commands=^show( .*)?$"},
-		"svc_oxidized": {"user-permissions=view view-configuration", "deny-commands=^.*$", "allow-commands=^show( .*)?$"},
+		"noc_tier1": {"user-permissions=view view-configuration", "deny-commands=^.*$", "allow-commands=^show( .*)?$"},
+		// svc_oxidized's reply denies restart with the rest of what its permits do not reach.
+		"svc_oxidized": {"user-permissions=view view-configuration",
+			`deny-commands=^( *(restart|monitor|help|quit|exit|file|load|op|request|save|scp|set|start|test|junoscript)( .*)? *(\|.*)?| *set +cli( .*)? *(\|.*)?)$`},
 	} {
 		if res := srx(p, s); res.Blob.FailClosed != "" || !reflect.DeepEqual(res.Blob.Attributes, want) {
 			t.Errorf("deny restart **, %s: %q %q", s, res.Blob.Attributes, res.Blob.FailClosed)

@@ -466,7 +466,7 @@ func TestTheGateFailsEveryKindOfPrivilegeRaise(t *testing.T) {
 			strings.Replace(diffBase, "token_ttl: 60s}", "token_ttl: 60s, enable: token}", 1), 4, "enable", "enable: token", nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			d := Compare(mustParse(t, tt.before), mustParse(t, tt.after), noon)
+			d := Compare(mustParseOlder(t, tt.before), mustParseOlder(t, tt.after), noon)
 			if d.UnacknowledgedLevels() != tt.groups {
 				t.Fatalf("levels %+v: %d unacknowledged, want %d", d.Levels, d.UnacknowledgedLevels(), tt.groups)
 			}
@@ -481,7 +481,7 @@ func TestTheGateFailsEveryKindOfPrivilegeRaise(t *testing.T) {
 			}
 			// A test on a group that did not rise may fail; it acknowledges
 			// nothing there and nothing there needs it.
-			d = Compare(mustParse(t, tt.before), mustParse(t, tt.after+tests), noon)
+			d = Compare(mustParseOlder(t, tt.before), mustParseOlder(t, tt.after+tests), noon)
 			if n := d.UnacknowledgedLevels(); n != 0 {
 				t.Fatalf("session tests on every group: %d unacknowledged, %+v", n, d.Levels)
 			}
@@ -623,7 +623,7 @@ func TestASessionAckHoldsOnlyAtItsInstant(t *testing.T) {
 	for _, device := range []string{"leaf-01", "nx-01", "xe-01", "srx-lab-01"} {
 		later += "  - {subject: noc, device: " + device + ", level: admin, max_privilege: none, priv_lvl: 15" + reply[device] + "}\n"
 	}
-	d := Compare(mustParse(t, diffBase), mustParse(t, after+later), noon)
+	d := Compare(mustParseOlder(t, diffBase), mustParseOlder(t, after+later), noon)
 	atNoon, afterwards := 0, 0
 	for _, l := range d.Levels {
 		switch {
@@ -707,7 +707,7 @@ func TestTheGateFailsAPrivilegeAttributeInTheReply(t *testing.T) {
 		{`{all: ["idletime*30"]}`, "srx-lab-01", `["idletime*30"]`},
 	} {
 		after := strings.Replace(diffBase, "roles: [read_only, cve]}", "roles: [read_only, cve], attributes: "+tt.attrs+"}", 1)
-		d := Compare(mustParse(t, diffBase), mustParse(t, after), noon)
+		d := Compare(mustParseOlder(t, diffBase), mustParseOlder(t, after), noon)
 		raised := 0
 		for _, l := range d.Levels {
 			if l.Raise && slices.Contains(l.Raised, "reply") && !l.Acknowledged {
@@ -718,14 +718,14 @@ func TestTheGateFailsAPrivilegeAttributeInTheReply(t *testing.T) {
 			t.Fatalf("%s: levels %+v", tt.attrs, d.Levels)
 		}
 		acked := after + "tests:\n  - {subject: noc, device: " + tt.device + ", reply: " + tt.reply + "}\n"
-		d = Compare(mustParse(t, diffBase), mustParse(t, acked), noon)
+		d = Compare(mustParseOlder(t, diffBase), mustParseOlder(t, acked), noon)
 		if d.UnacknowledgedLevels() != raised-1 {
 			t.Fatalf("%s: a reply: test on %s acknowledges its group: %+v", tt.attrs, tt.device, d.Levels)
 		}
 		// Taking it away widens access too, whose direction the gate cannot
 		// read (review C4): it fails until a reply: test asserts the reply
 		// without it.
-		back := Compare(mustParse(t, after), mustParse(t, diffBase), noon)
+		back := Compare(mustParseOlder(t, after), mustParseOlder(t, diffBase), noon)
 		if back.UnacknowledgedLevels() != raised {
 			t.Fatalf("%s: removing it fails the gate: %+v", tt.attrs, back.Levels)
 		}
@@ -734,7 +734,7 @@ func TestTheGateFailsAPrivilegeAttributeInTheReply(t *testing.T) {
 		if was == "" {
 			was = `[]`
 		}
-		back = Compare(mustParse(t, after), mustParse(t, diffBase+"tests:\n  - {subject: noc, device: "+tt.device+", reply: "+was+"}\n"), noon)
+		back = Compare(mustParseOlder(t, after), mustParseOlder(t, diffBase+"tests:\n  - {subject: noc, device: "+tt.device+", reply: "+was+"}\n"), noon)
 		if back.UnacknowledgedLevels() != raised-1 {
 			t.Fatalf("%s: a reply: test acknowledges the removal: %+v", tt.attrs, back.Levels)
 		}
@@ -874,7 +874,7 @@ func TestAStaleAcknowledgmentAcknowledgesNothing(t *testing.T) {
 func TestRemovingAJunosPrivilegeAttributeFailsTheGate(t *testing.T) {
 	for _, attr := range []string{`"deny-commands=^(request|clear)"`, `"local-user-name=ro-class"`} {
 		with := strings.Replace(diffBase, "roles: [read_only, cve]}", "roles: [read_only, cve], attributes: {juniper_junos: ["+attr+"]}}", 1)
-		if d := Compare(mustParse(t, with), mustParse(t, diffBase), noon); d.UnacknowledgedLevels() != 1 {
+		if d := Compare(mustParseOlder(t, with), mustParseOlder(t, diffBase), noon); d.UnacknowledgedLevels() != 1 {
 			t.Fatalf("%s removed: %+v", attr, d.Levels)
 		}
 	}

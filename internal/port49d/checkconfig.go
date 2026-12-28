@@ -253,7 +253,12 @@ func notChecked(cfg config.Config, noCopy bool) []string {
 		}
 	}
 	if cfg.Broker != nil && cfg.Broker.Identity != nil && cfg.Broker.Identity.Issuance != nil {
-		l = append(l, "reads the CA's private key): the issuing CA. A start logs any problem with it and starts anyway")
+		if cfg.Broker.IssuingCADir != "" {
+			l = append(l, "reads the CA's private key): the issuing CA in broker.issuing_ca_dir. A start logs any problem with it "+
+				"and doesn't start without a usable one, unless the CA has expired or is not valid yet")
+		} else {
+			l = append(l, "reads the CA's private key): the issuing CA. A start logs any problem with it and starts anyway")
+		}
 	}
 	l = append(l, "only a running "+procOf(cfg)+" knows): its open-file limit, its HTTPS_PROXY, its saved revocation "+
 		"lists, and what changed since its last run")

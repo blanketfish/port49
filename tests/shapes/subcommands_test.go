@@ -49,8 +49,8 @@ var daemonSubcmds = map[string]subcmd{
 	"keys-diagnose":      {},
 	"store-roles":        {args: []string{"--broker-config", "{broker}"}},
 	"store-status":       {},
-	"init-issuer":        {},
-	"rotate-issuer":      {},
+	"init-issuing-ca":    {},
+	"rotate-issuing-ca":  {},
 }
 
 var brokerSubcmds = map[string]subcmd{
@@ -58,11 +58,11 @@ var brokerSubcmds = map[string]subcmd{
 	"check-config":       {},
 	"init-enrollments":   {},
 	"export-enrollments": {},
-	"forget-issuer":      {},
+	"forget-issuing-ca":  {},
 	"healthcheck":        {},
 	"store-status":       {},
-	"init-issuer":        {},
-	"rotate-issuer":      {},
+	"init-issuing-ca":    {},
+	"rotate-issuing-ca":  {},
 }
 
 func TestEverySubcommandIsInTheTable(t *testing.T) {
@@ -207,8 +207,9 @@ func TestEveryReaderOfTheRawFileIsInTheTable(t *testing.T) {
 					continue
 				}
 				first := fn.Type.Params.List[0]
+				// Any exported function that takes bytes first, whatever the parameter is called, reads a file's bytes.
 				at, ok := first.Type.(*ast.ArrayType)
-				if !ok || len(first.Names) != 1 || first.Names[0].Name != "raw" {
+				if !ok {
 					continue
 				}
 				if id, isID := at.Elt.(*ast.Ident); !isID || id.Name != "byte" {

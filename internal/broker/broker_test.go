@@ -1074,3 +1074,24 @@ func TestTheRootsFieldFollowsAReload(t *testing.T) {
 		t.Fatal("after SetAttestationRoots the field does not follow the checked roots")
 	}
 }
+
+// A token nobody uses counts against the person's candidate cap until it expires. At the default cap of 8 the ninth mint for one person and device is
+// refused with candidate_cap_reached, a 200 with no login: a caller that mints often and uses none (the kind cells did) meets it on the ninth.
+// Tokens asked for with a short ttl_seconds are gone when it passes, and free the slots.
+func TestTheNinthUnusedTokenAtTheDefaultCapIsRefusedAndShortTokensFreeTheSlots(t *testing.T) {
+	f := newFixture(t, 8)
+	for i := 1; i <= 8; i++ {
+		resp := decodeMint(t, f.post(context.Background(), f.state(f.alice), `{"devices":["leaf1"],"ttl_seconds":20}`, ""))
+		if resp.Results[0].Login == "" {
+			t.Fatalf("mint %d: no login: %+v", i, resp.Results[0])
+		}
+	}
+	it := decodeMint(t, f.post(context.Background(), f.state(f.alice), `{"devices":["leaf1"],"ttl_seconds":20}`, "")).Results[0]
+	if it.Verdict != "deny" || it.Reason != "candidate_cap_reached" || it.Login != "" {
+		t.Fatalf("the ninth mint: verdict %q reason %q, want deny candidate_cap_reached", it.Verdict, it.Reason)
+	}
+	f.now = f.now.Add(21 * time.Second)
+	if resp := decodeMint(t, f.post(context.Background(), f.state(f.alice), `{"devices":["leaf1"],"ttl_seconds":20}`, "")); resp.Results[0].Login == "" {
+		t.Fatalf("after the short tokens expired: %+v", resp.Results[0])
+	}
+}

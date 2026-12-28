@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/blanketfish/port49/internal/platform"
+	"github.com/blanketfish/port49/internal/platform/platformtest"
 	"github.com/blanketfish/port49/internal/policy"
 )
 
@@ -17,7 +19,7 @@ func TestAMovedSetSaysWhatItDidNotAskAbout(t *testing.T) {
 		unused = "no device in the inventory has this platform"
 		stop   = "if you do have juniper_junos devices in use, don't deploy this policy: they are missing from this inventory, and the move can lock " +
 			"people out of them. Use the inventory that port49d has now. If you run the inventory service, port49 inventory export " +
-			"saves it. Then read " + policy.JunosSetPage + "\n"
+			"saves it. Then read " + policy.JunosClassesPage + "\n"
 		gate = "port49 policy diff fails on the move until every gated entry above"
 	)
 	for _, c := range []struct {
@@ -25,27 +27,30 @@ func TestAMovedSetSaysWhatItDidNotAskAbout(t *testing.T) {
 		code                      int // policy diff's
 		want, never               []string
 	}{
-		{"only Junos", "  - {name: a, platform: juniper_junos, addresses: [10.0.0.1]}\n", "1.3.0", "1.4.0", 0,
+		{"only Junos", "  - {name: a, platform: juniper_junos, addresses: [10.0.0.1]}\n", "0.9.0", "1.4.0", 1,
 			[]string{unused, "inventory: 1 device: 1 juniper_junos. Check that no platform you use is missing\n"},
-			[]string{"under acknowledge:", "if you do have", "Did you mean"}},
+			[]string{"if you do have", "Did you mean"}},
 		{"Arista and a misspelled one", "  - {name: a, platform: arista_eos, addresses: [10.0.0.1]}\n" +
 			"  - {name: b, platform: Arista-EOS, addresses: [10.0.0.2]}\n  - {name: c, platform: arista_eos, addresses: [10.0.0.3]}\n",
-			"1.0.0", "1.3.0", 0,
+			"0.9.0", "1.4.0", 1,
 			[]string{"inventory: 3 devices: 1 Arista-EOS, 2 arista_eos. Check that no platform you use is missing. " +
-				"port49 has no settings for Arista-EOS. Did you mean arista_eos?\n", stop}, []string{"under acknowledge:"}},
-		{"one Arista", "  - {name: a, platform: arista_eos, addresses: [10.0.0.1]}\n", "1.3.0", "1.4.0", 1,
-			[]string{unused, "{platform: arista_eos, field: config_checks,"}, []string{"{platform: cisco_iosxe,", "if you do have"}},
-		{"no devices", "", "1.0.0", "1.4.0", 1,
+				"port49 has no settings for Arista-EOS. Did you mean arista_eos?\n", stop}, nil},
+		{"one Arista", "  - {name: a, platform: arista_eos, addresses: [10.0.0.1]}\n", "0.9.0", "1.4.0", 1,
+			[]string{unused, "{platform: arista_eos, field: config_checks,"}, []string{"{platform: cisco_iosxe,"}},
+		// NX-OS is the same in both sets: a move asks for nothing, and policy diff ends 0.
+		{"only NX-OS", "  - {name: a, platform: cisco_nxos, addresses: [10.0.0.1]}\n", "0.9.0", "1.4.0", 0,
+			[]string{unused}, []string{"under acknowledge:", "{platform: cisco_nxos,"}},
+		{"no devices", "", "0.9.0", "1.4.0", 1,
 			[]string{"inventory: it has no devices, so port49 asks about every platform. Check that it is the right file\n",
 				"{platform: juniper_junos, field: bits,"}, []string{unused, "if you do have"}},
-		{"back", "  - {name: a, platform: arista_eos, addresses: [10.0.0.1]}\n", "1.3.0", "1.0.0", 1,
-			[]string{"{platform: juniper_junos, field: command_projection,"}, []string{unused, "if you do have", "inventory: "}},
+		{"back", "  - {name: a, platform: arista_eos, addresses: [10.0.0.1]}\n", "1.4.0", "0.9.0", 1,
+			[]string{"{platform: juniper_junos, field: command_projection,"}, []string{unused, "inventory: "}},
 	} {
 		t.Run(c.what, func(t *testing.T) {
 			pol, _ := policyFixture(t)
 			body := string(readFile(t, pol))
 			body, _, _ = strings.Cut(body, "tests:\n")
-			body = strings.Replace(body, "platform_set: 1.0.0\n", "", 1) // the pins below are the case's own
+			body = strings.Replace(body, "platform_set: 1.4.0\n", "", 1) // the pins below are the case's own
 			dir := t.TempDir()
 			write := func(name, text string) string {
 				p := filepath.Join(dir, name)
@@ -92,16 +97,15 @@ func TestAMovedSetSaysWhatItDidNotAskAbout(t *testing.T) {
 // With --write the file is changed by the time anyone reads the report, and port49d may have loaded it.
 func TestAWrittenMoveSaysHowToUndoIt(t *testing.T) {
 	for _, c := range []struct{ pin, to, inventory, undo string }{
-		{"platform_set: 1.0.0\n", "1.3.0", "arista_eos", "put platform_set back to 1.0.0 now"},
-		{"", "1.3.0", "arista_eos", "put platform_set back to 1.0.0 now"},
-		{"platform_set: 1.3.0\n", "1.4.0", "arista_eos", ""},
-		{"platform_set: 1.0.0\n", "1.3.0", "juniper_junos", ""},
+		{"platform_set: " + platformtest.Version + "\n", platform.DefaultSet, "arista_eos", "put platform_set back to " + platformtest.Version + " now"},
+		{"platform_set: " + platform.DefaultSet + "\n", platformtest.Version, "arista_eos", ""},
+		{"platform_set: " + platformtest.Version + "\n", platform.DefaultSet, "juniper_junos", ""},
 	} {
 		pol, inv := policyFixture(t)
 		for path, edit := range map[string]func(string) string{
 			pol: func(s string) string {
 				s, _, _ = strings.Cut(s, "tests:\n")
-				return c.pin + strings.Replace(s, "platform_set: 1.0.0\n", "", 1)
+				return c.pin + strings.Replace(s, "platform_set: 1.4.0\n", "", 1)
 			},
 			inv: func(s string) string { return strings.ReplaceAll(s, "arista_eos", c.inventory) },
 		} {

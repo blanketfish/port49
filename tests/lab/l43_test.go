@@ -249,7 +249,7 @@ func (l *labDir) refusalChecks(t *testing.T, ev *evidenceLog) (string, string) {
 		t.Errorf("one refused bind, no fault counted: refused %v, fault %v", q("refused"), q("fault"))
 	}
 	if up := testutil.ToFloat64(r.M.DirectoryServerUp.WithLabelValues(label)); up != 0 {
-		t.Errorf("a refused bind must set port49_directory_server_up to 0 (decision 79): %v", up)
+		t.Errorf("a refused bind must set port49_directory_server_up to 0 (decision 82): %v", up)
 	}
 	// Grace with nothing stored refuses too, saying why.
 	_, merr := r.Map(ctx, l.d.pki.alice)

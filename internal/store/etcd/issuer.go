@@ -30,7 +30,7 @@ func (s *Store) IssuerRecord(ctx context.Context) (IssuerRecord, uint64, error) 
 	}
 	var r IssuerRecord
 	if err := json.Unmarshal(resp.Kvs[0].Value, &r); err != nil {
-		return IssuerRecord{}, 0, fmt.Errorf("etcd: %s does not decode; port49-broker forget-issuer removes it",
+		return IssuerRecord{}, 0, fmt.Errorf("etcd: %s does not decode; port49-broker forget-issuing-ca removes it",
 			s.k.meta("issuer"))
 	}
 	return r, uint64(resp.Kvs[0].ModRevision), nil

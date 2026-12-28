@@ -13,7 +13,7 @@ import (
 )
 
 const siteGrants = `
-platform_set: 1.0.0
+platform_set: 1.4.0
 scopes:
   - {name: dc1, match: {site: dc1}, on_missing: exclude}
   - {name: dc2, match: {site: dc2}, on_missing: exclude}

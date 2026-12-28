@@ -181,17 +181,13 @@ func authMethodsLine(platform, offered string, ok bool) string {
 
 // authorizationLine is the note line for a run that produced no
 // authorize_command record, which is a measurement: "" when n > 0. Junos
-// sends no per-command TACACS+ authorization for these commands, as the
-// snippet's unenforced_rules say; no other platform is said to agree.
+// sends no per-command TACACS+ authorization (its rules are sent at login),
+// and the line says only what was seen.
 func authorizationLine(platform string, n int) string {
 	if n > 0 {
 		return ""
 	}
-	s := "The device sent no per-command authorization for Oxidized's commands (no authorize_command record)."
-	if strings.HasPrefix(platform, "juniper_") {
-		s += " This is consistent with the snippet's `unenforced_rules` on Junos."
-	}
-	return s
+	return "The device sent no per-command authorization for Oxidized's commands (no authorize_command record)."
 }
 
 // processCrashed is whether ROOT/crash exists: the single file cli.rb writes
@@ -789,7 +785,23 @@ func (r *l49Run) phasesBC(t *testing.T) {
 	} else {
 		r.say("  - The snippet lacks: `%s`.", strings.Join(denied, "`, `"))
 	}
-	r.ev.add("c_example_role", map[string]any{"status": cStatus, "ended": cEnded, "command_verdicts": rows, "denied": denied})
+	// A backup that ran is not a backup that holds the device's configuration: a role that is refused the
+	// command that prints it can still end `success`. Only whether a hostname line is there is said.
+	hasConfig, cfgBytes := false, 0
+	if cStatus == "success" {
+		cfg, cerr := o.fetchConfig(node)
+		if cerr != nil {
+			t.Fatalf("phase C: `GET /node/fetch` failed: %s (INVALID, not a measured no)", oneLineMax(cerr.Error(), 200))
+		}
+		hasConfig, cfgBytes = hostnameLine(cfg) != "", len(cfg)
+		r.say("  - The backup holds a hostname line (`hostname` or `host-name`): %s; it is %d bytes.", yesNo(hasConfig), cfgBytes)
+		if !hasConfig {
+			t.Errorf("phase C: the run ended `success` and the backup has no hostname line: the example's role does not reach the "+
+				"device's configuration on %s (%d bytes; content not printed)", r.l.p.name, cfgBytes)
+		}
+	}
+	r.ev.add("c_example_role", map[string]any{"status": cStatus, "ended": cEnded, "command_verdicts": rows, "denied": denied,
+		"backup_has_hostname_line": hasConfig, "backup_bytes": cfgBytes})
 	r.finish(o, "B and C")
 }
 

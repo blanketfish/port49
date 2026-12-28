@@ -32,7 +32,7 @@ func (p *Policy) JunosLoginsRefused() []Finding {
 			"own service, add based_on: %s to the platform.", platform.Quoted(name, 100), plural(devices[name], "device"),
 			accepts, asks, accepts, junos)
 		if set, ok := p.builtinSet(p.set); ok && set[junos].Projected() {
-			msg += fmt.Sprintf(" With platform set %s the devices then get other replies, so read %s first.", p.set, JunosSetPage)
+			msg += " The devices then get other replies, so load the login classes first: " + JunosClassesPage
 		}
 		out = append(out, Finding{Kind: FindingJunosLoginsRefused, Message: msg})
 	}

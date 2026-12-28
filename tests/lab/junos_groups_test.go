@@ -231,9 +231,9 @@ func TestL57JunosGroups(t *testing.T) {
 		if l.p.name != "juniper_vjunos-router" && l.p.name != "juniper_vsrx" {
 			t.Skip("Junos only")
 		}
-		set, ok := adapter.Set("1.1.0")
+		set, ok := adapter.Set(adapter.DefaultSet)
 		if !ok {
-			t.Fatal("no set 1.1.0")
+			t.Fatal("no set " + adapter.DefaultSet)
 		}
 		reference, err := adapter.ReferenceClasses(set["juniper_junos"], adapter.ClassAges{Default: 12 * time.Hour})
 		if err != nil {
@@ -328,7 +328,7 @@ func TestL57JunosGroups(t *testing.T) {
 		}
 		nestedCell := l57NestedCell(own, oc != nil)
 		var b strings.Builder
-		fmt.Fprintf(&b, "Reference (set 1.1.0, 12h) applied, then the groups: %s. Nested: %s. Class-level: %s.\n\n```\n%s\n%s\n%s\n```\n\n",
+		fmt.Fprintf(&b, "Reference (shipped set, 12h) applied, then the groups: %s. Nested: %s. Class-level: %s.\n\n```\n%s\n%s\n%s\n```\n\n",
 			commitWord(commit), commitWord(nestedCommit), commitWord(classCommit), strings.Join(junosGroupsLines, "\n"),
 			strings.Join(junosGroupsNested, "\n"), strings.Join(junosGroupsClassLevel, "\n"))
 		b.WriteString("| capture | `apply-groups` word line (not -except) | set groups lines | p49g-tip | p49g-perm | p49g-excepted | " +

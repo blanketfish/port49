@@ -3,6 +3,7 @@
 package lab
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -230,12 +231,12 @@ func TestAuthorizationLine(t *testing.T) {
 		t.Errorf("records arrived, nothing to add: %q", got)
 	}
 	junos := authorizationLine("juniper_vjunos-router", 0)
-	if !strings.Contains(junos, "sent no per-command authorization for Oxidized's commands") || !strings.Contains(junos, "unenforced_rules") {
-		t.Errorf("junos: %q", junos)
+	if !strings.Contains(junos, "sent no per-command authorization for Oxidized's commands") || strings.Contains(junos, "unenforced_rules") {
+		t.Errorf("junos is sent its rules at login, so no snippet report is cited: %q", junos)
 	}
 	eos := authorizationLine("arista_eos", 0)
 	if !strings.Contains(eos, "sent no per-command authorization for Oxidized's commands") || strings.Contains(eos, "unenforced_rules") {
-		t.Errorf("a platform other than Junos is not said to be consistent with unenforced_rules: %q", eos)
+		t.Errorf("no platform is said to be consistent with unenforced_rules: %q", eos)
 	}
 }
 
@@ -263,5 +264,25 @@ func TestSettleOnRedeemAloneTakesLateAuthorizeCommand(t *testing.T) {
 	got, ok = settleRecordsFn(only, wantsEvents(oxidizedUser, "redeem"), 100*time.Millisecond, 5*time.Second)
 	if !ok || len(got) != 1 || time.Since(begin) > time.Second {
 		t.Errorf("ok=%v, %d records, %v", ok, len(got), time.Since(begin))
+	}
+}
+
+// The checks of a backup see lines, whichever form the answer has.
+func TestOxidizedTextIsTheLinesOfTheBackup(t *testing.T) {
+	const cfg = "# Model: vmx\nsystem {\n    host-name srx1;\n}\n"
+	for form, v := range map[string]any{"a list of lines": strings.SplitAfter(cfg, "\n"), "one string": cfg} {
+		body, err := json.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, said, err := oxidizedText(body)
+		if err != nil || got != cfg || said != form {
+			t.Fatalf("%s: %q, %q, %v", form, got, said, err)
+		}
+	}
+	for _, bad := range []string{cfg, `{"system":1}`, `[1]`, `[]`, `""`, `null`, ""} {
+		if got, _, err := oxidizedText([]byte(bad)); err == nil || got != "" || strings.Contains(err.Error(), "system") {
+			t.Errorf("%q was read as %q, %v", bad, got, err)
+		}
 	}
 }

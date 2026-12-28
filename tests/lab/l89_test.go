@@ -4,7 +4,9 @@ package lab
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"fmt"
 	"net"
 	"os"
@@ -25,6 +27,9 @@ import (
 	"github.com/blanketfish/port49/tests/shapes/shapetest"
 )
 
+// sha256Empty is the hash of nothing: what a Secret's missing certificate hashes to.
+const sha256Empty = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+
 // L89's fixed names: the object store's namespace, its bucket and the backup and restore.
 const (
 	l89Store   = "l89-store"
@@ -44,14 +49,14 @@ var l89Fence = regexp.MustCompile(`data-dir(-owner)?: |writable by its group or 
 
 // TestL89 measures spec §15 L89: a Velero file-system backup (node agent) of a chart release's volumes,
 // on kind with an S3-compatible store in the cluster. `make lab-l89` runs it in CI (lab-kind.yml); kind
-// targets refuse on a key host. The stack is the kind smoke's, with issuance on and copy-issuer.sh run.
+// targets refuse on a key host. The stack is the kind smoke's, with issuance on and the issuing CA as a Secret.
 // The Velero Schedule is the chart's own example (deploy/helm/port49/examples/velero), applied as it is
 // and run by `velero backup create --from-schedule`.
 //
 //	(a) first a revocation (so each broker's marks.json exists and holds a mark), a sentinel in each spool
 //	    and the hashes cells (c) and (d) compare (l89.BeforeBackup); then
 //	    back up, delete the namespace, restore: both StatefulSets ready with no fence refusal, the
-//	    issuing CA's fingerprint unchanged; the owner, group and mode of state/, issuing-ca.key and the
+//	    issuing CA's fingerprint unchanged (the hash of its Secret's certificate, and the line the broker logs); the owner, group and mode of state/, marks.json and the
 //	    spool directory are recorded before and after
 //	(b) after the restore, a mint and a login
 //	(c) the README's warning that a restore with both StatefulSets at 0 replicas (a resource modifier,
@@ -62,7 +67,7 @@ var l89Fence = regexp.MustCompile(`data-dir(-owner)?: |writable by its group or 
 //	    to 0 before the token delete (the lab's etcd shares the namespace, so it cannot be held down
 //	    apart; see the rows)
 //
-// The backup holds issuing-ca.key. The store's credentials and the repository key are generated per
+// The bucket holds the issuing CA's Secret, key included. The store's credentials and the repository key are generated per
 // run, written 0600 in the test's temp directory and handed over by file; they are never printed, never
 // in an argument list, and the velero and object-store namespaces are never dumped (kindtest.DumpNamespaces).
 // A FAIL is a measured answer; a cell that could not be measured is NOT RUN and fails the test.
@@ -240,7 +245,7 @@ type l89Run struct {
 	before   l89.Before
 	budget   l89.Budget
 	end      time.Time    // the running cell's end; zero outside a cell
-	fpBefore []string     // both brokers' CA fingerprints before the backup, which cells (c) and (d) compare
+	fpBefore []string     // the hash of the Secret's CA certificate before the backup, which cells (c) and (d) compare
 	running  atomic.Value // the running cell's ID, "" between cells: what the guard's kill marks NOT RUN
 }
 
@@ -605,14 +610,14 @@ var l89Volumes = []struct {
 	pvc   string
 	paths []string
 }{
-	{"data-t-broker-0", []string{"/v/state", "/v/state/issuing-ca.key"}},
-	{"data-t-broker-1", []string{"/v/state", "/v/state/issuing-ca.key"}},
+	{"data-t-broker-0", []string{"/v/state", l89.MarksPath}},
+	{"data-t-broker-1", []string{"/v/state", l89.MarksPath}},
 	{"data-t-port49d-0", []string{"/v/data"}},
 	{"data-t-port49d-1", []string{"/v/data"}},
 }
 
-// snapshot is the stat lines of every volume's paths and the sha256 of each broker's issuing CA
-// certificate (a certificate, never the key).
+// snapshot is the stat lines of every volume's paths and the sha256 of the issuing CA's certificate in its
+// Secret (the certificate, never the key): one hash, since the brokers read one Secret.
 func (r *l89Run) snapshot() (map[string][]l89.Stat, []string) {
 	t := r.t
 	t.Helper()
@@ -622,12 +627,9 @@ func (r *l89Run) snapshot() (map[string][]l89.Stat, []string) {
 			stats[v.pvc] = append(stats[v.pvc], l89.Stat{Path: s.Path, Mode: s.Mode, UID: s.UID, GID: s.GID})
 		}
 	}
-	var fps []string
-	for _, pvc := range []string{"data-t-broker-0", "data-t-broker-1"} {
-		out := r.stack.DebugPod("l89-ca-"+pvc, pvc, "sha256sum /v/state/issuing-ca.pem | cut -d' ' -f1", true)
-		fps = append(fps, strings.TrimSpace(out))
-	}
-	return stats, fps
+	cert := r.stack.Cluster().Kubectl("-n", r.stack.Namespace(), "get", "secret", "port49-issuing-ca", "-o", `jsonpath={.data.issuing-ca\.pem}`)
+	sum := sha256.Sum256([]byte(cert))
+	return stats, []string{hex.EncodeToString(sum[:])}
 }
 
 func (r *l89Run) cellA(t *testing.T, cell *l82.Cell) {
@@ -654,11 +656,11 @@ func (r *l89Run) cellA(t *testing.T, cell *l82.Cell) {
 	}
 	r.before = before0
 	l82Row(cell, "a revocation before the backup (revoke-offline.sh), held in each broker's marks.json", l89MarksText(r.before.Marks))
-	l82Row(cell, "files hashed before the backup (each spool's sentinel, each broker's marks.json and CA certificate)", l89HashText(r.before.Hashes))
+	l82Row(cell, "files hashed before the backup (each spool's sentinel and each broker's marks.json)", l89HashText(r.before.Hashes))
 	before, fpBefore := r.snapshot()
 	logBefore := l89.LogFingerprint(r.kubectl(t, cell, "-n", ns, "logs", "t-broker-0", "-c", "port49-broker"))
-	if fpBefore[0] == "" || fpBefore[0] != fpBefore[1] {
-		r.setupFail(t, cell, "the brokers do not hold one CA before the backup")
+	if fpBefore[0] == sha256Empty {
+		r.setupFail(t, cell, "the Secret port49-issuing-ca has no certificate before the backup")
 	}
 
 	// the chart's example, as shipped
@@ -776,7 +778,7 @@ func (r *l89Run) cellA(t *testing.T, cell *l82.Cell) {
 		a.LogAfter = l89.LogFingerprint(r.kubectl(t, cell, "-n", ns, "logs", "t-broker-0", "-c", "port49-broker"))
 		l82Row(cell, "the fingerprint the broker's \"issuing as\" line prints (first 12), before and after",
 			fmt.Sprintf("%s, %s", l89.FingerprintText(a.LogBefore), l89.FingerprintText(a.LogAfter)))
-		same := fpAfter[0] == fpBefore[0] && fpAfter[1] == fpBefore[1]
+		same := fpAfter[0] == fpBefore[0]
 		if !same {
 			a.FingerprintAfter = "changed: " + l89.Short(fpAfter[0])
 		}

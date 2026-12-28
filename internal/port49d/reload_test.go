@@ -199,7 +199,7 @@ func TestAReloaderWithNoBrokerKeepsOnePrior(t *testing.T) {
 }
 
 const showOnly = `
-platform_set: 1.0.0
+platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: readonly, permit: [show **]}]
 subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
@@ -269,7 +269,7 @@ func TestAPolicyThatDoesNotLoadIsRefusedAndTheOldOneServes(t *testing.T) {
 func TestAPolicyWithNoPlatformSetIsRefusedAtAReloadAndAtAStart(t *testing.T) {
 	rig := newReloadRig(t, minimalPolicy)
 	before := rig.b.Policy.Load().Source
-	noPin := strings.Replace(minimalPolicy, "platform_set: 1.0.0\n", "", 1)
+	noPin := strings.Replace(minimalPolicy, "platform_set: 1.4.0\n", "", 1)
 	if noPin == minimalPolicy {
 		t.Fatal("the test policy names no platform_set to remove")
 	}
@@ -284,6 +284,15 @@ func TestAPolicyWithNoPlatformSetIsRefusedAtAReloadAndAtAStart(t *testing.T) {
 	if strings.Count(out, "refused") != 1 || !strings.Contains(out, "still serving "+before) ||
 		!strings.Contains(out, "platform_set is missing") || !strings.Contains(out, "platform_set: "+platform.DefaultSet) {
 		t.Fatalf("stderr: %q", out)
+	}
+	// A set port49 does not have is refused the same way, and the policy in force stays.
+	rig.write(t, strings.Replace(minimalPolicy, "platform_set: 1.4.0\n", "platform_set: 9.0.0\n", 1))
+	for i := 0; i < 3; i++ {
+		rig.with(func() { rig.r.poll(context.Background()) })
+	}
+	if rig.b.Policy.Load().Source != before ||
+		!strings.Contains(rig.out.String(), "Set 9.0.0 is from a newer port49, so upgrade this program first") {
+		t.Fatalf("a set port49 does not have: stderr: %q", rig.out.String())
 	}
 	_, err := startPolicy(rig.cfg, []byte(noPin), "inventory_file x")
 	if err == nil || !strings.Contains(err.Error(), "platform_set is missing") ||
@@ -986,7 +995,7 @@ const policyWithGroups = minimalPolicy + "key_groups: [{match: {cidr: 10.0.0.0/8
 // they compose (no scope asks there). bob's grant is the unrelated one a later
 // edit revokes.
 const mfaReloadPolicy = `
-platform_set: 1.0.0
+platform_set: 1.4.0
 scopes:
   - {name: all_devices, match: {}}
   - {name: core, match: {tier: core}, on_missing: include, security_log: true,

@@ -196,10 +196,10 @@ func TestTheVeleroExampleNamesARepositoryPassword(t *testing.T) {
 	}
 	lower := strings.ToLower(readme)
 	for what, want := range map[string]string{
-		"that the backup holds the CA key, the broker state and the spool": "the backup holds `issuing-ca.key`",
-		"the broker state":  "broker state",
-		"the spool":         "accounting spool",
-		"bucket encryption": "must be encrypted",
+		"that the bucket holds the CA key": "whoever reads the bucket can issue certificates",
+		"the broker state":                 "broker state",
+		"the spool":                        "accounting spool",
+		"bucket encryption":                "must be encrypted",
 		"access limited to the backup's own credentials": "limited to the backup's own credentials",
 		"the order, Secret before install":               "created before velero is installed",
 		"the order, Secret before the Schedule":          "apply `schedule.yaml` only after step 1",
@@ -375,7 +375,7 @@ func newFakeLab() *fakeLab {
 	f := &fakeLab{files: map[string]string{}}
 	for _, v := range Hashed {
 		if strings.HasPrefix(v.PVC, "data-t-broker") {
-			f.files[v.PVC+":/v/state/issuing-ca.pem"] = "a certificate"
+			f.files[v.PVC+":"+MarksPath] = "marks"
 		}
 	}
 	return f

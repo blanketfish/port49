@@ -106,13 +106,13 @@ func TestProjectionPolicyDeclaresTheLabKey(t *testing.T) {
 	inv := labInventoryForUnit(t)
 	want := labRefusalsControl(t)
 	for _, s := range projectionShapes {
-		assertPolicyAdmits(t, "1.1.0 "+s.name, projectionPolicy("1.1.0", s.roles), inv, want)
+		assertPolicyAdmits(t, "no-entry-denies "+s.name, projectionPolicy("no-entry-denies", s.roles), inv, want)
 	}
-	for _, s := range projectionShapes120 {
-		assertPolicyAdmits(t, "1.2.0 "+s.name, projectionPolicy("1.2.0", s.roles), inv, want)
+	for _, s := range projectionShapesNoReachDenies {
+		assertPolicyAdmits(t, "no-reach-denies "+s.name, projectionPolicy("no-reach-denies", s.roles), inv, want)
 	}
-	for _, s := range projectionShapes130 {
-		assertPolicyAdmits(t, "1.3.0 "+s.name, projectionPolicy("1.3.0", s.roles), inv, want)
+	for _, s := range projectionShapesShipped {
+		assertPolicyAdmits(t, "shipped "+s.name, projectionPolicy("shipped", s.roles), inv, want)
 	}
 }
 
@@ -319,7 +319,7 @@ func TestProjectionPolicyLoadedWithTheInventoryAdmitsTheLabNodes(t *testing.T) {
 	inv := labInventoryForUnit(t)
 	path := filepath.Join(t.TempDir(), "projection.yaml")
 	roles := "  - {name: r, privilege: readonly, permit: [\"show **\"], deny: [\"show configuration **\"]}"
-	if err := os.WriteFile(path, []byte(projectionPolicy("1.2.0", roles)), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(projectionPolicy("no-reach-denies", roles)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	pol, err := loadProjectionPolicy(path, inv)

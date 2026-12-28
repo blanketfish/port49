@@ -147,7 +147,7 @@ func l75ShareIssuer(from, to string) error {
 }
 
 func l75Policy() string {
-	return `platform_set: 1.0.0
+	return `platform_set: 1.4.0
 scopes:
   - {name: all, match: {}}
 roles:
@@ -651,10 +651,10 @@ func l75(t *testing.T, w *regionWorld) []string {
 		// One issuing CA for every broker, as the README has an operator do it: made on b1, then copied
 		// into the others' state dirs. Each making its own is a fleet the store's same-CA check refuses.
 		if i == 1 {
-			cmd := exec.Command(w.broker, "init-issuer", "--config", bs[i].cfg)
+			cmd := exec.Command(w.broker, "init-issuing-ca", "--config", bs[i].cfg)
 			cmd.Env = cmdEnv
 			if out, err := cmd.CombinedOutput(); err != nil {
-				t.Fatalf("INVALID: port49-broker init-issuer for b%d: %v: %s", i, err, w.leakless(oneLineMax(string(out), 400)))
+				t.Fatalf("INVALID: port49-broker init-issuing-ca for b%d: %v: %s", i, err, w.leakless(oneLineMax(string(out), 400)))
 			}
 		} else if err := l75ShareIssuer(filepath.Join(w.dir, "b1-state"), filepath.Join(w.dir, fmt.Sprintf("b%d-state", i))); err != nil {
 			t.Fatalf("INVALID: b%d's issuing CA: %v", i, err)

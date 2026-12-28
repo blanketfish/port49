@@ -26,7 +26,7 @@ We haven't tested these steps as one procedure.
 The new server needs the same keys, certificates and config.
 
 !!! warning "Never make new keys here"
-    Don't run `port49d key sealing` or `port49-broker init-issuer` on the new server. With other keys the two servers can't read each other's
+    Don't run `port49d key sealing` or `port49-broker init-issuing-ca` on the new server. With other keys the two servers can't read each other's
     records.
 
 1. Install the package on the new server ([step 1 of the guide](systemd.md#1-get-the-software)). It also makes port49's users.

@@ -90,11 +90,11 @@ var daemonSubcommands = map[string]func(args []string) int{
 	"store-status": func(a []string) int {
 		return storeStatusCmd("port49d", "127.0.0.1:9049", a, os.Stdout, os.Stderr)
 	},
-	"init-issuer": func(a []string) int {
-		return issuerCmd("port49d", "init-issuer", "/etc/port49/port49d.yaml", config.Load, a, os.Stdout, os.Stderr)
+	"init-issuing-ca": func(a []string) int {
+		return issuerCmd("port49d", "init-issuing-ca", "/etc/port49/port49d.yaml", config.Load, a, os.Stdout, os.Stderr)
 	},
-	"rotate-issuer": func(a []string) int {
-		return issuerCmd("port49d", "rotate-issuer", "/etc/port49/port49d.yaml", config.Load, a, os.Stdout, os.Stderr)
+	"rotate-issuing-ca": func(a []string) int {
+		return issuerCmd("port49d", "rotate-issuing-ca", "/etc/port49/port49d.yaml", config.Load, a, os.Stdout, os.Stderr)
 	},
 }
 
@@ -687,11 +687,6 @@ func policyLines(pol *policy.Policy, now time.Time) []startLine {
 	for _, r := range pol.AdmissionRefusals() {
 		add(fault, "admission: device %s (%s) is refused: %s", platform.Name(r.Device.Name), platform.Name(r.Device.Platform),
 			r.Refused)
-	}
-	// A deny that the policy's platform set does not send to Junos does
-	// nothing there (spec §12); say which role's.
-	for _, f := range pol.DeniesNotSent(now) {
-		add(fault, "policy: %s", f.Message)
 	}
 	for _, n := range pol.Notices() {
 		add(notice, "policy: %s", n)

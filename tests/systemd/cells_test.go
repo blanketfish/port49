@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -106,7 +108,7 @@ func listed(b box, dir string) []string {
 
 // backupsCell runs the shipped snapshot unit (with the ETCDCTL_ environment its comment says to set) and
 // the shipped export unit. The snapshot is the success path: a 0600 file in the 0700 directory
-// tmpfiles-etcd.conf makes, today's name, retention keeping a recent one and dropping an old one. This
+// tmpfiles-etcd.conf makes, a second run that leaves the first one's file alone, retention keeping a recent one and dropping an old one. This
 // smoke's broker has no directory_password verifier, so the export refuses ("so it holds no second
 // factors", internal/port49d/enrollcmd.go): the cell holds the unit's other promise, that a failed
 // run changes nothing: no temporary file, no dated file, and no retention sweep.
@@ -124,13 +126,19 @@ func backupsCell(t *testing.T, u stack) {
 
 	// The snapshot.
 	const snapDir = "/var/backups/port49"
-	today := strings.TrimSpace(b.sh("date +%F"))
 	b.sh("touch -d '20 days ago' " + snapDir + "/etcd-2000-01-01.db")
 	b.sh("touch -d '3 days ago' " + snapDir + "/etcd-2000-01-02.db")
 	if out, err := b.exec("", "systemctl", "start", "port49-etcd-snapshot.service"); err != nil {
 		t.Fatalf("port49-etcd-snapshot.service: %v\n%s\n%s", err, filter(out), filter(b.journal("port49-etcd-snapshot", 0)))
 	}
-	st, err := sdtest.ParseStat(b.sh("stat -c '%U:%G %a %n' " + snapDir + " " + snapDir + "/etcd-" + today + ".db"))
+	made := func() []string {
+		return slices.DeleteFunc(listed(b, snapDir), func(f string) bool { return f == "etcd-2000-01-01.db" || f == "etcd-2000-01-02.db" })
+	}
+	first := made()
+	if len(first) != 1 || !regexp.MustCompile(`^etcd-\d{8}T\d{6}Z\.db$`).MatchString(first[0]) {
+		t.Fatalf("%s holds %v, want one new snapshot named after its time", snapDir, first)
+	}
+	st, err := sdtest.ParseStat(b.sh("stat -c '%U:%G %a %n' " + snapDir + " " + snapDir + "/" + first[0]))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,8 +148,14 @@ func backupsCell(t *testing.T, u stack) {
 	if err := st[1].Want("root:root", "600"); err != nil {
 		t.Error(err)
 	}
-	if got := listed(b, snapDir); strings.Join(got, " ") != "etcd-2000-01-02.db etcd-"+today+".db" {
-		t.Errorf("%s holds %v, want today's snapshot and the 3-day-old one only (the 20-day-old one is retention's)", snapDir, got)
+	if got := listed(b, snapDir); slices.Contains(got, "etcd-2000-01-01.db") || !slices.Contains(got, "etcd-2000-01-02.db") {
+		t.Errorf("%s holds %v, want the 3-day-old one kept and the 20-day-old one gone", snapDir, got)
+	}
+	// A later run the same day replaces nothing: after damage, the last good snapshot is still there.
+	sum := b.sh("sha256sum " + snapDir + "/" + first[0])
+	b.sh("sleep 1; systemctl start port49-etcd-snapshot.service")
+	if second := made(); len(second) != 2 || !slices.Contains(second, first[0]) || b.sh("sha256sum "+snapDir+"/"+first[0]) != sum {
+		t.Errorf("after a second run %s holds %v, want the first snapshot unchanged and a new one", snapDir, second)
 	}
 
 	// The export.

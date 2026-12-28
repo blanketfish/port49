@@ -399,7 +399,8 @@ type labBroker struct {
 	st   *memory.Store
 	mu   sync.Mutex
 	skew time.Duration
-	stop func() // closes the broker's server: the broker is down
+	held time.Time // when set, the clock stands still here and only step moves it
+	stop func()    // closes the broker's server: the broker is down
 	bl   *broker.Listener
 	// The directory sign-in (labOpts.signIn): the directory it asks, the
 	// sealed file its second factors live in, the key that seals it, and the
@@ -431,6 +432,9 @@ func (a acceptHook) Accept() (net.Conn, error) {
 func (l *labBroker) now() time.Time {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	if !l.held.IsZero() {
+		return l.held.Add(l.skew)
+	}
 	return time.Now().Add(l.skew)
 }
 
@@ -572,7 +576,7 @@ func newLabBrokerOpts(t *testing.T, o labOpts) *labBroker {
 	}
 	policyFile := filepath.Join(t.TempDir(), "policy.yaml")
 	if err := os.WriteFile(policyFile, []byte(`
-platform_set: 1.0.0
+platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}`+requirement+`}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
 subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s`+rights+`}]
