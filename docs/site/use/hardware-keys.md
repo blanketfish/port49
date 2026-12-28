@@ -72,7 +72,7 @@ port49 hwkey setup
 
 - **If both keys are there,** it writes them to your config file, as [`issued_key`](../reference/config/client.md#issued_key) and
   [`touch_key`](../reference/config/client.md#touch_key).
-- **If a key is missing,** it prints the `ykman` commands that make it. The last one needs a touch. Run them once, then run
+- **If a key is missing,** it prints the `ykman` commands that make it. Touch the YubiKey each time it blinks. Run them once, then run
   `port49 hwkey setup` again. Plug in one YubiKey only.
 
 !!! warning "port49 never replaces a key"

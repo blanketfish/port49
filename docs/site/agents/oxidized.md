@@ -295,8 +295,7 @@ it listed and leaves it alone. Only IP literals are visited.
 
         - `port49 workload` retries it within its deadline, so a run normally just takes longer; exit
           75 means the window outlasted the deadline.
-        - `port49 token`, through the agent, does not retry: it exits saying to retry in 5s, and
-          running it again is the answer.
+        - `port49 token` retries it for up to 30 seconds. If it still fails, run it again.
 
         The broker's stderr says `mints wait for a takeover to judge bundle ...` and then
         `mints open: ...`, and `port49_broker_mint_gate_closed` reads 1 meanwhile. `/readyz` stays

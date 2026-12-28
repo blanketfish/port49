@@ -186,7 +186,8 @@ is refused and not marked. [Lifting](../operate/people/revoke.md#lifting) says w
 Freshness follows the broker's clock, so a clock step forward can make a fresh list stale. Keep time synchronized.
 
 Watch `time() - port49_crl_next_update_timestamp_seconds > -3600`, `port49_cert_status_unavailable_total` and `port49_crl_loads_total`. All carry a
-`component` label of `broker` or `tls_listener`. The alerts that ship match `tls_listener` only.
+`component` label of `broker` or `tls_listener`. The alerts that ship cover both: `port49_tls_cert_status_unavailable` and
+`port49_crl_next_update_passed` for `tls_listener`, `port49_broker_cert_status_unavailable` and `port49_broker_crl_next_update_passed` for `broker`.
 
 ## Directory password {#directory-password}
 
