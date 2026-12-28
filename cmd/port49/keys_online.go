@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf16"
 
 	"github.com/blanketfish/port49/internal/agent"
 	"github.com/blanketfish/port49/internal/broker/api"
@@ -57,8 +59,37 @@ func keyStatusJSON(st api.KeyStatus, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "port49 keys status:", err)
 		return 1
 	}
-	fmt.Fprintln(stdout, string(out))
+	fmt.Fprintln(stdout, escapeControls(string(out)))
 	return 0
+}
+
+// escapeControls writes each control, format and separator character that the
+// encoder left in a string as \u escapes, so no terminal acts on one: DEL,
+// the 8-bit controls, a bidi override, and the like. Only a string holds one.
+func escapeControls(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if r != '\n' && (unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp)) { // the newline is the indent's
+			if r > 0xFFFF {
+				hi, lo := utf16.EncodeRune(r)
+				fmt.Fprintf(&b, "\\u%04x\\u%04x", hi, lo)
+			} else {
+				fmt.Fprintf(&b, "\\u%04x", r)
+			}
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+// csvCell is a cell that a spreadsheet never runs: one that starts with =, +, -,
+// @, a tab or a return gets a ' in front.
+func csvCell(s string) string {
+	if s != "" && strings.ContainsRune("=+-@\t\r", rune(s[0])) {
+		return "'" + s
+	}
+	return s
 }
 
 // keySentences is what each old version's answer says, for the forms whose
@@ -287,7 +318,8 @@ func keyStatusCSV(st api.KeyStatus, stdout, stderr io.Writer) int {
 		if d.LastUsed != nil {
 			last = d.LastUsed.UTC().Format(time.RFC3339)
 		}
-		_ = w.Write([]string{keyLine(d.Device), keyLine(d.KeyRef), ver, keyLine(d.State), last, keyLine(d.Server), keyLine(d.Reason)})
+		_ = w.Write([]string{csvCell(keyLine(d.Device)), csvCell(keyLine(d.KeyRef)), ver, csvCell(keyLine(d.State)), last,
+			csvCell(keyLine(d.Server)), csvCell(keyLine(d.Reason))})
 	}
 	w.Flush()
 	if err := w.Error(); err != nil {

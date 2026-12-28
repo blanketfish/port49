@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/netip"
 	"net/url"
 	"strconv"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"go.etcd.io/etcd/api/v3/mvccpb"
+	"go.etcd.io/etcd/api/v3/v3rpc/rpctypes"
 	clientv3 "go.etcd.io/etcd/client/v3"
 
 	"github.com/blanketfish/port49/internal/store"
@@ -41,6 +43,17 @@ type keyReporterRec struct {
 	At      time.Time `json:"at"`
 	Started time.Time `json:"started"`
 	Stopped bool      `json:"stopped,omitempty"`
+}
+
+// keyUseErr is unavailable for a report: a refusal means a missing grant, so
+// only a permission denied stays ErrRefused. A login that etcd rejects (an
+// expired or wrong token) is a failure to reach it, and port49d must not tell
+// anyone to add a grant that is not missing.
+func keyUseErr(err error) error {
+	if errors.Is(err, rpctypes.ErrAuthFailed) || errors.Is(err, rpctypes.ErrUserEmpty) || errors.Is(err, rpctypes.ErrInvalidAuthToken) {
+		return fmt.Errorf("%w: %v", store.ErrUnavailable, err)
+	}
+	return unavailable(err)
 }
 
 // afterKeyUsePutRead runs between a put's read and its guarded write, for a
@@ -89,7 +102,7 @@ func (s *Store) putKeyUses(ctx context.Context, us []store.KeyUse) error {
 	for try := 0; try < keyUsePutTries; try++ {
 		resp, err := s.tok.Txn(ctx).Then(gets...).Commit()
 		if err != nil {
-			return unavailable(err)
+			return keyUseErr(err)
 		}
 		if afterKeyUsePutRead != nil {
 			afterKeyUsePutRead()
@@ -117,13 +130,13 @@ func (s *Store) putKeyUses(ctx context.Context, us []store.KeyUse) error {
 		}
 		done, err := s.tok.Txn(ctx).If(cmps...).Then(puts...).Commit()
 		if err != nil {
-			return unavailable(err)
+			return keyUseErr(err)
 		}
 		if done.Succeeded {
 			return nil
 		}
 	}
-	return unavailable(errors.New("key-use records changed under the write three times"))
+	return keyUseErr(errors.New("key-use records changed under the write three times"))
 }
 
 func (s *Store) PutKeyReporter(ctx context.Context, r store.KeyReporter) error {
@@ -132,17 +145,17 @@ func (s *Store) PutKeyReporter(ctx context.Context, r store.KeyReporter) error {
 		return err
 	}
 	_, err = s.tok.Put(probing(ctx), s.k.keyReporter(r.Server), string(body))
-	return unavailable(err)
+	return keyUseErr(err)
 }
 
 func (s *Store) DropKeyVersion(ctx context.Context, keyRef string, version int) error {
 	_, err := s.tok.Delete(probing(ctx), s.k.keyUseVersion(keyRef, version), clientv3.WithPrefix())
-	return unavailable(err)
+	return keyUseErr(err)
 }
 
 func (s *Store) DropKeyUses(ctx context.Context) error {
 	_, err := s.tok.Delete(probing(ctx), s.k.keyUseDevices(), clientv3.WithPrefix())
-	return unavailable(err)
+	return keyUseErr(err)
 }
 
 // scanKeyUse reads every key under prefix in pages, all at the revision of
@@ -157,7 +170,7 @@ func (s *Store) scanKeyUse(ctx context.Context, prefix string, rev *int64, f fun
 		}
 		resp, err := s.tok.Get(probing(ctx), from, opts...)
 		if err != nil {
-			return unavailable(err)
+			return keyUseErr(err)
 		}
 		if *rev == 0 {
 			*rev = resp.Header.Revision

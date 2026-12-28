@@ -90,11 +90,19 @@ var commandPlaces = func() map[string][]PlaceUse {
 // PlacesOf is where a command runs, or nothing if the table has no entry for it.
 func PlacesOf(name string) []PlaceUse { return commandPlaces[name] }
 
+// placeLines are the commands whose two places read better as two sentences than as a bracket.
+var placeLines = map[string]string{
+	"port49 keys status": "Run it on: your computer. With log files, run it in your policy folder.",
+}
+
 // runItOn is the line under a command's description: the usual place first, the exceptions in brackets.
 func runItOn(name string) string {
 	us := commandPlaces[name]
 	if len(us) == 0 {
 		return ""
+	}
+	if line, ok := placeLines[name]; ok {
+		return line
 	}
 	one := func(u PlaceUse) string {
 		if u.When == "" {

@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"go.etcd.io/etcd/api/v3/v3rpc/rpctypes"
 	clientv3 "go.etcd.io/etcd/client/v3"
 
 	"github.com/blanketfish/port49/internal/store"
@@ -293,5 +294,28 @@ func TestAPutThatKeepsLosingTheRaceGivesUp(t *testing.T) {
 	defer func() { afterKeyUsePutRead = nil }()
 	if err := s.PutKeyUses(ctx, []store.KeyUse{u}); err == nil {
 		t.Fatal("a put that never got a clean read said it worked")
+	}
+}
+
+// Only a permission denied says a grant is missing: a rejected login or token
+// is a failure to reach etcd, and port49d must not tell anyone to add a grant.
+func TestOnlyAPermissionDeniedIsAMissingKeyUseGrant(t *testing.T) {
+	for name, c := range map[string]struct {
+		err     error
+		refused bool
+	}{
+		"permission denied": {rpctypes.ErrPermissionDenied, true},
+		"auth failed":       {rpctypes.ErrAuthFailed, false},
+		"invalid token":     {rpctypes.ErrInvalidAuthToken, false},
+		"no user":           {rpctypes.ErrUserEmpty, false},
+		"no leader":         {rpctypes.ErrNoLeader, false},
+	} {
+		got := keyUseErr(c.err)
+		if errors.Is(got, store.ErrRefused) != c.refused {
+			t.Errorf("%s: refused is %v", name, !c.refused)
+		}
+		if !c.refused && !errors.Is(got, store.ErrUnavailable) {
+			t.Errorf("%s: not unavailable: %v", name, got)
+		}
 	}
 }

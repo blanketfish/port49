@@ -206,3 +206,55 @@ func TestAFileNameKeepsTheLogFormAndAskstNoBroker(t *testing.T) {
 		t.Fatalf("%d, %d requests", code, len(stub.requests()))
 	}
 }
+
+// A name that begins like a formula is not run by a spreadsheet.
+func TestACSVCellThatIsAFormulaGetsAQuote(t *testing.T) {
+	st := midRotation()
+	st.Devices = []api.KeyDevice{
+		{Device: `=HYPERLINK("http://x","y")`, KeyRef: "prod_key", State: "not_seen"},
+		{Device: "@SUM(1)", KeyRef: "prod_key", State: "not_seen"},
+		{Device: "-1+1", KeyRef: "prod_key", State: "not_seen"},
+		{Device: "+cmd", KeyRef: "prod_key", State: "not_seen", Reason: "=1+1"},
+		{Device: "plain-1", KeyRef: "prod_key", State: "not_seen"},
+	}
+	keyStub(t, 200, st)
+	_, out, _ := runKeys(t, "--csv")
+	rows, err := csv.NewReader(strings.NewReader(out)).ReadAll()
+	if err != nil || len(rows) != 6 {
+		t.Fatalf("%v %d\n%s", err, len(rows), out)
+	}
+	for _, r := range rows[1:] {
+		for _, cell := range r {
+			if cell != "" && strings.ContainsRune("=+-@", rune(cell[0])) {
+				t.Fatalf("a cell a spreadsheet would run: %q", cell)
+			}
+		}
+	}
+	got := map[string]bool{}
+	for _, r := range rows[1:] {
+		got[r[0]] = true
+	}
+	if !got["'@SUM(1)"] || !got["plain-1"] || !got[`'=HYPERLINK("http://x","y")`] {
+		t.Fatalf("%v", got)
+	}
+}
+
+// JSON leaves no control or format character raw, 8-bit CSI and bidi included.
+func TestJSONHasNoRawControlOrFormatCharacter(t *testing.T) {
+	st := midRotation()
+	st.Devices = []api.KeyDevice{{Device: "a\u009b31m\u202eb\x7fc\U000E0001", KeyRef: "prod_key", State: "not_seen"}}
+	keyStub(t, 200, st)
+	_, out, _ := runKeys(t, "--json")
+	for _, r := range out {
+		if r == '\n' || r == ' ' {
+			continue
+		}
+		if r >= 0x7f || r < 0x20 {
+			t.Fatalf("a raw character %U in the JSON", r)
+		}
+	}
+	var back api.KeyStatus
+	if err := json.Unmarshal([]byte(out), &back); err != nil || back.Devices[0].Device != st.Devices[0].Device {
+		t.Fatalf("the escapes do not read back: %v %v", err, back.Devices)
+	}
+}

@@ -789,7 +789,7 @@ Exit codes:
 
 Show how far the change to a new TACACS+ key is.
 
-Run it on: your computer (your computer, in your policy folder, with log files).
+Run it on: your computer. With log files, run it in your policy folder.
 
 ```text title="Usage"
 port49 keys status [--devices | --json | --csv]

@@ -46,7 +46,15 @@ func (b *Broker) keyStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	now := b.Now()
 	in := keystatus.Input{Uses: uses, Reporters: reporters, Now: now, OneRegion: b.KeyUseOneRegion, InMemory: b.KeyUseInMemory}
-	if p := b.Policy.Load(); p != nil && p.KeysDeclared() {
+	p := b.Policy.Load()
+	if p == nil {
+		// Not "no keys": the broker has no policy yet, and an empty tally would say there is nothing to rotate.
+		w.Header().Set("Retry-After", "10")
+		writeError(w, http.StatusServiceUnavailable, "policy_unavailable",
+			"this broker has no policy loaded yet, so it can't say which keys the devices should use; try again shortly")
+		return
+	}
+	if p.KeysDeclared() {
 		devices, tls, keys := keystatus.FromPolicy(p, now)
 		in.Devices, in.TLS, in.Keys = devices, len(tls), keys
 	}
