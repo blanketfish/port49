@@ -29,6 +29,7 @@ type brokerCert struct {
 	cert, key         string
 	certMode, keyMode os.FileMode
 	oldCert, oldKey   []byte
+	good              struct{ cert, key []byte } // the pair put in place last
 }
 
 func newBrokerCert(t *testing.T, s stack, r restoreRun) *brokerCert {
@@ -91,6 +92,7 @@ func (c *brokerCert) replace(ca *testpki.CA, days int) {
 		c.t.Fatal(err)
 	}
 	was := c.started()
+	c.good.cert, c.good.key = cp, kp
 	c.write(cp, kp)
 	c.r.must("the page's block that puts the certificate in place", c.same)
 	// The page says the broker takes the files at once on SIGHUP, with no restart.
@@ -139,6 +141,36 @@ func (c *brokerCert) firstSerial() *big.Int {
 	return cert.SerialNumber
 }
 
+// badPair puts a certificate that does not belong to the key beside it, runs the page's block, and checks that the broker goes on with the certificate it
+// has and says in its log that the new pair is not used.
+func (c *brokerCert) badPair(ca *testpki.CA) {
+	c.t.Helper()
+	shown, _ := shapetest.BrokerShows(c.t, brokerAddr, c.s.cas.Broker.PEM())
+	pair, err := ca.Issue(testpki.Leaf{CommonName: shown.Subject.CommonName, DNSNames: shown.DNSNames, IPs: shown.IPAddresses,
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(100 * 24 * time.Hour)})
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	cp, _, err := testpki.PEMs(pair)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	logs := func() int { return strings.Count(c.s.run("logs", "--no-color", "port49-broker"), "is not used") }
+	was, started := logs(), c.started()
+	c.write(cp, c.oldKey) // the new certificate with the first key: not a pair
+	c.r.must("the page's block with a pair that does not belong together", c.same)
+	shapetest.WaitFor(c.t, "the broker's log to say that the new pair is not used", time.Minute, func() bool { return logs() > was })
+	if now, _ := shapetest.BrokerShows(c.t, brokerAddr, c.s.cas.Broker.PEM()); now.SerialNumber.Cmp(shown.SerialNumber) != 0 {
+		c.t.Fatal("the broker serves another certificate than the one it had, after a pair that does not belong together was put in place")
+	}
+	if c.started() != started {
+		c.t.Fatal("the broker's container restarted")
+	}
+	// The good pair again: what was served before, which the caller's next step replaces anyway.
+	c.write(c.good.cert, c.good.key)
+	c.r.must("the page's block with the good pair again", c.same)
+}
+
 // back puts the first files in place again and runs the page's block.
 func (c *brokerCert) back() {
 	c.t.Helper()
@@ -169,7 +201,15 @@ func brokerSameCACell(t *testing.T, s stack, dev shapetest.Device) {
 	loginOnceTheStoreAnswers(t, dev, mint)
 	before := c.end()
 	first, _ := shapetest.BrokerShows(t, brokerAddr, s.cas.Broker.PEM())
+	open := shapetest.OpenConn(t, filepath.Join(s.local, "broker"), brokerAddr) // a connection made before the replacement
+	if open.Status() != 200 {
+		t.Fatal("the connection opened before the replacement does not answer")
+	}
 	c.replace(s.cas.Broker, 200)
+	if open.Status() != 200 {
+		t.Fatal("the connection opened before the replacement stopped working")
+	}
+	c.badPair(s.cas.Broker)
 	if after := c.end(); after == before {
 		t.Fatalf("the page's openssl command shows the end date it showed before the new certificate: %s", before)
 	}

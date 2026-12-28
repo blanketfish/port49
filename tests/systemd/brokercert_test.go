@@ -3,6 +3,9 @@
 package systemd
 
 import (
+	"crypto/x509"
+	"encoding/pem"
+	"math/big"
 	"os/exec"
 	"strings"
 	"testing"
@@ -102,6 +105,10 @@ func brokerCertificateCell(t *testing.T, u stack) {
 
 	// With the same CA: a new certificate from the CA the clients trust, a new key.
 	c1, k1 := issue(u.cas.Broker, 200)
+	open := shapetest.OpenConn(t, u.brokerDir, addr) // a connection made before the new certificate, which has to go on working
+	if open.Status() != 200 {
+		t.Fatal("the connection opened before the replacement does not answer")
+	}
 	install(c1, k1)
 	b.runPage(brokerCertPage, "same CA, check-config and SIGHUP", same[0])
 	// The page says the broker takes the files at once on SIGHUP, with no restart: the end date changes and the process is the one that ran before.
@@ -111,6 +118,26 @@ func brokerCertificateCell(t *testing.T, u stack) {
 		t.Fatalf("the broker restarted: main PID %s then %s", started["MainPID"], got["MainPID"])
 	}
 	mintAndLogin(u.brokerDir, "with the same CA")
+	if open.Status() != 200 {
+		t.Fatal("the connection opened before the replacement stopped working")
+	}
+	// A pair that doesn't belong together: the page's check-config refuses it (so the page's block stops before the signal), and a SIGHUP sent anyway
+	// leaves the certificate served as it was and says so in the log.
+	badCert, _ := issue(u.cas.Broker, 300)
+	install(badCert, k1)
+	if out, err := b.exec("", "sh", "-c", strings.SplitN(same[0], " && ", 2)[0]); err == nil {
+		t.Fatalf("check-config accepted a certificate with another key:\n%s", filter(out))
+	}
+	since := b.epoch()
+	b.sh(strings.SplitN(strings.TrimSpace(same[0]), " && ", 2)[1])
+	shapetest.WaitFor(t, "the broker's log to say the new pair is not used", time.Minute, func() bool {
+		return strings.Contains(b.journal("port49-broker", since), "is not used")
+	})
+	if leaf, _ := shapetest.BrokerShows(t, addr, u.cas.Broker.PEM()); leaf.SerialNumber.Cmp(mustSerial(t, c1)) != 0 {
+		t.Fatal("the broker serves another certificate than the good one after a bad pair was put in place")
+	}
+	install(c1, k1)
+	b.runPage(brokerCertPage, "same CA, the good pair back", same[0])
 	if leaf, ok := shapetest.BrokerShows(t, addr, u.cas.Broker.PEM()); !ok || leaf.SerialNumber.Cmp(leaf0.SerialNumber) == 0 {
 		t.Fatal("the broker still shows the first certificate, or the new one is not from the CA the clients trust")
 	}
@@ -159,4 +186,18 @@ func brokerCertificateCell(t *testing.T, u stack) {
 	restore()
 	finished = true
 	mintAndLogin(u.brokerDir, "once the smoke's certificate is back")
+}
+
+// mustSerial is the serial number of the certificate in a PEM file.
+func mustSerial(t *testing.T, certPEM string) *big.Int {
+	t.Helper()
+	b, _ := pem.Decode([]byte(certPEM))
+	if b == nil {
+		t.Fatal("no certificate in the PEM")
+	}
+	c, err := x509.ParseCertificate(b.Bytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return c.SerialNumber
 }

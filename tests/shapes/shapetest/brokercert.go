@@ -1,12 +1,14 @@
 package shapetest
 
 import (
+	"bufio"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
 	"encoding/pem"
 	"io"
 	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
@@ -78,4 +80,43 @@ func BrokerShows(t *testing.T, addr string, caPEM []byte) (leaf *x509.Certificat
 	}
 	_, err := leaf.Verify(x509.VerifyOptions{Roots: roots, DNSName: "", KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}})
 	return leaf, err == nil
+}
+
+// KeptConn is one connection to the broker that stays open, with the lab client certificate: a connection made before a certificate is replaced.
+type KeptConn struct {
+	t  *testing.T
+	c  *tls.Conn
+	rd *bufio.Reader
+}
+
+// OpenConn connects to the broker at addr, trusting nothing (the question is the connection, not the certificate), and returns it open.
+func OpenConn(t *testing.T, brokerDir, addr string) *KeptConn {
+	t.Helper()
+	pair, err := tls.LoadX509KeyPair(filepath.Join(brokerDir, testpki.LabClientCert), filepath.Join(brokerDir, testpki.LabClientKey))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := tls.DialWithDialer(&net.Dialer{Timeout: 5 * time.Second}, "tcp", addr,
+		&tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{pair}})
+	if err != nil {
+		t.Fatalf("opening a connection to the broker: %v", err)
+	}
+	t.Cleanup(func() { c.Close() })
+	return &KeptConn{t: t, c: c, rd: bufio.NewReader(c)}
+}
+
+// Status asks GET /v1/config on the open connection and returns the status. A connection that was closed fails the test.
+func (k *KeptConn) Status() int {
+	k.t.Helper()
+	k.c.SetDeadline(time.Now().Add(10 * time.Second))
+	if _, err := k.c.Write([]byte("GET /v1/config HTTP/1.1\r\nHost: broker\r\nConnection: keep-alive\r\n\r\n")); err != nil {
+		k.t.Fatalf("the connection opened before is closed: %v", err)
+	}
+	resp, err := http.ReadResponse(k.rd, nil)
+	if err != nil {
+		k.t.Fatalf("the connection opened before gives no answer: %v", err)
+	}
+	io.Copy(io.Discard, resp.Body)
+	resp.Body.Close()
+	return resp.StatusCode
 }
