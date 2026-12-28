@@ -122,6 +122,7 @@ func TestSourceTokenReplace(t *testing.T) {
 	if err != nil {
 		die("%v", err)
 	}
+	root = top
 	defer func() {
 		compose := "tests/lab/sot/compose/" + stack + ".yml"
 		raw, _ := os.ReadFile(filepath.Join(top, compose))
