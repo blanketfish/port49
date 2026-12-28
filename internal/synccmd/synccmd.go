@@ -116,18 +116,15 @@ func (f *Flags) RunWith(ask func(context.Context) (inventory.Result, error), nam
 		}
 		return 1
 	}
-	if f.allow != "" && len(res.Allowed) == 0 && len(res.StillHeld) == 0 && len(res.ApprovedRemovals) == 0 && len(res.Back) == 0 && !f.asJSON && (res.Outcome == "published" || res.Outcome == "unchanged") {
-		fmt.Fprintf(stdout, "nothing on this list waits any more, so nothing was approved\n")
-	}
 	if f.asJSON {
 		if err := json.NewEncoder(stdout).Encode(res); err != nil {
 			fmt.Fprintln(stderr, name+":", err)
 			return 1
 		}
-		return Code(res)
+		return approvalCode(res, Code(res))
 	}
 	var said bytes.Buffer
-	code := PrintResultAs(&said, res, f.showLeftOut, name, termstyle.New(stdout, os.Getenv))
+	code := PrintApproval(&said, res, f.allow, f.showLeftOut, name, termstyle.New(stdout, os.Getenv))
 	stdout.Write(said.Bytes())
 	return code
 }
@@ -340,6 +337,27 @@ func waitingTotal(res inventory.Result) string {
 		line += strings.Join(from, ", ") + ". "
 	}
 	return line + "By platform: " + strings.Join(plat, ", ")
+}
+
+// approvalCode is code, except that an approval that let nothing through while something still waits is 1.
+func approvalCode(res inventory.Result, code int) int {
+	if res.Approval == inventory.ApprovalNothing {
+		return 1
+	}
+	return code
+}
+
+// PrintApproval is PrintResultAs for the answer to --approve id: before the rest, a line that says if the approval let nothing through,
+// and why, or that what the list names was approved before. It ends with 1 when nothing was approved and something waits.
+func PrintApproval(w io.Writer, res inventory.Result, id string, full bool, name string, st termstyle.Style) int {
+	switch res.Approval {
+	case inventory.ApprovalNothing:
+		fmt.Fprintf(w, "Nothing was approved with %s: the devices on that list are dealt with already, or the list has changed since. "+
+			"What waits now has the ID below.\n", inventory.Printable(id))
+	case inventory.ApprovalAlready:
+		fmt.Fprintf(w, "Already approved: the devices on list %s are dealt with, and nothing waits.\n", inventory.Printable(id))
+	}
+	return approvalCode(res, PrintResultAs(w, res, full, name, st))
 }
 
 // PrintResult is PrintResultAs for the command on the service's host, with no color.

@@ -333,3 +333,30 @@ func TestARecordThatChangedAfterTheLookIsNotApproved(t *testing.T) {
 		t.Fatalf("%+v %v", res, err)
 	}
 }
+
+// An approval says what it did: approved, nothing while something waits (an old ID), or already done with nothing waiting.
+func TestAnApprovalSaysIfItApprovedNothing(t *testing.T) {
+	rig, shown := threeGone(t)
+	rig.later(time.Minute)
+	if res := rig.allow(t, shown.HeldID); res.Approval != ApprovalDone {
+		t.Fatalf("the whole list approved: %q", res.Approval)
+	}
+	rig.src.inv = at("room", 6) // one more is gone after the list was shown
+	rig.later(time.Minute)
+	waiting := rig.sync(t)
+	if heldNames(waiting) != "leaf-07" {
+		t.Fatalf("%+v", waiting)
+	}
+	rig.later(time.Minute)
+	if res := rig.allow(t, shown.HeldID); res.Approval != ApprovalNothing || heldNames(res) != "leaf-07" || !rig.inForce("leaf-07") {
+		t.Fatalf("the old ID while one waits: %q, %s", res.Approval, heldNames(res))
+	}
+	rig.later(time.Minute)
+	if res := rig.allow(t, waiting.HeldID); res.Approval != ApprovalDone || rig.inForce("leaf-07") {
+		t.Fatalf("the new ID: %q", res.Approval)
+	}
+	rig.later(time.Minute)
+	if res := rig.allow(t, shown.HeldID); res.Approval != ApprovalAlready {
+		t.Fatalf("the old ID with nothing waiting: %q", res.Approval)
+	}
+}

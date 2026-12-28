@@ -3,6 +3,8 @@
 package lab
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -81,5 +83,23 @@ func TestRemovalsNoteHasTheFormOfTheL107Notes(t *testing.T) {
 	}
 	if strings.Contains(note, "closed —") {
 		t.Error("the harness never closes a row: the register's owner does")
+	}
+}
+
+func TestRemovalsSessionWritesUnderTheRepositoryRoot(t *testing.T) {
+	dir, note := removalsPaths("/repo", "netbox-4")
+	if dir != "/repo/tests/lab/sot/removals/netbox-4" || note != "/repo/tests/lab/results/"+removalsRow+"-netbox-4.md" {
+		t.Errorf("%q %q", dir, note)
+	}
+	top, err := repoRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir, note = removalsPaths(top, "nautobot-3")
+	if strings.Contains(dir, "tests/lab/tests/lab") || strings.Contains(note, "tests/lab/tests/lab") || !filepath.IsAbs(dir) || !filepath.IsAbs(note) {
+		t.Errorf("the session would write in a folder of the test's own: %q %q", dir, note)
+	}
+	if _, err := os.Stat(filepath.Join(top, "tests", "lab", "results")); err != nil {
+		t.Errorf("the notes folder is not under %s: %v", top, err)
 	}
 }

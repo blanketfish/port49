@@ -81,6 +81,11 @@ func removalsGuardURL(raw string) error {
 	return nil
 }
 
+// removalsPaths are where a session of stack writes, under the repository root top: the folder of the session text, and the note.
+func removalsPaths(top, stack string) (dir, note string) {
+	return filepath.Join(top, "tests", "lab", "sot", "removals", stack), filepath.Join(top, "tests", "lab", "results", removalsRow+"-"+stack+".md")
+}
+
 // removalsLeaks is how many of values, each at least 8 characters, are in text. A value that is shorter is no credential.
 func removalsLeaks(text string, values []string) int {
 	n := 0
@@ -180,16 +185,20 @@ func TestRemovalsEndToEnd(t *testing.T) {
 	for _, k := range []string{"L27_TOKEN", "L27_DB_PASSWORD", "L27_SECRET_KEY", "L27_ADMIN_PASSWORD", "L27_API_KEY", "L27_API_TOKEN", "L27_TOKEN_PEPPER"} {
 		secrets = append(secrets, os.Getenv(k))
 	}
+	top, err := repoRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer func() {
 		compose := "tests/lab/sot/compose/" + stack + ".yml"
-		raw, _ := os.ReadFile(filepath.Join(root, compose))
+		raw, _ := os.ReadFile(filepath.Join(top, compose))
 		image, version := removalsComposeImage(string(raw), product)
 		note := removalsNote(removalsRow, stack, product, image, version, compose, time.Now().UTC().Format("2006-01-02"), steps)
 		if n := removalsLeaks(session.String()+note, secrets); n != 0 {
 			t.Errorf("the session or its note holds %d credential(s) of this run; neither is written", n)
 			return
 		}
-		dir := filepath.Join(root, "tests", "lab", "sot", "removals", stack)
+		dir, notePath := removalsPaths(top, stack)
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Error(err)
 			return
@@ -197,7 +206,7 @@ func TestRemovalsEndToEnd(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, "session.txt"), session.Bytes(), 0o644); err != nil {
 			t.Error(err)
 		}
-		if err := os.WriteFile(filepath.Join(root, "tests", "lab", "results", removalsRow+"-"+stack+".md"), []byte(note), 0o644); err != nil {
+		if err := os.WriteFile(notePath, []byte(note), 0o644); err != nil {
 			t.Error(err)
 		}
 	}()
@@ -233,7 +242,7 @@ func TestRemovalsEndToEnd(t *testing.T) {
 	ctx := context.Background()
 	print := func(res inventory.Result, full bool) (string, int) {
 		var b bytes.Buffer
-		code := synccmd.PrintResultAs(&b, res, full, "port49-inventory sync", termstyle.Style{})
+		code := synccmd.PrintApproval(&b, res, "", full, "port49-inventory sync", termstyle.Style{})
 		return strings.TrimSpace(b.String()), code
 	}
 	live := func(label string) inventory.Result {
@@ -278,10 +287,18 @@ func TestRemovalsEndToEnd(t *testing.T) {
 		}
 		say("-- created %s in %s through its API", name, stack)
 	}
+	lastCode := 0
 	approve := func(id string, devices ...string) (inventory.Result, error) {
 		res, err := s.Approve(ctx, "lab:removals", id, devices)
-		text, code := print(res, false)
-		say("\n== port49-inventory sync --approve %s %v (exit %d, error %v)\n%s", id, devices, code, err, text)
+		if err != nil {
+			// The command prints the refusal, and no result.
+			say("\n== port49-inventory sync --approve %s %v (exit 1)\n%v", id, devices, err)
+			return res, err
+		}
+		var b bytes.Buffer
+		code := synccmd.PrintApproval(&b, res, id, false, "port49-inventory sync", termstyle.Style{})
+		say("\n== port49-inventory sync --approve %s %v (exit %d)\n%s", id, devices, code, strings.TrimSpace(b.String()))
+		lastCode = code
 		return res, err
 	}
 	say("%s on %s, the service's limit is 2%% of a source's devices", removalsRow, stack)
@@ -330,7 +347,7 @@ func TestRemovalsEndToEnd(t *testing.T) {
 		"leaf-201 served %v, held %v, id %q", served("leaf-201"), names(res.HeldRemovals), res.HeldID)
 
 	// 5. One removal approved alone.
-	res, err := approve(id1, "leaf-110")
+	res, err = approve(id1, "leaf-110")
 	cur := s.Current()
 	_, _, openErr := bundle.Open(cur.Raw, []ed25519.PublicKey{pub})
 	id2 := res.HeldID
@@ -351,12 +368,14 @@ func TestRemovalsEndToEnd(t *testing.T) {
 		"error %v, held %v, id %q", err, names(res.HeldRemovals), id3)
 	rawNow := slices.Clone(s.Current().Raw)
 	for _, old := range []struct{ label, id string }{{"the ID that was shown before the approval", id2}, {"the first list's ID", id1}} {
-		for _, only := range [][]string{nil, {"leaf-113"}} {
-			_, err = approve(old.id, only...)
-			check(old.label+" approves nothing "+fmt.Sprint(only), "refused with a sentence, leaf-113 still served and waiting, the bundle in force unchanged",
-				err != nil && (errors.Is(err, inventory.ErrUnknownChange) || errors.Is(err, inventory.ErrNotOnList)) && served("leaf-113") &&
-					bytes.Equal(s.Current().Raw, rawNow), "error %v, leaf-113 served %v, bundle unchanged %v", err, served("leaf-113"), bytes.Equal(s.Current().Raw, rawNow))
-		}
+		res, err = approve(old.id)
+		check(old.label+" approves nothing", "it says nothing was approved and exits 1, leaf-113 still served and waiting under its own ID, the bundle in force unchanged",
+			err == nil && res.Approval == inventory.ApprovalNothing && lastCode == 1 && served("leaf-113") && res.HeldID == id3 && bytes.Equal(s.Current().Raw, rawNow),
+			"error %v, approval %q, exit %d, leaf-113 served %v, bundle unchanged %v", err, res.Approval, lastCode, served("leaf-113"), bytes.Equal(s.Current().Raw, rawNow))
+		_, err = approve(old.id, "leaf-113")
+		check(old.label+" cannot name the new device", "refused: the device is not on that list, the bundle in force unchanged",
+			errors.Is(err, inventory.ErrNotOnList) && served("leaf-113") && bytes.Equal(s.Current().Raw, rawNow),
+			"error %v, leaf-113 served %v, bundle unchanged %v", err, served("leaf-113"), bytes.Equal(s.Current().Raw, rawNow))
 	}
 
 	// What a port49d at a limit of 0 does with the list that took leaf-111 and leaf-112 out: it takes it only because they are named.

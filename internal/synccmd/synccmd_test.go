@@ -191,3 +191,36 @@ func TestAnIDFromPort49dSaysWhereItBelongs(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, errOut.String())
 	}
 }
+
+func TestAnApprovalThatApprovedNothingSaysSoAndExits1(t *testing.T) {
+	waiting := inventory.Result{Outcome: "unchanged", Sequence: 5, Approval: inventory.ApprovalNothing, HeldID: "83a94fbb50416621", RemovalLimit: 2,
+		SourceDevices: map[string]int{"lab": 118}, HeldRemovals: []inventory.HeldRemoval{{Device: "leaf-113", Source: "lab", How: "removed", Platform: "arista_eos"}}}
+	var b bytes.Buffer
+	code := PrintApproval(&b, waiting, "2268dfe1b8b58cba", false, "port49-inventory sync", termstyle.Style{})
+	first, _, _ := strings.Cut(b.String(), "\n")
+	if code != 1 || first != "Nothing was approved with 2268dfe1b8b58cba: the devices on that list are dealt with already, or the list has changed since. What waits now has the ID below." ||
+		!strings.Contains(b.String(), "--approve 83a94fbb50416621") {
+		t.Errorf("exit %d:\n%s", code, b.String())
+	}
+	b.Reset()
+	done := inventory.Result{Outcome: "unchanged", Sequence: 5, Approval: inventory.ApprovalAlready}
+	code = PrintApproval(&b, done, "2268dfe1b8b58cba", false, "port49-inventory sync", termstyle.Style{})
+	if code != 0 || !strings.HasPrefix(b.String(), "Already approved: the devices on list 2268dfe1b8b58cba are dealt with, and nothing waits.\n") {
+		t.Errorf("exit %d:\n%s", code, b.String())
+	}
+	b.Reset()
+	if code = PrintApproval(&b, inventory.Result{Outcome: "published", Approval: inventory.ApprovalDone}, "2268dfe1b8b58cba", false, "x", termstyle.Style{}); code != 0 ||
+		strings.Contains(b.String(), "Nothing was approved") || strings.Contains(b.String(), "Already approved") {
+		t.Errorf("exit %d:\n%s", code, b.String())
+	}
+}
+
+func TestTheJSONOfAnApprovalThatApprovedNothingExits1(t *testing.T) {
+	f := &Flags{allow: "2268dfe1b8b58cba", asJSON: true}
+	var out, errOut bytes.Buffer
+	res := inventory.Result{Outcome: "unchanged", Approval: inventory.ApprovalNothing, HeldID: "83a94fbb50416621"}
+	code := f.RunWith(func(context.Context) (inventory.Result, error) { return res, nil }, "port49-inventory sync", "", &out, &errOut)
+	if code != 1 || !strings.Contains(out.String(), `"approval":"nothing_approved"`) {
+		t.Errorf("exit %d: %s", code, out.String())
+	}
+}

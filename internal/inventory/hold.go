@@ -657,7 +657,28 @@ func (s *Syncer) Approve(ctx context.Context, caller, id string, devices []strin
 	if !quiet {
 		s.mirror(ctx)
 	}
+	res.Approval = approvalOf(res)
 	return res, nil
+}
+
+// The words of Result.Approval.
+const (
+	ApprovalDone    = "approved"
+	ApprovalNothing = "nothing_approved"
+	ApprovalAlready = "already_approved"
+)
+
+// approvalOf says what an approval's sync did. A sync that failed says nothing: its reason is the answer.
+func approvalOf(res Result) string {
+	switch {
+	case res.Outcome != OutcomePublished && res.Outcome != OutcomeUnchanged:
+		return ""
+	case len(res.Allowed) > 0 || len(res.ApprovedRemovals) > 0 || len(res.Back) > 0:
+		return ApprovalDone
+	case len(res.Held) > 0 || len(res.HeldRemovals) > 0 || len(res.StillHeld) > 0:
+		return ApprovalNothing
+	}
+	return ApprovalAlready
 }
 
 func (s *Syncer) allowance(caller, id string, devices []string) (*allowance, error) {
