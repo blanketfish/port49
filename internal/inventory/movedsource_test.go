@@ -1,0 +1,101 @@
+package inventory
+
+import (
+	"net/netip"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/blanketfish/port49/internal/admission"
+	"github.com/blanketfish/port49/internal/bundle"
+)
+
+// moveAllToB moves every device of the first source to b, with change applied to each, and leaves the first source with none. A second source comes with
+// a restart, and after one the service has no answer of the first source to go on with.
+func moveAllToB(t *testing.T, rig *unreadRig, restart bool, change func(d *admission.Device)) Result {
+	t.Helper()
+	moved := slices.Clone(rig.src.inv.Devices)
+	for i := range moved {
+		change(&moved[i])
+	}
+	rig.src.inv = admission.Inventory{}
+	rig.b.inv = admission.Inventory{Devices: append(slices.Clone(rig.b.inv.Devices), moved...)}
+	rig.later(2 * time.Hour)
+	if restart {
+		sources := rig.s.Sources
+		rig.restart(t)
+		rig.s.Sources = sources
+	}
+	return rig.sync(t)
+}
+
+// A full move: the devices with the same connection go over without anyone, and the one with another connection, or with a loss, waits as it was.
+func TestAMoveOfEveryDeviceAsksAboutTheOneThatChanged(t *testing.T) {
+	for _, restart := range []bool{false, true} {
+		for name, c := range map[string]struct {
+			change func(d *admission.Device)
+			reason string
+		}{
+			"another address":   {func(d *admission.Device) { d.Addresses = []netip.Addr{netip.MustParseAddr("10.88.0.2")} }, ReasonAddress},
+			"another transport": {func(d *admission.Device) { d.Transport = admission.TransportTLS }, ReasonTransport},
+			"no address":        {func(d *admission.Device) { d.Addresses = nil }, bundle.NoAddress},
+			"no site":           {func(d *admission.Device) { d.Attributes = nil }, AttributeLost},
+			"nothing else":      {func(*admission.Device) {}, ""},
+		} {
+			t.Run(name+map[bool]string{true: " after a restart"}[restart], func(t *testing.T) {
+				rig := newUnreadRig(t)
+				was := devicesByName(rig.s.Current().Inv)["leaf-02"]
+				res := moveAllToB(t, rig, restart, func(d *admission.Device) {
+					if d.Name == "leaf-02" {
+						c.change(d)
+					}
+				})
+				if res.Outcome != OutcomePublished {
+					t.Fatalf("%s %s", res.Outcome, res.Reason)
+				}
+				if c.reason == "" {
+					if len(res.HeldRemovals)+len(res.Held) != 0 || rwSource(rig.s.Current(), "leaf-02") != "b" {
+						t.Fatalf("a move that changes nothing else waits: %s", rwWaits(res))
+					}
+					return
+				}
+				if len(res.HeldRemovals) != 1 || res.HeldRemovals[0].Device != "leaf-02" || !strings.Contains(strings.Join(res.HeldRemovals[0].Reasons, " "), c.reason) {
+					t.Fatalf("want leaf-02 alone, for %s: %s", c.reason, rwWaits(res))
+				}
+				if now := devicesByName(rig.s.Current().Inv)["leaf-02"]; rwSay(now) != rwSay(was) {
+					t.Fatalf("leaf-02 waits and isn't as it was: %s, was %s", rwSay(now), rwSay(was))
+				}
+				if rwSource(rig.s.Current(), "leaf-03") != "b" {
+					t.Fatal("leaf-03 changed nothing and didn't go over")
+				}
+			})
+		}
+	}
+}
+
+// Devices without an address are known by name alone. One that moved is one device, not two records that rule each other out.
+func TestAMoveOfDevicesWithoutAnAddressRemovesNone(t *testing.T) {
+	for _, restart := range []bool{false, true} {
+		rig := newUnreadRig(t)
+		for i := range rig.src.inv.Devices {
+			if i >= 5 {
+				rig.src.inv.Devices[i].Addresses = nil
+			}
+		}
+		if res := rig.sync(t); res.HeldID != "" {
+			if done := rig.allow(t, res.HeldID); done.HeldID != "" {
+				t.Fatalf("%s", rwWaits(done))
+			}
+		}
+		res := moveAllToB(t, rig, restart, func(*admission.Device) {})
+		if res.Outcome != OutcomePublished || len(res.HeldRemovals)+len(res.Held)+len(res.LeftOut) != 0 {
+			t.Fatalf("restart %v: %s, waits %s, left out %v", restart, res.Outcome, rwWaits(res), res.LeftOut)
+		}
+		for _, name := range []string{"leaf-02", "leaf-08"} {
+			if got := rwSource(rig.s.Current(), name); got != "b" {
+				t.Fatalf("restart %v: %s is under %q, want b", restart, name, got)
+			}
+		}
+	}
+}

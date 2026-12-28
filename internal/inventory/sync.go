@@ -726,7 +726,7 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		}
 		lists[i] = got
 	}
-	bareTwins := twinsWithoutAddress(lists)
+	bareTwins := twinsWithoutAddress(s.listsWithoutMoved(lists))
 	for n, src := range s.Sources {
 		got := lists[n]
 		_, readNow := s.fetched[src.Name()]
@@ -800,6 +800,12 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		return r
 	}
 	kept = s.withoutMoved(kept)
+	// A device that a source read now gives isn't filled in any more, whatever the source it left has answered since the start: its move is judged.
+	for _, k := range kept {
+		if _, readNow := s.fetched[k.src]; readNow && !s.emptied[k.src] {
+			delete(filled, k.d.Name)
+		}
+	}
 	var all []admission.Device
 	if dups := findDuplicates(kept); len(dups) > 0 {
 		same := s.duplicatesLine(dups)
@@ -1240,6 +1246,25 @@ func (s *Syncer) withoutMoved(kept []owned) []owned {
 		}
 	}
 	return slices.DeleteFunc(slices.Clone(kept), func(k owned) bool { return s.emptied[k.src] && gives[k.d.Name] })
+}
+
+// listsWithoutMoved is withoutMoved for the sources' lists as they were read: a device that moved is one record, so it isn't its own twin.
+func (s *Syncer) listsWithoutMoved(lists []admission.Inventory) []admission.Inventory {
+	gives := map[string]bool{}
+	for i, src := range s.Sources {
+		if !s.emptied[src.Name()] {
+			for _, d := range lists[i].Devices {
+				gives[d.Name] = true
+			}
+		}
+	}
+	out := slices.Clone(lists)
+	for i, src := range s.Sources {
+		if s.emptied[src.Name()] {
+			out[i].Devices = slices.DeleteFunc(slices.Clone(out[i].Devices), func(d admission.Device) bool { return gives[d.Name] })
+		}
+	}
+	return out
 }
 
 // movedFrom is what to do about the names in dups that two sources have when one of them can't be read: the devices may have moved from
