@@ -801,6 +801,11 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		return r
 	}
 	kept = s.withoutMoved(kept)
+	// What an emptied source gave before stands in only for the devices that are still under it. One that went over to another source, and is gone from
+	// there now, was removed.
+	if prev != nil {
+		kept = slices.DeleteFunc(kept, func(k owned) bool { return s.emptied[k.src] && !slices.Contains(prev.Doc.Sources[k.src], k.d.Name) })
+	}
 	// A device that a source read now gives isn't filled in any more, whatever the source it left has answered since the start: its move is judged.
 	for _, k := range kept {
 		if _, readNow := s.fetched[k.src]; readNow && !s.emptied[k.src] {

@@ -3,6 +3,7 @@ package inventory
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"net/netip"
 	"slices"
 	"strings"
@@ -157,6 +158,50 @@ func TestTheWaitingDeviceOfAFullMoveCanBeApproved(t *testing.T) {
 				rig.later(time.Minute)
 				if twice := rig.allow(t, res.HeldID); twice.Outcome != OutcomeUnchanged || !bytes.Equal(raw, rig.s.Current().Raw) {
 					t.Fatalf("the same approval again: %s %s", twice.Outcome, twice.Reason)
+				}
+			})
+		}
+	}
+}
+
+// While a device of a full move waits, the service still has the earlier list of the source it left. A device that is removed from its new source,
+// such as a stolen one, must not come back from there.
+func TestADeviceRemovedFromItsNewSourceDoesNotComeBackFromTheOldOne(t *testing.T) {
+	for _, restart := range []bool{false, true} {
+		for _, readdressed := range []bool{false, true} { // its address changed in the new source after the move
+			t.Run(fmt.Sprintf("restart %v, another address first %v", restart, readdressed), func(t *testing.T) {
+				rig := newUnreadRig(t)
+				res := moveAllToB(t, rig, restart, func(d *admission.Device) {
+					if d.Name == "leaf-02" {
+						d.Addresses = []netip.Addr{netip.MustParseAddr("10.88.0.2")}
+					}
+				})
+				if len(res.HeldRemovals) != 1 || rwSource(rig.s.Current(), "leaf-05") != "b" {
+					t.Fatalf("want leaf-02 to wait and leaf-05 under b: %s", rwWaits(res))
+				}
+				if readdressed {
+					rig.b.inv.Devices = slices.Clone(rig.b.inv.Devices)
+					for i := range rig.b.inv.Devices {
+						if rig.b.inv.Devices[i].Name == "leaf-05" {
+							rig.b.inv.Devices[i].Addresses = []netip.Addr{netip.MustParseAddr("10.88.0.5")}
+						}
+					}
+					rig.later(2 * time.Hour)
+					rig.sync(t)
+					if got := rwSay(devicesByName(rig.s.Current().Inv)["leaf-05"]); !strings.Contains(got, "10.88.0.5") {
+						t.Fatalf("the new address of leaf-05 is not in force: %s", got)
+					}
+				}
+				rig.b.inv.Devices = slices.DeleteFunc(slices.Clone(rig.b.inv.Devices), func(d admission.Device) bool { return d.Name == "leaf-05" })
+				rig.later(2 * time.Hour)
+				res = rig.sync(t)
+				if rig.inForce("leaf-05") || len(res.HeldRemovals) != 1 || res.HeldRemovals[0].Device != "leaf-02" {
+					t.Fatalf("%s: leaf-05 was removed from b and is in force: %v, under %q; waiting: %s", res.Outcome, rig.inForce("leaf-05"),
+						rwSource(rig.s.Current(), "leaf-05"), rwWaits(res))
+				}
+				rig.later(time.Minute)
+				if done := rig.allow(t, res.HeldID); done.Approval != ApprovalDone || rig.inForce("leaf-05") {
+					t.Fatalf("the approval of leaf-02: %s %q %s, leaf-05 in force: %v", done.Outcome, done.Approval, done.Reason, rig.inForce("leaf-05"))
 				}
 			})
 		}
