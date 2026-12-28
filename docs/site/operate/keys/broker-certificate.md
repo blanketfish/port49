@@ -82,4 +82,4 @@ People's computers know only the old CA. Teach them the new one first, or everyo
 4. People run `port49 login` again. They need no new file. Give the new CA file to anyone who didn't log in during step 2, and to every script.
 5. When everyone has the new CA, take the setting out.
 
-We ran both procedures with containers. We haven't tested them with systemd or Helm.
+We ran both procedures with containers, except the command that copies the bundle in step 1. We haven't tested them with systemd or Helm.
