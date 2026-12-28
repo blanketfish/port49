@@ -120,15 +120,15 @@ Every broker logs `issuing as ... (sha256:...)`, with the same new fingerprint. 
 
 ## If the CA's key leaked, or the CA has expired {#leaked}
 
-A leaked key makes a certificate in anyone's name. First close the access that leaked it: a new CA that someone else can read is no help.
-A staged key was in the same place and leaked too: remove both staged files, then stage again:
+A leaked key makes a certificate in anyone's name. First close the access that leaked it, or the new CA leaks too.
+A staged key leaked with it: remove both staged files, then stage again:
 
 | Install | Remove the staged files |
 |---|---|
 | Helm | `kubectl -n port49 patch secret port49-issuing-ca --type=json -p '[{"op":"remove","path":"/data/issuing-ca-next.pem"},{"op":"remove","path":"/data/issuing-ca-next.key"}]'` |
 | External Secrets | write the secret again without those two fields |
-| systemd | `sudo rm /var/lib/port49-broker/issuing-ca-next.pem /var/lib/port49-broker/issuing-ca-next.key` |
-| Containers | `docker run --rm -v port49_broker-state:/a alpine:3.22 rm /a/issuing-ca-next.pem /a/issuing-ca-next.key` |
+| systemd | On every broker server: `sudo rm -f /var/lib/port49-broker/issuing-ca-next.pem /var/lib/port49-broker/issuing-ca-next.key` |
+| Containers | On the broker server: `docker run --rm -v port49_broker-state:/a alpine:3.22 rm -f /a/issuing-ca-next.pem /a/issuing-ca-next.key` |
 
 Then do the same steps without the day's wait: once every broker has restarted with the new CA, remove the old one (`issuing-ca-previous.pem`, or `finish`
 with Helm) and restart. Not sooner. Everyone signs in again. Close open device sessions you don't recognise.
