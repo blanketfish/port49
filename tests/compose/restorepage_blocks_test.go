@@ -133,6 +133,23 @@ func TestTheKeyPagesHaveTheCompleteContainerBlocks(t *testing.T) {
 	if !strings.Contains(readText(t, "../../docs/site/operate/keys/broker-certificate.md"), "openssl s_client -connect broker.example.com:8443") {
 		t.Error("the broker certificate page has no openssl s_client -connect broker.example.com:8443 command")
 	}
+	// Item 5's pages: the etcd certificates page, the health check and backup blocks it uses, the device key steps.
+	for _, c := range []struct {
+		path, heading string
+		n             int
+	}{
+		{"../../docs/site/operate/keys/etcd-certificates.md", "## See when they end", 1},
+		{"../../docs/site/operate/keys/etcd-certificates.md", "## Renew the certificates {#renew}", 3},
+		{"../../docs/site/operate/keys/etcd-certificates.md", "## Replace the CA {#replace-the-ca}", 1},
+		{"../../docs/site/operate/check-health.md", "## 2. Check etcd {#store-status}", 1},
+		{"../../docs/site/operate/policy/put-in-place.md", "## Steps", 2},
+		{"../../docs/site/operate/keys/device-key.md", "## 5. See who still has the old key {#phase-out-the-old-version}", 1},
+		{"../../docs/site/operate/keys/device-key.md", "## 6. Take the old key away", 1},
+	} {
+		if got, _, ok := containerBlocks(t, c.path, c.heading); !ok || len(got) != c.n {
+			t.Errorf("%s, %q: the Containers tab has %d blocks (tab found: %t), the cells run %d", c.path, c.heading, len(got), ok, c.n)
+		}
+	}
 	body, err := os.ReadFile(encryptionKeyPage)
 	if err != nil {
 		t.Fatal(err)
