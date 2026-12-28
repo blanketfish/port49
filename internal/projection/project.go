@@ -417,8 +417,7 @@ func (g generator) render() (Result, error) {
 	return res2, nil
 }
 
-// shape is the reply as the set renders it without DenyReachBits (set
-// the no-reach-denies reply's), except where that reply leaves refused on the device a carve-out
+// shape is the reply as the no-reach-denies reply renders it (the set without DenyReachBits), except where that reply leaves refused on the device a carve-out
 // of a listed bit the grant permits, `show configuration`: there it is the
 // reply sending the bit with its undecided reach denied (decision 48), where
 // the grant allows it (reachDenies). A grant whose no-reach-denies reply already runs
@@ -917,7 +916,7 @@ func (g generator) entryDenies(res Result) ([]engine.Rule, bool) {
 }
 
 // closesEntries reports whether the dialect closes the RPC entry points
-// (RPCEntryDenies): the no-reach-denies reply. What the entry deny makes possible renders
+// (RPCEntryDenies): the shipped reply. What the entry deny makes possible renders
 // only there, so a block that drops it renders as the no-entry-denies reply does (decision 44 ruling 5).
 func (g generator) closesEntries() bool { return len(g.in.Dialect.RPCEntryDenies) > 0 }
 
@@ -1107,8 +1106,9 @@ func (g generator) rpcWhy() string {
 			"closed", g.in.Platform, strings.Join(g.in.Dialect.RPCEntryDenies, ", "))
 	}
 	return fmt.Sprintf("on %s a wire deny does not bind a native RPC a CLI session reaches through `xml-mode` "+
-		"(tests/lab/results/L12-netconf-juniper_*.md, tests/lab/results/L26c-juniper_*.md), and this platform set sends no "+
-		"rpc_entry_denies (the no-reach-denies reply does), so port49 fails the composition closed", g.in.Platform)
+		"(tests/lab/results/L12-netconf-juniper_*.md, tests/lab/results/L26c-juniper_*.md), and the policy's own "+
+		"platforms: block for it sets rpc_entry_denies to [], so port49 fails the composition closed. Take "+
+		"rpc_entry_denies out of that block to have port49 close those entry points instead", g.in.Platform)
 }
 
 // rpcReach is the refusal of a deny that is the only guard beneath bit b.

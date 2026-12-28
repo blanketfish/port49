@@ -666,6 +666,11 @@ func TestAnEntryDenyClosesRPCBeneathADeny(t *testing.T) {
 		res.Shape != ShapeFailClosed || res.FailClosed != FailRefusedShape {
 		t.Fatalf("the no-entry-denies reply, unchanged: %s %+v %v", res.Shape, res.Refusal, err)
 	}
+	// The refusal says in plain words what to take out of the policy's block, and names no internal reply.
+	if msg := fmt.Sprint(res.Refusal); !strings.Contains(msg, "sets rpc_entry_denies to []") ||
+		!strings.Contains(msg, "Take rpc_entry_denies out of that block") || strings.Contains(msg, "reply does") {
+		t.Errorf("the refusal does not tell the admin what to do: %s", msg)
+	}
 	// The baseline's deny: operator, everything its bits and the baseline
 	// reach but `start`.
 	ops := []engine.Rule{permit("show **"), permit("clear **"), permit("request **"), permit("test **")}
@@ -916,7 +921,7 @@ func TestTheShippedSetsEntryDeny(t *testing.T) {
 	was, err1 := Project(shipped(noEntryDenies, "readonly", permit("show **")))
 	res, err = Project(shipped(noReachDenies, "readonly", permit("show **")))
 	if err != nil || err1 != nil || res.Shape != ShapeNarrow || !slices.Equal(res.Attributes, was.Attributes) {
-		t.Fatalf("readonly: %s %q, under 1.1.0 %q: %v %v", res.Shape, res.Attributes, was.Attributes, err, err1)
+		t.Fatalf("readonly: %s %q, under no-entry-denies %q: %v %v", res.Shape, res.Attributes, was.Attributes, err, err1)
 	}
 	for _, rules := range [][]engine.Rule{
 		{permit("show **"), deny("show configuration **")},
@@ -925,13 +930,13 @@ func TestTheShippedSetsEntryDeny(t *testing.T) {
 		level := map[bool]string{true: "readonly", false: "operator"}[rules[0].Rule == "show **"]
 		res, err = Project(shipped(noEntryDenies, level, rules...))
 		if err != nil || res.Shape != ShapeFailClosed || !slices.Equal(res.Attributes, []string{"deny-commands=^.*$"}) {
-			t.Errorf("1.1.0 %s: %s %q %v", level, res.Shape, res.Attributes, err)
+			t.Errorf("no-entry-denies %s: %s %q %v", level, res.Shape, res.Attributes, err)
 		}
 	}
 }
 
 // RFC 8907's 255 bytes hold a readonly's deny beneath `show **` under set
-// 1.2.0 (decision 44 ruling 10): fourteen baseline denies, `xml-mode` sent as
+// no-reach-denies (decision 44 ruling 10): fourteen baseline denies, `xml-mode` sent as
 // nothing, the twelve `word **` ones in one alternative with the entry deny,
 // `set cli` beside them, and the grant's. Measured in pre-flight: 170 and 165 bytes of deny-commands.
 func TestAReadonlyWithAShowDenyFitsTheBudget(t *testing.T) {
