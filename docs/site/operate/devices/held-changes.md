@@ -56,7 +56,7 @@ All devices of the edit keep their old values and go on working, for as long as 
     You see one line for each device, and an ID:
 
     ```text title="You should see"
-    ... `port49-inventory sync --allow-changes 6760526c7322eac5`, then change the devices. ...
+    ... `port49-inventory sync --approve 6760526c7322eac5`, then change the devices. ...
       held: leaf-002: address 10.5.0.3 → 10.5.9.2
       held: leaf-003: address 10.5.0.4 → 10.5.9.3
     ```
@@ -66,7 +66,7 @@ All devices of the edit keep their old values and go on working, for as long as 
     !!! warning "After step 3, logins on these devices fail until you do step 4"
         Take a few at a time, and have the local account ready. For a move to TLS, add the TLS server to the device before step 3.
 
-3. Run the same command with `--allow-changes` and the ID in place of `--dry-run`. For part of the list, add `--device leaf-002`, once for
+3. Run the same command with `--approve` and the ID in place of `--dry-run`. For part of the list, add `--device leaf-002`, once for
    each device. What is left gets a new ID.
 4. Change the devices, and log in to one.
 
@@ -95,7 +95,7 @@ stops removals too: a stolen device you took out stays in until this is solved.
     port49 inventory diff --policy policy.yaml --config port49d.yaml old.yaml new.yaml
     ```
 
-2. Put the ID it prints in [`inventory.allow_changes`](../../reference/config/port49d.md#inventory-allow_changes) in `port49d.yaml`, and
+2. Put the ID it prints in [`inventory.approve_changes`](../../reference/config/port49d.md#inventory-approve_changes) in `port49d.yaml`, and
    [make port49d read it](../policy/put-in-place.md). Logins on these devices now fail until you change them.
 
 Reference: [`port49 inventory diff`](../../reference/commands/port49.md#port49-inventory-diff).
@@ -105,7 +105,7 @@ Reference: [`port49 inventory diff`](../../reference/commands/port49.md#port49-i
 - **The sequence went back:** the service was restored from an old copy, and may have old keys and addresses. Run the dry run above, and allow
   what it holds if the values are right.
 - **A source can't be read:** get it working.
-- **The first list after a file:** compare the values, then use `inventory.allow_changes`, in `port49-broker.yaml` as well.
+- **The first list after a file:** compare the values, then use `inventory.approve_changes`, in `port49-broker.yaml` as well.
 - **Another policy than the service:** give both the same one.
 
 ### After the service lost its saved state {#missing-after-lost-state}

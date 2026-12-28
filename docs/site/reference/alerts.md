@@ -898,7 +898,7 @@ port49_inventory_sync_failing == 1
 
 ### port49_inventory_sync_refused {#port49_inventory_sync_refused}
 
-**ticket**, after 10m. The inventory service refused the latest data, for example because too many devices disappeared. Logins go on with the last good list.
+**ticket**, after 10m. The inventory service refused the latest data, for example because two sources list the same device, or one lists none. Logins go on with the last good list.
 
 **Do:** Its log gives the reason. Correct the data in your source of truth. [A sync fails](../fix/sync-fails.md).
 
@@ -908,9 +908,9 @@ port49_inventory_sync_refused == 1
 
 ### port49_inventory_changes_held {#port49_inventory_changes_held}
 
-**ticket**, after 10m. Too many devices would get another key, address or transport in one hour. The service holds the change back, and those devices go on working.
+**ticket**, after 10m. Devices wait for approval: ones that disappeared from your source of truth beyond the limit, or that would get another key, address or transport. They stay as they were, a stolen one too, and logins on them go on.
 
-**Do:** List them with `port49-inventory sync --dry-run` on its host. [Allow the change or undo it](../operate/devices/held-changes.md#held-changes).
+**Do:** List them with `port49-inventory sync --dry-run` on its host. [Approve the change or undo it](../operate/devices/held-changes.md#held-changes).
 
 ```promql title="expr in port49.rules.yaml"
 port49_inventory_devices_held > 0
@@ -920,7 +920,7 @@ port49_inventory_devices_held > 0
 
 **page**, at once. A held change gives one device's address to another. port49 still takes whoever connects from it for the old device. If they share a key, people get into the other one with the old one's rights.
 
-**Do:** The log names both devices. [Allow the change or undo it](../operate/devices/held-changes.md#held-changes), before other held changes.
+**Do:** The log names both devices. [Approve the change or undo it](../operate/devices/held-changes.md#held-changes), before other held changes.
 
 ```promql title="expr in port49.rules.yaml"
 port49_inventory_held_addresses_claimed > 0
@@ -954,7 +954,7 @@ port49_inventory_file_refused == 1
 
 **ticket**, after 5m. Many devices got another key, address or transport, at a start or because a change was undone. Logins fail on every device that doesn't match.
 
-**Do:** The log says which, and how to go back or forward. If the new state is right, set [`inventory.allow_changes`](config/port49d.md#inventory-allow_changes) to the ID in the log and send SIGHUP.
+**Do:** The log says which, and how to go back or forward. If the new state is right, set [`inventory.approve_changes`](config/port49d.md#inventory-approve_changes) to the ID in the log and send SIGHUP.
 
 ```promql title="expr in port49.rules.yaml"
 port49_connection_changes_unconfirmed > 0

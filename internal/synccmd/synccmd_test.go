@@ -2,10 +2,15 @@ package synccmd
 
 import (
 	"bytes"
+	"context"
+	"flag"
+	"fmt"
+	"io"
 	"strings"
 	"testing"
 
 	"github.com/blanketfish/port49/internal/inventory"
+	"github.com/blanketfish/port49/internal/termstyle"
 )
 
 func TestPrintResultSaysWhenNobodyCanLogInToADeviceAnyMore(t *testing.T) {
@@ -43,5 +48,146 @@ func TestAFailedDryRunStillSaysWhichTagIsInForce(t *testing.T) {
 	PrintResult(&out, res, false)
 	if !strings.HasPrefix(out.String(), `source nb reads the devices that have the tag "port49" (the default`) {
 		t.Fatalf("%s", out.String())
+	}
+}
+
+func removal(name, source, how string) inventory.HeldRemoval {
+	return inventory.HeldRemoval{Device: name, Source: source, How: how, Platform: "arista_eos", Addresses: "10.5.0." + strings.TrimPrefix(name, "leaf-")}
+}
+
+func waiting(n int) inventory.Result {
+	res := inventory.Result{Outcome: "published", Sequence: 43, Bundle: "sha256:abc", Summary: "1 changed", HeldID: "3f2a9c01d4e5b678",
+		RemovalLimit: 10, SourceDevices: map[string]int{"netbox": 14}}
+	for i := 1; i <= n; i++ {
+		res.HeldRemovals = append(res.HeldRemovals, removal(fmt.Sprintf("leaf-%d", i), "netbox", "removed"))
+	}
+	return res
+}
+
+// Three removals wait: the list, why, and what to do, in the command's own name.
+func TestThreeRemovalsThatWaitArePrintedWithWhatToDo(t *testing.T) {
+	var out bytes.Buffer
+	res := waiting(2)
+	res.Held = []inventory.HeldChange{{Device: "leaf-11", From: "room", To: "core"}}
+	for _, name := range []string{"port49 inventory sync", "port49-inventory sync"} {
+		out.Reset()
+		if code := PrintResultAs(&out, res, false, name, termstyle.Style{}); code != 0 {
+			t.Fatalf("a plain sync that leaves something waiting is 0, not %d", code)
+		}
+		for _, want := range []string{
+			"\nWaiting for approval: 3 devices\n",
+			"  remove  leaf-1   arista_eos  10.5.0.1  no longer in netbox\n",
+			"  remove  leaf-2   arista_eos  10.5.0.2  no longer in netbox\n",
+			"  change  leaf-11  ",
+			"port49 removes at most 10% of a source's devices without asking (2 of 14 in netbox).\n",
+			"Until someone approves, these devices stay as they were, and logins on them go on.\n",
+			"Change the devices right after you approve. Until they match, logins on them fail.\n",
+			"Right?         " + name + " --approve 3f2a9c01d4e5b678\n",
+			"Only one?      Add --device leaf-1. A stolen device goes out at once that way.\n",
+			"Not planned?   Undo it in netbox. The next sync clears it.\n",
+		} {
+			if !strings.Contains(out.String(), want) {
+				t.Errorf("%s: want %q in:\n%s", name, want, out.String())
+			}
+		}
+		if other := map[string]string{"port49 inventory sync": "port49-inventory", "port49-inventory sync": "port49 inventory"}[name]; strings.Contains(out.String(), other) {
+			t.Errorf("%s names the other program:\n%s", name, out.String())
+		}
+	}
+}
+
+// A plain sync lists ten and the count of the rest; a dry run lists every one and the count again below the list, and exits 1.
+func TestLongListsAreCutInAPlainSyncAndWholeInADryRun(t *testing.T) {
+	res := waiting(300)
+	var out bytes.Buffer
+	PrintResultAs(&out, res, false, "port49 inventory sync", termstyle.Style{})
+	if n := strings.Count(out.String(), "  remove  "); n != waitingLines || !strings.Contains(out.String(), "  ... and 290 more. To see all: port49 inventory sync --dry-run\n") {
+		t.Errorf("%d lines:\n%s", n, out.String())
+	}
+	out.Reset()
+	res.DryRun = true
+	code := PrintResultAs(&out, res, false, "port49 inventory sync", termstyle.Style{})
+	if n := strings.Count(out.String(), "  remove  "); n != 300 || code != 1 ||
+		!strings.Contains(out.String(), "300 devices: 300 from netbox. By platform: arista_eos 300\n") {
+		t.Errorf("%d lines, exit %d", n, code)
+	}
+}
+
+// From half of a source on, the person is told to check the source first; under half, not.
+func TestHalfOfASourceIsSaidAndLessIsNot(t *testing.T) {
+	var out bytes.Buffer
+	res := waiting(7)
+	PrintResultAs(&out, res, false, "port49-inventory sync", termstyle.Style{})
+	if !strings.Contains(out.String(), "This is 7 of the 14 devices of netbox. A token that lost a permission, or a wrong filter, looks the same. Check in netbox first.\n") {
+		t.Errorf("%s", out.String())
+	}
+	out.Reset()
+	PrintResultAs(&out, waiting(6), false, "port49-inventory sync", termstyle.Style{})
+	if strings.Contains(out.String(), "A token that lost") {
+		t.Errorf("%s", out.String())
+	}
+}
+
+// What an approval did, and a device that is back.
+func TestAnApprovalSaysWhatWentAndWhatIsBack(t *testing.T) {
+	res := inventory.Result{Outcome: "published", Sequence: 44, Bundle: "sha256:abc", Summary: "x",
+		ApprovedRemovals: []inventory.HeldRemoval{removal("leaf-07", "netbox", "removed"), removal("leaf-08", "netbox", "removed")}, Back: []string{"leaf-09"}}
+	var out bytes.Buffer
+	PrintResultAs(&out, res, false, "port49 inventory sync", termstyle.Style{})
+	for _, want := range []string{"Approved: 2 devices\n", "  removed  leaf-07, leaf-08\n", "leaf-09 is back in its source, so it stays.\n"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("want %q in:\n%s", want, out.String())
+		}
+	}
+}
+
+// Color only where the style has it, and the words are the same; the service's own strings never carry an escape sequence through.
+func TestNoColorInAPipeAndNoEscapeFromADeviceName(t *testing.T) {
+	res := waiting(1)
+	res.HeldRemovals[0].Device = "leaf-1\x1b[31m"
+	var plain, color bytes.Buffer
+	PrintResultAs(&plain, res, false, "port49 inventory sync", termstyle.Style{})
+	PrintResultAs(&color, res, false, "port49 inventory sync", termstyle.Style{Terminal: true, Color: true})
+	if strings.Contains(plain.String(), "\x1b") {
+		t.Errorf("an escape in a pipe:\n%q", plain.String())
+	}
+	if !strings.Contains(color.String(), "\x1b[1m") || strings.Count(color.String(), "\x1b[31m") != 0 {
+		t.Errorf("color:\n%q", color.String())
+	}
+}
+
+// A dry run with only removals waiting exits 1; "nothing waits any more" does not.
+func TestExitCodesForWhatWaits(t *testing.T) {
+	res := waiting(3)
+	if Code(res) != 0 {
+		t.Errorf("a plain sync that leaves removals waiting")
+	}
+	res.DryRun = true
+	if Code(res) != 1 {
+		t.Errorf("a dry run with removals waiting")
+	}
+	res.HeldRemovals = nil
+	if Code(res) != 0 {
+		t.Errorf("a dry run with nothing waiting")
+	}
+}
+
+func TestAllowChangesIsAnUnknownFlag(t *testing.T) {
+	fs := flag.NewFlagSet("sync", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	Register(fs)
+	if err := fs.Parse([]string{"--allow-changes", "3f2a9c01d4e5b678"}); err == nil {
+		t.Fatal("--allow-changes is still a flag")
+	}
+}
+
+// An ID from port49d is not one of the service's: the command says where it belongs.
+func TestAnIDFromPort49dSaysWhereItBelongs(t *testing.T) {
+	f := &Flags{allow: "3f2a9c01d4e5b678"}
+	var out, errOut bytes.Buffer
+	code := f.RunWith(func(context.Context) (inventory.Result, error) { return inventory.Result{}, inventory.ErrUnknownChange },
+		"port49 inventory sync", "after", &out, &errOut)
+	if code != 1 || !strings.Contains(errOut.String(), "An ID from port49d is for inventory.approve_changes in port49d.yaml, not for this command") {
+		t.Fatalf("exit %d: %s", code, errOut.String())
 	}
 }

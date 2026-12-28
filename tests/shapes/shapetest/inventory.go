@@ -169,7 +169,7 @@ func (m Move) Held(t *testing.T, seq float64, filtered func(string) string) floa
 	if err == nil || id == nil {
 		t.Fatalf("the dry run must hold the four changes (%v): %s", err, filtered(out))
 	}
-	if out, err := m.Sync("--allow-changes", id[1]); err != nil {
+	if out, err := m.Sync("--approve", id[1]); err != nil {
 		t.Fatalf("allowing the held changes: %v: %s", err, filtered(out))
 	}
 	return m.Taken(t, seq)

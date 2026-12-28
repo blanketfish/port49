@@ -10,13 +10,17 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"maps"
 	"net"
+	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/blanketfish/port49/internal/bundle"
 	"github.com/blanketfish/port49/internal/inventory"
+	"github.com/blanketfish/port49/internal/termstyle"
 )
 
 // Wait is how long a sync command waits for the service's
@@ -47,43 +51,47 @@ func Register(fs *flag.FlagSet) *Flags {
 		"list each device that has it. Nothing is listed for another refusal.")
 	fs.BoolVar(&f.dryRun, "dry-run", false, "Publish nothing. Show what a sync would change, and which new shared keys, "+
 		"transports and addresses it would hold back.")
-	fs.StringVar(&f.allow, "allow-changes", "", "The ID of the held changes you looked at: sync, and let the ones on that list "+
-		"through. Change the devices right after, because their logins fail until they match.")
-	fs.Var(&f.devices, "device", "With --allow-changes: let through only this device's change. Give the flag again for each "+
-		"further device.")
-	fs.BoolVar(&f.asJSON, "json", false, "Print the service's whole answer as JSON. `allow_id` in it is the ID for --allow-changes.")
+	fs.StringVar(&f.allow, "approve", "", "The ID of the list of waiting changes and removals that you looked at: sync, and let "+
+		"the ones on that list through. After a change, change the device right away, because its logins fail until it matches.")
+	fs.Var(&f.devices, "device", "With --approve: approve only this device. Give the flag again for each further device. "+
+		"A stolen device goes out at once this way.")
+	fs.BoolVar(&f.asJSON, "json", false, "Print the service's whole answer as JSON. `allow_id` in it is the ID for --approve.")
 	return f
 }
 
 // Wrong is what is wrong with the flags, once parsed, or nothing.
 func (f *Flags) Wrong(fs *flag.FlagSet) string {
 	given := false
-	fs.Visit(func(x *flag.Flag) { given = given || x.Name == "allow-changes" })
+	fs.Visit(func(x *flag.Flag) { given = given || x.Name == "approve" })
 	switch {
 	case f.dryRun && f.allow != "":
-		return "give --dry-run or --allow-changes, not both"
+		return "give --dry-run or --approve, not both"
 	case given && !changeID.MatchString(f.allow):
-		return "--allow-changes needs the ID that `" + fs.Name() + " --dry-run` prints, 16 digits and letters a to f"
+		return "--approve needs the ID that `" + fs.Name() + " --dry-run` prints, 16 digits and letters a to f"
 	case len(f.devices) > 0 && f.allow == "":
-		return "--device goes with --allow-changes"
+		return "--device goes with --approve"
 	}
 	return ""
 }
 
 // Run asks c for the sync and prints what it did. name is the command, and after where to look if no answer comes.
 func (f *Flags) Run(c *inventory.Client, name, after string, stdout, stderr io.Writer) int {
+	return f.RunWith(func(ctx context.Context) (inventory.Result, error) {
+		switch {
+		case f.dryRun:
+			return c.Preview(ctx)
+		case f.allow != "":
+			return c.Allow(ctx, f.allow, f.devices)
+		}
+		return c.Sync(ctx)
+	}, name, after, stdout, stderr)
+}
+
+// RunWith is Run with ask in place of the service's answer, for a test.
+func (f *Flags) RunWith(ask func(context.Context) (inventory.Result, error), name, after string, stdout, stderr io.Writer) int {
 	ctx, cancel := context.WithTimeout(context.Background(), Wait)
 	defer cancel()
-	var res inventory.Result
-	var err error
-	switch {
-	case f.dryRun:
-		res, err = c.Preview(ctx)
-	case f.allow != "":
-		res, err = c.Allow(ctx, f.allow, f.devices)
-	default:
-		res, err = c.Sync(ctx)
-	}
+	res, err := ask(ctx)
 	if err != nil {
 		// A connection never made asked for nothing. Only an ask sent and
 		// not answered in time may still be running at the service.
@@ -93,7 +101,8 @@ func (f *Flags) Run(c *inventory.Client, name, after string, stdout, stderr io.W
 			fmt.Fprintf(stderr, "%s: %v; no sync was asked for\n", name, err)
 		case errors.Is(err, inventory.ErrUnknownChange):
 			fmt.Fprintf(stderr, "%s: the service doesn't know change %s, so nothing was let through. A list is "+
-				"kept for a day: run `%s --dry-run` again, look at the list and use its ID\n", name, f.allow, name)
+				"kept for a day: run `%s --dry-run` again, look at the list and use its ID. An ID from port49d is for inventory.approve_changes in "+
+				"port49d.yaml, not for this command\n", name, f.allow, name)
 		case errors.Is(err, inventory.ErrNotOnList):
 			fmt.Fprintf(stderr, "%s: a device you named is not on the list of change %s, so nothing was let "+
 				"through. `%s --dry-run` shows the devices\n", name, f.allow, name)
@@ -107,8 +116,8 @@ func (f *Flags) Run(c *inventory.Client, name, after string, stdout, stderr io.W
 		}
 		return 1
 	}
-	if f.allow != "" && len(res.Allowed) == 0 && len(res.StillHeld) == 0 && !f.asJSON && (res.Outcome == "published" || res.Outcome == "unchanged") {
-		fmt.Fprintf(stdout, "no device has a change of this list any more, so nothing was let through\n")
+	if f.allow != "" && len(res.Allowed) == 0 && len(res.StillHeld) == 0 && len(res.ApprovedRemovals) == 0 && len(res.Back) == 0 && !f.asJSON && (res.Outcome == "published" || res.Outcome == "unchanged") {
+		fmt.Fprintf(stdout, "nothing on this list waits any more, so nothing was approved\n")
 	}
 	if f.asJSON {
 		if err := json.NewEncoder(stdout).Encode(res); err != nil {
@@ -118,10 +127,7 @@ func (f *Flags) Run(c *inventory.Client, name, after string, stdout, stderr io.W
 		return Code(res)
 	}
 	var said bytes.Buffer
-	code := PrintResult(&said, res, f.showLeftOut)
-	if name != Local && strings.Contains(said.String(), Local) { // whoever reads this may not have that program
-		fmt.Fprintf(&said, "Here, use `%s` with the same flags as before in place of `%s`.\n", name, Local)
-	}
+	code := PrintResultAs(&said, res, f.showLeftOut, name, termstyle.New(stdout, os.Getenv))
 	stdout.Write(said.Bytes())
 	return code
 }
@@ -132,7 +138,7 @@ var changeID = regexp.MustCompile(`^[0-9a-f]{16}$`)
 // Code is a sync's exit code: 0 for published and unchanged, 3 for the same without an answer from every source, 1 otherwise.
 // It is 1 too for a dry run that would hold a change back, and if a change that was to be let through is held all the same.
 func Code(res inventory.Result) int {
-	if res.Outcome != "published" && res.Outcome != "unchanged" || res.DryRun && len(res.Held) > 0 || len(res.StillHeld) > 0 {
+	if res.Outcome != "published" && res.Outcome != "unchanged" || res.DryRun && len(res.Held)+len(res.HeldRemovals) > 0 || len(res.StillHeld) > 0 {
 		return 1
 	}
 	if len(res.Unread) > 0 {
@@ -148,41 +154,203 @@ func printUnread(w io.Writer, res inventory.Result) {
 	}
 }
 
-// printHeld prints what an operator let through, the devices that could not be held any longer, and what is held.
-func printHeld(w io.Writer, res inventory.Result) {
-	if len(res.Allowed) > 0 {
-		fmt.Fprintf(w, "allowed: %s. Their logins fail until the devices match\n", inventory.Printable(bundle.ChangesText(res.Allowed)))
+// waitingLines is how many devices a plain sync lists of those that wait; a dry run lists every one.
+const waitingLines = 10
+
+// why is the last column of a removal that waits.
+func whyRemoval(r inventory.HeldRemoval) string {
+	switch r.How {
+	case bundle.Removed:
+		return "no longer in " + r.Source
+	case bundle.Refused:
+		return "the policy refuses it now"
+	case bundle.NoAddress:
+		return "has no address any more"
+	case bundle.NoLogin:
+		return "nobody could log in to it any more"
+	case inventory.AttributeLost:
+		return "lost an attribute that the policy uses"
 	}
+	return r.How
+}
+
+// printHeld prints what an approval let through, the devices that could not be held any longer, and what waits for approval, as the
+// command name words it.
+func printHeld(w io.Writer, res inventory.Result, full bool, name string, st termstyle.Style) {
+	printApproved(w, res, st)
 	for _, l := range res.Released {
 		fmt.Fprintf(w, "  %s\n", inventory.Printable(l))
 	}
 	if res.KeysReplaced != "" {
 		fmt.Fprintf(w, "%s\n", inventory.Printable(res.KeysReplaced))
 	}
-	for _, l := range []string{res.StillHeldSummary, res.HeldSummary, res.ClaimsSummary} {
-		if l != "" {
-			fmt.Fprintf(w, "%s\n", inventory.Printable(l))
+	if len(res.StillHeld) > 0 {
+		fmt.Fprintf(w, "%s\n", inventory.Printable(inventory.StillHeldLine(res.StillHeld, res.AllowWith)))
+	}
+	printWaiting(w, res, full, name, st)
+}
+
+// printApproved prints what the approval did, and which named devices are back in their source.
+func printApproved(w io.Writer, res inventory.Result, st termstyle.Style) {
+	n := len(res.ApprovedRemovals) + len(res.Allowed)
+	if n > 0 {
+		fmt.Fprintf(w, "\n%s\n", st.Green(fmt.Sprintf("Approved: %s", devicesOf(n))))
+		if len(res.ApprovedRemovals) > 0 {
+			names := make([]string, len(res.ApprovedRemovals))
+			for i, r := range res.ApprovedRemovals {
+				names[i] = r.Device
+			}
+			fmt.Fprintf(w, "  removed  %s\n", inventory.Printable(upTo(names, waitingLines)))
+		}
+		for _, c := range res.Allowed {
+			fmt.Fprintf(w, "  changed  %s (change the device now: until it matches, logins on it fail)\n",
+				inventory.Printable(c.Device+": "+c.Text()))
 		}
 	}
-	if res.DryRun { // the summary names a few of them, and whoever allows the list has to see all
-		for _, offTLS := range []bool{true, false} { // the moves off TLS first, as in the summary
-			for _, c := range res.Held {
-				if (c.From == "tls" && c.To != "tls") == offTLS {
-					fmt.Fprintf(w, "  held: %s\n", inventory.Printable(c.Device+": "+c.Text()))
-				}
-			}
-		}
-		for _, c := range res.Claims {
-			fmt.Fprintf(w, "  %s\n", inventory.Printable(c.Line()))
-		}
+	for _, d := range res.Back {
+		fmt.Fprintf(w, "%s is back in its source, so it stays.\n", inventory.Printable(d))
 	}
 }
 
-// PrintResult is a sync's outcome as `port49 inventory sync` prints it, and
-// its exit code (Code). Every string
-// is the service's, so each is printed through inventory.Printable. full
-// lists every device port49 can't serve, after the lines that sum them up.
+func devicesOf(n int) string {
+	if n == 1 {
+		return "1 device"
+	}
+	return fmt.Sprintf("%d devices", n)
+}
+
+// upTo is up to n names, and how many more.
+func upTo(names []string, n int) string {
+	if len(names) > n {
+		return fmt.Sprintf("%s and %d more", strings.Join(names[:n], ", "), len(names)-n)
+	}
+	return strings.Join(names, ", ")
+}
+
+// printWaiting prints the removals and changes that wait for approval, why they wait, and what to do. A plain sync lists up to ten
+// of them; a dry run, and full, every one.
+func printWaiting(w io.Writer, res inventory.Result, full bool, name string, st termstyle.Style) {
+	total := len(res.Held) + len(res.HeldRemovals)
+	if total == 0 {
+		return
+	}
+	type row struct{ kind, device, rest string }
+	var rows []row
+	width := 0
+	for _, r := range res.HeldRemovals {
+		rest := strings.TrimSpace(r.Platform + "  " + r.Addresses)
+		rows = append(rows, row{"remove", r.Device, rest + "  " + whyRemoval(r)})
+		width = max(width, len(r.Device))
+	}
+	for _, c := range res.Held {
+		rows = append(rows, row{"change", c.Device, c.Text()})
+		width = max(width, len(c.Device))
+	}
+	fmt.Fprintf(w, "\n%s\n", st.Bold(st.Yellow("Waiting for approval: "+devicesOf(total))))
+	shown := rows
+	if cut := !full && !res.DryRun && len(rows) > waitingLines; cut {
+		shown = rows[:waitingLines]
+	}
+	for _, r := range shown {
+		fmt.Fprintf(w, "  %-6s  %-*s  %s\n", r.kind, width, inventory.Printable(r.device), inventory.Printable(r.rest))
+	}
+	if len(shown) < len(rows) {
+		fmt.Fprintf(w, "  ... and %d more. To see all: %s --dry-run\n", len(rows)-len(shown), name)
+	}
+	if res.DryRun && len(rows) > waitingLines {
+		fmt.Fprintf(w, "%s\n", waitingTotal(res))
+	}
+	fmt.Fprintln(w)
+	if len(res.HeldRemovals) > 0 {
+		fmt.Fprintf(w, "port49 removes at most %d%% of a source's devices without asking (%s).\n", res.RemovalLimit, removalShares(res))
+	}
+	if len(res.Held) > 0 {
+		fmt.Fprintf(w, "%s.\n", inventory.WhyChangesWait(len(res.Held), res.ChangeLimit, res.ChangeCountLost))
+	}
+	fmt.Fprintln(w, "Until someone approves, these devices stay as they were, and logins on them go on.")
+	if len(res.Held) > 0 {
+		fmt.Fprintln(w, "Change the devices right after you approve. Until they match, logins on them fail.")
+	}
+	for _, src := range slices.Sorted(maps.Keys(waitingBySource(res))) {
+		if n, of := waitingBySource(res)[src], res.SourceDevices[src]; of > 0 && n*2 >= of {
+			fmt.Fprintf(w, "This is %d of the %d devices of %s. A token that lost a permission, or a wrong filter, looks the same. "+
+				"Check in %s first.\n", n, of, inventory.Printable(src), inventory.Printable(src))
+		}
+	}
+	for i, c := range res.Claims {
+		if i == waitingLines && !res.DryRun && !full {
+			fmt.Fprintf(w, "  ... and %d more addresses. To see all: %s --dry-run\n", len(res.Claims)-i, name)
+			break
+		}
+		fmt.Fprintf(w, "  %s\n", inventory.Printable(c.Line()))
+	}
+	fmt.Fprintln(w)
+	first := rows[0].device
+	undo := "your source of truth"
+	if len(res.HeldRemovals) > 0 {
+		undo = res.HeldRemovals[0].Source
+	}
+	only := "Add --device " + first + "."
+	if len(res.HeldRemovals) > 0 {
+		only += " A stolen device goes out at once that way."
+	}
+	fmt.Fprintf(w, "Right?         %s --approve %s\n", name, res.HeldID)
+	fmt.Fprintf(w, "Only one?      %s\n", inventory.Printable(only))
+	fmt.Fprintf(w, "Not planned?   Undo it in %s. The next sync clears it.\n", inventory.Printable(undo))
+}
+
+// waitingBySource is how many removals wait for each source.
+func waitingBySource(res inventory.Result) map[string]int {
+	out := map[string]int{}
+	for _, r := range res.HeldRemovals {
+		out[r.Source]++
+	}
+	return out
+}
+
+// removalShares is "2 of 14 in netbox" for each source that has removals waiting, at most three.
+func removalShares(res inventory.Result) string {
+	by := waitingBySource(res)
+	var parts []string
+	for _, src := range slices.Sorted(maps.Keys(by)) {
+		parts = append(parts, fmt.Sprintf("%d of %d in %s", by[src], res.SourceDevices[src], inventory.Printable(src)))
+	}
+	return upTo(parts, 3)
+}
+
+// waitingTotal is the count of a long list again, for the end of a screen: how many devices from which source, and by platform.
+func waitingTotal(res inventory.Result) string {
+	bySource, byPlatform := map[string]int{}, map[string]int{}
+	for _, r := range res.HeldRemovals {
+		bySource[r.Source]++
+		byPlatform[r.Platform]++
+	}
+	if n := len(res.Held); n > 0 {
+		byPlatform["changed key, transport or address"] += n
+	}
+	var from, plat []string
+	for _, src := range slices.Sorted(maps.Keys(bySource)) {
+		from = append(from, fmt.Sprintf("%d from %s", bySource[src], inventory.Printable(src)))
+	}
+	for _, p := range slices.Sorted(maps.Keys(byPlatform)) {
+		plat = append(plat, fmt.Sprintf("%s %d", inventory.Printable(p), byPlatform[p]))
+	}
+	line := devicesOf(len(res.HeldRemovals)+len(res.Held)) + ": "
+	if len(from) > 0 {
+		line += strings.Join(from, ", ") + ". "
+	}
+	return line + "By platform: " + strings.Join(plat, ", ")
+}
+
+// PrintResult is PrintResultAs for the command on the service's host, with no color.
 func PrintResult(w io.Writer, res inventory.Result, full bool) int {
+	return PrintResultAs(w, res, full, Local, termstyle.Style{})
+}
+
+// PrintResultAs is a sync's outcome as the command name prints it, and its exit code (Code). Every string is the service's, so
+// each is printed through inventory.Printable. full lists every device port49 can't serve, after the lines that sum them up. st says
+// whether there is color: only in a terminal.
+func PrintResultAs(w io.Writer, res inventory.Result, full bool, name string, st termstyle.Style) int {
 	for _, l := range res.Filters {
 		fmt.Fprintf(w, "%s\n", inventory.Printable(l))
 	}
@@ -196,7 +364,7 @@ func PrintResult(w io.Writer, res inventory.Result, full bool) int {
 				inventory.Printable(res.Summary), len(res.Quarantined))
 		}
 		printUnread(w, res)
-		printHeld(w, res)
+		printHeld(w, res, full, name, st)
 		for _, c := range res.Changes {
 			fmt.Fprintln(w, inventory.Printable(c.Line("")))
 		}
@@ -218,7 +386,7 @@ func PrintResult(w io.Writer, res inventory.Result, full bool) int {
 		return Code(res)
 	case "unchanged":
 		switch {
-		case res.DryRun && len(res.Held) > 0:
+		case res.DryRun && len(res.Held)+len(res.HeldRemovals) > 0:
 			fmt.Fprintf(w, "dry run, nothing was published. A sync would hold every change, and bundle %d stays\n", res.Sequence)
 		case res.DryRun:
 			fmt.Fprintf(w, "dry run: nothing would change, bundle %d is current\n", res.Sequence)
@@ -226,7 +394,7 @@ func PrintResult(w io.Writer, res inventory.Result, full bool) int {
 			fmt.Fprintf(w, "unchanged: bundle %d is current\n", res.Sequence)
 		}
 		printUnread(w, res)
-		printHeld(w, res)
+		printHeld(w, res, full, name, st)
 		for _, g := range res.Generic {
 			fmt.Fprintf(w, "  %s\n", inventory.Printable(g.Line()))
 		}

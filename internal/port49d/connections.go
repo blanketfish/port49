@@ -37,19 +37,24 @@ type distrust struct {
 	first bool
 }
 
-// checkConnections refuses changes over l's limit, unless they are the list that l.AllowChanges names; for that list it
+// checkConnections refuses changes over l's limit, unless they are the list that l.ApproveChanges names; for that list it
 // returns the line to say once it is in force.
 func checkConnections(l config.InventoryLimits, changes []bundle.ConnectionChange, d distrust) (string, error) {
 	if len(changes) <= l.MaxConnectionChanges {
 		return "", nil
 	}
 	id := bundle.ChangeID(changes)
-	if l.AllowChanges == id {
-		return fmt.Sprintf("inventory: inventory.allow_changes %s lets this change through: %s. These logins fail until the "+
+	if l.ApproveChanges == id {
+		return fmt.Sprintf("inventory: inventory.approve_changes %s lets this change through: %s. These logins fail until the "+
 			"devices match", id, bundle.ChangesText(changes)), nil
 	}
 	tooMany := bundle.TooManyConnectionChanges(changes, l.MaxConnectionChanges)
-	allow := fmt.Sprintf("set inventory.allow_changes: %s in port49d.yaml and send SIGHUP", id)
+	if l.ApproveChanges != "" {
+		// An ID that port49-inventory printed for a list that also removes devices is another one, and fits only `port49-inventory sync --approve`.
+		tooMany += fmt.Sprintf(". inventory.approve_changes is %s, which is not this list's ID (%s). An ID from `port49-inventory sync "+
+			"--dry-run` for a list that also removes devices is for `port49-inventory sync --approve ID`, not for this setting", l.ApproveChanges, id)
+	}
+	allow := fmt.Sprintf("set inventory.approve_changes: %s in port49d.yaml and send SIGHUP", id)
 	const stuck = "nothing that you change in your source of truth reaches port49 now, so a stolen device that you remove there " +
 		"stays in port49. Logins go on as before. The reason: "
 	switch {
@@ -65,7 +70,7 @@ func checkConnections(l config.InventoryLimits, changes []bundle.ConnectionChang
 		return "", fmt.Errorf(stuck+"%s. The service's sequence went back to or below %d, which is in force here, so "+
 			"port49-inventory lost its state or was restored from an older copy, and it may give devices a key or an address they no longer "+
 			"have. On port49-inventory's host, run `port49-inventory sync --dry-run`. If that shows held changes, let them through with `port49-inventory "+
-			"sync --allow-changes` and the ID it prints. Only if it holds nothing, or you can't use the service, compare the list "+
+			"sync --approve` and the ID it prints. Only if it holds nothing, or you can't use the service, compare the list "+
 			"with the devices. If the new values are right, %s. If they are old ones, that stops those logins", tooMany,
 			d.wentBack, allow)
 	}
@@ -120,8 +125,10 @@ func staleAfterRestore(doc *inventory.Published, d distrust, inForce *policy.Pol
 	if len(back) > 0 {
 		return fmt.Errorf("port49-inventory was restored from an older copy, and its inventory brings back %s that %s took out or "+
 			"changed since: %s. Nothing else from your source of truth reaches %s until this is settled. %s. First check that "+
-			"these devices should really go: on the port49-inventory host, run `port49-inventory sync --dry-run` and approve their removal",
-			countOf(len(back), "device"), proc, bundle.NameList(back), proc, goes)
+			"these devices should really go. On the port49-inventory host, run `port49-inventory sync --dry-run`. If the devices should go, "+
+			"run `port49-inventory sync --approve ID --device NAME` with the ID that the dry run prints, for these devices only (%s). "+
+			"If one should stay, put it back in your source of truth, and the next list ends this",
+			countOf(len(back), "device"), proc, bundle.NameList(back), proc, goes, bundle.NameList(back))
 	}
 	return nil
 }
@@ -256,7 +263,7 @@ func (r *reloader) judgeConnections(old, base, pol *policy.Policy, doc *inventor
 	if both(over, byInventory) <= limit {
 		return t, nil
 	}
-	if len(byInventory) > 0 && l.AllowChanges == bundle.ChangeID(byInventory) {
+	if len(byInventory) > 0 && l.ApproveChanges == bundle.ChangeID(byInventory) {
 		l.MaxConnectionChanges = 0 // for the line
 		t.allowed, _ = checkConnections(l, byInventory, d)
 		if byInventory = nil; len(over) <= limit {
@@ -388,7 +395,7 @@ func (r *reloader) tookBack(byPolicy, byFile []bundle.ConnectionChange, pol *pol
 	}
 	sortByDevice(open)
 	r.undone = bundle.UnconfirmedChanges{Changes: open, Acks: bundle.KeyAcks(pol), Until: now.Add(24 * time.Hour)}
-	r.sayf("keys: if undoing this was right, set inventory.allow_changes: %s in port49d.yaml and send SIGHUP. That ends the alert "+
+	r.sayf("keys: if undoing this was right, set inventory.approve_changes: %s in port49d.yaml and send SIGHUP. That ends the alert "+
 		"port49_connection_changes_unconfirmed, which ends by itself after 24 hours\n", bundle.ChangeID(open))
 }
 
@@ -475,7 +482,7 @@ func (r *reloader) connectionsAtStart(old bundle.Baseline, now time.Time) {
 	}
 	r.sayf("keys: at a start of port49d, %s another shared key, transport or address: %s. Their logins fail until the devices match. port49d "+
 		"checks no limit at a start%s. If it is planned, change the devices. The alert port49_connection_changes_unconfirmed ends once you "+
-		"set inventory.allow_changes: %s in port49d.yaml and send SIGHUP\n", gotOf(len(changes)), bundle.ChangesText(changes), undo,
+		"set inventory.approve_changes: %s in port49d.yaml and send SIGHUP\n", gotOf(len(changes)), bundle.ChangesText(changes), undo,
 		bundle.ChangeID(changes))
 }
 
@@ -503,7 +510,7 @@ func (r *reloader) judgeUnconfirmed() (settled bool) {
 			continue
 		}
 		left := len(u.Left(pol))
-		if left <= l.MaxConnectionChanges || l.AllowChanges == bundle.ChangeID(u.Changes) || u.Over(now) {
+		if left <= l.MaxConnectionChanges || l.ApproveChanges == bundle.ChangeID(u.Changes) || u.Over(now) {
 			*u, settled = bundle.UnconfirmedChanges{}, true
 			continue
 		}

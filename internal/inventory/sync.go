@@ -63,9 +63,17 @@ type Result struct {
 	Reason  string            `json:"reason,omitempty"`
 	// Held is each change of a key, transport or address this sync held back, HeldID what allows them, and HeldSummary the line
 	// about them (spec §10, "Held changes").
-	Held        []HeldChange `json:"held,omitempty"`
-	HeldID      string       `json:"allow_id,omitempty"`
-	HeldSummary string       `json:"held_summary,omitempty"`
+	Held   []HeldChange `json:"held,omitempty"`
+	HeldID string       `json:"allow_id,omitempty"`
+	// HeldSummary is the line for the log. It is not in the answer: each command words it with its own name.
+	HeldSummary string `json:"-"`
+	// RemovalLimit is the share of a source's devices that may go without approval, SourceDevices how many devices each source has in
+	// the list in force, ChangeLimit how many devices may change their key, transport or address in an hour, and ChangeCountLost that
+	// the count of the last hour is lost: they let a command say why what waits waits.
+	RemovalLimit    int            `json:"removal_limit,omitempty"`
+	SourceDevices   map[string]int `json:"source_devices,omitempty"`
+	ChangeLimit     int            `json:"change_limit"`
+	ChangeCountLost bool           `json:"change_count_lost,omitempty"`
 	// HeldRemovals is each device that the sources no longer keep in service and that port49 keeps until someone approves. HeldID is
 	// the ID of both lists.
 	HeldRemovals []HeldRemoval `json:"held_removals,omitempty"`
@@ -75,12 +83,12 @@ type Result struct {
 	// Claims is each address that port49 keeps for a held device, though another one has it in the sources now, and ClaimsSummary the
 	// line about them.
 	Claims        []AddressClaim `json:"claimed_addresses,omitempty"`
-	ClaimsSummary string         `json:"claimed_addresses_summary,omitempty"`
+	ClaimsSummary string         `json:"-"`
 	// StillHeld is each device whose change an operator allowed and that is held all the same, AllowWith the ones to allow together
 	// with them, and StillHeldSummary the line that says so.
 	StillHeld        []string `json:"still_held,omitempty"`
 	AllowWith        []string `json:"allow_with,omitempty"`
-	StillHeldSummary string   `json:"still_held_summary,omitempty"`
+	StillHeldSummary string   `json:"-"`
 	// Allowed is each change an operator let through with this sync, and Released a line for each device that could not
 	// be held any longer.
 	Allowed  []HeldChange `json:"allowed,omitempty"`
@@ -866,9 +874,19 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 				r.refusedBy = s.names()
 			}
 			r.HeldRemovals = v.removals
-			r.HeldSummary = strings.TrimSpace(r.HeldSummary + " " + removalsLine(v.removals, r.HeldID))
+			r.HeldSummary = waitingLine(v.held, v.removals, r.HeldID)
 		}
 		r.ApprovedRemovals, r.Back = v.approved, v.back
+		if len(v.held)+len(v.removals) > 0 {
+			r.RemovalLimit, r.ChangeLimit = s.Default, s.MaxConnectionChanges
+			r.ChangeCountLost = s.Now().Before(v.state.FullUntil)
+			if prev != nil {
+				r.SourceDevices = map[string]int{}
+				for name, names := range prev.Doc.Sources {
+					r.SourceDevices[name] = len(names)
+				}
+			}
+		}
 		return withLists(r)
 	}
 	// Written before anything is published, so that a change is never let through uncounted.

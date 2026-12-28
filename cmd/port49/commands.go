@@ -83,8 +83,8 @@ var commandNotes = map[string]string{
 		"one. With --service it waits up to 1 minute for an answer.",
 	"inventory sync": "It waits up to 6 minutes. The service must list your certificate's name under syncers. " +
 		"On the service's own host, use `port49-inventory sync`, which needs no certificate.\n\n" +
-		"If many devices would get another shared key or address, or move between TCP and TLS, the service holds that back and prints an " +
-		"ID. Look at the devices with --dry-run, and let them through with --allow-changes and the ID.",
+		"If many devices disappear from your source of truth, or would get another shared key or address, or move between TCP and TLS, the " +
+		"service keeps them as they were and prints an ID. Look at the devices with --dry-run, and approve them with --approve and the ID.",
 	"inventory export": "The other commands can then use the file as --inventory. Nothing is written if the " +
 		"signature doesn't match --verify-key.",
 	"grants remove": "By default this changes nothing: it prints the new policy. It removes every grant that names " +

@@ -43,7 +43,7 @@ func inventoryDiff(args []string, stdout, stderr io.Writer) int {
 		"(inventory.max_removed_percent).")
 	maxChanged := fs.Int("max-connection-changes", 3, "Refuse a new inventory that gives more than this many devices another "+
 		"shared key, transport or address. port49d does the same, so use the number in your port49d.yaml (inventory.max_connection_changes).")
-	cfgPath := fs.String("config", "", "Read both limits and inventory.allow_changes from this port49d.yaml instead. No secret is read.")
+	cfgPath := fs.String("config", "", "Read both limits and inventory.approve_changes from this port49d.yaml instead. No secret is read.")
 	svc := serviceFlags(fs)
 	from := fs.Int64("from", 0, "With --service: the number of the older published inventory to compare with, 1 or more.")
 	if err := cmdhelp.Parse(fs, args); err != nil {
@@ -131,11 +131,11 @@ func inventoryDiff(args []string, stdout, stderr io.Writer) int {
 		}
 		changes := bundle.ConnectionChanges(old, new, now)
 		id := bundle.ChangeID(changes)
-		if len(changes) <= limits.MaxConnectionChanges || id == limits.AllowChanges {
+		if len(changes) <= limits.MaxConnectionChanges || id == limits.ApproveChanges {
 			return nil
 		}
 		return fmt.Errorf("%s; those devices can't log in until each one is changed too; if that is planned, set "+
-			"inventory.allow_changes: %s in port49d.yaml and send SIGHUP, and port49d takes exactly this change",
+			"inventory.approve_changes: %s in port49d.yaml and send SIGHUP, and port49d takes exactly this change",
 			bundle.TooManyConnectionChanges(changes, limits.MaxConnectionChanges), id)
 	}
 	if bytes.Equal(old.Raw(), new.Raw()) {

@@ -531,7 +531,7 @@ type fileConfig struct {
 type inventoryYAML struct {
 	MaxRemovedPercent    *int                    `yaml:"max_removed_percent"`
 	MaxConnectionChanges *int                    `yaml:"max_connection_changes"`
-	AllowChanges         *string                 `yaml:"allow_changes"`
+	ApproveChanges       *string                 `yaml:"approve_changes"`
 	Service              *InventoryServiceConfig `yaml:"service"`
 }
 
@@ -545,8 +545,8 @@ type InventoryLimits struct {
 	MaxRemovedPercent int
 	// MaxConnectionChanges is how many devices a reload may give another shared key, transport or address. Default 3.
 	MaxConnectionChanges int
-	// AllowChanges is the ID of the one list of such changes let through whatever its length (bundle.ChangeID), or "".
-	AllowChanges string
+	// ApproveChanges is the ID of the one list of such changes let through whatever its length (bundle.ChangeID), or "".
+	ApproveChanges string
 }
 
 // InventoryServiceConfig is where port49d takes its inventory from when the
@@ -735,12 +735,12 @@ func inventoryLimits(o inventoryYAML) (InventoryLimits, error) {
 		}
 		l.MaxConnectionChanges = *n
 	}
-	if id := o.AllowChanges; id != nil {
+	if id := o.ApproveChanges; id != nil {
 		if *id != "" && !changeID.MatchString(*id) {
-			return InventoryLimits{}, errors.New("config: inventory.allow_changes must be the ID that port49d or " +
+			return InventoryLimits{}, errors.New("config: inventory.approve_changes must be the ID that port49d or " +
 				"`port49 inventory diff` printed for the change: 16 characters, 0-9 and a-f")
 		}
-		l.AllowChanges = *id
+		l.ApproveChanges = *id
 	}
 	return l, nil
 }
@@ -923,7 +923,7 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 	}{
 		{"inventory.max_removed_percent", f.InventoryOpts.MaxRemovedPercent != nil},
 		{"inventory.max_connection_changes", f.InventoryOpts.MaxConnectionChanges != nil},
-		{"inventory.allow_changes", f.InventoryOpts.AllowChanges != nil},
+		{"inventory.approve_changes", f.InventoryOpts.ApproveChanges != nil},
 	} {
 		if k.set && role == RoleDaemon && !hasPolicy {
 			c.Notices = append(c.Notices, k.key+" does nothing in this config: it limits a reload of "+

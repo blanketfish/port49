@@ -519,7 +519,10 @@ func (v *verdict) stillHeld(allow *allowance) (still, with []string) {
 }
 
 // stillHeldLine is the line about stillHeld.
-func stillHeldLine(still, with []string) string {
+func stillHeldLine(still, with []string) string { return StillHeldLine(still, with) }
+
+// StillHeldLine is the line about devices that an approval named and that stay held, with the ones to approve together with them.
+func StillHeldLine(still, with []string) string {
 	if len(still) == 0 {
 		return ""
 	}
@@ -527,7 +530,7 @@ func stillHeldLine(still, with []string) string {
 	if len(still) > 1 {
 		stays, whose = "stay held, because their new addresses still belong to devices whose change is held", "them"
 	}
-	return fmt.Sprintf("%s %s. Allow %s together with %s: give --device for each one, or leave --device out to allow the whole list",
+	return fmt.Sprintf("%s %s. Approve %s together with %s: give --device for each one, or leave --device out to approve the whole list",
 		upTo(still, maxLostNamed), stays, whose, upTo(with, maxLostNamed))
 }
 
@@ -554,7 +557,7 @@ func claimsLine(claims, said []AddressClaim, id string) string {
 	case n > 1:
 		more = fmt.Sprintf(". The same goes for %d more addresses: `port49-inventory sync --dry-run` lists them all", n)
 	}
-	return fmt.Sprintf("%s%s. Planned? Allow the held change on port49-inventory's host with `port49-inventory sync --allow-changes %s`. Not planned? Undo the edit "+
+	return fmt.Sprintf("%s%s. Planned? Allow the held change on port49-inventory's host with `port49-inventory sync --approve %s`. Not planned? Undo the edit "+
 		"in your source of truth", first.Line(), more, id)
 }
 
@@ -565,21 +568,27 @@ func countOf(n int) string {
 	return fmt.Sprintf("%d devices", n)
 }
 
+// WhyChangesWait is why n changes of a key, transport or address wait, with limit the devices that may change so in an hour and noCount
+// that the count of the last hour is lost.
+func WhyChangesWait(n, limit int, noCount bool) string {
+	switch {
+	case limit == 0:
+		return "port49 holds back every such change (safety.max_connection_changes: 0)"
+	case noCount:
+		return "port49 holds back every such change in the first hour without " + changesName
+	case n <= limit: // left of a longer list, or of that hour
+		return "port49 holds back such a change until someone approves or undoes it"
+	}
+	return fmt.Sprintf("port49 lets at most %d devices change so in an hour (safety.max_connection_changes)", limit)
+}
+
 // heldLine is the line about held, as the log, `port49 inventory sync` and a dry run say it. noCount is a service that
 // doesn't know yet what changed in the last hour, because changesName was missing.
 func heldLine(held []HeldChange, limit int, noCount bool) string {
 	if len(held) == 0 {
 		return ""
 	}
-	why := fmt.Sprintf("port49 lets at most %d devices change so in an hour (safety.max_connection_changes)", limit)
-	switch {
-	case limit == 0:
-		why = "port49 holds back every such change (safety.max_connection_changes: 0)"
-	case noCount:
-		why = "port49 holds back every such change in the first hour without " + changesName
-	case len(held) <= limit: // left of a longer list, or of that hour
-		why = "port49 holds back such a change until someone allows or undoes it"
-	}
+	why := WhyChangesWait(len(held), limit, noCount)
 	key := slices.ContainsFunc(held, HeldChange.MovesKey)
 	what := "shared key and transport"
 	if slices.ContainsFunc(held, HeldChange.MovesAddress) {
@@ -597,7 +606,7 @@ func heldLine(held []HeldChange, limit int, noCount bool) string {
 		n = "1 device keeps its old " + what + ", and its logins go on. The source of truth now gives it " + other
 	}
 	return fmt.Sprintf("%s, and %s: %s. Not planned? Undo the edit in your source of truth. Planned? On port49-inventory's host, run `port49-inventory sync "+
-		"--dry-run` to see every device, then `port49-inventory sync --allow-changes %s`, then change the devices. Until then the "+
+		"--dry-run` to see every device, then `port49-inventory sync --approve %s`, then change the devices. Until then the "+
 		"same people may log in to them, a device you already changed can't log in, and the policy must keep the key groups for "+
 		"the old values", n, why, bundle.ChangesText(held), bundle.ChangeID(held))
 }

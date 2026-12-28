@@ -182,7 +182,7 @@ func TestOneEditOfManyDevicesHoldsThemAllAndNothingElse(t *testing.T) {
 	}
 	out := rig.out.String()
 	for _, part := range []string{"49 devices keep their old shared key, transport and address", "at most 3 devices change so in an hour", "key room → core: 49 devices (leaf-01, " +
-		"leaf-02, leaf-03, leaf-04, leaf-05 and 44 more)", "the same people may log in to them", "--allow-changes " + res.HeldID, "must keep the key groups for the old values",
+		"leaf-02, leaf-03, leaf-04, leaf-05 and 44 more)", "the same people may log in to them", "--approve " + res.HeldID, "must keep the key groups for the old values",
 		"safety.max_connection_changes"} {
 		if !strings.Contains(out, part) {
 			t.Errorf("want %q in:\n%s", part, out)
@@ -317,7 +317,7 @@ func TestTheHourSurvivesARestart(t *testing.T) {
 		}
 		// After that hour it is still held, though one device is under the limit.
 		rig.later(61 * time.Minute)
-		if res := rig.sync(t); len(res.Held) != 1 || !strings.Contains(res.HeldSummary, "holds back such a change until someone allows or undoes it") {
+		if res := rig.sync(t); len(res.Held) != 1 || !strings.Contains(res.HeldSummary, "holds back such a change until someone approves or undoes it") {
 			t.Errorf("%s: %q", name, res.HeldSummary)
 		}
 		// What comes after the hour isn't held, once the first is undone.
@@ -721,7 +721,7 @@ func TestABackupFromBeforeAnAllowedChangeHoldsTheOldKeyUntilItIsAllowed(t *testi
 	}
 	rig.out.Reset()
 	res := rig.sync(t)
-	if len(res.Held) != 50 || !strings.Contains(rig.out.String(), "--allow-changes "+res.HeldID) {
+	if len(res.Held) != 50 || !strings.Contains(rig.out.String(), "--approve "+res.HeldID) {
 		t.Fatalf("%+v\n%s", res, rig.out)
 	}
 	if now := rig.s.Current().Doc; now.Sequence != old.Sequence || !now.PublishedAt.Equal(old.PublishedAt) ||

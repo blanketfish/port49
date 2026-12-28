@@ -133,18 +133,27 @@ func (a *allowance) needs(source string) bool {
 	return false
 }
 
-// removalsLine is the line about removals that wait, as the log says it once for each list.
-func removalsLine(removals []HeldRemoval, id string) string {
-	if len(removals) == 0 {
-		return ""
+// waitingLine is the log's line about what waits for approval, once for each list: how many, which, what to run and by whom, and what
+// to do if it was not planned. Removals come first, then changes.
+func waitingLine(changes []HeldChange, removals []HeldRemoval, id string) string {
+	var parts []string
+	var names []string
+	for _, r := range removals {
+		names = append(names, r.Device)
 	}
-	names := make([]string, len(removals))
-	for i, r := range removals {
-		names[i] = r.Device
+	if len(names) > 0 {
+		parts = append(parts, "remove "+upTo(names, maxLostNamed))
 	}
-	what, keep := countOf(len(removals))+" wait for approval", "They stay as they were, and logins on them go on"
-	if len(removals) == 1 {
-		what, keep = "1 device waits for approval", "It stays as it was, and logins on it go on"
+	names = nil
+	for _, c := range changes {
+		names = append(names, c.Device)
+	}
+	if len(names) > 0 {
+		parts = append(parts, "change "+upTo(names, maxLostNamed))
+	}
+	n, its := countOf(len(changes)+len(removals))+" wait", "logins on them go on"
+	if len(changes)+len(removals) == 1 {
+		n, its = "1 device waits", "logins on it go on"
 	}
 	cause := ""
 	for _, r := range removals {
@@ -160,7 +169,7 @@ func removalsLine(removals []HeldRemoval, id string) string {
 			cause += " " + strings.ToUpper(r.Why[:1]) + r.Why[1:] + "."
 		}
 	}
-	return fmt.Sprintf("%s: %s. The source of truth took them out of service, or changed them so that their access would end. %s.%s Not planned? Undo the edit in your source of truth. "+
-		"Planned? On port49-inventory's host, run `port49-inventory sync --dry-run` to see every device, then "+
-		"`port49-inventory sync --allow-changes %s`", what, upTo(names, maxLostNamed), keep, cause, id)
+	return fmt.Sprintf("%s for approval (list %s), and %s: %s.%s Right? An admin runs `port49 inventory sync --approve %s`, or root runs "+
+		"`port49-inventory sync --approve %s` here. Is one of them stolen? Approve it alone with --device. Not planned? Undo it in the source",
+		n, id, its, strings.Join(parts, "; "), cause, id, id)
 }

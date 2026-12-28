@@ -220,7 +220,7 @@ port49 can't notice these:
   answers. The same happens if port49 has no device from it yet, or if `source_reads.json` or `connection_changes.json` in
   [`state_dir`](../reference/config/port49-inventory.md#state_dir) is missing or damaged.
 - If a device moved from the failing source to another one, the sync is refused, and the message says how to let the other changes through.
-- `--dry-run` and `--allow-changes` need an answer from every source.
+- `--dry-run` and `--approve` need an answer from every source.
 
 ## The limit on removed devices {#removal-limit}
 
@@ -260,7 +260,7 @@ same for IPv6. Taking wrong IPv6 addresses away again counts too.
 
 **In the first hour without `connection_changes.json`** in `state_dir`, every change is held, even of one device, until someone allows it.
 
-**The ID** fits only that list of changes. After another edit there is a new one. An old ID in `inventory.allow_changes` does no harm. If you change the policy and
+**The ID** fits only that list of changes. After another edit there is a new one. An old ID in `inventory.approve_changes` does no harm. If you change the policy and
 the inventory together, use the ID from port49d's log, because `port49 inventory diff` checks one after the other. If port49d and the broker both refuse
 the first list after a file, set the ID in both configs.
 

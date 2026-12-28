@@ -5444,7 +5444,7 @@ caused. The same bundle at a reload, of either file, is refused whatever
 policy and keeps plan 1's behaviour: the inventory file's key groups, read only at start, and a
 start refused by either fault. It never reloads the inventory or the device keys: SIGHUP says so and
 re-reads the `tls_listener` files alone, and `inventory.max_removed_percent`, `inventory.max_connection_changes` and
-`inventory.allow_changes` do nothing. Only the
+`inventory.approve_changes` do nothing. Only the
 lab's seeded tokens log in there (§12, "Warnings at a start").
 
 RFC 9887 replaces the shared key with mutual TLS, so a device record MUST be able to express
@@ -6554,11 +6554,11 @@ may change so.
 - **Refused as a whole.** port49d holds no single device, so nothing else in that inventory applies either, removals
   included. Its line says that first, since a stolen device removed in the source of truth stays in port49 meanwhile.
 - **Allowed by its ID.** The line ends with the first 16 hex digits of the SHA-256 of the list: each device with its
-  transport, key and address, before and after. `inventory.allow_changes: <id>` in port49d.yaml and `SIGHUP`, which re-reads both
+  transport, key and address, before and after. `inventory.approve_changes: <id>` in port49d.yaml and `SIGHUP`, which re-reads both
   keys, let exactly that list through, and a line says so. Another edit makes another ID.
 - **The service comes first.** After a `sequence` that went back, the devices may have changed key since the service's state
   was written, and the new document may give them the old one. So the line sends the operator to the service's own list, and
-  names `inventory.allow_changes` only for a service that holds nothing or can't be used, with that warning. The refusal
+  names `inventory.approve_changes` only for a service that holds nothing or can't be used, with that warning. The refusal
   of a document older than the one in force names the same step: a restored service that holds every difference publishes
   nothing new.
 - **An inventory with `unread_sources` is refused whole once the service's `sequence` went back**, whatever it changes: devices
@@ -6661,7 +6661,7 @@ policy doesn't load over the old inventory, nobody can tell whose a change is, a
   for 24 hours. Undoing what a start brought and nobody allowed isn't counted.
 - **A start refuses nothing.** It compares with the kept baseline (#86) by the same rules and says the changes over the limit.
   `port49_connection_changes_unconfirmed` is their number. It falls to 0 once they are undone, allowed by a new `acknowledge:` entry or by the
-  list's ID in `inventory.allow_changes` and `SIGHUP`. Another start ends nothing: the baseline keeps the changes that still stand. An entry that the policy of the last run had doesn't count.
+  list's ID in `inventory.approve_changes` and `SIGHUP`. Another start ends nothing: the baseline keeps the changes that still stand. An entry that the policy of the last run had doesn't count.
   Changes by the service's document count as at a reload. What the policy changed is what the saved policy of the last run (below) gives
   another key over the new inventory, or none. Without that copy, a change is the policy's where the device's inventory record is the same.
 - **A restart doesn't take a file that port49d refused.** port49d keeps the policy and the `inventory_file` in force, byte for byte, and the
@@ -6681,7 +6681,7 @@ policy doesn't load over the old inventory, nobody can tell whose a change is, a
 - **The first inventory from the service is compared with the `inventory_file` before it** (decision 68, #177). The service has nothing earlier to
   compare it with. port49d keeps the file in force as above, and `port49-broker` keeps it too, with its record, in `broker.state_dir`. A start
   with `inventory.service` whose last run used a file goes on with that file, whatever copies `state_dir` and `mirror_dir` hold, and doesn't wait for the service. The service's document then has to
-  pass `max_removed_percent` and `max_connection_changes`, whatever its `policy_sha256`, like a reload. The broker counts the same list as port49d here and only here, so one ID in `allow_changes` fits both:
+  pass `max_removed_percent` and `max_connection_changes`, whatever its `policy_sha256`, like a reload. The broker counts the same list as port49d here and only here, so one ID in `approve_changes` fits both:
   it uses no key, but it sends the address with the token, and `port49 ssh` connects there. Refused, the file stays in force, also over restarts,
   `port49_inventory_bundle_refused` is 1, and the line names the reason, the missing devices and how to allow it. Once a document is in force, the
   record of the file goes. Without a record and without a baseline, as on a first installation, nothing is compared. If the copy of the file can't be used or doesn't load with
@@ -7667,7 +7667,7 @@ same words as `<process> check-config: warning: ...`. A warning never changes th
 them, and with no refusal it ends `a start would go on: read each warning above`. A start's line that refuses
 nobody (a deny widened to every argument, a key version with no `retire_after`, `key_groups` still in the
 inventory file, a name with a part hidden (§5.8), `inventory.max_removed_percent`, `max_connection_changes` or
-`allow_changes` set where no reload reads it) is
+`approve_changes` set where no reload reads it) is
 `<process> check-config: notice: ...`, counted apart, as in `0 refusals, 1 notice, 2 not
 checked; the offline checks pass`. The set is closed: add a row here before the code. What a start says and the check leaves out is the settings said back, what was opened, and
 what needs the store, the network, a secret or the last run, which the "not checked" lines name.
@@ -7828,8 +7828,8 @@ change, the `security_log` ones marked, and one `!` line naming the devices that
 to any more (decision 75) — the review artifact §10 requires. It exits 1 when
 port49d would refuse the new inventory (empty, a collision, admitting no device, or more removed
 or newly refused or left with no grant that selects them than `--max-removed-percent`, default 10, or more devices with another key or
-transport than `--max-connection-changes`, default 3; it prints the ID that `inventory.allow_changes`
-takes). `--config <port49d.yaml>` reads both bounds and `inventory.allow_changes` instead. A device assigned a `key_ref` the policy's `keys:` block does not define is refused
+transport than `--max-connection-changes`, default 3; it prints the ID that `inventory.approve_changes`
+takes). `--config <port49d.yaml>` reads both bounds and `inventory.approve_changes` instead. A device assigned a `key_ref` the policy's `keys:` block does not define is refused
 as port49d refuses it. With `--new-policy` naming a different policy,
 port49d runs two bounded reloads; the diff shows each order step by step, each reload's changes
 marked as that swap logs them, and exits 1 when neither order takes both, and when either order
@@ -7846,7 +7846,7 @@ inventory service to sync now (`POST /v1/sync`, the `syncers` right) and prints 
 for each source and reason that keeps devices from being served (§10), and with `--show-left-out`
 every such device. Held changes (§10) are printed with their ID. It exits 0 on `published` and `unchanged`, 3 on
 those two when a source gave no answer (§10), and 1 otherwise; `--json` prints the service's answer. With `--dry-run` nothing is published: it prints what a sync would change
-and hold, and exits 1 if it would be refused, fail or hold a device. With `--allow-changes <id>` the changes of that list go
+and hold, and exits 1 if it would be refused, fail or hold a device. With `--approve <id>` the changes of that list go
 through, or with `--device <name>`, given once or more, only those devices'. A service too old for either is said
 so, and it publishes nothing. **`port49-inventory sync`** does the same on the service's own host over its local socket, with the same
 flags, output and exit codes, and without a certificate (§13, decision 69). **`port49-inventory check-config [--config <file>] [--as-root]`** makes every check of a start that needs no network, in the words and with the exit codes of `port49d check-config`. It reads no secret and writes nothing. It warns of a `state_dir` in which the service would make no local socket. **`port49 inventory diff --service <url> … --from <sequence>`** prints what changed

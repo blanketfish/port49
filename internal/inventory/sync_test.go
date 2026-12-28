@@ -168,7 +168,7 @@ func TestASourceOverItsBoundHoldsItsRemovalsOnce(t *testing.T) {
 		id = res.HeldID
 	}
 	out := rig.out.String()
-	if strings.Count(out, "5 devices wait for approval: leaf-06, leaf-07, leaf-08, leaf-09, leaf-10") != 1 {
+	if strings.Count(out, "5 devices wait for approval (list "+id+"), and logins on them go on: remove leaf-06, leaf-07, leaf-08, leaf-09, leaf-10.") != 1 {
 		t.Fatalf("the line: %s", out)
 	}
 	if testutil.ToFloat64(rig.s.Metrics.SyncRefused) != 0 || testutil.ToFloat64(rig.s.Metrics.DevicesHeld) != 5 {
@@ -1724,7 +1724,7 @@ func TestASyncDoesNotLetOneDeviceGoFree(t *testing.T) {
 	if res := rig.sync(t); res.Sequence != 2 || len(res.HeldRemovals) != 1 || res.HeldRemovals[0].Device != "leaf-05" {
 		t.Fatalf("one of five at 10%%: %+v", res)
 	}
-	if !strings.Contains(rig.out.String(), "1 device waits for approval: leaf-05") {
+	if !strings.Contains(rig.out.String(), "1 device waits for approval (list ") {
 		t.Fatalf("the line: %s", rig.out)
 	}
 	rig.s.Bounds["a"] = 20 // it waited before, so it waits until it is approved or undone

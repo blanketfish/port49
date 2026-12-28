@@ -316,16 +316,16 @@ port49_inventory_sync_failing:
   do: "Its log names what failed: a source, the policy file or its state folder. [A sync fails](../fix/sync-fails.md)."
 port49_inventory_sync_refused:
   family: inventory
-  short: "The inventory service refused the latest data, for example because too many devices disappeared. Logins go on with the last good list."
+  short: "The inventory service refused the latest data, for example because two sources list the same device, or one lists none. Logins go on with the last good list."
   do: "Its log gives the reason. Correct the data in your source of truth. [A sync fails](../fix/sync-fails.md)."
 port49_inventory_changes_held:
   family: inventory
-  short: "Too many devices would get another key, address or transport in one hour. The service holds the change back, and those devices go on working."
-  do: "List them with `port49-inventory sync --dry-run` on its host. [Allow the change or undo it](../operate/devices/held-changes.md#held-changes)."
+  short: "Devices wait for approval: ones that disappeared from your source of truth beyond the limit, or that would get another key, address or transport. They stay as they were, a stolen one too, and logins on them go on."
+  do: "List them with `port49-inventory sync --dry-run` on its host. [Approve the change or undo it](../operate/devices/held-changes.md#held-changes)."
 port49_inventory_held_address_claimed:
   family: inventory
   short: "A held change gives one device's address to another. port49 still takes whoever connects from it for the old device. If they share a key, people get into the other one with the old one's rights."
-  do: "The log names both devices. [Allow the change or undo it](../operate/devices/held-changes.md#held-changes), before other held changes."
+  do: "The log names both devices. [Approve the change or undo it](../operate/devices/held-changes.md#held-changes), before other held changes."
 port49_inventory_bundle_refused:
   family: inventory
   short: "A port49d or broker refused an inventory. It keeps the old one, so a stolen device that you remove stays in port49."
@@ -339,7 +339,7 @@ port49_inventory_file_refused:
 port49_connection_changes_unconfirmed:
   family: inventory
   short: "Many devices got another key, address or transport, at a start or because a change was undone. Logins fail on every device that doesn't match."
-  do: "The log says which, and how to go back or forward. If the new state is right, set [`inventory.allow_changes`](config/port49d.md#inventory-allow_changes) to the ID in the log and send SIGHUP."
+  do: "The log says which, and how to go back or forward. If the new state is right, set [`inventory.approve_changes`](config/port49d.md#inventory-approve_changes) to the ID in the log and send SIGHUP."
 port49_start_took_refused_file:
   family: inventory
   short: "port49d started with a policy or inventory file it had refused before. The refused change is now in force, and some may have lost access."

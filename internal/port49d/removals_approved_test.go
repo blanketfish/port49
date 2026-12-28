@@ -234,7 +234,9 @@ func TestARestoredServiceThatBringsBackATakenOutDeviceIsRefused(t *testing.T) {
 		if rig.devices() != 7 || rig.r.seq != 42 || testutil.ToFloat64(rig.m.InventoryBundleRefused) != 1 ||
 			!strings.Contains(out, "restored from an older copy, and its inventory brings back 1 device that "+procOf(rig.r.cfg)) ||
 			!strings.Contains(out, "leaf8") || !strings.Contains(out, "Nothing else from your source of truth reaches") ||
-			!strings.Contains(out, "First check that these devices should really go") {
+			!strings.Contains(out, "First check that these devices should really go") ||
+			!strings.Contains(out, "run `port49-inventory sync --approve ID --device NAME` with the ID that the dry run prints, for these devices only (leaf8)") ||
+			!strings.Contains(out, "put it back in your source of truth, and the next list ends this") {
 			t.Fatalf("%v: restored, leaf8 back, not refused: %s", role, out)
 		}
 		// Also after a restart, and with a number that is higher again.
@@ -442,7 +444,7 @@ func leavesAt(n, moved int) []admission.Device {
 	return out
 }
 
-var refusedID = regexp.MustCompile(`allow_changes: ([0-9a-f]{16})`)
+var refusedID = regexp.MustCompile(`approve_changes: ([0-9a-f]{16})`)
 
 // After a restore the service may give devices the addresses of the backup. `port49 ssh` connects to the address the broker
 // sends, so the broker refuses such a list by the same rule and limit as port49d, and shows the same ID.

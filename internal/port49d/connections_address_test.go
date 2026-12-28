@@ -45,7 +45,7 @@ func TestAFileThatRenumbersManyDevicesIsRefusedUntilItsIDIsAllowed(t *testing.T)
 		t.Fatalf("17 went through: %s", rig.out.String())
 	}
 	inOrder(t, rig.out.String(), "refused", "gives 17 devices another shared key, transport or address", "another address: 17 devices (", "undo the edit")
-	rig.sighupWith(t, "allow_changes: "+rig.idSaid(t))
+	rig.sighupWith(t, "approve_changes: "+rig.idSaid(t))
 	if rig.addressOf("sw4") != "[10.9.0.4]" {
 		t.Fatalf("the ID did not let it through: %s", rig.out.String())
 	}
@@ -59,7 +59,7 @@ func TestTheOldAddressesComeBackWithoutLeaveForADay(t *testing.T) {
 		rig := fileRig(t)
 		rig.writeInventory(t, siteFile(movedTo(9, atSite("room", 1, 20))...))
 		rig.pollTwice()
-		rig.sighupWith(t, "allow_changes: "+rig.idSaid(t))
+		rig.sighupWith(t, "approve_changes: "+rig.idSaid(t))
 		rig.now = rig.now.Add(c.after)
 		rig.writeInventory(t, siteFile(atSite("room", 1, 20)...))
 		rig.pollTwice()
@@ -114,7 +114,7 @@ func TestARefusedFileThatGivesAHeldAddressAwayPages(t *testing.T) {
 	if rig.addressOf("sw2") != "[10.0.0.2]" || claimed(rig) != 1 {
 		t.Fatalf("gauge %v: %s", claimed(rig), rig.out.String())
 	}
-	inOrder(t, rig.out.String(), "inventory.allow_changes: ", "port49 still treats whoever connects from 10.0.0.2 as sw2. The inventory says it's sw1 now")
+	inOrder(t, rig.out.String(), "inventory.approve_changes: ", "port49 still treats whoever connects from 10.0.0.2 as sw2. The inventory says it's sw1 now")
 	// Another fault in the file ends nothing, and neither does a file that can't be parsed.
 	rig.r.cfg.MaxRemovedPercent = 10
 	for _, file := range []string{siteFile(devices[:10]...), "devices: ["} {
@@ -139,7 +139,7 @@ func TestARefusedFileThatGivesAHeldAddressAwayPages(t *testing.T) {
 	}
 	rig.writeInventory(t, siteFile(devices...))
 	rig.pollTwice()
-	rig.sighupWith(t, "allow_changes: "+rig.idSaid(t))
+	rig.sighupWith(t, "approve_changes: "+rig.idSaid(t))
 	if rig.addressOf("sw1") != "[10.0.0.2]" || claimed(rig) != 0 {
 		t.Fatalf("gauge %v after the ID: %s", claimed(rig), rig.out.String())
 	}

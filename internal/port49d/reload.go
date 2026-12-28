@@ -862,8 +862,8 @@ func (r *reloader) rereadLimits() {
 	was := r.cfg.InventoryLimits
 	if err != nil {
 		r.sayf("SIGHUP: the inventory limits are not re-read from %s (%s); keeping max_removed_percent %d%%, "+
-			"max_connection_changes %d, allow_changes %s\n", r.cfgPath, oneLine(err), was.MaxRemovedPercent,
-			was.MaxConnectionChanges, idOrNotSet(was.AllowChanges))
+			"max_connection_changes %d, approve_changes %s\n", r.cfgPath, oneLine(err), was.MaxRemovedPercent,
+			was.MaxConnectionChanges, idOrNotSet(was.ApproveChanges))
 		return
 	}
 	if l.MaxRemovedPercent != was.MaxRemovedPercent {
@@ -872,8 +872,8 @@ func (r *reloader) rereadLimits() {
 	if l.MaxConnectionChanges != was.MaxConnectionChanges {
 		r.sayf("SIGHUP: inventory.max_connection_changes is now %d (was %d)\n", l.MaxConnectionChanges, was.MaxConnectionChanges)
 	}
-	if l.AllowChanges != was.AllowChanges {
-		r.sayf("SIGHUP: inventory.allow_changes is now %s (was %s)\n", idOrNotSet(l.AllowChanges), idOrNotSet(was.AllowChanges))
+	if l.ApproveChanges != was.ApproveChanges {
+		r.sayf("SIGHUP: inventory.approve_changes is now %s (was %s)\n", idOrNotSet(l.ApproveChanges), idOrNotSet(was.ApproveChanges))
 	}
 	r.cfg.InventoryLimits = l
 	r.settleUnconfirmed()
@@ -1024,7 +1024,7 @@ func (r *reloader) openDocument(raw []byte) (*inventory.Published, error) {
 		return pub, fmt.Errorf("bundle %d, published %s, is not later than bundle %d in force, published %s: "+
 			"port49-inventory was restored from an older copy, or its clock went back, or someone sends an older document "+
 			"again. If it was restored, run `port49-inventory sync --dry-run` on its host, and if that shows held changes, let them through "+
-			"with `port49-inventory sync --allow-changes` and the ID it prints. If not, investigate the service and whoever can "+
+			"with `port49-inventory sync --approve` and the ID it prints. If not, investigate the service and whoever can "+
 			"answer as it", doc.Sequence, doc.PublishedAt.Format(time.RFC3339), r.seq,
 			r.inForceAt.Format(time.RFC3339))
 	}
