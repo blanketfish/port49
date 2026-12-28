@@ -127,8 +127,10 @@ func yamlBlock(t *testing.T, text string) string {
 func TestTheEncryptionPageHasTheCellsBlocks(t *testing.T) {
 	page := docPage(t, encryptionPage)
 	one, text := systemdBlocks(t, page, "## Step 1")
-	if len(one) != 2 || !strings.Contains(one[0], "port49d key sealing --id e2 --import") || !strings.Contains(one[1], "systemctl restart port49d port49-broker") ||
-		!strings.Contains(one[1], "readyz") {
+	// The restart and the readiness check may be one block or two (the page may say to wait between them).
+	all := strings.Join(one, "\n")
+	if len(one) < 2 || !strings.Contains(one[0], "port49d key sealing --id e2 --import") || !strings.Contains(all, "systemctl restart port49d port49-broker") ||
+		!strings.Contains(all, "readyz") {
 		t.Fatalf("step 1's systemd tabs have the blocks:\n%s", strings.Join(one, "\n--\n"))
 	}
 	if y := yamlBlock(t, text); !strings.Contains(y, "current: {id: e1,") || !strings.Contains(y, "previous: {id: e2,") {
@@ -183,7 +185,7 @@ func TestTheEtcdCertificatesPageHasTheCellsBlocks(t *testing.T) {
 		t.Errorf("the listing is %q", see)
 	}
 	renew, _ := systemdBlocks(t, page, "## Renew the certificates")
-	if len(renew) != 1 || !strings.Contains(renew[0], "systemctl restart port49d port49-broker") || !strings.Contains(renew[0], "readyz") {
+	if r := strings.Join(renew, "\n"); len(renew) < 1 || !strings.Contains(r, "systemctl restart port49d port49-broker") || !strings.Contains(r, "readyz") {
 		t.Errorf("the renewal's restart is %q", renew)
 	}
 	_, replace := systemdBlocks(t, page, "## Replace the CA")

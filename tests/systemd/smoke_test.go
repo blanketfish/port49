@@ -240,6 +240,7 @@ type stack struct {
 	root, pki       string
 	brokerDir       string
 	policy, subject string
+	cas             testpki.CAs // the CAs of pki, in memory, for the cells that renew from the same CA
 	dev             shapetest.Device
 	mint            func() string
 }
@@ -267,7 +268,8 @@ func bringUp(t *testing.T) stack {
 
 	// The PKI and keys, from testpki.WriteCompose's layout (host side, a 0700 temp directory).
 	pki := t.TempDir()
-	if err := testpki.WriteCompose(pki, "alice@example.com", time.Now()); err != nil {
+	cas, err := testpki.WriteComposeCAs(pki, "alice@example.com", time.Now())
+	if err != nil {
 		t.Fatal(err)
 	}
 	brokerDir := filepath.Join(pki, "broker")
@@ -383,7 +385,7 @@ func bringUp(t *testing.T) stack {
 	key := []byte(readHost(t, filepath.Join(pki, "keys", "tacacs_v1")))
 	dev := shapetest.Device{T: t, Addr: "127.0.0.1:49", Key: key}
 	mint := func() string { return shapetest.Mint(t, brokerDir, "127.0.0.1:8443", "smoke1") }
-	return stack{b: b, root: root, pki: pki, brokerDir: brokerDir, policy: policy, subject: subject, dev: dev, mint: mint}
+	return stack{b: b, root: root, pki: pki, cas: cas, brokerDir: brokerDir, policy: policy, subject: subject, dev: dev, mint: mint}
 }
 
 func TestSystemdSmoke(t *testing.T) {

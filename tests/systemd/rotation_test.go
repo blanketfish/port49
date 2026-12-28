@@ -51,6 +51,30 @@ func (b box) runPage(page, what, block string) {
 	}
 }
 
+// runRestart runs a block that restarts services and then asks them whether they are ready, as the pages write it. The ask comes right after the restart,
+// and the page says to wait a few seconds before it (docs/final-review has the sentence): so the lines that are not `curl` run once, and each
+// `curl` line is repeated for up to a minute. Blocks that hold only the ask are repeated the same way.
+func (b box) runRestart(page, what, block string) {
+	b.t.Helper()
+	var once, ask []string
+	for _, l := range strings.Split(strings.TrimSpace(block), "\n") {
+		if strings.HasPrefix(strings.TrimSpace(l), "curl ") {
+			ask = append(ask, l)
+		} else {
+			once = append(once, l)
+		}
+	}
+	if len(once) > 0 {
+		b.runPage(page, what, strings.Join(once, "\n"))
+	}
+	for _, l := range ask {
+		shapetest.WaitFor(b.t, what+": "+firstLine(l), time.Minute, func() bool {
+			_, err := b.exec("", "sh", "-c", l)
+			return err == nil
+		})
+	}
+}
+
 // installShim puts the ssh stand-in in place.
 func (b box) installShim() { b.put("/usr/local/bin/ssh", "root:root", "0755", sshShim) }
 
@@ -265,8 +289,24 @@ func encryptionKeyCell(t *testing.T, u stack) {
 	page := docPage(t, encryptionPage)
 	one, text := systemdBlocks(t, page, "## Step 1")
 	three, _ := systemdBlocks(t, page, "## Step 3")
-	if len(one) != 2 || len(three) != 1 {
-		t.Fatalf("the systemd tabs of %s have %d and %d blocks, want 2 and 1", encryptionPage, len(one), len(three))
+	var made string
+	var restarts []string
+	for _, blk := range one {
+		switch {
+		case strings.Contains(blk, "--import"):
+			made = blk
+		case strings.Contains(blk, "systemctl restart") || strings.Contains(blk, "readyz"):
+			restarts = append(restarts, blk)
+		}
+	}
+	if made == "" || len(restarts) == 0 || len(three) != 1 {
+		t.Fatalf("the systemd tabs of %s have the blocks:\n%s\n--\nand step 3's %d", encryptionPage, strings.Join(one, "\n--\n"), len(three))
+	}
+	restart := func(what string) {
+		t.Helper()
+		for _, r := range restarts {
+			b.runRestart(encryptionPage, what, r)
+		}
 	}
 	step1 := yamlBlock(t, text)
 	const daemon, broker = "/etc/port49/port49d.yaml", "/etc/port49/port49-broker.yaml"
@@ -286,24 +326,24 @@ func encryptionKeyCell(t *testing.T, u stack) {
 
 	// Step 1: make the key, copy it to "another server", and import it there. The other server is this one, so the files are moved away first,
 	// as they are not on the other server, and the import must make the same two files.
-	lines := strings.Split(strings.TrimSpace(one[0]), "\n")
+	lines := strings.Split(strings.TrimSpace(made), "\n")
 	if len(lines) != 3 || !strings.Contains(lines[2], "--import") {
-		t.Fatalf("step 1's first block is not make, copy, import:\n%s", one[0])
+		t.Fatalf("step 1's first block is not make, copy, import:\n%s", made)
 	}
 	b.runPage(encryptionPage, "step 1, make and copy", strings.Join(lines[:2], "\n"))
 	const aside = "/root/e2-made"
-	made := b.sh("cd /etc/port49/secrets && sha256sum encryption-e2.key broker-encryption-e2.key && mkdir -p " + aside +
+	sums := b.sh("cd /etc/port49/secrets && sha256sum encryption-e2.key broker-encryption-e2.key && mkdir -p " + aside +
 		" && mv encryption-e2.key broker-encryption-e2.key " + aside + "/")
 	b.runPage(encryptionPage, "step 1, import", lines[2])
-	if got := b.sh("cd /etc/port49/secrets && sha256sum encryption-e2.key broker-encryption-e2.key && rm -rf " + aside); got != made {
-		t.Fatalf("the import on the other server made other files than the first server's: %q, then %q", made, got)
+	if got := b.sh("cd /etc/port49/secrets && sha256sum encryption-e2.key broker-encryption-e2.key && rm -rf " + aside); got != sums {
+		t.Fatalf("the import on the other server made other files than the first server's: %q, then %q", sums, got)
 	}
 	if got := strings.TrimSpace(b.sh("stat -c '%U %a' /etc/port49/secrets/encryption-e2.key /etc/port49/secrets/broker-encryption-e2.key")); got != "port49d 400\nport49-broker 400" {
 		t.Fatalf("the new key files are %q, want port49d 400 and port49-broker 400", got)
 	}
 	b.setEncryption(daemon, step1)
 	b.setEncryption(broker, brokerFiles(step1))
-	b.runPage(encryptionPage, "step 1, check and restart", one[1])
+	restart("step 1, check and restart")
 	loginWorks("after step 1")
 
 	// Step 2: swap current and previous in both files, restart in the same way.
@@ -316,7 +356,7 @@ func encryptionKeyCell(t *testing.T, u stack) {
 	}
 	b.setEncryption(daemon, swapped)
 	b.setEncryption(broker, brokerFiles(swapped))
-	b.runPage(encryptionPage, "step 2, check and restart", one[1])
+	restart("step 2, check and restart")
 	loginWorks("after step 2")
 
 	// Step 3, with no day's wait: the page says that done too early it costs people their sessions, so the sessions the cells before made are
@@ -324,7 +364,7 @@ func encryptionKeyCell(t *testing.T, u stack) {
 	final := regexp.MustCompile(`(?m)^  previous: .*\n`).ReplaceAllString(swapped, "")
 	b.setEncryption(daemon, final)
 	b.setEncryption(broker, brokerFiles(final))
-	b.runPage(encryptionPage, "step 3, check and restart", one[1])
+	restart("step 3, check and restart")
 	b.runPage(encryptionPage, "step 3, remove the old files", three[0])
 	loginWorks("after step 3")
 	if _, err := b.exec("", "sh", "-c", "test -e /etc/port49/secrets/encryption.key || test -e /etc/port49/secrets/broker-encryption.key"); err == nil {
@@ -431,7 +471,8 @@ func deviceKeyCell(t *testing.T, u stack) {
 	waitLogin("the smoke's key to log in once its key and policy are back", v1Key, 60*time.Second)
 }
 
-// etcdCertificatesCell is operate/keys/etcd-certificates.md's systemd steps for replacing the CA, which hold the renewal's: trust both CAs and restart the
+// etcdCertificatesCell is operate/keys/etcd-certificates.md's systemd steps. First the renewal from the same CA (new files, the CA as it is, port49d and
+// the broker restarted, each store answering, a backup by hand with root's new certificate). Then the replacement of the CA: trust both CAs and restart the
 // members, renew every certificate from the new CA and restart port49d and the broker, take the old CA out and restart again. The new PKI is a second
 // testpki.WriteCompose. The commands are the pages': the listing of when they end, the restarts, store-status for both, the backup by hand.
 // At the end both say 3/3 members, a device login works, a login of the old CA's root certificate is refused, and the new PKI's files replace the
@@ -445,8 +486,14 @@ func etcdCertificatesCell(t *testing.T, u stack) {
 	_, replace := systemdBlocks(t, page, "## Replace the CA")
 	health, _ := systemdBlocks(t, docPage(t, checkHealthPage), "## 2. Ask whether etcd answers")
 	backup, _ := systemdBlocks(t, docPage(t, backupsPage), "## 1. Back up etcd")
-	if len(see) != 1 || len(renew) != 1 || len(health) != 2 {
-		t.Fatalf("the systemd tabs have %d, %d and %d blocks, want 1, 1 and 2", len(see), len(renew), len(health))
+	if len(see) != 1 || len(renew) < 1 || len(health) != 2 {
+		t.Fatalf("the systemd tabs have %d, %d and %d blocks, want 1, at least 1 and 2", len(see), len(renew), len(health))
+	}
+	restartServices := func(what string) {
+		t.Helper()
+		for _, r := range renew {
+			b.runRestart(etcdCertsPage, what, r)
+		}
 	}
 	restartMember := inlineCommand(t, replace, "sudo systemctl restart etcd@etcd-1")
 	var startBackup string
@@ -502,6 +549,58 @@ func etcdCertificatesCell(t *testing.T, u stack) {
 			t.Fatalf("%s: a device login got status %d", when, st)
 		}
 	}
+	// install puts the certificates and keys of an etcd folder where each server reads them, with the owner and mode of the install.
+	install := func(dir string) {
+		t.Helper()
+		nw := func(name string) string { return filepath.Join(dir, name) }
+		for _, n := range []string{"etcd-1", "etcd-2", "etcd-3"} {
+			b.putFile("/etc/etcd/pki/"+n+".pem", "root:root", "0644", nw(n+".pem"))
+			b.putFile("/etc/etcd/pki/"+n+"-key.pem", "etcd:etcd", "0400", nw(n+"-key.pem"))
+		}
+		b.putFile("/etc/etcd/pki/root.pem", "root:root", "0644", nw("root.pem"))
+		b.putFile("/etc/etcd/pki/root-key.pem", "root:root", "0400", nw("root-key.pem"))
+		b.putFile("/etc/port49/etcd/port49d.pem", "root:root", "0644", nw("port49d.pem"))
+		b.putFile("/etc/port49/etcd/port49d-key.pem", "port49d:port49d", "0400", nw("port49d-key.pem"))
+		b.putFile("/etc/port49/etcd/port49-broker.pem", "root:root", "0644", nw("port49-broker.pem"))
+		b.putFile("/etc/port49/etcd/port49-broker-key.pem", "port49-broker:port49-broker", "0400", nw("port49-broker-key.pem"))
+	}
+	snapshotsMade := func() int { return len(listed(b, "/var/backups/port49")) }
+	byHand := func(when string) {
+		t.Helper()
+		snaps := snapshotsMade()
+		b.runPage(backupsPage, "the backup by hand, "+when, startBackup)
+		if got := snapshotsMade(); got != snaps+1 {
+			t.Fatalf("%s: the backup by hand with root's certificate left %d files in /var/backups/port49, want %d", when, got, snaps+1)
+		}
+	}
+	login("before the certificates are renewed")
+	storeStatus("before the certificates are renewed")
+
+	// Renew from the same CA, as every year: new certificates and keys for the same names, the CA as it is. The listing shows later ends; etcd needs
+	// no restart; port49d and the broker restart; each store answers; root's new certificate takes a backup. The old certificates are still valid
+	// (the same CA signed them), so there is nothing to show refused here: the replacement of the CA below shows that.
+	endOf := func(listing, file string) string {
+		for _, l := range strings.Split(listing, "\n") {
+			if strings.HasPrefix(l, file+" ") {
+				return l
+			}
+		}
+		t.Fatalf("the page's listing has no line for %s:\n%s", file, listing)
+		return ""
+	}
+	listed1 := b.sh(see[0])
+	if err := u.cas.RenewEtcd(u.pki, time.Now(), 23*time.Hour); err != nil {
+		t.Fatal(err)
+	}
+	install(filepath.Join(u.pki, "etcd"))
+	if endOf(b.sh(see[0]), "/etc/etcd/pki/etcd-2.pem") == endOf(listed1, "/etc/etcd/pki/etcd-2.pem") {
+		t.Fatal("the page's listing shows the same end for etcd-2's certificate after the renewal")
+	}
+	restartServices("the restart after the renewal")
+	storeStatus("after the renewal from the same CA")
+	byHand("after the renewal from the same CA")
+	login("after the renewal from the same CA")
+
 	login("before the CA is replaced")
 	storeStatus("before the CA is replaced")
 
@@ -510,34 +609,20 @@ func etcdCertificatesCell(t *testing.T, u stack) {
 	b.put("/etc/etcd/pki/ca.pem", "root:root", "0644", both)
 	b.put("/etc/port49/etcd/ca.pem", "root:root", "0644", both)
 	restartMembers()
-	b.runPage(etcdCertsPage, "the restart of port49d and the broker", renew[0])
+	restartServices("the restart of port49d and the broker")
 	storeStatus("with both CAs trusted")
 
 	// 2. Renew every certificate from the new CA. etcd reads them by itself; port49d and the broker restart.
-	nw := func(name string) string { return filepath.Join(next, "etcd", name) }
-	for _, n := range []string{"etcd-1", "etcd-2", "etcd-3"} {
-		b.putFile("/etc/etcd/pki/"+n+".pem", "root:root", "0644", nw(n+".pem"))
-		b.putFile("/etc/etcd/pki/"+n+"-key.pem", "etcd:etcd", "0400", nw(n+"-key.pem"))
-	}
-	b.putFile("/etc/etcd/pki/root.pem", "root:root", "0644", nw("root.pem"))
-	b.putFile("/etc/etcd/pki/root-key.pem", "root:root", "0400", nw("root-key.pem"))
-	b.putFile("/etc/port49/etcd/port49d.pem", "root:root", "0644", nw("port49d.pem"))
-	b.putFile("/etc/port49/etcd/port49d-key.pem", "port49d:port49d", "0400", nw("port49d-key.pem"))
-	b.putFile("/etc/port49/etcd/port49-broker.pem", "root:root", "0644", nw("port49-broker.pem"))
-	b.putFile("/etc/port49/etcd/port49-broker-key.pem", "port49-broker:port49-broker", "0400", nw("port49-broker-key.pem"))
-	b.runPage(etcdCertsPage, "the restart of port49d and the broker", renew[0])
+	install(filepath.Join(next, "etcd"))
+	restartServices("the restart of port49d and the broker")
 	storeStatus("after the renewal")
-	snaps := len(listed(b, "/var/backups/port49"))
-	b.runPage(backupsPage, "the backup by hand", startBackup)
-	if got := len(listed(b, "/var/backups/port49")); got != snaps+1 {
-		t.Fatalf("the backup by hand with root's new certificate left %d files in /var/backups/port49, want %d", got, snaps+1)
-	}
+	byHand("after the CA is replaced and both are trusted")
 
 	// 3. Take the old CA out, restart in the same order.
 	b.put("/etc/etcd/pki/ca.pem", "root:root", "0644", newCA)
 	b.put("/etc/port49/etcd/ca.pem", "root:root", "0644", newCA)
 	restartMembers()
-	b.runPage(etcdCertsPage, "the restart of port49d and the broker", renew[0])
+	restartServices("the restart of port49d and the broker")
 	storeStatus("at the end")
 	login("at the end")
 	if !healthy("/etc/etcd/pki") {
