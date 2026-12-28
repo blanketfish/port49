@@ -145,7 +145,8 @@ func (s *smoke) deviceKeyRotation(t *testing.T, eso bool) {
 			t.Fatal("the page's Helm tab has no yaml block with the entry core_v2")
 		}
 		copyPath = filepath.Join(esoTab.dir, "external-secret.yaml")
-		mineCopy = readFile(t, copyPath)
+		// The reader's file names their own Vault. This stack's store is the fake one, which is applied already: the example's would replace it.
+		mineCopy = withoutStore(t, readFile(t, copyPath))
 		t.Cleanup(func() {
 			if !finished {
 				restoreSecret()
