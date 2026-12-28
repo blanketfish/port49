@@ -196,3 +196,96 @@ func TestTheRestoredFileIsServedToTheDeviceAloneAndNotWithoutEnd(t *testing.T) {
 	}
 	_ = fmt.Sprint()
 }
+
+// ethernetPacket is a captured Ethernet/IPv4 packet: TCP with the ports, or UDP when udp is set.
+func ethernetPacket(src, dst uint16, udp bool) []byte {
+	p := make([]byte, 14+20+20)
+	p[12], p[13] = 0x08, 0x00
+	ip := p[14:]
+	ip[0] = 0x45
+	if udp {
+		ip[9] = 17
+	} else {
+		ip[9] = 6
+	}
+	copy(ip[12:16], []byte{172, 100, 100, 1})
+	copy(ip[16:20], []byte{172, 100, 100, 11})
+	tcp := ip[20:]
+	tcp[0], tcp[1], tcp[2], tcp[3] = byte(src>>8), byte(src), byte(dst>>8), byte(dst)
+	tcp[12] = 5 << 4
+	return p
+}
+
+func pcapOf(packets ...[]byte) []byte {
+	h := make([]byte, 24)
+	copy(h, []byte{0xd4, 0xc3, 0xb2, 0xa1, 2, 0, 4, 0})
+	h[16], h[17] = 0xff, 0xff
+	h[20] = 1 // Ethernet
+	out := h
+	for _, p := range packets {
+		rh := make([]byte, 16)
+		rh[8], rh[12] = byte(len(p)), byte(len(p))
+		out = append(out, rh...)
+		out = append(out, p...)
+	}
+	return out
+}
+
+func TestL110CaptureFilterIsOnlyPort49(t *testing.T) {
+	if l110CaptureFilter != "tcp port 49" {
+		t.Errorf("filter %q, want exactly %q", l110CaptureFilter, "tcp port 49")
+	}
+	if strings.Contains(l110CaptureFilter, " or ") || strings.Contains(l110CaptureFilter, "300") {
+		t.Errorf("filter %q takes more than port 49", l110CaptureFilter)
+	}
+	if !strings.Contains(l110NotRecorded, "not recorded") || !strings.Contains(l110NotRecorded, "HTTP") {
+		t.Errorf("the note does not say that the transfer is not recorded and why: %q", l110NotRecorded)
+	}
+}
+
+func TestPacketsOutsidePortCountsByHeader(t *testing.T) {
+	ok := pcapOf(ethernetPacket(40000, 49, false), ethernetPacket(49, 40000, false))
+	if n, err := packetsOutsidePort(ok, 49); err != nil || n != 0 {
+		t.Errorf("only port 49: %d, %v", n, err)
+	}
+	mixed := pcapOf(ethernetPacket(40000, 49, false), ethernetPacket(8080, 40001, false), ethernetPacket(49, 49, true)[:20], ethernetPacket(40000, 49, true))
+	if n, err := packetsOutsidePort(mixed, 49); err != nil || n != 3 {
+		t.Errorf("one port 49 packet and three others (another port, a short one, UDP): %d, %v", n, err)
+	}
+	if _, err := packetsOutsidePort([]byte("not a capture"), 49); err == nil {
+		t.Error("a file that is not a capture is taken for one")
+	}
+}
+
+func TestRefusedLinesHideTheValueWhateverFormTheDeviceEchoes(t *testing.T) {
+	value, hash := fixtureSecret(t)+fixtureSecret(t), "$6$"+fixtureSecret(t)+fixtureSecret(t)+fixtureSecret(t)
+	secrets := []string{value, hash}
+	for name, reply := range map[string]string{
+		"whole":          "% Invalid input detected at '^' marker: username a secret " + value,
+		"nxos truncated": "% Invalid command at '^' marker near '" + value[:14] + "...'",
+		"junos token":    "syntax error, expecting <data> near: " + hash[:20],
+		"junos tail":     "error: unknown token ..." + hash[len(hash)-18:],
+	} {
+		count, shown := l110Refused(reply, secrets, 5)
+		if count != 1 || len(shown) != 1 {
+			t.Fatalf("%s: %d refused lines, want 1", name, count)
+		}
+		for _, frag := range []string{value[:8], value[len(value)-8:], hash[3:11], hash[len(hash)-8:]} {
+			if strings.Contains(shown[0], frag) {
+				t.Errorf("%s: a piece of a value is shown: %q", name, shown[0])
+			}
+		}
+	}
+}
+
+func TestRunSecretsHoldTheHashToo(t *testing.T) {
+	got := l110RunSecrets([]string{"v1"}, "pw", "key", "$6$hash")
+	for _, w := range []string{"v1", "pw", "key", "$6$hash"} {
+		if !slices.Contains(got, w) {
+			t.Errorf("%q is not among the secrets", w)
+		}
+	}
+	if got := l110RunSecrets(nil, "pw", "key", ""); slices.Contains(got, "") {
+		t.Error("an empty string is among the secrets: it would hide everything")
+	}
+}

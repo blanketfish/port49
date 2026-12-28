@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/blanketfish/port49/tests/lab/labcreds"
+	"github.com/blanketfish/port49/tests/lab/labpcap"
 )
 
 // L110: a device put back from an Oxidized backup, by the steps of examples/oxidized/README.md ("Put a device back from a backup").
@@ -176,12 +177,62 @@ func TestL110Restore(t *testing.T) {
 		if _, ok := l110Platforms[l.p.name]; !ok {
 			t.Skipf("L110 has no restore commands for %s", l.p.name)
 		}
-		stop := l.capture(t, "L110-restore")
+		// Only the logins through port49 are recorded. The restored file goes to the device over plain HTTP and holds the lab's
+		// shared secret, the break-glass hash and the generated values, so the transfer must not be in the capture.
+		stop := l.captureFiltered(t, "L110-restore", func() string { return l110CaptureFilter })
 		defer stop()
 		r := &l110Run{t: t, l: l}
 		r.run(t)
-		r.write(t, l.captureLine(t))
+		l.flushCapture(t)
+		if raw, err := os.ReadFile(l.capAbs); err != nil {
+			stop()
+			os.Remove(l.capAbs)
+			t.Fatalf("INVALID: the capture cannot be read back to check what it holds: %v", err)
+		} else if n, err := packetsOutsidePort(raw, l110CapturePort); err != nil || n > 0 {
+			stop()
+			os.Remove(l.capAbs) // so that no copy of it reaches tests/lab/evidence
+			t.Fatalf("INVALID: the capture holds %d packets that are not TCP port %d (error: %v); the capture is removed and nothing is written", n, l110CapturePort, err)
+		}
+		r.write(t, l.captureLine(t)+" "+l110NotRecorded)
 	})
+}
+
+// l110CapturePort is the only port the capture of this test may hold; the filter is built from it.
+const l110CapturePort = 49
+
+// l110CaptureFilter is the capture's filter: the logins through port49 only.
+var l110CaptureFilter = fmt.Sprintf("tcp port %d", l110CapturePort)
+
+// l110NotRecorded is what the note says about the transfer.
+const l110NotRecorded = "The capture holds only the logins through port49 (TCP port 49). The transfer of the restored file is not recorded: it is plain HTTP and carries the file's values."
+
+// packetsOutsidePort counts, by header only, the packets of a capture that are not TCP with the port at one end. A packet that is
+// not IPv4 TCP counts as outside. A trailing partial record is not counted.
+func packetsOutsidePort(raw []byte, port uint16) (int, error) {
+	f, err := labpcap.Parse(raw)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, r := range f.Records {
+		fl, ok := labpcap.FlowOf(f.Link, f.Bytes(r))
+		if !ok || (fl.SrcPort != port && fl.DstPort != port) {
+			n++
+		}
+	}
+	return n, nil
+}
+
+// l110RunSecrets is everything that must not reach a note, a log or an error text: the generated values, the break-glass password,
+// the lab's shared secret and the break-glass hash. An empty string is left out, because it would match everywhere.
+func l110RunSecrets(values []string, password, sharedSecret, hash string) []string {
+	out := append([]string{}, values...)
+	for _, v := range []string{password, sharedSecret, hash} {
+		if v != "" {
+			out = append(out, v)
+		}
+	}
+	return out
 }
 
 // junosHashOf is the encrypted password of a user in a Junos configuration, "" for none.
@@ -254,8 +305,7 @@ func (r *l110Run) run(t *testing.T) {
 		}
 	}
 	restored, rep := restoreFromBackup(string(backup), rs)
-	r.secrets = append(r.secrets, rep.Values...)
-	r.secrets = append(r.secrets, breakglassPassword, labKeyDefault)
+	r.secrets = append(r.secrets, l110RunSecrets(rep.Values, breakglassPassword, labKeyDefault, rs.BreakglassHash)...)
 	if err := os.WriteFile(copyPath, []byte(restored), 0o600); err != nil {
 		t.Fatal(err)
 	}
