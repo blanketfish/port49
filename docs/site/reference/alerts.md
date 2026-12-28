@@ -541,7 +541,7 @@ increase(port49_context_cache_lookups_total{outcome="stale"}[5m]) > 0
 
 **ticket**, at once. The certificate one of etcd's members showed port49 expires within 30 days. After that, port49 refuses that member; with every member refused, logins, tokens and revocations fail.
 
-**Do:** Renew the certificate on that etcd member (`member` counts from 1 in `etcd.endpoints`), then restart the member. Restart the port49 process too, one replica at a time, so it reads the new one.
+**Do:** Renew the certificate on that etcd member (`member` counts from 1 in `etcd.endpoints`), then restart the member. port49 reads it again within an hour, with no restart.
 
 ```promql title="expr in port49.rules.yaml"
 port49_store_member_cert_expiry_timestamp_seconds - time() < 30 * 86400
@@ -669,7 +669,7 @@ port49_broker_tls_certificate_expiry_timestamp_seconds - time() < 30 * 86400
 
 **ticket**, after 10m. A password or certificate file was changed, and port49 doesn't use the new one. It goes on with the old one, so logins work for now.
 
-**Do:** The `file` label says which, and the log says why. Put the right file in place. port49 looks again every minute.
+**Do:** The `file` label says which, and the log says why. Put the right file in place. port49 looks again every minute. Don't restart before the right file is in place: a restart reads this file.
 
 ```promql title="expr in port49.rules.yaml"
 port49_changed_file_not_in_use == 1
@@ -679,7 +679,7 @@ port49_changed_file_not_in_use == 1
 
 **ticket**, after 1h. A CA that port49 checks certificates against ends within 90 days, or has ended. After that, the certificates it signed can't sign in or connect.
 
-**Do:** The `trusted_for` label says whose certificates: people's, scripts' or TLS devices'. Get certificates from a new CA.
+**Do:** The `trusted_for` label says whose certificates: people's, scripts' or TLS devices'. Get certificates from a new CA. For people and scripts, put the new CA in the file and restart: port49 reads that file only at its start.
 
 ```promql title="expr in port49.rules.yaml"
 port49_trusted_ca_expiry_timestamp_seconds - time() < 90 * 86400
@@ -808,7 +808,7 @@ increase(port49_directory_lookups_total{outcome="ambiguous"}[10m]) > 0
 
 ### port49_directory_server_down {#port49_directory_server_down}
 
-**ticket**, after 10m. A directory server keeps failing, or refuses port49's login, so port49 uses your others. If none is left, password sign-ins fail, and other logins work from saved data for up to 4 hours.
+**ticket**, after 10m. A directory server kept failing, or refused port49's login, so port49 does not use it and uses your others. If none is left, password sign-ins fail, and other logins work from saved data for up to 4 hours.
 
 **Do:** Check the server in the `server` label, the network to it, and port49's account on it. A refused login is usually a changed password: put the new one in the file port49 reads.
 

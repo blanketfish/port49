@@ -912,10 +912,10 @@ func New(reg prometheus.Registerer) *Metrics {
 			Help: "When each component's etcd client certificate expires, in Unix seconds."}, []string{"component"}),
 		StoreMemberCertExpiry: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "port49_store_member_cert_expiry_timestamp_seconds",
-			Help: "When the certificate each etcd member showed this process expires, in Unix seconds, as of its last connection to that member. member is the member's place in etcd.endpoints, counting from 1. Renewing it shows here after this process connects again, which a restart does."}, []string{"component", "member"}),
+			Help: "When the certificate each etcd member showed this process expires, in Unix seconds, as of this process's last look, which is each hour. member is the member's place in etcd.endpoints, counting from 1. Renewing it shows here within an hour."}, []string{"component", "member"}),
 		StoreCACertExpiry: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "port49_store_ca_cert_expiry_timestamp_seconds",
-			Help: "When the first CA certificate to expire above etcd's members' certificates expires, in Unix seconds: the certificates this process checked them against, as of its last connection. Renewing the CA shows here after this process connects again, which a restart does."}, []string{"component"}),
+			Help: "When the first CA certificate to expire above etcd's members' certificates expires, in Unix seconds: the certificates this process checked them against, as of this process's last look, which is each hour. The CA that this process trusts is read at its start, so a changed CA file takes a restart."}, []string{"component"}),
 		BrokerTLSCertExpiry: prometheus.NewGaugeVec(prometheus.GaugeOpts{
 			Name: "port49_broker_tls_certificate_expiry_timestamp_seconds",
 			Help: "When the broker's own HTTPS certificate (broker.tls_cert_file) expires, in Unix seconds: the one in use now. A renewed file shows here within two minutes. Absent where no broker runs."}, nil),

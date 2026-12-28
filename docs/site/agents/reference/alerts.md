@@ -149,7 +149,7 @@ For `port49_store_health_failures_close` the listeners reopen by themselves once
 
 #### Broker certificates
 
-**Do this:** for the CRL alerts, make sure the CA has published a new list and that the broker can fetch it (`broker.certificate_status` names where); its log says which fetch failed. For the HTTPS certificate, replace the files in `broker.tls_cert_file` and `broker.tls_key_file` and restart the broker, one replica at a time.
+**Do this:** for the CRL alerts, make sure the CA has published a new list and that the broker can fetch it (`broker.certificate_status` names where); its log says which fetch failed. For the HTTPS certificate, replace the files in `broker.tls_cert_file` and `broker.tls_key_file`. The broker uses them within two minutes, with no restart.
 
 **Don't:** set `on_unavailable: allow` to silence a CRL alert: the broker then issues tokens to certificates it could not check.
 
@@ -1231,7 +1231,7 @@ increase(port49_directory_lookups_total{outcome="ambiguous"}[10m]) > 0
 
 **Severity:** ticket. **For:** 10m. **Family:** [Directory and password sign-in](#directory-and-password-sign-in).
 
-port49 has stopped using a directory server because it kept failing, or because it refused port49's login (the server label says which). It uses your other directory servers. If none is left, password sign-ins fail, and other logins work from saved data for up to 4 hours (`broker.directory.grace`).
+A directory server kept failing, or refused port49's login, so port49 does not use it (the server label says which). It uses your other directory servers. If none is left, password sign-ins fail, and other logins work from saved data for up to 4 hours (`broker.directory.grace`).
 
 Check that server, the network to it, and port49's account on it (a refused login is usually a changed password: put the new one in the file port49 reads, which it takes within two minutes). port49 uses it again once it answers.
 
@@ -1729,9 +1729,9 @@ increase(port49_cert_status_unavailable_total{component="broker"}[10m]) > 0
 
 The certificate one of etcd's members showed this port49 process expires within 30 days, or has already expired. The component label says whose view it is (daemon is port49d, broker is a broker, and _directory means the connection to the directory store), and member is the member's place in `etcd.endpoints`, counting from 1.
 
-Once it expires, this process refuses that member, and when it refuses them all, the store is unreachable: logins, tokens and revocations fail. Renew the certificate on that etcd member and restart the member. The alert clears once this process connects again, so restart it too, one replica at a time.
+Once it expires, this process refuses that member, and when it refuses them all, the store is unreachable: logins, tokens and revocations fail. Renew the certificate on that etcd member and restart the member. port49 reads the member's certificate again every hour, so the alert clears within an hour. Nothing needs a restart.
 
-**Do:** Renew the certificate on that etcd member (`member` counts from 1 in `etcd.endpoints`), then restart the member. Restart the port49 process too, one replica at a time, so it reads the new one.
+**Do:** Renew the certificate on that etcd member (`member` counts from 1 in `etcd.endpoints`), then restart the member. port49 reads it again within an hour, with no restart.
 
 **Why this threshold:** The same 30 days as `port49_store_client_cert_expiring`. The value is read again every hour, so it clears within an hour of the renewal. A member that is down keeps its last date. Only members that answered have a series.
 
@@ -1777,9 +1777,11 @@ port49_broker_tls_certificate_expiry_timestamp_seconds - time() < 30 * 86400
 
 A password or certificate file was changed, and port49 doesn't use the new one. It goes on with the old one, so logins work for now. The `file` label says which, and the log says why. Put the right file in place. port49 looks again every minute.
 
-**Do:** The `file` label says which, and the log says why. Put the right file in place. port49 looks again every minute.
+Don't restart before the right file is in place: a restart reads this file.
 
-**Why this threshold:** port49 goes on with the old file, so logins work meanwhile. The `file` label says which: `broker_https`, `store_client`, `directory_store_client` or `directory_login`.
+**Do:** The `file` label says which, and the log says why. Put the right file in place. port49 looks again every minute. Don't restart before the right file is in place: a restart reads this file.
+
+**Why this threshold:** port49 goes on with the old file, so logins work meanwhile. The `file` label says which: `broker_https`, `store_client`, `directory_store_client` or `directory_login`. Don't restart before the right file is in place: a restart reads this file.
 
 ```promql title="expr in port49.rules.yaml"
 port49_changed_file_not_in_use == 1
@@ -1791,9 +1793,11 @@ port49_changed_file_not_in_use == 1
 
 A CA that port49 checks certificates against ends within 90 days, or has already ended. The `trusted_for` label says whose certificates: people's, scripts' or TLS devices'. After that they can't sign in or connect. Get certificates from a new CA.
 
-**Do:** The `trusted_for` label says whose certificates: people's, scripts' or TLS devices'. Get certificates from a new CA.
+For people and scripts, put the new CA in the file and restart; port49 reads that file only at its start. For TLS devices, port49 reads the file again at SIGHUP.
 
-**Why this threshold:** The `trusted_for` label says whose certificates: `people`, `scripts` or `tls_devices`. The CAs for people and scripts are read at the start, so the alert clears after a restart.
+**Do:** The `trusted_for` label says whose certificates: people's, scripts' or TLS devices'. Get certificates from a new CA. For people and scripts, put the new CA in the file and restart: port49 reads that file only at its start.
+
+**Why this threshold:** The `trusted_for` label says whose certificates: `people`, `scripts` or `tls_devices`. The CAs for people and scripts are read only at the start: put the new CA in the file and restart. The CAs for TLS devices are read again at SIGHUP.
 
 ```promql title="expr in port49.rules.yaml"
 port49_trusted_ca_expiry_timestamp_seconds - time() < 90 * 86400
