@@ -209,6 +209,8 @@ type Syncer struct {
 	// failing is each source whose last fetch failed, and why, as last said but for localAddr: another source that works must not
 	// clear the gauge or hide the line.
 	failing map[string]string
+	// emptied is each source whose last answer had no device although port49 has some of it: what the others give now is not its.
+	emptied map[string]bool
 	// refusedBy is the sources to read again for a refusal in force, and unsourced is a failure or a refusal in force that no
 	// configured source can mend. read is when each source's last read ended, and tried when the last sync did.
 	refusedBy []string
@@ -781,6 +783,7 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		r.Unread, r.nothingRead, r.faults = unreads, read.nothing, read.faults
 		return r
 	}
+	kept = s.withoutMoved(kept)
 	var all []admission.Device
 	if dups := findDuplicates(kept); len(dups) > 0 {
 		same := s.duplicatesLine(dups)
@@ -1071,6 +1074,10 @@ func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only [
 		got, err := s.fetch(ctx, caller, src, prev)
 		if err == nil {
 			err = suddenlyEmpty(src, got, prev)
+			if s.emptied == nil {
+				s.emptied = map[string]bool{}
+			}
+			s.emptied[name] = err != nil
 		}
 		s.read[name] = s.Now()                // after the fetch, which may take as long as Retry's pause
 		if err == nil || !s.waits(name, "") { // another failure doesn't end the time that it asked for
@@ -1159,6 +1166,18 @@ func (s *Syncer) oldAnswer(name, what, until string) UnreadSource {
 		"%s since then, such as a stolen one, is still in port49. %s", name, what, u.LastRead.Format(time.RFC3339),
 		ago(s.Now().Sub(u.LastRead)), countOf(u.Devices), name, until)
 	return u
+}
+
+// withoutMoved is kept without the old records of a source that answers with no device, for each name that another source gives now: the
+// device moved. What nobody else gives stays as it was. Called under mu.
+func (s *Syncer) withoutMoved(kept []owned) []owned {
+	gives := map[string]bool{}
+	for _, k := range kept {
+		if !s.emptied[k.src] {
+			gives[k.d.Name] = true
+		}
+	}
+	return slices.DeleteFunc(slices.Clone(kept), func(k owned) bool { return s.emptied[k.src] && gives[k.d.Name] })
 }
 
 // movedFrom is what to do about the names in dups that two sources have when one of them can't be read: the devices may have moved from

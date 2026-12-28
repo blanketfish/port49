@@ -1,8 +1,10 @@
 package inventory
 
 import (
+	"errors"
 	"github.com/prometheus/client_golang/prometheus/testutil"
 	"net/netip"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -79,4 +81,50 @@ func deviceNamed(name, addr string) admission.Device {
 	d.Addresses = nil
 	d.Addresses = append(d.Addresses, netip.MustParseAddr(addr))
 	return d
+}
+
+// Every device of a source moves to another one, and the first is left empty: nothing is lost, and the sync publishes.
+func TestAllDevicesMovingToAnotherSourcePublishes(t *testing.T) {
+	rig := newUnreadRig(t)
+	rig.later(12 * time.Minute)
+	rig.b.inv = admission.Inventory{}
+	moved := spines(10)
+	rig.src.inv = admission.Inventory{Devices: append(slices.Clone(at("room", 10).Devices), moved.Devices...)}
+	res := rig.sync(t)
+	if res.Outcome != OutcomePublished || !rig.has("spine-01") || !rig.has("spine-10") || len(res.HeldRemovals) != 0 {
+		t.Fatalf("%+v\n%s", res, rig.out)
+	}
+	// And the next sync, with b still empty, goes on the same way.
+	rig.later(12 * time.Minute)
+	if res := rig.sync(t); res.Outcome == OutcomeFailed || res.Outcome == OutcomeRefused || !rig.has("spine-05") {
+		t.Fatalf("the next sync: %+v\n%s", res, rig.out)
+	}
+}
+
+// Only some of the devices move: those that nobody gives stay as they were, and the moved ones are not there twice.
+func TestSomeDevicesMovingFromAnEmptiedSourceLeavesTheOthersAsTheyWere(t *testing.T) {
+	rig := newUnreadRig(t)
+	rig.later(12 * time.Minute)
+	rig.b.inv = admission.Inventory{}
+	moved := spines(10)
+	rig.src.inv = admission.Inventory{Devices: append(slices.Clone(at("room", 10).Devices), moved.Devices[:4]...)}
+	res := rig.sync(t)
+	if res.Outcome != OutcomePublished || !rig.has("spine-01") || !rig.has("spine-04") || !rig.has("spine-10") || len(res.HeldRemovals) != 0 {
+		t.Fatalf("%+v\n%s", res, rig.out)
+	}
+	if strings.Contains(res.Reason, "more than one") {
+		t.Fatal(res.Reason)
+	}
+}
+
+// A source that can't be read for another reason still keeps its old answer, and the names that two sources have are refused as before.
+func TestADeviceThatBothAFailingSourceAndAnotherHaveIsStillRefused(t *testing.T) {
+	rig := newUnreadRig(t)
+	rig.later(12 * time.Minute)
+	rig.b.err = errors.New("connection refused")
+	moved := spines(10)
+	rig.src.inv = admission.Inventory{Devices: append(slices.Clone(at("room", 10).Devices), moved.Devices[:2]...)}
+	if res := rig.sync(t); res.Outcome != OutcomeRefused {
+		t.Fatalf("%+v\n%s", res, rig.out)
+	}
 }
