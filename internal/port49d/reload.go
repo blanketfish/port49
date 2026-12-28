@@ -1488,6 +1488,7 @@ func (r *reloader) after(ctx context.Context, file string, rep bundle.Report, ba
 	r.sayNoAccess(rep)
 	r.keepBaseline(base)
 	sayPolicy(r.procName(), pol, now)
+	reportAdmins(stderr, r.procName(), pol, r.metrics)
 	if r.generic != nil {
 		r.generic.record(pol, now)
 	}

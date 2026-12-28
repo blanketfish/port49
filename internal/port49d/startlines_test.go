@@ -22,6 +22,7 @@ var startWriters = map[string]struct {
 	"announceBroker":                   {2, "shared"},
 	"announceServiceAccountIdentities": {1, "shared"},
 	"announceWorkloadIdentities":       {1, "shared"},
+	"reportAdmins":                     {1, "shared"},
 	"reportFailClosed":                 {3, "shared"},
 	"sayPolicy":                        {1, "shared, through policyLines"},
 	"sayUnmappedGroups":                {2, "shared"},
