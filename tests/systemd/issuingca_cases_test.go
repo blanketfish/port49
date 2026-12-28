@@ -121,7 +121,27 @@ func issuingCALostCell(t *testing.T, u stack) {
 		t.Fatalf("the page's look in the journal does not show the old fingerprint %s:\n%s", old, out)
 	}
 	b.runPage(issuingCAPage, "the loss, clear", clear)
-	b.runPage(issuingCAPage, "the loss, make and forget", strings.ReplaceAll(create, "<the old fingerprint>", old))
+	// The page's lines one at a time, as it says to when only the last one fails: make the CA; then forget with "sha256:" and 64 zeros, which the page says
+	// removes nothing and prints the fingerprint etcd has; then forget with that one.
+	var initLine, forgetLine string
+	for _, l := range strings.Split(create, "\n") {
+		switch {
+		case strings.Contains(l, "init-issuing-ca"):
+			initLine = l
+		case strings.Contains(l, "forget-issuing-ca"):
+			forgetLine = l
+		}
+	}
+	if initLine == "" || forgetLine == "" {
+		t.Fatalf("the page's block that makes the CA and forgets the old one has no line for each:\n%s", create)
+	}
+	b.runPage(issuingCAPage, "the loss, make the CA", initLine)
+	zeros := "sha256:" + strings.Repeat("0", 64)
+	out, err := b.exec("", "sh", "-c", "cd "+pageHome+"; "+strings.ReplaceAll(forgetLine, "sha256:<the old fingerprint>", zeros)+" 2>&1")
+	if err == nil || !strings.Contains(out, "sha256:"+old) || !strings.Contains(out, "nothing removed") {
+		t.Fatalf("forget-issuing-ca with 64 zeros should fail, print the fingerprint etcd has (%s) and say nothing was removed: %v\n%s", old, err, filter(out))
+	}
+	b.runPage(issuingCAPage, "the loss, forget the old CA", strings.ReplaceAll(forgetLine, "<the old fingerprint>", old))
 	if copyOver != "" {
 		b.runPage(issuingCAPage, "the loss, copy to the other servers", copyOver)
 	}

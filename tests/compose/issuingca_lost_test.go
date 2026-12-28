@@ -151,6 +151,17 @@ func TestComposeIssuingCAIsLostAndMadeAgain(t *testing.T) {
 		t.Fatalf("the page's look does not show the old fingerprint %s:\n%s", old, out)
 	}
 	r.must("stop, clear, make the new CA", fill.Replace(clear))
+	// With no log, the page says: "sha256:" and 64 digits removes nothing and prints the fingerprint etcd has.
+	var forgetLine string
+	for _, l := range strings.Split(forget, "\n") {
+		if strings.Contains(l, "forget-issuing-ca") {
+			forgetLine = l
+		}
+	}
+	if out, err := r.sh(strings.ReplaceAll(forgetLine, "sha256:<the old fingerprint>", "sha256:"+strings.Repeat("0", 64)) + " 2>&1"); err == nil ||
+		!strings.Contains(out, "sha256:"+old) || !strings.Contains(out, "nothing removed") {
+		t.Fatalf("forget-issuing-ca with 64 zeros should fail, print the fingerprint etcd has (%s) and say nothing was removed: %v\n%s", old, err, out)
+	}
 	r.must("forget the old CA, start", fill.Replace(forget))
 	s.ready("127.0.0.1:9050")
 	shapetest.WaitFor(t, "the broker to issue as a new CA", time.Minute, func() bool {
