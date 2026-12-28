@@ -84,14 +84,15 @@ You need a working port49 and an admin account in NetBox 4.x, or Nautobot 2.x or
     Put `source-ca.pem` in `~/port49-inventory`, and the certificate for `port49-inventory.port49.svc` in `~/port49-inventory-tls` as
     `tls.crt` and `tls.key`.
 
-    **With External Secrets (recommended),** save them in Vault, and apply the example:
+    **With External Secrets (recommended),** save them in Vault, and apply a copy of the example. Keep the copy beside your `values.yaml`:
 
     ```sh title="Where you run kubectl and helm"
     vault kv put -mount=secret port49/inventory/signing-key value=@"$HOME/port49-inventory/signing/signing.key"
     vault kv put -mount=secret port49/inventory/source-token value=@"$HOME/port49-inventory/source-token"
     vault kv put -mount=secret port49/inventory/source-ca value=@"$HOME/port49-inventory/source-ca.pem"
     vault kv put -mount=secret port49/inventory/tls tls_crt=@"$HOME/port49-inventory-tls/tls.crt" tls_key=@"$HOME/port49-inventory-tls/tls.key"
-    kubectl -n port49 apply -f deploy/helm/port49/examples/external-secret-inventory.yaml
+    cp deploy/helm/port49/examples/external-secret-inventory.yaml .
+    kubectl -n port49 apply -f external-secret-inventory.yaml
     ```
 
     **By hand,** make the two Secrets:

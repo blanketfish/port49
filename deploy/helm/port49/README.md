@@ -100,7 +100,7 @@ Every secret is a file in a Kubernetes Secret.
 ### Put them in the cluster: with External Secrets (recommended)
 
 [External Secrets Operator](https://external-secrets.io) copies your secrets from a secrets manager into the cluster. The examples use Vault. For another manager, change
-the store in `external-secret.yaml`.
+the store in your copy of `external-secret.yaml` (step 5).
 
 1. Install External Secrets Operator, and give it a Vault role that may read only port49's secrets:
 
@@ -125,18 +125,23 @@ the store in `external-secret.yaml`.
     ```sh title="Where you run kubectl and helm"
     port49d key issuing-ca new --json | vault kv put -mount=secret -cas=0 port49/issuing-ca -
     ```
-4. In `deploy/helm/port49/examples/`, edit `external-secret.yaml` and `external-secret-install.yaml`: your Vault's address, and one entry for each TACACS+ key you have. Delete
-   the ExternalSecret `port49-sign-in-ca` if nobody signs in with a certificate, and `port49-issuing-ca` if everyone does. Then apply them:
+4. Copy the two examples, and keep the copies beside your `values.yaml`. A new version of port49 replaces the files in `examples/`:
 
     ```sh title="Where you run kubectl and helm"
-    kubectl -n port49 apply -f deploy/helm/port49/examples/external-secret.yaml -f deploy/helm/port49/examples/external-secret-install.yaml
+    cp deploy/helm/port49/examples/external-secret.yaml deploy/helm/port49/examples/external-secret-install.yaml .
+    ```
+5. Edit your copies: your Vault's address, and one entry for each TACACS+ key you have. Delete the ExternalSecret `port49-sign-in-ca` if nobody signs in with a
+   certificate, and `port49-issuing-ca` if everyone does. Then apply them:
+
+    ```sh title="Where you run kubectl and helm"
+    kubectl -n port49 apply -f external-secret.yaml -f external-secret-install.yaml
     kubectl -n port49 get externalsecret
     kubectl -n port49 describe secret port49-encryption
     ```
 
     **You should see:** `SecretSynced` for each one, and `encryption.key: 32 bytes`.
 
-With Argo CD or Flux, put the same objects under `extraObjects:` in `values.yaml` in place of step 4 (`examples/values-external-secrets.yaml` has them).
+With Argo CD or Flux, put the same objects under `extraObjects:` in `values.yaml` in place of steps 4 and 5 (`examples/values-external-secrets.yaml` has them).
 
 ### Put them in the cluster: by hand
 
@@ -299,14 +304,18 @@ until the roles are in and etcd's login check is on.
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49-etcd create configmap port49-etcd-roles --from-file=roles.sh --dry-run=client -o yaml | kubectl apply -f -
+    kubectl -n port49-etcd delete secret port49-etcd-root --ignore-not-found
     kubectl -n port49-etcd create secret generic port49-etcd-root --from-file=ca.crt="$HOME/port49-pki/etcd-ca.pem" \
       --from-file=tls.crt="$HOME/port49-pki/root.pem" --from-file=tls.key="$HOME/port49-pki/root-key.pem"
     kubectl -n port49-etcd delete job etcd-init --ignore-not-found
     kubectl -n port49-etcd apply -f deploy/helm/port49/examples/etcd/etcd-init-job.yaml
     kubectl -n port49-etcd wait --for=condition=complete job/etcd-init --timeout=300s
+    kubectl -n port49-etcd logs job/etcd-init
     ```
 
-**You should see:** `job.batch/etcd-init condition met`.
+**You should see:** `job.batch/etcd-init condition met`, and then `etcd-init: the roles are applied`.
+
+`timed out waiting for the condition`? Run the last line by itself: the log says why.
 
 ## 6. Start port49
 
@@ -371,6 +380,8 @@ Only for a directory password. It holds each person's authenticator.
     ```
 
 **You should see:** `created the enrollment store; password sign-in is on`. The broker finds the store within 30 seconds.
+
+`timed out waiting for the condition`? Run the last line by itself. `the enrollment store is already there` means that this step is done.
 
 ## What next
 

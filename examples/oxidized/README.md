@@ -97,11 +97,28 @@ The backup lacks the device's secrets, so put them in before you load it.
    | Junos | the `secret` of each server under `tacplus-server` and under `accounting`, the root password, the passwords of local users |
 
    Your devices may have others, such as SNMP or routing keys. Use the TACACS+ key that port49 has for this device: your policy says which one that is.
-4. On **the device**, at its console, load the copy the way you always restore this platform.
-5. Log in with your break-glass account, then through port49. Save the configuration only when both work.
-6. On **the backup server**, delete the copy: `rm core1.restore`.
+4. On **the backup server**, make the change under "First" in the table, if your platform has one. Then copy the file to **the device** over an encrypted connection,
+   such as `scp`, because it holds your secrets now.
+5. On **the device**, at its console, load it. This replaces the whole running configuration:
 
-We measured what the backups lack. We haven't tested a restore.
+   | Platform | First | Load the file | Tested |
+   |---|---|---|---|
+   | Arista EOS | nothing | `configure replace flash:core1.restore` | yes, vEOS 4.31.2F |
+   | Cisco NX-OS | nothing | `configure replace bootflash:core1.restore verbose` | yes, Nexus 9300v 10.4(2)F |
+   | Cisco IOS XE | `sed -i '1,/^version /{/^version /!d}' core1.restore` | `configure replace flash:core1.restore force` | yes, Catalyst 8000V 17.13.01a |
+   | Junos | nothing | in configuration mode: `load override /var/tmp/core1.restore`, `commit check`, `commit confirmed 5`. Log in again within five minutes, and `commit` | yes, vJunos-router 23.4R2-S2.1 and vSRX 21.4R3.15 |
+
+   The change for IOS XE takes the comment lines at the top out of `core1.restore`, the copy you made, because `configure replace` refuses the file with them.
+   If the file is empty afterwards, it wasn't an IOS XE backup: copy it again and look at it. `configure replace` ends with
+   `Rollback aborted after 5 passes`. That's expected here: the router stores your passwords in another form than you typed, so it goes on trying.
+   Check that both logins work.
+
+6. Log in with your break-glass account, then through port49. Save the configuration only when both work. On Junos that is the last `commit`: without it,
+   Junos goes back by itself after five minutes.
+7. Delete the file on **the device**, and on **the backup server**: `rm core1.restore`.
+
+In our tests, on virtual devices, the configuration was the same afterwards as before, line by line, and both logins worked. We copied the file to the
+device another way than with `scp`.
 
 ## If a backup is missing
 

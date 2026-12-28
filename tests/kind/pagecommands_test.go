@@ -23,6 +23,7 @@ type pageCommands struct {
 	s         *smoke
 	home, bin string
 	blocks    []string
+	dir       string // where the commands run, when it isn't the repository: a folder of the reader's own copies
 	steps     []valuesStep
 }
 
@@ -33,15 +34,7 @@ func (s *smoke) newPageCommands(t *testing.T, text string) pageCommands {
 	if len(p.blocks) == 0 {
 		t.Fatal("the page text has no shell block: the check no longer reads its commands")
 	}
-	for name, run := range map[string]string{
-		"kubectl": kindtest.Bin(t, "KUBECTL_BIN") + "' --kubeconfig '" + s.c.Kubeconfig + "' --context '" + s.c.Context(),
-		"helm":    kindtest.Bin(t, "HELM_BIN") + "' --kubeconfig '" + s.c.Kubeconfig + "' --kube-context '" + s.c.Context(),
-		"port49d": filepath.Join(s.root, "bin", "port49d"),
-	} {
-		if err := os.WriteFile(filepath.Join(p.bin, name), []byte("#!/bin/sh\nexec '"+run+"' \"$@\"\n"), 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
+	s.writeShims(t, p.bin)
 	return p
 }
 
@@ -78,6 +71,9 @@ func (p pageCommands) sh(block string) (string, error) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "sh", "-ec", block)
 	cmd.Dir, cmd.WaitDelay = p.s.root, 10*time.Second
+	if p.dir != "" {
+		cmd.Dir = p.dir
+	}
 	cmd.Env = append(os.Environ(), "HOME="+p.home, "PATH="+p.bin+":"+os.Getenv("PATH"))
 	out, err := cmd.CombinedOutput()
 	return string(out), err
@@ -165,16 +161,8 @@ func parseValues(t *testing.T, text string) map[string]any {
 	return values
 }
 
-// podFacts is what a rollout that does not end leaves to look at, as fixed fields from kubectl and nothing else: per pod of the namespace its phase, and
-// per container whether it is ready, its restarts, the reason it waits or ended, and the exit code. No log text, no event text, no name of a Secret.
+// podFacts is the namespace's pods as fixed fields (smoke.podFacts).
 func (p pageCommands) podFacts() string {
 	p.t.Helper()
-	const tmpl = `{{range .items}}{{.metadata.name}} phase={{.status.phase}}{{range .status.containerStatuses}} [{{.name}} ready={{.ready}} restarts={{.restartCount}}` +
-		`{{with .state.waiting}} waiting={{.reason}}{{end}}{{with .state.terminated}} terminated={{.reason}} exit={{.exitCode}}{{end}}` +
-		`{{with .lastState.terminated}} last_exit={{.exitCode}} last={{.reason}}{{end}}]{{end}}{{"\n"}}{{end}}`
-	out, err := p.s.c.KubectlTry("", "-n", ns, "get", "pods", "-o", "go-template="+tmpl)
-	if err != nil {
-		return "(the pods could not be listed)"
-	}
-	return out
+	return p.s.podFacts()
 }

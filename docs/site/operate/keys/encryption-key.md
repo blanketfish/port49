@@ -73,15 +73,17 @@ The new key goes in as `previous`, so that everything can read it before anythin
     base64 -w0 ~/port49-secrets/encryption-e2.key | vault kv put -mount=secret -cas=0 port49/encryption/e2 value=-
     ```
 
-    Then add an entry to the ExternalSecret `port49-encryption`, below the one for `encryption.key`, and apply the file:
+    Then add an entry to the ExternalSecret `port49-encryption`, below the one for `encryption.key`:
 
-    ```yaml title="deploy/helm/port49/examples/external-secret-install.yaml"
+    ```yaml title="external-secret-install.yaml"
         - secretKey: encryption-e2
           remoteRef: {key: port49/encryption/e2, property: value, decodingStrategy: Base64}
     ```
 
+    Apply the file you edited at install. An entry that is missing in it is removed from the Secret, and a broker that needs it doesn't start again.
+
     ```sh title="Where you run kubectl and helm"
-    kubectl -n port49 apply -f deploy/helm/port49/examples/external-secret-install.yaml
+    kubectl -n port49 apply -f external-secret-install.yaml
     kubectl -n port49 describe secret port49-encryption
     ```
 
@@ -265,10 +267,10 @@ Go on only when all three are true:
 
     Both lines must name `encryption-e2`, and none `encryption.key`. Then delete the old file.
 
-    **With External Secrets,** take the entry `encryption.key` out of the ExternalSecret, and apply the file. Run the second line again until `encryption.key` is gone:
+    **With External Secrets,** take the entry `encryption.key` out of the ExternalSecret, and apply your file. Run the second line again until `encryption.key` is gone:
 
     ```sh title="Where you run kubectl and helm"
-    kubectl -n port49 apply -f deploy/helm/port49/examples/external-secret-install.yaml
+    kubectl -n port49 apply -f external-secret-install.yaml
     kubectl -n port49 describe secret port49-encryption
     ```
 

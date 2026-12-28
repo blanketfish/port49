@@ -112,15 +112,18 @@ People's computers know only the old CA. Teach them the new one first, or everyo
         vault kv put -mount=secret port49/broker/ca-bundle value=@"$HOME/port49-pki/broker-ca-bundle.pem"
         ```
 
-        Then add an entry to the ExternalSecret `port49-broker-tls`, and apply the file. Run the second line again until it lists `broker-ca-bundle.pem`:
+        Then add an entry to the ExternalSecret `port49-broker-tls`:
 
-        ```yaml title="deploy/helm/port49/examples/external-secret-install.yaml"
+        ```yaml title="external-secret-install.yaml"
             - secretKey: broker-ca-bundle.pem
               remoteRef: {key: port49/broker/ca-bundle, property: value}
         ```
 
+        Apply the file you edited at install. An entry that is missing in it is removed from the Secret, and a broker that needs it doesn't start again. Run the second line again until it lists
+        `broker-ca-bundle.pem`:
+
         ```sh title="Where you run kubectl and helm"
-        kubectl -n port49 apply -f deploy/helm/port49/examples/external-secret-install.yaml
+        kubectl -n port49 apply -f external-secret-install.yaml
         kubectl -n port49 describe secret port49-broker-tls
         ```
 
