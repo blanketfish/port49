@@ -142,6 +142,10 @@ func TestEachRotationStepRunTwiceRefusesAndChangesNothing(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v, want %q", c.name, err, c.want)
 		}
+		// A refusal that tells the reader to wait for the day says what to do when the old CA leaked: waiting would keep it in use.
+		if err != nil && strings.Contains(err.Error(), "isn't finished") && !strings.Contains(err.Error(), "If that CA leaked, don't wait: run finish now") {
+			t.Errorf("%s: the message says to wait and not what to do when the CA leaked: %v", c.name, err)
+		}
 		if got != nil {
 			t.Errorf("%s: a result came with the refusal", c.name)
 		}

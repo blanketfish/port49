@@ -732,7 +732,8 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		}
 		lists[i] = got
 	}
-	bareTwins := twinsWithoutAddress(lists)
+	movedOut := s.movedOut(lists)
+	bareTwins := twinsWithoutAddress(withoutMovedOut(lists, movedOut))
 	for n, src := range s.Sources {
 		got := lists[n]
 		_, readNow := s.fetched[src.Name()]
@@ -765,7 +766,7 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 				problems[d.Name] = problem{src.Name(), sameNameNoAddress}
 				continue
 			}
-			if len(d.Addresses) == 0 {
+			if len(d.Addresses) == 0 && !movedOut[n][d.Name] {
 				bare = append(bare, fmt.Sprintf("source %s: device %s", src.Name(), d.Name))
 				groups = group(groups, src, noAddress, d.Name, d.Name)
 			}
@@ -806,6 +807,17 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		return r
 	}
 	kept = s.withoutMoved(kept)
+	// What an emptied source gave before stands in only for the devices that are still under it. One that went over to another source, and is gone from
+	// there now, was removed.
+	if prev != nil {
+		kept = slices.DeleteFunc(kept, func(k owned) bool { return s.emptied[k.src] && !slices.Contains(prev.Doc.Sources[k.src], k.d.Name) })
+	}
+	// A device that a source read now gives isn't filled in any more, whatever the source it left has answered since the start: its move is judged.
+	for _, k := range kept {
+		if _, readNow := s.fetched[k.src]; readNow && !s.emptied[k.src] {
+			delete(filled, k.d.Name)
+		}
+	}
 	var all []admission.Device
 	if dups := findDuplicates(kept); len(dups) > 0 {
 		same := s.duplicatesLine(dups)
@@ -963,6 +975,15 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		}
 		s.Metrics.GenericDevices.Set(float64(total))
 	}
+	// A source that answered with no device, and that no device is under any more, has nothing filled in: they all moved. One whose device
+	// waits stays named, since that device is as it was before.
+	unreads = slices.DeleteFunc(unreads, func(u UnreadSource) bool {
+		done := s.emptied[u.Source] && len(sources[u.Source]) == 0
+		if done {
+			delete(s.unread, u.Source)
+		}
+		return done
+	})
 	// After a restore, port49d refuses a document that names a source filled in, so one that was read since is published anew.
 	readSince := prev != nil && slices.ContainsFunc(prev.Doc.UnreadSources, func(name string) bool { return s.unread[name] == nil })
 	// After a rotation the same fleet is published once more, under the new key. Without it a fleet that doesn't change keeps
@@ -1155,7 +1176,8 @@ func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only [
 				". If it asks again then, port49-inventory waits again and doesn't log it. `port49-inventory sync` reads it sooner"
 			reason = "source " + name + ": " + why
 		}
-		if !cached && !must(name) && s.fills(name, prev) {
+		goesOn := !must(name) || empty && goesOnEmpty(name) // an emptied source may have lost its devices to another: an approval of them goes on
+		if !cached && goesOn && s.fills(name, prev) {
 			if s.unread[name] == nil {
 				s.unread[name] = &unread{}
 			}
@@ -1165,7 +1187,7 @@ func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only [
 			continue
 		}
 		f := fault{source: name, key: key, empty: empty}
-		if must(name) && !(empty && goesOnEmpty(name)) { // an emptied source may have lost its devices to another: an approval of them goes on with its last answer
+		if !goesOn {
 			return reads{faults: []fault{f}, failed: reason + s.whyAllWait(name, prev, true)}
 		}
 		if cached {
@@ -1246,6 +1268,36 @@ func (s *Syncer) withoutMoved(kept []owned) []owned {
 		}
 	}
 	return slices.DeleteFunc(slices.Clone(kept), func(k owned) bool { return s.emptied[k.src] && gives[k.d.Name] })
+}
+
+// movedOut is, for each source, the names that it no longer has and another source gives: it answered with no device. Called under mu.
+func (s *Syncer) movedOut(lists []admission.Inventory) []map[string]bool {
+	gives := map[string]bool{}
+	for i, src := range s.Sources {
+		if !s.emptied[src.Name()] {
+			for _, d := range lists[i].Devices {
+				gives[d.Name] = true
+			}
+		}
+	}
+	out := make([]map[string]bool, len(lists))
+	for i, src := range s.Sources {
+		if s.emptied[src.Name()] {
+			out[i] = gives
+		}
+	}
+	return out
+}
+
+// withoutMovedOut is the sources' lists without the devices that moved: each is one record, so it isn't its own twin.
+func withoutMovedOut(lists []admission.Inventory, movedOut []map[string]bool) []admission.Inventory {
+	out := slices.Clone(lists)
+	for i, moved := range movedOut {
+		if moved != nil {
+			out[i].Devices = slices.DeleteFunc(slices.Clone(out[i].Devices), func(d admission.Device) bool { return moved[d.Name] })
+		}
+	}
+	return out
 }
 
 // movedFrom is what to do about the names in dups that two sources have when one of them can't be read: the devices may have moved from

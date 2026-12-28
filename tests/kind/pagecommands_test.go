@@ -24,6 +24,7 @@ type pageCommands struct {
 	s         *smoke
 	home, bin string
 	blocks    []string
+	dir       string // where the commands run, when it isn't the repository: a folder of the reader's own copies
 	steps     []valuesStep
 }
 
@@ -34,15 +35,7 @@ func (s *smoke) newPageCommands(t *testing.T, text string) pageCommands {
 	if len(p.blocks) == 0 {
 		t.Fatal("the page text has no shell block: the check no longer reads its commands")
 	}
-	for name, run := range map[string]string{
-		"kubectl": kindtest.Bin(t, "KUBECTL_BIN") + "' --kubeconfig '" + s.c.Kubeconfig + "' --context '" + s.c.Context(),
-		"helm":    kindtest.Bin(t, "HELM_BIN") + "' --kubeconfig '" + s.c.Kubeconfig + "' --kube-context '" + s.c.Context(),
-		"port49d": filepath.Join(s.root, "bin", "port49d"),
-	} {
-		if err := os.WriteFile(filepath.Join(p.bin, name), []byte("#!/bin/sh\nexec '"+run+"' \"$@\"\n"), 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
+	s.writeShims(t, p.bin)
 	return p
 }
 
@@ -59,7 +52,8 @@ func (p pageCommands) try(text string, replace ...string) (string, error) {
 	if len(found) != 1 {
 		p.t.Fatalf("the docs have %d blocks of commands with %q, want one", len(found), text)
 	}
-	block, err := shapetest.Replace(found[0], replace...)
+	block := strings.ReplaceAll(found[0], "inventory=inventory.yaml", "inventory="+filepath.Join(filepath.Dir(p.s.policy), "inventory.yaml"))
+	block, err := shapetest.Replace(block, replace...)
 	if err != nil {
 		p.t.Fatal(err)
 	}
@@ -78,9 +72,27 @@ func (p pageCommands) sh(block string) (string, error) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "sh", "-ec", block)
 	cmd.Dir, cmd.WaitDelay = p.s.root, 10*time.Second
+	if p.dir != "" {
+		cmd.Dir = p.dir
+	}
 	cmd.Env = append(os.Environ(), "HOME="+p.home, "PATH="+p.bin+":"+os.Getenv("PATH"))
 	out, err := cmd.CombinedOutput()
 	return string(out), err
+}
+
+// blockAt is the nth (from 0) block that has text in it, for a page that shows the same commands twice.
+func (p pageCommands) blockAt(text string, nth int) string {
+	p.t.Helper()
+	var found []string
+	for _, b := range p.blocks {
+		if strings.Contains(b, text) {
+			found = append(found, b)
+		}
+	}
+	if nth >= len(found) {
+		p.t.Fatalf("the docs have %d blocks of commands with %q, want a block number %d", len(found), text, nth+1)
+	}
+	return found[nth]
 }
 
 // run is try for commands that have to succeed, and gives what they printed.
@@ -148,7 +160,7 @@ func (p pageCommands) tryUpgrade(mark, cmd string, fill func(service map[string]
 func (p pageCommands) upgrade(mark, cmd string, fill func(service map[string]any)) {
 	p.t.Helper()
 	if out, err := p.tryUpgrade(mark, cmd, fill); err != nil {
-		p.t.Fatalf("the page's edit with %q: %v: %s", mark, err, kindtest.Filter(out))
+		p.t.Fatalf("the page's edit with %q: %v: %s\npods now (fixed fields only):\n%s", mark, err, kindtest.Filter(out), p.podFacts())
 	}
 }
 
@@ -159,4 +171,10 @@ func parseValues(t *testing.T, text string) map[string]any {
 		t.Fatal(err)
 	}
 	return values
+}
+
+// podFacts is the namespace's pods as fixed fields (smoke.podFacts).
+func (p pageCommands) podFacts() string {
+	p.t.Helper()
+	return p.s.podFacts()
 }
