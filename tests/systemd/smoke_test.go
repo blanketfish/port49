@@ -385,7 +385,12 @@ func bringUp(t *testing.T) stack {
 
 	key := []byte(readHost(t, filepath.Join(pki, "keys", "tacacs_v1")))
 	dev := shapetest.Device{T: t, Addr: "127.0.0.1:49", Key: key}
-	mint := func() string { return shapetest.Mint(t, brokerDir, "127.0.0.1:8443", "smoke1") }
+	// A mint comes after the broker says it is ready: a cell that restarted it a moment ago does not have to wait itself, and a broker that systemd
+	// restarts after a failure (Restart=on-failure, RestartSec=10s) is waited for here, in the one place every mint passes.
+	mint := func() string {
+		shapetest.Ready(t, "127.0.0.1:9050")
+		return shapetest.Mint(t, brokerDir, "127.0.0.1:8443", "smoke1")
+	}
 	return stack{b: b, root: root, pki: pki, cas: cas, oidc: &oidcState{}, brokerDir: brokerDir, policy: policy, subject: subject, dev: dev, mint: mint}
 }
 

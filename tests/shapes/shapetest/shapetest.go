@@ -11,6 +11,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -21,6 +22,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -160,6 +162,12 @@ func mintRaw(t *testing.T, brokerDir, cert, key, addr, device string) (int, []by
 		resp, err := c.Post("https://"+addr+"/v1/tokens", "application/json",
 			bytes.NewReader([]byte(`{"devices":["`+device+`"]}`)))
 		if err != nil {
+			// A broker that is not listening yet (a restart on its way) refuses the connection: that is tried again for the same
+			// time as the start gate. No other error is: a handshake failure or a reset is a finding.
+			if errors.Is(err, syscall.ECONNREFUSED) && time.Now().Before(deadline) {
+				t.Logf("mint: the connection was refused, the broker is not listening; trying again")
+				continue
+			}
 			t.Fatal(err)
 		}
 		body, err := io.ReadAll(resp.Body)
