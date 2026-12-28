@@ -220,36 +220,44 @@ func TestAUseFromTheFutureDoesNotCount(t *testing.T) {
 	}
 }
 
-// The rule of decision 83, one case at a time. The device leaf-01 has one address.
+// The rule of decision 83, one case at a time. The device leaf-01 has one
+// address. O is the old use at aaa-2; F the first new use from the address, at
+// aaa-1 or at aaa-2; the lines name the rule's own number.
 func TestWhatBlocksAnOldVersion(t *testing.T) {
-	h := time.Hour
+	m, h := time.Minute, time.Hour
 	use := func(version int, server string, ago, first time.Duration) store.KeyUse {
 		u := cUse("leaf-01", 1, version, server, ago)
 		u.First = cNow.Add(-first)
 		return u
 	}
+	old := func(ago time.Duration) store.KeyUse { return use(2, "aaa-2", ago, 400*h) }
 	for _, c := range []struct {
-		name  string
-		uses  []store.KeyUse
-		block bool
+		name    string
+		uses    []store.KeyUse
+		started time.Duration // aaa-2 started this long ago; 1 hour if zero
+		block   bool
 	}{
-		{"only the old key was ever used", []store.KeyUse{use(2, "aaa-1", 5*time.Minute, 30*h)}, true},
-		{"the old key at another server after the new one", []store.KeyUse{use(2, "aaa-2", 13*time.Minute, 30*h),
-			use(3, "aaa-1", 12*time.Minute, 12*time.Minute)}, true},
-		{"the same, a day later, that server never saw the new key", []store.KeyUse{use(2, "aaa-2", 25*h, 30*h),
-			use(3, "aaa-1", 24*h, 26*h)}, true},
-		{"a day later, that server saw the new key after the old", []store.KeyUse{use(2, "aaa-2", 25*h, 30*h),
-			use(3, "aaa-2", 20*h, 21*h), use(3, "aaa-1", 24*h, 26*h)}, false},
-		{"an old use from before the change", []store.KeyUse{use(2, "aaa-2", 3*24*h, 4*24*h),
-			use(3, "aaa-1", 24*h+time.Minute, 26*h)}, false},
-		{"an old use a few minutes before the first new one", []store.KeyUse{use(2, "aaa-2", 25*h, 30*h),
-			use(3, "aaa-1", 24*h, 25*h-5*time.Minute), use(3, "aaa-2", 23*h, 23*h)}, false},
-		{"within the slack before the first new one, a day old", []store.KeyUse{use(2, "aaa-2", 25*h, 30*h),
-			use(3, "aaa-1", 24*h, 25*h-Slack+time.Minute)}, true},
+		{"1: no newer use from the address", []store.KeyUse{old(25 * h)}, 0, true},
+		{"2: the same port49d saw the new key later, an ordinary change", []store.KeyUse{old(10 * m), use(3, "aaa-2", m, 5*m)}, 0, false},
+		{"2: it saw the old key after its first new one", []store.KeyUse{old(2 * m), use(3, "aaa-2", m, 10*m)}, 0, true},
+		{"2: the first new one was elsewhere and long before", []store.KeyUse{old(20 * m), use(3, "aaa-1", m, h), use(3, "aaa-2", m, 5*m)}, 0, true},
+		{"2: the same, over a day old", []store.KeyUse{old(30 * h), use(3, "aaa-1", 29*h, 40*h), use(3, "aaa-2", 28*h, 29*h)}, 0, false},
+		{"3a: after the first new use by more than the skew, nobody here saw a new one", []store.KeyUse{old(20 * m), use(3, "aaa-1", m, h)}, 0, true},
+		{"3a: and it stays when a day old", []store.KeyUse{old(25 * h), use(3, "aaa-1", m, 26*h)}, 0, true},
+		{"3b: under the lag, the port49d may hold a later use", []store.KeyUse{old(5 * m), use(3, "aaa-1", m, 2*m)}, 0, true},
+		{"3c: the port49d restarted since and may have lost a later use (the old use within the lag and the skew before the first new one)", []store.KeyUse{old(20 * h), use(3, "aaa-1", m, 19*h+50*m)}, 10 * h, true},
+		{"3c: over a day old", []store.KeyUse{old(25 * h), use(3, "aaa-1", m, 24*h+50*m)}, 10 * h, false},
+		{"3c: it started before the old use", []store.KeyUse{old(20 * h), use(3, "aaa-1", m, 19*h+50*m)}, 21 * h, false},
+		{"3d: within the clocks of the first new one", []store.KeyUse{old(20 * h), use(3, "aaa-1", m, 20*h-m)}, 0, true},
+		{"3d: over a day old", []store.KeyUse{old(30 * h), use(3, "aaa-1", m, 30*h-m)}, 0, false},
+		{"3e: an ordinary leftover from before the change", []store.KeyUse{old(3 * 24 * h), use(3, "aaa-1", m, 24*h)}, 0, false},
 	} {
 		in := cIn()
 		in.Devices = in.Devices[:1]
 		in.Uses = c.uses
+		if c.started != 0 {
+			in.Reporters[1].Started = cNow.Add(-c.started)
+		}
 		s := Count(in)
 		d := cDevice(t, s, "leaf-01")
 		if got := d.State == "old"; got != c.block {

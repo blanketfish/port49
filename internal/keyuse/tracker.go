@@ -34,7 +34,17 @@ type useKey struct {
 }
 
 // seen is the first and the last use of an entry in this process.
-type seen struct{ first, at time.Time }
+// urgent says the version differs from the one last marked for the device and address.
+type seen struct {
+	first, at time.Time
+	urgent    bool
+}
+
+// who is a device at one address of one key.
+type who struct {
+	device, keyRef string
+	addr           netip.Addr
+}
 
 // saved is what the store holds for an entry, as far as this process knows.
 type saved struct {
@@ -62,6 +72,7 @@ type Tracker struct {
 
 	mu        sync.Mutex
 	latest    map[useKey]seen
+	lastVer   map[who]int // the version last marked for each device and address
 	last      map[useKey]saved
 	withdrawn []withdrawn
 	failed    bool          // the last pass failed
@@ -72,7 +83,7 @@ type Tracker struct {
 func New(server string, now func() time.Time) *Tracker {
 	return &Tracker{
 		server: server, now: now, started: now(), every: SaveEvery,
-		latest: map[useKey]seen{}, last: map[useKey]saved{},
+		latest: map[useKey]seen{}, last: map[useKey]saved{}, lastVer: map[who]int{},
 	}
 }
 
@@ -89,6 +100,11 @@ func (t *Tracker) Mark(device, keyRef string, version int, addr netip.Addr) {
 		e.first = at
 	}
 	e.at = at
+	w := who{device, keyRef, addr}
+	if v, seenBefore := t.lastVer[w]; seenBefore && v != version {
+		e.urgent = true // a device that goes back and forth is seen within a pass
+	}
+	t.lastVer[w] = version
 	t.latest[k] = e
 	t.mu.Unlock()
 }
@@ -107,6 +123,11 @@ func (t *Tracker) Withdraw(keyRef string, version int) {
 	for k := range t.last {
 		if k.keyRef == keyRef && k.version == version {
 			delete(t.last, k)
+		}
+	}
+	for w, v := range t.lastVer {
+		if w.keyRef == keyRef && v == version {
+			delete(t.lastVer, w)
 		}
 	}
 	t.withdrawn = append(t.withdrawn, withdrawn{keyRef, version})
@@ -152,12 +173,15 @@ func (t *Tracker) save(ctx context.Context, s store.KeyUses, stopped bool) error
 		if ok && passAt.Sub(e.at) >= Forget && !e.at.After(l.useAt) {
 			delete(t.latest, k) // unused for Forget and stored: the broker prunes the record too
 			delete(t.last, k)
+			if w := (who{k.device, k.keyRef, k.addr}); t.lastVer[w] == k.version {
+				delete(t.lastVer, w)
+			}
 			continue
 		}
 		if ok && !e.at.After(l.useAt) {
 			continue
 		}
-		if ok && passAt.Sub(l.passAt) < RefreshEvery {
+		if ok && !e.urgent && passAt.Sub(l.passAt) < RefreshEvery {
 			continue
 		}
 		todo = append(todo, due{k, store.KeyUse{Device: k.device, KeyRef: k.keyRef, Version: k.version,
@@ -193,6 +217,10 @@ func (t *Tracker) save(ctx context.Context, s store.KeyUses, stopped bool) error
 		t.mu.Lock()
 		for _, d := range batch {
 			t.last[d.key] = saved{d.use.At, passAt}
+			if e, ok := t.latest[d.key]; ok && !e.at.After(d.use.At) {
+				e.urgent = false
+				t.latest[d.key] = e
+			}
 		}
 		t.mu.Unlock()
 	}

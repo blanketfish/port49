@@ -5663,15 +5663,33 @@ under the right `read_key_status`; `port49 keys status` prints it.
 
 *When a version can go.* For a key whose current version is C, a version is **current** (C), **next** (in
 `accept`, higher than C, with no `retire_after`) or **old** (every other declared version: lower than C, or with a
-`retire_after`, or `retired`). A use of the current or a next version is a **new** use. An old use O, by device D
-from address A at port49d S, **blocks** O's version when (1) D has no new use from A at any port49d, or (2) O came
-after D's first new use from A (less a slack of 13 minutes: a record that is not re-written for 10 minutes, a
-port49d that is 2 minutes silent, a clock a minute off) and either S has no new use from A later than O, or O is
-less than 24 hours old. Every other old use is the ordinary leftover from before the change. (1) is the second
-member of a pair, still on the old key. (2) is a device with one key for each port49d that was changed at one of
-them, or two devices behind one address: the old key was used after the new one, so somebody still has it. A
-rollback and a second change settle themselves after a day. A server that the device has not used since the
-change can't be seen, so the answer says: give each device the new key for every port49d it knows. A version is
+`retire_after`, or `retired`). A use of the current or a next version is a **new** use. A port49d writes a use at
+its next pass, not after 10 minutes, when its version differs from the last one it marked for that device and
+address, so a device that goes back and forth at one port49d is seen within a pass.
+
+Take the last old use **O** by a device from one address **A** at one port49d **S**; **F** is the device's first
+new use from A at any port49d, and **F_S** the first one at S. **Lag** is 12 minutes (a use is written again every
+10 minutes, and a port49d may be silent for 2 before anyone knows) and **Skew** 3 minutes (how far two port49d
+clocks may differ). O **blocks** its version in these cases, and in no others:
+
+1. The device has no new use from A: it has not changed, or it is the second member of a pair.
+2. S has a new use from A later than O. S's clock is one clock, so there is no slack: O blocks only if it came after
+   F_S, or more than Skew after F (the device went back, or has a key for each port49d that was changed at another
+   first), and is less than 24 hours old.
+3. S has none later than O:
+   a. O is more than Skew after F: it blocks until S sees a new use.
+   b. O is less than Lag old: S may hold a later use that it has not written yet.
+   c. S started after O, and the earlier of S's start and O plus Lag is later than F minus Skew: S may have lost a
+      later use in a crash. It blocks for 24 hours after O.
+   d. O is within Skew of F, either way: the clocks can't tell which came first. It blocks for 24 hours after O.
+   e. Otherwise O is the ordinary leftover from before the change.
+
+Known and accepted: in 3c and 3d the block ends after 24 hours, whatever the cause was. A port49d that the device has
+not used since the change can't be seen either, so the answer says: give each device the new key for every port49d it
+knows. Rule 2 is why a polled fleet is "can go" within 15 minutes of its last change and not a day later: each device
+used the old key just before its own change, at the port49d that then saw the new key.
+
+A version is
 said to be able to go only on positive proof: nothing blocks it; every device has a new use; at least one port49d
 reports, every one with a record reports in the last 2 minutes (a clean stop marks the record stopped, which is no
 problem), no clock is off, and the broker sees every port49d; some device in the inventory has the key; and no
@@ -13813,8 +13831,9 @@ record holds the time of the last use and of the first, and the store keeps the 
 and marks its own record stopped; it does not delete it. Ruling 2 (what counts as a use): a packet whose body a key version opened, every such packet; a refused login still counts. A sender no key opens, or only a
 retired one, is never recorded. A device counts by the addresses the inventory gives it now, and by its present `key_ref`; a device on TLS is no part of a key's tally. A device that port49d refuses, or has in
 quarantine, is counted apart and blocks "can go". Ruling 3 (when the answer is "can go"): the rule of §10, which replaces "the newest use wins" and the 12 minutes that another port49d's older use counted: a version is
-current, next or old; an old use blocks when the device has no new use from that address, or when it came after the device's first new use from that address (less 13 minutes) and the same port49d has seen no later new
-use, or it is less than a day old. Only on positive proof for every device, with every port49d that has a record reporting in the last 2 minutes and at least one reporting, no clock off by more than a minute,
+current, next or old, and an old use O blocks by cases 1, 2 and 3a to 3e of §10 (no new use from the address; a later new use at the same
+port49d, with O after the first one there or long after the first anywhere; O long after the first new use; O under Lag old; a restart of the port49d;
+O within Skew of the first new use), cases 3c and 3d ending after 24 hours. Only on positive proof for every device, with every port49d that has a record reporting in the last 2 minutes and at least one reporting, no clock off by more than a minute,
 the broker seeing every port49d and none that stored uses without a record, and some device with the key in the inventory. A missing record is "not seen yet", so lost data only makes the answer more careful. A use of an old
 version in the last 24 hours by a name the inventory lacks, or has under another `key_ref`, blocks it. A silent port49d stops counting 7 days after its last report; there is no setting for it. The answer names what
 blocks: the device, the address when the device has several, the port49d, and how long ago. Ruling 4 (when records go): at the reload that takes a version out of the policy, each port49d deletes that version's records; a

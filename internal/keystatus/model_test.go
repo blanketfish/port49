@@ -72,6 +72,7 @@ type fleet struct {
 	newAt   map[[2]int]time.Time // first new use of (device, address), any server
 	seenAt  map[[2]int]bool      // (device, address) has used anything
 	trace   []string
+	started []time.Time // when each server last started, in true time
 }
 
 type mark struct {
@@ -87,6 +88,7 @@ func newFleet(t *testing.T, seed int64) *fleet {
 		mem: &flaky{Store: memory.New(func() time.Time { return cNow })}}
 	n := len(f.srvName)
 	f.off, f.up, f.trk, f.pending = make([]time.Duration, n), make([]bool, n), make([]*keyuse.Tracker, n), make([][]mark, n)
+	f.started = make([]time.Time, n)
 	for i := range n {
 		f.off[i] = time.Duration(f.rnd.Intn(100)-50) * time.Second
 		f.start(i)
@@ -112,6 +114,7 @@ func (f *fleet) clock(srv int) func() time.Time {
 func (f *fleet) start(srv int) {
 	f.trk[srv] = keyuse.New(f.srvName[srv], f.clock(srv))
 	f.up[srv] = true
+	f.started[srv] = f.now
 }
 
 // flush is a pass that works on every server that is up; what each held is then stored.
@@ -191,13 +194,28 @@ func (f *fleet) wrong() string {
 				if !hasNew {
 					return fmt.Sprintf("%s from %v used a key and never a new one, and still has the old key at %s", dev.Name, dev.Addresses[a], f.srvName[s])
 				}
-				if at, ok := f.oldAt[k]; ok && at.After(first) {
+				if at, ok := f.oldAt[k]; ok && at.After(first) && !f.excused(at, first, s) {
 					return fmt.Sprintf("%s from %v used the old key at %s at %v, after its first new use at %v", dev.Name, dev.Addresses[a], f.srvName[s], at, first)
 				}
 			}
 		}
 	}
 	return ""
+}
+
+// excused is the two cases that decision 83 accepts after a day: an old use
+// within the clocks' difference of the first new one, and an old use at a port49d
+// that has restarted since, close before the first new one (it may have lost a later
+// use). The clocks are off by up to 100 seconds between two servers.
+func (f *fleet) excused(old, first time.Time, srv int) bool {
+	if f.now.Sub(old) < 24*time.Hour {
+		return false
+	}
+	near := Skew + 100*time.Second
+	if d := old.Sub(first); d >= -near && d <= near {
+		return true
+	}
+	return f.started[srv].After(old) && !old.Before(first.Add(-(Skew + Lag + 100*time.Second)))
 }
 
 func (f *fleet) step() {

@@ -570,3 +570,26 @@ func (s *slowPuts) PutKeyUses(ctx context.Context, us []store.KeyUse) error {
 		return ctx.Err()
 	}
 }
+
+// A device that changes version is written at the next pass, not after ten
+// minutes, and one that stays on its version is not.
+func TestAChangeOfVersionForADeviceAndAddressIsWrittenAtOnce(t *testing.T) {
+	tr, f, c := setup()
+	tr.Mark("leaf-01", "prod", 3, addr)
+	tr.Mark("leaf-01", "prod", 2, addr)
+	tr.Save(context.Background(), f) // both new entries
+	f.reset()
+	c.add(time.Minute)
+	tr.Mark("leaf-01", "prod", 3, addr) // back: another version than the last marked
+	tr.Save(context.Background(), f)
+	if len(f.uses) != 1 || f.uses[0].Version != 3 {
+		t.Fatalf("a device that goes back and forth must be written within a pass: %+v", f.uses)
+	}
+	f.reset()
+	c.add(time.Minute)
+	tr.Mark("leaf-01", "prod", 3, addr) // the same again
+	tr.Save(context.Background(), f)
+	if len(f.uses) != 0 {
+		t.Fatalf("a steady device must wait for the refresh: %+v", f.uses)
+	}
+}

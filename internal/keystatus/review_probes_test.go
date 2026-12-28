@@ -2,6 +2,7 @@ package keystatus
 
 import (
 	"context"
+	"fmt"
 	"net/netip"
 	"strings"
 	"testing"
@@ -244,5 +245,51 @@ func TestAnOldUseStoredTenMinutesBehindStillBlocks(t *testing.T) {
 		if got := cVersion(t, Count(oneDevice(us, rs, now)), "prod", 2).Answer; got == "can_go" {
 			t.Fatalf("minute %d: version 2 can go while the device uses it at aaa-2 (stored: %+v)", minute, us)
 		}
+	}
+}
+
+// The everyday case: a thousand devices that a poller visits every five minutes
+// at one port49d, changed one after the other. "Can go" comes no later than 15
+// minutes after the last one's first use of the new key, not a day.
+func TestAPolledFleetCanGoWithinFifteenMinutesOfTheLastChange(t *testing.T) {
+	const n = 1000
+	now := cNow
+	clk := func() time.Time { return now }
+	mem := memory.New(clk)
+	tr := keyuse.New("aaa-1", clk)
+	ctx := context.Background()
+	in := Input{Keys: cKeys(), Now: now}
+	for i := range n {
+		in.Devices = append(in.Devices, Device{Name: fmt.Sprintf("dev-%d", i), KeyRef: "prod", Addresses: []netip.Addr{netip.AddrFrom4([4]byte{10, 0, byte(i / 250), byte(i%250 + 1)})}})
+	}
+	changeAt := func(i int) time.Duration { return time.Hour + time.Duration(i)*3*time.Second } // all changed within the hour after
+	var lastChange time.Time
+	canGo := time.Time{}
+	for step := 0; step < 2*60*3; step++ { // three hours of half minutes
+		since := now.Sub(cNow)
+		for i := range n {
+			if (step*30)%300 != (i%10)*30 { // each device is polled every five minutes, spread over ten half minutes
+				continue
+			}
+			v := 2
+			if since >= changeAt(i) {
+				v = 3
+				if lastChange.Before(now) && i == n-1 {
+					lastChange = now
+				}
+			}
+			tr.Mark(in.Devices[i].Name, "prod", v, in.Devices[i].Addresses[0])
+		}
+		_ = tr.Save(ctx, mem)
+		in.Uses, in.Reporters, _ = mem.KeyUses(ctx)
+		in.Now = now
+		if since > 0 && !lastChange.IsZero() && canGo.IsZero() &&
+			cVersion(t, Count(in), "prod", 2).Answer == "can_go" {
+			canGo = now
+		}
+		now = now.Add(30 * time.Second)
+	}
+	if lastChange.IsZero() || canGo.IsZero() || canGo.Sub(lastChange) > 15*time.Minute {
+		t.Fatalf("the last device's first new use at %v, can go at %v", lastChange, canGo)
 	}
 }

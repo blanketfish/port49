@@ -20,10 +20,13 @@ const (
 	Silent = 2 * time.Minute
 	// Ahead is how far ahead of the broker's clock a time may be.
 	Ahead = time.Minute
-	// Slack is how far before a device's first new use an old use still counts as
-	// coming after it: a use that is stored only every RefreshEvery, a port49d
-	// silent for Silent before anyone knows, and a clock Ahead.
-	Slack = keyuse.RefreshEvery + Silent + Ahead
+	// Lag is how long a port49d may hold a later use that it has not written:
+	// an entry is written again every RefreshEvery, and the port49d may be
+	// silent for Silent before anyone knows.
+	Lag = keyuse.RefreshEvery + Silent
+	// Skew is how far two port49d clocks may differ, and so how close two times
+	// of two servers must be before their order is not known.
+	Skew = Silent + Ahead
 	// KeepUses is how long a device's use is kept.
 	KeepUses = keyuse.Forget
 	// KeepReporters is how long a silent port49d keeps counting.
@@ -48,6 +51,8 @@ type Input struct {
 	OneRegion bool
 	// InMemory says the records live in port49d's memory, not in etcd.
 	InMemory bool
+
+	started map[string]time.Time // when each port49d that reports started; Count fills it
 }
 
 type keyInfo struct {
@@ -97,6 +102,10 @@ func Count(in Input) api.KeyStatus {
 		Problems: []string{}, TLSDevices: in.TLS, OneRegion: in.OneRegion, InMemory: in.InMemory,
 	}
 	running := servers(&in, &out)
+	in.started = map[string]time.Time{}
+	for _, r := range in.Reporters {
+		in.started[r.Server] = r.Started
+	}
 	if in.OneRegion {
 		out.Problems = append(out.Problems,
 			"This broker sees only its own region. Ask a broker in each region, or give this command the logs of all regions.")
@@ -231,21 +240,70 @@ func servers(in *Input, out *api.KeyStatus) []string {
 	return running
 }
 
+// Why an old use blocks, for the line that says it.
+const (
+	whyNoNew     = iota // the device has used no newer version from that address
+	whyAfter            // it came after the device's first use of a newer one
+	whyUnwritten        // the port49d may hold a later use it has not written
+	whyRestarted        // the port49d restarted since, and may have lost a later use
+	whyClocks           // within the clocks' difference of the first newer use
+)
+
 // useLine says one old use that blocks.
-func useLine(in Input, d Device, u store.KeyUse, afterNew bool) string {
+func useLine(in Input, d Device, u store.KeyUse, why int) string {
 	from, tail := "", " yet."
-	if len(d.Addresses) > 1 {
+	multi := len(d.Addresses) > 1
+	if multi {
 		from, tail = " from "+u.Addr.String(), " from that address yet."
 	}
 	line := fmt.Sprintf("%s used version %d%s at %s %s ago", printsafe.Line(d.Name, 80), u.Version, from,
 		printsafe.Line(u.Server, 80), span(in.Now.Sub(u.At)))
-	if afterNew {
-		if len(d.Addresses) > 1 {
+	switch why {
+	case whyAfter:
+		if multi {
 			return line + ", after it used a newer version from that address."
 		}
 		return line + ", after it used a newer version."
+	case whyUnwritten:
+		return line + ", and that port49d may not have written its latest use yet."
+	case whyRestarted:
+		return line + ", and that port49d restarted since, so it may have lost a later use."
+	case whyClocks:
+		return line + ", at about the time it first used a newer version, which the clocks can't put in order."
 	}
 	return line + ", and has not used a newer version" + tail
+}
+
+// blockLine is the line for an old use u of a device that has used a newer
+// version from the same address: first is its first such use at any port49d,
+// firstHere and lastHere those at u's own port49d (zero when it has none). It is
+// "" when u is the ordinary leftover from before the change (decision 83).
+func blockLine(in Input, d Device, u store.KeyUse, first, firstHere, lastHere time.Time) string {
+	age := in.Now.Sub(u.At)
+	if lastHere.After(u.At) { // this port49d saw the newer version later: one clock
+		if (u.At.After(firstHere) || u.At.After(first.Add(Skew))) && age < unknownFor {
+			return useLine(in, d, u, whyAfter)
+		}
+		return ""
+	}
+	switch started, known := in.started[u.Server]; {
+	case u.At.After(first.Add(Skew)):
+		return useLine(in, d, u, whyAfter)
+	case age < Lag:
+		return useLine(in, d, u, whyUnwritten)
+	case known && started.After(u.At) && minTime(started, u.At.Add(Lag)).After(first.Add(-Skew)) && age < unknownFor:
+		return useLine(in, d, u, whyRestarted)
+	case !u.At.Before(first.Add(-Skew)) && !u.At.After(first.Add(Skew)) && age < unknownFor:
+		return useLine(in, d, u, whyClocks)
+	}
+	return ""
+}
+
+func minTime(a, b time.Time) time.Time {
+	if a.Before(b) {
+		return a
+	}
+	return b
 }
 
 // place says where one device stands, from the uses recorded under its name.
@@ -262,9 +320,10 @@ func place(in Input, k *keyInfo, d Device, uses []store.KeyUse) placed {
 		}
 		kept = append(kept, u)
 	}
-	// What the device has used of the new versions, from each address.
+	// What the device has used of the new versions, from each address, and at each server.
+	type at struct{ addr, server string }
 	firstNew := map[netip.Addr]time.Time{}
-	lastNew := map[[2]string]time.Time{} // address, server
+	firstAt, lastAt := map[at]time.Time{}, map[at]time.Time{}
 	var newest *store.KeyUse
 	for i, u := range kept {
 		if k.state(u.Version) == "old" {
@@ -273,9 +332,12 @@ func place(in Input, k *keyInfo, d Device, uses []store.KeyUse) placed {
 		if f, ok := firstNew[u.Addr]; !ok || u.First.Before(f) {
 			firstNew[u.Addr] = u.First
 		}
-		id := [2]string{u.Addr.String(), u.Server}
-		if u.At.After(lastNew[id]) {
-			lastNew[id] = u.At
+		id := at{u.Addr.String(), u.Server}
+		if f, ok := firstAt[id]; !ok || u.First.Before(f) {
+			firstAt[id] = u.First
+		}
+		if u.At.After(lastAt[id]) {
+			lastAt[id] = u.At
 		}
 		if newest == nil || u.At.After(newest.At) {
 			newest = &kept[i]
@@ -285,15 +347,14 @@ func place(in Input, k *keyInfo, d Device, uses []store.KeyUse) placed {
 		if k.state(u.Version) != "old" {
 			continue
 		}
-		first, seen := firstNew[u.Addr]
+		f, seen := firstNew[u.Addr]
 		var line string
-		switch {
-		case !seen:
-			line = useLine(in, d, u, false)
-		case !u.At.Before(first.Add(-Slack)) &&
-			(!lastNew[[2]string{u.Addr.String(), u.Server}].After(u.At) || in.Now.Sub(u.At) < unknownFor):
-			line = useLine(in, d, u, true)
-		default:
+		if !seen {
+			line = useLine(in, d, u, whyNoNew)
+		} else {
+			line = blockLine(in, d, u, f, firstAt[at{u.Addr.String(), u.Server}], lastAt[at{u.Addr.String(), u.Server}])
+		}
+		if line == "" {
 			continue // the ordinary leftover from before the change
 		}
 		if p.blocks == nil {
