@@ -29,7 +29,7 @@ func TestTheEtcdCertificatesCellsFindTheirBlocks(t *testing.T) {
 	page := readFile(t, filepath.Join(root, "docs", "site", "operate", "keys", "etcd-certificates.md"))
 	tabs := pageBlocks(nestedHelm(t, page))
 	for text, n := range map[string]int{"for s in port49-inventory port49-broker port49-port49d": 1, "delete pod etcd-0": 1,
-		"rollout restart statefulset/t-broker statefulset/t-port49d": 1, "etcd-ca-both.pem": 1} {
+		"rollout restart statefulset/t-broker statefulset/t-port49d": 1, "patch_ca port49 port49-etcd-ca": 1} {
 		if got := blocksWith(tabs, text); got != n {
 			t.Errorf("the etcd certificates page's Helm tabs have %d blocks with %q, want %d", got, text, n)
 		}
@@ -43,7 +43,7 @@ func TestTheEtcdCertificatesCellsFindTheirBlocks(t *testing.T) {
 			t.Errorf("the check-health page's Helm tabs have %d blocks with %q, want 1", got, w)
 		}
 	}
-	if !strings.Contains(strings.Join(tabs, "\n"), `"port49-etcd etcd-tls" "port49-etcd port49-etcd-root"`) {
+	if !strings.Contains(strings.Join(tabs, "\n"), `patch_ca port49-etcd etcd-tls; patch_ca port49-etcd port49-etcd-root;`) {
 		t.Error("the cell reads the page's namespace pairs for etcd-tls and port49-etcd-root, which the page's block no longer has")
 	}
 }

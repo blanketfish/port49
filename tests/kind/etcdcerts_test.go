@@ -278,6 +278,22 @@ func (s *smoke) cellEtcdCA(t *testing.T) {
 	e := s.newEtcdRot(t)
 	e.login("before the CA is replaced")
 	e.putMarker("before-new-ca")
+	// A year on: the Secrets were renewed once by the page's own apply, so each holds the certificates and keys in its last-applied annotation. A step 1 that
+	// leaves them out of an apply would take them out of the Secrets.
+	e.putPKI(s.pki, "port49-pki")
+	e.remake()
+	holds := func() string {
+		var b strings.Builder
+		for _, sec := range []string{"etcd-tls", "port49-etcd-root", "port49-etcd-ca"} {
+			b.WriteString(sec + ": " + s.c.Kubectl("-n", ns, "get", "secret", sec, "-o", `go-template={{range $k, $v := .data}}{{$k}} {{end}}`) + "\n")
+		}
+		return b.String() // the names of the entries, never what is in them
+	}
+	entries := holds()
+	if !strings.Contains(entries, "etcd-0.crt") || !strings.Contains(entries, "tls.key") {
+		t.Fatalf("the Secrets before step 1 lack their certificates: %s", entries)
+	}
+
 	oldFiles := t.TempDir()
 	for _, f := range []string{"ca.pem", "root.pem", "root-key.pem"} {
 		writeFile(t, filepath.Join(oldFiles, f), readFile(t, filepath.Join(s.pki, "etcd", f)))
@@ -302,10 +318,13 @@ func (s *smoke) cellEtcdCA(t *testing.T) {
 	}
 
 	// Step 1: trust both, restart etcd's members, then the broker and port49d.
-	blk := pickBlock(t, e.page, []string{"etcd-ca-both.pem", "for secret in"})
-	blk = replaced(t, blk, `"port49-etcd etcd-tls" "port49-etcd port49-etcd-root"`, `"port49 etcd-tls" "port49 port49-etcd-root"`)
+	blk := pickBlock(t, e.page, []string{"etcd-ca-both.pem", "patch_ca"})
+	blk = replaced(t, blk, "patch_ca port49-etcd etcd-tls; patch_ca port49-etcd port49-etcd-root;", "patch_ca port49 etcd-tls; patch_ca port49 port49-etcd-root;")
 	if out, err := e.page.sh(blk); err != nil {
 		t.Fatalf("step 1, the page's block that puts both CAs in the Secrets: %v: %s", err, kindtest.Filter(out))
+	}
+	if after := holds(); after != entries {
+		t.Fatalf("step 1 changed the entries of the Secrets: before\n%s\nafter\n%s", entries, after)
 	}
 	time.Sleep(2 * time.Minute) // "Wait two minutes, so that the pods have the file."
 	e.restartMembers("step 1")
