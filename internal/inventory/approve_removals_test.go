@@ -589,3 +589,12 @@ func TestAListThatIsHeldAgainCanBeApprovedAgain(t *testing.T) {
 		})
 	}
 }
+
+// The list that is shown for approval carries the sources and the limit that a dry run's answer carries, so that it is worded the same.
+func TestTheShownListCarriesTheSourcesAndTheLimit(t *testing.T) {
+	rig, shown := threeGone(t)
+	wt, ok := rig.s.Waiting(shown.HeldID)
+	if !ok || fmt.Sprint(wt.Sources) != fmt.Sprint(shown.Sources) || len(wt.Sources) == 0 || wt.RemovalLimit != shown.RemovalLimit || wt.RemovalLimit == 0 {
+		t.Fatalf("%v %+v, the sync said sources %v and limit %d", ok, wt, shown.Sources, shown.RemovalLimit)
+	}
+}

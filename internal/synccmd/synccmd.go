@@ -202,13 +202,15 @@ func Ask(ctx context.Context, svc Service, req inventory.RunRequest, name string
 
 // PrintApproving prints what a person is about to approve: the lines of the list for the devices named, or for all of it.
 func PrintApproving(w io.Writer, wt inventory.Waiting, devices []string) {
+	// The rows are worded as a dry run words them, from the same fields of the same kind of answer.
+	res := inventory.Result{Sources: wt.Sources, RemovalLimit: wt.RemovalLimit}
 	want := func(d string) bool { return len(devices) == 0 || slices.Contains(devices, d) }
 	type row struct{ kind, device, rest string }
 	var rows []row
 	kindWidth, width := 0, 0
 	for _, r := range wt.HeldRemovals {
 		if want(r.Device) {
-			rows = append(rows, row{removalKind(r), r.Device, strings.TrimSpace(r.Platform+"  "+r.Addresses) + "  " + whyRemoval(r, 0, false)})
+			rows = append(rows, row{removalKind(r), r.Device, strings.TrimSpace(r.Platform+"  "+r.Addresses) + "  " + whyRemoval(r, res.RemovalLimit, res.LeftFile(r))})
 			kindWidth, width = max(kindWidth, len(removalKind(r))), max(width, len(r.Device))
 		}
 	}

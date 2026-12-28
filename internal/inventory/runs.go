@@ -256,6 +256,10 @@ type Waiting struct {
 	At           time.Time     `json:"at"`
 	Held         []HeldChange  `json:"held,omitempty"`
 	HeldRemovals []HeldRemoval `json:"held_removals,omitempty"`
+	// Sources and RemovalLimit are what the same fields of a result say, so that a list shown before an approval is worded as a dry run
+	// words it: which sources port49-inventory.yaml names, and the share that may go without approval.
+	Sources      []string `json:"sources,omitempty"`
+	RemovalLimit int      `json:"removal_limit,omitempty"`
 }
 
 // Devices is the names on the list, sorted, once each.
@@ -287,7 +291,7 @@ func (s *Syncer) Waiting(id string) (Waiting, bool) {
 		return Waiting{}, false
 	}
 	l := at.Shown[i]
-	w := Waiting{ID: l.ID, At: l.At, Held: l.Changes, HeldRemovals: l.Removals}
+	w := Waiting{ID: l.ID, At: l.At, Held: l.Changes, HeldRemovals: l.Removals, Sources: s.names(), RemovalLimit: s.MaxRemovedPercent}
 	s.spentMu.Lock()
 	spent := maps.Clone(s.spent[l.ID])
 	s.spentMu.Unlock()

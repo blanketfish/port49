@@ -777,3 +777,41 @@ func TestNoLineSendsAnyoneToASourceThatLeftTheFile(t *testing.T) {
 		t.Errorf("%s", b.String())
 	}
 }
+
+// The list shown before the touch says what the dry run says, row for row, since it is the last thing a person reads before they touch
+// the key: a moved device, a missing one and a source that left the file are worded the same.
+func TestTheListBeforeTheTouchSaysWhatTheDryRunSays(t *testing.T) {
+	missing := func(name string) inventory.HeldRemoval {
+		r := removal(name, "old", "removed")
+		r.Why = []string{"no longer in old (3 of 20 devices of old would be gone within an hour; 0 are gone already)"}
+		return r
+	}
+	unseen := removal("leaf-04", "a", "removed")
+	unseen.Note = inventory.NoteUnseen
+	for name, res := range map[string]inventory.Result{
+		"a moved device":          movedOut([]string{"a"}, map[string]int{"old": 1, "a": 19}, moved("leaf-01", "old", "a")),
+		"a missing device":        movedOut([]string{"a"}, map[string]int{"old": 1, "a": 19}, missing("leaf-02")),
+		"a source that left":      movedOut([]string{"a", "b"}, map[string]int{"old": 2, "a": 19, "b": 3}, missing("leaf-02"), missing("leaf-03")),
+		"one that came up unseen": movedOut([]string{"a"}, map[string]int{"a": 19}, unseen),
+	} {
+		t.Run(name, func(t *testing.T) {
+			var dry, approving bytes.Buffer
+			PrintResultAs(&dry, res, true, "port49 inventory sync", termstyle.Style{})
+			wt := inventory.Waiting{ID: res.HeldID, HeldRemovals: res.HeldRemovals, Held: res.Held, Sources: res.Sources, RemovalLimit: res.RemovalLimit}
+			PrintApproving(&approving, wt, nil)
+			for _, r := range res.HeldRemovals {
+				row := func(out string) string {
+					for _, l := range strings.Split(out, "\n") {
+						if strings.Contains(l, " "+r.Device+" ") {
+							return strings.Join(strings.Fields(l), " ")
+						}
+					}
+					return ""
+				}
+				if row(dry.String()) == "" || row(dry.String()) != row(approving.String()) {
+					t.Errorf("%s\n dry run: %q\n approving: %q", r.Device, row(dry.String()), row(approving.String()))
+				}
+			}
+		})
+	}
+}
