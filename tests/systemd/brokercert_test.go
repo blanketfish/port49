@@ -121,15 +121,12 @@ func brokerCertificateCell(t *testing.T, u stack) {
 	if open.Status() != 200 {
 		t.Fatal("the connection opened before the replacement stopped working")
 	}
-	// A pair that doesn't belong together: the page's check-config refuses it (so the page's block stops before the signal), and a SIGHUP sent anyway
-	// leaves the certificate served as it was and says so in the log.
+	// A pair that doesn't belong together: check-config reads no private key, so it lets the pair through, as the page says. The broker goes on with the
+	// certificate it has, and its log says why.
 	badCert, _ := issue(u.cas.Broker, 300)
 	install(badCert, k1)
-	if out, err := b.exec("", "sh", "-c", strings.SplitN(same[0], " && ", 2)[0]); err == nil {
-		t.Fatalf("check-config accepted a certificate with another key:\n%s", filter(out))
-	}
 	since := b.epoch()
-	b.sh(strings.SplitN(strings.TrimSpace(same[0]), " && ", 2)[1])
+	b.runPage(brokerCertPage, "same CA, a certificate with another key", same[0])
 	shapetest.WaitFor(t, "the broker's log to say the new pair is not used", time.Minute, func() bool {
 		return strings.Contains(b.journal("port49-broker", since), "is not used")
 	})
