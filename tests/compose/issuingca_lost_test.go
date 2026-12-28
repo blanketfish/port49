@@ -189,6 +189,10 @@ func TestComposeIssuingCAIsLostAndMadeAgain(t *testing.T) {
 	if mints(c1) {
 		t.Fatal("C1, a certificate of the lost CA, still gets a token")
 	}
+	// The same stack, now on the new CA: the rotation and the leak steps, as the page writes them.
+	issuingCARotationsAfterTheLoss(t, s, r, func() shapetest.Person {
+		return shapetest.SignIn(t, idp, brokerDir, "127.0.0.1:8443", "alice@example.com")
+	}, mints)
 }
 
 // shBlocksOf is the shell blocks of text, as written.

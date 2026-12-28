@@ -116,6 +116,15 @@ func TestTheKeyPagesHaveTheCompleteContainerBlocks(t *testing.T) {
 			t.Errorf("the Containers tab of \"If the CA is lost\" lacks %q:\n%s", w, all)
 		}
 	}
+	// "Rotate it" and "After a leak": the three blocks the rotation test runs, and the table's command for the staged files.
+	rot, _, ok := containerBlocks(t, issuingCAPage, "## Rotate it {#rotate-issuing-ca}")
+	if !ok || len(rot) != 3 || !strings.Contains(rot[0], "rotate-issuing-ca") || !strings.Contains(rot[0], "restart port49-broker") ||
+		!strings.Contains(rot[1], "rotate-issuing-ca") || !strings.Contains(rot[2], "rm /a/issuing-ca-previous.pem") || !strings.Contains(rot[2], "port49_broker-state") {
+		t.Errorf("the Containers tab of \"Rotate it\" no longer has the three blocks (stage, switch, remove the old CA), found %d:\n%s", len(rot), strings.Join(rot, "\n--\n"))
+	}
+	if !strings.Contains(readText(t, issuingCAPage), "| Containers | On the broker server: `docker run --rm -v port49_broker-state:/a alpine:3.22 rm -f /a/issuing-ca-next.pem /a/issuing-ca-next.key` |") {
+		t.Error("the leak steps' table has no Containers row with the command that removes both staged files")
+	}
 	body, err := os.ReadFile(encryptionKeyPage)
 	if err != nil {
 		t.Fatal(err)
@@ -153,4 +162,14 @@ func replaced(t *testing.T, body string, oldnew ...string) string {
 		t.Fatal(err)
 	}
 	return out
+}
+
+// readText is the file at path as text.
+func readText(t *testing.T, path string) string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
 }
