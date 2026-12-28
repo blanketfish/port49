@@ -368,7 +368,7 @@ func TestARestoredServicesInventoryIsRefusedInItsOwnWords(t *testing.T) {
 		says     []string
 	}{
 		"the inventory alone is over": {1, 50, []string{"gives 50 devices another TACACS+ key", "restored from an older copy", "`port49-inventory sync --dry-run`",
-			"Only if it holds nothing", "inventory.approve_changes", "The new policy, which was tried with this inventory, gives 1 device another TACACS+ key too"}},
+			"Only if it holds nothing", "inventory.approve_changes", "The new policy, which was tried with this inventory, also gives 1 device another TACACS+ key"}},
 		"the policy alone is over": {4, 2, []string{"The new one gives 4 devices another TACACS+ key", "restored from an older copy",
 			"`port49-inventory sync --dry-run` there before"}},
 		"only both together are": {2, 2, []string{"together give 4 devices", "restored from an older copy", "`port49-inventory sync --dry-run` there before"}},
