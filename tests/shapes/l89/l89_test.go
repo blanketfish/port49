@@ -1061,7 +1061,7 @@ func TestTheDeleteJobIsReadableAndWaitsForEtcd(t *testing.T) {
 	}
 	// m1r8: no all-three `endpoint health` gate: one member down after the restore failed it every try,
 	// while the deletes need only quorum and each fails on its own without it
-	want := []string{"etcdctl del --prefix $(PREFIX)v1/t/", "etcdctl del $(PREFIX)v1/meta/judged", "etcdctl del $(PREFIX)v1/meta/judged_bundle"}
+	want := []string{"etcdctl del --prefix $(PREFIX)v1/t/", "etcdctl del $(PREFIX)v1/meta/judged", "etcdctl del --prefix $(PREFIX)v1/ku/d/", "etcdctl del $(PREFIX)v1/meta/judged_bundle"}
 	if len(calls) != len(want) {
 		t.Fatalf("the Job's calls are %q, want %q", calls, want)
 	}

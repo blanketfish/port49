@@ -190,7 +190,7 @@ Keep `--bump-revision` and `--mark-compacted`: they let port49 tell old tokens f
 
 ## 3. Delete the old tokens
 
-Tokens that were used since the snapshot are unused again in it. Delete them before port49 starts. If you changed
+Tokens used since the snapshot are unused again in it. Delete them and key-use records before port49 starts. If you changed
 [`prefix`](../../reference/config/port49d.md#stores-session-etcd-prefix), use yours in place of `/port49/`.
 
 === "systemd"
@@ -199,6 +199,7 @@ Tokens that were used since the snapshot are unused again in it. Delete them bef
 
     ```sh title="On an etcd server"
     etcdctl del --prefix /port49/v1/t/
+    etcdctl del --prefix /port49/v1/ku/d/
     etcdctl del /port49/v1/meta/judged
     etcdctl del /port49/v1/meta/judged_bundle
     ```
@@ -217,6 +218,7 @@ Tokens that were used since the snapshot are unused again in it. Delete them bef
 
     ```sh title="On the port49d server, in the Compose folder"
     etcdctl del --prefix /port49/v1/t/
+    etcdctl del --prefix /port49/v1/ku/d/
     etcdctl del /port49/v1/meta/judged
     etcdctl del /port49/v1/meta/judged_bundle
     ```

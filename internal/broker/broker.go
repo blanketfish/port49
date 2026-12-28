@@ -125,9 +125,12 @@ type Broker struct {
 	mfaMu       sync.RWMutex // PerLoginMFA's roots are swapped at SIGHUP (SetAttestationRoots)
 	Minter      *token.Minter
 	Store       store.Store
-	Log         decision.Emitter
-	Metrics     *metrics.Metrics
-	Now         func() time.Time
+	// KeyUse is where port49d reports which key version each device used
+	// (decision 83); the scheduled pass deletes its old records. Nil: none.
+	KeyUse  store.KeyUses
+	Log     decision.Emitter
+	Metrics *metrics.Metrics
+	Now     func() time.Time
 	// PinBudget bounds the scheduled pass's re-seal of directory pins so it
 	// cannot hold off the next stamping refresh: port49d sets it to half
 	// broker.refresh_interval. Zero is no bound.
@@ -245,6 +248,8 @@ type Broker struct {
 	pending map[[2]string]queuedRevoke
 	// said is, by key, when sayOnce last said it.
 	said map[string]time.Time
+	// keyUseAt is when the key-use records were last pruned (keyUsePass).
+	keyUseAt time.Time
 
 	// enrollLost is why the enrollment store is lost, "" when it is not;
 	// enrollLostSaid is the why its error line last said. Guarded by

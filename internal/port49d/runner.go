@@ -833,15 +833,25 @@ func (r *runner) purgeRestored(ctx context.Context, why string, read etcdstore.W
 	if err := retryCtx(ctx, func() (e error) { once, e = r.st.PurgeOnceRecords(ctx); return }); err != nil {
 		return err
 	}
+	// The records of which key version each device used are the snapshot's too:
+	// every device is "not seen" until its next login, the careful side.
+	if err := retryCtx(ctx, func() error { return r.raw.DropKeyUses(ctx) }); err != nil {
+		return err
+	}
 	took, err := r.confirmPurged(ctx, read.ModRevision)
 	if err != nil {
 		return err
 	}
 	done = took
 	fmt.Fprintf(stderr, "port49-broker: runner: %s; every unspent token is purged and must be minted again "+
-		"(port49 token): %d purged; %d once-only records (sign-in challenges, proofs, nonces) deleted\n", why, n, once)
+		"(port49 token): %d purged; %d once-only records (sign-in challenges, proofs, nonces) deleted; "+keyUseForgotten+"\n", why, n, once)
 	return nil
 }
+
+// keyUseForgotten ends the purge's line: a restore, or a broker that lost its
+// state folder, empties the report of key use, and the answer starts again at
+// "not seen".
+const keyUseForgotten = "which TACACS+ key" + " each device used is forgotten until its next login"
 
 // confirmPurged takes the store's witness as the replica's record once a
 // purge is done, if meta/witness is still at the ModRevision over (0: absent)

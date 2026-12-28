@@ -56,6 +56,9 @@ events.enroll:
 events.blob:
   short: "A saved copy of a compiled policy, for `port49 policy replay`. No verdict."
   full: "The whole compiled policy blob, written once for each hash, so that you can replay decisions from the log alone. It is not a decision and has no verdict."
+events.read_key_status:
+  short: "A refused request to see how far a key rotation has got. No verdict of its own."
+  full: "A request for `port49 keys status` that was refused because the caller's subject lacks the right `read_key_status`, with the reason `api_right_missing` and the caller in `origin`. A request that is answered writes no record."
 ts: "When the record was written, as an RFC 3339 timestamp."
 event:
   short: "What the record is about: one of the [events](#events) below."

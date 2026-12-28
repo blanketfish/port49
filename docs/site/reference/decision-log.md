@@ -77,6 +77,7 @@ These have a `verdict` and a `reason`.
 | `admin_touch` | Whether an admin command has the security key touch it needs. |
 | `enroll` | Whether an authenticator is set up. Alert on it when you are not enrolling people. |
 | `blob` | A saved copy of a compiled policy, for `port49 policy replay`. No verdict. |
+| `read_key_status` | A refused request to see how far a key rotation has got. No verdict of its own. |
 
 ### Report events
 
