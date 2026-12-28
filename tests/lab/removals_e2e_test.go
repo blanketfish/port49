@@ -391,6 +391,19 @@ func TestRemovalsEndToEnd(t *testing.T) {
 	check("a device that is back in the source stays", "leaf-113 is served, nothing waits, the approval says it is back", err == nil && served("leaf-113") &&
 		len(res.HeldRemovals) == 0 && slices.Contains(res.Back, "leaf-113"), "error %v, back %v, waiting %v", err, res.Back, names(res.HeldRemovals))
 
+	// Several small removals within an hour add up. Two are under the limit and go; the third, a minute later, is over it with them.
+	deleteDevice("leaf-118")
+	deleteDevice("leaf-119")
+	res = live("two small removals, under the limit")
+	check("two small removals under the limit go through", "leaf-118 and leaf-119 are gone, nothing waits",
+		!served("leaf-118") && !served("leaf-119") && len(res.HeldRemovals) == 0, "leaf-118 served %v, leaf-119 served %v, waiting %v",
+		served("leaf-118"), served("leaf-119"), names(res.HeldRemovals))
+	deleteDevice("leaf-120")
+	res = live("a third removal in the same hour")
+	check("a third small removal in the same hour waits, because they add up", "leaf-120 is still served and waits for approval, with a limit line",
+		served("leaf-120") && slices.Equal(names(res.HeldRemovals), []string{"leaf-120"}) && res.HeldID != "",
+		"leaf-120 served %v, waiting %v", served("leaf-120"), names(res.HeldRemovals))
+
 	// 8. A source that answers with no device is a failed read.
 	rawBefore := slices.Clone(s.Current().Raw)
 	empty := service(newSource(token, sot.Filter{Status: []string{"offline"}}))
