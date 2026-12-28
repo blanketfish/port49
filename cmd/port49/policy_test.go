@@ -2437,3 +2437,44 @@ func TestTheConfigHelpNamesTheDefaultKeyFolder(t *testing.T) {
 		t.Errorf("the help of policy test --config: %s", text)
 	}
 }
+
+// `policy test` on a policy that names an older platform set prints one notice, right after the platform_set line, and
+// the exit code does not change; a policy on the newest set gets none. The command in the notice runs as printed.
+func TestPolicyTestSaysWhenThePolicyIsOnAnOlderSet(t *testing.T) {
+	pol, inv := policyFixture(t)
+	pin := func(set, extra string) {
+		raw := strings.Replace(string(readFile(t, pol)), "platform_set: "+platform.DefaultSet, "platform_set: "+set, 1)
+		raw = strings.Replace(raw, "platform_set: "+platformtest.Version, "platform_set: "+set, 1) + extra
+		if err := os.WriteFile(pol, []byte(raw), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	test := func() (int, string) {
+		var out, errb bytes.Buffer
+		code := run([]string{"policy", "test", "--policy", pol, "--inventory", inv}, &out, &errb)
+		return code, out.String()
+	}
+	const notice = "notice: this policy uses platform set 0.9.0, and the newest in this port49 is 1.4.0. Nothing changes until you move. " +
+		"To see what would change, run port49 platform upgrade --policy FILE --inventory FILE --to 1.4.0\n"
+	want, newest := test()
+	if strings.Contains(newest, "this policy uses platform set") {
+		t.Errorf("the newest set gets a notice:\n%s", newest)
+	}
+	pin(platformtest.Version, "")
+	code, out := test()
+	if code != want || strings.Count(out, "this policy uses platform set") != 1 ||
+		!strings.Contains(out, "platform_set: 0.9.0\n"+notice) {
+		t.Errorf("on 0.9.0: exit %d, want %d\n%s", code, want, out)
+	}
+	// A policy that fails for another reason keeps its exit code, and still says it.
+	pin(platformtest.Version, "  - {subject: noc, device: leaf-01, command: \"show version\", expect: deny}\n")
+	if code, out = test(); code != 1 || !strings.Contains(out, notice) {
+		t.Errorf("a failing test on 0.9.0: exit %d\n%s", code, out)
+	}
+	// The command runs as printed, FILE being the policy and the inventory.
+	pin(platformtest.Version, "")
+	var up, errb bytes.Buffer
+	if code := run([]string{"platform", "upgrade", "--policy", pol, "--inventory", inv, "--to", platform.DefaultSet}, &up, &errb); code != 0 {
+		t.Errorf("the command in the notice: exit %d %s", code, errb.String())
+	}
+}

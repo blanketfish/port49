@@ -60,3 +60,14 @@ func (p *Policy) SessionWarningNotice() string {
 		"ends, that makes the reply up to %d bytes longer. Junos did not show this warning in our tests, so you lose nothing "+
 		"if you take %s off the list", names, len(platform.SessionWarning(w.Within)), names)
 }
+
+// OlderSetNotice says that port49 has a newer platform set than the policy names, or "". It is never a finding: a policy
+// may stay on its set for as long as port49 has it.
+func (p *Policy) OlderSetNotice() string {
+	if !platform.NewerSet(p.set, platform.DefaultSet) {
+		return ""
+	}
+	return fmt.Sprintf("this policy uses platform set %s, and the newest in this port49 is %s. Nothing changes until you "+
+		"move. To see what would change, run port49 platform upgrade --policy FILE --inventory FILE --to %s",
+		p.set, platform.DefaultSet, platform.DefaultSet)
+}
