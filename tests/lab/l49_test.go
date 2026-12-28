@@ -881,7 +881,7 @@ func (r *l49Run) phaseA(t *testing.T) {
 	if err := wrapperFault(o.runWrapper("15m")); err != nil {
 		t.Fatalf("phase A: %v", err)
 	}
-	r.say("- **A. What Oxidized sends** (role `**`, `port49-oxidized-run` with `PORT49_TTL=15m`):")
+	r.say("- **A. What Oxidized sends** (role `**`, `port49-oxidized-run` with `PORT49_TTL=15m`; Oxidized runs with `vars: {remove_secret: false}`, which the harness sets, because the example ships `true` and A to C compare whole backups; phase E runs the example as it ships):")
 	offered, offeredOK := r.deviceOffers()
 	r.say("  - %s", authMethodsLine(r.l.p.name, offered, offeredOK))
 	r.ev.add("a_ssh_methods", map[string]any{"offered_for_none": offered, "read": offeredOK})
@@ -1133,21 +1133,23 @@ func (r *l49Run) phasesBC(t *testing.T) {
 	r.finish(o, "B and C")
 }
 
-// phaseE is phase C's stack with Oxidized's own `vars: {remove_secret: true}`: one more backup, and the same count of
+// phaseE is phase C's stack with the example's own `vars: {remove_secret: true}` (phases A to C ran with it false, set by the harness): one more backup, and the same count of
 // secrets by kind. Oxidized's config is changed in the running stack and only Oxidized is restarted. It records what
 // Oxidized leaves in and fails on nothing of that; a backup that did not run or came back empty is INVALID.
 func (r *l49Run) phaseE(t *testing.T, o *oxidized, heldC map[string]secretCount, cBackup string) {
 	t.Helper()
 	node := r.l.p.node
 	cfgPath := filepath.Join(o.dir, "config")
-	raw, err := os.ReadFile(cfgPath)
+	example, err := os.ReadFile(filepath.Join(o.repo, "examples", "oxidized", "config"))
 	if err != nil {
 		t.Fatalf("phase E: %v (INVALID)", err)
 	}
-	if !strings.Contains(string(raw), "\nvars: {}\n") {
-		t.Fatal("phase E: Oxidized's config has no `vars: {}` line to set remove_secret in (INVALID)")
+	// the example as it ships, with only the lab's REST port changed
+	shipped, err := harnessOxidizedConfig(string(example), true)
+	if err != nil {
+		t.Fatalf("phase E: %v (INVALID)", err)
 	}
-	if err := os.WriteFile(cfgPath, []byte(strings.Replace(string(raw), "\nvars: {}\n", "\nvars:\n  remove_secret: true\n", 1)), 0o600); err != nil {
+	if err := os.WriteFile(cfgPath, []byte(shipped), 0o600); err != nil {
 		t.Fatalf("phase E: %v (INVALID)", err)
 	}
 	restarted := time.Now()
@@ -1164,7 +1166,7 @@ func (r *l49Run) phaseE(t *testing.T, o *oxidized, heldC map[string]secretCount,
 		t.Fatalf("phase E: %v (INVALID)", err)
 	}
 	status, ended := o.awaitRun(node, start, 5*time.Minute)
-	r.say("- **E. Oxidized's `remove_secret: true`** (the same stack and role as C; only Oxidized restarted with `vars: {remove_secret: true}`):")
+	r.say("- **E. Oxidized's `remove_secret: true`** (the same stack and role as C; only Oxidized restarted, with `examples/oxidized/config` as it ships: `vars: {remove_secret: true}`. Phases A to C ran with `remove_secret: false`, which the harness sets, so that their backups are whole):")
 	r.say("  - The run %s with status `%s`.", endedWord(ended, 5*time.Minute), status)
 	if !ended || status != "success" {
 		t.Fatalf("phase E: the backup did not run (status %q, ended %v) (INVALID, not a measured result)", status, ended)

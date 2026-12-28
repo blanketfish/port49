@@ -517,3 +517,31 @@ func TestMissingLinesOnAristaAndCisco(t *testing.T) {
 		}
 	}
 }
+
+// The config the lab runs is the example with the REST port changed, and remove_secret false in phases A to C and the example's own
+// true in phase E.
+func TestTheLabRunsTheExampleWithRemoveSecretAsThePhaseSays(t *testing.T) {
+	raw, err := os.ReadFile("../../examples/oxidized/config")
+	if err != nil {
+		t.Fatal(err)
+	}
+	example := string(raw)
+	shipped, err := harnessOxidizedConfig(example, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := strings.Replace(example, "rest: 127.0.0.1:8888\n", "rest: 127.0.0.1:18888\n", 1); shipped != want {
+		t.Error("phase E's config is not the example as it ships, with only the REST port changed")
+	}
+	whole, err := harnessOxidizedConfig(example, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := strings.Replace(shipped, "remove_secret: true", "remove_secret: false", 1); whole != want || !strings.Contains(whole, "remove_secret: false") {
+		t.Error("phases A to C do not run the example with remove_secret false and nothing else changed")
+	}
+	// an example without the setting is refused, so that the lab cannot start from a config that no longer ships it
+	if _, err := harnessOxidizedConfig(strings.Replace(example, "remove_secret: true", "remove_secret: false", 1), true); err == nil {
+		t.Error("an example that does not ship remove_secret: true was accepted")
+	}
+}
