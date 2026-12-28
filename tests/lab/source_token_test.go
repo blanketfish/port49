@@ -98,6 +98,10 @@ func TestSourceTokenReplace(t *testing.T) {
 	var steps []removalsStep
 	var session bytes.Buffer
 	say := func(f string, a ...any) { fmt.Fprintf(&session, f+"\n", a...) }
+	die := func(f string, a ...any) {
+		say("-- STOPPED: "+f, a...)
+		t.Fatalf(f, a...)
+	}
 	check := func(title, want string, pass bool, saw string, args ...any) bool {
 		saw = fmt.Sprintf(saw, args...)
 		steps = append(steps, removalsStep{title, want, saw, pass})
@@ -116,7 +120,7 @@ func TestSourceTokenReplace(t *testing.T) {
 	}
 	top, err := repoRoot()
 	if err != nil {
-		t.Fatal(err)
+		die("%v", err)
 	}
 	defer func() {
 		compose := "tests/lab/sot/compose/" + stack + ".yml"
@@ -146,7 +150,7 @@ func TestSourceTokenReplace(t *testing.T) {
 	if product == "netbox" {
 		u, err := admin.first("/api/users/users/?ordering=id&is_superuser=true")
 		if err != nil {
-			t.Fatalf("looking for the admin user: %v", err)
+			die("looking for the admin user: %v", err)
 		}
 		userID = u["id"]
 	}
@@ -157,7 +161,7 @@ func TestSourceTokenReplace(t *testing.T) {
 		}
 		_, m, err := admin.call(http.MethodPost, "/api/users/tokens/", body)
 		if err != nil {
-			t.Fatalf("making a token: %v", err)
+			die("making a token: %v", err)
 		}
 		secret := ""
 		switch {
@@ -166,12 +170,12 @@ func TestSourceTokenReplace(t *testing.T) {
 			tok, _ := m["token"].(string)
 			secret = "nbt_" + key + "." + tok
 			if key == "" || tok == "" {
-				t.Fatalf("NetBox gave no key and token for the new token (fields %v)", mapKeys(m))
+				die("NetBox gave no key and token for the new token (fields %v)", mapKeys(m))
 			}
 		default:
 			secret, _ = m["key"].(string)
 			if secret == "" {
-				t.Fatalf("Nautobot gave no key for the new token (fields %v)", mapKeys(m))
+				die("Nautobot gave no key for the new token (fields %v)", mapKeys(m))
 			}
 		}
 		secrets = append(secrets, secret)
@@ -179,7 +183,7 @@ func TestSourceTokenReplace(t *testing.T) {
 	}
 	deleteToken := func(m made) {
 		if _, _, err := admin.call(http.MethodDelete, fmt.Sprintf("/api/users/tokens/%v/", m.id), nil); err != nil {
-			t.Fatalf("deleting a token: %v", err)
+			die("deleting a token: %v", err)
 		}
 	}
 
@@ -208,18 +212,18 @@ func TestSourceTokenReplace(t *testing.T) {
 			inventoryAddr, inventoryMetricsAddr, li.pki, testpki.InvServerCert, li.pki, testpki.InvServerKey, li.pki, testpki.InvCA,
 			li.pki, testpki.InvSyncerCA, testpki.InvDaemonID, keys, li.policy, li.dir) + syncYAML
 		if err := os.WriteFile(cfg, []byte(body), 0o600); err != nil {
-			t.Fatal(err)
+			die("%v", err)
 		}
 		errFile, err := os.Create(li.errPath)
 		if err != nil {
-			t.Fatal(err)
+			die("%v", err)
 		}
 		li.done = make(chan struct{})
 		li.cmd = exec.Command(filepath.Join(root, "bin", "port49-inventory"), "-config", cfg)
 		li.cmd.Dir, li.cmd.Stdout, li.cmd.Stderr = root, errFile, errFile
 		if err := li.cmd.Start(); err != nil {
 			errFile.Close()
-			t.Fatal(err)
+			die("%v", err)
 		}
 		done, cmd := li.done, li.cmd
 		go func() { cmd.Wait(); errFile.Close(); close(done) }()
@@ -370,7 +374,7 @@ func TestSourceTokenReplace(t *testing.T) {
 			secrets = append(secrets, pw)
 			_, u, err := admin.call(http.MethodPost, "/api/users/users/", map[string]any{"username": name, "password": pw})
 			if err != nil {
-				t.Fatalf("making the limited user: %v", err)
+				die("making the limited user: %v", err)
 			}
 			return makeToken(u["id"], "port49 lab limited")
 		}
@@ -385,7 +389,7 @@ func TestSourceTokenReplace(t *testing.T) {
 	if u, err := admin.first("/api/users/users/?username=" + map[string]string{"netbox": "port49-lim", "nautobot": "port49-view"}[product]); err == nil {
 		user = u
 	} else {
-		t.Fatalf("the limited user is not there: %v", err)
+		die("the limited user is not there: %v", err)
 	}
 	perm := func(objectType string, constraints map[string]any) any {
 		body := map[string]any{"name": "port49 lab source-token " + objectType, "enabled": true, "object_types": []any{objectType},
@@ -395,7 +399,7 @@ func TestSourceTokenReplace(t *testing.T) {
 		}
 		_, m, err := admin.call(http.MethodPost, "/api/users/permissions/", body)
 		if err != nil {
-			t.Fatalf("granting %s: %v", objectType, err)
+			die("granting %s: %v", objectType, err)
 		}
 		return m["id"]
 	}
