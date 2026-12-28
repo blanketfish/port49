@@ -173,6 +173,7 @@ Use this to go from one NetBox or Nautobot to another, or from a file that port4
 
 5. Check that a sync with `--dry-run` says `nothing would change`, and log in to a device. Then switch the old system off, and delete its token.
 
-**To go back** while the old system is still on, put the old lines back and do steps 3 and 4 again. A device you approved waits for approval once more.
+**To go back** while the old system is still on, put the old lines back. With containers and Helm, run the last command of step 2 again, or the
+service doesn't get them. Then do steps 3 and 4 again. A device you approved waits for approval once more.
 
 We haven't run these steps between two NetBox or Nautobot systems.
