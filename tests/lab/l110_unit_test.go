@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sort"
 	"strings"
 	"testing"
 )
@@ -536,8 +537,12 @@ func TestCommentLinesOfABackupGetNoValue(t *testing.T) {
 
 func TestRollbackAbortIsJudgedByTheConfigurationNotTheMessage(t *testing.T) {
 	secret := fixtureSecret(t)
+	own7 := "0" + strings.ToUpper(fixtureSecret(t)) // a device's own type 7 form: no value this run made
 	out := "configure replace flash:l110.restore force\r\nThis may take a few minutes...\r\nThe rollback configlet from the last pass is listed below:\r\n********\r\n!List of Rollback Commands:\r\n" +
-		"username breakglass privilege 15 secret 0 " + secret + "\r\nenable secret 0 " + secret + "\r\ninterface GigabitEthernet1\r\n ip nat outside\r\nend\r\n********\r\nRollback aborted after 5 passes\r\nxe1#"
+		"enable secret 0 " + secret + "\r\nusername breakglass privilege 15 secret 0 " + secret + "\r\n" +
+		"no enable secret 9 " + own7 + "\r\nno username breakglass privilege 15 secret 9 " + own7 + "\r\n" +
+		"tacacs server port49-host\r\n no key 7 " + own7 + "\r\ntacacs server port49-host\r\n key 0 " + secret + "\r\n" +
+		"interface GigabitEthernet1\r\n ip nat outside\r\nend\r\n********\r\nRollback aborted after 5 passes\r\nxe1#"
 	if l110AbortPasses(out) != 5 || l110AbortPasses("Rollback Done") != 0 {
 		t.Errorf("passes %d", l110AbortPasses(out))
 	}
@@ -547,17 +552,35 @@ func TestRollbackAbortIsJudgedByTheConfigurationNotTheMessage(t *testing.T) {
 	if n, _ := l110Refused(out+"\r\n%The input file is not a valid config file.", nil, 5); n != 1 {
 		t.Errorf("a real refusal next to it is counted as %d", n)
 	}
-	cmds := l110Configlet(out)
-	kinds, other := l110ConfigletSummary(cmds, []string{secret})
-	if kinds["local_password"] != 1 || kinds["enable_or_root_password"] != 1 {
+	kinds, blocks, other := l110ConfigletSummary(l110Configlet(out), []string{secret})
+	if kinds["local_password"] != 2 || kinds["enable_or_root_password"] != 2 || kinds["tacacs_radius_key"] != 2 {
 		t.Errorf("kinds %v", kinds)
 	}
+	if blocks != 2 {
+		t.Errorf("%d block headers, want the two tacacs server headers", blocks)
+	}
+	sort.Strings(other)
 	if strings.Join(other, "|") != "interface GigabitEthernet1|ip nat outside" {
 		t.Errorf("other commands %q", other)
 	}
 	for _, o := range other {
-		if strings.Contains(o, secret) {
+		if strings.Contains(o, secret) || strings.Contains(o, own7) {
 			t.Error("a value in the listing")
 		}
+	}
+}
+
+// Whatever a line of the listing is, a value after a word of a secret is not printed, also one this run never made.
+func TestAListedLineHidesTheValueAfterAWordOfASecretByForm(t *testing.T) {
+	own7 := "0" + strings.ToUpper(fixtureSecret(t))
+	for _, line := range []string{"key 7 " + own7, "no key 7 " + own7, "key-string 7 " + own7, "pre-shared-key address 1.1.1.1 key 6 " + own7,
+		"ip ospf message-digest-key 1 md5 7 " + own7, "snmp-server community " + own7 + " RO"} {
+		if got := l110MaskForm(line, nil); strings.Contains(got, own7) || strings.Contains(got, own7[:10]) {
+			t.Errorf("%q shows a value", strings.SplitN(line, " ", 2)[0])
+		}
+	}
+	// and an ordinary word is not touched
+	if got := l110MaskForm("interface GigabitEthernet1", nil); got != "interface GigabitEthernet1" {
+		t.Errorf("%q", got)
 	}
 }

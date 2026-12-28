@@ -199,24 +199,66 @@ func l110Configlet(out string) []string {
 		case strings.HasPrefix(t, "%") || strings.HasSuffix(t, "#"):
 			in = false
 		default:
-			cmds = append(cmds, t)
+			cmds = append(cmds, strings.TrimRight(ln, " \t")) // the indentation says which block a line belongs to
 		}
 	}
 	return cmds
 }
 
-// l110ConfigletSummary counts the commands by secret kind and returns the others, values hidden: `end` and comments are not counted.
-func l110ConfigletSummary(cmds, secrets []string) (kinds map[string]int, other []string) {
+// l110SecretWord is a word that holds one of the words of a secret, followed by its value (and a type digit before it): the form
+// of a line decides what is hidden, not whether the value is one this run made. A device's own type 7 value is reversible, and is
+// not among the values this run made.
+var l110SecretWord = regexp.MustCompile(`(?i)\b([\w-]*(?:key|secret|password|passphrase|community)[\w-]*)((?:[ \t]+(?:\d+|md5|sha\w*))*)([ \t]+)("[^"]*"|\S+)`)
+
+// l110MaskForm hides the value after every word of a secret by its form, besides the values of this run.
+func l110MaskForm(s string, secrets []string) string {
+	return maskRestoreValues(l110SecretWord.ReplaceAllString(s, "${1}${2}${3}<removed>"), secrets)
+}
+
+// l110ConfigletSummary sorts the commands of a replace's last pass: the secret commands by kind, each inside its block (a `key` line
+// under `tacacs server NAME`) and a `no ...` like the statement it undoes; the headers of blocks that hold such a command, counted;
+// and the others, hidden by the form of the line. Lines keep their indentation. `end` and comments are not counted.
+func l110ConfigletSummary(cmds, secrets []string) (kinds map[string]int, blocks int, other []string) {
 	kinds = map[string]int{}
-	for _, c := range cmds {
-		if c == "end" || strings.HasPrefix(c, "!") {
+	type pending struct {
+		text string
+		held bool
+	}
+	var pend []*pending
+	var header *pending
+	headerStmt := ""
+	for _, raw := range cmds {
+		t := strings.TrimSpace(raw)
+		if t == "" || t == "end" || strings.HasPrefix(t, "!") {
 			continue
 		}
-		if kind, _, ok := classifyStatement("\x00" + c); ok && kind != "" {
+		stmt := strings.TrimSpace(strings.TrimPrefix(t, "no "))
+		indented := raw[0] == ' ' || raw[0] == '\t'
+		path := ""
+		if indented {
+			path = headerStmt
+		}
+		if kind, _, ok := classifyStatement(path + "\x00" + stmt); ok && kind != "" {
 			kinds[kind]++
+			if indented && header != nil {
+				header.held = true
+			}
 			continue
 		}
-		other = append(other, oneLineMax(maskRestoreValues(c, secrets), 100))
+		if indented {
+			other = append(other, oneLineMax(l110MaskForm(t, secrets), 100))
+			continue
+		}
+		header = &pending{text: oneLineMax(l110MaskForm(t, secrets), 100)}
+		headerStmt = stmt
+		pend = append(pend, header)
+	}
+	for _, p := range pend {
+		if p.held {
+			blocks++
+		} else {
+			other = append(other, p.text)
+		}
 	}
 	return
 }
@@ -229,8 +271,8 @@ func (r *l110Run) noteAbort(res *l110Device, out string) {
 	}
 	res.abortPasses = n
 	cmds := l110Configlet(out)
-	kinds, other := l110ConfigletSummary(cmds, r.secrets)
-	r.say("- **The replace said it gave up after %d passes.** The commands it listed for the last pass: %d; secret commands by kind: %s; commands that are not secrets: %s.",
-		n, len(cmds), l110Counts(kinds), l110QuotedLines(other))
-	r.ev.add("rollback_aborted", map[string]any{"passes": n, "last_pass_commands": len(cmds), "secret_kinds": kinds, "other_commands": len(other)})
+	kinds, blocks, other := l110ConfigletSummary(cmds, r.secrets)
+	r.say("- **The replace said it gave up after %d passes.** The commands it listed for the last pass: %d; secret commands by kind (a `key` counted inside its `tacacs server` block, a `no ...` like the statement): %s; headers of blocks that hold them: %d; commands that are not secrets: %s.",
+		n, len(cmds), l110Counts(kinds), blocks, l110QuotedLines(other))
+	r.ev.add("rollback_aborted", map[string]any{"passes": n, "last_pass_commands": len(cmds), "secret_kinds": kinds, "secret_block_headers": blocks, "other_commands": len(other)})
 }
