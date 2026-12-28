@@ -27,35 +27,90 @@ type secretCount struct{ WithValue, Masked int }
 // is what these forms say, and a 0 is a 0 of these forms only. re runs on the statement's text (the value, when there is
 // one, is the group v); under, when not empty, names blocks of which one has to be above the statement (a Junos block
 // header's first word, or an IOS XE `tacacs server NAME` line).
+//
+// A statement that can hold several secrets (an SNMPv3 user's two keys, a username's password and secret) has values: it
+// lists the value tokens, and the statement counts as holding a value if any one of them is still there.
 type secretRule struct {
 	kind, form string
 	re         *regexp.Regexp
 	under      []string
+	values     func(text string) []string
 }
+
+// words splits a line into its words, a `<...>` mark of Oxidized being one word.
+var words = regexp.MustCompile(`<[^>]*>|\S+`)
+
+// valueAfter lists the value that follows each of the keywords in a line: after the keyword, any word that only says how
+// the value is encoded or which cipher it is for (skip) is passed over, and the next word is the value.
+func valueAfter(text string, keywords, skip *regexp.Regexp) []string {
+	w := words.FindAllString(text, -1)
+	var out []string
+	for i := 0; i < len(w); i++ {
+		if !keywords.MatchString(w[i]) {
+			continue
+		}
+		j := i + 1
+		for j < len(w) && skip.MatchString(w[j]) {
+			j++
+		}
+		if j < len(w) {
+			out = append(out, w[j])
+			i = j
+		}
+	}
+	return out
+}
+
+var (
+	userKeywords = regexp.MustCompile(`^(?:secret|password)$`)
+	userSkip     = regexp.MustCompile(`^(?:\d|sha512|md5|sha256|scrypt)$`)
+	snmpKeywords = regexp.MustCompile(`^(?:auth|priv)$`)
+	// the algorithm (`md5`, `sha`) and, after priv, the cipher (`aes-128`, `aes 128`, `des`) come before the key
+	snmpSkip = regexp.MustCompile(`^(?:md5|sha|sha-1|sha-2|sha256|sha512|aes|aes-?\d*|3?des|\d+)$`)
+)
+
+// hostCommunity is the community of `snmp-server host`: the word after `version 1|2c`, or after `traps` or `informs` when
+// there is no version. A version 3 line names a user, and a line with neither has no community.
+func hostCommunity(text string) []string {
+	w := words.FindAllString(text, -1)
+	options := regexp.MustCompile(`^(?:version|udp-port|use-vrf|vrf|source-interface|traps|informs|inform|trap)$`)
+	for i := 0; i+1 < len(w); i++ {
+		switch {
+		case w[i] == "version" && (w[i+1] == "1" || w[i+1] == "2c") && i+2 < len(w):
+			return []string{w[i+2]}
+		case (w[i] == "traps" || w[i] == "informs") && !options.MatchString(w[i+1]) && !(i+2 < len(w) && w[i+1] == "version"):
+			return []string{w[i+1]}
+		}
+	}
+	return nil
+}
+
+func usernameValues(text string) []string { return valueAfter(text, userKeywords, userSkip) }
+func snmpUserValues(text string) []string { return valueAfter(text, snmpKeywords, snmpSkip) }
 
 const junosValue = `\s*(?P<v>[^;]*?);?\s*$`
 
 var secretRules = []secretRule{
 	// first match wins, so the root's password is told from a user's before the general rule
-	{"enable_or_root_password", "Junos `root-authentication` password", regexp.MustCompile(`^(?:encrypted-password|plain-text-password-value)` + junosValue), []string{"root-authentication"}},
-	{"enable_or_root_password", "`enable secret` or `enable password`", regexp.MustCompile(`^enable\s+(?:secret|password)\s*(?P<v>.*)$`), nil},
-	{"tacacs_radius_key", "Junos `secret` in a `tacplus-server` or `radius-server` block, also `ADDRESS secret ...;` on one line", regexp.MustCompile(`^(?:\S+\s+)?secret` + junosValue), []string{"tacplus-server", "radius-server", "tacplus", "radius"}},
-	{"tacacs_radius_key", "`tacacs-server` and `radius-server` lines with `key`", regexp.MustCompile(`^(?:tacacs|radius)-server\b.*?\bkey\b\s*(?P<v>.*)$`), nil},
-	{"tacacs_radius_key", "`key` in a `tacacs server` or `radius server` block", regexp.MustCompile(`^key\b\s*(?P<v>.*)$`), []string{"tacacs server", "radius server"}},
-	{"tacacs_radius_key", "`server-private ... key` in an `aaa group server`", regexp.MustCompile(`^server-private\s+\S+\s+.*?\bkey\s+(?P<v>.*)$`), nil},
-	{"local_password", "Junos `encrypted-password` or `plain-text-password-value`", regexp.MustCompile(`^(?:encrypted-password|plain-text-password-value)` + junosValue), nil},
-	{"local_password", "`username ... secret` or `username ... password`", regexp.MustCompile(`^username\s+\S+.*?\s(?:secret|password)\s+(?P<v>.*)$`), nil},
-	{"local_password", "`password` under `line vty`, `line con` or `line aux`", regexp.MustCompile(`^password\s+(?P<v>.*)$`), []string{"line"}},
-	{"snmp_secret", "Junos `community NAME {` in `snmp`", regexp.MustCompile(`^community\s+(?P<v>.*?)\s*\{?\s*$`), []string{"snmp"}},
-	{"snmp_secret", "Junos `authentication-password`, `privacy-password`, `authentication-key`, `privacy-key` and `community-name` in `snmp`", regexp.MustCompile(`^(?:authentication-password|privacy-password|authentication-key|privacy-key|community-name)` + junosValue), []string{"snmp"}},
-	{"snmp_secret", "`snmp-server community`", regexp.MustCompile(`^snmp-server\s+community\s+(?P<v>.*)$`), nil},
-	{"snmp_secret", "`snmp-server user ... auth|priv`", regexp.MustCompile(`^snmp-server\s+user\s+.*?\s(?:auth|priv)\s+\S+\s+(?P<v>.*)$`), nil},
-	{"snmp_secret", "the community in `snmp-server host`", regexp.MustCompile(`^snmp-server\s+host\s+\S+(?:\s+vrf\s+\S+)?(?:\s+(?:traps|informs))?(?:\s+version\s+(?:1|2c|3\s+(?:auth|noauth|priv)))?\s+(?P<v>.*)$`), nil},
-	{"routing_protocol_key", "`neighbor ... password`", regexp.MustCompile(`^neighbor\s+\S+\s+password\s+(?P<v>.*)$`), nil},
-	{"routing_protocol_key", "`authentication-key` and `authentication key`, also `ip ospf` and `isis`", regexp.MustCompile(`^(?:ip\s+ospf\s+|isis\s+)?authentication[- ]key\s*(?P<v>[^;]*?);?\s*$`), nil},
-	{"routing_protocol_key", "`message-digest-key ... md5`", regexp.MustCompile(`^(?:ip\s+ospf\s+)?message-digest-key\s+\d+\s+md5\s+(?P<v>.*)$`), nil},
-	{"private_key_or_certificate", "a `-----BEGIN ... PRIVATE KEY-----` or `-----BEGIN CERTIFICATE-----` line", regexp.MustCompile(`(?P<v>-----BEGIN [A-Z0-9 ]*(?:PRIVATE KEY|CERTIFICATE)-----)`), nil},
-	{"private_key_or_certificate", "Junos `private-key`", regexp.MustCompile(`^private-key` + junosValue), nil},
+	{"enable_or_root_password", "Junos `root-authentication` password", regexp.MustCompile(`^(?:encrypted-password|plain-text-password-value)` + junosValue), []string{"root-authentication"}, nil},
+	{"enable_or_root_password", "`enable secret` or `enable password`", regexp.MustCompile(`^enable\s+(?:secret|password)\s*(?P<v>.*)$`), nil, nil},
+	{"tacacs_radius_key", "Junos `secret` in a `tacplus-server` or `radius-server` block, also `ADDRESS secret ...;` on one line", regexp.MustCompile(`^(?:\S+\s+)?secret` + junosValue), []string{"tacplus-server", "radius-server", "tacplus", "radius"}, nil},
+	{"tacacs_radius_key", "`tacacs-server` and `radius-server` lines with `key`", regexp.MustCompile(`^(?:tacacs|radius)-server\b.*?\bkey\b\s*(?P<v>.*)$`), nil, nil},
+	{"tacacs_radius_key", "`key` in a `tacacs server` or `radius server` block", regexp.MustCompile(`^key\b\s*(?P<v>.*)$`), []string{"tacacs server", "radius server"}, nil},
+	{"tacacs_radius_key", "`server-private ... key` in an `aaa group server`", regexp.MustCompile(`^server-private\s+\S+\s+.*?\bkey\s+(?P<v>.*)$`), nil, nil},
+	{"local_password", "Junos `encrypted-password` or `plain-text-password-value`", regexp.MustCompile(`^(?:encrypted-password|plain-text-password-value)` + junosValue), nil, nil},
+	{"local_password", "`username ... secret` or `username ... password`", regexp.MustCompile(`^username\s+\S+.*?\s(?:secret|password)\s+(?P<v>.*)$`), nil, usernameValues},
+	{"local_password", "`password` under `line vty`, `line con` or `line aux`", regexp.MustCompile(`^password\s+(?P<v>.*)$`), []string{"line"}, nil},
+	{"snmp_secret", "Junos `community NAME {` in `snmp`", regexp.MustCompile(`^community\s+(?P<v>.*?)\s*\{?\s*$`), []string{"snmp"}, nil},
+	{"snmp_secret", "Junos `authentication-password`, `privacy-password`, `authentication-key`, `privacy-key` and `community-name` in `snmp`", regexp.MustCompile(`^(?:authentication-password|privacy-password|authentication-key|privacy-key|community-name)` + junosValue), []string{"snmp"}, nil},
+	{"snmp_secret", "`snmp-server community`", regexp.MustCompile(`^snmp-server\s+community\s+(?P<v>.*)$`), nil, nil},
+	{"snmp_secret", "`snmp-server user ... auth|priv`", regexp.MustCompile(`^snmp-server\s+user\s+.*?\s(?:auth|priv)\s+\S+\s+(?P<v>.*)$`), nil, snmpUserValues},
+	{"snmp_secret", "the community in `snmp-server host`", regexp.MustCompile(`^snmp-server\s+host\s+\S+(?:\s+vrf\s+\S+)?(?:\s+(?:traps|informs))?(?:\s+version\s+(?:1|2c|3\s+(?:auth|noauth|priv)))?\s+(?P<v>.*)$`), nil, hostCommunity},
+	{"routing_protocol_key", "`neighbor ... password`", regexp.MustCompile(`^neighbor\s+\S+\s+password\s+(?P<v>.*)$`), nil, nil},
+	{"routing_protocol_key", "`authentication-key` and `authentication key`, also `ip ospf` and `isis`", regexp.MustCompile(`^(?:ip\s+ospf\s+|isis\s+)?authentication[- ]key\s*(?P<v>[^;]*?);?\s*$`), nil, nil},
+	{"routing_protocol_key", "`message-digest-key ... md5`", regexp.MustCompile(`^(?:ip\s+ospf\s+)?message-digest-key\s+\d+\s+md5\s+(?P<v>.*)$`), nil, nil},
+	{"private_key_or_certificate", "a `-----BEGIN ... PRIVATE KEY-----` or `-----BEGIN CERTIFICATE-----` line", regexp.MustCompile(`(?P<v>-----BEGIN [A-Z0-9 ]*(?:PRIVATE KEY|CERTIFICATE)-----)`), nil, nil},
+	{"private_key_or_certificate", "Junos `private-key`", regexp.MustCompile(`^private-key` + junosValue), nil, nil},
 }
 
 // secretFormsSentence says what is counted, from the rules, so that a 0 is not read as "no secret of any form".
@@ -130,7 +185,18 @@ func secretCounts(cfg string) map[string]secretCount {
 			}
 			v := strings.Trim(typeDigit.ReplaceAllString(strings.TrimSpace(m[rule.re.SubexpIndex("v")]), ""), `"`)
 			c := out[rule.kind]
-			if v == "" || maskedValue.MatchString(text) || masked {
+			if rule.values != nil {
+				// one statement, several possible secrets: a value counts as long as one of them is still there
+				vals := rule.values(text)
+				if len(vals) == 0 {
+					break // the line names no secret at all
+				}
+				if !anyValueLeft(vals) {
+					c.Masked++
+				} else {
+					c.WithValue++
+				}
+			} else if v == "" || maskedValue.MatchString(text) || masked {
 				c.Masked++
 			} else {
 				c.WithValue++
@@ -140,6 +206,16 @@ func secretCounts(cfg string) map[string]secretCount {
 		}
 	}
 	return out
+}
+
+// anyValueLeft reports a value among the words that is not a mark.
+func anyValueLeft(values []string) bool {
+	for _, v := range values {
+		if !maskedValue.MatchString(v) {
+			return true
+		}
+	}
+	return false
 }
 
 // underAny reports that one of the blocks is, or starts with the word of, one of names.

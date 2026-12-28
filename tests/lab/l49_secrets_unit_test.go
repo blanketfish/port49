@@ -318,3 +318,77 @@ func TestPhaseEIsInvalidWhenTheBackupIsPhaseCsAndHadValuesToHide(t *testing.T) {
 		t.Error("no phase C backup is called unchanged")
 	}
 }
+
+// A statement that holds more than one secret is masked only when every one of them is: a key that is still there is a
+// value, whichever other key Oxidized hid.
+func TestAStatementWithTwoSecretsIsMaskedOnlyWhenBothAre(t *testing.T) {
+	hid := "<secret hidden>"
+	for _, c := range []struct {
+		name, kind, cfg string // cfg has %s for the values, in order, 1 or 2
+		values          int
+		masked          []bool // which of the values are replaced by Oxidized's mark
+		wantWithValue   bool
+	}{
+		{"NX-OS user, first key hidden", "snmp_secret", "snmp-server user u1 network-operator auth md5 %s priv aes-128 %s localizedV2key\n", 2, []bool{true, false}, true},
+		{"NX-OS user, second key hidden", "snmp_secret", "snmp-server user u1 network-operator auth md5 %s priv aes-128 %s localizedV2key\n", 2, []bool{false, true}, true},
+		{"NX-OS user, both hidden", "snmp_secret", "snmp-server user u1 network-operator auth md5 %s priv aes-128 %s localizedV2key\n", 2, []bool{true, true}, false},
+		{"NX-OS user, no cipher name, auth hidden", "snmp_secret", "snmp-server user u1 network-operator auth md5 %s priv %s localizedkey\n", 2, []bool{true, false}, true},
+		{"NX-OS user, no cipher name, both hidden", "snmp_secret", "snmp-server user u1 network-operator auth md5 %s priv %s localizedkey\n", 2, []bool{true, true}, false},
+		{"IOS XE user, auth hidden", "snmp_secret", "snmp-server user u1 g1 v3 auth sha %s priv aes 128 %s\n", 2, []bool{true, false}, true},
+		{"IOS XE user, priv hidden", "snmp_secret", "snmp-server user u1 g1 v3 auth sha %s priv aes 128 %s\n", 2, []bool{false, true}, true},
+		{"IOS XE user, both hidden", "snmp_secret", "snmp-server user u1 g1 v3 auth sha %s priv aes 128 %s\n", 2, []bool{true, true}, false},
+		{"EOS user, auth hidden", "snmp_secret", "snmp-server user u1 g1 v3 auth sha %s priv aes %s\n", 2, []bool{true, false}, true},
+		{"IOS XE username, password hidden", "local_password", "username a privilege 15 password 0 %s secret 9 %s\n", 2, []bool{true, false}, true},
+		{"IOS XE username, secret hidden", "local_password", "username a privilege 15 password 0 %s secret 9 %s\n", 2, []bool{false, true}, true},
+		{"IOS XE username, both hidden", "local_password", "username a privilege 15 password 0 %s secret 9 %s\n", 2, []bool{true, true}, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var args []any
+			var vals []string
+			for _, m := range c.masked {
+				if m {
+					args = append(args, hid)
+				} else {
+					v := fixtureSecret(t)
+					vals = append(vals, v)
+					args = append(args, v)
+				}
+			}
+			got := secretCounts(fmt.Sprintf(c.cfg, args...))[c.kind]
+			want := secretCount{0, 1}
+			if c.wantWithValue {
+				want = secretCount{1, 0}
+			}
+			if got != want {
+				t.Errorf("%+v, want %+v", got, want)
+			}
+			for _, v := range vals {
+				if strings.Contains(secretsSentence(secretCounts(fmt.Sprintf(c.cfg, args...))), v) {
+					t.Error("a value in the sentence")
+				}
+			}
+		})
+	}
+}
+
+func TestASnmpServerHostWithoutACommunityHoldsNoSecret(t *testing.T) {
+	for _, line := range []string{"snmp-server host 10.0.0.9 use-vrf management\n", "snmp-server host 10.0.0.9 version 3 priv someuser\n"} {
+		if got := secretCounts(line)["snmp_secret"]; got != (secretCount{}) {
+			t.Errorf("%q: %+v", line, got)
+		}
+	}
+}
+
+func TestTheCommunityInSnmpServerHostOnNXOS(t *testing.T) {
+	for _, line := range []string{
+		"snmp-server host 10.0.0.9 traps version 2c %s udp-port 162\n",
+		"snmp-server host 10.0.0.9 informs version 2c %s use-vrf management\n",
+		"snmp-server host 10.0.0.9 use-vrf management source-interface mgmt0 traps version 2c %s\n",
+	} {
+		v := fixtureSecret(t)
+		got := secretCounts(fmt.Sprintf(line, v))["snmp_secret"]
+		if got != (secretCount{1, 0}) {
+			t.Errorf("%q: %+v", strings.Replace(line, "%s", "V", 1), got)
+		}
+	}
+}
