@@ -178,7 +178,8 @@ func hourOf(w string) (before, numbers string) {
 
 // whyRemoval is the last column of a device that waits: what each of its reasons says, the long ones of a refusal and of a lost attribute
 // excepted, which stand once below the list, and the change that an approval lets through, which says what the address, transport and key reasons say.
-func whyRemoval(r inventory.HeldRemoval, limit int) string {
+// leftFile is that its source isn't in port49-inventory.yaml any more: the device may well be there still.
+func whyRemoval(r inventory.HeldRemoval, limit int, leftFile bool) string {
 	var parts []string
 	for k, reason := range r.Reasons {
 		switch reason {
@@ -190,6 +191,12 @@ func whyRemoval(r inventory.HeldRemoval, limit int) string {
 			if r.Change == "" {
 				parts = append(parts, shownWhy(r, k))
 			}
+		case bundle.Removed:
+			if leftFile {
+				parts = append(parts, "was in "+r.Source)
+				continue
+			}
+			parts = append(parts, shownWhy(r, k))
 		default:
 			parts = append(parts, shownWhy(r, k))
 		}
@@ -345,7 +352,7 @@ func printWaiting(w io.Writer, res inventory.Result, full bool, name string, st 
 	kindWidth, width := 0, 0
 	for _, r := range res.HeldRemovals { // each device once, its first reason first, then the others
 		rest := strings.TrimSpace(r.Platform + "  " + r.Addresses)
-		text := rest + "  " + whyRemoval(r, res.RemovalLimit)
+		text := rest + "  " + whyRemoval(r, res.RemovalLimit, res.LeftFile(r))
 		rows = append(rows, row{removalKind(r), r.Device, text})
 		kindWidth, width = max(kindWidth, len(removalKind(r))), max(width, len(r.Device))
 	}
@@ -387,11 +394,8 @@ func printWaiting(w io.Writer, res inventory.Result, full bool, name string, st 
 	if len(res.Held) > 0 {
 		fmt.Fprintln(w, "Change the devices right after you approve. Until they match, logins on them fail.")
 	}
-	for _, src := range slices.Sorted(maps.Keys(waitingBySource(res))) {
-		if n, of := waitingBySource(res)[src], res.SourceDevices[src]; of > 0 && n*2 >= of {
-			fmt.Fprintf(w, "This is %d of the %d devices of %s. A token that lost a permission, or a wrong filter, looks the same. "+
-				"Check in %s first.\n", n, of, inventory.Printable(src), inventory.Printable(src))
-		}
+	for _, l := range halfLines(res) {
+		fmt.Fprintf(w, "%s\n", inventory.Printable(l))
 	}
 	for i, c := range res.Claims {
 		if i == waitingLines && !res.DryRun && !full {
@@ -402,9 +406,10 @@ func printWaiting(w io.Writer, res inventory.Result, full bool, name string, st 
 	}
 	fmt.Fprintln(w)
 	first := rows[0].device
-	undo := "your source of truth"
-	if srcs := undoIn(res); len(srcs) > 0 { // the entries' sources, and the sources of the changes that wait
-		undo = strings.Join(srcs, " and ")
+	where := res.WhereToUndo()
+	undo, gone := strings.Join(where.In, " and "), where.GoneLine()
+	if undo == "" && gone == "" {
+		undo = "your source of truth"
 	}
 	only := "Add --device " + first + "."
 	if slices.ContainsFunc(res.HeldRemovals, func(r inventory.HeldRemoval) bool { return r.FirstRemoval() != "" }) {
@@ -412,33 +417,69 @@ func printWaiting(w io.Writer, res inventory.Result, full bool, name string, st 
 	}
 	if res.ConfigEdited { // the running service would judge an approval with the old file
 		fmt.Fprintf(w, "Right?         Restart the service, then run the dry run again for an ID.\n")
-		fmt.Fprintf(w, "Not planned?   Undo it in port49-inventory.yaml or in %s, then run the dry run again.\n", inventory.Printable(undo))
 	} else {
 		fmt.Fprintf(w, "Right?         %s --approve %s\n", name, res.HeldID)
 		fmt.Fprintf(w, "Only one?      %s\n", inventory.Printable(only))
-		fmt.Fprintf(w, "Not planned?   Undo it in %s. The next sync clears it.\n", inventory.Printable(undo))
+	}
+	label := "Not planned?"
+	if undo != "" {
+		text := "Undo it in " + undo + ". The next sync clears it."
+		if res.ConfigEdited {
+			text = "Undo it in port49-inventory.yaml or in " + undo + ", then run the dry run again."
+		}
+		fmt.Fprintf(w, "%s   %s\n", label, inventory.Printable(text))
+		label = strings.Repeat(" ", len(label))
+	}
+	if gone != "" {
+		end := ". The next sync then clears it."
+		if res.ConfigEdited {
+			end = ", then run the dry run again."
+		}
+		fmt.Fprintf(w, "%s   %s\n", label, inventory.Printable(gone+end))
 	}
 }
 
-// waitingBySource is how many removals wait for each source.
-func waitingBySource(res inventory.Result) map[string]int {
-	out := map[string]int{}
+// halfLines is a line for each place to look into where half of the devices or more wait: a source that can't be read right looks like that. A
+// device that moved, or whose source isn't in port49-inventory.yaml any more, is one for the sources that have to give it now, and counts with the
+// devices of both.
+func halfLines(res inventory.Result) []string {
+	n, of := map[string]int{}, map[string]map[string]bool{}
 	for _, r := range res.HeldRemovals {
-		out[r.Source]++
+		look, from := cmp.Or(r.To, r.Source), []string{r.Source}
+		switch {
+		case res.LeftFile(r):
+			from = append(from, res.Sources...)
+			look = strings.Join(slices.Sorted(slices.Values(res.Sources)), " or ")
+		case r.To != "":
+			from = append(from, r.To)
+		}
+		if n[look]++; of[look] == nil {
+			of[look] = map[string]bool{}
+		}
+		for _, src := range from {
+			of[look][src] = true
+		}
+	}
+	var out []string
+	for _, look := range slices.Sorted(maps.Keys(n)) {
+		all, names := 0, slices.Sorted(maps.Keys(of[look]))
+		for _, src := range names {
+			all += res.SourceDevices[src]
+		}
+		if all > 0 && n[look]*2 >= all {
+			out = append(out, fmt.Sprintf("This is %d of the %d devices of %s. A token that lost a permission, or a wrong filter, looks the same. "+
+				"Check in %s first.", n[look], all, andList(names), look))
+		}
 	}
 	return out
 }
 
-// undoIn is the sources whose edit would undo what waits: for a device that moved, the source that gives it now, else the one that had it.
-func undoIn(res inventory.Result) []string {
-	set := map[string]bool{}
-	for _, r := range res.HeldRemovals {
-		set[inventory.Printable(cmp.Or(r.To, r.Source))] = true
+// andList is names as a sentence has them: a, b and c.
+func andList(names []string) string {
+	if len(names) < 2 {
+		return strings.Join(names, "")
 	}
-	for _, src := range res.HeldSources { // the changes that wait beside the entries
-		set[inventory.Printable(src)] = true
-	}
-	return slices.Sorted(maps.Keys(set))
+	return strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
 }
 
 // limitLines says for each cause why devices wait, once: over the limit with the hour's numbers, for removals and for lost attributes each, left of a list

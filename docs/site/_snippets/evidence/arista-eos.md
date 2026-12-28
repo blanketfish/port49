@@ -57,3 +57,4 @@
 | [L98 (closed)](../lab-register.md#l98) | arista_eos | vEOS-lab 4.31.2F (image tagged 4.32.2F) | 2026-12-18 | [L98-stops-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-arista_eos.md) |
 | [L103 (closed)](../lab-register.md#l103) | arista_eos | vEOS-lab 4.31.2F (image tagged 4.32.2F) | 2026-12-20 | [L103-both-silent-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-arista_eos.md) |
 | [L103 (closed)](../lab-register.md#l103) | arista_eos | vEOS-lab 4.31.2F (image tagged 4.32.2F) | 2026-12-20 | [L103-first-silent-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-arista_eos.md) |
+| [L110 (closed)](../lab-register.md#l110) | arista_eos | vEOS-lab 4.31.2F (image tagged 4.32.2F) | 2026-12-28 | [L110-restore-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L110-restore-arista_eos.md) |

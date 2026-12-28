@@ -45,17 +45,17 @@ by the person. The third lists the addresses port49 doesn't know, and how often 
 
 === "Helm"
 
-    **Where you run kubectl and helm**, search each port49d pod:
+    **Where you run kubectl and helm**. This searches every port49d pod:
 
     ```sh title="Where you run kubectl and helm"
-    kubectl -n port49 logs port49-port49d-0 | jq -R 'fromjson? | select(.device.nas == "10.0.0.5" or .unvalidated.source == "10.0.0.5")'
-    kubectl -n port49 logs port49-port49d-0 | jq -R 'fromjson? | select(.principal == "user:alice@example.com")'
-    kubectl -n port49 logs port49-port49d-0 | jq -rR 'fromjson? | .unvalidated | select(.diagnosis == "unadmitted_source") | .source' | sort | uniq -c
+    kubectl -n port49 logs -l app.kubernetes.io/component=port49d --tail=-1 | jq -R 'fromjson? | select(.device.nas == "10.0.0.5" or .unvalidated.source == "10.0.0.5")'
+    kubectl -n port49 logs -l app.kubernetes.io/component=port49d --tail=-1 | jq -R 'fromjson? | select(.principal == "user:alice@example.com")'
+    kubectl -n port49 logs -l app.kubernetes.io/component=port49d --tail=-1 | jq -rR 'fromjson? | .unvalidated | select(.diagnosis == "unadmitted_source") | .source' | sort | uniq -c
     ```
 
 - **Your device is in the third list?** It connects from another address than the inventory has. See `unadmitted_source` below.
 - **Nothing in any of them?** The device didn't reach this port49d. Check its server list and the path.
-- **The person got no token at all?** Search the broker's log by person: `port49-broker` instead of `port49d`. If that finds nothing, port49 didn't
+- **The person got no token at all?** Search the broker's log by person: `port49-broker` instead of `port49d`, and with Helm `component=broker`. If that finds nothing, port49 didn't
   know yet who it was: write `.verdict == "deny"` in place of `.principal == ...`, and look at the time.
 
 ## What the record says {#what-the-record-says}

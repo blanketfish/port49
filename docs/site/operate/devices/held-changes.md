@@ -41,7 +41,7 @@ before.
 
 Otherwise there's no hurry.
 
-**Nobody planned it?** Undo it in **NetBox** or **Nautobot**. The next sync clears it. The last line of the list says which source to edit.
+**Nobody planned it?** Undo it in **NetBox** or **Nautobot**. The next sync clears it. The end of the list says which source to edit.
 
 ## Approve a planned change {#allow-a-held-change}
 

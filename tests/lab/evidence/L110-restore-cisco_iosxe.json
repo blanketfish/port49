@@ -1,0 +1,82 @@
+[
+  {
+    "step": "git_show",
+    "value": {
+      "bytes": 8968,
+      "worked_as_written": true
+    }
+  },
+  {
+    "step": "restore_file",
+    "value": {
+      "added": {},
+      "found": {
+        "enable_or_root_password": 1,
+        "local_password": 2,
+        "tacacs_radius_key": 1
+      },
+      "left": {},
+      "put": {
+        "enable_or_root_password": 1,
+        "local_password": 2,
+        "tacacs_radius_key": 1
+      }
+    }
+  },
+  {
+    "step": "page_table",
+    "value": {
+      "lost_kinds": [
+        "tacacs_radius_key",
+        "local_password",
+        "enable_or_root_password"
+      ],
+      "named_not_lost": null,
+      "not_named_by_page": null,
+      "table_complete": true
+    }
+  },
+  {
+    "step": "rollback_aborted",
+    "value": {
+      "last_pass_commands": 9,
+      "other_commands": 0,
+      "passes": 5,
+      "secret_block_headers": 2,
+      "secret_kinds": {
+        "enable_or_root_password": 2,
+        "local_password": 2,
+        "tacacs_radius_key": 2
+      }
+    }
+  },
+  {
+    "step": "device",
+    "value": {
+      "copy_command": "copy http://HOST:PORT/l110.restore flash:l110.restore",
+      "edit": "without the comment block above the line `version`",
+      "edit_command": "sed -i '1,/^version /{/^version /!d}' FILE",
+      "has_group": true,
+      "has_server": true,
+      "hostname_changed": true,
+      "lines_differ": 0,
+      "platform": "cisco_iosxe",
+      "refused_lines": 1,
+      "replace_command": "configure replace flash:l110.restore force (after the edit)",
+      "secret_added_by_kind": {},
+      "secret_missing_by_kind": {},
+      "server_gone": true,
+      "tacacs_keys_with_value": 1,
+      "took_as_is": false,
+      "took_with_edit": true
+    }
+  },
+  {
+    "step": "login",
+    "value": {
+      "breakglass_login": true,
+      "platform": "cisco_iosxe",
+      "port49_login": true
+    }
+  }
+]
