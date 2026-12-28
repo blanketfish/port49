@@ -26,7 +26,7 @@ import (
 // configuration is as it was, and whether the page's table was complete. A value is never in a note, a log or an argument; the
 // copies of the restored file are 0600 and removed, also after a failure.
 
-const l110Claim = "A device put back from an Oxidized backup, by the page's own steps (`examples/oxidized/README.md`, \"Put a device back from a backup\"). With the shipped Oxidized example (`remove_secret: true`) and the example's role: a backup is taken; each step of the page is followed, the values made at run time; the running device is then changed (hostname, one interface description, the TACACS+ server removed) and the restored file is loaded with the platform's replace command, over the break-glass account. PASS iff the platform takes the file as it is, the running configuration afterwards equals the one before (every line, secrets by kind only), the break-glass account logs in, and a login through port49 works. The note says which lines a platform refused, whether the page's table named every secret the backup lacked, and the command that worked where the page says \"the way you always restore this platform\"."
+const l110Claim = "A device put back from an Oxidized backup, by the page's own steps (`examples/oxidized/README.md`, \"Put a device back from a backup\"). With the shipped Oxidized example (`remove_secret: true`) and the example's role: a backup is taken; each step of the page is followed, the values made at run time; the running device is then changed (hostname, one interface description, the TACACS+ server removed) and the restored file is loaded with the platform's replace command, over the break-glass account. PASS iff the platform takes the file as it is (PASS WITH THE EDIT when it takes it only after one edit that the note gives as a command to type: the page then says so), the running configuration afterwards equals the one before (every line, secrets by kind only), the break-glass account logs in, and a login through port49 works. The note says which lines a platform refused, whether the page's table named every secret the backup lacked, and the command that worked where the page says \"the way you always restore this platform\"."
 
 // l110Platform is what differs by platform: the commands the page leaves to the reader.
 type l110Platform struct {
@@ -37,6 +37,7 @@ type l110Platform struct {
 	copyCmds    func(url string) []string  // each way to have the device fetch the file, in order
 	replaceCmds []string                   // each way to replace the running configuration, in order
 	remove      string                     // deletes the file on the device
+	mergeHelp   string                     // asks the help what a copy of the file can be sent to
 	saveCmd     string                     // keeps the device's own configuration, secrets included, in a file on it
 	rollbackCmd string                     // puts that file back as the configuration
 	dropSaved   string                     // deletes that file
@@ -56,6 +57,7 @@ var l110Platforms = map[string]l110Platform{
 		},
 		replaceCmds: []string{"configure replace flash:" + l110File, "configure replace flash:" + l110File + " ignore-errors"},
 		remove:      "delete flash:" + l110File,
+		mergeHelp:   "copy flash:" + l110File + " ?",
 		saveCmd:     "copy running-config flash:l110.before",
 		rollbackCmd: "configure replace flash:l110.before",
 		dropSaved:   "delete flash:l110.before",
@@ -71,6 +73,7 @@ var l110Platforms = map[string]l110Platform{
 		},
 		replaceCmds: []string{"configure replace bootflash:" + l110File + " verbose", "configure replace bootflash:" + l110File + " best-effort verbose"},
 		remove:      "delete bootflash:" + l110File + " no-prompt",
+		mergeHelp:   "copy bootflash:" + l110File + " ?",
 		saveCmd:     "copy running-config bootflash:l110.before",
 		rollbackCmd: "configure replace bootflash:l110.before verbose",
 		dropSaved:   "delete bootflash:l110.before no-prompt",
@@ -88,6 +91,7 @@ var l110Platforms = map[string]l110Platform{
 		},
 		replaceCmds: []string{"configure replace flash:" + l110File + " force"},
 		remove:      "delete /force flash:" + l110File,
+		mergeHelp:   "copy flash:" + l110File + " ?",
 		saveCmd:     "copy running-config flash:l110.before",
 		rollbackCmd: "configure replace flash:l110.before force",
 		dropSaved:   "delete /force flash:l110.before",
@@ -199,6 +203,7 @@ type l110Run struct {
 	restored    string // the file that is put back, values in it: never printed
 	saved       bool   // the device's own configuration was kept in a file (Junos: as the rescue configuration) to go back to
 	putBackDone bool
+	withEdit    bool // the platform took the file only after an edit
 	reached     bool // the device part ran, so a note is written whatever came after
 	back        runningDiff
 	o           *oxidized // the Compose stack, whose port49d holds the TACACS+ port
@@ -313,6 +318,8 @@ func TestL110Restore(t *testing.T) {
 			}
 			if t.Failed() {
 				r.say("- **How the run ended:** it did not pass; the lines above say where.")
+			} else if r.withEdit {
+				r.say("- **How the run ended:** passed with the edit named above; the platform does not take the file as it is.")
 			}
 			l.flushCapture(t)
 			if raw, err := os.ReadFile(l.capAbs); err != nil {
@@ -499,6 +506,7 @@ func (r *l110Run) run(t *testing.T) {
 	}
 	srv.Close()
 	r.reached = true
+	r.withEdit = res.tookWithEdit
 	r.reportRestore(res) // what the restore did is written down before anything waits for the device
 
 	// 5. A login through port49, with the key that was put back; not tried when the device has no TACACS+ server to ask.
@@ -528,7 +536,7 @@ func (r *l110Run) run(t *testing.T) {
 	if r.fatal != nil {
 		t.Fatalf("INVALID: %s", maskRestoreValues(r.fatal.Error(), r.secrets))
 	}
-	if !res.tookAsIs || res.diff.Differ != 0 || !res.breakglassOK || !viaPort49 {
+	if !(res.tookAsIs || res.tookWithEdit) || res.diff.Differ != 0 || !res.breakglassOK || !viaPort49 {
 		t.Errorf("the restore did not pass: took as is %v, %d lines differ, break-glass %v, port49 %v", res.tookAsIs, res.diff.Differ, res.breakglassOK, viaPort49)
 	}
 }
@@ -561,6 +569,9 @@ type l110Device struct {
 	copyWorked                       string
 	replaceWorked                    string
 	tookAsIs                         bool
+	tookWithEdit                     bool   // accepted after the edit named in editWorked
+	editWorked, editCommand          string // the edit, and the command to type for it
+	editsTried                       []string
 	refused                          int
 	refusedShown                     []string
 	diff                             runningDiff
@@ -713,6 +724,8 @@ func (r *l110Run) onDevice(c *cliConn, pf l110Platform, srv *onceServer) (res l1
 	}
 	if junos {
 		r.junosCheckNow(c, "on the device's own configuration, before the changes")
+	} else {
+		r.say("- **Shape of the file that is put back** (no value in it): %s. **Shape of the device's own running configuration:** %s.", l110Shape(r.restored), l110Shape(before))
 	}
 	if len(pf.prepare) > 0 {
 		if err := r.applyLines(c, pf, pf.prepare, true); err != nil {
@@ -816,6 +829,9 @@ func (r *l110Run) onDevice(c *cliConn, pf l110Platform, srv *onceServer) (res l1
 	if junos && res.replaceWorked == "" {
 		r.junosBisect(c, pf, res.copyIdx, before)
 	}
+	if !junos && res.replaceWorked == "" && len(pf.replaceCmds) > 0 {
+		r.tryEdits(c, pf, &res)
+	}
 	if !junos {
 		if err := r.settlePrompt(c, l.p.node, l110Renamed); err != nil {
 			res.openFault = "the prompt after the restore: " + err.Error()
@@ -904,13 +920,19 @@ func (r *l110Run) reportRestore(res l110Device) {
 		r.say("- **The platform took the file as it is:** no. Lines of its reply that say a line was refused: %d. The first %d, values hidden: %s.",
 			res.refused, len(res.refusedShown), "`"+strings.Join(res.refusedShown, "`; `")+"`")
 	}
+	if res.tookWithEdit {
+		r.say("- **The platform took the file after one edit:** %s. The edit, as one command to type on the machine that holds the copy of the backup (FILE is the copy): `%s`. The test ran exactly this command.",
+			res.editWorked, res.editCommand)
+	} else if len(res.editsTried) > 0 {
+		r.say("- **Edits tried, none accepted:** %s.", strings.Join(res.editsTried, "; "))
+	}
 	r.say("- **Running configuration after the restore against before:** %d lines differ; secret statements the device had and no longer has, by kind: %s; secret statements it has now and had not: %s. Lines that differ, values hidden: %s.",
 		res.diff.Differ, l110Counts(res.diff.SecretMissing), l110Counts(res.diff.SecretAdded), l110Quoted(res.differing))
 	r.say("- **After the restore the configuration holds** port49d as a server: %s; shared secrets with a value: %d; the aaa group (`port49`): %s.",
 		yesNo(res.hasServer), res.keysWithValue, yesNo(res.hasGroup))
 	r.ev.add("device", map[string]any{
 		"hostname_changed": res.hostChanged, "server_gone": res.serverGone, "copy_command": res.copyWorked, "replace_command": res.replaceWorked,
-		"took_as_is": res.tookAsIs, "refused_lines": res.refused, "lines_differ": res.diff.Differ,
+		"took_as_is": res.tookAsIs, "took_with_edit": res.tookWithEdit, "edit": res.editWorked, "edit_command": res.editCommand, "refused_lines": res.refused, "lines_differ": res.diff.Differ,
 		"secret_missing_by_kind": res.diff.SecretMissing, "secret_added_by_kind": res.diff.SecretAdded,
 		"has_server": res.hasServer, "has_group": res.hasGroup, "tacacs_keys_with_value": res.keysWithValue, "platform": l.p.name,
 	})

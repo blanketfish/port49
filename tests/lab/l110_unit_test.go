@@ -442,3 +442,58 @@ func TestOddSecretsAreNamedByPositionAndLengthOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestEditsAreRunAsTheyArePrinted(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "f")
+	text := "! Cisco IOS XE\n! Image: x\n\n!\nversion 17.13\nhostname a\n!\nend\nend\n"
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := l110RunEdit(l110Edits[0].Cmd, path); err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(path)
+	if string(b) != "version 17.13\nhostname a\n!\nend\nend\n" {
+		t.Errorf("after the first edit:\n%s", b)
+	}
+	if err := l110RunEdit(l110Edits[1].Cmd, path); err != nil {
+		t.Fatal(err)
+	}
+	b, _ = os.ReadFile(path)
+	if string(b) != "version 17.13\nhostname a\n!\nend\n" {
+		t.Errorf("after the second edit (one end, last):\n%s", b)
+	}
+	if !strings.Contains(l110EditedCommand(1), l110Edits[0].Cmd) || !strings.Contains(l110EditedCommand(1), " && ") {
+		t.Errorf("the command to type does not hold both edits: %s", l110EditedCommand(1))
+	}
+	if strings.Contains(l110EditedCommand(0), l110Edits[1].Cmd) {
+		t.Error("the first edit's command holds the second")
+	}
+	// a file with no end at all gets one
+	_ = os.WriteFile(path, []byte("version 1\nhostname a\n"), 0o600)
+	_ = l110RunEdit(l110Edits[1].Cmd, path)
+	if b, _ = os.ReadFile(path); string(b) != "version 1\nhostname a\nend\n" {
+		t.Errorf("no end: %q", b)
+	}
+	// FILE with a space in its path
+	spaced := filepath.Join(dir, "a b")
+	_ = os.WriteFile(spaced, []byte("x\nversion 1\n"), 0o600)
+	if err := l110RunEdit(l110Edits[0].Cmd, spaced); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ = os.ReadFile(spaced); string(b) != "version 1\n" {
+		t.Errorf("a path with a space: %q", b)
+	}
+}
+
+func TestShapeNamesNoValue(t *testing.T) {
+	v := fixtureSecret(t)
+	got := l110Shape("! a " + v + "\n!\nversion 17\nhostname " + v + "\n!\nend\n")
+	if strings.Contains(got, v) || !strings.Contains(got, "2 lines above `version`") || !strings.Contains(got, "last three lines: !, end") && !strings.Contains(got, "other, !, end") {
+		t.Errorf("shape: %s", got)
+	}
+	if g := l110Shape("version 1\r\nend"); !strings.Contains(g, "1 carriage returns") || !strings.Contains(g, "ends in a newline: no") {
+		t.Errorf("shape: %s", g)
+	}
+}
