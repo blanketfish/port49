@@ -571,3 +571,25 @@ func TestWithoutARestoreTheBrokerTakesAddressChangesAtAReload(t *testing.T) {
 		}
 	}
 }
+
+// After a restore, at a start, the broker counts the changes of the mirror's copy as port49d does: five moved addresses are over the limit, so
+// the start goes on from the persisted copy.
+func TestAfterARestoreTheBrokerCountsTheChangesOfTheMirrorsCopyAtAStart(t *testing.T) {
+	rig := newServiceRig(t, groupedPolicy)
+	persisted := rig.docOf(t, 42, rig.at(1), groupedPolicy, leavesAt(8, 5), nil, nil)
+	mirror := rig.docOf(t, 41, rig.at(0), groupedPolicy, leaves(8), nil, nil) // the restored list: the old addresses again
+	for _, role := range bothRoles {
+		rig.now = rig.at(2)
+		cfg := rig.cfg
+		cfg.Role = role
+		var got coldPick
+		var err error
+		rig.with(func() {
+			got, err = startCopy(cfg, []coldPick{{p: mirror.pub, from: "the mirror's copy"}, {p: persisted.pub, from: "the persisted copy"}}, rig.m)
+		})
+		if err != nil || got.from != "the persisted copy" {
+			t.Errorf("%v: started from %q (%v), and the five moved addresses of the restored copy must not be taken", role, got.from, err)
+		}
+		os.Remove(filepath.Join(cfg.InventoryService.StateDir, wentBackName))
+	}
+}
