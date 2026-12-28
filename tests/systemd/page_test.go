@@ -192,7 +192,7 @@ func TestTheEtcdCertificatesPageHasTheCellsBlocks(t *testing.T) {
 	if got := inlineCommand(t, replace, "sudo systemctl restart etcd@etcd-1"); got == "" {
 		t.Error("the replacement of the CA names no restart of an etcd member")
 	}
-	health, _ := systemdBlocks(t, docPage(t, checkHealthPage), "## 2. Ask whether etcd answers")
+	health, _ := systemdBlocks(t, docPage(t, checkHealthPage), "{#store-status}")
 	if len(health) != 2 || !strings.Contains(health[0], "port49d store-status") || !strings.Contains(health[1], "port49-broker store-status") {
 		t.Errorf("the store-status commands are %q", health)
 	}

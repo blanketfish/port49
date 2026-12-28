@@ -500,7 +500,7 @@ func etcdCertificatesCell(t *testing.T, u stack) {
 	see, _ := systemdBlocks(t, page, "## See when they end")
 	renew, _ := systemdBlocks(t, page, "## Renew the certificates")
 	_, replace := systemdBlocks(t, page, "## Replace the CA")
-	health, _ := systemdBlocks(t, docPage(t, checkHealthPage), "## 2. Ask whether etcd answers")
+	health, _ := systemdBlocks(t, docPage(t, checkHealthPage), "{#store-status}")
 	backup, _ := systemdBlocks(t, docPage(t, backupsPage), "## 1. Back up etcd")
 	if len(see) != 1 || len(renew) < 1 || len(health) != 2 {
 		t.Fatalf("the systemd tabs have %d, %d and %d blocks, want 1, at least 1 and 2", len(see), len(renew), len(health))
