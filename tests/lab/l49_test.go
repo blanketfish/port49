@@ -1070,6 +1070,18 @@ func (r *l49Run) phasesBC(t *testing.T) {
 		r.say("  - Lines of phase A's backup that this one lacks: %d, of them the secret of a TACACS+ server: %d. Lines whose value "+
 			"the device masked in this backup: %d (a configuration restored from it lacks those values).", lost, secrets, masked)
 		cEv["lines_missing"], cEv["lines_missing_secret"], cEv["lines_masked"] = lost, secrets, masked
+		// What secrets the backup itself holds, by kind, and which kinds the lab's device has at all.
+		held := secretCounts(cfg)
+		r.say("  - Secrets in this backup, by kind: %s.", secretsSentence(held))
+		cEv["secrets_by_kind"] = secretsEvidence(held)
+		if kinds, kerr := r.labConfigKinds(); kerr != nil {
+			r.say("  - The kinds of secret in the lab device's own startup config were not read (%s), so a 0 above is not known to "+
+				"mean \"left out\".", oneLineMax(kerr.Error(), 120))
+		} else {
+			r.say("  - The lab device's own startup config has a value of these kinds: %s. Any other kind is 0 above because the "+
+				"device has none to write, not because the backup left it out.", kindsSentence(kinds))
+			cEv["lab_config_kinds"] = kinds
+		}
 		junos := strings.HasPrefix(r.l.p.name, "juniper")
 		if lost > secrets && junos {
 			t.Errorf("phase C: the backup lacks %d lines of phase A's that are not a TACACS+ secret, in the blocks: %s (%d in a block "+
@@ -1091,7 +1103,59 @@ func (r *l49Run) phasesBC(t *testing.T) {
 		}
 	}
 	r.ev.add("c_example_role", cEv)
+	r.phaseE(t, o, cEv["secrets_by_kind"] != nil)
 	r.finish(o, "B and C")
+}
+
+// phaseE is phase C's stack with Oxidized's own `vars: {remove_secret: true}`: one more backup, and the same count of
+// secrets by kind. Oxidized's config is changed in the running stack and only Oxidized is restarted. It records what
+// Oxidized leaves in and fails on nothing of that; a backup that did not run or came back empty is INVALID.
+func (r *l49Run) phaseE(t *testing.T, o *oxidized, haveC bool) {
+	t.Helper()
+	node := r.l.p.node
+	cfgPath := filepath.Join(o.dir, "config")
+	raw, err := os.ReadFile(cfgPath)
+	if err != nil {
+		t.Fatalf("phase E: %v (INVALID)", err)
+	}
+	if !strings.Contains(string(raw), "\nvars: {}\n") {
+		t.Fatal("phase E: Oxidized's config has no `vars: {}` line to set remove_secret in (INVALID)")
+	}
+	if err := os.WriteFile(cfgPath, []byte(strings.Replace(string(raw), "\nvars: {}\n", "\nvars:\n  remove_secret: true\n", 1)), 0o600); err != nil {
+		t.Fatalf("phase E: %v (INVALID)", err)
+	}
+	restarted := time.Now()
+	if out, err := o.c.run("--profile", "oxidized", "restart", "oxidized"); err != nil {
+		t.Fatalf("phase E: restarting Oxidized: %v\n%s (INVALID)", err, tailOf(out, 500))
+	}
+	if err := o.awaitREST(3 * time.Minute); err != nil {
+		t.Fatalf("phase E: Oxidized's REST API never answered after the restart: %v (INVALID)", err)
+	}
+	// Oxidized runs the node once at its start, with the token of phase C's run; let that end before this phase's own.
+	o.awaitRun(node, restarted, 5*time.Minute)
+	start := time.Now()
+	if err := wrapperFault(o.runWrapper("15m")); err != nil {
+		t.Fatalf("phase E: %v (INVALID)", err)
+	}
+	status, ended := o.awaitRun(node, start, 5*time.Minute)
+	r.say("- **E. Oxidized's `remove_secret: true`** (the same stack and role as C; only Oxidized restarted with `vars: {remove_secret: true}`):")
+	r.say("  - The run %s with status `%s`.", endedWord(ended, 5*time.Minute), status)
+	if !ended || status != "success" {
+		t.Fatalf("phase E: the backup did not run (status %q, ended %v) (INVALID, not a measured result)", status, ended)
+	}
+	cfg, cerr := o.fetchConfig(node)
+	if cerr != nil {
+		t.Fatalf("phase E: `GET /node/fetch` failed: %s (INVALID)", oneLineMax(cerr.Error(), 200))
+	}
+	if strings.TrimSpace(cfg) == "" {
+		t.Fatal("phase E: the backup came back empty (INVALID)")
+	}
+	held := secretCounts(cfg)
+	r.say("  - The backup is %d bytes. Secrets in it, by kind: %s.", len(cfg), secretsSentence(held))
+	still := kindsWithValue(held)
+	r.say("  - On %s, Oxidized left a value of these kinds in: %s.", r.l.p.name, kindsSentence(still))
+	r.ev.add("e_remove_secret", map[string]any{"status": status, "backup_bytes": len(cfg), "secrets_by_kind": secretsEvidence(held),
+		"kinds_with_value": still, "phase_c_counted": haveC})
 }
 
 // TestL49Oxidized measures L49 (policy engine spec §15) on each selected
