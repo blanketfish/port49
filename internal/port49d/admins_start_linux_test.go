@@ -20,7 +20,7 @@ func TestAStartServesAPolicyWithNoAdminAndSaysIt(t *testing.T) {
 	stderr, stdout = &out, io.Discard
 	_, stop := startDaemon(t, d.cfgPath, &out)
 	stop()
-	if n := strings.Count(out.String(), "port49d: policy: no_admin: no subject of people holds revoke_others"); n != 1 {
+	if n := strings.Count(out.String(), "port49d: policy: no_admin: nobody can end another person's access, for instance when a laptop is stolen"); n != 1 {
 		t.Fatalf("said %d times:\n%s", n, out.String())
 	}
 }
@@ -30,7 +30,7 @@ func TestCheckConfigWarnsOfNoAdminAndDoesNotFail(t *testing.T) {
 	d := newDriftTree(t)
 	var check bytes.Buffer
 	if n := checkConfig(d.cfgPath, config.RoleDaemon, &check); n != 0 ||
-		!strings.Contains(check.String(), "port49d check-config: warning: policy: no_admin: no subject of people holds revoke_others") {
+		!strings.Contains(check.String(), "port49d check-config: warning: policy: no_admin: nobody can end another person's access, for instance when a laptop is stolen") {
 		t.Fatalf("%d refusals:\n%s", n, check.String())
 	}
 	d.setPolicy(t, func(s string) string {
@@ -58,7 +58,7 @@ func TestABrokerStartsOnAPolicyWithNoAdminAndSaysIt(t *testing.T) {
 	if err := stop(); err != nil {
 		t.Fatal(err)
 	}
-	if n := strings.Count(out.String(), "port49-broker: policy: no_admin: no subject of people holds revoke_others"); n != 1 {
+	if n := strings.Count(out.String(), "port49-broker: policy: no_admin: nobody can end another person's access, for instance when a laptop is stolen"); n != 1 {
 		t.Fatalf("said %d times:\n%s", n, out.String())
 	}
 }

@@ -21,8 +21,9 @@ import (
 )
 
 // The drift tree's policy names nobody who can end another person's access, so each check of it says no_admin once
-// (spec §12; decision 86). Giving the tree an admin would add the attestation-roots warning instead, which this
-// tree's CA-file config cannot silence. A test counts the warnings beside that one.
+// (spec §12; decision 86). An admin there would add the warning that no attestation roots are loaded, because this
+// tree's config has no identity block to name them; TestCheckConfigPassesAPolicyWithAdminsAndRoots holds the clean
+// verdict. A test counts the warnings beside that one.
 const baselineWarnings = 1
 
 // warningLines is how many warnings the check says.

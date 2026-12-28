@@ -2555,8 +2555,7 @@ func TestPolicyTestFailsAPolicyWithNoAdmin(t *testing.T) {
 		code := run([]string{"policy", "test", "--policy", pol, "--inventory", inv}, &out, &errb)
 		return code, out.String()
 	}
-	if code, out := try(ops + "}"); code != 1 || !strings.Contains(out, "report: no_admin: no subject of people holds revoke_others, so nobody can end "+
-		"another person's access") || !strings.Contains(out, "api: [revoke_others]") || strings.Contains(out, "one_admin_person") {
+	if code, out := try(ops + "}"); code != 1 || !strings.Contains(out, "report: no_admin: nobody can end another person's access, for instance when a laptop is stolen") || !strings.Contains(out, "api: [revoke_others]") || strings.Contains(out, "one_admin_person") {
 		t.Fatalf("no admin: code %d\n%s", code, out)
 	}
 	if code, out := try(ops + ", api: [revoke_others]}"); code != 0 || !strings.Contains(out, "report: one_admin_person: the only admin is user:ops@example.com") ||
