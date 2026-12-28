@@ -101,12 +101,17 @@ func TestL86E(t *testing.T) {
 		return false
 	})
 	c := &l86Cell{h: h, b: b, sock: socketIn(t), logPath: ""}
-	r := h.typedLogin("1", "login", loginArgs(b, c.sock, h.keyRef(slot9a, false), "", h.keyRef(slot9c, false)))
+	h.step("1", "port49 login: it asks your PIN once. %s If the PIN is refused, the test ends there, with one try used", pinHelp)
+	r := h.port49(runOpts{deadline: typedDeadline, terminal: true, oneTry: true}, loginArgs(b, c.sock, h.keyRef(slot9a, false), "", h.keyRef(slot9c, false))...)
+	h.obsResult("login", r)
+	if r.pinRefused {
+		t.Fatal("STOP: the key refused the PIN. One try is used. Look at how many are left (ykman piv info) before you run this again")
+	}
 	h.mustOK(r, "the login")
 	h.step("2", "a dry run: no touch is asked for, and the list that waits is shown")
 	look := h.port49(runOpts{deadline: adminDeadline}, "inventory", "sync", "--dry-run", onSock(c.sock))
 	h.obsResult("dry_run", look)
-	h.step("3", "approve %s alone: read the line above the prompt, then TOUCH the key when it blinks (within 15 s)", syncCellOne)
+	h.step("3", "approve %s alone, from list %s: read the list above the prompt, then TOUCH the key when it blinks (within 15 s). This touch is for that one device only", syncCellOne, syncCellList)
 	touched := h.port49(runOpts{deadline: adminDeadline}, "inventory", "sync", "--approve", syncCellList, "--device", syncCellOne, onSock(c.sock))
 	h.obsResult("approved", touched)
 	h.step("4", "approve %s alone again: do NOT touch the key. The call fails after about 15 s", syncCellOne)
@@ -137,5 +142,22 @@ func TestL86VerdictE(t *testing.T) {
 	ran.code = 0
 	if v := l86VerdictE(look, touched, ran, []inventory.RunRequest{one}); v.pass {
 		t.Error("an approval with no touch passed")
+	}
+}
+
+// The command is ended at the first "Wrong PIN", whichever way the words arrive, and only then.
+func TestOneWrongPINEndsTheCommand(t *testing.T) {
+	stops := 0
+	w := &onWrongPIN{stop: func() { stops++ }}
+	for _, chunk := range []string{"port49 login: PIN for key:\n", "port49 login: Wro", "ng PIN. Try again:\n", "port49 login: Wrong PIN. Few tries are left\n"} {
+		_, _ = w.Write([]byte(chunk))
+	}
+	if stops != 1 {
+		t.Fatalf("stopped %d times, want once", stops)
+	}
+	w = &onWrongPIN{stop: func() { stops += 10 }}
+	_, _ = w.Write([]byte("port49 login: certificate issued\n"))
+	if stops != 1 {
+		t.Fatal("stopped for words that are not a refused PIN")
 	}
 }
