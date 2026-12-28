@@ -22,6 +22,10 @@ func TestTheChangeSourcePageHasTheCellsBlocks(t *testing.T) {
 	if blocksWith(cs, "helm template") != 1 || blocksWith(cs, "helm upgrade") != 1 {
 		t.Errorf("change-source.md's Helm tabs have %d blocks with `helm template` and %d with `helm upgrade`, want one each", blocksWith(cs, "helm template"), blocksWith(cs, "helm upgrade"))
 	}
+	// Without the smoke's release name the block makes a ConfigMap that no pod reads.
+	if blocksWith(cs, "helm template t ") != 1 || blocksWith(cs, "helm upgrade t ") != 1 {
+		t.Error("the page's helm commands don't get the smoke's release name")
+	}
 	if _, err := oneStep(valuesSteps(tab("operate/devices/change-source.md")), "netbox_new", "helm upgrade"); err != nil {
 		t.Error(err)
 	}

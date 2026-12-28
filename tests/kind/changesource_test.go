@@ -16,6 +16,9 @@ import (
 
 const changeSourcePage = "operate/devices/change-source.md"
 
+// newSourcePort is where the second NetBox listens: 18443 is the first one's, and idpPort the identity provider's.
+const newSourcePort = "18446"
+
 // pickBlock is the one block of p that has all of want in it and none of not.
 func pickBlock(t *testing.T, p pageCommands, want []string, not ...string) string {
 	t.Helper()
@@ -60,7 +63,7 @@ func (s *smoke) changeSource(t *testing.T, page pageCommands, nb *shapetest.NetB
 	}
 	template := pickBlock(t, cs, []string{"helm template", "kubectl", "apply"})
 
-	nb2 := shapetest.NewNetBox(t, s.gateway, "18444")
+	nb2 := shapetest.NewNetBox(t, s.gateway, newSourcePort)
 	nb2.Serve(10, s.gateway)
 	writeFile(t, home("new-token"), shapetest.NetBoxToken)
 	writeFile(t, home("new-ca.pem"), string(nb2.CA))
@@ -95,18 +98,22 @@ func (s *smoke) changeSource(t *testing.T, page pageCommands, nb *shapetest.NetB
 		t.Fatalf("the page's helm template | kubectl apply: %v: %s", err, kindtest.Filter(out))
 	}
 	// The page: up to two minutes until the pod has the file and the Secret; the first line of the dry run says that the file has changed.
+	// The two can reach the pod one after the other, so the wait is for both: the device whose address the new source has differently is listed only
+	// once the new token and CA are there.
 	var dry string
-	shapetest.WaitFor(t, "the dry run to say that the file has changed since the service started", 5*time.Minute, func() bool {
+	t.Cleanup(func() {
+		if t.Failed() {
+			t.Logf("the last dry run: %s", kindtest.Filter(dry))
+		}
+	})
+	shapetest.WaitFor(t, "the dry run to say that the file has changed since the service started, and to name "+sottest.Name(2), 5*time.Minute, func() bool {
 		dry, _ = ss.sh(dryRun)
-		return strings.Contains(dry, "has changed since the service started")
+		return strings.Contains(dry, "has changed since the service started") && strings.Contains(dry, sottest.Name(2))
 	})
 	samePod("while it took the edited file")
 	t.Logf("the owners of the inventory ConfigMap after the page's server-side apply, and whether it still has Helm's annotation: %s",
 		s.c.Kubectl("-n", ns, "get", "configmap", "-l", "app.kubernetes.io/component=inventory", "--show-managed-fields", "-o",
 			`go-template={{range .items}}{{range .metadata.managedFields}}{{.manager}}/{{.operation}} {{end}}{{index .metadata.annotations "meta.helm.sh/release-name"}}{{end}}`))
-	if !strings.Contains(dry, sottest.Name(2)) {
-		t.Fatalf("the dry run does not name %s, whose address the new source has differently:\n%s", sottest.Name(2), kindtest.Filter(dry))
-	}
 
 	// Step 4: the page's helm upgrade, the sync, and the approval of what waits.
 	approveAll := func(what string) {
