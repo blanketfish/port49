@@ -569,6 +569,7 @@ type l49Run struct {
 	// had no whole backup to compare with, and phase C is then INVALID.
 	blocks     []string
 	baseBytes  int
+	baseOther  int // lines of phase A's backup that start with a word outside knownBlocks
 	baseDenied int
 }
 
@@ -737,7 +738,7 @@ func (r *l49Run) phaseA(t *testing.T) {
 		cfg = c
 		r.baseDenied = accessDenied(cfg)
 		if r.baseDenied == 0 {
-			r.blocks, _ = backupBlocks(cfg)
+			r.blocks, r.baseOther = backupBlocks(cfg)
 			r.baseBytes = len(cfg)
 		} else {
 			r.say("  - Phase A's backup holds ACCESS-DENIED %d times: it is no backup to compare phase C's with.", r.baseDenied)
@@ -887,12 +888,15 @@ func (r *l49Run) phasesBC(t *testing.T) {
 		if len(missing) > 0 {
 			r.say("  - Top-level words of phase A's backup that this one lacks: `%s`.", strings.Join(missing, "`, `"))
 		} else {
-			r.say("  - Every known top-level word of phase A's backup (%d) is in this one (%d lines start with another word).",
-				len(r.blocks), other)
+			r.say("  - Every known top-level word of phase A's backup (%d) is in this one.", len(r.blocks))
 		}
+		// A platform whose words are missing from knownBlocks shows here as many lines that were not compared.
+		r.say("  - %d lines of this backup start with a word that is not in the list of known top-level words, and %d of phase A's: "+
+			"those lines were counted and not compared.", other, r.baseOther)
 		cEv["backup_checked"], cEv["blocks_compared"] = true, true
 		cEv["backup_has_hostname_line"], cEv["backup_bytes"], cEv["phase_a_bytes"] = hasConfig, len(cfg), r.baseBytes
 		cEv["backup_access_denied"], cEv["backup_blocks_missing"], cEv["backup_blocks_other_lines"] = denied, missing, other
+		cEv["phase_a_blocks_other_lines"] = r.baseOther
 		cEv["backup_blocks"] = have
 		switch {
 		case denied > 0:
