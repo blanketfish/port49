@@ -31,11 +31,13 @@ broker:
   resources: {}
   # broker.state_dir: one PVC per replica, never shared.
   state: {size: 1Gi, storageClassName: ""}
-  # The broker's API serving certificate and key (tls.crt, tls.key). Only those two: a ca.crt in it is ignored, so that cert-manager can manage it.
+  # The broker's API serving certificate and key (tls.crt, tls.key), and nothing else, so that cert-manager or External Secrets can own the Secret whole.
   tls: {existingSecret: port49-broker-tls}
-  # The CA that signs the client certificates of people who sign in with a certificate of their own (ca.crt): a Secret of its own, which the
-  # chart mounts at /etc/port49/people-ca. Empty: the broker has no such CA, which is right for OIDC or a directory password alone.
-  peopleCASecret: ""
+  # Every CA that decides who signs in, in one Secret: people-ca.pem (the CA of the client certificates of people who sign in with one),
+  # workload-ca.pem (scripts' certificates) and idp-ca.pem (an identity provider's private CA). Each key is optional: the chart mounts, at
+  # /etc/port49/sign-in-ca, only the keys that the broker config names, and a pod whose Secret lacks one waits and says which. Empty: none
+  # of them, which is right for OIDC with a public CA, or a directory password, alone.
+  signInCASecret: ""
   # The issuing CA: a certificate and key with which the brokers sign a certificate for each person who signs in with OIDC or a
   # directory password. A Secret made once, before the install: `port49d key issuing-ca new` prints it, `kubectl create` reads it.
   # Every broker reads the same one, so more brokers is only a higher broker.replicas. Mounted at /etc/port49/issuing-ca in the

@@ -364,6 +364,7 @@ reclaimPolicy: Delete
 	}
 	s.secretFrom("etcd-tls", etcdTLS)
 	s.secretFrom("port49-etcd-root", map[string]string{"ca.crt": s.pkiFile("etcd/ca.pem"), "tls.crt": s.pkiFile("etcd/root.pem"), "tls.key": s.pkiFile("etcd/root-key.pem")})
+	idpCAFile := s.startIdentityProvider()
 	chartSecrets := map[string]map[string]string{
 		"port49-etcd-ca":      {"ca.crt": s.pkiFile("etcd/ca.pem")},
 		"port49-etcd-port49d": {"tls.crt": s.pkiFile("etcd/port49d.pem"), "tls.key": s.pkiFile("etcd/port49d-key.pem")},
@@ -371,7 +372,7 @@ reclaimPolicy: Delete
 		"port49-encryption":   {"encryption.key": s.pkiFile("secrets/encryption.key")},
 		"port49-broker-tls": {"tls.crt": filepath.Join(brokerDir, testpki.LabServerCert),
 			"tls.key": filepath.Join(brokerDir, testpki.LabServerKey)},
-		"port49-people-ca": {"ca.crt": filepath.Join(brokerDir, testpki.LabCA)},
+		"port49-sign-in-ca": {"people-ca.pem": filepath.Join(brokerDir, testpki.LabCA), "idp-ca.pem": idpCAFile},
 	}
 	switch {
 	case o.SecretsFromExamples:
@@ -411,9 +412,8 @@ reclaimPolicy: Delete
 	// The cluster's CA beside the attestation roots, in the one ConfigMap the chart mounts: the
 	// broker's k8s verifier reads the API server's keys over it (cell 8).
 	clusterCA := s.clusterCA()
-	idpCA := s.startIdentityProvider()
 	s.c.Kubectl("-n", ns, "create", "configmap", "port49-attestation",
-		"--from-file=attestation-roots.pem="+rootsFile, "--from-file=cluster-ca.pem="+clusterCA, "--from-file=idp-ca.pem="+idpCA)
+		"--from-file=attestation-roots.pem="+rootsFile, "--from-file=cluster-ca.pem="+clusterCA)
 
 	// etcd: examples/etcd with its namespace made port49 (the PKI's SANs name .port49.svc).
 	s.applyExample("examples/etcd/service.yaml", nil)
@@ -461,7 +461,7 @@ keys: {existingSecret: port49-device-keys}
 encryption: {id: c1, existingSecret: port49-encryption}
 broker:
   tls: {existingSecret: port49-broker-tls}
-  peopleCASecret: port49-people-ca
+  signInCASecret: port49-sign-in-ca
   attestationRootsConfigMap: port49-attestation
   state: {storageClassName: `+scName+`}
 port49d:
@@ -478,9 +478,9 @@ config:
       certificate_status: {disabled: true}
       identity:
         humans:
-          - {type: x509, trust_anchor_file: /etc/port49/people-ca/ca.crt}
+          - {type: x509, trust_anchor_file: /etc/port49/sign-in-ca/people-ca.pem}
           - {type: oidc, issuer: `+s.idp.URL+`, client_id: port49-cli, principal_claim: email,
-             principal_domains: [example.com], ca_file: /etc/port49/attestation/idp-ca.pem}
+             principal_domains: [example.com], ca_file: /etc/port49/sign-in-ca/idp-ca.pem}
         issuance: {}
         machines:
           - {type: k8s, cluster: kind, issuer: https://kubernetes.default.svc.cluster.local,

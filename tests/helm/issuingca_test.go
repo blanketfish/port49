@@ -119,39 +119,45 @@ func checkIssuingCAConfigLoads(t *testing.T, r renderer) {
 	}
 }
 
-// The CA of people's certificates has a Secret of its own: only broker.peopleCASecret gives the broker an x509 anchor, and its path is never in
-// the mount of the broker's HTTPS Secret, which cert-manager may manage and write its own ca.crt into.
-func checkPeopleCASecret(t *testing.T, r renderer) {
-	anchors := func(docs []doc) (paths []string) {
-		id, _ := at(cfg(t, docs, "broker"), "broker", "identity").(map[string]any)
-		for _, h := range list(id["humans"]) {
-			if str(at(h, "type")) == "x509" {
-				paths = append(paths, str(at(h, "trust_anchor_file")))
+// Every CA that decides who signs in is one Secret, broker.signInCASecret, and the pod mounts only the keys that the config names. Each of them
+// has to be there (no `optional`, so a Secret without one makes the pod wait, and the events name the Secret and the key). Naming one with no
+// Secret is refused at render. broker.tls.existingSecret is the HTTPS certificate alone.
+func checkSignInCASecret(t *testing.T, r renderer) {
+	items := func(docs []doc) (name string, keys []string, optional bool, mount string) {
+		p := pod(one(t, docs, "StatefulSet", "t-broker"))
+		for _, v := range list(at(p, "volumes")) {
+			if str(at(v, "name")) == "sign-in-ca" {
+				name = str(at(v, "secret", "secretName"))
+				_, optional = at(v, "secret").(map[string]any)["optional"]
+				for _, it := range list(at(v, "secret", "items")) {
+					keys = append(keys, str(at(it, "key")))
+				}
 			}
 		}
-		return paths
-	}
-	docs := render(t, r, "broker:\n  peopleCASecret: people-ca\n")
-	got := anchors(docs)
-	if len(got) != 1 || got[0] != "/etc/port49/people-ca/ca.crt" {
-		t.Fatalf("with broker.peopleCASecret the anchors are %v, want /etc/port49/people-ca/ca.crt", got)
-	}
-	p := pod(one(t, docs, "StatefulSet", "t-broker"))
-	var volume, mounted bool
-	for _, v := range list(at(p, "volumes")) {
-		if str(at(v, "secret", "secretName")) == "people-ca" {
-			volume = true
+		for _, m := range list(at(p, "containers", 0, "volumeMounts")) {
+			if str(at(m, "name")) == "sign-in-ca" {
+				mount = str(at(m, "mountPath"))
+			}
 		}
+		return
 	}
-	for _, m := range list(at(p, "containers", 0, "volumeMounts")) {
-		if str(at(m, "mountPath")) == "/etc/port49/people-ca" {
-			mounted = true
-		}
-		if str(at(m, "mountPath")) == "/etc/port49/broker" && strings.HasPrefix(got[0], "/etc/port49/broker/") {
-			t.Error("the anchor is in the broker's HTTPS mount")
-		}
+	// the chart's own anchor, from the Secret named
+	docs := render(t, r, "broker:\n  signInCASecret: sign-in\n")
+	name, keys, optional, mount := items(docs)
+	if name != "sign-in" || strings.Join(keys, " ") != "people-ca.pem" || optional || mount != "/etc/port49/sign-in-ca" {
+		t.Errorf("with signInCASecret the volume is %q keys %v optional %v mount %q, want sign-in, [people-ca.pem], not optional, /etc/port49/sign-in-ca", name, keys, optional, mount)
 	}
-	if !volume || !mounted {
-		t.Errorf("the Secret people-ca is mounted: volume %v, mount %v", volume, mounted)
+	// OIDC with a private CA, no certificate sign-in: only idp-ca.pem is named, so only it is mounted
+	oidc := "broker:\n  signInCASecret: sign-in\nconfig:\n  broker:\n    broker:\n      identity:\n        humans:\n" +
+		"          - {type: oidc, issuer: https://idp.example.com, client_id: x, principal_claim: email, principal_domains: [example.com], ca_file: /etc/port49/sign-in-ca/idp-ca.pem}\n"
+	_, keys, _, _ = items(render(t, r, oidc))
+	if strings.Join(keys, " ") != "idp-ca.pem" {
+		t.Errorf("an OIDC verifier with a private CA mounts %v, want only idp-ca.pem", keys)
+	}
+	// the HTTPS Secret holds the certificate alone: nothing the config names is under its mount
+	for _, d := range docs {
+		if kindOf(d) == "ConfigMap" && strings.Contains(strings.Join(strings.Fields(str(at(d, "data", "port49-broker.yaml"))), " "), "/etc/port49/broker/ca.crt") {
+			t.Error("the broker config names ca.crt in the HTTPS Secret's mount")
+		}
 	}
 }

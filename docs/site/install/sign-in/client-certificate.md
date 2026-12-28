@@ -22,7 +22,7 @@ broker:
 
 [`trust_anchor_file`](../../reference/config/port49d.md#broker-identity-humans-trust_anchor_file) holds one CA certificate. This is how port49
 ships, so with systemd and containers you only need the file in place. With Helm it is `ca.crt` in the Secret
-`port49-people-ca`, named by `broker.peopleCASecret`, and the path is `/etc/port49/people-ca/ca.crt`.
+`port49-sign-in-ca`, named by `broker.signInCASecret`, as the key `people-ca.pem`, and the path is `/etc/port49/sign-in-ca/people-ca.pem`.
 
 ## 2. Say how port49 learns that a certificate was revoked
 

@@ -16,6 +16,8 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"testing"
@@ -209,7 +211,23 @@ func goRenderFull(t *testing.T, valuesFiles ...string) ([]doc, string, error) {
 			}
 			return m
 		},
-		"sha256sum": func(s string) string { h := sha256.Sum256([]byte(s)); return hex.EncodeToString(h[:]) },
+		"regexFindAll": func(re, s string, n int) []string {
+			return regexp.MustCompile(re).FindAllString(s, n)
+		},
+		"uniq": func(in []string) []string {
+			seen := map[string]bool{}
+			var out []string
+			for _, s := range in {
+				if !seen[s] {
+					seen[s] = true
+					out = append(out, s)
+				}
+			}
+			return out
+		},
+		"sortAlpha":  func(in []string) []string { out := append([]string(nil), in...); sort.Strings(out); return out },
+		"trimPrefix": func(prefix, s string) string { return strings.TrimPrefix(s, prefix) },
+		"sha256sum":  func(s string) string { h := sha256.Sum256([]byte(s)); return hex.EncodeToString(h[:]) },
 	})
 	files, err := filepath.Glob(filepath.Join(chartDir, "templates", "*"))
 	if err != nil || len(files) == 0 {

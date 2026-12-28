@@ -967,7 +967,7 @@ func checkAnycast(t *testing.T, r renderer) {
 const clientCAFileOwn = "config:\n  broker:\n    broker:\n      client_ca_file: /etc/my-ca/ca.pem\n"
 
 // clientCAFileWants are the words the refusal must carry: the key, why, and the two fixes.
-var clientCAFileWants = []string{"config.broker.broker.client_ca_file", "identity", "identity.humans", "trust_anchor_file", "ca.crt"}
+var clientCAFileWants = []string{"config.broker.broker.client_ca_file", "identity", "identity.humans", "trust_anchor_file", "people-ca.pem"}
 
 // enrollmentsOn turns the enrollments CronJob on; the chart refuses it without the directory_password
 // verifier whose store it exports, so the values carry one (it renders; loading it needs a directory).
@@ -980,7 +980,7 @@ var checks = []struct {
 	name string
 	fn   func(*testing.T, renderer)
 }{
-	{"TestThePeopleCAHasASecretOfItsOwn", checkPeopleCASecret},
+	{"TestEveryCAThatDecidesWhoSignsInIsOneSecret", checkSignInCASecret},
 	{"TestTheBrokerPodHasNoFSGroup", checkBrokerFSGroup},
 	{"TestPort49dSetsOnRootMismatch", checkPort49dFSGroup},
 	{"TestBothAreStatefulSetsWithAPVCPerReplica", checkStatefulSets},

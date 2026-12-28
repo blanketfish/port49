@@ -108,10 +108,11 @@ Every secret is a file in a Kubernetes Secret.
       --from-file=tls.crt="$HOME/port49-pki/broker.pem" --from-file=tls.key="$HOME/port49-pki/broker-key.pem"
     ```
 
-    If people sign in with a certificate, put their CA in a Secret of its own, so that cert-manager can manage `port49-broker-tls`:
+    If people sign in with a certificate, put their CA in a Secret of its own, which also holds `idp-ca.pem` (a private identity provider's CA) and
+    `workload-ca.pem` (scripts') when you use them:
 
     ```sh title="Where you run kubectl and helm"
-    kubectl -n port49 create secret generic port49-people-ca --from-file=ca.crt="$HOME/port49-pki/client-ca.pem"
+    kubectl -n port49 create secret generic port49-sign-in-ca --from-file=people-ca.pem="$HOME/port49-pki/client-ca.pem"
     ```
 5. **Only if people sign in with OIDC or a directory password:** make the issuing CA, which the brokers sign people's certificates with, using
    [`port49d key issuing-ca new`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-issuing-ca-new). Every broker reads this one Secret:
@@ -128,7 +129,7 @@ To check, list them:
 kubectl -n port49 get secret
 ```
 
-**You should see:** all six, plus `port49-people-ca` for certificate sign-in and `port49-issuing-ca` for the others. Delete `~/port49-secrets` once your devices have their key and the offline copy is safe.
+**You should see:** all six, plus `port49-sign-in-ca` for certificate sign-in and `port49-issuing-ca` for the others. Delete `~/port49-secrets` once your devices have their key and the offline copy is safe.
 
 ## 4. Write the config
 
@@ -180,9 +181,9 @@ config:
     Write `issuance: {require_hardware_key_touch: true}` in place of `issuance: {}` below. A stolen password or laptop alone then can't create a
     certificate. Everyone needs a YubiKey first ([how it works](https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/#security-key)).
 
-**Certificates.** Add `broker: {peopleCASecret: port49-people-ca}` at the top of `values.yaml`, and make that Secret (step 3).
+**Certificates.** Add `broker: {signInCASecret: port49-sign-in-ca}` to `values.yaml`, with that Secret (step 3).
 
-**OIDC.** Add this, and make no Secret `port49-people-ca`:
+**OIDC.** Add this. A private CA of your provider goes in `port49-sign-in-ca` as `idp-ca.pem`, named by `ca_file: /etc/port49/sign-in-ca/idp-ca.pem`:
 
 ```yaml title="values.yaml"
 config:
@@ -205,7 +206,7 @@ config:
   and Okta, `preferred_username` with `scopes: [profile]`. Entra ID also needs a setting of its own ([both, untested](https://blanketfish.github.io/port49/latest/install/sign-in/oidc/#set-it-up)).
 - [`principal_domains`](https://blanketfish.github.io/port49/latest/reference/config/port49d/#broker-identity-humans-principal_domains): the domains whose people may sign in
 
-**Directory password.** Add this, and make no Secret `port49-people-ca`. Add the `directory:` block from
+**Directory password.** Add this. Add the `directory:` block from
 [Groups from your directory](https://blanketfish.github.io/port49/latest/install/sign-in/groups/) under `config.broker.broker`. In `policy.yaml`, delete `username:` from every
 subject, because the directory supplies the names.
 
@@ -222,7 +223,7 @@ config:
 ```
 
 **More than one.** Put one entry for each way under `humans:`. For certificates that is
-`- {type: x509, trust_anchor_file: /etc/port49/people-ca/ca.crt}`, with `broker: {peopleCASecret: port49-people-ca}` in `values.yaml` and `certificate_status` as above.
+`- {type: x509, trust_anchor_file: /etc/port49/sign-in-ca/people-ca.pem}`, with `signInCASecret` and `certificate_status` as above.
 
 ## 5. Give port49 its etcd roles
 
@@ -288,8 +289,7 @@ If a pod doesn't start, see [port49 won't start](https://blanketfish.github.io/p
 
 ## 7. Make the issuing CA
 
-Only for OIDC and a directory password, which have `issuance: {}` in step 4. You made the CA in step 3, and every broker reads that one Secret, so there is
-nothing to run here. Check that both brokers use it:
+Only for OIDC and a directory password, which have `issuance: {}` in step 4. Step 3 made the CA and every broker reads it, so nothing runs here. Check both brokers:
 
 ```sh title="Where you run kubectl and helm"
 kubectl -n port49 logs port49-broker-0 | grep 'issuing as'

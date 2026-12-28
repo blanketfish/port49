@@ -217,11 +217,22 @@ The Secrets this release's pods mount, space-separated, from the same values the
 {{- define "port49.secretNames" -}}
 {{- $s := include "port49.inventoryValues" . | fromYaml -}}
 {{ .Values.keys.existingSecret }} {{ .Values.encryption.existingSecret }} {{ .Values.etcd.caSecret }} {{ .Values.etcd.port49d.existingSecret }} {{ .Values.etcd.broker.existingSecret }} {{ .Values.broker.tls.existingSecret }}
-{{- if .Values.broker.peopleCASecret }} {{ .Values.broker.peopleCASecret }}{{ end }}
+{{- if include "port49.signInCAKeys" . }} {{ .Values.broker.signInCASecret }}{{ end }}
 {{- if include "port49.issues" . }} {{ .Values.broker.issuingCA.existingSecret }}{{ end }}
 {{- if $s.sync }} {{ $s.existingSecret }} {{ $s.tls.existingSecret }}{{ end }}
 {{- if .Values.tlsListener.enabled }} {{ .Values.tlsListener.existingSecret }}{{ end }}
 {{- if .Values.broker.directory.keytabSecret }} {{ .Values.broker.directory.keytabSecret }}{{ end }}
+{{- end }}
+
+{{/*
+The files of the Secret broker.signInCASecret that the broker's config names (people-ca.pem, workload-ca.pem, idp-ca.pem), space separated, or
+nothing. A config that names one with no Secret named is refused here, at render.
+*/}}
+{{- define "port49.signInCAKeys" -}}
+{{- $text := mustMergeOverwrite (fromYaml (include "port49.brokerConfig" .)) .Values.config.broker | toJson -}}
+{{- $keys := regexFindAll "/etc/port49/sign-in-ca/[A-Za-z0-9_.-]+" $text -1 | uniq | sortAlpha -}}
+{{- if and $keys (not .Values.broker.signInCASecret) }}{{ fail "the broker config names a file in /etc/port49/sign-in-ca, but broker.signInCASecret is empty: name the Secret that holds it" }}{{ end -}}
+{{- range $k := $keys }}{{ trimPrefix "/etc/port49/sign-in-ca/" $k }} {{ end -}}
 {{- end }}
 
 {{/*
@@ -246,8 +257,8 @@ the config names, so a drift would fail loudly, not silently). Called with the r
 - {name: etcd-ca, mountPath: /etc/port49/etcd-ca, readOnly: true}
 - {name: etcd-client, mountPath: /etc/port49/etcd, readOnly: true}
 - {name: broker-tls, mountPath: /etc/port49/broker, readOnly: true}
-{{- if .Values.broker.peopleCASecret }}
-- {name: people-ca, mountPath: /etc/port49/people-ca, readOnly: true}
+{{- if include "port49.signInCAKeys" . }}
+- {name: sign-in-ca, mountPath: /etc/port49/sign-in-ca, readOnly: true}
 {{- end }}
 {{- if .Values.broker.attestationRootsConfigMap }}
 - {name: attestation-roots, mountPath: /etc/port49/attestation, readOnly: true}
@@ -268,9 +279,16 @@ the config names, so a drift would fail loudly, not silently). Called with the r
   secret: {secretName: {{ .Values.etcd.broker.existingSecret }}, defaultMode: 0440}
 - name: broker-tls
   secret: {secretName: {{ .Values.broker.tls.existingSecret }}, defaultMode: 0440}
-{{- if .Values.broker.peopleCASecret }}
-- name: people-ca
-  secret: {secretName: {{ .Values.broker.peopleCASecret }}, defaultMode: 0440}
+{{- if include "port49.signInCAKeys" . }}
+# Only the keys that the config names, and each of them must be there: a pod whose Secret lacks one waits, and its events name the Secret and the key.
+- name: sign-in-ca
+  secret:
+    secretName: {{ .Values.broker.signInCASecret }}
+    defaultMode: 0440
+    items:
+    {{- range $k := regexFindAll "[A-Za-z0-9_.-]+" (include "port49.signInCAKeys" .) -1 }}
+    - {key: {{ $k }}, path: {{ $k }}}
+    {{- end }}
 {{- end }}
 {{- if .Values.broker.attestationRootsConfigMap }}
 - name: attestation-roots
