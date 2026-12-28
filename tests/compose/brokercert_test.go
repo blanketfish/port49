@@ -17,7 +17,7 @@ import (
 	"github.com/blanketfish/port49/tests/shapes/shapetest"
 )
 
-const brokerAddr = "127.0.0.1:8443"
+const brokerCertAddr = "127.0.0.1:8443"
 
 // brokerCert is the compose stack's broker certificate files, for a cell that puts others in their place and the first ones back.
 type brokerCert struct {
@@ -41,7 +41,7 @@ func newBrokerCert(t *testing.T, s stack, r restoreRun) *brokerCert {
 	var show string
 	for _, blk := range shBlocksOf(readText(t, brokerCertificatePage)) {
 		if strings.Contains(blk, "openssl s_client -connect broker.example.com:8443") {
-			show = replaced(t, blk, "broker.example.com:8443", brokerAddr)
+			show = replaced(t, blk, "broker.example.com:8443", brokerCertAddr)
 		}
 	}
 	if show == "" {
@@ -81,7 +81,7 @@ func (c *brokerCert) end() string {
 // replace writes a new certificate from ca with the first one's names and a new key, and runs the page's block.
 func (c *brokerCert) replace(ca *testpki.CA, days int) {
 	c.t.Helper()
-	leaf, _ := shapetest.BrokerShows(c.t, brokerAddr, c.s.cas.Broker.PEM())
+	leaf, _ := shapetest.BrokerShows(c.t, brokerCertAddr, c.s.cas.Broker.PEM())
 	pair, err := ca.Issue(testpki.Leaf{CommonName: leaf.Subject.CommonName, DNSNames: leaf.DNSNames, IPs: leaf.IPAddresses,
 		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Duration(days) * 24 * time.Hour)})
 	if err != nil {
@@ -97,7 +97,7 @@ func (c *brokerCert) replace(ca *testpki.CA, days int) {
 	c.r.must("the page's block that puts the certificate in place", c.same)
 	// The page says the broker takes the files at once on SIGHUP, with no restart.
 	shapetest.WaitFor(c.t, "the broker to serve the new certificate", time.Minute, func() bool {
-		now, _ := shapetest.BrokerShows(c.t, brokerAddr, c.s.cas.Broker.PEM())
+		now, _ := shapetest.BrokerShows(c.t, brokerCertAddr, c.s.cas.Broker.PEM())
 		return now.SerialNumber.Cmp(leaf.SerialNumber) != 0
 	})
 	if got := c.started(); got != was {
@@ -145,7 +145,7 @@ func (c *brokerCert) firstSerial() *big.Int {
 // has and says in its log that the new pair is not used.
 func (c *brokerCert) badPair(ca *testpki.CA) {
 	c.t.Helper()
-	shown, _ := shapetest.BrokerShows(c.t, brokerAddr, c.s.cas.Broker.PEM())
+	shown, _ := shapetest.BrokerShows(c.t, brokerCertAddr, c.s.cas.Broker.PEM())
 	pair, err := ca.Issue(testpki.Leaf{CommonName: shown.Subject.CommonName, DNSNames: shown.DNSNames, IPs: shown.IPAddresses,
 		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(100 * 24 * time.Hour)})
 	if err != nil {
@@ -160,7 +160,7 @@ func (c *brokerCert) badPair(ca *testpki.CA) {
 	c.write(cp, c.oldKey) // the new certificate with the first key: not a pair
 	c.r.must("the page's block with a pair that does not belong together", c.same)
 	shapetest.WaitFor(c.t, "the broker's log to say that the new pair is not used", time.Minute, func() bool { return logs() > was })
-	if now, _ := shapetest.BrokerShows(c.t, brokerAddr, c.s.cas.Broker.PEM()); now.SerialNumber.Cmp(shown.SerialNumber) != 0 {
+	if now, _ := shapetest.BrokerShows(c.t, brokerCertAddr, c.s.cas.Broker.PEM()); now.SerialNumber.Cmp(shown.SerialNumber) != 0 {
 		c.t.Fatal("the broker serves another certificate than the one it had, after a pair that does not belong together was put in place")
 	}
 	if c.started() != started {
@@ -177,7 +177,7 @@ func (c *brokerCert) back() {
 	c.write(c.oldCert, c.oldKey)
 	c.r.must("the first certificate put back", c.same)
 	shapetest.WaitFor(c.t, "the broker to serve the first certificate again", time.Minute, func() bool {
-		now, _ := shapetest.BrokerShows(c.t, brokerAddr, c.s.cas.Broker.PEM())
+		now, _ := shapetest.BrokerShows(c.t, brokerCertAddr, c.s.cas.Broker.PEM())
 		return now.SerialNumber.Cmp(c.firstSerial()) == 0
 	})
 }
@@ -196,12 +196,12 @@ func brokerSameCACell(t *testing.T, s stack, dev shapetest.Device) {
 		}
 	})
 	mint := func() string {
-		return shapetest.MintAfterStart(t, filepath.Join(s.local, "broker"), brokerAddr, "smoke1")
+		return shapetest.MintAfterStart(t, filepath.Join(s.local, "broker"), brokerCertAddr, "smoke1")
 	}
 	loginOnceTheStoreAnswers(t, dev, mint)
 	before := c.end()
-	first, _ := shapetest.BrokerShows(t, brokerAddr, s.cas.Broker.PEM())
-	open := shapetest.OpenConn(t, filepath.Join(s.local, "broker"), brokerAddr) // a connection made before the replacement
+	first, _ := shapetest.BrokerShows(t, brokerCertAddr, s.cas.Broker.PEM())
+	open := shapetest.OpenConn(t, filepath.Join(s.local, "broker"), brokerCertAddr) // a connection made before the replacement
 	if open.Status() != 200 {
 		t.Fatal("the connection opened before the replacement does not answer")
 	}
@@ -213,7 +213,7 @@ func brokerSameCACell(t *testing.T, s stack, dev shapetest.Device) {
 	if after := c.end(); after == before {
 		t.Fatalf("the page's openssl command shows the end date it showed before the new certificate: %s", before)
 	}
-	if now, ok := shapetest.BrokerShows(t, brokerAddr, s.cas.Broker.PEM()); !ok || now.SerialNumber.Cmp(first.SerialNumber) == 0 {
+	if now, ok := shapetest.BrokerShows(t, brokerCertAddr, s.cas.Broker.PEM()); !ok || now.SerialNumber.Cmp(first.SerialNumber) == 0 {
 		t.Fatal("the broker still serves the first certificate, or the new one is not from the CA the clients trust")
 	}
 	loginOnceTheStoreAnswers(t, dev, mint)
@@ -230,24 +230,24 @@ func brokerAnotherCARest(t *testing.T, s stack, r restoreRun, dev shapetest.Devi
 	t.Helper()
 	c := newBrokerCert(t, s, r)
 	brokerDir := filepath.Join(s.local, "broker")
-	sent := shapetest.BrokerCABundle(t, brokerDir, brokerAddr)
+	sent := shapetest.BrokerCABundle(t, brokerDir, brokerCertAddr)
 	if strings.Count(sent, "BEGIN CERTIFICATE") != 2 || !strings.Contains(sent, strings.TrimSpace(string(s.cas.Broker.PEM()))) || !strings.Contains(sent, strings.TrimSpace(string(other.PEM()))) {
 		t.Fatalf("the broker did not send both CAs: %d certificates in what it sent", strings.Count(sent, "BEGIN CERTIFICATE"))
 	}
 	holds := shapetest.TrustDir(t, brokerDir, []byte(sent))
-	mint := func() string { return shapetest.MintAfterStart(t, holds, brokerAddr, "smoke1") }
+	mint := func() string { return shapetest.MintAfterStart(t, holds, brokerCertAddr, "smoke1") }
 	c.replace(other, 200)
-	if _, ok := shapetest.BrokerShows(t, brokerAddr, s.cas.Broker.PEM()); ok {
+	if _, ok := shapetest.BrokerShows(t, brokerCertAddr, s.cas.Broker.PEM()); ok {
 		t.Fatal("a client that holds only the old CA accepts the certificate from the new one")
 	}
-	if _, ok := shapetest.BrokerShows(t, brokerAddr, []byte(sent)); !ok {
+	if _, ok := shapetest.BrokerShows(t, brokerCertAddr, []byte(sent)); !ok {
 		t.Fatal("a client that holds both CAs refuses the certificate from the new one")
 	}
 	loginOnceTheStoreAnswers(t, dev, mint)
-	if again := shapetest.BrokerCABundle(t, holds, brokerAddr); !strings.Contains(again, strings.TrimSpace(string(other.PEM()))) {
+	if again := shapetest.BrokerCABundle(t, holds, brokerCertAddr); !strings.Contains(again, strings.TrimSpace(string(other.PEM()))) {
 		t.Fatal("the broker's bundle lost the new CA")
 	}
 	// Step 5 is the caller's: the setting comes out, and a client that kept the new CA alone must go on.
 	only := shapetest.TrustDir(t, brokerDir, other.PEM())
-	return c.back, func() string { return shapetest.MintAfterStart(t, only, brokerAddr, "smoke1") }
+	return c.back, func() string { return shapetest.MintAfterStart(t, only, brokerCertAddr, "smoke1") }
 }

@@ -81,7 +81,7 @@ func brokerBundleCell(t *testing.T, s stack, dev shapetest.Device, mint func() s
 	}
 	r.must("the broker restarted without the setting", "docker compose restart port49-broker")
 	s.ready("127.0.0.1:9050")
-	if got := shapetest.BrokerCABundle(t, shapetest.TrustDir(t, filepath.Join(s.local, "broker"), other.PEM()), brokerAddr); got != "" {
+	if got := shapetest.BrokerCABundle(t, shapetest.TrustDir(t, filepath.Join(s.local, "broker"), other.PEM()), brokerCertAddr); got != "" {
 		t.Fatal("the broker still sends a CA bundle after the setting was taken out")
 	}
 	loginOnceTheStoreAnswers(t, dev, onlyNew)
