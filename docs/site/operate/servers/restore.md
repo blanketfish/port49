@@ -14,39 +14,10 @@ again.
 
 Until step 5 nobody can log in through port49. Devices use their local login, so have the [break-glass](../../troubleshoot/break-glass.md) passwords at hand.
 
-## First, keep your last good snapshot {#keep-the-snapshot}
-
-The backup job goes on while etcd is damaged, and deletes files after 14 days. With systemd, each hourly run also replaces that day's file, so it can write
-damaged data over the snapshot you need.
-
-=== "systemd"
-
-    On **every etcd server** with the backup timer:
-
-    ```sh title="On an etcd server"
-    sudo systemctl stop port49-etcd-snapshot.timer
-    sudo cp -a /var/backups/port49 /var/backups/port49-keep
-    ```
-
-=== "Containers"
-
-    Take the backup out of root's crontab for now. On **the port49d server**:
-
-    ```sh title="On the port49d server"
-    sudo cp -a /var/backups/port49 /var/backups/port49-keep
-    ```
-
-=== "Helm"
-
-    **Where you run kubectl and helm**, pause the job. Then copy the snapshot you need out of the volume `port49-backups`:
-
-    ```sh title="Where you run kubectl and helm"
-    kubectl -n port49 patch cronjob port49-etcd-snapshot -p '{"spec":{"suspend":true}}'
-    ```
-
 ## What you need
 
-- **The snapshot,** the newest from before the damage, from the copy you just made. [Turn on backups](../../install/backups.md) says where each install keeps it.
+- **The snapshot,** the newest from before the damage ([where each install keeps it](../../install/backups.md)). Copy it out of the backup folder first, to `/root/` for
+  example, because the backup job deletes files after 14 days.
 - **The [encryption keys](../keys/encryption-key.md#backups-and-exports-need-every-key-that-sealed-their-records)** from the time of the snapshot.
 - **etcd's `root` certificate and key.**
 - **With systemd, member certificates that carry `127.0.0.1`.** On **every etcd server**, this must print `IP Address:127.0.0.1`. If it doesn't,
@@ -115,7 +86,7 @@ Keep `--bump-revision` and `--mark-compacted`: they let port49 tell old tokens f
 
     The examples are for `etcd-1`. On the other servers use that member's name and address.
 
-    1. Copy the snapshot to `/var/backups/port49-keep/` on all three servers, and on **every etcd server**, stop each member:
+    1. Copy the snapshot to `/root/` on all three servers, and on **every etcd server**, stop each member:
 
         ```sh title="On an etcd server"
         sudo systemctl stop etcd@etcd-1
@@ -124,7 +95,7 @@ Keep `--bump-revision` and `--mark-compacted`: they let port49 tell old tokens f
     2. Restore into a new folder. Take the `initial-` values from `/etc/etcd/etcd-1.yaml`:
 
         ```sh title="On an etcd server"
-        sudo /usr/local/bin/etcdutl snapshot restore /var/backups/port49-keep/etcd-<date>.db \
+        sudo /usr/local/bin/etcdutl snapshot restore /root/etcd-<time>.db \
           --name etcd-1 \
           --initial-cluster etcd-1=https://etcd-1.example.com:2380,etcd-2=https://etcd-2.example.com:2380,etcd-3=https://etcd-3.example.com:2380 \
           --initial-advertise-peer-urls https://etcd-1.example.com:2380 \
@@ -158,7 +129,7 @@ Keep `--bump-revision` and `--mark-compacted`: they let port49 tell old tokens f
     1. In **the Compose folder**, restore each member into a new folder in its volume:
 
         ```sh title="On the port49d server, in the Compose folder"
-        export SNAP=/var/backups/port49-keep/etcd-<date>.db
+        export SNAP=/root/etcd-<time>.db
         if sudo test -f "$SNAP"; then
           docker compose stop etcd-1 etcd-2 etcd-3 &&
           docker compose run -T --rm --no-deps --entrypoint sh setup -c 'rm -rf /vol/etcd-[123]-data/restored' &&
@@ -390,14 +361,12 @@ The snapshot remembers the old CA, so a broker can stop with `is not the one the
 - **Single sessions you had ended,** with `--device`, `--mine` or a logout: they are open again. End them again.
 - **Re-created directory entries:** run [`port49 directory forget`](../../reference/commands/port49.md#port49-directory-forget) again for each.
 - **Helm:** resume the GitOps controller. Without one, a `helm upgrade` brings back a deleted autoscaler.
-- **The backup job:** turn it on again. With systemd, `sudo systemctl start port49-etcd-snapshot.timer`. With containers, put the line back in the crontab. With Helm, the
-  command that paused it, with `false`.
-- **The old data:** when all is well, delete the old `data-dir` on each etcd server, or `before-restore` in each volume, and `port49-keep`. They still hold old tokens.
+- **The old data:** when all is well, delete the old `data-dir` on each etcd server, or `before-restore` in each volume, and your copy of the snapshot. They still hold old tokens.
 
 If people get `token_not_found` and the log names `superseded_all`, see [what a restore does](../../agents/restores.md#superseded-all).
 
-We ran the container steps on a test stack, and the systemd tab's etcd commands in plain containers. We haven't tested them under systemd. We haven't run the commands
-that pause the backups, or the Helm steps for a changed policy or encryption key.
+We ran the container steps on a test stack, and the systemd tab's etcd commands in plain containers. We haven't tested them under systemd. We haven't run the
+Helm steps for a changed policy or encryption key.
 
 ## Restore the enrollment store {#restore-the-enrollment-store}
 

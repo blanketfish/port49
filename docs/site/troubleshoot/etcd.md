@@ -15,10 +15,6 @@ On **the port49d server**, [`port49d store-status`](../reference/commands/port49
 port49d store-status
 ```
 
-!!! warning "Is the data damaged or lost? Save your last good snapshot now"
-    The next hourly backup can write damaged data over today's file. First
-    [stop the backup job and copy the file](../operate/servers/restore.md#keep-the-snapshot).
-
 | You see | Go to |
 |---|---|
 | The session store is `unreachable`, or port49d says `waiting for the store` | [etcd doesn't answer](#when-the-session-store-is-the-one-that-is-down) |

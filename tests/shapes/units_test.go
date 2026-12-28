@@ -216,7 +216,7 @@ func TestTheEtcdAndBackupExamples(t *testing.T) {
 	if v, _ := snap.one(t, "Service", "UMask"); v != "0077" {
 		t.Errorf("the snapshot unit's UMask=%q", v)
 	}
-	if v, _ := snap.one(t, "Service", "ExecStart"); v != `/bin/sh -c 'etcdctl snapshot save /var/backups/port49/etcd-$$(date +%%F).db'` {
+	if v, _ := snap.one(t, "Service", "ExecStart"); v != `/bin/sh -c 'etcdctl snapshot save /var/backups/port49/etcd-$$(date -u +%%Y%%m%%dT%%H%%M%%SZ).db'` {
 		t.Errorf("the snapshot unit's ExecStart=%q", v)
 	}
 	// Each day's snapshot replaces the last, so a prune is for the days a host was off or the

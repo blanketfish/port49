@@ -19,8 +19,8 @@ A snapshot holds everything in etcd, with your people and devices in readable fo
 
 === "systemd"
 
-    Do this on two of your etcd servers, so that backups go on when one is down. The timer runs every hour and keeps
-    one file for each of the last 14 days. Each run replaces that day's file: if etcd's data is damaged, [stop the timer first](../operate/servers/restore.md#keep-the-snapshot).
+    Do this on two of your etcd servers, so that backups go on when one is down. The timer writes a new file every hour
+    and keeps 14 days, which is 336 files.
 
     1. Put `root.pem` and `root-key.pem` in `/root/port49-etcd` (mode 0700), as in [step 2 of the install](systemd.md#2-set-up-etcd).
     2. As root, install the timer and tell it how to log in to etcd. On **an etcd server**, use this server's own name:
@@ -46,7 +46,7 @@ A snapshot holds everything in etcd, with your people and devices in readable fo
         systemctl enable --now port49-etcd-snapshot.timer
         ```
 
-        **You should see:** one file `etcd-<date>.db`.
+        **You should see:** one file `etcd-<time>.db`, with the time in UTC. Each file is about this big, so check that the disk has room for 336.
     4. Copy `/var/backups/port49/` to another computer every day.
 
     A failed run raises [port49_backup_unit_failed](../reference/alerts.md#port49_backup_unit_failed), if node_exporter runs with `--collector.systemd`.
@@ -62,16 +62,16 @@ A snapshot holds everything in etcd, with your people and devices in readable fo
         docker compose run -T --rm --no-deps -v /var/backups/port49:/snap \
           -e ETCDCTL_ENDPOINTS=https://etcd-1:2379 \
           -e ETCDCTL_CACERT=/etcd-root/ca.pem -e ETCDCTL_CERT=/etcd-root/root.pem -e ETCDCTL_KEY=/etcd-root/root-key.pem \
-          --entrypoint etcdctl etcd-init snapshot save "/snap/etcd-$(date +%Y%m%dT%H%M%S).db"
+          --entrypoint etcdctl etcd-init snapshot save "/snap/etcd-$(date -u +%Y%m%dT%H%M%SZ).db"
         ```
 
         **You should see:** `Snapshot saved at /snap/etcd-...db`.
     2. Run the second command every hour from root's cron, in the Compose folder. In a crontab, write each `%` as `\%`.
-    3. Copy `/var/backups/port49/` to another computer every day, and delete files older than 14 days.
+    3. Copy `/var/backups/port49/` to another computer every day, and delete files older than 14 days. That is 336 files, so check that the disk has room.
 
 === "Helm"
 
-    The example job runs every 6 hours and keeps 14 days. It needs a PersistentVolumeClaim of its own, named `port49-backups`,
+    The example job runs every 6 hours and keeps 14 days, which is 56 files. It needs a PersistentVolumeClaim with room for them, named `port49-backups`,
     in the namespace `port49`.
 
     1. **Where you run kubectl and helm**, give the job etcd's root certificate:
@@ -126,7 +126,7 @@ the export with one person in the store, and never an import, so try a restore f
     docker volume create port49-exports
     docker run --rm -v port49-exports:/out --entrypoint chown port49-setup:dev 65532:65532 /out
     docker compose run -T --rm --no-deps -v port49-exports:/out port49-broker \
-      export-enrollments --out "/out/enrollments-$(date +%Y%m%dT%H%M%S).json"
+      export-enrollments --out "/out/enrollments-$(date -u +%Y%m%dT%H%M%SZ).json"
     ```
 
     **You should see:** no error. The command never replaces a file.
