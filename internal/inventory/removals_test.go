@@ -107,3 +107,63 @@ func TestRemovalsOfNothingAreNone(t *testing.T) {
 	_ = fmt.Sprint
 	_ = slices.Sort[[]int]
 }
+
+// checkSafety lets an approved removal through only when the device, the source and the reason all are the approved ones.
+func TestCheckSafetyKnowsAnApprovedRemovalByDeviceSourceAndReason(t *testing.T) {
+	var prevDevs, nextDevs []admission.Device
+	var names []string
+	for i := 1; i <= 10; i++ {
+		d := rdev(fmt.Sprintf("leaf-%02d", i), fmt.Sprintf("10.0.0.%d", i), "dc1")
+		prevDevs = append(prevDevs, d)
+		names = append(names, d.Name)
+		if i > 5 {
+			nextDevs = append(nextDevs, d)
+		}
+	}
+	sources := map[string][]string{"a": names}
+	prevInv, nextInv := admission.Inventory{Devices: prevDevs}, admission.Inventory{Devices: nextDevs}
+	prevPol, err := bundle.Parse([]byte(removalsPolicy), prevInv, policy.Env{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, err := bundle.Parse([]byte(removalsPolicy), nextInv, policy.Env{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	present := map[string]bool{}
+	for _, d := range nextDevs {
+		present[d.Name] = true
+	}
+	prev := &Published{Inv: prevInv, Doc: bundle.Document{Sources: sources}}
+	all := removals(prev, prevPol, next, present, time.Now())
+	if len(all) != 5 {
+		t.Fatalf("%d removals", len(all))
+	}
+	check := func(approved []HeldRemoval) error {
+		return checkSafety(prev, prevPol, next, present, 5, "policy.yaml", time.Now(), approved)
+	}
+	if err := check(all); err != nil {
+		t.Fatalf("all five approved: %v", err)
+	}
+	if check(nil) == nil {
+		t.Fatal("5 of 10 with no approval must be refused, and so must the one of them that has no approval at 5%")
+	}
+	// One entry with the wrong device, source or reason is no approval of the device that it should have been.
+	for name, bad := range map[string]func(HeldRemoval) HeldRemoval{
+		"device": func(r HeldRemoval) HeldRemoval { r.Device = "leaf-99"; return r },
+		"source": func(r HeldRemoval) HeldRemoval { r.Source = "b"; return r },
+		"reason": func(r HeldRemoval) HeldRemoval { r.How = bundle.NoLogin; return r },
+	} {
+		wrong := slices.Clone(all)
+		wrong[0] = bad(wrong[0])
+		if check(wrong) == nil {
+			t.Errorf("an approval with the wrong %s let the removal through", name)
+		}
+	}
+	// What the entry carries besides them is not compared.
+	same := slices.Clone(all)
+	same[0].Change, same[0].Cause, same[0].Now = "address a → b", CauseUnseen, "other"
+	if err := check(same); err != nil {
+		t.Errorf("a change, a cause and a hash are not part of the comparison: %v", err)
+	}
+}
