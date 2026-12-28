@@ -75,6 +75,8 @@ func settleAfter(interval time.Duration) time.Duration {
 // pointer (policy.Live).
 type reloader struct {
 	cfg config.Config
+	// dry is set by `port49d inventory compare`, which judges a list as a reload does and writes nothing.
+	dry bool
 	// proc names the process its lines are said for, procOf(cfg) when
 	// empty: tests set it.
 	proc string
@@ -1019,6 +1021,22 @@ func (r *reloader) openDocument(raw []byte) (*inventory.Published, error) {
 	return pub, nil
 }
 
+// judgeList is what a reload judges of the opened list pub against the policy in force, old, before it reads a key: the list
+// loaded over old's policy, the limit on removed devices, and the limits on changed keys, transports and addresses. `port49d
+// inventory compare` calls it too, so it says what a reload would say. A list refused before the changes of keys are counted
+// leaves the claims of addresses as they were.
+func (r *reloader) judgeList(old *policy.Policy, pub *inventory.Published) (pol *policy.Policy, taken keyChangesTaken, err error) {
+	if pol, err = bundle.Parse(old.Raw(), pub.Inv, policyEnv(r.cfg)); err == nil {
+		err = bundle.CheckFrom(old, pol, r.cfg.MaxRemovedPercent, "fix the source of truth", r.now())
+	}
+	if err != nil {
+		r.stillClaimed(old, pub.Inv)
+		return pol, taken, err
+	}
+	taken, err = r.connections(old, old, pol, pub)
+	return pol, taken, err
+}
+
 // loadDocument puts the service's document in force, as loadInventory puts a
 // file (spec §10): opened and judged by openDocument, parsed against the
 // policy in force, bounded by inventory.max_removed_percent, swapped in one
@@ -1041,17 +1059,9 @@ func (r *reloader) loadDocument(ctx context.Context, trigger string, d received)
 	stillAhead := ahead && r.latestAhead && d.etag == r.docRefused
 	r.latestAhead = ahead
 	opened := err == nil
-	if err == nil {
-		pol, err = bundle.Parse(old.Raw(), pub.Inv, policyEnv(r.cfg))
-	}
-	if err == nil {
-		err = bundle.CheckFrom(old, pol, r.cfg.MaxRemovedPercent, "fix the source of truth", r.now())
-	}
 	var taken keyChangesTaken
 	if err == nil {
-		taken, err = r.connections(old, old, pol, pub)
-	} else if opened {
-		r.stillClaimed(old, pub.Inv)
+		pol, taken, err = r.judgeList(old, pub)
 	}
 	var kb keyBuild
 	if err == nil {
