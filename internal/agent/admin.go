@@ -139,6 +139,9 @@ func decodeStrict(body []byte, v any) error {
 // alone, with the broker's own spelling (package normal), so a challenge can
 // be held to them. Anything else is refused, whatever the caller sends.
 func classifyAdmin(req AdminRequest) (adminCall, error) {
+	if call, ok, err := classifyInventory(req); ok {
+		return call, err
+	}
 	if req.Method == http.MethodGet && req.Path == pathList {
 		if len(req.Body) != 0 {
 			return adminCall{}, adminRefused("the revocation list takes no body")
@@ -390,7 +393,11 @@ func (a *Agent) AdminPrompt(ctx context.Context, req AdminRequest, prompt func(s
 	fmt.Fprintf(a.log, "port49 agent: admin_prompt operation=%s target=%q%s\n", call.op,
 		printsafe.Line(call.target, 300), peerText(ctx))
 	if prompt != nil {
-		prompt(fmt.Sprintf("touch your key to %s %s", call.op, printsafe.Line(call.target, 300)))
+		line := fmt.Sprintf("touch your key to %s %s", call.op, printsafe.Line(call.target, 300))
+		if call.op == api.InventoryApproveOperation {
+			line = approvePromptOf(req.Body) // in words: an approval's prompt names no operation
+		}
+		prompt(line)
 	}
 	sig, err := mfatouch.SignAdmin(a.touch, challenge, api.AdminRequestSHA256(req.Method, req.Path, req.Body), ekm)
 	if err != nil {

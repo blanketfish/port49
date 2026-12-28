@@ -1553,6 +1553,8 @@ type realOpts struct {
 	admin bool
 	// front, when set, wraps the broker's handler.
 	front func(http.Handler) http.Handler
+	// inventory, when set, is the service the broker's inventory calls go to (admin gives alice sync_inventory).
+	inventory broker.InventoryService
 }
 
 // realMFAPolicy asks for a second factor at each login, on every device.
@@ -1590,7 +1592,7 @@ func newRealRigWith(t *testing.T, o realOpts) *realRig {
 		polText = realMFAPolicy
 	}
 	if o.admin {
-		polText = strings.Replace(polText, "token_ttl: 60s}", "token_ttl: 60s, api: [revoke_others, lift_revocations]}", 1)
+		polText = strings.Replace(polText, "token_ttl: 60s}", "token_ttl: 60s, api: [revoke_others, lift_revocations, sync_inventory]}", 1)
 	}
 	path := filepath.Join(t.TempDir(), "policy.yaml")
 	if err := os.WriteFile(path, []byte(polText), 0o600); err != nil {
@@ -1620,7 +1622,7 @@ func newRealRigWith(t *testing.T, o realOpts) *realRig {
 		Minter: token.NewMinter(r.st, log, rand.Reader, token.TagKey([]byte("k")), r.clock, 8),
 		Store:  r.st, Log: log, Metrics: metrics.New(prometheus.NewRegistry()), Now: r.clock,
 		MaxSessionAge: time.Hour, BatchMax: 4, Sessions: session.New(r.st, r.clock, time.Hour),
-		ContextIdleTTL: time.Hour, CeilingWarning: 30 * time.Minute, GraceWindow: 5 * time.Minute}
+		ContextIdleTTL: time.Hour, CeilingWarning: 30 * time.Minute, GraceWindow: 5 * time.Minute, Inventory: o.inventory}
 	cfg := Config{Cert: r.alice, BrokerCA: ca.Pool(), Now: r.clock, VerifyBroker: o.verify}
 	if o.mfa {
 		// The session key is on a fake token with the touch key, and the PIV
