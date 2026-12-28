@@ -50,11 +50,11 @@ a second list with requests of their own.
 | Who | Certificate | May |
 |---|---|---|
 | port49d and port49-broker | the one they have for etcd, from [`client_ca_file`](../reference/config/port49-inventory.md#client_ca_file) | read the list |
-| root and the service's own user, on its host | none | start a sync, allow held changes |
+| root and the service's own user, on its host | none | start a sync, approve what waits |
 | People and automation elsewhere | one from [`syncer_ca_file`](../reference/config/port49-inventory.md#syncer_ca_file), with their name under [`syncers`](../reference/config/port49-inventory.md#syncers) | the same |
 
 Names are exact: `user:<email>` in lower case, or a certificate's URI SAN such as `spiffe://...`. `*` is no wildcard. The service refuses to start if
-both keys name the same CA, or if one CA signed the other. With containers, whoever may use Docker on the host can allow held changes. With
+both keys name the same CA, or if one CA signed the other. With containers, whoever may use Docker on the host can approve what waits. With
 Helm, whoever may run `kubectl exec` in the pod can. The service logs a local caller as `local` with the user's number. The person is in the log of
 `sudo` or in the audit log of Kubernetes.
 
@@ -69,7 +69,7 @@ one used up [`sync_timeout`](../reference/config/port49-inventory.md#sync_timeou
 - **Kubernetes:** a Job takes every code but 0 as a failure and starts again up to `backoffLimit`, 6 by default. Set `backoffLimit: 0`, or a
   `podFailurePolicy` for 3.
 
-With `--json`, the ID of a held change is in `allow_id`, and devices that nobody can log in to are in `no_access`.
+With `--json`, the ID of a held change is in `approve_id`, and devices that nobody can log in to are in `no_access`.
 
 ## What is read {#what-is-read}
 
@@ -103,10 +103,10 @@ They work only if each one has a fixed address of its own that port49 sees. If N
 
 A working device without the tag is removed and loses its logins, and the log doesn't name it.
 
-1. Tag the devices, set `filter.tags`, and restart the service with the limits as they are.
-2. If the sync is refused, the log says how many devices the filter would remove, such as `removes 500 of 2500 devices`. If that is more than you want
-   out, some lack the tag. Find them before you go on. Logins go on, but no other change arrives.
-3. [Raise both limits](../operate/devices/remove-many.md#a-deliberate-large-removal), and lower them again after the sync.
+1. Tag the devices, set `filter.tags`, and restart the service.
+2. The devices that the filter would take out wait for approval, as `Waiting for approval: 500 devices`. If that is more than you want out, some lack the
+   tag. Find them before you go on. Logins go on, and the rest of the sync goes through.
+3. [Approve the list](../operate/devices/held-changes.md#allow-a-held-change) when it is right.
 4. Run [`port49 inventory diff --service URL ... --from SEQUENCE`](../reference/commands/port49.md#port49-inventory-diff) with the sequence from before. It
    lists each removed device.
 
@@ -126,11 +126,11 @@ If two different locations have the name that `site` would get, even one with no
 and `port49-inventory sync --dry-run` say which. Rename one in Nautobot, or write another type for `site` in `map`. Two sources that each have a site of one name give the policy one `site`.
 If Nautobot has no location type called `Site`, or the token can't see it, the sync fails on every start, lists the types it does see, and gives the pattern
 `site: location_type.<type>` to write with the type of your sites; it picks none for you. If the token sees no location type, give it view permission on
-`dcim.locationtype`. `site: none` leaves `site` out, for a policy that names no site. The sync refuses a change in which more than one device of a source, and more than the
-source's `safety.max_removed_percent`, loses an attribute that a scope or key group names (`site: none`, `role: none`, a wrong custom field), since a deny or a second
-factor on that scope would stop applying. The list in force stays, and the message says which attributes and scopes. Its way out is
-`safety.max_removed_percent: 100` for the source, and back after the sync. One cleared flag on a device passes. With `site` left out or read from a custom field, a device that sits directly at its site has the site's name as its `location`.
-Each of these stops leaves the list in force: everyone on it keeps their access, new devices don't arrive, and a device removed from Nautobot, such as a stolen one, stays in port49
+`dcim.locationtype`. `site: none` leaves `site` out, for a policy that names no site. A change in which more than one device of a source, and more than
+`safety.max_removed_percent`, loses an attribute that a scope or key group names (`site: none`, `role: none`, a wrong custom field) waits for approval, since a deny or a second
+factor on that scope would stop applying. The devices stay as they were, the message says which attributes and scopes, and the rest of the sync goes through. Correct the field,
+or [approve the list](../operate/devices/held-changes.md#allow-a-held-change) if the change is meant. One cleared flag on a device passes. With `site` left out or read from a custom field, a device that sits directly at its site has the site's name as its `location`.
+Each of the other stops leaves the list in force: everyone on it keeps their access, new devices don't arrive, and a device removed from Nautobot, such as a stolen one, stays in port49
 until it is fixed. On a first install there is no list yet, and no device is served until then. `location_type.Region` is the nearest region above the device, the innermost one.
 
 | A NetBox site is in | `site.region.top` | `site.region.path` |
@@ -175,7 +175,7 @@ Commands: [`port49 policy diff`](../reference/commands/port49.md#port49-policy-d
 - The tags default to `[port49]`, as for devices. `tags: []` reads every machine. `status` and `has_primary_ip` under `virtual_machines.filter` work as in the source's `filter`,
   which is for devices only.
 - [`max_removed_percent`](../reference/config/port49-inventory.md#safety-max_removed_percent) is a share of everything the source gives. With 3,000 servers beside 100
-  network devices, a sync that loses all 100 devices isn't refused.
+  network devices, a sync that loses all 100 devices waits for no approval.
 - `map`, `addresses`, `platform_aliases` and the transport settings apply to machines too. A custom field must be made for virtual machines as well.
 - On NetBox, `site` is the machine's own, which NetBox fills in from the cluster. On Nautobot it is the location of the cluster. Without one, `site` isn't set.
 - A device and a machine with one name stop the sync. If the list of machines can't be read, the whole source fails, so that they don't look removed.
@@ -219,18 +219,22 @@ port49 can't notice these:
 - With several sources, if the last good read of one is more than 24 hours old at a start, the service publishes no change from any source until that one
   answers. The same happens if port49 has no device from it yet, or if `source_reads.json` or `connection_changes.json` in
   [`state_dir`](../reference/config/port49-inventory.md#state_dir) is missing or damaged.
-- If a device moved from the failing source to another one, the sync is refused, and the message says how to let the other changes through.
+- If a device moved from the failing source to another one, it waits for approval, and the rest of the sync goes through.
 - `--dry-run` and `--approve` need an answer from every source.
 
 ## The limit on removed devices {#removal-limit}
 
 There are two limits, each 10% by default: the service's
-[`safety.max_removed_percent`](../reference/config/port49-inventory.md#safety-max_removed_percent), for each source (a source can have a `safety` of its own), and
+[`safety.max_removed_percent`](../reference/config/port49-inventory.md#safety-max_removed_percent), the same for every source, and
 [`inventory.max_removed_percent`](../reference/config/port49d.md#inventory-max_removed_percent) in port49d and the broker.
 
 - With an inventory file, a reload that removes a single device is allowed while another device stays, whatever the percentage. A limit of `0` refuses even that.
   [`port49 inventory diff`](../reference/commands/port49.md#port49-inventory-diff) judges the same way.
 - The service's sync, and port49d's check of the service's list, have no such exception.
+- **The service keeps what is over its limit.** Those devices stay as they were, with their records, and the rest of the sync is published. They wait until
+  someone [approves them](../operate/devices/held-changes.md#allow-a-held-change) or the source gives them back. An approved removal is named in the signed list,
+  and port49d and the brokers leave it out of their own count, but only while their own list is older than the approval. A removal that nobody approved counts, and
+  can still be refused there. An approved device stays in the total: 80 approved of 100 and 10 more lost is 10 of 100.
 - An empty list is never published or loaded.
 - These count as removed: a device that is gone, one that lost its last address, one that the policy now refuses, and one that nobody can log in to any more. Each
   device counts once.
@@ -258,7 +262,7 @@ same for IPv6. Taking wrong IPv6 addresses away again counts too.
 - A device that keeps an address but loses the one it connects from. Its logins fail. port49 can't tell which address a device connects from.
 - A device that gets one more address that sorts before the others. [`port49 ssh`](../reference/commands/port49.md#port49-ssh) then connects to that one.
 
-**In the first hour without `connection_changes.json`** in `state_dir`, every change is held, even of one device, until someone allows it.
+**In the first hour without `connection_changes.json`** in `state_dir`, every change is held, even of one device, until someone approves it.
 
 **The ID** fits only that list of changes. After another edit there is a new one. An old ID in `inventory.approve_changes` does no harm. If you change the policy and
 the inventory together, use the ID from port49d's log, because `port49 inventory diff` checks one after the other. If port49d and the broker both refuse
@@ -288,12 +292,12 @@ to compare with.
 
 ### After a restore of the service {#restore}
 
-If `state_dir` comes back from an old backup, the service compares with the list of that day. A change that was allowed since is held again, with the key the
+If `state_dir` comes back from an old backup, the service compares with the list of that day. A change that was approved since is held again, with the key the
 devices had then. port49d refuses that list if it would give more than 3 devices an old key.
 
 1. Start the service only when every source can be read. If one can't be and the backup is less than 24 hours old, the service uses that source's devices from
    the backup, with any that you removed since.
-2. Run `port49-inventory sync --dry-run`, and allow the list if the devices have the new keys. Do it at once: a port49d that was down during the restore, or starts
+2. Run `port49-inventory sync --dry-run`, and approve the list if the devices have the new keys. Do it at once: a port49d that was down during the restore, or starts
    without its saved list, can take the old keys and the removed devices.
 
 If both `state_dir` and [`mirror_dir`](../reference/config/port49-inventory.md#mirror_dir) are lost, the service may also be unable to check at its first sync what the token
@@ -322,7 +326,7 @@ listener's certificate is valid.
 
 - Spaces around the field's value are ignored. While a device is refused, the logs of the service and of port49d name it and what to write.
 - Emptying the field, or removing `transport: tls` or `transport_field` from the configuration, never moves a device off TLS. Only a written `tcp` does. The device is
-  refused instead. If one sync would refuse more devices than `max_removed_percent` allows, the sync is refused and all keep working. With only a few devices
+  refused instead. If one sync would refuse more devices than `max_removed_percent` allows, they wait for approval, and all keep working. With only a few devices
   on TLS the limit isn't reached, and all of them are refused.
 - With `transport: tls` on the source, deleting the field or `transport_field` moves every device that said `tcp` to TLS. More than 3 are held.
 - Writing `transport: tcp` and removing `transport_field` moves every device of the source. More than 3 are held. Leave `transport: tcp` out of the file: without it,

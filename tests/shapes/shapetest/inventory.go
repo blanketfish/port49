@@ -157,7 +157,7 @@ func (m Move) Run(t *testing.T, filtered func(string) string) float64 {
 	return seq
 }
 
-// Held gives four devices another address, one more than the limit, so the service holds them until someone allows it. seq is
+// Held gives four devices another address, one more than the limit, so the service holds them until someone approves it. seq is
 // the number of the inventory before, and Held returns the new one.
 func (m Move) Held(t *testing.T, seq float64, filtered func(string) string) float64 {
 	t.Helper()
@@ -165,12 +165,45 @@ func (m Move) Held(t *testing.T, seq float64, filtered func(string) string) floa
 		m.NetBox.SetAddr(i, fmt.Sprintf("10.5.9.%d/32", i))
 	}
 	out, err := m.Sync("--dry-run", "--json")
-	id := regexp.MustCompile(`"allow_id": *"([0-9a-f]{16})"`).FindStringSubmatch(out)
+	id := regexp.MustCompile(`"approve_id": *"([0-9a-f]{16})"`).FindStringSubmatch(out)
 	if err == nil || id == nil {
 		t.Fatalf("the dry run must hold the four changes (%v): %s", err, filtered(out))
 	}
 	if out, err := m.Sync("--approve", id[1]); err != nil {
-		t.Fatalf("allowing the held changes: %v: %s", err, filtered(out))
+		t.Fatalf("approving the held changes: %v: %s", err, filtered(out))
+	}
+	return m.Taken(t, seq)
+}
+
+// Removed takes the last two of the twelve devices out of NetBox, which is more than the limit, so the service keeps them as they were and
+// publishes the rest. One is approved alone with --device, then the rest of the list. seq is the number of the inventory before, and
+// Removed returns the new one. port49d and the broker never refuse a list, and their own limit stays as it was.
+func (m Move) Removed(t *testing.T, seq float64, filtered func(string) string) float64 {
+	t.Helper()
+	first, second := sottest.Name(11), sottest.Name(12)
+	m.NetBox.SetDevices(10)
+	out, err := m.Sync("--dry-run", "--json")
+	id := regexp.MustCompile(`"approve_id": *"([0-9a-f]{16})"`).FindStringSubmatch(out)
+	if err == nil || id == nil || !strings.Contains(out, `"device": "`+first+`"`) || !strings.Contains(out, `"device": "`+second+`"`) {
+		t.Fatalf("the dry run must keep the two removals waiting (%v): %s", err, filtered(out))
+	}
+	if out, err := m.Sync(); err != nil {
+		t.Fatalf("a sync that leaves two removals waiting must end well: %v: %s", err, filtered(out))
+	}
+	seq = m.Taken(t, seq)
+	m.Login("on a device that waits for approval", second)
+	if out, err := m.Sync("--approve", id[1], "--device", first); err != nil {
+		t.Fatalf("approving one removal: %v: %s", err, filtered(out))
+	}
+	seq = m.Taken(t, seq)
+	m.Login("on the device that still waits", second)
+	out, err = m.Sync("--dry-run", "--json")
+	id = regexp.MustCompile(`"approve_id": *"([0-9a-f]{16})"`).FindStringSubmatch(out)
+	if err == nil || id == nil || strings.Contains(out, `"device": "`+first+`"`) {
+		t.Fatalf("the dry run must keep only %s waiting, under a new ID (%v): %s", second, err, filtered(out))
+	}
+	if out, err := m.Sync("--approve", id[1]); err != nil {
+		t.Fatalf("approving the rest: %v: %s", err, filtered(out))
 	}
 	return m.Taken(t, seq)
 }

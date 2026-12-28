@@ -155,7 +155,7 @@ func TestComposeInventory(t *testing.T) {
 	s.ready(broker)
 	s.ready(daemon)
 	m := shapetest.Move{NetBox: nb, Self: gateway, Daemon: daemon, Broker: broker, Login: login, Sync: sync}
-	m.Held(t, m.Run(t, filtered), filtered)
+	m.Removed(t, m.Held(t, m.Run(t, filtered), filtered), filtered)
 
 	// 3. The service may be down while the two restart. Another up keeps the signing key.
 	s.run("stop", "port49-inventory")

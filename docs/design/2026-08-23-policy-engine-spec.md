@@ -6007,21 +6007,25 @@ only from `X-Forwarded-Proto`; behind a proxy that sends neither, each named its
 `http://<service>:8080`, and the connector rebuilt it on the `url`, said so once, and read every
 device (§15 L32; `tests/lab/results/L32-netbox.md`, `L32-nautobot.md`).
 
-**Bounded change per sync.** A sync in which a source takes more than its
-`safety.max_removed_percent` of the devices it gave the last published bundle out of service —
-removed, kept and newly refused admission under the service's policy, or kept with an address in
-the bundle in force and none now (plan 6c: port49d admits by source address, so under an attribute
-key group such a device stays "admitted" and is unreachable), or kept with no scope that a grant
-uses selecting it any more though one selected its record in the bundle in force, both records read
-under the service's policy (decision 75) — MUST refuse, retain the
-last good snapshot, and alarm (`port49_inventory_sync_refused`). A source's bound defaults to the
-top-level `safety.max_removed_percent`, default 10. An empty result, and one the service's policy
-admits none of, are refused whatever the bound. A partially-available source of truth or a
-mistyped filter would otherwise silently deauthorize the fleet. Each port49d bounds the document
-again by its own `inventory.max_removed_percent`, counting the same four: a deliberate large
-removal raises both. A device counts under one of the four, never two. A few devices that nobody
-can log in to any more are published, and the sync's log says so (`no_access` in the answer of
-`POST /v1/sync`); the line is in decision 75.
+**Bounded change per sync** (decision 79; it was a refusal of the whole sync). A source that takes more than `safety.max_removed_percent`
+of the devices it gave the last published bundle out of service has those devices **kept as they were**: the rest of the sync is
+published. A device is taken out of service when it is removed, kept and newly refused admission under the service's policy, kept with an
+address in the bundle in force and none now (port49d admits by source address, so under an attribute key group such a device stays
+"admitted" and is unreachable), or kept with no scope that a grant uses selecting it any more though one selected its record in the
+bundle in force (both records read under the service's policy, decision 75). A device that lost an attribute that a scope or a key group
+names is held the same way, under the service's own word `attribute_lost`, when the source is over its limit. One limit holds for every
+source, and for one that left the configuration. The share is of the source's devices in the bundle in force, held ones included, and the
+sync allows no free device: it runs unattended against the bundle it last published, so one device per sync would drain a fleet. A
+device that waited once keeps waiting until it is approved or undone, whatever the share is later. A removal that nobody was shown waits
+during an approval, however small. An empty result, and one the service's policy admits none of, are refused whatever the limit, and a
+source that suddenly gives no device while the bundle in force has some from it is a failed read. A partially-available source of truth or
+a mistyped filter would otherwise silently deauthorize the fleet. Each port49d bounds the document again by its own
+`inventory.max_removed_percent`, counting the same four, and leaves out of that count only what the signed list names as approved
+(decision 79). A device counts under one of the four, never two. A few devices that nobody can log in to any more are published, and the
+sync's log says so (`no_access` in the answer of `POST /v1/sync`); the line is in decision 75. What waits is in `held_removals` of the
+answer, with an ID that is `bundle.ChangeID` of the changes when no removal waits (the ID port49d shows for the same changes) and a hash of
+changes and removals otherwise, and in `held_removals` of the signed document, so that a restored port49d does not take a device back that
+an approval took out.
 
 **Held changes of a key, transport or address** (decisions 64 and 66, #145, #164). A device that gets another key set, moves between
 `tcp` and `tls`, or gets another address refuses its logins until someone changes the device too. So one edit in the source of truth could lock port49
@@ -6066,8 +6070,8 @@ sync. Where it is missing or does not parse beside a published bundle, the hour 
 says so. A time in the future is rewritten to the present. A `state_dir` put back from an old backup holds devices on a key they
 may no longer have; port49d's own count catches it, since the sequence went back.
 
-**Allowing one.** An ID is the first 16 hex digits of the SHA-256 of the list shown: each device with its transport, key and
-address, before and after. `POST /v1/sync/allow?id=<id>` reads every source and lets through the devices of that list whose change is
+**Approving one** (decision 79; it was "allowing"). An ID is the first 16 hex digits of the SHA-256 of the list shown: each device with its transport, key and
+address, before and after, and each removal with its reason and the hash of its record. `POST /v1/sync/allow?id=<id>` reads the sources of what it approves (every source for a change) and lets through the devices of that list whose change or removal is
 still the same, or of those only the ones `device` names. Every other change is held under a new ID, also one that no sync has
 read before and that the limit alone would let through, since nobody has seen it. The service logs the caller and the ID before
 it starts. An ID the service does not
@@ -13552,6 +13556,22 @@ keeps the list it has, as for any source that fails. `check-config` and a dry ru
 Ruling 7 (the owner, 2026-12-27): `stores.*.backend` is worked out from the block: a store with an `etcd:` block and no `backend` is
 an etcd store. `backend: etcd` written out stays valid, and `backend: memory` beside an `etcd:` block is refused as a contradiction.
 The shipped configs and examples leave the line out.
+
+**79. Removals over the limit wait for a person's approval, and everything else goes through** (the owner, 2026-12-27; it overrules the refusal in decision 75
+ruling 4 for the service, decision 75 ruling 7 (the signed list now carries two fields), and extends decision 78 ruling 6 to a source that answers with no device).
+Ruling 1 (one list, one ID, one command): the removals over the limit, and the changes of decisions 64 and 66, are one list shown under one ID, and
+`port49-inventory sync --approve ID` approves all of it, or `--device NAME` (once or more) only those devices; `--allow-changes` is gone, and so is `inventory.allow_changes`
+(it is `inventory.approve_changes`). Ruling 2 (what an approval covers): exactly the entries of the list that was shown, each compared whole (reason,
+platform, addresses, the hash of the record before and after); what changed since waits under a new ID, a device that is back stays, an approval is not
+remembered for later, and a source that can't be read at the approval ends it with nothing done. An approval reads only the sources of what it approves. Ruling 3
+(what nobody can approve): a list that names no device, or that the service's policy admits none of. Ruling 4 (when a removal waits): when the source is over the one limit,
+when it waited before, during an approval when it is not on the approved list, and for an hour after `connection_changes.json` was lost. Ruling 5 (how port49d and the
+brokers take an approved removal and nothing more): the signed list names `approved_removals` (device, `how`, `at`, `at` being the list's own `published_at`) and `held_removals`;
+a limit of port49d or a broker excuses a device only when the list names it with the same `how` and an `at` later than the `published_at` of the list in force, and an approved
+device stays in the total. Entries are kept 30 days and at most 20 000, one for a device, and go when the device is in service again. A `held_removals` that a restored list would
+bring back is refused whole, in port49d and in the broker, which after a restore counts changes by the same rule and limit. Ruling 6: `sync[].safety` is gone, and
+`safety.max_removed_percent` is the one limit. Ruling 7: `attribute_lost` is the service's own word, never in the signed list; at an approval the service writes the reasons that port49d counts
+for the device, or none.
 
 ## 14. Required test assertions
 

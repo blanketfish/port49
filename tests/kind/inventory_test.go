@@ -89,7 +89,7 @@ func (s *smoke) cellInventory(t *testing.T) {
 	page.run("inventoryService.startOnly=false")
 	m := shapetest.Move{NetBox: nb, Self: s.gateway, Daemon: s.forward("pod/t-port49d-0", 9049), Broker: s.forward("pod/t-broker-0", 9050),
 		Login: login, Sync: sync}
-	seq := m.Held(t, m.Run(t, kindtest.Filter), kindtest.Filter)
+	seq := m.Removed(t, m.Held(t, m.Run(t, kindtest.Filter), kindtest.Filter), kindtest.Filter)
 	page.run(metrics)
 
 	// Both keys leaked. First the service gets a name that the stolen certificate doesn't have.

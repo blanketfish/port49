@@ -157,7 +157,7 @@ nav:
       - "Check that everything is healthy": operate/check-health.md
       - "Devices":
           - "Add, change or remove a device": operate/devices/change.md
-          - "A sync is held or refused": operate/devices/held-changes.md
+          - "When port49 needs your approval": operate/devices/held-changes.md
           - "Remove many devices": operate/devices/remove-many.md
           - "Protect your most important devices": operate/devices/protect.md
           - "Move devices to TLS": operate/devices/move-to-tls.md

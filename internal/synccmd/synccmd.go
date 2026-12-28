@@ -55,7 +55,7 @@ func Register(fs *flag.FlagSet) *Flags {
 		"the ones on that list through. After a change, change the device right away, because its logins fail until it matches.")
 	fs.Var(&f.devices, "device", "With --approve: approve only this device. Give the flag again for each further device. "+
 		"A stolen device goes out at once this way.")
-	fs.BoolVar(&f.asJSON, "json", false, "Print the service's whole answer as JSON. `allow_id` in it is the ID for --approve.")
+	fs.BoolVar(&f.asJSON, "json", false, "Print the service's whole answer as JSON. `approve_id` in it is the ID for --approve, and `held_removals` and `held` are what waits.")
 	return f
 }
 

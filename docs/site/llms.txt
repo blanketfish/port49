@@ -110,8 +110,8 @@
 
 - [Check that everything is healthy](https://blanketfish.github.io/port49/latest/operate/check-health/): Three quick checks that show whether port49d, the broker and etcd are healthy.
 - [Add, change or remove a device](https://blanketfish.github.io/port49/latest/operate/devices/change/): Add a device to port49, give it a new address or name, replace it or take it out, and see that port49 took the change.
-- [A sync is held or refused](https://blanketfish.github.io/port49/latest/operate/devices/held-changes/): What to do when port49 holds or refuses a change that gives many devices another key, address or transport.
-- [Remove many devices](https://blanketfish.github.io/port49/latest/operate/devices/remove-many/): Raise port49's limit on removed devices for one planned change, and put it back afterwards.
+- [When port49 needs your approval](https://blanketfish.github.io/port49/latest/operate/devices/held-changes/): What to do when port49 keeps devices as they were and waits for you to approve a removal, or a change of key, address or transport.
+- [Remove many devices](https://blanketfish.github.io/port49/latest/operate/devices/remove-many/): Approve a planned removal of many devices, or raise port49d's limit for an inventory file and put it back afterwards.
 - [Protect your most important devices](https://blanketfish.github.io/port49/latest/operate/devices/protect/): Give a device a key of its own, so that an edit in NetBox or a reused address can't open it to the wrong people.
 - [Move devices to TLS](https://blanketfish.github.io/port49/latest/operate/devices/move-to-tls/): Move devices from the shared key to TLS one at a time, with the old server left on the device until the new one works.
 - [Start a sync by hand](https://blanketfish.github.io/port49/latest/operate/devices/start-a-sync/): Have port49 read NetBox or Nautobot now, or let a webhook do it at every change.

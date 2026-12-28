@@ -64,7 +64,7 @@ type Result struct {
 	// Held is each change of a key, transport or address this sync held back, HeldID what allows them, and HeldSummary the line
 	// about them (spec §10, "Held changes").
 	Held   []HeldChange `json:"held,omitempty"`
-	HeldID string       `json:"allow_id,omitempty"`
+	HeldID string       `json:"approve_id,omitempty"`
 	// HeldSummary is the line for the log. It is not in the answer: each command words it with its own name.
 	HeldSummary string `json:"-"`
 	// RemovalLimit is the share of a source's devices that may go without approval, SourceDevices how many devices each source has in
