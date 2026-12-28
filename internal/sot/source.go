@@ -408,7 +408,7 @@ func (s *Source) readList(ctx context.Context, p Profile, api string) (listing, 
 		id := keyOf(raw, "id")
 		return len(out.hidden[id])+len(out.unchecked[id]) > 0
 	})
-	if m.places, err = s.places(ctx, p, api, in); err != nil {
+	if m.placed, err = s.places(ctx, p, api, in); err != nil {
 		return listing{}, err
 	}
 	regions, err := s.regions(ctx, p, api, in)

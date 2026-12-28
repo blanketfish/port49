@@ -73,8 +73,9 @@ With `--json`, the ID of a held change is in `allow_id`, and devices that nobody
 
 ## What is read {#what-is-read}
 
-- The built-in `map` is `platform.slug`, `site.slug`, `role.slug` for NetBox, and `platform.network_driver`, `location.name`, `role.name` for Nautobot. A
-  `map` of your own adds to it: a line for `site` or `role` replaces that one, and `role: none` leaves it out.
+- The built-in `map` is `platform.slug`, `site.slug`, `role.slug`, `location.slug` for NetBox, and `platform.network_driver`, `location_type.Site`, `role.name`, `location.name` for Nautobot. A
+  `map` of your own adds to it: a line for `site`, `role` or `location` replaces that one, and `role: none` leaves it out. `location` is the room or building inside the
+  site, and is not set for a device that sits at its site. It may repeat in two sites, so write `match: {site: denver, location: room-1}`.
 - NetBox tags are matched by slug, Nautobot tags by name. Without [`filter.status`](../reference/config/port49-inventory.md#sync-filter-status), only active
   devices are read.
 - A custom field is named by its key. NetBox calls the key "Name" and Nautobot "Key". Text, numbers and true/false work, lists and links to other records
@@ -114,15 +115,23 @@ alert for lost devices doesn't fire, and port49 can't see that a name is there t
 
 ### Site, region and room {#places}
 
-| A Nautobot device is in | `location.name` (default) | `location_type.Site` |
+| A Nautobot device is in | `location.name` | `location_type.Site` (default) |
 |---|---|---|
-| `Room 1`, in `Building A`, in the site `dc1` | `Room 1` | `dc1` |
-| `Room 1`, in `Building B`, in the site `dc2` | `Room 1`, the same as above | `dc2` |
+| `Room 1`, in `Building A`, in the site `dc1` | `Room 1`, and the sync fails: two places are named `Room 1` | `dc1` |
+| `Room 1`, in `Building B`, in the site `dc2` | `Room 1`, the same | `dc2` |
 | the site `dc1` itself | `dc1` | `dc1` |
 | the region `emea` | `emea` | not set |
 
-If Nautobot has no location type of that name, the sync fails and the log lists the types. Two sites with one name are still one `site`.
-`location_type.Region` is the nearest region above the device, the innermost one.
+If two different locations have the name that `site` would get, even one with no device in it, the sync fails and the log
+and `port49-inventory sync --dry-run` say which. Rename one in Nautobot, or write another type for `site` in `map`. Two sources that each have a site of one name give the policy one `site`.
+If Nautobot has no location type called `Site`, or the token can't see it, the sync fails on every start, lists the types it does see, and gives the pattern
+`site: location_type.<type>` to write with the type of your sites; it picks none for you. If the token sees no location type, give it view permission on
+`dcim.locationtype`. `site: none` leaves `site` out, for a policy that names no site. The sync refuses a change in which more than one device of a source, and more than the
+source's `safety.max_removed_percent`, loses an attribute that a scope or key group names (`site: none`, `role: none`, a wrong custom field), since a deny or a second
+factor on that scope would stop applying. The list in force stays, and the message says which attributes and scopes. Its way out is
+`safety.max_removed_percent: 100` for the source, and back after the sync. One cleared flag on a device passes. With `site` left out or read from a custom field, a device that sits directly at its site has the site's name as its `location`.
+Each of these stops leaves the list in force: everyone on it keeps their access, new devices don't arrive, and a device removed from Nautobot, such as a stolen one, stays in port49
+until it is fixed. On a first install there is no list yet, and no device is served until then. `location_type.Region` is the nearest region above the device, the innermost one.
 
 | A NetBox site is in | `site.region.top` | `site.region.path` |
 |---|---|---|
@@ -189,8 +198,7 @@ and names the field, some devices and the permission. If the token can't be chan
 example by status. That doesn't help for `role` and `site` on NetBox, which then refuses the whole list.
 
 **Up to 3 new devices** with something hidden are left out, and the sync goes on. The limit is for each source, machines included. The sync still
-fails at the first sync, if the filter reads the field, for `role` and `site` on NetBox, on Nautobot below a location the token can't see if `map` uses
-`location_type.`, and if port49 serves the device's name or address now.
+fails at the first sync, if the filter reads the field, for `role` and `site` on NetBox, on Nautobot below a location the token can't see, and if port49 serves the device's name or address now.
 
 **If the check itself gets no answer,** the sync goes on. New devices with an empty platform or attribute are left out until a check works, however many
 they are. Otherwise a deny on the tenant could miss a device whose tenant is hidden. The sync fails if such a device has the address of a device that port49
