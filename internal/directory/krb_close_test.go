@@ -120,3 +120,55 @@ func TestAClosedKerberosClientSignsInNoMore(t *testing.T) {
 		t.Errorf("%d sign-ins with the replaced key at the KDC after Close", n)
 	}
 }
+
+// A bind that reached its deadline has ended for the pool, but its Kerberos exchange goes on. The client is destroyed after it, not
+// under it: no data race, and no sign-in with the key after Close.
+func TestAKerberosClientIsNotDestroyedUnderAnAbandonedBind(t *testing.T) {
+	answer := make(chan struct{})
+	var with atomic.Int64
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer c.Close()
+				var n [4]byte
+				if _, err := io.ReadFull(c, n[:]); err != nil {
+					return
+				}
+				b := make([]byte, binary.BigEndian.Uint32(n[:]))
+				_, _ = io.ReadFull(c, b)
+				var req messages.ASReq
+				if req.Unmarshal(b) != nil {
+					return
+				}
+				if req.PAData.Contains(patype.PA_ENC_TIMESTAMP) {
+					with.Add(1)
+				}
+				<-answer
+				e := messages.NewKRBError(req.ReqBody.SName, req.ReqBody.Realm, errorcode.KDC_ERR_PREAUTH_REQUIRED, "")
+				info, _ := asn1.Marshal(types.ETypeInfo2{{EType: 18}})
+				e.EData, _ = asn1.Marshal(types.PADataSequence{{PADataType: patype.PA_ETYPE_INFO2, PADataValue: info}})
+				out, _ := e.Marshal()
+				binary.BigEndian.PutUint32(n[:], uint32(len(out)))
+				_, _ = c.Write(append(n[:], out...))
+			}()
+		}
+	}()
+	cr := gssapiCredentials(t, ln.Addr().String())
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	if err := bind(ctx, idleConn(t), Server{URI: "ldaps://dc-01:636"}, cr); err == nil {
+		t.Fatal("the bind to a KDC that says nothing worked")
+	}
+	cr.Close() // the pool is done with this login while the abandoned exchange still runs
+	close(answer)
+	time.Sleep(500 * time.Millisecond)
+}

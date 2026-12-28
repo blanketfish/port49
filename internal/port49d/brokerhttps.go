@@ -38,7 +38,7 @@ func liveBrokerHTTPS(cfg config.Config, cert tls.Certificate, srv *http.Server, 
 			return httpsServes(bc.TLSCABundleFile, inUse, inUseRefused, live.Current(), pair, time.Now())
 		},
 		Note: func(old, next *x509.Certificate) string {
-			if bc.TLSCABundleFile != "" || old.Issuer.String() == next.Issuer.String() {
+			if (bc.TLSCABundleFile != "" && !inUseRefused && len(inUse) > 0) || old.Issuer.String() == next.Issuer.String() {
 				return ""
 			}
 			return fmt.Sprintf(". It is issued by %q, and the old one was by %q: a client that trusts only the old CA refuses it, and "+

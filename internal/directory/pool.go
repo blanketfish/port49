@@ -694,7 +694,13 @@ func (p *Pool) bindDoneLocked(s *serverState, probe bool, err error) {
 	p.m.DirectoryQueries.WithLabelValues(s.Label(), "refused").Inc()
 	s.healthySince = time.Time{}
 	first := s.refuseStep == 0
+	had := p.accepted[s]
 	delete(p.accepted, s)
+	if had && p.cfg.Bind.Mechanism != "external" {
+		// A server that took this login refuses it now: the password changed, on every server at once as a rule (the directory first,
+		// the file later). The acceptances are forgotten, so the hold-off for all servers applies as it did before.
+		clear(p.accepted)
+	}
 	lagging := p.cfg.Bind.Mechanism != "external" && len(p.accepted) > 0
 	var holds bool
 	if lagging {

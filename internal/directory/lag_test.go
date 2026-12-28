@@ -293,3 +293,62 @@ func TestTheBindsALaggingServerRefusesInAnHourStayWithinOneBackoff(t *testing.T)
 // maxLagRefusals is what the code before this change made for one lagging server in an hour (7: at 0, 1, 3, 7, 15, 30 and 45 minutes),
 // measured with this test. The same code made 21 for three lagging servers.
 const maxLagRefusals = 7
+
+// The directory's password changes on every server while the file still has the old one: every server had accepted the login, and
+// all refuse it now. The refused binds of the account are as many as before this change: 1 in the first 30 seconds, and the same
+// in 30 minutes and in an hour as the code before the change made (measured with this test on it).
+func TestEveryServerThatStopsAcceptingCostsTheAccountWhatItDidBefore(t *testing.T) {
+	type limit struct{ first, hour int }
+	want := map[int]limit{1: {1, 7}, 2: {1, 8}, 3: {1, 9}, 5: {1, 11}}
+	for _, n := range []int{1, 2, 3, 5} {
+		var srv []Server
+		for i := range n {
+			srv = append(srv, Server{URI: fmt.Sprintf("ldaps://dc-%02d", i+1), Priority: 100 - i, Site: "us-west"})
+		}
+		good, clk := true, newClock()
+		var at []time.Time
+		var mu sync.Mutex
+		dial := func(_ context.Context, s Server) (Client, error) {
+			mu.Lock()
+			defer mu.Unlock()
+			if !good {
+				at = append(at, clk.Now())
+				return nil, ldap.NewError(ldap.LDAPResultInvalidCredentials, errors.New("invalid credentials"))
+			}
+			return &fakeConn{d: newFakeDir(), closed: make(chan struct{})}, nil
+		}
+		p := NewPool(poolCfg("us-west", srv...), dial, noCheck, clk.Now, testMetrics(), (&lines{}).say)
+		round := func(sec int) {
+			for s := 0; s < sec; s += 10 {
+				clk.Add(10 * time.Second)
+				_, _ = p.Do(context.Background(), searchFor("(objectClass=*)"))
+				if s%30 == 0 {
+					p.Check(context.Background())
+				}
+			}
+		}
+		round(300)
+		mu.Lock()
+		good = false
+		start := clk.Now()
+		mu.Unlock()
+		// The bound connections go with the change: the next queries bind again.
+		for _, c := range p.srv {
+			if c.conn != nil {
+				_ = c.conn.Close()
+			}
+		}
+		round(3600)
+		first, hour := 0, len(at)
+		for _, x := range at {
+			if x.Sub(start) <= 30*time.Second {
+				first++
+			}
+		}
+		t.Logf("%d servers: %d refused binds in the first 30 s, %d in an hour", n, first, hour)
+		if first > want[n].first || hour > want[n].hour {
+			t.Errorf("%d servers: %d refused binds in the first 30 s (limit %d), %d in an hour (limit %d)", n, first, want[n].first, hour,
+				want[n].hour)
+		}
+	}
+}

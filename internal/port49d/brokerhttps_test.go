@@ -469,3 +469,17 @@ func TestEveryOrderOfARotationOfTheCAIsTaken(t *testing.T) {
 		}
 	}
 }
+
+// A bundle that was wrong at the start sends no CA to anyone, so a change of issuer is named in the line as with no bundle.
+func TestAChangeOfIssuerIsNamedWhenTheBundleWasWrongAtTheStart(t *testing.T) {
+	r := newHTTPSRigWith(t, true, true)
+	ca2, err := testpki.NewCA("second https CA", time.Now().Add(-time.Hour), time.Now().Add(1000*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.putCert(ca2, 20, "a.example")
+	r.look()
+	if !strings.Contains(r.lines(), "second https CA") {
+		t.Fatalf("%s", r.lines())
+	}
+}

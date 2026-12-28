@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -35,6 +36,9 @@ type Credentials struct {
 	cert     *tls.Certificate  // external
 	krb      *krbclient.Client // gssapi; shared by every bind, each of which has a gssapi.Client (a security context) of its own
 	password string            // simple
+	// inflight counts the binds that still use krb: a bind that reached its deadline has ended for the pool, and its Kerberos
+	// exchange goes on until gokrb5's own timeouts end it. Close waits for them, so the client is not destroyed under one.
+	inflight sync.WaitGroup
 }
 
 func (c *Credentials) String() string             { return fmt.Sprintf("directory bind %s as %s", c.mech, c.who) }
@@ -47,7 +51,10 @@ func (c *Credentials) Who() string                { return c.who }
 // credentials of the other mechanisms.
 func (c *Credentials) Close() {
 	if c != nil && c.krb != nil {
-		c.krb.Destroy()
+		go func() {
+			c.inflight.Wait() // no longer than gokrb5's own timeouts, which end an abandoned exchange
+			c.krb.Destroy()
+		}()
 	}
 }
 
@@ -384,7 +391,13 @@ func (l ldapClient) SearchContext(ctx context.Context, req *ldap.SearchRequest, 
 // the goroutine ends when gokrb5's timeouts do.
 func bind(ctx context.Context, conn *ldap.Conn, s Server, cr *Credentials) error {
 	done := make(chan error, 1)
+	if cr.krb != nil {
+		cr.inflight.Add(1)
+	}
 	go func() {
+		if cr.krb != nil {
+			defer cr.inflight.Done()
+		}
 		switch cr.mech {
 		case "external":
 			done <- conn.ExternalBind()
