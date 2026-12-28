@@ -145,7 +145,7 @@ func removalsNote(row, stack, product, image, version, compose, date string, ste
 		}
 		fmt.Fprintf(&b, "| %s | %s | %s | %s |\n", s.Title, removalsCell(s.Want), removalsCell(s.Saw), mark)
 	}
-	b.WriteString("\n### Not measured\n\n- A token with fewer permissions than a wrong one (L99's limits session records what each permission hides).\n" +
+	b.WriteString("\n### Not measured\n\n- A device with two reasons to wait approved with one command: the seeded devices have no second reason to give, and the unit tests cover it.\n- A token with fewer permissions than a wrong one (L99's limits session records what each permission hides).\n" +
 		"- A source of truth with every device deleted: an empty answer is made with a status filter that no device has.\n" +
 		"- port49d and the brokers reading the list: the unit tests and the shape tests cover that; here the signed list is opened and judged by `bundle.Open` and `bundle.CheckFrom` at a limit of 0.\n")
 	return b.String()

@@ -8,6 +8,7 @@ import (
 	"math/rand"
 	"net/netip"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -475,6 +476,13 @@ func TestTheFiveRowsOfTheReviewAreApprovedOnce(t *testing.T) {
 		{"1 of 8 loses its address", guardedPolicy("", true), core(8),
 			func(i admission.Inventory) admission.Inventory {
 				out := admission.Inventory{Devices: slices.Clone(i.Devices)}
+				out.Devices[0].Addresses = nil
+				return out
+			}, 1},
+		{"1 of 8 loses its address and gets another key", strings.Replace(strings.Replace(guardedPolicy("", true), "  core: {current", "  lab2: {current: {version: 1, secret_ref: \"file:/k/lab2\"}}\n  core: {current", 1),
+			"  - {match: {cidr: 10.0.0.0/8}", "  - {match: {attributes: {site: lab}}, key_ref: lab2}\n  - {match: {cidr: 10.0.0.0/8}", 1), core(8),
+			func(i admission.Inventory) admission.Inventory {
+				out := setAttr(i, "site", "lab", 0)
 				out.Devices[0].Addresses = nil
 				return out
 			}, 1},
