@@ -24,4 +24,4 @@ ykman piv keys generate --algorithm ECCP256 --pin-policy ONCE --touch-policy ALW
 ykman piv certificates generate --subject "CN=port49 9c" 9c port49-9c.pub.pem
 ```
 
-The last command needs a touch. Run these lines once: running them again replaces the keys. Then run `port49 hwkey setup` again. Back to [Hardware keys](hardware-keys.md).
+Touch the YubiKey each time it blinks. Run these lines once: running them again replaces the keys. Then run `port49 hwkey setup` again. Back to [Hardware keys](hardware-keys.md).

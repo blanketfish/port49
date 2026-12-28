@@ -98,7 +98,7 @@ with any value it can have, so leave them alone.
 | A sync that changed a device's transport: `increase(port49_inventory_changes_total{kind="transport_changed"}[1h]) > 0` | `port49_inventory_transport_changed` | ticket | none | Nothing else tells you when a device is moved from TLS back to plain TCP. |
 | An OIDC provider outage that keeps its keys from being fetched: `time() - port49_oidc_keys_last_success_timestamp_seconds > jwks_max_age / 2 or absent(...)`, with a `for:` of a few minutes | `port49_oidc_keys_stale` | ticket | 5m | 12 hours is half the default of `jwks_max_age` (24h). At the full time, port49 refuses every token from that issuer. If you set another `jwks_max_age`, use half of yours. |
 | OIDC back-channel logouts not fully applied: logouts `store_error\|partial` | `port49_oidc_logouts_failing` | ticket | none | Each one is a logout that port49 could not carry out completely. |
-| A port49d that cannot tell whether its store was restored: `port49_redemption_restore_unjudged` at 1 | `port49_redemption_restore_unjudged` | page | 2m | A page, because port49d refuses every token login meanwhile, and IOS XE and Junos under `tacplus` alone then don't try the local login. A short fault clears in seconds. After two minutes, the store or port49d's etcd role needs fixing. |
+| A port49d that cannot tell whether its store was restored: `port49_redemption_restore_unjudged` at 1 | `port49_redemption_restore_unjudged` | page | 2m | A page, because port49d refuses every token login meanwhile. Within about a minute it closes its listeners, and until then IOS XE and Junos under `tacplus` alone don't try the local login. A short fault clears in seconds. After two minutes, the store or port49d's etcd role needs fixing. |
 | A broker's clock runs ahead of a port49d's: `port49_token_minted_ahead_total` increasing | `port49_token_clock_skew` | ticket | none | The broker writes a token's times by its own clock, and port49d reads them by its own. Any difference makes every token last longer or shorter by that much. |
 | A session store restored from a snapshot: `port49_store_restore_detected_timestamp_seconds` above 0 | `port49_store_restore_detected` | ticket | none | It fires for a day after port49d finds that its store was restored. Revocations made after the snapshot are lost until you follow the steps in [backup and restore](https://blanketfish.github.io/port49/latest/install/backups/#what-to-back-up). |
 | Bearer tokens refused because their issuer's keys are unavailable: tokens `unavailable` | `port49_oidc_tokens_unavailable` | ticket | none | Each one is someone who could not sign in because the broker has no usable keys from the identity provider. |
@@ -203,8 +203,10 @@ Each family below is a group of rules in the file, in the same order.
 
 #### Scrape and process
 
-**Do this:** check the process (`systemctl status`, `docker compose ps`, `kubectl get pods`) and
-`curl :9049/readyz`, and that the Prometheus job names are `port49d` and `port49-broker`.
+**Do this:** check the process (`systemctl status`, `docker compose ps`, `kubectl get pods`). Then run
+`curl 127.0.0.1:9049/readyz` on a port49d server, or `curl 127.0.0.1:9050/readyz` on a broker server
+([with Helm](https://blanketfish.github.io/port49/latest/operate/check-health/)). If it answers, check that the
+Prometheus job names are `port49d` and `port49-broker`.
 
 **Don't:** read `port49_target_absent` as "port49d is down" before you check the scrape config: a wrong job
 name fires it too ([monitoring](https://blanketfish.github.io/port49/latest/install/monitoring/#1-let-prometheus-scrape-port49)).
@@ -290,8 +292,8 @@ files in `broker.tls_cert_file` and `broker.tls_key_file` and restart the broker
 #### Identity providers and restores
 
 **Do this:** for `port49_redemption_restore_unjudged`, fix the store or the daemon role's read of
-`meta/witness`; the log line carries the store's own error. Stop port49d only to make devices use their local login
-at once, and first check that you have a working one: no port49 login works until you start it again. For a detected restore, follow [restore from a backup](https://blanketfish.github.io/port49/latest/operate/servers/restore/).
+`meta/witness`; the log line carries the store's own error. port49d closes its listeners by itself: about 5 seconds after
+the store stops answering, or within about a minute if its role may not read the record. Devices then use their local login. For a detected restore, follow [restore from a backup](https://blanketfish.github.io/port49/latest/operate/servers/restore/).
 
 **Don't:** expect a restart to clear the unjudged page: it clears when a read of `meta/witness` answers.
 Don't skip re-issuing the revocations a restore lost.

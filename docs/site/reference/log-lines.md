@@ -101,9 +101,9 @@ Other signs of a restore:
 | `port49 token` fails with `store_unavailable`, and [port49_broker_mint_gate_closed](alerts.md#port49_broker_mint_gate_closed) fires | The broker is deleting old tokens. Wait a minute. If it goes on, read the brokers' logs for the error. |
 | `reading meta/witness, to tell whether the store was restored`, and [port49_redemption_restore_unjudged](alerts.md#port49_redemption_restore_unjudged) fires | port49d refuses every token login. Fix etcd, or port49d's right to read `meta/witness`. Don't delete `restore.json`. |
 
-!!! warning "Break-glass may not work in the last case"
-    Cisco IOS XE, and Junos with only `tacplus` in its authentication order, refuse local accounts as long as port49d answers with an error. Stop port49d
-    to use them.
+!!! warning "In the last case, break-glass may not work for about a minute"
+    Cisco IOS XE, and Junos with only `tacplus` in its authentication order, refuse local accounts as long as port49d answers with an error. Within about a minute
+    port49d closes its port, and they work.
 
 ## Cached directory membership {#cached-directory-membership}
 

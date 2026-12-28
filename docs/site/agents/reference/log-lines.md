@@ -116,7 +116,8 @@ Other signs of a restore. Each row is one case:
 
 !!! warning "Break-glass while port49d cannot tell whether the store was restored"
     While port49d cannot read `meta/witness`, a device that treats port49d's problem report as final (IOS XE, and
-    Junos under `tacplus` alone) refuses break-glass until the read answers or port49d is stopped.
+    Junos under `tacplus` alone) refuses break-glass until the read answers or port49d closes its listeners:
+    after about 5.5 seconds when the store is down, and after about a minute when its role may not read the record.
 
 ## A token was minted ahead of this host's clock {#a-token-was-minted-ahead-of-this-hosts-clock}
 

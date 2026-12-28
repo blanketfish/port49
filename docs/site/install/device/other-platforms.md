@@ -24,7 +24,7 @@ You notice it here:
 - The [`port49_devices_generic_platform`](../../reference/alerts.md#port49_devices_generic_platform) alert opens a ticket after 5 minutes.
 - The [decision log](../../reference/decision-log.md) has one `generic_platform` record for each such device.
 
-## Make it known
+## Make it known {#make-it-known}
 
 1. **Is it a platform from the list under another name?** Then correct the name in your inventory file, or map it with
    [`platform_aliases`](../devices/what-the-sync-reads.md#platform-aliases) if the devices come from NetBox or Nautobot. You are done, and

@@ -14,7 +14,8 @@ You need the device's console or a second session that stays open, a local accou
 1. On **the device**, make a local account that works without TACACS+, and test it.
 2. On **the device**, configure TACACS+ as its maker describes. Use the closest [platform page](index.md) for the order: logins first, commands last. Use a
    [TACACS+ key of its own](../../operate/devices/protect.md#give-the-device-its-own-key).
-3. In your **inventory**, add the device with its true platform name.
+3. In your **policy**, [describe the platform](other-platforms.md#make-it-known). Without that, port49 sends no privilege level.
+4. In your **inventory**, add the device with its true platform name.
 
 ## 2. Run the tests
 
