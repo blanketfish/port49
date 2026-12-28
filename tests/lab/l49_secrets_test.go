@@ -94,7 +94,6 @@ func secretCounts(cfg string) map[string]secretCount {
 	for _, line := range configLines(stripBlockComments(cfg)) {
 		path, text, _ := strings.Cut(line, "\x00")
 		masked := isMasked(text)
-		text = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(text), "## SECRET-DATA"))
 		blocks := strings.Split(path, "\x1f")
 		for _, rule := range secretRules {
 			if len(rule.under) > 0 && !underAny(blocks, rule.under) {
@@ -179,4 +178,14 @@ func kindsSentence(kinds []string) string {
 		return "none"
 	}
 	return "`" + strings.Join(kinds, "`, `") + "`"
+}
+
+// secretsDropped reports a kind that has fewer statements with a value in after than in before.
+func secretsDropped(before, after map[string]secretCount) bool {
+	for _, k := range secretKinds {
+		if after[k].WithValue < before[k].WithValue {
+			return true
+		}
+	}
+	return false
 }

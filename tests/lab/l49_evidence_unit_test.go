@@ -448,10 +448,14 @@ func TestMissingLinesCountsTheSecretsAndNamesNoValue(t *testing.T) {
 	if missing != 2 || secrets != 2 || masked != 2 || len(blocks) != 0 || other != 0 {
 		t.Errorf("as L101 measured: %d missing, %d secrets, %d masked, blocks %v, other %d", missing, secrets, masked, blocks, other)
 	}
-	// the same with a value that ends in the mark
-	trailing := strings.Replace(whole, `encrypted-password "`+v.pw1+`";`, `encrypted-password "x"; ## SECRET-DATA`, 1)
-	if missing, _, masked, _, _ = missingLines(whole, trailing); missing != 0 || masked != 1 {
-		t.Errorf("a value that ends in the mark: %d missing, %d masked", missing, masked)
+	// the mark Junos puts after a secret is no difference; a value that differs is
+	trailing := strings.Replace(whole, `encrypted-password "`+v.pw1+`";`, `encrypted-password "`+v.pw1+`"; ## SECRET-DATA`, 1)
+	if missing, _, masked, _, _ = missingLines(whole, trailing); missing != 0 || masked != 0 {
+		t.Errorf("a value followed by the mark: %d missing, %d masked", missing, masked)
+	}
+	another := strings.Replace(whole, `encrypted-password "`+v.pw1+`";`, `encrypted-password "`+fixtureSecret(t)+`"; ## SECRET-DATA`, 1)
+	if missing, _, masked, _, _ = missingLines(whole, another); missing != 1 || masked != 0 {
+		t.Errorf("another value: %d missing, %d masked", missing, masked)
 	}
 	// a password line that is really gone is missing, and is no TACACS+ secret
 	gone := without(maskPasswords(whole, v), "encrypted-password /* SECRET-DATA */")

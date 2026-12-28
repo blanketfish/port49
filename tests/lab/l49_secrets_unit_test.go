@@ -150,14 +150,23 @@ func TestSecretCountsByKindOnEveryPlatform(t *testing.T) {
 }
 
 func TestSecretCountsReadJunosMasks(t *testing.T) {
-	v := fixtureSecret(t)
-	cfg := fmt.Sprintf("system {\n    root-authentication {\n        encrypted-password /* SECRET-DATA */;\n    }\n    tacplus-server {\n        10.0.0.1 {\n            secret \"%s\"; ## SECRET-DATA\n        }\n    }\n}\n", v)
+	v, w := fixtureSecret(t), fixtureSecret(t)
+	// Junos ends every secret line with `## SECRET-DATA`, with the value in front of it when the reader may see it: that is
+	// a value. Only a value the device replaced (`/* SECRET-DATA */`) is masked.
+	cfg := fmt.Sprintf("system {\n    root-authentication {\n        encrypted-password /* SECRET-DATA */;\n    }\n    tacplus-server {\n"+
+		"        10.0.0.1 {\n            secret \"%s\"; ## SECRET-DATA\n        }\n    }\n    login {\n        user a {\n"+
+		"            authentication {\n                encrypted-password \"%s\"; ## SECRET-DATA\n            }\n        }\n    }\n}\n", v, w)
 	got := secretCounts(cfg)
-	if got["enable_or_root_password"] != (secretCount{0, 1}) || got["tacacs_radius_key"] != (secretCount{0, 1}) {
-		t.Errorf("masks: %+v", got)
+	if got["enable_or_root_password"] != (secretCount{0, 1}) {
+		t.Errorf("the replaced root password: %+v", got["enable_or_root_password"])
 	}
-	if strings.Contains(secretsSentence(got), v) {
-		t.Error("the sentence holds a value")
+	if got["tacacs_radius_key"] != (secretCount{1, 0}) || got["local_password"] != (secretCount{1, 0}) {
+		t.Errorf("values followed by the mark: %+v, %+v", got["tacacs_radius_key"], got["local_password"])
+	}
+	for _, x := range []string{v, w} {
+		if strings.Contains(secretsSentence(got), x) {
+			t.Error("the sentence holds a value")
+		}
 	}
 	// a statement named in a comment is not a statement
 	c := secretCounts("system {\n    /* encrypted-password " + v + "\n       secret x */\n    host-name a;\n}\n")
@@ -199,5 +208,18 @@ func TestTheLabStartupConfigsHaveTheKindsTheNoteNames(t *testing.T) {
 			}
 		}
 		t.Logf("%s: %s", file, kindsSentence(got))
+	}
+}
+
+func TestSecretsDroppedSeesAKindThatLostValues(t *testing.T) {
+	f := makeFixture(t, "eos")
+	before := secretCounts(f.cfg)
+	if secretsDropped(before, secretCounts(f.cfg)) {
+		t.Error("the same backup dropped a kind")
+	}
+	// Oxidized hides one kind's values and leaves another's
+	hidden := strings.ReplaceAll(f.cfg, f.values[2], "<secret hidden>")
+	if !secretsDropped(before, secretCounts(hidden)) {
+		t.Error("a kind lost its values and nothing is seen")
 	}
 }
