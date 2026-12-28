@@ -125,7 +125,7 @@ type CA struct {
 	Previous *x509.Certificate
 	// Unavailable is why Issue refuses: nil when it issues.
 	Unavailable error
-	// NotValidNow is set with Unavailable when the certificate is whole and only outside its
+	// NotValidNow is set with Unavailable when the certificate reads and is only outside its
 	// validity: expired, or not valid yet. A broker given its CA by something else still starts
 	// then, because refusing would block the rotation that replaces it.
 	NotValidNow bool

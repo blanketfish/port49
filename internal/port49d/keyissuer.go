@@ -146,22 +146,36 @@ func (k keyRun) issuingCAStep(step string, args []string) int {
 		return k.fail("%s: %v", name, err)
 	}
 	cur, nxt, prev := next.Fingerprints()
-	fmt.Fprint(k.err, issuingCAStepSaid(step, cur, nxt, prev))
+	fmt.Fprint(k.err, issuingCAStepSaid(step, cur, nxt, prev, doc.secret == nil))
 	return k.write(body)
 }
 
 // issuingCAStepSaid is what a step did and what comes next, each on its own line.
-func issuingCAStepSaid(step, cur, nxt, prev string) string {
+//
+// manager is set for flat JSON, the form of a secret in a secrets manager. Some keep older versions (Vault's KV version 2 does), so the old key
+// is not gone there until those versions are destroyed, and until then it still signs certificates that every broker accepts.
+func issuingCAStepSaid(step, cur, nxt, prev string, manager bool) string {
 	switch step {
 	case "stage":
 		return fmt.Sprintf("port49d key issuing-ca: staged the issuing CA %s; %s still signs.\n"+
 			"Next: restart every broker, "+advice.StoreFirst+", and go on only when each logs \"trusting the staged next CA too\". Then run switch.\n", nxt, cur)
 	case "switch":
-		return fmt.Sprintf("port49d key issuing-ca: switched: %s signs from now on, and %s is kept as the previous CA, so what it signed still works. The old key is gone.\n"+
+		return fmt.Sprintf("port49d key issuing-ca: switched: %s signs from now on, and %s is kept as the previous CA, so what it signed still works. "+oldKeyGone(manager)+"\n"+
 			"Next: restart every broker, one after the other, "+advice.StoreFirst+", and wait until every certificate the old CA signed has expired "+
 			"(certificate_lifetime after the last restart). Then run finish.\n", cur, prev)
 	}
-	return fmt.Sprintf("port49d key issuing-ca: finished: only %s is trusted now.\nNext: restart every broker, "+advice.StoreFirst+".\n", cur)
+	said := fmt.Sprintf("port49d key issuing-ca: finished: only %s is trusted now.\nNext: restart every broker, "+advice.StoreFirst+".\n", cur)
+	if manager {
+		said += "Then destroy the older versions of this secret in your secrets manager: they hold the old CA's key, which every broker still trusts until that is done.\n"
+	}
+	return said
+}
+
+func oldKeyGone(manager bool) string {
+	if manager {
+		return "The old key is gone from this copy, but a secrets manager that keeps older versions keeps it there: destroy them when you run finish."
+	}
+	return "The old key is gone."
 }
 
 // write is the one write to standard output.

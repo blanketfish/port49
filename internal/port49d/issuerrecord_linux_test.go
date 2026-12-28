@@ -366,6 +366,27 @@ func TestALateDirectoryHoldsIssuanceUntilTheCAIsChecked(t *testing.T) {
 		own.Hang(false)
 		wantsBothFingerprints(t, <-errc, fingerprintIn(t, state2), fingerprintIn(t, first))
 	})
+	// The refusal of a late check carries the words for the install in use: a folder that something else fills is named, and no file is copied.
+	t.Run("another CA in a provided folder", func(t *testing.T) {
+		f, out, first, own := setup(t)
+		cfg2, _ := second(t, f, own)
+		theirs := caFiles(t)
+		dir := provideCA(t, cfg2, theirs)
+		_, errc, _ := run(t, cfg2, out)
+		own.Hang(false)
+		err := <-errc
+		if err == nil {
+			t.Fatal("a broker on another CA started")
+		}
+		for _, want := range []string{"the issuing CA in " + dir, fingerprintOf(theirs[issuer.CertFile]), fingerprintIn(t, first)} {
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("the late refusal lacks %q:\n%v", want, err)
+			}
+		}
+		if strings.Contains(err.Error(), "broker.state_dir") {
+			t.Errorf("the late refusal has the words of a state_dir:\n%v", err)
+		}
+	})
 }
 
 // The CA the broker issues from is the CA it checked: files swapped after the

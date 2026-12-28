@@ -918,3 +918,14 @@ func TestTheCommentedRotationEntryDecodesBase64Too(t *testing.T) {
 		t.Error("external-secret-install.yaml has no commented encryption-e2 entry")
 	}
 }
+
+// The chart sets broker.issuing_ca_dir itself. A value of one's own, an empty one too, would have the brokers read their state_dir, and start with no
+// CA or with a CA each of their own.
+func TestAnIssuingCADirInTheValuesIsRefusedAtRender(t *testing.T) {
+	for name, v := range map[string]string{"empty": "\"\"", "another folder": "/etc/elsewhere"} {
+		_, err := goRenderErr(t, baseValues(t, "config:\n  broker:\n    broker:\n      issuing_ca_dir: "+v+"\n")...)
+		if err == nil || !strings.Contains(err.Error(), "config.broker.broker.issuing_ca_dir is set") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

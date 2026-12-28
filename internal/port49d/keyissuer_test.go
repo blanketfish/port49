@@ -118,6 +118,9 @@ func TestIssuingCAFromNewToFinishThroughASecret(t *testing.T) {
 			t.Fatalf("%s: %d %q", step, code, errs)
 		}
 		r.quiet("stderr of "+step, errs)
+		if strings.Contains(errs, "older versions") {
+			t.Errorf("%s for a Kubernetes Secret talks of a secrets manager:\n%s", step, errs)
+		}
 		if !strings.Contains(errs, "sha256:") {
 			t.Errorf("%s says no fingerprint:\n%s", step, errs)
 		}
@@ -176,6 +179,10 @@ func TestIssuingCAFromNewToFinishAsFlatJSON(t *testing.T) {
 			t.Fatalf("%s: %d %q", step, code, errs)
 		}
 		r.quiet("stderr of "+step, errs)
+		// A secrets manager may keep older versions, and the old key is in them: the step says so, and finish names what to destroy.
+		if step != "stage" && !strings.Contains(errs, "keeps older versions") && !strings.Contains(errs, "destroy the older versions") {
+			t.Errorf("%s for a secrets manager does not say that older versions hold the old key:\n%s", step, errs)
+		}
 		var after map[string]string
 		if err := json.Unmarshal([]byte(out), &after); err != nil || after["unrelated"] != "kept" {
 			t.Fatalf("%s: %v %v", step, err, after)

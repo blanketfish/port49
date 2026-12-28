@@ -61,6 +61,9 @@ broker:
   issuing_ca_dir: /etc/port49/issuing-ca
   {{- end }}
   {{- $own := index .Values.config.broker "broker" | default dict }}
+  {{- if hasKey $own "issuing_ca_dir" }}
+  {{- fail "config.broker.broker.issuing_ca_dir is set, but the chart sets it itself, to the Secret broker.issuingCA.existingSecret. Remove it: an empty or other value makes the brokers read their own state_dir and start with no CA, or with a CA of their own." }}
+  {{- end }}
   {{- if index $own "client_ca_file" }}
   {{- fail "config.broker.broker.client_ca_file is set, but the chart now names the client CA under broker.identity, and the broker refuses to start when both are present. Remove client_ca_file. The chart uses people-ca.pem from the Secret named by broker.signInCASecret (people-ca.pem) as the CA; if your CA is a different file, set config.broker.broker.identity.humans to a list with an x509 entry whose trust_anchor_file is that path (examples/values-issuance.yaml shows a humans list)." }}
   {{- end }}
