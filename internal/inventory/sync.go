@@ -81,9 +81,12 @@ type Result struct {
 	ApprovedRemovals []HeldRemoval `json:"approved_removals,omitempty"`
 	Back             []string      `json:"back,omitempty"`
 	// Approval is what an approval did, and is set by Approve only: ApprovalDone when it let something through or found a named device
-	// back in service, ApprovalNothing when it let nothing through and something still waits, and ApprovalAlready when it let
-	// nothing through and nothing waits, since the devices of its list were dealt with before.
-	Approval string `json:"approval,omitempty"`
+	// back in service, ApprovalGone when every device of its list is gone or back, so there was nothing left to approve, and
+	// ApprovalChanged when a device of its list still waits, since its record is another one than the list showed. Approving is the ID
+	// of the list and ApprovingDevices how many devices it had.
+	Approval         string `json:"approval,omitempty"`
+	Approving        string `json:"approving,omitempty"`
+	ApprovingDevices int    `json:"approving_devices,omitempty"`
 	// Claims is each address that port49 keeps for a held device, though another one has it in the sources now, and ClaimsSummary the
 	// line about them.
 	Claims        []AddressClaim `json:"claimed_addresses,omitempty"`

@@ -65,7 +65,7 @@ func TestInventorySyncShowsAndApprovesHeldChanges(t *testing.T) {
 	if code, out := sync("--approve", res.HeldID); code != 0 || !strings.Contains(out, "changed  leaf-01: tls") {
 		t.Errorf("exit %d: %s", code, out)
 	}
-	if code, out := sync("--approve", res.HeldID); code != 0 || !strings.Contains(out, "Already approved: the devices on list "+res.HeldID+" are dealt with, and nothing waits") {
+	if code, out := sync("--approve", res.HeldID); code != 0 || !strings.Contains(out, "Already approved: the 2 devices on list "+res.HeldID+" are already gone") {
 		t.Errorf("exit %d: %s", code, out)
 	}
 	if code, out := sync("--dry-run"); code != 0 || !strings.Contains(out, "nothing would change") {

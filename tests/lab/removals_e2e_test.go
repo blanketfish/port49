@@ -242,7 +242,7 @@ func TestRemovalsEndToEnd(t *testing.T) {
 	ctx := context.Background()
 	print := func(res inventory.Result, full bool) (string, int) {
 		var b bytes.Buffer
-		code := synccmd.PrintApproval(&b, res, "", full, "port49-inventory sync", termstyle.Style{})
+		code := synccmd.PrintResultAs(&b, res, full, "port49-inventory sync", termstyle.Style{})
 		return strings.TrimSpace(b.String()), code
 	}
 	live := func(label string) inventory.Result {
@@ -296,7 +296,7 @@ func TestRemovalsEndToEnd(t *testing.T) {
 			return res, err
 		}
 		var b bytes.Buffer
-		code := synccmd.PrintApproval(&b, res, id, false, "port49-inventory sync", termstyle.Style{})
+		code := synccmd.PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
 		say("\n== port49-inventory sync --approve %s %v (exit %d)\n%s", id, devices, code, strings.TrimSpace(b.String()))
 		lastCode = code
 		return res, err
@@ -369,8 +369,8 @@ func TestRemovalsEndToEnd(t *testing.T) {
 	rawNow := slices.Clone(s.Current().Raw)
 	for _, old := range []struct{ label, id string }{{"the ID that was shown before the approval", id2}, {"the first list's ID", id1}} {
 		res, err = approve(old.id)
-		check(old.label+" approves nothing", "it says nothing was approved and exits 1, leaf-113 still served and waiting under its own ID, the bundle in force unchanged",
-			err == nil && res.Approval == inventory.ApprovalNothing && lastCode == 1 && served("leaf-113") && res.HeldID == id3 && bytes.Equal(s.Current().Raw, rawNow),
+		check(old.label+" approves nothing", "it says the devices are already gone and exits 0, leaf-113 still served and waiting under its own ID, the bundle in force unchanged",
+			err == nil && res.Approval == inventory.ApprovalGone && lastCode == 0 && served("leaf-113") && res.HeldID == id3 && bytes.Equal(s.Current().Raw, rawNow),
 			"error %v, approval %q, exit %d, leaf-113 served %v, bundle unchanged %v", err, res.Approval, lastCode, served("leaf-113"), bytes.Equal(s.Current().Raw, rawNow))
 		_, err = approve(old.id, "leaf-113")
 		check(old.label+" cannot name the new device", "refused: the device is not on that list, the bundle in force unchanged",

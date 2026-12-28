@@ -336,12 +336,12 @@ func TestARecordThatChangedAfterTheLookIsNotApproved(t *testing.T) {
 	}
 }
 
-// An approval says what it did: approved, nothing while something waits (an old ID), or already done with nothing waiting.
-func TestAnApprovalSaysIfItApprovedNothing(t *testing.T) {
+// An approval says what it did: approved, nothing left because every device of its list is gone, or the list changed.
+func TestAnApprovalSaysWhatItDid(t *testing.T) {
 	rig, shown := threeGone(t)
 	rig.later(time.Minute)
-	if res := rig.allow(t, shown.HeldID); res.Approval != ApprovalDone {
-		t.Fatalf("the whole list approved: %q", res.Approval)
+	if res := rig.allow(t, shown.HeldID); res.Approval != ApprovalDone || res.Approving != shown.HeldID || res.ApprovingDevices != 3 {
+		t.Fatalf("the whole list approved: %q %q %d", res.Approval, res.Approving, res.ApprovingDevices)
 	}
 	rig.src.inv = at("room", 6) // one more is gone after the list was shown
 	rig.later(time.Minute)
@@ -350,7 +350,7 @@ func TestAnApprovalSaysIfItApprovedNothing(t *testing.T) {
 		t.Fatalf("%+v", waiting)
 	}
 	rig.later(time.Minute)
-	if res := rig.allow(t, shown.HeldID); res.Approval != ApprovalNothing || heldNames(res) != "leaf-07" || !rig.inForce("leaf-07") {
+	if res := rig.allow(t, shown.HeldID); res.Approval != ApprovalGone || heldNames(res) != "leaf-07" || !rig.inForce("leaf-07") || res.ApprovingDevices != 3 {
 		t.Fatalf("the old ID while one waits: %q, %s", res.Approval, heldNames(res))
 	}
 	rig.later(time.Minute)
@@ -358,8 +358,20 @@ func TestAnApprovalSaysIfItApprovedNothing(t *testing.T) {
 		t.Fatalf("the new ID: %q", res.Approval)
 	}
 	rig.later(time.Minute)
-	if res := rig.allow(t, shown.HeldID); res.Approval != ApprovalAlready {
+	if res := rig.allow(t, shown.HeldID); res.Approval != ApprovalGone || len(res.HeldRemovals) != 0 {
 		t.Fatalf("the old ID with nothing waiting: %q", res.Approval)
+	}
+}
+
+// A device of the list whose record is another one now still waits, and nothing was approved.
+func TestAnApprovalOfAListThatChangedSaysSo(t *testing.T) {
+	rig := lostRig(t, guardedPolicy("", true), setAttr(at("room", 10), "site", "core"))
+	rig.src.inv = setAttr(rig.src.inv, "site", "", 0, 1, 2)
+	shown := rig.sync(t)
+	rig.src.inv = setAttr(rig.src.inv, "rack", "r9", 0) // leaf-01's record is another one after the look
+	res, err := rig.s.Approve(context.Background(), "t", shown.HeldID, []string{"leaf-01"})
+	if err != nil || res.Approval != ApprovalChanged || heldDevices(res) < 3 || len(res.ApprovedRemovals) != 0 {
+		t.Fatalf("%v %q %d waiting\n%s", err, res.Approval, heldDevices(res), rig.out)
 	}
 }
 

@@ -43,6 +43,7 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 		bySource[r.Source] = append(bySource[r.Source], r)
 	}
 	var held []HeldRemoval
+	approvedDevice := map[key]bool{} // each device that has an entry in the approval exactly as it was shown
 	seen := map[key]bool{} // each device that the sources still give in some other way than as it was
 	for source, entries := range bySource {
 		limit, off := s.limitOf()
@@ -50,6 +51,7 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 			seen[key{r.Source, r.Device}] = true
 			if allow.approves(r) {
 				v.approved = append(v.approved, r)
+				approvedDevice[key{r.Source, r.Device}] = true
 			}
 		}
 		if off {
@@ -88,7 +90,7 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 			if slices.ContainsFunc(held, func(h HeldRemoval) bool { return h.Device == name && h.Source == loss.Source }) {
 				continue // already waiting for a reason that port49d counts
 			}
-			if (loss.Over || allow != nil || now.Before(v.state.FullUntil) || before[key{loss.Source, name}]) && !allow.approvesDevice(loss.Source, name) {
+			if (loss.Over || allow != nil || now.Before(v.state.FullUntil) || before[key{loss.Source, name}]) && !approvedDevice[key{loss.Source, name}] && !allow.approves(r) {
 				held = append(held, r)
 			}
 		}
@@ -131,28 +133,14 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 // approves is whether the approval lists r: the whole entry, as it was shown.
 func (a *allowance) approves(r HeldRemoval) bool { return a != nil && a.removals[r] }
 
-// approvesDevice is whether the approval lists a removal of this device in source, for whatever reason: a device that is approved is
-// approved for every reason that it waits.
-func (a *allowance) approvesDevice(source, device string) bool {
-	if a == nil {
-		return false
-	}
-	for r := range a.removals {
-		if r.Source == source && r.Device == device {
-			return true
-		}
-	}
-	return false
-}
-
 // covers is whether the approval lists a removal of this device that shows this very change of its key, transport or address, which the
 // approval lets through with it. A change that is another one now was not shown.
-func (a *allowance) covers(device, change string) bool {
+func (a *allowance) covers(device, change, now string) bool {
 	if a == nil {
 		return false
 	}
 	for r := range a.removals {
-		if r.Device == device && r.Change != "" && r.Change == change {
+		if r.Device == device && r.Change != "" && r.Change == change && r.Now == now {
 			return true
 		}
 	}

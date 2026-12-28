@@ -250,7 +250,7 @@ func (s *Syncer) hold(policyRaw []byte, prev *Published, prevPol, next *policy.P
 	}
 	for _, c := range bundle.ConnectionChanges(prevPol, next, now) {
 		// The list may have had it with the addresses, because another device on it had a claim to one.
-		if allow != nil && (allow.changes[c] || allow.covers(c.Device, bundle.ChangesText(byDevice[c.Device])) || allow.changes[bundle.Readdressed(c, next, c.Device, old[c.Device].Addresses, new[c.Device].Addresses)]) {
+		if allow != nil && (allow.changes[c] || allow.covers(c.Device, bundle.ChangesText(byDevice[c.Device]), recordHash(new[c.Device])) || allow.changes[bundle.Readdressed(c, next, c.Device, old[c.Device].Addresses, new[c.Device].Addresses)]) {
 			v.allowed = append(v.allowed, c)
 			continue
 		}
@@ -665,28 +665,62 @@ func (s *Syncer) Approve(ctx context.Context, caller, id string, devices []strin
 	if !quiet {
 		s.mirror(ctx)
 	}
-	res.Approval = approvalOf(res)
+	res.Approval, res.Approving, res.ApprovingDevices = approvalOf(res, allow), id, len(allow.devices())
+	s.sayApproval(res, allow)
 	return res, nil
 }
 
 // The words of Result.Approval.
 const (
 	ApprovalDone    = "approved"
-	ApprovalNothing = "nothing_approved"
-	ApprovalAlready = "already_approved"
+	ApprovalGone    = "nothing_left"
+	ApprovalChanged = "list_changed"
 )
 
-// approvalOf says what an approval's sync did. A sync that failed says nothing: its reason is the answer.
-func approvalOf(res Result) string {
-	switch {
-	case res.Outcome != OutcomePublished && res.Outcome != OutcomeUnchanged:
-		return ""
-	case len(res.Allowed) > 0 || len(res.ApprovedRemovals) > 0 || len(res.Back) > 0:
-		return ApprovalDone
-	case len(res.Held) > 0 || len(res.HeldRemovals) > 0 || len(res.StillHeld) > 0:
-		return ApprovalNothing
+// devices is the devices of the entries that the approval names, sorted.
+func (a *allowance) devices() []string {
+	names := map[string]bool{}
+	for c := range a.changes {
+		names[c.Device] = true
 	}
-	return ApprovalAlready
+	for r := range a.removals {
+		names[r.Device] = true
+	}
+	return slices.Sorted(maps.Keys(names))
+}
+
+// approvalOf says what an approval's sync did. A sync that failed says nothing: its reason is the answer.
+func approvalOf(res Result, allow *allowance) string {
+	if res.Outcome != OutcomePublished && res.Outcome != OutcomeUnchanged {
+		return ""
+	}
+	if len(res.Allowed) > 0 || len(res.ApprovedRemovals) > 0 || len(res.Back) > 0 {
+		return ApprovalDone
+	}
+	waits := map[string]bool{}
+	for _, c := range res.Held {
+		waits[c.Device] = true
+	}
+	for _, r := range res.HeldRemovals {
+		waits[r.Device] = true
+	}
+	for _, name := range allow.devices() {
+		if waits[name] {
+			return ApprovalChanged
+		}
+	}
+	return ApprovalGone
+}
+
+// sayApproval is the log's line for an approval that let nothing through.
+func (s *Syncer) sayApproval(res Result, allow *allowance) {
+	switch res.Approval {
+	case ApprovalGone:
+		fmt.Fprintf(s.Log, "port49-inventory: %s asked to approve list %s: its %s are already gone, so there was nothing left to approve\n",
+			allow.caller, allow.id, countOf(res.ApprovingDevices))
+	case ApprovalChanged:
+		fmt.Fprintf(s.Log, "port49-inventory: %s asked to approve list %s: it changed since it was shown, so nothing was approved\n", allow.caller, allow.id)
+	}
 }
 
 func (s *Syncer) allowance(caller, id string, devices []string) (*allowance, error) {

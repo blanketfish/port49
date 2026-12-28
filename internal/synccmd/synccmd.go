@@ -121,10 +121,10 @@ func (f *Flags) RunWith(ask func(context.Context) (inventory.Result, error), nam
 			fmt.Fprintln(stderr, name+":", err)
 			return 1
 		}
-		return approvalCode(res, Code(res))
+		return Code(res)
 	}
 	var said bytes.Buffer
-	code := PrintApproval(&said, res, f.allow, f.showLeftOut, name, termstyle.New(stdout, os.Getenv))
+	code := PrintResultAs(&said, res, f.showLeftOut, name, termstyle.New(stdout, os.Getenv))
 	stdout.Write(said.Bytes())
 	return code
 }
@@ -135,7 +135,7 @@ var changeID = regexp.MustCompile(`^[0-9a-f]{16}$`)
 // Code is a sync's exit code: 0 for published and unchanged, 3 for the same without an answer from every source, 1 otherwise.
 // It is 1 too for a dry run that would hold a change back, and if a change that was to be let through is held all the same.
 func Code(res inventory.Result) int {
-	if res.Outcome != "published" && res.Outcome != "unchanged" || res.DryRun && len(res.Held)+len(res.HeldRemovals) > 0 || len(res.StillHeld) > 0 {
+	if res.Outcome != "published" && res.Outcome != "unchanged" || res.DryRun && len(res.Held)+len(res.HeldRemovals) > 0 || len(res.StillHeld) > 0 || res.Approval == inventory.ApprovalChanged {
 		return 1
 	}
 	if len(res.Unread) > 0 {
@@ -339,25 +339,24 @@ func waitingTotal(res inventory.Result) string {
 	return line + "By platform: " + strings.Join(plat, ", ")
 }
 
-// approvalCode is code, except that an approval that let nothing through while something still waits is 1.
-func approvalCode(res inventory.Result, code int) int {
-	if res.Approval == inventory.ApprovalNothing {
-		return 1
-	}
-	return code
-}
-
-// PrintApproval is PrintResultAs for the answer to --approve id: before the rest, a line that says if the approval let nothing through,
-// and why, or that what the list names was approved before. It ends with 1 when nothing was approved and something waits.
-func PrintApproval(w io.Writer, res inventory.Result, id string, full bool, name string, st termstyle.Style) int {
+// printApproval is the first line of an approval that let nothing through: why, and what is left. An ID whose devices are all gone is
+// no failure, since that is what the admin wanted. One whose devices still wait with another record is, since they were not approved.
+func printApproval(w io.Writer, res inventory.Result) {
+	list := inventory.Printable(res.Approving)
 	switch res.Approval {
-	case inventory.ApprovalNothing:
-		fmt.Fprintf(w, "Nothing was approved with %s: the devices on that list are dealt with already, or the list has changed since. "+
-			"What waits now has the ID below.\n", inventory.Printable(id))
-	case inventory.ApprovalAlready:
-		fmt.Fprintf(w, "Already approved: the devices on list %s are dealt with, and nothing waits.\n", inventory.Printable(id))
+	case inventory.ApprovalGone:
+		them, are := fmt.Sprintf("The %d devices", res.ApprovingDevices), "are"
+		if res.ApprovingDevices == 1 {
+			them, are = "The device", "is"
+		}
+		if len(res.Held)+len(res.HeldRemovals) == 0 {
+			fmt.Fprintf(w, "Already approved: %s on list %s %s already gone, so there was nothing left to approve.\n", strings.ToLower(them[:1])+them[1:], list, are)
+		} else {
+			fmt.Fprintf(w, "%s on list %s %s already gone, so there was nothing left to approve. Another list waits:\n", them, list, are)
+		}
+	case inventory.ApprovalChanged:
+		fmt.Fprintf(w, "The list changed since you looked, so nothing was approved. What waits now has the ID below:\n")
 	}
-	return approvalCode(res, PrintResultAs(w, res, full, name, st))
 }
 
 // PrintResult is PrintResultAs for the command on the service's host, with no color.
@@ -369,6 +368,7 @@ func PrintResult(w io.Writer, res inventory.Result, full bool) int {
 // each is printed through inventory.Printable. full lists every device port49 can't serve, after the lines that sum them up. st says
 // whether there is color: only in a terminal.
 func PrintResultAs(w io.Writer, res inventory.Result, full bool, name string, st termstyle.Style) int {
+	printApproval(w, res)
 	for _, l := range res.Filters {
 		fmt.Fprintf(w, "%s\n", inventory.Printable(l))
 	}
