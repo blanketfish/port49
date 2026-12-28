@@ -21,8 +21,8 @@ At the end, no line in `keys:` may name the leaked file. If one stays, a later e
 
 ## 1. Make the new key {#add-a-version-with-a-new-file}
 
-Every version is a new file with a new name. Never edit a key file: at its next restart port49d would take the change, and its devices
-couldn't log in ([alert](../../reference/alerts.md#port49_key_secret_files_changed)).
+Every version is a new file, with [the next number](#next-number) in its name. Never edit a key file: at its next restart port49d takes the change, and devices
+can't log in ([alert](../../reference/alerts.md#port49_key_secret_files_changed)).
 
 [`port49d key device`](../../reference/commands/port49d.md#port49d-key-device) makes it, and never prints it.
 
@@ -79,7 +79,9 @@ couldn't log in ([alert](../../reference/alerts.md#port49_key_secret_files_chang
     A port49d that restarts while the policy names a missing file doesn't start (`lstat ...: no such file`)
     ([systemd](../../troubleshoot/wont-start-systemd.md#a-key-file-is-missing-after-a-restart), [containers](../../troubleshoot/wont-start-containers.md#a-key-file-is-missing-after-a-restart), [Helm](../../troubleshoot/wont-start-helm.md#a-key-file-is-missing-after-a-restart)).
 
-On **your computer**, edit `policy.yaml`. The new key becomes `current`. The old one moves to `accept`, with the last day it may be used. Use your own names. The Compose stack calls the key set `k`:
+On **your computer**, edit `policy.yaml`. The new key becomes `current`. The old one moves to `accept`, with the last day it may be used. Use your own names. The Compose stack calls the key set `k`.
+
+<a id="next-number"></a>Use the next number after the highest one you have ever used, also if that key is long gone. The example goes from 1 to 2.
 
 ```yaml title="policy.yaml"
 keys:
@@ -95,8 +97,10 @@ keys:
 
 ## 3. Put the policy in place
 
-Follow [Put a policy in place](../policy/put-in-place.md). port49d logs `version 2 added`. While the file is missing, it keeps the old policy
-and tries again every 30 seconds.
+Follow [Put a policy in place](../policy/put-in-place.md). port49d logs `version N added`, with your number. If the key's file is missing, it tries again every 30 seconds.
+
+If the line doesn't come, look for `refused` in the log: the old policy is still in force, and nothing has changed for your devices
+([what to do](../policy/put-in-place.md#refused)). Go to step 4 only after the line is there.
 
 ## 4. Change the devices
 

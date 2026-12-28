@@ -108,10 +108,17 @@ them there instead ([Add, change or remove a device](../devices/change.md)).
     You should see one line for each process, with your hash and `reloaded`, `in force again` or `unchanged ... in force`. For an inventory file, look for
     `inventory reloaded` in the log. The hashes there aren't your file's.
 
-## If a process says `refused`
+## If a process says `refused` {#refused}
 
-The line gives the reason. The policy from before stays in use, and logins go on. Correct the file and put it in place again. The one exception is when you
-[take the usernames out for a directory](../../install/sign-in/groups.md#4-take-the-usernames-out-of-the-policy): then the broker refuses it until you restart it with the directory. After 5 minutes the alert
+The line gives the reason. The policy from before stays in use, and logins go on. Correct the file and put it in place again.
+
+If it says `a version's reference never changes, so add a new version instead`, that version of a TACACS+ key had another file before. Give the new key
+[the next number you have never used](../keys/device-key.md#next-number), in the policy and in its file's name.
+
+One refusal is expected: when you [take the usernames out for a directory](../../install/sign-in/groups.md#4-take-the-usernames-out-of-the-policy), the broker
+refuses the file until you restart it with the directory.
+
+After 5 minutes the alert
 [port49_policy_file_refused](../../reference/alerts.md#port49_policy_file_refused) tells you too.
 
 When you need it: with Helm, a change to `config.port49d` or `config.broker` restarts pods, and a change to the policy doesn't. If you change both, put the

@@ -29,6 +29,7 @@ var ownLimit = map[string]int{
 	"install/device/cisco-nx-os.md":          1300,
 	"install/device/juniper-junos.md":        1350,
 	"operate/servers/restore.md":             2175, // what to do when a step refuses is beside the step; the issuing CA after a rotation, for all three installs
+	"operate/keys/device-key.md":             1070, // the version number that port49d refuses, and what to do when it does
 	"operate/keys/encryption-key.md":         1180,
 	"operate/keys/issuing-ca.md":             1130,
 	"install/backups.md":                     1070,
