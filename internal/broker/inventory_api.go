@@ -130,11 +130,6 @@ func (b *Broker) inventoryFailed(w http.ResponseWriter, what string, err error, 
 			"take as a start, so it is not known to have started anything. Its log says what it did; if the broker and the service are not the same version, "+
 			"upgrade the older one")
 		return
-	case strings.HasPrefix(what, "reading the list"):
-		b.logf("broker: %s: %s", what, printsafe.Line(err.Error(), 300))
-		writeError(w, http.StatusServiceUnavailable, "inventory_unanswered", "port49-inventory did not answer. Nothing was approved, and no "+
-			"touch was asked for. Run the command again")
-		return
 	case what == "asking about a run":
 		// The run began: a sync that the person asked for is, or was, running there.
 		b.logf("broker: %s: %s", what, printsafe.Line(err.Error(), 300))
@@ -147,6 +142,11 @@ func (b *Broker) inventoryFailed(w http.ResponseWriter, what string, err error, 
 		writeError(w, http.StatusServiceUnavailable, "inventory_unreachable", "the broker can't reach port49-inventory ("+
 			strings.TrimPrefix(short, "no connection to the inventory service: ")+"). No sync was asked for. Logins go on with the last "+
 			"list. Root can do the same on the port49-inventory server: sudo port49-inventory sync")
+		return
+	case strings.HasPrefix(what, "reading the list"):
+		b.logf("broker: %s: %s", what, printsafe.Line(err.Error(), 300))
+		writeError(w, http.StatusServiceUnavailable, "inventory_unanswered", "port49-inventory did not answer. Nothing was approved, and no "+
+			"touch was asked for. Run the command again")
 		return
 	}
 	b.logf("broker: %s: port49-inventory did not answer well: %s", what, printsafe.Line(err.Error(), 300))

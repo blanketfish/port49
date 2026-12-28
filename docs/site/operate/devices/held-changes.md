@@ -53,10 +53,8 @@ If devices get another address or TACACS+ key, approve the list and change the d
     port49 inventory sync --dry-run
     ```
 
-    You need the [right `sync_inventory`](../../install/admin-access.md#rights). No broker, or no right? Root can run
-    `port49-inventory sync --dry-run` **on the inventory server**
-    (`docker compose exec port49-inventory port49-inventory sync --dry-run` in the Compose folder, or
-    `kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync --dry-run`).
+    You need the [right `sync_inventory`](../../install/admin-access.md#rights). With no broker or no right, root runs
+    `port49-inventory sync --dry-run` **on the inventory server**, as [here](start-a-sync.md).
 
     You see one row for each device, and an ID:
 
