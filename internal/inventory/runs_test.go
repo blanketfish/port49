@@ -313,3 +313,24 @@ func TestTheLogNamesTheRunAndWhoJoined(t *testing.T) {
 	}
 	close(hold.release)
 }
+
+// Root's sync that joins a person's waiting sync goes ahead of the dry runs that wait, with the one it joined.
+func TestRootJoiningAPersonsSyncIsNotLeftBehindDryRuns(t *testing.T) {
+	runs, hold, _ := runsRig(t)
+	runs.Start(RunRequest{}, "local")
+	<-hold.started
+	dry, _ := runs.Start(RunRequest{DryRun: true, Person: "user:x@example.com"}, "cn:b")
+	sync, _ := runs.Start(RunRequest{Person: "user:y@example.com"}, "cn:b")
+	root, _ := runs.Start(RunRequest{}, "local")
+	if root.Run != sync.Run {
+		t.Fatal("root did not join the person's sync")
+	}
+	close(hold.release)
+	waitDone(t, runs, dry.Run)
+	runs.mu.Lock()
+	order := append([]string(nil), runs.finished...)
+	runs.mu.Unlock()
+	if len(order) < 3 || order[1] != sync.Run {
+		t.Fatalf("finished in the order %v, want the joined sync (%s) second", order, sync.Run)
+	}
+}

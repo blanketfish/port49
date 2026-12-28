@@ -87,6 +87,7 @@ type Runs struct {
 type run struct {
 	id     string
 	state  string
+	ahead  bool // goes before the dry runs and syncs of people: the local socket's and an approval, or one that one of them joined
 	plain  bool // a sync with no dry run and no approval: a second one that asks while this waits joins it
 	req    RunRequest
 	who    string // the person and the broker that asked, or the local caller, as the log says it
@@ -135,11 +136,12 @@ func (rs *Runs) Start(req RunRequest, caller string) (RunState, error) {
 	ahead := first(req)
 	var inClass int
 	for _, q := range rs.queue {
-		if first(q.req) == ahead {
+		if q.ahead == ahead {
 			inClass++
 		}
 		// A plain sync joins one that waits, and so does a person's dry run: a read that needs no touch, asked again, is the same read.
 		if plain && q.plain || req.DryRun && req.Person != "" && q.req.DryRun && q.req.Person == req.Person {
+			q.ahead = q.ahead || ahead // root that joins a person's sync is not left behind the dry runs that wait
 			rs.joined(q, who)
 			return q.stateLocked(), nil
 		}
@@ -148,7 +150,7 @@ func (rs *Runs) Start(req RunRequest, caller string) (RunState, error) {
 	if inClass >= map[bool]int{true: maxQueued, false: maxQueuedPeople}[ahead] {
 		return RunState{}, ErrBusy
 	}
-	r := &run{id: newRunID(), state: RunWaiting, plain: plain, req: req, who: who}
+	r := &run{id: newRunID(), state: RunWaiting, plain: plain, ahead: ahead, req: req, who: who}
 	rs.byID[r.id] = r
 	rs.queue = append(rs.queue, r)
 	rs.say(r)
@@ -200,7 +202,7 @@ func (rs *Runs) pump() {
 	if rs.active || rs.closed || len(rs.queue) == 0 {
 		return
 	}
-	i := slices.IndexFunc(rs.queue, func(q *run) bool { return first(q.req) })
+	i := slices.IndexFunc(rs.queue, func(q *run) bool { return q.ahead })
 	if i < 0 {
 		i = 0
 	}
