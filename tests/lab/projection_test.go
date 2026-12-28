@@ -150,7 +150,7 @@ func configEntry(cmd string) bool { return cmd == "configure" || cmd == "edit" }
 // no measurement lets it carry. Each is the roles block of a policy pinning
 // set 1.1.0. Which shape a composition renders to is the generator's, from
 // the facts the binary ships, and the note records it; the test asserts the
-// shape each renders to under set 1.1.0 as shipped, both ways, so a shape that
+// shape each renders to under the no-entry-denies variant, both ways, so a shape that
 // silently fails closed, or stops failing closed, fails the run (Task 19
 // review, finding 3).
 var projectionShapes = []struct {
@@ -189,7 +189,7 @@ var projectionShapes = []struct {
 	// with the bits that enter configuration mode dropped, the reply carries
 	// the deny, the device refuses the configuration in every form typed and
 	// over NETCONF, runs everything else the model says it runs, and never
-	// enters configure or edit. Under set 1.1.0's facts as shipped
+	// enters configure or edit. Under the no-entry-denies variant's facts
 	// (DenyBindsRPCs false: a deny beneath a sent bit guards the CLI alone,
 	// option C) it is the fail-closed reply, where the same refusals hold.
 	{"admin keeping a keyword deny", `  - {name: r, privilege: admin, permit: ["**"], deny: ["show configuration **"]}`, projection.ShapeFailClosed},

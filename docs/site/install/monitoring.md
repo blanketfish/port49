@@ -5,8 +5,7 @@ description: Scrape port49's metrics with Prometheus and load its alert rules, f
 
 # Turn on monitoring
 
-At the end of this page Prometheus reads port49's metrics, and its alerts tell you when port49 or etcd is in trouble. You need a running
-Prometheus.
+Let Prometheus read port49's metrics, and load the alerts that tell you when port49 or etcd is in trouble. You need a running Prometheus.
 
 ## 1. Let Prometheus scrape port49
 
@@ -69,8 +68,9 @@ port49d's own disk has [`port49_accounting_spool_disk_slow`](../reference/alerts
 
 ## 2. Load the alert rules
 
-1. Download the rules of your release:
-   `https://raw.githubusercontent.com/blanketfish/port49/v<version>/deploy/alerts/port49.rules.yaml`.
+With Helm and [`prometheusRule.enabled`](../reference/helm-chart.md#value-prometheusRule-enabled) from step 1, the rules are loaded. Go on with step 3.
+
+1. Download [the alert rules](https://raw.githubusercontent.com/blanketfish/port49/main/deploy/alerts/port49.rules.yaml).
 2. Name the file under `rule_files:` in `prometheus.yml`, and reload Prometheus.
 3. Route the alerts by their `severity` label. `page` means that port49 is refusing devices or losing records now. `ticket` can wait.
 

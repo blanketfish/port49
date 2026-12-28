@@ -16,8 +16,10 @@ func TestTheKeyRotationPageHasTheCellsCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	blocks := pageBlocks(helmTabs(string(page)))
-	order := []string{"helm get values t ", "create secret generic port49-encryption", "encryption.previous.id=e2",
-		"encryption.id=e2", "encryption.previous.id= ", "get configmap t-port49d t-broker ", `"op": "remove"`}
+	const eso = "apply -f deploy/helm/port49/examples/external-secret-install.yaml\n"
+	order := []string{"helm get values t ", "port49d key sealing --id e2 ", "vault kv put -mount=secret -cas=0 port49/encryption/e2 ", eso,
+		"create secret generic port49-encryption", "helm upgrade t ", "helm upgrade t ", "helm upgrade t ",
+		"get configmap t-port49d t-broker ", eso, `"op": "remove"`}
 	if len(blocks) != len(order) {
 		t.Fatalf("the tab has %d blocks of commands, want %d:\n%s", len(blocks), len(order), strings.Join(blocks, "\n--\n"))
 	}
@@ -28,6 +30,17 @@ func TestTheKeyRotationPageHasTheCellsCommands(t *testing.T) {
 		if strings.Contains(blocks[i], "helm upgrade") && (!strings.Contains(blocks[i], "helm upgrade t ") ||
 			!strings.Contains(blocks[i], "rollout status statefulset/t-port49d\n") || !strings.HasSuffix(blocks[i], "rollout status statefulset/t-broker\n")) {
 			t.Errorf("block %d upgrades and doesn't wait for both rollouts:\n%s", i+1, blocks[i])
+		}
+	}
+	// each upgrade comes after its edit of values.yaml
+	for step, want := range map[string]string{
+		"# step 1": "{existingSecret: port49-encryption, id: c1, key: encryption.key, previous: {id: e2, key: encryption-e2}}",
+		"# step 2": "{existingSecret: port49-encryption, id: e2, key: encryption-e2, previous: {id: c1, key: encryption.key}}",
+		"# step 3": "{existingSecret: port49-encryption, id: e2, key: encryption-e2}",
+	} {
+		got, err := oneStep(valuesSteps(helmTabs(string(page))), step, "helm upgrade t ")
+		if err != nil || !strings.HasPrefix(got.Values, "encryption: "+want+" ") {
+			t.Errorf("%s: %v, values %q, want encryption: %s", step, err, got.Values, want)
 		}
 	}
 }

@@ -4,7 +4,7 @@ Each component's config, built from the values and merged with config.port49d / 
 mount, and every secret_ref is a file: reference.
 */}}
 {{/*
-The sealing keys. `current` is encryption.key in the Secret; during a rotation `previous` is the old key's
+The encryption keys. `current` is encryption.key in the Secret; during a rotation `previous` is the old key's
 file in the same Secret (spec decision 54 ruling 13). Both components get the same.
 */}}
 {{- define "port49.encryption" -}}
@@ -69,7 +69,7 @@ broker:
   {{- end }}
   # Who may sign in with a certificate of their own: the CA in broker.signInCASecret (people-ca.pem), a Secret of its own, so that
   # cert-manager or External Secrets can own broker.tls.existingSecret whole. Admin calls check the person's key
-  # against Yubico's roots, which the image carries, or your own file (broker.attestationRootsConfigMap).
+  # against Yubico's roots, which the image carries, or a newer copy of them (broker.attestationRootsConfigMap).
   # An identity of your own in config.broker.broker (examples/values-issuance.yaml) is merged over
   # this, and its lists replace these.
   identity:

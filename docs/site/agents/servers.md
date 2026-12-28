@@ -34,7 +34,7 @@ port49d admits a device by the source address of its connection. What changes it
   client given one URL has no failover.
 - `keys.existingSecret`: mounted whole at `/etc/port49/keys`, in port49d's pod only.
 - `encryption.existingSecret` and `encryption.id`: mounted in both pods.
-- `policy` and `inventory`: files, given with `--set-file`.
+- `policy` and `inventory`: the text of the two files.
 
 The chart mounts every secret as a file, never as an environment variable and never with `subPath`. The pod sets `fsGroup: 65532` with
 `fsGroupChangePolicy: OnRootMismatch`, and the volume's `defaultMode` is `0440`, so the files are `root:65532` 0440. The kubelet updates only a
@@ -50,7 +50,7 @@ port49 refuses a `file:` secret unless the file and every directory above it pas
 - **Mode:** no world bit, and no write bit for anyone but the owner.
 - **Group read:** only for a group the process is in, its own or a supplementary one such as Kubernetes' `fsGroup`.
 - **POSIX ACL:** judged by its entries. Any other user, a group the process is not in, anyone with write, or other with anything is refused.
-- **Link:** followed, but for a device key the file it comes to must lie inside `key_secret_refs.file_dir`.
+- **Link:** followed, but for a TACACS+ key the file it comes to must lie inside `key_secret_refs.file_dir`.
 - **Directories:** the one that holds the file, and every one above it, is owned by the service user or root and not writable by others. A
   read-only mount does not excuse the holding directory. The one excuse is a sticky directory that the service user or root owns (the Vault
   injector's 1777 volume), for a file with one hard link.
@@ -64,8 +64,8 @@ Every refusal names the file and the fix, and none prints a byte of the secret.
   runs.
 - A reference that does not parse is refused without being printed, because the likeliest cause is the secret pasted where its name goes. Rotate
   that secret. An empty secret is refused.
-- The sealing key ([`encryption`](../reference/config/port49d.md#encryption)) must be exactly 32 bytes. Keep it outside `file_dir`, or a policy could name it as a
-  device key.
+- The encryption key ([`encryption`](../reference/config/port49d.md#encryption)) must be exactly 32 bytes. Keep it outside `file_dir`, or a policy could name it as a
+  TACACS+ key.
 - port49d refuses a policy's `secret_ref` outside [`key_secret_refs`](../reference/config/port49d.md#key_secret_refs) before it reads anything. Changing
   that setting needs a restart, and `port49-broker` refuses it.
   [`port49 policy test --config port49d.yaml`](../reference/commands/port49.md#port49-policy-test) checks a policy against it.
@@ -74,7 +74,7 @@ Every refusal names the file and the fix, and none prints a byte of the secret.
 
 The steps are on [Secrets in a secrets manager](../install/secret-managers.md).
 
-| Mechanism | Device keys | Sealing key | Why |
+| Mechanism | TACACS+ keys | Encryption key | Why |
 |---|---|---|---|
 | systemd `LoadCredential=` | no | yes, for port49d | systemd renders the file `root:root` 0440 with an ACL for `port49d` alone. It can't add a credential to a running unit. Untested for the broker. |
 | Compose `secrets:` | no | untested by itself | Compose applies no `uid`, `gid` or `mode`, so the host file must be `root:65532` 0440. port49d refuses 0444. Adding one recreates port49d. |

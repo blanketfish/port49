@@ -1,43 +1,43 @@
 ---
 title: port49
-description: A TACACS+ server that lets people log in to routers and switches with their company login or a certificate, instead of a shared password.
+description: A TACACS+ server that brings single sign-on to the routers and switches you already have.
 ---
 
-# port49
+# Your routers can't do single sign-on. port49 does it for them.
 
-port49 is a TACACS+ server for network teams. Your engineers log in to routers and switches with their company
-login, a certificate or their directory password, and nobody shares a device password any more.
-
-On your routers and switches it's the normal TACACS+ configuration you already know, pointed at port49. There is nothing to
-install on them.
+Sign in once with your company login, then open any device your policy allows. port49 is a TACACS+ server, so your routers and switches
+need nothing new installed. They get the normal TACACS+ configuration you already know, pointed at port49.
 
 [Try it on your laptop](start/try-it.md){ .md-button .md-button--primary }
 [What you need](start/is-it-for-you.md){ .md-button }
 
+Run the commands on **your computer**.
+
 ## What it looks like
 
-An engineer types this on their laptop:
+Sign in once, then connect:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 port49 login --oidc                      # once, in the browser
 port49 ssh edge-rtr-1                    # a shell on the router
 port49 ssh edge-rtr-1 -- show version    # or one command
 ```
 
-[`port49 login`](reference/commands/port49.md#port49-login) signs them in for the day.
+[`port49 login`](reference/commands/port49.md#port49-login) signs you in for the day.
 [`port49 ssh`](reference/commands/port49.md#port49-ssh) gets a temporary password that is good for that one device, and
-types it for them.
+types it for you.
 
 [How a login works](start/how-a-login-works.md) shows it step by step.
 
 ## What you get
 
-- **People log in as themselves.** When someone leaves your company, [one command](operate/people/revoke.md) stops their logins on every
-  device.
-- **One file says who may do what.** You review a change to it like any other change, and
-  [`port49 policy diff`](reference/commands/port49.md#port49-policy-diff) shows who would gain access.
-- **A log with names.** It records every login, and every command a device asks port49 about.
-- **A way in when port49 is down.** Devices then use their local account. We measured that on every platform below.
+- **Your password never touches a device.** Each login gets its own password. It works on that one device, then expires.
+- **YubiKey touch, where you want it.** Ask for [a touch](install/second-factor-per-login.md) before a login to your most important
+  devices, or all of them.
+- **Automation without saved passwords.** [Ansible](use/ansible.md), [Python](use/python.md) and
+  [backup jobs](install/script-identities.md) sign in as themselves and get a temporary password for each device.
+- **Policy you can test.** [See who gains or loses access](operate/policy/test-and-review.md) before a change goes live.
+- **A log that says why.** See who logged in, what they ran, and [which rule allowed or refused it](reference/decision-log.md).
 
 ## Devices it works with
 
@@ -49,7 +49,7 @@ types it for them.
 ## What you need
 
 - Linux servers with systemd, one Docker host, or Kubernetes with Helm.
-- A way people already sign in: an identity provider such as Keycloak, a certificate authority, or an LDAP directory.
+- A way your people already sign in: an identity provider such as Keycloak, certificates from your CA, or a directory password.
 - A list of your devices, from NetBox, Nautobot or a file.
 
 [What you need](start/is-it-for-you.md) has the details.
@@ -58,7 +58,7 @@ port49 is pre-release: the first beta will be `v0.1.0` ([Versions](reference/ver
 
 ## Already running port49?
 
-[Log in to a device](use/log-in.md), [check its health](operate/check-health.md) or [fix a problem](fix/index.md).
+[Log in to a device](use/log-in.md), [check its health](operate/check-health.md) or [troubleshoot a problem](troubleshoot/index.md).
 AI agents start at [For AI agents](agents/index.md).
 
 port49 is open source under Apache-2.0: [the code](https://github.com/blanketfish/port49) and

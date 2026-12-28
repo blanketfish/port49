@@ -16,5 +16,5 @@
 === "Helm"
 
     ```sh title="Where you run kubectl and helm"
-    helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values -f values.yaml
+    helm upgrade port49 deploy/helm/port49 -n port49 -f values.yaml
     ```

@@ -37,7 +37,7 @@ spec:
                 readOnlyRootFilesystem: true
                 capabilities: {drop: [ALL]}
               command: ["/usr/local/bin/port49", "workload", "token",
-                        "--broker", "https://port49-broker.netops.svc:8443",
+                        "--broker", "https://broker.example.com:8443",
                         "--broker-ca", "/etc/port49/broker-ca.pem",
                         "--token-file", "/var/run/secrets/port49/token",
                         "--devices-file", "/etc/port49/devices",

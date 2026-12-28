@@ -299,7 +299,7 @@ var l68 = map[string][]string{
 const l68Deny = `deny-commands=^( *show +security( .*)? *(\|.*)?| *(monitor|help|quit|exit|file|load|op|request|save|scp|set|start|test|junoscript)( .*)? *(\|.*)?| *set +cli( .*)? *(\|.*)?)$`
 
 // The shipped reply renders byte for byte as the no-reach-denies reply for every grant, except where
-// the no-reach-denies reply's reply leaves a permitted `show configuration` refused on the device
+// the no-reach-denies reply leaves a permitted `show configuration` refused on the device
 // (controller's ruling on the Task 6 lab run, 2026-10-16). There it sends L68's
 // measured reply. A plain readonly keeps the narrow shape and both bits (§8).
 func TestTheShippedReplyIsTheOneWithoutReachDenyBitsButWhereShowConfigurationIsRefused(t *testing.T) {
@@ -307,8 +307,8 @@ func TestTheShippedReplyIsTheOneWithoutReachDenyBitsButWhereShowConfigurationIsR
 	for _, c := range []struct {
 		name, level string
 		rules       []engine.Rule
-		// row is where shipped differs from no-reach-denies: L68's row, or "ruled", where
-		// it is the no-reach-denies reply's reply to the grant writing `deny: [monitor **]` (decision
+		// row is where the shipped reply differs from the no-reach-denies one: L68's row, or "ruled", where
+		// it is the no-reach-denies reply to the grant writing `deny: [monitor **]` (decision
 		// 48 ruling 2)
 		row string
 	}{
@@ -385,7 +385,7 @@ func TestTheShippedReplyIsTheOneWithoutReachDenyBitsButWhereShowConfigurationIsR
 		if c.row == "ruled" {
 			want, _ := Project(shipped(noReachDenies, c.level, append(slices.Clone(c.rules), deny("monitor **"))...))
 			if !slices.Equal(is.Attributes, want.Attributes) || len(is.ReachDenies()) != 1 {
-				t.Errorf("%s: not the no-reach-denies reply's reply with monitor denied\n shipped %q\n want  %q", c.name, is.Attributes,
+				t.Errorf("%s: not the no-reach-denies reply with monitor denied\n shipped %q\n want  %q", c.name, is.Attributes,
 					want.Attributes)
 			}
 		} else if !slices.Equal(is.Attributes, l68[c.row]) || len(denyCommands(is)) != 173 {

@@ -25,11 +25,11 @@ devices.[].attributes:
   short: "Your own key and value pairs, such as `site` and `role`, for scopes and key groups."
   full: "Free key and value pairs, such as `site`, `role` and `os_version`, that scopes match on and key groups can match on."
 devices.[].key_ref:
-  short: "The name of the device's shared key, from the policy file's `keys:`. Never the secret itself. Leave it out to use a key group."
-  full: "The name of the shared key this device uses. It wins over a key group that matches by `cidr` or `attributes`. If a key group matches the device by `name` with another key, port49d refuses the device. Ignored with `transport: tls`. The name must be in the policy file's `keys:` block (or port49d's). Never put the secret itself here."
+  short: "The name of the device's TACACS+ key, from the policy file's `keys:`. Never the secret itself. Leave it out to use a key group."
+  full: "The name of this device's TACACS+ key. It wins over a group that matches by `cidr` or `attributes`. If a group matches the device by `name` with another key, port49d refuses the device. Ignored with `transport: tls`. The name must be in the policy file's `keys:` block (or port49d's). Never put the secret itself here."
 devices.[].transport:
-  short: "`tcp` with a shared key, or `tls` with certificates."
-  full: "How the device speaks TACACS+: `tcp` (default), obfuscated under a shared key, or `tls`, mutual TLS with no shared key. With any other value, port49d refuses that device and loads the rest of the file."
+  short: "`tcp` with a TACACS+ key, or `tls` with certificates."
+  full: "How the device speaks TACACS+: `tcp` (default), obfuscated under a TACACS+ key, or `tls`, mutual TLS with no TACACS+ key. With any other value, port49d refuses that device and loads the rest of the file."
 key_groups.[].match.cidr:
   short: "The devices with an address in this range."
   full: "Matches the devices whose address is in this prefix, written without host bits. A group needs `cidr` or `attributes`; one with neither is refused."

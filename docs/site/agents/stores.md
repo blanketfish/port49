@@ -9,7 +9,7 @@ This page is for AI agents and for anyone who needs every case. For a task, use 
 
 It explains what port49 keeps in its two stores, and what happens when one fails. It has no steps. To set
 the stores up, see [Several regions](../install/several-regions.md) or [Run a trial without etcd](#run-a-trial-without-etcd). When a store is down now, go to
-[etcd is down, full or damaged](../fix/etcd.md).
+[etcd is down, full or damaged](../troubleshoot/etcd.md).
 
 ## The two roles
 
@@ -34,7 +34,7 @@ serving.
 - **etcd answers reads and takes no writes.** A token login fails at its write, so port49d closes its
   listeners as for a store that is down.
 
-The timings and what to do are on [etcd is down, full or damaged](../fix/etcd.md).
+The timings and what to do are on [etcd is down, full or damaged](../troubleshoot/etcd.md).
 
 ## One set of encryption keys everywhere
 
@@ -184,7 +184,7 @@ is denied.
 
 It records:
 
-- the [principal](../reference/words-we-use.md) and the groups
+- the [principal](../reference/glossary.md) and the groups
 - the privilege and the compiled policy for this device
 - the credential that authorized it
 - the session clock and a revocation mark
@@ -273,7 +273,7 @@ A workload certificate renews under the same SPIFFE ID, so a mark on one certifi
 renewal. Revoke the workload's principal ([`port49 revoke --principal spiffe://…`](../reference/commands/port49.md#port49-revoke)). Also revoke the
 certificate at its CA, so it can't renew.
 
-Who may revoke is policy. See [Roles, scopes and grants](../operate/policy/roles-scopes-grants.md).
+Who may revoke is policy. See [How to write a policy](../operate/policy/roles-scopes-grants.md).
 
 ## Run a trial without etcd
 

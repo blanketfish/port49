@@ -181,7 +181,7 @@ func TestOneEditOfManyDevicesHoldsThemAllAndNothingElse(t *testing.T) {
 		t.Errorf("port49_inventory_devices_held is %v", n)
 	}
 	out := rig.out.String()
-	for _, part := range []string{"49 devices keep their old shared key, transport and address", "at most 3 devices change so in an hour", "key room → core: 49 devices (leaf-01, " +
+	for _, part := range []string{"49 devices keep their old TACACS+ key, transport and address", "at most 3 devices change so in an hour", "key room → core: 49 devices (leaf-01, " +
 		"leaf-02, leaf-03, leaf-04, leaf-05 and 44 more)", "the same people may log in to them", "--allow-changes " + res.HeldID, "must keep the key groups for the old values",
 		"safety.max_connection_changes"} {
 		if !strings.Contains(out, part) {
@@ -366,14 +366,14 @@ func TestATransportChangeIsHeldAndTLSToTheSharedKeyIsFirst(t *testing.T) {
 		t.Fatalf("%+v", res.Held)
 	}
 	out := rig.out.String()
-	tls, key, up := strings.Index(out, "from TLS to the shared key, which is less secure: 3 devices (leaf-01, leaf-02, leaf-03)"),
-		strings.Index(out, "key room → core: 1 device (leaf-09)"), strings.Index(out, "from the shared key to TLS: 1 device (leaf-08)")
+	tls, key, up := strings.Index(out, "from TLS to the TACACS+ key, which is less secure: 3 devices (leaf-01, leaf-02, leaf-03)"),
+		strings.Index(out, "key room → core: 1 device (leaf-09)"), strings.Index(out, "from the TACACS+ key to TLS: 1 device (leaf-08)")
 	if tls < 0 || key < tls || up < key {
 		t.Errorf("%d %d %d in:\n%s", tls, key, up, out)
 	}
 	rig.out.Reset()
 	rig.allow(t, res.HeldID)
-	if out := rig.out.String(); !strings.Contains(out, "from TLS to the shared key, which is less secure: 3 devices") {
+	if out := rig.out.String(); !strings.Contains(out, "from TLS to the TACACS+ key, which is less secure: 3 devices") {
 		t.Errorf("%s", out)
 	}
 }
@@ -432,7 +432,7 @@ func TestADeviceWhoseOldKeyGroupIsGoneIsReleased(t *testing.T) {
 	if res.Outcome != OutcomePublished || len(res.Held) != 0 || strings.Contains(rig.sites(), "room") {
 		t.Fatalf("%+v %s", res, rig.sites())
 	}
-	if out := rig.out.String(); !strings.Contains(out, "leaf-01 gets its new shared key, transport or address, although the change was held") ||
+	if out := rig.out.String(); !strings.Contains(out, "leaf-01 gets its new TACACS+ key, transport or address, although the change was held") ||
 		!strings.Contains(out, "no key group") {
 		t.Errorf("%s", out)
 	}
@@ -761,7 +761,7 @@ func TestAPolicyThatTakesTheOldKeyOfHeldDevicesIsSaidOnce(t *testing.T) {
 			t.Errorf("%s: %q, %s", name, res.KeysReplaced, res.Outcome)
 		}
 		rig.sync(t)
-		if n := strings.Count(rig.out.String(), "keep the old shared key any longer"); n != 1 {
+		if n := strings.Count(rig.out.String(), "keep the old TACACS+ key any longer"); n != 1 {
 			t.Errorf("%s: said %d times: %s", name, n, rig.out)
 		}
 	}

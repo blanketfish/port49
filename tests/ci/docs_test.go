@@ -192,10 +192,12 @@ func TestTheNavAndThePagesAgree(t *testing.T) {
 		}
 		inNav[p] = true
 	}
+	// the two pages of the agent area that the Reference menu ends with
+	inMenu := map[string]bool{"agents/index.md": true, "agents/lab-register.md": true}
 	onDisk := map[string]bool{}
 	for _, p := range sitePages(t) {
 		onDisk[p] = true
-		switch agents := strings.HasPrefix(p, "agents/"); {
+		switch agents := strings.HasPrefix(p, "agents/") && !inMenu[p]; {
 		case agents && inNav[p]:
 			t.Errorf("mkdocs.yml: nav lists docs/site/%s: the agent area stays out of the menu", p)
 		case !agents && !inNav[p]:

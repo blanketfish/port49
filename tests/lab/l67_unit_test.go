@@ -454,7 +454,7 @@ func TestL67ComposeBrokerLoads(t *testing.T) {
 		}
 	}
 	for _, f := range []string{"etc/etcd/ca.pem", "etc/etcd/port49d.pem", "etc/etcd/port49d-key.pem", "etc/etcd/port49-broker.pem",
-		"etc/etcd/port49-broker-key.pem", "etc/broker/broker.pem", "etc/broker/broker-key.pem", "etc/broker/broker-ca.pem",
+		"etc/etcd/port49-broker-key.pem", "etc/broker/broker.pem", "etc/broker/broker-key.pem", "etc/broker/client-ca.pem",
 		"directory/users-ca.pem", "directory/directory-ca.pem", "directory/directory-client.pem",
 		"directory/directory-client-key.pem"} {
 		if err := os.WriteFile(filepath.Join(dir, f), []byte("x\n"), 0o600); err != nil {

@@ -13,7 +13,7 @@ func TestTheHelmReadmeSaysWhatTheIssuingCASecretNeeds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"port49d key issuing-ca new | kubectl -n port49 create -f -", "--set broker.replicas=3",
+	for _, want := range []string{"port49d key issuing-ca new | kubectl -n port49 create -f -", "broker: {replicas: 3}",
 		"Don't restart the brokers that still run", "forget-issuing-ca.sh", "If the Secret exists already, `kubectl` refuses"} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("the Helm README does not say %q", want)
@@ -32,7 +32,7 @@ func init() {
 	mustSay["install/secret-managers.md"] = append(mustSay["install/secret-managers.md"],
 		"port49-issuing-ca", "Who can read these Secrets", "-cas=0", "vault kv put", "issuing-ca-previous.pem",
 	)
-	mustSay["install/sign-in/which-one-is-yours.md"] = append(mustSay["install/sign-in/which-one-is-yours.md"],
+	mustSay["install/sign-in/security-key.md"] = append(mustSay["install/sign-in/security-key.md"],
 		"A stolen CA key is not limited by a touch",
 	)
 	mustSay["install/velero.md"] = append(mustSay["install/velero.md"], "issuing CA's key")

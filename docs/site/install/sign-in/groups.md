@@ -5,8 +5,8 @@ description: Connect port49 to Active Directory or LDAP, so that your policy can
 
 # Groups from your directory
 
-At the end, the broker can look people up in Active Directory or LDAP, so your policy can give access to a group. You need this
-to name groups in the policy, or if people sign in with a [directory password](directory-password.md). port49 can't read groups from Entra ID or Okta.
+Connect the broker to Active Directory or LDAP, so your policy can give access to a group. You need this
+to name groups in the policy, however people sign in, and always with a [directory password](directory-password.md).
 
 You need:
 
@@ -27,7 +27,7 @@ You need:
 
 ## 2. Describe the directory
 
-This is an Active Directory with a Kerberos keytab:
+On **every broker server**, add your directory to the config. This is an Active Directory with a Kerberos keytab:
 
 ```yaml title="port49-broker.yaml"
 broker:
@@ -48,7 +48,7 @@ broker:
 - [`servers`](../../reference/config/port49d.md#broker-directory-servers-uri): list more than one. The broker prefers its own
   [`site`](../../reference/config/port49d.md#broker-directory-servers-site), then the highest `priority`.
 - [`user_filter`](../../reference/config/port49d.md#broker-directory-user_filter): this one leaves out accounts disabled in Active Directory, so
-  disabling an account also ends its port49 access, within about 5 minutes. Without it, a disabled account keeps the access it has. We haven't tested this filter. Test it with one
+  disabling an account also ends its port49 access, within about 5 minutes. Without it, a disabled account keeps its access. Untested: try it with one
   account. With OpenLDAP, leave the line out.
 - [`nested_groups`](../../reference/config/port49d.md#broker-directory-nested_groups): `in_chain` for Active Directory, `recursive`
   elsewhere, `direct` if no group holds another group.
@@ -85,7 +85,10 @@ If people sign in with client certificates, the broker also needs
     ([`username_attribute`](../../reference/config/port49d.md#broker-directory-username_attribute)). The broker refuses to start with a policy that
     still has `username:` on a person. Leave it on scripts and services.
 
-[Put the changed policy in place](../../operate/policy/put-in-place.md). Then check the config
+[Put the changed policy in place](../../operate/policy/put-in-place.md). port49d takes it at once. **The broker's log says `refused` and `username is required` until its
+restart below. Go on, and don't put the names back.** With Helm, one `helm upgrade` changes both.
+
+Then check the config
 ([`port49-broker check-config`](../../reference/commands/port49-broker.md#port49-broker-check-config)) and restart the broker:
 
 --8<-- "docs/site/_snippets/restart-broker.md"
@@ -94,11 +97,15 @@ If people sign in with client certificates, the broker also needs
 
 === "systemd"
 
+    On **the broker server**:
+
     ```sh title="On the broker server"
     curl -s 127.0.0.1:9050/metrics | grep -e '^port49_directory_server_up' -e '^port49_directory_queries_total'
     ```
 
 === "Containers"
+
+    On **the broker server**:
 
     ```sh title="On the broker server"
     curl -s 127.0.0.1:9050/metrics | grep -e '^port49_directory_server_up' -e '^port49_directory_queries_total'
@@ -106,12 +113,25 @@ If people sign in with client certificates, the broker also needs
 
 === "Helm"
 
+    **Where you run kubectl and helm**:
+
     ```sh title="Where you run kubectl and helm"
     kubectl get --raw "/api/v1/namespaces/port49/pods/port49-broker-0:9050/proxy/metrics" | grep -e '^port49_directory_server_up' -e '^port49_directory_queries_total'
     ```
 
-You should see `port49_directory_server_up` at `1` for each server, and no `port49_directory_queries_total` line with `outcome="refused"` above 0. A
-refusal means that the directory didn't accept the broker's own sign-in. [Give someone access](../../operate/people/give-access.md) shows a group in the policy.
+You should see `port49_directory_server_up` at `1` for each server. A `port49_directory_queries_total` line with `outcome="refused"` above 0 means that the directory refused the broker's own sign-in, or a new password that someone put in the file: the broker's log says which. After a wrong new password it stays above 0 until a restart. [Give someone access](../../operate/people/give-access.md) shows a group in the policy.
+
+## Change the password or keytab {#change-the-password}
+
+1. Change it in the directory, and put the new file in place of the old one, with the same owner and mode. With containers, put it in
+   `local/directory/` and run `docker compose up -d`. With Helm, make the Secret again. The same goes for a client certificate and its key.
+2. Wait up to two minutes (with Helm, three). Each broker tries the new file with one bind, and uses the old one until the directory accepts it. Put the right file in place before any restart. Each broker binds on its own, so a wrong password costs one refused bind per broker.
+3. Check that the [log](../../troubleshoot/index.md#read-the-log) says `is in use`, and that someone can sign in.
+
+If the directory refuses the new file, the log says `refused the new`, and `port49_changed_file_not_in_use{file="directory_login"}` is 1.
+
+**The directory's CA:** put the old and the new CA in [`ca_file`](../../reference/config/port49d.md#broker-directory-ca_file). The broker reads it at each new
+connection, with no restart. We tested the password change against a simulated directory in code, and haven't run it against a real one.
 
 ## Who can change an entry
 

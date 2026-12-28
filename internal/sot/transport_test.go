@@ -83,11 +83,11 @@ func TestTheSourcesTransportIsTheDefault(t *testing.T) {
 			}
 			why := "device leaf-01 was on TLS, and its custom field tacacs_transport doesn't say tls or tcp, so port49d " +
 				"will refuse it once this is published: if transport in port49-inventory.yaml changed, put it back and " +
-				"restart port49-inventory; otherwise write tls in the field, or tcp to move the device to the shared key"
+				"restart port49-inventory; otherwise write tls in the field, or tcp to move the device to the TACACS+ key"
 			if c.m.TransportField == "" {
 				why = "device leaf-01 was on TLS, and its source in port49-inventory.yaml has no transport or " +
 					"transport_field now, so port49d will refuse it once this is published: put those lines back " +
-					"as they were, and restart port49-inventory. Don't guess: transport: tcp would move every device of the source to the shared key, and transport: tls " +
+					"as they were, and restart port49-inventory. Don't guess: transport: tcp would move every device of the source to the TACACS+ key, and transport: tls " +
 					"would move every one to TLS"
 			}
 			if said := strings.Contains(out.String(), why); said != (c.want == "tls_unconfirmed") {

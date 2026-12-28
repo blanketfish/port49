@@ -208,7 +208,7 @@ func policyTest(args []string, stdout, stderr io.Writer) int {
 	// The set the policy renders with, first: a reviewer reading a rendering
 	// change needs to know which adapters produced it (spec §8).
 	fmt.Fprintf(stdout, "platform_set: %s\n", p.PlatformSet())
-	for _, n := range []string{p.SessionWarningNotice()} {
+	for _, n := range []string{p.OlderSetNotice(files.policy, files.inventory), p.SessionWarningNotice()} {
 		if n != "" {
 			fmt.Fprintf(stdout, "notice: %s\n", n)
 		}
@@ -491,7 +491,7 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 	newPath := fs.String("new", "", "The policy file after the change.")
 	inventory := fs.String("inventory", "", "The inventory file to check both with. If you run the inventory service, save "+
 		"one with `port49 inventory export`.")
-	cfgPath := fs.String("config", "", "Read from this port49d.yaml how many devices may get another shared key "+
+	cfgPath := fs.String("config", "", "Read from this port49d.yaml how many devices may get another TACACS+ key "+
 		"(inventory.max_connection_changes). Default: 3 devices. No secret is read.")
 	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
@@ -847,7 +847,7 @@ func devicesText(n int) string {
 // printKeyMoves prints each move of devices to another shared key, and the entries of acks that let none through.
 func printKeyMoves(w io.Writer, moves []bundle.KeyMove, acks []policy.Acknowledgment, limit int, tooMany bool) {
 	for _, m := range moves {
-		what := fmt.Sprintf("%s another shared key: %s. Their logins fail until you change the devices", get(len(m.Changes)),
+		what := fmt.Sprintf("%s another TACACS+ key: %s. Their logins fail until you change the devices", get(len(m.Changes)),
 			m.Text())
 		switch {
 		case m.Covers():

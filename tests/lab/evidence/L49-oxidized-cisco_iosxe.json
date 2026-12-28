@@ -49,7 +49,7 @@
         "show inventory",
         "show running-config"
       ],
-      "config_bytes": 10351,
+      "config_bytes": 9044,
       "ended": true,
       "hostname_checked": "hostname xe1",
       "mint_principals": [
@@ -73,7 +73,7 @@
       "crashfile_written_by_stale_run": false,
       "crashfiles_total": 0,
       "first_status": "success",
-      "oxidized_log_excerpt": "2026-11-06 06:26:59.814509 W [7:Job 'xe1'] Oxidized::Node -- 172.100.100.41 raised Net::SSH::AuthenticationFailed with msg \"Authentication failed for user svc-oxidized@172.100.100.41\"",
+      "oxidized_log_excerpt": "2026-12-28 04:13:50.414828 W [7:Job 'xe1'] Oxidized::Node -- 172.100.100.41 raised Net::SSH::AuthenticationFailed with msg \"Authentication failed for user svc-oxidized@172.100.100.41\"",
       "process_crash_file": false,
       "receipt_idle_ttl": "2m",
       "stale_redeem_by_verdict_reason": {
@@ -87,6 +87,37 @@
   {
     "step": "c_example_role",
     "value": {
+      "backup_access_denied": 0,
+      "backup_blocks": [
+        "aaa",
+        "boot-end-marker",
+        "boot-start-marker",
+        "control-plane",
+        "crypto",
+        "enable",
+        "end",
+        "hostname",
+        "interface",
+        "ip",
+        "ipv6",
+        "license",
+        "line",
+        "no",
+        "platform",
+        "redundancy",
+        "service",
+        "spanning-tree",
+        "tacacs",
+        "username",
+        "version",
+        "vrf"
+      ],
+      "backup_blocks_missing": null,
+      "backup_blocks_other_lines": 16,
+      "backup_bytes": 9044,
+      "backup_checked": true,
+      "backup_has_hostname_line": true,
+      "blocks_compared": true,
       "command_verdicts": [
         {
           "command": "terminal length 0",
@@ -121,6 +152,80 @@
       ],
       "denied": null,
       "ended": true,
+      "lab_config_kinds": [
+        "tacacs_radius_key",
+        "local_password",
+        "enable_or_root_password"
+      ],
+      "lines_masked": 0,
+      "lines_missing": 0,
+      "lines_missing_secret": 0,
+      "phase_a_blocks_other_lines": 16,
+      "phase_a_bytes": 9044,
+      "secrets_by_kind": {
+        "enable_or_root_password": {
+          "masked_or_missing": 0,
+          "with_value": 1
+        },
+        "local_password": {
+          "masked_or_missing": 0,
+          "with_value": 2
+        },
+        "private_key_or_certificate": {
+          "masked_or_missing": 0,
+          "with_value": 0
+        },
+        "routing_protocol_key": {
+          "masked_or_missing": 0,
+          "with_value": 0
+        },
+        "snmp_secret": {
+          "masked_or_missing": 0,
+          "with_value": 0
+        },
+        "tacacs_radius_key": {
+          "masked_or_missing": 0,
+          "with_value": 1
+        }
+      },
+      "status": "success"
+    }
+  },
+  {
+    "step": "e_remove_secret",
+    "value": {
+      "backup_bytes": 8968,
+      "fewer_values_than_c": true,
+      "kinds_with_value": null,
+      "phase_c_counted": true,
+      "same_as_phase_c": false,
+      "secrets_by_kind": {
+        "enable_or_root_password": {
+          "masked_or_missing": 1,
+          "with_value": 0
+        },
+        "local_password": {
+          "masked_or_missing": 2,
+          "with_value": 0
+        },
+        "private_key_or_certificate": {
+          "masked_or_missing": 0,
+          "with_value": 0
+        },
+        "routing_protocol_key": {
+          "masked_or_missing": 0,
+          "with_value": 0
+        },
+        "snmp_secret": {
+          "masked_or_missing": 0,
+          "with_value": 0
+        },
+        "tacacs_radius_key": {
+          "masked_or_missing": 1,
+          "with_value": 0
+        }
+      },
+      "setting_in_config_file": true,
       "status": "success"
     }
   }

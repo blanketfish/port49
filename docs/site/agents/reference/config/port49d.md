@@ -21,7 +21,7 @@ port49d reads `port49d.yaml` once, at start. `port49-broker.yaml` is the same sc
 
 A port49d with no `broker:` or `policy:` block re-reads only the `tls_listener` files. Everything else needs a restart.
 
-**port49d reads a device key's secret file (`secret_ref`) once**: at start, or when a policy reload adds that key version. Later reads, at SIGHUP and every 30s, only report a file that has changed or can no longer be read.
+**port49d reads a TACACS+ key's secret file (`secret_ref`) once**: at start, or when a policy reload adds that key version. Later reads, at SIGHUP and every 30s, only report a file that has changed or can no longer be read.
 
 Without a `broker:` or `policy:` block there are no later reads. port49d keeps the secret it read, so a changed secret goes in a new file under a new version.
 
@@ -75,7 +75,7 @@ What the check cannot see, because it reads no secret:
 
 - a TLS certificate and key that do not match
 - an encryption key file of 33 or 34 bytes that is not 32 bytes and a newline
-- a device key file that holds only a newline (`\n` or `\r\n`); an encryption key file of one newline is refused, in different words from the start's
+- a newline alone (`\n` or `\r\n`) in the file of a TACACS+ key. For the encryption key, such a file is refused, in different words from the start's
 - a keytab's contents, the issuing CA, and anything behind an `env:` reference
 
 If a store outage ends a run and a key or policy fault stops the next one, port49d retries every 5 s, and its metrics endpoint is down between tries: expect a scrape-down alert and no store alert.
@@ -145,18 +145,18 @@ tls_listener:
 
 ## `keys`
 
-Device keys for a port49d without a policy. With a policy, the keys are in the [policy file](policy.md#keys-name-current-version).
+TACACS+ keys for a port49d without a policy. With a policy, the keys are in the [policy file](policy.md#keys-name-current-version).
 
 | Key | Type | Description |
 |---|---|---|
 | <a id="keys-name-current-version"></a>`keys.<name>.current.version` | integer | Version number of this key, `1` or greater and unique within the key. The key name must be lowercase letters, digits and `_`, starting with a letter, at most 64. This `keys:` block is for a port49d with no policy; with a policy, the policy file's `keys:` block replaces it and this one is refused. Needs a restart. |
-| <a id="keys-name-current-secret_ref"></a>`keys.<name>.current.secret_ref` | secret reference | Where the shared secret is read from: `env:NAME` or `file:/absolute/path`. Required. The secret itself never appears in this file. |
+| <a id="keys-name-current-secret_ref"></a>`keys.<name>.current.secret_ref` | secret reference | Where the TACACS+ key is read from: `env:NAME` or `file:/absolute/path`. Required. The secret itself never appears in this file. |
 | <a id="keys-name-current-retire_after"></a>`keys.<name>.current.retire_after` | string | Only for an `accept` version: the last day (UTC, `YYYY-MM-DD`) devices may still use it. port49d refuses it from midnight after that day. Not allowed on the current version or on a `retired` one. To retire the current version, make another version current. |
 | <a id="keys-name-accept-version"></a>`keys.<name>.accept.[].version` | integer | Version number of this key, `1` or greater and unique within the key. The key name must be lowercase letters, digits and `_`, starting with a letter, at most 64. This `keys:` block is for a port49d with no policy; with a policy, the policy file's `keys:` block replaces it and this one is refused. Needs a restart. |
-| <a id="keys-name-accept-secret_ref"></a>`keys.<name>.accept.[].secret_ref` | secret reference | Where the shared secret is read from: `env:NAME` or `file:/absolute/path`. Required. The secret itself never appears in this file. |
+| <a id="keys-name-accept-secret_ref"></a>`keys.<name>.accept.[].secret_ref` | secret reference | Where the TACACS+ key is read from: `env:NAME` or `file:/absolute/path`. Required. The secret itself never appears in this file. |
 | <a id="keys-name-accept-retire_after"></a>`keys.<name>.accept.[].retire_after` | string | Only for an `accept` version: the last day (UTC, `YYYY-MM-DD`) devices may still use it. port49d refuses it from midnight after that day. Not allowed on the current version or on a `retired` one. To retire the current version, make another version current. |
 | <a id="keys-name-retired-version"></a>`keys.<name>.retired.[].version` | integer | Version number of this key, `1` or greater and unique within the key. The key name must be lowercase letters, digits and `_`, starting with a letter, at most 64. This `keys:` block is for a port49d with no policy; with a policy, the policy file's `keys:` block replaces it and this one is refused. Needs a restart. |
-| <a id="keys-name-retired-secret_ref"></a>`keys.<name>.retired.[].secret_ref` | secret reference | Where the shared secret is read from: `env:NAME` or `file:/absolute/path`. Required. The secret itself never appears in this file. |
+| <a id="keys-name-retired-secret_ref"></a>`keys.<name>.retired.[].secret_ref` | secret reference | Where the TACACS+ key is read from: `env:NAME` or `file:/absolute/path`. Required. The secret itself never appears in this file. |
 | <a id="keys-name-retired-retire_after"></a>`keys.<name>.retired.[].retire_after` | string | Only for an `accept` version: the last day (UTC, `YYYY-MM-DD`) devices may still use it. port49d refuses it from midnight after that day. Not allowed on the current version or on a `retired` one. To retire the current version, make another version current. |
 
 ## `limits`
@@ -310,7 +310,7 @@ Which sign-ins the broker accepts. [Which one is yours?](../../../install/sign-i
 | <a id="broker-identity-jwks_max_age"></a>`broker.identity.jwks_max_age` | duration | How long fetched keys are trusted without a successful refresh. Default `24h`; `10m` to `720h`; at least twice `jwks_refresh_interval`, so one missed refresh does not refuse every token. Needs a restart. |
 | <a id="broker-identity-issuance-certificate_lifetime"></a>`broker.identity.issuance.certificate_lifetime` | duration | Lifetime of the certificate the broker issues after a sign-in. Default `12h`; `1h` to `24h`. Writing `issuance: {}` turns issuance on with this default. Issuance needs a human `oidc` or `directory_password` verifier, and a `directory_password` sign-in needs it. Needs a restart. |
 | <a id="broker-identity-issuance-require_hardware_key_touch"></a>`broker.identity.issuance.require_hardware_key_touch` | boolean | When `true`, the broker issues a person's certificate (after an identity provider sign-in, a directory password sign-in or an enrollment) only to a request that proves a touch on a genuine security key, and the certificate's private key lives on that key. Someone who has the person's password and computer but not their key gets no certificate.<br><br>Default `false`: nothing changes for anyone. Needs `broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file`, and the broker refuses to load without it. If the roots are missing at run time, the broker issues nothing.<br><br>The limits: the broker checks that the key is a genuine security key, not whose it is, so anyone with any genuine key can pass it until keys are registered to people (planned after `v0.1.0`).<br><br>A certificate from your own CA (`x509` under `humans`) is not port49's to issue, so this setting does not reach it, and `check-config` says so when both are set. A certificate issued before you turned this on lasts until it expires. Turn it on at every broker. One without it still issues certificates the others accept. Needs a restart. |
-| <a id="broker-identity-per_login_mfa-hardware_key_touch-attestation_roots_file"></a>`broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file` | string | The CA certificates (PEM) of your hardware keys' makers. They prove that a key is real hardware that needs a touch. Default `/usr/share/port49/yubico-piv-attestation-roots.pem`, the file of Yubico's certificates that the package ships. Write it only to trust another maker's keys: copy the file, add their certificates to the copy, and name the copy here.<br><br>Without the file at that path the broker still starts, and admin calls and touches are refused; it does not start if `require_hardware_key_touch` is on or `hardware_key_touch` is written without a path. SIGHUP re-reads it. If the new file does not load, the broker keeps the certificates it has. |
+| <a id="broker-identity-per_login_mfa-hardware_key_touch-attestation_roots_file"></a>`broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file` | string | Yubico's CA certificates (PEM). They prove that a YubiKey is genuine. Default `/usr/share/port49/yubico-piv-attestation-roots.pem`, the file of Yubico's certificates that the package ships. Set it only when Yubico has published a certificate that the file doesn't have: copy the file, add the certificate to the copy, and name the copy here.<br><br>It can't add another vendor's keys: port49 reads whether a key needs a touch from an extension that only Yubico's certificates have. Without the file at that path the broker still starts, and admin calls and touches are refused; it does not start if `require_hardware_key_touch` is on or `hardware_key_touch` is written without a path. SIGHUP re-reads it.<br><br>If the new file does not load, the broker keeps the certificates it has. |
 | <a id="broker-identity-per_login_mfa-idp_mfa-amr"></a>`broker.identity.per_login_mfa.idp_mfa.amr` | list of string | Authentication method references the identity provider's ID token may carry as proof of the second factor. Default `[mfa]`, which `idp_mfa: {}` takes; none may be empty. `idp_mfa` needs a `type: oidc` entry under `humans` and is refused without one; it counts only beside an `x509` humans verifier.<br><br>It says what the broker accepts: people are asked only where the policy has `per_login_mfa`. Needs a restart. |
 | <a id="broker-identity-per_login_mfa-idp_mfa-acr_values"></a>`broker.identity.per_login_mfa.idp_mfa.acr_values` | string | The `acr_values` the sign-in sends to the provider. Needs a restart. |
 
@@ -354,7 +354,7 @@ broker:
 
 ## `broker.identity.machines`
 
-For [scripts and services](../../../install/scripts-and-services.md).
+For [script and machine identities](../../../install/script-identities.md).
 
 ```yaml title="port49-broker.yaml"
 broker:
@@ -492,7 +492,7 @@ inventory:
 | Key | Type | Description |
 |---|---|---|
 | <a id="inventory-max_removed_percent"></a>`inventory.max_removed_percent` | integer | The largest share of your devices, in percent, that one inventory reload may take out of service, by removing them or by making port49d refuse them. port49d refuses a reload that takes more, and keeps the previous inventory. Default `10`; `0` refuses every removal; `100` turns the limit off.<br><br>When port49d reads `inventory_file`, one device may go in a reload while another stays, so a fleet of fewer than ten devices can still remove one; from two devices on, the percentage decides. The inventory service's document gets no such exception.<br><br>An empty inventory is always refused: to take the last device off port49, stop port49d, and the device uses its local account. SIGHUP re-reads this key, so a deliberate large removal needs no restart: raise it, send SIGHUP, lower it again. Without a `broker:` or `policy:` block port49d never reloads the inventory, and this key does nothing. |
-| <a id="inventory-max_connection_changes"></a>`inventory.max_connection_changes` | integer | How many devices one reload of `inventory_file` may give another shared key or address, or move between TCP and TLS. Such a device can't log in until someone changes it too. port49d refuses a reload that changes more, and keeps the previous inventory. With `inventory.service` the limit applies only when port49d [can't rely on the service's own count](../../../operate/devices/held-changes.md#changed-keys).<br><br>It applies to a reload of the policy too, where [an entry in the policy](../../../operate/devices/held-changes.md#policy-key-changes) lets a planned change through. Default `3`; `0` refuses every such change. SIGHUP re-reads this key. Without a `broker:` or `policy:` block this key does nothing. `port49-broker` uses it only for the first inventory after a move from `inventory_file` to the service. |
+| <a id="inventory-max_connection_changes"></a>`inventory.max_connection_changes` | integer | How many devices one reload of `inventory_file` may give another TACACS+ key or address, or move between TCP and TLS. Such a device can't log in until someone changes it too. port49d refuses a reload that changes more, and keeps the previous inventory. With `inventory.service` the limit applies only when port49d [can't rely on the service's own count](../../../operate/devices/held-changes.md#changed-keys).<br><br>It applies to a reload of the policy too, where [an entry in the policy](../../../operate/devices/held-changes.md#policy-key-changes) lets a planned change through. Default `3`; `0` refuses every such change. SIGHUP re-reads this key. Without a `broker:` or `policy:` block this key does nothing. `port49-broker` uses it only for the first inventory after a move from `inventory_file` to the service. |
 | <a id="inventory-allow_changes"></a>`inventory.allow_changes` | string | The ID of one change that `inventory.max_connection_changes` refused, from port49d's log or from `port49 inventory diff`. It lets through exactly that list of devices, so it does no harm if you leave it in the file.<br><br>With `inventory.service`, [look at the service first](../../../operate/devices/held-changes.md#changed-keys): after a restore from an old copy, the list can give devices a key or an address they no longer have. SIGHUP re-reads this key. Without a `broker:` or `policy:` block this key does nothing. `port49-broker` uses it only for the first inventory after a move from `inventory_file` to the service. |
 
 ## `inventory.service`
@@ -608,7 +608,7 @@ policy:
 
 ## `key_secret_refs`
 
-Which secrets of the host the policy may use as device keys.
+Which secrets of the host the policy may use as TACACS+ keys.
 
 ```yaml title="port49d.yaml"
 key_secret_refs:
@@ -622,13 +622,13 @@ key_secret_refs:
 
 ## port49-broker.yaml
 
-The broker never speaks TACACS+ and never holds a device key. So `port49-broker.yaml` can't have the keys below: with one of them, the broker doesn't start, and the error names it. The entries above say which other keys are only for `port49d.yaml`.
+The broker never speaks TACACS+ and never holds a TACACS+ key. So `port49-broker.yaml` can't have the keys below: with one of them, the broker doesn't start, and the error names it. The entries above say which other keys are only for `port49d.yaml`.
 
 | Refused key | Why |
 |---|---|
 | `listen` | port49-broker never speaks TACACS+; that is port49d's |
 | `tls_listener` | port49-broker never speaks TACACS+; that is port49d's |
-| `keys` | device keys are the policy file's keys: block |
+| `keys` | TACACS+ keys are the policy file's keys: block |
 | `key_secret_refs` | port49-broker reads key names, never a key's secret |
 | `accounting` | accounting is port49d's |
 | `decision_log` | port49-broker never logs a username as it was typed |

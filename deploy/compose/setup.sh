@@ -8,9 +8,9 @@
 #     directory owned by the process's user or root, never group- or
 #     world-writable);
 #   - a secret is a file, never an environment variable (spec decision 54
-#     ruling 2): the device keys in the port49d-keys volume, root:65532 0750
+#     ruling 2): the TACACS+ keys in the port49d-keys volume, root:65532 0750
 #     with each file 0440, mounted read-only at /etc/port49/keys; each
-#     component's sealing key in its own -etc volume under secrets/, 65532 0400;
+#     component's encryption key in its own -etc volume under secrets/, 65532 0400;
 #   - etcd's root key 0600 root, in a volume only etcd-init mounts.
 # It also runs port49d store-roles on a staged copy of both components'
 # files and leaves the output for etcd-init.
@@ -21,7 +21,7 @@ key() { install -o "$U" -g "$U" -m 0600 "$1" "$2"; }
 dir() { install -d -o 0 -g 0 -m 0755 "$@"; }
 
 # A key is placed once and never replaced in place: a device holds the key it was
-# given, and a sealing key re-written would strand what it sealed. At every `up`:
+# given, and an encryption key re-written would strand what it sealed. At every `up`:
 # absent in the volume: installed; the same bytes: left alone; different bytes:
 # refused (the stack stops, the volume untouched); gone from local/: the
 # installed one is kept and the line says so; absent from both: skipped, silently. The copy is a temp file in the
@@ -237,7 +237,7 @@ pub "$L/etcd/port49d.pem" /vol/port49d-etc/etcd/port49d.pem
 key "$L/etcd/port49d-key.pem" /vol/port49d-etc/etcd/port49d-key.pem
 once "$L/secrets/encryption.key" /vol/port49d-etc/secrets/encryption.key "$U" "$U" 0400
 
-# The device keys: one file per version, never rewritten once a device holds
+# The TACACS+ keys: one file per version, never rewritten once a device holds
 # it. A new version is a new file written here and named in the policy.
 install -d -o 0 -g "$U" -m 0750 /vol/port49d-keys
 for k in "$L"/keys/*; do
@@ -304,7 +304,7 @@ install -o 0 -g 0 -m 0600 "$L/etcd/root-key.pem" /vol/etcd-root/root-key.pem
 # The staged copy holds both components' etcd private keys and the exited
 # container keeps its filesystem layer, so /etc/port49 is a tmpfs (compose.yaml)
 # and is emptied on every exit (the trap at the top)
-# (Ruling 1 holds inside the project). The sealing key is not staged: store-roles reads no
+# (Ruling 1 holds inside the project). The encryption key is not staged: store-roles reads no
 # secret. Nothing after setup needs it: etcd-init
 # reads roles.sh from the etcd-root volume.
 dir /etc/port49/etcd

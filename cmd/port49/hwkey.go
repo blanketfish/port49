@@ -72,7 +72,7 @@ func hwkeyCmd(args []string, stdout, stderr io.Writer) int {
 	touchSlot := fs.String("touch-slot", "", "The slot that holds the key you touch: 9c, or 82 to 95. Default: the slot your "+
 		"config file's touch_key names, else 9c if it holds a touch key, else the first slot with no key in it. "+
 		"port49 never replaces a key that is already in a slot.")
-	rootsFile := fs.String("roots", "", "A PEM file with the security key maker's CA certificates, used to check that the "+
+	rootsFile := fs.String("roots", "", "A PEM file with Yubico's CA certificates, used to check that the "+
 		"keys were made on the device. Default: the broker's copy.")
 	broker := fs.String("broker", "", "The broker to get those CA certificates from, https://HOST:PORT. Default: the "+
 		"broker in your config file.")

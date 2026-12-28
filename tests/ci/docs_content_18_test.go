@@ -19,7 +19,7 @@ import (
 // Task 18: monitoring and troubleshooting. Each string is a fact the page owes the person reading it
 // during an outage.
 func init() {
-	mustSay["fix/nobody-can-log-in.md"] = append(mustSay["fix/nobody-can-log-in.md"],
+	mustSay["troubleshoot/nobody-can-log-in.md"] = append(mustSay["troubleshoot/nobody-can-log-in.md"],
 		"store_unavailable", "../reference/alerts.md#port49_target_absent",
 	)
 	mustSay["reference/log-lines.md"] = append(mustSay["reference/log-lines.md"],
@@ -41,7 +41,7 @@ func init() {
 }
 
 const (
-	indexPage    = "fix/nobody-can-log-in.md"
+	indexPage    = "troubleshoot/nobody-can-log-in.md"
 	logLinesPage = "reference/log-lines.md"
 	// alertFamilies is the table of alerts by family, which the alerts page includes
 	alertFamilies = "_snippets/alert-families.md"

@@ -69,11 +69,12 @@ var removedSetNames = []*regexp.Regexp{
 	regexp.MustCompile(`1\.[0-3]\.0, the oldest`),
 }
 
-var removedSetDirs = []string{"cmd/", "internal/", "platforms/", "deploy/", "examples/", "tests/qual/", "README.md", "docs/site/reference/"}
+var removedSetDirs = []string{"cmd/", "internal/", "platforms/", "deploy/", "examples/", "tests/qual/", "README.md", "docs/site/"}
 
 // removedSetExceptions are the files allowed to name a removed set, each with why.
 var removedSetExceptions = map[string]string{
-	"tests/ci/test_set_test.go": "holds the expressions that look for them",
+	"tests/ci/test_set_test.go":        "holds the expressions that look for them",
+	"docs/site/agents/lab-register.md": "the record of what the lab measured, and on which set",
 }
 
 func TestNoFileNamesARemovedSet(t *testing.T) {
@@ -106,5 +107,20 @@ func TestNoFileNamesARemovedSet(t *testing.T) {
 	}
 	if checked < 200 {
 		t.Fatalf("read %d files: too few", checked)
+	}
+}
+
+// A new platform set is named in the release notes, with its line from `port49 platform list`, and a released set is
+// never changed or removed (decision 80).
+func TestReleasingSaysToNameANewPlatformSet(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join(repoRoot, "RELEASING.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.Join(strings.Fields(string(raw)), " ")
+	for _, want := range []string{"port49 platform list", "never changed or removed", "Move to a newer platform set"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("RELEASING.md does not say %q in the steps for each release", want)
+		}
 	}
 }

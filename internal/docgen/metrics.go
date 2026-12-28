@@ -239,7 +239,7 @@ var metricFamilies = []struct {
 		"admin"}},
 	{"Tokens and the broker", []string{"token", "tokens", "broker", "certificates_issued", "issue_touch", "workload"}},
 	{"Devices and inventory", []string{"devices", "inventory", "connection_changes", "start_took"}},
-	{"Device keys and encryption", []string{"key", "crypt", "issuing"}},
+	{"TACACS+ keys and encryption", []string{"key", "crypt", "issuing"}},
 	{"Stores", []string{"store", "ledger", "redemption"}},
 	{"Identity provider, directory and passwords", []string{"oidc", "directory", "sign"}},
 	{"TLS and certificate checks", []string{"tls", "cert", "crl", "changed", "trusted"}},

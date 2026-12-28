@@ -1156,7 +1156,7 @@ func TestSet130PredictsTheConfigurationRuns(t *testing.T) {
 	}
 }
 
-// Past 255 bytes the reach denies are left off under shipped and the reply falls
+// Past 255 bytes the reach denies are left off with the shipped reply and the reply falls
 // back to the no-reach-denies reply's (R2, controller's ruling): nothing is refused, policy test
 // warns projection_reach_deny_overflow naming the deny and the remedy, explain
 // says the device refuses `show configuration`, and policy diff prints the

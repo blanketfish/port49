@@ -1,56 +1,107 @@
 ---
 title: What the NetBox and Nautobot sync reads
-description: "Which fields port49 reads from NetBox or Nautobot, when you need a custom field, and how to read sites, regions and virtual machines."
+description: "What your policy can use from NetBox or Nautobot, which devices port49 takes, and how to add a field of your own."
 ---
 
 # What the sync reads
 
-Most networks need nothing from this page. Come here when your policy needs a field that port49 doesn't read by itself, when a
-platform has another name, or when you log in to virtual machines.
+Most networks need no setting here. Add one when your policy needs something that port49 doesn't read by itself, when a platform has another
+name, or when you log in to virtual routers and firewalls.
 
-The settings go under your source in [`port49-inventory.yaml`](../../reference/config/port49-inventory.md). Restart the service after
-a change (with Helm, `helm upgrade` does it). Try a change with
-[`port49-inventory sync --dry-run`](../../operate/devices/start-a-sync.md) first.
+## What your policy can use {#custom-fields}
 
-## What comes from where {#custom-fields}
+| In your policy | What it is | From NetBox | From Nautobot | What you set up |
+|---|---|---|---|---|
+| `name` | the device's name | name | name | nothing |
+| `platform` | its operating system | platform slug | the platform's network driver, which you set there | nothing |
+| `site` | the site it is in | site slug | the location of the type `Site` above it | nothing |
+| `location` | the room, floor or building inside the site | location slug | the device's own location | nothing |
+| `role` | its device role | role slug | role name | nothing |
+| `tenant` | who it belongs to | `tenant.slug` | `tenant.name` | [a line in `map`](#map) |
+| `region` | the region its site is in | `site.region.top` | `location_type.Region` | [a line in `map`](#map) |
+| a name you choose, such as `pci` | anything else | `custom_fields.pci` | `custom_fields.pci` | [a custom field, and a line in `map`](#own-field) |
 
-| port49 needs | NetBox | Nautobot | Custom field? |
-|---|---|---|---|
-| Name | name | name | No |
-| Address | primary IP | primary IP | No |
-| Platform | platform slug | the platform's network driver, which you set there | No |
-| `site`, `role`, `location` | site, role and location slugs | name of the site above the device's location, the role, and the device's own location | No |
-| `tenant` | `tenant.slug` | `tenant.name` | No, add it to `map` |
-| Region | [`site.region.top`](#site-region-and-room) | [`location_type.Region`](#site-region-and-room) | No, add it to `map` |
-| Anything else your policy uses, such as `pci` | `custom_fields.pci` | `custom_fields.pci` | [**Yes**](#own-field) |
-| TLS for one device | [`transport_field`](../../operate/devices/move-to-tls.md#synced-transport) | the same | **Yes**, a text field |
-| Shared key | never read | never read | No. Set it in the policy's [`key_groups`](../../reference/config/policy.md#key_groups-match-name). |
+A room name can repeat in two sites, so write both: `match: {site: denver, location: room-1}`. `location` is empty for a device that sits directly at
+its site.
 
-If a device connects from another address, such as a loopback, name that interface in
+port49 also reads the primary IP, the address the device connects from. If a device connects from another address, such as a loopback, name that interface in
 [`addresses.interfaces`](../../reference/config/port49-inventory.md#sync-addresses-interfaces). For a device behind NAT, see
-[every case](../../agents/inventory.md#nat).
+[every case](../../agents/inventory.md#nat). Moving devices to TLS has [a field of its own](../../operate/devices/move-to-tls.md#synced-transport). TACACS+ keys are never read:
+set them in the policy's [`key_groups`](../../reference/config/policy.md#key_groups-match-name).
 
-!!! note "Nautobot: a type named `Site`, and one name per site"
-    `site` is the name of the nearest location of the type `Site`. Without that type, or if the token can't see it, the sync fails and
-    `port49-inventory sync --dry-run` lists the types it sees. Write `site: location_type.<type>` in `map`, then restart. Don't write
-    `site: none` while a scope or key group names `site`: a sync in which many devices lose an attribute the policy names is refused.
-    The list in force stays, new devices don't arrive, and a device removed from Nautobot stays until this is fixed. On a first install
-    no device is served until then. A device that sits directly at its site has the site's name as its `location` with `site` left out.
-    Run `sync --dry-run` before you change `site`. Two sites with one name stop the sync the same way: rename one. [Details](#site-region-and-room).
+## Where the settings are {#where}
+
+Every setting on this page is in port49's inventory settings, on **the inventory server**. In NetBox or Nautobot you only make tags and custom fields.
+
+| Installed with | File |
+|---|---|
+| systemd | `/etc/port49-inventory/port49-inventory.yaml` |
+| Containers | `config/port49-inventory.yaml` in the Compose folder |
+| Helm | `values.yaml`, with `sync:` under `inventoryService:` |
+
+After a change, restart the inventory service (`helm upgrade` does it with Helm). It reads your devices right away with the new settings, and its
+[log](../../troubleshoot/index.md#read-the-log) says what changed. `sync --dry-run` can't show a change before the restart: the running service still has the old settings.
 
 ## Choose the devices {#filter-devices}
 
-port49 reads active devices that have every tag in
-[`filter.tags`](../../reference/config/port49-inventory.md#sync-filter-tags), which is `[port49]` unless you write it. Write a tag's
-slug, or its name in Nautobot. `tags: []` reads every active device.
+port49 reads devices that are **active** and have the tag **`port49`**.
+
+| To read | Set in `port49-inventory.yaml` |
+|---|---|
+| active devices with the tag `port49` | nothing |
+| active devices with another tag | [`filter: {tags: [your-tag]}`](../../reference/config/port49-inventory.md#sync-filter-tags). Write the tag's slug, or its name in Nautobot. With several tags, a device needs them all. |
+| every active device | `filter: {tags: []}` |
 
 !!! warning "A working device without the tag loses its logins"
-    Before you add a tag to the filter of a running port49, tag every device port49 serves. Then do a dry run. It says how many devices
-    would go, and that must be only the ones you mean.
+    Before you change the tag on a running port49, put the new tag on every device port49 serves. Then list the devices with that tag in NetBox or
+    Nautobot, and check that none is missing: port49 removes a few without asking.
 
 Don't set `has_primary_ip: true`. A device that loses its address would then disappear without an alert.
 
-## Read a field of your own {#own-field}
+## Add a line to `map` {#map}
+
+[`map`](../../reference/config/port49-inventory.md#sync-map) tells port49 which NetBox or Nautobot field to use for what. On the left is the name you use in your policy, on the
+right the field it comes from. port49 does `platform`, `site`, `location` and `role` by itself. Your lines add to them:
+
+=== "NetBox"
+
+    ```yaml title="port49-inventory.yaml"
+    sync:
+      - name: netbox
+        type: netbox
+        url: https://netbox.example.com
+        # ... the lines you have ...
+        map:                              # new
+          tenant: tenant.slug             # new
+          region: site.region.top         # new
+    ```
+
+    `site.region.top` is the outermost region. `site.region.path` is the whole path, such as `emea/netherlands/amsterdam`. `site.group.top` and
+    `site.group.path` read the site group.
+
+=== "Nautobot"
+
+    ```yaml title="port49-inventory.yaml"
+    sync:
+      - name: nautobot
+        type: nautobot
+        url: https://nautobot.example.com
+        # ... the lines you have ...
+        map:                              # new
+          tenant: tenant.name             # new
+          region: location_type.Region    # new
+    ```
+
+    `location_type.Region` is the nearest location of the type `Region`, going up from the device. Use your own type's name, with the same capitals.
+
+Then your policy can say `match: {tenant: acme}`.
+
+## Use your own field in the policy {#own-field}
+
+If your policy needs something NetBox or Nautobot doesn't have, such as which devices handle card payments, add a custom field for it.
+
+!!! warning "Whoever can edit the field can change who gets in"
+    Check who may edit devices in NetBox or Nautobot before your policy depends on it.
 
 1. Make the custom field:
 
@@ -62,32 +113,30 @@ Don't set `has_primary_ip: true`. A device that loses its address would then dis
 
         Under **Extensibility > Custom Fields**, for the content type **dcim | device**. Use its **Key** below, not its label.
 
-    Text, numbers and true/false work. Lists and links to other objects don't.
+    | Type of field | Works |
+    |---|---|
+    | text, number, true/false | yes |
+    | a choice of one value | we haven't tested it |
+    | a choice of several values, or a link to another object | no |
 
-2. Name it in [`map`](../../reference/config/port49-inventory.md#sync-map). Your `map` adds to the built-in one, so write only this line:
+2. Add its line to [`map`](#map), and restart the service:
 
-    === "NetBox"
+    ```yaml title="port49-inventory.yaml"
+    sync:
+      - name: netbox
+        # ... the lines you have ...
+        map:
+          pci: custom_fields.pci        # new
+    ```
 
-        ```yaml title="port49-inventory.yaml"
-        sync:
-          - name: netbox
-            map:
-              pci: custom_fields.pci
-        ```
+3. Use it in a [scope](../../operate/policy/roles-scopes-grants.md#scopes) of your policy. Values must match exactly:
 
-    === "Nautobot"
+    ```yaml title="policy.yaml"
+    scopes:
+      - {name: payment_devices, match: {pci: true}}   # the custom field pci
+    ```
 
-        ```yaml title="port49-inventory.yaml"
-        sync:
-          - name: nautobot
-            map:
-              pci: custom_fields.pci
-        ```
-
-3. Use it in a [scope](../../operate/policy/roles-scopes-grants.md) of your policy, such as `match: {pci: true}`. Values must match exactly.
-   On a device where the field is empty, the scope's `on_missing` decides.
-
-Whoever can edit the field can now change who gets in.
+    On a device where the field is empty, the scope's [`on_missing`](../../operate/policy/roles-scopes-grants.md#on_missing) decides.
 
 ## Platform names {#platform-aliases}
 
@@ -103,38 +152,44 @@ sync:
 Do this only if every device on that platform runs IOS XE. Without a translation, port49 can't give people their privilege level there.
 Reference: [`platform_aliases`](../../reference/config/port49-inventory.md#sync-platform_aliases).
 
-## Site, region and room {#site-region-and-room}
+## If the sync stops because of `site` {#site-region-and-room}
 
-!!! warning "Don't change where `site` comes from on a running port49"
-    Your policy still has the old values, so people lose access and devices can get another shared key. Add the new value under a name of
-    its own, as below, and move your scopes to it. [The safe order](../../agents/inventory.md#change-site).
+port49 refuses a list that could give people the wrong devices. Until you fix it, everyone on the last list keeps their access, new devices don't
+arrive, and a stolen device you removed stays in. On a new install, no device is served yet. The log and `sync --dry-run` say which of these it is:
 
-=== "NetBox"
+| What happened | What to do |
+|---|---|
+| **Nautobot has no location type `Site`,** or the token can't see it | The message lists the types it sees. If your sites have the type `Campus`, add `site: location_type.Campus` to `map`. If `Site` is there, give the token [its permission](#token-permissions). |
+| **Two sites have one name** (Nautobot) | Rename one. |
+| **Many devices would lose a value that your policy uses,** such as `site` | A line in `map` is wrong, or says `none`: correct it. If you mean it, take the value out of your scopes and key groups first. |
 
-    Add `region: site.region.top` to `map` for the outermost region, or `site.region.path` for the whole path, such as
-    `emea/netherlands/amsterdam`. `site.group.top` and `site.group.path` read the site group.
+!!! warning "Changing `site` on a running port49 can lock people out"
+    Your policy still has the old values, so rules stop matching, and devices can get another TACACS+ key. Follow
+    [the safe order](../../agents/inventory.md#change-site).
 
-=== "Nautobot"
+## Virtual routers and firewalls {#virtual-machines}
 
-    `site` is the nearest location of the type `Site`, going up from the device's location. For another level, add it to `map` as
-    `region: location_type.Region`, with your own type's name and the same capitals.
-
-## Virtual machines {#virtual-machines}
-
-port49 reads virtual firewalls and routers only if you ask. Tag them in NetBox or Nautobot, then add:
+NetBox and Nautobot list virtual machines separately from devices. If you run virtual routers or firewalls, tag them `port49` and add the last line:
 
 ```yaml title="port49-inventory.yaml"
 sync:
   - name: netbox
+    # ... the lines you have ...
     virtual_machines: {}
 ```
 
-This reads the virtual machines that have the tag `port49`. To use other tags, write `virtual_machines: {filter: {tags: [firewall]}}`.
+Leave ordinary servers out: with many of them, the [limit on removed devices](../../operate/devices/remove-many.md) no longer protects your network devices.
+Each machine needs a name, a platform and a primary IP, as a device does. To use another tag, write
+[`virtual_machines: {filter: {tags: [firewall]}}`](../../reference/config/port49-inventory.md#sync-virtual_machines-filter-tags). In Nautobot, the tag must allow virtual machines among its content types.
 
-Each needs a name, a platform and a primary IP, as a device does. Keep ordinary servers out: with many of them, the
-[limit on removed devices](../../operate/devices/remove-many.md) no longer protects your network devices. In Nautobot, the tag must allow
-virtual machines among its content types. Reference:
-[`virtual_machines`](../../reference/config/port49-inventory.md#sync-virtual_machines-filter-tags).
+## Switch stacks and firewall pairs {#stacks-and-pairs}
+
+They are normal devices, and need no setting:
+
+| You have | What port49 does |
+|---|---|
+| a switch stack (virtual chassis) | Each member is a device. port49 serves every member that has a primary IP, usually one. It lists the others as `no address`, which is right. |
+| a pair of firewalls, each with its own address | It serves both. Tag both. |
 
 ## The token's permissions {#token-permissions}
 

@@ -9,7 +9,7 @@ description: What the lines port49 writes to its log mean, and what to do about 
 
 The complete entries of [Log lines](../../reference/log-lines.md), under the same anchors.
 
-Find the line port49 wrote, read what it means, and do what the entry says. [Where to read the log](../../fix/index.md#read-the-log). Each **You see** is the line as
+Find the line port49 wrote, read what it means, and do what the entry says. [Where to read the log](../../troubleshoot/index.md#read-the-log). Each **You see** is the line as
 port49 writes it, with `<…>` for the part that varies.
 
 | Line | Go to |
@@ -116,7 +116,8 @@ Other signs of a restore. Each row is one case:
 
 !!! warning "Break-glass while port49d cannot tell whether the store was restored"
     While port49d cannot read `meta/witness`, a device that treats port49d's problem report as final (IOS XE, and
-    Junos under `tacplus` alone) refuses break-glass until the read answers or port49d is stopped.
+    Junos under `tacplus` alone) refuses break-glass until the read answers or port49d closes its listeners:
+    after about 5.5 seconds when the store is down, and after about a minute when its role may not read the record.
 
 ## A token was minted ahead of this host's clock {#a-token-was-minted-ahead-of-this-hosts-clock}
 

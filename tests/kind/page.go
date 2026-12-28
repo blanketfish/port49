@@ -1,8 +1,11 @@
 package kind
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
+
+	"gopkg.in/yaml.v3"
 
 	"github.com/blanketfish/port49/internal/docblocks"
 )
@@ -54,4 +57,73 @@ func helmTabs(page string) string {
 		page = page[i+len(start):]
 	}
 	return tabs.String()
+}
+
+// valuesStep is an edit of values.yaml that a page shows, and the commands under it.
+type valuesStep struct{ Values, Commands string }
+
+// valuesSteps is every values.yaml block of text with the next helm upgrade, for the smoke's release.
+func valuesSteps(text string) []valuesStep {
+	var steps []valuesStep
+	values := ""
+	for _, blk := range docblocks.Blocks(text) {
+		switch {
+		case blk.Lang == "yaml" && blk.Title == "values.yaml":
+			values = blk.Body
+		case blk.Lang == "sh" && values != "" && strings.Contains(blk.Body, "helm upgrade "):
+			steps = append(steps, valuesStep{values, pageBlocks("```sh\n" + blk.Body + "```\n")[0]})
+			values = ""
+		}
+	}
+	return steps
+}
+
+// oneStep is the one step with mark in its values and cmd in its commands.
+func oneStep(steps []valuesStep, mark, cmd string) (valuesStep, error) {
+	var found []valuesStep
+	for _, s := range steps {
+		if strings.Contains(s.Values, mark) && strings.Contains(s.Commands, cmd) {
+			found = append(found, s)
+		}
+	}
+	if len(found) != 1 {
+		return valuesStep{}, fmt.Errorf("the docs have %d edits of values.yaml with %q and commands with %q, want one", len(found), mark, cmd)
+	}
+	return found[0], nil
+}
+
+// applyValues writes a page's values.yaml block into values as a reader does: a map on lines of its own adds to what is there, and one
+// written in braces on one line takes its place.
+func applyValues(values map[string]any, block string) error {
+	var doc yaml.Node
+	if err := yaml.Unmarshal([]byte(block), &doc); err != nil {
+		return err
+	}
+	if len(doc.Content) != 1 || doc.Content[0].Kind != yaml.MappingNode {
+		return fmt.Errorf("the values.yaml block is no map")
+	}
+	return applyNode(values, doc.Content[0])
+}
+
+func applyNode(into map[string]any, n *yaml.Node) error {
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		key, v := n.Content[i].Value, n.Content[i+1]
+		if v.Kind == yaml.MappingNode && v.Style&yaml.FlowStyle == 0 {
+			old, _ := into[key].(map[string]any)
+			if old == nil {
+				old = map[string]any{}
+			}
+			into[key] = old
+			if err := applyNode(old, v); err != nil {
+				return err
+			}
+			continue
+		}
+		var out any
+		if err := v.Decode(&out); err != nil {
+			return err
+		}
+		into[key] = out
+	}
+	return nil
 }

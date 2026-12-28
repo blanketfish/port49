@@ -145,7 +145,7 @@ func (r Report) FirstFailure() (Check, bool) {
 }
 
 // ChainFailure is, in plain words, why a key is refused when the cause is that its attestation does not chain
-// to the roots in hand (the broker's list of the certificates of your key makers), and "" for any other cause.
+// to the roots in hand (the broker's list of Yubico's certificates), and "" for any other cause.
 func (r Report) ChainFailure() string {
 	c, ok := r.FirstFailure()
 	if !ok || (c.Name != CheckTouchAttested && c.Name != CheckSessionAttested) || !strings.Contains(c.Why, "does not verify against the roots") {

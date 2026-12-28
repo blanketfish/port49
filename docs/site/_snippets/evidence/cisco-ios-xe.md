@@ -30,7 +30,7 @@
 | [L37 (closed)](../lab-register.md#l37) | cisco_iosxe | Catalyst 8000V 17.13.01a | 2026-11-06 | [L37-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L37-cisco_iosxe.md) |
 | [L38 (closed)](../lab-register.md#l38) | cisco_iosxe | Catalyst 8000V 17.13.01a | 2026-11-06 | [L38-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L38-cisco_iosxe.md) |
 | [L41 (closed)](../lab-register.md#l41) | cisco_iosxe | Catalyst 8000V 17.13.01a | 2026-11-06 | [L41-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-cisco_iosxe.md) |
-| [L49 (closed)](../lab-register.md#l49) | cisco_iosxe | Catalyst 8000V 17.13.01a | 2026-11-06 | [L49-oxidized-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L49-oxidized-cisco_iosxe.md) |
+| [L49 (closed)](../lab-register.md#l49) | cisco_iosxe | Catalyst 8000V 17.13.01a | 2026-12-28 | [L49-oxidized-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L49-oxidized-cisco_iosxe.md) |
 | [L51 (closed)](../lab-register.md#l51) | cisco_iosxe | Catalyst 8000V autonomous, `show version`: `Cisco IOS XE Software, Version 17.13.01a` | 2026-10-09 | [L51-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L51-cisco_iosxe.md) |
 | [L53 (closed)](../lab-register.md#l53) | cisco_iosxe | Catalyst 8000V 17.13.01a | 2026-11-06 | [L53-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L53-cisco_iosxe.md) |
 | [L54 (closed)](../lab-register.md#l54) | cisco_iosxe | Catalyst 8000V 17.13.01a | 2026-10-09 | [L54-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L54-cisco_iosxe.md) |

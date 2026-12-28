@@ -10,17 +10,23 @@ now, run this:
 
 === "systemd"
 
-    ```sh title="On the inventory sync server"
+    On **the inventory server**:
+
+    ```sh title="On the inventory server"
     sudo port49-inventory sync
     ```
 
 === "Containers"
 
-    ```sh title="On the inventory sync server, in the Compose folder"
+    In **the Compose folder**:
+
+    ```sh title="On the inventory server, in the Compose folder"
     docker compose exec port49-inventory port49-inventory sync
     ```
 
 === "Helm"
+
+    **Where you run kubectl and helm**:
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync
@@ -32,41 +38,106 @@ It answers with one of these, and port49d and the broker follow within 30 second
 |---|---|
 | `published bundle 42` | The change is in the new list, number 42. |
 | `unchanged` | port49 had it already. |
-| Devices `keep their old` address or key | [Someone has to allow the change](held-changes.md). |
-| `refused` or `failed` | Nothing changed. [The reason says why](../../fix/sync-fails.md). |
+| Devices `keep their old` address or key | [Someone has to approve the change](held-changes.md). |
+| `refused` or `failed` | Nothing changed. [The reason says why](../../troubleshoot/sync-fails.md). |
 
 Add `--dry-run` to see what a sync would change, without changing anything. Add `--show-left-out` to list the devices port49 can't serve.
 Reference: [`port49-inventory sync`](../../reference/commands/port49-inventory.md#port49-inventory-sync).
 
 ## Take each change at once, with a webhook {#webhook}
 
-NetBox or Nautobot then tells port49 about each change, and port49d has it in about half a minute. The shipped Compose and Helm files
-don't open a port for this, so there you add one yourself. We haven't tested that.
+NetBox or Nautobot then tells port49 about each change, and a new device can log people in after 10 to 20 seconds.
 
-1. Make a secret on the service's host:
+1. Make a secret, and turn the webhook on with [`webhook_listen`](../../reference/config/port49-inventory.md#webhook_listen) and
+   [`webhook_secret_ref`](../../reference/config/port49-inventory.md#sync-webhook_secret_ref):
 
-    ```sh title="On the inventory sync server"
-    openssl rand -hex 32 | sudo install -o port49-inventory -g port49-inventory -m 0400 /dev/stdin /etc/port49-inventory/webhook-secret
-    ```
+    === "systemd"
 
-2. Add [`webhook_listen`](../../reference/config/port49-inventory.md#webhook_listen) and
-   [`webhook_secret_ref`](../../reference/config/port49-inventory.md#sync-webhook_secret_ref), and restart the service:
+        On **the inventory server**:
 
-    ```yaml title="/etc/port49-inventory/port49-inventory.yaml"
-    webhook_listen: ":8444"
-    sync:
-      - name: netbox
-        webhook_secret_ref: file:/etc/port49-inventory/webhook-secret
-    ```
+        ```sh title="On the inventory server"
+        openssl rand -hex 32 | sudo install -o port49-inventory -g port49-inventory -m 0400 /dev/stdin /etc/port49-inventory/webhook-secret
+        ```
 
-3. Copy etcd's CA certificate, never its key, to the host of NetBox or Nautobot. It checks the service's certificate with it. Then make the
-   webhook there:
+        Add the two lines to the config:
+
+        ```yaml title="/etc/port49-inventory/port49-inventory.yaml"
+        webhook_listen: ":8444"
+        sync:
+          - name: netbox
+            # ... the lines you have ...
+            webhook_secret_ref: file:/etc/port49-inventory/webhook-secret
+        ```
+
+        ```sh title="On the inventory server"
+        sudo systemctl restart port49-inventory
+        ```
+
+    === "Containers"
+
+        In **the Compose folder**:
+
+        ```sh title="On the inventory server, in the Compose folder"
+        openssl rand -hex 32 | install -m 0600 /dev/stdin local/inventory/webhook-secret
+        ```
+
+        Add the two lines to the config:
+
+        ```yaml title="config/port49-inventory.yaml"
+        webhook_listen: ":8444"
+        sync:
+          - name: netbox
+            # ... the lines you have ...
+            webhook_secret_ref: file:/etc/port49-inventory/webhook-secret
+        ```
+
+        Open the port to NetBox or Nautobot in a file of your own, and add that file to `COMPOSE_FILE` in `.env`:
+
+        ```yaml title="compose.override.yaml"
+        services:
+          port49-inventory:
+            ports: ["8444:8444"]
+        ```
+
+        ```sh title="On the inventory server, in the Compose folder"
+        docker compose run --rm setup /usr/local/bin/setup.sh inventory
+        docker compose up -d --no-deps port49-inventory
+        docker compose restart port49-inventory
+        ```
+
+    === "Helm"
+
+        We haven't tested the webhook on a cluster. **Where you run kubectl and helm**, add a file `webhook-secret` to the Secret `port49-inventory`
+        ([how](../keys/source-token.md#webhook-secret)), and the two lines to your values:
+
+        ```yaml title="values.yaml"
+        inventoryService:
+          sync:
+            - name: netbox
+              # ... the lines you have ...
+              webhook_secret_ref: file:/etc/port49/inventory/webhook-secret
+        config:
+          inventory:
+            webhook_listen: ":8444"
+        ```
+
+        ```sh title="Where you run kubectl and helm"
+        helm upgrade port49 deploy/helm/port49 -n port49 -f values.yaml
+        ```
+
+        If NetBox or Nautobot runs outside the cluster, make a Service for port 8444 of the pod `port49-inventory-0`.
+
+2. NetBox or Nautobot has to trust the certificate it sees. By default that's the service's own, so copy `ca.pem` of etcd's CA to **the server of NetBox or
+   Nautobot**, never its key. If the name in that certificate isn't the one in the URL, give the webhook a
+   [certificate of its own](../../reference/config/port49-inventory.md#webhook_tls_cert_file). You need that with Nautobot and containers, because
+   Nautobot refuses a URL whose name has no dot.
+3. Make the webhook:
 
     === "NetBox"
 
         - A **webhook**: URL `https://port49-inventory.example.com:8444/v1/webhook/netbox`, method POST, content type `application/json`, your
           secret, and the CA file's path.
-        - An **event rule** that calls it when a **device** is created, updated or deleted.
+        - An **event rule** that calls it when a **device** is created, updated or deleted. NetBox sends it only while its worker (`rqworker`) runs.
 
     === "Nautobot"
 
@@ -78,15 +149,15 @@ don't open a port for this, so there you add one yourself. We haven't tested tha
 
 4. Edit a device. The service's log says `deliveries authenticate`.
 
-A message that gets lost isn't sent again. The next regular sync brings the change.
+If a message gets lost, or the sync it starts fails, the next regular sync brings the change.
 
 ## Let other people start one {#who-may-sync}
 
 Root on the service's host needs no certificate, and neither does anyone who may use Docker there or run `kubectl exec` in the pod. They can also
-allow held changes. For people elsewhere, set
+approve changes. For people elsewhere, set
 [`syncer_ca_file`](../../reference/config/port49-inventory.md#syncer_ca_file), the CA of people's certificates, and
 [`syncers`](../../reference/config/port49-inventory.md#syncers), such as `["user:alice@example.com"]`. They can then use
-[`port49 inventory sync`](../../reference/commands/port49.md#port49-inventory-sync), and also allow held changes.
+[`port49 inventory sync`](../../reference/commands/port49.md#port49-inventory-sync), and also approve changes.
 
 !!! danger "Never issue a person's certificate from etcd's CA"
     etcd lets in every certificate from its CA. One with the name `root` could control all of port49's data.

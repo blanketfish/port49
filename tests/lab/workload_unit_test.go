@@ -568,7 +568,7 @@ func TestWorkloadE2EFilesLoadForBothRoles(t *testing.T) {
 			}
 		}
 		for _, f := range []string{"etc/etcd/ca.pem", "etc/etcd/port49d.pem", "etc/etcd/port49d-key.pem", "etc/etcd/port49-broker.pem",
-			"etc/etcd/port49-broker-key.pem", "etc/broker/broker.pem", "etc/broker/broker-key.pem", "etc/broker/broker-ca.pem",
+			"etc/etcd/port49-broker-key.pem", "etc/broker/broker.pem", "etc/broker/broker-key.pem", "etc/broker/client-ca.pem",
 			"etc/wl/workload-ca.pem"} {
 			if err := os.WriteFile(filepath.Join(dir, f), []byte("x\n"), 0o600); err != nil {
 				t.Fatal(err)
@@ -595,7 +595,7 @@ func TestWorkloadE2EFilesLoadForBothRoles(t *testing.T) {
 			t.Fatalf("%s: the broker's config does not load: %v\n%s", tc.name, err, moved(files["port49-broker.yaml"]))
 		}
 		id := b.Broker.Identity
-		if id == nil || id.X509AnchorFile != filepath.Join(dir, "etc", "broker", "broker-ca.pem") {
+		if id == nil || id.X509AnchorFile != filepath.Join(dir, "etc", "broker", "client-ca.pem") {
 			t.Errorf("%s: the identity block resolved to %+v", tc.name, id)
 		}
 		if !strings.Contains(files["port49-broker.yaml"], "trust_anchor_file: "+oxidizedAnchor+", spiffe_trust_domains: [port49.lab]") {

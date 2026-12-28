@@ -7,7 +7,7 @@ description: "Every key of the policy file: platform set, platforms, privilege l
 
 # Policy file
 
-The policy file says who may do what on which devices. [Roles, scopes and grants](../../operate/policy/roles-scopes-grants.md) explains how its parts work together. Check it with [`port49 policy test`](../commands/port49.md#port49-policy-test) after every edit.
+The policy file says who may do what on which devices. [How to write a policy](../../operate/policy/roles-scopes-grants.md) explains how its parts work together. Check it with [`port49 policy test`](../commands/port49.md#port49-policy-test) after every edit.
 
 - `[]` is an item of a list, and `<name>` is a name you choose.
 - Times need a unit, for example `60s`.
@@ -264,7 +264,7 @@ acknowledge:
 
 ## `key_groups`
 
-Which shared key a device uses, when its inventory entry doesn't name one.
+Which TACACS+ key a device uses, when its inventory entry doesn't name one.
 
 ```yaml title="policy.yaml"
 key_groups:
@@ -281,7 +281,7 @@ key_groups:
 
 ## `keys`
 
-The shared keys of your devices ([how to replace one](../../operate/keys/device-key.md)).
+The TACACS+ keys of your devices ([how to replace one](../../operate/keys/device-key.md)).
 
 ```yaml title="policy.yaml"
 keys:
@@ -298,7 +298,7 @@ keys:
 | Key | Type | Default | What it is for |
 |---|---|---|---|
 | <a id="keys-name-current-version"></a>`keys.<name>.current.version` | integer |  | The number of this key version, `1` or greater. The key's name is lowercase letters, digits and `_`. |
-| <a id="keys-name-current-secret_ref"></a>`keys.<name>.current.secret_ref` | secret reference | required | Where the shared secret is: `env:NAME` or `file:/absolute/path`. Never the secret itself. To change a secret, put the new one in a new file under a new version: port49d keeps the one it read. |
+| <a id="keys-name-current-secret_ref"></a>`keys.<name>.current.secret_ref` | secret reference | required | Where the TACACS+ key is: `env:NAME` or `file:/absolute/path`. Never the secret itself. To change a secret, put the new one in a new file under a new version: port49d keeps the one it read. |
 | <a id="keys-name-current-retire_after"></a>`keys.<name>.current.retire_after` | string |  | Not allowed on the current version. |
 | <a id="keys-name-accept-version"></a>`keys.<name>.accept.[].version` | integer |  | The number of an older or newer version that devices may also use. |
 | <a id="keys-name-accept-secret_ref"></a>`keys.<name>.accept.[].secret_ref` | secret reference | required | Where that version's secret is, as `env:NAME` or `file:/absolute/path`. |

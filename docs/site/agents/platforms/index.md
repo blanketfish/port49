@@ -15,7 +15,7 @@ Each platform has a page with every fact the lab measured, sorted by topic, with
 
 Every setup page has the same sections in the same order: Before you start, Load the configuration, Paste it step by step, Check that it
 works, Locked out partway, Turn it off again, What we haven't tested. If something doesn't exist on a platform, the section says so.
-Each setup page has that platform's behavior when port49 can't answer, and [Get in with break-glass](../../fix/break-glass.md) compares them all.
+Each setup page has that platform's behavior when port49 can't answer, and [Get in with break-glass](../../troubleshoot/break-glass.md) compares them all.
 
 The details page lists every measured fact, sorted by topic, with the release it was measured on and a link to the lab note. A fact is measured when a linked results note shows it. A fact is unmeasured when it appears only in a yellow "Unmeasured" box.
 
@@ -26,6 +26,8 @@ A result for one release is not a result for another release or hardware family 
 ## Qualified platforms {#qualified-platforms}
 
 --8<-- "docs/qualified-platforms.md:3"
+
+Every row is **tested by us**. **Reported by a user** ([how to report one](../../install/device/test-a-platform.md)): none yet.
 
 ## What the status column means
 

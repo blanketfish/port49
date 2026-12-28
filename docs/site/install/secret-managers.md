@@ -5,9 +5,11 @@ description: Put port49's keys in a systemd credential, a Compose secret, Vault 
 
 # Secrets in a secrets manager
 
-At the end of this page port49 reads its keys from files that your secrets manager makes. You need a working [install](index.md). port49 doesn't
-talk to Vault or any other manager itself: something must write each secret to a file, and the file must pass
+Let your secrets manager deliver port49's keys. You need a working [install](index.md). port49 reads
+only files: the manager must write each secret to one, and the file must pass
 [the secret-file rule](#the-secret-file-rule).
+
+You change the config on **every port49d server**.
 
 ## Set it up
 
@@ -27,7 +29,18 @@ talk to Vault or any other manager itself: something must write each secret to a
         encryption:
           current: {id: e1, secret_ref: file:/run/credentials/port49d.service/encryption.key}
         ```
-    3. Run `sudo systemctl restart port49d`. Open sessions end.
+    3. Check the config and restart. Open sessions end. <a id="check-with-a-credential"></a>The credential exists only while the service runs, so a plain
+       [`port49d check-config`](../reference/commands/port49d.md#port49d-check-config) refuses it, even if the key is fine. Don't restore a key because of that refusal. Check a copy of the
+       config with the key's own path, the one in `LoadCredential=`, in its place:
+
+        ```sh title="On the port49d server"
+        sed 's#/run/credentials/port49d.service/#/etc/port49/secrets/#' /etc/port49/port49d.yaml | sudo tee /etc/port49/check.yaml >/dev/null
+        sudo -u port49d port49d check-config --config /etc/port49/check.yaml &&
+          sudo systemctl restart port49d
+        sudo rm /etc/port49/check.yaml
+        ```
+
+    When you [rotate this key](../operate/keys/encryption-key.md), add a `LoadCredential=` line for the new file, and take out the old line before you delete the old file.
 
     Keep the TACACS+ keys in `/etc/port49/keys`. As credentials, each new one would need a restart.
 
@@ -40,7 +53,7 @@ talk to Vault or any other manager itself: something must write each secret to a
 
 === "Helm"
 
-    Let a manager fill the Secrets that the [install](helm.md#3-make-the-secrets) made by hand. What works:
+    Use External Secrets. [The install](helm.md#3-make-the-secrets) has the steps, and the examples cover every Secret that the chart reads. What works:
 
     | Tool | TACACS+ keys | Encryption key |
     |---|---|---|
@@ -48,18 +61,16 @@ talk to Vault or any other manager itself: something must write each secret to a
     | Vault Agent injector | no: a new key needs new pods | yes, with `vault.hashicorp.com/agent-run-as-same-user: "true"` |
     | Secrets Store CSI driver | no | no: port49 refuses its files |
 
-    The issuing CA, the Secret `port49-issuing-ca`, comes from External Secrets too: `external-secret-install.yaml` has its ExternalSecret, which takes
-    every field of one Vault secret. Make that secret once, with the key going through a pipe and never onto a disk, an argument or a screen
-    (`-cas=0` refuses to overwrite it). Delete the entry if people sign in with their own certificates.
-    [`port49d key issuing-ca new`](../reference/commands/port49d.md#port49d-key-issuing-ca-new) makes it; the steps to
-    [rotate it](../operate/keys/issuing-ca.md) change the manager's copy.
+    !!! warning "Save the encryption key as base64"
+        It is 32 raw bytes, and a secrets manager stores text. External Secrets decodes it (`decodingStrategy: Base64`). With Vault Agent, decode it in the template.
+        `kubectl -n port49 describe secret port49-encryption` must show 32 bytes.
 
-    ```sh title="On your workstation"
+    **The issuing CA,** for OIDC and a directory password, is one Vault secret. `external-secret-install.yaml` copies all its fields to the Secret `port49-issuing-ca`. Make it once with
+    [`port49d key issuing-ca new`](../reference/commands/port49d.md#port49d-key-issuing-ca-new). `-cas=0` refuses to overwrite a CA:
+
+    ```sh title="Where you run kubectl and helm"
     port49d key issuing-ca new --json | vault kv put -mount=secret -cas=0 port49/issuing-ca -
     ```
-
-    `deploy/helm/port49/examples/external-secret.yaml` fills `port49-device-keys` from Vault. Put in your own names and apply it in the namespace
-    `port49`.
 
     !!! warning "Don't use a ClusterSecretStore without `conditions`"
         It lets anyone who can create an ExternalSecret in any namespace read your TACACS+ keys. `external-secret-clusterstore.yaml`
@@ -98,6 +109,17 @@ kubectl -n port49 rollout restart statefulset/port49-broker &&
 If a block stops, run it again: a step that is done says so and changes nothing. After `finish`, a broker trusts the old CA until it restarts, and Vault's older versions hold
 the old key: destroy them (`vault kv destroy`). We haven't run these lines against a real Vault.
 
+## Who can read these Secrets {#who-can-read-these-secrets}
+
+Whoever may read the Secrets in port49's namespace can sign in to every device as anyone. The Secret `port49-issuing-ca` holds the key that signs people's
+certificates, and port49 doesn't ask the broker whether it issued a certificate it is shown. The same people also hold the TACACS+ keys and the etcd certificates.
+
+- Give port49 a namespace of its own.
+- Give `get`, `list` and `watch` on Secrets there to port49's admins only. The right to create pods there comes to the same.
+- Turn on encryption of Secrets at rest in your cluster's etcd.
+- A backup of the namespace holds the Secrets in the clear, unless you encrypt it or leave Secrets out ([Velero](velero.md)).
+- If the key leaked, [rotate the CA](../operate/keys/issuing-ca.md#leaked) without the day's wait.
+
 ## How port49 reads secret files
 
 A config or policy never holds a secret, only its place, as `secret_ref`:
@@ -126,22 +148,11 @@ owner` means: run `chmod go-w /etc/port49`, and restart port49d.
 
 ### Adding a key file {#when-a-key-file-is-not-there-yet}
 
-Put the new file in place first, then add the policy line that names it. Never change a file that is in use: port49d keeps the old key, and the alert
+Put the new file in place first, then add the policy line that names it. Never change a file that is in use: port49d keeps what it read at its start, and the alert
 [`port49_key_secret_files_changed`](../reference/alerts.md#port49_key_secret_files_changed) fires.
 
-**Next:** [Rotate a device key](../operate/keys/device-key.md).
+**Next:** [Rotate a TACACS+ key](../operate/keys/device-key.md).
 
 When you need it: [every check on a secret file](../agents/servers.md#secret-file-checks), and how we tested [systemd and Compose](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L84-systemd-docker.md),
 [External Secrets and `subPath`](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L82-kind.md), and
 [Vault and the CSI driver](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L83-kind.md).
-
-## Who can read these Secrets {#who-can-read-these-secrets}
-
-Whoever may read the Secrets in port49's namespace can sign in to every device as anyone. The Secret `port49-issuing-ca` holds the key that signs people's
-certificates, and port49 doesn't ask the broker whether it issued a certificate it is shown. The same people also hold the TACACS+ keys and the etcd certificates.
-
-- Give port49 a namespace of its own.
-- Give `get`, `list` and `watch` on Secrets there to port49's admins only. The right to create pods there comes to the same.
-- Turn on encryption of Secrets at rest in your cluster's etcd.
-- A backup of the namespace holds the Secrets in the clear, unless you encrypt it or leave Secrets out ([Velero](velero.md)).
-- If the key leaked, [rotate the CA](../operate/keys/issuing-ca.md#leaked) without the day's wait.

@@ -5,8 +5,8 @@ description: Install the port49 command on a computer from a package or the arch
 
 # Install the client
 
-This page puts the `port49` command on a computer where people sign in or scripts run. At the end `port49 --version` prints the
-release. Linux and macOS work, on amd64 and arm64. There is no Windows client.
+Put the `port49` command on **your computer**, or on any computer where people sign in or scripts run. Linux and macOS work, on amd64 and arm64. On Windows, use
+[WSL](hardware-keys.md#windows).
 
 Get the files from the [releases page](https://github.com/blanketfish/port49/releases). Take the ones that start with `port49_`. The
 `port49-server` files are for servers: their `port49` can't read a YubiKey, and the two packages can't be on one computer.
@@ -15,14 +15,14 @@ Get the files from the [releases page](https://github.com/blanketfish/port49/rel
 
 On Debian and Ubuntu, use the `.deb`. It also installs the [Python library](python.md) and the [Ansible collection](ansible.md):
 
-```sh title="On your workstation"
+```sh title="On your computer"
 sudo apt install ./port49_<version>_amd64.deb
 port49 --version
 ```
 
 On Fedora and RHEL, use the `.rpm`, which has the collection but not the Python library:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 sudo dnf install ./port49_<version>_amd64.rpm
 port49 --version
 ```
@@ -33,7 +33,7 @@ port49 --version
 
 Use this on a Mac, or on Linux without a package. On a Mac, write `darwin` for `linux`, and `shasum -a 256` for `sha256sum`:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 PORT49_VERSION=0.1.0
 base="https://github.com/blanketfish/port49/releases/download/v${PORT49_VERSION}"
 curl -fsSLO "${base}/port49_${PORT49_VERSION}_linux_amd64.tar.gz"
@@ -53,15 +53,15 @@ port49 --version
 
 The checksum shows that the download is complete. To check that port49's release workflow built it, use GitHub's `gh` tool:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 gh attestation verify port49_<version>_linux_amd64.tar.gz --repo blanketfish/port49
 ```
 
 ## Build it yourself
 
-You need Go 1.26 or later. Without the tag, the client can't read a YubiKey:
+You need Go 1.26 or later. In **the `port49` folder**, build it. Without the tag, the client can't read a YubiKey:
 
-```sh title="In a checkout of the port49 repository"
+```sh title="In the port49 folder"
 go build -tags hwkey_dlopen -o port49 ./cmd/port49
 ```
 

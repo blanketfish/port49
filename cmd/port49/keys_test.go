@@ -244,7 +244,7 @@ func TestKeysShowSaysATLSDeviceHasNoKey(t *testing.T) {
 	if code := run([]string{"keys", "show", "--policy", pol, "--inventory", inv, "tls-7"}, &out, &errOut); code != 0 {
 		t.Fatalf("exit %d: %s", code, errOut.String())
 	}
-	if want := "tls-7: transport tls (RFC 9887): no shared key; its credential is its certificate"; !strings.Contains(out.String(), want) {
+	if want := "tls-7: transport tls (RFC 9887): no TACACS+ key; its credential is its certificate"; !strings.Contains(out.String(), want) {
 		t.Fatalf("got %q", out.String())
 	}
 }

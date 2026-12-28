@@ -19,10 +19,11 @@ Logins go on with the last good device list, so you have time. But no change arr
     | `has no such tag` or `has no tag "port49"` | Make the tag and put it on the devices, or set [`filter.tags`](../reference/config/port49-inventory.md#sync-filter-tags). |
     | `the token can't see ...` | [Give the token that permission](#token-cant-see). |
     | `the sources name no device` | No active device has your tag. Tag one. |
+    | `has no location type`, two sites with one name, or devices that `would lose an attribute` | [Fix `site`](../install/devices/what-the-sync-reads.md#site-region-and-room). |
     | `removes N of M devices` | If it's a mistake, undo the edit in NetBox or Nautobot. If you meant it, [raise the limit](../operate/devices/remove-many.md). |
     | two devices with one name or address | [Tell them apart](devices-left-out.md#duplicates). |
     | `the service's policy admits none` | Your policy's [`key_groups`](../reference/config/policy.md#key_groups-match-cidr) don't cover the devices' addresses. |
-    | devices `keep their old` key or address | Nothing is broken. [Allow or undo the change](../operate/devices/held-changes.md). |
+    | devices `keep their old` key or address | port49 [needs your approval](../operate/devices/held-changes.md). |
 
 2. Try again with a [sync that changes nothing](../operate/devices/start-a-sync.md), `--dry-run`. The service also tries again by
    itself every five minutes.
@@ -62,19 +63,25 @@ port49 keeps the devices of the source that fails, and goes on with the others.
 
 === "systemd"
 
-    ```sh title="On the inventory sync server"
+    On **the inventory server**:
+
+    ```sh title="On the inventory server"
     systemctl status port49-inventory
     sudo journalctl -u port49-inventory -b -n 50 --no-pager
     ```
 
 === "Containers"
 
-    ```sh title="On the inventory sync server, in the Compose folder"
+    In **the Compose folder**:
+
+    ```sh title="On the inventory server, in the Compose folder"
     docker compose ps port49-inventory
     docker compose logs --tail 50 port49-inventory
     ```
 
 === "Helm"
+
+    **Where you run kubectl and helm**:
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49 get pod port49-inventory-0

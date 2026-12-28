@@ -205,7 +205,7 @@ func keysShow(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	if r.Device.EffectiveTransport() == admission.TransportTLS {
-		fmt.Fprintf(stdout, "%s: transport tls (RFC 9887): no shared key; its credential is its certificate\n", name)
+		fmt.Fprintf(stdout, "%s: transport tls (RFC 9887): no TACACS+ key; its credential is its certificate\n", name)
 		return 0
 	}
 	as, _ := p.KeyAssignment(name)

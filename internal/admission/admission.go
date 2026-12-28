@@ -308,7 +308,7 @@ func transportRefusal(d Device) string {
 	case TransportTLSUnconfirmed:
 		return "was on TLS, and nothing says tls or tcp for it now. If port49-inventory.yaml changed, put its " +
 			"transport and transport_field lines back as they were, and restart port49-inventory. Otherwise write tls in " +
-			"the device's transport field, or tcp to move it to the shared key"
+			"the device's transport field, or tcp to move it to the TACACS+ key"
 	default:
 		return fmt.Sprintf("has transport %q, which is not tcp or tls: write one of them, in lower case and with nothing "+
 			"else, in the device's transport field", d.Transport)
@@ -352,7 +352,7 @@ func Resolve(d Device, groups []KeyGroup) Resolved {
 	case err != nil:
 		r.Refused, r.Refusal = strings.TrimPrefix(err.Error(), "admission: "), RefusedTie
 	case as.KeyRef == "":
-		r.Refused, r.Refusal = "matches no key group, so port49d has no shared key for it", RefusedNoGroup
+		r.Refused, r.Refusal = "matches no key group, so port49d has no TACACS+ key for it", RefusedNoGroup
 	default:
 		r.KeyRef = as.KeyRef
 	}
