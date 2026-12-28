@@ -249,7 +249,7 @@ func TestWaitingDevicesSayWhatPort49WouldDoAndWhy(t *testing.T) {
 		Held: []inventory.HeldChange{{Device: "leaf-04", From: "key core", To: "key lab_key"}}}
 	var b bytes.Buffer
 	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
-	for _, want := range []string{"Waiting for approval: 4 devices", "  change  leaf-04", "  change  leaf-01", "  refuse  leaf-02", "  remove  leaf-03",
+	for _, want := range []string{"Waiting for approval: 4 devices", "  change     leaf-04", "  lost attr  leaf-01", "  refuse     leaf-02", "  remove     leaf-03",
 		"3 of 10 devices of lab lost site, which scope guarded names", "it came up while someone approved another list, and goes with the next sync if it is under the limit (2%)"} {
 		if !strings.Contains(b.String(), want) {
 			t.Errorf("want %q in:\n%s", want, b.String())
@@ -287,5 +287,70 @@ func TestTheLimitLineHasTheHoursNumbersAndEachOtherCauseItsOwn(t *testing.T) {
 		if !strings.Contains(b.String(), want) {
 			t.Errorf("want %q in:\n%s", want, b.String())
 		}
+	}
+}
+
+// A device with several reasons is one row with its first reason first and the others after it, the columns are as wide as the longest word,
+// and "undo it" names the source that has to change: the new one for a device that moved.
+func TestADeviceWithSeveralReasonsIsOneRowAndUndoNamesTheRightSource(t *testing.T) {
+	res := inventory.Result{Outcome: "unchanged", HeldID: "83a94fbb50416621", RemovalLimit: 10, SourceDevices: map[string]int{"old": 20, "new": 20},
+		HeldRemovals: []inventory.HeldRemoval{
+			{Device: "leaf-01", Source: "old", To: "new", Reasons: []string{"no_login", "attribute_lost", "moved", "address"}, Platform: "arista_eos", Addresses: "10.0.0.1",
+				Why:    []string{"nobody could log in to it any more", "3 of 20 devices of source old lost site", "from new, was in old", "another address: 10.0.0.1 → 10.9.0.1"},
+				Change: "address 10.0.0.1 → 10.9.0.1", Note: inventory.NoteMoved},
+			{Device: "leaf-02", Source: "old", Reasons: []string{"removed"}, Platform: "arista_eos", Addresses: "10.0.0.2", Why: []string{"no longer in old"}, Note: inventory.NoteWaited},
+		}}
+	var b bytes.Buffer
+	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
+	out := b.String()
+	for _, want := range []string{"Waiting for approval: 2 devices", "  move    leaf-01  arista_eos  10.0.0.1  nobody could log in to it any more; lost an attribute that the policy uses; from new, was in old; approving it also gives it address 10.0.0.1 → 10.9.0.1",
+		"  remove  leaf-02  arista_eos  10.0.0.2  no longer in old; left of a longer list that waited", "Not planned?   Undo it in new and old. The next sync clears it."} {
+		if !strings.Contains(out, want) {
+			t.Errorf("want %q in:\n%s", want, out)
+		}
+	}
+	if strings.Count(out, "leaf-01") != 2 { // the row and "Only one?"
+		t.Errorf("leaf-01 more than once:\n%s", out)
+	}
+}
+
+// What an approval says: each device once, and "change the device now" only for the change of an entry that went through, which is the
+// only kind the result holds.
+func TestAnApprovalPrintsEachDeviceOnceAndTheChangeOnlyForWhatWentThrough(t *testing.T) {
+	res := inventory.Result{Outcome: "published", Sequence: 9, Bundle: "sha256:abc", Approval: inventory.ApprovalDone, Approving: "83a94fbb50416621",
+		ApprovedRemovals: []inventory.HeldRemoval{
+			{Device: "leaf-01", Source: "a", To: "b", Reasons: []string{"no_login", "moved", "address"}, Change: "address 10.0.0.1 → 10.9.0.1"},
+			{Device: "leaf-02", Source: "a", Reasons: []string{"removed"}}}}
+	var b bytes.Buffer
+	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
+	out := b.String()
+	for _, want := range []string{"Approved: 2 devices", "  moved    leaf-01", "  removed  leaf-02",
+		"  changed  leaf-01: address 10.0.0.1 → 10.9.0.1 (change the device now: until it matches, logins on it fail)"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("want %q in:\n%s", want, out)
+		}
+	}
+	if strings.Count(out, "change the device now") != 1 {
+		t.Errorf("only leaf-01 has a change:\n%s", out)
+	}
+	res.ApprovedRemovals[0].Change = ""
+	b.Reset()
+	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
+	if strings.Contains(b.String(), "change the device now") {
+		t.Errorf("no change in force, none to make:\n%s", b.String())
+	}
+}
+
+// The lost attributes have their own line, with their own numbers.
+func TestTheLimitLineOfLostAttributesHasItsOwnNumbers(t *testing.T) {
+	res := inventory.Result{Outcome: "unchanged", HeldID: "83a94fbb50416621", RemovalLimit: 10, SourceDevices: map[string]int{"a": 100},
+		RemovalHours: map[string]inventory.HourCount{"a": {Would: 3, Gone: 1, Size: 100}},
+		LossHours:    map[string]inventory.HourCount{"a": {Would: 21, Gone: 10, Size: 100}},
+		HeldRemovals: []inventory.HeldRemoval{{Device: "leaf-01", Source: "a", Reasons: []string{"attribute_lost"}, Why: []string{"x"}, Note: inventory.NoteOver}}}
+	var b bytes.Buffer
+	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
+	if !strings.Contains(b.String(), "21 of 100 devices of a would lose an attribute that your policy uses; 10 lost one already within the hour.") ||
+		strings.Contains(b.String(), "would be gone within an hour") {
+		t.Errorf("%s", b.String())
 	}
 }

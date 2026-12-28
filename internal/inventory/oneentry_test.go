@@ -128,6 +128,9 @@ func TestADeviceWithTwoReasonsWaitsOnceAndIsApprovedOnceAndIsInForce(t *testing.
 					t.Errorf("%s: to %q", e.Device, e.To)
 				}
 			}
+			if !strings.Contains(rig.out.String(), "3 devices wait for approval") { // the log counts devices, not reasons
+				t.Errorf("the log:\n%s", rig.out)
+			}
 			if len(rig.s.Current().Doc.Sources["a"]) != 10 || len(rig.s.Current().Doc.Sources["b"]) != 0 {
 				t.Errorf("a waiting device stays under the source that had it: %v", rig.s.Current().Doc.Sources)
 			}

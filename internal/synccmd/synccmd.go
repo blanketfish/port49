@@ -155,38 +155,62 @@ func printUnread(w io.Writer, res inventory.Result) {
 // waitingLines is how many devices a plain sync lists of those that wait; a dry run lists every one.
 const waitingLines = 10
 
-// whyRemoval is the last column of a device that waits: what each of its reasons says, as it was said when it began to wait.
+// shownWhy is the text of r's reason number k as a row or a line below shows it. At the sync that sets it waiting the numbers of the hour
+// are in the limit line, so they are left off here; at a later sync they are the ones it began to wait with, and are the only place left that
+// says them.
+func shownWhy(r inventory.HeldRemoval, k int) string {
+	if k >= len(r.Why) {
+		return ""
+	}
+	w := r.Why[k]
+	if i := strings.LastIndex(w, " ("); r.Note == inventory.NoteOver && i > 0 && strings.HasSuffix(w, " already)") {
+		w = w[:i]
+	}
+	return w
+}
+
+// whyRemoval is the last column of a device that waits: what each of its reasons says, the long ones of a refusal and of a lost attribute
+// excepted, which stand once below the list, and the change that an approval lets through, which says what the address, transport and key reasons say.
 func whyRemoval(r inventory.HeldRemoval, limit int) string {
-	text := strings.Join(slices.DeleteFunc(slices.Clone(r.Why), func(w string) bool { return w == "" }), "; ")
-	if text != "" && r.Note != "" && r.Note != inventory.NoteOver && r.Note != inventory.NoteMoved {
-		text += "; "
+	var parts []string
+	for k, reason := range r.Reasons {
+		switch reason {
+		case bundle.Refused:
+			parts = append(parts, "the policy refuses it now")
+		case inventory.AttributeLost:
+			parts = append(parts, "lost an attribute that the policy uses")
+		case inventory.ReasonAddress, inventory.ReasonTransport, inventory.ReasonKey:
+			if r.Change == "" {
+				parts = append(parts, shownWhy(r, k))
+			}
+		default:
+			parts = append(parts, shownWhy(r, k))
+		}
+	}
+	if r.Change != "" {
+		parts = append(parts, "approving it also gives it "+r.Change) // names of keys and addresses, before the approval
 	}
 	switch r.Note {
 	case inventory.NoteWaited:
-		text += "left of a longer list that waited"
+		parts = append(parts, "left of a longer list that waited")
 	case inventory.NoteNoRecord:
-		text += "waits because port49 has no record of the last hour"
+		parts = append(parts, "waits because port49 has no record of the last hour")
 	case inventory.NoteUnseen:
-		text += fmt.Sprintf("it came up while someone approved another list, and goes with the next sync if it is under the limit (%d%%)", limit)
+		parts = append(parts, fmt.Sprintf("it came up while someone approved another list, and goes with the next sync if it is under the limit (%d%%)", limit))
 	}
-	return text
+	return strings.Join(slices.DeleteFunc(parts, func(p string) bool { return p == "" }), "; ")
 }
 
-// removalKind is the word in front of a waiting device: what port49 would do with it, by its first reason.
+// kindWords is the word in front of a waiting device: what port49 would do with it.
+var kindWords = map[string]string{bundle.Removed: "remove", bundle.Refused: "refuse", bundle.NoAddress: "no addr", bundle.NoLogin: "no login",
+	inventory.AttributeLost: "lost attr", inventory.ReasonMoved: "move"}
+
+// removalKind is the word for a device that waits: a moved one says so first, for it comes from another source; any other, its first reason.
 func removalKind(r inventory.HeldRemoval) string {
-	switch r.Reasons[0] {
-	case bundle.Removed:
-		return "remove"
-	case bundle.Refused:
-		return "refuse"
-	case bundle.NoAddress:
-		return "no addr"
-	case bundle.NoLogin:
-		return "no login"
-	case inventory.ReasonMoved:
-		return "move"
+	if r.Has(inventory.ReasonMoved) {
+		return kindWords[inventory.ReasonMoved]
 	}
-	return "change"
+	return cmp.Or(kindWords[r.Reasons[0]], "change")
 }
 
 // whyLines is the cause of each kind of waiting device that has one in words, once each, at most three: which attribute was lost, or
@@ -194,8 +218,8 @@ func removalKind(r inventory.HeldRemoval) string {
 func whyLines(res inventory.Result) []string {
 	var out []string
 	for _, r := range res.HeldRemovals {
-		for _, reason := range []string{bundle.Refused, inventory.AttributeLost} {
-			if w := r.WhyOf(reason); w != "" && !slices.Contains(out, w) && len(out) < 3 {
+		for k, reason := range r.Reasons {
+			if w := shownWhy(r, k); (reason == bundle.Refused || reason == inventory.AttributeLost) && w != "" && !slices.Contains(out, w) && len(out) < 3 {
 				out = append(out, w)
 			}
 		}
@@ -221,7 +245,15 @@ func printHeld(w io.Writer, res inventory.Result, full bool, name string, st ter
 
 // kindLabel is the word for a reason in the list of what an approval did.
 var kindLabel = map[string]string{bundle.Removed: "removed", bundle.Refused: "refused", bundle.NoAddress: "no address", bundle.NoLogin: "no login",
-	inventory.AttributeLost: "lost an attribute", inventory.ReasonMoved: "moved"}
+	inventory.AttributeLost: "lost an attribute", inventory.ReasonMoved: "moved", "": "changed"}
+
+// approvedKind is the reason that an approved device is listed under: a moved one says so first, any other its first reason.
+func approvedKind(r inventory.HeldRemoval) string {
+	if r.Has(inventory.ReasonMoved) {
+		return inventory.ReasonMoved
+	}
+	return r.Reasons[0]
+}
 
 // printApproved prints what the approval did, each device once, and which named devices are back in their source. A device is told to be
 // changed only if its new address, transport or key is in force after this sync: the entries and changes in the result are only those.
@@ -235,25 +267,32 @@ func printApproved(w io.Writer, res inventory.Result, st termstyle.Style) {
 	}
 	if n := len(each); n > 0 {
 		fmt.Fprintf(w, "\n%s\n", st.Green(fmt.Sprintf("Approved: %s", devicesOf(n))))
-		for _, reason := range []string{bundle.Removed, bundle.Refused, bundle.NoAddress, bundle.NoLogin, inventory.AttributeLost, inventory.ReasonMoved} {
+		width := len("changed")
+		order := []string{bundle.Removed, bundle.Refused, bundle.NoAddress, bundle.NoLogin, inventory.AttributeLost, inventory.ReasonMoved}
+		for _, r := range res.ApprovedRemovals {
+			if slices.Contains(order, approvedKind(r)) {
+				width = max(width, len(kindLabel[approvedKind(r)]))
+			}
+		}
+		for _, reason := range order {
 			var names []string
 			for _, r := range res.ApprovedRemovals {
-				if r.Reasons[0] == reason {
+				if approvedKind(r) == reason {
 					names = append(names, r.Device)
 				}
 			}
 			if len(names) > 0 {
-				fmt.Fprintf(w, "  %s  %s\n", kindLabel[reason], inventory.Printable(upTo(names, waitingLines)))
+				fmt.Fprintf(w, "  %-*s  %s\n", width, kindLabel[reason], inventory.Printable(upTo(names, waitingLines)))
 			}
 		}
 		for _, r := range res.ApprovedRemovals {
 			if r.Change != "" {
-				fmt.Fprintf(w, "  changed  %s (change the device now: until it matches, logins on it fail)\n", inventory.Printable(r.Device+": "+r.Change))
+				fmt.Fprintf(w, "  %-*s  %s (change the device now: until it matches, logins on it fail)\n", width, "changed", inventory.Printable(r.Device+": "+r.Change))
 			}
 		}
 		for _, c := range res.Allowed {
 			if !slices.ContainsFunc(res.ApprovedRemovals, func(r inventory.HeldRemoval) bool { return r.Device == c.Device }) {
-				fmt.Fprintf(w, "  changed  %s (change the device now: until it matches, logins on it fail)\n",
+				fmt.Fprintf(w, "  %-*s  %s (change the device now: until it matches, logins on it fail)\n", width, "changed",
 					inventory.Printable(c.Device+": "+c.Text()))
 			}
 		}
@@ -298,9 +337,6 @@ func printWaiting(w io.Writer, res inventory.Result, full bool, name string, st 
 	for _, r := range res.HeldRemovals { // each device once, its first reason first, then the others
 		rest := strings.TrimSpace(r.Platform + "  " + r.Addresses)
 		text := rest + "  " + whyRemoval(r, res.RemovalLimit)
-		if r.Change != "" {
-			text += "; approving it also gives it " + r.Change // names of keys and addresses, before the approval
-		}
 		rows = append(rows, row{removalKind(r), r.Device, text})
 		kindWidth, width = max(kindWidth, len(removalKind(r))), max(width, len(r.Device))
 	}
