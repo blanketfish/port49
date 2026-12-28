@@ -49,12 +49,13 @@ a second list with requests of their own.
 
 | Who | Certificate | May |
 |---|---|---|
-| port49d and port49-broker | the one they have for etcd, from [`client_ca_file`](../reference/config/port49-inventory.md#client_ca_file) | read the list |
+| port49d | the one it has for etcd, from [`client_ca_file`](../reference/config/port49-inventory.md#client_ca_file) | read the list |
 | root and the service's own user, on its host | none | start a sync, approve what waits |
-| People and automation elsewhere | one from [`syncer_ca_file`](../reference/config/port49-inventory.md#syncer_ca_file), with their name under [`syncers`](../reference/config/port49-inventory.md#syncers) | the same |
+| port49-broker | the same, with its name under [`brokers`](../reference/config/port49-inventory.md#brokers) | start a sync in a person's name, and ask about it |
+| A person | none: they never connect | `port49 inventory sync` through their agent and a broker, with the right `sync_inventory`. Approving also needs a touch of their security key |
 
-Names are exact: `user:<email>` in lower case, or a certificate's URI SAN such as `spiffe://...`. `*` is no wildcard. The service refuses to start if
-both keys name the same CA, or if one CA signed the other. With containers, whoever may use Docker on the host can approve what waits. With
+Names are exact: `cn:<name>` or a certificate's URI SAN such as `spiffe://...`. `*` is no wildcard. The broker tells the service whom it asks for, from the
+certificate that signed them in, and the service writes both names in its log. With containers, whoever may use Docker on the host can approve what waits. With
 Helm, whoever may run `kubectl exec` in the pod can. The service logs a local caller as `local` with the user's number. The person is in the log of
 `sudo` or in the audit log of Kubernetes.
 
