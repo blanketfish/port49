@@ -135,8 +135,10 @@ func checkIssuerRecord(ctx context.Context, rec issuerRecorder, held heldCA, who
 					"Or the store is older than the last rotation, for example restored from an old snapshot: keep every broker stopped, "+
 					"check that all hold the same CA, then run `port49-broker forget-issuing-ca --current %s`, which makes the store take that CA; "+
 					"every certificate the recorded one issued then stops working, and people must sign in again. "+
-					"If the recorded CA was replaced because it leaked, never put it back",
-					where.dir, held.current, r.Current, printsafe.Line(r.WrittenBy, 120), r.WrittenAt.Format(time.RFC3339), where.dir, r.Current)
+					"If the recorded CA was replaced because it leaked, never put it back. "+
+					"If `finish` ran before every broker restarted on this CA, put the recorded CA's certificate (not its key) back into %s as %s and this broker starts by itself",
+					where.dir, held.current, r.Current, printsafe.Line(r.WrittenBy, 120), r.WrittenAt.Format(time.RFC3339), where.dir, r.Current,
+					where.dir, issuer.PreviousCertFile)
 			}
 			return fmt.Errorf("issuance: this broker's issuing CA (%s) is not the one the store records (%s, by %s at %s). "+
 				"Either the files are the wrong ones: copy the CA you meant to use, %s and %s, from a broker that holds it into broker.state_dir, then start. "+

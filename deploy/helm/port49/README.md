@@ -553,8 +553,8 @@ port49d waits for etcd for [`start_timeout`](https://blanketfish.github.io/port4
 starts now is refused. The issuing CA is the Secret `port49-issuing-ca`, and every broker must read the same one.
 
 !!! warning "Don't run `init-issuing-ca` or `forget-issuing-ca` to fix this"
-    The chart reads the CA from the Secret, so `init-issuing-ca` refuses. `forget-issuing-ca.sh` is for a CA that is lost for good: after it, every
-    certificate the old CA issued stops working. Put the right Secret back first.
+    The chart reads the CA from the Secret, so `init-issuing-ca` refuses. `forget-issuing-ca.sh` makes the store take the Secret's CA, and every
+    certificate the recorded CA issued stops working. Run it only when the Secret is the right one (below), never to get past a wrong Secret.
 
 | What happened | A new or restarted pod | Way out |
 |---|---|---|
@@ -562,7 +562,6 @@ starts now is refused. The issuing CA is the Secret `port49-issuing-ca`, and eve
 | Another CA is in it | `CrashLoopBackOff`; the log names both fingerprints | The same. |
 | A file is missing, damaged, or the certificate and key are not a pair | `CrashLoopBackOff`; the log names the file | The same. |
 | An older state of the Secret, from before `switch` | `CrashLoopBackOff`; the log says `is behind a promotion` | The same. |
-| No copy of the CA exists anywhere | as above | Make a new CA, then forget the old one. Everyone signs in again (below). |
 
 ```text title="What the log says"
 issuance: the issuing CA in /etc/port49/issuing-ca (sha256:...) is not the one the store records (sha256:..., by ...)
@@ -570,11 +569,9 @@ issuance: the issuing CA in /etc/port49/issuing-ca (sha256:...) is not the one t
 
 The first fingerprint is the Secret's, the second the store's. Either the Secret is wrong: put back the right one. Or, after a restore from an old snapshot,
 the store is older than the last rotation: stop every broker, check that all read the same CA, then run `forget-issuing-ca.sh` with the second fingerprint.
-Never put back a CA that leaked.
+Never put back a CA that leaked. If `finish` ran too early, put the old certificate (not its key) back as `issuing-ca-previous.pem`.
 
 If no copy of the CA exists, [make a new one and forget the old](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/#if-the-ca-is-lost).
-
-See also [Rotate the issuing CA](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/).
 
 ```text title="What the log says"
 issuance: the store's issuing CA record kept changing under this start; start again
