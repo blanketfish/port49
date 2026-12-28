@@ -242,8 +242,8 @@ func TestTheBrokerCertificatePageHasTheCellsBlocks(t *testing.T) {
 	page := docPage(t, brokerCertPage)
 	same, _ := systemdBlocks(t, page, "## With the same CA")
 	other, text := systemdBlocks(t, page, "## From another CA")
-	if len(same) != 1 || !strings.Contains(same[0], "check-config") || !strings.Contains(same[0], "systemctl restart port49-broker") {
-		t.Errorf("the systemd tab of \"With the same CA\" has %d blocks, want the one that checks the config and restarts", len(same))
+	if len(same) != 1 || !strings.Contains(same[0], "check-config") || !strings.Contains(same[0], "systemctl kill -s HUP port49-broker") {
+		t.Errorf("the systemd tab of \"With the same CA\" has %d blocks, want the one that checks the config and sends SIGHUP", len(same))
 	}
 	if len(other) != 1 || !strings.Contains(other[0], "systemctl restart port49-broker") {
 		t.Errorf("the systemd tab of \"From another CA\" has %d blocks, want the one that checks the config and restarts", len(other))

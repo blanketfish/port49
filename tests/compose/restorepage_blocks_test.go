@@ -127,8 +127,8 @@ func TestTheKeyPagesHaveTheCompleteContainerBlocks(t *testing.T) {
 	}
 	// The broker certificate page: "With the same CA" has one Containers block, and the openssl command is the page's.
 	same, _, ok := containerBlocks(t, "../../docs/site/operate/keys/broker-certificate.md", "## With the same CA {#with-the-same-ca}")
-	if !ok || len(same) != 1 || !strings.Contains(same[0], "docker compose up -d") || !strings.Contains(same[0], "restart port49-broker") {
-		t.Errorf("the Containers tab of \"With the same CA\" no longer has the one block that runs up -d and restarts the broker, found %d", len(same))
+	if !ok || len(same) != 1 || !strings.Contains(same[0], "docker compose run --rm setup") || !strings.Contains(same[0], "kill -s HUP port49-broker") {
+		t.Errorf("the Containers tab of \"With the same CA\" no longer has the one block that runs setup and sends the broker SIGHUP, found %d", len(same))
 	}
 	if !strings.Contains(readText(t, "../../docs/site/operate/keys/broker-certificate.md"), "openssl s_client -connect broker.example.com:8443") {
 		t.Error("the broker certificate page has no openssl s_client -connect broker.example.com:8443 command")

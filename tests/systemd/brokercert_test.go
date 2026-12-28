@@ -97,15 +97,18 @@ func brokerCertificateCell(t *testing.T, u stack) {
 		b.put("/etc/port49/broker/broker-key.pem", "port49-broker:port49-broker", "0400", k)
 	}
 	mintAndLogin(u.brokerDir, "before")
+	started := b.show("port49-broker", "MainPID", "ExecMainStartTimestamp")
 	endBefore := opensslEnd()
 
 	// With the same CA: a new certificate from the CA the clients trust, a new key.
 	c1, k1 := issue(u.cas.Broker, 200)
 	install(c1, k1)
-	b.runPage(brokerCertPage, "same CA, check-config and restart", same[0])
-	endSame := opensslEnd()
-	if endSame == endBefore {
-		t.Fatalf("after the page's restart the broker shows the end date it showed before: %s", endBefore)
+	b.runPage(brokerCertPage, "same CA, check-config and SIGHUP", same[0])
+	// The page says the broker takes the files at once on SIGHUP, with no restart: the end date changes and the process is the one that ran before.
+	var endSame string
+	shapetest.WaitFor(t, "the broker to show the new certificate after SIGHUP", time.Minute, func() bool { endSame = opensslEnd(); return endSame != endBefore })
+	if got := b.show("port49-broker", "MainPID", "ExecMainStartTimestamp"); got["MainPID"] != started["MainPID"] || got["ExecMainStartTimestamp"] != started["ExecMainStartTimestamp"] {
+		t.Fatalf("the broker restarted: main PID %s then %s", started["MainPID"], got["MainPID"])
 	}
 	mintAndLogin(u.brokerDir, "with the same CA")
 	if leaf, ok := shapetest.BrokerShows(t, addr, u.cas.Broker.PEM()); !ok || leaf.SerialNumber.Cmp(leaf0.SerialNumber) == 0 {
@@ -131,10 +134,11 @@ func brokerCertificateCell(t *testing.T, u stack) {
 	// 3. The certificate from the new CA, put in place as in the steps above.
 	c2, k2 := issue(other2, 200)
 	install(c2, k2)
-	b.runPage(brokerCertPage, "another CA, step 3 (the same-CA block)", same[0])
-	if _, ok := shapetest.BrokerShows(t, addr, u.cas.Broker.PEM()); ok {
-		t.Fatal("a client that holds only the old CA accepts the certificate from the new one")
-	}
+	b.runPage(brokerCertPage, "another CA, step 3 (the same-CA block, SIGHUP)", same[0])
+	shapetest.WaitFor(t, "the broker to serve the certificate from the new CA after SIGHUP", time.Minute, func() bool {
+		_, ok := shapetest.BrokerShows(t, addr, u.cas.Broker.PEM())
+		return !ok
+	})
 	if _, ok := shapetest.BrokerShows(t, addr, []byte(sent)); !ok {
 		t.Fatal("a client that holds both CAs refuses the certificate from the new one")
 	}
@@ -147,7 +151,7 @@ func brokerCertificateCell(t *testing.T, u stack) {
 	// 5. The setting comes out and the broker restarts: it sends no bundle, and the client that kept the new CA goes on.
 	b.put("/etc/port49/port49-broker.yaml", "root:root", "0644", oldCfg)
 	b.sh("rm -f /etc/port49/broker/broker-ca-bundle.pem")
-	b.runPage(brokerCertPage, "another CA, step 5, the restart", same[0])
+	b.runPage(brokerCertPage, "another CA, step 5, the restart", other[0])
 	if got := shapetest.BrokerCABundle(t, shapetest.TrustDir(t, u.brokerDir, other2.PEM()), addr); got != "" {
 		t.Fatal("the broker still sends a CA bundle after the setting was taken out")
 	}

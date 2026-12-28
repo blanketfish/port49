@@ -3,6 +3,9 @@
 package compose
 
 import (
+	"crypto/x509"
+	"encoding/pem"
+	"math/big"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,7 +24,7 @@ type brokerCert struct {
 	t                 *testing.T
 	s                 stack
 	r                 restoreRun
-	same              string // the page's block for the Containers tab of "With the same CA"
+	same              string // the page's block for the Containers tab of "With the same CA": setup, then SIGHUP
 	show              string // the page's openssl command, at this host's published port
 	cert, key         string
 	certMode, keyMode os.FileMode
@@ -31,8 +34,8 @@ type brokerCert struct {
 func newBrokerCert(t *testing.T, s stack, r restoreRun) *brokerCert {
 	t.Helper()
 	blocks, _, ok := containerBlocks(t, brokerCertificatePage, "## With the same CA {#with-the-same-ca}")
-	if !ok || len(blocks) != 1 || !strings.Contains(blocks[0], "docker compose up -d") || !strings.Contains(blocks[0], "restart port49-broker") {
-		t.Fatalf("the Containers tab of \"With the same CA\" has %d blocks (tab found: %t), want the one that runs up -d and restarts the broker", len(blocks), ok)
+	if !ok || len(blocks) != 1 || !strings.Contains(blocks[0], "docker compose run --rm setup") || !strings.Contains(blocks[0], "kill -s HUP port49-broker") {
+		t.Fatalf("the Containers tab of \"With the same CA\" has %d blocks (tab found: %t), want the one that runs setup and sends the broker SIGHUP", len(blocks), ok)
 	}
 	var show string
 	for _, blk := range shBlocksOf(readText(t, brokerCertificatePage)) {
@@ -87,9 +90,31 @@ func (c *brokerCert) replace(ca *testpki.CA, days int) {
 	if err != nil {
 		c.t.Fatal(err)
 	}
+	was := c.started()
 	c.write(cp, kp)
 	c.r.must("the page's block that puts the certificate in place", c.same)
-	c.s.ready("127.0.0.1:9050")
+	// The page says the broker takes the files at once on SIGHUP, with no restart.
+	shapetest.WaitFor(c.t, "the broker to serve the new certificate", time.Minute, func() bool {
+		now, _ := shapetest.BrokerShows(c.t, brokerAddr, c.s.cas.Broker.PEM())
+		return now.SerialNumber.Cmp(leaf.SerialNumber) != 0
+	})
+	if got := c.started(); got != was {
+		c.t.Fatalf("the broker's container restarted: started %s, then %s", was, got)
+	}
+}
+
+// started is the broker container's start time: a restart changes it, a SIGHUP does not.
+func (c *brokerCert) started() string {
+	c.t.Helper()
+	id, err := exec.Command("docker", "compose", "-p", project, "-f", c.s.file, "ps", "-q", "port49-broker").Output()
+	if err != nil || strings.TrimSpace(string(id)) == "" {
+		c.t.Fatalf("no broker container: %v", err)
+	}
+	out, err := exec.Command("docker", "inspect", "-f", "{{.State.StartedAt}} {{.RestartCount}}", strings.TrimSpace(string(id))).Output()
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	return strings.TrimSpace(string(out))
 }
 
 func (c *brokerCert) write(cert, key []byte) {
@@ -104,12 +129,25 @@ func (c *brokerCert) write(cert, key []byte) {
 	}
 }
 
+func (c *brokerCert) firstSerial() *big.Int {
+	c.t.Helper()
+	b, _ := pem.Decode(c.oldCert)
+	cert, err := x509.ParseCertificate(b.Bytes)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	return cert.SerialNumber
+}
+
 // back puts the first files in place again and runs the page's block.
 func (c *brokerCert) back() {
 	c.t.Helper()
 	c.write(c.oldCert, c.oldKey)
 	c.r.must("the first certificate put back", c.same)
-	c.s.ready("127.0.0.1:9050")
+	shapetest.WaitFor(c.t, "the broker to serve the first certificate again", time.Minute, func() bool {
+		now, _ := shapetest.BrokerShows(c.t, brokerAddr, c.s.cas.Broker.PEM())
+		return now.SerialNumber.Cmp(c.firstSerial()) == 0
+	})
 }
 
 // brokerSameCACell is "With the same CA" (operate/keys/broker-certificate.md), Containers tab: a new certificate with the same names and a new key from the CA
