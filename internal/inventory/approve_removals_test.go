@@ -517,3 +517,17 @@ func TestTheFiveRowsOfTheReviewAreApprovedOnce(t *testing.T) {
 		}
 	}
 }
+
+// The log line of a waiting list says the new address or key that an approval lets through, before the approval.
+func TestTheLogLineOfAWaitingRemovalNamesTheChangeItCarries(t *testing.T) {
+	rig := lostRig(t, siteSyncPolicy, inSite(10, 0, ""))
+	inv := setAttr(rig.src.inv, "site", "lab", 0, 1, 2)
+	for i := 0; i < 3; i++ {
+		inv.Devices[i].Addresses = []netip.Addr{netip.AddrFrom4([4]byte{10, 9, 0, byte(i + 1)})}
+	}
+	rig.src.inv = inv
+	res := rig.sync(t)
+	if !strings.Contains(res.HeldSummary, "leaf-01 would get address 10.0.0.1 → 10.9.0.1") {
+		t.Fatalf("%s", res.HeldSummary)
+	}
+}

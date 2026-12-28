@@ -284,7 +284,11 @@ func printWaiting(w io.Writer, res inventory.Result, full bool, name string, st 
 	width := 0
 	for _, r := range res.HeldRemovals {
 		rest := strings.TrimSpace(r.Platform + "  " + r.Addresses)
-		rows = append(rows, row{removalKind(r.How), r.Device, rest + "  " + whyRemoval(r, res.RemovalLimit)})
+		text := rest + "  " + whyRemoval(r, res.RemovalLimit)
+		if r.Change != "" {
+			text += "; approving it also gives it " + r.Change // names of keys and addresses, before the approval
+		}
+		rows = append(rows, row{removalKind(r.How), r.Device, text})
 		width = max(width, len(r.Device))
 	}
 	for _, c := range res.Held {

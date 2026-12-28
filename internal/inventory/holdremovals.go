@@ -40,7 +40,7 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 	}
 	for _, r := range removalsFrom(prev, prevPol, v.next, devicesByName(v.source), present, now) {
 		if r.How != bundle.Removed && len(changes[r.Device]) > 0 {
-			r.Change = bundle.ChangesText(changes[r.Device])
+			r.Change = changeText(changes[r.Device])
 		}
 		bySource[r.Source] = append(bySource[r.Source], r)
 	}
@@ -122,7 +122,7 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 			r := HeldRemoval{Device: name, Source: loss.Source, How: AttributeLost, Platform: was[name].Platform,
 				Addresses: bundle.AddressList(was[name].Addresses), Was: recordHash(was[name]), Now: recordHash(nowAttrs[name]), Why: loss.Reason}
 			if len(changes[name]) > 0 {
-				r.Change = bundle.ChangesText(changes[name])
+				r.Change = changeText(changes[name])
 			}
 			if slices.ContainsFunc(held, func(h HeldRemoval) bool { return h.Device == name && h.Source == loss.Source }) {
 				continue // already waiting for a reason that port49d counts
@@ -228,6 +228,15 @@ func waitingLine(changes []HeldChange, removals []HeldRemoval, id string) string
 	}
 	if len(names) > 0 {
 		parts = append(parts, "change "+upTo(names, maxLostNamed))
+	}
+	var gets []string
+	for _, r := range removals {
+		if r.Change != "" && len(gets) < 3 {
+			gets = append(gets, r.Device+" would get "+r.Change)
+		}
+	}
+	if len(gets) > 0 {
+		parts = append(parts, "an approval also lets through: "+strings.Join(gets, "; "))
 	}
 	n, its := countOf(len(changes)+len(removals))+" wait", "logins on them go on"
 	if len(changes)+len(removals) == 1 {

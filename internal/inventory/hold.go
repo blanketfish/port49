@@ -270,7 +270,7 @@ func (s *Syncer) hold(policyRaw []byte, prev *Published, prevPol, next *policy.P
 	}
 	for _, c := range bundle.ConnectionChanges(prevPol, next, now) {
 		// The list may have had it with the addresses, because another device on it had a claim to one.
-		if allow != nil && (allow.changes[c] || allow.covers(c.Device, bundle.ChangesText(byDevice[c.Device]), recordHash(new[c.Device])) || allow.changes[bundle.Readdressed(c, next, c.Device, old[c.Device].Addresses, new[c.Device].Addresses)]) {
+		if allow != nil && (allow.changes[c] || allow.covers(c.Device, changeText(byDevice[c.Device]), recordHash(new[c.Device])) || allow.changes[bundle.Readdressed(c, next, c.Device, old[c.Device].Addresses, new[c.Device].Addresses)]) {
 			v.allowed = append(v.allowed, c)
 			continue
 		}
@@ -504,6 +504,15 @@ func (v *verdict) holdBack(policyRaw []byte, prev *Published, prevPol *policy.Po
 	slices.SortFunc(v.claims, bundle.CompareClaims)
 	v.claims = slices.Compact(v.claims)
 	return nil
+}
+
+// changeText is what a device's changes are, in the words of a held change: the key and the address it would get.
+func changeText(changes []HeldChange) string {
+	var out []string
+	for _, c := range changes {
+		out = append(out, c.Text())
+	}
+	return strings.Join(out, "; ")
 }
 
 func devicesByName(inv admission.Inventory) map[string]admission.Device {

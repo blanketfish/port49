@@ -264,3 +264,13 @@ func TestWaitingDevicesSayWhatPort49WouldDoAndWhy(t *testing.T) {
 		t.Errorf("a device that waits only for not being seen is not over the limit:\n%s", b.String())
 	}
 }
+
+func TestAWaitingRemovalShowsTheKeyOrAddressThatAnApprovalLetsThrough(t *testing.T) {
+	res := inventory.Result{Outcome: "unchanged", HeldID: "83a94fbb50416621", RemovalLimit: 10, SourceDevices: map[string]int{"lab": 10},
+		HeldRemovals: []inventory.HeldRemoval{{Device: "leaf-01", Source: "lab", How: "no_login", Platform: "arista_eos", Change: "address 10.0.0.1 → 10.9.0.1"}}}
+	var b bytes.Buffer
+	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
+	if !strings.Contains(b.String(), "approving it also gives it address 10.0.0.1 → 10.9.0.1") {
+		t.Errorf("%s", b.String())
+	}
+}
