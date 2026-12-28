@@ -1,6 +1,7 @@
 package directory
 
 import (
+	"context"
 	"encoding/binary"
 	"io"
 	"net"
@@ -102,7 +103,14 @@ func TestAClosedKerberosClientSignsInNoMore(t *testing.T) {
 	if err := cr.krb.Login(); err != nil {
 		t.Fatal(err)
 	}
-	cr.Close() // the pool took another credential and no bind uses this one
+	// The keytab is replaced as it is in a running broker: the pool takes a changed login, and frees the one it had.
+	stub := func(context.Context, Server) (Client, error) { return &fakeConn{closed: make(chan struct{})}, nil }
+	clk := newClock()
+	pool := NewPool(poolCfg("us-west", west1), stub, noCheck, clk.Now, testMetrics(), (&lines{}).say)
+	pool.SetRetire(cr.Close)
+	if err := pool.Offer(context.Background(), stub); err != nil {
+		t.Fatal(err)
+	}
 	time.Sleep(life + 2*time.Second)
 	t.Logf("%d requests in all", issued.Load())
 	if after := runtime.NumGoroutine(); after > before+2 { // the test's own server goroutines are in the +2

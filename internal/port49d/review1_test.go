@@ -6,6 +6,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -75,12 +76,22 @@ func TestASilentDirectoryHoldsItsLookForTheHealthTimeoutOnly(t *testing.T) {
 	pool := directory.NewPool(d, func(context.Context, directory.Server) (directory.Client, error) { return nil, os.ErrClosed },
 		directory.RootDSE, time.Now, r.m, func(string, ...any) {})
 	dl := newDirectoryLogin(cfg, pool, r.m, func(string, ...any) {})
+	lf := newLiveFiles(r.m)
+	lf.add("directory_login", dl.look)
+	other := make(chan struct{})
+	var once sync.Once
+	lf.add("broker_https", func(context.Context) bool { once.Do(func() { close(other) }); return false })
 	r.write(r.secret())
-	dl.look(context.Background())
+	lf.look(context.Background())
 	begun := time.Now()
-	dl.look(context.Background()) // the second read of the same bytes: offered
+	lf.look(context.Background()) // the second read of the same bytes: offered, to a server that says nothing
 	if time.Since(begun) > 5*time.Second {
 		t.Fatalf("a silent directory held the look for %v", time.Since(begun))
+	}
+	select {
+	case <-other:
+	default:
+		t.Fatal("the other look did not run")
 	}
 }
 
@@ -173,5 +184,27 @@ func TestARefusedNewPasswordIsCounted(t *testing.T) {
 	r.look()
 	if got := testutil.ToFloat64(r.m.DirectoryQueries.WithLabelValues(r.srvLabel(), "refused")); got != 1 {
 		t.Fatalf("refused offers counted: %v", got)
+	}
+}
+
+// While a look hangs, a store that opens late can still register its look, and a round of the other looks still runs.
+func TestRegisteringALookWorksWhileAnotherHangs(t *testing.T) {
+	old := lookTimeout
+	lookTimeout = 5 * time.Second
+	defer func() { lookTimeout = old }()
+	m := metrics.New(prometheus.NewRegistry())
+	lf := newLiveFiles(m)
+	stuck := make(chan struct{})
+	defer close(stuck)
+	in := make(chan struct{})
+	lf.add("directory_login", func(context.Context) bool { close(in); <-stuck; return false })
+	go lf.look(context.Background())
+	<-in
+	added := make(chan struct{})
+	go func() { lf.add("directory_store_client", func(context.Context) bool { return false }); close(added) }()
+	select {
+	case <-added:
+	case <-time.After(2 * time.Second):
+		t.Fatal("registering waited for a look that hangs")
 	}
 }
