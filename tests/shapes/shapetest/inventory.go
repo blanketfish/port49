@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"os/exec"
 	"regexp"
 	"strings"
 	"testing"
@@ -175,35 +176,55 @@ func (m Move) Held(t *testing.T, seq float64, filtered func(string) string) floa
 	return m.Taken(t, seq)
 }
 
+// exitOne is whether err is a command that ended with exit status 1, which is what a dry run that would hold something says. Any other
+// failure, a refused connection or a crash, is not the answer that the cell waits for.
+func exitOne(err error) bool {
+	var ee *exec.ExitError
+	if errors.As(err, &ee) {
+		return ee.ExitCode() == 1
+	}
+	return err != nil && strings.Contains(err.Error(), "exit status 1")
+}
+
+// has is whether the JSON text out holds "device": "name", with or without a space after the colon.
+func has(out, key, name string) bool {
+	return regexp.MustCompile(`"` + key + `": *\[[^\]]*"device": *"` + regexp.QuoteMeta(name) + `"`).MatchString(out)
+}
+
 // Removed takes the last two of the twelve devices out of NetBox, which is more than the limit, so the service keeps them as they were and
 // publishes the rest. One is approved alone with --device, then the rest of the list. seq is the number of the inventory before, and
-// Removed returns the new one. port49d and the broker never refuse a list, and their own limit stays as it was.
+// Removed returns the new one. port49d and the broker never refuse a list, and their own limit stays as it was. Each approval's answer
+// must name what went and what still waits, so that a device that was not taken out fails the cell. The logins are on leaf-01: this host's
+// address belongs to it, so a login can't show a removed device gone, and the answers do.
 func (m Move) Removed(t *testing.T, seq float64, filtered func(string) string) float64 {
 	t.Helper()
 	first, second := sottest.Name(11), sottest.Name(12)
+	idOf := regexp.MustCompile(`"approve_id": *"([0-9a-f]{16})"`)
 	m.NetBox.SetDevices(10)
 	out, err := m.Sync("--dry-run", "--json")
-	id := regexp.MustCompile(`"approve_id": *"([0-9a-f]{16})"`).FindStringSubmatch(out)
-	if err == nil || id == nil || !strings.Contains(out, `"device": "`+first+`"`) || !strings.Contains(out, `"device": "`+second+`"`) {
-		t.Fatalf("the dry run must keep the two removals waiting (%v): %s", err, filtered(out))
+	id := idOf.FindStringSubmatch(out)
+	if !exitOne(err) || id == nil || !has(out, "held_removals", first) || !has(out, "held_removals", second) {
+		t.Fatalf("the dry run must exit 1 and keep the two removals waiting (%v): %s", err, filtered(out))
 	}
 	if out, err := m.Sync(); err != nil {
 		t.Fatalf("a sync that leaves two removals waiting must end well: %v: %s", err, filtered(out))
 	}
 	seq = m.Taken(t, seq)
-	m.Login("on a device that waits for approval", second)
-	if out, err := m.Sync("--approve", id[1], "--device", first); err != nil {
-		t.Fatalf("approving one removal: %v: %s", err, filtered(out))
+	m.Login("on a device that is still served while two others wait for approval", "leaf-01")
+	out, err = m.Sync("--approve", id[1], "--device", first, "--json")
+	if err != nil && !exitOne(err) || !has(out, "approved_removals", first) || has(out, "approved_removals", second) || !has(out, "held_removals", second) {
+		t.Fatalf("approving %s alone must take it out and leave %s waiting (%v): %s", first, second, err, filtered(out))
 	}
 	seq = m.Taken(t, seq)
-	m.Login("on the device that still waits", second)
+	m.Login("after one removal was approved", "leaf-01")
 	out, err = m.Sync("--dry-run", "--json")
-	id = regexp.MustCompile(`"approve_id": *"([0-9a-f]{16})"`).FindStringSubmatch(out)
-	if err == nil || id == nil || strings.Contains(out, `"device": "`+first+`"`) {
+	id = idOf.FindStringSubmatch(out)
+	if !exitOne(err) || id == nil || has(out, "held_removals", first) || !has(out, "held_removals", second) {
 		t.Fatalf("the dry run must keep only %s waiting, under a new ID (%v): %s", second, err, filtered(out))
 	}
-	if out, err := m.Sync("--approve", id[1]); err != nil {
-		t.Fatalf("approving the rest: %v: %s", err, filtered(out))
+	out, err = m.Sync("--approve", id[1], "--json")
+	if err != nil || !has(out, "approved_removals", second) || strings.Contains(out, `"held_removals"`) {
+		t.Fatalf("approving the rest must take %s out and leave nothing waiting (%v): %s", second, err, filtered(out))
 	}
 	return m.Taken(t, seq)
 }

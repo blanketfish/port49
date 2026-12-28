@@ -70,6 +70,21 @@ func (s *smoke) cellInventory(t *testing.T) {
 	page.run("examples/values-inventory.yaml ~/port49-inventory/values.yaml")
 	writeFile(t, home("values.yaml"), must(shapetest.WithNetBox(readFile(t, home("values.yaml")), nb.URL))+"  state: {storageClassName: "+scName+"}\n")
 
+	// A cell that stops halfway leaves the service in the release, and the next cells then log in against a config they did not set up. So
+	// the way back is also taken when this cell fails, and its own failure is the only one that is reported.
+	const back, takeOut = "inventoryService.sync=[]", "--reset-then-reuse-values --set config.port49d.inventory.service=null"
+	finished := false
+	t.Cleanup(func() {
+		if finished {
+			return
+		}
+		if out, err := page.try(back, "--reuse-values", takeOut); err != nil {
+			t.Logf("putting the release back on the file after a failed cell: %v: %s", err, kindtest.Filter(out))
+			return
+		}
+		rollout("port49d", "broker")
+	})
+
 	// The service alone. No other pod restarts, and the comparison says that port49d would refuse two devices in place of twelve.
 	uids := func() string {
 		return s.c.Kubectl("-n", ns, "get", "pods", "t-port49d-0", "t-port49d-1", "t-broker-0", "t-broker-1", "-o", "jsonpath={.items[*].metadata.uid}")
@@ -178,7 +193,6 @@ func (s *smoke) cellInventory(t *testing.T) {
 	if out, err := own.CombinedOutput(); err != nil {
 		t.Fatalf("helm upgrade: %v: %s", err, kindtest.Filter(string(out)))
 	}
-	const back, takeOut = "inventoryService.sync=[]", "--reset-then-reuse-values --set config.port49d.inventory.service=null"
 	if out, err := page.try(back); err == nil || !strings.Contains(out, "put "+takeOut+" in its place") {
 		t.Fatalf("the file beside a service in config.port49d (%v): %s", err, kindtest.Filter(out))
 	}
@@ -192,4 +206,5 @@ func (s *smoke) cellInventory(t *testing.T) {
 	page.run(back)
 	rollout("port49d", "broker")
 	login("back on the file", "smoke1")
+	finished = true
 }
