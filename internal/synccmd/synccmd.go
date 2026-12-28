@@ -17,7 +17,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/blanketfish/port49/internal/bundle"
 	"github.com/blanketfish/port49/internal/inventory"
@@ -27,7 +26,7 @@ import (
 // Wait is how long a sync command waits for the service's
 // answer: longer than the sync_timeout default, 5m, which bounds the sync
 // itself (conflict scan F16). A variable for the test.
-var Wait = 6 * time.Minute
+var Wait = inventory.CommandWait
 
 // Local is the command on the service's own host. The service's messages name it.
 const Local = "port49-inventory sync"

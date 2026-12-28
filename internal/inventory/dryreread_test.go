@@ -210,3 +210,40 @@ func TestADryRunShowsTheEditedFilterLines(t *testing.T) {
 		t.Fatalf("a file that is the same shows the lines of the start: %q", got)
 	}
 }
+
+// An edited sync_timeout of an hour must not keep the service busy that long: the command gives up after CommandWait, so the dry run stops
+// there, and says in plain words that it is the cap and not the file's timeout that ended it.
+func TestADryRunStopsAtTheLongestWaitAndSaysSo(t *testing.T) {
+	defer func(g time.Duration) { fetchGrace = g }(fetchGrace)
+	defer func(m time.Duration) { DryRunMax = m }(DryRunMax)
+	fetchGrace, DryRunMax = 20*time.Millisecond, 80*time.Millisecond
+	if CommandWait != 6*time.Minute {
+		t.Fatalf("CommandWait %s", CommandWait)
+	}
+	rig := newSyncRig(t, siteSyncPolicy, inSite(20, 0, ""))
+	rig.sync(t)
+	stuck := &stuckSource{name: "a", release: make(chan struct{}), inv: inSite(20, 0, "")}
+	defer close(stuck.release)
+	rig.s.Reread = func() (Reread, error) {
+		return Reread{Sources: []Source{stuck}, MaxRemovedPercent: 10, MaxConnectionChanges: 3, Timeout: time.Hour}, nil
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	start := time.Now()
+	dry := rig.s.Preview(ctx)
+	if time.Since(start) > 3*time.Second {
+		t.Fatalf("the dry run waited for the edited hour: %s", time.Since(start))
+	}
+	for _, want := range []string{"within 80ms, the longest a dry run waits (sync_timeout in the file is 1h0m0s)"} {
+		if !strings.Contains(dry.Reason, want) {
+			t.Fatalf("the reason does not say %q: %s", want, dry.Reason)
+		}
+	}
+	// a timeout under the cap is the file's own and is said as it is
+	rig.s.Reread = func() (Reread, error) {
+		return Reread{Sources: []Source{stuck}, MaxRemovedPercent: 10, MaxConnectionChanges: 3, Timeout: 40 * time.Millisecond}, nil
+	}
+	if dry := rig.s.Preview(ctx); strings.Contains(dry.Reason, "longest a dry run waits") || !strings.Contains(dry.Reason, "sync_timeout (40ms)") {
+		t.Fatalf("a timeout under the cap: %s", dry.Reason)
+	}
+}
