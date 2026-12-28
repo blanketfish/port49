@@ -94,7 +94,8 @@ var l110Junos = l110Platform{
 			"set system accounting destination tacplus server 172.100.100.1 routing-instance mgmt_junos"}
 	},
 	copyCmds: func(url string) []string {
-		return []string{"file copy " + url + " /var/tmp/" + l110File, "file copy " + url + " /var/tmp/" + l110File + " routing-instance mgmt_junos"}
+		// the management interface is in the mgmt_junos instance, so the default instance cannot reach the host: that form goes first
+		return []string{"file copy " + url + " /var/tmp/" + l110File + " routing-instance mgmt_junos", "file copy " + url + " /var/tmp/" + l110File}
 	},
 	replaceCmds: []string{"load override /var/tmp/" + l110File},
 	remove:      "file delete /var/tmp/" + l110File,
@@ -454,7 +455,9 @@ func (r *l110Run) run(t *testing.T) {
 	}
 
 	// 6. Whatever the restore did, the device is put back as it was.
+	junos6 := strings.HasPrefix(l.p.name, "juniper")
 	var undone string
+	var undoneErr error
 	r.breakglass(t, func(c *cliConn) error {
 		if strings.HasPrefix(l.p.name, "juniper") {
 			_, _ = c.sendExpect(pf.remove, 60*time.Second, junosOpPrompt)
@@ -464,10 +467,22 @@ func (r *l110Run) run(t *testing.T) {
 		} else {
 			_, _ = l110Exec(c, pf.remove, 60*time.Second, c.prompt) // the file, if the run stopped before it was removed
 		}
-		_ = r.applyLines(c, pf, pf.undo(node), true)
-		undone = r.show(c, pf)
+		if junos6 && res.rescued {
+			// the rescue configuration holds the device's own secrets, which no note and no backup ever had
+			_ = r.applyLines(c, pf, []string{"rollback rescue"}, true)
+			_, _ = c.sendExpect("request system configuration rescue delete", 60*time.Second, junosOpPrompt)
+		} else {
+			_ = r.applyLines(c, pf, pf.undo(node), true)
+		}
+		var err error
+		if undone, err = r.show(c, pf); err != nil {
+			undoneErr = err
+		}
 		return nil
 	})
+	if undoneErr != nil {
+		t.Fatalf("INVALID: the configuration after the undo lines could not be read, so it is not known whether the device was left as it was: %v", undoneErr)
+	}
 	back := diffRunning(pre, undone)
 	r.say("- **The device after the undo lines** differs from before in %d lines (it must be 0).", back.Differ)
 	if back.Differ != 0 {
@@ -517,32 +532,86 @@ type l110Device struct {
 	differing                        []string
 	breakglassOK                     bool
 	copyTried, replaceTried          []string
+	rescued                          bool // Junos: the device's configuration was saved as the rescue configuration
 }
 
-func (r *l110Run) show(c *cliConn, pf l110Platform) string {
+// show reads the running configuration over the open CLI. An error is returned, with values masked, never swallowed.
+func (r *l110Run) show(c *cliConn, pf l110Platform) (string, error) {
 	if strings.HasPrefix(r.l.p.name, "juniper") {
-		out, err := c.sendExpect(pf.show, 180*time.Second, junosOpPrompt)
+		text, err := junosRead(c, pf.show+" | no-more")
 		if err != nil {
-			return ""
+			return "", r.masked(err)
 		}
-		return cleanShow(out, "")
+		return text, nil
 	}
 	out, err := r.l.adminShow(c, pf.show)
 	if err != nil {
-		return ""
+		return "", r.masked(err)
 	}
-	return cleanShow(out, strings.TrimSuffix(c.prompt, "#"))
+	text := cleanShow(out, strings.TrimSuffix(c.prompt, "#"))
+	if strings.TrimSpace(text) == "" {
+		return "", fmt.Errorf("`%s` answered with %d bytes and no configuration", pf.show, len(out))
+	}
+	return text, nil
 }
 
-// deviceRead reads one command's output over the break-glass CLI, port49d stopped.
+// masked is err with every value of this run hidden.
+func (r *l110Run) masked(err error) error {
+	return errors.New(oneLineMax(maskRestoreValues(err.Error(), r.secrets), 400))
+}
+
+// junosRead runs one operational command and returns its output without the echo and the prompt. It waits for the user's prompt
+// ("breakglass@host> ", or root@ on the console) and then for the line to be complete, because a prompt's first characters can
+// arrive before the rest and the rest would be taken for the next command's answer.
+func junosRead(c *cliConn, cmd string) (string, error) {
+	from := len(c.transcript())
+	if err := c.send(cmd); err != nil {
+		return "", err
+	}
+	tail, err := c.expectFrom(from, 180*time.Second, breakglassUser+"@", "root@")
+	if err != nil {
+		return "", fmt.Errorf("`%s`: %w", cmd, err)
+	}
+	for end := time.Now().Add(15 * time.Second); time.Now().Before(end); time.Sleep(250 * time.Millisecond) {
+		if t := c.transcript(); from <= len(t) && strings.HasSuffix(t[from:], "> ") {
+			tail = t[from:]
+			break
+		}
+	}
+	text := junosConfigText(tail)
+	if strings.TrimSpace(text) == "" {
+		return "", fmt.Errorf("`%s` answered with %d bytes and no configuration", cmd, len(tail))
+	}
+	return text, nil
+}
+
+// junosConfigText is a command's reply without its echo (the first line) and without the prompt line and blank lines at the end.
+func junosConfigText(out string) string {
+	lines := strings.Split(strings.ReplaceAll(out, "\r", ""), "\n")
+	if len(lines) > 0 {
+		lines = lines[1:]
+	}
+	for len(lines) > 0 {
+		last := strings.TrimSpace(lines[len(lines)-1])
+		if last == "" || (strings.Contains(last, "@") && strings.HasSuffix(last, ">")) {
+			lines = lines[:len(lines)-1]
+			continue
+		}
+		break
+	}
+	return strings.Join(lines, "\n") + "\n"
+}
+
+// deviceRead reads the running configuration over the break-glass CLI, port49d stopped.
 func (r *l110Run) deviceRead(t *testing.T, pf l110Platform, cmd string) string {
 	var out string
+	var rerr error
 	r.breakglass(t, func(c *cliConn) error {
-		out = r.show(c, pf)
+		out, rerr = r.show(c, pf)
 		return nil
 	})
-	if strings.TrimSpace(out) == "" {
-		t.Fatalf("INVALID: the running configuration could not be read over the break-glass account")
+	if rerr != nil {
+		t.Fatalf("INVALID: the running configuration could not be read over the break-glass account: %v", rerr)
 	}
 	return out
 }
@@ -587,7 +656,15 @@ func (r *l110Run) onDevice(c *cliConn, pf l110Platform, srv *onceServer) (res l1
 			return
 		}
 	}
-	before := r.show(c, pf)
+	if junos { // the restore replaces everything, the root password included, so the device's own configuration is kept to go back to
+		out, err := c.sendExpect("request system configuration rescue save", 120*time.Second, junosOpPrompt)
+		res.rescued = err == nil && !strings.Contains(out, "error")
+	}
+	before, err := r.show(c, pf)
+	if err != nil {
+		res.openFault = "reading the configuration before the changes: " + err.Error()
+		return
+	}
 	if len(pf.prepare) > 0 {
 		if err := r.applyLines(c, pf, pf.prepare, true); err != nil {
 			res.openFault = "the lines the transfer needs: " + err.Error()
@@ -604,7 +681,11 @@ func (r *l110Run) onDevice(c *cliConn, pf l110Platform, srv *onceServer) (res l1
 			return
 		}
 	}
-	mutated := r.show(c, pf)
+	mutated, err := r.show(c, pf)
+	if err != nil {
+		res.openFault = "reading the configuration after the changes: " + err.Error()
+		return
+	}
 	res.mutated = true
 	res.hostChanged = hostnameLine(mutated) != hostnameLine(before)
 	res.serverGone = secretCounts(mutated)["tacacs_radius_key"].WithValue < secretCounts(before)["tacacs_radius_key"].WithValue
@@ -618,7 +699,10 @@ func (r *l110Run) onDevice(c *cliConn, pf l110Platform, srv *onceServer) (res l1
 		var out string
 		var err error
 		if junos {
-			out, err = c.sendExpect(cmd, 120*time.Second, junosOpPrompt)
+			out, err = c.sendExpect(cmd, 90*time.Second, junosOpPrompt)
+			if err != nil { // a copy that hangs is stopped, or the next command would be typed into it
+				_, _ = c.sendKeysExpect("\x03", 30*time.Second, junosOpPrompt)
+			}
 		} else {
 			out, err = l110Exec(c, cmd, 120*time.Second, c.prompt)
 		}
@@ -670,7 +754,11 @@ func (r *l110Run) onDevice(c *cliConn, pf l110Platform, srv *onceServer) (res l1
 			return
 		}
 	}
-	after := r.show(c, pf)
+	after, err := r.show(c, pf)
+	if err != nil {
+		res.openFault = "reading the configuration after the restore: " + err.Error()
+		return
+	}
 	res.diff = diffRunning(before, after)
 	res.differing = r.differing(before, after, 10)
 

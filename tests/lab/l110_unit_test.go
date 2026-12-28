@@ -335,3 +335,34 @@ func TestHostNameIsChangedByTheRenameStepOnPromptPlatforms(t *testing.T) {
 		}
 	}
 }
+
+func TestJunosConfigTextDropsTheEchoAndThePromptOnly(t *testing.T) {
+	out := "show configuration | no-more\r\n## Last commit: 2026-12-28 by x\r\nversion 23.4R2;\r\nsystem {\r\n    host-name vjunos1;\r\n}\r\n\r\nbreakglass@vjunos1> "
+	got := junosConfigText(out)
+	want := "## Last commit: 2026-12-28 by x\nversion 23.4R2;\nsystem {\n    host-name vjunos1;\n}\n"
+	if got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if strings.TrimSpace(junosConfigText("show configuration\r\n\r\nbreakglass@vjunos1> ")) != "" {
+		t.Error("a reply with nothing in it is taken for a configuration")
+	}
+}
+
+func TestAReadErrorKeepsNoValue(t *testing.T) {
+	value := fixtureSecret(t) + fixtureSecret(t)
+	r := &l110Run{secrets: []string{value}}
+	err := r.masked(fmt.Errorf("none of %q appeared on the console within 3m0s; what it said was:\nusername a secret %s\n%s", []string{"x"}, value, value[5:20]))
+	if strings.Contains(err.Error(), value[:8]) || strings.Contains(err.Error(), value[5:20]) {
+		t.Errorf("a value is in the error: %s", err)
+	}
+	if !strings.Contains(err.Error(), "none of") {
+		t.Errorf("the error lost its cause: %s", err)
+	}
+}
+
+func TestJunosCopyGoesThroughTheManagementInstanceFirst(t *testing.T) {
+	cmds := l110Junos.copyCmds("http://h:1/" + l110File)
+	if len(cmds) < 2 || !strings.Contains(cmds[0], "routing-instance mgmt_junos") || strings.Contains(cmds[1], "routing-instance") {
+		t.Errorf("copy commands %q: the form through mgmt_junos goes first, the plain one after", cmds)
+	}
+}
