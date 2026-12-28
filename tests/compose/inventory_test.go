@@ -20,6 +20,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/docblocks"
 	"github.com/blanketfish/port49/internal/edkey"
+	"github.com/blanketfish/port49/internal/testpki"
 	"github.com/blanketfish/port49/tests/shapes/shapetest"
 )
 
@@ -325,6 +326,8 @@ func TestComposeInventory(t *testing.T) {
 	onlyAccept(fourth)
 	login("after a start afresh", "leaf-01")
 
+	inventoryCertificate(t, s, login)
+
 	// 5. The way back.
 	s.inventory = false
 	s.run("up", "-d", "--remove-orphans")
@@ -419,4 +422,62 @@ func volumeFile(t *testing.T, volume, path string) string {
 		t.Fatalf("%s in %s: %v", path, volume, err)
 	}
 	return string(out)
+}
+
+// inventoryCertificate is the last paragraph of operate/keys/etcd-certificates.md for containers: a new certificate from the same CA for port49-inventory goes in
+// local/etcd/ with its key, and the page's `docker compose up -d` (step 2 of "Renew the certificates") copies it into the volume. The service reads it within a minute
+// without a restart: its log says so, with the new end date; port49d still fetches the inventory from it over TLS; and a login works.
+func inventoryCertificate(t *testing.T, s stack, login func(when, device string)) {
+	t.Helper()
+	renew, _, ok := containerBlocks(t, etcdCertsPageC, "## Renew the certificates {#renew}")
+	if !ok || len(renew) != 3 {
+		t.Fatalf("the Containers tab of \"Renew the certificates\" has %d blocks (found: %t), want 3", len(renew), ok)
+	}
+	r := newRestoreRun(t, s)
+	r.s.file = s.file + ":" + filepath.Join(filepath.Dir(s.file), "compose.inventory.yaml") // the page's `docker compose` reads COMPOSE_FILE: the reader's .env has the overlay in it
+	const reads = "new connections get the new certificate in"
+	started := func() string {
+		id, err := exec.Command("docker", "compose", "-p", project, "-f", s.file, "-f", filepath.Join(filepath.Dir(s.file), "compose.inventory.yaml"), "ps", "-q", "port49-inventory").Output()
+		if err != nil || strings.TrimSpace(string(id)) == "" {
+			t.Fatalf("no port49-inventory container: %v", err)
+		}
+		out, err := exec.Command("docker", "inspect", "-f", "{{.State.StartedAt}} {{.RestartCount}}", strings.TrimSpace(string(id))).Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	was, lines := started(), strings.Count(s.run("logs", "--no-color", "port49-inventory"), reads)
+	end := time.Now().Add(30 * time.Hour).UTC().Truncate(time.Second)
+	leaf, err := s.cas.Etcd.Issue(testpki.Leaf{CommonName: "port49-inventory", DNSNames: []string{"port49-inventory", "localhost"}, IPs: testpki.Loopback(),
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: end})
+	if err != nil {
+		t.Fatal(err)
+	}
+	certPEM, keyPEM, err := testpki.PEMs(leaf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string][]byte{"port49-inventory.pem": certPEM, "port49-inventory-key.pem": keyPEM} {
+		if err := os.WriteFile(filepath.Join(s.local, "etcd", name), body, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if out, err := r.sh(renew[0]); err != nil {
+		t.Fatalf("the page's docker compose up -d: %v: %s", err, shapetest.Filtered("../..", out))
+	}
+	shapetest.WaitFor(t, "port49-inventory to read the new certificate", 3*time.Minute, func() bool {
+		log := s.run("logs", "--no-color", "port49-inventory")
+		return strings.Count(log, reads) > lines && strings.Contains(log, "valid until "+end.Format(time.RFC3339))
+	})
+	if got := started(); got != was {
+		t.Fatalf("port49-inventory restarted while it read the new certificate: %s, then %s", was, got)
+	}
+	// port49d still asks the service over TLS, with the CA that signed the new certificate.
+	if out, err := s.compose("exec", "-T", "port49d", "port49", "inventory", "export", "--service", "https://port49-inventory:8445",
+		"--ca", "/etc/port49/etcd/ca.pem", "--cert", "/etc/port49/etcd/port49d.pem", "--key", "/etc/port49/etcd/port49d-key.pem",
+		"--verify-key", "/etc/port49/inventory-signing.pub").CombinedOutput(); err != nil {
+		t.Fatalf("an export through the new certificate: %v: %s", err, shapetest.Filtered("../..", string(out)))
+	}
+	login("after port49-inventory's certificate was replaced", "leaf-01")
 }

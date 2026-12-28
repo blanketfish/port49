@@ -87,6 +87,9 @@ func TestKindSmoke(t *testing.T) {
 	cell(t, "inventory", s.cellInventory)
 	cell(t, "stop_port49d", s.cellStopPort49d)
 	cell(t, "stop_port49d_autoscaling", s.cellStopPort49dAutoscaling)
+	cell(t, "broker_another_ca", s.cellBrokerAnotherCA) // leaves the lab certificate in the Secret again, the setting out of values.yaml
+	cell(t, "etcd_renew", s.cellEtcdRenew)
+	cell(t, "etcd_ca", s.cellEtcdCA)         // after etcd_renew, and before nothing that uses the old PKI: it leaves the new one in s.pki
 	cell(t, "sealing_key", s.cellSealingKey) // last of its group: it leaves other values and another Secret than the stack's
 	// The group issuer: the issuing CA as a Secret. issuer_forget leaves a new CA, so it is the last of its group.
 	cell(t, "issuer_scale", s.cellIssuerScale)
@@ -97,6 +100,7 @@ func TestKindSmoke(t *testing.T) {
 	// The group eso, on a cluster whose Secrets the shipped examples made (eso.go): the login, and the inventory service.
 	cell(t, "eso_login", s.cellLogin)
 	cell(t, "eso_inventory", s.cellESOInventory)
+	cell(t, "eso_broker_certificate", s.cellESOBrokerCertificate)
 	cell(t, "eso_encryption_key", s.cellESOEncryptionKey)
 	cell(t, "eso_issuing_ca", s.cellESOIssuingCA) // after eso_encryption_key: it leaves the release on three brokers and a new CA
 	cell(t, "eso_device_key", s.cellESODeviceKey)
