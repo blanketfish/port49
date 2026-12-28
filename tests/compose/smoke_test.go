@@ -481,7 +481,7 @@ func rotateEncryptionKey(t *testing.T, s stack, dev shapetest.Device, mint func(
 				t.Fatal(err)
 			}
 			// Always from the shipped text, so step 3 does not depend on step 2's edit.
-			if !strings.Contains(string(b), cur) && !strings.Contains(string(b), "id: c2") {
+			if !strings.Contains(string(b), cur) && !strings.Contains(string(b), "id: e2") {
 				t.Fatalf("%s has no encryption block the smoke recognises", f)
 			}
 			out := string(b)
@@ -507,12 +507,16 @@ func rotateEncryptionKey(t *testing.T, s stack, dev shapetest.Device, mint func(
 		s.ready("127.0.0.1:9049")
 		loginOnceTheStoreAnswers(t, dev, mint)
 	}
-	// Step 2: c2 current, c1 previous.
-	edit("encryption:\n  current: {id: c2, secret_ref: file:/etc/port49/secrets/@KEY@-e2.key}\n" +
+	// Step 1: the new key added as previous, as the page's yaml shows.
+	edit("encryption:\n  current: {id: c1, secret_ref: file:/etc/port49/secrets/@KEY@.key}\n" +
+		"  previous: {id: e2, secret_ref: file:/etc/port49/secrets/@KEY@-e2.key}\n")
+	restart()
+	// Step 2: e2 current, c1 previous.
+	edit("encryption:\n  current: {id: e2, secret_ref: file:/etc/port49/secrets/@KEY@-e2.key}\n" +
 		"  previous: {id: c1, secret_ref: file:/etc/port49/secrets/@KEY@.key}\n")
 	restart()
 	// Step 3: previous removed; local/ first, then the volumes.
-	edit("encryption:\n  current: {id: c2, secret_ref: file:/etc/port49/secrets/@KEY@-e2.key}\n")
+	edit("encryption:\n  current: {id: e2, secret_ref: file:/etc/port49/secrets/@KEY@-e2.key}\n")
 	r.must("the page's block that deletes the old key", vols.Replace(delete3))
 	restart()
 	// Another up: setup starts clean and the old key stays gone.
