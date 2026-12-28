@@ -134,9 +134,10 @@ port49 workload identity --broker https://broker.example.com:8443 --broker-ca br
 
 The job asks for a password per device with [`port49 workload token`](../reference/commands/port49.md#port49-workload-token).
 [Ansible](../use/ansible.md), [Python](../use/python.md) and [Oxidized](https://github.com/blanketfish/port49/blob/main/examples/oxidized/README.md) can do that for you.
+If it makes backups, [protect them](../operate/policy/examples.md#a-backup-account-that-can-only-read).
 
 !!! warning "Don't put a secret in `--purpose`"
-    `--purpose "nightly backup"` writes those words to the decision log, so you can tell one job from another.
+    `--purpose "nightly backup"` goes to the decision log, to tell jobs apart.
 
 To stop a job, run [`port49 revoke --principal`](../reference/commands/port49.md#port49-revoke) with its name
 ([how](../operate/people/revoke.md)). Deleting the service account or the certificate alone isn't immediate.

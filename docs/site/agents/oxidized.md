@@ -130,13 +130,8 @@ and all are true.
   [may lock a user out on Junos hardware](../install/device/juniper-junos.md#junos-reply-size).
   The user has no NETCONF session, which Oxidized does not need.
 
-A Junos backup was tested with this role on vJunos-router 23.4R2-S2.1 and vSRX 21.4R3.15
-([L101](lab-register.md#l101)). It was whole, except for two lines:
+How a Junos backup runs with this role, tested on vJunos-router 23.4R2-S2.1 and vSRX 21.4R3.15 ([L101](lab-register.md#l101)):
 
-- **The two lines for the TACACS+ keys are gone**, one under `tacplus-server` and one under `accounting`. They are
-  still on the device. Keep them somewhere else,
-  because a device you restore needs them.
-- **Passwords in the backup are hidden:** Junos shows `/* SECRET-DATA */` in their place.
 - **Paging doesn't cut a backup short.** The role doesn't permit `set cli screen-length 0`, but Oxidized runs
   each command in an SSH channel of its own, where Junos doesn't page.
 - **What Oxidized's `junos` model sends:** `show version`, `show chassis fabric reachability`,
@@ -144,6 +139,38 @@ A Junos backup was tested with this role on vJunos-router 23.4R2-S2.1 and vSRX 2
   `show system license keys` and `show configuration | display omit`. **Keep `show **` in the role all the
   same.** With only these commands permitted, port49 doesn't send the right to read the configuration, and the
   backup would lack it.
+
+## 5c. Secrets in a backup {#secrets-in-a-backup}
+
+`config` sets `remove_secret: true` under `vars`, so Oxidized replaces the secrets it knows with `<secret hidden>` or
+`<configuration removed>`. Measured with these roles, with the setting off and on ([L49](lab-register.md#l49)):
+
+| Measured on | Bytes, of an unrestricted account's backup | Readable with it off | Readable with it on |
+|---|---|---|---|
+| vEOS-lab 4.31.2F | 1948 of 1948 | 1 TACACS+ key, 2 local passwords | **1 TACACS+ key** |
+| Nexus 9300v 10.4(2)F | 5036 of 5036 | 1 TACACS+ key, 2 local passwords, 2 SNMP secrets | none |
+| Catalyst 8000V 17.13.01a | 9044 of 9044 | 1 TACACS+ key, 2 local passwords, 1 enable password | none |
+| vJunos-router 23.4R2-S2.1 | 13807 of 14209 | none | none |
+| vSRX 21.4R3.15 | 12200 of 12423 | none | none |
+
+- **"None" covers the forms that the test counts**, listed in the results notes. The lab's devices had no routing keys, private keys
+  or certificates, and only the Nexus had SNMP secrets.
+- **Arista:** Oxidized's `eos` model hides `tacacs-server key <n> ...`, and not the key on a `tacacs-server host` line.
+- **Junos, with the setting on or off:** the two lines with the TACACS+ secret are missing with no mark, one under
+  `tacplus-server` and one under `accounting`. The device itself masks the root password and the two local passwords as
+  `/* SECRET-DATA */`. So on Junos nothing in the backup shows that the setting took effect.
+- **Backups made before the setting was on** keep their secrets in the git history.
+- **To restore a device,** put its secrets back first
+  ([the steps](https://github.com/blanketfish/port49/blob/main/examples/oxidized/README.md#put-a-device-back-from-a-backup)). A restore isn't measured.
+
+What the setting leaves readable for SNMP users on NX-OS. This comes from reading the filter in Oxidized 0.37.0; the lab's
+device has only the first form:
+
+| `snmp-server user` line | Still readable |
+|---|---|
+| names a cipher: `auth md5 <key> priv aes-128 <key> localizedV2key` | nothing |
+| `priv` without a cipher: `auth md5 <key> priv <key> localizedkey` | both keys, or only the `priv` key if more text follows, such as `engineID` |
+| `auth` alone: `auth md5 <key> localizedkey` | the `auth` key |
 
 ## 5b. A platform of your own
 
@@ -317,7 +344,8 @@ Measured on all five platforms (`tests/lab/results/L49-oxidized-<platform>.md`):
 - one authentication per run, and a stale token refused in one (`retries: 0`);
 - the commands the `eos`, `ios` and `nxos` models send: `policy.yaml` permits every one port49 was asked about
   (`show vtp status` on IOS-XE and `show inventory all` on NX-OS were added from it);
-- no token in Oxidized's log.
+- no token in Oxidized's log;
+- the size of each backup, and the secrets in it ([5c](#secrets-in-a-backup)).
 
 Not measured: whether a lower level than `admin` serves each model (§5a), how often Oxidized's own
 schedule tries a node with an expired token, and models other than these four.

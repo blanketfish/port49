@@ -194,6 +194,11 @@ tests:
 `policy test` prints `fallback_exposure` for this account: if port49 can't answer, a device may let its open session run more than these commands.
 We tested the commands with Oxidized 0.37.0 on these four platforms.
 
+!!! warning "Protect the backups, and know what they lack"
+    Our example hides the secrets Oxidized knows, but not the TACACS+ key on Arista. Let only the backup user read the folder.
+    A restored device needs its secrets again:
+    [what to put back](https://github.com/blanketfish/port49/blob/main/examples/oxidized/README.md#put-a-device-back-from-a-backup).
+
 ## Try it
 
 ```sh title="On your computer, in your policy folder"

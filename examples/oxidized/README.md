@@ -39,6 +39,16 @@ port49 workload identity --broker https://broker.example.com:8443 \
 1. Copy `config` to `~/.config/oxidized/config`, and start Oxidized. Keep `secure: true`: with any other value, Oxidized accepts a device whose SSH host key changed.
 2. Write the devices to back up in `/etc/port49/oxidized-nodes`, one name on each line, as port49 has them.
 3. Copy `port49-oxidized-run` to `/usr/local/bin/`, with mode 0755.
+4. Let only this user read Oxidized's folder: `chmod 700 ~/.config/oxidized`. Guard every copy of it the same way.
+
+**Secrets in the backups.** `config` has `remove_secret: true`, so Oxidized leaves out the secrets it knows: passwords, TACACS+ keys and SNMP secrets in their common forms. It doesn't know every form:
+
+- **It doesn't hide the TACACS+ key on Arista** when the key is on a `tacacs-server host` line, as our [setup page](https://blanketfish.github.io/port49/latest/install/device/arista-eos/) writes it.
+- After the first run, search one backup of each platform for your own keys and passwords.
+- The setting changes only new backups. What is already in the git history stays there.
+
+A device you restore needs its secrets again: [how to put them back](#put-a-device-back-from-a-backup). To keep them in the backups instead, set `remove_secret: false`, and protect the folder like the devices themselves. Junos
+backups lack them either way.
 
 ## 4. Run it every night
 
@@ -66,6 +76,33 @@ OXIDIZED_MODELS="junos_trial=junos"
 
 Write several as `OXIDIZED_MODELS="junos_trial=junos srx_trial=junos"`. The name before `=` is the platform that port49 has for the device.
 
+## Put a device back from a backup
+
+The backup lacks the device's secrets, so put them in before you load it.
+
+1. On **the backup server**, copy the last backup of the device, here `core1`, to a file that only you can read:
+
+   ```sh
+   (umask 077; git --git-dir ~/.config/oxidized/configs.git show HEAD:core1 > core1.restore)
+   ```
+
+2. In the copy, find each secret that is missing. Arista and Cisco: search for `hidden>` and `removed>`. Junos: search for `SECRET-DATA`, and add the lines for the TACACS+ keys, which are missing with no mark.
+3. Put the real value in each place, or write the whole line again with a new password. These are the ones we found in our tests:
+
+   | Platform | Set again |
+   |---|---|
+   | Arista EOS | the passwords of local users |
+   | Cisco NX-OS | the TACACS+ key, the passwords of local users, the SNMP secrets |
+   | Cisco IOS XE | the TACACS+ key, the passwords of local users, the enable password |
+   | Junos | the `secret` of each server under `tacplus-server` and under `accounting`, the root password, the passwords of local users |
+
+   Your devices may have others, such as SNMP or routing keys. Use the TACACS+ key that port49 has for this device: your policy says which one that is.
+4. On **the device**, at its console, load the copy the way you always restore this platform.
+5. Log in with your break-glass account, then through port49. Save the configuration only when both work.
+6. On **the backup server**, delete the copy: `rm core1.restore`.
+
+We measured what the backups lack. We haven't tested a restore.
+
 ## If a backup is missing
 
 The script says which device and why. Its exit code says what to do:
@@ -79,8 +116,6 @@ The script says which device and why. Its exit code says what to do:
 
 - **One device stops being backed up:** look in Oxidized's log for `Net::SSH::HostKeyMismatch`. The device's SSH host key changed. Find out why, then remove the old one with
   `ssh-keygen -R <address>`.
-- **Two lines are missing from a Junos backup, the ones with the TACACS+ key.** That is right: port49 doesn't let the backup account read them. Save the TACACS+ keys somewhere else, because a device you restore
-  needs them.
 
 To stop the backups' access, run `port49 revoke --principal` with the name in the certificate, and revoke the certificate at your CA.
 
