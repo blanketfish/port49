@@ -549,8 +549,8 @@ port49d waits for etcd for [`start_timeout`](https://blanketfish.github.io/port4
 
 ## The broker refuses its issuing CA
 
-**Don't restart the brokers that still run.** A running broker read its CA when it started, and nothing done to the Secret changes it. Only the pod that
-starts now is refused. The issuing CA is the Secret `port49-issuing-ca`, and every broker must read the same one.
+**Don't restart the brokers that still run.** A running broker read its CA when it started; only the pod that starts now is refused.
+The issuing CA is the Secret `port49-issuing-ca`, and every broker must read the same one.
 
 !!! warning "Don't run `init-issuing-ca` or `forget-issuing-ca` to fix this"
     The chart reads the CA from the Secret, so `init-issuing-ca` refuses. `forget-issuing-ca.sh` makes the store take the Secret's CA, and every
@@ -558,17 +558,17 @@ starts now is refused. The issuing CA is the Secret `port49-issuing-ca`, and eve
 
 | What happened | A new or restarted pod | Way out |
 |---|---|---|
-| The Secret is missing or deleted | `ContainerCreating`; `kubectl -n port49 describe pod` says the Secret is not found | Put the Secret back from your secrets manager or a backup. The pod starts by itself. |
+| The Secret is missing | `ContainerCreating`; `kubectl -n port49 describe pod` says it is not found | Put it back from your secrets manager or a backup. |
+| A Secret lacks a file, such as `people-ca.pem` | `ContainerCreating`, no log; `kubectl -n port49 describe pod <pod>` names the Secret and file | Add the file. The pod starts by itself. |
 | Another CA is in it | `CrashLoopBackOff`; the log names both fingerprints | The same. |
-| A file is missing, damaged, or the certificate and key are not a pair | `CrashLoopBackOff`; the log names the file | The same. |
+| A file is damaged, or certificate and key are not a pair | `CrashLoopBackOff`; the log names the file | The same. |
 | An older state of the Secret, from before `switch` | `CrashLoopBackOff`; the log says `is behind a promotion` | The same. |
 
 ```text title="What the log says"
 issuance: the issuing CA in /etc/port49/issuing-ca (sha256:...) is not the one the store records (sha256:..., by ...)
 ```
 
-The first fingerprint is the Secret's, the second the store's. Either the Secret is wrong: put back the right one. Or, after a restore from an old snapshot,
-the store is older than the last rotation: stop every broker, check that all read the same CA, then run `forget-issuing-ca.sh` with the second fingerprint.
+The first fingerprint is the Secret's, the second the store's. Either the Secret is wrong: put back the right one. Or the store is older than the last rotation (a restore): stop every broker, check that all read the same CA, then run `forget-issuing-ca.sh` with the second fingerprint.
 Never put back a CA that leaked. If `finish` ran too early, put the old certificate (not its key) back as `issuing-ca-previous.pem`.
 
 If no copy of the CA exists, [make a new one and forget the old](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/#if-the-ca-is-lost).
