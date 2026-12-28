@@ -426,6 +426,15 @@ spec:
 		}
 		s.debugPod("clear-"+b.cron, "port49-backups", "rm -f /v/"+b.stale, false)
 	}
+	// The page's run-once block, twice: it deletes the job of an earlier run first, so a second run is no error. The example file it applies is
+	// the test's own, with the images of this cluster.
+	tab := s.newPageCommands(t, helmTabs(readFile(t, filepath.Join(s.root, "docs", "site", "install", "backups.md"))))
+	cronjob := s.writeTemp("backup-cronjob.yaml", s.example(filepath.Join(chart, "examples", "backup-cronjob.yaml")), 0o600)
+	for run := 1; run <= 2; run++ {
+		if out, err := tab.try("delete job snapshot-check --ignore-not-found", "deploy/helm/port49/examples/backup-cronjob.yaml", cronjob); err != nil || !strings.Contains(out, "condition met") {
+			t.Fatalf("the backup page's run-once block, run %d: %v: %s", run, err, kindtest.Filter(out))
+		}
+	}
 }
 
 // Cell 8: a CronJob mints with its projected service account token, inside the cluster against the

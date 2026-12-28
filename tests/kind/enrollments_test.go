@@ -200,8 +200,14 @@ func TestEnrollmentsExportRuns(t *testing.T) {
 	for _, p := range []string{"t-broker-0", "t-broker-1"} {
 		s.c.WaitReady(ns, p, 4*time.Minute)
 	}
-	if _, err := s.c.KubectlTry(s.example(filepath.Join(s.chart, "examples", "init-enrollments-job.yaml")), "-n", ns, "apply", "-f", "-"); err != nil {
-		t.Fatal(err)
+	// The README's block, as written but for the file: the test's copy has this cluster's images. It deletes an earlier Job first, so it runs twice.
+	readme := s.newPageCommands(t, readFile(t, filepath.Join(s.chart, "README.md")))
+	jobFile := s.writeTemp("init-enrollments-job.yaml", s.example(filepath.Join(s.chart, "examples", "init-enrollments-job.yaml")), 0o600)
+	runInit := func() (string, error) {
+		return readme.try("delete job port49-init-enrollments --ignore-not-found", "deploy/helm/port49/examples/init-enrollments-job.yaml", jobFile)
+	}
+	if out, err := runInit(); err != nil {
+		t.Fatalf("the README's block for the init-enrollments Job: %v: %s", err, shapetest.Filtered(s.root, out))
 	}
 	if got := s.jobOutcome("port49-init-enrollments", 5*time.Minute); got != "succeeded" {
 		t.Fatalf("the init-enrollments Job %s:\n%s", got, shapetest.Filtered(s.root, s.c.PodReport(ns, jobPod(s, "port49-init-enrollments"))))
@@ -209,6 +215,9 @@ func TestEnrollmentsExportRuns(t *testing.T) {
 	initLog := s.c.Kubectl("-n", ns, "logs", "job/port49-init-enrollments", "-c", "init")
 	if !strings.Contains(initLog, "created the enrollment store") {
 		t.Fatalf("init-enrollments did not say it created the store:\n%s", shapetest.Filtered(s.root, initLog))
+	}
+	if out, err := runInit(); err != nil {
+		t.Fatalf("the README's block for the init-enrollments Job, run again: %v: %s", err, shapetest.Filtered(s.root, out))
 	}
 
 	s.c.Apply(`apiVersion: v1
