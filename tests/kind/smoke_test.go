@@ -100,6 +100,7 @@ func TestKindSmoke(t *testing.T) {
 	// The group eso, on a cluster whose Secrets the shipped examples made (eso.go): the login, and the inventory service.
 	cell(t, "eso_login", s.cellLogin)
 	cell(t, "eso_inventory", s.cellESOInventory)
+	cell(t, "eso_broker_certificate", s.cellESOBrokerCertificate)
 	cell(t, "eso_encryption_key", s.cellESOEncryptionKey)
 	cell(t, "eso_issuing_ca", s.cellESOIssuingCA) // after eso_encryption_key: it leaves the release on three brokers and a new CA
 	cell(t, "eso_device_key", s.cellESODeviceKey)
