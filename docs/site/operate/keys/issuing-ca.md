@@ -86,7 +86,7 @@ directory before you run it again. With containers: `docker run --rm -v port49_b
 === "Helm"
 
     [`port49d key issuing-ca`](../../reference/commands/port49d.md#port49d-key-issuing-ca) has three steps. Each block changes the Secret and restarts the brokers. If a block stops
-    halfway, run it again: a step that is done says so, changes nothing, and the restart still comes.
+    halfway, run it again: a step that is done says so, and only restarts. A refused step says why, and nothing changes.
 
     === "Kubernetes Secret"
 
@@ -94,7 +94,8 @@ directory before you run it again. With containers: `docker run --rm -v port49_b
            Each logs `trusting the staged next CA too`. Go on only when all do. Run every block **where you run kubectl and helm**:
 
             ```sh title="Where you run kubectl and helm"
-            kubectl -n port49 get secret port49-issuing-ca -o json | port49d key issuing-ca stage | kubectl replace -f - &&
+            (new=$(kubectl -n port49 get secret port49-issuing-ca -o json | port49d key issuing-ca stage) &&
+              printf '%s\n' "$new" | kubectl replace -f -) &&
               kubectl -n port49 rollout restart statefulset/port49-broker &&
               kubectl -n port49 rollout status statefulset/port49-broker
             ```
@@ -102,7 +103,8 @@ directory before you run it again. With containers: `docker run --rm -v port49_b
         2. [`switch`](../../reference/commands/port49d.md#port49d-key-issuing-ca-switch) makes it the CA that signs. The old certificate stays, so sessions go on:
 
             ```sh title="Where you run kubectl and helm"
-            kubectl -n port49 get secret port49-issuing-ca -o json | port49d key issuing-ca switch | kubectl replace -f - &&
+            (new=$(kubectl -n port49 get secret port49-issuing-ca -o json | port49d key issuing-ca switch) &&
+              printf '%s\n' "$new" | kubectl replace -f -) &&
               kubectl -n port49 rollout restart statefulset/port49-broker &&
               kubectl -n port49 rollout status statefulset/port49-broker
             ```
@@ -110,7 +112,8 @@ directory before you run it again. With containers: `docker run --rm -v port49_b
         3. A day later, [`finish`](../../reference/commands/port49d.md#port49d-key-issuing-ca-finish) removes the old one:
 
             ```sh title="Where you run kubectl and helm"
-            kubectl -n port49 get secret port49-issuing-ca -o json | port49d key issuing-ca finish | kubectl replace -f - &&
+            (new=$(kubectl -n port49 get secret port49-issuing-ca -o json | port49d key issuing-ca finish) &&
+              printf '%s\n' "$new" | kubectl replace -f -) &&
               kubectl -n port49 rollout restart statefulset/port49-broker &&
               kubectl -n port49 rollout status statefulset/port49-broker
             ```

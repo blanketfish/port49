@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"testing"
 
 	"gopkg.in/yaml.v3"
 
@@ -126,4 +127,27 @@ func applyNode(into map[string]any, n *yaml.Node) error {
 		into[key] = out
 	}
 	return nil
+}
+
+// nestedHelm is the text of every Helm tab of a page, at any depth: a tab inside a numbered step is indented, and helmTabs reads only the first level.
+func nestedHelm(t *testing.T, page string) string {
+	t.Helper()
+	text, ok := docblocks.Tabs(page, "Helm")
+	if !ok {
+		t.Fatal("the page has no Helm tab")
+	}
+	return text
+}
+
+// nested is the map at the end of keys in values, if every step is a map.
+func nested(values map[string]any, keys ...string) (map[string]any, bool) {
+	cur := values
+	for _, k := range keys {
+		next, ok := cur[k].(map[string]any)
+		if !ok {
+			return nil, false
+		}
+		cur = next
+	}
+	return cur, true
 }

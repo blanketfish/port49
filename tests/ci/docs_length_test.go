@@ -30,7 +30,7 @@ var ownLimit = map[string]int{
 	"install/device/juniper-junos.md":        1350,
 	"operate/servers/restore.md":             2190, // what to do when a step refuses is beside the step; the issuing CA after a rotation, for all three installs
 	"install/secret-managers.md":             1090,
-	"operate/keys/etcd-certificates.md":      1200, // renewal, a new CA, and a leak, for all three installs
+	"operate/keys/etcd-certificates.md":      1370, // renewal, a new CA, and a leak, for all three installs; Helm by hand has its own command for step 1
 	"operate/keys/device-key.md":             1300, // the version number, a leak, and External Secrets
 	"operate/keys/encryption-key.md":         1530, // External Secrets and by hand, a leak, and putting a saved key back
 	"operate/keys/issuing-ca.md":             1500, // a rotation, a leak and a lost CA, for all three installs

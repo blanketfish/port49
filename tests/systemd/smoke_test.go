@@ -511,6 +511,9 @@ func TestSystemdSmoke(t *testing.T) {
 	// 5g. The TACACS+ key's rotation, by the commands of its page.
 	deviceKeyCell(t, u)
 
+	// 5f. The broker's HTTPS certificate, from the same CA and from another one, by the commands of its page.
+	brokerCertificateCell(t, u)
+
 	// 5h. etcd's certificates, replaced with the CA, by the commands of their page.
 	etcdCertificatesCell(t, u)
 

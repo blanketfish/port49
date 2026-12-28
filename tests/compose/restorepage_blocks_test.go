@@ -116,6 +116,40 @@ func TestTheKeyPagesHaveTheCompleteContainerBlocks(t *testing.T) {
 			t.Errorf("the Containers tab of \"If the CA is lost\" lacks %q:\n%s", w, all)
 		}
 	}
+	// "Rotate it" and "After a leak": the three blocks the rotation test runs, and the table's command for the staged files.
+	rot, _, ok := containerBlocks(t, issuingCAPage, "## Rotate it {#rotate-issuing-ca}")
+	if !ok || len(rot) != 3 || !strings.Contains(rot[0], "rotate-issuing-ca") || !strings.Contains(rot[0], "restart port49-broker") ||
+		!strings.Contains(rot[1], "rotate-issuing-ca") || !strings.Contains(rot[2], "rm /a/issuing-ca-previous.pem") || !strings.Contains(rot[2], "port49_broker-state") {
+		t.Errorf("the Containers tab of \"Rotate it\" no longer has the three blocks (stage, switch, remove the old CA), found %d:\n%s", len(rot), strings.Join(rot, "\n--\n"))
+	}
+	if !strings.Contains(readText(t, issuingCAPage), "| Containers | On the broker server: `docker run --rm -v port49_broker-state:/a alpine:3.22 rm -f /a/issuing-ca-next.pem /a/issuing-ca-next.key` |") {
+		t.Error("the leak steps' table has no Containers row with the command that removes both staged files")
+	}
+	// The broker certificate page: "With the same CA" has one Containers block, and the openssl command is the page's.
+	same, _, ok := containerBlocks(t, "../../docs/site/operate/keys/broker-certificate.md", "## With the same CA {#with-the-same-ca}")
+	if !ok || len(same) != 1 || !strings.Contains(same[0], "docker compose run --rm setup") || !strings.Contains(same[0], "kill -s HUP port49-broker") {
+		t.Errorf("the Containers tab of \"With the same CA\" no longer has the one block that runs setup and sends the broker SIGHUP, found %d", len(same))
+	}
+	if !strings.Contains(readText(t, "../../docs/site/operate/keys/broker-certificate.md"), "openssl s_client -connect broker.example.com:8443") {
+		t.Error("the broker certificate page has no openssl s_client -connect broker.example.com:8443 command")
+	}
+	// Item 5's pages: the etcd certificates page, the health check and backup blocks it uses, the device key steps.
+	for _, c := range []struct {
+		path, heading string
+		n             int
+	}{
+		{"../../docs/site/operate/keys/etcd-certificates.md", "## See when they end", 1},
+		{"../../docs/site/operate/keys/etcd-certificates.md", "## Renew the certificates {#renew}", 3},
+		{"../../docs/site/operate/keys/etcd-certificates.md", "## Replace the CA {#replace-the-ca}", 1},
+		{"../../docs/site/operate/check-health.md", "## 2. Check etcd {#store-status}", 1},
+		{"../../docs/site/operate/policy/put-in-place.md", "## Steps", 2},
+		{"../../docs/site/operate/keys/device-key.md", "## 5. See who still has the old key {#phase-out-the-old-version}", 1},
+		{"../../docs/site/operate/keys/device-key.md", "## 6. Take the old key away", 1},
+	} {
+		if got, _, ok := containerBlocks(t, c.path, c.heading); !ok || len(got) != c.n {
+			t.Errorf("%s, %q: the Containers tab has %d blocks (tab found: %t), the cells run %d", c.path, c.heading, len(got), ok, c.n)
+		}
+	}
 	body, err := os.ReadFile(encryptionKeyPage)
 	if err != nil {
 		t.Fatal(err)
@@ -153,4 +187,31 @@ func replaced(t *testing.T, body string, oldnew ...string) string {
 		t.Fatal(err)
 	}
 	return out
+}
+
+// readText is the file at path as text.
+func readText(t *testing.T, path string) string {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// The inventory's certificate step runs the Containers tab of "Renew the certificates": three blocks, the first of them `docker compose up -d`, and the page's
+// sentence about port49-inventory names local/etcd and that command.
+func TestTheEtcdCertificatesPageHasTheBlocksTheInventoryStepUses(t *testing.T) {
+	const page = "../../docs/site/operate/keys/etcd-certificates.md"
+	renew, _, ok := containerBlocks(t, page, "## Renew the certificates {#renew}")
+	if !ok || len(renew) != 3 || strings.TrimSpace(renew[0]) != "docker compose up -d" {
+		t.Fatalf("the Containers tab of \"Renew the certificates\" has %d blocks (found: %t) and the first is not `docker compose up -d`", len(renew), ok)
+	}
+	raw, err := os.ReadFile(page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), "port49-inventory's certificate comes from the same CA") || !strings.Contains(string(raw), "put them in `local/etcd/` and run `docker compose up -d`") {
+		t.Error("the page no longer says how containers replace port49-inventory's certificate")
+	}
 }

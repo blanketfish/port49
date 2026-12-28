@@ -131,8 +131,7 @@ func TestComposeIssuingCAIsLostAndMadeAgain(t *testing.T) {
 	}
 	c1 := shapetest.SignIn(t, idp, brokerDir, "127.0.0.1:8443", "alice@example.com")
 	mints := func(p shapetest.Person) bool {
-		a := shapetest.MintAnswerAfterStart(t, brokerDir, p, "127.0.0.1:8443", "smoke1")
-		return a.Status == 200 && a.Login
+		return shapetest.MintAnswerAfterStart(t, brokerDir, p, "127.0.0.1:8443", "smoke1").Accepted()
 	}
 	if a := shapetest.MintAnswerAfterStart(t, brokerDir, c1, "127.0.0.1:8443", "smoke1"); a.Status != 200 || !a.Login {
 		// The broker's JSON records, decoded; only four fixed fields are printed (closed values, no free text), and no line of the log as it is.
@@ -189,6 +188,10 @@ func TestComposeIssuingCAIsLostAndMadeAgain(t *testing.T) {
 	if mints(c1) {
 		t.Fatal("C1, a certificate of the lost CA, still gets a token")
 	}
+	// The same stack, now on the new CA: the rotation and the leak steps, as the page writes them.
+	issuingCARotationsAfterTheLoss(t, s, r, func() shapetest.Person {
+		return shapetest.SignIn(t, idp, brokerDir, "127.0.0.1:8443", "alice@example.com")
+	}, mints)
 }
 
 // shBlocksOf is the shell blocks of text, as written.
