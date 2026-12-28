@@ -90,8 +90,8 @@ func TestPlainMessagesSurviveTheOutputRedactor(t *testing.T) {
 	for _, s := range plainSays {
 		messages = append(messages, s)
 	}
-	for _, version := range []string{"1.1.0", "1.3.0"} {
-		set, _ := Set(version)
+	for _, entry := range []bool{false, true} {
+		set, _ := junosSet(entry)
 		for _, line := range []string{"set system services netconf ssh", "set system services rest http",
 			"set system services xnm-ssl", "set system services xnm-clear-text", "set system services outbound-ssh client c",
 			"set system services xnm-ssh", "set system services web-management http",

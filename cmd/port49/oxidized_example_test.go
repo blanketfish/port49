@@ -8,11 +8,12 @@ import (
 	"testing"
 
 	"github.com/blanketfish/port49/internal/platform"
+	"github.com/blanketfish/port49/internal/platform/platformtest"
 )
 
 // The Oxidized example, merged into a policy on the newest platform set, passes policy test and may read a Junos
-// configuration, in a reply under 255 bytes; its Cisco and Arista role is unchanged there. On the oldest set it
-// still loads.
+// configuration, in a reply under 255 bytes; its Cisco and Arista role is unchanged there. On the test set 0.9.0, which sends Junos no
+// rules, it still loads.
 func TestTheOxidizedExampleBacksUpJunos(t *testing.T) {
 	example := string(readFile(t, "../../examples/oxidized/policy.yaml"))
 	dir := t.TempDir()
@@ -25,8 +26,8 @@ func TestTheOxidizedExampleBacksUpJunos(t *testing.T) {
 	const keys = "key_groups: [{match: {cidr: 192.0.2.0/24}, key_ref: k}]\n" +
 		"keys: {k: {current: {version: 1, secret_ref: \"file:/etc/port49/keys/k\"}}}\n"
 	for set, report := range map[string]string{
-		platform.DefaultSet: "narrow shape, bits view view-configuration; deny-commands: everything; allow-commands: show **; the reply is 94 bytes\n",
-		platform.OldestSet:  "report: unenforced_rules: ",
+		platform.DefaultSet:  "narrow shape, bits view view-configuration; deny-commands: everything; allow-commands: show **; the reply is 94 bytes\n",
+		platformtest.Version: "report: unenforced_rules: ",
 	} {
 		pol := filepath.Join(dir, set+".yaml")
 		body := "platform_set: " + set + "\n" + keys + example + `  - {subject: svc_oxidized, device: srx-01, command: "show configuration | display omit", expect: permit}

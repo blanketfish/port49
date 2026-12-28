@@ -758,7 +758,7 @@ const qualOperatorSRLinux = `
 
 ## Operator requirements on SR Linux
 
-- **port49 must render priv-lvl.** platform_set 1.3.0 has no ` + "`nokia_srlinux`" + ` adapter, so the generic adapter serves it and renders no attribute, and SR Linux then refuses every login: port49 permits the session and the device refuses the SSH login (QUAL-SR-Linux-26.7.2-519-nokia_srlinux-no-priv-lvl.md). This run passes with ` + "`platforms: nokia_srlinux`" + ` in tests/qual/qual-policy.yaml; L76 cells (a) and (h) measured the device reading ` + "`priv-lvl`" + ` 15 and 1 as p49-admin and p49-read. Add to the policy file:
+- **port49 must render priv-lvl.** platform_set 1.4.0 has no ` + "`nokia_srlinux`" + ` adapter, so the generic adapter serves it and renders no attribute, and SR Linux then refuses every login: port49 permits the session and the device refuses the SSH login (QUAL-SR-Linux-26.7.2-519-nokia_srlinux-no-priv-lvl.md). This run passes with ` + "`platforms: nokia_srlinux`" + ` in tests/qual/qual-policy.yaml; L76 cells (a) and (h) measured the device reading ` + "`priv-lvl`" + ` 15 and 1 as p49-admin and p49-read. Add to the policy file:
 
 ` + "```yaml" + `
 platforms:
@@ -778,7 +778,7 @@ const qualOperatorXR = `
 
 ## Operator requirements on XR
 
-- **port49 must render priv-lvl.** This run passes with ` + "`platforms: cisco_iosxr`" + ` in tests/qual/qual-policy.yaml, which renders ` + "`priv-lvl=15`" + ` for the admin role. Without it (platform_set 1.3.0 has no cisco_iosxr adapter, so the generic adapter renders no attribute) XRd logs the token user in and then refuses every command locally with ` + "`% This command is not authorized`" + `, asking port49 about none (QUAL-XRd-control-plane-26.1.1-cisco_xrd-no-priv-lvl.md). That case fails safe: commands are refused, not allowed. ` + "`priv-lvl=15`" + ` alone was enough; no other attribute was tried. Add to the policy file:
+- **port49 must render priv-lvl.** This run passes with ` + "`platforms: cisco_iosxr`" + ` in tests/qual/qual-policy.yaml, which renders ` + "`priv-lvl=15`" + ` for the admin role. Without it (platform_set 1.4.0 has no cisco_iosxr adapter, so the generic adapter renders no attribute) XRd logs the token user in and then refuses every command locally with ` + "`% This command is not authorized`" + `, asking port49 about none (QUAL-XRd-control-plane-26.1.1-cisco_xrd-no-priv-lvl.md). That case fails safe: commands are refused, not allowed. ` + "`priv-lvl=15`" + ` alone was enough; no other attribute was tried. Add to the policy file:
 
 ` + "```yaml" + `
 platforms:

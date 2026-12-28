@@ -17,7 +17,7 @@ func guardedPolicy(mfa string, keyGroup bool) string {
 		groups = "key_groups:\n  - {match: {attributes: {site: core}}, key_ref: core}\n  - {match: {cidr: 10.0.0.0/8}, key_ref: lab_key}\n"
 	}
 	return `
-platform_set: 1.0.0
+platform_set: 1.4.0
 scopes:
   - {name: all_devices, match: {}}
   - {name: guarded, match: {site: room}, on_missing: exclude` + mfa + `}

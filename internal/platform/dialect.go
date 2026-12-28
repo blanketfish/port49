@@ -177,9 +177,9 @@ type Dialect struct {
 	// RPCEntryDenies are the denies a reply adds where a deny is the only
 	// guard beneath a sent bit or the baseline: a wire deny binds no native
 	// RPC (L12-netconf), and these close the CLI's ways into one, per user
-	// (tests/lab/results/L26c-junoscript-juniper_*.md; decision 44). Set 1.2.0's
+	// (tests/lab/results/L26c-junoscript-juniper_*.md; decision 44). The shipped reply's
 	// juniper_junos carries `junoscript **` and `op **`; empty, the projection
-	// fails such a composition closed (set 1.1.0, option C). A block keeps the
+	// fails such a composition closed (the no-entry-denies reply, option C). A block keeps the
 	// whole list or drops it with `[]`, and never adds one: a partial list is
 	// refused at load, since it leaves an entry open (spec §8).
 	RPCEntryDenies []string
@@ -187,7 +187,7 @@ type Dialect struct {
 	// carve-out of the bit that an allow past the bits is not measured to
 	// run, with the rest of the bit's reach the grant decides nothing of
 	// denied on the wire (decision 48; tests/lab/results/L68-juniper_*.md).
-	// Set 1.3.0's juniper_junos carries view-configuration. Read only where
+	// The shipped reply's juniper_junos carries view-configuration. Read only where
 	// RPCEntryDenies is kept: a wire deny binds no native RPC. A block may
 	// drop one and never add one (spec §8).
 	DenyReachBits []string
@@ -317,18 +317,6 @@ var inert = []string{"home-directory"}
 // Its PrivilegeAttributes lists priv-lvl, what an unknown TACACS+ device most
 // likely reads.
 var generics = map[string]Dialect{
-	"1.0.0": {PipeToken: "|", StripCR: true, Supports: []string{"session"},
-		PrivilegeAttributes: []string{"priv-lvl"}, InertAttributes: inert},
-	// 1.1.0 changes no generic value: the Junos projection is juniper_junos's.
-	"1.1.0": {PipeToken: "|", StripCR: true, Supports: []string{"session"},
-		PrivilegeAttributes: []string{"priv-lvl"}, InertAttributes: inert},
-	// 1.2.0 changes no generic value: the entry deny is juniper_junos's.
-	"1.2.0": {PipeToken: "|", StripCR: true, Supports: []string{"session"},
-		PrivilegeAttributes: []string{"priv-lvl"}, InertAttributes: inert},
-	// 1.3.0 changes no generic value: deny_reach_bits is juniper_junos's.
-	"1.3.0": {PipeToken: "|", StripCR: true, Supports: []string{"session"},
-		PrivilegeAttributes: []string{"priv-lvl"}, InertAttributes: inert},
-	// 1.4.0 changes no generic value: the wider enable check and unless_present are arista_eos's and cisco_iosxe's.
 	"1.4.0": {PipeToken: "|", StripCR: true, Supports: []string{"session"},
 		PrivilegeAttributes: []string{"priv-lvl"}, InertAttributes: inert},
 }

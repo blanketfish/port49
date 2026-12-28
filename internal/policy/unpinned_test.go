@@ -8,6 +8,7 @@ import (
 	"github.com/blanketfish/port49/internal/admission"
 	"github.com/blanketfish/port49/internal/engine"
 	"github.com/blanketfish/port49/internal/platform"
+	"github.com/blanketfish/port49/internal/platform/platformtest"
 	"github.com/blanketfish/port49/internal/tacacs/wire"
 )
 
@@ -184,12 +185,11 @@ func TestTheReplySizeWarningCountsWhatIsSent(t *testing.T) {
 	}
 }
 
-// The report that a subject's rules don't reach a platform says so in the notice's words, and names a newer set
-// only where one sends them.
+// The report that a subject's rules don't reach a platform says so in the notice's words, and nothing more.
 func TestTheUnenforcedRulesReportIsPlain(t *testing.T) {
 	e := env()
 	e.Devices = append(e.Devices, admission.Device{Name: "srl", Platform: "nokia_srlinux"})
-	p, err := parseSet([]byte(scopeOK+roleOK+subjOK+grantOK), e)
+	p, err := Parse([]byte("platform_set: "+platformtest.Version+"\n"+scopeOK+roleOK+subjOK+grantOK), e)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,8 +206,12 @@ func TestTheUnenforcedRulesReportIsPlain(t *testing.T) {
 			t.Errorf("%s: %s", name, msg)
 		}
 	}
-	if newer := "platform set " + platform.DefaultSet + " sends them. Before you change it, read " + JunosSetPage; len(said) != 2 ||
-		!strings.Contains(said["juniper_junos"], newer) || strings.Contains(said["nokia_srlinux"], newer) {
+	if len(said) != 2 {
 		t.Errorf("%q", said)
+	}
+	for name, msg := range said {
+		if strings.Contains(msg, "platform set") || strings.Contains(msg, JunosClassesPage) {
+			t.Errorf("%s says more than the notice: %s", name, msg)
+		}
 	}
 }

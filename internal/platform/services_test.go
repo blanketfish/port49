@@ -18,7 +18,7 @@ import (
 func TestCheckServices(t *testing.T) {
 	d := junosProjected(BitDeliveryLocalUserName)
 	if !RPCServicesChecked(d) {
-		t.Fatal("the switch is branch M's, on in 1.1.0: no wire deny binds a NETCONF RPC (L12-netconf-juniper_*.md)")
+		t.Fatal("the switch is branch M's, on in no-entry-denies: no wire deny binds a NETCONF RPC (L12-netconf-juniper_*.md)")
 	}
 	rpcServicesOff = false
 	defer func() { rpcServicesOff = true }()
@@ -240,11 +240,10 @@ func TestCheckServicesBypasses(t *testing.T) {
 	}
 }
 
-// Under set 1.2.0's entry deny the four services L59 measured the deny
+// With the entry deny the four services L59 measured the deny
 // closing pass, as NETCONF does: rest, xnm-clear-text, xnm-ssl and
 // outbound-ssh (tests/lab/results/L59-juniper_*.md; decision 44 ruling 6 as
-// amended 2026-12-17). Under set 1.1.0, which sends no entry deny, each still
-// fails.
+// amended 2026-12-17). Without it each still fails.
 func TestCheckServicesPassesTheFourL59MeasuredUnderTheEntryDeny(t *testing.T) {
 	d := junosProjected(BitDeliveryUserPermissions)
 	d.RPCEntryDenies = []string{"junoscript **", "op **"}
@@ -261,22 +260,22 @@ func TestCheckServicesPassesTheFourL59MeasuredUnderTheEntryDeny(t *testing.T) {
 	}
 	for _, line := range measured {
 		if f, err := CheckServices(d, []byte(version+line+"\n")); len(f) != 0 || err != nil {
-			t.Errorf("1.2.0 %s: %+v %v", line, f, err)
+			t.Errorf("%s: %+v %v", line, f, err)
 		}
 	}
-	set12, _ := Set("1.2.0")
+	set12, _ := junosSet(true)
 	if f, err := CheckServices(set12["juniper_junos"], []byte(version+measured[0]+"\n")); len(f) != 0 || err != nil {
-		t.Errorf("the shipped set 1.2.0: %+v %v", f, err)
+		t.Errorf("the shipped set: %+v %v", f, err)
 	}
-	set11, _ := Set("1.1.0")
+	set11, _ := junosSet(false)
 	for _, line := range measured {
 		if f, err := CheckServices(set11["juniper_junos"], []byte(version+line+"\n")); err != nil || len(f) != 1 {
-			t.Errorf("1.1.0 %s: %+v %v", line, f, err)
+			t.Errorf("without the entry deny %s: %+v %v", line, f, err)
 		}
 	}
 }
 
-// Under set 1.2.0's entry deny the three services no lab cell measured,
+// With the entry deny the three services no lab cell measured,
 // xnm-ssh, web-management and extension-service, still fail wherever they
 // are written (decision 44 ruling 6).
 func TestCheckServicesStillFailsTheThreeUnmeasuredUnderTheEntryDeny(t *testing.T) {
@@ -297,16 +296,16 @@ func TestCheckServicesStillFailsTheThreeUnmeasuredUnderTheEntryDeny(t *testing.T
 	}
 }
 
-// Under set 1.2.0's entry deny NETCONF, the non-RPC services entryServices
+// With the entry deny NETCONF, the non-RPC services entryServices
 // names and every ssh option pass; J-Web, JET/gRPC and xnm-ssh, which no lab
 // cell measured the deny closing, still fail wherever they are written
-// (decision 44 ruling 6). A group line is refused as under set 1.1.0. Set
-// 1.1.0 forbids NETCONF, set 1.2.0 does not.
+// (decision 44 ruling 6). A group line is refused as without it. Without the
+// entry deny NETCONF is forbidden, with it it is not.
 func TestCheckServicesUnderTheEntryDeny(t *testing.T) {
-	for v, forbidden := range map[string]bool{"1.1.0": true, "1.2.0": false} {
-		set, ok := Set(v)
+	for entry, forbidden := range map[bool]bool{false: true, true: false} {
+		set, ok := junosSet(entry)
 		if !ok || NetconfForbidden(set["juniper_junos"]) != forbidden || !RPCServicesChecked(set["juniper_junos"]) {
-			t.Errorf("set %s: NetconfForbidden is not %v, or the check does not run", v, forbidden)
+			t.Errorf("%s: NetconfForbidden is not %v, or the check does not run", entryName(entry), forbidden)
 		}
 	}
 	d := junosProjected(BitDeliveryUserPermissions)
@@ -393,7 +392,7 @@ func TestCheckServicesRefusalNamesAValueSpelledApplyGroups(t *testing.T) {
 	}
 }
 
-// Under set 1.2.0 the services check is an allowlist (decision 44 ruling 6;
+// With the entry deny the services check is an allowlist (decision 44 ruling 6;
 // plan 9b1 controller ruling 6): `netconf`, `ssh` and `telnet` pass with any
 // statement beneath them, and so do the non-RPC services entryServices names.
 // Any other statement under `system services` fails, naming the statement:
@@ -401,9 +400,9 @@ func TestCheckServicesRefusalNamesAValueSpelledApplyGroups(t *testing.T) {
 // release has alike. A word that runs RPCs still fails wherever it is written,
 // with the entry deny's reason.
 func TestCheckServicesAllowlistUnderTheEntryDeny(t *testing.T) {
-	set, ok := Set("1.2.0")
+	set, ok := junosSet(true)
 	if !ok || len(set["juniper_junos"].RPCEntryDenies) == 0 {
-		t.Fatal("set 1.2.0's juniper_junos sends no entry deny")
+		t.Fatal("the shipped juniper_junos sends no entry deny")
 	}
 	d := set["juniper_junos"]
 	const version = "set version 23.4R2-S2.1\n"
@@ -458,7 +457,7 @@ func TestCheckServicesAllowlistUnderTheEntryDeny(t *testing.T) {
 	}
 }
 
-// Every service the lab's devices run passes under set 1.2.0. The L57
+// Every service the lab's devices run passes with the entry deny. The L57
 // fixtures are the inherited captures of both lab nodes
 // (tests/lab/results/L57-juniper_*.md), whose `system services` are
 // tests/lab/configs/vjunos-startup.conf's `netconf ssh` and the lab's `ssh
@@ -466,7 +465,7 @@ func TestCheckServicesAllowlistUnderTheEntryDeny(t *testing.T) {
 // also holds the command's echo and the prompt, and ends each line in a
 // carriage return, so only its statement lines are read, trimmed.
 func TestCheckServicesPassesTheLabsServices(t *testing.T) {
-	set, _ := Set("1.2.0")
+	set, _ := junosSet(true)
 	files, _ := filepath.Glob("testdata/l57-*.set")
 	if len(files) != 2 {
 		t.Fatalf("want the two L57 captures, got %q", files)
@@ -500,18 +499,18 @@ func TestCheckServicesPassesTheLabsServices(t *testing.T) {
 
 // A routing instance is stripped from a path like a logical system or tenant,
 // in any order, so a service under one is judged as at the top level, under
-// both sets (review M3; fail closed).
+// both adapters (review M3; fail closed).
 func TestCheckServicesReadsRoutingInstances(t *testing.T) {
 	const version = "set version 23.4R2-S2.1\n"
-	d12, _ := Set("1.2.0")
-	d11, _ := Set("1.1.0")
+	d12, _ := junosSet(true)
+	d11, _ := junosSet(false)
 	for _, line := range []string{
 		"set routing-instances ri1 system services netconf ssh",
 		"set routing-instances ri1 system services dhcp-local-server group g",
 		"set logical-systems ls1 routing-instances ri1 system services ssh",
 	} {
 		if f, err := CheckServices(d12["juniper_junos"], []byte(version+line+"\n")); len(f) != 0 || err != nil {
-			t.Errorf("1.2.0 %s: %+v %v", line, f, err)
+			t.Errorf("with the entry deny %s: %+v %v", line, f, err)
 		}
 	}
 	for _, line := range []string{
@@ -523,7 +522,7 @@ func TestCheckServicesReadsRoutingInstances(t *testing.T) {
 	} {
 		f, err := CheckServices(d12["juniper_junos"], []byte(version+line+"\n"))
 		if err != nil || len(f) != 1 || f[0].Line != 2 || f[0].Text != line {
-			t.Errorf("1.2.0 %s: %+v %v", line, f, err)
+			t.Errorf("with the entry deny %s: %+v %v", line, f, err)
 		}
 	}
 	for _, line := range []string{
@@ -533,12 +532,12 @@ func TestCheckServicesReadsRoutingInstances(t *testing.T) {
 	} {
 		f, err := CheckServices(d11["juniper_junos"], []byte(version+line+"\n"))
 		if err != nil || len(f) != 1 || f[0].Line != 2 || f[0].Text != line {
-			t.Errorf("1.1.0 %s: %+v %v", line, f, err)
+			t.Errorf("without the entry deny %s: %+v %v", line, f, err)
 		}
 	}
 	capture := []byte(version + "set routing-instances ri1 system services ssh root-login deny\n")
 	if f, err := CheckServices(d11["juniper_junos"], capture); len(f) != 0 || err != nil {
-		t.Errorf("1.1.0 ssh under a routing instance: %+v %v", f, err)
+		t.Errorf("without the entry deny, ssh under a routing instance: %+v %v", f, err)
 	}
 }
 
@@ -606,12 +605,12 @@ func TestCheckServicesFindingsArePlain(t *testing.T) {
 // finding says what it saw and gives the advice for each case, never that the
 // service is on or that the line must go (review I2).
 func TestCheckServicesSaysWhatAMatchedWordMightBe(t *testing.T) {
-	for set, word := range map[string][]string{
-		"1.1.0": {"rest", "web-management"},
-		"1.2.0": {"web-management"},
-		"1.3.0": {"web-management"},
+	for entry, word := range map[bool][]string{
+		false: {"rest", "web-management"},
+		true:  {"web-management"},
 	} {
-		s, _ := Set(set)
+		set := entryName(entry)
+		s, _ := junosSet(entry)
 		for _, w := range word {
 			for _, line := range []string{
 				"set firewall family inet filter " + w + " term a then reject",
@@ -642,12 +641,12 @@ func TestCheckServicesSaysWhatAMatchedWordMightBe(t *testing.T) {
 // prints, still fails: the capture was edited. The finding says to capture
 // again, and never to turn the operator's own SSH off (review I3).
 func TestCheckServicesSaysACapitalizedServiceWasEdited(t *testing.T) {
-	for set, lines := range map[string][]string{
-		"1.1.0": {"SSH", "Telnet connection-limit 5", "ssh Root-Login deny"},
-		"1.2.0": {"SSH", "TELNET", "REST http", "Netconf ssh", "DNS"},
-		"1.3.0": {"SSH", "TELNET", "REST http"},
+	for entry, lines := range map[bool][]string{
+		false: {"SSH", "Telnet connection-limit 5", "ssh Root-Login deny"},
+		true:  {"SSH", "TELNET", "REST http", "Netconf ssh", "DNS"},
 	} {
-		s, _ := Set(set)
+		set := entryName(entry)
+		s, _ := junosSet(entry)
 		for _, l := range lines {
 			line := "set system services " + l
 			f, err := CheckServices(s["juniper_junos"], []byte("set version 1\n"+line+"\n"))
@@ -664,31 +663,33 @@ func TestCheckServicesSaysACapitalizedServiceWasEdited(t *testing.T) {
 	}
 }
 
-// Under set 1.1.0 the five services a later set passes get a second remedy,
-// the move to it; no other service does, since the move would not pass it
-// (review I4).
-func TestCheckServicesOffersTheNewerSetOnlyWhereItPasses(t *testing.T) {
-	s11, _ := Set("1.1.0")
-	s13, _ := Set(DefaultSet) // the set the advice names: the newest, whose Junos adapter is 1.3.0's
+// Without the entry deny the five services it closes get a second remedy, to take rpc_entry_denies out of the
+// platforms: block; no other service does, since that would not pass it (review I4).
+func TestCheckServicesOffersToTakeTheBlockOutOnlyWhereThatHelps(t *testing.T) {
+	strict, _ := junosSet(false)
+	shipped, _ := junosSet(true)
 	for _, svc := range []string{"netconf", "rest", "xnm-clear-text", "xnm-ssl", "outbound-ssh", "xnm-ssh",
 		"web-management", "extension-service", "dhcp-local-server", "ftp", "service-deployment"} {
 		capture := []byte("set version 1\nset system services " + svc + "\n")
-		f, err := CheckServices(s11["juniper_junos"], capture)
+		f, err := CheckServices(strict["juniper_junos"], capture)
 		if err != nil || len(f) != 1 {
 			t.Errorf("%s: %+v %v", svc, f, err)
 			continue
 		}
-		offers := strings.Contains(f[0].Says, "port49 platform upgrade --policy FILE --inventory FILE --to "+DefaultSet)
+		offers := strings.Contains(f[0].Says, "take rpc_entry_denies out of the platforms: block")
 		want := slices.Contains([]string{"netconf", "rest", "xnm-clear-text", "xnm-ssl", "outbound-ssh"}, svc)
-		if offers && !strings.Contains(f[0].Says, "--write changes only the policy file: review and deploy the "+
-			"policy, because the device is covered only after that") {
+		if offers && !strings.Contains(f[0].Says, "Deploy the policy first, because the device is covered only after that") {
 			t.Errorf("%s: does not say the policy must be deployed: %q", svc, f[0].Says)
 		}
-		if offers != want {
-			t.Errorf("%s: offers the newer set %v, want %v: %q", svc, offers, want, f[0].Says)
+		if !strings.Contains(f[0].Says, "This policy sets rpc_entry_denies to [] for the platform, so only SSH and Telnet may be on.") ||
+			strings.Contains(f[0].Says, "platform set") {
+			t.Errorf("%s: does not say where the strict list comes from: %q", svc, f[0].Says)
 		}
-		if after, err := CheckServices(s13["juniper_junos"], capture); offers && (err != nil || len(after) != 0) {
-			t.Errorf("%s: offered set 1.3.0, which does not pass it: %+v %v", svc, after, err)
+		if offers != want {
+			t.Errorf("%s: offers to take the block out %v, want %v: %q", svc, offers, want, f[0].Says)
+		}
+		if after, err := CheckServices(shipped["juniper_junos"], capture); offers && (err != nil || len(after) != 0) {
+			t.Errorf("%s: offered the shipped adapter, which does not pass it: %+v %v", svc, after, err)
 		}
 	}
 }
@@ -696,8 +697,8 @@ func TestCheckServicesOffersTheNewerSetOnlyWhereItPasses(t *testing.T) {
 // The four pass in every form a capture may write them, under both sets that
 // send the deny, and none hides a group line (review M7).
 func TestCheckServicesPassesTheFourInEveryForm(t *testing.T) {
-	for _, set := range []string{"1.2.0", "1.3.0"} {
-		s, _ := Set(set)
+	for _, set := range []string{"the shipped adapter"} {
+		s, _ := junosSet(true)
 		d := s["juniper_junos"]
 		for _, line := range []string{
 			"set tenants t1 system services rest http",
@@ -738,4 +739,24 @@ func TestCheckServicesRefusalsArePlain(t *testing.T) {
 		!strings.Contains(err.Error(), "looks like only part of the configuration") {
 		t.Errorf("no version line: %v", err)
 	}
+}
+
+// junosSet is the newest set, with juniper_junos's entry deny taken out where entryDeny is false: the adapter a policy
+// gets from a platforms: block that sets rpc_entry_denies to [].
+func junosSet(entryDeny bool) (map[string]Dialect, bool) {
+	set, ok := Set(DefaultSet)
+	if ok && !entryDeny {
+		d := set["juniper_junos"]
+		d.RPCEntryDenies = nil
+		set["juniper_junos"] = d
+	}
+	return set, ok
+}
+
+// entryName says which adapter a case is on.
+func entryName(entryDeny bool) string {
+	if entryDeny {
+		return "with the entry deny"
+	}
+	return "without the entry deny"
 }

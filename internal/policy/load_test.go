@@ -150,7 +150,7 @@ func TestARolesMaxSessionAgeIsADurationOrNever(t *testing.T) {
 // plan lifts it.
 func TestLoadRefusesByName(t *testing.T) {
 	for _, tt := range []struct{ name, yaml, want string }{
-		{"a platform set this binary does not ship", "platform_set: 1.5.0\n" + roleOK + subjOK, "it ships 1.0.0"},
+		{"a platform set this binary does not ship", "platform_set: 1.5.0\n" + roleOK + subjOK, "platform_set: this port49 has no platform set 1.5.0. It has "},
 		{"a null max_session_age", "roles:\n  - {name: r, max_session_age: null}\n" + subjOK, `role "r": max_session_age is null`},
 		{"an unknown key", scopeOK + roleOK + subjOK + "gratns: []\n", "line 7: an unknown field; check the key's spelling and indentation"},
 		{"an acknowledgment of two shapes", scopeOK + roleOK + subjOK +
@@ -252,7 +252,11 @@ func TestLoadRefusesByName(t *testing.T) {
 		{"a level ordered before its parent", "privilege_levels: [{name: readonly}, {name: x, parent: operator}, {name: operator}, {name: admin}]\n" + subjOK, "after its parent"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := parseSet([]byte(tt.yaml), env())
+			parse := parseSet
+			if strings.Contains(tt.yaml, "attributes: {juniper_junos:") {
+				parse = parseOlder // the newest set renders these from the rules, so no role sets them
+			}
+			_, err := parse([]byte(tt.yaml), env())
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("Parse = %v, want an error containing %q", err, tt.want)
 			}
@@ -513,15 +517,15 @@ func TestAPlaceholderGoesOnlyInAnInertAttribute(t *testing.T) {
 }
 
 // A policy pins the platform set it renders with (spec §8); one that pins none is refused
-// (TestAPolicyWithoutPlatformSetIsRefused), and a set this binary does not ship is refused by
+// (TestAPolicyWithoutAPlatformSetIsRefused), and a set port49 does not have is refused by
 // name (TestLoadRefusesByName).
 func TestAPolicyPinsItsPlatformSet(t *testing.T) {
 	body := scopeOK + roleOK + subjOK + grantOK
-	p := mustParse(t, "platform_set: 1.0.0\n"+body)
-	if p.PlatformSet() != "1.0.0" {
+	p := mustParse(t, "platform_set: "+platform.DefaultSet+"\n"+body)
+	if p.PlatformSet() != platform.DefaultSet {
 		t.Fatalf("pinned: %q", p.PlatformSet())
 	}
-	want, _ := platform.Set("1.0.0")
+	want, _ := platform.Set(platform.DefaultSet)
 	if got := p.Dialect("cisco_iosxe"); !reflect.DeepEqual(got, want["cisco_iosxe"]) {
 		t.Fatalf("the pinned set's adapter: %+v", got)
 	}
@@ -802,7 +806,7 @@ func TestEveryShippedPolicyLoads(t *testing.T) {
 		}
 	}
 	for _, f := range files {
-		// A file a reader merges into a policy of their own names no set, as that policy does; it loads with 1.0.0.
+		// A file a reader merges into a policy of their own names no set, as that policy does; it loads with the newest set.
 		if slash := filepath.ToSlash(f); strings.HasSuffix(slash, "examples/oxidized/policy.yaml") ||
 			strings.HasSuffix(slash, "examples/kubernetes/policy.yaml") {
 			raw, err := os.ReadFile(f)

@@ -402,7 +402,7 @@ func (r *qualRun) login(i int) devicemock.Login {
 // reloads. touchPolicyOutsideFleet does the same to the other platforms' list,
 // which no device of the run is in: no device's answer changes. The deny
 // alternates between two Junos keyword paths the keyword tree proves
-// (platforms/keywords/1.3.0/juniper_junos.yaml), so every touch changes the
+// (platforms/keywords/1.4.0/juniper_junos.yaml), so every touch changes the
 // file and none makes a Junos projection fail closed. Edits accumulate: a touch
 // never reverts an earlier one. They call no t helper: fleet mode calls them
 // from a goroutine, so the error is returned.

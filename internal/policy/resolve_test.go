@@ -63,7 +63,7 @@ func sortedCopy(s []string) []string {
 // priv-lvl numbers it from its own; a group subject resolves by name only,
 // since matching a person to a group is the directory's.
 func TestAPlatformThatRendersNothingStillHasACeiling(t *testing.T) {
-	p := mustParse(t, good)
+	p := mustParseOlder(t, good)
 	if _, err := p.Resolve("CN=netops-admins,OU=Groups,DC=example,DC=com", deviceNamed(t, "srx-fw-04"), noon); !errors.Is(err, ErrNoGrants) {
 		t.Fatalf("a group is never a principal: %v", err)
 	}
@@ -545,14 +545,14 @@ scopes: [{name: all_devices, match: {}}]
 roles: [{name: ro, privilege: readonly, permit: [show **], attributes: {KEY: ["p49-nonsense*1"]}}]
 subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [ro]}]`
-	p := mustParse(t, strings.Replace(body, "KEY", "all", 1))
+	p := mustParseOlder(t, strings.Replace(body, "KEY", "all", 1))
 	q := p.Quarantines(noon)
 	if len(q) != 1 || q[0].Device != "xe-01" || !strings.Contains(causesOf(q[0])[0],
 		"its session reply sends p49-nonsense*1 (role ro), and cisco_iosxe takes no attribute but priv-lvl, idletime, timeout") {
 		t.Fatalf("quarantines: %+v", q)
 	}
 	for _, key := range []string{"arista_eos", "cisco_nxos"} {
-		if q := mustParse(t, strings.Replace(body, "KEY", key, 1)).Quarantines(noon); len(q) != 0 {
+		if q := mustParseOlder(t, strings.Replace(body, "KEY", key, 1)).Quarantines(noon); len(q) != 0 {
 			t.Errorf("%s: %+v", key, q)
 		}
 	}
@@ -561,7 +561,7 @@ grants: [{subject: s, scope: all_devices, roles: [ro]}]`
 	// (tests/lab/results/L22-cisco_iosxe.md, "Inert candidates").
 	for _, attr := range []string{"priv-lvl=1", "idletime*30", "timeout*480"} {
 		ok := strings.Replace(strings.Replace(body, "KEY", "cisco_iosxe", 1), "p49-nonsense*1", attr, 1)
-		if q := mustParse(t, ok).Quarantines(noon); len(q) != 0 {
+		if q := mustParseOlder(t, ok).Quarantines(noon); len(q) != 0 {
 			t.Fatalf("%s: %+v", attr, q)
 		}
 	}
@@ -612,7 +612,7 @@ roles: [{name: ro, privilege: readonly, permit: [show **], attributes: {KEY: [AT
 subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [ro]}]`
 	parse := func(key, attr string) (*Policy, error) {
-		return parseSet([]byte(strings.NewReplacer("KEY", key, "ATTR", `"`+attr+`"`).Replace(body)), env())
+		return parseOlder([]byte(strings.NewReplacer("KEY", key, "ATTR", `"`+attr+`"`).Replace(body)), env())
 	}
 	for _, attr := range []string{"idletime*{principal}", "timeout={privilege}", "idletime*{username}"} {
 		for _, key := range []string{"arista_eos", "cisco_nxos", "cisco_iosxe", "all"} {
@@ -666,7 +666,7 @@ roles: [{name: ro, privilege: readonly, permit: [show **], attributes: {KEY: [AT
 subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [ro]}]`
 	parse := func(key, attr string) []Quarantine {
-		return mustParse(t, strings.NewReplacer("KEY", key, "ATTR", `"`+attr+`"`).Replace(body)).Quarantines(noon)
+		return mustParseOlder(t, strings.NewReplacer("KEY", key, "ATTR", `"`+attr+`"`).Replace(body)).Quarantines(noon)
 	}
 	for _, attr := range []string{"priv-lvl=99", "priv-lvl=16", "priv-lvl=abc", "priv-lvl=", "priv-lvl*99", "priv-lvl=-1"} {
 		q := parse("all", attr)
@@ -746,7 +746,7 @@ grants: [{subject: s, scope: all_devices, roles: [r], max_privilege: readonly}]`
 		// Unranked, so above every role.
 		{"arista_eos", "roles=p49-custom", []string{"campus-sw-7", "leaf-01"}},
 	} {
-		p := mustParse(t, strings.NewReplacer("KEY", tt.key, "ATTR", tt.attr).Replace(body))
+		p := mustParseOlder(t, strings.NewReplacer("KEY", tt.key, "ATTR", tt.attr).Replace(body))
 		var got []string
 		for _, q := range p.Quarantines(noon) {
 			got = append(got, q.Device)
@@ -760,7 +760,7 @@ grants: [{subject: s, scope: all_devices, roles: [r], max_privilege: readonly}]`
 		}
 	}
 	// A grant's attribute is judged the same.
-	p := mustParse(t, `
+	p := mustParseOlder(t, `
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: readonly, permit: [show **]}]
 subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
@@ -772,7 +772,7 @@ grants: [{subject: s, scope: all_devices, roles: [r], max_privilege: readonly, a
 	// privilege (L22-cisco_iosxe.md): gated in the diff, but no raise above a
 	// ceiling (owner's ruling on the fix wave).
 	for _, ceiling := range []string{"operator", "admin"} {
-		p := mustParse(t, strings.NewReplacer("KEY", "cisco_iosxe", "ATTR", "idletime*30", "max_privilege: readonly",
+		p := mustParseOlder(t, strings.NewReplacer("KEY", "cisco_iosxe", "ATTR", "idletime*30", "max_privilege: readonly",
 			"max_privilege: "+ceiling).Replace(body))
 		// Junos numbers no operator (plan 3's table), which quarantines it on
 		// its own; IOS-XE is what is asked here.
@@ -785,7 +785,7 @@ grants: [{subject: s, scope: all_devices, roles: [r], max_privilege: readonly, a
 	for _, tt := range []struct{ key, attr string }{
 		{"juniper_junos", "local-user-name*super-user"}, {"arista_eos", "roles=p49-custom"}, {"all", "idletime*30"},
 	} {
-		p := mustParse(t, strings.NewReplacer("KEY", tt.key, "ATTR", tt.attr, "max_privilege: readonly",
+		p := mustParseOlder(t, strings.NewReplacer("KEY", tt.key, "ATTR", tt.attr, "max_privilege: readonly",
 			"max_privilege: admin").Replace(body))
 		if q := p.Quarantines(noon); len(q) != 0 {
 			t.Errorf("%s under admin: %+v", tt.attr, q)
@@ -793,7 +793,7 @@ grants: [{subject: s, scope: all_devices, roles: [r], max_privilege: readonly, a
 	}
 	// Unmeasured on Junos, idletime counts as the highest under any lower
 	// ceiling.
-	p = mustParse(t, strings.NewReplacer("KEY", "juniper_junos", "ATTR", "idletime*30").Replace(body))
+	p = mustParseOlder(t, strings.NewReplacer("KEY", "juniper_junos", "ATTR", "idletime*30").Replace(body))
 	if q := p.Quarantines(noon); len(q) != 4 {
 		t.Errorf("Junos idletime under readonly: %+v", q)
 	}
@@ -805,7 +805,7 @@ grants: [{subject: s, scope: all_devices, roles: [r], max_privilege: readonly, a
 	} {
 		body := strings.NewReplacer("KEY", tt.key, "ATTR", tt.attr, "max_privilege: readonly",
 			"max_privilege: "+tt.ceiling).Replace(body)
-		if q := mustParse(t, body).Quarantines(noon); len(q) != 0 {
+		if q := mustParseOlder(t, body).Quarantines(noon); len(q) != 0 {
 			t.Errorf("%s under %s: %+v", tt.attr, tt.ceiling, q)
 		}
 	}
@@ -843,7 +843,7 @@ grants: [{subject: s, scope: all_devices, roles: [r]}]`), withDevice("acme-01", 
 // one quarantines the device (task 4 review M4).
 func TestAPrivLvlToAPlatformThatRendersARoleQuarantines(t *testing.T) {
 	for _, key := range []string{"cisco_nxos", "all"} {
-		p := mustParse(t, `
+		p := mustParseOlder(t, `
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: readonly, permit: [show **], attributes: {`+key+`: ["priv-lvl=1"]}}]
 subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]

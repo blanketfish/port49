@@ -15,7 +15,7 @@ import (
 )
 
 const diffPolicy = `
-platform_set: 1.0.0
+platform_set: 1.4.0
 scopes:
   - {name: all_devices, match: {}}
   - {name: campus, match: {site: campus}, security_log: true}

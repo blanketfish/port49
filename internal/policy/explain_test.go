@@ -13,6 +13,7 @@ import (
 	"github.com/blanketfish/port49/internal/admission"
 	"github.com/blanketfish/port49/internal/decision"
 	"github.com/blanketfish/port49/internal/platform"
+	"github.com/blanketfish/port49/internal/platform/platformtest"
 )
 
 func explained(t *testing.T, p *Policy, subject, principal, device, line string, attrs bool) (Explanation, string) {
@@ -89,7 +90,7 @@ func TestExplainSaysWhatTheDeviceWillNotHonor(t *testing.T) {
 // every post-login control that does not reach a live session, for a
 // command and for the session alike (spec §5.6).
 func TestExplainStatesDecision21sLimit(t *testing.T) {
-	p := spec11(t, spec11Raw(t))
+	p := spec11(t, bytes.Replace(spec11Raw(t), []byte("platform_set: "+platform.DefaultSet), []byte("platform_set: "+platformtest.Version), 1))
 	for _, line := range []string{"show chassis hardware", ""} {
 		_, out := explained(t, p, "svc_oxidized", "", "srx-fw-04", line, false)
 		mustContain(t, out, "note: juniper_junos does not send per-command authorization",

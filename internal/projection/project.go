@@ -1,3 +1,8 @@
+// Package projection renders a Junos grant as the attributes the device reads.
+//
+// Comments here and in the policy and platform packages name three replies by the policy block that gives each, all
+// on the one shipped set: the shipped reply (no block); the no-reach-denies reply, from `platforms: {juniper_junos:
+// {deny_reach_bits: []}}`; and the no-entry-denies reply, from `{rpc_entry_denies: [], deny_reach_bits: []}`.
 package projection
 
 import (
@@ -412,11 +417,10 @@ func (g generator) render() (Result, error) {
 	return res2, nil
 }
 
-// shape is the reply as the set renders it without DenyReachBits (set
-// 1.2.0's), except where that reply leaves refused on the device a carve-out
+// shape is the reply as the no-reach-denies reply renders it (the set without DenyReachBits), except where that reply leaves refused on the device a carve-out
 // of a listed bit the grant permits, `show configuration`: there it is the
 // reply sending the bit with its undecided reach denied (decision 48), where
-// the grant allows it (reachDenies). A grant whose 1.2.0 reply already runs
+// the grant allows it (reachDenies). A grant whose no-reach-denies reply already runs
 // the carve-out, a plain readonly's narrow `view view-configuration` say,
 // keeps that reply byte for byte.
 //
@@ -442,9 +446,9 @@ func (g generator) shape() (Result, error) {
 			return base, err
 		}
 	}
-	// Where 1.2.0 fails closed (berr), the reach reply is tried without the
+	// Where the no-reach-denies reply fails closed (berr), the reach reply is tried without the
 	// refusesCarve probe: that reply also runs sub-hierarchies of a bare
-	// `show configuration` the grant denies, and 1.2.0's refusal runs nothing.
+	// `show configuration` the grant denies, and its refusal runs nothing.
 	res, err := g.shapeOf()
 	var over *Refusal
 	if errors.As(err, &over) && over.Category == FailOverflow && len(over.reach) > 0 {
@@ -459,7 +463,7 @@ func (g generator) shape() (Result, error) {
 		return base, berr
 	}
 	// A reach reply refused for another reason is no reason to lose the one
-	// 1.2.0 sends (defensive: no shipped grant reaches it); where 1.2.0 sends none, the reach reply is tried as it is.
+	// the no-reach-denies reply sends (defensive: no shipped grant reaches it); where the no-reach-denies reply sends none, the reach reply is tried as it is.
 	if err != nil && berr == nil {
 		return base, nil
 	}
@@ -888,7 +892,7 @@ func (g generator) capability() (Result, error) {
 
 // entryDenies are the adapter's RPC entry denies a reply adds where a deny is
 // the only guard beneath a sent bit or the baseline (decision 44): each one
-// res does not already send. None where the adapter has none (set 1.1.0), or
+// res does not already send. None where the adapter has none (the no-entry-denies reply), or
 // where an allow res sends meets one, since on the device an allow beats a
 // deny (L11) and the entry would stay open.
 func (g generator) entryDenies(res Result) ([]engine.Rule, bool) {
@@ -912,9 +916,8 @@ func (g generator) entryDenies(res Result) ([]engine.Rule, bool) {
 }
 
 // closesEntries reports whether the dialect closes the RPC entry points
-// (RPCEntryDenies): set 1.2.0. What the entry deny makes possible renders
-// only there, so a set without it, or a block that drops it, renders as set
-// 1.1.0 does (decision 44 ruling 5).
+// (RPCEntryDenies): the shipped reply. What the entry deny makes possible renders
+// only there, so a block that drops it renders as the no-entry-denies reply does (decision 44 ruling 5).
 func (g generator) closesEntries() bool { return len(g.in.Dialect.RPCEntryDenies) > 0 }
 
 // authorizedAs are the commands Junos authorizes as another: a deny of
@@ -983,7 +986,7 @@ func (g generator) carvedAllows(p engine.Rule, bits []string) ([]engine.Rule, bo
 // view-configuration alone shows no configuration
 // (tests/lab/results/L12-bits-juniper_*.md); and no permit meets a rule it
 // denies, each of which the keyword tree proves. ok is false otherwise, and
-// the reply is what set 1.2.0 renders.
+// the reply is what the no-reach-denies reply renders.
 func (g generator) reachDenies(b string, bits []string) ([]engine.Rule, bool) {
 	if g.noReach || !g.closesEntries() || !slices.Contains(g.in.Dialect.DenyReachBits, b) {
 		return nil, false
@@ -1103,8 +1106,9 @@ func (g generator) rpcWhy() string {
 			"closed", g.in.Platform, strings.Join(g.in.Dialect.RPCEntryDenies, ", "))
 	}
 	return fmt.Sprintf("on %s a wire deny does not bind a native RPC a CLI session reaches through `xml-mode` "+
-		"(tests/lab/results/L12-netconf-juniper_*.md, tests/lab/results/L26c-juniper_*.md), and this platform set sends no "+
-		"rpc_entry_denies (set 1.2.0 does), so port49 fails the composition closed", g.in.Platform)
+		"(tests/lab/results/L12-netconf-juniper_*.md, tests/lab/results/L26c-juniper_*.md), and the policy's own "+
+		"platforms: block for it sets rpc_entry_denies to [], so port49 fails the composition closed. Take "+
+		"rpc_entry_denies out of that block to have port49 close those entry points instead", g.in.Platform)
 }
 
 // rpcReach is the refusal of a deny that is the only guard beneath bit b.
@@ -1122,7 +1126,7 @@ func (g generator) rpcReach(dn engine.Rule, b string) error {
 // emitting a regex"): a measured carve-out of a bit not sent holds dn, and no
 // allow meets it. Only a carve-out licenses this: under the union, a bit not
 // sent refuses nothing another bit reaches. Where a deny binds no RPC, only
-// a carve-out measured over RPC does (rpcCarves), and set 1.1.0 has none.
+// a carve-out measured over RPC does (rpcCarves), and the no-entry-denies reply has none.
 //
 // Contains reads dn as received, where port49 reads a deny wider. Where the
 // platform neither abbreviates nor splits a name, the one widening is
@@ -1147,7 +1151,7 @@ func (g generator) omittable(dn engine.Rule, bits []string, allows []engine.Rule
 // one of these: any other carve-out is measured on the CLI at most, so the
 // deny is sent, and a deny beneath a sent bit fails closed.
 //
-// It is empty: set 1.2.0 closes the entry instead (RPCEntryDenies), and no
+// It is empty: the no-reach-denies reply closes the entry instead (RPCEntryDenies), and no
 // carve-out was measured over RPC.
 var rpcCarves []string
 

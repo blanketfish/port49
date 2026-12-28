@@ -27,7 +27,7 @@ import (
 //   - check-config fidelity: the running configuration each node carries as
 //     the lab deployed it, read by `port49 devices check-config` for the
 //     platform's shipped adapter. A false MISSING or a false CONFIG finding
-//     is a defect in platforms/1.0.0 (CLAUDE.md rule 4).
+//     is a defect in platforms/1.4.0 (CLAUDE.md rule 4).
 //   - EOS: the pair `priv-lvl=1` + `roles=network-operator` (readonly's
 //     rendering), with the role read from a second session, because at level
 //     1 the parser refuses `show users detail`.

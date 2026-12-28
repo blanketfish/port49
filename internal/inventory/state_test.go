@@ -22,7 +22,7 @@ func published(t *testing.T, key ed25519.PrivateKey, seq int64, devices ...strin
 		inv.Devices = append(inv.Devices, admission.Device{Name: d, Platform: "arista_eos",
 			Addresses: []netip.Addr{netip.AddrFrom4([4]byte{10, 0, 0, byte(i + 1)})}, Transport: admission.TransportTCP})
 	}
-	doc := bundle.NewDocument(seq, time.Now(), []byte("scopes: []\n"), "1.1.0", inv, map[string][]string{"a": devices})
+	doc := bundle.NewDocument(seq, time.Now(), []byte("scopes: []\n"), "1.4.0", inv, map[string][]string{"a": devices})
 	raw, err := bundle.Seal(doc, key)
 	if err != nil {
 		t.Fatal(err)

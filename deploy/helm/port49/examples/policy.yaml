@@ -4,8 +4,8 @@
 # (https://blanketfish.github.io/port49/latest/operate/keys/device-key/).
 # Pass it to helm with --set-file policy=policy.yaml.
 
-# The version of port49's settings for each platform. The line is required. 1.0.0, the oldest, sends a
-# Junos device none of the rules below.
+# The version of port49's settings for each platform. The line is required. It changes only when you
+# change it.
 platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: network_admin, privilege: admin, permit: ["**"]}]
