@@ -83,7 +83,7 @@ func issuingCALostCell(t *testing.T, u stack) {
 		return
 	}
 	blocks := shBlocks(text)
-	var look, clear, create string
+	var look, clear, create, copyOver string
 	for _, blk := range blocks {
 		switch {
 		case strings.Contains(blk, "journalctl") && strings.Contains(blk, "issuing as"):
@@ -92,6 +92,8 @@ func issuingCALostCell(t *testing.T, u stack) {
 			clear = blk
 		case strings.Contains(blk, "init-issuing-ca") && strings.Contains(blk, "forget-issuing-ca"):
 			create = blk
+		case strings.Contains(blk, "ssh host") && strings.Contains(blk, "issuing-ca.key"):
+			copyOver = blk // the other brokers' files: the other server is this one
 		}
 	}
 	if look == "" || clear == "" || create == "" || !strings.Contains(create, "<the old fingerprint>") {
@@ -122,6 +124,9 @@ func issuingCALostCell(t *testing.T, u stack) {
 	}
 	b.runPage(issuingCAPage, "the loss, clear", clear)
 	b.runPage(issuingCAPage, "the loss, make and forget", strings.ReplaceAll(create, "<the old fingerprint>", old))
+	if copyOver != "" {
+		b.runPage(issuingCAPage, "the loss, copy to the other servers", copyOver)
+	}
 	b.runPage(issuingCAPage, "the loss, start", start)
 	shapetest.Ready(t, "127.0.0.1:9050")
 	shapetest.WaitFor(t, "the broker to say `issuing as` with a new fingerprint", time.Minute, func() bool {
