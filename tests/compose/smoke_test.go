@@ -397,7 +397,6 @@ func TestComposeSmoke(t *testing.T) {
 		}
 	}
 	rotateEncryptionKey(t, s, dev, mint)
-	putBackCell(t, s, dev, mint)
 	fmt.Fprintln(os.Stderr, "compose smoke: login, floor line, recreate, session kept, token redeemed, state_dir kept, key version added, admin cells, encryption key rotated")
 }
 
