@@ -7,11 +7,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -338,6 +340,35 @@ func hostnameLine(cfg string) string {
 	return ""
 }
 
+// backupBlocks are the names of a configuration's top-level blocks, sorted and once each: the first word of every
+// line that starts in column 0 (`system {` and `interfaces {` on Junos, `interface Ethernet1` and `aaa ...` on
+// Arista and Cisco). Comments, closing braces and blank lines are not names. They are keywords of the platform,
+// never values, so they can be printed.
+func backupBlocks(cfg string) []string {
+	seen := map[string]bool{}
+	for _, ln := range strings.Split(strings.ReplaceAll(cfg, "\r", ""), "\n") {
+		if ln == "" || ln[0] == ' ' || ln[0] == '\t' || strings.ContainsRune("#!}{/", rune(ln[0])) {
+			continue
+		}
+		if w := strings.Fields(ln); len(w) > 0 && len(w[0]) <= 40 {
+			seen[w[0]] = true
+		}
+	}
+	return slices.Sorted(maps.Keys(seen))
+}
+
+// missingBlocks are the names in base that cfg lacks.
+func missingBlocks(base []string, cfg string) []string {
+	have := backupBlocks(cfg)
+	var out []string
+	for _, b := range base {
+		if !slices.Contains(have, b) {
+			out = append(out, b)
+		}
+	}
+	return out
+}
+
 // startupFault is a setup fault in Oxidized's startup run, which logs in with
 // the setup run's live token: a run that did not end, or one that put no
 // authentication to port49d (Oxidized never offered the device the token).
@@ -501,6 +532,8 @@ type l49Run struct {
 	version string
 	startup string // the last stack's startup run, for the note
 	edit    *oxidizedEdit
+	// blocks are the top-level block names of phase A's backup of this device (nil: phase A had none to compare with).
+	blocks []string
 }
 
 func (r *l49Run) say(format string, a ...any) { fmt.Fprintf(&r.obs, format+"\n", a...) }
@@ -666,6 +699,7 @@ func (r *l49Run) phaseA(t *testing.T) {
 		r.say("  - The backup: `GET /node/fetch` FAILED: %s", oneLineMax(cerr.Error(), 200))
 	} else {
 		cfg = c
+		r.blocks = backupBlocks(cfg)
 		r.say("  - The backup holds the device's own line `%s`: %s; it is %d bytes (over 1 KiB: %s).", hostname,
 			yesNo(strings.Contains(cfg, hostname)), len(cfg), yesNo(len(cfg) > 1024))
 	}
@@ -787,21 +821,37 @@ func (r *l49Run) phasesBC(t *testing.T) {
 	}
 	// A backup that ran is not a backup that holds the device's configuration: a role that is refused the
 	// command that prints it can still end `success`. Only whether a hostname line is there is said.
-	hasConfig, cfgBytes := false, 0
+	// Whether the backup is whole is compared with phase A's backup of the same device, block by block: a missing
+	// block is named, nothing of the content is printed. Where the run did not end `success`, or phase A had no
+	// backup, nobody looked, and the evidence says so instead of saying no.
+	hasConfig, cfgBytes, checked := false, 0, false
+	var missing []string
 	if cStatus == "success" {
 		cfg, cerr := o.fetchConfig(node)
 		if cerr != nil {
 			t.Fatalf("phase C: `GET /node/fetch` failed: %s (INVALID, not a measured no)", oneLineMax(cerr.Error(), 200))
 		}
-		hasConfig, cfgBytes = hostnameLine(cfg) != "", len(cfg)
+		hasConfig, cfgBytes, checked = hostnameLine(cfg) != "", len(cfg), true
 		r.say("  - The backup holds a hostname line (`hostname` or `host-name`): %s; it is %d bytes.", yesNo(hasConfig), cfgBytes)
+		if r.blocks == nil {
+			r.say("  - Phase A left no backup of this device to compare the blocks with.")
+		} else if missing = missingBlocks(r.blocks, cfg); len(missing) > 0 {
+			r.say("  - Blocks of phase A's backup that this one lacks: `%s`.", strings.Join(missing, "`, `"))
+			t.Errorf("phase C: the backup lacks top-level blocks that phase A's has on %s: %s (content not printed)",
+				r.l.p.name, strings.Join(missing, ", "))
+		} else {
+			r.say("  - Every top-level block of phase A's backup (%d) is in this one.", len(r.blocks))
+		}
 		if !hasConfig {
 			t.Errorf("phase C: the run ended `success` and the backup has no hostname line: the example's role does not reach the "+
 				"device's configuration on %s (%d bytes; content not printed)", r.l.p.name, cfgBytes)
 		}
 	}
-	r.ev.add("c_example_role", map[string]any{"status": cStatus, "ended": cEnded, "command_verdicts": rows, "denied": denied,
-		"backup_has_hostname_line": hasConfig, "backup_bytes": cfgBytes})
+	cEv := map[string]any{"status": cStatus, "ended": cEnded, "command_verdicts": rows, "denied": denied, "backup_checked": checked}
+	if checked {
+		cEv["backup_has_hostname_line"], cEv["backup_bytes"], cEv["backup_blocks_missing"] = hasConfig, cfgBytes, missing
+	}
+	r.ev.add("c_example_role", cEv)
 	r.finish(o, "B and C")
 }
 

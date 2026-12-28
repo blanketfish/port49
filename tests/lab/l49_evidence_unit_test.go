@@ -286,3 +286,27 @@ func TestOxidizedTextIsTheLinesOfTheBackup(t *testing.T) {
 		}
 	}
 }
+
+// A backup is compared with phase A's by the names of its top-level blocks, on Junos and on the other platforms;
+// only names are said.
+func TestBackupBlocksAreTheTopLevelNamesAndNothingElse(t *testing.T) {
+	junos := "## Last commit: today\nversion 23.4R2;\nsystem {\n    host-name srx1;\n    login {\n        user x;\n    }\n}\ninterfaces {\n    fxp0 {\n    }\n}\n"
+	if got := strings.Join(backupBlocks(junos), ","); got != "interfaces,system,version" {
+		t.Errorf("junos blocks: %s", got)
+	}
+	eos := "! Command: show running-config\nhostname leaf1\ninterface Ethernet1\n   no shutdown\ninterface Ethernet2\naaa authorization exec default local\nend\n"
+	if got := strings.Join(backupBlocks(eos), ","); got != "aaa,end,hostname,interface" {
+		t.Errorf("eos blocks: %s", got)
+	}
+	whole := backupBlocks(junos)
+	if m := missingBlocks(whole, junos); len(m) != 0 {
+		t.Errorf("a whole backup lacks %v", m)
+	}
+	cut := "version 23.4R2;\nsystem {\n    host-name srx1;\n}\n"
+	if m := strings.Join(missingBlocks(whole, cut), ","); m != "interfaces" {
+		t.Errorf("a backup with a host-name and no interfaces lacks %q, want interfaces", m)
+	}
+	if missingBlocks(whole, "") == nil {
+		t.Error("an empty backup lacks nothing")
+	}
+}
