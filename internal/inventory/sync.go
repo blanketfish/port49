@@ -1155,7 +1155,8 @@ func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only [
 				". If it asks again then, port49-inventory waits again and doesn't log it. `port49-inventory sync` reads it sooner"
 			reason = "source " + name + ": " + why
 		}
-		if !cached && !must(name) && s.fills(name, prev) {
+		goesOn := !must(name) || empty && goesOnEmpty(name) // an emptied source may have lost its devices to another: an approval of them goes on
+		if !cached && goesOn && s.fills(name, prev) {
 			if s.unread[name] == nil {
 				s.unread[name] = &unread{}
 			}
@@ -1165,7 +1166,7 @@ func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only [
 			continue
 		}
 		f := fault{source: name, key: key, empty: empty}
-		if must(name) && !(empty && goesOnEmpty(name)) { // an emptied source may have lost its devices to another: an approval of them goes on with its last answer
+		if !goesOn {
 			return reads{faults: []fault{f}, failed: reason + s.whyAllWait(name, prev, true)}
 		}
 		if cached {

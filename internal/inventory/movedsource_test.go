@@ -1,6 +1,7 @@
 package inventory
 
 import (
+	"errors"
 	"net/netip"
 	"slices"
 	"strings"
@@ -96,6 +97,46 @@ func TestAMoveOfDevicesWithoutAnAddressRemovesNone(t *testing.T) {
 			if got := rwSource(rig.s.Current(), name); got != "b" {
 				t.Fatalf("restart %v: %s is under %q, want b", restart, name, got)
 			}
+		}
+	}
+}
+
+// The device of a full move that waits can be approved while the source it left answers with none, also when the service has had no other
+// answer from that source since its start. If the source can't be reached, the approval fails and nothing changes.
+func TestTheWaitingDeviceOfAFullMoveCanBeApproved(t *testing.T) {
+	for _, restart := range []bool{false, true} {
+		for _, again := range []bool{false, true} { // a second restart, between the list and the approval
+			t.Run(map[bool]string{true: "restart", false: "running"}[restart]+map[bool]string{true: ", then another", false: ""}[again], func(t *testing.T) {
+				rig := newUnreadRig(t)
+				res := moveAllToB(t, rig, restart, func(d *admission.Device) {
+					if d.Name == "leaf-02" {
+						d.Addresses = []netip.Addr{netip.MustParseAddr("10.88.0.2")}
+					}
+				})
+				if res.HeldID == "" {
+					t.Fatalf("nothing waits: %s %s", res.Outcome, res.Reason)
+				}
+				rig.later(time.Minute)
+				if again {
+					sources := rig.s.Sources
+					rig.restart(t)
+					rig.s.Sources = sources
+				}
+				before := rwSay(devicesByName(rig.s.Current().Inv)["leaf-02"])
+				rig.src.err = errors.New("down")
+				if down := rig.allow(t, res.HeldID); down.Outcome != OutcomeFailed || rwSay(devicesByName(rig.s.Current().Inv)["leaf-02"]) != before {
+					t.Fatalf("source a can't be reached, and the approval went on: %s %s", down.Outcome, down.Reason)
+				}
+				rig.src.err = nil
+				rig.later(time.Minute)
+				done := rig.allow(t, res.HeldID)
+				if done.Approval != ApprovalDone || len(done.HeldRemovals)+len(done.Held) != 0 {
+					t.Fatalf("%s %q, waits %s: %s", done.Outcome, done.Approval, rwWaits(done), done.Reason)
+				}
+				if got := rwSay(devicesByName(rig.s.Current().Inv)["leaf-02"]); !strings.Contains(got, "10.88.0.2") || rwSource(rig.s.Current(), "leaf-02") != "b" {
+					t.Fatalf("approved, and in force is %s under %q", got, rwSource(rig.s.Current(), "leaf-02"))
+				}
+			})
 		}
 	}
 }
