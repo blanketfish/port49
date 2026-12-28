@@ -207,7 +207,13 @@ func (s *Syncer) loadChanges(now time.Time) {
 			"key, transport or address in the last hour, or how many were removed. For one hour it holds every such change and removal until someone approves it. Logins go on\n",
 			changesName, why)
 	}
-	s.changes = &st
+	s.keep(&st)
+}
+
+// keep makes st the changes in force, and shows it to a reader that doesn't wait for a sync (Waiting). Called under mu.
+func (s *Syncer) keep(st *changeState) {
+	s.changes = st
+	s.shown.Store(st)
 }
 
 // saveChanges writes st, if it isn't what the file holds, and keeps it. Called under mu.
@@ -225,7 +231,7 @@ func (s *Syncer) saveChanges(st changeState) error {
 		}
 		s.changesSum = sum
 	}
-	s.changes = &st
+	s.keep(&st)
 	return nil
 }
 

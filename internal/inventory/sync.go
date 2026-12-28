@@ -267,7 +267,9 @@ type Syncer struct {
 	out map[string]*fetchOut
 	// changes is connection_changes.json, nil before it is read, and changesSum the hash of what the file holds. heldSaid is
 	// the ID of the held list last said. dry is a copy that publishes nothing (Preview).
-	changes    *changeState
+	changes *changeState
+	// shown is changes as the last sync or Restore left it: what Waiting reads while a sync holds mu.
+	shown      atomic.Pointer[changeState]
 	changesSum [32]byte
 	heldSaid   string
 	claimsSaid []AddressClaim // as last logged
@@ -575,6 +577,9 @@ func (s *Syncer) Restore(ctx context.Context) error {
 	s.publish(best)
 	// Until the first sync that works, which a source that can't be read may put off.
 	if st, err := s.State.readChanges(); err == nil {
+		if s.changes == nil {
+			s.keep(&st)
+		}
 		s.Metrics.DevicesHeld.Set(float64(len(st.Held)))
 		s.Metrics.AddressesClaimed.Set(float64(len(st.Claims)))
 	}

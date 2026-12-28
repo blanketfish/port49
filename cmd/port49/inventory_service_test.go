@@ -7,10 +7,10 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"flag"
 	"fmt"
 	"io"
 	"log"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -43,11 +43,11 @@ key_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: lab_key}]
 
 const leaf01 = "  - {name: leaf-01, platform: arista_eos, addresses: [10.0.0.1]}\n"
 
-// testService is port49-inventory in-process, its syncer the operator's
-// certificate may drive: the lab inventory PKI's operator is a syncer.
+// testService is port49-inventory in-process, which port49d's certificate of the lab inventory PKI reads.
 type testService struct {
 	url, ca, cert, key, dir, pub string
 	syncer                       *inventory.Syncer
+	local                        *inventory.Client // the service over its local socket
 }
 
 func startService(t *testing.T) *testService {
@@ -71,17 +71,33 @@ func startService(t *testing.T) *testService {
 	if err := os.WriteFile(filepath.Join(dir, "policy.yaml"), []byte(servicePolicy), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	s := &testService{dir: dir, ca: filepath.Join(pki, testpki.InvCA), cert: filepath.Join(pki, testpki.InvOperatorCert),
-		key: filepath.Join(pki, testpki.InvOperatorKey), pub: filepath.Join(dir, "signing.pub")}
+	s := &testService{dir: dir, ca: filepath.Join(pki, testpki.InvCA), cert: filepath.Join(pki, testpki.InvDaemonCert),
+		key: filepath.Join(pki, testpki.InvDaemonKey), pub: filepath.Join(dir, "signing.pub")}
 	s.writeSource(t, leaf01)
 	m := inventory.NewMetrics(prometheus.NewRegistry())
 	s.syncer = &inventory.Syncer{Sources: []inventory.Source{inventory.FileSource{SourceName: "lab_file",
 		Path: filepath.Join(dir, "inventory.yaml")}}, MaxRemovedPercent: 10,
 		PolicyFile: filepath.Join(dir, "policy.yaml"), Key: key, Metrics: m, Now: time.Now, Log: io.Discard,
 		State: inventory.State{Dir: filepath.Join(dir, "state"), Keep: 64}}
-	api := &inventory.API{Syncer: s.syncer, Syncers: []string{"user:alice@slice.port49.test"}, Now: time.Now,
+	runs := inventory.NewRuns(s.syncer, io.Discard)
+	t.Cleanup(runs.Close)
+	api := &inventory.API{Syncer: s.syncer, Runs: runs, Readers: []string{testpki.InvDaemonID}, Now: time.Now,
 		Log: io.Discard, Metrics: m}
 	s.url = serveTLS(t, pki, func(cas *inventory.ClientCAs) http.Handler { api.CAs = cas; return api.Handler() })
+	// The local socket's path is short: a socket's path may have at most 107 characters.
+	sock, err := os.MkdirTemp("", "i")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(sock) })
+	ln, err := inventory.ListenLocal(sock, io.Discard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lsrv := inventory.LocalServer(api.LocalHandler(), log.New(io.Discard, "", 0))
+	go lsrv.Serve(ln)
+	t.Cleanup(func() { lsrv.Close() })
+	s.local = inventory.NewLocalClient(sock)
 	return s
 }
 
@@ -89,7 +105,7 @@ func startService(t *testing.T) *testService {
 func serveTLS(t *testing.T, pki string, h func(*inventory.ClientCAs) http.Handler) string {
 	t.Helper()
 	cert, cas, err := broker.LoadInventoryTLS(filepath.Join(pki, testpki.InvServerCert), filepath.Join(pki, testpki.InvServerKey),
-		filepath.Join(pki, testpki.InvCA), filepath.Join(pki, testpki.InvSyncerCA))
+		filepath.Join(pki, testpki.InvCA))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,25 +138,6 @@ func (s *testService) sync(t *testing.T) {
 	t.Helper()
 	if res := s.syncer.Sync(context.Background(), "api"); res.Outcome != "published" {
 		t.Fatalf("%+v", res)
-	}
-}
-
-func TestInventorySyncPrintsWhatTheServiceDid(t *testing.T) {
-	svc := startService(t) // the in-process service, one device in its source
-	var out, errOut bytes.Buffer
-	args := []string{"inventory", "sync", "--service", svc.url, "--ca", svc.ca, "--cert", svc.cert, "--key", svc.key}
-	if code := run(args, &out, &errOut); code != 0 || !strings.Contains(out.String(), "published bundle 1 (") {
-		t.Fatalf("exit %d: %s %s", code, out.String(), errOut.String())
-	}
-	out.Reset()
-	if code := run(args, &out, &errOut); code != 0 || !strings.Contains(out.String(), "unchanged: bundle 1 is current") {
-		t.Fatalf("exit %d: %s", code, out.String())
-	}
-	svc.writeSource(t, "") // a source that suddenly has no device is a failed read, and nothing of it is removed
-	out.Reset()
-	if code := run(args, &out, &errOut); code != 1 ||
-		!strings.Contains(out.String(), "failed; still publishing bundle 1: source lab_file: it answered with no device") {
-		t.Fatalf("exit %d: %s", code, out.String())
 	}
 }
 
@@ -192,62 +189,11 @@ func TestInventoryDiffServiceFlagsDoNotMix(t *testing.T) {
 			"1", "old.yaml", "new.yaml"},
 		{"inventory", "diff", "--service", "https://inv.example", "--ca", "a", "--cert", "b", "--key", "c"},
 		{"inventory", "diff", "--policy", "p", "--from", "1", "old.yaml", "new.yaml"},
-		{"inventory", "sync", "--service", "https://inv.example", "--ca", "a", "--cert", "b"},
 	} {
 		var out, errOut bytes.Buffer
 		if code := run(args, &out, &errOut); code != 2 {
 			t.Errorf("%v: exit %d: %s", args, code, errOut.String())
 		}
-	}
-}
-
-// F16: a sync is waited for up to syncWait, and one not answered in time
-// says how long it was waited for and that the service may still finish it.
-func TestInventorySyncSaysHowLongItWaited(t *testing.T) {
-	dir := t.TempDir()
-	if err := os.Chmod(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	pki := filepath.Join(dir, "pki")
-	if err := testpki.WriteInventoryLab(pki, time.Now()); err != nil {
-		t.Fatal(err)
-	}
-	url := serveAny(t, pki, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
-	defer func(w time.Duration) { synccmd.Wait = w }(synccmd.Wait)
-	synccmd.Wait = 200 * time.Millisecond
-	var out, errOut bytes.Buffer
-	code := run([]string{"inventory", "sync", "--service", url, "--ca", filepath.Join(pki, testpki.InvCA), "--cert",
-		filepath.Join(pki, testpki.InvOperatorCert), "--key", filepath.Join(pki, testpki.InvOperatorKey)}, &out, &errOut)
-	if code != 1 || !strings.Contains(errOut.String(), "no answer within 200ms") ||
-		!strings.Contains(errOut.String(), "may still finish") {
-		t.Fatalf("exit %d: %s", code, errOut.String())
-	}
-}
-
-// A service that cannot be reached was asked for nothing: the CLI says so,
-// not that a sync may still finish.
-func TestInventorySyncToNoServiceSaysNoSyncWasAsked(t *testing.T) {
-	dir := t.TempDir()
-	if err := os.Chmod(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	pki := filepath.Join(dir, "pki")
-	if err := testpki.WriteInventoryLab(pki, time.Now()); err != nil {
-		t.Fatal(err)
-	}
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	addr := ln.Addr().String()
-	ln.Close() // nothing listens there now
-	var out, errOut bytes.Buffer
-	code := run([]string{"inventory", "sync", "--service", "https://" + addr, "--ca", filepath.Join(pki, testpki.InvCA),
-		"--cert", filepath.Join(pki, testpki.InvOperatorCert), "--key", filepath.Join(pki, testpki.InvOperatorKey)},
-		&out, &errOut)
-	if code != 1 || strings.Contains(errOut.String(), "may still finish") ||
-		!strings.Contains(errOut.String(), "no sync was asked for") {
-		t.Fatalf("exit %d: %s", code, errOut.String())
 	}
 }
 
@@ -258,22 +204,6 @@ func TestPrintResultPrintsNoControlCharacters(t *testing.T) {
 		Reason: "bad\x1b[2Jthing\nforged line\u2028and\u2029another\u202eflipped"}, true)
 	if code != 1 || strings.ContainsAny(out.String(), "\x1b\u2028\u2029\u202e") || strings.Count(out.String(), "\n") != 1 {
 		t.Fatalf("exit %d: %q", code, out.String())
-	}
-}
-
-func TestInventorySyncPrintsAGenericPlatform(t *testing.T) {
-	svc := startService(t)
-	svc.writeSource(t, "  - {name: leaf-01, platform: eos-lab, addresses: [10.0.0.1]}\n")
-	var out, errOut bytes.Buffer
-	args := []string{"inventory", "sync", "--service", svc.url, "--ca", svc.ca, "--cert", svc.cert, "--key", svc.key}
-	if code := run(args, &out, &errOut); code != 0 ||
-		!strings.Contains(out.String(), "  "+inventory.GenericPlatform{Platform: "eos-lab", Devices: 1}.Line()+"\n") {
-		t.Fatalf("exit %d: %s %s", code, out.String(), errOut.String())
-	}
-	// A second sync changes nothing, and says it again to whoever asked.
-	out.Reset()
-	if code := run(args, &out, &errOut); code != 0 || !strings.Contains(out.String(), `  platform "eos-lab" (1 device) is unknown`) {
-		t.Fatalf("exit %d: %s %s", code, out.String(), errOut.String())
 	}
 }
 
@@ -513,6 +443,54 @@ func TestInventoryExportHeaderNamesOnlyTheServiceHost(t *testing.T) {
 		svc.cert, "--key", svc.key, "--verify-key", svc.pub}, &stdout, &stderr); code != 0 ||
 		!strings.Contains(stdout.String(), "from "+stub+".\n") || strings.Contains(stdout.String(), "not-for-the-file") {
 		t.Fatalf("exit %d: %s %s", code, stdout.String(), stderr.String())
+	}
+}
+
+// runSync runs `port49 inventory sync` with flags against the service, as the command does once a broker has started the run: the
+// flags, the polling and the printing are the code both commands share (synccmd). It answers the exit code and everything printed.
+func (s *testService) runSync(t *testing.T, flags ...string) (int, string) {
+	t.Helper()
+	fs := flag.NewFlagSet("port49 inventory sync", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	f := synccmd.Register(fs)
+	if err := fs.Parse(flags); err != nil {
+		t.Fatal(err)
+	}
+	if wrong := f.Wrong(fs); wrong != "" {
+		return 2, wrong
+	}
+	defer func(d time.Duration) { synccmd.PollEvery = d }(synccmd.PollEvery)
+	synccmd.PollEvery = 5 * time.Millisecond
+	var out, errOut bytes.Buffer
+	code := f.Run(s.local, "port49 inventory sync", "its log says what it did", &out, &errOut)
+	return code, out.String() + errOut.String()
+}
+
+func TestInventorySyncPrintsWhatTheServiceDid(t *testing.T) {
+	svc := startService(t) // the in-process service, one device in its source
+	if code, out := svc.runSync(t); code != 0 || !strings.Contains(out, "published bundle 1 (") {
+		t.Fatalf("exit %d: %s", code, out)
+	}
+	if code, out := svc.runSync(t); code != 0 || !strings.Contains(out, "unchanged: bundle 1 is current") {
+		t.Fatalf("exit %d: %s", code, out)
+	}
+	svc.writeSource(t, "") // a source that suddenly has no device is a failed read, and nothing of it is removed
+	if code, out := svc.runSync(t); code != 1 ||
+		!strings.Contains(out, "failed; still publishing bundle 1: source lab_file: it answered with no device") {
+		t.Fatalf("exit %d: %s", code, out)
+	}
+}
+
+func TestInventorySyncPrintsAGenericPlatform(t *testing.T) {
+	svc := startService(t)
+	svc.writeSource(t, "  - {name: leaf-01, platform: eos-lab, addresses: [10.0.0.1]}\n")
+	if code, out := svc.runSync(t); code != 0 ||
+		!strings.Contains(out, "  "+inventory.GenericPlatform{Platform: "eos-lab", Devices: 1}.Line()+"\n") {
+		t.Fatalf("exit %d: %s", code, out)
+	}
+	// A second sync changes nothing, and says it again to whoever asked.
+	if code, out := svc.runSync(t); code != 0 || !strings.Contains(out, `  platform "eos-lab" (1 device) is unknown`) {
+		t.Fatalf("exit %d: %s", code, out)
 	}
 }
 

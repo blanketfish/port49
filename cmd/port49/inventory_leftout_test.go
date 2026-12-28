@@ -16,18 +16,15 @@ func TestInventorySyncListsWhatWasLeftOutOnRequest(t *testing.T) {
 	svc.writeSource(t, leaf01+"  - {name: leaf-02, addresses: [10.0.0.2]}\n"+
 		"  - {name: leaf-03, addresses: [10.0.0.3]}\n  - {name: leaf-04, addresses: [10.0.0.4]}\n"+
 		"  - {name: leaf-05, addresses: [10.0.0.5]}\n")
-	args := []string{"inventory", "sync", "--service", svc.url, "--ca", svc.ca, "--cert", svc.cert, "--key", svc.key}
 	for _, outcome := range []string{"published bundle 1", "unchanged: bundle 1"} {
-		var out, errOut bytes.Buffer
-		if code := run(args, &out, &errOut); code != 0 || !strings.Contains(out.String(), outcome) ||
-			strings.Count(out.String(), "4 devices are left out") != 1 || strings.Contains(out.String(), "leaf-05") {
-			t.Fatalf("exit %d: %s %s", code, out.String(), errOut.String())
+		if code, out := svc.runSync(t); code != 0 || !strings.Contains(out, outcome) ||
+			strings.Count(out, "4 devices are left out") != 1 || strings.Contains(out, "leaf-05") {
+			t.Fatalf("exit %d: %s", code, out)
 		}
 	}
-	var out, errOut bytes.Buffer
-	if code := run(append(args, "--show-left-out"), &out, &errOut); code != 0 ||
-		strings.Count(out.String(), "  left out: source ") != 4 || !strings.Contains(out.String(), "device leaf-05 has no platform") {
-		t.Fatalf("exit %d: %s %s", code, out.String(), errOut.String())
+	if code, out := svc.runSync(t, "--show-left-out"); code != 0 ||
+		strings.Count(out, "  left out: source ") != 4 || !strings.Contains(out, "device leaf-05 has no platform") {
+		t.Fatalf("exit %d: %s", code, out)
 	}
 }
 

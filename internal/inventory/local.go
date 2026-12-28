@@ -24,13 +24,20 @@ import (
 // socketName is the socket in state_dir.
 const socketName = "control.sock"
 
-// LocalHandler is the socket's API: the three sync paths and nothing else. It is a handler of its own, so that no mistake with
-// another listener opens them to the network.
+// LocalHandler is the socket's API: the three paths of a run and nothing else. It is a handler of its own, so that no mistake with
+// another listener opens them to the network. A start names no person here: the caller is the user of the socket.
 func (a *API) LocalHandler() http.Handler {
 	mux := http.NewServeMux()
-	for path, h := range map[string]handler{"/v1/sync": a.sync, "/v1/sync/preview": a.preview, "/v1/sync/allow": a.allow} {
-		mux.HandleFunc("POST "+path, func(w http.ResponseWriter, r *http.Request) {
-			r.Body = http.MaxBytesReader(w, r.Body, 0)
+	for pattern, h := range map[string]handler{
+		"POST /v1/runs":      func(w http.ResponseWriter, r *http.Request, caller string) { a.startRun(w, r, caller, false) },
+		"GET /v1/runs/{run}": a.run,
+		"GET /v1/waiting":    a.waiting} {
+		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+			limit := int64(0)
+			if r.Method == http.MethodPost {
+				limit = maxRunRequest
+			}
+			r.Body = http.MaxBytesReader(w, r.Body, limit)
 			uid, ok := r.Context().Value(localUser{}).(uint32)
 			if !ok { // not a connection of ListenLocal's
 				a.refuse(w, "untrusted", "a caller that is not on the local socket", "sync")

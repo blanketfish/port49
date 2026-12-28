@@ -1,6 +1,7 @@
 package inventory
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
@@ -191,12 +192,24 @@ func readCA(caFile string) (*x509.CertPool, error) {
 // do asks path, with query as the URL's query, set on its own: JoinPath
 // would escape a `?` written into the path (conflict scan F13).
 func (c *Client) do(ctx context.Context, method, path string, query url.Values, hdr map[string]string) (*http.Response, error) {
+	return c.send(ctx, method, path, query, hdr, nil)
+}
+
+// send is do with a JSON body.
+func (c *Client) send(ctx context.Context, method, path string, query url.Values, hdr map[string]string, body []byte) (*http.Response, error) {
 	u := *c.base
 	u.Path, u.RawPath = strings.TrimSuffix(u.Path, "/")+path, ""
 	u.RawQuery = query.Encode()
-	req, err := http.NewRequestWithContext(ctx, method, u.String(), nil)
+	var rd io.Reader
+	if body != nil {
+		rd = bytes.NewReader(body)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, u.String(), rd)
 	if err != nil {
 		return nil, err
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
 	}
 	for k, v := range hdr {
 		req.Header.Set(k, v)
@@ -215,7 +228,7 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 // Diff says it.
 func answer(resp *http.Response, v any, max int64) error {
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusAccepted {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorReply))
 		var e struct {
 			Error string `json:"error"`
@@ -224,7 +237,7 @@ func answer(resp *http.Response, v any, max int64) error {
 		if e.Error == "no_bundle" {
 			return ErrNoBundle
 		}
-		for _, known := range []error{ErrUnknownChange, ErrNotOnList, ErrTooManyToApprove} {
+		for _, known := range []error{ErrUnknownChange, ErrNotOnList, ErrTooManyToApprove, ErrWrongCount, ErrBusy, ErrUnknownRun} {
 			if e.Error == allowErrors[known] {
 				return known
 			}
@@ -316,40 +329,42 @@ func (c *Client) BundleAt(ctx context.Context, seq int64) ([]byte, error) {
 	return raw, nil
 }
 
-func (c *Client) Sync(ctx context.Context) (Result, error) {
-	var r Result
-	resp, err := c.do(ctx, "POST", "/v1/sync", nil, nil)
+// Start asks the service for a run, and answers at once with its number: a sync, a dry run or an approval (RunRequest).
+func (c *Client) Start(ctx context.Context, req RunRequest) (RunState, error) {
+	var st RunState
+	body, err := json.Marshal(req)
 	if err != nil {
-		return r, clean(err)
+		return st, err
 	}
-	return r, clean(answer(resp, &r, maxJudgementReply))
-}
-
-// ErrServiceTooOld is a service from before dry runs and allowances: it has no such path, and it did nothing.
-var ErrServiceTooOld = errors.New("the inventory service is older than this command, and it did nothing: update port49-inventory first")
-
-// Preview is what a sync would do, without one.
-func (c *Client) Preview(ctx context.Context) (Result, error) {
-	return c.held(ctx, "/v1/sync/preview", nil)
-}
-
-// Allow is a sync that lets through the changes of the list id, or of those only the ones of devices.
-func (c *Client) Allow(ctx context.Context, id string, devices []string) (Result, error) {
-	return c.held(ctx, "/v1/sync/allow", url.Values{"id": {id}, "device": devices})
-}
-
-// held asks a path of its own, never /v1/sync: an older service ignores a query there and publishes.
-func (c *Client) held(ctx context.Context, path string, query url.Values) (Result, error) {
-	var r Result
-	resp, err := c.do(ctx, "POST", path, query, nil)
+	resp, err := c.send(ctx, "POST", "/v1/runs", nil, nil, body)
 	if err != nil {
-		return r, clean(err)
+		return st, clean(err)
 	}
-	if resp.StatusCode == http.StatusNotFound {
-		resp.Body.Close()
-		return r, ErrServiceTooOld
+	return st, clean(answer(resp, &st, maxJudgementReply))
+}
+
+// State is a run as the service has it now.
+func (c *Client) State(ctx context.Context, run string) (RunState, error) {
+	var st RunState
+	resp, err := c.do(ctx, "GET", "/v1/runs/"+url.PathEscape(run), nil, nil)
+	if err != nil {
+		return st, clean(err)
 	}
-	return r, clean(answer(resp, &r, maxJudgementReply))
+	return st, clean(answer(resp, &st, maxJudgementReply))
+}
+
+// Waiting is the list that waits now, or with an id the list kept under it.
+func (c *Client) Waiting(ctx context.Context, id string) (Waiting, error) {
+	var w Waiting
+	q := url.Values{}
+	if id != "" {
+		q.Set("id", id)
+	}
+	resp, err := c.do(ctx, "GET", "/v1/waiting", q, nil)
+	if err != nil {
+		return w, clean(err)
+	}
+	return w, clean(answer(resp, &w, maxJudgementReply))
 }
 
 func (c *Client) Diff(ctx context.Context, from int64) (DiffResult, error) {

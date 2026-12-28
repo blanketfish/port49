@@ -98,15 +98,14 @@ metrics_listen: 127.0.0.1:0
 tls_cert_file: %[1]s/%[2]s
 tls_key_file: %[1]s/%[3]s
 client_ca_file: %[1]s/%[4]s
-syncer_ca_file: %[1]s/%[10]s
 readers: [%[5]q]
-syncers: ["user:alice@slice.port49.test"]
+brokers: [%[10]q]
 signing_key_file: %[6]s
 policy_file: %[7]s
 state_dir: %[8]s
 sync: [{name: lab_file, type: file, path: %[9]s}]
 `, f.pki, testpki.InvServerCert, testpki.InvServerKey, testpki.InvCA, testpki.InvDaemonID, key,
-		filepath.Join(f.dir, "policy.yaml"), filepath.Join(f.dir, "state"), f.source, testpki.InvSyncerCA)), 0o600); err != nil {
+		filepath.Join(f.dir, "policy.yaml"), filepath.Join(f.dir, "state"), f.source, testpki.InvBrokerID)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return f
@@ -402,10 +401,10 @@ func TestShutdownEndsAnAPISyncInFlight(t *testing.T) {
 		t.Fatalf("not listening: %s", &out)
 	}
 	waitFor(t, &out, "sync (startup): published bundle 1 ")
-	syncer := f.client(t, testpki.InvOperatorCert, testpki.InvOperatorKey)
+	syncer := f.client(t, testpki.InvBrokerCert, testpki.InvBrokerKey)
 	posted := make(chan error, 1)
 	go func() {
-		resp, err := syncer.Post("https://"+a[0]+"/v1/sync", "application/json", nil)
+		resp, err := syncer.Post("https://"+a[0]+"/v1/runs", "application/json", strings.NewReader(`{"person":"user:alice@slice.port49.test"}`))
 		if err == nil {
 			resp.Body.Close()
 		}
@@ -414,7 +413,7 @@ func TestShutdownEndsAnAPISyncInFlight(t *testing.T) {
 	select {
 	case <-src.held:
 	case <-time.After(10 * time.Second):
-		t.Fatalf("the API sync never reached the source: %s", &out)
+		t.Fatalf("the run never reached the source: %s", &out)
 	}
 	began := time.Now()
 	cancel()
@@ -427,7 +426,7 @@ func TestShutdownEndsAnAPISyncInFlight(t *testing.T) {
 		t.Fatalf("run did not return: %s", &out)
 	}
 	if d := time.Since(began); d >= grace {
-		t.Fatalf("shutdown waited %v, the full grace: the API sync was not canceled", d)
+		t.Fatalf("shutdown waited %v, the full grace: the run was not canceled", d)
 	}
 	<-posted
 	if said := out.String(); strings.Contains(said, "failed") || strings.Contains(said, "context canceled") {
@@ -585,7 +584,7 @@ func TestAWebhookTriggersASyncOfItsSource(t *testing.T) {
 	var out syncBuffer
 	addr, metrics := startHooked(t, f, &out, make(chan os.Signal, 1))
 	nb.SetDevices(4)
-	c := f.client(t, testpki.InvOperatorCert, testpki.InvOperatorKey)
+	c := f.client(t, testpki.InvBrokerCert, testpki.InvBrokerKey)
 	if code := postHook(t, c, addr, strings.Repeat("ab", 64)); code != http.StatusUnauthorized {
 		t.Fatalf("mis-signed: %d", code)
 	}
@@ -651,7 +650,7 @@ func TestShutdownWithAWebhookSyncPending(t *testing.T) {
 	}
 	waitFor(t, &out, "sync (startup): published bundle 1 ")
 	nb.SetDevices(4)
-	c := f.client(t, testpki.InvOperatorCert, testpki.InvOperatorKey)
+	c := f.client(t, testpki.InvBrokerCert, testpki.InvBrokerKey)
 	if code := postHook(t, c, addr, ""); code != http.StatusAccepted {
 		t.Fatalf("signed: %d", code)
 	}
@@ -722,7 +721,7 @@ func TestASIGHUPRacingAWebhookSync(t *testing.T) {
 	hup := make(chan os.Signal) // unbuffered: the send returns once the main loop has it
 	addr, metrics := startHooked(t, f, &out, hup)
 	nb.SetDevices(4)
-	c := f.client(t, testpki.InvOperatorCert, testpki.InvOperatorKey)
+	c := f.client(t, testpki.InvBrokerCert, testpki.InvBrokerKey)
 	if code := postHook(t, c, addr, ""); code != http.StatusAccepted {
 		t.Fatalf("signed: %d", code)
 	}
@@ -976,9 +975,9 @@ func TestNoLocalSocket(t *testing.T) {
 	}
 }
 
-func TestTwoClientCAsAreSaidAndTheSyncersCAIsAnother(t *testing.T) {
+func TestTwoClientCAsAreSaid(t *testing.T) {
 	f := newFixture(t, 0o600)
-	ca, people := filepath.Join(f.pki, testpki.InvCA), filepath.Join(f.pki, testpki.InvSyncerCA)
+	ca := filepath.Join(f.pki, testpki.InvCA)
 	was, err := os.ReadFile(ca)
 	if err != nil {
 		t.Fatal(err)
@@ -998,13 +997,6 @@ func TestTwoClientCAsAreSaidAndTheSyncersCAIsAnother(t *testing.T) {
 	}
 	if err := run(ctx, f.cfg, nil); err != nil || !strings.Contains(out.String(), "client_ca_file holds 2 CAs") {
 		t.Fatalf("%v: %s", err, &out)
-	}
-	if err := os.WriteFile(people, was, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if err := run(ctx, f.cfg, nil); err == nil || !strings.Contains(err.Error(), "are the same CA") ||
-		!strings.Contains(err.Error(), "run `port49-inventory sync` on this host") {
-		t.Fatal(err)
 	}
 }
 

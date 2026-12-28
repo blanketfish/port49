@@ -212,7 +212,7 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 	if err != nil {
 		return fmt.Errorf("signing_key_file %s: %w", cfg.SigningKeyFile, err)
 	}
-	cert, cas, err := broker.LoadInventoryTLS(cfg.TLSCertFile, cfg.TLSKeyFile, cfg.ClientCAFile, cfg.SyncerCAFile)
+	cert, cas, err := broker.LoadInventoryTLS(cfg.TLSCertFile, cfg.TLSKeyFile, cfg.ClientCAFile)
 	if err != nil {
 		return err // it names the file at fault
 	}
@@ -264,7 +264,8 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 		State:   inventory.State{Dir: cfg.StateDir, MirrorDir: cfg.MirrorDir, Keep: 64},
 		Metrics: m, Now: time.Now, Log: stderr}
 	s.Reread = rereadOf(cfgPath, cfg)
-	api := &inventory.API{Syncer: s, Readers: cfg.Readers, Syncers: cfg.Syncers, CAs: cas, Now: time.Now, Log: stderr, Metrics: m}
+	runs := inventory.NewRuns(s, stderr)
+	api := &inventory.API{Syncer: s, Runs: runs, Readers: cfg.Readers, Brokers: cfg.Brokers, CAs: cas, Now: time.Now, Log: stderr, Metrics: m}
 	var reqs inflight
 	srv, err := inventory.Server(cfg.Listen, cert, cas, reqs.wrap(api.Handler()),
 		stdlog.New(stderr, prefix+"api: ", 0))
@@ -430,6 +431,7 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 			}
 		}
 		stopLocal(shut)
+		runs.Close() // a run belongs to the service: a shutdown cancels it and waits for it
 		reqs.wait()
 		hookReqs.wait()
 		if !apiDone {
@@ -448,8 +450,8 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 	for i, c := range cfg.Sync {
 		names[i] = c.Name + " (" + c.Type + ")"
 	}
-	fmt.Fprintf(stderr, prefix+"API on %s (mutual TLS; %d reader(s), %d syncer(s)), metrics on %s; "+
-		"signing key %s; %d source(s): %s%s\n", ln.Addr(), len(cfg.Readers), len(cfg.Syncers), mln.Addr(),
+	fmt.Fprintf(stderr, prefix+"API on %s (mutual TLS; %d reader(s), %d broker(s)), metrics on %s; "+
+		"signing key %s; %d source(s): %s%s\n", ln.Addr(), len(cfg.Readers), len(cfg.Brokers), mln.Addr(),
 		edkey.Ed25519KeyID(key.Public().(ed25519.PublicKey)), len(sources), strings.Join(names, ", "), webhooks)
 	if onListening != nil {
 		onListening(ln.Addr().String(), mln.Addr().String())

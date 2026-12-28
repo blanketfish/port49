@@ -1,6 +1,8 @@
 package inventory
 
 import (
+	"bytes"
+	"context"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
@@ -16,6 +18,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -28,7 +31,10 @@ import (
 type apiRig struct {
 	*syncRig
 	srv                    *httptest.Server
-	ca, people             *testpki.CA // client_ca_file and syncer_ca_file
+	api                    *API
+	ca                     *testpki.CA // client_ca_file
+	runs                   *Runs
+	runLog                 *lockedBuf
 	reader, syncer, nobody *http.Client
 }
 
@@ -47,15 +53,68 @@ func (rig *apiRig) clientOf(t *testing.T, ca *testpki.CA, l testpki.Leaf) *http.
 		RootCAs: rig.ca.Pool(), Certificates: []tls.Certificate{cert}}}}
 }
 
+// testPerson is the person that the rigs' broker names.
+const testPerson = "user:alice@example.com"
+
+// lockedBuf is a log that a run and a request write at once.
+type lockedBuf struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (l *lockedBuf) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+func (l *lockedBuf) String() string { l.mu.Lock(); defer l.mu.Unlock(); return l.b.String() }
+
+// post sends body as JSON and answers the code and the reply.
+func (rig *apiRig) post(t *testing.T, c *http.Client, path string, body any) (int, []byte) {
+	t.Helper()
+	raw, _ := json.Marshal(body)
+	resp, err := c.Post(rig.srv.URL+path, "application/json", bytes.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	out, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<24))
+	return resp.StatusCode, out
+}
+
+// runAs starts a run as c, which must be accepted, and asks about it until it is done.
+func (rig *apiRig) runAs(t *testing.T, c *http.Client, req RunRequest) RunState {
+	t.Helper()
+	code, body := rig.post(t, c, "/v1/runs", req)
+	var st RunState
+	if code != 202 || json.Unmarshal(body, &st) != nil {
+		t.Fatalf("start: %d %s", code, body)
+	}
+	for end := time.Now().Add(20 * time.Second); st.State != RunDone; {
+		if time.Now().After(end) {
+			t.Fatalf("the run does not end: %+v", st)
+		}
+		time.Sleep(5 * time.Millisecond)
+		resp, raw := rig.do(t, c, "GET", "/v1/runs/"+st.Run, nil)
+		if resp.StatusCode != 200 || json.Unmarshal(raw, &st) != nil {
+			t.Fatalf("ask: %d %s", resp.StatusCode, raw)
+		}
+	}
+	return st
+}
+
 func uri(s string) *url.URL { u, _ := url.Parse(s); return u }
 
 func newAPIRig(t *testing.T) *apiRig {
 	t.Helper()
-	return newAPIRigWith(t, []string{"spiffe://port49.test/port49d"}, []string{"user:alice@example.com"})
+	return newAPIRigWith(t, []string{"spiffe://port49.test/port49d"}, []string{brokerID})
 }
 
-// newAPIRigWith is newAPIRig with its own readers and syncers.
-func newAPIRigWith(t *testing.T, readers, syncers []string) *apiRig {
+// brokerID is the name of the broker certificate of the rigs.
+const brokerID = "spiffe://port49.test/broker"
+
+// newAPIRigWith is newAPIRig with its own readers and brokers.
+func newAPIRigWith(t *testing.T, readers, brokers []string) *apiRig {
 	t.Helper()
 	rig := &apiRig{syncRig: newSyncRig(t, syncPolicy, devices(3))}
 	ca, err := testpki.NewCA("inv test CA", time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
@@ -63,17 +122,18 @@ func newAPIRigWith(t *testing.T, readers, syncers []string) *apiRig {
 		t.Fatal(err)
 	}
 	rig.ca = ca
-	if rig.people, err = testpki.NewCA("people test CA", time.Now().Add(-time.Hour), time.Now().Add(time.Hour)); err != nil {
-		t.Fatal(err)
-	}
-	cas, err := NewClientCAs([]*x509.Certificate{ca.Cert}, rig.people.Cert)
+	cas, err := NewClientCAs([]*x509.Certificate{ca.Cert})
 	if err != nil {
 		t.Fatal(err)
 	}
 	srvCert, _ := ca.Issue(testpki.Leaf{CommonName: "inv", IPs: testpki.Loopback(), NotBefore: time.Now().Add(-time.Hour),
 		NotAfter: time.Now().Add(time.Hour)})
-	api := &API{Syncer: rig.s, Readers: readers, Syncers: syncers, CAs: cas, Now: time.Now, Log: rig.out,
+	rig.runLog = &lockedBuf{}
+	rig.runs = NewRuns(rig.s, rig.runLog)
+	t.Cleanup(rig.runs.Close)
+	api := &API{Syncer: rig.s, Runs: rig.runs, Readers: readers, Brokers: brokers, CAs: cas, Now: time.Now, Log: rig.out,
 		Metrics: rig.s.Metrics}
+	rig.api = api
 	s, err := Server("127.0.0.1:0", srvCert, cas, api.Handler(), log.New(io.Discard, "", 0))
 	if err != nil {
 		t.Fatal(err)
@@ -84,7 +144,7 @@ func newAPIRigWith(t *testing.T, readers, syncers []string) *apiRig {
 	rig.srv.StartTLS()
 	t.Cleanup(rig.srv.Close)
 	rig.reader = rig.client(t, testpki.Leaf{CommonName: "d", URIs: []*url.URL{uri("spiffe://port49.test/port49d")}})
-	rig.syncer = rig.clientOf(t, rig.people, testpki.Leaf{CommonName: "alice", Emails: []string{"Alice@Example.com"}})
+	rig.syncer = rig.client(t, testpki.Leaf{CommonName: "b", URIs: []*url.URL{uri(brokerID)}})
 	rig.nobody = rig.client(t, testpki.Leaf{CommonName: "x", URIs: []*url.URL{uri("spiffe://port49.test/other")}})
 	return rig
 }
@@ -153,19 +213,18 @@ func TestAReaderReadsTheBundleWithAnETag(t *testing.T) {
 	}
 }
 
-// Design §17: reading a snapshot is not the right to trigger a sync.
-func TestAReaderCannotSyncAndASyncerCan(t *testing.T) {
+// Design §17: reading a snapshot is not the right to start a sync.
+func TestAReaderCannotStartARunAndABrokerCan(t *testing.T) {
 	rig := newAPIRig(t)
-	if resp, _ := rig.do(t, rig.reader, "POST", "/v1/sync", nil); resp.StatusCode != 403 {
-		t.Fatalf("reader: %d", resp.StatusCode)
+	if code, _ := rig.post(t, rig.reader, "/v1/runs", RunRequest{Person: testPerson}); code != 403 {
+		t.Fatalf("reader: %d", code)
 	}
-	resp, body := rig.do(t, rig.syncer, "POST", "/v1/sync", nil)
-	var res Result
-	if resp.StatusCode != 200 || json.Unmarshal(body, &res) != nil || res.Outcome != "published" {
-		t.Fatalf("%d %s", resp.StatusCode, body)
+	st := rig.runAs(t, rig.syncer, RunRequest{Person: testPerson})
+	if st.Result == nil || st.Result.Outcome != "published" {
+		t.Fatalf("%+v", st)
 	}
-	if !strings.Contains(rig.out.String(), "port49-inventory: sync requested by user:alice@example.com") {
-		t.Fatalf("the request is not said: %s", rig.out)
+	if !strings.Contains(rig.runLog.String(), "port49-inventory: sync requested by "+testPerson+" (through "+brokerID+")") {
+		t.Fatalf("the request is not said: %s", rig.runLog)
 	}
 }
 
@@ -174,15 +233,15 @@ func TestAReaderCannotSyncAndASyncerCan(t *testing.T) {
 // make it unbounded.
 func TestAnAPISyncIsCountedUnderTheFixedTrigger(t *testing.T) {
 	rig := newAPIRig(t)
-	rig.do(t, rig.syncer, "POST", "/v1/sync?trigger=evil&source=a", map[string]string{"X-Trigger": "evil"})
+	rig.runAs(t, rig.syncer, RunRequest{Person: testPerson})
 	if n := testutil.CollectAndCount(rig.s.Metrics.Syncs); n != 1 ||
 		testutil.ToFloat64(rig.s.Metrics.Syncs.WithLabelValues("api", OutcomePublished)) != 1 {
 		t.Fatalf("%d series; api/published %v", n, testutil.ToFloat64(rig.s.Metrics.Syncs.WithLabelValues("api", OutcomePublished)))
 	}
 }
 
-// A syncer may read too (design §17): the sync right includes the read right.
-func TestASyncerMayRead(t *testing.T) {
+// A broker may read too (design §17): the right to start a sync includes the read right.
+func TestABrokerMayRead(t *testing.T) {
 	rig := newAPIRig(t)
 	rig.sync(t)
 	if resp, body := rig.do(t, rig.syncer, "GET", "/v1/bundle/version", nil); resp.StatusCode != 200 {
@@ -190,43 +249,40 @@ func TestASyncerMayRead(t *testing.T) {
 	}
 }
 
-// Identities match readers and syncers exactly: a case variant of an entry
-// names someone else, and `*` or a glob is only text.
 func TestAnIdentityMatchesExactly(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		readers  []string
-		syncers  []string
+		brokers  []string
 		uris     []string
-		emails   []string
 		method   string
 		path     string
 		wantCode int
 	}{
 		{"a URI SAN differing in case", []string{"spiffe://port49.test/port49d"}, nil,
-			[]string{"spiffe://port49.test/Port49d"}, nil, "GET", "/v1/bundle/version", 403},
+			[]string{"spiffe://port49.test/Port49d"}, "GET", "/v1/bundle/version", 403},
 		{"a URI SAN host differing in case", []string{"spiffe://port49.test/port49d"}, nil,
-			[]string{"spiffe://PORT49.test/port49d"}, nil, "GET", "/v1/bundle/version", 403},
-		{"an entry differing in case from the email", nil, []string{"user:Alice@example.com"},
-			nil, []string{"alice@example.com"}, "POST", "/v1/sync", 403},
+			[]string{"spiffe://PORT49.test/port49d"}, "GET", "/v1/bundle/version", 403},
 		{"a literal * reader", []string{"*"}, nil,
-			[]string{"spiffe://port49.test/port49d"}, nil, "GET", "/v1/bundle/version", 403},
-		{"a literal * syncer", nil, []string{"*"},
-			nil, []string{"alice@example.com"}, "POST", "/v1/sync", 403},
+			[]string{"spiffe://port49.test/port49d"}, "GET", "/v1/bundle/version", 403},
+		{"a literal * broker", nil, []string{"*"},
+			[]string{"spiffe://port49.test/broker"}, "GET", "/v1/waiting", 403},
 		{"a glob reader", []string{"spiffe://port49.test/*"}, nil,
-			[]string{"spiffe://port49.test/port49d"}, nil, "GET", "/v1/bundle/version", 403},
-		{"a glob syncer", nil, []string{"user:*@example.com"},
-			nil, []string{"alice@example.com"}, "POST", "/v1/sync", 403},
+			[]string{"spiffe://port49.test/port49d"}, "GET", "/v1/bundle/version", 403},
+		{"a glob broker", nil, []string{"spiffe://port49.test/*"},
+			[]string{"spiffe://port49.test/broker"}, "GET", "/v1/waiting", 403},
 		{"the exact reader", []string{"spiffe://port49.test/port49d"}, nil,
-			[]string{"spiffe://port49.test/port49d"}, nil, "GET", "/v1/bundle/version", 503},
+			[]string{"spiffe://port49.test/port49d"}, "GET", "/v1/bundle/version", 503},
+		{"the exact broker", nil, []string{"spiffe://port49.test/broker"},
+			[]string{"spiffe://port49.test/broker"}, "GET", "/v1/waiting", 404},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			rig := newAPIRigWith(t, tc.readers, tc.syncers)
+			rig := newAPIRigWith(t, tc.readers, tc.brokers)
 			var uris []*url.URL
 			for _, u := range tc.uris {
 				uris = append(uris, uri(u))
 			}
-			c := rig.clientOf(t, rig.people, testpki.Leaf{CommonName: "c", URIs: uris, Emails: tc.emails})
+			c := rig.client(t, testpki.Leaf{CommonName: "c", URIs: uris})
 			if resp, body := rig.do(t, c, tc.method, tc.path, nil); resp.StatusCode != tc.wantCode {
 				t.Fatalf("%d %s", resp.StatusCode, body)
 			}
@@ -234,12 +290,12 @@ func TestAnIdentityMatchesExactly(t *testing.T) {
 	}
 }
 
-// A workload cannot take a person's rights: a URI SAN spelled as a person's
-// identity names no one, for a sync or a read.
+// A workload cannot take a person's name: a URI SAN spelled as a person's
+// identity names no one, for a run or a read.
 func TestAURISANCannotImpersonateAPerson(t *testing.T) {
 	rig := newAPIRigWith(t, []string{"user:alice@example.com"}, []string{"user:alice@example.com"})
-	forged := rig.clientOf(t, rig.people, testpki.Leaf{CommonName: "alice", URIs: []*url.URL{uri("user:alice@example.com")}})
-	for _, m := range []struct{ method, path string }{{"POST", "/v1/sync"}, {"GET", "/v1/bundle/version"}} {
+	forged := rig.client(t, testpki.Leaf{CommonName: "alice", URIs: []*url.URL{uri("user:alice@example.com")}})
+	for _, m := range []struct{ method, path string }{{"POST", "/v1/runs"}, {"GET", "/v1/bundle/version"}} {
 		if resp, body := rig.do(t, forged, m.method, m.path, nil); resp.StatusCode != 403 {
 			t.Fatalf("%s %s: %d %s", m.method, m.path, resp.StatusCode, body)
 		}
@@ -249,14 +305,19 @@ func TestAURISANCannotImpersonateAPerson(t *testing.T) {
 	}
 }
 
-// One URI SAN and one email SAN name the workload only: the email grants
-// nothing, so the person's sync right does not come with it.
-func TestAURISANAndAnEmailSANNameTheWorkloadOnly(t *testing.T) {
-	rig := newAPIRigWith(t, []string{"spiffe://port49.test/port49d"}, []string{"user:alice@example.com"})
-	both := rig.clientOf(t, rig.people, testpki.Leaf{CommonName: "d", URIs: []*url.URL{uri("spiffe://port49.test/port49d")},
+// A person never connects: a certificate with an email and no URI SAN names no one, and one with a URI SAN and an email names the workload only.
+func TestAnEmailSANNamesNoOne(t *testing.T) {
+	rig := newAPIRigWith(t, []string{"spiffe://port49.test/port49d", "cn:alice"}, []string{"user:alice@example.com"})
+	person := rig.client(t, testpki.Leaf{CommonName: "alice", Emails: []string{"alice@example.com"}})
+	for _, m := range []struct{ method, path string }{{"POST", "/v1/runs"}, {"GET", "/v1/bundle/version"}} {
+		if resp, body := rig.do(t, person, m.method, m.path, nil); resp.StatusCode != 403 {
+			t.Fatalf("%s %s: %d %s", m.method, m.path, resp.StatusCode, body)
+		}
+	}
+	both := rig.client(t, testpki.Leaf{CommonName: "d", URIs: []*url.URL{uri("spiffe://port49.test/port49d")},
 		Emails: []string{"alice@example.com"}})
-	if resp, body := rig.do(t, both, "POST", "/v1/sync", nil); resp.StatusCode != 403 {
-		t.Fatalf("sync: %d %s", resp.StatusCode, body)
+	if resp, body := rig.do(t, both, "POST", "/v1/runs", nil); resp.StatusCode != 403 {
+		t.Fatalf("run: %d %s", resp.StatusCode, body)
 	}
 	if resp, body := rig.do(t, both, "GET", "/v1/bundle/version", nil); resp.StatusCode != 503 {
 		t.Fatalf("read: %d %s", resp.StatusCode, body)
@@ -270,7 +331,7 @@ func TestANonCanonicalPathIsRefused(t *testing.T) {
 	rig.sync(t)
 	rig.out.Reset()
 	paths := []string{"/v1//bundle", "/v1/x/../bundle", "/v1/./bundle", "/v1/%2e%2e/v1/bundle", "/v1/bundle/",
-		"/v1/%2E/sync"}
+		"/v1/%2E/runs"}
 	for _, p := range paths {
 		for _, c := range []*http.Client{rig.reader, rig.nobody} {
 			c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
@@ -279,8 +340,8 @@ func TestANonCanonicalPathIsRefused(t *testing.T) {
 			}
 		}
 	}
-	if resp, _ := rig.do(t, rig.syncer, "POST", "/v1/./sync", nil); resp.StatusCode != 400 || rig.s.Current().Doc.Sequence != 1 {
-		t.Fatalf("POST /v1/./sync: %d", resp.StatusCode)
+	if resp, _ := rig.do(t, rig.syncer, "POST", "/v1/./runs", nil); resp.StatusCode != 400 || rig.s.Current().Doc.Sequence != 1 {
+		t.Fatalf("POST /v1/./runs: %d", resp.StatusCode)
 	}
 	if n := testutil.ToFloat64(rig.s.Metrics.APIRefused.WithLabelValues("bad_path")); n != float64(2*len(paths)+1) {
 		t.Fatalf("counted %v", n)
@@ -343,35 +404,28 @@ func TestACertificateFromAnotherCAGetsNoAnswer(t *testing.T) {
 	}
 }
 
-// What a certificate may do hangs on the CA it is from, whatever the lists say: every host has one of the CA that port49d and
-// the broker use for etcd, so none of those may start a sync or allow a held change.
-func TestACertificateOfClientCAFileOnlyReads(t *testing.T) {
-	const ci = "spiffe://port49.test/ci"
-	rig := newAPIRigWith(t, DefaultReaders, []string{ci, "cn:port49d", "user:alice@example.com"}) // Load refuses cn: here
+// What a certificate may do hangs on the lists: port49d only reads, the broker reads and starts runs, and a common name that no list has does neither.
+func TestOnlyABrokerStartsARun(t *testing.T) {
+	rig := newAPIRigWith(t, DefaultReaders, DefaultBrokers)
 	for name, c := range map[string]struct {
 		client *http.Client
 		read   bool
-		sync   bool
+		run    bool
 	}{
-		"port49d":                   {rig.client(t, testpki.Leaf{CommonName: "port49d"}), true, false},
-		"the broker":                {rig.client(t, testpki.Leaf{CommonName: "port49-broker"}), true, false},
-		"another host":              {rig.client(t, testpki.Leaf{CommonName: "root"}), false, false},
-		"a URI of client_ca_file":   {rig.client(t, testpki.Leaf{URIs: []*url.URL{uri(ci)}}), true, false},
-		"a URI of syncer_ca_file":   {rig.clientOf(t, rig.people, testpki.Leaf{URIs: []*url.URL{uri(ci)}}), true, true},
-		"Alice of client_ca_file":   {rig.client(t, testpki.Leaf{CommonName: "port49d", Emails: []string{"alice@example.com"}}), false, false},
-		"Alice of syncer_ca_file":   {rig.clientOf(t, rig.people, testpki.Leaf{Emails: []string{"alice@example.com"}}), true, true},
-		"port49d of syncer_ca_file": {rig.clientOf(t, rig.people, testpki.Leaf{CommonName: "port49d"}), false, false},
+		"port49d":      {rig.client(t, testpki.Leaf{CommonName: "port49d"}), true, false},
+		"the broker":   {rig.client(t, testpki.Leaf{CommonName: "port49-broker"}), true, true},
+		"another host": {rig.client(t, testpki.Leaf{CommonName: "root"}), false, false},
 	} {
 		if resp, _ := rig.do(t, c.client, "GET", "/v1/bundle/version", nil); (resp.StatusCode != 403) != c.read {
 			t.Errorf("%s reads: %d", name, resp.StatusCode)
 		}
-		for _, path := range []string{"/v1/sync", "/v1/sync/preview", "/v1/sync/allow?id=0000000000000000"} {
-			if resp, _ := rig.do(t, c.client, "POST", path, nil); (resp.StatusCode != 403) != c.sync {
-				t.Errorf("%s %s: %d", name, path, resp.StatusCode)
+		for _, call := range [][2]string{{"POST", "/v1/runs"}, {"GET", "/v1/runs/0000000000000000"}, {"GET", "/v1/waiting"}} {
+			if resp, _ := rig.do(t, c.client, call[0], call[1], nil); (resp.StatusCode != 403) != c.run {
+				t.Errorf("%s %s %s: %d", name, call[0], call[1], resp.StatusCode)
 			}
 		}
 	}
-	if !strings.Contains(rig.out.String(), "refused "+ci+", whose certificate is from client_ca_file and may only read, (sync)") {
+	if !strings.Contains(rig.out.String(), "refused cn:port49d (sync) forbidden") {
 		t.Errorf("the reason is not said: %s", rig.out.String())
 	}
 }
@@ -508,7 +562,7 @@ func TestServerServesHTTP1WithBoundedHeaders(t *testing.T) {
 	rig := newAPIRig(t)
 	srvCert, _ := rig.ca.Issue(testpki.Leaf{CommonName: "inv", IPs: testpki.Loopback(),
 		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour)})
-	cas, err := NewClientCAs([]*x509.Certificate{rig.ca.Cert}, nil)
+	cas, err := NewClientCAs([]*x509.Certificate{rig.ca.Cert})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -629,60 +683,84 @@ func TestTheBundleQueryTakesOnlyOneSequence(t *testing.T) {
 	}
 }
 
-// A dry run and an allowance are paths of their own. Whoever may only read may do neither.
-func TestTheAPIPreviewsAndAllowsHeldChanges(t *testing.T) {
+// A dry run and an approval are runs. Whoever may only read may start neither, and an approval is refused at once for what is wrong with it.
+func TestTheAPIPreviewsAndApprovesHeldChanges(t *testing.T) {
 	rig := newAPIRig(t)
 	rig.s.MaxConnectionChanges = 0
 	rig.sync(t)
 	inv := devices(3)
 	inv.Devices[0].Transport = "tls"
 	rig.src.inv = inv
-	post := func(c *http.Client, path string) (int, string) {
-		t.Helper()
-		resp, err := c.Post(rig.srv.URL+path, "", nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer resp.Body.Close()
-		body, _ := io.ReadAll(resp.Body)
-		return resp.StatusCode, string(body)
-	}
-	for _, path := range []string{"/v1/sync/preview", "/v1/sync/allow?id=0000000000000000"} {
-		if code, body := post(rig.reader, path); code != http.StatusForbidden {
-			t.Errorf("a reader at %s: %d %s", path, code, body)
+	for _, req := range []RunRequest{{Person: testPerson, DryRun: true}, {Person: testPerson, Approve: &Approval{ID: "0000000000000000", Count: 1}}} {
+		if code, body := rig.post(t, rig.reader, "/v1/runs", req); code != http.StatusForbidden {
+			t.Errorf("a reader: %d %s", code, body)
 		}
 	}
-	code, body := post(rig.syncer, "/v1/sync/preview")
-	var res Result
-	if err := json.Unmarshal([]byte(body), &res); code != 200 || err != nil || !res.DryRun || len(res.Held) != 1 || rig.s.Current().Doc.Sequence != 1 {
-		t.Fatalf("%d %s %v", code, body, err)
+	res := *rig.runAs(t, rig.syncer, RunRequest{Person: testPerson, DryRun: true}).Result
+	if !res.DryRun || len(res.Held) != 1 || rig.s.Current().Doc.Sequence != 1 {
+		t.Fatalf("%+v", res)
 	}
-	for path, want := range map[string]string{
-		"/v1/sync/allow":                                      "bad_id",
-		"/v1/sync/allow?id=ABC":                               "bad_id",
-		"/v1/sync/allow?id=0000000000000000":                  "unknown_change",
-		"/v1/sync/allow?id=" + res.HeldID + "&device=leaf-02": "not_on_list",
-		"/v1/sync/allow?id=" + res.HeldID + "&all=1":          "bad_id",
+	for name, tc := range map[string]struct {
+		req  RunRequest
+		code int
+		want string
+	}{
+		"no ID":            {RunRequest{Person: testPerson, Approve: &Approval{Count: 1}}, 400, "bad_id"},
+		"a bad ID":         {RunRequest{Person: testPerson, Approve: &Approval{ID: "ABC", Count: 1}}, 400, "bad_id"},
+		"an unknown ID":    {RunRequest{Person: testPerson, Approve: &Approval{ID: "0000000000000000", Count: 1}}, 409, "unknown_list"},
+		"a device not on":  {RunRequest{Person: testPerson, Approve: &Approval{ID: res.HeldID, Count: 1, Devices: []string{"leaf-02"}}}, 409, "not_on_list"},
+		"a wrong count":    {RunRequest{Person: testPerson, Approve: &Approval{ID: res.HeldID, Count: 2}}, 409, "wrong_count"},
+		"no person":        {RunRequest{Approve: &Approval{ID: res.HeldID, Count: 1}}, 400, "person_required"},
+		"a dry approval":   {RunRequest{Person: testPerson, DryRun: true, Approve: &Approval{ID: res.HeldID, Count: 1}}, 400, "bad_request"},
+		"a bad device":     {RunRequest{Person: testPerson, Approve: &Approval{ID: res.HeldID, Count: 1, Devices: []string{"a b"}}}, 400, "bad_device"},
+		"a person's space": {RunRequest{Person: "user:a b"}, 400, "person_required"},
 	} {
-		if code, body := post(rig.syncer, path); code/100 != 4 || !strings.Contains(body, `"`+want+`"`) {
-			t.Errorf("%s: %d %s", path, code, body)
+		if code, body := rig.post(t, rig.syncer, "/v1/runs", tc.req); code != tc.code || !strings.Contains(string(body), `"`+tc.want+`"`) {
+			t.Errorf("%s: %d %s", name, code, body)
 		}
 	}
 	if rig.s.Current().Doc.Sequence != 1 {
-		t.Error("a refused allowance published")
+		t.Error("a refused approval published")
 	}
 	// One that fails lets nothing through, and the log has who asked for it.
-	rig.out.Reset()
 	rig.src.err = errors.New("the source is down")
-	if code, body := post(rig.syncer, "/v1/sync/allow?id="+res.HeldID); code != 200 || !strings.Contains(body, `"failed"`) ||
-		!strings.Contains(rig.out.String(), "user:alice@example.com asked to allow change "+res.HeldID) {
-		t.Errorf("%d %s\n%s", code, body, rig.out)
+	if st := rig.runAs(t, rig.syncer, RunRequest{Person: testPerson, Approve: &Approval{ID: res.HeldID, Count: 1}}); st.Result == nil ||
+		st.Result.Outcome != OutcomeFailed || !strings.Contains(rig.runLog.String(), testPerson+" (through "+brokerID+") asked to approve list "+res.HeldID+": 1 device") {
+		t.Errorf("%+v\n%s", st, rig.runLog)
 	}
 	rig.src.err = nil
-	if code, body := post(rig.syncer, "/v1/sync/allow?id="+res.HeldID+"&device=leaf-01"); code != 200 || rig.s.Current().Doc.Sequence != 2 {
+	if st := rig.runAs(t, rig.syncer, RunRequest{Person: testPerson, Approve: &Approval{ID: res.HeldID, Count: 1, Devices: []string{"leaf-01"}}}); st.Result == nil || rig.s.Current().Doc.Sequence != 2 {
+		t.Errorf("%+v", st)
+	}
+	if !strings.Contains(rig.out.String(), testPerson+" (through "+brokerID+") approved") {
+		t.Errorf("%s", rig.out)
+	}
+}
+
+// A request from the broker names a person; the local socket names none.
+func TestARunNamesThePersonOnlyThroughABroker(t *testing.T) {
+	rig := newAPIRig(t)
+	if code, body := rig.post(t, rig.syncer, "/v1/runs", RunRequest{}); code != 400 || !strings.Contains(string(body), "person_required") {
 		t.Errorf("%d %s", code, body)
 	}
-	if !strings.Contains(rig.out.String(), "user:alice@example.com approved change "+res.HeldID) {
-		t.Errorf("%s", rig.out)
+	h := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", "/v1/runs", strings.NewReader(`{"person":"user:alice@example.com"}`))
+	req = req.WithContext(context.WithValue(req.Context(), localUser{}, uint32(0)))
+	rig.api.LocalHandler().ServeHTTP(h, req)
+	if h.Code != 400 || !strings.Contains(h.Body.String(), "person_not_allowed") {
+		t.Errorf("%d %s", h.Code, h.Body)
+	}
+	h = httptest.NewRecorder()
+	req = httptest.NewRequest("POST", "/v1/runs", strings.NewReader(`{}`))
+	req = req.WithContext(context.WithValue(req.Context(), localUser{}, uint32(0)))
+	rig.api.LocalHandler().ServeHTTP(h, req)
+	if h.Code != 202 {
+		t.Errorf("%d %s", h.Code, h.Body)
+	}
+	for end := time.Now().Add(20 * time.Second); rig.s.Current() == nil && time.Now().Before(end); {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if !strings.Contains(rig.runLog.String(), "sync requested by local (user 0)") {
+		t.Errorf("%s", rig.runLog)
 	}
 }

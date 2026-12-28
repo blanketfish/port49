@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/blanketfish/port49/internal/inventory"
 	"github.com/blanketfish/port49/internal/termstyle"
@@ -509,5 +510,110 @@ func TestADryRunOfAnEditedFileOffersNoApproveLine(t *testing.T) {
 	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
 	if !strings.Contains(b.String(), "port49-inventory sync --approve abc123") || strings.Contains(b.String(), "Restart the service") {
 		t.Fatalf("%s", b.String())
+	}
+}
+
+// fakeService answers Start with a run that is done after `polls` questions, and records what it was asked.
+type fakeService struct {
+	waiting  inventory.Waiting
+	waitErr  error
+	started  []inventory.RunRequest
+	polls    int
+	asked    int
+	result   inventory.Result
+	runError string
+}
+
+func (f *fakeService) Start(_ context.Context, req inventory.RunRequest) (inventory.RunState, error) {
+	f.started = append(f.started, req)
+	return inventory.RunState{Run: "0123456789abcdef", State: inventory.RunWaiting}, nil
+}
+
+func (f *fakeService) State(context.Context, string) (inventory.RunState, error) {
+	f.asked++
+	if f.asked < f.polls {
+		return inventory.RunState{Run: "0123456789abcdef", State: inventory.RunWaiting}, nil
+	}
+	if f.runError != "" {
+		return inventory.RunState{Run: "0123456789abcdef", State: inventory.RunDone, Error: f.runError}, nil
+	}
+	return inventory.RunState{Run: "0123456789abcdef", State: inventory.RunDone, Result: &f.result}, nil
+}
+
+func (f *fakeService) Waiting(context.Context, string) (inventory.Waiting, error) {
+	return f.waiting, f.waitErr
+}
+
+func quick(t *testing.T) {
+	t.Helper()
+	p, s := PollEvery, StillWaiting
+	PollEvery, StillWaiting = time.Millisecond, 5*time.Millisecond
+	t.Cleanup(func() { PollEvery, StillWaiting = p, s })
+}
+
+func runFlags(t *testing.T, svc Service, args ...string) (int, string, string) {
+	t.Helper()
+	quick(t)
+	fs := flag.NewFlagSet("port49-inventory sync", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	f := Register(fs)
+	if err := fs.Parse(args); err != nil {
+		t.Fatal(err)
+	}
+	var out, errOut bytes.Buffer
+	code := f.Run(svc, "port49-inventory sync", "the log", &out, &errOut)
+	return code, out.String(), errOut.String()
+}
+
+// The command starts the run once, asks about it until it is done, says once that it still waits, and prints the result.
+func TestARunIsAskedAboutUntilItIsDone(t *testing.T) {
+	svc := &fakeService{polls: 30, result: inventory.Result{Outcome: "unchanged", Sequence: 4}}
+	code, out, errOut := runFlags(t, svc)
+	if code != 0 || len(svc.started) != 1 || svc.asked != 30 || !strings.Contains(out, "unchanged: bundle 4 is current") ||
+		strings.Count(errOut, "still waiting: another sync is running") != 1 {
+		t.Fatalf("exit %d, started %d, asked %d\n%s\n%s", code, len(svc.started), svc.asked, out, errOut)
+	}
+}
+
+// An approval prints the list first, sends the count of the devices it printed, and a device that is not on the list starts nothing.
+func TestAnApprovalPrintsTheListAndSendsItsCount(t *testing.T) {
+	list := inventory.Waiting{ID: "3f2a9c01d4e5b678", HeldRemovals: []inventory.HeldRemoval{
+		{Device: "leaf-07", Platform: "arista_eos", Reasons: []string{"removed"}, Why: []string{"no longer in netbox"}},
+		{Device: "leaf-08", Platform: "arista_eos", Reasons: []string{"removed"}, Why: []string{"no longer in netbox"}}},
+		Held: []inventory.HeldChange{{Device: "leaf-11", From: "key a", To: "key b"}}}
+	svc := &fakeService{waiting: list, polls: 1, result: inventory.Result{Outcome: "published", Sequence: 5}}
+	code, out, _ := runFlags(t, svc, "--approve", list.ID)
+	if code != 0 || len(svc.started) != 1 || svc.started[0].Approve == nil || svc.started[0].Approve.Count != 3 ||
+		len(svc.started[0].Approve.Devices) != 0 || !strings.HasPrefix(out, "Approve list "+list.ID+": 3 devices\n") ||
+		!strings.Contains(out, "leaf-07") || !strings.Contains(out, "leaf-11") {
+		t.Fatalf("exit %d, started %+v\n%s", code, svc.started, out)
+	}
+	svc = &fakeService{waiting: list, polls: 1, result: inventory.Result{Outcome: "published", Sequence: 5}}
+	code, out, _ = runFlags(t, svc, "--approve", list.ID, "--device", "leaf-08")
+	if code != 0 || svc.started[0].Approve.Count != 1 || strings.Join(svc.started[0].Approve.Devices, ",") != "leaf-08" ||
+		!strings.HasPrefix(out, "Approve list "+list.ID+": 1 device\n") || strings.Contains(out, "leaf-07") {
+		t.Fatalf("exit %d, started %+v\n%s", code, svc.started, out)
+	}
+	svc = &fakeService{waiting: list}
+	code, out, errOut := runFlags(t, svc, "--approve", list.ID, "--device", "leaf-70")
+	if code != 1 || len(svc.started) != 0 || out != "" || !strings.Contains(errOut, "a device you named is not on list "+list.ID) {
+		t.Fatalf("exit %d, started %d\n%s\n%s", code, len(svc.started), out, errOut)
+	}
+	svc = &fakeService{waitErr: inventory.ErrUnknownChange}
+	code, out, errOut = runFlags(t, svc, "--approve", list.ID)
+	if code != 1 || len(svc.started) != 0 || out != "" || !strings.Contains(errOut, "there is no list "+list.ID+" any more, so nothing was approved") {
+		t.Fatalf("exit %d, started %d\n%s\n%s", code, len(svc.started), out, errOut)
+	}
+}
+
+// A run that ends with a refusal says it in words.
+func TestARunThatEndsInARefusalSaysWhy(t *testing.T) {
+	for word, want := range map[string]string{"wrong_count": "has changed since it was shown, so nothing was approved",
+		"unknown_list": "there is no list", "busy": "is busy with other syncs. Try again in a minute"} {
+		svc := &fakeService{waiting: inventory.Waiting{ID: "3f2a9c01d4e5b678", Held: []inventory.HeldChange{{Device: "a"}}}, polls: 1, runError: word}
+		code, _, errOut := runFlags(t, svc, "--approve", "3f2a9c01d4e5b678")
+		if code != 1 || !strings.Contains(errOut, want) {
+			t.Errorf("%s: exit %d: %s", word, code, errOut)
+		}
 	}
 }
