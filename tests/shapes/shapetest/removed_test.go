@@ -16,9 +16,36 @@ func TestTheRemovedCellFindsADeviceInTheJSONOfACompactEncoder(t *testing.T) {
 			t.Errorf("%s in %s: %v", c.name, c.key, got)
 		}
 	}
-	spaced := `"held_removals": [ {"device": "leaf-011"}]`
+	spaced := "{\n  \"held_removals\": [\n    {\"device\": \"leaf-011\"}\n  ]\n}"
 	if !has(spaced, "held_removals", "leaf-011") {
 		t.Error("the encoder with spaces")
+	}
+}
+
+// An entry has one row for a device with several reasons, and the reasons are an array: the first `]` is no longer the end of the entry.
+func TestTheRemovedCellFindsEveryDeviceWhoseEntryHasSeveralReasons(t *testing.T) {
+	compact := `{"approve_id":"0123456789abcdef","held_removals":[{"device":"leaf-011","source":"lab","reasons":["no_address","attribute_lost"],"why":["a","b"]},` +
+		`{"device":"leaf-012","source":"lab","reasons":["removed"]}],"approved_removals":[{"device":"leaf-001","reasons":["no_login","moved","address"]}]}`
+	indented := "port49-inventory: a line before the answer\n{\n  \"approve_id\": \"0123456789abcdef\",\n  \"held_removals\": [\n    {\n      \"device\": \"leaf-011\",\n" +
+		"      \"reasons\": [\n        \"no_address\",\n        \"attribute_lost\"\n      ]\n    },\n    {\n      \"device\": \"leaf-012\",\n      \"reasons\": [\"removed\"]\n    }\n  ]\n}\n"
+	for name, out := range map[string]string{"compact": compact, "indented": indented} {
+		for _, device := range []string{"leaf-011", "leaf-012"} {
+			if !has(out, "held_removals", device) {
+				t.Errorf("%s: %s is not found", name, device)
+			}
+		}
+		if has(out, "held_removals", "leaf-01") || has(out, "approved_removals", "leaf-011") {
+			t.Errorf("%s: a device that is not on the list is found", name)
+		}
+		if got := decode(out); got.ID != "0123456789abcdef" || len(got.Held) != 2 || len(got.Held[0].Reasons) != 2 {
+			t.Errorf("%s: %+v", name, got)
+		}
+	}
+	if !has(compact, "approved_removals", "leaf-001") {
+		t.Error("the approved list")
+	}
+	if got := decode(compact).String(); got != "held_removals: leaf-011[no_address,attribute_lost] leaf-012[removed]; approved_removals: leaf-001[no_login,moved,address]; approve_id: 0123456789abcdef" {
+		t.Errorf("the failure text: %s", got)
 	}
 }
 
