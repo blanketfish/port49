@@ -237,7 +237,7 @@ What each directory accepted from port49 ([OpenLDAP](https://github.com/blanketf
 
 - `simple` reads its password from `file:/path` when the directory opens. Don't use `env:NAME`: a container's `docker inspect` shows it.
 - A keytab that can't be read, or holds no key for the principal, stops the start, and the log names the key.
-- A refused bind leaves `port49_directory_server_up` at 1. It shows as `port49_directory_queries_total{outcome="refused"}`.
+- A refused bind sets `port49_directory_server_up` to 0 for that server, and counts in `port49_directory_queries_total{outcome="refused"}`, as does a refused offer of a changed password, keytab or certificate. The password, keytab and certificate files are read again each minute and at SIGHUP: a changed one is tried with one bind, and the old one stays in use until the directory accepts the new one.
 - Two entries claiming one principal are refused with `identity_ambiguous`, and a username that two entries claim with `username_collision`. The attributes need a case-insensitive matching rule.
 - port49 ties a principal to the entry it first saw, by `entryUUID` or `objectGUID`, so a rename is followed.
   [`port49 directory forget <principal>`](../reference/commands/port49.md#port49-directory-forget) releases the tie. It needs `forget_principals` and a touch.

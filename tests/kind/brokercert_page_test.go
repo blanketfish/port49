@@ -38,8 +38,7 @@ func brokerTLSCommand(t *testing.T, readme string) string {
 	return strings.Join(out, " ")
 }
 
-// The cell's commands are the page's, so a page that loses one fails here, without a cluster: the Helm tab of "With the same CA" restarts the
-// brokers and waits, the page names what the Secret is made again with, and its last step shows the certificate the broker serves.
+// The cell's commands are the page's, so a page that loses one fails here, without a cluster: the Helm tab of "With the same CA" restarts nothing, the page names what the Secret is made again with, and its last step shows the certificate the broker serves.
 func TestTheBrokerCertificatePageHasTheCellsCommands(t *testing.T) {
 	path := filepath.Join(kindtest.Root(), "docs", "site", "operate", "keys", "broker-certificate.md")
 	if _, err := os.Stat(path); err != nil {
@@ -52,10 +51,10 @@ func TestTheBrokerCertificatePageHasTheCellsCommands(t *testing.T) {
 		t.Fatal("the page has no Helm tab under \"With the same CA\"")
 	}
 	blocks := pageBlocks(helm)
-	// Two blocks: the force-sync of the ExternalSecret (the cell's release has a plain Secret, so it does not run that one), then the restart.
-	if len(blocks) != 2 || !strings.Contains(blocks[0], "annotate externalsecret port49-broker-tls force-sync=") ||
-		!strings.Contains(blocks[1], "rollout restart statefulset/t-broker\n") || !strings.Contains(blocks[1], "rollout status statefulset/t-broker\n") {
-		t.Fatalf("the Helm tab has the blocks %q, want a force-sync, then one that restarts the brokers and waits", blocks)
+	// One block: the force-sync of the ExternalSecret (the cell's release has a plain Secret, so it does not run that one). The brokers take the new
+	// Secret by themselves, so no block restarts them.
+	if len(blocks) != 1 || !strings.Contains(blocks[0], "annotate externalsecret port49-broker-tls force-sync=") || strings.Contains(helm, "rollout restart") {
+		t.Fatalf("the Helm tab has the blocks %q, want a force-sync and no restart", blocks)
 	}
 	if !strings.Contains(same, "`--dry-run=client -o yaml | kubectl apply -f -`") {
 		t.Error("the page no longer says to make port49-broker-tls again with --dry-run=client -o yaml | kubectl apply -f -")

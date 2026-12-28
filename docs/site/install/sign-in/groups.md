@@ -119,24 +119,19 @@ Then check the config
     kubectl get --raw "/api/v1/namespaces/port49/pods/port49-broker-0:9050/proxy/metrics" | grep -e '^port49_directory_server_up' -e '^port49_directory_queries_total'
     ```
 
-You should see `port49_directory_server_up` at `1` for each server, and no `port49_directory_queries_total` line with `outcome="refused"` above 0. A
-refusal means that the directory didn't accept the broker's own sign-in. [Give someone access](../../operate/people/give-access.md) shows a group in the policy.
+You should see `port49_directory_server_up` at `1` for each server. A `port49_directory_queries_total` line with `outcome="refused"` above 0 means that the directory refused the broker's own sign-in, or a new password that someone put in the file: the broker's log says which. After a wrong new password it stays above 0 until a restart. [Give someone access](../../operate/people/give-access.md) shows a group in the policy.
 
 ## Change the password or keytab {#change-the-password}
 
 1. Change it in the directory, and put the new file in place of the old one, with the same owner and mode. With containers, put it in
    `local/directory/` and run `docker compose up -d`. With Helm, make the Secret again. The same goes for a client certificate and its key.
-2. Restart every broker right away, one after the other. The broker reads the file only when it starts:
+2. Wait up to two minutes (with Helm, three). Each broker tries the new file with one bind, and uses the old one until the directory accepts it. Put the right file in place before any restart. Each broker binds on its own, so a wrong password costs one refused bind per broker.
+3. Check that the [log](../../troubleshoot/index.md#read-the-log) says `is in use`, and that someone can sign in.
 
---8<-- "docs/site/_snippets/restart-broker.md"
-
-3. Check that the broker's [log](../../troubleshoot/index.md#read-the-log) has no `refused the bind`, and that someone can sign in.
-
-!!! warning "Don't put off the restart"
-    Until the open connection ends, everything seems to work. Then every password sign-in fails, and no alert fires for a refused sign-in of the broker.
+If the directory refuses the new file, the log says `refused the new`, and `port49_changed_file_not_in_use{file="directory_login"}` is 1.
 
 **The directory's CA:** put the old and the new CA in [`ca_file`](../../reference/config/port49d.md#broker-directory-ca_file). The broker reads it at each new
-connection, with no restart. We ran the password change with containers. The rest we read in the code.
+connection, with no restart. We tested the password change against a simulated directory in code, and haven't run it against a real one.
 
 ## Who can change an entry
 

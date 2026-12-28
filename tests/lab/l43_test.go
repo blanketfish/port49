@@ -248,8 +248,8 @@ func (l *labDir) refusalChecks(t *testing.T, ev *evidenceLog) (string, string) {
 	if q("refused") != 1 || q("fault") != 0 {
 		t.Errorf("one refused bind, no fault counted: refused %v, fault %v", q("refused"), q("fault"))
 	}
-	if up := testutil.ToFloat64(r.M.DirectoryServerUp.WithLabelValues(label)); up != 1 {
-		t.Errorf("a refused bind opened the server's breaker: port49_directory_server_up %v", up)
+	if up := testutil.ToFloat64(r.M.DirectoryServerUp.WithLabelValues(label)); up != 0 {
+		t.Errorf("a refused bind must set port49_directory_server_up to 0 (decision 82): %v", up)
 	}
 	// Grace with nothing stored refuses too, saying why.
 	_, merr := r.Map(ctx, l.d.pki.alice)
@@ -273,7 +273,7 @@ func (l *labDir) refusalChecks(t *testing.T, ev *evidenceLog) (string, string) {
 	b.WriteString("\n### A refused bind through the pool (a wrong password)\n\n| check | observed |\n|---|---|\n")
 	fmt.Fprintf(&b, "| `Resolver.Verify` | `%s` |\n", refusal)
 	fmt.Fprintf(&b, "| `Resolver.Map`, nothing stored | `%s` |\n", errOrOK(merr))
-	fmt.Fprintf(&b, "| counters | queries{refused}=%v, queries{fault}=%v, server_up=1 |\n", q("refused"), q("fault"))
+	fmt.Fprintf(&b, "| counters | queries{refused}=%v, queries{fault}=%v, server_up=0 |\n", q("refused"), q("fault"))
 	fmt.Fprintf(&b, "| lines the pool said | %d, none holding a password |\n", len(said))
 	return b.String(), bad
 }

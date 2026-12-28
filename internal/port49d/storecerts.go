@@ -10,12 +10,15 @@ import (
 	"github.com/blanketfish/port49/internal/daemon/metrics"
 )
 
+// serverCertsEvery is how often the members' certificates are looked at again, by the store client's look.
+var serverCertsEvery = time.Hour
+
 // recordServerCerts dials each of an etcd store's endpoints once, as the component whose identity tc carries, and
 // gauges what each shows: the member's certificate in port49_store_member_cert_expiry_timestamp_seconds (member is its
 // place in the endpoints, counting from 1, because an address is not a label), and the earliest expiry among the CA
 // certificates above it in the chain tc's RootCAs verified, in port49_store_ca_cert_expiry_timestamp_seconds.
-// A member that does not answer is skipped and keeps no series from this run. Each dial is bounded by timeout. A
-// certificate renewed later shows after the next connection, which a restart makes.
+// A member that does not answer is skipped and keeps what it had. Each dial is bounded by timeout. A certificate renewed
+// later shows at the next run of keepServerCerts.
 //
 // It never reads etcd's root client certificate: port49 does not hold it.
 func recordServerCerts(ctx context.Context, endpoints []string, tc *tls.Config, timeout time.Duration, m *metrics.Metrics,
