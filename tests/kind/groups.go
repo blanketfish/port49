@@ -46,7 +46,7 @@ var SmokeGroups = []SmokeGroup{
 	{"policy", []string{"policy_edit", "subpath", "broker_certificate", "device_key"}},
 	{"inventory", []string{"inventory", "stop_port49d", "stop_port49d_autoscaling"}},
 	{"issuer", []string{"issuer_scale", "issuer_rotate", "issuer_page", "issuer_wrong_secret", "issuer_forget"}},
-	{"eso", []string{"eso_login", "eso_inventory", "eso_encryption_key", "eso_issuing_ca", "eso_sealing_key"}},
+	{"eso", []string{"eso_login", "eso_inventory", "eso_encryption_key", "eso_issuing_ca", "eso_device_key", "eso_sealing_key"}},
 }
 
 // smokeGroupCells is the set of cells KIND_GROUP selects: nil, for every cell, when it is empty.

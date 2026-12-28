@@ -14,6 +14,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/docblocks"
 	"github.com/blanketfish/port49/internal/tacacs/wire"
+	"github.com/blanketfish/port49/tests/kind/kindtest"
 	"github.com/blanketfish/port49/tests/shapes/shapetest"
 )
 
@@ -24,13 +25,20 @@ const deviceKeyPage = "operate/keys/device-key.md"
 // logs in with each key; `port49 keys status` on the logs saved as the page says shows the device on the old version, and after it logs in with the new key
 // on the new one; then the old key leaves the policy and the Secret, and the old key's login is refused while the new key's works. The page's names
 // (core_v1, core_v2, the key set example) are the stack's own: the ExternalSecret stack uses core_v1; the by-hand stack's Secret has tacacs_v1.
-func (s *smoke) cellDeviceKey(t *testing.T) {
+func (s *smoke) cellDeviceKey(t *testing.T)    { s.deviceKeyRotation(t, false) }
+func (s *smoke) cellESODeviceKey(t *testing.T) { s.deviceKeyRotation(t, true) }
+
+func (s *smoke) deviceKeyRotation(t *testing.T, eso bool) {
 	root := s.root
 	page := readFile(t, filepath.Join(root, "docs", "site", "operate", "keys", "device-key.md"))
 	putPage := readFile(t, filepath.Join(root, "docs", "site", "operate", "policy", "put-in-place.md"))
-	// The page's names are core_v1 and core_v2; this stack's Secret holds tacacs_v1, so the blocks are read with these names.
-	const n1, n2 = "tacacs_v1", "tacacs_v2"
+	// The page's names are core_v1 and core_v2: the External Secrets stack's own. The by-hand stack's Secret holds tacacs_v1, so its blocks are read with
+	// those names.
+	n1, n2 := "tacacs_v1", "tacacs_v2"
 	names := func(block string) string { return strings.ReplaceAll(block, "core_v", "tacacs_v") }
+	if eso {
+		n1, n2, names = "core_v1", "core_v2", func(block string) string { return block }
+	}
 
 	tab := s.newPageCommands(t, nestedHelm(t, page))
 	put := s.newPageCommands(t, nestedHelm(t, putPage))
@@ -39,6 +47,11 @@ func (s *smoke) cellDeviceKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	tab.dir, put.dir = work, work
+	esoTab := tab
+	if eso {
+		esoTab.dir = s.readerCopies() // the page applies `external-secret.yaml` from the folder of the reader's copies
+	}
+	finished := false
 	whole := s.newPageCommands(t, page) // the blocks outside the tabs: `port49 keys status`
 	whole.dir = work
 	secrets := filepath.Join(tab.home, "port49-secrets")
@@ -79,17 +92,76 @@ func (s *smoke) cellDeviceKey(t *testing.T) {
 	secretNames := func() string {
 		return strings.TrimSpace(s.c.Kubectl("-n", ns, "get", "secret", "port49-device-keys", "-o", `go-template={{range $k, $v := .data}}{{$k}} {{end}}`))
 	}
-	byHand := func(withOld bool) string {
-		block := names(tab.blockAt("create secret generic port49-device-keys", 0))
-		if !withOld {
-			block = replaced(t, block, "  --from-file="+n1+"=\"$HOME/port49-secrets/"+n1+"\" \\\n", "")
-		}
-		return block
+	describeUntil := func(block string, done func(out string) bool) string {
+		t.Helper()
+		var out string
+		shapetest.WaitFor(t, "the page's describe to show the Secret as the step wants it", 3*time.Minute, func() bool {
+			var err error
+			if out, err = esoTab.sh(block); err != nil {
+				t.Fatalf("the page's commands: %v: %s", err, kindtest.Filter(out))
+			}
+			return done(out)
+		})
+		return out
 	}
-	// The page's block, with the stack's names: the Secret is made again with a line for each key the policy names.
-	writeFile(t, filepath.Join(secrets, n1), oldKey)
-	if out, err := tab.sh(byHand(true)); err != nil {
-		t.Fatalf("the page's block that makes the Secret again: %v: %s", err, out)
+	const esoApply = "apply -f external-secret.yaml"
+	const entry1 = "    - secretKey: core_v1\n      remoteRef: {key: port49/devices/core-v1, property: value}\n"
+	var copyPath, mineCopy string
+	// restoreSecret puts the first key's Secret back: the stack's own, for the cells after.
+	restoreSecret := func() {
+		if eso {
+			writeFile(t, copyPath, mineCopy)
+			if _, err := s.c.KubectlTry(mineCopy, "-n", ns, "apply", "-f", "-"); err != nil {
+				t.Logf("applying the copy again: %v", err)
+			}
+			return
+		}
+		y, err := s.c.KubectlTry("", "-n", ns, "create", "secret", "generic", "port49-device-keys", "--from-file="+n1+"="+filepath.Join(secrets, n1), "--dry-run=client", "-o", "yaml")
+		if err == nil {
+			_, err = s.c.KubectlTry(y, "-n", ns, "apply", "-f", "-")
+		}
+		if err != nil {
+			t.Logf("making the first Secret again: %v", err)
+		}
+	}
+	if eso {
+		// The page's `vault kv put`, with a stand-in that keeps the file it is given; the test puts it into the fake store.
+		kept := filepath.Join(tab.home, "vault-value")
+		writeFile(t, filepath.Join(tab.bin, "vault"), "#!/bin/sh\n[ \"$1 $2 $3 $4 $5\" = 'kv put -mount=secret -cas=0 port49/devices/core-v2' ] || { echo \"vault: unexpected arguments: $*\" >&2; exit 2; }\n"+
+			"f=${6#value=@}; cat \"$f\" > '"+kept+"'\n")
+		if err := os.Chmod(filepath.Join(tab.bin, "vault"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		tab.run("vault kv put -mount=secret -cas=0 port49/devices/core-v2")
+		s.esoData["port49/devices/core-v2"] = map[string]string{"value": readFile(t, kept)}
+		s.applyStore()
+		var entry string
+		for _, b := range docblocks.Lang(nestedHelm(t, page), "yaml") {
+			if strings.Contains(b.Body, "secretKey: core_v2") {
+				entry = b.Body
+			}
+		}
+		if entry == "" {
+			t.Fatal("the page's Helm tab has no yaml block with the entry core_v2")
+		}
+		copyPath = filepath.Join(esoTab.dir, "external-secret.yaml")
+		mineCopy = readFile(t, copyPath)
+		t.Cleanup(func() {
+			if !finished {
+				restoreSecret()
+			}
+		})
+		writeFile(t, copyPath, replaced(t, mineCopy, entry1, entry1+strings.TrimRight(entry, "\n")+"\n"))
+		describeUntil(esoTab.blockAt(esoApply, 0), func(out string) bool { return strings.Contains(out, "core_v2") })
+	} else {
+		t.Cleanup(func() {
+			if !finished {
+				restoreSecret()
+			}
+		})
+		if out, err := tab.sh(names(tab.blockAt("create secret generic port49-device-keys", 0))); err != nil {
+			t.Fatalf("the page's block that makes the Secret again: %v: %s", err, kindtest.Filter(out))
+		}
 	}
 	if got := secretNames(); !strings.Contains(got, n1) || !strings.Contains(got, n2) {
 		t.Fatalf("after step 1 the Secret holds %q, want both %s and %s", got, n1, n2)
@@ -147,13 +219,9 @@ func (s *smoke) cellDeviceKey(t *testing.T) {
 	// Step 5 (before the devices change): the logs saved as the page says, and the report.
 	save := func() string {
 		t.Helper()
-		first := tab.blockAt("logs t-port49d-0", 0) // the page's block for the first pod
-		if out, err := tab.sh(first); err != nil {
-			t.Fatalf("the page's block that saves the log of the first port49d pod: %v: %s", err, out)
-		}
-		second := replaced(t, first, "t-port49d-0", "t-port49d-1", "port49d-a.log", "port49d-b.log")
-		if out, err := tab.sh(second); err != nil {
-			t.Fatalf("the page's block for the other port49d pod: %v: %s", err, out)
+		// One block saves the log of every port49d pod: port49d-0.log and port49d-1.log.
+		if out, err := tab.sh(tab.blockAt("get pods -l app.kubernetes.io/component=port49d", 0)); err != nil {
+			t.Fatalf("the page's block that saves the log of every port49d pod: %v: %s", err, kindtest.Filter(out))
 		}
 		out, err := whole.try("port49 keys status")
 		if err != nil {
@@ -189,8 +257,11 @@ func (s *smoke) cellDeviceKey(t *testing.T) {
 	for _, pod := range []string{"t-port49d-0", "t-port49d-1"} {
 		shapetest.WaitFor(t, pod+" to log `version 1 removed`", 5*time.Minute, func() bool { return logged(pod, "version 1 removed") })
 	}
-	if out, err := tab.sh(byHand(false)); err != nil {
-		t.Fatalf("the page's block that makes the Secret again without the old key: %v: %s", err, out)
+	if eso {
+		writeFile(t, copyPath, replaced(t, readFile(t, copyPath), entry1, ""))
+		describeUntil(esoTab.blockAt(esoApply, 0), func(out string) bool { return !strings.Contains(out, "core_v1:") })
+	} else if out, err := tab.sh(names(tab.blockAt(`"op": "remove"`, 0))); err != nil {
+		t.Fatalf("the page's block that takes the old key out of the Secret: %v: %s", err, kindtest.Filter(out))
 	}
 	shapetest.WaitFor(t, "the old key to leave the Secret", 3*time.Minute, func() bool { return !strings.Contains(secretNames(), n1) })
 
@@ -201,4 +272,19 @@ func (s *smoke) cellDeviceKey(t *testing.T) {
 	if st, err := oldDev.TryLogin("alice", s.mint(brokerAddr)()); err == nil && st == wire.AuthenStatusPass {
 		t.Fatal("the old key still logs in after step 6")
 	}
+
+	// The stack as the cells after it expect it: the first key's Secret and the first policy, port49d started once more with it.
+	finished = true
+	restoreSecret()
+	shapetest.WaitFor(t, "the first key to be in the Secret again", 4*time.Minute, func() bool { return strings.Contains(secretNames(), n1) })
+	putIn(original)
+	s.c.Kubectl("-n", ns, "rollout", "restart", "statefulset/"+release+"-port49d")
+	s.c.Kubectl("-n", ns, "rollout", "status", "statefulset/"+release+"-port49d", "--timeout=6m")
+	for _, pod := range []string{"t-port49d-0", "t-port49d-1"} {
+		s.c.WaitReady(ns, pod, 4*time.Minute)
+	}
+	shapetest.WaitFor(t, "the first key to log in again", 3*time.Minute, func() bool {
+		st, err := oldDev.TryLogin("alice", s.mint(brokerAddr)())
+		return err == nil && st == wire.AuthenStatusPass
+	})
 }

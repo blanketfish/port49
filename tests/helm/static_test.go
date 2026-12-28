@@ -142,8 +142,8 @@ func TestTheExternalSecretOneKeyPerVersion(t *testing.T) {
 		}
 		keys[k], remotes[r] = true, true
 	}
-	if len(keys) < 2 {
-		t.Errorf("the example has %d versions, want at least two to show a rotation", len(keys))
+	if len(keys) != 1 || !keys["core_v1"] {
+		t.Errorf("the example has the keys %v, want core_v1 alone: nobody has a second key at install, and an entry with no value in the store keeps the Secret from being filled (the device key page adds the next)", keys)
 	}
 	if str(at(es, "spec", "target", "deletionPolicy")) != "Retain" || str(at(es, "spec", "refreshInterval")) != "1h" {
 		t.Errorf("target %v, refreshInterval %v", at(es, "spec", "target"), at(es, "spec", "refreshInterval"))

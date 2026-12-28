@@ -70,7 +70,7 @@ func TestTheCellsFindTheirBlocksInThePages(t *testing.T) {
 	// Cell device_key: the blocks of the device key page's Helm tab and of the page "Put a policy in place" that it runs, and the policy it reads.
 	keyPage := readFile(t, filepath.Join(root, "docs", "site", "operate", "keys", "device-key.md"))
 	keyHelm := pageBlocks(nestedHelm(t, keyPage))
-	for text, n := range map[string]int{"key device core_v2": 1, "create secret generic port49-device-keys": 1, "logs t-port49d-0": 1} {
+	for text, n := range map[string]int{"key device core_v2": 1, "create secret generic port49-device-keys": 1, "get pods -l app.kubernetes.io/component=port49d": 1, `"op": "remove"`: 1, "vault kv put -mount=secret -cas=0 port49/devices/core-v2": 1, "apply -f external-secret.yaml": 1} {
 		if got := blocksWith(keyHelm, text); got != n {
 			t.Errorf("the device key page's Helm tab has %d blocks with %q, want %d", got, text, n)
 		}
@@ -78,8 +78,12 @@ func TestTheCellsFindTheirBlocksInThePages(t *testing.T) {
 	if got := blocksWith(pageBlocks(keyPage), "port49 keys status"); got != 1 {
 		t.Errorf("the device key page has %d blocks with `port49 keys status`, want one", got)
 	}
-	if !strings.Contains(strings.Join(keyHelm, "\n"), "  --from-file=core_v1=\"$HOME/port49-secrets/core_v1\" \\\n") {
-		t.Error("the device key page's by-hand block has no `--from-file=core_v1` line of its own: step 6's removal of it has nothing to take out")
+	var entry bool
+	for _, b := range docblocks.Lang(nestedHelm(t, keyPage), "yaml") {
+		entry = entry || strings.Contains(b.Body, "    - secretKey: core_v2\n")
+	}
+	if !entry {
+		t.Error("the device key page's Helm tab has no yaml block with the entry core_v2 at the indent of the ExternalSecret's data list")
 	}
 	putPage := readFile(t, filepath.Join(root, "docs", "site", "operate", "policy", "put-in-place.md"))
 	putHelm := pageBlocks(nestedHelm(t, putPage))
