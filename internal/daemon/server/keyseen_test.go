@@ -146,10 +146,11 @@ func TestALoginWorksWhileTheRecordCannotBeStored(t *testing.T) {
 	}
 	tr := keyuse.New("aaa-1", time.Now)
 	h := &hangingUses{entered: make(chan struct{}, 1), release: make(chan struct{})}
-	t.Cleanup(func() { close(h.release) })
 	ts := newTestServerWith(t, &syncBuffer{}, st, nil, func(d *Deps) {
 		d.KeySeen = func(dev, ref string, v int, a netip.Addr) { tr.Mark(dev, ref, v, a) }
 	})
+	// registered last, so it runs first: the server's own stop waits for a login stuck in the mutation
+	t.Cleanup(func() { close(h.release) })
 	// a pass is stuck inside the store before the first login
 	tr.Mark("leaf-99", "prod_key", 2, netip.MustParseAddr("127.0.0.1"))
 	go tr.Save(context.Background(), h)
@@ -160,11 +161,21 @@ func TestALoginWorksWhileTheRecordCannotBeStored(t *testing.T) {
 	}
 	for i, tok := range []string{"p49_e2e", "p49_second"} {
 		begun := time.Now()
-		c := dial(t, ts.addr, []byte("k2"))
-		c.send(t, wire.TypeAuthen, seenStart(tok), 0)
-		_, body := c.recv(t)
-		if r, _ := wire.DecodeAuthenReply(body); r.Status != wire.AuthenStatusPass {
-			t.Fatalf("login %d: %+v", i, r)
+		done := make(chan wire.AuthenReply, 1)
+		go func() {
+			c := dial(t, ts.addr, []byte("k2"))
+			c.send(t, wire.TypeAuthen, seenStart(tok), 0)
+			_, body := c.recv(t)
+			r, _ := wire.DecodeAuthenReply(body)
+			done <- r
+		}()
+		select {
+		case r := <-done:
+			if r.Status != wire.AuthenStatusPass {
+				t.Fatalf("login %d: %+v", i, r)
+			}
+		case <-time.After(3 * time.Second):
+			t.Fatalf("login %d waited for the record of which key it used", i)
 		}
 		if d := time.Since(begun); d > time.Second {
 			t.Fatalf("login %d took %v", i, d)
