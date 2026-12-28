@@ -306,7 +306,7 @@ func lostKinds(running, backup string) []string {
 	return out
 }
 
-// serveOnce serves the file at path to the device alone, once, on a port of addr that the system chooses, and stops. The file is
+// serveOnce serves the file at path to the device alone, at most three times, on a port of addr that the system chooses, and stops. The file is
 // the restored copy: the device pulls it, because the lab's devices have no other way to receive a file that the harness has not
 // already used. url never holds a value.
 type onceServer struct {
@@ -330,10 +330,12 @@ func serveOnce(bind, deviceIP, urlPath, file string) (*onceServer, error) {
 	mux.HandleFunc(urlPath, func(w http.ResponseWriter, r *http.Request) {
 		host, _, _ := net.SplitHostPort(r.RemoteAddr)
 		s.mu.Lock()
-		s.hits++
-		first := s.hits == 1
+		if host == deviceIP {
+			s.hits++ // a device that retries a transfer asks again; three asks are all it gets
+		}
+		allowed := host == deviceIP && s.hits <= 3
 		s.mu.Unlock()
-		if host != deviceIP || !first {
+		if !allowed {
 			http.NotFound(w, r)
 			return
 		}

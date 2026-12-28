@@ -155,7 +155,7 @@ func TestThePageIsComparedWithWhatWasLost(t *testing.T) {
 	}
 }
 
-func TestTheRestoredFileIsServedOnceToTheDeviceAlone(t *testing.T) {
+func TestTheRestoredFileIsServedToTheDeviceAloneAndNotWithoutEnd(t *testing.T) {
 	dir := t.TempDir()
 	file := filepath.Join(dir, "x")
 	if err := os.WriteFile(file, []byte("restored\n"), 0o600); err != nil {
@@ -189,8 +189,10 @@ func TestTheRestoredFileIsServedOnceToTheDeviceAlone(t *testing.T) {
 		t.Errorf("the device got %d %q", code, body)
 	}
 	<-s.Done
+	get(s.URL)
+	get(s.URL)
 	if code, _ := get(s.URL); code == 200 {
-		t.Error("the file was served a second time")
+		t.Error("the file was served a fourth time")
 	}
 	_ = fmt.Sprint()
 }

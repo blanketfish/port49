@@ -1,0 +1,646 @@
+//go:build lab
+
+package lab
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/blanketfish/port49/tests/lab/labcreds"
+)
+
+// L110: a device put back from an Oxidized backup, by the steps of examples/oxidized/README.md ("Put a device back from a backup").
+// With the shipped example (`remove_secret: true`) and the example's role, on each platform: a backup is made; the steps are
+// followed (the git command, the marks, the values put back, made at run time); the running device is changed visibly (hostname,
+// one interface description, the TACACS+ server removed); the restored file is loaded with the platform's own replace command; and
+// the break-glass account and port49 are logged in with. A note says what the platform did with the file, whether the running
+// configuration is as it was, and whether the page's table was complete. A value is never in a note, a log or an argument; the
+// copies of the restored file are 0600 and removed, also after a failure.
+
+const l110Claim = "A device put back from an Oxidized backup, by the page's own steps (`examples/oxidized/README.md`, \"Put a device back from a backup\"). With the shipped Oxidized example (`remove_secret: true`) and the example's role: a backup is taken; each step of the page is followed, the values made at run time; the running device is then changed (hostname, one interface description, the TACACS+ server removed) and the restored file is loaded with the platform's replace command, over the break-glass account. PASS iff the platform takes the file as it is, the running configuration afterwards equals the one before (every line, secrets by kind only), the break-glass account logs in, and a login through port49 works. The note says which lines a platform refused, whether the page's table named every secret the backup lacked, and the command that worked where the page says \"the way you always restore this platform\"."
+
+// l110Platform is what differs by platform: the commands the page leaves to the reader.
+type l110Platform struct {
+	show        string                     // prints the running configuration
+	prepare     []string                   // configuration lines the transfer needs (not undone: the replace removes them)
+	mutate      []string                   // the visible changes, as configuration lines
+	undo        func(node string) []string // puts the device as it was, whatever the restore did
+	copyCmds    func(url string) []string  // each way to have the device fetch the file, in order
+	replaceCmds []string                   // each way to replace the running configuration, in order
+	remove      string                     // deletes the file on the device
+}
+
+const l110File = "l110.restore"
+
+var l110Platforms = map[string]l110Platform{
+	"arista_eos": {
+		show:   "show running-config",
+		mutate: []string{"hostname l110restore", "interface Management1", "description l110", "exit", "aaa group server tacacs+ port49", "no server 172.100.100.1", "exit", "no tacacs-server host 172.100.100.1"},
+		undo: func(node string) []string {
+			return append([]string{"hostname " + node, "interface Management1", "no description", "exit"}, secondServerLinesFor("172.100.100.1")...)
+		},
+		copyCmds: func(url string) []string {
+			return []string{"copy " + url + " flash:" + l110File, "copy " + url + " vrf MGMT flash:" + l110File}
+		},
+		replaceCmds: []string{"configure replace flash:" + l110File, "configure replace flash:" + l110File + " ignore-errors"},
+		remove:      "delete flash:" + l110File,
+	},
+	"cisco_nxos": {
+		show:   "show running-config",
+		mutate: []string{"hostname l110restore", "interface mgmt0", "description l110", "exit", "aaa group server tacacs+ port49", "no server 172.100.100.1", "exit", "no tacacs-server host 172.100.100.1"},
+		undo: func(node string) []string {
+			return append([]string{"hostname " + node, "interface mgmt0", "no description", "exit"}, secondServerLinesFor("172.100.100.1")...)
+		},
+		copyCmds: func(url string) []string {
+			return []string{"copy " + url + " bootflash:" + l110File + " vrf management", "copy " + url + " bootflash:" + l110File}
+		},
+		replaceCmds: []string{"configure replace bootflash:" + l110File + " verbose", "configure replace bootflash:" + l110File + " best-effort verbose"},
+		remove:      "delete bootflash:" + l110File + " no-prompt",
+	},
+	"cisco_iosxe": {
+		show:    "show running-config",
+		prepare: []string{"ip http client source-interface GigabitEthernet1"},
+		mutate:  []string{"hostname l110restore", "interface GigabitEthernet1", "description l110", "exit", "aaa group server tacacs+ port49", "no server name port49-host", "exit", "no tacacs server port49-host"},
+		undo: func(node string) []string {
+			return []string{"hostname " + node, "interface GigabitEthernet1", "no description", "exit", "tacacs server port49-host", "address ipv4 172.100.100.1", "key 0 " + labKeyDefault, "exit",
+				"aaa group server tacacs+ port49", "server name port49-host", "exit", "no ip http client source-interface"}
+		},
+		copyCmds: func(url string) []string {
+			return []string{"copy " + url + " flash:" + l110File}
+		},
+		replaceCmds: []string{"configure replace flash:" + l110File + " force"},
+		remove:      "delete /force flash:" + l110File,
+	},
+	"juniper_vjunos-router": l110Junos,
+	"juniper_vsrx":          l110Junos,
+}
+
+var l110Junos = l110Platform{
+	show:   "show configuration",
+	mutate: []string{"set system host-name l110restore", "set interfaces fxp0 description l110", "delete system tacplus-server 172.100.100.1", "delete system accounting destination tacplus server 172.100.100.1"},
+	undo: func(node string) []string {
+		return []string{"set system host-name " + node, "delete interfaces fxp0 description",
+			`set system tacplus-server 172.100.100.1 secret "` + labKeyDefault + `"`, "set system tacplus-server 172.100.100.1 routing-instance mgmt_junos",
+			`set system accounting destination tacplus server 172.100.100.1 secret "` + labKeyDefault + `"`,
+			"set system accounting destination tacplus server 172.100.100.1 routing-instance mgmt_junos"}
+	},
+	copyCmds: func(url string) []string {
+		return []string{"file copy " + url + " /var/tmp/" + l110File, "file copy " + url + " /var/tmp/" + l110File + " routing-instance mgmt_junos"}
+	},
+	replaceCmds: []string{"load override /var/tmp/" + l110File},
+	remove:      "file delete /var/tmp/" + l110File,
+}
+
+// secondServerLinesFor are the lines that put a TACACS+ server and its group membership back on EOS and NX-OS.
+func secondServerLinesFor(addr string) []string {
+	return []string{"tacacs-server host " + addr + " key 0 " + labKeyDefault, "aaa group server tacacs+ port49", "server " + addr, "exit"}
+}
+
+// l110Refusal matches the words a device uses for a line it did not take.
+var l110Refusal = regexp.MustCompile(`(?i)(^%|invalid input|error|failed|unable|cannot|not supported|aborted|unknown command|syntax error|incomplete)`)
+
+// l110Refused are the lines of a device's reply that say a line was refused, with every value hidden, at most limit of them.
+func l110Refused(reply string, values []string, limit int) (count int, shown []string) {
+	for _, ln := range strings.Split(strings.ReplaceAll(reply, "\r", ""), "\n") {
+		ln = strings.TrimSpace(ln)
+		if ln == "" || !l110Refusal.MatchString(ln) {
+			continue
+		}
+		count++
+		if len(shown) < limit {
+			shown = append(shown, oneLineMax(maskRestoreValues(ln, values), 160))
+		}
+	}
+	return
+}
+
+// l110Exec sends a command at the device's prompt and answers its confirmation questions, returning everything it said.
+func l110Exec(c *cliConn, cmd string, within time.Duration, prompts ...string) (string, error) {
+	confirm := []string{"(y/n)", "[y/n]", "[confirm]", "(yes/no)", "Proceed?", "Do you want to continue"}
+	from := len(c.transcript())
+	if err := c.send(cmd); err != nil {
+		return "", err
+	}
+	deadline := time.Now().Add(within)
+	for answered := 0; ; answered++ {
+		tail, err := c.expectFrom(from, time.Until(deadline), append(append([]string{}, prompts...), confirm...)...)
+		if err != nil {
+			return tail, err
+		}
+		last := tail
+		if len(last) > 160 {
+			last = last[len(last)-160:]
+		}
+		asked := false
+		for _, q := range confirm {
+			if strings.Contains(last, q) {
+				asked = true
+			}
+		}
+		if !asked || answered >= 3 {
+			return tail, nil
+		}
+		reply := "y"
+		if strings.Contains(last, "[confirm]") {
+			reply = ""
+		}
+		if err := c.send(reply); err != nil {
+			return tail, err
+		}
+		time.Sleep(time.Second)
+	}
+}
+
+type l110Run struct {
+	t       *testing.T
+	l       *lab
+	obs     strings.Builder
+	ev      stepEvidence
+	secrets []string
+	version string
+	dir     string
+	fatal   error
+}
+
+func (r *l110Run) say(format string, a ...any) { fmt.Fprintf(&r.obs, format+"\n", a...) }
+
+func TestL110Restore(t *testing.T) {
+	eachPlatform(t, func(t *testing.T, l *lab) {
+		if _, ok := l110Platforms[l.p.name]; !ok {
+			t.Skipf("L110 has no restore commands for %s", l.p.name)
+		}
+		stop := l.capture(t, "L110-restore")
+		defer stop()
+		r := &l110Run{t: t, l: l}
+		r.run(t)
+		r.write(t, l.captureLine(t))
+	})
+}
+
+// junosHashOf is the encrypted password of a user in a Junos configuration, "" for none.
+func junosHashOf(cfg, user string) string {
+	for _, l := range configLines(cfg) {
+		path, text, _ := strings.Cut(l, "\x00")
+		if strings.Contains(path, "user "+user) && strings.HasPrefix(text, "encrypted-password ") {
+			return strings.Trim(strings.TrimSuffix(strings.TrimSpace(strings.TrimPrefix(text, "encrypted-password ")), ";"), `"`)
+		}
+	}
+	return ""
+}
+
+func (r *l110Run) run(t *testing.T) {
+	l := r.l
+	pf := l110Platforms[l.p.name]
+	node := l.p.node
+	r.dir = privateDir(t, "l110-"+l.p.name)
+	t.Cleanup(func() { _ = os.RemoveAll(r.dir) }) // the copies of the file, with their values, also after a failure
+	r.version = fmt.Sprintf("%s (`%s`), Oxidized %s (image `%s`)", l.p.version, l.p.image, oxidizedBuild, oxidizedImage)
+
+	// 1. A backup, with the shipped example and the example's role.
+	o := startOxidized(t, l, true, "l110", nil)
+	o.awaitNode(node, 3*time.Minute)
+	if err := useShippedExample(o); err != nil {
+		t.Fatalf("INVALID: %v", err)
+	}
+	o.awaitRun(node, time.Time{}, 5*time.Minute)
+	start := time.Now()
+	if err := wrapperFault(o.runWrapper("15m")); err != nil {
+		t.Fatalf("INVALID: the backup: %v", err)
+	}
+	status, ended := o.awaitRun(node, start, 5*time.Minute)
+	r.say("- **Stack:** the compose stack with Oxidized, `examples/oxidized/config` as it ships (`vars: {remove_secret: true}`), the example's role; one backup, run %s with status `%s`.",
+		endedWord(ended, 5*time.Minute), status)
+	if !ended || status != "success" {
+		t.Fatalf("INVALID: the backup did not run (status %q, ended %v)", status, ended)
+	}
+
+	// 2. The page's step 1: the git command, as the page writes it.
+	copyPath := filepath.Join(r.dir, node+".restore")
+	gitErr := exec.Command("sh", "-c", `umask 077; git --git-dir "$1" show "HEAD:$2" > "$3"`, "sh", filepath.Join(o.dir, "configs.git"), node, copyPath).Run()
+	gitWorked := gitErr == nil
+	backup, readErr := os.ReadFile(copyPath)
+	if !gitWorked || readErr != nil || strings.TrimSpace(string(backup)) == "" {
+		// the page's command did not give a file: the backup is read through Oxidized's API so that the rest can go on
+		text, err := o.fetchConfig(node)
+		if err != nil || strings.TrimSpace(text) == "" {
+			t.Fatalf("INVALID: no backup could be read (git show: %v; API: %v)", gitErr, err)
+		}
+		backup = []byte(text)
+		if err := os.WriteFile(copyPath, backup, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r.say("- **Page step 1** (`git --git-dir ~/.config/oxidized/configs.git show HEAD:%s > file`, umask 077): worked as written: %s. The copy is %d bytes, mode 0600.",
+		"NODE", yesNo(gitWorked), len(backup))
+	r.ev.add("git_show", map[string]any{"worked_as_written": gitWorked, "bytes": len(backup)})
+
+	// 3. Steps 2 and 3: the marks, and the values put back.
+	rs := restorer{TacacsKey: labKeyDefault, BreakglassUser: breakglassUser, BreakglassPassword: breakglassPassword, Gen: randomValue}
+	if strings.HasPrefix(l.p.name, "juniper") {
+		if p, err := l.startupConfigPath(); err == nil {
+			if raw, err := os.ReadFile(p); err == nil {
+				rs.BreakglassHash = junosHashOf(string(raw), breakglassUser)
+			}
+		}
+		if rs.BreakglassHash == "" {
+			t.Fatal("INVALID: the break-glass account's hash is not in the startup config, so it cannot be put back")
+		}
+	}
+	restored, rep := restoreFromBackup(string(backup), rs)
+	r.secrets = append(r.secrets, rep.Values...)
+	r.secrets = append(r.secrets, breakglassPassword, labKeyDefault)
+	if err := os.WriteFile(copyPath, []byte(restored), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.say("- **Page steps 2 and 3** (find each mark, put a value in each place): %s.", restoreSentence(rep))
+	r.ev.add("restore_file", map[string]any{"found": rep.Found, "put": rep.Put, "left": rep.Left, "added": rep.Added})
+
+	// The table: what the backup lacks against what the running device holds, by kind.
+	pre := r.deviceRead(t, pf, pf.show)
+	lost := lostKinds(pre, string(backup))
+	notNamed, namedNotLost := pageGaps(l.p.name, lost)
+	r.say("- **Page's table for this platform** (%s): kinds the device holds with a value and the backup does not: %s. Kinds the page does not name: %s. Kinds the page names that nothing was lost of: %s.",
+		strings.Join(restorePageTable[l.p.name], ", "), kindsSentence(lost), kindsSentence(notNamed), kindsSentence(namedNotLost))
+	r.ev.add("page_table", map[string]any{"lost_kinds": lost, "not_named_by_page": notNamed, "named_not_lost": namedNotLost,
+		"table_complete": len(notNamed) == 0})
+
+	// 4. Change the running device visibly, load the file, and log in. Everything on the device is done with port49d stopped,
+	// the way the page says to restore (the break-glass account), and the device is put back as it was afterwards.
+	srv, err := serveOnce("172.100.100.1", l.p.addr, "/"+l110File, copyPath)
+	if err != nil {
+		t.Fatalf("INVALID: serving the restored file to the device: %v", err)
+	}
+	defer srv.Close()
+	var res l110Device
+	l.withAdminCLI(t, l110OpenCLI, func(c *cliConn) error {
+		res = r.onDevice(c, pf, srv)
+		return nil
+	})
+	if res.openFault != "" {
+		r.fatal = errors.New(res.openFault)
+	}
+	srv.Close()
+
+	// 5. A login through port49, with the key that was put back.
+	viaPort49 := false
+	if user, token, err := o.mintLogin(t, node, "L110 restore"); err == nil {
+		if outs, err := l.loginWithin(user, token, 60*time.Second, pf.show); err == nil && len(outs) > 0 && hostnameLine(outs[0]) != "" {
+			viaPort49 = true
+		}
+	}
+
+	// 6. Whatever the restore did, the device is put back as it was.
+	var undone string
+	l.withAdminCLI(t, l110OpenCLI, func(c *cliConn) error {
+		if strings.HasPrefix(l.p.name, "juniper") {
+			_, _ = c.sendExpect(pf.remove, 60*time.Second, junosOpPrompt)
+			if err := junosPrepare(c); err != nil {
+				return err
+			}
+		} else {
+			_, _ = l110Exec(c, pf.remove, 60*time.Second, c.prompt) // the file, if the run stopped before it was removed
+		}
+		_ = r.applyLines(c, pf, pf.undo(node), true)
+		undone = r.show(c, pf)
+		return nil
+	})
+	back := diffRunning(pre, undone)
+	r.say("- **The device after the undo lines** differs from before in %d lines (it must be 0).", back.Differ)
+	if back.Differ != 0 {
+		t.Errorf("the device was not left as it was: %d lines differ after the undo lines", back.Differ)
+	}
+
+	r.report(t, res, viaPort49, pre)
+	if r.fatal != nil {
+		t.Fatalf("INVALID: %s", maskRestoreValues(r.fatal.Error(), r.secrets))
+	}
+	if !res.tookAsIs || res.diff.Differ != 0 || !res.breakglassOK || !viaPort49 {
+		t.Errorf("the restore did not pass: took as is %v, %d lines differ, break-glass %v, port49 %v", res.tookAsIs, res.diff.Differ, res.breakglassOK, viaPort49)
+	}
+}
+
+// useShippedExample writes examples/oxidized/config as it ships into the stack and restarts Oxidized on it.
+func useShippedExample(o *oxidized) error {
+	raw, err := os.ReadFile(filepath.Join(o.repo, "examples", "oxidized", "config"))
+	if err != nil {
+		return err
+	}
+	cfg, err := harnessOxidizedConfig(string(raw), true)
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(o.dir, "config"), []byte(cfg), 0o600); err != nil {
+		return err
+	}
+	if out, err := o.c.run("--profile", "oxidized", "restart", "oxidized"); err != nil {
+		return fmt.Errorf("restarting Oxidized: %v\n%s", err, tailOf(out, 400))
+	}
+	return o.awaitREST(3 * time.Minute)
+}
+
+// l110OpenCLI opens the break-glass CLI this platform's configuration is changed over.
+func l110OpenCLI(l *lab) (*cliConn, error) { return l.l110FreshLogin() }
+
+type l110Device struct {
+	openFault                        string
+	mutated, hostChanged, serverGone bool
+	copyWorked                       string
+	replaceWorked                    string
+	tookAsIs                         bool
+	refused                          int
+	refusedShown                     []string
+	diff                             runningDiff
+	differing                        []string
+	breakglassOK                     bool
+	copyTried, replaceTried          []string
+}
+
+func (r *l110Run) show(c *cliConn, pf l110Platform) string {
+	if strings.HasPrefix(r.l.p.name, "juniper") {
+		out, err := c.sendExpect(pf.show, 180*time.Second, junosOpPrompt)
+		if err != nil {
+			return ""
+		}
+		return cleanShow(out, "")
+	}
+	out, err := r.l.adminShow(c, pf.show)
+	if err != nil {
+		return ""
+	}
+	return cleanShow(out, strings.TrimSuffix(c.prompt, "#"))
+}
+
+// deviceRead reads one command's output over the break-glass CLI, port49d stopped.
+func (r *l110Run) deviceRead(t *testing.T, pf l110Platform, cmd string) string {
+	var out string
+	r.l.withAdminCLI(t, l110OpenCLI, func(c *cliConn) error {
+		out = r.show(c, pf)
+		return nil
+	})
+	if strings.TrimSpace(out) == "" {
+		t.Fatalf("INVALID: the running configuration could not be read over the break-glass account")
+	}
+	return out
+}
+
+// applyLines types configuration lines. A refusal is returned only when strict.
+func (r *l110Run) applyLines(c *cliConn, pf l110Platform, lines []string, lenient bool) error {
+	l := r.l
+	if strings.HasPrefix(l.p.name, "juniper") {
+		_, err := junosConfigure(c, lines...)
+		return err
+	}
+	cfg := l.p.node + "(config"
+	if _, err := c.sendExpect("configure terminal", 45*time.Second, cfg); err != nil {
+		return err
+	}
+	var first error
+	for _, ln := range lines {
+		got, err := c.sendExpect(ln, 60*time.Second, cfg)
+		if err != nil {
+			return err
+		}
+		if (strings.Contains(got, "% ") || strings.Contains(got, "ERROR")) && first == nil {
+			first = fmt.Errorf("%q was refused by the device", ln)
+		}
+	}
+	if _, err := c.sendExpect("end", 45*time.Second, c.prompt); err != nil {
+		return err
+	}
+	if lenient {
+		return nil
+	}
+	return first
+}
+
+// onDevice is steps 4 to 6 of the page on the device: the visible changes, the file fetched, the replace, the readbacks.
+func (r *l110Run) onDevice(c *cliConn, pf l110Platform, srv *onceServer) (res l110Device) {
+	l := r.l
+	junos := strings.HasPrefix(l.p.name, "juniper")
+	if junos {
+		if err := junosPrepare(c); err != nil {
+			res.openFault = "no Junos CLI: " + err.Error()
+			return
+		}
+	}
+	before := r.show(c, pf)
+	if len(pf.prepare) > 0 {
+		if err := r.applyLines(c, pf, pf.prepare, true); err != nil {
+			res.openFault = "the lines the transfer needs: " + err.Error()
+			return
+		}
+	}
+	if err := r.applyLines(c, pf, pf.mutate, false); err != nil {
+		res.openFault = "changing the device before the restore: " + err.Error()
+		return
+	}
+	mutated := r.show(c, pf)
+	res.mutated = true
+	res.hostChanged = hostnameLine(mutated) != hostnameLine(before)
+	res.serverGone = secretCounts(mutated)["tacacs_radius_key"].WithValue < secretCounts(before)["tacacs_radius_key"].WithValue
+	r.say("- **The device changed before the restore:** hostname line changed: %s; the TACACS+ server's shared secret gone from the configuration: %s; description line there: %s.",
+		yesNo(res.hostChanged), yesNo(res.serverGone), yesNo(strings.Contains(mutated, "description l110")))
+
+	// The file reaches the device: the device fetches it from this host.
+	urlText := srv.URL
+	for _, cmd := range pf.copyCmds(urlText) {
+		res.copyTried = append(res.copyTried, strings.ReplaceAll(cmd, urlText, "http://HOST:PORT/"+l110File))
+		var out string
+		var err error
+		if junos {
+			out, err = c.sendExpect(cmd, 120*time.Second, junosOpPrompt)
+		} else {
+			out, err = l110Exec(c, cmd, 120*time.Second, c.prompt)
+		}
+		_ = out
+		fetched := false
+		select {
+		case <-srv.Done:
+			fetched = true
+		case <-time.After(20 * time.Second):
+		}
+		if fetched && err == nil {
+			res.copyWorked = res.copyTried[len(res.copyTried)-1]
+			break
+		}
+	}
+	if res.copyWorked == "" {
+		res.openFault = "no way to have the device fetch the file worked; tried: " + strings.Join(res.copyTried, " | ")
+		return
+	}
+
+	// The replace, with the platform's own command.
+	for i, cmd := range pf.replaceCmds {
+		res.replaceTried = append(res.replaceTried, cmd)
+		var out string
+		var err error
+		if junos {
+			out, err = r.junosLoad(c, cmd)
+		} else {
+			out, err = l110Exec(c, cmd, 240*time.Second, c.prompt)
+		}
+		count, shown := l110Refused(out, r.secrets, 10)
+		if err != nil {
+			count++
+			shown = append(shown, oneLineMax(maskRestoreValues(err.Error(), r.secrets), 160))
+		}
+		if i == 0 {
+			res.refused, res.refusedShown = count, shown
+			res.tookAsIs = count == 0
+		}
+		if count == 0 {
+			res.replaceWorked = cmd
+			break
+		}
+	}
+	after := r.show(c, pf)
+	res.diff = diffRunning(before, after)
+	res.differing = r.differing(before, after, 10)
+
+	// Break-glass, over a fresh login: the account is among what the file put back.
+	if bc, err := l.l110FreshLogin(); err == nil {
+		res.breakglassOK = true
+		bc.Close()
+	}
+	// The file on the device goes.
+	if junos {
+		_, _ = c.sendExpect(pf.remove, 60*time.Second, junosOpPrompt)
+	} else {
+		_, _ = l110Exec(c, pf.remove, 60*time.Second, c.prompt)
+	}
+	return
+}
+
+// junosLoad is `load override FILE`, `commit check` and `commit`, in configuration mode, and leaves it.
+func (r *l110Run) junosLoad(c *cliConn, loadCmd string) (string, error) {
+	var all strings.Builder
+	if out, err := c.sendExpect("configure", 60*time.Second, junosCfgPrompt); err != nil {
+		return out, err
+	}
+	for _, step := range []struct{ cmd, ok string }{{loadCmd, "load complete"}, {"commit check", "configuration check succeeds"}, {"commit", "commit complete"}} {
+		out, err := c.sendExpect(step.cmd, 240*time.Second, junosCfgPrompt)
+		all.WriteString(out)
+		if err != nil {
+			return all.String(), err
+		}
+		if !strings.Contains(out, step.ok) {
+			_, _ = c.sendExpect("rollback 0", 60*time.Second, junosCfgPrompt)
+			_, _ = c.sendExpect("exit", 60*time.Second, junosOpPrompt)
+			return all.String(), fmt.Errorf("%q did not say %q", step.cmd, step.ok)
+		}
+	}
+	_, err := c.sendExpect("exit", 60*time.Second, junosOpPrompt)
+	return all.String(), err
+}
+
+// l110FreshLogin logs in as the break-glass account over a new connection.
+func (l *lab) l110FreshLogin() (*cliConn, error) {
+	if strings.HasPrefix(l.p.name, "juniper") {
+		return l.junosCLI(breakglassUser, breakglassPassword)
+	}
+	return adminCLI(l)
+}
+
+// differing are up to limit lines that are in one running configuration and not the other, with values hidden.
+func (r *l110Run) differing(before, after string, limit int) []string {
+	have := map[string]int{}
+	for _, l := range configLines(after) {
+		have[l]++
+	}
+	var out []string
+	for _, l := range configLines(before) {
+		if kind, _, ok := classifyStatement(l); ok && kind != "" {
+			continue
+		}
+		if have[l] > 0 {
+			have[l]--
+			continue
+		}
+		if len(out) < limit {
+			_, text, _ := strings.Cut(l, "\x00")
+			out = append(out, oneLineMax(maskRestoreValues(strings.TrimSpace(text), r.secrets), 120))
+		}
+	}
+	return out
+}
+
+func (r *l110Run) report(t *testing.T, res l110Device, viaPort49 bool, pre string) {
+	l := r.l
+	r.say("- **Transfer** (the page leaves it to the reader): the device fetched the file with `%s` (tried: %s).", l110OrNone(res.copyWorked), strings.Join(res.copyTried, " | "))
+	r.say("- **Replace** (\"the way you always restore this platform\"): the command that worked: `%s`; commands tried, in order: `%s`.", l110OrNone(res.replaceWorked), strings.Join(res.replaceTried, "`, `"))
+	if res.tookAsIs {
+		r.say("- **The platform took the file as it is:** yes, with the first command.")
+	} else {
+		r.say("- **The platform took the file as it is:** no. Lines of its reply that say a line was refused: %d. The first %d, values hidden: %s.",
+			res.refused, len(res.refusedShown), "`"+strings.Join(res.refusedShown, "`; `")+"`")
+	}
+	r.say("- **Running configuration after the restore against before:** %d lines differ; secret statements the device had and no longer has, by kind: %s; secret statements it has now and had not: %s. Lines that differ (values hidden): %s.",
+		res.diff.Differ, l110Counts(res.diff.SecretMissing), l110Counts(res.diff.SecretAdded), l110Quoted(res.differing))
+	r.say("- **Break-glass login after the restore:** %s. **Login through port49 after the restore:** %s.", yesNo(res.breakglassOK), yesNo(viaPort49))
+	r.ev.add("device", map[string]any{
+		"hostname_changed": res.hostChanged, "server_gone": res.serverGone, "copy_command": res.copyWorked, "replace_command": res.replaceWorked,
+		"took_as_is": res.tookAsIs, "refused_lines": res.refused, "lines_differ": res.diff.Differ,
+		"secret_missing_by_kind": res.diff.SecretMissing, "secret_added_by_kind": res.diff.SecretAdded,
+		"breakglass_login": res.breakglassOK, "port49_login": viaPort49, "platform": l.p.name,
+	})
+}
+
+func l110OrNone(s string) string {
+	if s == "" {
+		return "none"
+	}
+	return s
+}
+
+func l110Counts(m map[string]int) string {
+	if len(m) == 0 {
+		return "none"
+	}
+	var ps []string
+	for _, k := range restoreOrder(m) {
+		ps = append(ps, fmt.Sprintf("%s %d", k, m[k]))
+	}
+	return strings.Join(ps, ", ")
+}
+
+func l110Quoted(l []string) string {
+	if len(l) == 0 {
+		return "none"
+	}
+	return "`" + strings.Join(l, "`; `") + "`"
+}
+
+func (r *l110Run) write(t *testing.T, captureLine string) {
+	t.Helper()
+	name := "L110-restore-" + r.l.p.name
+	evPath := filepath.Join("tests", "lab", "evidence", name+".json")
+	body, err := r.ev.encode(r.secrets)
+	if err != nil {
+		t.Fatal(err)
+	}
+	obs := "- **Device capture:** " + captureLine + "\n" + r.obs.String()
+	note := workloadNote("L110", r.l.p.name, l110Claim, obs, evPath, runLine(), r.version)
+	if lerr := stepLeak(note, r.secrets); lerr != nil {
+		t.Fatalf("the note is not written: %v", lerr)
+	}
+	for _, d := range []string{"evidence", "results"} {
+		if err := os.MkdirAll(filepath.Join(root, "tests", "lab", d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(root, evPath), body, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	notePath := filepath.Join(root, "tests", "lab", "results", name+".md")
+	if err := os.WriteFile(notePath, []byte(labcreds.RedactNote(note)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("wrote %s and %s", notePath, filepath.Join(root, evPath))
+}
