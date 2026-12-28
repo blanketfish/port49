@@ -5799,7 +5799,7 @@ can read everything.</p>
 </ol>
 <h3 id="put-them-in-the-cluster-with-external-secrets-recommended">Put them in the cluster: with External Secrets (recommended)<a class="headerlink" href="#put-them-in-the-cluster-with-external-secrets-recommended" title="Permanent link">&para;</a></h3>
 <p><a href="https://external-secrets.io">External Secrets Operator</a> copies your secrets from a secrets manager into the cluster. The examples use Vault. For another manager, change
-the store in <code>external-secret.yaml</code>.</p>
+the store in your copy of <code>external-secret.yaml</code> (step 5).</p>
 <ol>
 <li>
 <p>Install External Secrets Operator, and give it a Vault role that may read only port49's secrets:</p>
@@ -5818,16 +5818,19 @@ vault<span class="w"> </span>kv<span class="w"> </span>put<span class="w"> </spa
    <a href="https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-issuing-ca-new"><code>port49d key issuing-ca new</code></a>. Run it once: <code>-cas=0</code> refuses to replace a CA.</p>
 <p><div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>port49d<span class="w"> </span>key<span class="w"> </span>issuing-ca<span class="w"> </span>new<span class="w"> </span>--json<span class="w"> </span><span class="p">|</span><span class="w"> </span>vault<span class="w"> </span>kv<span class="w"> </span>put<span class="w"> </span>-mount<span class="o">=</span>secret<span class="w"> </span>-cas<span class="o">=</span><span class="m">0</span><span class="w"> </span>port49/issuing-ca<span class="w"> </span>-
 </code></pre></div>
-4. In <code>deploy/helm/port49/examples/</code>, edit <code>external-secret.yaml</code> and <code>external-secret-install.yaml</code>: your Vault's address, and one entry for each TACACS+ key you have. Delete
-   the ExternalSecret <code>port49-sign-in-ca</code> if nobody signs in with a certificate, and <code>port49-issuing-ca</code> if everyone does. Then apply them:</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>deploy/helm/port49/examples/external-secret.yaml<span class="w"> </span>-f<span class="w"> </span>deploy/helm/port49/examples/external-secret-install.yaml
+4. Copy the two examples, and keep the copies beside your <code>values.yaml</code>. A new version of port49 replaces the files in <code>examples/</code>:</p>
+<p><div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>cp<span class="w"> </span>deploy/helm/port49/examples/external-secret.yaml<span class="w"> </span>deploy/helm/port49/examples/external-secret-install.yaml<span class="w"> </span>.
+</code></pre></div>
+5. Edit your copies: your Vault's address, and one entry for each TACACS+ key you have. Delete the ExternalSecret <code>port49-sign-in-ca</code> if nobody signs in with a
+   certificate, and <code>port49-issuing-ca</code> if everyone does. Then apply them:</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>external-secret.yaml<span class="w"> </span>-f<span class="w"> </span>external-secret-install.yaml
 kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>get<span class="w"> </span>externalsecret
 kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>describe<span class="w"> </span>secret<span class="w"> </span>port49-encryption
 </code></pre></div>
 <p><strong>You should see:</strong> <code>SecretSynced</code> for each one, and <code>encryption.key: 32 bytes</code>.</p>
 </li>
 </ol>
-<p>With Argo CD or Flux, put the same objects under <code>extraObjects:</code> in <code>values.yaml</code> in place of step 4 (<code>examples/values-external-secrets.yaml</code> has them).</p>
+<p>With Argo CD or Flux, put the same objects under <code>extraObjects:</code> in <code>values.yaml</code> in place of steps 4 and 5 (<code>examples/values-external-secrets.yaml</code> has them).</p>
 <h3 id="put-them-in-the-cluster-by-hand">Put them in the cluster: by hand<a class="headerlink" href="#put-them-in-the-cluster-by-hand" title="Permanent link">&para;</a></h3>
 <p>Put the keys and certificates into the six Secrets that the chart reads:</p>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>port49-device-keys<span class="w"> </span>--from-file<span class="o">=</span><span class="nv">core_v1</span><span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-secrets/core_v1"</span>
@@ -5958,15 +5961,18 @@ port49d<span class="w"> </span>store-roles<span class="w"> </span>--config<span 
 2. Run them as etcd's root, in a Job. It also turns on etcd's login check. The Job downloads <code>etcdctl</code> from Alpine's package mirror, so
    it needs internet access:</p>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49-etcd<span class="w"> </span>create<span class="w"> </span>configmap<span class="w"> </span>port49-etcd-roles<span class="w"> </span>--from-file<span class="o">=</span>roles.sh<span class="w"> </span>--dry-run<span class="o">=</span>client<span class="w"> </span>-o<span class="w"> </span>yaml<span class="w"> </span><span class="p">|</span><span class="w"> </span>kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>-
+kubectl<span class="w"> </span>-n<span class="w"> </span>port49-etcd<span class="w"> </span>delete<span class="w"> </span>secret<span class="w"> </span>port49-etcd-root<span class="w"> </span>--ignore-not-found
 kubectl<span class="w"> </span>-n<span class="w"> </span>port49-etcd<span class="w"> </span>create<span class="w"> </span>secret<span class="w"> </span>generic<span class="w"> </span>port49-etcd-root<span class="w"> </span>--from-file<span class="o">=</span>ca.crt<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-pki/etcd-ca.pem"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>--from-file<span class="o">=</span>tls.crt<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-pki/root.pem"</span><span class="w"> </span>--from-file<span class="o">=</span>tls.key<span class="o">=</span><span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-pki/root-key.pem"</span>
 kubectl<span class="w"> </span>-n<span class="w"> </span>port49-etcd<span class="w"> </span>delete<span class="w"> </span>job<span class="w"> </span>etcd-init<span class="w"> </span>--ignore-not-found
 kubectl<span class="w"> </span>-n<span class="w"> </span>port49-etcd<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>deploy/helm/port49/examples/etcd/etcd-init-job.yaml
 kubectl<span class="w"> </span>-n<span class="w"> </span>port49-etcd<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--for<span class="o">=</span><span class="nv">condition</span><span class="o">=</span><span class="nb">complete</span><span class="w"> </span>job/etcd-init<span class="w"> </span>--timeout<span class="o">=</span>300s
+kubectl<span class="w"> </span>-n<span class="w"> </span>port49-etcd<span class="w"> </span>logs<span class="w"> </span>job/etcd-init
 </code></pre></div>
 </li>
 </ol>
-<p><strong>You should see:</strong> <code>job.batch/etcd-init condition met</code>.</p>
+<p><strong>You should see:</strong> <code>job.batch/etcd-init condition met</code>, and then <code>etcd-init: the roles are applied</code>.</p>
+<p><code>timed out waiting for the condition</code>? Run the last line by itself: the log says why.</p>
 <h2 id="6-start-port49">6. Start port49<a class="headerlink" href="#6-start-port49" title="Permanent link">&para;</a></h2>
 <ol>
 <li>
@@ -6019,6 +6025,7 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 </li>
 </ol>
 <p><strong>You should see:</strong> <code>created the enrollment store; password sign-in is on</code>. The broker finds the store within 30 seconds.</p>
+<p><code>timed out waiting for the condition</code>? Run the last line by itself. <code>the enrollment store is already there</code> means that this step is done.</p>
 <h2 id="what-next">What next<a class="headerlink" href="#what-next" title="Permanent link">&para;</a></h2>
 <p><strong>Next:</strong> <a href="https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/">Choose how people sign in</a> has the provider's side of the choice you made in step 4.</p>
 <p>When you need it: <a href="https://blanketfish.github.io/port49/latest/install/scaling/">more servers</a>, <a href="https://blanketfish.github.io/port49/latest/install/tls/">TACACS+ over TLS</a>,

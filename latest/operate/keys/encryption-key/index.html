@@ -5617,11 +5617,12 @@ mkdir<span class="w"> </span>-m<span class="w"> </span><span class="m">0700</spa
 <p><strong>With External Secrets,</strong> save it in Vault:</p>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>base64<span class="w"> </span>-w0<span class="w"> </span>~/port49-secrets/encryption-e2.key<span class="w"> </span><span class="p">|</span><span class="w"> </span>vault<span class="w"> </span>kv<span class="w"> </span>put<span class="w"> </span>-mount<span class="o">=</span>secret<span class="w"> </span>-cas<span class="o">=</span><span class="m">0</span><span class="w"> </span>port49/encryption/e2<span class="w"> </span><span class="nv">value</span><span class="o">=</span>-
 </code></pre></div>
-<p>Then add an entry to the ExternalSecret <code>port49-encryption</code>, below the one for <code>encryption.key</code>, and apply the file:</p>
-<div class="highlight"><span class="filename">deploy/helm/port49/examples/external-secret-install.yaml</span><pre><span></span><code><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">secretKey</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">encryption-e2</span>
+<p>Then add an entry to the ExternalSecret <code>port49-encryption</code>, below the one for <code>encryption.key</code>:</p>
+<div class="highlight"><span class="filename">external-secret-install.yaml</span><pre><span></span><code><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">secretKey</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">encryption-e2</span>
 <span class="w">      </span><span class="nt">remoteRef</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="nv">port49/encryption/e2</span><span class="p p-Indicator">,</span><span class="nt"> property</span><span class="p">:</span><span class="w"> </span><span class="nv">value</span><span class="p p-Indicator">,</span><span class="nt"> decodingStrategy</span><span class="p">:</span><span class="w"> </span><span class="nv">Base64</span><span class="p p-Indicator">}</span>
 </code></pre></div>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>deploy/helm/port49/examples/external-secret-install.yaml
+<p>Apply the file you edited at install. An entry that is missing in it is removed from the Secret, and a broker that needs it doesn't start again.</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>external-secret-install.yaml
 kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>describe<span class="w"> </span>secret<span class="w"> </span>port49-encryption
 </code></pre></div>
 <p><strong>By hand,</strong> add it to the Secret:</p>
@@ -5757,8 +5758,8 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>get<span class="w"> </span>configmap<span class="w"> </span>port49-port49d<span class="w"> </span>port49-broker<span class="w"> </span>-o<span class="w"> </span>yaml<span class="w"> </span><span class="p">|</span><span class="w"> </span>grep<span class="w"> </span>/etc/port49/secrets/
 </code></pre></div>
 <p>Both lines must name <code>encryption-e2</code>, and none <code>encryption.key</code>. Then delete the old file.</p>
-<p><strong>With External Secrets,</strong> take the entry <code>encryption.key</code> out of the ExternalSecret, and apply the file. Run the second line again until <code>encryption.key</code> is gone:</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>deploy/helm/port49/examples/external-secret-install.yaml
+<p><strong>With External Secrets,</strong> take the entry <code>encryption.key</code> out of the ExternalSecret, and apply your file. Run the second line again until <code>encryption.key</code> is gone:</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>external-secret-install.yaml
 kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>describe<span class="w"> </span>secret<span class="w"> </span>port49-encryption
 </code></pre></div>
 <p><strong>By hand:</strong></p>

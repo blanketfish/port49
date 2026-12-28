@@ -5815,7 +5815,7 @@ kubectl<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> <
 kubectl<span class="w"> </span>-n<span class="w"> </span>port49-etcd<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--for<span class="o">=</span><span class="nv">condition</span><span class="o">=</span><span class="nb">complete</span><span class="w"> </span>job/restore-unspent<span class="w"> </span>--timeout<span class="o">=</span>4m
 kubectl<span class="w"> </span>-n<span class="w"> </span>port49-etcd<span class="w"> </span>logs<span class="w"> </span>job/restore-unspent<span class="w"> </span>--all-containers
 </code></pre></div>
-<p><strong>Check:</strong> the <code>wait</code> returns. If it times out, the log says why.</p>
+<p><strong>Check:</strong> <code>condition met</code>. <code>timed out waiting for the condition</code>? Run the last line by itself: the log says why.</p>
 </div>
 </div>
 </div>

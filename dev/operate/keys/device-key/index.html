@@ -5649,11 +5649,13 @@ ssh<span class="w"> </span>-t<span class="w"> </span>host<span class="w"> </span
 <p><strong>With External Secrets,</strong> save it in Vault:</p>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>vault<span class="w"> </span>kv<span class="w"> </span>put<span class="w"> </span>-mount<span class="o">=</span>secret<span class="w"> </span>-cas<span class="o">=</span><span class="m">0</span><span class="w"> </span>port49/devices/core-v2<span class="w"> </span><span class="nv">value</span><span class="o">=</span>@<span class="s2">"</span><span class="nv">$HOME</span><span class="s2">/port49-secrets/core_v2"</span>
 </code></pre></div>
-<p>Then add an entry to the ExternalSecret <code>port49-device-keys</code>, and apply the file. Run the second line again until it lists <code>core_v2</code>:</p>
-<div class="highlight"><span class="filename">deploy/helm/port49/examples/external-secret.yaml</span><pre><span></span><code><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">secretKey</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core_v2</span>
+<p>Then add an entry to the ExternalSecret <code>port49-device-keys</code>:</p>
+<div class="highlight"><span class="filename">external-secret.yaml</span><pre><span></span><code><span class="w">    </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">secretKey</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">core_v2</span>
 <span class="w">      </span><span class="nt">remoteRef</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="nv">port49/devices/core-v2</span><span class="p p-Indicator">,</span><span class="nt"> property</span><span class="p">:</span><span class="w"> </span><span class="nv">value</span><span class="p p-Indicator">}</span>
 </code></pre></div>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>deploy/helm/port49/examples/external-secret.yaml
+<p>Apply the file you edited at install. An entry that is missing in it is removed from the Secret, and a port49d that needs it doesn't start again. Run the second line again until it
+lists <code>core_v2</code>:</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>apply<span class="w"> </span>-f<span class="w"> </span>external-secret.yaml
 kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>describe<span class="w"> </span>secret<span class="w"> </span>port49-device-keys
 </code></pre></div>
 <p><strong>By hand,</strong> make the Secret again, with a <code>--from-file</code> line for every key that the policy names, the old one too. Without one of them port49d doesn't start:</p>

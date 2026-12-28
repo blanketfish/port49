@@ -5580,7 +5580,7 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>create<span class="w"> </span>job<span class="w"> </span>snapshot-check<span class="w"> </span>--from<span class="o">=</span>cronjob/port49-etcd-snapshot<span class="w"> </span><span class="o">&amp;&amp;</span>
 <span class="w">  </span>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--for<span class="o">=</span><span class="nv">condition</span><span class="o">=</span><span class="nb">complete</span><span class="w"> </span>job/snapshot-check<span class="w"> </span>--timeout<span class="o">=</span>300s
 </code></pre></div>
-<p><strong>You should see:</strong> <code>condition met</code>.</p>
+<p><strong>You should see:</strong> <code>condition met</code>. <code>timed out waiting for the condition</code>? <code>kubectl -n port49 logs job/snapshot-check --all-containers</code> says why.</p>
 </li>
 <li>
 <p>Copy the volume's files out of the cluster every day.</p>
@@ -5632,7 +5632,7 @@ docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w">
 kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>create<span class="w"> </span>job<span class="w"> </span>export-check<span class="w"> </span>--from<span class="o">=</span>cronjob/port49-enrollments-export<span class="w"> </span><span class="o">&amp;&amp;</span>
 <span class="w">  </span>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--for<span class="o">=</span><span class="nv">condition</span><span class="o">=</span><span class="nb">complete</span><span class="w"> </span>job/export-check<span class="w"> </span>--timeout<span class="o">=</span>300s
 </code></pre></div>
-<p><strong>You should see:</strong> <code>condition met</code>.</p>
+<p><strong>You should see:</strong> <code>condition met</code>. <code>timed out waiting for the condition</code>? <code>kubectl -n port49 logs job/export-check --all-containers</code> says why.</p>
 </li>
 </ol>
 </div>
