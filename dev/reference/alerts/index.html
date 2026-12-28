@@ -6035,6 +6035,28 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#port49_changed_file_not_in_use" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49_changed_file_not_in_use
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49_trusted_ca_expiring" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49_trusted_ca_expiring
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -6228,6 +6250,17 @@
     <span class="md-ellipsis">
       
         port49_sign_ins_enrollment_store_lost
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49_directory_client_cert_expiring" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49_directory_client_cert_expiring
       
     </span>
   </a>
@@ -7581,6 +7614,28 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#port49_changed_file_not_in_use" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49_changed_file_not_in_use
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49_trusted_ca_expiring" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49_trusted_ca_expiring
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -7774,6 +7829,17 @@
     <span class="md-ellipsis">
       
         port49_sign_ins_enrollment_store_lost
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#port49_directory_client_cert_expiring" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49_directory_client_cert_expiring
       
     </span>
   </a>
@@ -8417,7 +8483,7 @@
 </code></pre></div>
 <h3 id="port49_store_client_cert_expiring">port49_store_client_cert_expiring<a class="headerlink" href="#port49_store_client_cert_expiring" title="Permanent link">&para;</a></h3>
 <p><strong>ticket</strong>, at once. A certificate that port49 shows etcd expires within 30 days. After that, logins (<code>daemon</code>), tokens (<code>broker</code>) or revocations (<code>_directory</code>) fail.</p>
-<p><strong>Do:</strong> <a href="../../operate/keys/etcd-certificates/#renew">Renew it</a>, then restart that process, one replica at a time.</p>
+<p><strong>Do:</strong> <a href="../../operate/keys/etcd-certificates/#renew">Renew it</a>. port49 uses the new files within two minutes, with no restart.</p>
 <div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="nv">port49_store_client_cert_expiry_timestamp_seconds</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="kr">time</span><span class="o">()</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">30</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">86400</span>
 </code></pre></div>
 <h3 id="port49_crypt_store_key_unknown">port49_crypt_store_key_unknown<a class="headerlink" href="#port49_crypt_store_key_unknown" title="Permanent link">&para;</a></h3>
@@ -8488,7 +8554,7 @@
 </code></pre></div>
 <h3 id="port49_store_member_cert_expiring">port49_store_member_cert_expiring<a class="headerlink" href="#port49_store_member_cert_expiring" title="Permanent link">&para;</a></h3>
 <p><strong>ticket</strong>, at once. The certificate one of etcd's members showed port49 expires within 30 days. After that, port49 refuses that member; with every member refused, logins, tokens and revocations fail.</p>
-<p><strong>Do:</strong> <a href="../../operate/keys/etcd-certificates/#renew">Renew the certificate</a> on that etcd member (<code>member</code> counts from 1 in <code>etcd.endpoints</code>), then restart the member. Restart the port49 process too, one replica at a time, so it reads the new one.</p>
+<p><strong>Do:</strong> <a href="../../operate/keys/etcd-certificates/#renew">Renew the certificate</a> on that etcd member (<code>member</code> counts from 1 in <code>etcd.endpoints</code>), then restart the member. port49 reads it again within an hour, with no restart.</p>
 <div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="nv">port49_store_member_cert_expiry_timestamp_seconds</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="kr">time</span><span class="o">()</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">30</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">86400</span>
 </code></pre></div>
 <h3 id="port49_store_ca_cert_expiring">port49_store_ca_cert_expiring<a class="headerlink" href="#port49_store_ca_cert_expiring" title="Permanent link">&para;</a></h3>
@@ -8547,8 +8613,19 @@
 </code></pre></div>
 <h3 id="port49_broker_tls_certificate_expiring">port49_broker_tls_certificate_expiring<a class="headerlink" href="#port49_broker_tls_certificate_expiring" title="Permanent link">&para;</a></h3>
 <p><strong>ticket</strong>, at once. The broker's own HTTPS certificate expires within 30 days. After that, clients refuse to connect, and nobody gets a new token.</p>
-<p><strong>Do:</strong> <a href="../../operate/keys/broker-certificate/#with-the-same-ca">Replace the certificate</a>, then restart the broker, one replica at a time.</p>
+<p><strong>Do:</strong> <a href="../../operate/keys/broker-certificate/#with-the-same-ca">Replace the certificate</a>. The broker uses the new files within two minutes, with no restart.</p>
 <div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="nv">port49_broker_tls_certificate_expiry_timestamp_seconds</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="kr">time</span><span class="o">()</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">30</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">86400</span>
+</code></pre></div>
+<h3 id="port49_changed_file_not_in_use">port49_changed_file_not_in_use<a class="headerlink" href="#port49_changed_file_not_in_use" title="Permanent link">&para;</a></h3>
+<p><strong>ticket</strong>, after 10m. A password or certificate file was changed, and port49 doesn't use the new one. It goes on with the old one, so logins work for now.</p>
+<p><strong>Do:</strong> <a href="../../troubleshoot/#read-the-log">Read the log</a>: it says why. The <code>file</code> label says which file. Put the right file in place. port49 looks again every minute. Don't restart before the right file is in place: a restart reads this file.</p>
+<p>The one exception is a log line that says port49 doesn't trust the CA of etcd's own certificate: put that CA in <code>ca_file</code> and restart, since <code>ca_file</code> is read only at the start.</p>
+<div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="nv">port49_changed_file_not_in_use</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
+</code></pre></div>
+<h3 id="port49_trusted_ca_expiring">port49_trusted_ca_expiring<a class="headerlink" href="#port49_trusted_ca_expiring" title="Permanent link">&para;</a></h3>
+<p><strong>ticket</strong>, after 1h. A CA that port49 checks certificates against ends within 90 days, or has ended. After that, the certificates it signed can't sign in or connect.</p>
+<p><strong>Do:</strong> Get certificates from a <a href="../../operate/keys/">new CA</a>. The <code>trusted_for</code> label says whose certificates: people's, scripts' or TLS devices'. For people and scripts, put the new CA in the file and restart: port49 reads that file only at its start.</p>
+<div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="nv">port49_trusted_ca_expiry_timestamp_seconds</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="kr">time</span><span class="o">()</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">90</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">86400</span>
 </code></pre></div>
 <h2 id="identity-providers-and-restores">Identity providers and restores<a class="headerlink" href="#identity-providers-and-restores" title="Permanent link">&para;</a></h2>
 <h3 id="port49_oidc_keys_stale">port49_oidc_keys_stale<a class="headerlink" href="#port49_oidc_keys_stale" title="Permanent link">&para;</a></h3>
@@ -8615,8 +8692,9 @@
 <div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_directory_lookups_total</span><span class="p">{</span><span class="nl">outcome</span><span class="o">=</span><span class="p">"</span><span class="s">ambiguous</span><span class="p">"}[</span><span class="s">10m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <h3 id="port49_directory_server_down">port49_directory_server_down<a class="headerlink" href="#port49_directory_server_down" title="Permanent link">&para;</a></h3>
-<p><strong>ticket</strong>, after 10m. A directory server keeps failing, so port49 uses your others. If none is left, password sign-ins fail, and other logins work from saved data for up to 4 hours.</p>
-<p><strong>Do:</strong> Run <code>openssl s_client -connect &lt;server&gt; &lt;/dev/null</code> on the broker server, with the <code>server</code> label as it is: it has the port. If the server has <code>start_tls: true</code> in the config, add <code>-starttls ldap</code>. It tests the network and shows the server's certificate. If the directory refuses port49's password or keytab, this alert doesn't fire: <a href="../../install/sign-in/groups/#change-the-password">change it</a>.</p>
+<p><strong>ticket</strong>, after 10m. A directory server kept failing, or refused port49's login, so port49 does not use it and uses your others. If none is left, password sign-ins fail, and other logins work from saved data for up to 4 hours.</p>
+<p><strong>Do:</strong> Run <code>openssl s_client -connect &lt;server&gt; &lt;/dev/null</code> on the broker server, with the <code>server</code> label as it is: it has the port. If the server has <code>start_tls: true</code> in the config, add <code>-starttls ldap</code>. It tests the network and shows the server's certificate.</p>
+<p>If the directory refused port49's login, <a href="../../install/sign-in/groups/#change-the-password">put the new password or keytab in its file</a>: port49 takes it within two minutes.</p>
 <div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="nv">port49_directory_server_up</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span>
 </code></pre></div>
 <h3 id="port49_directory_group_names_ambiguous">port49_directory_group_names_ambiguous<a class="headerlink" href="#port49_directory_group_names_ambiguous" title="Permanent link">&para;</a></h3>
@@ -8640,6 +8718,11 @@
 <p><strong>Do:</strong> <a href="../../troubleshoot/#read-the-log">Read the broker's log</a>: it gives the reason. Fix it, or <a href="../../operate/servers/restore/#restore-the-enrollment-store">restore your export</a>.</p>
 <p><strong>Don't:</strong> run <code>init-enrollments</code> where people had enrolled: everyone has to enroll again.</p>
 <div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="kr">increase</span><span class="o">(</span><span class="nv">port49_sign_ins_total</span><span class="p">{</span><span class="nl">outcome</span><span class="o">=</span><span class="p">"</span><span class="s">enrollment_store_lost</span><span class="p">"}[</span><span class="s">10m</span><span class="p">]</span><span class="o">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
+</code></pre></div>
+<h3 id="port49_directory_client_cert_expiring">port49_directory_client_cert_expiring<a class="headerlink" href="#port49_directory_client_cert_expiring" title="Permanent link">&para;</a></h3>
+<p><strong>ticket</strong>, after 1h. The certificate that port49 signs in to the directory with expires within 30 days. After that the directory refuses port49's login, and password sign-ins fail.</p>
+<p><strong>Do:</strong> <a href="../../install/sign-in/groups/#change-the-password">Put the renewed certificate and key in the files</a>. port49 uses them within two minutes, with no restart.</p>
+<div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="nv">port49_directory_client_cert_expiry_timestamp_seconds</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="kr">time</span><span class="o">()</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mi">30</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="mi">86400</span>
 </code></pre></div>
 <h2 id="accounting-and-the-decision-log">Accounting and the decision log<a class="headerlink" href="#accounting-and-the-decision-log" title="Permanent link">&para;</a></h2>
 <h3 id="port49_accounting_spool_drops">port49_accounting_spool_drops<a class="headerlink" href="#port49_accounting_spool_drops" title="Permanent link">&para;</a></h3>

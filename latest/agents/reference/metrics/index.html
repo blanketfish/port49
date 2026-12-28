@@ -5802,7 +5802,7 @@
 <td><a id="port49_broker_tls_certificate_expiry_timestamp_seconds"></a><code>port49_broker_tls_certificate_expiry_timestamp_seconds</code></td>
 <td>gauge</td>
 <td></td>
-<td>When the broker's own HTTPS certificate (broker.tls_cert_file) expires, in Unix seconds, as loaded when it started. A renewed file shows here after a restart. Absent where no broker runs.</td>
+<td>When the broker's own HTTPS certificate (broker.tls_cert_file) expires, in Unix seconds: the one in use now. A renewed file shows here within two minutes. Absent where no broker runs.</td>
 <td><a href="../alerts/#port49_broker_tls_certificate_expiring">port49_broker_tls_certificate_expiring</a></td>
 </tr>
 <tr>
@@ -6243,7 +6243,7 @@
 <td><a id="port49_store_ca_cert_expiry_timestamp_seconds"></a><code>port49_store_ca_cert_expiry_timestamp_seconds</code></td>
 <td>gauge</td>
 <td><code>component</code></td>
-<td>When the first CA certificate to expire above etcd's members' certificates expires, in Unix seconds: the certificates this process checked them against, as of its last connection. Renewing the CA shows here after this process connects again, which a restart does.</td>
+<td>When the first CA certificate to expire above etcd's members' certificates expires, in Unix seconds: the certificates this process checked them against, as of this process's last look, which is each hour. The CA that this process trusts is read at its start, so a changed CA file takes a restart.</td>
 <td><a href="../alerts/#port49_store_ca_cert_expiring">port49_store_ca_cert_expiring</a></td>
 </tr>
 <tr>
@@ -6369,7 +6369,7 @@
 <td><a id="port49_store_member_cert_expiry_timestamp_seconds"></a><code>port49_store_member_cert_expiry_timestamp_seconds</code></td>
 <td>gauge</td>
 <td><code>component</code>, <code>member</code></td>
-<td>When the certificate each etcd member showed this process expires, in Unix seconds, as of its last connection to that member. member is the member's place in etcd.endpoints, counting from 1. Renewing it shows here after this process connects again, which a restart does.</td>
+<td>When the certificate each etcd member showed this process expires, in Unix seconds, as of this process's last look, which is each hour. member is the member's place in etcd.endpoints, counting from 1. Renewing it shows here within an hour.</td>
 <td><a href="../alerts/#port49_store_member_cert_expiring">port49_store_member_cert_expiring</a></td>
 </tr>
 <tr>
@@ -6420,6 +6420,13 @@
 <td></td>
 <td>Seconds until the broker tries to log in to a directory server again, after one refused its login (bind). It waits so that it does not lock its own account. 0 when it is not waiting.</td>
 <td></td>
+</tr>
+<tr>
+<td><a id="port49_directory_client_cert_expiry_timestamp_seconds"></a><code>port49_directory_client_cert_expiry_timestamp_seconds</code></td>
+<td>gauge</td>
+<td></td>
+<td>When the client certificate that the broker binds to the directory with (external bind) expires, in Unix seconds: the one in use now. Absent for another kind of bind.</td>
+<td><a href="../alerts/#port49_directory_client_cert_expiring">port49_directory_client_cert_expiring</a></td>
 </tr>
 <tr>
 <td><a id="port49_directory_enrollment_store_ok"></a><code>port49_directory_enrollment_store_ok</code></td>
@@ -6509,7 +6516,7 @@
 <td><a id="port49_directory_server_up"></a><code>port49_directory_server_up</code></td>
 <td>gauge</td>
 <td><code>server</code></td>
-<td>1 while the broker uses this directory server. 0 after repeated failures, until a test query succeeds.</td>
+<td>1 while the broker uses this directory server. 0 after repeated failures, until a test query succeeds, and while the server refuses the broker's login, until a login is accepted.</td>
 <td><a href="../alerts/#port49_directory_server_down">port49_directory_server_down</a></td>
 </tr>
 <tr>
@@ -6590,6 +6597,13 @@
 <td><a href="../alerts/#port49_tls_cert_status_unavailable">port49_tls_cert_status_unavailable</a>, <a href="../alerts/#port49_broker_cert_status_unavailable">port49_broker_cert_status_unavailable</a></td>
 </tr>
 <tr>
+<td><a id="port49_changed_file_not_in_use"></a><code>port49_changed_file_not_in_use</code></td>
+<td>gauge</td>
+<td><code>file</code></td>
+<td>1 while a password or certificate file was changed and port49 doesn't use the new one; it goes on with the old one, and the log says why. The file label says which: broker_https, store_client, directory_store_client or directory_login.</td>
+<td><a href="../alerts/#port49_changed_file_not_in_use">port49_changed_file_not_in_use</a></td>
+</tr>
+<tr>
 <td><a id="port49_crl_loads_total"></a><code>port49_crl_loads_total</code></td>
 <td>counter</td>
 <td><code>component</code>, <code>crl</code>, <code>outcome</code></td>
@@ -6623,6 +6637,13 @@
 <td></td>
 <td>How much of its life the TACACS+ over TLS (RFC 9887) listener's certificate has left, as a fraction: 0.25 is a quarter. Below 0 once it has expired. 1 with no such listener.</td>
 <td><a href="../alerts/#port49_tls_server_certificate_renewal_late">port49_tls_server_certificate_renewal_late</a>, <a href="../alerts/#port49_tls_server_certificate_expired">port49_tls_server_certificate_expired</a></td>
+</tr>
+<tr>
+<td><a id="port49_trusted_ca_expiry_timestamp_seconds"></a><code>port49_trusted_ca_expiry_timestamp_seconds</code></td>
+<td>gauge</td>
+<td><code>trusted_for</code></td>
+<td>When the first CA that port49 checks certificates against expires, in Unix seconds, for the people's, the scripts' or the TLS devices' certificates (trusted_for: people, scripts, tls_devices). A kind that isn't set up has no series.</td>
+<td><a href="../alerts/#port49_trusted_ca_expiring">port49_trusted_ca_expiring</a></td>
 </tr>
 </tbody>
 </table>

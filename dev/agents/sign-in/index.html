@@ -5919,7 +5919,7 @@ went missing must not reopen enrollment for everyone. If the store is missing or
 <ul>
 <li><code>simple</code> reads its password from <code>file:/path</code> when the directory opens. Don't use <code>env:NAME</code>: a container's <code>docker inspect</code> shows it.</li>
 <li>A keytab that can't be read, or holds no key for the principal, stops the start, and the log names the key.</li>
-<li>A refused bind leaves <code>port49_directory_server_up</code> at 1. It shows as <code>port49_directory_queries_total{outcome="refused"}</code>.</li>
+<li>A refused bind sets <code>port49_directory_server_up</code> to 0 for that server, and counts in <code>port49_directory_queries_total{outcome="refused"}</code>, as does a refused offer of a changed password, keytab or certificate. The password, keytab and certificate files are read again each minute and at SIGHUP: a changed one is tried with one bind, and the old one stays in use until the directory accepts the new one.</li>
 <li>Two entries claiming one principal are refused with <code>identity_ambiguous</code>, and a username that two entries claim with <code>username_collision</code>. The attributes need a case-insensitive matching rule.</li>
 <li>port49 ties a principal to the entry it first saw, by <code>entryUUID</code> or <code>objectGUID</code>, so a rename is followed.
   <a href="../../reference/commands/port49/#port49-directory-forget"><code>port49 directory forget &lt;principal&gt;</code></a> releases the tie. It needs <a href="../../reference/config/policy/#subjects-api-forget_principals"><code>forget_principals</code></a> and a touch.</li>

@@ -5574,18 +5574,18 @@ session ends too, and nobody gets a token for any device.</p>
 <ol>
 <li>Issue a certificate with the same names, and a new private key.</li>
 <li>
-<p>Put both files in place together, and restart one broker after the other:</p>
+<p>Put both files in place together. The broker takes them within two minutes, with no restart, and keeps the connections that are open. Send it SIGHUP to make it look at once:</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">systemd</label><label for="__tabbed_1_2">Containers</label><label for="__tabbed_1_3">Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>On <strong>every broker server</strong>, replace <code>/etc/port49/broker/broker.pem</code> and <code>broker-key.pem</code>, with the same owner and mode. Then:</p>
-<div class="highlight"><span class="filename">On the broker server</span><pre><span></span><code>sudo<span class="w"> </span>-u<span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>check-config<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class="w"> </span>port49-broker
+<div class="highlight"><span class="filename">On the broker server</span><pre><span></span><code>sudo<span class="w"> </span>-u<span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>check-config<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>sudo<span class="w"> </span>systemctl<span class="w"> </span><span class="nb">kill</span><span class="w"> </span>-s<span class="w"> </span>HUP<span class="w"> </span>port49-broker
 </code></pre></div>
 </div>
 <div class="tabbed-block">
 <p>In <strong>the Compose folder</strong>, replace <code>local/broker/broker.pem</code> and <code>broker-key.pem</code>. Then:</p>
-<div class="highlight"><span class="filename">On the broker server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>-d
-docker<span class="w"> </span>compose<span class="w"> </span>restart<span class="w"> </span>port49-broker
+<div class="highlight"><span class="filename">On the broker server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>setup
+docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">kill</span><span class="w"> </span>-s<span class="w"> </span>HUP<span class="w"> </span>port49-broker
 </code></pre></div>
 </div>
 <div class="tabbed-block">
@@ -5596,16 +5596,13 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 </code></pre></div>
 <p><strong>By hand,</strong> make the Secret
 <code>port49-broker-tls</code> again with the command of the install and <code>--dry-run=client -o yaml | kubectl apply -f -</code> at its end. Keep every entry it had.</p>
-<p><strong>Where you run kubectl and helm</strong>, restart the brokers once the Secret is new:</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>rollout<span class="w"> </span>restart<span class="w"> </span>statefulset/port49-broker
-kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>rollout<span class="w"> </span>status<span class="w"> </span>statefulset/port49-broker
-</code></pre></div>
+<p>Kubernetes hands the new Secret to the pods within about two minutes, and each broker takes it within one more. Don't restart the brokers.</p>
 </div>
 </div>
 </div>
 </li>
 <li>
-<p>Wait a few seconds. Then, on <strong>your computer</strong>, check that the broker shows the new one. <code>Could not find certificate</code> means that it isn't up yet: try again. With several brokers, put
+<p>Wait for the broker to take it (with Helm, up to three minutes). Then, on <strong>your computer</strong>, check that the broker shows the new one. <code>Could not find certificate</code> or the old date means that it isn't taken yet: try again. If the broker's log says <code>is not used</code>, it names why, and the old certificate stays in use. With several brokers, put
    each server's own name in <code>-connect</code>.</p>
 <div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>openssl<span class="w"> </span>s_client<span class="w"> </span>-connect<span class="w"> </span>broker.example.com:8443<span class="w"> </span>&lt;/dev/null<span class="w"> </span><span class="m">2</span>&gt;/dev/null<span class="w"> </span><span class="p">|</span><span class="w"> </span>openssl<span class="w"> </span>x509<span class="w"> </span>-noout<span class="w"> </span>-enddate
 </code></pre></div>

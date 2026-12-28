@@ -5656,8 +5656,7 @@ etcd's own, <code>etcd-tls</code> and <code>port49-etcd-root</code>. The backup 
 </div>
 </li>
 <li>
-<p>Restart port49d and the broker, one server at a time. They read their certificate only when they start. etcd needs no restart: it reads the new files
-   by itself.</p>
+<p>port49d and the broker take the new certificate within two minutes and keep their open connections. To end the connections made with the old one too, restart both, one at a time:</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="3:3"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><input id="__tabbed_3_3" name="__tabbed_3" type="radio" /><div class="tabbed-labels"><label for="__tabbed_3_1">systemd</label><label for="__tabbed_3_2">Containers</label><label for="__tabbed_3_3">Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
