@@ -197,7 +197,7 @@ func entries(in entryInput) []HeldRemoval {
 					h.To = to
 					// A device with no address has none to change on it.
 					if is := bundle.AddressList(now[name].Addresses); why[ReasonAddress] != "" && is != "" && !slices.ContainsFunc(changes[name], bundle.ConnectionChange.MovesAddress) {
-						h.Change = strings.Join(slices.DeleteFunc([]string{h.Change, "address " + h.Addresses + " → " + is}, func(s string) bool { return s == "" }), "; ")
+						h.Change = strings.Join(slices.DeleteFunc([]string{h.Change, "address " + cmp.Or(h.Addresses, "none") + " → " + is}, func(s string) bool { return s == "" }), "; ")
 					}
 				}
 			}

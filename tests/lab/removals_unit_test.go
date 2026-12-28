@@ -3,6 +3,10 @@
 package lab
 
 import (
+	"github.com/blanketfish/port49/internal/admission"
+	"github.com/blanketfish/port49/internal/bundle"
+	"github.com/blanketfish/port49/internal/policy"
+	"github.com/blanketfish/port49/internal/sot"
 	"os"
 	"path/filepath"
 	"strings"
@@ -101,5 +105,46 @@ func TestRemovalsSessionWritesUnderTheRepositoryRoot(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(top, "tests", "lab", "results")); err != nil {
 		t.Errorf("the notes folder is not under %s: %v", top, err)
+	}
+}
+
+func TestRemovalsRowCountCountsTheRowOfADeviceAndNothingElse(t *testing.T) {
+	text := "Waiting for approval: 3 devices\n  no addr   leaf-003  arista_eos  has no address any more; lost an attribute\n  move      leaf-002  arista_eos  from lab2, was in lab\n" +
+		"  change    leaf-004  key a → key b\n\nOnly one?      Add --device leaf-003.\nApproved: 1 device\n  moved     leaf-002\n  changed   leaf-002: address none → 10.88.0.2\n"
+	for device, want := range map[string]int{"leaf-003": 1, "leaf-002": 1, "leaf-004": 1, "leaf-005": 0, "leaf-00": 0} {
+		if got := removalsRowCount(text, device); got != want {
+			t.Errorf("%s: %d rows, want %d", device, got, want)
+		}
+	}
+	if got := removalsRowCount(text+"  remove    leaf-003  arista_eos  no longer in lab\n", "leaf-003"); got != 2 {
+		t.Errorf("a device listed twice has two rows, counted %d", got)
+	}
+}
+
+func TestRemovalsMapNamesTheTenantAsEachProductSpellsIt(t *testing.T) {
+	if got := removalsMap("netbox")["tenant"]; got != "tenant.slug" {
+		t.Errorf("netbox: %q", got)
+	}
+	if got := removalsMap("nautobot")["tenant"]; got != "tenant.name" {
+		t.Errorf("nautobot: %q", got)
+	}
+}
+
+func TestRemovalsPolicyReadsTheTenantTheMapGives(t *testing.T) {
+	if !strings.Contains(removalsPolicy, "tenant: "+removalsTenant) {
+		t.Error("the policy has no scope that reads the tenant, so losing it would be no loss")
+	}
+}
+
+func TestRemovalsTenantPathsAreReadByTheirProfilesAndThePolicyLoadsWithThem(t *testing.T) {
+	for _, product := range []string{"netbox", "nautobot"} {
+		if path := removalsMap(product)["tenant"]; !sot.ValidPath(path) {
+			t.Errorf("%s: no profile reads %q", product, path)
+		}
+	}
+	inv := admission.Inventory{Devices: []admission.Device{{Name: "leaf-003", Platform: "arista_eos", Transport: admission.TransportTCP,
+		Attributes: map[string]string{"site": "dc1", "tenant": removalsTenant}}}}
+	if _, err := bundle.Parse([]byte(removalsPolicy), inv, policy.Env{}); err != nil {
+		t.Errorf("the session's policy with a tenant: %v", err)
 	}
 }

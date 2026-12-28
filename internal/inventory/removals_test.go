@@ -167,3 +167,23 @@ func TestCheckSafetyKnowsAnApprovedRemovalByDeviceSourceAndReason(t *testing.T) 
 		t.Errorf("a change, a cause and a hash are not part of the comparison: %v", err)
 	}
 }
+
+// A device that had no address and comes from another source with one: the change says "none" for the old side, not nothing.
+func TestAMovedDeviceThatHadNoAddressSaysNoneInItsChange(t *testing.T) {
+	prevDevs := []admission.Device{rdev("x", "", "dc1")}
+	nextDevs := []admission.Device{rdev("x", "10.0.0.9", "dc1")}
+	prevInv, nextInv := admission.Inventory{Devices: prevDevs}, admission.Inventory{Devices: nextDevs}
+	prevPol, err := bundle.Parse([]byte(removalsPolicy), prevInv, policy.Env{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, err := bundle.Parse([]byte(removalsPolicy), nextInv, policy.Env{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := entries(entryInput{prev: &Published{Inv: prevInv, Doc: bundle.Document{Sources: map[string][]string{"a": {"x"}}}}, prevPol: prevPol, next: next,
+		present: map[string]bool{"x": true}, owner: map[string]string{"x": "b"}, at: time.Now()})
+	if len(got) != 1 || got[0].Change != "address none → 10.0.0.9" || got[0].To != "b" || !got[0].Has(ReasonAddress) {
+		t.Fatalf("%+v", got)
+	}
+}

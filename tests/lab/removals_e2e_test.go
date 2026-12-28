@@ -9,6 +9,7 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"maps"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -41,6 +42,7 @@ const removalsPolicy = `
 platform_set: 1.4.0
 scopes:
   - {name: all_devices, match: {}}
+  - {name: tenanted, match: {tenant: lab-removals}, on_missing: exclude}
 roles: [{name: r, privilege: admin, permit: ["**"]}]
 subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]
@@ -116,6 +118,74 @@ func removalsComposeImage(compose, product string) (image, version string) {
 	return "", ""
 }
 
+// removalsTenant is the tenant that the two-reasons step gives three devices: the attribute that the lab policy's scope "tenanted" reads, and
+// so one that a device can lose. A tenant is optional on a device in NetBox and in Nautobot, and the same call sets and clears it.
+const removalsTenant = "lab-removals"
+
+// removalsMap is what the session adds to the profile's built-in map: the tenant, as each product spells its path (NetBox slug, Nautobot name).
+func removalsMap(product string) map[string]string {
+	if product == "nautobot" {
+		return map[string]string{"tenant": "tenant.name"}
+	}
+	return map[string]string{"tenant": "tenant.slug"}
+}
+
+// removalsRowCount is how many rows of a printed waiting list are the row of device: the word of its kind, the device, and then its platform.
+// The lines below the list, and the list of what an approval did, are not rows.
+func removalsRowCount(text, device string) int {
+	return len(regexp.MustCompile(`(?m)^  [a-z][a-z ]*[a-z] +`+regexp.QuoteMeta(device)+`  `).FindAllString(text, -1))
+}
+
+// removalsEnsureTenant is the id of the session's tenant, made if it is not there.
+func removalsEnsureTenant(a *sotAdmin) (any, error) {
+	if t, err := a.first("/api/tenancy/tenants/?name=" + url.QueryEscape(removalsTenant)); err == nil {
+		return t["id"], nil
+	}
+	_, m, err := a.call("POST", "/api/tenancy/tenants/", map[string]any{"name": removalsTenant, "slug": removalsTenant})
+	if err != nil {
+		return nil, err
+	}
+	return m["id"], nil
+}
+
+// removalsDropTenant takes the tenant off the devices and deletes it. Errors are for the session text only: it runs again on a stack that
+// is half restored, so a missing object is no failure.
+func removalsDropTenant(a *sotAdmin, devices []string, say func(string, ...any)) {
+	for _, name := range devices {
+		if d, err := a.first("/api/dcim/devices/?name=" + url.QueryEscape(name)); err == nil {
+			if err := a.patchDevice(d["id"], map[string]any{"tenant": nil}); err != nil {
+				say("-- clearing the tenant of %s: %v", name, err)
+			}
+		}
+	}
+	if t, err := a.first("/api/tenancy/tenants/?name=" + url.QueryEscape(removalsTenant)); err == nil {
+		if _, _, err := a.call("DELETE", fmt.Sprintf("/api/tenancy/tenants/%v/", t["id"]), nil); err != nil {
+			say("-- deleting the tenant: %v", err)
+		}
+	}
+}
+
+// removalsDropAddress takes the address that addPrimary gave name away again: the primary address first, then the interface and the address.
+func removalsDropAddress(a *sotAdmin, name, addr string, say func(string, ...any)) {
+	d, err := a.first("/api/dcim/devices/?name=" + url.QueryEscape(name))
+	if err != nil {
+		return
+	}
+	if err := a.patchDevice(d["id"], map[string]any{"primary_ip4": nil}); err != nil {
+		say("-- clearing the primary address of %s: %v", name, err)
+	}
+	if itf, err := a.first(fmt.Sprintf("/api/dcim/interfaces/?device_id=%v&name=Management1", d["id"])); err == nil {
+		if _, _, err := a.call("DELETE", fmt.Sprintf("/api/dcim/interfaces/%v/", itf["id"]), nil); err != nil {
+			say("-- deleting the interface of %s: %v", name, err)
+		}
+	}
+	if ip, err := a.first("/api/ipam/ip-addresses/?address=" + url.QueryEscape(addr)); err == nil {
+		if _, _, err := a.call("DELETE", fmt.Sprintf("/api/ipam/ip-addresses/%v/", ip["id"]), nil); err != nil {
+			say("-- deleting the address %s: %v", addr, err)
+		}
+	}
+}
+
 // removalsStep is one thing the session checks.
 type removalsStep struct {
 	Title, Want, Saw string
@@ -145,7 +215,7 @@ func removalsNote(row, stack, product, image, version, compose, date string, ste
 		}
 		fmt.Fprintf(&b, "| %s | %s | %s | %s |\n", s.Title, removalsCell(s.Want), removalsCell(s.Saw), mark)
 	}
-	b.WriteString("\n### Not measured\n\n- A device with two reasons to wait approved with one command: the seeded devices have no second reason to give, and the unit tests cover it.\n- A token with fewer permissions than a wrong one (L99's limits session records what each permission hides).\n" +
+	b.WriteString("\n### Not measured\n\n- A token with fewer permissions than a wrong one (L99's limits session records what each permission hides).\n" +
 		"- A source of truth with every device deleted: an empty answer is made with a status filter that no device has.\n" +
 		"- port49d and the brokers reading the list: the unit tests and the shape tests cover that; here the signed list is opened and judged by `bundle.Open` and `bundle.CheckFrom` at a limit of 0.\n")
 	return b.String()
@@ -215,7 +285,7 @@ func TestRemovalsEndToEnd(t *testing.T) {
 	out := &bytes.Buffer{}
 	newSource := func(token string, filter sot.Filter) *sot.Source {
 		src, err := sot.New(sot.Config{Name: "lab", Product: product, URL: hostURL, CAFile: ca, Token: sot.NewSecret(token), API: "auto", PageSize: 50,
-			Mapping: sot.Mapping{Addresses: sot.Addresses{Primary: true}, Aliases: map[string]string{"eos": "arista_eos"}, Filter: filter}, Log: &bytes.Buffer{}})
+			Mapping: sot.Mapping{Map: removalsMap(product), Addresses: sot.Addresses{Primary: true}, Aliases: map[string]string{"eos": "arista_eos"}, Filter: filter}, Log: &bytes.Buffer{}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -264,6 +334,36 @@ func TestRemovalsEndToEnd(t *testing.T) {
 		return slices.ContainsFunc(s.Current().Inv.Devices, func(d admission.Device) bool { return d.Name == name })
 	}
 	ids := map[string]any{} // the ids of the devices deleted, to find them again
+	// The source is put back as it was seeded, whatever happens, so that a second run on the same stack passes: what this run deleted
+	// is made again, what it made is deleted, every status is active, and the tenant and the addresses of the steps below are gone.
+	moved := []string{}
+	fixtureAddr := map[string]string{"leaf-002": "10.88.0.2/32", "leaf-003": "10.89.0.3/32", "leaf-004": "10.89.0.4/32", "leaf-005": "10.89.0.5/32"}
+	tenanted := []string{"leaf-003", "leaf-004", "leaf-005"}
+	defer func() {
+		for _, name := range moved {
+			if d, err := admin.first("/api/dcim/devices/?name=" + url.QueryEscape(name)); err == nil {
+				if err := admin.patchDevice(d["id"], map[string]any{"status": admin.statusWord("active")}); err != nil {
+					say("-- putting %s back to active: %v", name, err)
+				}
+			}
+		}
+		for _, name := range slices.Sorted(maps.Keys(fixtureAddr)) {
+			removalsDropAddress(admin, name, fixtureAddr[name], say)
+		}
+		removalsDropTenant(admin, tenanted, say)
+		for name := range ids {
+			if _, err := admin.first("/api/dcim/devices/?name=" + url.QueryEscape(name)); err != nil {
+				if _, err := admin.createDevice(name); err != nil {
+					say("-- making %s again: %v", name, err)
+				}
+			}
+		}
+		if d, err := admin.first("/api/dcim/devices/?name=leaf-201"); err == nil {
+			if err := admin.deleteDevice(d["id"]); err != nil {
+				say("-- deleting leaf-201: %v", err)
+			}
+		}
+	}()
 	deleteDevice := func(name string) {
 		if err := removalsGuardDelete(name); err != nil {
 			t.Fatal(err)
@@ -287,7 +387,7 @@ func TestRemovalsEndToEnd(t *testing.T) {
 		}
 		say("-- created %s in %s through its API", name, stack)
 	}
-	lastCode := 0
+	lastCode, lastText := 0, ""
 	approve := func(id string, devices ...string) (inventory.Result, error) {
 		res, err := s.Approve(ctx, "lab:removals", id, devices)
 		if err != nil {
@@ -298,7 +398,7 @@ func TestRemovalsEndToEnd(t *testing.T) {
 		var b bytes.Buffer
 		code := synccmd.PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
 		say("\n== port49-inventory sync --approve %s %v (exit %d)\n%s", id, devices, code, strings.TrimSpace(b.String()))
-		lastCode = code
+		lastCode, lastText = code, b.String()
 		return res, err
 	}
 	say("%s on %s, the service's limit is 2%% of a source's devices", removalsRow, stack)
@@ -403,6 +503,9 @@ func TestRemovalsEndToEnd(t *testing.T) {
 	check("a third small removal in the same hour waits, because they add up", "leaf-120 is still served and waits for approval, with a limit line",
 		served("leaf-120") && slices.Equal(names(res.HeldRemovals), []string{"leaf-120"}) && res.HeldID != "",
 		"leaf-120 served %v, waiting %v", served("leaf-120"), names(res.HeldRemovals))
+	res, err = approve(res.HeldID)
+	check("the last waiting removal is approved, so nothing waits in the steps after it", "leaf-120 goes, nothing waits",
+		err == nil && !served("leaf-120") && len(res.HeldRemovals) == 0, "error %v, leaf-120 served %v, waiting %v", err, served("leaf-120"), names(res.HeldRemovals))
 
 	// 8. A source that answers with no device is a failed read.
 	rawBefore := slices.Clone(s.Current().Raw)
@@ -429,7 +532,98 @@ func TestRemovalsEndToEnd(t *testing.T) {
 		res.Outcome == inventory.OutcomeFailed && bytes.Equal(wrong.Current().Raw, rawBefore) && len(res.HeldRemovals) == 0,
 		"outcome %s, bundle unchanged %v", res.Outcome, bytes.Equal(wrong.Current().Raw, rawBefore))
 
-	// All devices move to a second source: the first answers with no device, and the second has every one of them.
+	// 10. Two reasons on one device. Three devices get a tenant, which the policy's scope reads, and an address; then they lose both at once.
+	// They are one row each, the one approval lets both reasons through, and what is in force is what the source gives.
+	tenantID, err := removalsEnsureTenant(admin)
+	if err != nil {
+		t.Fatalf("making the tenant: %v", err)
+	}
+	for i, name := range tenanted {
+		d, err := admin.first("/api/dcim/devices/?name=" + url.QueryEscape(name))
+		if err != nil {
+			t.Fatalf("looking for %s: %v", name, err)
+		}
+		if err := admin.patchDevice(d["id"], map[string]any{"tenant": tenantID}); err != nil {
+			t.Fatalf("giving %s a tenant: %v", name, err)
+		}
+		if err := admin.addPrimary(d["id"], fmt.Sprintf("10.89.0.%d/32", i+3)); err != nil {
+			t.Fatalf("giving %s an address: %v", name, err)
+		}
+	}
+	res = live("three devices get a tenant and an address")
+	withBoth := 0
+	for _, d := range s.Current().Inv.Devices {
+		if slices.Contains(tenanted, d.Name) && len(d.Addresses) == 1 && d.Attributes["tenant"] == removalsTenant {
+			withBoth++
+		}
+	}
+	check("three devices with a tenant and an address are served", "published or unchanged, nothing waits, all three served with the address and the tenant attribute",
+		(res.Outcome == inventory.OutcomePublished || res.Outcome == inventory.OutcomeUnchanged) && len(res.HeldRemovals) == 0 && withBoth == 3,
+		"outcome %s, waiting %v, %d of 3 with both", res.Outcome, names(res.HeldRemovals), withBoth)
+	for _, name := range tenanted {
+		d, err := admin.first("/api/dcim/devices/?name=" + url.QueryEscape(name))
+		if err != nil {
+			t.Fatalf("looking for %s: %v", name, err)
+		}
+		if err := admin.patchDevice(d["id"], map[string]any{"tenant": nil, "primary_ip4": nil}); err != nil {
+			t.Fatalf("taking the tenant and the address of %s: %v", name, err)
+		}
+	}
+	res = live("three devices lose their tenant and their address")
+	twoText, _ := print(res, true)
+	reasonsOK := len(res.HeldRemovals) == 3
+	rowsOK := true
+	for _, r := range res.HeldRemovals {
+		reasonsOK = reasonsOK && slices.Equal(r.Reasons, []string{bundle.NoAddress, inventory.AttributeLost}) && r.Note == inventory.NoteOver
+		rowsOK = rowsOK && removalsRowCount(twoText, r.Device) == 1
+	}
+	twoID := res.HeldID
+	atWait := 0
+	for _, d := range s.Current().Inv.Devices {
+		if slices.Contains(tenanted, d.Name) && len(d.Addresses) == 1 && d.Attributes["tenant"] == removalsTenant {
+			atWait++
+		}
+	}
+	check("a device with two reasons is one row, and says both", "three devices, each with no_address and attribute_lost, one row each, the count says devices, the log says 3 devices, all three still as they were",
+		slices.Equal(names(res.HeldRemovals), tenanted) && reasonsOK && rowsOK && strings.Contains(twoText, "Waiting for approval: 3 devices") &&
+			strings.Contains(twoText, "has no address any more") && strings.Contains(twoText, "lost an attribute that the policy uses") &&
+			strings.Contains(out.String(), "3 devices wait for approval") && atWait == 3 && removalsIDShape.MatchString(twoID),
+		"waiting %v, reasons ok %v, one row each %v, %d of 3 still as they were", names(res.HeldRemovals), reasonsOK, rowsOK, atWait)
+	rawTwo := slices.Clone(s.Current().Raw)
+	res, err = approve(twoID)
+	cur = s.Current()
+	allBoth, inForceOK := len(res.ApprovedRemovals) == 3, true
+	for _, r := range res.ApprovedRemovals {
+		allBoth = allBoth && slices.Equal(r.Reasons, []string{bundle.NoAddress, inventory.AttributeLost})
+	}
+	for _, d := range cur.Inv.Devices {
+		if slices.Contains(tenanted, d.Name) && (len(d.Addresses) != 0 || d.Attributes["tenant"] != "") {
+			inForceOK = false
+		}
+	}
+	signed := 0
+	for _, a := range cur.Doc.ApprovedRemovals {
+		if slices.Contains(tenanted, a.Device) && a.How == bundle.NoAddress {
+			signed++
+		}
+	}
+	check("one approval lets both reasons of each device through as shown", "approved, three devices, nothing waits, the record in force is the source's (no address, no tenant), the signed list names each with no_address, no \"change the device now\"",
+		err == nil && res.Approval == inventory.ApprovalDone && allBoth && len(res.HeldRemovals) == 0 && inForceOK && signed == 3 &&
+			strings.Contains(lastText, "Approved: 3 devices") && !strings.Contains(lastText, "change the device now") && lastCode == 0,
+		"error %v, approval %q, %d approved, all with both reasons %v, waiting %v, in force as the source gives %v, %d signed, exit %d",
+		err, res.Approval, len(res.ApprovedRemovals), allBoth, names(res.HeldRemovals), inForceOK, signed, lastCode)
+	rawDone := slices.Clone(cur.Raw)
+	res, err = approve(twoID)
+	check("the same list again approves nothing", "no device approved, nothing waits, the bundle in force unchanged",
+		err == nil && len(res.ApprovedRemovals) == 0 && len(res.HeldRemovals) == 0 && bytes.Equal(s.Current().Raw, rawDone) && !bytes.Equal(rawTwo, rawDone),
+		"error %v, %d approved, waiting %v, bundle unchanged %v", err, len(res.ApprovedRemovals), names(res.HeldRemovals), bytes.Equal(s.Current().Raw, rawDone))
+	for _, name := range tenanted { // the source as it was seeded
+		removalsDropAddress(admin, name, fixtureAddr[name], say)
+	}
+	removalsDropTenant(admin, tenanted, say)
+
+	// All devices move to a second source: the first answers with no device, and the second has every one of them. leaf-002 moves with
+	// another address than it had, so it waits: it is the one row, with the new source named, and what an approval lets through is said first.
 	names2 := func(inv []admission.Device) (out []string) {
 		for _, d := range inv {
 			out = append(out, d.Name)
@@ -438,14 +632,16 @@ func TestRemovalsEndToEnd(t *testing.T) {
 		return out
 	}
 	was := names2(s.Current().Inv.Devices)
-	readsOnly := func(name string, status string) *sot.Source {
+	readsWith := func(name, status, token string) *sot.Source {
 		src, err := sot.New(sot.Config{Name: name, Product: product, URL: hostURL, CAFile: ca, Token: sot.NewSecret(token), API: "auto", PageSize: 50,
-			Mapping: sot.Mapping{Addresses: sot.Addresses{Primary: true}, Aliases: map[string]string{"eos": "arista_eos"}, Filter: sot.Filter{Status: []string{status}}}, Log: &bytes.Buffer{}})
+			Mapping: sot.Mapping{Map: removalsMap(product), Addresses: sot.Addresses{Primary: true}, Aliases: map[string]string{"eos": "arista_eos"},
+				Filter: sot.Filter{Status: []string{status}}}, Log: &bytes.Buffer{}})
 		if err != nil {
 			t.Fatal(err)
 		}
 		return src
 	}
+	readsOnly := func(name string, status string) *sot.Source { return readsWith(name, status, token) }
 	// Both sources read the stack, one for the active devices and one for the offline ones, so a device moves when its status does.
 	before := service(readsOnly("lab", "active"))
 	if err := before.Restore(ctx); err != nil {
@@ -458,32 +654,95 @@ func TestRemovalsEndToEnd(t *testing.T) {
 		// Every device moves, leaf-01 too (its status only changes), so that the first source answers with no device at all.
 		d, err := admin.first("/api/dcim/devices/?name=" + url.QueryEscape(name))
 		if err != nil {
-			t.Fatalf("looking for %s to move it: %v", name, err)
+			say("-- %s is not in the source, so it does not move", name)
+			continue
 		}
 		if name == "leaf-002" { // this one moves with another address than it had, so it must wait
-			if err := admin.addPrimary(d["id"], "10.88.0.2/32"); err != nil {
+			if err := admin.addPrimary(d["id"], fixtureAddr[name]); err != nil {
 				t.Fatalf("giving %s an address: %v", name, err)
 			}
 		}
+		moved = append(moved, name)
 		if err := admin.patchDevice(d["id"], map[string]any{"status": admin.statusWord("offline")}); err != nil {
 			t.Fatalf("moving %s: %v", name, err)
 		}
 	}
 	say("-- every device has status offline in %s now", stack)
-	two := &inventory.Syncer{Sources: []inventory.Source{readsOnly("lab", "active"), readsOnly("lab2", "offline")}, MaxRemovedPercent: 2, MaxConnectionChanges: 50,
-		PolicyFile: pol, Key: key, State: state, Metrics: inventory.NewMetrics(prometheus.NewRegistry()), Now: time.Now, Log: out}
-	if err := two.Restore(ctx); err != nil {
-		t.Fatal(err)
+	moveService := func(a, b *sot.Source) *inventory.Syncer {
+		sv := &inventory.Syncer{Sources: []inventory.Source{a, b}, MaxRemovedPercent: 2, MaxConnectionChanges: 50,
+			PolicyFile: pol, Key: key, State: state, Metrics: inventory.NewMetrics(prometheus.NewRegistry()), Now: time.Now, Log: out}
+		if err := sv.Restore(ctx); err != nil {
+			t.Fatal(err)
+		}
+		return sv
 	}
+	two := moveService(readsOnly("lab", "active"), readsOnly("lab2", "offline"))
 	out.Reset()
 	res = two.Sync(ctx, "lab")
 	text, code = print(res, false)
-	say("\n== all devices move to a second source: port49-inventory sync (exit %d)\n%s", code, text)
+	say("\n== all devices move to a second source: port49-inventory sync (exit %d)\n%s\n-- the service's log\n%s", code, text, strings.TrimSpace(out.String()))
 	now2 := names2(two.Current().Inv.Devices)
 	check("all devices that move to a second source stay, and the one with another address waits", "published or unchanged, only leaf-002 waits (it would come from lab2 instead of lab, with another address), every device that was in force still is",
 		(res.Outcome == inventory.OutcomePublished || res.Outcome == inventory.OutcomeUnchanged) && slices.Equal(names(res.HeldRemovals), []string{"leaf-002"}) &&
 			res.HeldRemovals[0].Has(inventory.ReasonMoved) && res.HeldRemovals[0].Has(inventory.ReasonAddress) && slices.Equal(was, now2),
 		"outcome %s, waiting %v, %d devices before and %d after, reason %q", res.Outcome, names(res.HeldRemovals), len(was), len(now2), res.Reason)
+	moveID := res.HeldID
+	var e inventory.HeldRemoval
+	if len(res.HeldRemovals) == 1 {
+		e = res.HeldRemovals[0]
+	}
+	curTwo := two.Current()
+	check("the moved device is one row, with both sources, its change, and the source to undo it in", "one row for leaf-002, 1 device, from lab to lab2, the change to its new address, \"Undo it in lab2.\", the log says 1 device, no \"change the device now\", still under lab in the list in force",
+		removalsRowCount(text, "leaf-002") == 1 && strings.Contains(text, "Waiting for approval: 1 device") && e.Source == "lab" && e.To == "lab2" &&
+			strings.Contains(e.Change, "→ 10.88.0.2") && strings.Contains(text, "Undo it in lab2.") && !strings.Contains(text, "change the device now") &&
+			strings.Contains(out.String(), "1 device waits for approval") && slices.Contains(curTwo.Doc.Sources["lab"], "leaf-002") && !slices.Contains(curTwo.Doc.Sources["lab2"], "leaf-002"),
+		"rows %d, source %q, to %q, change %q, in lab %v, in lab2 %v", removalsRowCount(text, "leaf-002"), e.Source, e.To, e.Change,
+		slices.Contains(curTwo.Doc.Sources["lab"], "leaf-002"), slices.Contains(curTwo.Doc.Sources["lab2"], "leaf-002"))
+	// An approval needs the answers of both sources: with either one unreachable it fails and nothing is half in force.
+	rawMove := slices.Clone(curTwo.Raw)
+	for _, c := range []struct {
+		label string
+		sv    *inventory.Syncer
+	}{{"lab2 can't be read", moveService(readsOnly("lab", "active"), readsWith("lab2", "offline", "lab-wrong-token-0000"))},
+		{"lab can't be read", moveService(readsWith("lab", "active", "lab-wrong-token-0000"), readsOnly("lab2", "offline"))}} {
+		got, err := c.sv.Approve(ctx, "lab:removals", moveID, nil)
+		say("\n== port49-inventory sync --approve %s, %s (error %v, outcome %s)\n%s", moveID, c.label, err, got.Outcome, got.Reason)
+		check("an approval of the move fails when "+c.label, "no approval, the sync fails as a read, the bundle in force unchanged, leaf-002 with its old address",
+			err == nil && got.Outcome == inventory.OutcomeFailed && len(got.ApprovedRemovals) == 0 && bytes.Equal(c.sv.Current().Raw, rawMove) &&
+				len(devicesOf(c.sv.Current().Inv.Devices, "leaf-002").Addresses) == 0,
+			"error %v, outcome %s, %d approved, bundle unchanged %v", err, got.Outcome, len(got.ApprovedRemovals), bytes.Equal(c.sv.Current().Raw, rawMove))
+	}
+	// The first source answers with no device in this very sync, and the approval goes on, for the device that moved from it.
+	two = moveService(readsOnly("lab", "active"), readsOnly("lab2", "offline"))
+	out.Reset()
+	approved, err := two.Approve(ctx, "lab:removals", moveID, nil)
+	var b bytes.Buffer
+	approveCode := synccmd.PrintResultAs(&b, approved, false, "port49-inventory sync", termstyle.Style{})
+	say("\n== port49-inventory sync --approve %s, lab answers with no device (exit %d)\n%s", moveID, approveCode, strings.TrimSpace(b.String()))
+	moveText, curTwo := b.String(), two.Current()
+	l2 := devicesOf(curTwo.Inv.Devices, "leaf-002")
+	check("the approval of the move goes on while the first source answers with no device", "approved, leaf-002 only, nothing waits, \"Approved: 1 device\", moved leaf-002, one \"change the device now\", leaf-002 in force with 10.88.0.2 under lab2, no signed removal (a move is no removal)",
+		err == nil && approved.Approval == inventory.ApprovalDone && slices.Equal(names(approved.ApprovedRemovals), []string{"leaf-002"}) && len(approved.HeldRemovals) == 0 &&
+			strings.Contains(moveText, "Approved: 1 device") && regexp.MustCompile(`(?m)^  moved +leaf-002$`).MatchString(moveText) && strings.Count(moveText, "change the device now") == 1 &&
+			len(l2.Addresses) == 1 && l2.Addresses[0].String() == "10.88.0.2" && slices.Contains(curTwo.Doc.Sources["lab2"], "leaf-002") && !slices.Contains(curTwo.Doc.Sources["lab"], "leaf-002") &&
+			!slices.ContainsFunc(curTwo.Doc.ApprovedRemovals, func(a bundle.ApprovedRemoval) bool { return a.Device == "leaf-002" }) && approveCode == 0,
+		"error %v, approval %q, approved %v, waiting %v, leaf-002 has %v, in lab2 %v, exit %d", err, approved.Approval, names(approved.ApprovedRemovals), names(approved.HeldRemovals),
+		l2.Addresses, slices.Contains(curTwo.Doc.Sources["lab2"], "leaf-002"), approveCode)
+	rawApproved := slices.Clone(curTwo.Raw)
+	approved, err = two.Approve(ctx, "lab:removals", moveID, nil)
+	check("the same list again approves nothing", "no device approved, nothing waits, the bundle in force unchanged",
+		err == nil && len(approved.ApprovedRemovals) == 0 && len(approved.HeldRemovals) == 0 && bytes.Equal(two.Current().Raw, rawApproved),
+		"error %v, %d approved, waiting %v, bundle unchanged %v", err, len(approved.ApprovedRemovals), names(approved.HeldRemovals), bytes.Equal(two.Current().Raw, rawApproved))
+	// The stack as it was seeded: every status active again, leaf-002 without its address.
+	for _, name := range moved {
+		if d, err := admin.first("/api/dcim/devices/?name=" + url.QueryEscape(name)); err == nil {
+			if err := admin.patchDevice(d["id"], map[string]any{"status": admin.statusWord("active")}); err != nil {
+				t.Errorf("putting %s back to active: %v", name, err)
+			}
+		}
+	}
+	moved = nil
+	removalsDropAddress(admin, "leaf-002", fixtureAddr["leaf-002"], say)
 
 	check("no credential of this run is in the session", "none", removalsLeaks(session.String(), secrets) == 0, "%d found", removalsLeaks(session.String(), secrets))
 }
@@ -496,4 +755,14 @@ func mustPolicy(t *testing.T, inv admission.Inventory) *policy.Policy {
 		t.Fatal(err)
 	}
 	return p
+}
+
+// devicesOf is the device called name in devices, the zero value if there is none.
+func devicesOf(devices []admission.Device, name string) admission.Device {
+	for _, d := range devices {
+		if d.Name == name {
+			return d
+		}
+	}
+	return admission.Device{}
 }
