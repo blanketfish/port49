@@ -78,12 +78,13 @@ func (c *brokerCert) end() string {
 	return out
 }
 
-// replace writes a new certificate from ca with the first one's names and a new key, and runs the page's block.
-func (c *brokerCert) replace(ca *testpki.CA, days int) {
+// replace writes a new certificate from ca with the first one's names and a new key, and runs the page's block. The certificate ends before its CA does:
+// port49 doesn't send a CA bundle whose CA ends in the middle of the certificate's life.
+func (c *brokerCert) replace(ca *testpki.CA) {
 	c.t.Helper()
 	leaf, _ := shapetest.BrokerShows(c.t, brokerCertAddr, c.s.cas.Broker.PEM())
 	pair, err := ca.Issue(testpki.Leaf{CommonName: leaf.Subject.CommonName, DNSNames: leaf.DNSNames, IPs: leaf.IPAddresses,
-		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Duration(days) * 24 * time.Hour)})
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: ca.Cert.NotAfter.Add(-90 * time.Minute)})
 	if err != nil {
 		c.t.Fatal(err)
 	}
@@ -147,7 +148,7 @@ func (c *brokerCert) badPair(ca *testpki.CA) {
 	c.t.Helper()
 	shown, _ := shapetest.BrokerShows(c.t, brokerCertAddr, c.s.cas.Broker.PEM())
 	pair, err := ca.Issue(testpki.Leaf{CommonName: shown.Subject.CommonName, DNSNames: shown.DNSNames, IPs: shown.IPAddresses,
-		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(100 * 24 * time.Hour)})
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: ca.Cert.NotAfter.Add(-2 * time.Hour)})
 	if err != nil {
 		c.t.Fatal(err)
 	}
@@ -207,7 +208,7 @@ func brokerSameCACell(t *testing.T, s stack, dev shapetest.Device) {
 	if open.Status() != 200 {
 		t.Fatal("the connection opened before the replacement does not answer")
 	}
-	c.replace(s.cas.Broker, 200)
+	c.replace(s.cas.Broker)
 	if open.Status() != 200 {
 		t.Fatal("the connection opened before the replacement stopped working")
 	}
@@ -238,7 +239,7 @@ func brokerAnotherCARest(t *testing.T, s stack, r restoreRun, dev shapetest.Devi
 	}
 	holds := shapetest.TrustDir(t, brokerDir, []byte(sent))
 	mint := func() string { return shapetest.MintAfterStart(t, holds, brokerCertAddr, "smoke1") }
-	c.replace(other, 200)
+	c.replace(other)
 	if _, ok := shapetest.BrokerShows(t, brokerCertAddr, s.cas.Broker.PEM()); ok {
 		t.Fatal("a client that holds only the old CA accepts the certificate from the new one")
 	}

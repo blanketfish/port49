@@ -82,10 +82,12 @@ func brokerCertificateCell(t *testing.T, u stack) {
 	}
 	// The names the new certificates carry are the old one's.
 	leaf0, _ := shapetest.BrokerShows(t, addr, u.cas.Broker.PEM())
-	issue := func(ca *testpki.CA, days int) (certPEM, keyPEM string) {
+	// Each ends the given time before its CA does. One that outlives its CA is no renewal: port49 doesn't send a CA bundle whose CA ends in the middle of
+	// the certificate's life.
+	issue := func(ca *testpki.CA, before time.Duration) (certPEM, keyPEM string) {
 		t.Helper()
 		pair, err := ca.Issue(testpki.Leaf{CommonName: leaf0.Subject.CommonName, DNSNames: leaf0.DNSNames, IPs: leaf0.IPAddresses,
-			NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Duration(days) * 24 * time.Hour).Truncate(time.Second)})
+			NotBefore: time.Now().Add(-time.Hour), NotAfter: ca.Cert.NotAfter.Add(-before)})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -104,7 +106,7 @@ func brokerCertificateCell(t *testing.T, u stack) {
 	endBefore := opensslEnd()
 
 	// With the same CA: a new certificate from the CA the clients trust, a new key.
-	c1, k1 := issue(u.cas.Broker, 200)
+	c1, k1 := issue(u.cas.Broker, 90*time.Minute)
 	open := shapetest.OpenConn(t, u.brokerDir, addr) // a connection made before the new certificate, which has to go on working
 	if open.Status() != 200 {
 		t.Fatal("the connection opened before the replacement does not answer")
@@ -123,7 +125,7 @@ func brokerCertificateCell(t *testing.T, u stack) {
 	}
 	// A pair that doesn't belong together: check-config reads no private key, so it lets the pair through, as the page says. The broker goes on with the
 	// certificate it has, and its log says why.
-	badCert, _ := issue(u.cas.Broker, 300)
+	badCert, _ := issue(u.cas.Broker, 2*time.Hour)
 	install(badCert, k1)
 	since := b.epoch()
 	b.runPage(brokerCertPage, "same CA, a certificate with another key", same[0])
@@ -156,7 +158,7 @@ func brokerCertificateCell(t *testing.T, u stack) {
 	}
 	holds := shapetest.TrustDir(t, u.brokerDir, []byte(sent))
 	// 3. The certificate from the new CA, put in place as in the steps above.
-	c2, k2 := issue(other2, 200)
+	c2, k2 := issue(other2, 90*time.Minute)
 	install(c2, k2)
 	b.runPage(brokerCertPage, "another CA, step 3 (the same-CA block, SIGHUP)", same[0])
 	shapetest.WaitFor(t, "the broker to serve the certificate from the new CA after SIGHUP", time.Minute, func() bool {
