@@ -44,9 +44,16 @@ port49-inventory has two private keys: the **signing key** (`signing.key`) and t
 
 === "Helm"
 
-    Put your saved `~/port49-inventory` back first.
+    **With External Secrets,** Vault still has the key. **Where you run kubectl and helm**, have the Secret filled now. Run the second line again until the time is new:
 
-    **Where you run kubectl and helm**:
+    ```sh title="Where you run kubectl and helm"
+    kubectl -n port49 annotate externalsecret port49-inventory force-sync="$(date +%s)" --overwrite
+    kubectl -n port49 get externalsecret port49-inventory -o custom-columns=NAME:.metadata.name,FILLED:.status.refreshTime
+    ```
+
+    Then run `kubectl -n port49 rollout restart statefulset/port49-inventory`.
+
+    **By hand,** put your saved `~/port49-inventory` back first, then make the Secret:
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49 create secret generic port49-inventory --dry-run=client -o yaml \
@@ -56,6 +63,9 @@ port49-inventory has two private keys: the **signing key** (`signing.key`) and t
       kubectl -n port49 apply --server-side --force-conflicts -f -
     kubectl -n port49 rollout restart statefulset/port49-inventory
     ```
+
+    If you use a [webhook](../operate/devices/start-a-sync.md#webhook), add `--from-file=webhook-secret="$HOME/port49-inventory/webhook-secret"`, and a line for every other file you
+    added. Without it the command can take the file out, and port49-inventory doesn't start.
 
 ## Make a new signing key {#new-signing-key}
 
@@ -157,7 +167,17 @@ port49d takes the new signing key once a sync works, so get NetBox or Nautobot w
         kubectl -n port49 get configmap port49-port49d -o jsonpath='{.data.inventory-signing\.pub}' > ~/port49-inventory/old.pub
         ```
 
-    2. Give the service the new signing key. With External Secrets, save it in Vault as `port49/inventory/signing-key` in place of the first command.
+    2. Give the service the new signing key.
+
+        **With External Secrets,** save it in Vault, and have the Secret filled now. Go on only when the time is new, or the service starts with the old key:
+
+        ```sh title="Where you run kubectl and helm"
+        vault kv put -mount=secret port49/inventory/signing-key value=@"$HOME/port49-inventory/signing-new/signing.key"
+        kubectl -n port49 annotate externalsecret port49-inventory force-sync="$(date +%s)" --overwrite
+        kubectl -n port49 get externalsecret port49-inventory -o custom-columns=NAME:.metadata.name,FILLED:.status.refreshTime
+        ```
+
+        **By hand,** make the Secret again:
 
         ```sh title="Where you run kubectl and helm"
         kubectl -n port49 create secret generic port49-inventory --dry-run=client -o yaml \
@@ -167,7 +187,10 @@ port49d takes the new signing key once a sync works, so get NetBox or Nautobot w
           kubectl -n port49 apply --server-side --force-conflicts -f -
         ```
 
-        In `values.yaml`, under `inventoryService:`, add the text of `~/port49-inventory/old.pub`:
+        If you use a [webhook](../operate/devices/start-a-sync.md#webhook), add `--from-file=webhook-secret="$HOME/port49-inventory/webhook-secret"`, and a line for every other file you
+        added. Without it the command can take the file out, and port49-inventory doesn't start.
+
+        Then, in `values.yaml`, under `inventoryService:`, add the text of `~/port49-inventory/old.pub`:
 
         ```yaml title="values.yaml"
         inventoryService:

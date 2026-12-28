@@ -29,11 +29,13 @@ var ownLimit = map[string]int{
 	"install/device/cisco-nx-os.md":          1300,
 	"install/device/juniper-junos.md":        1350,
 	"operate/servers/restore.md":             2175, // what to do when a step refuses is beside the step; the issuing CA after a rotation, for all three installs
-	"operate/keys/device-key.md":             1070, // the version number that port49d refuses, and what to do when it does
-	"operate/keys/encryption-key.md":         1180,
-	"operate/keys/issuing-ca.md":             1130,
+	"install/secret-managers.md":             1020,
+	"operate/keys/etcd-certificates.md":      1050, // renewal, a new CA, and a leak, for all three installs
+	"operate/keys/device-key.md":             1260, // the version number, a leak, and External Secrets
+	"operate/keys/encryption-key.md":         1490, // External Secrets and by hand, a leak, and putting a saved key back
+	"operate/keys/issuing-ca.md":             1400, // a rotation, a leak and a lost CA, for all three installs
 	"install/backups.md":                     1070,
-	"troubleshoot/inventory-key.md":          1870,
+	"troubleshoot/inventory-key.md":          2030,
 	"troubleshoot/wont-start-systemd.md":     1100,
 	"troubleshoot/wont-start-containers.md":  1100,
 	"troubleshoot/wont-start-helm.md":        1100,

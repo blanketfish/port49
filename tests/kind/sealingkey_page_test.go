@@ -16,8 +16,10 @@ func TestTheKeyRotationPageHasTheCellsCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	blocks := pageBlocks(helmTabs(string(page)))
-	order := []string{"helm get values t ", "create secret generic port49-encryption", "helm upgrade t ",
-		"helm upgrade t ", "helm upgrade t ", "get configmap t-port49d t-broker ", `"op": "remove"`}
+	const eso = "apply -f deploy/helm/port49/examples/external-secret-install.yaml\n"
+	order := []string{"helm get values t ", "port49d key sealing --id e2 ", "vault kv put -mount=secret -cas=0 port49/encryption/e2 ", eso,
+		"create secret generic port49-encryption", "helm upgrade t ", "helm upgrade t ", "helm upgrade t ",
+		"get configmap t-port49d t-broker ", eso, `"op": "remove"`}
 	if len(blocks) != len(order) {
 		t.Fatalf("the tab has %d blocks of commands, want %d:\n%s", len(blocks), len(order), strings.Join(blocks, "\n--\n"))
 	}

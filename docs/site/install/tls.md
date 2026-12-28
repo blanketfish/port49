@@ -123,6 +123,9 @@ port49d reads these files again within a minute. It needs no restart.
 - **The CA of the devices' certificates:** put the old and the new CA in `device-ca.pem`, give each device its new certificate, then take the old CA out. If you
   use `crls`, add the new CA's list first. Nothing warns you before this CA ends.
 
+<a id="leaked"></a>**If port49d's private key leaked,** a new certificate from the same CA doesn't shut the old one out: we don't know whether devices check for a revoked one. Get the new
+certificate from another CA, and take the old CA off the devices.
+
 With containers, change the files in `local/tls/` and run `docker compose run --rm setup`. We ran only the change of port49d's own certificate, with containers and
 no device on TLS.
 

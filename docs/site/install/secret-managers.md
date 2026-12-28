@@ -5,8 +5,8 @@ description: Put port49's keys in a systemd credential, a Compose secret, Vault 
 
 # Secrets in a secrets manager
 
-Let your secrets manager deliver port49's keys. You need a working [install](index.md). port49 doesn't
-talk to Vault or any other manager itself: something must write each secret to a file, and the file must pass
+Let your secrets manager deliver port49's keys. You need a working [install](index.md). port49 reads
+only files: the manager must write each secret to one, and the file must pass
 [the secret-file rule](#the-secret-file-rule).
 
 You change the config on **every port49d server**.
@@ -30,6 +30,8 @@ You change the config on **every port49d server**.
           current: {id: e1, secret_ref: file:/run/credentials/port49d.service/encryption.key}
         ```
     3. Run `sudo systemctl restart port49d`. Open sessions end.
+
+    When you [rotate this key](../operate/keys/encryption-key.md), add a `LoadCredential=` line for the new file, and take out the old line before you delete the old file.
 
     Keep the TACACS+ keys in `/etc/port49/keys`. As credentials, each new one would need a restart.
 

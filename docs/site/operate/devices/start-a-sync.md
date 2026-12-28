@@ -107,7 +107,8 @@ NetBox or Nautobot then tells port49 about each change, and a new device can log
 
     === "Helm"
 
-        We haven't tested the webhook on a cluster. **Where you run kubectl and helm**, add a file `webhook-secret` to the Secret `port49-inventory`, and the two lines to your values:
+        We haven't tested the webhook on a cluster. **Where you run kubectl and helm**, add a file `webhook-secret` to the Secret `port49-inventory`
+        ([how](../keys/source-token.md#webhook-secret)), and the two lines to your values:
 
         ```yaml title="values.yaml"
         inventoryService:

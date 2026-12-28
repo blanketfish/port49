@@ -19,6 +19,14 @@ port49 can hold two keys. It writes with [`encryption.current`](../../reference/
 The examples replace the first key, `c1` in `encryption.key` (`e1` with systemd). After an earlier rotation, use the id and file in your
 config.
 
+## If it leaked {#leaked}
+
+1. **Close the access that leaked it,** or the new one leaks too.
+2. **Shut the old key out.** Do the three steps below, step 3 too. The key alone opens nothing. With a copy of etcd or a backup, it opens every record, people's second
+   factors too, and a new key doesn't protect a copy that someone already has.
+3. **Look at who can have a copy.** If someone may have one, [reset the second factor](../people/reset-second-factor.md) of each person who has one, and delete the backups you
+   don't need.
+
 ## Step 1: add the new key
 
 The new key goes in as `previous`, so that everything can read it before anything writes with it.
@@ -55,18 +63,40 @@ The new key goes in as `previous`, so that everything can read it before anythin
     helm get values port49 -n port49 --all | grep -A 6 '^encryption:'
     ```
 
-    Put your saved `~/port49-secrets` back, make the key there, and add it to the Secret:
+    Put your saved `~/port49-secrets` back, and make the key there:
 
     ```sh title="Where you run kubectl and helm"
     port49d key sealing --id e2 --dir ~/port49-secrets --daemon-user "$(id -un)" --broker-user "$(id -un)"
+    ```
+
+    **With External Secrets,** save it in Vault:
+
+    ```sh title="Where you run kubectl and helm"
+    base64 -w0 ~/port49-secrets/encryption-e2.key | vault kv put -mount=secret -cas=0 port49/encryption/e2 value=-
+    ```
+
+    Then add an entry to the ExternalSecret `port49-encryption`, below the one for `encryption.key`, and apply the file:
+
+    ```yaml title="deploy/helm/port49/examples/external-secret-install.yaml"
+        - secretKey: encryption-e2
+          remoteRef: {key: port49/encryption/e2, property: value, decodingStrategy: Base64}
+    ```
+
+    ```sh title="Where you run kubectl and helm"
+    kubectl -n port49 apply -f deploy/helm/port49/examples/external-secret-install.yaml
+    kubectl -n port49 describe secret port49-encryption
+    ```
+
+    **By hand,** add it to the Secret:
+
+    ```sh title="Where you run kubectl and helm"
     kubectl -n port49 create secret generic port49-encryption --dry-run=client -o json \
       --from-file=encryption-e2="$HOME/port49-secrets/encryption-e2.key" \
       | kubectl -n port49 patch secret port49-encryption --patch-file /dev/stdin
     kubectl -n port49 describe secret port49-encryption
     ```
 
-    It must list `encryption.key` and `encryption-e2`, 32 bytes each. If another tool writes this Secret, add the file there too, or it
-    takes the key out again.
+    Either way, go on only when `describe` lists `encryption.key` and `encryption-e2`, 32 bytes each. With External Secrets that can take a few seconds.
 
 **Keep a copy of the new key offline now,** and never beside the etcd backups. From step 2 on, nothing can be read without it.
 
@@ -181,7 +211,12 @@ Go on only when all three are true:
 
 === "systemd"
 
-    Delete the `previous:` line in both files and restart, on **every port49d and broker server**. Then delete the old file:
+    Delete the `previous:` line in both files and restart, on **every port49d and broker server**.
+
+    If you hand port49d the key as a [systemd credential](../../install/secret-managers.md), take the old `LoadCredential=` line out now, with `sudo systemctl edit port49d`, and restart
+    port49d. With the line there and the file gone, port49d doesn't start.
+
+    Then delete the old file:
 
     ```sh title="On the port49d and broker servers"
     sudo rm /etc/port49/secrets/encryption.key /etc/port49/secrets/broker-encryption.key
@@ -217,7 +252,16 @@ Go on only when all three are true:
     kubectl -n port49 get configmap port49-port49d port49-broker -o yaml | grep /etc/port49/secrets/
     ```
 
-    Both lines must name `encryption-e2`, and none `encryption.key`. Then delete the old file:
+    Both lines must name `encryption-e2`, and none `encryption.key`. Then delete the old file.
+
+    **With External Secrets,** take the entry `encryption.key` out of the ExternalSecret, and apply the file. Run the second line again until `encryption.key` is gone:
+
+    ```sh title="Where you run kubectl and helm"
+    kubectl -n port49 apply -f deploy/helm/port49/examples/external-secret-install.yaml
+    kubectl -n port49 describe secret port49-encryption
+    ```
+
+    **By hand:**
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49 patch secret port49-encryption --type=json \
@@ -231,15 +275,25 @@ Go on only when all three are true:
 
 A backup can only be read with the key it was made under. Keep every old key as long as you keep a backup from its time.
 
-## If the encryption key leaked {#leaked}
-
-The key alone opens nothing. With a copy of etcd or a backup, it opens every record, people's second factors too. Rotate it.
-
-If someone may also have a backup, rotating doesn't protect that copy. [Reset the second factor](../people/reset-second-factor.md) of each person who has one, and
-delete the backups you don't need.
-
 ## If something goes wrong
 
 - **The alert [port49_crypt_store_key_unknown](../../reference/alerts.md#port49_crypt_store_key_unknown) fires:** a process lacks a key that the
   others use. If only that one has a wrong key, correct it there. If you are in a rotation, give every process both keys and go on from step 2.
-- **You did step 3 too early:** put the old key back as `previous`, from your copy, and restart.
+- **You did step 3 too early:** put the old key back as `previous`, from your copy, and restart. With containers, [put the file back](#put-back) first.
+
+## Put a saved key back, with containers {#put-back}
+
+After a lost volume, `docker compose up` puts back only the encryption key of the install. In **the Compose folder**, for a key saved as `encryption-e2.tar`:
+
+```sh title="On the port49d server, in the Compose folder"
+docker compose run --rm setup
+mkdir -m 0700 -p ~/port49-secrets/restore
+tar -C ~/port49-secrets/restore -xf ~/port49-secrets/encryption-e2.tar
+docker run --rm -v "$HOME/port49-secrets/restore:/r:ro" -v port49_port49d-etc:/e -v port49_broker-etc:/b --entrypoint port49d port49-setup:dev \
+  key sealing --id e2 --import /r/encryption-e2.key --dir /e/secrets --broker-dir /b/secrets --daemon-user 65532 --broker-user 65532
+rm -rf ~/port49-secrets/restore
+```
+
+For the key of the install, put `encryption.key` in `local/secrets/`, and a copy of it there as `broker-encryption.key`. Then run `docker compose run --rm setup`.
+
+We haven't tested this.

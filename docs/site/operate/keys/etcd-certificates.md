@@ -13,6 +13,16 @@ Renew the certificates for port49's etcd, or replace the CA that signs them. Mad
     ([90 days](../../reference/alerts.md#port49_store_ca_cert_expiring)). port49 can't see `root`'s: when it ends, the
     [etcd backups](../../install/backups.md) fail, and that failure raises an alert. Put its date in your calendar.
 
+## If it leaked {#leaked}
+
+A new certificate doesn't stop the old one: etcd accepts every certificate from its CA until it ends. Only a new CA shuts it out.
+
+1. **Close the access that leaked it,** or the new one leaks too.
+2. **Shut the old one out.** Do all three steps of [Replace the CA](#replace-the-ca) without a pause, also if only one certificate's key leaked. The leaked key works until every etcd
+   member has restarted in step 3.
+3. **Look at what was done with it.** With the key of `root`, the broker or the CA, someone may have changed the revocations. Compare
+   [`port49 revoke --list`](../../reference/commands/port49.md#port49-revoke) with your own records, and revoke again what is missing.
+
 ## See when they end
 
 === "systemd"

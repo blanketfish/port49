@@ -10,12 +10,13 @@ Replace the TACACS+ key, the secret that port49d and your devices share. Nothing
 
 ## If it leaked {#leaked}
 
-!!! danger "In the steps below, a leaked key goes on working until its last day"
-    That keeps devices alive while you change them, and lets in whoever has the old one.
-
-- **Nobody seems to be using it:** follow the steps, with today as the last day. Change the devices at once, then do step 6.
-- **Someone is using it now:** leave out the `accept:` lines in step 2. port49d refuses the old key as soon as the policy is in place. Until a
-  device has the new key, only [break-glass](../../troubleshoot/break-glass.md) gets in. Try one device first.
+1. **Close the access that leaked it,** or the new one leaks too.
+2. **Shut the old key out.** The steps below keep it working until its last day, for whoever has it too. So change them:
+    - **Nobody seems to be using it:** in step 2, write today as the last day. Change the devices at once, then do step 6.
+    - **Someone is using it now:** in step 2, leave out the `accept:` lines. port49d refuses the old key as soon as the policy is in place. Until a device has the
+      new key, only [break-glass](../../troubleshoot/break-glass.md) gets in. First check on one device that you can get in with break-glass.
+3. **Look at what was done with it.** Whoever has it can read TACACS+ traffic they capture, and can answer a device in port49d's place. In each device's own log, look for logins that
+   port49's [decision log](../../reference/decision-log.md) doesn't have.
 
 At the end, no line in `keys:` may name the leaked file. If one stays, a later edit of `key_groups:` can give that key to devices again.
 
@@ -56,14 +57,37 @@ can't log in ([alert](../../reference/alerts.md#port49_key_secret_files_changed)
     (umask 077; docker compose cp port49d:/etc/port49/keys/tacacs_v2 - > local/tacacs_v2.tar)
     ```
 
+    To put it back after a lost volume, unpack it with `tar -C local/keys -xf local/tacacs_v2.tar`, and run `docker compose run --rm setup`.
+
 === "Helm"
 
-    Put your saved `~/port49-secrets` back first: the Secret needs the old key too.
-
-    **Where you run kubectl and helm**:
+    Put your saved `~/port49-secrets` back first. **Where you run kubectl and helm**, make the key:
 
     ```sh title="Where you run kubectl and helm"
     port49d key device core_v2 --dir ~/port49-secrets --device-owner "$(id -un)" --device-group "$(id -gn)"
+    ```
+
+    **With External Secrets,** save it in Vault:
+
+    ```sh title="Where you run kubectl and helm"
+    vault kv put -mount=secret -cas=0 port49/devices/core-v2 value=@"$HOME/port49-secrets/core_v2"
+    ```
+
+    Then add an entry to the ExternalSecret `port49-device-keys`, and apply the file. Run the second line again until it lists `core_v2`:
+
+    ```yaml title="deploy/helm/port49/examples/external-secret.yaml"
+        - secretKey: core_v2
+          remoteRef: {key: port49/devices/core-v2, property: value}
+    ```
+
+    ```sh title="Where you run kubectl and helm"
+    kubectl -n port49 apply -f deploy/helm/port49/examples/external-secret.yaml
+    kubectl -n port49 describe secret port49-device-keys
+    ```
+
+    **By hand,** make the Secret again, with the old key too:
+
+    ```sh title="Where you run kubectl and helm"
     kubectl -n port49 create secret generic port49-device-keys \
       --from-file=core_v1="$HOME/port49-secrets/core_v1" \
       --from-file=core_v2="$HOME/port49-secrets/core_v2" \
@@ -184,7 +208,8 @@ It lists the version that each device used last:
 
     === "Helm"
 
-        Make the Secret again as in step 1, without the old key's `--from-file` line.
+        **With External Secrets,** take the entry `core_v1` out of the ExternalSecret, and apply the file as in step 1. Otherwise the old key comes back. **By hand,** make the Secret
+        again as in step 1, without the old key's `--from-file` line.
 
 ## A device can't log in afterwards
 

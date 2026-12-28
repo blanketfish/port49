@@ -154,7 +154,7 @@ Copy these off the server as often as the snapshot:
 
 | What | systemd | Containers | Helm |
 |---|---|---|---|
-| The encryption key, **offline and never beside the snapshots** | every key file that [`encryption:`](../reference/config/port49d.md#encryption-current) names in `port49d.yaml` and `port49-broker.yaml` | the same. One you made later is only in the volumes and your copy (`~/port49-secrets/encryption-e2.tar`) | Secret `port49-encryption` |
+| The encryption key, **offline and never beside the snapshots** | every key file that [`encryption:`](../reference/config/port49d.md#encryption-current) names in `port49d.yaml` and `port49-broker.yaml` | the same. One you made later is only in the volumes and [your copy](../operate/keys/encryption-key.md#put-back) | Secret `port49-encryption` |
 | Every broker's [state folder](../reference/config/port49d.md#broker-state_dir). It holds the issuing CA's key (Helm: a Secret). | `/var/lib/port49-broker` | volume `broker-state` | each broker's volume |
 | port49d's accounting records that aren't sent yet | `/var/spool/port49d` | volume `port49d-spool` | each port49d's volume |
 | Your config, policy and other keys | `/etc/port49` | `config/`, `local/`, `.env` | `values.yaml`, the policy and the Secrets |

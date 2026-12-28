@@ -288,7 +288,7 @@ those that were made while every broker was down. If you lost every broker's `st
    [`encryption.previous`](../../reference/config/port49d.md#encryption-previous), on every port49d and broker, before you start anything. `current` stays the new key. Without
    it, password sign-ins are refused with `enrollment_store_lost`. Later, take `previous` out again as in [step 3 of the rotation](../keys/encryption-key.md#before-step-3). With containers,
    `docker compose run --rm setup` puts the file back if `local/secrets/` still has it. Otherwise use the
-   [copy you saved](../keys/encryption-key.md#backups-and-exports-need-every-key-that-sealed-their-records).
+   [copy you saved](../keys/encryption-key.md#put-back).
 3. **If you rotated the issuing CA after this snapshot,** [make etcd forget the old one](#issuing-ca-changed) when a broker asks for it.
 4. Start **one** broker, one that still has its `state_dir`. With Helm that is `port49-broker-0`.
 

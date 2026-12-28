@@ -10,7 +10,19 @@ session ends too, and nobody gets a token for any device.
 
 An [alert](../../reference/alerts.md#port49_broker_tls_certificate_expiring) warns 30 days before. The broker reads the files only when it starts.
 
-## With the same CA
+## If it leaked {#leaked}
+
+Whoever has the private key can pose as the broker until the old certificate ends. A new certificate alone doesn't stop that.
+
+1. **Close the access that leaked it,** or the new one leaks too.
+2. **Shut the old certificate out:**
+    - **Your CA has a revocation list:** [replace the certificate](#with-the-same-ca), with a new private key, and revoke the old one at your CA. port49's client refuses a revoked
+      certificate. Set [`broker_crl: require`](../../reference/config/client.md#broker_crl) too, so that it also refuses when it can't read the list.
+    - **You made the CA with our example, or the CA's own key leaked:** no list helps. [Move to another CA](#another-ca) at once, and replace the file that
+      [`broker_ca`](../../reference/config/client.md#broker_ca) names on every computer and in every script. A computer that still has the old file can still be fooled.
+3. **Look at who signed in since the leak.** If people sign in with a directory password, have each of them change it.
+
+## With the same CA {#with-the-same-ca}
 
 1. Issue a certificate with the same names, and a new private key.
 2. Put both files in place together, and restart one broker after the other:

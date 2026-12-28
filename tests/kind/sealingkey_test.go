@@ -56,7 +56,8 @@ func (s *smoke) cellSealingKey(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(tab.home, "port49-secrets"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	// One block: it makes the key and puts it into the Secret.
+	// The way by hand: one block makes the key, one puts it into the Secret.
+	tab.run("port49d key sealing --id e2 ")
 	if out := tab.run("create secret generic"); strings.Count(out, "32 bytes") != 2 {
 		t.Fatalf("the page's describe doesn't show two keys of 32 bytes: %s", kindtest.Filter(out))
 	}
