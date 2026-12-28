@@ -1,0 +1,62 @@
+[
+  {
+    "step": "git_show",
+    "value": {
+      "bytes": 1766,
+      "worked_as_written": true
+    }
+  },
+  {
+    "step": "restore_file",
+    "value": {
+      "added": {},
+      "found": {
+        "local_password": 2
+      },
+      "left": {},
+      "put": {
+        "local_password": 2
+      }
+    }
+  },
+  {
+    "step": "page_table",
+    "value": {
+      "lost_kinds": [
+        "local_password"
+      ],
+      "named_not_lost": null,
+      "not_named_by_page": null,
+      "table_complete": true
+    }
+  },
+  {
+    "step": "device",
+    "value": {
+      "copy_command": "copy http://HOST:PORT/l110.restore flash:l110.restore",
+      "edit": "",
+      "edit_command": "",
+      "has_group": true,
+      "has_server": true,
+      "hostname_changed": true,
+      "lines_differ": 0,
+      "platform": "arista_eos",
+      "refused_lines": 0,
+      "replace_command": "configure replace flash:l110.restore",
+      "secret_added_by_kind": {},
+      "secret_missing_by_kind": {},
+      "server_gone": true,
+      "tacacs_keys_with_value": 1,
+      "took_as_is": true,
+      "took_with_edit": false
+    }
+  },
+  {
+    "step": "login",
+    "value": {
+      "breakglass_login": true,
+      "platform": "arista_eos",
+      "port49_login": true
+    }
+  }
+]
