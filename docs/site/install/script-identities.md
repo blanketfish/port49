@@ -128,7 +128,7 @@ On **the server the job runs on**, see who the broker thinks the job is
 port49 workload identity --broker https://broker.example.com:8443 --broker-ca broker-ca.pem --cert backup.pem --key backup-key.pem
 ```
 
-**You should see** its name after `principal`, and its grants. With a service account or an OIDC client, write `--token-file <file>` in place of `--cert` and `--key`.
+**You should see** its name after `principal`, and its grants. A service account or OIDC client uses `--token-file <file>` instead.
 
 ## 5. Use it
 
