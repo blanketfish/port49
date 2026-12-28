@@ -65,6 +65,11 @@ port49_policy_fail_closed_compositions:
   family: policy-mint-and-admin-calls
   short: "Some users have rules that port49 can't send exactly to a device platform. There they can run only what port49 could send."
   do: "Run [`port49 policy test`](commands/port49.md#port49-policy-test) to see who, then change their rules."
+port49_policy_no_admin:
+  family: policy-mint-and-admin-calls
+  short: "Nobody can end another person's access, for example after a stolen laptop: no person or group holds `revoke_others`. Logins work as before."
+  do: "Add a subject of people with `api: [revoke_others]`, as in [Set up admin access](../install/admin-access.md), and [put the policy in place](../operate/policy/put-in-place.md). `port49 policy test` shows the lines to add."
+  dont: "Wait until a laptop is stolen. Until a person holds the right, the only way to end access is the offline way, on a broker server."
 port49_policy_file_refused:
   family: policy-mint-and-admin-calls
   short: "port49 refused the policy file on disk, or the file keeps changing. Your last edit is not in force."

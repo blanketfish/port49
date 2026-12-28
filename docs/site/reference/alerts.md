@@ -207,6 +207,18 @@ increase(port49_admin_touch_total{outcome="refused"}[10m]) > 0
 port49_policy_fail_closed_compositions > 0
 ```
 
+### port49_policy_no_admin {#port49_policy_no_admin}
+
+**ticket**, after 5m. Nobody can end another person's access, for example after a stolen laptop: no person or group holds `revoke_others`. Logins work as before.
+
+**Do:** Add a subject of people with `api: [revoke_others]`, as in [Set up admin access](../install/admin-access.md), and [put the policy in place](../operate/policy/put-in-place.md). `port49 policy test` shows the lines to add.
+
+**Don't:** wait until a laptop is stolen. Until a person holds the right, the only way to end access is the offline way, on a broker server.
+
+```promql title="expr in port49.rules.yaml"
+port49_policy_no_admin == 1
+```
+
 ### port49_policy_file_refused {#port49_policy_file_refused}
 
 **ticket**, after 5m. port49 refused the policy file on disk, or the file keeps changing. Your last edit is not in force.
