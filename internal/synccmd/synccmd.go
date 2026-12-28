@@ -403,8 +403,8 @@ func printWaiting(w io.Writer, res inventory.Result, full bool, name string, st 
 	fmt.Fprintln(w)
 	first := rows[0].device
 	undo := "your source of truth"
-	if len(res.HeldRemovals) > 0 {
-		undo = strings.Join(undoIn(res), " and ")
+	if srcs := undoIn(res); len(srcs) > 0 { // the entries' sources, and the sources of the changes that wait
+		undo = strings.Join(srcs, " and ")
 	}
 	only := "Add --device " + first + "."
 	if slices.ContainsFunc(res.HeldRemovals, func(r inventory.HeldRemoval) bool { return r.FirstRemoval() != "" }) {

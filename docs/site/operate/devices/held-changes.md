@@ -29,7 +29,7 @@ You see this rarely. New devices never need approval, and the rest of the sync g
 
 ## Until you approve {#what-held-means}
 
-port49 keeps the devices on the list as they were: address, TACACS+ key, site, role and everything else. Devices you haven't changed yet work as
+port49 keeps the devices on the list as they were: address, TACACS+ key, site, role and everything else. If only the address changed, port49 keeps the old address and takes the rest of the edit. Devices you haven't changed yet work as
 before.
 
 | Approve or undo it right away if | Because |
@@ -86,6 +86,8 @@ If devices get another address or TACACS+ key, approve the list and change the d
     Not planned?   Undo it in netbox. The next sync clears it.
     ```
 
+    It ends with exit code 1 while something waits. That's expected.
+
 2. Check that the list has your devices and no others ([what a row says](#rows)). If it has half of a source or more, check the source first: a token
    that lost a permission looks the same.
 
@@ -101,7 +103,7 @@ together. Reference: [`port49-inventory sync`](../../reference/commands/port49-i
 
 ### What a row says {#rows}
 
-An approval lets everything in a device's row through, or nothing. If the device changes again before you approve, it stays on the list and gets a new ID.
+An approval lets everything in a device's row through, or nothing. If the device changes again before you approve, it keeps waiting, on a list with a new ID.
 
 | First word | Once you approve |
 |---|---|

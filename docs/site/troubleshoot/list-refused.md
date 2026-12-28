@@ -12,6 +12,7 @@ port49d and the broker go on with the old one, and logins go on. The [log](index
 | `more than inventory.max_connection_changes`, and it names an inventory | [It refuses a list of devices](#changed-keys) |
 | the same, and it names a policy | [It refuses a policy](#policy-key-changes) |
 | `missed lists` | [It missed lists](#missed-lists) |
+| `restored from an older copy` | [The service lost its saved state](#missing-after-lost-state) |
 | `removes N of M devices`, with an inventory file | [Remove many devices](../operate/devices/remove-many.md) |
 
 ## It refuses a list of devices {#changed-keys}
@@ -37,7 +38,6 @@ Reference: [`port49 inventory diff`](../reference/commands/port49.md#port49-inve
 - **The sequence went back:** the service was restored from an old copy, and may have old keys and addresses.
   [Run the dry run](../operate/devices/held-changes.md#allow-a-held-change), and approve the list if the values are right. If it wants to
   remove a device, approve that only if the device should go.
-- **A source can't be read:** get it working.
 - **The first list after a file:** compare the values, then use `inventory.approve_changes`, in `port49-broker.yaml` as well.
 - **Another policy than the service:** give both the same one.
 
@@ -48,8 +48,8 @@ once. It then refuses that list and every later one. New devices don't arrive, a
 
 1. Read the names in its [log](index.md#read-the-log), and check in **NetBox** or **Nautobot** that these devices should be gone. If
    they are still there and active, see [The service lost its saved state](#missing-after-lost-state).
-2. If they should be gone, [raise the limit](../operate/devices/remove-many.md#a-deliberate-large-removal) for port49d and the broker.
-3. Wait until the log says `inventory reloaded`, and lower the limit again.
+2. If they should be gone, raise the limit as in [step 1 there](../operate/devices/remove-many.md#a-deliberate-large-removal), for port49d and the broker.
+3. Wait until the log says `inventory reloaded`, and lower the limit again, as in step 3 there.
 
 ## The service lost its saved state {#missing-after-lost-state}
 
@@ -58,6 +58,8 @@ once. It then refuses that list and every later one. New devices don't arrive, a
 
 port49d may refuse the service's first list because devices are missing. **Don't raise the limit here:** the missing devices would lose their
 logins. Get the service to read everything ([A sync fails](sync-fails.md#token-cant-see)), and the next list has them again.
+
+If the log says `restored from an older copy` and names devices that it brings back, run the [dry run](../operate/devices/held-changes.md#allow-a-held-change). If they should go, approve only them, with `--device`. If one should stay, put it back in NetBox or Nautobot. If the log names a source that can't be read, get that source working.
 
 ## It refuses a policy {#policy-key-changes}
 

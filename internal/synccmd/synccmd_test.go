@@ -456,3 +456,21 @@ func TestTheDeviceFlagsThatAMessagePrintsAreParsedByTheCommand(t *testing.T) {
 		t.Fatalf("%q: %v %v", line, err, f.devices)
 	}
 }
+
+// Only changes wait: the line says which source to undo them in, as it does for entries.
+func TestUndoNamesTheSourceWhenOnlyChangesWait(t *testing.T) {
+	res := inventory.Result{Outcome: "unchanged", HeldID: "83a94fbb50416621", ChangeLimit: 3,
+		Held:        []inventory.HeldChange{{Device: "leaf-09", From: "key x", To: "key y"}},
+		HeldSources: map[string]string{"leaf-09": "netbox"}}
+	var b bytes.Buffer
+	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
+	if !strings.Contains(b.String(), "Undo it in netbox. The next sync clears it.") {
+		t.Fatalf("%s", b.String())
+	}
+	res.HeldSources = nil
+	b.Reset()
+	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
+	if !strings.Contains(b.String(), "Undo it in your source of truth.") {
+		t.Fatalf("%s", b.String())
+	}
+}

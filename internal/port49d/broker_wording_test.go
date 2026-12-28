@@ -1,7 +1,6 @@
 package port49d
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 
@@ -43,12 +42,14 @@ func TestWhatTheBrokerSaysNamesItsOwnFileAndItsTokens(t *testing.T) {
 			if role != config.RoleBroker {
 				continue
 			}
-			for _, bad := range []string{"port49d.yaml", "Logins go on", "logins go on"} {
+			for _, bad := range []string{"port49d.yaml", "Logins go on", "logins go on", "port49d missed"} {
 				if strings.Contains(out, bad) {
 					t.Errorf("%s: the broker says %q:\n%s", name, bad, out)
 				}
 			}
-			_ = fmt.Sprint
+			if name == "removals over the limit" && !strings.Contains(out, "port49-broker missed lists") {
+				t.Errorf("the words that the page searches for are gone:\n%s", out)
+			}
 		}
 	}
 }

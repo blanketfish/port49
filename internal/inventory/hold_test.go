@@ -208,7 +208,7 @@ func TestOneEditOfManyDevicesHoldsThemAllAndNothingElse(t *testing.T) {
 	if n := testutil.ToFloat64(rig.s.Metrics.DevicesHeld); n != 0 {
 		t.Errorf("port49_inventory_devices_held is %v", n)
 	}
-	// An allowed change doesn't use up the hour.
+	// An approved change doesn't use up the hour.
 	rig.set("room", "leaf-01", "leaf-02", "leaf-03")
 	if res := rig.sync(t); len(res.Held) != 0 {
 		t.Errorf("held %+v", res.Held)
