@@ -80,6 +80,9 @@ func TestNewRegistersEveryMetric(t *testing.T) {
 	m.StoreMemberCertExpiry.WithLabelValues("daemon", "1").Set(1)
 	m.StoreCACertExpiry.WithLabelValues("daemon").Set(1)
 	m.BrokerTLSCertExpiry.WithLabelValues().Set(1)
+	m.ChangedFileNotInUse.WithLabelValues("broker_https").Set(0)
+	m.TrustedCAExpiry.WithLabelValues("people").Set(1)
+	m.DirectoryClientCertExpiry.WithLabelValues().Set(1)
 	m.StoreFeedUp.WithLabelValues("contexts").Set(1)
 	m.StoreFeedRescans.WithLabelValues("contexts").Inc()
 	m.LedgerPending.Set(0)
@@ -122,6 +125,9 @@ func TestNewRegistersEveryMetric(t *testing.T) {
 		"port49_store_member_cert_expiry_timestamp_seconds":      false,
 		"port49_store_ca_cert_expiry_timestamp_seconds":          false,
 		"port49_broker_tls_certificate_expiry_timestamp_seconds": false,
+		"port49_changed_file_not_in_use":                         false,
+		"port49_trusted_ca_expiry_timestamp_seconds":             false,
+		"port49_directory_client_cert_expiry_timestamp_seconds":  false,
 		"port49_accounting_attributions_total":                   false,
 		"port49_broker_item_errors_total":                        false,
 		"port49_broker_idempotency_refusals_total":               false,

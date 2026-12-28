@@ -38,3 +38,28 @@ func TestConfigCarriesTheCABundle(t *testing.T) {
 		t.Fatalf("%v %q", err, rec.Body.String())
 	}
 }
+
+// The bundle is read again while the broker serves: what SetCABundle gives replaces what the start gave.
+func TestSetCABundleChangesWhatConfigSends(t *testing.T) {
+	b := &Broker{MaxSessionAge: time.Hour, CABundle: []byte("old"), CABundleRefused: true}
+	got := func() api.Config {
+		rec := httptest.NewRecorder()
+		b.config(rec, httptest.NewRequest(http.MethodGet, "/v1/config", nil))
+		var c api.Config
+		if err := json.Unmarshal(rec.Body.Bytes(), &c); err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	if c := got(); c.BrokerCABundle != "old" || !c.BrokerCABundleRefused {
+		t.Fatalf("%+v", c)
+	}
+	b.SetCABundle([]byte("new"), false)
+	if c := got(); c.BrokerCABundle != "new" || c.BrokerCABundleRefused {
+		t.Fatalf("%+v", c)
+	}
+	b.SetCABundle(nil, false)
+	if c := got(); c.BrokerCABundle != "" || c.BrokerCABundleRefused {
+		t.Fatalf("%+v", c)
+	}
+}

@@ -20,14 +20,14 @@ An [alert](../../reference/alerts.md#port49_broker_tls_certificate_expiring) war
 ## With the same CA {#with-the-same-ca}
 
 1. Issue a certificate with the same names, and a new private key.
-2. Put both files in place together, and restart one broker after the other:
+2. Put both files in place together. The broker takes them within two minutes, with no restart, and keeps the connections that are open. Send it SIGHUP to make it look at once:
 
     === "systemd"
 
         On **every broker server**, replace `/etc/port49/broker/broker.pem` and `broker-key.pem`, with the same owner and mode. Then:
 
         ```sh title="On the broker server"
-        sudo -u port49-broker port49-broker check-config && sudo systemctl restart port49-broker
+        sudo -u port49-broker port49-broker check-config && sudo systemctl kill -s HUP port49-broker
         ```
 
     === "Containers"
@@ -35,8 +35,8 @@ An [alert](../../reference/alerts.md#port49_broker_tls_certificate_expiring) war
         In **the Compose folder**, replace `local/broker/broker.pem` and `broker-key.pem`. Then:
 
         ```sh title="On the broker server, in the Compose folder"
-        docker compose up -d
-        docker compose restart port49-broker
+        docker compose run --rm setup
+        docker compose kill -s HUP port49-broker
         ```
 
     === "Helm"
@@ -52,14 +52,9 @@ An [alert](../../reference/alerts.md#port49_broker_tls_certificate_expiring) war
         **By hand,** make the Secret
         `port49-broker-tls` again with the command of the install and `--dry-run=client -o yaml | kubectl apply -f -` at its end. Keep every entry it had.
 
-        **Where you run kubectl and helm**, restart the brokers once the Secret is new:
+        Kubernetes hands the new Secret to the pods within about two minutes, and each broker takes it within one more. Don't restart the brokers.
 
-        ```sh title="Where you run kubectl and helm"
-        kubectl -n port49 rollout restart statefulset/port49-broker
-        kubectl -n port49 rollout status statefulset/port49-broker
-        ```
-
-3. Wait a few seconds. Then, on **your computer**, check that the broker shows the new one. `Could not find certificate` means that it isn't up yet: try again. With several brokers, put
+3. Wait for the broker to take it (with Helm, up to three minutes). Then, on **your computer**, check that the broker shows the new one. `Could not find certificate` or the old date means that it isn't taken yet: try again. If the broker's log says `is not used`, it names why, and the old certificate stays in use. With several brokers, put
    each server's own name in `-connect`.
 
     ```sh title="On your computer"
