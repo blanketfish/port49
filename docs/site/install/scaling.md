@@ -32,9 +32,12 @@ last device list. etcd has three members of its own.
         sudo tar -C /etc -xpf port49-etc.tar && shred -u port49-etc.tar
         ```
 
-    4. On **the new server**, change every setting in `/etc/port49` that holds the first server's own address, such as
+    4. If you ever used `systemctl edit` on the first server, copy `/etc/systemd/system/port49d.service.d` and `/etc/systemd/system/port49-broker.service.d` too. They can hold
+       `PORT49_SITE`, a CA for revocation lists, or where a secret comes from, and port49 can fail without them. On **the new server**, set `PORT49_SITE` to its own site, and run
+       `sudo systemctl daemon-reload`.
+    5. On **the new server**, change every setting in `/etc/port49` that holds the first server's own address, such as
        [`listen`](../reference/config/port49d.md#listen).
-    5. If people sign in with OIDC or a directory password, copy the issuing CA from **the first broker server** to **the new server**. Copy these two files and nothing
+    6. If people sign in with OIDC or a directory password, copy the issuing CA from **the first broker server** to **the new server**. Copy these two files and nothing
        else: the rest of the folder belongs to the first broker.
 
         ```sh title="On the broker server, the first one"
@@ -45,11 +48,16 @@ last device list. etcd has three members of its own.
         sudo tar -C /var/lib/port49-broker -xpf port49-ca.tar && shred -u port49-ca.tar
         ```
 
-    6. On **the new server**, check the configs, then start both programs:
+    7. On **the new server**, check the configs, then start both programs:
 
         ```sh title="On the port49d and broker servers, the new one"
         sudo -u port49d port49d check-config && sudo -u port49-broker port49-broker check-config
         sudo systemctl enable --now port49d port49-broker
+        ```
+
+        Wait a few seconds, then ask if they are ready:
+
+        ```sh title="On the port49d and broker servers, the new one"
         port49d healthcheck --ready && port49-broker healthcheck --ready && echo ready
         ```
 

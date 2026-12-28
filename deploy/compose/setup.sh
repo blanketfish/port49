@@ -21,7 +21,7 @@ key() { install -o "$U" -g "$U" -m 0600 "$1" "$2"; }
 dir() { install -d -o 0 -g 0 -m 0755 "$@"; }
 
 # A key is placed once and never replaced in place: a device holds the key it was
-# given, and a encryption key re-written would strand what it sealed. At every `up`:
+# given, and an encryption key re-written would strand what it sealed. At every `up`:
 # absent in the volume: installed; the same bytes: left alone; different bytes:
 # refused (the stack stops, the volume untouched); gone from local/: the
 # installed one is kept and the line says so; absent from both: skipped, silently. The copy is a temp file in the

@@ -103,7 +103,7 @@ With an inventory file, port49d asks too: [approve the new file](held-changes.md
 
 !!! warning "Don't empty the field of a device on TLS"
     To move it back to its TACACS+ key, write `tcp`. After a rename, or when you add the device anew, port49 doesn't know that it was on
-    TLS, and an empty field gives it the TACACS+ key. So does an inventory file, for a device without `transport: tls`.
+    TLS, and an empty field puts it back on TCP. So does an inventory file, for a device without `transport: tls`.
 
 ## When nearly all devices are on TLS
 

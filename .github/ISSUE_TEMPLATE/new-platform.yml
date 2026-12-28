@@ -19,7 +19,7 @@ body:
     id: port49
     attributes:
       label: port49 version
-      description: The output of `port49d version`.
+      description: The output of `port49d --version`.
     validations:
       required: true
   - type: textarea

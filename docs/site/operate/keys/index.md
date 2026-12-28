@@ -18,7 +18,7 @@ The paths are those of a systemd install. With containers, the files are under `
 |---|---|---|---|---|
 | port49d's and the broker's, for etcd | `/etc/port49/etcd/` | Open connections go on. After the next restart or broken connection, nobody can log in | [an alert, 30 days before](../../reference/alerts.md#port49_store_client_cert_expiring) | [Renew](etcd-certificates.md#renew) |
 | etcd's three members | `/etc/etcd/pki/` | The same | [an alert, 30 days before](../../reference/alerts.md#port49_store_member_cert_expiring) | [Renew](etcd-certificates.md#renew) |
-| etcd's `root` | where the backup job runs | The etcd backups stop | **nothing**; the failed backup [raises an alert](../../reference/alerts.md#port49_backup_job_failed) | [Renew](etcd-certificates.md#renew) |
+| etcd's `root` | where the backup job runs | The etcd backups stop | **nothing**. The failed backup raises an alert with [systemd](../../reference/alerts.md#port49_backup_unit_failed) and [Helm](../../reference/alerts.md#port49_backup_job_failed), and none with containers | [Renew](etcd-certificates.md#renew) |
 | etcd's CA | `ca.pem` beside each of these | port49d and the broker don't start | [an alert, 90 days before](../../reference/alerts.md#port49_store_ca_cert_expiring) | [Replace the CA](etcd-certificates.md#replace-the-ca) |
 | The broker's HTTPS certificate | `/etc/port49/broker/broker.pem` | Everyone's session ends, and nobody gets a login token | [an alert, 30 days before](../../reference/alerts.md#port49_broker_tls_certificate_expiring) | [Replace it](broker-certificate.md) |
 | The CA of that certificate | people's computers and scripts | The same | **nothing** | [Move to another CA](broker-certificate.md#another-ca) |
@@ -30,7 +30,7 @@ The paths are those of a systemd install. With containers, the files are under `
 | port49d's, for TLS devices | `/etc/port49/tls/server.pem` | Devices on TLS can't connect | [an alert, at a third of its life](../../reference/alerts.md#port49_tls_server_certificate_renewal_late) | [Replace it](../../install/tls.md#replace) |
 | The CA of the devices' certificates | `/etc/port49/tls/device-ca.pem` | Devices on TLS are refused | **nothing** | [Replace it](../../install/tls.md#replace) |
 | port49-inventory's | `/etc/port49-inventory/` | port49 gets no new device list, and goes on with the one it has | [an alert, 30 days before](../../reference/alerts.md#port49_inventory_server_cert_expiring) | [Renew](etcd-certificates.md#renew) |
-| The CA of NetBox or Nautobot, and the webhook's certificate | `/etc/port49-inventory/` | Syncs or webhooks fail | [an alert](../../reference/alerts.md#port49_inventory_sync_failing) | [Replace them](source-token.md#certificates) |
+| The CA of NetBox or Nautobot, and the webhook's certificate | `/etc/port49-inventory/` | Syncs or webhooks fail | [an alert](../../reference/alerts.md#port49_inventory_sync_failing) for syncs, **nothing** for webhooks | [Replace them](source-token.md#certificates) |
 | Yubico's certificates, which prove that a YubiKey is genuine | `/usr/share/port49/` | Admin commands and touches are refused | [an alert](../../reference/alerts.md#port49_issue_touch_attestation_refused) | [Put them back](../../agents/sign-in.md#attestation-roots) |
 
 The alerts work only if you [turned on monitoring](../../install/monitoring.md). To read a certificate's end date:

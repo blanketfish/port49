@@ -23,9 +23,9 @@ uses its example files. Nothing starts by itself.
     ```
 
     **You should see:** `Verification succeeded`.
-3. Install it:
+3. Install it on **the port49d server**, and on **every etcd server**:
 
-    ```sh title="On the port49d and broker servers"
+    ```sh title="On the port49d and broker servers, and every etcd server"
     sudo apt install ./port49-server_<version>_amd64.deb      # or the .rpm, with your rpm tool
     systemctl list-unit-files 'port49*'
     ```
@@ -251,11 +251,14 @@ etcdctl auth status
     ```
 
     **You should see:** `0 refusals` at the end of each, and a warning that the inventory lists no devices. That is right for now.
-2. Start both, wait a few seconds, and ask if they are ready ([`port49d healthcheck`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-healthcheck),
+2. Start both. Wait a few seconds, then ask if they are ready ([`port49d healthcheck`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-healthcheck),
    [`port49-broker healthcheck`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-healthcheck)):
 
     ```sh title="On the port49d and broker servers"
     sudo systemctl enable --now port49d port49-broker
+    ```
+
+    ```sh title="On the port49d and broker servers"
     port49d healthcheck --ready && port49-broker healthcheck --ready && echo ready
     ```
 
@@ -355,6 +358,11 @@ sessions in flight on this server:
 ```sh title="On the port49d and broker servers"
 sudo systemctl restart port49d port49-broker
 port49d --version
+```
+
+Wait a few seconds, then check that both are ready:
+
+```sh title="On the port49d and broker servers"
 port49d healthcheck --ready && port49-broker healthcheck --ready
 ```
 

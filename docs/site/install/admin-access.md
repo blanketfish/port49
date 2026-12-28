@@ -41,7 +41,7 @@ subjects:
 | `explain_others` | see what someone else may do. This one needs no touch |
 
 - **This does not let them log in to any device.** That needs a grant.
-- **Are they in the policy already?** Add `api:` to that subject. port49 refuses a second subject with the same name.
+- **Are they in the policy already?** Add `api:` to that subject. port49 refuses a policy that names one person in two subjects.
 - **Whoever manages the group decides who is an admin.** Protect it like your other admin groups.
 - **If your directory is down,** admin commands keep working for [4 hours](../reference/config/port49d.md#broker-directory-grace), like everything else. After that,
   use the [offline way to revoke](../operate/people/revoke.md#break-glass) on a broker server.

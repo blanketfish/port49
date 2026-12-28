@@ -84,6 +84,11 @@ Do this a month before they end. The CA stays the same. The same steps bring bac
 
         ```sh title="On the port49d and broker servers"
         sudo systemctl restart port49d port49-broker
+        ```
+
+        Wait a few seconds, then check:
+
+        ```sh title="On the port49d and broker servers"
         curl 127.0.0.1:9049/readyz && curl 127.0.0.1:9050/readyz
         ```
 
@@ -149,11 +154,19 @@ In each step, change one etcd member or server at a time, and check that it is h
         **Where you run kubectl and helm**:
 
         ```sh title="Where you run kubectl and helm"
-        kubectl -n port49-etcd rollout restart statefulset/etcd
-        kubectl -n port49-etcd rollout status statefulset/etcd
+        kubectl -n port49-etcd delete pod etcd-0
         ```
 
-        Then do the same in the namespace `port49` for `port49-inventory`, `port49-broker` and `port49-port49d`.
+        Wait until [`store-status`](../check-health.md#store-status) says `3/3 members`. Then do the same with `etcd-1`, and then `etcd-2`. Don't use `rollout restart`
+        here: the example etcd has no readiness check, so Kubernetes wouldn't wait for each member.
+
+        Then restart port49's own programs, one after the other:
+
+        ```sh title="Where you run kubectl and helm"
+        for s in port49-inventory port49-broker port49-port49d; do     # leave out port49-inventory if you don't run it
+          kubectl -n port49 rollout restart statefulset/$s && kubectl -n port49 rollout status statefulset/$s
+        done
+        ```
 
 2. **Renew every certificate,** port49-inventory's too, from the new CA, as in [the section above](#renew).
 3. **Take the old CA out** of the files of step 1, and restart everything in the same order.

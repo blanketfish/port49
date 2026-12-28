@@ -163,7 +163,7 @@ It lists the version that each device used last:
 
     === "systemd"
 
-        On **the port49d server**:
+        On **every port49d server**:
 
         ```sh title="On the port49d server"
         sudo rm /etc/port49/keys/example-v1

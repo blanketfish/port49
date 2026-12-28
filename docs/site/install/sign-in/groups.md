@@ -48,7 +48,7 @@ broker:
 - [`servers`](../../reference/config/port49d.md#broker-directory-servers-uri): list more than one. The broker prefers its own
   [`site`](../../reference/config/port49d.md#broker-directory-servers-site), then the highest `priority`.
 - [`user_filter`](../../reference/config/port49d.md#broker-directory-user_filter): this one leaves out accounts disabled in Active Directory, so
-  disabling an account also ends its port49 access, within about 5 minutes. Without it, a disabled account keeps the access it has. We haven't tested this filter. Test it with one
+  disabling an account also ends its port49 access, within about 5 minutes. Without it, a disabled account keeps the access it has. Untested: try it with one
   account. With OpenLDAP, leave the line out.
 - [`nested_groups`](../../reference/config/port49d.md#broker-directory-nested_groups): `in_chain` for Active Directory, `recursive`
   elsewhere, `direct` if no group holds another group.
@@ -85,7 +85,10 @@ If people sign in with client certificates, the broker also needs
     ([`username_attribute`](../../reference/config/port49d.md#broker-directory-username_attribute)). The broker refuses to start with a policy that
     still has `username:` on a person. Leave it on scripts and services.
 
-[Put the changed policy in place](../../operate/policy/put-in-place.md). Then check the config
+[Put the changed policy in place](../../operate/policy/put-in-place.md). port49d takes it at once. **The broker's log says `refused` and `username is required` until its
+restart below. Go on, and don't put the names back.** With Helm, one `helm upgrade` changes both.
+
+Then check the config
 ([`port49-broker check-config`](../../reference/commands/port49-broker.md#port49-broker-check-config)) and restart the broker:
 
 --8<-- "docs/site/_snippets/restart-broker.md"

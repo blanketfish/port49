@@ -54,8 +54,8 @@ Reference: [`port49 keys show`](../../reference/commands/port49.md#port49-keys-s
 
 ## If the device is renamed {#renamed}
 
-The group matches the name. After a rename in NetBox, the device falls back to the TACACS+ key and port49d stops answering it. Add the new
-name to the policy before the rename.
+The group matches the name. After a rename in NetBox, port49d expects the TACACS+ key of the device's network group
+again. The device doesn't have that one, so nobody can log in to it through port49. Add the new name to the policy before the rename.
 
 !!! warning "Set the TACACS+ key in the policy, not on the device's inventory entry"
     `key_ref` in an inventory file would do it too, but whoever can edit that file could then change it.

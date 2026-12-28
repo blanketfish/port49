@@ -97,7 +97,7 @@ new certificate.
 | one device login | `port49 revoke --device leaf1 --username alice` | yes |
 | all your own sessions | `port49 revoke --mine` | yes |
 
-Without the certificate's file, use `--cert-issuer` and `--cert-serial` together, copied from the log.
+Without the certificate's file, copy `--cert-issuer` and `--cert-serial` from the log.
 
 !!! warning "If someone else used your token"
     Close their session on the device before you log in there again. Your next login also lets back in any session that is still open under your
@@ -107,20 +107,30 @@ A script or service renews its certificate by itself. So revoke its name, not on
 
 ## When every broker is down {#break-glass}
 
-You can also revoke on a broker server, straight into etcd. etcd must be up.
+You can also revoke on a broker server. etcd must be up.
 
 !!! warning "It works only while every broker is stopped"
     Nobody gets a token until you start the brokers again. If one still runs, use the commands above.
 
 === "systemd"
 
-    Stop the broker on **every broker server** first. The command must run as the broker's user:
+    1. On **every broker server**, stop the broker:
 
-    ```sh title="On the broker server"
-    sudo systemctl stop port49-broker
-    sudo -u port49-broker port49-broker revoke --offline --principal user:bob@example.com
-    sudo systemctl start port49-broker
-    ```
+        ```sh title="On the broker server"
+        sudo systemctl stop port49-broker
+        ```
+
+    2. On **one broker server**, revoke:
+
+        ```sh title="On the broker server"
+        sudo -u port49-broker port49-broker revoke --offline --principal user:bob@example.com
+        ```
+
+    3. On **every broker server**, start it again:
+
+        ```sh title="On the broker server"
+        sudo systemctl start port49-broker
+        ```
 
 === "Containers"
 

@@ -89,6 +89,11 @@ Then add the key to the config, check it ([port49d](../../reference/commands/por
     sudo -u port49d port49d check-config
     sudo -u port49-broker port49-broker check-config
     sudo systemctl restart port49d port49-broker
+    ```
+
+    Wait a few seconds, then check:
+
+    ```sh title="On the port49d and broker servers"
     curl 127.0.0.1:9049/readyz && curl 127.0.0.1:9050/readyz
     ```
 

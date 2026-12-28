@@ -63,7 +63,7 @@ Do not choose these. Ask, and write the answers down before step 1.
 
 Run each check after its step. Report any failure.
 
-- **Step 2.** On the server, `curl <host>:9049/readyz` prints `serving`
+- **Step 2.** On the server, `curl 127.0.0.1:9049/readyz` prints `serving`
   ([Health checks](../reference/health-checks.md)).
 - **Agent identity.** [`port49 workload identity`](../reference/commands/port49.md#port49-workload-identity)
   `--broker <URL> --broker-ca <FILE> --cert <FILE> --key <FILE> --json` prints the agent's
