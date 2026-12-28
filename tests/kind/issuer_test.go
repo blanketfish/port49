@@ -181,7 +181,7 @@ func (s *smoke) wantMint(pod string, p shapetest.Person, why string) {
 	s.t.Helper()
 	// The answer's codes are said, never the login: a 200 with no login is a refusal of the person or a fault, and the reason says which. No retry: no
 	// text of the product gives a time for a mint to come right after a start, so a wait here would only hide a late answer.
-	if a := shapetest.MintAnswerWith(s.t, s.brokerDir, p, s.forward("pod/"+pod, 8443), "smoke1"); a.Status != 200 || !a.Login {
+	if a := shapetest.MintAnswerWith(s.t, s.brokerDir, p, s.forward("pod/"+pod, 8443), "smoke1"); !a.Accepted() {
 		s.t.Fatalf("%s: %s did not give a login (status %d): %s", why, pod, a.Status, a.Why())
 	}
 }
