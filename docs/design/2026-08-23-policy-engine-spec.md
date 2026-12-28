@@ -7864,7 +7864,12 @@ for a security key touch, gets another address, or is served now; or the policy 
 logins would stop on N devices."; or "port49d would refuse this list: REASON." N counts every device on which a login would stop, once, under
 the first reason that fits: left out of the list, newly refused by the policy, left with no address, quarantined, selected by no scope with a
 grant, given another TACACS+ key, transport or address, losing an address, leaving a scope that a grant uses, or losing the login of some person
-by the policy's own resolution (`Policy.ResolveSubject`, asked of every subject on each device that changed). Below it are the devices of each group in
+by the policy's own resolution (`Policy.ResolveSubject`, asked of every subject on each device that changed, and `Policy.ResolveTogether` for each pair of subjects
+that one person can be both of, a group with a group or with a named person; a pair that loses a login is worded as people who are in both A and B). The
+policy is asked once for each kind of device (`Policy.DeviceClass`: its platform and the scopes that select it, with its quarantine and admission), not
+once for each device; and a decision is hashed under a fixed bundle ID, so that attributes that no rule reads leave the answer safe, with one line that
+says how many devices have new or changed attributes. With more than 200,000 questions for the pairs, they are not asked, and a note says so and says that
+a person in two groups can lose a login where the two disagree. Below it are the devices of each group in
 plain words (the lists are cut after 20 devices, `--all` prints every one), the other changes that stop nothing, the new devices, and the next
 step: for a list that is safe to switch, the setting to write and the page, for systemd, Compose and Helm; for a refusal, from its cause. The
 policy compared with is the one the next start uses (`chooseStart`): the last run's when port49d refused the one on disk, with a line that
@@ -13581,7 +13586,7 @@ that is compared with is the one the next start uses, the last run's when port49
 that can't be known (port49d's record of its last run can't be read) the answer is "Check first". Ruling 3: a first list after an inventory file
 with no record of a last run is taken at the switch with none of a reload's limits, so a list that the limits would refuse is judged as taken, with a
 note. Ruling 4: what the policy decides is asked of the policy for every subject, so a lost login with no name of its own is still counted;
-people in more than one group can't be asked offline, and the output says so. Ruling 5: the next step names the setting and the page for
+people in two groups are asked for as pairs of subjects, up to a size that the output states. Ruling 5: the next step names the setting and the page for
 systemd, Compose and Helm, and for a refusal comes from its cause.
 
 ## 14. Required test assertions

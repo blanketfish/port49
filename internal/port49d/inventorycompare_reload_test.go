@@ -6,6 +6,7 @@ import (
 	"crypto/ed25519"
 	"fmt"
 	"net/netip"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -342,5 +343,89 @@ func TestCompareReadsTheRecordThatTheSequenceWentBack(t *testing.T) {
 	}
 	if j := judgeCompare(rig.r.cfg, compareHave{old: rig.b.Policy.Load(), inForce: p, wentBack: 1}, keys, d.raw, rig.now); j.refusal == nil {
 		t.Fatal("with the record that the sequence went back, the changes of keys were taken on the service's word")
+	}
+}
+
+// cmpFleet is n devices with distinct addresses at one site.
+func cmpFleet(n int, site string) []admission.Device {
+	out := make([]admission.Device, n)
+	for i := range out {
+		out[i] = deviceAt(fmt.Sprintf("sw%d", i+1), netip.AddrFrom4([4]byte{10, byte((i + 1) >> 16), byte((i + 1) >> 8), byte(i + 1)}).String())
+		out[i].Attributes = map[string]string{"site": site}
+	}
+	return out
+}
+
+// The policy is asked once for each kind of device, not once for each device: 5,000 devices that all join the same scope are two questions for
+// the one subject (before and after), not 10,000. The count is what is checked, not the time.
+func TestComparingAFleetAsksOncePerKindOfDevice(t *testing.T) {
+	old := cmpFleet(5000, "room")
+	rig := compareRigWith(t, true, old, touchPolicy)
+	before := rig.b.Policy.Load()
+	rig.r.cfg.MaxRemovedPercent = 100
+	next := inTier(old, "core")
+	d := rig.doc(t, 2, touchPolicy, 0, next...)
+	j := judgeCompare(rig.r.cfg, compareHave{old: before, firstFile: true}, []ed25519.PublicKey{rig.pub}, d.raw, rig.now)
+	if j.next == nil {
+		t.Fatalf("not parsed: %v", j.refusal)
+	}
+	var names []string
+	for _, dv := range next {
+		names = append(names, dv.Name)
+	}
+	found := effectsOf(before, j.next, names, rig.now)
+	if len(found.by) != 5000 {
+		t.Fatalf("%d devices work differently, want 5000", len(found.by))
+	}
+	if found.asked > 4 {
+		t.Fatalf("the policy was asked %d times for 5000 devices of one kind", found.asked)
+	}
+}
+
+// Remembering the answers changes none: a fleet that differs in its platform, in an attribute a scope reads, in one that none reads and in
+// being quarantined gets the same effects with the memory and without.
+func TestTheMemoryOfAnswersChangesNoEffect(t *testing.T) {
+	var old, next []admission.Device
+	for i, d := range cmpFleet(80, "room") {
+		if i%2 == 1 {
+			d.Platform = "cisco_iosxe"
+		}
+		if i%3 == 0 {
+			d.Attributes["site"] = "core"
+		}
+		d.Attributes["rack"] = fmt.Sprint(i % 5)
+		old = append(old, d)
+		e := d
+		e.Attributes = map[string]string{}
+		for k, v := range d.Attributes {
+			e.Attributes[k] = v
+		}
+		if i%4 < 2 {
+			e.Attributes["tier"] = "core"
+		}
+		if i%5 == 0 {
+			e.Platform = "cisco_nxos"
+		}
+		next = append(next, e)
+	}
+	rig := compareRigWith(t, true, old, touchPolicy)
+	before := rig.b.Policy.Load()
+	rig.r.cfg.MaxRemovedPercent = 100
+	d := rig.doc(t, 2, touchPolicy, 0, next...)
+	j := judgeCompare(rig.r.cfg, compareHave{old: before, firstFile: true}, []ed25519.PublicKey{rig.pub}, d.raw, rig.now)
+	if j.next == nil {
+		t.Fatalf("not parsed: %v", j.refusal)
+	}
+	var names []string
+	for _, dv := range next {
+		names = append(names, dv.Name)
+	}
+	with := effectsWith(before, j.next, names, rig.now, false)
+	without := effectsWith(before, j.next, names, rig.now, true)
+	if !reflect.DeepEqual(with.by, without.by) {
+		t.Fatalf("the memory changes what is found:\n%+v\n%+v", with.by, without.by)
+	}
+	if len(with.by) == 0 || with.asked >= without.asked {
+		t.Fatalf("asked %d with the memory and %d without, %d devices found", with.asked, without.asked, len(with.by))
 	}
 }

@@ -22,6 +22,7 @@ import (
 
 	"github.com/prometheus/client_golang/prometheus"
 
+	"github.com/blanketfish/port49/internal/admission"
 	"github.com/blanketfish/port49/internal/broker"
 	"github.com/blanketfish/port49/internal/bundle"
 	"github.com/blanketfish/port49/internal/config"
@@ -30,6 +31,7 @@ import (
 	"github.com/blanketfish/port49/internal/fence"
 	"github.com/blanketfish/port49/internal/invcompare"
 	"github.com/blanketfish/port49/internal/inventory"
+	"github.com/blanketfish/port49/internal/secretref"
 	"github.com/blanketfish/port49/internal/termstyle"
 	"github.com/blanketfish/port49/internal/testpki"
 )
@@ -900,6 +902,9 @@ func TestCompareNextStepsFitTheInstall(t *testing.T) {
 		{"is published 2h0m0s, more than 5m0s after this host's clock", "Check the clocks"},
 		{"bundle 3 is not later than bundle 3", "Check the clocks"},
 		{"keys.lab_key version 1 secret_ref file:/x: no such file", "Put the key file where the policy's secret_ref says"},
+		{"address 300.1.1.1 is not an IP address", "Fix what the refusal says"},
+		{"leaf-01 has no address", "Fix what the refusal says"},
+		{"port49 still treats whoever connects from 10.0.0.2 as sw2. The inventory says it's sw1 now", "Two devices claim one address"},
 		{"anything else", "Fix what the refusal says"},
 	} {
 		if got := refusalStep(c.why); !strings.Contains(got, c.want) || strings.Contains(got, "Do what the reason says") {
@@ -1011,14 +1016,125 @@ func TestCompareIgnoresAScopeWhoseGrantHasExpired(t *testing.T) {
 	}
 }
 
-// Who is in which group is the directory's to say, so a change that touches the rules for people in two groups says it did not look.
-func TestCompareSaysItDoesNotCheckPeopleInSeveralGroups(t *testing.T) {
-	pol := cmpPol("", "[{name: all_devices, match: {}}, {name: hq, match: {site: hq}, on_missing: exclude, security_log: true, "+
-		"per_login_mfa: {accept: [hardware_key_touch]}}]", "[{subject: s, scope: all_devices, roles: [r]}]")
-	pol = strings.Replace(pol, "subjects: [", "subjects: [{name: g1, group: netops-a, token_ttl: 5m}, {name: g2, group: netops-b, token_ttl: 5m}, ", 1)
-	f := newCmpFixtureWith(t, pol, cmpDevices(cmpAt(1, 3, "arista_eos", "site: lab")...), cmpDevices(cmpAt(1, 3, "arista_eos", "site: hq")...), true)
+// Two groups whose second factors share no method: a person in both is refused on a device that both grants reach. The policy is asked for
+// the pair, so a device that moves into the second group's scope is counted as one where a login stops.
+func TestCompareAsksForPeopleWhoAreInTwoGroups(t *testing.T) {
+	pol := "platform_set: 1.4.0\n" +
+		"scopes: [{name: za, match: {za: yes}}, {name: zb, match: {zb: yes}}]\n" +
+		"roles: [{name: r1, privilege: admin, permit: [\"**\"], per_login_mfa: {accept: [idp_mfa]}}, " +
+		"{name: r2, privilege: admin, permit: [\"**\"], per_login_mfa: {accept: [hardware_key_touch]}}]\n" +
+		"subjects: [{name: g1, group: netops-a, token_ttl: 5m}, {name: g2, group: netops-b, token_ttl: 5m}]\n" +
+		"grants: [{subject: g1, scope: za, roles: [r1]}, {subject: g2, scope: zb, roles: [r2]}]\n" + cmpKeys
+	f := newCmpFixtureWith(t, pol, cmpDevices(cmpAt(1, 3, "arista_eos", "za: yes")...), cmpDevices(cmpAt(1, 3, "arista_eos", "za: yes, zb: yes")...), true)
 	code, out, errOut := f.compare()
-	if code != 3 || !strings.Contains(out, "People in more than one group are not checked") {
+	if code != 3 || !strings.HasPrefix(out, "Don't switch yet: logins would stop on 3 devices.") ||
+		!strings.Contains(out, "people who are in both g1 and g2") {
 		t.Fatalf("exit %d\n%s%s", code, out, errOut)
+	}
+}
+
+// what the syncs fill in by default, which no rule in comparePolicy reads: the answer stays safe, in one line.
+func TestCompareAttributesThatNoRuleReadsAreSafe(t *testing.T) {
+	cur := cmpDevices(cmpRange(1, 3)...)
+	next := cmpDevices(
+		cmpPinned("leaf-01", "arista_eos", "10.0.0.1", "attributes: {site: a, role: core, location: x}"),
+		cmpPinned("leaf-02", "arista_eos", "10.0.0.2", "attributes: {site: a, role: core, location: y}"),
+		cmpPinned("leaf-03", "arista_eos", "10.0.0.3", "attributes: {site: b, role: edge, location: z}"))
+	f := newCmpFixture(t, cur, next, true)
+	code, out, _ := f.compare()
+	if code != 0 || !strings.HasPrefix(out, "Safe to switch") ||
+		!strings.Contains(out, "3 devices have new or changed attributes (location, role, site); no rule in your policy treats them differently") {
+		t.Fatalf("exit %d\n%s", code, out)
+	}
+}
+
+// A device that moves into a scope with another role: the commands, the session age, or who may log in change, and each says so.
+func TestCompareChecksWhatARoleInAScopeChanges(t *testing.T) {
+	policyWith := func(role, grants string) string {
+		return "platform_set: 1.4.0\nscopes: [{name: all_devices, match: {}}, {name: hq, match: {site: hq}, on_missing: exclude}]\n" +
+			"roles: [{name: r, privilege: admin, permit: [\"**\"]}, " + role + "]\n" +
+			"subjects: [{name: s, identity: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}, " +
+			"{name: t, identity: [\"user:bob@example.com\"], username: bob, token_ttl: 60s}]\ngrants: " + grants + "\n" + cmpKeys
+	}
+	cur, next := cmpDevices(cmpAt(1, 3, "arista_eos", "site: lab")...), cmpDevices(cmpAt(1, 3, "arista_eos", "site: hq")...)
+	for _, c := range []struct{ name, policy, want string }{
+		{"a shorter session", policyWith("{name: short, privilege: admin, max_session_age: 5m}",
+			"[{subject: s, scope: all_devices, roles: [r]}, {subject: s, scope: hq, roles: [short]}]"), "Would give some people other rights there (3 devices)"},
+		{"a command that is denied", policyWith("{name: ro, privilege: admin, deny: [\"configure **\"]}",
+			"[{subject: s, scope: all_devices, roles: [r]}, {subject: s, scope: hq, roles: [ro]}]"), "Would give some people other rights there (3 devices)"},
+		{"more people may log in", policyWith("{name: ro, privilege: admin, permit: [\"show **\"]}",
+			"[{subject: s, scope: all_devices, roles: [r]}, {subject: t, scope: hq, roles: [ro]}]"), "Would let more people log in (3 devices)"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newCmpFixtureWith(t, c.policy, cur, next, true)
+			code, out, errOut := f.compare()
+			if code != 3 || !strings.HasPrefix(out, "Check these changes first: 3 devices would work differently.") || !strings.Contains(out, c.want) {
+				t.Fatalf("exit %d\n%s%s", code, out, errOut)
+			}
+		})
+	}
+}
+
+// A device that gets another second factor and other rules is listed under both.
+func TestCompareListsTheSecondFactorAndTheRulesBoth(t *testing.T) {
+	pol := "platform_set: 1.4.0\nscopes: [{name: all_devices, match: {}}, {name: hq, match: {site: hq}, on_missing: exclude, security_log: true, " +
+		"per_login_mfa: {accept: [hardware_key_touch]}}]\n" +
+		"roles: [{name: r, privilege: admin, permit: [\"**\"]}, {name: short, privilege: admin, permit: [\"**\"], max_session_age: 5m}]\n" +
+		"subjects: [{name: s, identity: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}]\n" +
+		"grants: [{subject: s, scope: all_devices, roles: [r]}, {subject: s, scope: hq, roles: [short]}]\n" + cmpKeys
+	f := newCmpFixtureWith(t, pol, cmpDevices(cmpAt(1, 3, "arista_eos", "site: lab")...), cmpDevices(cmpAt(1, 3, "arista_eos", "site: hq")...), true)
+	_, out, _ := f.compare()
+	if !strings.Contains(out, "Their logins would then need a security key touch (3 devices)") ||
+		!strings.Contains(out, "Would give some people other rights there (3 devices)") {
+		t.Fatalf("%s", out)
+	}
+}
+
+// The reload asks the policy for every key file again at a start. A key file that is not there is found as the start would find it.
+func TestAStartIsRefusedForAKeyFileThatIsNotThereWithoutReadingOne(t *testing.T) {
+	f := newCmpFixture(t, cmpDevices(cmpRange(1, 2)...), cmpDevices(cmpRange(1, 2)...), true)
+	kd := filepath.Join(f.dir, "keys")
+	if err := os.Mkdir(kd, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	kf := filepath.Join(kd, "lab.secret")
+	pol := strings.ReplaceAll(comparePolicy, "env:PORT49_KEY_LAB", "file:"+kf)
+	pol = strings.ReplaceAll(pol, "env:PORT49_KEY_PROD", "file:"+kf)
+	f.write(filepath.Join(f.dir, "policy.yaml"), pol, 0o600)
+	f.write(f.cfg, f.config("inventory_file: "+f.inv+"\n")+"key_secret_refs: {file_dir: "+kd+"}\n", 0o600)
+	cfg, err := config.LoadWith(f.cfg, config.RoleDaemon, secretref.NewChecking())
+	if err != nil {
+		t.Fatal(err)
+	}
+	inv, _, err := fencedInventory(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := startFiles{policy: []byte(pol)}
+	if err := s.usable(cfg, []admission.Inventory{inv}); err == nil {
+		t.Fatal("a start with a key file that is not there is usable")
+	}
+	f.write(kf, secretWord, 0o600)
+	if err := s.usable(cfg, []admission.Inventory{inv}); err != nil {
+		t.Fatalf("a start with the key file there is not usable: %v", err)
+	}
+}
+
+// Too many pairs to ask for: the output says at what size, and that a person in two groups can lose a login.
+func TestCompareSaysWhenThereAreTooManyPairsToAsk(t *testing.T) {
+	old := maxPairAsks
+	maxPairAsks = 1
+	defer func() { maxPairAsks = old }()
+	pol := "platform_set: 1.4.0\n" +
+		"scopes: [{name: za, match: {za: yes}}, {name: zb, match: {zb: yes}}]\n" +
+		"roles: [{name: r1, privilege: admin, permit: [\"**\"], per_login_mfa: {accept: [idp_mfa]}}, " +
+		"{name: r2, privilege: admin, permit: [\"**\"], per_login_mfa: {accept: [hardware_key_touch]}}]\n" +
+		"subjects: [{name: g1, group: netops-a, token_ttl: 5m}, {name: g2, group: netops-b, token_ttl: 5m}]\n" +
+		"grants: [{subject: g1, scope: za, roles: [r1]}, {subject: g2, scope: zb, roles: [r2]}]\n" + cmpKeys
+	f := newCmpFixtureWith(t, pol, cmpDevices(cmpAt(1, 3, "arista_eos", "za: yes")...), cmpDevices(cmpAt(1, 3, "arista_eos", "za: yes, zb: yes")...), true)
+	_, out, _ := f.compare()
+	if !strings.Contains(out, "Not checked: people who are in two groups. The policy has 1 pairs of subjects") ||
+		!strings.Contains(out, "more than 1 questions") || !strings.Contains(out, "can lose a login where the two disagree") {
+		t.Fatalf("%s", out)
 	}
 }

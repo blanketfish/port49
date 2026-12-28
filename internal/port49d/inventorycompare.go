@@ -124,6 +124,10 @@ type compareSide struct {
 
 // compareReport is what a compare found, as --json prints it.
 type compareReport struct {
+	// attrDevices counts the kept devices whose attributes differ, attrNames the attributes, and asked the questions put to the policy.
+	attrDevices, asked int
+	attrNames          []string
+
 	// Verdict is safe, check_first, dont_switch or refused; Answer is the first line of the text output.
 	Verdict         string      `json:"verdict"`
 	Answer          string      `json:"answer"`
@@ -651,10 +655,18 @@ func (c *comparison) describe(r *compareReport, old, next *policy.Policy, now ti
 		touched[n] = true
 	}
 	names := namesOf(touched)
-	effects := effectsOf(old, next, names, now)
+	found := effectsOf(old, next, names, now)
+	effects := found.by
+	r.asked = found.asked
+	// stopPeople is a net: a scope that a grant uses, a quarantine and an address are counted under their own reasons first, and the policy
+	// finds a lost login only where none of them does (a person in two groups whose grants, joined, break a ceiling).
 	for _, name := range names {
-		if e, ok := effects[name]; ok && len(e.lost) > 0 {
+		e, ok := effects[name]
+		switch {
+		case ok && len(e.lost) > 0:
 			stop(name, stopPeople, "no login any more for "+inventory.Printable(strings.Join(e.lost, ", ")))
+		case ok && len(e.lostPairs) > 0:
+			stop(name, stopPeople, "no login any more for people who are in both "+inventory.Printable(strings.Join(e.lostPairs, "; and in both ")))
 		}
 	}
 	slices.SortFunc(r.Stops, func(a, b stopLine) int {
@@ -693,7 +705,7 @@ func (c *comparison) describe(r *compareReport, old, next *policy.Policy, now ti
 		if e.touch != "" {
 			review(name, kindTouch, "Their logins would then need "+e.touch, "needs "+e.touch)
 		}
-		if len(e.rules) > 0 && e.touch == "" {
+		if len(e.rules) > 0 {
 			review(name, kindRules, groupRules, "other rules for "+strings.Join(e.rules, ", "))
 		}
 		if len(e.gained) > 0 {
@@ -715,10 +727,38 @@ func (c *comparison) describe(r *compareReport, old, next *policy.Policy, now ti
 		seen[c.Device] = true
 	}
 	r.DevicesChanging = len(seen)
-	if r.DevicesChanging > 0 && len(next.GroupSubjects()) > 1 {
-		r.Notes = append(r.Notes, "People in more than one group are not checked: only the directory knows who is in which, and the "+
-			"grants of two groups on one device add up")
+	if found.pairsSkipped {
+		r.Notes = append(r.Notes, fmt.Sprintf("Not checked: people who are in two groups. The policy has %d pairs of subjects that one person could be, and asking for each "+
+			"on each kind of changed device is more than %d questions. A person in two groups can lose a login where the two disagree", found.pairs, maxPairAsks))
 	}
+	// Attributes that no rule reads change nothing for anyone; they are one line, not a line for each device.
+	var attrDevices int
+	attrNames := map[string]bool{}
+	was := map[string]map[string]string{}
+	for _, d := range old.Devices() {
+		was[d.Name] = d.Attributes
+	}
+	for _, d := range next.Devices() {
+		o, ok := was[d.Name]
+		if !ok {
+			continue
+		}
+		differs := false
+		for k, v := range d.Attributes {
+			if ov, has := o[k]; !has || ov != v {
+				attrNames[k], differs = true, true
+			}
+		}
+		for k := range o {
+			if _, has := d.Attributes[k]; !has {
+				attrNames[k], differs = true, true
+			}
+		}
+		if differs {
+			attrDevices++
+		}
+	}
+	r.attrDevices, r.attrNames = attrDevices, namesOf(attrNames)
 	for _, ch := range rep.Changes {
 		if line := alsoChanged(ch, comes, moved); line != "" {
 			r.Other = append(r.Other, inventory.Printable(line))
@@ -751,8 +791,6 @@ var stopOrder = []string{stopMissing, stopNotServed, stopNoAddress, stopQuaranti
 // alsoChanged is a change that stops nothing, in plain words, or "" for one that is said elsewhere.
 func alsoChanged(ch bundle.Change, comes, moved map[string]bool) string {
 	switch ch.Kind {
-	case bundle.AttributesChanged:
-		return fmt.Sprintf("%s: its attributes changed (%s → %s)", ch.Device, ch.From, ch.To)
 	case bundle.AddressAdded:
 		if comes[ch.Device] {
 			return fmt.Sprintf("%s: new address %s", ch.Device, ch.Address)
@@ -829,6 +867,13 @@ func (r *compareReport) finish(fromFile bool) {
 		r.Verdict, r.Answer = "check_first", "Check first: "+strings.TrimSuffix(r.CannotTell[0], ".")+"."
 	default:
 		r.Verdict, r.Answer = "safe", "Safe to switch: port49d would accept this list, and no login stops."
+	}
+	if r.attrDevices > 0 {
+		line := fmt.Sprintf("%s have new or changed attributes (%s)", plural(r.attrDevices), strings.Join(r.attrNames, ", "))
+		if r.Verdict == "safe" {
+			line += "; no rule in your policy treats them differently"
+		}
+		r.Notes = append(r.Notes, inventory.Printable(line))
 	}
 	r.Next = r.nextStep(fromFile)
 	if r.Verdict == "safe" && fromFile {
@@ -917,7 +962,7 @@ func refusalStep(why string) string {
 			"inventory service, wait for the service's next sync, then run this command again."
 	case strings.Contains(why, "secret_ref"):
 		return "Put the key file where the policy's secret_ref says, readable by the user port49d runs as, then run this command again."
-	case strings.Contains(why, "address"):
+	case strings.Contains(why, "claimed by both"), strings.Contains(why, "still treats whoever connects"):
 		return "Two devices claim one address. Give each device its own address in NetBox or Nautobot, then run this command again."
 	}
 	return "Fix what the refusal says in NetBox or Nautobot, or in the policy, then run this command again."

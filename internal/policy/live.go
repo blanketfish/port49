@@ -1,10 +1,13 @@
 package policy
 
 import (
+	"fmt"
 	"sort"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/blanketfish/port49/internal/admission"
 )
 
 // Live is the policy in force: one pointer, replaced whole when port49d
@@ -106,3 +109,22 @@ func (p *Policy) UsernameOf(principal string) (string, bool) {
 
 // SubjectNames is every declared subject, by name: a command that asks what each of them can do on a device.
 func (p *Policy) SubjectNames() []string { return sortedKeys(p.subs) }
+
+// DeviceClass is what a decision for a device depends on besides its name: its platform and which scopes select it. Two devices of one class get
+// the same login decision from the same subjects (the quarantine and admission of each device apart), so a command that asks for many devices asks once
+// for each class.
+func (p *Policy) DeviceClass(d admission.Device) string { return p.signature(d, p.scopeNames) }
+
+// ResolveTogether is Resolve for a person who is every one of the subjects names at once, as a directory can make one who is in two groups, with the
+// joint check that a mint makes (composition_refused).
+func (p *Policy) ResolveTogether(names []string, d admission.Device, now time.Time) (Resolution, error) {
+	var subs []*Subject
+	for _, n := range names {
+		s, ok := p.subs[n]
+		if !ok {
+			return Resolution{}, fmt.Errorf("policy: subject %q is not declared", n)
+		}
+		subs = append(subs, s)
+	}
+	return p.resolveAll(subs, "", d, now, true)
+}
