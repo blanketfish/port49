@@ -474,3 +474,115 @@ func TestUndoNamesTheSourceWhenOnlyChangesWait(t *testing.T) {
 		t.Fatalf("%s", b.String())
 	}
 }
+
+// A dry run of an edited port49-inventory.yaml says so before anything else, in the text and nowhere in a plain sync.
+func TestADryRunOfAnEditedFileSaysSoFirst(t *testing.T) {
+	res := inventory.Result{Outcome: "unchanged", DryRun: true, Sequence: 5,
+		ConfigChanged: "port49-inventory.yaml or a secret it names has changed since the service started; this is what it would do after a restart", ConfigEdited: true}
+	var b bytes.Buffer
+	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
+	first, _, _ := strings.Cut(b.String(), "\n")
+	if first != res.ConfigChanged+"." {
+		t.Fatalf("%s", b.String())
+	}
+	res.ConfigChanged = ""
+	b.Reset()
+	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
+	if strings.Contains(b.String(), "has changed") {
+		t.Fatalf("%s", b.String())
+	}
+}
+
+// With an edited file the output does not offer an approval that the running service would judge with the old file.
+func TestADryRunOfAnEditedFileOffersNoApproveLine(t *testing.T) {
+	res := inventory.Result{Outcome: "unchanged", DryRun: true, Sequence: 5, HeldID: "abc123", RemovalLimit: 2, SourceDevices: map[string]int{"a": 100},
+		Held:          []inventory.HeldChange{{Device: "sw1", From: "key x", To: "key y"}},
+		ConfigChanged: "port49-inventory.yaml or a secret it names has changed since the service started; this is what it would do after a restart", ConfigEdited: true}
+	var b bytes.Buffer
+	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
+	out := b.String()
+	if strings.Contains(out, "--approve abc123") || !strings.Contains(out, "Right?         Restart the service, then run the dry run again for an ID.") {
+		t.Fatalf("%s", out)
+	}
+	// The cause can be the edited file itself, and the next sync of the running service clears nothing that only this dry run found.
+	if !strings.Contains(out, "Not planned?   Undo it in port49-inventory.yaml or in ") || !strings.Contains(out, ", then run the dry run again.") ||
+		strings.Contains(out, "The next sync clears it.") {
+		t.Fatalf("%s", out)
+	}
+	res.ConfigChanged, res.ConfigEdited = "", false
+	b.Reset()
+	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
+	if !strings.Contains(b.String(), "port49-inventory sync --approve abc123") || strings.Contains(b.String(), "Restart the service") ||
+		!strings.Contains(b.String(), "The next sync clears it.") {
+		t.Fatalf("%s", b.String())
+	}
+}
+
+// movedOut is the answer after the source old left port49-inventory.yaml, whose devices a and b give now.
+func movedOut(sources []string, left map[string]int, waits ...inventory.HeldRemoval) inventory.Result {
+	return inventory.Result{Outcome: "unchanged", HeldID: "83a94fbb50416621", RemovalLimit: 10, SourceDevices: left, Sources: sources, HeldRemovals: waits}
+}
+
+func moved(name, from, to string) inventory.HeldRemoval {
+	return inventory.HeldRemoval{Device: name, Source: from, To: to, Reasons: []string{"moved", "address"}, Why: []string{"from " + to + ", was in " + from, "another address: x → y"},
+		Note: inventory.NoteMoved}
+}
+
+// No line sends anyone to a source that port49-inventory.yaml doesn't name any more: a moved device is undone where it is now, and a missing one is added
+// in the sources that are there, all of them named.
+func TestNoLineSendsAnyoneToASourceThatLeftTheFile(t *testing.T) {
+	missing := func(name string) inventory.HeldRemoval {
+		r := removal(name, "old", "removed")
+		r.Why = []string{"no longer in old (3 of 20 devices of old would be gone within an hour; 0 are gone already)"}
+		return r
+	}
+	for name, c := range map[string]struct {
+		res         inventory.Result
+		want, never []string
+	}{
+		"moved": {movedOut([]string{"a"}, map[string]int{"old": 1, "a": 19}, moved("leaf-01", "old", "a")),
+			[]string{"Not planned?   Undo it in a. The next sync clears it.\n"}, []string{"Check in", "in old.", "isn't in"}},
+		"missing, one source": {movedOut([]string{"a"}, map[string]int{"old": 1, "a": 19}, missing("leaf-02")),
+			[]string{"  was in old", "Not planned?   old isn't in port49-inventory.yaml any more. To keep leaf-02, add it in a. The next sync then clears it.\n"},
+			[]string{"Undo it", "Check in", "no longer in old"}},
+		"missing, two sources": {movedOut([]string{"a", "b"}, map[string]int{"old": 5, "a": 19, "b": 3}, missing("leaf-02"), missing("leaf-03"), missing("leaf-04"), missing("leaf-05"), missing("leaf-06")),
+			[]string{"To keep leaf-02, leaf-03, leaf-04 and 2 more, add them in a or b."}, []string{"Undo it", "Check in"}},
+		"both": {movedOut([]string{"a", "b"}, map[string]int{"old": 2, "a": 19, "b": 3}, moved("leaf-01", "old", "a"), missing("leaf-02")),
+			[]string{"Not planned?   Undo it in a. The next sync clears it.\n               old isn't in port49-inventory.yaml any more. To keep leaf-02, add it in a or b."}, []string{"Check in", "a and old"}},
+		"most of them moved and changed, before the restart": {movedOut([]string{"a"}, map[string]int{"old": 3}, moved("leaf-01", "old", "a"), moved("leaf-02", "old", "a")),
+			[]string{"This is 2 of the 3 devices of a and old. A token that lost a permission, or a wrong filter, looks the same. Check in a first.\n"}, []string{"Check in old"}},
+		"most of them missing, after it": {movedOut([]string{"a", "b"}, map[string]int{"old": 2, "a": 1}, missing("leaf-01"), missing("leaf-02")),
+			[]string{"This is 2 of the 3 devices of a, b and old.", "Check in a or b first.\n"}, []string{"Check in old"}},
+		"the new source loses most of its devices, and one of the old one waits": {movedOut([]string{"a"}, map[string]int{"old": 100, "a": 10}, moved("leaf-01", "old", "a"),
+			removal("spine-01", "a", "removed"), removal("spine-02", "a", "removed"), removal("spine-03", "a", "removed"), removal("spine-04", "a", "removed"),
+			removal("spine-05", "a", "removed"), removal("spine-06", "a", "removed")),
+			[]string{"This is 6 of the 10 devices of a. A token that lost a permission, or a wrong filter, looks the same. Check in a first.\n"}, []string{"a and old", "Check in old"}},
+		"the source is still there": {movedOut([]string{"a", "old"}, map[string]int{"old": 20, "a": 1}, missing("leaf-02")),
+			[]string{"no longer in old", "Not planned?   Undo it in old. The next sync clears it."}, []string{"isn't in"}},
+		"a service that doesn't say its sources": {movedOut(nil, map[string]int{"old": 20}, missing("leaf-02")),
+			[]string{"Not planned?   Undo it in old. The next sync clears it."}, []string{"isn't in"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var b bytes.Buffer
+			PrintResultAs(&b, c.res, false, "port49-inventory sync", termstyle.Style{})
+			for _, w := range c.want {
+				if !strings.Contains(b.String(), w) {
+					t.Errorf("want %q in:\n%s", w, b.String())
+				}
+			}
+			for _, w := range c.never {
+				if strings.Contains(b.String(), w) {
+					t.Errorf("%q in:\n%s", w, b.String())
+				}
+			}
+		})
+	}
+	// In a dry run of an edited file, the file itself can be what to undo.
+	res := movedOut([]string{"a"}, map[string]int{"old": 20}, missing("leaf-02"))
+	res.DryRun, res.ConfigEdited = true, true
+	var b bytes.Buffer
+	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
+	if !strings.Contains(b.String(), "Not planned?   old isn't in port49-inventory.yaml any more. To keep leaf-02, add it in a, then run the dry run again.\n") {
+		t.Errorf("%s", b.String())
+	}
+}

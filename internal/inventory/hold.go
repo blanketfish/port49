@@ -913,14 +913,56 @@ func (s *Syncer) allowance(caller, id string, devices []string) (*allowance, err
 	return allow, nil
 }
 
+// Reread is port49-inventory.yaml as it is on disk now, for a dry run: the sources it builds, its filters and its two limits, and whether they
+// are the ones the service started with.
+type Reread struct {
+	Sources              []Source
+	FilterLines          []string
+	MaxRemovedPercent    int
+	MaxConnectionChanges int
+	PolicyFile           string        // the edited policy_file, "" for the running one
+	Timeout              time.Duration // the edited sync_timeout, 0 for the running one
+	Same                 bool
+}
+
+// CommandWait is how long the sync commands wait for the service's answer: longer than the sync_timeout default, 5m, which bounds the sync
+// itself. The commands (internal/synccmd) and a dry run share it, so that a dry run never keeps the service busy after the command gave up.
+const CommandWait = 6 * time.Minute
+
+// DryRunMax is the longest a dry run takes, whatever sync_timeout an edited file says. A variable for the test.
+var DryRunMax = CommandWait
+
 // Preview is what a sync of every source would do now. It reads the sources through copies of what they remember, and
 // leaves nothing behind but the list it shows, so that its ID can be allowed. It waits for a sync that runs.
 func (s *Syncer) Preview(ctx context.Context) Result {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.loadChanges(s.Now())
-	dry := &Syncer{MaxRemovedPercent: s.MaxRemovedPercent, MaxConnectionChanges: s.MaxConnectionChanges, PolicyFile: s.PolicyFile,
-		Key: s.Key, VerifyKeys: s.VerifyKeys, Timeout: s.Timeout, State: s.State, Metrics: NewMetrics(prometheus.NewRegistry()),
+	sources, filters, percent, changes := s.Sources, s.FilterLines, s.MaxRemovedPercent, s.MaxConnectionChanges
+	policyFile, timeout := s.PolicyFile, s.Timeout
+	fileTimeout := time.Duration(0) // the edited file's sync_timeout, when the cap below is shorter
+	changedFile, edited := "", false
+	if s.Reread != nil {
+		switch rr, err := s.Reread(); {
+		case err != nil:
+			changedFile = "port49-inventory.yaml can't be loaded now (" + oneLine(err) + "); this is what the service does with the file it started with"
+		case !rr.Same:
+			sources, filters, percent, changes = rr.Sources, rr.FilterLines, rr.MaxRemovedPercent, rr.MaxConnectionChanges
+			if rr.PolicyFile != "" {
+				policyFile = rr.PolicyFile
+			}
+			if rr.Timeout != 0 {
+				timeout = rr.Timeout
+			}
+			changedFile, edited = "port49-inventory.yaml or a secret it names has changed since the service started; this is what it would do after a restart", true
+		}
+	}
+	// The command gives up after CommandWait, and the dry run holds the service's lock while it reads: it stops there too.
+	if t := (&Syncer{Timeout: timeout}).timeout(); t > DryRunMax {
+		fileTimeout, timeout = t, DryRunMax
+	}
+	dry := &Syncer{MaxRemovedPercent: percent, MaxConnectionChanges: changes, PolicyFile: policyFile,
+		Key: s.Key, VerifyKeys: s.VerifyKeys, Timeout: timeout, State: s.State, Metrics: NewMetrics(prometheus.NewRegistry()),
 		Now: s.Now, Log: io.Discard, changes: s.changes, changesSum: s.changesSum, dry: true,
 		leftOutSaid: maps.Clone(s.leftOutSaid), failing: maps.Clone(s.failing), out: map[string]*fetchOut{},
 		goesOn: map[string]bool{}}
@@ -931,11 +973,15 @@ func (s *Syncer) Preview(ctx context.Context) Result {
 		_, cached := s.fetched[name]
 		dry.goesOn[name] = len(s.Sources) > 1 && (cached || s.unread[name] != nil || s.fills(name, prev))
 	}
-	for name, o := range s.out {
-		dry.out[name] = &fetchOut{done: o.done, abandoned: o.abandoned}
+	// The fetches that the service still has out are the dry run's own only when the file is as it was: an edited file may have
+	// corrected the source that hung, and a corrected source is asked.
+	if !edited {
+		for name, o := range s.out {
+			dry.out[name] = &fetchOut{done: o.done, abandoned: o.abandoned}
+		}
 	}
 	var notes []*bytes.Buffer
-	for _, src := range s.Sources {
+	for _, src := range sources {
 		buf := &bytes.Buffer{}
 		switch c := src.(type) {
 		case DryCopier:
@@ -947,13 +993,21 @@ func (s *Syncer) Preview(ctx context.Context) Result {
 		}
 		dry.Sources = append(dry.Sources, src)
 	}
-	bounded, cancel := context.WithTimeout(ctx, s.timeout())
+	bounded, cancel := context.WithTimeout(ctx, dry.timeout())
 	defer cancel()
 	dry.mu.Lock()
 	res := dry.sync(bounded, ctx, "api", nil, nil)
 	dry.mu.Unlock()
 	res.DryRun = true
-	res.Filters = slices.Clone(s.FilterLines)
+	if fileTimeout != 0 { // the cap ended it, not the file's timeout: say so in the words the person reads
+		res.Reason = strings.ReplaceAll(res.Reason, fmt.Sprintf("sync_timeout (%s)", timeout),
+			fmt.Sprintf("%s, the longest a dry run waits (sync_timeout in the file is %s)", timeout, fileTimeout))
+	}
+	res.Filters = slices.Clone(filters)
+	res.ConfigChanged, res.ConfigEdited = changedFile, edited
+	if edited && res.HeldID != "" { // a list with an ID follows: it can't be approved yet
+		res.ConfigChanged += ". The ID below can't be approved before the restart"
+	}
 	for _, l := range noTaggedLines(dry.Sources) {
 		if !strings.Contains(res.Reason, l) { // a refusal for an empty list says it already
 			res.Filters = append(res.Filters, l)
@@ -968,7 +1022,7 @@ func (s *Syncer) Preview(ctx context.Context) Result {
 			}
 		}
 	}
-	if len(res.Held)+len(res.HeldRemovals) > 0 {
+	if len(res.Held)+len(res.HeldRemovals) > 0 && !edited { // an edited file's list is not kept for approval
 		if err := s.saveChanges(s.changes.at(s.Now()).showing(res.HeldID, res.Held, res.HeldRemovals, s.Now())); err != nil {
 			res.Outcome, res.Reason = OutcomeFailed, "state_dir "+s.State.Dir+": "+oneLine(err)
 		}

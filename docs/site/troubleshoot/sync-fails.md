@@ -56,7 +56,8 @@ port49 keeps the devices of the source that fails, and goes on with the others.
 - **To publish a change from a working source now,** such as a stolen device you took out of a file, run
   [`port49-inventory sync`](../operate/devices/start-a-sync.md). It names the source it couldn't read and ends with exit code 3.
 - **Don't restart the service when the source has been down for a day.** It then publishes nothing from any source until that one answers.
-- **If the source is gone for good,** take it out of `port49-inventory.yaml`. Its devices then wait for you, and logins on them go on until you
+- **If the source is gone for good,** take it out of `port49-inventory.yaml`,
+  [try the change](../install/devices/what-the-sync-reads.md#try-a-change), and restart the service. Its devices then wait for you, and logins on them go on until you
   [approve the removal](../operate/devices/held-changes.md#allow-a-held-change).
 
 ## The service isn't healthy {#service-fails}

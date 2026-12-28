@@ -134,6 +134,9 @@ func (s *smoke) cellInventory(t *testing.T) {
 	seq := m.Removed(t, m.Held(t, m.Run(t, kindtest.Filter), kindtest.Filter), kindtest.Filter)
 	page.run(metrics)
 
+	// "Move devices to another source", Helm: the new source by the page's blocks, and the way back.
+	seq = s.changeSource(t, page, nb, m, seq, example["inventoryService"].(map[string]any)["sync"], home)
+
 	// Both keys leaked. First the service gets a name that the stolen certificate doesn't have.
 	if out, err := page.try("get secret port49-inventory-tls"); err != nil || !strings.Contains(out, "*."+ns+".svc") || strings.Contains(out, "cluster.local") {
 		t.Fatalf("the old certificate must not have the new name (%v): %s", err, kindtest.Filter(out))

@@ -20,6 +20,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"reflect"
 	"strings"
 	"sync"
 	"syscall"
@@ -171,6 +172,31 @@ func sayEgress(w io.Writer, sync []inventory.SourceConfig) {
 	}
 }
 
+// rereadOf is what a dry run reads of port49-inventory.yaml as it is on disk now, against cfg, the config the service started with: its
+// sources, filters, limits, policy_file and sync_timeout, and whether they are the same.
+func rereadOf(cfgPath string, cfg inventory.Config) func() (inventory.Reread, error) {
+	return func() (inventory.Reread, error) {
+		now, err := inventory.Load(cfgPath)
+		if err != nil {
+			return inventory.Reread{}, err
+		}
+		if now.MaxRemovedPercent == cfg.MaxRemovedPercent && now.MaxConnectionChanges == cfg.MaxConnectionChanges &&
+			now.PolicyFile == cfg.PolicyFile && now.SyncTimeout == cfg.SyncTimeout && reflect.DeepEqual(now.Sync, cfg.Sync) {
+			return inventory.Reread{Same: true}, nil
+		}
+		srcs, err := newSources(now.Sync, io.Discard)
+		if err != nil {
+			return inventory.Reread{}, err
+		}
+		var lines []string
+		for _, c := range now.Sync {
+			lines = append(lines, c.TagLines()...)
+		}
+		return inventory.Reread{Sources: srcs, FilterLines: lines, MaxRemovedPercent: now.MaxRemovedPercent,
+			MaxConnectionChanges: now.MaxConnectionChanges, PolicyFile: now.PolicyFile, Timeout: now.SyncTimeout}, nil
+	}
+}
+
 // run is the service from config to exit. Everything that can fail on a
 // typo fails before a listener opens, and nothing it starts outlives it.
 func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
@@ -238,6 +264,7 @@ func run(ctx context.Context, cfgPath string, hup <-chan os.Signal) error {
 		Intervals: cfg.Intervals(), RetryEvery: retryEvery,
 		State:   inventory.State{Dir: cfg.StateDir, MirrorDir: cfg.MirrorDir, Keep: 64},
 		Metrics: m, Now: time.Now, Log: stderr}
+	s.Reread = rereadOf(cfgPath, cfg)
 	api := &inventory.API{Syncer: s, Readers: cfg.Readers, Syncers: cfg.Syncers, CAs: cas, Now: time.Now, Log: stderr, Metrics: m}
 	var reqs inflight
 	srv, err := inventory.Server(cfg.Listen, cert, cas, reqs.wrap(api.Handler()),

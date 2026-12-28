@@ -8,6 +8,8 @@ description: Compare your inventory file with the list from NetBox or Nautobot b
 Take your devices from NetBox or Nautobot in place of your `inventory.yaml`. Before you switch, check that every device in your file is there.
 Any device that's missing would lose its logins.
 
+From one NetBox or Nautobot to another? See [Move devices to another source](../../operate/devices/change-source.md).
+
 ## Move to NetBox or Nautobot {#moving-from-a-file}
 
 Do this after [step 4 of From NetBox or Nautobot](netbox-nautobot.md#4-start-it), before step 5.

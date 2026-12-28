@@ -66,7 +66,10 @@ type Result struct {
 	Held []HeldChange `json:"held,omitempty"`
 	// HeldSources is the source that gives each device of Held now, so that a command can say where to undo it.
 	HeldSources map[string]string `json:"held_sources,omitempty"`
-	HeldID      string            `json:"approve_id,omitempty"`
+	// Sources is each source that port49-inventory.yaml names, while something waits: a device can wait under a source that it no longer names,
+	// where nobody can undo anything.
+	Sources []string `json:"sources,omitempty"`
+	HeldID  string   `json:"approve_id,omitempty"`
 	// HeldSummary is the line for the log. It is not in the answer: each command words it with its own name.
 	HeldSummary string `json:"-"`
 	// RemovalLimit is the share of a source's devices that may go without approval, SourceDevices how many devices each source has in
@@ -114,6 +117,10 @@ type Result struct {
 	Unread []UnreadSource `json:"unread_sources,omitempty"`
 	// SourceNotes is what the sources would say in a sync that they have not said before, in a dry run only.
 	SourceNotes []string `json:"source_notes,omitempty"`
+	// ConfigChanged is the line of a dry run that read an edited port49-inventory.yaml: the service goes on with the file it started with.
+	ConfigChanged string `json:"config_changed,omitempty"`
+	// ConfigEdited is that the file differs from the one the service started with: a list that this dry run shows can't be approved yet.
+	ConfigEdited bool `json:"config_edited,omitempty"`
 	// DryRun is whether this is what a sync would do: nothing was published.
 	DryRun bool `json:"dry_run,omitempty"`
 	// Filters is a line for each source that reads by tag, saying which tag is in force. Only a dry run has them.
@@ -192,7 +199,9 @@ type Syncer struct {
 	MaxRemovedPercent int
 	// MaxConnectionChanges is how many devices may get another key, transport or address in an hour; more are held.
 	MaxConnectionChanges int
-	PolicyFile           string
+	// Reread reads port49-inventory.yaml again for a dry run, which shows what the file says now: nil where the file is not read again.
+	Reread     func() (Reread, error)
+	PolicyFile string
 	// policyRead is the hash of the policy file the last sync read, and policyLook the one PolicyChanged saw last.
 	policyRead atomic.Value
 	policyLook string
@@ -922,7 +931,7 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		r.StillHeld, r.AllowWith = v.stillHeld(allow)
 		r.StillHeldSummary = stillHeldLine(r.StillHeld, r.AllowWith)
 		if len(v.held)+len(v.removals) > 0 {
-			r.HeldID = listID(v.held, v.removals)
+			r.HeldID, r.Sources = listID(v.held, v.removals), s.names()
 			r.Claims, r.ClaimsSummary = v.claims, claimsLine(v.claims, s.claimsSaid, r.HeldID)
 		}
 		if len(v.removals) > 0 {
@@ -932,7 +941,7 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 			}
 			r.HeldRemovals = v.removals
 			r.RemovalHours, r.LossHours = v.hours, v.lossHours
-			r.HeldSummary = waitingLine(v.held, v.removals, r.HeldID)
+			r.HeldSummary = waitingLine(r)
 		}
 		r.ApprovedRemovals, r.Back = v.approved, v.back
 		if len(v.held)+len(v.removals) > 0 {

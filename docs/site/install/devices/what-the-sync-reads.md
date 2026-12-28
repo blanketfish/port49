@@ -5,8 +5,8 @@ description: "What your policy can use from NetBox or Nautobot, which devices po
 
 # What the sync reads
 
-Most networks need no setting here. Add one when your policy needs something that port49 doesn't read by itself, when a platform has another
-name, or when you log in to virtual routers and firewalls.
+Most networks need no setting here. Add one when your policy needs something port49 doesn't read, when a platform has another name, or when
+you log in to virtual routers and firewalls.
 
 ## What your policy can use {#custom-fields}
 
@@ -31,7 +31,7 @@ set them in the policy's [`key_groups`](../../reference/config/policy.md#key_gro
 
 ## Where the settings are {#where}
 
-Every setting on this page is in port49's inventory settings, on **the inventory server**. In NetBox or Nautobot you only make tags and custom fields.
+Every setting on this page is in port49's inventory settings, on **the inventory server**. NetBox and Nautobot only get tags and custom fields.
 
 | Installed with | File |
 |---|---|
@@ -39,8 +39,50 @@ Every setting on this page is in port49's inventory settings, on **the inventory
 | Containers | `config/port49-inventory.yaml` in the Compose folder |
 | Helm | `values.yaml`, with `sync:` under `inventoryService:` |
 
-After a change, restart the inventory service (`helm upgrade` does it with Helm). It reads your devices right away with the new settings, and its
-[log](../../troubleshoot/index.md#read-the-log) says what changed. `sync --dry-run` can't show a change before the restart: the running service still has the old settings.
+A change is in force after a restart of the inventory service. Its [log](../../troubleshoot/index.md#read-the-log) then says what changed.
+
+### Try a change first {#try-a-change}
+
+=== "systemd"
+
+    1. On **the inventory server**, edit the file, and see what it would do. Nothing changes yet:
+
+        ```sh title="On the inventory server"
+        sudo port49-inventory sync --dry-run
+        ```
+
+    2. If that is what you want, restart the service:
+
+        ```sh title="On the inventory server"
+        sudo systemctl restart port49-inventory
+        ```
+
+    Don't want the change? Undo it in the file now, or the next restart uses it.
+
+=== "Containers"
+
+    1. In **the Compose folder**, edit the file, and see what it would do. This also puts your `policy.yaml`, tokens, CAs and certificate (from `local/`) in place, so finish or undo an edit there first:
+
+        ```sh title="On the inventory server, in the Compose folder"
+        docker compose run --rm setup /usr/local/bin/setup.sh inventory
+        docker compose exec port49-inventory port49-inventory sync --dry-run
+        ```
+
+    2. If that is what you want, restart the service:
+
+        ```sh title="On the inventory server, in the Compose folder"
+        docker compose restart port49-inventory
+        ```
+
+    Don't want the change? Undo it in the file, and run the `setup` line again. Otherwise the next restart uses it.
+
+=== "Helm"
+
+    You can't try a change first, because `helm upgrade` restarts the service. If many devices would go or change, port49
+    [asks you](../../operate/devices/held-changes.md) before it does that.
+
+The dry run starts with `port49-inventory.yaml or a secret it names has changed since the service started`. If it says `can't be loaded now`, correct the file. Reference:
+[`port49-inventory sync`](../../reference/commands/port49-inventory.md#port49-inventory-sync).
 
 ## Choose the devices {#filter-devices}
 
@@ -54,7 +96,7 @@ port49 reads devices that are **active** and have the tag **`port49`**.
 
 !!! warning "A working device without the tag loses its logins"
     Before you change the tag on a running port49, put the new tag on every device port49 serves. Then list the devices with that tag in NetBox or
-    Nautobot, and check that none is missing: port49 removes a few without asking.
+    Nautobot, and check that none is missing: port49 removes a few without asking. [Try the change](#try-a-change) too: it shows the devices that would go.
 
 Don't set `has_primary_ip: true`. A device that loses its address would then disappear without an alert.
 
@@ -119,7 +161,7 @@ If your policy needs something NetBox or Nautobot doesn't have, such as which de
     | a choice of one value | we haven't tested it |
     | a choice of several values, or a link to another object | no |
 
-2. Add its line to [`map`](#map), and restart the service:
+2. Add its line to [`map`](#map), [try the change](#try-a-change), and restart the service:
 
     ```yaml title="port49-inventory.yaml"
     sync:
@@ -154,14 +196,17 @@ Reference: [`platform_aliases`](../../reference/config/port49-inventory.md#sync-
 
 ## If the sync stops because of `site` {#site-region-and-room}
 
-port49 refuses a list that could give people the wrong devices. Until you fix it, everyone on the last list keeps their access, new devices don't
-arrive, and a stolen device you removed stays in. On a new install, no device is served yet. The log and `sync --dry-run` say which of these it is:
+port49 stops a change that could give people the wrong devices. In the first two rows it refuses the whole list: until you fix it,
+everyone on the last list keeps their access, new devices don't arrive, and a stolen device you removed stays in. On a new install, no device is
+served yet. The log and `sync --dry-run` say which of these it is:
 
 | What happened | What to do |
 |---|---|
 | **Nautobot has no location type `Site`,** or the token can't see it | The message lists the types it sees. If your sites have the type `Campus`, add `site: location_type.Campus` to `map`. If `Site` is there, give the token [its permission](#token-permissions). |
 | **Two sites have one name** (Nautobot) | Rename one. |
-| **Many devices would lose a value that your policy uses,** such as `site` | A line in `map` is wrong, or says `none`: correct it. If you mean it, take the value out of your scopes and key groups first. |
+| **Many devices would lose a value that your policy uses,** such as `site` | A line in `map` is wrong, or says `none`: correct it. Until then these devices stay as they were, and the rest of the sync goes through. If you mean it, [approve it](../../operate/devices/held-changes.md#allow-a-held-change). |
+
+After you correct `map`, [try the change](#try-a-change) before you restart.
 
 !!! warning "Changing `site` on a running port49 can lock people out"
     Your policy still has the old values, so rules stop matching, and devices can get another TACACS+ key. Follow
