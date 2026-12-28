@@ -152,7 +152,7 @@ func (p pageCommands) tryUpgrade(mark, cmd string, fill func(service map[string]
 func (p pageCommands) upgrade(mark, cmd string, fill func(service map[string]any)) {
 	p.t.Helper()
 	if out, err := p.tryUpgrade(mark, cmd, fill); err != nil {
-		p.t.Fatalf("the page's edit with %q: %v: %s", mark, err, kindtest.Filter(out))
+		p.t.Fatalf("the page's edit with %q: %v: %s\npods now (fixed fields only):\n%s", mark, err, kindtest.Filter(out), p.podFacts())
 	}
 }
 
@@ -163,4 +163,18 @@ func parseValues(t *testing.T, text string) map[string]any {
 		t.Fatal(err)
 	}
 	return values
+}
+
+// podFacts is what a rollout that does not end leaves to look at, as fixed fields from kubectl and nothing else: per pod of the namespace its phase, and
+// per container whether it is ready, its restarts, the reason it waits or ended, and the exit code. No log text, no event text, no name of a Secret.
+func (p pageCommands) podFacts() string {
+	p.t.Helper()
+	const tmpl = `{{range .items}}{{.metadata.name}} phase={{.status.phase}}{{range .status.containerStatuses}} [{{.name}} ready={{.ready}} restarts={{.restartCount}}` +
+		`{{with .state.waiting}} waiting={{.reason}}{{end}}{{with .state.terminated}} terminated={{.reason}} exit={{.exitCode}}{{end}}` +
+		`{{with .lastState.terminated}} last_exit={{.exitCode}} last={{.reason}}{{end}}]{{end}}{{"\n"}}{{end}}`
+	out, err := p.s.c.KubectlTry("", "-n", ns, "get", "pods", "-o", "go-template="+tmpl)
+	if err != nil {
+		return "(the pods could not be listed)"
+	}
+	return out
 }

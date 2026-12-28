@@ -70,7 +70,9 @@ func (s *smoke) sealingKeyRotation(t *testing.T, eso bool) {
 	tab.run("port49d key sealing --id e2 ")
 	const esoApply = "apply -f deploy/helm/port49/examples/external-secret-install.yaml"
 	const exampleEntry = "    - secretKey: encryption.key\n      remoteRef: {key: port49/encryption/c1, property: value, decodingStrategy: Base64}\n"
-	var example struct{ path, original string }
+	// original is the shipped file; mine is the reader's copy of it, with the entries this stack needs uncommented (UseCommentedEntries, the same text that
+	// made the cluster's ExternalSecrets). Applying the shipped file as it is would take idp-ca.pem out of the Secret, and the brokers name it.
+	var example struct{ path, original, mine string }
 	describeUntil := func(block string, done func(out string) bool) string {
 		t.Helper()
 		var out string
@@ -86,15 +88,20 @@ func (s *smoke) sealingKeyRotation(t *testing.T, eso bool) {
 	if eso {
 		example.path = filepath.Join(s.root, "deploy", "helm", "port49", "examples", "external-secret-install.yaml")
 		example.original = readFile(t, example.path)
+		var err error
+		if example.mine, err = UseCommentedEntries("external-secret-install.yaml", example.original); err != nil {
+			t.Fatal(err)
+		}
 		// Whatever happens, the example file is as it was, and the ExternalSecret has the first key's entry again, so that a failure here does not leave
 		// a config that names a file the Secret no longer has.
 		t.Cleanup(func() {
 			writeFile(t, example.path, example.original)
-			if _, err := s.c.KubectlTry(example.original, "-n", ns, "apply", "-f", "-"); err != nil {
+			if _, err := s.c.KubectlTry(example.mine, "-n", ns, "apply", "-f", "-"); err != nil {
 				t.Logf("applying the example file again: %v", err)
 			}
 		})
-		if !strings.Contains(example.original, exampleEntry) {
+		writeFile(t, example.path, example.mine) // the reader's file: edited for what their install needs
+		if !strings.Contains(example.mine, exampleEntry) {
 			t.Fatal("external-secret-install.yaml no longer has the entry for encryption.key that the page says to add below")
 		}
 		// The page's `vault kv put` is run with a stand-in that keeps the value it is given, so the page's base64 pipeline runs as written.
@@ -121,7 +128,7 @@ func (s *smoke) sealingKeyRotation(t *testing.T, eso bool) {
 			t.Fatal("the page's Helm tab has no yaml block with the entry encryption-e2")
 		}
 		before := s.c.Kubectl("-n", ns, "get", "secret", "port49-encryption", "-o", "jsonpath={.data.encryption\\.key}")
-		writeFile(t, example.path, replaced(t, example.original, exampleEntry, exampleEntry+strings.TrimRight(entry, "\n")+"\n"))
+		writeFile(t, example.path, replaced(t, example.mine, exampleEntry, exampleEntry+strings.TrimRight(entry, "\n")+"\n"))
 		out := describeUntil(tab.blockAt(esoApply, 0), func(out string) bool { return strings.Contains(out, "encryption-e2") })
 		if strings.Count(out, "32 bytes") != 2 {
 			t.Fatalf("the page's describe doesn't show two keys of 32 bytes: %s", kindtest.Filter(out))
