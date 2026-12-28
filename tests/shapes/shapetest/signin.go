@@ -114,7 +114,27 @@ func (a MintAnswer) Why() string {
 const MintTTLSeconds = 20
 
 // MintAnswerWith asks POST /v1/tokens for one device with the certificate and key of p and says what the broker answered.
+// It is the strict form: store_unavailable is an answer like any other. Right after a start on purpose, use MintAnswerAfterStart.
 func MintAnswerWith(t *testing.T, brokerDir string, p Person, brokerAddr, device string) MintAnswer {
+	t.Helper()
+	return mintAnswerOnce(t, brokerDir, p, brokerAddr, device)
+}
+
+// MintAnswerAfterStart is MintAnswerWith for a call right after a broker started, when it answers store_unavailable ("retry shortly", the start gate):
+// that, and only that, is tried again for up to a minute, and any other answer, a denial for another reason included, is returned at once. Do not use it
+// where a store fault is what the test looks for.
+func MintAnswerAfterStart(t *testing.T, brokerDir string, p Person, brokerAddr, device string) MintAnswer {
+	t.Helper()
+	for deadline := time.Now().Add(time.Minute); ; time.Sleep(time.Second) {
+		a := mintAnswerOnce(t, brokerDir, p, brokerAddr, device)
+		if (a.Error != "store_unavailable" && a.Reason != "store_unavailable") || time.Now().After(deadline) {
+			return a
+		}
+		t.Logf("mint: store_unavailable, the broker's start gate; trying again")
+	}
+}
+
+func mintAnswerOnce(t *testing.T, brokerDir string, p Person, brokerAddr, device string) MintAnswer {
 	t.Helper()
 	pair, err := tls.X509KeyPair(p.Cert, p.Key)
 	if err != nil {

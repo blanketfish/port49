@@ -37,8 +37,9 @@ const (
 type stack struct {
 	t                   *testing.T
 	file, local, config string
-	inventory           bool     // compose.inventory.yaml too
-	extra               []string // more compose files, after the others
+	inventory           bool        // compose.inventory.yaml too
+	extra               []string    // more compose files, after the others
+	cas                 testpki.CAs // the CAs of local, in memory
 }
 
 func (s stack) run(args ...string) string {
@@ -79,7 +80,8 @@ func newStack(t *testing.T) stack {
 		t.Fatal(err)
 	}
 	local := t.TempDir()
-	if err := testpki.WriteCompose(local, "alice@example.com", time.Now()); err != nil {
+	cas, err := testpki.WriteComposeCAs(local, "alice@example.com", time.Now())
+	if err != nil {
 		t.Fatal(err)
 	}
 	_, subject := shapetest.AdminSetup(t, filepath.Join(local, "broker"))
@@ -108,7 +110,7 @@ func newStack(t *testing.T) stack {
 			t.Fatal(err)
 		}
 	}
-	s := stack{t: t, file: filepath.Join(root, "deploy", "compose", "compose.yaml"), local: local, config: cfg}
+	s := stack{t: t, file: filepath.Join(root, "deploy", "compose", "compose.yaml"), local: local, config: cfg, cas: cas}
 	// A run that was killed leaves its project, volumes included, behind: start from nothing.
 	s.down()
 	t.Cleanup(func() {
@@ -394,6 +396,7 @@ func TestComposeSmoke(t *testing.T) {
 			shapetest.OfflineRevoked(t, brokerDir, "127.0.0.1:8443", bob)
 		}
 	}
+	brokerBundleCell(t, s, dev, mint)
 	rotateEncryptionKey(t, s, dev, mint)
 	fmt.Fprintln(os.Stderr, "compose smoke: login, floor line, recreate, session kept, token redeemed, state_dir kept, key version added, admin cells, encryption key rotated")
 }
@@ -426,17 +429,47 @@ func volumeFileExists(t *testing.T, volume, path string) bool {
 // obviously fake 32-byte value.
 func rotateEncryptionKey(t *testing.T, s stack, dev shapetest.Device, mint func() string) {
 	t.Helper()
-	const fake = "not-a-real-key-for-the-smoke-e2!"
-	if len(fake) != 32 {
-		t.Fatalf("the fake sealing key is %d bytes, want 32", len(fake))
+	// The page's blocks, as written: step 1 makes the key and saves it, then checks the config and restarts; a second block asks readyz. Step 3's
+	// block deletes the old key. Only the volume names take this test's project.
+	steps, _, ok := containerBlocks(t, encryptionKeyPage, "## Step 1")
+	if !ok {
+		t.Fatal("the encryption key page has no Containers tab under step 1")
 	}
-	c := composeRotator{s: s}
-	// stdin is read once: write the first copy, copy it to the second.
-	if err := c.sh([]byte(fake), `set -eu; umask 077
-cat > /e/secrets/encryption-e2.key; cp /e/secrets/encryption-e2.key /b/secrets/broker-encryption-e2.key
-chown 65532:65532 /e/secrets/encryption-e2.key /b/secrets/broker-encryption-e2.key
-chmod 0400 /e/secrets/encryption-e2.key /b/secrets/broker-encryption-e2.key`); err != nil {
-		t.Fatal(err)
+	step3, _, ok := containerBlocks(t, encryptionKeyPage, "## Step 3")
+	if !ok {
+		t.Fatal("the encryption key page has no Containers tab under step 3")
+	}
+	var make1, restart1, ready1, delete3 string
+	for _, blk := range steps {
+		switch {
+		case strings.Contains(blk, "key sealing --id e2"):
+			make1 = blk
+		case strings.Contains(blk, "check-config"):
+			restart1 = blk
+		case strings.Contains(blk, "/readyz"):
+			ready1 = blk
+		}
+	}
+	for _, blk := range step3 {
+		if strings.Contains(blk, "rm local/secrets/encryption.key") {
+			delete3 = blk
+		}
+	}
+	if make1 == "" || restart1 == "" || ready1 == "" || delete3 == "" {
+		t.Fatalf("the Containers tabs of steps 1 and 3 lack a block: key made %t, restart with check-config %t, readyz %t, old key deleted %t",
+			make1 != "", restart1 != "", ready1 != "", delete3 != "")
+	}
+	vols := func(block string) string { // the two volumes the page names, with this test's project
+		return replaced(t, block, "port49_port49d-etc", project+"_port49d-etc", "port49_broker-etc", project+"_broker-etc")
+	}
+	r := newRestoreRun(t, s)
+	r.home = t.TempDir()
+	r.must("the page's block that makes the new key and saves it", vols(make1))
+	for _, v := range []string{"port49d-etc", "broker-etc"} {
+		key := map[string]string{"port49d-etc": "encryption-e2.key", "broker-etc": "broker-encryption-e2.key"}[v]
+		if !volumeFileExists(t, v, "secrets/"+key) {
+			t.Fatalf("the page's block made no %s in %s", key, v)
+		}
 	}
 	// Each component's sealing key has its own name, as `port49d key sealing` writes them: @KEY@ in a
 	// block is "encryption" for port49d and "broker-encryption" for the broker.
@@ -451,7 +484,7 @@ chmod 0400 /e/secrets/encryption-e2.key /b/secrets/broker-encryption-e2.key`); e
 				t.Fatal(err)
 			}
 			// Always from the shipped text, so step 3 does not depend on step 2's edit.
-			if !strings.Contains(string(b), cur) && !strings.Contains(string(b), "id: c2") {
+			if !strings.Contains(string(b), cur) && !strings.Contains(string(b), "id: e2") {
 				t.Fatalf("%s has no encryption block the smoke recognises", f)
 			}
 			out := string(b)
@@ -469,27 +502,25 @@ chmod 0400 /e/secrets/encryption-e2.key /b/secrets/broker-encryption-e2.key`); e
 	}
 	restart := func() {
 		t.Helper()
-		s.run("up", "-d")
-		s.run("restart", "port49d", "port49-broker")
+		r.must("the page's check and restart", restart1)
+		for _, l := range strings.Split(strings.TrimSpace(ready1), "\n") { // "Wait a few seconds, then check"
+			shapetest.WaitFor(t, "the page's readyz check", time.Minute, func() bool { _, err := r.sh(l); return err == nil })
+		}
 		s.ready("127.0.0.1:9050")
 		s.ready("127.0.0.1:9049")
 		loginOnceTheStoreAnswers(t, dev, mint)
 	}
-	// Step 2: c2 current, c1 previous.
-	edit("encryption:\n  current: {id: c2, secret_ref: file:/etc/port49/secrets/@KEY@-e2.key}\n" +
+	// Step 1: the new key added as previous, as the page's yaml shows.
+	edit("encryption:\n  current: {id: c1, secret_ref: file:/etc/port49/secrets/@KEY@.key}\n" +
+		"  previous: {id: e2, secret_ref: file:/etc/port49/secrets/@KEY@-e2.key}\n")
+	restart()
+	// Step 2: e2 current, c1 previous.
+	edit("encryption:\n  current: {id: e2, secret_ref: file:/etc/port49/secrets/@KEY@-e2.key}\n" +
 		"  previous: {id: c1, secret_ref: file:/etc/port49/secrets/@KEY@.key}\n")
 	restart()
 	// Step 3: previous removed; local/ first, then the volumes.
-	edit("encryption:\n  current: {id: c2, secret_ref: file:/etc/port49/secrets/@KEY@-e2.key}\n")
-	for _, f := range []string{"encryption.key", "broker-encryption.key"} {
-		if err := os.Remove(filepath.Join(s.local, "secrets", f)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if out, err := exec.Command("docker", "run", "--rm", "-v", project+"_port49d-etc:/e", "-v", project+"_broker-etc:/b",
-		"--entrypoint", "rm", "port49-setup:dev", "/e/secrets/encryption.key", "/b/secrets/broker-encryption.key").CombinedOutput(); err != nil {
-		t.Fatalf("removing the old key from the volumes: %v\n%s", err, out)
-	}
+	edit("encryption:\n  current: {id: e2, secret_ref: file:/etc/port49/secrets/@KEY@-e2.key}\n")
+	r.must("the page's block that deletes the old key", vols(delete3))
 	restart()
 	// Another up: setup starts clean and the old key stays gone.
 	s.run("up", "-d")

@@ -190,36 +190,37 @@ func WriteLabWith(dir, email string, others []string, now time.Time) error {
 // for serverIPs, for a lab whose brokers listen on addresses of their own
 // (the regions' namespaces); 127.0.0.1 stays.
 func WriteLabAt(dir, email string, others []string, serverIPs []net.IP, now time.Time) error {
-	return writeLab(dir, email, others, nil, serverIPs, now, labValid)
+	_, err := writeLab(dir, email, others, nil, serverIPs, now, labValid)
+	return err
 }
 
 // labValid is how long the lab PKIs are valid, unless a caller asks for another.
 const labValid = 24 * time.Hour
 
 // writeLab is WriteLabAt with the server certificate also valid for the DNS names in dns.
-func writeLab(dir, email string, others, dns []string, serverIPs []net.IP, now time.Time, valid time.Duration) error {
+func writeLab(dir, email string, others, dns []string, serverIPs []net.IP, now time.Time, valid time.Duration) (*CA, error) {
 	// MkdirAll keeps an existing mode; a directory left loose by an earlier
 	// run is tightened, not inherited. The files are written fresh
 	// (writeFresh).
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
+		return nil, err
 	}
 	if err := os.Chmod(dir, 0o700); err != nil {
-		return err
+		return nil, err
 	}
 	ca, err := NewCA("port49 lab slice CA", now.Add(-time.Hour), now.Add(valid))
 	if err != nil {
-		return err
+		return nil, err
 	}
 	srv, err := ca.Issue(Leaf{CommonName: "port49 lab broker", DNSNames: append([]string{"port49-broker"}, dns...), IPs: append([]net.IP{net.ParseIP("127.0.0.1")}, serverIPs...),
 		NotBefore: now.Add(-time.Hour), NotAfter: now.Add(valid)})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	cli, err := ca.Issue(Leaf{CommonName: email, Emails: []string{email}, Client: true,
 		NotBefore: now.Add(-time.Hour), NotAfter: now.Add(valid)})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	files := map[string][]byte{LabCA: ca.PEM()}
 	for _, l := range []struct {
@@ -228,7 +229,7 @@ func writeLab(dir, email string, others, dns []string, serverIPs []net.IP, now t
 	}{{srv, LabServerCert, LabServerKey}, {cli, LabClientCert, LabClientKey}} {
 		c, k, err := PEMs(l.c)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		files[l.cert], files[l.key] = c, k
 	}
@@ -236,21 +237,21 @@ func writeLab(dir, email string, others, dns []string, serverIPs []net.IP, now t
 		oc, err := ca.Issue(Leaf{CommonName: o, Emails: []string{o}, Client: true,
 			NotBefore: now.Add(-time.Hour), NotAfter: now.Add(valid)})
 		if err != nil {
-			return err
+			return nil, err
 		}
 		c, k, err := PEMs(oc)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		certName, keyName := LabClientFiles(o)
 		files[certName], files[keyName] = c, k
 	}
 	for name, body := range files {
 		if err := writeFresh(filepath.Join(dir, name), body); err != nil {
-			return fmt.Errorf("testpki: %s: %w", name, err)
+			return nil, fmt.Errorf("testpki: %s: %w", name, err)
 		}
 	}
-	return nil
+	return ca, nil
 }
 
 // The file names WriteInventoryLab writes, and the identity its port49d
