@@ -396,6 +396,7 @@ func TestComposeSmoke(t *testing.T) {
 			shapetest.OfflineRevoked(t, brokerDir, "127.0.0.1:8443", bob)
 		}
 	}
+	brokerBundleCell(t, s, dev, mint)
 	rotateEncryptionKey(t, s, dev, mint)
 	fmt.Fprintln(os.Stderr, "compose smoke: login, floor line, recreate, session kept, token redeemed, state_dir kept, key version added, admin cells, encryption key rotated")
 }
