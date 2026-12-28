@@ -13,9 +13,9 @@ exception: it runs unattended, and could otherwise empty a small network one dev
 
 ## Look at the change first
 
-- **File:** compare the two files. The last line says `ok` or `refused`:
+- **File:** compare the two files on **your computer**. The last line says `ok` or `refused`:
 
-    ```sh title="In your policy repository"
+    ```sh title="On your computer, in your policy folder"
     port49 inventory diff --policy policy.yaml old.yaml new.yaml
     ```
 
@@ -35,7 +35,7 @@ Reference: [`port49 inventory diff`](../../reference/commands/port49.md#port49-i
 
         Add `safety: {max_removed_percent: 100}` to `/etc/port49-inventory/port49-inventory.yaml`.
 
-        ```sh title="On the inventory sync server"
+        ```sh title="On the inventory server"
         sudo systemctl restart port49-inventory
         ```
 
@@ -43,7 +43,7 @@ Reference: [`port49 inventory diff`](../../reference/commands/port49.md#port49-i
 
         Add `safety: {max_removed_percent: 100}` to `config/port49-inventory.yaml`.
 
-        ```sh title="On the inventory sync server, in the Compose folder"
+        ```sh title="On the inventory server, in the Compose folder"
         docker compose run --rm setup
         docker compose restart port49-inventory
         ```
@@ -74,20 +74,24 @@ Reference: [`port49 inventory diff`](../../reference/commands/port49.md#port49-i
 
     === "Helm"
 
-        Leave the last line out if you use a file. The pods restart one after the other, and logins go on.
+        ```yaml title="values.yaml"
+        config:
+          port49d: {inventory: {max_removed_percent: 100}}
+          broker: {inventory: {max_removed_percent: 100}}
+          inventory: {safety: {max_removed_percent: 100}}      # only with NetBox or Nautobot
+        ```
+
+        The pods restart one after the other, and logins go on:
 
         ```sh title="Where you run kubectl and helm"
-        helm upgrade port49 deploy/helm/port49 -n port49 --reuse-values \
-          --set config.port49d.inventory.max_removed_percent=100 \
-          --set config.broker.inventory.max_removed_percent=100 \
-          --set config.inventory.safety.max_removed_percent=100
+        helm upgrade port49 deploy/helm/port49 -n port49 -f values.yaml
         ```
 
     With systemd and containers the log says `inventory.max_removed_percent is now 100% (was 10%)`. Docker prints `Killed`, but the containers go on
     running.
 
 3. Remove the devices, and [check that port49 took it](change.md#check-that-port49-took-it).
-4. Do steps 1 and 2 again with `10` in place of `100`.
+4. Do steps 1 and 2 again with `10` in place of `100`. With Helm, take the three lines out again.
 
 ## A small network with NetBox or Nautobot
 

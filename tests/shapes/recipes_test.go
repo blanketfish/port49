@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/blanketfish/port49/internal/secretref"
+	"github.com/blanketfish/port49/tests/shapes/shapetest"
 )
 
 // The key files are made by `port49d key sealing` and `port49d key device`, whose guarantees are
@@ -62,7 +63,10 @@ func TestTheExportNeverLeavesStaleBytes(t *testing.T) {
 		"cat \"$FAKE_EXPORT\" > \"$3\" || { rm -f \"$3\"; exit 1; }\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	script = strings.NewReplacer("/var/backups/port49-broker", out, "/usr/bin/port49-broker", fake).Replace(script)
+	script, err := shapetest.Replace(script, "/var/backups/port49-broker", out, "/usr/bin/port49-broker", fake)
+	if err != nil {
+		t.Fatal(err)
+	}
 	run := func(src string) error {
 		cmd := exec.Command("sh", "-c", script)
 		cmd.Env = append(os.Environ(), "FAKE_EXPORT="+src)

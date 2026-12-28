@@ -2,6 +2,7 @@ package secretref
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -275,5 +276,22 @@ func TestTheAdviceForARefusedReferenceSaysCorrectThePathFirst(t *testing.T) {
 	env, _ := Parse("env:OTHER_KEY")
 	if got := a.Advice(env); !strings.Contains(got, a.EnvPrefix) {
 		t.Errorf("env advice: %q", got)
+	}
+}
+
+// A check outside the unit of a file below /run/credentials/ says the file exists only while the service runs, whatever else is wrong with the path.
+func TestCheckOfACredentialPathOutsideTheUnitSaysSo(t *testing.T) {
+	t.Setenv("CREDENTIALS_DIRECTORY", "")
+	r := NewChecking()
+	ref, err := Parse("file:/run/credentials/port49d.service/encryption.key")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Check("encryption.current.secret_ref", ref, ""); !errors.Is(err, ErrCredentialOutsideUnit) {
+		t.Fatalf("got %v, want ErrCredentialOutsideUnit", err)
+	}
+	other, _ := Parse("file:/run/elsewhere/encryption.key")
+	if _, err := r.Check("x", other, ""); errors.Is(err, ErrCredentialOutsideUnit) {
+		t.Fatal("a path outside /run/credentials/ got the credential message")
 	}
 }

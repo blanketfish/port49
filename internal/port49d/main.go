@@ -84,6 +84,7 @@ var daemonSubcommands = map[string]func(args []string) int{
 	"check-config": func(a []string) int {
 		return checkConfigCmd("port49d", config.RoleDaemon, "/etc/port49/port49d.yaml", a, os.Stdout, os.Stderr)
 	},
+	"inventory":     func(a []string) int { return inventoryCmd(a, osCompareEnv()) },
 	"key":           func(a []string) int { return keyCmd(a, os.Stdout, os.Stderr) },
 	"keys-diagnose": func(a []string) int { return keysDiagnoseCmd(a, os.Stdin, os.Stdout, os.Stderr) },
 	"store-roles":   func(a []string) int { return storeRolesCmd(a, os.Stdout, os.Stderr) },
@@ -577,7 +578,7 @@ func parseBundle(cfg config.Config, raw []byte, inv admission.Inventory) (*polic
 		return nil, err
 	}
 	if !pol.KeysDeclared() {
-		return nil, fmt.Errorf("%s %s: the policy declares no keys: block, so %s has no shared keys for your "+
+		return nil, fmt.Errorf("%s %s: the policy declares no keys: block, so %s has no TACACS+ keys for your "+
 			"devices; add one beside key_groups, or write `keys: {}` if every device connects over TLS",
 			policyKey(cfg), cfg.Policy.File, procOf(cfg))
 	}
@@ -1672,7 +1673,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 					if tl != nil {
 						tl.reload("SIGHUP")
 					}
-					fmt.Fprintln(stderr, "port49d: SIGHUP: the inventory file and the device keys were not reloaded, because "+
+					fmt.Fprintln(stderr, "port49d: SIGHUP: the inventory file and the TACACS+ keys were not reloaded, because "+
 						"the config has no `broker:` or `policy:` block. port49d still answers a device you removed from the "+
 						"inventory. To load both, run `port49d check-config`, then restart port49d "+advice.Restart(sessionsInMemory(cfg)))
 				}

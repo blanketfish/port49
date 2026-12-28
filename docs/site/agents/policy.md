@@ -7,7 +7,7 @@ description: Every rule of the policy engine and of policy diff that the short p
 
 This page is for AI agents and for anyone who needs every case. For a task, use the menu.
 
-This page holds the cases that [Roles, scopes and grants](../operate/policy/roles-scopes-grants.md) and
+This page holds the cases that [How to write a policy](../operate/policy/roles-scopes-grants.md) and
 [Test and review a change](../operate/policy/test-and-review.md) leave out. It has no steps. Every key is in the
 [policy reference](../reference/config/policy.md).
 
@@ -117,7 +117,7 @@ A cleared change still prints, in lowercase and marked: `expands (a policy test 
 An `acknowledge:` entry with `platform`, `field` and `sha256` names the digest `policy diff` prints for the key's new value, so it covers that edit and no later
 one. A key that a move to a newer platform set changes, on a platform no device in the inventory has, needs no entry. An entry that matches nothing is reported as `acknowledge_stale`; delete it. Don't use an entry for an ordinary expansion: a test clears those.
 
-For a move of devices to another shared key: the entry counts only in the edit that adds it. For a later move between the same keys, change the entry, for
+For a move of devices to another TACACS+ key: the entry counts only in the edit that adds it. For a later move between the same keys, change the entry, for
 example its reason. An entry that stays in the file does no harm; delete it only once every port49d has the edit. The limit without an entry is 3 devices, or
 `inventory.max_connection_changes` of the file given with `--config`. port49d refuses the policy above that limit too.
 An edit that undoes one of the last 24 hours needs no entry in port49d; `policy diff` can't know that and still fails.
@@ -140,3 +140,35 @@ once, one interval after login, so a change made after that first check doesn't 
 one. After a revocation, [end the session on the device](../operate/people/revoke.md).
 
 `explain` records in the decision log carry hypothetical verdicts, so a dashboard of denials should filter `event!="explain"`.
+
+## What `port49 platform upgrade` prints {#platform-upgrade}
+
+The steps are on [Move to a newer platform set](../operate/policy/platform-sets.md). The report has:
+
+- each adapter key that differs, even on a platform the inventory lacks, and how many devices and subjects it reaches;
+- the `acknowledge:` entry each key marked `gated` needs;
+- how many devices of each platform the inventory has, when something needs no entry because no device has the platform;
+- each key a `platforms:` block keeps its own value for;
+- what the move would quarantine, or turn into a reply that refuses (a projection refusal).
+
+`--write` rewrites the `platform_set` line and nothing else, even when the report lists problems. A port49d that reads the file loads it within seconds, so use it on a copy.
+
+A platform that no device in the inventory has needs no entry when the policy moves to a newer set. If port49d servers have different inventories, run
+[`port49 platform upgrade`](../reference/commands/port49.md#port49-platform-upgrade) and [`port49 policy diff`](../reference/commands/port49.md#port49-policy-diff) once with
+each. An entry is still needed:
+
+- if the policy has a `platforms:` block for that platform, in the old or the new version;
+- if the inventory has no devices at all.
+
+[`port49 platform list`](../reference/commands/port49.md#port49-platform-list) and [`port49 platform show`](../reference/commands/port49.md#port49-platform-show) print the
+newest set unless you give `--set` or the policy. A platform port49 ships no settings for gets the same generic ones in every set.
+
+## What `devices check-config` reports on enable and login lists {#check-config-lists}
+
+- **`arista_eos` and `cisco_iosxe`:** an enable list that holds `local`, `enable`, `line` or `none` anywhere in it, and a login list that holds `none`.
+- **`arista_eos`:** a console enable list that holds `none`, and one that holds `local` when the configuration sets no `enable password` or
+  `enable secret`. Without one, anyone who can log in on the console gets full access and is never asked for a password.
+- **`cisco_iosxe`:** a router with no enable secret. With no enable list either, anyone who can log in on the console gets full control without a
+  password. `enable password` also counts as set, but only `enable secret` was tested, so use that.
+
+Command: [`port49 devices check-config`](../reference/commands/port49.md#port49-devices-check-config).

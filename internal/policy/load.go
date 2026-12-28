@@ -382,7 +382,7 @@ func Parse(raw []byte, env Env) (*Policy, error) {
 func (p *Policy) buildKeys(f file) error {
 	if f.Keys == nil {
 		if bareKeys(p.raw) {
-			return errors.New("keys: is empty; list your devices' shared keys there, or write `keys: {}` if every " +
+			return errors.New("keys: is empty; list your devices' TACACS+ keys there, or write `keys: {}` if every " +
 				"device connects over TLS")
 		}
 		return nil // no keys: block

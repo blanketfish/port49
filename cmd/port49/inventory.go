@@ -18,6 +18,7 @@ import (
 	"github.com/blanketfish/port49/internal/cmdhelp"
 	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/edkey"
+	"github.com/blanketfish/port49/internal/invcompare"
 	"github.com/blanketfish/port49/internal/inventory"
 	"github.com/blanketfish/port49/internal/platform"
 	"github.com/blanketfish/port49/internal/policy"
@@ -42,7 +43,7 @@ func inventoryDiff(args []string, stdout, stderr io.Writer) int {
 		"port49d does the same for an inventory file, so use the number in your port49d.yaml "+
 		"(inventory.max_removed_percent).")
 	maxChanged := fs.Int("max-connection-changes", 3, "Refuse a new inventory that gives more than this many devices another "+
-		"shared key, transport or address. port49d does the same, so use the number in your port49d.yaml (inventory.max_connection_changes).")
+		"TACACS+ key, transport or address. port49d does the same, so use the number in your port49d.yaml (inventory.max_connection_changes).")
 	cfgPath := fs.String("config", "", "Read both limits and inventory.allow_changes from this port49d.yaml instead. No secret is read.")
 	svc := serviceFlags(fs)
 	from := fs.Int64("from", 0, "With --service: the number of the older published inventory to compare with, 1 or more.")
@@ -125,19 +126,7 @@ func inventoryDiff(args []string, stdout, stderr io.Writer) int {
 	}
 	now := time.Now()
 	// check is what port49d's reload of the inventory alone refuses.
-	check := func(old, new *policy.Policy) error {
-		if err := bundle.Check(old, new, bound, now); err != nil {
-			return err
-		}
-		changes := bundle.ConnectionChanges(old, new, now)
-		id := bundle.ChangeID(changes)
-		if len(changes) <= limits.MaxConnectionChanges || id == limits.AllowChanges {
-			return nil
-		}
-		return fmt.Errorf("%s; those devices can't log in until each one is changed too; if that is planned, set "+
-			"inventory.allow_changes: %s in port49d.yaml and send SIGHUP, and port49d takes exactly this change",
-			bundle.TooManyConnectionChanges(changes, limits.MaxConnectionChanges), id)
-	}
+	check := func(old, new *policy.Policy) error { return invcompare.Check(old, new, limits, now) }
 	if bytes.Equal(old.Raw(), new.Raw()) {
 		// One file changed: one inventory reload, against the policy in force,
 		// checked before the bundles are compared, as port49d does.
@@ -452,28 +441,24 @@ func inventoryExport(args []string, stdout, stderr io.Writer) int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), diffWait)
 	defer cancel()
-	var raw []byte
-	if *from > 0 {
-		raw, err = c.BundleAt(ctx, *from)
-	} else {
-		raw, _, _, err = c.Bundle(ctx, "")
-	}
-	if err != nil {
-		fmt.Fprintln(stderr, "port49 inventory export:", err)
-		return 1
-	}
-	doc, inv, err := bundle.Open(raw, keys)
-	if err != nil {
+	got, err := invcompare.Fetch(ctx, c, keys, *from)
+	var open *invcompare.OpenError
+	var wrong *invcompare.SequenceError
+	switch {
+	case errors.As(err, &open):
 		fmt.Fprintf(stderr, "port49 inventory export: the service's bundle does not open under --verify-key: %s; "+
 			"nothing is written\n", inventory.Printable(err.Error()))
 		return 1
-	}
-	if *from > 0 && doc.Sequence != *from {
+	case errors.As(err, &wrong):
 		// A genuine bundle, but not the one asked for (pre-flight M7).
 		fmt.Fprintf(stderr, "port49 inventory export: the service answered bundle %d for --from %d; nothing is "+
-			"written\n", doc.Sequence, *from)
+			"written\n", wrong.Got, wrong.Want)
+		return 1
+	case err != nil:
+		fmt.Fprintln(stderr, "port49 inventory export:", err)
 		return 1
 	}
+	doc, inv := got.Doc, got.Inv
 	body, err := admission.EncodeFile(inv)
 	if err != nil {
 		fmt.Fprintln(stderr, "port49 inventory export:", err)

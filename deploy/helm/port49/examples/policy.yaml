@@ -1,16 +1,16 @@
 # A starting policy for the chart: replace the subjects, and the network in key_groups.
-# The device key is the file core_v1 of the Secret named in keys.existingSecret, which the chart mounts in
+# The TACACS+ key is the file core_v1 of the Secret named in keys.existingSecret, which the chart mounts in
 # /etc/port49/keys; add a version by adding a file to the Secret and a line here
 # (https://blanketfish.github.io/port49/latest/operate/keys/device-key/).
-# Pass it to helm with --set-file policy=policy.yaml.
+# Its text goes under policy: in values.yaml.
 
 # The version of port49's settings for each platform. The line is required. It changes only when you
 # change it.
 platform_set: 1.4.0
-scopes: [{name: all_devices, match: {}}]
-roles: [{name: network_admin, privilege: admin, permit: ["**"]}]
 subjects:
   - {name: alice, identity: ["user:alice@example.com"], username: alice, token_ttl: 15m}
+scopes: [{name: all_devices, match: {}}]
+roles: [{name: network_admin, privilege: admin, permit: ["**"]}]
 grants:
   - {subject: alice, scope: all_devices, roles: [network_admin]}
 key_groups: [{match: {cidr: 192.0.2.0/24}, key_ref: core}]

@@ -1,18 +1,9 @@
-# port49 reference AAA configuration: Nokia SR Linux, TACACS+ over TCP (RFC 8907).
-# TLS on SR Linux is not measured (L92): the schema has `server tls-profile`; one L88 observation,
-# a profile set with port 300, saw the client send plain TACACS+ (tests/lab/results/L88-nokia_srlinux-tls.md).
-#
-# Replace each angle-bracket placeholder before you load this. README.md in this
-# directory says what each one is.
-#
-# Set the break-glass account's password by hand, never in this file. The policy needs
-# a platforms block for SR Linux: see policy-platforms.yaml in this directory.
-#
-# exit-on-reject true makes a port49 deny final. Without it a deny falls through to
-# local (L76 cell d). Break-glass still logs in on an authentication ERROR and once port49d
-# is dark (L87 a, b: tests/lab/results/L87-nokia_srlinux.md; the SR Linux details page).
+# port49 on Nokia SR Linux, over TCP
+# Replace everything in <angle brackets> first. The setup page says what each one is, and gives the steps:
+# https://blanketfish.github.io/port49/latest/install/device/nokia-sr-linux/
 system {
     aaa {
+        # Logins: ask port49. Local accounts count only when no port49 server answers.
         authentication {
             exit-on-reject true
             authentication-method [
@@ -25,9 +16,8 @@ system {
                 ]
             }
         }
+        # What people may do: level 1 may only look, level 15 may change everything.
         authorization {
-            # priv-lvl 1 and 15 are the two levels port49 sends. The operator level maps to
-            # 1, so an operator is read-only here until a level between them is measured.
             role p49-read {
                 services [ cli ]
                 tacacs {
@@ -41,6 +31,7 @@ system {
                 }
             }
         }
+        # Record every login and command
         accounting {
             accounting-method [
                 port49
@@ -49,6 +40,7 @@ system {
                 record start-stop
             }
         }
+        # Your two port49 servers. <SOURCE_ADDRESS> must be a fixed address on an interface of this device, not one from DHCP.
         server-group local {
             type local
         }
@@ -61,9 +53,7 @@ system {
                 network-instance <MGMT_VRF>
                 tacacs {
                     port 49
-                    secret-key <KEY>
-                    # source-address must be an address configured on an interface of the network
-                    # instance: the commit refuses a DHCP-learned one (L88 measured it so).
+                    secret-key <TACACS_KEY>
                     source-address <SOURCE_ADDRESS>
                 }
             }
@@ -71,9 +61,7 @@ system {
                 network-instance <MGMT_VRF>
                 tacacs {
                     port 49
-                    secret-key <KEY>
-                    # source-address must be an address configured on an interface of the network
-                    # instance: the commit refuses a DHCP-learned one (L88 measured it so).
+                    secret-key <TACACS_KEY>
                     source-address <SOURCE_ADDRESS>
                 }
             }

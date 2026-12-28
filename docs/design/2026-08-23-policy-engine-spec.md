@@ -7839,6 +7839,51 @@ keep an `--inventory` when no source is a file. The file carries no key assignme
 document can. A document that does not open, or whose sequence is not `<sequence>`, is refused and
 nothing is written.
 
+**`port49d inventory compare <url> [--config <file>] [--verify-key <file>]… [--all] [--json] [--as-root]`** (the
+owner's ruling of 2026-12-27: moving from a file to the service took two long commands, `inventory
+export` with five flags and then `inventory diff`) runs on a port49d server as the user port49d runs as
+(`sudo -u port49d port49d inventory compare <url>`), or in its container as the user the container runs as. It
+judges nothing by itself: it gives the service's list to the code that port49d's reload runs on a list from the
+service, `reloader.openDocument` (the signature, a `published_at` more than five minutes ahead of this clock, a list not
+later than the one in force) and `reloader.judgeList` (the policy in force over the new devices, `bundle.CheckFrom`'s limit on
+removed devices, which lets no device go for free, and the limits on changed keys, transports and addresses with
+`inventory.allow_changes`), with `reloader.dry` set so that nothing is written. A test runs it and a real reload over the
+same pairs of lists and fails when they disagree. It reads `port49d.yaml` without reading a secret, and the CA and client
+certificate that `stores.directory.etcd` names (or `inventory.service`'s), which the service lists under `readers`.
+`--verify-key` defaults to `/etc/port49/inventory-signing.pub`; the signature is always checked, and a list that does not
+open is not shown. What port49d has now is, after an `inventory_file`, the copy of it from port49d's last run (`lastFile`), the
+one the switch starts from, and the output says when the file on disk is another or when there is no copy, where port49d takes
+the first list unchecked; with `inventory.service` already named, it is the list port49d stored in `state_dir`. As root it
+refuses before reading anything, with the command to copy; `--as-root` is for a port49d that runs as root. Nothing says to
+give a key file to root.
+
+The first line is the answer, one of four (§13, decision 84): "Safe to switch: port49d would accept this list, and no login stops."
+(nothing a kept device has or does differs; new devices alone keep it safe); "Check these changes first: N devices would work
+differently." (a kept device gets another platform, joins or leaves a scope that changes what the policy decides for someone, such as a scope that asks
+for a security key touch, gets another address, or is served now; or the policy of the next start can't be known); "Don't switch yet:
+logins would stop on N devices."; or "port49d would refuse this list: REASON." N counts every device on which a login would stop, once, under
+the first reason that fits: left out of the list, newly refused by the policy, left with no address, quarantined, selected by no scope with a
+grant, given another TACACS+ key, transport or address, losing an address, leaving a scope that a grant uses, or losing the login of some person
+by the policy's own resolution (`Policy.ResolveSubject`, asked of every subject on each device that changed, and `Policy.ResolveTogether` for each pair of subjects
+that one person can be both of, a group with a group or with a named person; a pair that loses a login is worded as people who are in both A and B). The
+policy is asked once for each kind of device (`Policy.DeviceClass`: its platform and the scopes that select it, with its quarantine and admission), not
+once for each device; and a decision is hashed under a fixed bundle ID, so that attributes that no rule reads leave the answer safe, with one line that
+says how many devices have new or changed attributes. A device whose kind (class, quarantine, admission) is the same before and after is left out, since its decision cannot differ, and each kind of change is asked once. A pair is
+of two subjects of one trust domain (people with people, workloads with workloads); a pair is asked for its lost login, and for other rights where neither subject's own
+changed. Where both subjects of a pair have access before and after and are refused together both times, a person in a third group is not asked for, so line 1 is "Check first" and says so. With more than 200,000 questions for the pairs, they are not asked, and the answer is not safe: line 1 is "Check first" and says what was not checked, with exit 3. Below it are the devices of each group in
+plain words (the lists are cut after 20 devices, `--all` prints every one), the other changes that stop nothing, the new devices, and the next
+step: for a list that is safe to switch, the setting to write and the page, for systemd, Compose and Helm; for a refusal, from its cause. The
+policy compared with is the one the next start uses (`chooseStart`): the last run's when port49d refused the one on disk, with a line that
+says so. The step of the reload that is not run is reading the policy's TACACS+ keys: compare looks for each key file the policy names, by
+`stat` and never reading one, and a file this user cannot find or read refuses the list; a key that comes from an environment variable cannot
+be looked for from here, so the output says that it was not checked. Color shows only on a terminal; a pipe, `NO_COLOR` and `--json` (snake_case
+keys, never cut; `verdict` is `safe`, `check_first`, `dont_switch` or `refused`) get none. It prints key names, never a key. Exit 0: safe to switch; 1: the lists could
+not be compared, with the cause and what to do on standard error and nothing on standard output (the service is not reachable, its certificate
+is for other names, has expired or is not from the CA, it does not list port49d's certificate, the list is not signed by the key given or was
+changed, is in another format or is not a list, there is no inventory file or key, or this user cannot read the certificate's private key
+file); 2: the flags are wrong; 3: anything else: a login would stop, a device would work differently, port49d would refuse the list, or the
+policy of its next start can't be known. The broker checks the first list against its own limits, which this does not read.
+
 **`port49 policy test`** makes the key checks §10 requires of CI from the policy's own `keys:`
 block: it fails on a policy with no `keys:` block, which port49d and port49-broker refuse
 (decision 53 ruling 3), on a key group naming a `key_ref` the block does not define, on a device
@@ -13242,7 +13287,7 @@ the pinned list (RELEASING.md). The shipped `port49-broker.yaml` files and the c
 instead of the `client_ca_file` shorthand, because the two are refused together; the shorthand resolves to the same
 single x509 anchor, so who can sign in does not change (a test loads each shipped config both ways and compares
 them). The chart always renders it: `broker.attestationRootsConfigMap`, when set, replaces the image's file with the
-operator's own (Yubico's certificates plus theirs). There is no built-in default path: an unset key still means no
+operator's own copy, for a newer list of Yubico's certificates. There is no built-in default path: an unset key still means no
 roots. An unreadable file still never refuses the start. A broker with a policy subject that holds an admin-level
 right and no roots says so at start (ruling 15 of decision 54, now pinned by a start test). **Firmware 5.7.4 and
 later is unmeasured**: the file includes Root 1 and its intermediates, and docs say only that, not that those keys
@@ -13573,6 +13618,20 @@ real Vault (the kind test uses the operator's stand-in store), several clusters 
 with the CA in the volume, not yet with the Secret" until the lab-kind run passes).
 
 **80. The first release ships one platform set** (the owner, 2026-12-27). Sets 1.0.0 to 1.3.0 were made during development and no release carried them, so they are removed, as anything replaced before the beta is, with no alias. The newest keeps its number, 1.4.0, because lab notes name it. Ruling 1: the rule "a released set is never edited" holds from v0.1.0 on. Ruling 2 (overrules the part of §8 that read a file with no `platform_set` as 1.0.0): `platform upgrade` refuses such a file as every tool does. Ruling 3: a policy that names a set port49 doesn't have is refused with the sets it has and the line to write. Where the inventory has Junos devices it also says to load the login classes first (L101). Ruling 4: `deny_not_sent` is removed, since every shipped set sends Junos its rules and no block can stop that. Ruling 5: tests about moving use a set, 0.9.0, that no program links and no file holds. Ruling 6: L101's harness is removed with set 1.0.0. Its notes stand, and `tests/lab/regress.yaml` names the commit that can run it again (f8c75c3d8). Ruling 7: `platform list` shows the sets, each with one line of what it changed (`platform.SetChange`), newest first, marking the newest and the one the policy names; `policy test` prints a `notice:` when the policy names an older set than the newest, never a finding and never a change of exit code; the release notes name every new set with that line (RELEASING.md), and a table of the sets for the docs is written from the same lines (`docs/site/_snippets/platform-sets.md`).
+
+**84. `port49d inventory compare` gives one of three answers, and "safe" means nothing about a kept device works differently** (the
+owner, 2026-12-28, after the second review of the command; §12). For every device that is in both lists, the platform, the addresses,
+the TACACS+ key, the state (served or not) and what the policy decides for each subject on it (its resolution and the second factor
+it asks) must be the same, or the answer is not "Safe to switch" and the exit is not 0. Ruling 1: the answers are "Safe to switch" (exit
+0); "Check these changes first: N devices would work differently." (exit 3: another platform, joining or leaving a scope that changes what the
+policy decides or asks for, another address, a device served now that was not, and the lines from ruling 3); and "Don't switch yet: logins would stop
+on N devices." (exit 3), or "port49d would refuse this list: REASON." New devices alone keep it safe and are listed. Ruling 2: the policy
+that is compared with is the one the next start uses, the last run's when port49d refused the one on disk, and the output says so; where
+that can't be known (port49d's record of its last run can't be read) the answer is "Check first". Ruling 3: a first list after an inventory file
+with no record of a last run is taken at the switch with none of a reload's limits, so a list that the limits would refuse is judged as taken, with a
+note. Ruling 4: what the policy decides is asked of the policy for every subject, so a lost login with no name of its own is still counted;
+people in two groups, or two machine groups, are asked for as pairs of subjects; where that is too many questions the answer is "Check first", never safe. Ruling 5: the next step names the setting and the page for
+systemd, Compose and Helm, and for a refusal comes from its cause.
 
 ## 14. Required test assertions
 

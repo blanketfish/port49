@@ -65,6 +65,10 @@ func (l FileLayout) InventorySigningKey() string {
 	return filepath.Join(l.InventoryEtc, "signing", "signing.key")
 }
 
+// InventoryVerifyKey is where the install guides put the service's public signing key on a port49d host: what
+// `port49d inventory compare` checks a list with when it is given no --verify-key.
+func (l FileLayout) InventoryVerifyKey() string { return filepath.Join(l.Etc, "inventory-signing.pub") }
+
 // SpoolFile is accounting.spool_path when the config names none.
 func (l FileLayout) SpoolFile() string { return filepath.Join(l.Spool, "acct.jsonl") }
 

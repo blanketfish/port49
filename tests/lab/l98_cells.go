@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/blanketfish/port49/internal/decision"
+	"github.com/blanketfish/port49/internal/docblocks"
 )
 
 // L98: can a router that has never had AAA be given the shipped file over SSH, as break-glass, with port49d running?
@@ -445,12 +446,17 @@ func l98StepProved(need string, recs []string, listening bool) bool {
 	return false
 }
 
-// l98BackOutLines reads, out of the IOS XE file's comments, the lines that turn the console's own lists off again: the lines
-// indented eight spaces after "To turn them off again", in order, with the eight spaces taken off and the rest (a single space
-// under `line con 0`) kept. A file that has none is an error, so the test notices a file that changed its comment. Cell A2
-// types them, and only in a run with the lists turned on.
+// l98ConsolePages are the pages with the lines that give the console its own lists, and the lines that take them off again.
+var l98ConsolePages = map[string]string{
+	"cisco_iosxe": "docs/site/agents/platforms/cisco-ios-xe.md",
+	"arista_eos":  "docs/site/agents/platforms/arista-eos.md",
+}
+
+// l98BackOutLines reads, out of the IOS XE page, the lines that turn the console's own lists off again: the first block of
+// commands after "To turn them off again". A page that has none is an error. Cell A2 types them, and only in a run with the lists
+// turned on.
 func l98BackOutLines(raw string) ([]string, error) {
-	return l98CommentBlock(raw, "To turn them off again")
+	return l98PageBlock(raw, "To turn them off again")
 }
 
 // l98EOSAAABackOut is the back-out proposed for EOS: the file's own top-level lines, each undone with `no`, in the exact reverse
@@ -590,44 +596,32 @@ func l98DstopNote(sel string) string {
 	return " Dstop pastes them up to, not including, the last line (`aaa authorization commands all ...`)."
 }
 
-// l98EOSBackOut reads the EOS file's two console lines and how they come off: the lines to turn on, in the file's order
-// (the login line, then the enable line), and the lines that take them off, in the file's order (the enable line first).
+// l98EOSBackOut reads the EOS page's two console lines and how they come off: the lines to turn on, in the page's order, and the
+// lines that take them off.
 func l98EOSBackOut(raw string) (on, off []string, err error) {
-	off, err = l98CommentBlock(raw, "take both lines")
-	if err != nil {
+	if on, err = l98PageBlock(raw, `title="The two lines"`); err != nil {
 		return nil, nil, err
 	}
-	re := regexp.MustCompile(`(?m)^! (aaa authentication (?:login|enable) console local)$`)
-	for _, m := range re.FindAllStringSubmatch(raw, -1) {
-		on = append(on, m[1])
+	if off, err = l98PageBlock(raw, `title="Take them off"`); err != nil {
+		return nil, nil, err
 	}
 	if len(on) != 2 || !strings.Contains(on[0], "login") || !strings.Contains(on[1], "enable") {
-		return nil, nil, fmt.Errorf("the EOS file's two console lines are not there as `! aaa authentication login console local` then `... enable ...`: %v", on)
+		return nil, nil, fmt.Errorf("the EOS page's two console lines are not the login line, then the enable line: %v", on)
 	}
 	return on, off, nil
 }
 
-// l98CommentBlock returns the comment lines of the form "!" plus eight spaces and a command that follow the first comment
-// line holding marker, up to the first line that is not a comment.
-func l98CommentBlock(raw, marker string) ([]string, error) {
-	var out []string
-	in := false
-	for _, ln := range strings.Split(raw, "\n") {
-		if !in {
-			in = strings.HasPrefix(ln, "!") && strings.Contains(ln, marker)
-			continue
-		}
-		if !strings.HasPrefix(ln, "!") {
-			break
-		}
-		if rest, ok := strings.CutPrefix(ln, "!        "); ok && strings.TrimSpace(rest) != "" {
-			out = append(out, rest)
-		}
+// l98PageBlock returns the lines of the first block of commands that starts on or after the first line with marker.
+func l98PageBlock(raw, marker string) ([]string, error) {
+	i := strings.Index(raw, marker)
+	if i < 0 {
+		return nil, fmt.Errorf("the page doesn't say %q", marker)
 	}
-	if len(out) == 0 {
-		return nil, fmt.Errorf("no back-out lines (eight spaces after the !) follow a comment that says %q", marker)
+	i = strings.LastIndex(raw[:i], "\n") + 1
+	for _, blk := range docblocks.Lang(raw[i:], "text") {
+		return strings.Split(strings.TrimSuffix(blk.Body, "\n"), "\n"), nil
 	}
-	return out, nil
+	return nil, fmt.Errorf("no block of commands follows %q", marker)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

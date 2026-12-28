@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -143,6 +144,11 @@ func NewChecking() *Resolver {
 // Checking reports whether r is a checking resolver.
 func (r *Resolver) Checking() bool { return r != nil && r.checking }
 
+// ErrCredentialOutsideUnit is the check of a file below /run/credentials/ run outside the service's unit: systemd makes that folder when the service
+// starts and removes it when it stops, so the file is missing here although it is fine for the service.
+var ErrCredentialOutsideUnit = errors.New("this file below /run/credentials/ exists only while the service runs, so it can't be checked from a shell. " +
+	"Check it where it comes from: its path in LoadCredential= or SetCredential= in the unit, or run the check on a copy of the config with that path in place of this one")
+
 // Check is Resolve for a checking resolver, with no read. A file: reference gets Resolve's refusals in
 // its words (within defaulted as Resolve defaults it, an empty file refused) and its size. An env:
 // reference is not looked up: at, the key that holds it, is recorded once, in first-seen order, and the
@@ -165,6 +171,9 @@ func (r *Resolver) Check(at string, ref Ref, within string) (int64, error) {
 		}
 		n, err := r.checkFile(ref.Name, within, maxSecret)
 		if err != nil {
+			if errors.Is(err, fs.ErrNotExist) && strings.HasPrefix(ref.Name, "/run/credentials/") && os.Getenv("CREDENTIALS_DIRECTORY") == "" {
+				return 0, fmt.Errorf("%s: %w", ref, ErrCredentialOutsideUnit)
+			}
 			return 0, fmt.Errorf("%s: %w", ref, err)
 		}
 		if n == 0 {

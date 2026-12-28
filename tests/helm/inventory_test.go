@@ -270,7 +270,7 @@ func inventoryRefusals(t *testing.T) map[string]inventoryRefusal {
 	return map[string]inventoryRefusal{
 		"no Secret":                            {on(map[string]any{"existingSecret": ""}), "inventoryService.existingSecret"},
 		"no certificate":                       {on(map[string]any{"tls": map[string]any{"existingSecret": ""}}), "inventoryService.tls.existingSecret"},
-		"no public key":                        {on(map[string]any{"signingPublicKey": ""}), "--set-file inventoryService.signingPublicKey=signing.pub"},
+		"no public key":                        {on(map[string]any{"signingPublicKey": ""}), "the text of signing.pub"},
 		"the private key":                      {on(map[string]any{"signingPublicKey": key}), "inventoryService.signingPublicKey isn't a public key"},
 		"both keys":                            {on(map[string]any{"signingPublicKey": pub + key}), "inventoryService.signingPublicKey isn't a public key"},
 		"no https":                             {on(map[string]any{"url": "port49-inventory.port49.svc.cluster.local:8443"}), "inventoryService.url has to begin with https://"},

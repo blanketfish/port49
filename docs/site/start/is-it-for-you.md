@@ -6,7 +6,7 @@ description: The devices, servers and sign-in port49 works with, and what to kno
 # What you need
 
 You can try port49 [on your laptop](try-it.md) without touching a device, then on [one real switch](pilot.md) beside your current
-TACACS+ server. This page is for the step after that: what a real install needs.
+TACACS+ server. A real install needs the following.
 
 ## Your devices
 
@@ -26,8 +26,8 @@ Pick what you already run:
 
 | Method | Machines | Logins go on when one fails |
 |---|---|---|
-| Containers | one Docker host. The quickest start. | no |
-| systemd | three for etcd, and two for port49. You can start with one of the two. | yes, with both port49 servers |
+| Containers | one Docker host. The quickest start. | no: this runs on one machine |
+| systemd | three for etcd, and two or more for port49. You can start with one of those. | yes, from two port49 servers on |
 | Helm | your Kubernetes cluster | yes |
 
 port49 keeps its data in etcd, a small database that you install with it. The install pages take you through it, and
@@ -40,24 +40,27 @@ Use what you have:
 - **Your identity provider (OIDC).** Tested with Keycloak. We haven't tested Entra ID or Okta yet
   ([set it up](../install/sign-in/oidc.md)).
 - **Certificates** from your CA.
-- **A directory password** and authenticator code, with LDAP or Active Directory. This one can also give access by group.
+- **A directory password** and authenticator code, with LDAP or Active Directory.
+
+To give access by group, connect port49 to [your LDAP directory or Active Directory](../install/sign-in/groups.md), whichever way your people sign in.
 
 When someone leaves your company, run [`port49 revoke`](../operate/people/revoke.md). It ends their access to every device. Do this even if you disable
 them in Entra ID, because a sign-in they already have lasts up to 12 hours, and an open device session can last longer.
 
 ## What your people run
 
-`port49` is one program for Linux and macOS. [`port49 ssh`](../reference/commands/port49.md#port49-ssh) opens a session on a device. For
-another SSH program, [`port49 token`](../reference/commands/port49.md#port49-token) prints a temporary password to paste.
+`port49` is one program for Linux and macOS. Most people just type [`port49 ssh core-sw01`](../reference/commands/port49.md#port49-ssh). For anything else that asks for a password,
+such as PuTTY or a console cable, port49 gives you a [one-time password to paste](../use/log-in.md#other-ssh-program).
 
-There is no Windows client yet, and we haven't tested WSL.
+**On Windows,** run port49 in WSL (Ubuntu). We've tested it there, YubiKey included ([how](../use/hardware-keys.md#windows)). There's no native
+Windows version yet.
 
-The people who administer port49 also need a security key (YubiKey).
+The people who administer port49 also need a [YubiKey](../use/hardware-keys.md).
 
-## If port49 is down
+## What if port49 is down?
 
-Your devices go back to their own local account, as they do with TACACS+ today. While port49 answers, they refuse that account, so
-[test it](../install/device/index.md#break-glass-password) once on each platform.
+Each device falls back to its local accounts, as it does with TACACS+ today. [Try it once on each type of
+device](../install/device/index.md#break-glass-password) before you need it.
 
 ## Versions
 

@@ -10,7 +10,7 @@ You need Python 3.10 or later and the [`port49` client](https://blanketfish.gith
 The `.deb` package of the client already installed the library for the system's own Python. In a virtual environment, on macOS and with
 the `.rpm`, install it with pip, in the version that `port49 --version` prints:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 pip install 'port49[netmiko]==<version>'
 ```
 
@@ -46,7 +46,7 @@ stop the rest.
 
 ## Run it as a job, with no person
 
-A backup job or a cron job signs in with its own certificate ([Scripts and services](https://blanketfish.github.io/port49/latest/install/scripts-and-services/)). It needs no
+A backup job or a cron job signs in with its own certificate ([Script and machine identities](https://blanketfish.github.io/port49/latest/install/script-identities/)). It needs no
 `port49 login`:
 
 ```python title="backup.py"
@@ -92,7 +92,7 @@ before it sends the password. If your ssh config says `StrictHostKeyChecking yes
 If a key changed, check the new one on the device's console first: another machine may be answering at that address. Then remove the
 old one:
 
-```sh title="On your workstation"
+```sh title="On your computer"
 ssh-keygen -R leaf1
 ```
 

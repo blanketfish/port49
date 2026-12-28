@@ -8,7 +8,6 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
-	"encoding/json"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -59,13 +58,13 @@ func (s *smoke) cellESOInventory(t *testing.T) {
 //  1. A value changed in the store does not reach the Secret by itself. Both ExternalSecrets are cut to a 10 s interval first, the encryption key's
 //     too, so that only OnChange can hold it: with refreshPolicy Periodic this cell fails. The etcd CA's ExternalSecret (otherwise as shipped) is the
 //     control: it takes the change made at the same moment, and only then is the encryption Secret looked at, 30 s later.
-//  2. An edit of the ExternalSecret that adds a second entry, as the rotation does, brings the new file into the Secret and leaves the
-//     first file's bytes as they were (the store has its first value back by then, so the edit changes nothing else).
+//
+// The edit of the ExternalSecret that adds a second entry, as the rotation does, is in the cell eso_sealing_key, with the page's commands.
 //
 // Values are compared by hash and never printed.
 func (s *smoke) cellESOEncryptionKey(t *testing.T) {
 	const enc, ca = "port49-encryption", "port49-etcd-ca"
-	const encRemote, caRemote, e2Remote = "port49/encryption/c1", "port49/etcd/ca", "port49/encryption/e2"
+	const encRemote, caRemote = "port49/encryption/c1", "port49/etcd/ca"
 	hash := func(secret, key string) string {
 		out := s.c.Kubectl("-n", ns, "get", "secret", secret, "-o", "jsonpath={.data."+strings.ReplaceAll(key, ".", `\.`)+"}")
 		h := sha256.Sum256([]byte(out))
@@ -77,9 +76,6 @@ func (s *smoke) cellESOEncryptionKey(t *testing.T) {
 			t.Fatal(err)
 		}
 		return base64.StdEncoding.EncodeToString(b) // the store holds this key as base64, as the example's entry decodes
-	}
-	keyNames := func() string {
-		return s.c.Kubectl("-n", ns, "get", "secret", enc, "-o", `go-template={{range $k, $v := .data}}{{$k}} {{end}}`)
 	}
 	synced := func(es string) string {
 		return s.c.Kubectl("-n", ns, "get", "externalsecret", es, "-o", "jsonpath={.status.syncedResourceVersion}")
@@ -108,45 +104,9 @@ func (s *smoke) cellESOEncryptionKey(t *testing.T) {
 		t.Fatal("a value changed in the store reached the encryption key's Secret with no edit of its ExternalSecret: OnChange does not hold")
 	}
 
-	// The rotation's edit: the same ExternalSecret with a second entry. The store has the first key's value back.
+	// The store has the first key's value back. Adding the second entry, and taking the first out, are the cell eso_sealing_key.
 	s.setStoreValue(encRemote, "value", firstValue)
-	s.esoData[e2Remote] = map[string]string{"value": random()}
-	s.applyStore()
-	ex, err := ParseESOExample("external-secret-install.yaml", []byte(readFile(t, filepath.Join(s.root, "deploy", "helm", "port49", "examples", "external-secret-install.yaml"))))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var edited string
-	for _, m := range ex.ExternalSecrets {
-		var d map[string]any
-		if err := json.Unmarshal(m, &d); err != nil {
-			t.Fatal(err)
-		}
-		if d["metadata"].(map[string]any)["name"] != enc {
-			continue
-		}
-		spec := d["spec"].(map[string]any)
-		spec["data"] = append(spec["data"].([]any), map[string]any{"secretKey": "encryption-e2",
-			"remoteRef": map[string]any{"key": e2Remote, "property": "value", "decodingStrategy": "Base64"}})
-		b, err := json.Marshal(d)
-		if err != nil {
-			t.Fatal(err)
-		}
-		edited = string(b)
-	}
-	if edited == "" {
-		t.Fatalf("external-secret-install.yaml has no ExternalSecret %s", enc)
-	}
-	if _, err := s.c.KubectlTry(edited, "-n", ns, "apply", "-f", "-"); err != nil {
-		t.Fatal(err)
-	}
-	shapetest.WaitFor(t, "the second entry to reach the Secret after the edit", 3*time.Minute, func() bool {
-		return strings.Contains(keyNames(), "encryption-e2")
-	})
 	if hash(enc, "encryption.key") != original {
-		t.Error("the first key's bytes changed when the second entry was added")
-	}
-	if hash(enc, "encryption-e2") == original {
-		t.Error("the second entry holds the first key's bytes")
+		t.Fatal("the first key's Secret is not what it was")
 	}
 }

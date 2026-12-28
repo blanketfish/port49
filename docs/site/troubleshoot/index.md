@@ -1,5 +1,5 @@
 ---
-title: Fix a problem
+title: Troubleshoot
 description: Find what you see, and go to the page that says what is wrong and what to do.
 ---
 
@@ -25,6 +25,8 @@ For anything else, find what you see:
 | A sync from NetBox or Nautobot fails | [A sync fails](sync-fails.md) |
 | A device is missing from port49 | [Devices port49 leaves out](devices-left-out.md) |
 | The inventory service's key is lost or leaked | [A lost or leaked inventory key](inventory-key.md) |
+| No broker and no backup has the issuing CA any more | [If the CA is lost](../operate/keys/issuing-ca.md#if-the-ca-is-lost) |
+| An encryption key is gone with its container volume | [Put a saved key back](../operate/keys/encryption-key.md#put-back) |
 | A backup job failed | [If a backup fails](../install/backups.md#backup-fails) |
 | An alert fired | [Alerts](../reference/alerts.md) |
 | A line in the log you don't recognise | [Log lines](../reference/log-lines.md) |
@@ -43,6 +45,8 @@ port49d's log has the logins and commands. The broker's log has the tokens and r
 
 === "systemd"
 
+    On **the port49d server**:
+
     ```sh title="On the port49d server"
     sudo journalctl -u port49d -b -n 100 --no-pager
     ```
@@ -51,11 +55,13 @@ port49d's log has the logins and commands. The broker's log has the tokens and r
     sudo journalctl -u port49-broker -b -n 100 --no-pager
     ```
 
-    ```sh title="On the inventory sync server"
+    ```sh title="On the inventory server"
     sudo journalctl -u port49-inventory -b -n 100 --no-pager
     ```
 
 === "Containers"
+
+    In **the Compose folder**:
 
     ```sh title="On the port49d server, in the Compose folder"
     docker compose logs --tail 100 port49d
@@ -66,6 +72,8 @@ port49d's log has the logins and commands. The broker's log has the tokens and r
 === "Helm"
 
     Each pod has its own log. The second pod's name ends in `-1`.
+
+    **Where you run kubectl and helm**:
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49 logs --tail 100 port49-port49d-0

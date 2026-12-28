@@ -5,7 +5,7 @@ description: Set up a network device to log people in through port49, what every
 
 # Before you change a device
 
-Read this page once, before your first device. Then follow the page for your platform. Start with one device that nobody depends on.
+Read these rules once, before your first device. Then follow the page for your platform. Start with one device that nobody depends on.
 
 | Platform | We tested | TLS |
 |---|---|---|
@@ -15,10 +15,10 @@ Read this page once, before your first device. Then follow the page for your pla
 | [Cisco IOS XR](cisco-ios-xr.md) | 26.1.1 | on 26.1.1 |
 | [Juniper Junos](juniper-junos.md) | 21.4R3, 23.4R2, 26.2R1 | no tested way to install the certificate |
 | [Nokia SR Linux](nokia-sr-linux.md) | 26.7.2 | no |
-| [Anything else](other-platforms.md) | nothing | not tested |
+| [Anything else](other-platforms.md) | nothing. [Test it yourself](test-a-platform.md) | not tested |
 
 All of these were virtual devices or containers. We have tested no hardware.
-[The full list](../../agents/platforms/index.md#qualified-platforms) has every image.
+[The full list](../../agents/platforms/index.md#qualified-platforms) has every image, and the [lab register](../../agents/lab-register.md) every test.
 
 ## Break-glass {#break-glass}
 
@@ -39,9 +39,10 @@ When every port49d is stopped or can't be reached, the device takes break-glass 
 - Change it after an emergency, and when someone who knew it leaves.
 
 **Test break-glass on each platform before you need it,** and again after each password change. While port49 answers nobody notices a typing
-mistake. [The steps are here](../../fix/break-glass.md#no-token-way-in).
+mistake. [The steps are here](../../troubleshoot/break-glass.md#no-token-way-in).
 
-- **IOS XE, NX-OS, EOS and IOS XR:** take that one device out of the inventory, log in with break-glass, and put it back.
+- **IOS XE, NX-OS, EOS and IOS XR:** take that one device out of the inventory, log in with break-glass, and put it back. If it is your only device, stop port49d
+  instead: port49d never accepts an empty list.
 - **Junos and SR Linux:** stop every port49d the device uses. Nobody can log in through port49 on any of their devices until you start them
   again, so do it in a maintenance window.
 
@@ -54,7 +55,7 @@ The platform page sends you here at the right step. Until then the device stays 
 
     1. Add the device to your `inventory.yaml` ([the format](../devices/file.md#set-it-up)), and put the file on every port49d and broker
        server.
-    2. Wait for `inventory reloaded` in each log. For systemd:
+    2. Wait for `inventory reloaded` in each log. With systemd, on **every port49d and broker server**:
 
         ```sh title="On the port49d and broker servers"
         sudo journalctl -u port49d -b | grep 'inventory reloaded'
@@ -65,9 +66,9 @@ The platform page sends you here at the right step. Until then the device stays 
 
     1. Give the device the tag `port49`, or the one you set in [`filter.tags`](../../reference/config/port49-inventory.md#sync-filter-tags).
     2. Start a read now with [`port49-inventory sync`](../../reference/commands/port49-inventory.md#port49-inventory-sync), or wait up to 10
-       minutes. For systemd (containers and Helm: [step 4](../devices/netbox-nautobot.md#4-start-it)):
+       minutes. With systemd, on **the inventory server** (containers and Helm: [step 4](../devices/netbox-nautobot.md#4-start-it)):
 
-        ```sh title="On the inventory sync server"
+        ```sh title="On the inventory server"
         sudo port49-inventory sync
         sudo journalctl -u port49-inventory -b | grep 'published bundle'
         ```

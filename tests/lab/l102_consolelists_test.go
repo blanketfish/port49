@@ -50,7 +50,7 @@ func (v *l98Env) runConsoleLists() {
 	var off []string
 	if err == nil {
 		var raw []byte
-		if raw, err = os.ReadFile(filepath.Join(root, "deploy", "device-aaa", l88Refs[v.l.p.name]+".cfg")); err == nil {
+		if raw, err = os.ReadFile(filepath.Join(root, l98ConsolePages["cisco_iosxe"])); err == nil {
 			off, err = l98BackOutLines(string(raw))
 		}
 	}

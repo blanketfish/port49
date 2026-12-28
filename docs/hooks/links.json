@@ -51,6 +51,8 @@
     "port49d init-enrollments": "reference/commands/port49d.md#port49d-init-enrollments",
     "port49d init-issuing-ca": "reference/commands/port49d.md#port49d-init-issuing-ca",
     "port49d init-revocations": "reference/commands/port49d.md#port49d-init-revocations",
+    "port49d inventory": "reference/commands/port49d.md#port49d-inventory",
+    "port49d inventory compare": "reference/commands/port49d.md#port49d-inventory-compare",
     "port49d key": "reference/commands/port49d.md#port49d-key",
     "port49d key device": "reference/commands/port49d.md#port49d-key-device",
     "port49d key inventory": "reference/commands/port49d.md#port49d-key-inventory",

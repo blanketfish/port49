@@ -10,25 +10,19 @@ import (
 	"testing"
 )
 
-// L102 is L98's harness on the IOS XE file as it ships: the console's own lists are commented out (decision 74), so the
+// L102 is L98's harness on the IOS XE file as it ships: it has no lists of the console's own (decision 74), so the
 // console follows the default lists. These tests hold the harness to that file. The fake router's console, with the lists
 // off, does what is expected and not yet measured; a test here shows the harness reads it, not what a router does.
 
-// The twelve lines the harness turns on are the ones the files ship commented out, in the files' order, right ahead of
-// `aaa authorization console`; with them on, the file is the one L98 measured.
-func TestL102ConsoleListsAreTheFilesCommentedLines(t *testing.T) {
-	for _, name := range []string{"cisco_iosxe.cfg", "cisco_iosxe-tls.cfg"} {
-		b, err := os.ReadFile(filepath.Join("..", "..", "deploy", "device-aaa", name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		var off strings.Builder
-		for _, l := range l98XEConsoleLists {
-			off.WriteString("! " + l + "\n")
-		}
-		if !strings.Contains(string(b), "\n"+off.String()+"aaa authorization console\n") {
-			t.Errorf("%s: the twelve lines are not commented out, in order, right ahead of `aaa authorization console`", name)
-		}
+// The twelve lines the harness turns on are the ones the setup page has, in its order. The files have none of them. With them put
+// right ahead of `aaa authorization console`, the file is the one L98 measured.
+func TestL102ConsoleListsAreThePagesLines(t *testing.T) {
+	page, err := os.ReadFile(filepath.Join("..", "..", "docs", "site", "install", "device", "cisco-ios-xe.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := l98PageBlock(string(page), " {#console-lines}"); err != nil || !slices.Equal(got, l98XEConsoleLists) {
+		t.Errorf("the page's lines are %q (%v), want %q", got, err, l98XEConsoleLists)
 	}
 	shipped := l98Shipped(t, "cisco_iosxe")
 	if l98HasConsoleLists(shipped) || slices.ContainsFunc(shipped, func(l string) bool { return strings.Contains(l, "CONSOLE") || l == "line con 0" }) {
@@ -42,7 +36,7 @@ func TestL102ConsoleListsAreTheFilesCommentedLines(t *testing.T) {
 	if len(on) != len(shipped)+12 || at < 12 || !slices.Equal(on[at-12:at], l98XEConsoleLists) || on[at+1] != "aaa authentication login default group port49 local" {
 		t.Errorf("with the lists on the file is not the measured one: %q", on)
 	}
-	// With its comments, the commented-out lines lose their `! ` in place, and nothing else moves.
+	// With its comments, the file has the same commands.
 	raw := l98WithComments(t, "cisco_iosxe")
 	var cmds []string
 	for _, l := range raw {

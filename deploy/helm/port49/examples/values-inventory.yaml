@@ -1,5 +1,4 @@
-# Devices from NetBox or Nautobot: add -f examples/values-inventory.yaml and
-# --set-file inventoryService.signingPublicKey=signing.pub to the install or the upgrade.
+# Devices from NetBox or Nautobot: copy this into your values.yaml, and add signingPublicKey, the text of signing.pub.
 inventoryService:
   # The Secrets are port49-inventory (signing.key, source-token and source-ca.pem) and port49-inventory-tls (the service's
   # certificate, from the CA in etcd.caSecret). Their names are the chart's defaults; set existingSecret and tls.existingSecret only to use others.

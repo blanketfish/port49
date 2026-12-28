@@ -16,12 +16,12 @@ type Place struct{ Title, Phrase string }
 // The places a command block may name. A place that is not in this list is not invented: it is added
 // here and to the docs brief together.
 var (
-	onWorkstation  = Place{"On your workstation", "your workstation"}
-	inPolicyRepo   = Place{"In your policy repository", "your policy repository"}
-	onAgentHost    = Place{"Where your agent runs", "the machine your agent or job runs on"}
+	onWorkstation  = Place{"On your computer", "your computer"}
+	inPolicyRepo   = Place{"On your computer, in your policy folder", "your computer, in your policy folder"}
+	onAgentHost    = Place{"Where your job runs", "the machine your job runs on"}
 	onPort49d      = Place{"On the port49d server", "the port49d server"}
 	onBroker       = Place{"On the broker server", "the broker server"}
-	onInventory    = Place{"On the inventory sync server", "the inventory sync server"}
+	onInventory    = Place{"On the inventory server", "the inventory server"}
 	onKubeAndHelm  = Place{"Where you run kubectl and helm", "the machine where you run kubectl and helm"}
 	onEtcd         = Place{"On an etcd server", "an etcd server"}
 	onPort49dAndBr = Place{"On the port49d and broker servers", "the port49d server and the broker server"}
@@ -29,7 +29,7 @@ var (
 
 // allPlaces is every place a code block's title may name, with the titles the guides add to them.
 var allPlaces = []Place{onWorkstation, inPolicyRepo, onAgentHost, onPort49d, onBroker, onInventory, onKubeAndHelm,
-	onEtcd, onPort49dAndBr, {"On the device", ""}, {"On your CA", ""}, {"In a checkout of the port49 repository", ""}}
+	onEtcd, onPort49dAndBr, {"On the device", ""}, {"On your CA", ""}, {"In the port49 folder", ""}}
 
 // PlaceUse is one place a command runs, and when, if that is not always.
 type PlaceUse struct {
@@ -60,7 +60,7 @@ var commandPlaces = func() map[string][]PlaceUse {
 	m["port49 inventory diff"] = []PlaceUse{{inPolicyRepo, ""}, {onWorkstation, "with --service"}}
 
 	for _, c := range []string{"port49d", "port49d check-config", "port49d export-enrollments", "port49d healthcheck",
-		"port49d init-enrollments", "port49d init-issuing-ca", "port49d init-revocations", "port49d key", "port49d keys-diagnose",
+		"port49d init-enrollments", "port49d init-issuing-ca", "port49d init-revocations", "port49d inventory", "port49d inventory compare", "port49d key", "port49d keys-diagnose",
 		"port49d revoke", "port49d rotate-issuing-ca", "port49d store-status"} {
 		m[c] = at(onPort49d)
 	}

@@ -106,7 +106,8 @@ anything, because the broker applies its own roots.
 
 What was measured, on a YubiKey 5C Nano FIPS (firmware 5.4.3, libykcs11 2.7.2, Linux;
 [the lab note](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L60-ser8.md)): the touch timeout, the low-tries
-warnings and the wrong-PIN behavior. An untouched request ended after 14.4 seconds, and a touch right after it signed with no PIN.
+warnings and the wrong-PIN behavior. On a YubiKey 5 with firmware 5.8.0, in WSL2 ([the lab note](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L105-ser8.md)):
+`port49 hwkey setup` and `status`, and logins that need a touch, by directory password and by OIDC. An untouched request ended after 14.4 seconds, and a touch right after it signed with no PIN.
 
 On a YubiKey 5C NFC (firmware 5.8.0, libykcs11 2.2.0, WSL2 on Ubuntu 24.04;
 [the lab note](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L108-yubikey-5c-nfc.md)): `port49 hwkey setup` and `status` with the touch key in slot 95, a key made by the line port49 prints, the

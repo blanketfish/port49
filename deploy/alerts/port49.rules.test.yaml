@@ -181,7 +181,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "ticket"}
             exp_annotations:
-              summary: "A device key file that port49d uses was changed or can no longer be read. port49d keeps the key it already loaded, so logins still work. After a restart it would use the changed key, or refuse to start if it cannot read the file. Before you restart it, put the original file back. To change a key, add a new file and a new key version in the policy."
+              summary: "The file of a TACACS+ key was changed or can no longer be read. port49d keeps the key it already loaded, so logins still work. After a restart it would use the changed key, or refuse to start if it cannot read the file. Before you restart it, put the original file back. To change a key, add a new file and a new key version in the policy."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_key_secret_files_changed"
   - interval: 1m
     input_series:
@@ -259,7 +259,7 @@ tests:
         exp_alerts:
           - exp_labels: {key_ref: "k", version: "1", severity: "ticket"}
             exp_annotations:
-              summary: "An old device key stops working within 7 days, and some devices still use it. After that, port49 logins on those devices fail. Run `port49 keys status` with your policy, inventory and port49d log to list them, then put the current key on each one."
+              summary: "An old TACACS+ key is about to stop working, within 7 days, and some devices still use it. After that, port49 logins on those devices fail. Run `port49 keys status` with your policy, inventory and port49d log to list them, then put the current key on each one."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_key_retirement_within_7d"
   - interval: 1m
     input_series:
@@ -282,7 +282,7 @@ tests:
         exp_alerts:
           - exp_labels: {key_ref: "k", version: "1", severity: "page"}
             exp_annotations:
-              summary: "An old device key stops working within a day, or already has, and some devices still use it. Once it stops, port49 logins on those devices fail. Run `port49 keys status` with your policy, inventory and port49d log to list them, then put the current key on each one. If you need more time and the old key has not leaked, set a later `retire_after` for it in the policy."
+              summary: "An old TACACS+ key is about to stop working, within a day, or already has, and some devices still use it. Once it stops, port49 logins on those devices fail. Run `port49 keys status` with your policy, inventory and port49d log to list them, then put the current key on each one. If you need more time and the old key has not leaked, set a later `retire_after` for it in the policy."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_key_retirement_within_1d"
   - interval: 1m
     input_series:
@@ -419,7 +419,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "page"}
             exp_annotations:
-              summary: "port49d is refusing every token login because it cannot read the store record that shows whether the store was restored (`meta/witness`). Some devices, such as IOS XE, refuse local accounts too. Run `port49d store-status`, then fix etcd or port49d's permission to read that record. Stopping port49d lets devices use local accounts, but first check that you have a working local login."
+              summary: "port49d is refusing every token login because it cannot read the store record that shows whether the store was restored (`meta/witness`). It closes its listeners by itself within about a minute, and devices then use their local accounts. Until then, some devices, such as IOS XE, refuse local accounts too. Run `port49d store-status`, then fix etcd or port49d's permission to read that record."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_redemption_restore_unjudged"
   - interval: 1m
     input_series:
@@ -920,7 +920,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "page"}
             exp_annotations:
-              summary: "etcd answers port49d's reads and does not take its writes, so no token login can work. port49d closes its TACACS+ listeners, and devices try their next TACACS+ server, then their local accounts. There are four causes: etcd is full, etcd reports corruption, port49d's etcd role may not write or may not read what every login reads, or writes hang while reads answer. port49d's log says which one it is. The steps for each are at <https://blanketfish.github.io/port49/latest/fix/etcd/#etcd-takes-no-writes>. port49d opens its listeners again by itself, so a restart does not help."
+              summary: "etcd answers port49d's reads and does not take its writes, so no token login can work. port49d closes its TACACS+ listeners, and devices try their next TACACS+ server, then their local accounts. There are four causes: etcd is full, etcd reports corruption, port49d's etcd role may not write or may not read what every login reads, or writes hang while reads answer. port49d's log says which one it is. The steps for each are at <https://blanketfish.github.io/port49/latest/troubleshoot/etcd/#etcd-takes-no-writes>. port49d opens its listeners again by itself, so a restart does not help."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_refuses_writes"
   - interval: 10s
     input_series:
@@ -1562,7 +1562,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "ticket"}
             exp_annotations:
-              summary: "The inventory service holds back a change of the shared key, the transport (TCP or TLS) or the address of some devices, because too many changed within an hour. Their logins go on. They keep their old key, transport and address, and the same people may log in to them. On port49-inventory's host, `port49-inventory sync --dry-run` lists the devices. If nobody planned the change, undo it in your source of truth. If someone did, allow it with `port49-inventory sync --allow-changes`, and then change the devices."
+              summary: "The inventory service holds back a change of the TACACS+ key, the transport (TCP or TLS) or the address of some devices, because too many changed within an hour. Their logins go on. They keep their old key, transport and address, and the same people may log in to them. On port49-inventory's host, `port49-inventory sync --dry-run` lists the devices. If nobody planned the change, undo it in your source of truth. If someone did, allow it with `port49-inventory sync --allow-changes`, and then change the devices."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_inventory_changes_held"
       - {eval_time: 5m, alertname: port49_inventory_changes_held, exp_alerts: []}
   - interval: 1m
@@ -1632,7 +1632,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "ticket"}
             exp_annotations:
-              summary: "Many devices got another shared key or address, or moved between TCP and TLS, and nobody has confirmed it. Either port49d started with a changed policy or inventory, or someone undid a change. Logins through port49 fail on every device that does not match. The log says which devices and how to go back or forward. If the new state is right, set `inventory.allow_changes` in port49d.yaml to the ID in the log and send SIGHUP. That ends this alert. After an undone change it also ends by itself after 24 hours."
+              summary: "Many devices got another TACACS+ key or address, or moved between TCP and TLS, and nobody has confirmed it. Either port49d started with a changed policy or inventory, or someone undid a change. Logins through port49 fail on every device that does not match. The log says which devices and how to go back or forward. If the new state is right, set `inventory.allow_changes` in port49d.yaml to the ID in the log and send SIGHUP. That ends this alert. After an undone change it also ends by itself after 24 hours."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_connection_changes_unconfirmed"
   - interval: 1m
     input_series:
@@ -2364,7 +2364,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "e1", severity: "ticket"}
             exp_annotations:
-              summary: "An etcd member's database has used more than 80% of its size limit. At the limit etcd refuses writes, and port49 logins, new tokens and revocations fail. Compact etcd, then defragment it (steps: https://blanketfish.github.io/port49/latest/fix/etcd/#etcd-make-room). If etcd is already refusing writes, finish with the disarm there."
+              summary: "An etcd member's database has used more than 80% of its size limit. At the limit etcd refuses writes, and port49 logins, new tokens and revocations fail. Compact etcd, then defragment it (steps: https://blanketfish.github.io/port49/latest/troubleshoot/etcd/#etcd-make-room). If etcd is already refusing writes, finish with the disarm there."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#etcd_db_nearly_full"
   - interval: 1m
     input_series:

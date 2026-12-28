@@ -473,7 +473,7 @@ func TestKeyDeviceWritesAHexKeyTheCLICanTake(t *testing.T) {
 	if code != 0 || errs != "" {
 		t.Fatalf("exit %d, stderr %q", code, errs)
 	}
-	k.wantNames("one device key", "core-v2")
+	k.wantNames("one TACACS+ key", "core-v2")
 	b := k.read("core-v2")
 	if len(b) != 33 || !regexp.MustCompile(`^[0-9a-f]{32}\n$`).Match(b) {
 		t.Errorf("the file is %d bytes and not 32 lowercase hex characters and a newline", len(b))

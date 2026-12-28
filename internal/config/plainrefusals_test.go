@@ -120,7 +120,7 @@ func TestADeviceWithNoKeyIsRefusedInPlainWords(t *testing.T) {
 			`device "sw1" matches no key group`, "add a key_groups entry in "},
 		"an undefined group key": {"devices:\n  - {name: sw1, platform: arista_eos, addresses: [192.0.2.1]}\n" +
 			"key_groups:\n  - {match: {cidr: 192.0.2.0/24}, key_ref: zip}\n", `names key_ref "zip"`, "add that key under keys:"},
-		"an undefined device key": {"devices:\n  - {name: sw1, platform: arista_eos, addresses: [192.0.2.1], key_ref: zip}\n",
+		"an undefined TACACS+ key": {"devices:\n  - {name: sw1, platform: arista_eos, addresses: [192.0.2.1], key_ref: zip}\n",
 			`device "sw1"`, "add that key under keys:"},
 		"one name twice": {"devices:\n  - {name: sw1, platform: arista_eos, addresses: [192.0.2.1]}\n" +
 			"  - {name: sw1, platform: arista_eos, addresses: [192.0.2.2]}\n", `both named "sw1"`, "rename one of them"},
