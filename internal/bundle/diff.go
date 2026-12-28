@@ -473,7 +473,7 @@ func checkFrom(old, new *policy.Policy, maxRemovedPercent int, fix string, appro
 			// The service lets through at most the limit in an hour, so more than that means this port49d missed lists.
 			return errors.New(msg + "; " + fix + ", or, if the change is meant, " + RaiseBound + ". The service lets through at most this share " +
 				"in an hour, so if nobody removed this many at once, port49d missed lists, for example while it was off or could not reach the service; " +
-				"then the change is meant, and the limit can go back after this list is taken")
+				"then the change is meant. Raising the limit is for this one list: put it back afterwards")
 		}
 		return errors.New(msg + "; " + fix + ", or, if the change is meant, " + RaiseBound)
 	}

@@ -11,6 +11,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/admission"
 	"github.com/blanketfish/port49/internal/bundle"
+	"github.com/blanketfish/port49/internal/policy"
 )
 
 // leaves is the devices of inv from first to last, 1-based.
@@ -431,5 +432,36 @@ func TestTheHourAfterAnApprovalWithTheOwnersNumbers(t *testing.T) {
 	rig.src.inv = at("room", 114)
 	if res = rig.sync(t); heldNames(res) != "leaf-115 leaf-116 leaf-119 leaf-120" || rig.inForce("leaf-117") || !rig.inForce("leaf-116") {
 		t.Fatalf("c: %+v", res)
+	}
+}
+
+// The reviewer's finding 4: 2 of 20, then 1 more ten seconds later. The second is never made: the hour has 3 of 20 and the limit lets through 2.
+func TestTwoListsTenSecondsApartAreNeverMoreThanTheLimit(t *testing.T) {
+	rig := newHoldRig(t, 20)
+	rig.src.inv = at("room", 18)
+	rig.later(time.Second)
+	if res := rig.sync(t); len(res.HeldRemovals) != 0 || len(rig.s.Current().Doc.Sources["a"]) != 18 {
+		t.Fatalf("2 of 20: %+v", res)
+	}
+	seq := rig.s.Current().Doc.Sequence
+	rig.src.inv = at("room", 17)
+	rig.later(10 * time.Second)
+	res := rig.sync(t)
+	if heldNames(res) != "leaf-18" || len(rig.s.Current().Doc.Sources["a"]) != 18 {
+		t.Fatalf("1 more: %+v", res)
+	}
+	// What port49d sees of the lists is within the limit, whether or not it saw the first one.
+	for _, from := range []int{20, 18} {
+		old, err := bundle.Parse([]byte(syncPolicy), devices(from), policy.Env{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		cur, err := bundle.Parse([]byte(syncPolicy), rig.s.Current().Inv, policy.Env{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := bundle.CheckFrom(old, cur, 10, "fix", nil, time.Now()); err != nil {
+			t.Errorf("port49d at %d devices: %v (sequence %d)", from, err, seq)
+		}
 	}
 }

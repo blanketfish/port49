@@ -593,3 +593,46 @@ func TestAfterARestoreTheBrokerCountsTheChangesOfTheMirrorsCopyAtAStart(t *testi
 		os.Remove(filepath.Join(cfg.InventoryService.StateDir, wentBackName))
 	}
 }
+
+// port49d missed the list that took 2 of 20 out, and sees the one after it: the service lets through no more than the limit in an hour, so what
+// port49d sees is within it, and it takes the list.
+func TestAListAfterAMissedOneWithinTheHoursLimitIsTaken(t *testing.T) {
+	for _, role := range bothRoles {
+		rig := newServiceRig(t, groupedPolicy)
+		rig.asRole(role)
+		rig.receiveAt(0, rig.docOf(t, 41, rig.at(0), groupedPolicy, leaves(20), nil, nil))
+		rig.receiveAt(1, rig.docOf(t, 43, rig.at(1), groupedPolicy, leaves(18), nil, nil)) // list 42, with 2 gone, was missed
+		if got := len(rig.b.Policy.Load().Devices()); got != 18 || testutil.ToFloat64(rig.m.InventoryBundleRefused) != 0 {
+			t.Fatalf("%v: %d devices, refused %v: %s", role, got, testutil.ToFloat64(rig.m.InventoryBundleRefused), rig.out.String())
+		}
+	}
+}
+
+// After a long gap the list takes out more than the limit. A start goes on from the copy it had, and the log says what to do: raise the
+// limit for this list, and put it back afterwards.
+func TestAStartAfterALongGapThatTakesOutMoreThanTheLimitSaysWhatToDo(t *testing.T) {
+	rig := newServiceRig(t, groupedPolicy)
+	persisted := rig.docOf(t, 41, rig.at(0), groupedPolicy, leaves(20), nil, nil)
+	mirror := rig.docOf(t, 45, rig.at(600), groupedPolicy, leaves(12), nil, nil) // ten hours later: 8 of 20 gone
+	for _, role := range bothRoles {
+		rig.now = rig.at(601)
+		cfg := rig.cfg
+		cfg.Role = role
+		logged := len(rig.out.String())
+		var got coldPick
+		var err error
+		rig.with(func() {
+			got, err = startCopy(cfg, []coldPick{{p: mirror.pub, from: "the mirror's copy"}, {p: persisted.pub, from: "the persisted copy"}}, rig.m)
+		})
+		if err != nil || got.from != "the persisted copy" {
+			t.Errorf("%v: started from %q (%v)", role, got.from, err)
+		}
+		out := rig.out.String()[logged:]
+		for _, want := range []string{"max_removed_percent", "SIGHUP", "put it back"} {
+			if !strings.Contains(out, want) {
+				t.Errorf("%v: the log must say %q:\n%s", role, want, out)
+			}
+		}
+		os.Remove(filepath.Join(cfg.InventoryService.StateDir, wentBackName))
+	}
+}
