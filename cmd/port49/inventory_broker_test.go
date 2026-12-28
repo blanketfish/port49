@@ -238,7 +238,7 @@ func TestWhatThePersonSeesWithEachPartDown(t *testing.T) {
 				"Logins go on with the last list. Root can do the same on the port49-inventory server: sudo port49-inventory sync\n", 0},
 		{"the broker is not listed", func(l *syncLab) { l.via.startErr = inventory.ErrNotListed }, nil, 1,
 			"port49 inventory sync: port49-inventory doesn't take a sync from this broker. Add the name that port49-inventory's log shows for this broker under brokers: in " +
-				"port49-inventory.yaml and restart it\n", 0},
+				"port49-inventory.yaml, then start port49-inventory again\n", 0},
 		{"the service is busy", func(l *syncLab) { l.via.startErr = inventory.ErrBusy }, nil, 1,
 			"port49 inventory sync: port49-inventory is busy with other syncs. Try again in a minute\n", 0},
 		{"the service restarted during the run", func(l *syncLab) { l.via.stateErr = inventory.ErrUnknownRun }, nil, 1,

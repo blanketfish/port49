@@ -414,7 +414,7 @@ func TestTheServicesRefusalsAreSaidInWords(t *testing.T) {
 		word, want string
 	}{
 		{inventory.ErrNotListed, 409, "broker_not_listed",
-			"port49-inventory doesn't take a sync from this broker. Add the name that port49-inventory's log shows for this broker under brokers: in port49-inventory.yaml and restart it"},
+			"port49-inventory doesn't take a sync from this broker. Add the name that port49-inventory's log shows for this broker under brokers: in port49-inventory.yaml, then start port49-inventory again"},
 		{inventory.ErrBusy, 503, "busy", "port49-inventory is busy with other syncs. Try again in a minute"},
 	} {
 		svc.startErr = c.err

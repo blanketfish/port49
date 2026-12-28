@@ -102,7 +102,7 @@ func (b *Broker) inventoryFailed(w http.ResponseWriter, what string, err error, 
 	case errors.Is(err, inventory.ErrNotListed):
 		b.logf("broker: port49-inventory refused this broker's certificate (%s): its name is not under brokers", what)
 		writeError(w, http.StatusConflict, "broker_not_listed", "port49-inventory doesn't take a sync from this broker. Add the name that port49-inventory's log shows "+
-			"for this broker under brokers: in port49-inventory.yaml and restart it")
+			"for this broker under brokers: in port49-inventory.yaml, then start port49-inventory again")
 		return
 	case errors.Is(err, inventory.ErrBusy):
 		writeError(w, http.StatusServiceUnavailable, "busy", "port49-inventory is busy with other syncs. Try again in a minute")
