@@ -87,6 +87,8 @@ func TestKindSmoke(t *testing.T) {
 	cell(t, "inventory", s.cellInventory)
 	cell(t, "stop_port49d", s.cellStopPort49d)
 	cell(t, "stop_port49d_autoscaling", s.cellStopPort49dAutoscaling)
+	cell(t, "etcd_renew", s.cellEtcdRenew)
+	cell(t, "etcd_ca", s.cellEtcdCA)         // after etcd_renew, and before nothing that uses the old PKI: it leaves the new one in s.pki
 	cell(t, "sealing_key", s.cellSealingKey) // last of its group: it leaves other values and another Secret than the stack's
 	// The group issuer: the issuing CA as a Secret. issuer_forget leaves a new CA, so it is the last of its group.
 	cell(t, "issuer_scale", s.cellIssuerScale)

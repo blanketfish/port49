@@ -180,17 +180,14 @@ In each step, change one etcd member or server at a time, and check that it is h
 
     === "Helm"
 
-        **By hand,** put the file with both CAs in the four Secrets that hold the CA. This changes `ca.crt` only, and leaves the certificates in them as they are.
-        **Where you run kubectl and helm**:
+        **By hand,** change `ca.crt` only in the four Secrets that hold the CA. **Where you run kubectl and helm**:
 
         ```sh title="Where you run kubectl and helm"
-        for secret in "port49-etcd etcd-tls" "port49-etcd port49-etcd-root" "port49 port49-etcd-root" "port49 port49-etcd-ca"; do
-          set -- $secret
-          kubectl -n "$1" create secret generic "$2" --from-file=ca.crt="$HOME/port49-pki/etcd-ca-both.pem" --dry-run=client -o yaml | kubectl apply -f -
-        done
+        for s in "port49-etcd etcd-tls" "port49-etcd port49-etcd-root" "port49 port49-etcd-root" "port49 port49-etcd-ca"; do set -- $s
+          kubectl -n $1 create secret generic $2 --from-file=ca.crt="$HOME/port49-pki/etcd-ca-both.pem" --dry-run=client -o yaml | kubectl apply -f -; done
         ```
 
-        Wait two minutes, so that the pods have the file. Then, **where you run kubectl and helm**:
+        After two minutes:
 
         ```sh title="Where you run kubectl and helm"
         kubectl -n port49-etcd delete pod etcd-0
@@ -208,7 +205,7 @@ In each step, change one etcd member or server at a time, and check that it is h
         ```
 
 2. **Renew every certificate,** port49-inventory's too, from the new CA, as in [the section above](#renew).
-3. **Take the old CA out** of the files of step 1, and restart everything in the same order. With Helm by hand, step 2 has done the first part: its commands put the new CA alone in those Secrets, so only the restarts are left.
+3. **Take the old CA out** of the files of step 1, and restart everything in the same order. With Helm by hand, step 2 has done the first part.
 
 Check it as in the section above. A server that you forgot can't connect, and its log names the certificate.
 

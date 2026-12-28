@@ -49,6 +49,27 @@ func (c CAs) RenewEtcd(dir string, now time.Time, valid time.Duration) error {
 	return nil
 }
 
+// RenewKindEtcd is RenewEtcd for a cluster's layout (WriteKindCAs): new certificates and keys in dir/etcd for the members of namespace, root, port49d,
+// port49-broker and port49-inventory, from the CA that WriteKindCAs made. ca.pem stays as it is.
+func (c CAs) RenewKindEtcd(dir, namespace string, members int, now time.Time, valid time.Duration) error {
+	var ms []member
+	for i := 0; i < members; i++ {
+		n := fmt.Sprintf("etcd-%d", i)
+		host := n + ".etcd." + namespace + ".svc"
+		ms = append(ms, member{n, []string{host, host + ".cluster.local"}, nil})
+	}
+	files, err := etcdFiles(c.Etcd, ms, []string{"*." + namespace + ".svc", "*." + namespace + ".svc.cluster.local"}, now.Add(-time.Hour), now.Add(valid))
+	if err != nil {
+		return err
+	}
+	for name, body := range files {
+		if err := writeFresh(filepath.Join(dir, name), body); err != nil {
+			return fmt.Errorf("testpki: %s: %w", name, err)
+		}
+	}
+	return nil
+}
+
 func composeMembers() []member {
 	var ms []member
 	for _, m := range []string{"etcd-1", "etcd-2", "etcd-3"} {
