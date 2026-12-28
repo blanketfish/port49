@@ -81,7 +81,7 @@ A change is in force after a restart of the inventory service. Its [log](../../t
     You can't try a change first, because `helm upgrade` restarts the service. If many devices would go or change, port49
     [asks you](../../operate/devices/held-changes.md) before it does that.
 
-The dry run starts with `port49-inventory.yaml has changed since the service started`. If it says `can't be loaded now`, correct the file. Reference:
+The dry run starts with `port49-inventory.yaml or a secret it names has changed since the service started`. If it says `can't be loaded now`, correct the file. Reference:
 [`port49-inventory sync`](../../reference/commands/port49-inventory.md#port49-inventory-sync).
 
 ## Choose the devices {#filter-devices}

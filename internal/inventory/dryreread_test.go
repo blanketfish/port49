@@ -29,7 +29,7 @@ func TestADryRunReadsTheEditedFileAndSaysSo(t *testing.T) {
 	edited := &memSource{name: "a", inv: inSite(20, 3, "lab")} // the edited map gives three devices another site
 	rig.s.Reread = changedFile(edited, 10)
 	dry := rig.s.Preview(t.Context())
-	if !strings.Contains(dry.ConfigChanged, "port49-inventory.yaml has changed since the service started; this is what it would do after a restart") {
+	if !strings.Contains(dry.ConfigChanged, "port49-inventory.yaml or a secret it names has changed since the service started; this is what it would do after a restart") {
 		t.Fatalf("no line about the file: %+v", dry)
 	}
 	if edited.reads == 0 || len(dry.Changes) == 0 && len(dry.NoAccess) == 0 && len(dry.HeldRemovals) == 0 {

@@ -478,7 +478,7 @@ func TestUndoNamesTheSourceWhenOnlyChangesWait(t *testing.T) {
 // A dry run of an edited port49-inventory.yaml says so before anything else, in the text and nowhere in a plain sync.
 func TestADryRunOfAnEditedFileSaysSoFirst(t *testing.T) {
 	res := inventory.Result{Outcome: "unchanged", DryRun: true, Sequence: 5,
-		ConfigChanged: "port49-inventory.yaml has changed since the service started; this is what it would do after a restart", ConfigEdited: true}
+		ConfigChanged: "port49-inventory.yaml or a secret it names has changed since the service started; this is what it would do after a restart", ConfigEdited: true}
 	var b bytes.Buffer
 	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
 	first, _, _ := strings.Cut(b.String(), "\n")
@@ -497,7 +497,7 @@ func TestADryRunOfAnEditedFileSaysSoFirst(t *testing.T) {
 func TestADryRunOfAnEditedFileOffersNoApproveLine(t *testing.T) {
 	res := inventory.Result{Outcome: "unchanged", DryRun: true, Sequence: 5, HeldID: "abc123", RemovalLimit: 2, SourceDevices: map[string]int{"a": 100},
 		Held:          []inventory.HeldChange{{Device: "sw1", From: "key x", To: "key y"}},
-		ConfigChanged: "port49-inventory.yaml has changed since the service started; this is what it would do after a restart", ConfigEdited: true}
+		ConfigChanged: "port49-inventory.yaml or a secret it names has changed since the service started; this is what it would do after a restart", ConfigEdited: true}
 	var b bytes.Buffer
 	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
 	out := b.String()

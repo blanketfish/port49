@@ -946,7 +946,7 @@ func (s *Syncer) Preview(ctx context.Context) Result {
 			if rr.Timeout != 0 {
 				timeout = rr.Timeout
 			}
-			changedFile, edited = "port49-inventory.yaml has changed since the service started; this is what it would do after a restart", true
+			changedFile, edited = "port49-inventory.yaml or a secret it names has changed since the service started; this is what it would do after a restart", true
 		}
 	}
 	dry := &Syncer{MaxRemovedPercent: percent, MaxConnectionChanges: changes, PolicyFile: policyFile,
