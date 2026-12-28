@@ -7868,22 +7868,26 @@ the first list unchecked; with `inventory.service` already named, it is the list
 refuses before reading anything, with the command to copy; `--as-root` is for a port49d that runs as root. Nothing says to
 give a key file to root.
 
-The first line is the answer: "Safe to switch: port49d would accept this list, and no login stops.", "Don't switch yet:
-logins would stop on N devices.", or "port49d would refuse this list: REASON." N counts every device on which a login would
-stop, once, under the first reason that fits: left out of the list, newly refused by the policy, left with no address,
-quarantined, selected by no scope with a grant, given another TACACS+ key, transport or address, losing an address, or
-leaving a scope that a grant uses. Below it are the devices of each group in plain words (the lists are cut after 20 devices,
-`--all` prints every one), the platform changes and the other changes that stop nothing, the new devices, and the next step
-that fits the largest group. Color shows only on a terminal; a pipe, `NO_COLOR` and `--json` (snake_case keys, never cut) get
-none. It prints key names, never a key. Exit 0: port49d would accept the list and no login stops; 1: the lists could not be
-compared, with the cause and what to do on standard error and nothing on standard output (the service is not reachable, its
-certificate is for other names, has expired or is not from the CA, it does not list port49d's certificate, the list is not
-signed by the key given or was changed, is in another format or is not a list, there is no inventory file or key, or this
-user cannot read the certificate's private key file); 2: the flags are wrong; 3: a login would stop, or port49d would refuse
-the list. The one step of the reload that this does not run is reading the policy's TACACS+ keys: it looks for each
-key file the policy names (`secret_ref: file:`, by `stat`, never reading one), and a file this user cannot find or read is a
-refusal of the list, exit 3; a key that comes from an environment variable cannot be looked for from here, so the output says
-that it was not checked. The broker checks the first list against its own limits, which this does not read.
+The first line is the answer, one of four (§13, decision 84): "Safe to switch: port49d would accept this list, and no login stops."
+(nothing a kept device has or does differs; new devices alone keep it safe); "Check these changes first: N devices would work
+differently." (a kept device gets another platform, joins or leaves a scope that changes what the policy decides for someone, such as a scope that asks
+for a security key touch, gets another address, or is served now; or the policy of the next start can't be known); "Don't switch yet:
+logins would stop on N devices."; or "port49d would refuse this list: REASON." N counts every device on which a login would stop, once, under
+the first reason that fits: left out of the list, newly refused by the policy, left with no address, quarantined, selected by no scope with a
+grant, given another TACACS+ key, transport or address, losing an address, leaving a scope that a grant uses, or losing the login of some person
+by the policy's own resolution (`Policy.ResolveSubject`, asked of every subject on each device that changed). Below it are the devices of each group in
+plain words (the lists are cut after 20 devices, `--all` prints every one), the other changes that stop nothing, the new devices, and the next
+step: for a list that is safe to switch, the setting to write and the page, for systemd, Compose and Helm; for a refusal, from its cause. The
+policy compared with is the one the next start uses (`chooseStart`): the last run's when port49d refused the one on disk, with a line that
+says so. The step of the reload that is not run is reading the policy's TACACS+ keys: compare looks for each key file the policy names, by
+`stat` and never reading one, and a file this user cannot find or read refuses the list; a key that comes from an environment variable cannot
+be looked for from here, so the output says that it was not checked. Color shows only on a terminal; a pipe, `NO_COLOR` and `--json` (snake_case
+keys, never cut; `verdict` is `safe`, `check_first`, `dont_switch` or `refused`) get none. It prints key names, never a key. Exit 0: safe to switch; 1: the lists could
+not be compared, with the cause and what to do on standard error and nothing on standard output (the service is not reachable, its certificate
+is for other names, has expired or is not from the CA, it does not list port49d's certificate, the list is not signed by the key given or was
+changed, is in another format or is not a list, there is no inventory file or key, or this user cannot read the certificate's private key
+file); 2: the flags are wrong; 3: anything else: a login would stop, a device would work differently, port49d would refuse the list, or the
+policy of its next start can't be known. The broker checks the first list against its own limits, which this does not read.
 
 **`port49 policy test`** makes the key checks §10 requires of CI from the policy's own `keys:`
 block: it fails on a policy with no `keys:` block, which port49d and port49-broker refuse
@@ -13574,6 +13578,20 @@ keeps the list it has, as for any source that fails. `check-config` and a dry ru
 Ruling 7 (the owner, 2026-12-27): `stores.*.backend` is worked out from the block: a store with an `etcd:` block and no `backend` is
 an etcd store. `backend: etcd` written out stays valid, and `backend: memory` beside an `etcd:` block is refused as a contradiction.
 The shipped configs and examples leave the line out.
+
+**84. `port49d inventory compare` gives one of three answers, and "safe" means nothing about a kept device works differently** (the
+owner, 2026-12-28, after the second review of the command; §12). For every device that is in both lists, the platform, the addresses,
+the TACACS+ key, the state (served or not) and what the policy decides for each subject on it (its resolution and the second factor
+it asks) must be the same, or the answer is not "Safe to switch" and the exit is not 0. Ruling 1: the answers are "Safe to switch" (exit
+0); "Check these changes first: N devices would work differently." (exit 3: another platform, joining or leaving a scope that changes what the
+policy decides or asks for, another address, a device served now that was not, and the lines from ruling 3); and "Don't switch yet: logins would stop
+on N devices." (exit 3), or "port49d would refuse this list: REASON." New devices alone keep it safe and are listed. Ruling 2: the policy
+that is compared with is the one the next start uses, the last run's when port49d refused the one on disk, and the output says so; where
+that can't be known (port49d's record of its last run can't be read) the answer is "Check first". Ruling 3: a first list after an inventory file
+with no record of a last run is taken at the switch with none of a reload's limits, so a list that the limits would refuse is judged as taken, with a
+note. Ruling 4: what the policy decides is asked of the policy for every subject, so a lost login with no name of its own is still counted;
+people in more than one group can't be asked offline, and the output says so. Ruling 5: the next step names the setting and the page for
+systemd, Compose and Helm, and for a refusal comes from its cause.
 
 ## 14. Required test assertions
 
