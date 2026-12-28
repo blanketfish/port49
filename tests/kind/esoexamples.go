@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"slices"
 	"sort"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 )
@@ -155,8 +157,34 @@ func ESOPlan(entries []ESOEntry, have map[string]map[string]string, madeUp func(
 			return nil, nil, fmt.Errorf("no example makes %s, which the install reads", s)
 		}
 	}
+	for s, files := range have {
+		for k := range files {
+			if !slices.Contains(keys[s], k) {
+				return nil, nil, fmt.Errorf("no entry of an example makes the file %s of %s, which the install reads", k, s)
+			}
+		}
+	}
 	for s := range keys {
 		sort.Strings(keys[s])
 	}
 	return store, keys, nil
+}
+
+// commentedEntries are the entries that an example ships commented out, with the comment's own words, and that the stack uses: the group does what
+// the comment tells a person to do, which proves the comment. Each is the secretKey and the remote key.
+var commentedEntries = map[string][][2]string{
+	"external-secret-install.yaml": {{"idp-ca.pem", "port49/broker/idp-ca"}},
+}
+
+// UseCommentedEntries removes the `#` before the commented entries that the stack needs. An entry that the example no longer has fails by name.
+func UseCommentedEntries(file, body string) (string, error) {
+	for _, e := range commentedEntries[file] {
+		off := "    # - secretKey: " + e[0] + "\n    #   remoteRef: {key: " + e[1] + ", property: value}\n"
+		on := "    - secretKey: " + e[0] + "\n      remoteRef: {key: " + e[1] + ", property: value}\n"
+		if !strings.Contains(body, off) {
+			return "", fmt.Errorf("%s has no commented entry for %s from %s", file, e[0], e[1])
+		}
+		body = strings.Replace(body, off, on, 1)
+	}
+	return body, nil
 }

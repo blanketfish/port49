@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -153,5 +154,58 @@ func TestTheOnChangeCellCutsTheEncryptionIntervalToo(t *testing.T) {
 	}
 	if strings.Index(src, "syncedResourceVersion") > strings.Index(src, `s.setStoreValue(encRemote, "value", random())`) {
 		t.Error("the cell changes the store before it has waited for the interval edit to sync")
+	}
+}
+
+// Every file of the sign-in Secret that the stack's config names must come from the example, with what the eso group adds from the example's own
+// comments. A file that nothing delivers made the eso group fail in its setup, which a cluster alone showed.
+func TestEveryFileTheStackNamesInTheSignInSecretIsDeliveredByTheExample(t *testing.T) {
+	src, err := os.ReadFile("stack.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	named := map[string]bool{}
+	for _, m := range regexp.MustCompile(`/etc/port49/sign-in-ca/([A-Za-z0-9._-]+\.pem)`).FindAllStringSubmatch(string(src), -1) {
+		named[m[1]] = true
+	}
+	if len(named) < 2 {
+		t.Fatalf("the stack's config names %v: the pattern no longer finds them", named)
+	}
+	body, err := UseCommentedEntries("external-secret-install.yaml", string(shipped(t, "external-secret-install.yaml")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ex, err := ParseESOExample("external-secret-install.yaml", []byte(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	delivered := map[string]bool{}
+	for _, e := range ex.Entries {
+		if e.Secret == "port49-sign-in-ca" {
+			delivered[e.Key] = true
+		}
+	}
+	for k := range named {
+		if !delivered[k] {
+			t.Errorf("the stack's config names /etc/port49/sign-in-ca/%s, and neither the example nor what the eso group adds delivers it", k)
+		}
+	}
+}
+
+// ESOPlan refuses a Secret whose file the stack has and no entry makes, before any cluster is touched.
+func TestAFileOfASecretThatNoEntryMakesIsRefused(t *testing.T) {
+	ex, err := ParseESOExample("external-secret-install.yaml", shipped(t, "external-secret-install.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	have := map[string]map[string]string{"port49-sign-in-ca": {"people-ca.pem": "/x", "idp-ca.pem": "/y"}}
+	var mine []ESOEntry
+	for _, e := range ex.Entries {
+		if e.Secret == "port49-sign-in-ca" {
+			mine = append(mine, e)
+		}
+	}
+	if _, _, err := ESOPlan(mine, have, nil); err == nil || !strings.Contains(err.Error(), "idp-ca.pem") {
+		t.Errorf("a file that no entry makes was accepted: %v", err)
 	}
 }
