@@ -89,7 +89,7 @@ Each family below is a group of rules in the file, in the same order.
 
 #### Scrape and process
 
-**Do this:** check the process (`systemctl status`, `docker compose ps`, `kubectl get pods`) and `curl :9049/readyz`, and that the Prometheus job names are `port49d` and `port49-broker`.
+**Do this:** check the process (`systemctl status`, `docker compose ps`, `kubectl get pods`). Then run `curl 127.0.0.1:9049/readyz` on a port49d server, or `curl 127.0.0.1:9050/readyz` on a broker server ([with Helm](https://blanketfish.github.io/port49/latest/operate/check-health/)). If it answers, check that the Prometheus job names are `port49d` and `port49-broker`.
 
 **Don't:** read `port49_target_absent` as "port49d is down" before you check the scrape config: a wrong job name fires it too ([monitoring](https://blanketfish.github.io/port49/latest/install/monitoring/#1-let-prometheus-scrape-port49)).
 
@@ -155,7 +155,7 @@ For `port49_store_health_failures_close` the listeners reopen by themselves once
 
 #### Identity providers and restores
 
-**Do this:** for `port49_redemption_restore_unjudged`, fix the store or the daemon role's read of `meta/witness`; the log line carries the store's own error. Stop port49d only to make devices use their local login at once, and first check that you have a working one: no port49 login works until you start it again.
+**Do this:** for `port49_redemption_restore_unjudged`, fix the store or the daemon role's read of `meta/witness`; the log line carries the store's own error. port49d closes its listeners by itself: about 5 seconds after the store stops answering, or within about a minute if its role may not read the record. Devices then use their local login.
 
 For a detected restore, follow [restore from a backup](https://blanketfish.github.io/port49/latest/operate/servers/restore/).
 
@@ -253,7 +253,7 @@ Neither sees a timer that is off or a host that is down.
 
 Prometheus cannot reach a port49d or port49-broker (the job label says which). If port49d is down, its devices try their next TACACS+ server, then their local accounts. If the broker is down, it issues no new tokens. Check that the process is running, then that Prometheus can reach its metrics port.
 
-**Do:** Check that the process runs, then that Prometheus reaches its metrics port.
+**Do:** Run [the check](../../operate/check-health.md) on that server. If it answers, Prometheus doesn't reach the metrics port ([monitoring](../../install/monitoring.md)). If not, [find out what is down](../../troubleshoot/nobody-can-log-in.md#what-the-check-tells-you).
 
 **Why this threshold:** A restart takes less than two minutes.
 
@@ -267,7 +267,7 @@ up{job=~"port49d|port49-broker"} == 0
 
 Prometheus is not watching any port49d. Either no port49d is running and devices are using another TACACS+ server or their local accounts, or the scrape job is missing or is not named port49d. First check that port49d is running. Then check the scrape job, because other port49d alerts cannot fire for a port49d that Prometheus does not watch.
 
-**Do:** Check that port49d runs, then that the job is named `port49d`.
+**Do:** Run [the check](../../operate/check-health.md) on a port49d server. If it answers, look at the job's name in Prometheus: it must be `port49d`.
 
 **Don't:** take it as proof that port49d is down: a wrong job name raises it too.
 
@@ -283,7 +283,7 @@ absent(up{job="port49d"})
 
 Prometheus is not watching any port49-broker. Either no broker is running and nobody can get a new token, or the scrape job is missing or is not named port49-broker. Check that a broker is running, then check the scrape job. If your broker runs inside port49d (the memory-store trial), silence this alert.
 
-**Do:** Check that a broker runs, then that the job is named `port49-broker`. If the broker runs inside port49d (the trial), silence this alert.
+**Do:** Run [the check](../../operate/check-health.md) on a broker server. If it answers, look at the job's name in Prometheus: it must be `port49-broker`. If the broker runs inside port49d (the trial), silence this alert.
 
 **Why this threshold:** A ticket, because tokens already issued still work. Ten minutes is longer than a rollout.
 
@@ -297,7 +297,7 @@ absent(up{job="port49-broker"})
 
 port49d is turning devices away because it reached its connection limit. Those devices try their next TACACS+ server, then their local accounts. Check whether a few addresses hold most of the connections (`ss -tn` on the port49d host). Then add a replica, or raise `limits.max_connections`, which needs a restart that drops open connections.
 
-**Do:** See whether a few addresses hold most connections (`ss -tn` on the host). Then add a replica, or raise [`limits.max_connections`](config/port49d.md#limits-max_connections) ([more](log-lines.md#shedding)).
+**Do:** Run `ss -tn` on the server, to see whether a few addresses hold most connections. Then [add a replica](../../install/scaling.md), or raise [`limits.max_connections`](config/port49d.md#limits-max_connections) ([more](log-lines.md#shedding)).
 
 **Don't:** restart port49d to clear it. That closes every connection and leaves the limit as it is.
 
@@ -313,7 +313,7 @@ increase(port49_connections_shed_total{reason="global_cap"}[5m]) > 0
 
 A port49d has used more than 80% of its connection limit for 10 minutes. At the limit it turns devices away. Before that happens, add a replica, or raise `limits.max_connections`, which needs a restart that drops open connections.
 
-**Do:** Add a replica, or raise [`limits.max_connections`](config/port49d.md#limits-max_connections). That needs a restart, which closes every connection.
+**Do:** [Add a replica](../../install/scaling.md), or raise [`limits.max_connections`](config/port49d.md#limits-max_connections). The setting needs a restart, which closes every connection.
 
 **Why this threshold:** Ten minutes at 80% is more than a short burst. `port49_global_cap_shedding` pages when the limit is reached.
 
@@ -329,7 +329,7 @@ port49d refused a connection from an address that is not in the inventory. If it
 
 If you do not recognize it, find out what is connecting.
 
-**Do:** Find the address in the decision log (`unvalidated.source`). Correct the device's source interface, or add the address to the inventory. If you don't know it, find out what it is.
+**Do:** [List the addresses](../../troubleshoot/one-login-fails.md#find-the-attempt). Correct the device's source interface, or add the address to the inventory. If you don't know an address, find out what it is.
 
 **Why this threshold:** One is enough, because it may be a device whose source address changed: no source interface is set, an uplink failed over, a loopback has a new address, or it uses the wrong VRF. Its token logins fail, and only its local login works.
 
@@ -361,7 +361,7 @@ The file of a TACACS+ key was changed or can no longer be read. port49d keeps th
 
 To change a key, add a new file and a new key version in the policy.
 
-**Do:** Put the original file back before the next restart. For a new key, add a new file and a new version in the policy.
+**Do:** [Read port49d's log](../../troubleshoot/index.md#read-the-log): it names the file. Put the original back before the next restart. For a new key, [add a new version](../../operate/keys/device-key.md).
 
 **Don't:** restart port49d first: it would use the changed key, or not start.
 
@@ -379,7 +379,7 @@ A broker has no usable certificate authority (CA) for sign-in certificates, so i
 
 With Helm, put the Secret `port49-issuing-ca` back from your secrets manager or a backup, unless that CA leaked: a pod waits for it and starts by itself. If the CA expired, follow the key rotation guide. Run `port49-broker init-issuing-ca` only on a new install, because it makes a different CA.
 
-**Do:** Read the `issuance:` lines in its log. Files missing: copy them from another broker or a backup (not a CA that leaked), then restart this one. Expired: [replace the CA](../../operate/keys/issuing-ca.md#rotate-issuing-ca).
+**Do:** [Read the broker's log](../../troubleshoot/index.md#read-the-log), the `issuance:` lines. Files missing: copy them from another broker or a backup (not a CA that leaked), then restart this one. With Helm, put the Secret `port49-issuing-ca` back. Expired: [replace the CA](../../operate/keys/issuing-ca.md#expired).
 
 **Don't:** run `init-issuing-ca` on a second broker: it makes a different CA. Run `forget-issuing-ca` only once every broker holds the CA you want: every certificate of the recorded CA stops working. Never put back a CA that leaked.
 
@@ -397,7 +397,7 @@ The certificate authority (CA) that port49 uses for sign-in certificates expires
 
 Replace it by following the key rotation guide, because the steps come in a set order: `port49-broker rotate-issuing-ca` twice with systemd or containers, and with Helm `port49d key issuing-ca stage`, `switch` and `finish`, each followed by a restart of the brokers.
 
-**Do:** [Replace it](../../operate/keys/issuing-ca.md#rotate-issuing-ca) with `port49-broker rotate-issuing-ca`. The order matters.
+**Do:** [Replace it](../../operate/keys/issuing-ca.md#rotate-issuing-ca), with `port49-broker rotate-issuing-ca`, or with Helm `port49d key issuing-ca stage`, `switch` and `finish`. The order matters.
 
 **Why this threshold:** Ninety days leaves time to plan the change of CA. A missing CA raises `port49_issuing_ca_missing` instead.
 
@@ -445,7 +445,7 @@ port49 refused an admin command because its security-key check failed. Someone m
 
 If it was not them, run `port49 revoke` for that person.
 
-**Do:** Find the `admin_touch` record in the decision log, which names the person, and ask them. If it wasn't them, run [`port49 revoke`](commands/port49.md#port49-revoke).
+**Do:** Find the `admin_touch` record in the [decision log](decision-log.md#find-a-record), which names the person, and ask them. If it wasn't them, run [`port49 revoke`](commands/port49.md#port49-revoke).
 
 **Don't:** take it for a broken key before you have asked.
 
@@ -507,7 +507,7 @@ port49_policy_refresh_pending == 1
 
 This broker or port49d is using a different policy from the broker that manages the store, so access can depend on which one handles a login. Put the same policy file on every port49d (`policy.file`) and every broker (`broker.policy_file`). Each one loads the new file without a restart.
 
-**Do:** Put the same policy file on every port49d (`policy.file`) and broker (`broker.policy_file`). They load it without a restart.
+**Do:** [Put the same policy file](../../operate/policy/put-in-place.md) on every port49d (`policy.file`) and broker (`broker.policy_file`). They load it without a restart.
 
 **Why this threshold:** Every process normally loads a new policy within five minutes. Raise the time if you raise `broker.policy_watch_interval` or `policy.watch_interval`.
 
@@ -535,7 +535,7 @@ port49_broker_mint_gate_closed == 1
 
 Some devices in the inventory have a platform that port49 has no support for. port49 still accepts them, but it sends them no privilege level, and some platforms then refuse logins or commands. The `generic_platform` records in the decision log name the devices. Correct the platform name in the inventory, or describe the platform under `platforms:` in the policy.
 
-**Do:** Find the `generic_platform` records in the decision log. Correct the platform in the inventory, or describe it under `platforms:` in the policy.
+**Do:** [Make the platform known](../../install/device/other-platforms.md). The `generic_platform` records in the [decision log](decision-log.md#find-a-record) name the devices.
 
 **Why this threshold:** It stays until someone fixes the inventory or the policy, so it is a ticket. port49d's log lists the platforms at start.
 
@@ -551,7 +551,7 @@ port49 could not bring one or more open sessions up to date with the current pol
 
 If the log mentions an encryption key that is not held, first compare `encryption.current` on every port49 process. Correct a wrong key where it is set. If a rotation is under way, or its last step came too early, give every process both keys, one as `encryption.current` and the other as `encryption.previous`. Restart each process you change.
 
-**Do:** The log names the person and the cause. If it says that a key is not held, compare `encryption.current` on every port49 process.
+**Do:** [Read the log](../../troubleshoot/index.md#read-the-log): it names the person and the cause. If it says that a key is not held, compare `encryption.current` on every port49 process.
 
 **Why this threshold:** Each one is a session that was ended or still has an older policy.
 
@@ -565,7 +565,7 @@ increase(port49_context_refreshes_total{outcome="failed"}[10m]) > 0
 
 Several per-login MFA checks failed in the last 10 minutes. Someone may be trying another person's security key or sign-in, or one person may be having trouble with theirs. Find the `per_login_mfa` records in the decision log and ask the people they name. If it was not them, run `port49 revoke` for that person.
 
-**Do:** Find the `per_login_mfa` records in the decision log and ask the people they name. If it wasn't them, run [`port49 revoke`](commands/port49.md#port49-revoke).
+**Do:** Find the `per_login_mfa` records in the [decision log](decision-log.md#find-a-record) and ask the people they name. If it wasn't them, run [`port49 revoke`](commands/port49.md#port49-revoke).
 
 **Why this threshold:** One or two failures are usually a mistake. More than two in ten minutes may be someone trying another person's key or sign-in.
 
@@ -659,7 +659,7 @@ port49_store_feed_up{feed!="marks"} == 0
 
 port49 keeps two connections for {{ $labels.feed }} updates so that it can lose one etcd member, but both now go to the same member. If that member stops answering, those updates stall. Check that the other etcd members are running and that this host can reach them.
 
-**Do:** Check that the other etcd members run and that this host reaches them.
+**Do:** Run [`port49d store-status`](commands/port49d.md#port49d-store-status), which counts the etcd members that answer. [Start the others](../../troubleshoot/etcd.md#when-the-session-store-is-the-one-that-is-down), and check that this host reaches them.
 
 **Why this threshold:** port49 tries at least every 30 seconds to move one connection to another member. After ten minutes, it probably can't reach another one. With a single etcd endpoint this alert never fires.
 
@@ -691,7 +691,7 @@ port49_store_circuit_open == 1
 
 port49 found open sessions whose lookup records in the store were missing or altered, and repaired or ended them. Until then, a revocation could have missed those sessions. port49 does not do this to its own records, so something else changed the store. The log names each session. Check who and what can write to port49's etcd.
 
-**Do:** Check who and what can write to port49's etcd. The log names each session.
+**Do:** [Read the log](../../troubleshoot/index.md#read-the-log): it names each session. Then find out who and what can write to port49's etcd.
 
 **Why this threshold:** port49 never removes these records while a session is open, so one is enough.
 
@@ -707,7 +707,7 @@ port49 found an open session in the store that it could not repair or check, and
 
 Check that `encryption.current` and `encryption.previous` hold the keys the store was written with (check `PORT49_ENC_V1` if a key comes from there).
 
-**Do:** Check that `encryption.current` and `encryption.previous` hold the keys the store was written with.
+**Do:** [Read the log](../../troubleshoot/index.md#read-the-log): it names the device and the person. Then check that `encryption.current` and `encryption.previous` hold the keys the store was written with.
 
 **Why this threshold:** Each one is a session that a revocation may not find. With a wrong encryption key it happens again on every pass.
 
@@ -751,7 +751,7 @@ The certificate port49 uses to connect to etcd expires within 30 days, or has al
 
 Renew it, then restart that process, one replica at a time.
 
-**Do:** Renew it, then restart that process, one replica at a time.
+**Do:** [Renew it](../../operate/keys/etcd-certificates.md#renew), then restart that process, one replica at a time.
 
 **Why this threshold:** Thirty days leaves time to renew the certificate and restart the process.
 
@@ -769,7 +769,7 @@ First compare `encryption.current` on every port49 process, because this process
 
 If a rotation is under way, or its last step came too early, give every process both keys, one as `encryption.current` and the other as `encryption.previous`. Restart each process you change. If a port49-broker still pages after that, restart that one, which may not be the one you corrected. Never give a new key an old key's id.
 
-**Do:** Compare `encryption.current` on every port49 process, and correct the one that differs (or its `PORT49_ENC_V1`). During a rotation, give every process both keys, `encryption.current` and `encryption.previous`. Restart each one you change.
+**Do:** [Read the log](../../troubleshoot/index.md#read-the-log): it says what to compare. Correct the process whose `encryption.current` differs (or its `PORT49_ENC_V1`). During [a rotation](../../operate/keys/encryption-key.md), give every process both keys, `encryption.current` and `encryption.previous`. Restart each one you change.
 
 **Don't:** give a new key an old key's id.
 
@@ -793,7 +793,7 @@ If the line says this process does not hold the key, compare `encryption.current
 
 If the line says the record was altered, is corrupt or was put back, check who and what can write to etcd.
 
-**Do:** Read the cause in its log. A key it doesn't hold: compare `encryption.current` on every port49 process. A changed record: check who can write to etcd.
+**Do:** [Read the log](../../troubleshoot/index.md#read-the-log): it gives the cause. A key it doesn't hold: compare `encryption.current` on every port49 process. A changed record: check who can write to etcd.
 
 **Why this threshold:** A ticket, because one changed record is enough to raise it. Sessions encrypted with a key that was removed too early also raise it, until they end.
 
@@ -841,7 +841,7 @@ port49_directory_pins_unopenable > 0 and on(instance) port49_store_keyspace_held
 
 port49 fell so far behind on updates from the store that it had to read everything again (the feed label says which kind). Updates such as revocations may have reached it late. Once is harmless. If it repeats, check the load on this host and etcd, the network between them, and how often etcd is compacted.
 
-**Do:** If it repeats, check the load on this host and etcd, and the network between them.
+**Do:** If it repeats, run [`port49d store-status`](commands/port49d.md#port49d-store-status). Check the load on this host and etcd, and the network between them.
 
 **Why this threshold:** It means etcd had already discarded (compacted) changes that port49 had not read. If it repeats, port49 is too slow to keep up.
 
@@ -907,7 +907,7 @@ etcd answers port49d's reads and does not take its writes, so no token login can
 
 There are four causes: etcd is full, etcd reports corruption, port49d's etcd role may not write or may not read what every login reads, or writes hang while reads answer. port49d's log says which one it is. The steps for each are at <https://blanketfish.github.io/port49/latest/troubleshoot/etcd/#etcd-takes-no-writes>. port49d opens its listeners again by itself, so a restart does not help.
 
-**Do:** port49d's log says which of four causes it is. [The steps for each](../../troubleshoot/etcd.md#etcd-takes-no-writes).
+**Do:** [Follow the steps for its cause](../../troubleshoot/etcd.md#etcd-takes-no-writes). port49d's log says which of four it is.
 
 **Don't:** restart port49d: it opens its listeners again by itself.
 
@@ -925,7 +925,7 @@ port49d's etcd role is refused a read that only some logins and commands need. p
 
 A login repeated with the same token gets ERROR, which fails every login after the first of a job on a certificate, and commands fail in sessions whose policy port49d has not loaded yet. port49d will not start again until this is fixed. port49d's stderr names the etcdctl command; `port49d store-roles` prints every grant.
 
-**Do:** Run the `etcdctl` command that port49d's log shows. [`port49d store-roles`](commands/port49d.md#port49d-store-roles) prints every permission.
+**Do:** [Read port49d's log](../../troubleshoot/index.md#read-the-log), and run the `etcdctl` command it shows. [`port49d store-roles`](commands/port49d.md#port49d-store-roles) prints every permission.
 
 **Don't:** restart port49d before it is fixed.
 
@@ -987,7 +987,7 @@ sum by (outcome) (rate(port49_tls_handshakes_total{outcome!~"ok|resumed"}[5m])) 
 
 A device's TLS certificate has less than a third of its lifetime left and has not been renewed. If it expires, port49 logins on that device fail. port49d's log names the device: fix its certificate renewal. This alert can take up to a day to clear after the device renews.
 
-**Do:** port49d's log names the device. Fix its renewal. The alert can take a day to clear.
+**Do:** [Read port49d's log](../../troubleshoot/index.md#read-the-log): it names the device. Fix its renewal. The alert can take a day to clear.
 
 **Why this threshold:** 0.33 is the default of `expiry_warning_fraction`: the last third of the certificate's life. A fixed number of days would always fire for short-lived certificates.
 
@@ -1001,7 +1001,7 @@ port49_tls_device_certificate_lifetime_left_ratio < 0.33
 
 port49d's own TLS certificate has less than a third of its lifetime left and has not been renewed. If it expires, devices that use TLS cannot connect to port49d. Replace the files named in `tls_listener.cert_file` and `tls_listener.key_file`. port49d loads them within a minute (`tls_listener.reload_interval`), without a restart.
 
-**Do:** Replace the files in [`tls_listener.cert_file`](config/port49d.md#tls_listener-cert_file) and `tls_listener.key_file`. No restart is needed.
+**Do:** [Replace the certificate](../../install/tls.md#replace). No restart is needed.
 
 **Why this threshold:** The last third of the certificate's life, as for device certificates.
 
@@ -1015,7 +1015,7 @@ port49_tls_server_certificate_lifetime_left_ratio < 0.33
 
 port49d's own TLS certificate has expired, so devices that use TLS fail to connect to this port49d. They try their next TACACS+ server, then their local accounts. Replace the files named in `tls_listener.cert_file` and `tls_listener.key_file`. port49d loads them within a minute (`tls_listener.reload_interval`), without a restart.
 
-**Do:** Replace the files in [`tls_listener.cert_file`](config/port49d.md#tls_listener-cert_file) and `tls_listener.key_file`. No restart is needed.
+**Do:** [Replace the certificate](../../install/tls.md#replace). No restart is needed.
 
 **Why this threshold:** Below 0, the certificate has expired.
 
@@ -1029,7 +1029,7 @@ port49_tls_server_certificate_lifetime_left_ratio < 0
 
 port49d could not check whether a device's certificate has been revoked. By default it refuses that device. With `on_unavailable: allow` it lets the device in unchecked. Check that port49d can reach the CRL or OCSP server named in `tls_listener.certificate_status`. Its log says which check failed.
 
-**Do:** Check that port49d reaches the CRL or OCSP server in `tls_listener.certificate_status`. Its log says which check failed.
+**Do:** [Read port49d's log](../../troubleshoot/index.md#read-the-log): it says which check failed. Check that port49d reaches the CRL or OCSP server in `tls_listener.certificate_status`.
 
 **Why this threshold:** Each one is a TLS connection port49d could not fully check. Without devices on TLS, the number never changes.
 
@@ -1043,7 +1043,7 @@ increase(port49_cert_status_unavailable_total{component="tls_listener"}[10m]) > 
 
 A certificate revocation list (CRL) that port49d uses for device certificates expires within an hour, or has already expired (the crl label says which). Once it expires, port49d cannot use it to check certificates, and by default it refuses devices it cannot check. Make sure the CA has published a new list and that port49d can download or read it.
 
-**Do:** See that the CA has published a new list and that port49d can get it.
+**Do:** [Read port49d's log](../../troubleshoot/index.md#read-the-log): it says which fetch failed. Check that the CA has published a new list, and that port49d can get it.
 
 **Why this threshold:** An hour leaves time to fix a failed download before the list is out of date.
 
@@ -1059,7 +1059,7 @@ An inventory change moved a device between TLS and plain TCP. port49d now accept
 
 If it says `tls_unconfirmed` or `invalid`, port49d refuses the device until its transport in your source of truth says tls or tcp. If the change was a mistake, undo it in your source of truth, or in port49-inventory.yaml if that is what changed.
 
-**Do:** Find the `inventory_change` record with kind `transport_changed`, which names the device. If it was a mistake, undo it in your source of truth.
+**Do:** Find the `inventory_change` record with kind `transport_changed` in the [decision log](decision-log.md#find-a-record). It names the device. If it was a mistake, undo it in your source of truth.
 
 **Why this threshold:** Nothing else tells you when a device is moved from TLS back to plain TCP.
 
@@ -1075,7 +1075,7 @@ The broker has not fetched an identity provider's signing keys for over 12 hours
 
 Its log gives the error.
 
-**Do:** Check that the broker reaches the provider in the `issuer` label. Its log gives the error.
+**Do:** Run `curl <issuer>/.well-known/openid-configuration` on the broker server, with the address in the `issuer` label. [The broker's log](../../troubleshoot/index.md#read-the-log) gives the error.
 
 **Why this threshold:** 12 hours is half the default of `jwks_max_age` (24h). At the full time, port49 refuses every token from that issuer. If you set another `jwks_max_age`, use half of yours.
 
@@ -1089,7 +1089,7 @@ time() - port49_oidc_keys_last_success_timestamp_seconds > 12 * 3600
 
 Someone signed out at your identity provider, but port49 could not finish ending their sessions because its store did not answer. Those sessions may still be open. Fix the store first (`port49-broker store-status`). The provider may try again by itself. If it does not, the broker's log gives the exact commands to end the sessions by hand.
 
-**Do:** Fix the store. If the provider doesn't try again, the broker's log gives [the commands to run](log-lines.md#a-logout-did-not-land).
+**Do:** Run [`port49-broker store-status`](commands/port49-broker.md#port49-broker-store-status) and fix the store. If the provider doesn't try again, the broker's log gives [the commands to run](log-lines.md#a-logout-did-not-land).
 
 **Why this threshold:** Each one is a logout that port49 could not carry out completely.
 
@@ -1103,7 +1103,7 @@ increase(port49_oidc_logouts_total{outcome=~"store_error|partial"}[10m]) > 0
 
 The broker is refusing sign-ins because it has no usable signing keys for an identity provider (the issuer label says which). People and workloads that sign in through it cannot get new device tokens. Check that the broker can reach the provider. The broker recovers by itself once it fetches the keys.
 
-**Do:** Check that the broker reaches the provider in the `issuer` label. It recovers by itself.
+**Do:** Run `curl <issuer>/.well-known/openid-configuration` on the broker server, with the address in the `issuer` label. The broker recovers by itself.
 
 **Why this threshold:** Each one is someone who could not sign in because the broker has no usable keys from the identity provider.
 
@@ -1121,7 +1121,7 @@ People with a newer YubiKey are stopped by `port49 login` itself, before it send
 
 Anyone who can reach the broker can cause this: a password sign-in's key is checked before the name or the password. Only if people report that login message, replace `attestation_roots_file` with Yubico's own current published file.
 
-**Do:** Look at the `issue` and `enroll` records with `issue_touch_refused` in the decision log: `certificate_touch.why` says which check failed, and a password sign-in's `sign_in.source` says where it came from. People with a newer YubiKey are stopped by `port49 login` itself and will tell you what it said. Only then, replace the file `attestation_roots_file` names with Yubico's own current published file.
+**Do:** Look at the `issue` and `enroll` records with `issue_touch_refused` in the [decision log](decision-log.md#find-a-record): `certificate_touch.why` says which check failed, and a password sign-in's `sign_in.source` says where it came from. People with a newer YubiKey are stopped by `port49 login` itself and will tell you what it said. Only then, replace the file `attestation_roots_file` names with Yubico's own current published file.
 
 **Don't:** change the trusted certificates because of this alert alone, or take it for an attack before you have looked at the source: anyone who can reach the broker can cause it, and it says nothing about anyone's password.
 
@@ -1139,7 +1139,7 @@ sum by (instance) (increase(port49_issue_touch_total{outcome="refused",why=~"tou
 
 A workload (a script or service) is using a certificate with less than a quarter of its lifetime left, so its renewal may be broken. Once the certificate expires, the workload cannot get device tokens with it. The broker's log names the workload. Fix its certificate renewal.
 
-**Do:** The broker's log names it. Fix its renewal.
+**Do:** [Read the broker's log](../../troubleshoot/index.md#read-the-log): it names the script. Fix its renewal.
 
 **Why this threshold:** Each broker counts a certificate once in 24 hours, so any increase is a certificate that is late for renewal.
 
@@ -1151,15 +1151,15 @@ sum(increase(port49_workload_certificates_renewal_late_total[1h])) > 0
 
 **Severity:** page. **For:** 2m. **Family:** [Identity providers and restores](#identity-providers-and-restores).
 
-port49d is refusing every token login because it cannot read the store record that shows whether the store was restored (`meta/witness`). Some devices, such as IOS XE, refuse local accounts too. Run `port49d store-status`, then fix etcd or port49d's permission to read that record.
+port49d is refusing every token login because it cannot read the store record that shows whether the store was restored (`meta/witness`). It closes its listeners by itself within about a minute, and devices then use their local accounts. Until then, some devices, such as IOS XE, refuse local accounts too.
 
-Stopping port49d lets devices use local accounts, but first check that you have a working local login.
+Run `port49d store-status`, then fix etcd or port49d's permission to read that record.
 
-**Do:** Run [`port49d store-status`](commands/port49d.md#port49d-store-status). Fix etcd, or port49d's permission to read `meta/witness`. Stopping port49d opens local accounts: first check that you have one that works.
+**Do:** Run [`port49d store-status`](commands/port49d.md#port49d-store-status). If etcd doesn't answer, [bring it back](../../troubleshoot/etcd.md#when-the-session-store-is-the-one-that-is-down). If it does, let port49d read `meta/witness`: [`port49d store-roles`](commands/port49d.md#port49d-store-roles) prints the permission.
 
-**Don't:** expect a restart to clear it.
+**Don't:** restart port49d: it doesn't clear it.
 
-**Why this threshold:** A page, because port49d refuses every token login meanwhile, and IOS XE and Junos under `tacplus` alone then don't try the local login. A short fault clears in seconds. After two minutes, the store or port49d's etcd role needs fixing.
+**Why this threshold:** A page, because port49d refuses every token login meanwhile. Within about a minute it closes its listeners, and until then IOS XE and Junos under `tacplus` alone don't try the local login. A short fault clears in seconds. After two minutes, the store or port49d's etcd role needs fixing.
 
 ```promql title="expr in port49.rules.yaml"
 port49_redemption_restore_unjudged == 1
@@ -1203,7 +1203,7 @@ port49 has not managed to check everyone with an open session against the direct
 
 port49 has not managed to check everyone with an open session against the directory for over 2 hours. After 4 hours (`session.staleness_ceiling`), it refuses commands in every session it could not check. Get the broker, the directory servers and the store working before then. If you cannot, read the runbook before you stop or restart port49d.
 
-**Do:** Get the broker, the directory servers and the store working before then. If you can't, read [the two ways to keep people working](#directory-and-password-sign-in).
+**Do:** Run [`port49-broker store-status`](commands/port49-broker.md#port49-broker-store-status), and get the broker, the directory servers and the store working before then. If you can't, read [the two ways to keep people working](#directory-and-password-sign-in).
 
 **Don't:** stop or restart port49d before you have read them.
 
@@ -1219,7 +1219,7 @@ port49 has not managed to check everyone with an open session against the direct
 
 port49 could not tell which directory entry belongs to a person or workload, usually because two entries hold the same value, so it refused them. This can be a mistake, or someone trying to pass as another person. Look for identity_ambiguous in the decision log, then correct the duplicate in the directory.
 
-**Do:** Find `identity_ambiguous` in the decision log, then correct the duplicate in the directory.
+**Do:** Find `identity_ambiguous` in the [decision log](decision-log.md#find-a-record), then correct the duplicate in the directory.
 
 **Why this threshold:** Each one is someone who was refused because two directory entries match them.
 
@@ -1235,7 +1235,7 @@ port49 has stopped using a directory server because it kept failing (the server 
 
 Check that server, the network to it, and port49's account on it. port49 uses it again once it answers.
 
-**Do:** Check the server in the `server` label, and the network to it. If the directory refuses port49's password or keytab, this alert doesn't fire: [change it](../../install/sign-in/groups.md#change-the-password).
+**Do:** Run `openssl s_client -connect <server>:636` on the broker server, with the name in the `server` label. It tests the network and the server's certificate. If the directory refuses port49's password or keytab, this alert doesn't fire: [change it](../../install/sign-in/groups.md#change-the-password).
 
 **Why this threshold:** A ticket, because the broker uses your other directory servers meanwhile.
 
@@ -1249,7 +1249,7 @@ port49_directory_server_up == 0
 
 Two or more directory groups share a name, so port49 ignores that name, and people do not get the access your policy gives it. The broker's log lists the names. In the policy, use the group's full DN instead of its name, or rename one of the groups.
 
-**Do:** The broker's log lists the names. Use the group's full DN in the policy, or rename one.
+**Do:** [Read the broker's log](../../troubleshoot/index.md#read-the-log): it lists the names. Use the group's full DN in the policy, or rename one.
 
 **Why this threshold:** Grants that name one of these groups give nobody access, so one is enough. The metric covers the last hour.
 
@@ -1263,7 +1263,7 @@ port49_directory_group_names_ambiguous > 0
 
 A broker cannot use its store of second factors, so it refuses every password sign-in. Other ways to sign in are not affected. Its log says why. If people had enrolled, fix what the log names or restore your export with `port49 directory import`. Run `port49-broker init-enrollments` only on a new install: everyone has to enroll again.
 
-**Do:** Read the reason in its log. Fix it, or [restore your export](../../operate/servers/restore.md#restore-the-enrollment-store).
+**Do:** [Read the broker's log](../../troubleshoot/index.md#read-the-log): it gives the reason. Fix it, or [restore your export](../../operate/servers/restore.md#restore-the-enrollment-store).
 
 **Don't:** run `init-enrollments` where people had enrolled: everyone has to enroll again.
 
@@ -1281,7 +1281,7 @@ port49 is blocking password sign-ins for a person or an address after too many f
 
 That does not clear a blocked address.
 
-**Do:** Find `sign_in_throttled` in the decision log. The block ends by itself. For a real person, run [`port49 directory unlock`](commands/port49.md#port49-directory-unlock); it doesn't clear an address.
+**Do:** Find `sign_in_throttled` in the [decision log](decision-log.md#find-a-record). The block ends by itself. For a real person, run [`port49 directory unlock`](commands/port49.md#port49-directory-unlock); it doesn't clear an address.
 
 **Why this threshold:** port49 blocks sign-ins only after several failures (`rate_limits`). Either someone is guessing passwords, or a script uses an old one.
 
@@ -1295,7 +1295,7 @@ increase(port49_sign_ins_total{outcome="throttled"}[10m]) > 0
 
 A password sign-in was refused because the broker's store of second factors is lost, unreadable or never set up. Every password sign-in there fails until this is fixed. Its log says why. If people had enrolled, fix that or restore your export with `port49 directory import`. Run `port49-broker init-enrollments` only on a new install: everyone has to enroll again.
 
-**Do:** Read the reason in its log. Fix it, or [restore your export](../../operate/servers/restore.md#restore-the-enrollment-store).
+**Do:** [Read the broker's log](../../troubleshoot/index.md#read-the-log): it gives the reason. Fix it, or [restore your export](../../operate/servers/restore.md#restore-the-enrollment-store).
 
 **Don't:** run `init-enrollments` where people had enrolled: everyone has to enroll again.
 
@@ -1311,7 +1311,7 @@ increase(port49_sign_ins_total{outcome="enrollment_store_lost"}[10m]) > 0
 
 port49d could not keep an accounting record (the stage label says where). With offer_refused, the device was told and may send it again: check free space and permissions on `accounting.spool_path`. With drain_unparseable or drain_set_aside, the device was told it was saved, but it is missing from the decision log. Keep any file ending in .unencodable beside the spool.
 
-**Do:** Check free space and permissions on [`accounting.spool_path`](config/port49d.md#accounting-spool_path). Keep any `.unencodable` file beside it.
+**Do:** Run `df -h` on the port49d server, and check the permissions on [`accounting.spool_path`](config/port49d.md#accounting-spool_path). Keep any `.unencodable` file beside it.
 
 **Why this threshold:** The records show what people did on your devices, so one missing is too many. The `stage` label says what happened. `offer_refused`: the device was told, and may send the record again. `drain_unparseable` and `drain_set_aside`: the device was told the record was saved, but it is missing from the log.
 
@@ -1325,7 +1325,7 @@ increase(port49_accounting_spool_drops_total[10m]) > 0
 
 The disk port49d saves accounting records on is too slow. Devices wait until each record is saved, so accounting on them can be slow or fail. Check what else is using that disk. If nothing is, move `accounting.spool_path` to a disk that keeps 99% of its syncs (fsync) under 10 ms.
 
-**Do:** See what else uses that disk, or move [`accounting.spool_path`](config/port49d.md#accounting-spool_path) to a faster one.
+**Do:** Run `df -h /var/spool/port49d` to see which disk it is. Find out what else uses it, or move [`accounting.spool_path`](config/port49d.md#accounting-spool_path) to a faster one.
 
 **Why this threshold:** port49d answers a device's accounting record only after it is on disk, so a slow disk slows every answer. In our load tests at 170 records a second, the slowest 1% of answers took 152 ms or more on one consumer SSD, and 3.67 ms or more on a cloud SSD ([consumer SSD](https://github.com/blanketfish/port49/blob/main/tests/lab/results/load-beehive.md), [cloud SSD](https://github.com/blanketfish/port49/blob/main/tests/lab/results/load-p49-gce-n2s16.us-central1-a.c.port49.internal.md)).
 
@@ -1339,7 +1339,7 @@ histogram_quantile(0.99, rate(port49_accounting_spool_sync_seconds_bucket[5m])) 
 
 port49 could not write to its decision log, so some logins and commands may have no record. A lost record cannot be recovered. Accounting records are kept and tried again. The decision log goes to the process's standard output: check that whatever collects it is running and that its disk is not full.
 
-**Do:** The log goes to standard output. Check that whatever collects it runs, and that its disk isn't full.
+**Do:** Run `df -h` on that server. The log goes to standard output, so check that whatever collects it runs, too.
 
 **Don't:** leave it for later.
 
@@ -1357,7 +1357,7 @@ A device reported a session that port49 never saw start, under the username of s
 
 Find the records with attribution foreign in the decision log, then ask that person and check the local accounts on that device.
 
-**Do:** Find the records with attribution `foreign` in the decision log. Ask the person, and check the device's local accounts. After an outage, local logins are expected.
+**Do:** Find the records with attribution `foreign` in the [decision log](decision-log.md#find-a-record). Ask the person, and check the device's local accounts. After an outage, local logins are expected.
 
 **Why this threshold:** A page, because someone may be on a device without having logged in through port49. One record is enough.
 
@@ -1371,7 +1371,7 @@ increase(port49_accounting_attributions_total{attribution="foreign"}[10m]) > 0
 
 The inventory service cannot finish its updates, because a source, the policy file or its state directory is not working. Logins continue with the last good inventory, but new, changed or removed devices may not be picked up. The inventory service's log names what failed.
 
-**Do:** Its log names what failed: a source, the policy file or its state folder. [A sync fails](../../troubleshoot/sync-fails.md).
+**Do:** [Find the reason and its fix](../../troubleshoot/sync-fails.md). The service's log names what failed: a source, the policy file or its state folder.
 
 **Why this threshold:** The service tries again every five minutes, so a short fault clears within ten minutes.
 
@@ -1385,7 +1385,7 @@ port49_inventory_sync_failing == 1
 
 The inventory service rejected the latest device data, for example because two sources list the same device or too many devices disappeared at once. Logins continue with the last good inventory, but recent device changes are not in force. The inventory service's log gives the reason. Correct the data in your source of truth.
 
-**Do:** Its log gives the reason. Correct the data in your source of truth. [A sync fails](../../troubleshoot/sync-fails.md).
+**Do:** [Find the reason and its fix](../../troubleshoot/sync-fails.md). Most often you correct the data in your source of truth.
 
 **Why this threshold:** The service reads the sources again every five minutes, so a refusal from an edit that was still under way clears within ten minutes.
 
@@ -1419,7 +1419,7 @@ The latest device data gives the address of one device to another, and port49 ho
 
 The log names both: the job label says whether it is port49-inventory's or port49d's. If someone planned the change, allow it with the ID in the log. If not, undo the edit.
 
-**Do:** The log names both devices. [Approve the change or undo it](../../operate/devices/held-changes.md#held-changes) before any other.
+**Do:** [Approve the change or undo it](../../operate/devices/held-changes.md#held-changes) before any other. The log names both devices.
 
 **Why this threshold:** A page, because port49 takes the other device for the held one until someone allows or undoes the change. A swap of two devices doesn't raise it, unless a change is held already.
 
@@ -1435,7 +1435,7 @@ While this lasts, port49 gets no change from your source of truth, so a stolen d
 
 Its log gives the reason. If the signing key changed, did you replace it yourself? Only once you have confirmed that, add the new public key to `inventory.service.verify_key_files`.
 
-**Do:** Its log gives the reason. If it is the signing key, find out who replaced it.
+**Do:** [Read its log](../../troubleshoot/index.md#read-the-log): it gives the reason. If it is the signing key, find out who replaced it.
 
 **Don't:** add a new key to `inventory.service.verify_key_files` unless you know who made it.
 
@@ -1453,7 +1453,7 @@ A port49d or broker (the job label says which) refused the inventory file on dis
 
 A restarted port49d keeps the last good inventory if the file is still the one it refused. If the file changed since, port49d loads it without comparing it, or does not start.
 
-**Do:** Its log gives the reason. Fix the file.
+**Do:** [Read its log](../../troubleshoot/index.md#read-the-log): it gives the reason. Fix the file.
 
 **Don't:** restart port49d first: it may load the file without comparing it, or not start.
 
@@ -1471,7 +1471,7 @@ Many devices got another TACACS+ key or address, or moved between TCP and TLS, a
 
 If the new state is right, set `inventory.allow_changes` in port49d.yaml to the ID in the log and send SIGHUP. That ends this alert. After an undone change it also ends by itself after 24 hours.
 
-**Do:** The log says which, and how to go back or forward. If the new state is right, set [`inventory.allow_changes`](config/port49d.md#inventory-allow_changes) to the ID in the log and send SIGHUP.
+**Do:** [Read the log](../../troubleshoot/index.md#read-the-log): it says which devices, and how to go back or forward. If the new state is right, set [`inventory.allow_changes`](config/port49d.md#inventory-allow_changes) to the ID in the log and send SIGHUP.
 
 **Why this threshold:** port49d checks no limit at a start or for an undo, so this is how you hear of it. Change it to a page if a failed login there is urgent for you.
 
@@ -1487,7 +1487,7 @@ port49d started with a policy or inventory file that it had refused before, beca
 
 Check the file. If the change was not planned, undo it. The alert ends when port49d takes another file, or at the next start.
 
-**Do:** The log names the file and the reason. Check it, and undo a change nobody planned.
+**Do:** [Read port49d's log](../../troubleshoot/index.md#read-the-log): it names the file and the reason. Check it, and undo a change nobody planned.
 
 **Why this threshold:** It is rare: the saved copy must be missing or unusable too. Read the log soon, because the refused change is in force.
 
@@ -1503,7 +1503,7 @@ port49d or a broker (the job label says which) started with an inventory from th
 
 Compare the inventory with your old file, and correct NetBox or Nautobot. A restart ends this alert, but not the problem.
 
-**Do:** Compare the inventory with your old file, and correct NetBox or Nautobot.
+**Do:** [Read the log](../../troubleshoot/index.md#read-the-log): it says why it couldn't compare. Compare the inventory with your old file, and correct NetBox or Nautobot.
 
 **Don't:** take the end of the alert after a restart for a repair.
 
@@ -1521,7 +1521,7 @@ The inventory service's own certificate expires within 30 days, or has already e
 
 Logins go on with the inventory they have. Replace the certificate and key files. The service reads them again within about a minute, without a restart.
 
-**Do:** Replace the certificate and key files. The `listener` label says which. No restart is needed.
+**Do:** [Renew the certificate](../../operate/keys/etcd-certificates.md#renew). The `listener` label says which. No restart is needed.
 
 **Why this threshold:** Thirty days leaves time to renew it. cert-manager renews a 90-day certificate at that moment, and the hour keeps that from opening a ticket. Nothing needs a restart.
 
@@ -1535,7 +1535,7 @@ port49_inventory_server_cert_expiry_timestamp_seconds - time() < 30 * 86400
 
 The spare copy of the inventory (`mirror_dir`) is out of date, or the inventory service cannot read or write it. Logins are not affected. If the inventory service is down when a new port49d starts, that port49d could start with an old device list, or none. Check that `mirror_dir` is mounted, writable and has free space.
 
-**Do:** Check that the folder is mounted, writable and not full.
+**Do:** Run `df -h` on the inventory server, and check that the folder is mounted and writable.
 
 **Why this threshold:** Writing the copy takes seconds, so after ten minutes the write is failing.
 
@@ -1549,7 +1549,7 @@ port49_inventory_mirror_behind == 1
 
 A port49d or broker (the job label says which) cannot save the current inventory to its own disk. Logins are not affected now. If it restarts while the inventory service is down, it starts with an older device list or waits without serving. Check free space and permissions on `inventory.service.state_dir` before you restart it.
 
-**Do:** Check free space and permissions on [`inventory.service.state_dir`](config/port49d.md#inventory-service-state_dir).
+**Do:** Run `df -h` on that server, and check the permissions on [`inventory.service.state_dir`](config/port49d.md#inventory-service-state_dir).
 
 **Don't:** restart it first: it could start with an older device list, or wait.
 
@@ -1567,7 +1567,7 @@ A port49d or broker (the job label says which) has not confirmed its device list
 
 Check that the inventory service is running and that this host can reach it. The log says what it is waiting for.
 
-**Do:** Check that the inventory service runs and that this host reaches it. The log says what it waits for.
+**Do:** [Check the inventory service](../../troubleshoot/sync-fails.md#service-fails), and that this host reaches it. This process's log says what it waits for.
 
 **Why this threshold:** 86400 seconds is a day. Set it to a few times your sync interval. The second half of the expression catches a process that has no inventory yet, whose value is NaN.
 
@@ -1581,7 +1581,7 @@ port49_inventory_snapshot_age_seconds > 86400 or port49_inventory_snapshot_age_s
 
 The inventory service has a different policy file from a port49d or broker (the job label says which). Each process uses its own policy, never the service's. But the service checked the device list against its different policy, so it may have missed a problem. Put the same policy file on all of them.
 
-**Do:** Put the same policy file on all of them.
+**Do:** [Put the same policy file](../../operate/policy/put-in-place.md) on all of them.
 
 **Why this threshold:** A new policy normally reaches both within five minutes.
 
@@ -1597,7 +1597,7 @@ An inventory change may have given someone more access to a device that port49 a
 
 A new device does not raise this, unless another device had its address in the last 30 days: that may be the same hardware under a new name. Read the `inventory_change` records in the decision log, which name the device, and check that someone meant to make the change.
 
-**Do:** Read the `inventory_change` records, which name the device, and check that someone meant it.
+**Do:** Read the `inventory_change` records in the [decision log](decision-log.md#find-a-record). They name the device. Check that someone meant it.
 
 **Why this threshold:** One change is enough to review. A new device doesn't raise it, because adding devices is normal work, unless another device had its address in the last 30 days. A device that was removed and comes back within 30 days is compared with its old record. A change of transport has its own alert.
 
@@ -1613,7 +1613,7 @@ increase(port49_inventory_changes_total{kind=~"key_ref_changed|platform_changed|
 
 An inventory change moved an IP address from one device to another. If the two share a TACACS+ key, port49 now gives the hardware at that address the other device's access rules. Replacing or renumbering a device causes this too. The `inventory_change` record with kind address_moved in the decision log names both. Undo the change if nobody meant it.
 
-**Do:** Find the `inventory_change` record with kind `address_moved`: it names both. Undo the change if nobody meant it.
+**Do:** Find the `inventory_change` record with kind `address_moved` in the [decision log](decision-log.md#find-a-record): it names both. Undo the change if nobody meant it.
 
 **Why this threshold:** A page, because the hardware at that address now gets another device's access, if the two share a key. Adding a new device at a new address does not raise it. The same change usually raises `port49_inventory_privilege_changes` too.
 
@@ -1631,7 +1631,7 @@ The inventory service leaves out devices, because the token for NetBox or Nautob
 
 The inventory service's log names the devices and what to do. `port49-inventory sync --show-left-out` lists them.
 
-**Do:** Its log names them and the missing permission. `port49-inventory sync --show-left-out` lists them. [The token's permissions](../../install/devices/what-the-sync-reads.md#token-permissions).
+**Do:** Run `port49-inventory sync --show-left-out`, which lists them. The service's log names the missing permission. [Give it to the token](../../troubleshoot/sync-fails.md#token-cant-see).
 
 **Why this threshold:** Only logins on these devices fail, and usually they are new. A permission that someone is still setting, or a check that failed once, clears within ten minutes.
 
@@ -1647,7 +1647,7 @@ A device that port49 served has lost its address in the source of truth, or the 
 
 If nobody meant the change, correct the device in the source of truth, and the next sync brings it back.
 
-**Do:** The inventory service's log names it (`no longer serves it`). If nobody meant it, correct the device in the source of truth. The next sync brings it back.
+**Do:** [Read the inventory service's log](../../troubleshoot/index.md#read-the-log): it names the device (`no longer serves it`). If nobody meant it, correct the device in the source of truth. The next sync brings it back.
 
 **Why this threshold:** One is enough, because logins through port49 worked on that device and now fail. A new device without an address never raises it, so a rack of PDUs stays quiet. When too many devices are lost at once, the sync is refused instead (`port49_inventory_sync_refused`).
 
@@ -1699,7 +1699,7 @@ A certificate revocation list (CRL) that the broker uses for people's and worklo
 
 Make sure the CA has published a new list and that the broker can download or read it: its log says which fetch failed.
 
-**Do:** See that the CA has published a new list and that the broker can get it. Its log says which fetch failed.
+**Do:** [Read the broker's log](../../troubleshoot/index.md#read-the-log): it says which fetch failed. Check that the CA has published a new list, and that the broker can get it.
 
 **Why this threshold:** An hour is time to fetch a new list. A list that cannot be fetched also ends here once its next update passes, so this covers an unreachable CRL server as well as an expired list. A broker with no CRL configured exports no series, and the rule stays quiet.
 
@@ -1715,7 +1715,7 @@ The broker could not check whether a certificate it was shown has been revoked. 
 
 Its log says which check failed.
 
-**Do:** Check that the broker reaches the CRL or OCSP server in `broker.certificate_status`, and that its lists haven't expired. Its log says which check failed.
+**Do:** [Read the broker's log](../../troubleshoot/index.md#read-the-log): it says which check failed. Check that the broker reaches the CRL or OCSP server in `broker.certificate_status`, and that its lists haven't expired.
 
 **Why this threshold:** One is enough: with the default `refuse` it is someone who was turned away, and with `allow` it is a certificate let in unchecked.
 
@@ -1731,7 +1731,7 @@ The certificate one of etcd's members showed this port49 process expires within 
 
 Once it expires, this process refuses that member, and when it refuses them all, the store is unreachable: logins, tokens and revocations fail. Renew the certificate on that etcd member and restart the member. The alert clears once this process connects again, so restart it too, one replica at a time.
 
-**Do:** Renew the certificate on that etcd member (`member` counts from 1 in `etcd.endpoints`), then restart the member. Restart the port49 process too, one replica at a time, so it reads the new one.
+**Do:** [Renew the certificate](../../operate/keys/etcd-certificates.md#renew) on that etcd member (`member` counts from 1 in `etcd.endpoints`), then restart the member. Restart the port49 process too, one replica at a time, so it reads the new one.
 
 **Why this threshold:** The same 30 days as `port49_store_client_cert_expiring`. The value is read when the process connects to etcd, so it clears after a restart, not at the renewal. Only members that answered have a series.
 
@@ -1747,7 +1747,7 @@ A CA certificate above etcd's member certificates expires within 90 days, or has
 
 Replacing a CA changes every certificate under it. Plan it now: give every port49 process and every etcd member the new CA beside the old in their CA files, renew the certificates, then restart one by one. The alert clears once this process connects again.
 
-**Do:** Plan the change of CA now: put the new CA beside the old in every port49 process's and every etcd member's CA file, renew the certificates, and restart one by one.
+**Do:** [Replace the CA](../../operate/keys/etcd-certificates.md#replace-the-ca) now: first the new one beside the old in every CA file, then new certificates, then a restart one by one.
 
 **Don't:** wait until the last month: every etcd member and every port49 process changes.
 
@@ -1765,7 +1765,7 @@ The broker's own HTTPS certificate (`broker.tls_cert_file`) expires within 30 da
 
 Put the renewed certificate and key in the files and restart the broker, one replica at a time: the broker reads them only at its start.
 
-**Do:** Put the renewed certificate and key in the files named in `broker.tls_cert_file` and `broker.tls_key_file`, then restart the broker, one replica at a time.
+**Do:** [Replace the certificate](../../operate/keys/broker-certificate.md#with-the-same-ca), then restart the broker, one replica at a time.
 
 **Why this threshold:** A month is time to renew and to restart each replica. The broker reads the file once, at its start, so the alert clears after the restart.
 
@@ -1781,7 +1781,7 @@ An etcd member has no leader: it lost contact with the others, or too many membe
 
 Check which members are running and can reach each other, and bring back a majority. Do not restart them all at once.
 
-**Do:** See which members run and reach each other, and bring back a majority.
+**Do:** [Bring etcd back](../../troubleshoot/etcd.md#when-the-session-store-is-the-one-that-is-down): two of three members must run and reach each other.
 
 **Don't:** restart all of them at once.
 
@@ -1829,7 +1829,7 @@ histogram_quantile(0.99, rate(etcd_disk_wal_fsync_duration_seconds_bucket[5m])) 
 
 etcd changed its leader more than 3 times in the last hour. Each change briefly holds up port49's requests to the store. The usual causes are an unstable network between the members or a slow disk. Check both, and check whether someone was restarting etcd members.
 
-**Do:** Check the network between the members and their disks, and whether someone restarted them.
+**Do:** Run `etcdctl endpoint status --cluster -w table` ([get an etcdctl](../../troubleshoot/etcd.md#make-room-containers-helm)). Then check the network between the members and their disks, and whether someone restarted them.
 
 **Why this threshold:** The leader changes now and then, for example when you restart members. Four times in an hour is a fault.
 
