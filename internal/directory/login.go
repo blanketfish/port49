@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/go-ldap/ldap/v3"
@@ -46,7 +47,7 @@ func (p *Pool) dialerLocked(s *serverState) bindTicket {
 // finishLocked ends a bind that began with tk. A bind that began under a login or an offer that has been replaced since is no news
 // about the one in use: its refusal steps no hold-off, and its acceptance changes no login. An accepted changed login is the
 // one in use from now.
-func (p *Pool) finishLocked(s *serverState, probe bool, tk bindTicket, err error) {
+func (p *Pool) finishLocked(s *serverState, probe bool, tk bindTicket, err error) (adopted bool) {
 	p.binds[tk.id]--
 	if p.binds[tk.id] <= 0 {
 		delete(p.binds, tk.id)
@@ -56,12 +57,18 @@ func (p *Pool) finishLocked(s *serverState, probe bool, tk bindTicket, err error
 		if probe {
 			p.probing = false
 		}
-		return
+		return false
 	}
 	p.bindDoneLocked(s, probe, err)
+	if err == nil {
+		defer p.closeStaleLocked(s)
+	}
 	if tk.offered && err == nil {
 		p.adoptLocked(tk.dial, p.offeredRetire)
+		p.accepted[s] = true
+		return true
 	}
+	return false
 }
 
 // release ends a query's hold on the connection of server i.
@@ -70,6 +77,17 @@ func (p *Pool) release(i int) {
 	defer p.mu.Unlock()
 	if s := p.srv[i]; s.users > 0 {
 		s.users--
+		p.closeStaleLocked(s)
+	}
+}
+
+// closeStaleLocked closes the connection of server s that was bound with a login that has been replaced, when no query holds it and
+// a bind with the login in use has worked on s: before that the old connection is the one that works there.
+func (p *Pool) closeStaleLocked(s *serverState) {
+	if s.conn != nil && s.connLogin != p.loginGen && s.users == 0 && p.accepted[s] {
+		_ = s.conn.Close()
+		s.conn = nil
+		s.gen++
 	}
 }
 
@@ -77,7 +95,7 @@ func (p *Pool) release(i int) {
 func (p *Pool) reapLocked() {
 	kept := p.retiring[:0]
 	for _, r := range p.retiring {
-		if p.binds[r.id] > 0 {
+		if p.binds[r.id] > 0 || p.heldLocked(r.id) {
 			kept = append(kept, r)
 			continue
 		}
@@ -86,6 +104,11 @@ func (p *Pool) reapLocked() {
 		}
 	}
 	p.retiring = kept
+}
+
+// heldLocked is whether a connection that a server holds was bound with login gen id: what that login holds is not freed under it.
+func (p *Pool) heldLocked(id int) bool {
+	return id >= 0 && slices.ContainsFunc(p.srv, func(s *serverState) bool { return s.conn != nil && s.connLogin == id })
 }
 
 // dropOfferedLocked forgets the changed login that was waiting, and frees what it holds.
@@ -106,6 +129,7 @@ func (p *Pool) adoptLocked(d Dialer, retire func()) {
 	}
 	p.loginGen++
 	p.dial, p.retire = d, retire
+	p.accepted, p.lagStep, p.lagUntil = map[*serverState]bool{}, 0, time.Time{}
 	// What was waiting is superseded: the dialer that was accepted, if it was the waiting one, is now in use and not to be freed.
 	p.offered, p.offeredRetire, p.offeredTurn, p.offeredAt = nil, nil, false, 0
 	if p.holdStep > 0 {
@@ -198,6 +222,8 @@ func (p *Pool) OfferWith(ctx context.Context, dial Dialer, retire func()) error 
 	case err == nil:
 		p.dropOfferedLocked()
 		p.adoptLocked(dial, retire)
+		p.accepted[s] = true
+		p.closeStaleLocked(s)
 		return nil
 	case answered(err):
 		p.dropOfferedLocked()

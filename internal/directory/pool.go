@@ -176,6 +176,14 @@ type Pool struct {
 	// its refusal steps no hold-off and its acceptance changes no login. binds counts the binds under way for each Dialer (the
 	// login's generation, or minus the offer's number), and retiring waits for them to end before freeing a Dialer's credentials.
 	loginGen int
+	// accepted is the servers where a bind with the login in use has worked. A connection bound with a replaced login is closed only
+	// on such a server, so a replica that does not have the new password yet keeps serving on its old connection. While some server
+	// has accepted the login, one that refuses it holds off only itself, and the servers that refuse it share one backoff (lagStep,
+	// lagUntil), so the refused binds of one account stay at what one server's backoff allows: 1m doubling to 15m, at most 4 an
+	// hour. With none accepted, the hold-off for all servers applies.
+	accepted map[*serverState]bool
+	lagStep  time.Duration
+	lagUntil time.Time
 	retire   func() // frees what dial holds
 	binds    map[int]int
 	retiring []retireEntry
@@ -196,7 +204,7 @@ const (
 // connection (RootDSE outside tests).
 func NewPool(cfg Config, dial Dialer, check func(ctx context.Context, s Searcher) error, now func() time.Time,
 	m *metrics.Metrics, say func(format string, args ...any)) *Pool {
-	p := &Pool{cfg: cfg, dial: dial, check: check, now: now, m: m, say: say, sel: -1, binds: map[int]int{}}
+	p := &Pool{cfg: cfg, dial: dial, check: check, now: now, m: m, say: say, sel: -1, binds: map[int]int{}, accepted: map[*serverState]bool{}}
 	m.SetDirectoryBindHoldoff(p.holdoffSeconds)
 	for _, s := range cfg.Servers {
 		p.srv = append(p.srv, &serverState{Server: s})
@@ -366,6 +374,7 @@ func (p *Pool) dropConn(i, gen int) {
 		_ = s.conn.Close()
 		s.conn = nil
 		s.gen++
+		p.reapLocked()
 	}
 }
 
@@ -466,12 +475,8 @@ func (p *Pool) acquire(ctx context.Context, tried map[int]bool) (int, Client, in
 			p.selectLocked(i, "")
 		}
 		s := p.srv[i]
-		if s.conn != nil && s.connLogin != p.loginGen && s.users == 0 {
-			// Bound with a login that was replaced, and no query holds it: the next bind is with the one in use.
-			_ = s.conn.Close()
-			s.conn = nil
-			s.gen++
-		}
+		// Bound with a login that was replaced, and no query holds it, and a bind with the one in use has worked here: swap.
+		p.closeStaleLocked(s)
 		if s.conn != nil {
 			conn, gen := s.conn, s.gen
 			s.users++
@@ -497,11 +502,14 @@ func (p *Pool) acquire(ctx context.Context, tried map[int]bool) (int, Client, in
 		defer p.mu.Unlock()
 		close(s.dialing)
 		s.dialing = nil
-		p.finishLocked(s, probe, tk, err)
+		adopted := p.finishLocked(s, probe, tk, err)
 		if err != nil {
 			return i, nil, gen, err
 		}
 		s.conn, s.connLogin = conn, tk.loginGen
+		if adopted {
+			s.connLogin = p.loginGen // the changed login was taken by this very bind
+		}
 		s.gen++
 		s.users++
 		return i, conn, s.gen, nil
@@ -591,6 +599,8 @@ func (p *Pool) bindableLocked(s *serverState) bool {
 	switch {
 	case now.Before(s.refuseUntil):
 		return false
+	case !p.accepted[s] && p.lagStep > 0 && now.Before(p.lagUntil):
+		return false // the servers that have not accepted the login share one backoff, so one account sees one refusal at a time
 	case p.holdStep == 0:
 		return true
 	}
@@ -606,7 +616,7 @@ func (p *Pool) bindableLocked(s *serverState) bool {
 // closed server has never refused (holdsOffLocked), so the refuser is
 // retried per its own backoff then too.
 func (p *Pool) leaveRefuserLocked(s *serverState) bool {
-	if s.refuseStep == 0 || (p.cfg.Bind.Mechanism == "external" && p.holdStep == 0) {
+	if s.refuseStep == 0 || s.conn != nil || (p.cfg.Bind.Mechanism == "external" && p.holdStep == 0) {
 		return false
 	}
 	good := false
@@ -668,6 +678,10 @@ func (p *Pool) bindDoneLocked(s *serverState, probe bool, err error) {
 	switch {
 	case err == nil:
 		s.refuseStep, s.refuseUntil = 0, time.Time{}
+		p.accepted[s] = true
+		if !slices.ContainsFunc(p.srv, func(o *serverState) bool { return o.refuseStep > 0 }) {
+			p.lagStep, p.lagUntil = 0, time.Time{}
+		}
 		p.setUpLocked(s)
 		if p.holdStep > 0 {
 			p.holdStep, p.holdUntil = 0, time.Time{}
@@ -680,10 +694,24 @@ func (p *Pool) bindDoneLocked(s *serverState, probe bool, err error) {
 	p.m.DirectoryQueries.WithLabelValues(s.Label(), "refused").Inc()
 	s.healthySince = time.Time{}
 	first := s.refuseStep == 0
-	s.refuseStep = nextBackoff(s.refuseStep)
-	s.refuseUntil = now.Add(s.refuseStep)
-	p.setUpLocked(s)
-	holds := p.holdsOffLocked()
+	delete(p.accepted, s)
+	lagging := p.cfg.Bind.Mechanism != "external" && len(p.accepted) > 0
+	var holds bool
+	if lagging {
+		// Another server has accepted this login: this one has not got it yet, or lost it. It is held off alone, and with the
+		// other servers that refuse it under one backoff.
+		if p.lagStep == 0 || !now.Before(p.lagUntil) {
+			p.lagStep = nextBackoff(p.lagStep)
+			p.lagUntil = now.Add(p.lagStep)
+		}
+		s.refuseStep, s.refuseUntil = p.lagStep, p.lagUntil
+		p.setUpLocked(s)
+	} else {
+		s.refuseStep = nextBackoff(s.refuseStep)
+		s.refuseUntil = now.Add(s.refuseStep)
+		p.setUpLocked(s)
+		holds = p.holdsOffLocked()
+	}
 	if holds && (p.holdStep == 0 || !now.Before(p.holdUntil)) {
 		// A server's first refusal holds the pool at its current step (1m
 		// from clear) without doubling it, so a probe walks the servers that
@@ -711,10 +739,14 @@ func (p *Pool) bindDoneLocked(s *serverState, probe bool, err error) {
 			line += "; Active Directory takes SASL EXTERNAL only over StartTLS ([MS-ADTS] 5.1.1.2): " +
 				"use ldap:// with start_tls: true"
 		}
-		if !holds {
+		if !holds && !lagging {
 			line += fmt.Sprintf("; queries go to the next server, and this server is retried after its own backoff of %s, at %s",
 				s.refuseStep, s.refuseUntil.UTC().Format(time.RFC3339))
 		}
+	}
+	if lagging {
+		line += fmt.Sprintf("; another server accepted this login, so queries go there, and the servers that refuse it are tried "+
+			"again one at a time, not before %s", s.refuseUntil.UTC().Format(time.RFC3339))
 	}
 	p.say("%s", line)
 }

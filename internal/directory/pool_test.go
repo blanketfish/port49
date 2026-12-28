@@ -570,8 +570,8 @@ func TestABoundConnectionServesThroughTheHoldoff(t *testing.T) {
 		t.Fatalf("%v %v", srv, err)
 	}
 	f.setRefuse(west2.URI, ldap.NewError(ldap.LDAPResultInvalidCredentials, errors.New("invalid credentials")))
-	p.Check(context.Background()) // dc-02 refuses: the hold-off starts
-	before := binds(f)
+	p.Check(context.Background()) // dc-02 refuses a login that dc-01 accepted: dc-02 alone is held off (decision 82)
+	before := f.dials[west2.URI]
 	clk.Add(10 * time.Second)
 	p.Check(context.Background())
 	for i := 0; i < 5; i++ {
@@ -579,8 +579,8 @@ func TestABoundConnectionServesThroughTheHoldoff(t *testing.T) {
 			t.Fatalf("query %d: %v %v", i, srv, err)
 		}
 	}
-	if binds(f) != before {
-		t.Fatal("a bind was made during the hold-off")
+	if f.dials[west2.URI] != before {
+		t.Fatal("a bind was made to the refusing server during its backoff")
 	}
 }
 
