@@ -77,6 +77,6 @@ port49 revoke --lift --principal user:nobody@example.com
 
 ## Using a different security key? {#another-makers-keys}
 
-We have only tested YubiKeys. port49 will probably refuse any other key.
+We have only tested YubiKeys. port49 refuses any other key.
 
 Next: [Turn on backups](backups.md).
