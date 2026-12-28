@@ -22,7 +22,7 @@ The paths are those of a systemd install. With containers, the files are under `
 | etcd's CA | `ca.pem` beside each of these | port49d and the broker don't start | [an alert, 90 days before](../../reference/alerts.md#port49_store_ca_cert_expiring) | [Replace the CA](etcd-certificates.md#replace-the-ca) |
 | The broker's HTTPS certificate | `/etc/port49/broker/broker.pem` | Everyone's session ends, and nobody gets a login token | [an alert, 30 days before](../../reference/alerts.md#port49_broker_tls_certificate_expiring) | [Replace it](broker-certificate.md) |
 | The CA of that certificate | people's computers and scripts | The same | **nothing** | [Move to another CA](broker-certificate.md#another-ca) |
-| The issuing CA, for sign-in with OIDC or a directory password | `/var/lib/port49-broker/` | The broker starts, but refuses these sign-ins | [an alert, 90 days before](../../reference/alerts.md#port49_issuing_ca_expiring) | [Rotate the issuing CA](issuing-ca.md) |
+| The issuing CA, for sign-in with OIDC or a directory password | `/var/lib/port49-broker/`, or with Helm the Secret `port49-issuing-ca` | The broker starts, but refuses these sign-ins | [an alert, 90 days before](../../reference/alerts.md#port49_issuing_ca_expiring) | [Rotate the issuing CA](issuing-ca.md) |
 | The CA of people's certificates | `/etc/port49/broker/client-ca.pem` | Everyone with a certificate is refused | **nothing** | [Replace the CA](../../install/sign-in/client-certificate.md#replace-the-ca) |
 | The CA of scripts' certificates | `/etc/port49/broker/workload-ca.pem` | Every script with a certificate is refused | **nothing** | [Replace the CA](../../install/script-identities.md#replace-the-ca) |
 | The CA of the directory (LDAP or AD) | `/etc/port49/directory/ca.pem` | Password sign-ins fail. Other logins use saved groups for 4 hours | [an alert](../../reference/alerts.md#port49_directory_server_down) | [Change it](../../install/sign-in/groups.md#change-the-password) |
@@ -31,7 +31,7 @@ The paths are those of a systemd install. With containers, the files are under `
 | The CA of the devices' certificates | `/etc/port49/tls/device-ca.pem` | Devices on TLS are refused | **nothing** | [Replace it](../../install/tls.md#replace) |
 | port49-inventory's | `/etc/port49-inventory/` | port49 gets no new device list, and goes on with the one it has | [an alert, 30 days before](../../reference/alerts.md#port49_inventory_server_cert_expiring) | [Renew](etcd-certificates.md#renew) |
 | The CA of NetBox or Nautobot, and the webhook's certificate | `/etc/port49-inventory/` | Syncs or webhooks fail | [an alert](../../reference/alerts.md#port49_inventory_sync_failing) for syncs, **nothing** for webhooks | [Replace them](source-token.md#certificates) |
-| Yubico's certificates, which prove that a YubiKey is genuine | `/usr/share/port49/` | Admin commands and touches are refused | [an alert](../../reference/alerts.md#port49_issue_touch_attestation_refused) | [Put them back](../../agents/sign-in.md#attestation-roots) |
+| Yubico's certificates, which prove that a YubiKey is genuine | `/usr/share/port49/` | Admin commands and touches are refused | [an alert](../../reference/alerts.md#port49_issue_touch_attestation_refused) | [Get them again](../../agents/sign-in.md#attestation-roots) |
 
 The alerts work only if you [turned on monitoring](../../install/monitoring.md). To read a certificate's end date:
 

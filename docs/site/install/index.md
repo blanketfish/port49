@@ -62,7 +62,7 @@ from a second small one.
 | a device to port49d | the TACACS+ key, or [a TLS certificate](tls.md) |
 
 Every certificate has its private key beside it, such as `root-key.pem`. If your people sign in with certificates, you also need the CA of those, as `client-ca.pem`.
-With OIDC or a directory password, the broker makes a CA of its own in step 7, its **issuing CA**, and signs people's 12-hour certificates with it.
+With OIDC or a directory password, the broker makes a CA of its own in step 7 (Helm: step 3), its **issuing CA**, and signs people's 12-hour certificates with it.
 
 ### etcd's certificates
 

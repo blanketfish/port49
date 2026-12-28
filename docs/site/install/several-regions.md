@@ -35,6 +35,9 @@ There are two kinds of etcd here:
         etcd needs two of its three members. If two are in the region you lose, nobody can revoke access until it is back.
 2. In each region, set up a session etcd of three members ([step 2 of the install](systemd.md#2-set-up-etcd)), with certificates from the same CA. The name in each
    certificate must be the member's name in `endpoints` below.
+3. If people sign in with OIDC or a directory password, give the brokers of every region the same issuing CA. The directory etcd records one, and a broker with another
+   doesn't start. With Helm, put the same Secret `port49-issuing-ca` in every cluster, from one secrets manager. [Rotate it](../operate/keys/issuing-ca.md)
+   once, in that manager, and then restart the brokers of each region.
 
 ## 2. Point each region at its etcd clusters
 

@@ -30,6 +30,7 @@ re-issued before any broker starts, and port49d starts after the first broker.
 | A revocation of one device session, `--mine`, an OIDC session or a provider's logout | gone. It leaves no mark, so the session is live again until its idle limit | Revoke it again. |
 | A lifted revocation | in force again | `port49 revoke --lift` again. |
 | `port49 directory forget` | the old link to the directory entry is back | Run it again. |
+| The issuing CA record | as it was at the snapshot. After a rotation since then, a broker refuses to start and names two fingerprints | [`forget-issuing-ca`](../operate/servers/restore.md#issuing-ca-changed), once every broker holds the CA you want. Put back nothing of a CA that leaked. |
 | A redeemed token | unspent again | The delete in step 3, and the three defences below. |
 
 A broker with an empty or new `broker.state_dir` that starts first puts nothing back and logs `had no marks.json at this start`. If no broker's
@@ -126,7 +127,7 @@ The next purge writes it again. This fault only stops logins. It never lets anyo
   session etcd. Never copy a member's data volume instead.
 - **`broker.state_dir`:** `marks.json` puts back the revocations a restore lost, and `witness.json` is how a broker tells a restore. When the
   broker issues certificates it also holds `issuing-ca.pem` and `issuing-ca.key`: whoever reads the backup can issue certificates your devices
-  trust. Back it up with the broker's host. After a restore, the broker whose `state_dir` survived puts back the revocations the store lost, so it starts first.
+  trust. With Helm the CA is the Secret `port49-issuing-ca`, which a backup of the namespace holds in the clear. Back it up with the broker's host. After a restore, the broker whose `state_dir` survived puts back the revocations the store lost, so it starts first.
 - **port49d's spool directory:** accounting records, and `<accounting.spool_path>.restore.json`, port49d's record of the store's last state, so
   a restart still knows the store was restored. Two port49d with spools in one directory each keep their own record. The copies of the policy
   and the inventory (`.last_policy.yaml`, `.last_inventory.yaml`) and `.last_run.json` need no restore. port49d uses them only if the file on

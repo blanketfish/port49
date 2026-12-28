@@ -466,9 +466,9 @@ func TestTheCommandScanReadsTheDispatch(t *testing.T) {
 	if port.sub["policy"]["lint"] {
 		t.Error("the scan finds port49 policy lint")
 	}
-	text := "Run `port49 policy test` or\n```sh\n$ port49d keys-diagnose \\\n  port49d nope\nport49-broker forget-issuer --x\n```\n"
+	text := "Run `port49 policy test` or\n```sh\n$ port49d keys-diagnose \\\n  port49d nope\nport49-broker forget-issuing-ca --x\n```\n"
 	got := fmt.Sprint(commandRefs(text))
-	want := "[{1 [port49 policy test]} {3 [port49d keys-diagnose \\]} {5 [port49-broker forget-issuer --x]}]"
+	want := "[{1 [port49 policy test]} {3 [port49d keys-diagnose \\]} {5 [port49-broker forget-issuing-ca --x]}]"
 	if got != want {
 		t.Errorf("commandRefs = %s, want %s", got, want)
 	}

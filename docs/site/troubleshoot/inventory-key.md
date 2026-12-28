@@ -287,7 +287,7 @@ The stolen certificate works until it expires, but only for the names in it. So 
 
         ```yaml title="values.yaml"
         inventoryService:
-          url: https://port49-inventory.port49.svc.cluster.local:8443
+          url: https://port49-inventory.port49.svc.cluster.local:8445
         ```
 
         ```sh title="Where you run kubectl and helm"

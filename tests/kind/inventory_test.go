@@ -108,8 +108,8 @@ func (s *smoke) cellInventory(t *testing.T) {
 	writeFile(t, home("../port49-inventory-tls/tls.key"), readFile(t, s.pkiFile("etcd/port49-inventory-new-key.pem")))
 	page.run("create secret tls port49-inventory-tls --dry-run")
 	page.run("'^port49_inventory_persist_failed'\ndone")
-	page.upgrade("cluster.local:8443", "rollout status statefulset/t-broker", func(service map[string]any) {
-		service["url"] = "https://t-inventory." + ns + ".svc.cluster.local:8443"
+	page.upgrade("cluster.local:8445", "rollout status statefulset/t-broker", func(service map[string]any) {
+		service["url"] = "https://t-inventory." + ns + ".svc.cluster.local:8445"
 	})
 	m.Daemon, m.Broker = s.forward("pod/t-port49d-0", 9049), s.forward("pod/t-broker-0", 9050)
 	// Only an answer under the new name brings port49d a newer inventory.
@@ -188,7 +188,7 @@ func (s *smoke) cellInventory(t *testing.T) {
 	before = uids()
 	const back, cmd = "sync: []", "rollout status statefulset/t-broker"
 	page.edit(func(values map[string]any) {
-		if err := applyValues(values, "config:\n  port49d:\n    inventory:\n      service: {url: https://t-inventory."+ns+".svc.cluster.local:8443}\n"); err != nil {
+		if err := applyValues(values, "config:\n  port49d:\n    inventory:\n      service: {url: https://t-inventory."+ns+".svc.cluster.local:8445}\n"); err != nil {
 			t.Fatal(err)
 		}
 	})

@@ -1,9 +1,7 @@
 # Devices from NetBox or Nautobot: copy this into your values.yaml, and add signingPublicKey, the text of signing.pub.
 inventoryService:
-  # signing.key, source-token and source-ca.pem
-  existingSecret: port49-inventory
-  # the service's certificate, from the CA in etcd.caSecret
-  tls: {existingSecret: port49-inventory-tls}
+  # The Secrets are port49-inventory (signing.key, source-token and source-ca.pem) and port49-inventory-tls (the service's
+  # certificate, from the CA in etcd.caSecret). Their names are the chart's defaults; set existingSecret and tls.existingSecret only to use others.
   sync:
     - name: netbox
       type: netbox                 # or nautobot

@@ -133,9 +133,9 @@ port49_key_secret_files_changed > 0
 
 **page**, after 5m. A broker has no usable CA for sign-in certificates, or it has expired. Sign-ins with OIDC or a password fail there.
 
-**Do:** Read the `issuance:` lines in its log. Files missing: copy them from another broker or a backup, then restart this one. Expired: [replace the CA](../operate/keys/issuing-ca.md#rotate-issuer).
+**Do:** Read the `issuance:` lines in its log. Files missing: copy them from another broker or a backup (not a CA that leaked), then restart this one. Expired: [replace the CA](../operate/keys/issuing-ca.md#rotate-issuing-ca).
 
-**Don't:** run `init-issuer` on a second broker: it makes a different CA. Never run `forget-issuer` while any copy of the CA is left: every certificate from that CA stops working.
+**Don't:** run `init-issuing-ca` on a second broker: it makes a different CA. Run `forget-issuing-ca` only once every broker holds the CA you want: every certificate of the recorded CA stops working. Never put back a CA that leaked.
 
 ```promql title="expr in port49.rules.yaml"
 port49_issuing_ca_not_after_timestamp_seconds <= time() and on(instance) port49_issuing_ca_configured == 1
@@ -145,7 +145,7 @@ port49_issuing_ca_not_after_timestamp_seconds <= time() and on(instance) port49_
 
 **ticket**, at once. The CA for sign-in certificates expires within 90 days. After that, sign-ins with OIDC or a password fail.
 
-**Do:** [Replace it](../operate/keys/issuing-ca.md#rotate-issuer) with `port49-broker rotate-issuer`. The order matters.
+**Do:** [Replace it](../operate/keys/issuing-ca.md#rotate-issuing-ca) with `port49-broker rotate-issuing-ca`. The order matters.
 
 ```promql title="expr in port49.rules.yaml"
 (port49_issuing_ca_not_after_timestamp_seconds - time() < 90 * 86400) and on(instance) (port49_issuing_ca_not_after_timestamp_seconds > 0) and on(instance) port49_issuing_ca_configured == 1

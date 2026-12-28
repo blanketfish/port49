@@ -39,6 +39,8 @@ The broker also needs Yubico's certificates. The package and the image have them
 - **Keep a second factor at your identity provider.** port49 checks that the YubiKey is real, not whose it is. Someone who can fully sign in
   as you could use a YubiKey of their own.
 - **Turn it on at every broker.** One without it still gives certificates that the others accept.
+- **A stolen CA key is not limited by a touch.** The broker asks for the touch when it signs, and whoever holds the issuing CA's key signs without the broker.
+  With Helm, that is whoever may read Secrets in port49's namespace: [who can read them](../secret-managers.md#who-can-read-these-secrets).
 - **Certificates from your own CA aren't covered.** Your CA decides how those are made.
 - **Certificates people already have** work until they expire, 12 hours at most unless you changed that.
 

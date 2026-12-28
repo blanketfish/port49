@@ -54,6 +54,13 @@ You change the config on **every port49d server**.
         It is 32 raw bytes, and a secrets manager stores text. External Secrets decodes it (`decodingStrategy: Base64`). With Vault Agent, decode it in the template.
         `kubectl -n port49 describe secret port49-encryption` must show 32 bytes.
 
+    **The issuing CA,** for OIDC and a directory password, is one Vault secret. `external-secret-install.yaml` copies all its fields to the Secret `port49-issuing-ca`. Make it once with
+    [`port49d key issuing-ca new`](../reference/commands/port49d.md#port49d-key-issuing-ca-new). `-cas=0` refuses to overwrite a CA:
+
+    ```sh title="Where you run kubectl and helm"
+    port49d key issuing-ca new --json | vault kv put -mount=secret -cas=0 port49/issuing-ca -
+    ```
+
     !!! warning "Don't use a ClusterSecretStore without `conditions`"
         It lets anyone who can create an ExternalSecret in any namespace read your TACACS+ keys. `external-secret-clusterstore.yaml`
         shows how to limit it.
@@ -61,6 +68,46 @@ You change the config on **every port49d server**.
     If you mount a Secret yourself, use `defaultMode: 0440` with `fsGroup: 65532`, and never `subPath`: such a file never updates.
 
 **You should see:** port49d starts, and its log has no line that refuses the file.
+
+## Rotate the issuing CA {#rotate-the-issuing-ca}
+
+With External Secrets, rotate in the manager's copy, `port49/issuing-ca`, in three steps: [`stage`](../reference/commands/port49d.md#port49d-key-issuing-ca-stage), then
+[`switch`](../reference/commands/port49d.md#port49d-key-issuing-ca-switch), a day later [`finish`](../reference/commands/port49d.md#port49d-key-issuing-ca-finish).
+`-cas` refuses a write after another one. Run each step with its word in place of `stage`:
+
+```sh title="Where you run kubectl and helm"
+v=$(vault kv metadata get -mount=secret -field=current_version port49/issuing-ca) &&
+  vault kv get -mount=secret -format=json -field=data port49/issuing-ca | port49d key issuing-ca stage | vault kv put -mount=secret -cas="$v" port49/issuing-ca - &&
+  kubectl -n port49 annotate externalsecret port49-issuing-ca force-sync="$(date +%s)" --overwrite &&
+  kubectl -n port49 describe secret port49-issuing-ca
+```
+
+Restart the brokers only when `describe` lists exactly these files; if not yet, run `describe` again:
+
+| After | The Secret has |
+|---|---|
+| `stage` | `issuing-ca.pem`, `issuing-ca.key`, `issuing-ca-next.pem`, `issuing-ca-next.key` |
+| `switch` | `issuing-ca.pem`, `issuing-ca.key`, `issuing-ca-previous.pem` |
+| `finish` | `issuing-ca.pem`, `issuing-ca.key` |
+
+```sh title="Where you run kubectl and helm"
+kubectl -n port49 rollout restart statefulset/port49-broker &&
+  kubectl -n port49 rollout status statefulset/port49-broker
+```
+
+If a block stops, run it again: a step that is done says so and changes nothing. After `finish`, a broker trusts the old CA until it restarts, and Vault's older versions hold
+the old key: destroy them (`vault kv destroy`). We haven't run these lines against a real Vault.
+
+## Who can read these Secrets {#who-can-read-these-secrets}
+
+Whoever may read the Secrets in port49's namespace can sign in to every device as anyone. The Secret `port49-issuing-ca` holds the key that signs people's
+certificates, and port49 doesn't ask the broker whether it issued a certificate it is shown. The same people also hold the TACACS+ keys and the etcd certificates.
+
+- Give port49 a namespace of its own.
+- Give `get`, `list` and `watch` on Secrets there to port49's admins only. The right to create pods there comes to the same.
+- Turn on encryption of Secrets at rest in your cluster's etcd.
+- A backup of the namespace holds the Secrets in the clear, unless you encrypt it or leave Secrets out ([Velero](velero.md)).
+- If the key leaked, [rotate the CA](../operate/keys/issuing-ca.md#leaked) without the day's wait.
 
 ## How port49 reads secret files
 

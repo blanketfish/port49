@@ -22,13 +22,13 @@ const (
 var ownLimit = map[string]int{
 	"install/systemd.md":                     1800,
 	"install/containers.md":                  1800,
-	"install/helm.md":                        2100, // the Secrets two ways: External Secrets, and by hand
+	"install/helm.md":                        2130, // the Secrets two ways: External Secrets, and by hand; the issuing CA is one of them
 	"install/device/arista-eos.md":           1350,
 	"install/device/cisco-ios-xe.md":         1610,
 	"install/device/cisco-ios-xr.md":         1360,
 	"install/device/cisco-nx-os.md":          1300,
 	"install/device/juniper-junos.md":        1350,
-	"operate/servers/restore.md":             2130, // what to do when a step refuses is beside the step
+	"operate/servers/restore.md":             2175, // what to do when a step refuses is beside the step; the issuing CA after a rotation, for all three installs
 	"operate/keys/encryption-key.md":         1180,
 	"operate/keys/issuing-ca.md":             1130,
 	"install/backups.md":                     1070,

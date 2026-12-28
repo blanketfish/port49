@@ -95,8 +95,8 @@ Put the CA file where the broker reads it:
 
 - **systemd:** at the path above, readable by the user `port49-broker`.
 - **Containers:** the file must belong to root, so a mounted folder of yours is refused. Fill a named volume, [as here](#containers-ca).
-- **Helm:** as an entry of the Secret `port49-broker-tls`. The entry `workload-ca.pem` becomes `/etc/port49/broker/workload-ca.pem`. The block goes under
-  `config.broker` in `values.yaml`.
+- **Helm:** as the entry `workload-ca.pem` of the Secret `port49-sign-in-ca`, which [`broker.signInCASecret`](../reference/helm-chart.md#value-broker-signInCASecret) names. Its path:
+  `/etc/port49/sign-in-ca/workload-ca.pem`. The block goes under `config.broker` in `values.yaml`.
 
 Then [check the config](../reference/commands/port49-broker.md#port49-broker-check-config) and restart the broker:
 

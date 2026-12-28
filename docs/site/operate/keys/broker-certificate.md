@@ -35,7 +35,7 @@ An [alert](../../reference/alerts.md#port49_broker_tls_certificate_expiring) war
     === "Helm"
 
         **With External Secrets,** save the new files in Vault as in [the install](../../install/helm.md#3-make-the-secrets). **By hand,** make the Secret
-        `port49-broker-tls` again with the command of the install and `--dry-run=client -o yaml | kubectl apply -f -` at its end. Keep every entry it had, such as `ca.crt`.
+        `port49-broker-tls` again with the command of the install and `--dry-run=client -o yaml | kubectl apply -f -` at its end. Keep every entry it had.
 
         **Where you run kubectl and helm**, restart the brokers once the Secret is new:
 

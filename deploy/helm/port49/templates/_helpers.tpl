@@ -128,7 +128,7 @@ inventoryService with its defaults, as YAML. After an upgrade with --reuse-value
 doesn't either, so no template reads .Values.inventoryService itself.
 */}}
 {{- define "port49.inventoryValues" -}}
-{{- toYaml (mustMergeOverwrite (dict "sync" list "startOnly" false "existingSecret" "" "tls" (dict "existingSecret" "") "signingPublicKey" "" "backupSigningPublicKey" "" "url" "" "resources" dict "state" (dict "size" "1Gi" "storageClassName" "")) (index .Values "inventoryService" | default dict)) -}}
+{{- toYaml (mustMergeOverwrite (dict "sync" list "startOnly" false "existingSecret" "port49-inventory" "tls" (dict "existingSecret" "port49-inventory-tls") "signingPublicKey" "" "backupSigningPublicKey" "" "url" "" "resources" dict "state" (dict "size" "1Gi" "storageClassName" "")) (index .Values "inventoryService" | default dict)) -}}
 {{- end }}
 
 {{/*
@@ -143,7 +143,7 @@ port49-inventory, on with inventoryService.sync. Each value that is missing or w
 {{- range $name, $key := dict "signingPublicKey" $s.signingPublicKey "backupSigningPublicKey" $s.backupSigningPublicKey }}
 {{- if and $key (or (contains "PRIVATE" $key) (not (contains "BEGIN PUBLIC KEY" $key))) }}{{ fail (printf "inventoryService.%s isn't a public key. Give it the text of signing.pub. signing.key belongs only into inventoryService.existingSecret" $name) }}{{ end }}
 {{- end }}
-{{- if and $s.url (not (hasPrefix "https://" $s.url)) }}{{ fail "inventoryService.url has to begin with https://, as in https://port49-inventory.port49.svc.cluster.local:8443. Without it, port49d and the brokers don't start" }}{{ end }}
+{{- if and $s.url (not (hasPrefix "https://" $s.url)) }}{{ fail "inventoryService.url has to begin with https://, as in https://port49-inventory.port49.svc.cluster.local:8445. Without it, port49d and the brokers don't start" }}{{ end }}
 {{- if and (not $s.startOnly) (or (index .Values.config.port49d "inventory_file") (index .Values.config.broker "inventory_file")) }}{{ fail "inventoryService.sync is on, so config.port49d and config.broker can't name an inventory_file: remove it" }}{{ end }}
 {{- end }}
 {{- end }}
@@ -161,7 +161,7 @@ port49-inventory, on with inventoryService.sync. Each value that is missing or w
 {{- $url := (include "port49.inventoryValues" .root | fromYaml).url -}}
 inventory:
   service:
-    url: {{ $url | default (printf "https://%s-inventory.%s.svc:8443" .root.Release.Name .root.Release.Namespace) | toJson }}
+    url: {{ $url | default (printf "https://%s-inventory.%s.svc:8445" .root.Release.Name .root.Release.Namespace) | toJson }}
     verify_key_files:
       - /etc/port49/config/inventory-signing.pub
     {{- if .stateDir }}
@@ -212,6 +212,56 @@ livenessProbe:
 {{- end }}
 
 {{/*
+The Secrets this release's pods mount, space-separated, from the same values the pods take them from. NOTES.txt lists them.
+*/}}
+{{- define "port49.secretNames" -}}
+{{- $s := include "port49.inventoryValues" . | fromYaml -}}
+{{ .Values.keys.existingSecret }} {{ .Values.encryption.existingSecret }} {{ .Values.etcd.caSecret }} {{ .Values.etcd.port49d.existingSecret }} {{ .Values.etcd.broker.existingSecret }} {{ .Values.broker.tls.existingSecret }}
+{{- if include "port49.signInCAKeys" . }} {{ .Values.broker.signInCASecret }}{{ end }}
+{{- if include "port49.issues" . }} {{ .Values.broker.issuingCA.existingSecret }}{{ end }}
+{{- if $s.sync }} {{ $s.existingSecret }} {{ $s.tls.existingSecret }}{{ end }}
+{{- if .Values.tlsListener.enabled }} {{ .Values.tlsListener.existingSecret }}{{ end }}
+{{- if .Values.broker.directory.keytabSecret }} {{ .Values.broker.directory.keytabSecret }}{{ end }}
+{{- end }}
+
+{{/*
+The files of the Secret broker.signInCASecret that the broker's config names (people-ca.pem, workload-ca.pem, idp-ca.pem), space separated, or
+nothing. A config that names one with no Secret named is refused here, at render.
+*/}}
+{{- define "port49.signInCAKeys" -}}
+{{- $text := mustMergeOverwrite (fromYaml (include "port49.brokerConfig" .)) .Values.config.broker | toJson -}}
+{{- /* Each name has one meaning, so a CA can't serve another purpose: a company CA that vouched for a provider's HTTPS certificate must not decide who a person is. */ -}}
+{{- $cfg := mustMergeOverwrite (fromYaml (include "port49.brokerConfig" .)) .Values.config.broker -}}
+{{- $broker := index $cfg "broker" | default dict -}}
+{{- $id := index $broker "identity" | default dict -}}
+{{- $dir := "/etc/port49/sign-in-ca/" -}}
+{{- range $dom := list "humans" "machines" -}}
+{{- $own := "people-ca.pem" -}}
+{{- if eq $dom "machines" }}{{ $own = "workload-ca.pem" }}{{ end -}}
+{{- range $v := (index $id $dom | default list) -}}
+{{- $anchor := printf "%v" (index $v "trust_anchor_file" | default "") -}}
+{{- if and (hasPrefix $dir $anchor) (ne $anchor (printf "%s%s" $dir $own)) }}{{ fail (printf "broker.identity.%s trusts %s, and in %s only %s is for %s. Each file there has one meaning: people-ca.pem decides who a person is, workload-ca.pem who a workload is, idp-ca.pem is the CA of an identity provider's HTTPS certificate. Name the file for this purpose, or put this CA in a file outside it." $dom $anchor $dir $own $dom) }}{{ end -}}
+{{- $ca := printf "%v" (index $v "ca_file" | default "") -}}
+{{- if and (hasPrefix $dir $ca) (ne $ca (printf "%sidp-ca.pem" $dir)) }}{{ fail (printf "broker.identity.%s: the identity provider's ca_file is %s, and in %s only idp-ca.pem is for an identity provider. Name that file." $dom $ca $dir) }}{{ end -}}
+{{- end -}}
+{{- end -}}
+{{- $keys := regexFindAll "/etc/port49/sign-in-ca/[A-Za-z0-9_.-]+" $text -1 | uniq | sortAlpha -}}
+{{- if and $keys (not .Values.broker.signInCASecret) }}{{ fail "the broker config names a file in /etc/port49/sign-in-ca, but broker.signInCASecret is empty: name the Secret that holds it" }}{{ end -}}
+{{- range $k := $keys }}{{ trimPrefix "/etc/port49/sign-in-ca/" $k }} {{ end -}}
+{{- end }}
+
+{{/*
+Whether the brokers issue certificates, so that they read an issuing CA: "true" or empty. They do when config.broker.broker.identity
+has the key `issuance`, `{}` included (the documented way to turn it on with the defaults). hasKey, not a plain `if`: an empty map
+is false to a template.
+*/}}
+{{- define "port49.issues" -}}
+{{- $own := index .Values.config.broker "broker" | default dict -}}
+{{- $id := index $own "identity" | default dict -}}
+{{- if and (hasKey $id "issuance") (ne (index $id "issuance" | toJson) "null") }}true{{ end }}
+{{- end }}
+
+{{/*
 The broker's mounts and volumes but its data volume: the StatefulSet and the enrollments CronJob
 render them from here, so a mount added for one reaches the other (the config load fences each file
 the config names, so a drift would fail loudly, not silently). Called with the root context.
@@ -222,6 +272,9 @@ the config names, so a drift would fail loudly, not silently). Called with the r
 - {name: etcd-ca, mountPath: /etc/port49/etcd-ca, readOnly: true}
 - {name: etcd-client, mountPath: /etc/port49/etcd, readOnly: true}
 - {name: broker-tls, mountPath: /etc/port49/broker, readOnly: true}
+{{- if include "port49.signInCAKeys" . }}
+- {name: sign-in-ca, mountPath: /etc/port49/sign-in-ca, readOnly: true}
+{{- end }}
 {{- if .Values.broker.attestationRootsConfigMap }}
 - {name: attestation-roots, mountPath: /etc/port49/attestation, readOnly: true}
 {{- end }}
@@ -241,6 +294,17 @@ the config names, so a drift would fail loudly, not silently). Called with the r
   secret: {secretName: {{ .Values.etcd.broker.existingSecret }}, defaultMode: 0440}
 - name: broker-tls
   secret: {secretName: {{ .Values.broker.tls.existingSecret }}, defaultMode: 0440}
+{{- if include "port49.signInCAKeys" . }}
+# Only the keys that the config names, and each of them must be there: a pod whose Secret lacks one waits, and its events name the Secret and the key.
+- name: sign-in-ca
+  secret:
+    secretName: {{ .Values.broker.signInCASecret }}
+    defaultMode: 0440
+    items:
+    {{- range $k := regexFindAll "[A-Za-z0-9_.-]+" (include "port49.signInCAKeys" .) -1 }}
+    - {key: {{ $k }}, path: {{ $k }}}
+    {{- end }}
+{{- end }}
 {{- if .Values.broker.attestationRootsConfigMap }}
 - name: attestation-roots
   configMap: {name: {{ .Values.broker.attestationRootsConfigMap }}}

@@ -14,6 +14,8 @@ import (
 
 	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/edkey"
+	"github.com/blanketfish/port49/internal/oidc"
+	"github.com/blanketfish/port49/internal/secretref"
 )
 
 func TestCheckConfigUsage(t *testing.T) {
@@ -267,5 +269,22 @@ func TestCheckConfigSaysWhenTheAttestationRootsFileCannotBeUsed(t *testing.T) {
 	out.Reset()
 	if n := checkConfig(withRoots(shippedRootsCopy(t)), config.RoleDaemon, &out); n != 0 || strings.Contains(out.String(), "warning") {
 		t.Errorf("the shipped roots drew a warning or a refusal (%d):\n%s", n, out.String())
+	}
+}
+
+// check-config says what a start does about the CA: with the CA in a folder that something else fills, it
+// doesn't start without a usable one.
+func TestCheckConfigSaysWhatAStartDoesWithTheIssuingCA(t *testing.T) {
+	cfg := config.Config{Role: config.RoleBroker, Secrets: secretref.New(), Broker: &config.BrokerConfig{StateDir: "/var/lib/x",
+		Identity: &oidc.Config{Issuance: &oidc.Issuance{CertificateLifetime: time.Hour}}}}
+	said := strings.Join(notChecked(cfg, false), "\n")
+	if !strings.Contains(said, "A start logs any problem with it and starts anyway") {
+		t.Errorf("state_dir:\n%s", said)
+	}
+	cfg.Broker.IssuingCADir = "/etc/port49/issuing-ca"
+	said = strings.Join(notChecked(cfg, false), "\n")
+	if !strings.Contains(said, "broker.issuing_ca_dir. A start logs any problem with it and doesn't start without a usable one") ||
+		strings.Contains(said, "starts anyway") {
+		t.Errorf("issuing_ca_dir:\n%s", said)
 	}
 }

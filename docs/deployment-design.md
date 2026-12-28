@@ -74,18 +74,19 @@ Each deployment has a smoke test that CI runs.
 | `make kind-smoke`, `make kind-smoke-red` | Run the chart on a kind cluster, whose nodes are privileged containers. CI runs them from `.github/workflows/kind.yml`. |
 
 `make kind-smoke` runs every cell of the kind smoke on one cluster, which takes about half an hour. CI
-splits the cells into three groups, each on its own cluster and at the same time: `make kind-smoke
-KIND_GROUP=core`, `policy` or `inventory`. The groups are listed in `tests/kind/groups.go`. A test fails
+splits the cells into groups, each on its own cluster and at the same time: `make kind-smoke
+KIND_GROUP=core`, `policy`, `inventory`, `issuer` or `eso`. The groups are listed in `tests/kind/groups.go`. A test fails
 when a cell is in no group or in two, and when the workflow's jobs are not the groups. A new cell goes into
 one group there. The check named `kind-smoke`, the one a pull request must pass, is a summary job. It is
-green only when all three groups succeeded, so a failed, cancelled or skipped group turns it red.
+green only when every group succeeded, so a failed, cancelled or skipped group turns it red.
 
 The kind smoke checks the volume root against a real kubelet. Its two-generation cell uses a volume type
 the kubelet applies `fsGroup` to (a `local` volume or csi-hostpath, never kind's default hostPath
 class, which never applies it). It installs, deletes the pod, and checks that the broker starts again,
-the root is `3770 root:65532`, and `state/issuing-ca.key` is still 0600. Run first with the old 2755
-root and issuance on, it must leave `issuing-ca.key` unusable after the walk, which proves the cell
-detects the fault. The broker says so and issues nothing, and it does not crash-loop.
+the root is `3770 root:65532`, and a sentinel file in `state/` (made by a debug pod, owned by 65532,
+0600) is still 0600. Run first with the old 2755 root, the walk must give the sentinel group write
+(0660), which proves the cell detects the fault. The issuing CA is a mounted Secret and not in `state/`,
+so the broker's own files are not the probe.
 
 The systemd and kind smokes refuse to start locally on a host with a TPM or a security key
 (`/dev/tpm0`, `/dev/tpmrm0`, a Yubico device on the USB bus). Their container holds `CAP_SYS_ADMIN`

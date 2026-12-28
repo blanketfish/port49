@@ -324,10 +324,12 @@ those that were made while every broker was down. If you lost every broker's `st
 
 ### If you rotated the issuing CA after the snapshot {#issuing-ca-changed}
 
-The snapshot remembers the old CA, so a broker can stop with `is not the one the store records`. Don't put the old CA back, above all not if it leaked.
+The snapshot remembers the old CA, so a broker refuses to start and names two fingerprints: `is not the one the store records`. Make etcd forget the old CA. Its certificates then
+stop working, and people sign in again. **If the old CA leaked, or you aren't sure,** put back nothing of it, neither key nor certificate.
 
-1. Stop the broker again: it keeps restarting by itself. Keep every broker stopped, and check that all of them have the same `issuing-ca.pem`.
-2. On one broker, run [`port49-broker forget-issuer`](../../reference/commands/port49-broker.md#port49-broker-forget-issuer) once, with the `sha256:` value that the message says the store
+1. Stop the broker again: it keeps restarting by itself. Keep every broker stopped, and check that all have the CA you want: the same `issuing-ca.pem`, or with Helm the Secret
+   `port49-issuing-ca`.
+2. On one broker, run [`port49-broker forget-issuing-ca`](../../reference/commands/port49-broker.md#port49-broker-forget-issuing-ca) once, with the `sha256:` value that the message says the store
    records:
 
     === "systemd"
@@ -336,7 +338,7 @@ The snapshot remembers the old CA, so a broker can stop with `is not the one the
 
         ```sh title="On the broker server"
         sudo systemctl stop port49-broker
-        sudo -u port49-broker port49-broker forget-issuer --current sha256:<the value from the message>
+        sudo -u port49-broker port49-broker forget-issuing-ca --current sha256:<the value from the message>
         ```
 
     === "Containers"
@@ -345,12 +347,16 @@ The snapshot remembers the old CA, so a broker can stop with `is not the one the
 
         ```sh title="On the broker server, in the Compose folder"
         docker compose stop port49-broker
-        docker compose run --rm --no-deps port49-broker forget-issuer --current sha256:<the value from the message>
+        docker compose run --rm --no-deps port49-broker forget-issuing-ca --current sha256:<the value from the message>
         ```
 
     === "Helm"
 
-        We have no tested command for this.
+        **Where you run kubectl and helm**, this script stops the brokers, runs the command and starts them again:
+
+        ```sh title="Where you run kubectl and helm"
+        deploy/helm/port49/scripts/forget-issuing-ca.sh port49 port49 --current sha256:<the value from the message>
+        ```
 
 3. Go on with the start. The first broker records its own CA.
 

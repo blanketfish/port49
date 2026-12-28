@@ -17,7 +17,7 @@ last device list. etcd has three members of its own.
     You need a working [first server](systemd.md) and a new Linux server. For a third or fourth server, do these steps again.
 
     !!! warning "Never make new keys on the new server"
-        Don't run `port49d key sealing` or `port49-broker init-issuer` there. With other keys the servers can't read each other's records.
+        Don't run `port49d key sealing` or `port49-broker init-issuing-ca` there. With other keys the servers can't read each other's records.
 
     1. On **the new server**, install the package ([step 1 of the guide](systemd.md#1-get-the-software)). It also makes port49's users.
     2. On **the first port49d server**, send everything in `/etc/port49` to your home folder on the new one:
@@ -87,13 +87,7 @@ last device list. etcd has three members of its own.
     helm upgrade port49 deploy/helm/port49 -n port49 -f values.yaml
     ```
 
-    If people sign in with OIDC or a directory password, a new broker pod doesn't start until it has the issuing CA. Copy it from the first one:
-
-    ```sh title="Where you run kubectl and helm"
-    deploy/helm/port49/scripts/copy-issuer.sh port49 port49 --from 0
-    ```
-
-    **You should see:** a line `issuing as ... (sha256:...)` for each broker, with the same fingerprint.
+    There is nothing to copy: every broker reads its keys and the issuing CA from the same Secrets.
 
     [`autoscaling.enabled`](../reference/helm-chart.md#value-autoscaling-enabled) lets Kubernetes choose the number of port49d pods. It needs a metrics adapter, and we
     haven't tested it with one.

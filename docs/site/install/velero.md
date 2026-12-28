@@ -13,8 +13,8 @@ Run the commands **where you run kubectl and helm**.
 ## 1. Protect the bucket
 
 !!! warning "Whoever reads the bucket gets every key"
-    Velero stores Kubernetes Secrets unencrypted: your TACACS+ keys, the encryption key and the etcd certificates. The volumes also hold the
-    issuing CA's key.
+    Velero stores Kubernetes Secrets unencrypted: the issuing CA's key (with it, anyone can issue certificates your devices trust), your TACACS+
+    keys, the encryption key and the etcd certificates.
 
 Turn on encryption in the bucket, and give access to Velero alone.
 
