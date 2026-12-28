@@ -148,21 +148,22 @@ Read the new TACACS+ key from its file, and set it on each device ([device pages
 
     === "Helm"
 
-        **Where you run kubectl and helm**:
+        **Where you run kubectl and helm**. This writes one file for each port49d pod, such as `port49d-0.log`:
 
         ```sh title="Where you run kubectl and helm"
-        kubectl -n port49 logs port49-port49d-0 | jq -R -c 'fromjson? | select(has("event"))' > port49d-a.log
+        for pod in $(kubectl -n port49 get pods -l app.kubernetes.io/component=port49d -o name); do
+          kubectl -n port49 logs "$pod" | jq -R -c 'fromjson? | select(has("event"))' > "port49d-${pod##*-}.log"
+        done
         ```
 
-        Do the same for each other port49d pod.
-
-2. Give all the files to [`port49 keys status`](../../reference/commands/port49.md#port49-keys-status). With NetBox or Nautobot,
+2. Copy all the files to your policy folder, each with a name of its own, such as `port49d-b.log` for the second server. Give them to
+   [`port49 keys status`](../../reference/commands/port49.md#port49-keys-status). With NetBox or Nautobot,
    [export the inventory](../../install/devices/move-from-a-file.md#export) first.
 
     On **your computer**:
 
     ```sh title="On your computer, in your policy folder"
-    port49 keys status --policy policy.yaml --inventory inventory.yaml port49d-a.log port49d-b.log
+    port49 keys status --policy policy.yaml --inventory inventory.yaml port49d-*.log
     ```
 
 It lists the version that each device used last:
@@ -202,8 +203,15 @@ It lists the version that each device used last:
 
     === "Helm"
 
-        **With External Secrets,** take the entry `core_v1` out of the ExternalSecret, and apply the file as in step 1. Otherwise the old key comes back. **By hand,** make the Secret
-        again as in step 1, without the old key's `--from-file` line.
+        **With External Secrets,** take the entry `core_v1` out of the ExternalSecret, and apply the file as in step 1. Otherwise the old key comes back.
+
+        **By hand,** take the old key out of the Secret. **Where you run kubectl and helm**:
+
+        ```sh title="Where you run kubectl and helm"
+        kubectl -n port49 patch secret port49-device-keys --type=json \
+          -p '[{"op": "remove", "path": "/data/core_v1"}]'
+        kubectl -n port49 describe secret port49-device-keys
+        ```
 
 ## After a leak: what changes {#leaked-steps}
 
