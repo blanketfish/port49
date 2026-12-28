@@ -100,7 +100,7 @@ can't log in ([alert](../../reference/alerts.md#port49_key_secret_files_changed)
 
 On **your computer**, edit `policy.yaml`, with your own names (the Compose stack calls the key set `k`). The new key becomes `current`. The old one moves to `accept`.
 
-<a id="next-number"></a>Use the next number after the highest one you have ever used, also if that key is long gone. The example goes from 1 to 2.
+<a id="next-number"></a>Use the next number after the highest one you have ever used, also if that key is long gone.
 
 ```yaml title="policy.yaml"
 keys:
@@ -170,7 +170,7 @@ It lists the version that each device used last:
 
 | Beside a device | What to do |
 |---|---|
-| the old version | Give it the new key. |
+| the old version | Give it the new key, for every port49d server it uses. |
 | `(never seen in the log)` | It may have the old key. Log in to it once, then run the report again. |
 | `refused by port49d` | Nobody can log in there through port49. Fix the reason shown, then run the report again. |
 | `(set to TLS in the inventory)` | Check that it has logged in over TLS, or give it the new key. |
