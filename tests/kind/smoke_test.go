@@ -96,7 +96,8 @@ func TestKindSmoke(t *testing.T) {
 	cell(t, "eso_login", s.cellLogin)
 	cell(t, "eso_inventory", s.cellESOInventory)
 	cell(t, "eso_encryption_key", s.cellESOEncryptionKey)
-	cell(t, "eso_issuing_ca", s.cellESOIssuingCA) // after eso_encryption_key: it leaves the release on three brokers and a new CA
+	cell(t, "eso_issuing_ca", s.cellESOIssuingCA)   // after eso_encryption_key: it leaves the release on three brokers and a new CA
+	cell(t, "eso_sealing_key", s.cellESOSealingKey) // last of its group: it leaves the release on its second sealing key
 	// A group that names a cell this function does not call would pass having run less (groups_test.go
 	// checks the text; this checks the run).
 	if only != nil && ran != len(only) {

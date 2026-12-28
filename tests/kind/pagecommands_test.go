@@ -78,6 +78,21 @@ func (p pageCommands) sh(block string) (string, error) {
 	return string(out), err
 }
 
+// blockAt is the nth (from 0) block that has text in it, for a page that shows the same commands twice.
+func (p pageCommands) blockAt(text string, nth int) string {
+	p.t.Helper()
+	var found []string
+	for _, b := range p.blocks {
+		if strings.Contains(b, text) {
+			found = append(found, b)
+		}
+	}
+	if nth >= len(found) {
+		p.t.Fatalf("the docs have %d blocks of commands with %q, want a block number %d", len(found), text, nth+1)
+	}
+	return found[nth]
+}
+
 // run is try for commands that have to succeed, and gives what they printed.
 func (p pageCommands) run(text string) string {
 	p.t.Helper()
