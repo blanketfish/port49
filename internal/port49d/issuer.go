@@ -186,7 +186,8 @@ func rotateIssuer(dir string, now time.Time) (string, error) {
 	case prev != nil && !bytes.Equal(prev, cur) && !bytes.Equal(cur, nextCert):
 		return "", fmt.Errorf("%s from an earlier rotation is still in %s, and a promotion would overwrite it while "+
 			"certificates it issued may still be valid: remove it once certificate_lifetime has passed since that "+
-			"promotion, restart each broker "+advice.StoreFirst+", and run rotate-issuing-ca again", issuer.PreviousCertFile, dir)
+			"promotion, restart each broker "+advice.StoreFirst+", and run rotate-issuing-ca again. If that CA leaked, don't wait: remove %s now, "+
+			"restart each broker, and run rotate-issuing-ca again", issuer.PreviousCertFile, dir, issuer.PreviousCertFile)
 	}
 	// The staged pair is checked before anything is written: a promotion
 	// overwrites the working key for good, so a staged certificate that does

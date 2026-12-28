@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/blanketfish/port49/internal/docblocks"
 	"github.com/blanketfish/port49/tests/kind/kindtest"
 )
 
@@ -42,5 +43,22 @@ func TestTheKeyRotationPageHasTheCellsCommands(t *testing.T) {
 		if err != nil || !strings.HasPrefix(got.Values, "encryption: "+want+" ") {
 			t.Errorf("%s: %v, values %q, want encryption: %s", step, err, got.Values, want)
 		}
+	}
+	// the cell eso_sealing_key adds the page's entry below the example file's entry for encryption.key, and takes that one out in step 3
+	var entry string
+	for _, b := range docblocks.Lang(helmTabs(string(page)), "yaml") {
+		if strings.Contains(b.Body, "secretKey: encryption-e2") {
+			entry = b.Body
+		}
+	}
+	if !strings.Contains(entry, "remoteRef: {key: port49/encryption/e2, property: value, decodingStrategy: Base64}") {
+		t.Errorf("the page has no yaml block with the entry encryption-e2, got %q", entry)
+	}
+	example, err := os.ReadFile(filepath.Join(kindtest.Root(), "deploy", "helm", "port49", "examples", "external-secret-install.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(example), "    - secretKey: encryption.key\n      remoteRef: {key: port49/encryption/c1, property: value, decodingStrategy: Base64}\n") {
+		t.Error("external-secret-install.yaml has no entry for encryption.key that the page's entry goes below")
 	}
 }
