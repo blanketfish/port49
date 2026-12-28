@@ -22,7 +22,7 @@ import (
 // workloadPolicy is testPolicy with svc_oxidized: the workload's SPIFFE ID
 // and an app: client, one subject (spec §2's multi-identity subject).
 const workloadPolicy = `
-platform_set: 1.0.0
+platform_set: 1.4.0
 scopes:
   - {name: all_devices, match: {}}
 roles:

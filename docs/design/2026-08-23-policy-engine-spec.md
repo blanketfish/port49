@@ -1680,7 +1680,7 @@ roles:
     permit: [show chassis cluster status]
 ```
 
-This is port49's evaluation. What a Junos device is told of it is §8's: on set 1.1.0 this deny
+This is port49's evaluation. What a Junos device is told of it is §8's: on the shipped set this deny
 fails closed, since `cluster` is no proven keyword, and so would any deny beneath `view` (§11).
 
 **Two consequences for CI.** A deny may be inert if shadowed, so *"adding a deny is always
@@ -3994,9 +3994,8 @@ renders there with the same value, or one whose value that attribute's `role_ord
 strictly below it, the reply rendered at the session's own level; a value `role_order` does not
 rank counts as the highest, and an attribute the ceiling's level does not render at all is
 above it. So `shell:roles*network-admin` from a readonly role under `max_privilege: readonly`
-quarantines `cisco_nxos`, as `roles=network-admin` does `arista_eos` and any `local-user-name`
-or unmeasured `idletime` does `juniper_junos` under set 1.0.0, which renders no level there.
-Under set 1.1.0 the attributes the projection renders — the template, the bits, the regexes —
+quarantines `cisco_nxos`, as `roles=network-admin` does `arista_eos`.
+On Junos the attributes the projection renders — the template, the bits, the regexes —
 are not judged by this check: the projection itself holds them to the level's ceiling bits
 (§8), and a role or grant may not set one (generator constraint 6). **Under a ceiling at
 the highest level in `privilege_levels` nothing is bounded**: no level sits above it, so no
@@ -4075,7 +4074,7 @@ A platform adapter is a small declarative file. Adapters ship built in, are veri
 containerlab matrix where an image exists, and are both overridable and contributable.
 
 ```yaml
-# platforms/1.0.0/arista_eos.yaml, abridged
+# platforms/1.4.0/arista_eos.yaml, abridged
 platforms:
   arista_eos:
     verified: containerlab         # tests/lab/results/L22-arista_eos.md
@@ -4972,7 +4971,7 @@ release, upgrading the binary silently changes what every EOS admin session rece
 **binary upgrade becomes an unreviewed policy change**. Policy therefore pins a version:
 
 ```yaml
-platform_set: 1.0.0
+platform_set: 1.4.0
 ```
 
 The sets are directories, `platforms/<version>/`, and a released one is never edited; nor is
@@ -4982,25 +4981,33 @@ platform ships only if the device's commit checker takes every wire regex shape 
 renders** (§8, "The device validates configuration but not wire attributes"; L9): if it rejects
 one, that set ships Junos unprojected, which fails closed, rather than send a regex the device
 may ignore or read otherwise. **A
-policy that pins none is refused at load, by every tool and daemon that loads one.** (Until then a policy
-that pinned none rendered with 1.0.0, the first set, which gave an operator old device settings without their knowing, and
-Junos none of its command rules.) The refusal says what is missing, why, the line to write (the newest set the binary ships)
-and how to see what the move changes; where the inventory has devices that 1.0.0 sends no command rules to and the newest
-does (Junos), it also says why the newest set cannot simply be added to a policy in use (§12), and offers `platform_set: 1.0.0`
-as the line that changes nothing. `port49 platform upgrade` reads a file with no line as set 1.0.0, so it stays the way out.
+policy that pins none is refused at load, by every tool and daemon that loads one**, and so is one that names a set the binary does not
+have. The refusal is one line. For a missing line it says what is missing, why (an upgrade of port49 never changes what the devices
+get), and the line to write, the newest set the binary has. For a set the binary does not have it says which sets it has, and either
+the line to write or, for a set newer than the binary's, that the set is from a newer port49 and the program is to be upgraded first.
+Where the inventory has devices that get their rules at login (Junos), the refusal also says to load the login classes on the devices
+first, with a link to the steps (§12): otherwise people can be locked out or get more rights than before (L101). `port49 platform
+upgrade` refuses such a file as every tool does, and writes nothing: choosing a set is the author's decision, and the refusal has
+the line to paste.
+
+**Sets named in this document.** Sets 1.0.0 to 1.3.0 were steps in development and no release has them. Where this document or a lab
+note names one, read it as follows: 1.0.0 sent Junos no rules; 1.1.0 sent them; 1.2.0 added `rpc_entry_denies`; 1.3.0 added
+`deny_reach_bits`; 1.4.0 has all of it and stricter `config_checks`. On 1.4.0, `deny_reach_bits: []` in a block gives 1.2.0's replies.
+
 A port49d started on a file that lacks the line does not start, and says why; one running that is reloaded onto such a file
 refuses it as any refused policy, and keeps serving the one it has. The policies port49 ships pin the
-newest set. A set the binary does not ship is refused at load, by name. Upgrading the binary
+newest set. Upgrading the binary
 changes nothing about rendering. It can change two things the pin does not hold. The first is
 the four daemon fields above (`session_services`, `session_discriminator`, `exec_commands` and
 `system_users`). They are built in and in no set, so they are unpinned; plan 6a's bundle does not carry them. A release
 that changes `system_users` changes how accounting is attributed, and its release notes MUST
 say so. The second is the redaction patterns (§5.8), which are unpinned by design.
 `port49 platform upgrade --to V` moves the pin (with
-`--write`, in the file, touching nothing else) and reports exactly what changes:
+`--write`, in the file, touching nothing else) and reports exactly what changes. The report below is an example of one
+for a later set, 1.5.0, which no release has yet:
 
 ```
-platform_set 1.0.0 -> 1.1.0
+platform_set 1.4.0 -> 1.5.0
   platforms.arista_eos.privilege
     {"admin":["priv-lvl=15","roles=network-admin"],...} -> {...}
     affects 4412 devices, 6 subjects
@@ -5009,7 +5016,7 @@ platform_set 1.0.0 -> 1.1.0
     true -> false
     affects 3 devices, 1 subjects
     gated: add {platform: generic, field: strip_cr, sha256: <64 hex digits>, reason: "..."} under acknowledge:
-  shadowed: platforms.arista_eos.entity_classes: set 1.1.0 changes the built-in value and the policy's block keeps its own; compare the two
+  shadowed: platforms.arista_eos.entity_classes: set 1.5.0 changes the built-in value and the policy's block keeps its own; compare the two
   port49 policy diff fails on the move until every gated entry above is under acknowledge: (spec §12); it also shows the replies the move changes
 ```
 
@@ -5145,8 +5152,8 @@ report: with any, it says so on its first line, an unauthorized tier is printed 
 found, and does not set the exit code. A log line that did not read as a record is counted on
 the first line, and an unauthorized tier is then printed as possible too, since that line may
 have held the authorization; it still sets the exit code, since a torn log is worth a look. CI's half is `report: unenforced_rules`: a subject whose
-roles carry command rules on a platform that neither authorizes commands nor projects them —
-Junos under set 1.0.0 — is told they decide nothing there.
+roles carry command rules on a platform that neither authorizes commands nor projects them
+is told they decide nothing there.
 
 > **Principle.** Never require an operator to assert something the system can observe.
 > Anything declared by hand about device behavior will eventually be wrong, and it will be
@@ -5252,7 +5259,7 @@ signed document naming the policy it was built against; each port49d joins it to
 bundle document, sequence 2291 (signed by the service)
   inventory       device records, addresses, platforms, attributes; no key assignment
   policy_sha256   sha256:…, the policy the service built it against, never the policy
-  platform_set    1.0.0, as pinned by that policy
+  platform_set    1.4.0, as pinned by that policy
 ```
 
 **A sync can make a valid policy invalid, and the bundle builder quarantines rather than
@@ -6741,7 +6748,7 @@ Mitigations, designed in rather than documented afterward:
 ## 11. Complete policy example
 
 ```yaml
-platform_set: 1.0.0
+platform_set: 1.4.0
 
 privilege_levels:
   - {name: readonly}
@@ -6873,18 +6880,15 @@ exists is recorded on the role that carries it.
 **The CVE mitigation is three lines and self-limiting in port49's evaluation.** It applies to
 every principal on every unpatched SRX including devices not yet racked, lapses per device as
 inventory reflects the upgrade, and admits a deliberate, narrow exemption for incident response
-through the same mechanism as everything else. **It does not reach an SRX.** Under the
-example's own pin, set 1.0.0, Junos is not projected and never asks per command (decision 21),
-so the device is told nothing of the deny. Pinned to set 1.1.0, it fails closed: `cluster` is
-not a keyword the shipped tree proves (vJunos-router has no `show chassis cluster`; L26), so
-every subject on an unpatched SRX gets the fail-closed reply (`argument_deny`, decision 27),
-netops_admins included, and `policy test` fails naming each. A proven word does not rescue it:
-`deny show chassis alarms **` lies beneath `view`, which every one of those subjects is sent,
-and a deny beneath a sent bit is not a boundary until L26c closes (`refused_shape`, §8). What
-a deny projects as on set 1.1.0 is one no sent bit reaches: with `deny: [restart **]` in place
-of the cluster deny, netops_admins on srx-fw-04 get `user-permissions=clear network trace view
-view-configuration` and `deny-commands=^ *restart( .*)? *(\|.*)?$`, and noc_tier1 and
-svc_oxidized keep the narrow `show **` reply they get without it.
+through the same mechanism as everything else. **It does not reach an SRX.** `cluster` is not a
+keyword the shipped tree proves (vJunos-router has no `show chassis cluster`; L26), so every subject on an
+unpatched SRX gets the fail-closed reply (`argument_deny`, decision 27), netops_admins included, and
+`policy test` fails naming each. With `show chassis alarms **` the deny does reach the SRX, and only
+`noc_tier1` is refused (`refused_shape`, §8): its readonly level is sent `view`, and the deny lies beneath
+it. What a deny projects as is one no sent bit reaches: with `deny: [restart **]` in place of the cluster
+deny, netops_admins on srx-fw-04 get `user-permissions=clear network trace view view-configuration` and
+`deny-commands=^ *restart( .*)? *(\|.*)?$`; noc_tier1 keeps the narrow `show **` reply it gets without
+the deny; and svc_oxidized's reply denies `restart` with the rest of what its permits do not reach.
 
 ---
 
@@ -7007,23 +7011,9 @@ as `junos_logins_refused`: one line for each such platform that a device in the 
 or is sent an attribute of a Junos login class, with the count of devices and the way out, `based_on:
 juniper_junos`. It does not fail the test: a device whose `service-name` is set to `shell` is served
 rightly, and no `acknowledge:` entry could say so, since `policy diff` already asks for one for each key of
-a new platform.
-
-**A deny that is not sent to Junos.** Under set `1.0.0`, named or not, port49 sends Junos none of a role's
-rules (§8), so a `deny` there does nothing, and the policy loads. `port49 policy test` reports it as
-`deny_not_sent`, and a start, a reload and `check-config` warn of it in the same words: one line for each
-role that has a `deny` and reaches such a device through a grant in force or a scope's `attached_roles`, with
-the count of devices for each platform (a `based_on: juniper_junos` platform counts) and no device's name.
-The line gives what to do until the move to a newer set: `deny-commands` in the login class on the device, unless
-`attributes:` in the policy already send the denies by hand. The lab saw such a class enforced for a user that
-`local-user-name` named, on vJunos-router 23.4R2-S2.1 and vSRX 21.4R3.15, with the one command `junoscript`
-(variant L of `tests/lab/results/L26c-junoscript-juniper_*.md`). Set `1.0.0` sends `local-user-name` only where
-`attributes:` has it; without it the login gets the class of the user `remote`, where a deny in the class is not
-measured. So the line says to check on the device. It also says that `deny-commands` does not stop a statement
-typed in configuration mode, which was measured with the deny in the reply and not in the class (L12). It links to
-the steps for the move, because changing the set before the login classes can lock people out or give them more
-rights (L101). It fails nothing: such policies are in use. `unenforced_rules` (§9) stays the report for each
-subject.
+a new platform. Where the platform's devices would then get other replies, the line links to the steps
+for loading the login classes on the devices first (the Junos device page, "If the device already logs in
+through port49").
 
 **Projection reports.** On a projected platform `port49 policy test` reports each
 composition's projection, and `policy diff` repeats the ones that fail it. The codes, a new one
@@ -7676,7 +7666,6 @@ what needs the store, the network, a secret or the last run, which the "not chec
 | admission refuses a device, or `tls_listener` cannot identify it | its connections are declined (§10) |
 | a scope that delivers a deny or asks for a second factor matches a value or a name no device in the inventory has (`scope_value_absent`, `pin_absent`, above) | the deny or the second factor does not apply there. `check-config` alone says it: a start or reload would repeat it for as long as a prepared site is empty |
 | a platform of the policy's own looks like Junos and accepts `shell` alone (`junos_logins_refused`, above) | every login there is refused, unless the devices ask for `shell`. `check-config` alone says it: where the devices do, a start or reload would repeat it for good |
-| a role with a `deny` reaches a Junos device, and the platform set does not send Junos the rules (`deny_not_sent`, above) | the deny does nothing there: the login class on the device and any `attributes:` in the policy decide |
 | a device's transport has no listener here | its connections are declined `transport_mismatch` |
 | compositions answer fail-closed, or a permit joins an interface name its platform sends apart | the login or the command is denied (§3 rule 5, §12 "Projection reports") |
 | group, `machine_group`, SPIFFE or service-account subjects nothing configured maps | they mint for no one |
@@ -13583,6 +13572,8 @@ Ruling 6: the inventory service is on port 8445 in the chart too (decision 78 ru
 real Vault (the kind test uses the operator's stand-in store), several clusters on one store, and L89 with the CA as a Secret (the lab test checks it, and the Velero page says "measured
 with the CA in the volume, not yet with the Secret" until the lab-kind run passes).
 
+**80. The first release ships one platform set** (the owner, 2026-12-27). Sets 1.0.0 to 1.3.0 were made during development and no release carried them, so they are removed, as anything replaced before the beta is, with no alias. The newest keeps its number, 1.4.0, because lab notes name it. Ruling 1: the rule "a released set is never edited" holds from v0.1.0 on. Ruling 2 (overrules the part of §8 that read a file with no `platform_set` as 1.0.0): `platform upgrade` refuses such a file as every tool does. Ruling 3: a policy that names a set port49 doesn't have is refused with the sets it has and the line to write. Where the inventory has Junos devices it also says to load the login classes first (L101). Ruling 4: `deny_not_sent` is removed, since every shipped set sends Junos its rules and no block can stop that. Ruling 5: tests about moving use a set, 0.9.0, that no program links and no file holds. Ruling 6: L101's harness is removed with set 1.0.0. Its notes stand, and `tests/lab/regress.yaml` names the commit that can run it again (f8c75c3d8).
+
 ## 14. Required test assertions
 
 Beyond those already listed in the design document's §14:
@@ -13914,7 +13905,8 @@ Beyond those already listed in the design document's §14:
 - **Platform layering**: user files merge per top-level key; `replace: true` discards the
   built-in; `based_on:` inherits.
 - **`platform_set` pinning**: changing the binary without moving the pin produces
-  byte-identical rendered attributes.
+  byte-identical rendered attributes. A set no release has can be removed; a released one never is
+  (decision 80).
 
 **Inventory and capability**
 

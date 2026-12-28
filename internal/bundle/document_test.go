@@ -14,7 +14,7 @@ import (
 	"github.com/blanketfish/port49/internal/engine"
 )
 
-const docPolicy = "platform_set: 1.0.0\nscopes: [{name: all_devices, match: {}}]\n"
+const docPolicy = "platform_set: 1.4.0\nscopes: [{name: all_devices, match: {}}]\n"
 
 func docInventory() admission.Inventory {
 	return admission.Inventory{Devices: []admission.Device{
@@ -27,7 +27,7 @@ func docInventory() admission.Inventory {
 
 func sealed(t *testing.T, inv admission.Inventory, key ed25519.PrivateKey) []byte {
 	t.Helper()
-	raw, err := Seal(NewDocument(7, time.Date(2026, 10, 1, 2, 0, 0, 0, time.UTC), []byte(docPolicy), "1.1.0", inv,
+	raw, err := Seal(NewDocument(7, time.Date(2026, 10, 1, 2, 0, 0, 0, time.UTC), []byte(docPolicy), "1.4.0", inv,
 		map[string][]string{"lab_file": {"leaf-01", "leaf-02"}}), key)
 	if err != nil {
 		t.Fatal(err)
@@ -54,7 +54,7 @@ func TestASealedDocumentOpensWithItsKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if doc.Sequence != 7 || doc.PlatformSet != "1.1.0" || doc.PolicySHA256 != engine.HashOf([]byte(docPolicy)) {
+	if doc.Sequence != 7 || doc.PlatformSet != "1.4.0" || doc.PolicySHA256 != engine.HashOf([]byte(docPolicy)) {
 		t.Fatalf("doc %+v", doc)
 	}
 	// The name port49d computes from the same policy and the opened
@@ -136,7 +136,7 @@ func TestADocumentWithAnUnusableNameIsRefusedWithoutEchoingIt(t *testing.T) {
 func TestADocumentWithAnUnusableSourceDeviceNameIsRefusedWithoutEchoingIt(t *testing.T) {
 	pub, key, _ := ed25519.GenerateKey(rand.Reader)
 	for _, bad := range []string{"leaf\nINJECTED", "leaf INJECTED", "leaf\x1b[2JINJECTED", ""} {
-		raw, err := Seal(NewDocument(1, time.Now(), []byte(docPolicy), "1.1.0", docInventory(),
+		raw, err := Seal(NewDocument(1, time.Now(), []byte(docPolicy), "1.4.0", docInventory(),
 			map[string][]string{"lab_file": {"leaf-01", bad}}), key)
 		if err != nil {
 			t.Fatal(err)
@@ -151,7 +151,7 @@ func TestADocumentWithAnUnusableSourceDeviceNameIsRefusedWithoutEchoingIt(t *tes
 // unknown signer is told apart from a bad signature (minor 4).
 func TestAPrintedFieldOfTheWrongShapeIsRefused(t *testing.T) {
 	pub, key, _ := ed25519.GenerateKey(rand.Reader)
-	d := NewDocument(1, time.Now(), []byte(docPolicy), "1.1.0", docInventory(), nil)
+	d := NewDocument(1, time.Now(), []byte(docPolicy), "1.4.0", docInventory(), nil)
 	d.PolicySHA256 = "sha256:\nINJECTED"
 	body, _ := json.Marshal(d)
 	if _, _, err := Open(sealBody(t, body, key), []ed25519.PublicKey{pub}); err == nil ||
@@ -166,7 +166,7 @@ func TestAPrintedFieldOfTheWrongShapeIsRefused(t *testing.T) {
 
 func TestAnUnknownFieldOrFormatIsRefused(t *testing.T) {
 	pub, key, _ := ed25519.GenerateKey(rand.Reader)
-	good, _ := json.Marshal(NewDocument(1, time.Now(), []byte(docPolicy), "1.1.0", docInventory(), nil))
+	good, _ := json.Marshal(NewDocument(1, time.Now(), []byte(docPolicy), "1.4.0", docInventory(), nil))
 	for name, body := range map[string]string{
 		"unknown field": strings.Replace(string(good), `"format"`, `"grants":["everyone"],"format"`, 1),
 		"other format":  strings.Replace(string(good), DocumentFormat, "port49-bundle/2", 1),
@@ -215,7 +215,7 @@ func TestAFlippedSignatureByteIsRefused(t *testing.T) {
 // service writes them are refused: what was verified is what was read.
 func TestASignedDocumentNotInTheServicesSpellingIsRefused(t *testing.T) {
 	pub, key, _ := ed25519.GenerateKey(rand.Reader)
-	good, _ := json.Marshal(NewDocument(1, time.Now(), []byte(docPolicy), "1.1.0", docInventory(), nil))
+	good, _ := json.Marshal(NewDocument(1, time.Now(), []byte(docPolicy), "1.4.0", docInventory(), nil))
 	for name, body := range map[string]string{
 		"duplicate key": strings.Replace(string(good), `"sequence":1`, `"sequence":99,"sequence":1`, 1),
 		"case-varied":   strings.Replace(string(good), `"platform_set"`, `"PLATFORM_SET"`, 1),
@@ -232,7 +232,7 @@ func TestASignedDocumentNotInTheServicesSpellingIsRefused(t *testing.T) {
 
 func TestANonCanonicalInventoryIsRefused(t *testing.T) {
 	pub, key, _ := ed25519.GenerateKey(rand.Reader)
-	d := NewDocument(1, time.Now(), []byte(docPolicy), "1.1.0", docInventory(), nil)
+	d := NewDocument(1, time.Now(), []byte(docPolicy), "1.4.0", docInventory(), nil)
 	// Valid, and the default it spells, but not the canonical form.
 	inv := strings.Replace(string(d.Inventory), `"addresses":["10.0.0.1","10.0.0.2"]}`,
 		`"addresses":["10.0.0.1","10.0.0.2"],"transport":"tcp"}`, 1)
@@ -249,7 +249,7 @@ func TestANonCanonicalInventoryIsRefused(t *testing.T) {
 
 func TestAZeroPublishedAtIsRefused(t *testing.T) {
 	pub, key, _ := ed25519.GenerateKey(rand.Reader)
-	d := NewDocument(1, time.Now(), []byte(docPolicy), "1.1.0", docInventory(), nil)
+	d := NewDocument(1, time.Now(), []byte(docPolicy), "1.4.0", docInventory(), nil)
 	d.PublishedAt = time.Time{}
 	body, _ := json.Marshal(d)
 	if _, _, err := Open(sealBody(t, body, key), []ed25519.PublicKey{pub}); err == nil ||
@@ -281,7 +281,7 @@ func TestAShortVerifyKeyIsSkipped(t *testing.T) {
 
 func TestUnreadSourcesAreReadBackAndCheckedForShape(t *testing.T) {
 	pub, key, _ := ed25519.GenerateKey(rand.Reader)
-	d := NewDocument(1, time.Now(), []byte(docPolicy), "1.1.0", docInventory(), nil)
+	d := NewDocument(1, time.Now(), []byte(docPolicy), "1.4.0", docInventory(), nil)
 	if body, _ := json.Marshal(d); strings.Contains(string(body), "unread_sources") {
 		t.Error("an older port49d would refuse a document with the field, and it is there with no source in it")
 	}

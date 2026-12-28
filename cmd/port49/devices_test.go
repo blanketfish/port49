@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/blanketfish/port49/internal/platform"
+	"github.com/blanketfish/port49/internal/platform/platformtest"
 )
 
 // A device-local account named as a username port49 serves on the device is
@@ -78,7 +79,7 @@ func checkConfigFixture(t *testing.T, block string) (pol, inv string) {
 		t.Fatal(err)
 	}
 	if strings.Contains(block, "platform_set:") { // the fixture's own pin gives way to the block's
-		body = bytes.Replace(body, []byte("platform_set: 1.0.0\n"), nil, 1)
+		body = bytes.Replace(body, []byte("platform_set: 1.4.0\n"), nil, 1)
 	}
 	if err := os.WriteFile(pol, append([]byte(block), body...), 0o600); err != nil {
 		t.Fatal(err)
@@ -244,7 +245,8 @@ func TestCheckConfigNeverPrintsASecret(t *testing.T) {
 // port49 noc's context. A quoted name, a tab, and Junos's protect: and
 // inactive: prefixes are read too.
 func TestCheckConfigFindsACollisionInAnyForm(t *testing.T) {
-	pol, inv := checkConfigFixture(t, "")
+	// On a set that sends Junos no rules, check-config needs no --config for the SRX.
+	pol, inv := checkConfigFixture(t, "platform_set: "+platformtest.Version+"\n")
 	for device, tt := range map[string]struct {
 		config string
 		want   int
@@ -365,7 +367,7 @@ func TestCheckConfigPointsAMissingLineAtWhereItIsWritten(t *testing.T) {
 	run([]string{"devices", "check-config", "--policy", pol, "--inventory", inv, "--device", "leaf-01", cfg}, &out, &errb)
 	for _, want := range []string{
 		"MISSING: " + cfg + ": aaa authorization commands all default group port49 local: ",
-		"(the platform set's line: port49 platform show --set 1.0.0 arista_eos)\n",
+		"(the platform set's line: port49 platform show --set " + platform.DefaultSet + " arista_eos)\n",
 		"MISSING: " + cfg + ": aaa accounting commands all default start-stop group port49: ",
 		"(the policy's platforms: block's line: port49 platform show --policy " + pol + " --inventory " + inv +
 			" arista_eos)\n",
@@ -564,7 +566,7 @@ func TestCheckConfigReadsEveryConsoleList(t *testing.T) {
 // A policy pinned to an older platform set gets one line saying a newer set has checks this one lacks, and how to look.
 // The line never changes the exit code, and a policy on the newest set gets none.
 func TestCheckConfigHintsAtANewerSet(t *testing.T) {
-	const hint = "note: platform set 1.3.0 is older than 1.4.0, which has config checks for arista_eos that this set lacks: " +
+	const hint = "note: platform set 0.9.0 is older than 1.4.0, which has config checks for arista_eos that this set lacks: " +
 		"run port49 platform upgrade to see what moving the pin would change\n"
 	body := "hostname leaf-01\n" +
 		"username breakglass privilege 15 role network-admin secret 0 x\n" +
@@ -573,7 +575,7 @@ func TestCheckConfigHintsAtANewerSet(t *testing.T) {
 	for _, tc := range []struct {
 		pin  string
 		want bool
-	}{{"1.3.0", true}, {"1.4.0", false}} {
+	}{{"0.9.0", true}, {"1.4.0", false}} {
 		pol, inv := checkConfigFixture(t, "platform_set: "+tc.pin+"\n")
 		cfg := filepath.Join(t.TempDir(), "leaf-01.cfg")
 		if err := os.WriteFile(cfg, []byte(body), 0o600); err != nil {
@@ -762,7 +764,7 @@ key_groups:
 }
 
 // ageFixture is junosFixture with a one-hour ceiling on the role noc holds
-// and an extra, already expired, grant of a 30m role: under set 1.1.0 every
+// and an extra, already expired, grant of a 30m role: on the shipped set every
 // Junos session lands in p49-remote, so its class is the least of them.
 func ageFixture(t *testing.T) (pol, inv, cfg string) {
 	t.Helper()

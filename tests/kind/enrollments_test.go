@@ -83,7 +83,7 @@ config:
 // enrollPolicy is a policy for a broker with a directory: no human subject declares a username (the
 // directory supplies them, and policy load refuses both), so the only subject is the machine one.
 func enrollPolicy(deviceNet string) string {
-	return `platform_set: 1.0.0
+	return `platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: network_admin, privilege: admin, permit: ["**"]}]
 subjects:

@@ -22,7 +22,7 @@ func sealedDocOn(t *testing.T, key ed25519.PrivateKey, seq int64, n int, at time
 		inv.Devices = append(inv.Devices, admission.Device{Name: "leaf" + string(rune('0'+i)), Platform: "arista_eos",
 			Addresses: []netip.Addr{netip.AddrFrom4([4]byte{first, 0, 0, byte(i)})}, Transport: admission.TransportTCP})
 	}
-	raw, err := bundle.Seal(bundle.NewDocument(seq, at, []byte(minimalPolicy), "1.1.0", inv, nil), key)
+	raw, err := bundle.Seal(bundle.NewDocument(seq, at, []byte(minimalPolicy), "1.4.0", inv, nil), key)
 	if err != nil {
 		t.Fatal(err)
 	}

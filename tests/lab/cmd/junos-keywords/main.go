@@ -25,7 +25,7 @@
 //	  tests/lab/results/L26-keywords-juniper_vjunos-router.yaml \
 //	  tests/lab/results/L26-keywords-juniper_vsrx.yaml \
 //	  tests/lab/results/L26-keywords-juniper_vsrx.run1.yaml \
-//	  > platforms/keywords/1.1.0/juniper_junos.yaml
+//	  > platforms/keywords/1.4.0/juniper_junos.yaml
 package main
 
 import (

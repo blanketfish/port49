@@ -97,7 +97,7 @@ func TestUnlessPresentNeverQuotesThePasswordLine(t *testing.T) {
 }
 
 func TestUnlessPresentIsValidated(t *testing.T) {
-	d, _ := Generic("1.3.0")
+	d, _ := Generic(DefaultSet)
 	d.ConfigChecks = []ConfigCheck{{Match: `^x`, UnlessPresent: `(`, Says: "says"}}
 	if err := Validate("x", d); err == nil || !strings.Contains(err.Error(), "unless_present") {
 		t.Fatalf("a pattern that does not compile: %v", err)
@@ -170,15 +170,6 @@ func TestSet140EnableChecks(t *testing.T) {
 		} {
 			if found(good) {
 				t.Errorf("%s: %q is found", name, good)
-			}
-		}
-	}
-	// 1.3.0's own check is untouched: a released set is never edited.
-	old, _ := Set("1.3.0")
-	for _, name := range []string{"arista_eos", "cisco_iosxe"} {
-		for _, c := range old[name].ConfigChecks {
-			if strings.Contains(c.Match, "enable default") && c.Match != `^aaa authentication enable default .*\b(local|enable)\s*$` {
-				t.Errorf("set 1.3.0 %s was edited: %q", name, c.Match)
 			}
 		}
 	}
@@ -269,23 +260,20 @@ func TestSet140FindsAnIOSXERouterWithNoEnableSecret(t *testing.T) {
 			t.Errorf("%s: %q does not say that `enable` is refused", tc.name, says)
 		}
 	}
-	// The other platforms, and the released sets, do not report it.
+	// The other platforms do not report it.
 	for _, name := range []string{"arista_eos", "cisco_nxos"} {
 		if _, fs, _ := set[name].ReadConfig([]byte(aaa + list)); len(fs) != 0 {
 			t.Errorf("%s: %+v", name, fs)
 		}
 	}
-	old, _ := Set("1.3.0")
-	if _, fs, _ := old["cisco_iosxe"].ReadConfig([]byte(aaa + list)); len(fs) != 0 {
-		t.Errorf("set 1.3.0 was edited: %+v", fs)
-	}
 }
 
-// Set 1.4.0's enable list check reports every list 1.3.0's did (a method that is not port49's at the end), and also a
+// The enable list check reports every list an earlier build's did (a method that is not port49's at the end), and also a
 // `local`, `enable`, `line` or `none` anywhere in the list, whatever words come before or after it. A list of port49
 // groups alone is not reported.
 func TestEnableDefaultCheckReportsEverythingTheOldOneDidAndMore(t *testing.T) {
-	old, _ := Set("1.3.0")
+	// The check an earlier build had, which read only a list ending in local or enable.
+	oldCheck := regexp.MustCompile(`^aaa authentication enable default .*\b(local|enable)\s*$`)
 	cur, _ := Set(DefaultSet)
 	match := func(set map[string]Dialect, name, line string) bool {
 		for _, c := range set[name].ConfigChecks {
@@ -319,13 +307,13 @@ func TestEnableDefaultCheckReportsEverythingTheOldOneDidAndMore(t *testing.T) {
 	for _, name := range []string{"arista_eos", "cisco_iosxe"} {
 		for _, l := range reported {
 			if !match(cur, name, l) {
-				t.Errorf("%s: 1.4.0 does not report %q", name, l)
+				t.Errorf("%s: does not report %q", name, l)
 			}
 		}
-		// Whatever 1.3.0 reported 1.4.0 reports.
+		// Whatever the earlier check reported, this one reports.
 		for _, l := range reported {
-			if match(old, name, l) && !match(cur, name, l) {
-				t.Errorf("%s: 1.3.0 reported %q and 1.4.0 does not", name, l)
+			if oldCheck.MatchString(l) && !match(cur, name, l) {
+				t.Errorf("%s: the earlier check reported %q and the shipped one does not", name, l)
 			}
 		}
 		for _, l := range []string{
@@ -336,7 +324,7 @@ func TestEnableDefaultCheckReportsEverythingTheOldOneDidAndMore(t *testing.T) {
 			"aaa authentication login default group port49 local",
 		} {
 			if match(cur, name, l) {
-				t.Errorf("%s: 1.4.0 reports %q", name, l)
+				t.Errorf("%s: reports %q", name, l)
 			}
 		}
 	}

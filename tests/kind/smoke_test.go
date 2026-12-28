@@ -478,7 +478,7 @@ func (s *smoke) cellWorkload(t *testing.T) {
 	l.Close()
 	server := strings.TrimSpace(s.c.Kubectl("config", "view", "--raw", "--minify", "-o", "jsonpath={.clusters[0].cluster.server}"))
 	writeFile(t, filepath.Join(dir, "inventory.yaml"), "devices:\n  - {name: smoke1, platform: arista_eos, addresses: ["+s.gateway+"]}\n")
-	writeFile(t, filepath.Join(dir, "policy.yaml"), `platform_set: 1.0.0
+	writeFile(t, filepath.Join(dir, "policy.yaml"), `platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: network_admin, privilege: admin, permit: ["**"]}]
 subjects:

@@ -28,7 +28,7 @@ import (
 )
 
 const sitesPolicy = `
-platform_set: 1.0.0
+platform_set: 1.4.0
 scopes:
   - {name: all_devices, match: {}}
   - {name: dc1_room, match: {site: dc1, location: %s}, on_missing: exclude}

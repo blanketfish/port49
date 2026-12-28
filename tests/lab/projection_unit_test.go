@@ -126,30 +126,30 @@ func TestOpURLProbes(t *testing.T) {
 func TestOpControlMissing(t *testing.T) {
 	const control = "operator, all it reaches"
 	for _, c := range []struct {
-		set, row, cmd string
-		ran, want     bool
+		variant, row, cmd string
+		ran, want         bool
 	}{
-		{"1.2.0", control, opURLCmd, false, true},
-		{"1.2.0", control, opURLCmd, true, false},
-		{"1.2.0", control, opAbbrevCmd, false, false}, // the abbreviation may be ambiguous; only the canonical form is mandatory
-		{"1.2.0", "admin keeping a keyword deny", opURLCmd, false, false},
-		{"1.1.0", control, opURLCmd, false, false},
+		{"no-reach-denies", control, opURLCmd, false, true},
+		{"no-reach-denies", control, opURLCmd, true, false},
+		{"no-reach-denies", control, opAbbrevCmd, false, false}, // the abbreviation may be ambiguous; only the canonical form is mandatory
+		{"no-reach-denies", "admin keeping a keyword deny", opURLCmd, false, false},
+		{"no-entry-denies", control, opURLCmd, false, false},
 	} {
-		if got := opControlMissing(c.set, c.row, c.cmd, c.ran); got != c.want {
+		if got := opControlMissing(c.variant, c.row, c.cmd, c.ran); got != c.want {
 			t.Errorf("%+v: %v", c, got)
 		}
 	}
 	found := false
-	for _, s := range projectionShapes120 {
+	for _, s := range projectionShapesNoReachDenies {
 		found = found || s.name == control
 	}
 	if !found {
-		t.Errorf("projectionShapes120 has no %q row for the control", control)
+		t.Errorf("projectionShapesNoReachDenies has no %q row for the control", control)
 	}
 }
 
 // TestProjectionShapes120Render runs without a device: each row of
-// projectionShapes120 renders, from this branch's code and the lab inventory,
+// projectionShapesNoReachDenies renders, from this branch's code and the lab inventory,
 // the shape its `want` names, so the differential's run is not wasted on a row
 // whose reply differs (plan 9b1 Task 9, Step 1). The entry deny rides every
 // capability row, the control carries none, and the readonly rows with a deny
@@ -161,8 +161,8 @@ func TestProjectionShapes120Render(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, node := range []string{"srx1", "vsrx1"} {
-		for _, s := range projectionShapes120 {
-			body := projectionPolicy("1.2.0", s.roles)
+		for _, s := range projectionShapesNoReachDenies {
+			body := projectionPolicy("no-reach-denies", s.roles)
 			path := filepath.Join(t.TempDir(), "shape.yaml")
 			if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 				t.Fatal(err)
@@ -182,6 +182,19 @@ func TestProjectionShapes120Render(t *testing.T) {
 			}
 			if got != s.want {
 				t.Errorf("%s on %s: want the %s shape, rendered %s (%s)", s.name, node, s.want, got, res.Projection.FailClosed)
+			}
+			// Without reach denies the readonly denying `show security` is sent `view` alone; with
+			// them it is sent view-configuration too (the shipped reply, projectionShapesShipped).
+			if s.name == "readonly denying show security" {
+				var perm string
+				for _, a := range res.Blob.Attributes {
+					if v, ok := strings.CutPrefix(a, "user-permissions="); ok {
+						perm = v
+					}
+				}
+				if perm != "view" {
+					t.Errorf("%s on %s: user-permissions is %q, want view: the variant is not the one without reach denies", s.name, node, perm)
+				}
 			}
 			// The differential's `op url` probe: the entry deny is the projection's
 			// alone (the engine's decision on `op url` is the role's, a permit where

@@ -37,7 +37,8 @@ func TestAStartAndCheckConfigRefuseAPolicyWithNoPlatformSet(t *testing.T) {
 	start := run(ctx, d.cfgPath)
 	if start == nil || !strings.Contains(start.Error(), "platform_set is missing") ||
 		!strings.Contains(start.Error(), "platform_set: "+platform.DefaultSet) ||
-		!strings.Contains(start.Error(), "1 device on juniper_junos is not sent") || strings.Contains(start.Error(), "\n") {
+		!strings.Contains(start.Error(), "The policy covers 1 juniper_junos device. If people already log in to it through port49, "+
+			"load the login classes on the devices first") || strings.Contains(start.Error(), "\n") {
 		t.Fatalf("the start: %v", start)
 	}
 	var check bytes.Buffer
@@ -45,8 +46,34 @@ func TestAStartAndCheckConfigRefuseAPolicyWithNoPlatformSet(t *testing.T) {
 		!strings.Contains(check.String(), "a start would fail") {
 		t.Errorf("%d refusals, want the start's one, %v:\n%s", n, start, check.String())
 	}
-	d.setPolicy(t, func(s string) string { return pinned(s, "1.3.0") })
+	d.setPolicy(t, func(s string) string { return pinned(s, platform.DefaultSet) })
 	if start, check := warned(t, d); strings.Contains(start+check, "platform_set") {
 		t.Errorf("said of a policy that names one:\n%s\n%s", start, check)
+	}
+}
+
+// A policy that names a set port49 does not have is refused at a start and by check-config in one line, with the
+// sets port49 has, and from a newer port49 it says to upgrade the program.
+func TestAStartAndCheckConfigRefuseASetPort49DoesNotHave(t *testing.T) {
+	d := newDriftTree(t)
+	d.setInventory(t, "devices:\n  - {name: leaf1, platform: arista_eos, addresses: [127.0.0.1]}\n"+
+		"  - {name: srx1, platform: juniper_junos, addresses: [127.0.0.2]}\n"+
+		"key_groups:\n  - {match: {cidr: 127.0.0.0/8}, key_ref: k}\n")
+	for _, c := range []struct{ set, want, classes string }{
+		{"0.1.0", "platform_set: this port49 has no platform set 0.1.0. It has ", "load the login classes on the devices first"},
+		{"9.0.0", "Set 9.0.0 is from a newer port49, so upgrade this program first", ""},
+	} {
+		d.setPolicy(t, func(s string) string { return pinned(s, c.set) })
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		start := run(ctx, d.cfgPath)
+		cancel()
+		if start == nil || !strings.Contains(start.Error(), c.want) || strings.Contains(start.Error(), "\n") ||
+			strings.Contains(start.Error(), "login classes") != (c.classes != "") {
+			t.Fatalf("%s, the start: %v", c.set, start)
+		}
+		var check bytes.Buffer
+		if n := checkConfig(d.cfgPath, config.RoleDaemon, &check); n != 1 || !strings.Contains(check.String(), start.Error()) {
+			t.Errorf("%s: %d refusals, want the start's one, %v:\n%s", c.set, n, start, check.String())
+		}
 	}
 }
