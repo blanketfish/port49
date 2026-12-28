@@ -49,6 +49,8 @@ type HeldRemoval struct {
 	Why []string `json:"why,omitempty"`
 	// Note is how it waits: see NoteOver.
 	Note string `json:"note,omitempty"`
+	// Held is why the device's own change of key, transport or address waits with it, for NoteChange. Not compared either.
+	Held string `json:"held,omitempty"`
 }
 
 // The Note of a waiting entry: over the limit, left of a list that waited before, waiting for the hour without a record, seen for the
@@ -59,6 +61,7 @@ const (
 	NoteNoRecord = "no_record"
 	NoteUnseen   = "unseen"
 	NoteMoved    = "moved"
+	NoteChange   = "change" // its change of key, transport or address is held, and the device waits whole with it
 )
 
 // Has is whether reason is one of r's.

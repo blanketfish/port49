@@ -9,11 +9,10 @@ import (
 )
 
 // attrLoss is a source whose devices lost an attribute that a scope or a key group in the policy names: the devices, in the order of the
-// list in force, and how many devices the source had. Reason says it in the words of a person who has to decide.
+// list in force. Reason says it in the words of a person who has to decide.
 type attrLoss struct {
 	Source  string
 	Devices []string
-	Of      int
 	Reason  string
 }
 
@@ -85,7 +84,7 @@ func lostAttributes(prev *Published, next *policy.Policy, fresh []deviceAttrs, l
 		if len(gone) == 0 {
 			continue
 		}
-		out = append(out, attrLoss{Source: name, Devices: gone, Of: len(held),
+		out = append(out, attrLoss{Source: name, Devices: gone,
 			Reason: lostReason(name, len(gone), len(held), lost, used)})
 	}
 	return out
@@ -111,7 +110,7 @@ func lostReason(source string, devices, of int, lost map[string]int, used map[st
 		if more := len(who) - 3; more > 0 {
 			list += fmt.Sprintf(" and %d more", more)
 		}
-		parts = append(parts, fmt.Sprintf("%s on %d devices, used in %s", attr, lost[attr], list))
+		parts = append(parts, fmt.Sprintf("%s on %s, used in %s", attr, countOf(lost[attr]), list))
 	}
 	return fmt.Sprintf("%d of %d devices of source %s lost an attribute that the policy uses (%s), so those scopes and key groups select "+
 		"them no more: their grants stop, and so may a deny or a second factor that they carry. Most likely map in port49-inventory.yaml has "+

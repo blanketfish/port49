@@ -3,6 +3,7 @@ package synccmd
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -352,5 +353,74 @@ func TestTheLimitLineOfLostAttributesHasItsOwnNumbers(t *testing.T) {
 	if !strings.Contains(b.String(), "21 of 100 devices of a would lose an attribute that your policy uses; 10 lost one already within the hour.") ||
 		strings.Contains(b.String(), "would be gone within an hour") {
 		t.Errorf("%s", b.String())
+	}
+}
+
+// The answer of the service as JSON is what a command prints: 8 of 100 lost an attribute, then 5 more (the inventory package tests that a
+// real sync's answer has these numbers in this shape).
+func TestTheLimitLineOfLostAttributesReadsTheNumbersFromTheServicesAnswer(t *testing.T) {
+	var res inventory.Result
+	answer := `{"outcome":"published","approve_id":"02d5f44f220393a5","removal_limit":10,"source_devices":{"a":100},
+		"loss_hour":{"a":{"would_be_gone":13,"gone_already":8,"size":100}},
+		"held_removals":[{"device":"leaf-09","source":"a","reasons":["attribute_lost"],"platform":"arista_eos","addresses":"10.0.0.9",
+		"why":["5 of 100 devices of source a lost an attribute that the policy uses; 8 lost one already within the hour"],"note":"over_limit"}]}`
+	if err := json.Unmarshal([]byte(answer), &res); err != nil {
+		t.Fatal(err)
+	}
+	var b bytes.Buffer
+	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
+	if !strings.Contains(b.String(), "13 of 100 devices of a would lose an attribute that your policy uses; 8 lost one already within the hour.") {
+		t.Errorf("%s", b.String())
+	}
+}
+
+// At a later sync the hour's numbers that the entries began to wait with stand once below the list, and not in every row.
+func TestTheHoursNumbersOfALaterSyncStandOnceBelowTheListAndNotInEveryRow(t *testing.T) {
+	why := "no longer in a (12 of 100 devices of a would be gone within an hour; 9 are gone already)"
+	res := inventory.Result{Outcome: "unchanged", HeldID: "83a94fbb50416621", RemovalLimit: 10, SourceDevices: map[string]int{"a": 100},
+		HeldRemovals: []inventory.HeldRemoval{
+			{Device: "leaf-01", Source: "a", Reasons: []string{"removed"}, Why: []string{why}, Note: inventory.NoteWaited},
+			{Device: "leaf-02", Source: "a", Reasons: []string{"removed"}, Why: []string{why}, Note: inventory.NoteWaited}}}
+	var b bytes.Buffer
+	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
+	if n := strings.Count(b.String(), "12 of 100 devices of a would be gone within an hour; 9 are gone already"); n != 1 ||
+		!strings.Contains(b.String(), "When they began to wait: 12 of 100") {
+		t.Errorf("%d times:\n%s", n, b.String())
+	}
+}
+
+// A change that waits beside the entries has its source to undo in as well, and a list of moved devices has no stolen device to approve
+// alone.
+func TestUndoNamesTheSourceOfAChangeBesideTheEntriesAndAMoveHasNoStolenDevice(t *testing.T) {
+	res := inventory.Result{Outcome: "unchanged", HeldID: "83a94fbb50416621", RemovalLimit: 10, ChangeLimit: 3,
+		Held:        []inventory.HeldChange{{Device: "leaf-09", From: "key x", To: "key y"}},
+		HeldSources: map[string]string{"leaf-09": "netbox"},
+		HeldRemovals: []inventory.HeldRemoval{{Device: "spine-01", Source: "b", To: "a", Reasons: []string{"moved", "address"}, Why: []string{"x", "y"},
+			Note: inventory.NoteMoved}}}
+	var b bytes.Buffer
+	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
+	out := b.String()
+	if !strings.Contains(out, "Undo it in a and netbox.") || strings.Contains(out, "stolen") {
+		t.Errorf("%s", out)
+	}
+	res.HeldRemovals = append(res.HeldRemovals, removal("leaf-02", "a", "removed"))
+	b.Reset()
+	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
+	if !strings.Contains(b.String(), "A stolen device goes out at once that way.") {
+		t.Errorf("%s", b.String())
+	}
+}
+
+// A device that waits with its entry because its own change waits says so in its row.
+func TestADeviceThatWaitsWithItsChangeSaysWhyInItsRow(t *testing.T) {
+	res := inventory.Result{Outcome: "unchanged", HeldID: "83a94fbb50416621", RemovalLimit: 10, ChangeLimit: 3,
+		HeldRemovals: []inventory.HeldRemoval{{Device: "d-05", Source: "a", Reasons: []string{"no_login"}, Why: []string{"nobody could log in"}, Change: "key room → key net10",
+			Note: inventory.NoteChange, Held: "its key change is over the limit of 3 an hour (safety.max_connection_changes)"}}}
+	var b bytes.Buffer
+	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
+	for _, want := range []string{"its key change is over the limit of 3 an hour", "approving it also gives it key room → key net10"} {
+		if !strings.Contains(b.String(), want) {
+			t.Errorf("want %q in:\n%s", want, b.String())
+		}
 	}
 }

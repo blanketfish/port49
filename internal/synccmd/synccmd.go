@@ -155,18 +155,25 @@ func printUnread(w io.Writer, res inventory.Result) {
 // waitingLines is how many devices a plain sync lists of those that wait; a dry run lists every one.
 const waitingLines = 10
 
-// shownWhy is the text of r's reason number k as a row or a line below shows it. At the sync that sets it waiting the numbers of the hour
-// are in the limit line, so they are left off here; at a later sync they are the ones it began to wait with, and are the only place left that
-// says them.
+// shownWhy is the text of r's reason number k as a row shows it, without the hour's numbers. At the sync that sets it waiting they are in
+// the limit line, at a later sync the ones it began to wait with stand once below the list (limitLines).
 func shownWhy(r inventory.HeldRemoval, k int) string {
 	if k >= len(r.Why) {
 		return ""
 	}
 	w := r.Why[k]
-	if i := strings.LastIndex(w, " ("); r.Note == inventory.NoteOver && i > 0 && strings.HasSuffix(w, " already)") {
-		w = w[:i]
+	if _, text := hourOf(w); text != "" {
+		w = strings.TrimSuffix(w, " ("+text+")")
 	}
 	return w
+}
+
+// hourOf is the hour's numbers that a removal's text has stored with it, "" if it has none.
+func hourOf(w string) (before, numbers string) {
+	if i := strings.LastIndex(w, " ("); i > 0 && strings.HasSuffix(w, " already)") {
+		return w[:i], w[i+2 : len(w)-1]
+	}
+	return w, ""
 }
 
 // whyRemoval is the last column of a device that waits: what each of its reasons says, the long ones of a refusal and of a lost attribute
@@ -191,6 +198,8 @@ func whyRemoval(r inventory.HeldRemoval, limit int) string {
 		parts = append(parts, "approving it also gives it "+r.Change) // names of keys and addresses, before the approval
 	}
 	switch r.Note {
+	case inventory.NoteChange:
+		parts = append(parts, r.Held)
 	case inventory.NoteWaited:
 		parts = append(parts, "left of a longer list that waited")
 	case inventory.NoteNoRecord:
@@ -396,7 +405,7 @@ func printWaiting(w io.Writer, res inventory.Result, full bool, name string, st 
 		undo = strings.Join(undoIn(res), " and ")
 	}
 	only := "Add --device " + first + "."
-	if len(res.HeldRemovals) > 0 {
+	if slices.ContainsFunc(res.HeldRemovals, func(r inventory.HeldRemoval) bool { return r.FirstRemoval() != "" }) {
 		only += " A stolen device goes out at once that way."
 	}
 	fmt.Fprintf(w, "Right?         %s --approve %s\n", name, res.HeldID)
@@ -418,6 +427,9 @@ func undoIn(res inventory.Result) []string {
 	set := map[string]bool{}
 	for _, r := range res.HeldRemovals {
 		set[inventory.Printable(cmp.Or(r.To, r.Source))] = true
+	}
+	for _, src := range res.HeldSources { // the changes that wait beside the entries
+		set[inventory.Printable(src)] = true
 	}
 	return slices.Sorted(maps.Keys(set))
 }
@@ -476,6 +488,21 @@ func limitLines(res inventory.Result) []string {
 	}
 	if moved {
 		out = append(out, "A device that comes from another source waits if its addresses, transport or key are another, or if it loses a login or an attribute: another source could have taken it over.")
+	}
+	// At a later sync the hour's numbers are the ones the entries began to wait with, and stand here once, not in every row.
+	var began []string
+	for _, r := range res.HeldRemovals {
+		if r.Note == inventory.NoteOver {
+			continue
+		}
+		for _, w := range r.Why {
+			if _, numbers := hourOf(w); numbers != "" && !slices.Contains(began, numbers) {
+				began = append(began, numbers)
+			}
+		}
+	}
+	if len(began) > 0 {
+		out = append(out, "When they began to wait: "+strings.Join(began[:min(3, len(began))], "; ")+".")
 	}
 	if waited {
 		out = append(out, "Some of them are what is left of a longer list that waited: they wait until someone approves or undoes it, however few they are now.")

@@ -1116,3 +1116,12 @@ func TestARefusedListFromTheServiceSaysPort49dMayHaveMissedLists(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 }
+
+// With nothing approved the refusal names the devices too, and does not say "not approved": nothing was.
+func TestCheckFromNamesTheRemovedDevicesWhenNoneWasApproved(t *testing.T) {
+	old, new := checkPair(t, 100, 88)
+	err := CheckFrom(old, new, 10, "fix the source of truth", nil, time.Now())
+	if err == nil || !strings.Contains(err.Error(), "; removed: d88, d89, d90, d91, d92 and 7 more") || strings.Contains(err.Error(), "not approved") {
+		t.Fatalf("12 of 100: %v", err)
+	}
+}

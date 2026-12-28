@@ -2,6 +2,7 @@ package inventory
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -247,9 +248,6 @@ type verdict struct {
 	// gone is the removals that this sync lets through under the limit, to be counted for the hour.
 	gone             []goneRecord
 	hours, lossHours map[string]HourCount
-	// source is the sources' records as they are given, and sourcePol the policy over them, before any hold put an old record back.
-	source    admission.Inventory
-	sourcePol *policy.Policy
 	// approved is the removals that the approval let through, and back the devices it named that the sources have in service again.
 	approved []HeldRemoval
 	back     []string
@@ -263,6 +261,10 @@ type verdict struct {
 	pulled map[string]bool
 	// whole is each device whose entry an approval let through: all of its record or none goes, so if it is held after all, it is held whole.
 	whole map[string]bool
+	// entry is each device that has an entry, and joined the changes of those that are held all the same, by the limit or by another
+	// device's address: such a device waits with its entry, whole, and is on the list once.
+	entry  map[string]bool
+	joined []HeldChange
 }
 
 // hold is spec §10's rule over next, the sources' inventory under the policy, against prev, the bundle in force. inv is
@@ -270,9 +272,12 @@ type verdict struct {
 // unserved the ones the sources gave that port49 can't serve. Called under mu.
 func (s *Syncer) hold(policyRaw []byte, prev *Published, prevPol, next *policy.Policy, inv admission.Inventory,
 	unserved []admission.Device, filled map[string]bool, allow *allowance, j judged, now time.Time) (verdict, error) {
-	v := verdict{next: next, inv: inv, source: inv, sourcePol: next, state: s.changes.at(now), whole: map[string]bool{}}
+	v := verdict{next: next, inv: inv, state: s.changes.at(now), whole: map[string]bool{}, entry: map[string]bool{}}
 	for device := range j.approved {
 		v.whole[device] = true
+	}
+	for device := range j.all {
+		v.entry[device] = true
 	}
 	v.before = v.state.Removals
 	if prev == nil {
@@ -319,11 +324,30 @@ func (s *Syncer) hold(policyRaw []byte, prev *Published, prevPol, next *policy.P
 	}
 	v.loosened = rest
 	// With an allowance, what isn't on its list was not shown to anybody, however few there are.
+	var hold []HeldChange
 	if len(rest) > 0 && (allow != nil || stays || now.Before(v.state.FullUntil) || len(counted) > s.MaxConnectionChanges) {
-		if err := v.holdBack(policyRaw, prev, prevPol, rest, nil, now); err != nil {
-			return verdict{}, err
+		hold = rest
+	}
+	// The entries that wait, and the ones of sources that can't be read, which wait as before: their devices keep their whole old record.
+	waiting := slices.Clone(j.list)
+	for _, r := range v.before {
+		if filled[r.Device] && !slices.ContainsFunc(waiting, func(h HeldRemoval) bool { return h.Device == r.Device }) {
+			waiting = append(waiting, r) // its source is not read, so nothing says that it is back or gone
 		}
 	}
+	if len(hold)+len(waiting) > 0 {
+		if err := v.holdBack(policyRaw, prev, prevPol, hold, waiting, now); err != nil {
+			return verdict{}, err
+		}
+		if hold == nil { // the changes under the limit still count, but not the ones that a claim held
+			v.loosened = slices.DeleteFunc(slices.Clone(rest), func(c HeldChange) bool {
+				return slices.ContainsFunc(v.joined, func(o HeldChange) bool { return o.Device == c.Device }) ||
+					slices.ContainsFunc(v.held, func(o HeldChange) bool { return o.Device == c.Device })
+			})
+		}
+	}
+	waiting = v.joinEntries(waiting, j, s.MaxConnectionChanges, len(counted), now.Before(v.state.FullUntil))
+	v.removals = waiting
 	v.held = append(v.held, unseen...)
 	slices.SortFunc(v.held, func(a, b HeldChange) int { return strings.Compare(a.Device, b.Device) })
 	v.moreClaims(inv, unserved, filled)
@@ -443,9 +467,15 @@ func (v *verdict) holdBack(policyRaw []byte, prev *Published, prevPol *policy.Po
 	for _, c := range v.allowed {
 		allowed[c.Device] = c
 	}
+	// A device with an entry is held whole, whatever its change is.
 	hold := func(c HeldChange) {
 		held[c.Device] = c
-		record[c.Device], address[c.Device] = c.MovesKey(), c.MovesAddress()
+		record[c.Device], address[c.Device] = c.MovesKey() || v.entry[c.Device], c.MovesAddress() || v.entry[c.Device]
+	}
+	// A change that passed is the device's own as well, if another held device takes its address.
+	passed := map[string]HeldChange{}
+	for _, c := range bundle.ConnectionChanges(prevPol, v.next, now) {
+		passed[c.Device] = c
 	}
 	for _, c := range changes {
 		hold(c)
@@ -492,7 +522,10 @@ func (v *verdict) holdBack(policyRaw []byte, prev *Published, prevPol *policy.Po
 				}
 				c, ok := held[d.Name]
 				if !ok {
-					c = allowed[d.Name]
+					c, ok = allowed[d.Name]
+				}
+				if !ok {
+					c = passed[d.Name]
 				}
 				whole := record[d.Name] || v.whole[d.Name]
 				hold(bundle.Readdressed(c, sourcePol, d.Name, old.Addresses, is[d.Name].Addresses))
@@ -530,6 +563,10 @@ func (v *verdict) holdBack(policyRaw []byte, prev *Published, prevPol *policy.Po
 	}
 	v.loosened = nil
 	for _, c := range held {
+		if v.entry[c.Device] {
+			v.joined = append(v.joined, c)
+			continue
+		}
 		v.held = append(v.held, c)
 	}
 	v.allowed = slices.DeleteFunc(v.allowed, func(c HeldChange) bool { _, v.pulled[c.Device] = held[c.Device]; return v.pulled[c.Device] })
@@ -537,6 +574,64 @@ func (v *verdict) holdBack(policyRaw []byte, prev *Published, prevPol *policy.Po
 	slices.SortFunc(v.claims, bundle.CompareClaims)
 	v.claims = slices.Compact(v.claims)
 	return nil
+}
+
+// joinEntries is waiting with the entries of the devices in joined that didn't wait yet: a device with an entry whose change is held
+// waits with it, whole, and counts in no hourly count. Each says in its Held why its change waits, with the real limit.
+func (v *verdict) joinEntries(waiting []HeldRemoval, j judged, limit, changed int, noRecord bool) []HeldRemoval {
+	done := map[string]bool{}
+	for _, c := range v.joined {
+		if done[c.Device] {
+			continue
+		}
+		done[c.Device] = true
+		if j.waits[c.Device] {
+			continue
+		}
+		e := j.all[c.Device]
+		e.Note, e.Held = NoteChange, changeWaits(c, limit, changed, noRecord)
+		waiting = append(waiting, e)
+	}
+	v.gone = slices.DeleteFunc(slices.Clone(j.gone), func(g goneRecord) bool { return done[g.Device] })
+	// What waits counts in no hourly count.
+	for _, e := range waiting {
+		if e.Note != NoteChange {
+			continue
+		}
+		for hours, has := range map[*map[string]HourCount]bool{&j.hours: e.FirstRemoval() != "", &j.lossHours: e.Has(AttributeLost)} {
+			if h, ok := (*hours)[e.Source]; ok && has && h.Would > 0 {
+				h.Would--
+				(*hours)[e.Source] = h
+			}
+		}
+	}
+	slices.SortFunc(waiting, func(a, b HeldRemoval) int {
+		return cmp.Or(strings.Compare(a.Device, b.Device), strings.Compare(a.Source, b.Source))
+	})
+	return waiting
+}
+
+// changeWaits is why c, the key, transport or address change of a device that waits with its entry, is held.
+func changeWaits(c HeldChange, limit, changed int, noRecord bool) string {
+	what := "address"
+	if c.MovesKey() {
+		what = "transport"
+		if strings.HasPrefix(c.From, "key") && strings.HasPrefix(c.To, "key") {
+			what = "key"
+		}
+		if c.MovesAddress() {
+			what += " and address"
+		}
+	}
+	switch {
+	case limit == 0:
+		return fmt.Sprintf("its %s change is held: port49 holds back every such change (safety.max_connection_changes: 0)", what)
+	case noRecord:
+		return fmt.Sprintf("its %s change is held: port49 has no record of the last hour", what)
+	case changed > limit:
+		return fmt.Sprintf("its %s change is over the limit of %d an hour (safety.max_connection_changes)", what, limit)
+	}
+	return fmt.Sprintf("its %s change is held: another device has its address, or a longer list of changes waits", what)
 }
 
 // changeText is what a device's changes are, in the words of a held change: the key and the address it would get.

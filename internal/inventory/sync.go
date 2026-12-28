@@ -63,8 +63,10 @@ type Result struct {
 	Reason  string            `json:"reason,omitempty"`
 	// Held is each change of a key, transport or address this sync held back, HeldID what allows them, and HeldSummary the line
 	// about them (spec §10, "Held changes").
-	Held   []HeldChange `json:"held,omitempty"`
-	HeldID string       `json:"approve_id,omitempty"`
+	Held []HeldChange `json:"held,omitempty"`
+	// HeldSources is the source that gives each device of Held now, so that a command can say where to undo it.
+	HeldSources map[string]string `json:"held_sources,omitempty"`
+	HeldID      string            `json:"approve_id,omitempty"`
 	// HeldSummary is the line for the log. It is not in the answer: each command words it with its own name.
 	HeldSummary string `json:"-"`
 	// RemovalLimit is the share of a source's devices that may go without approval, SourceDevices how many devices each source has in
@@ -702,8 +704,13 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 	hidden := 0
 	var unserved []admission.Device
 	read = s.readSources(ctx, caller, trigger, only, prev, func(source string) bool { return s.dry || allow.needs(source) },
-		func(source string) bool { return s.dry || allow.goesOnEmpty(source) })
+		allow.goesOnEmpty)
 	if read.failed != "" {
+		for _, f := range read.faults {
+			if f.empty {
+				read.failed += allow.movedOutOf(f.source)
+			}
+		}
 		return held(Result{Outcome: OutcomeFailed, Reason: read.failed, sourced: len(read.faults) > 0})
 	}
 	unreads = append(s.unreadSources(prev, s.Now()), read.old...)
@@ -892,6 +899,14 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		r.Held, r.Allowed, r.Released, r.HeldSummary = v.held, v.allowed, v.released, heldLine(v.held, s.MaxConnectionChanges,
 			s.Now().Before(v.state.FullUntil))
 		r.KeysReplaced = v.replaced
+		for _, c := range v.held {
+			if src, ok := owner[c.Device]; ok {
+				if r.HeldSources == nil {
+					r.HeldSources = map[string]string{}
+				}
+				r.HeldSources[c.Device] = src
+			}
+		}
 		r.StillHeld, r.AllowWith = v.stillHeld(allow)
 		r.StillHeldSummary = stillHeldLine(r.StillHeld, r.AllowWith)
 		if len(v.held)+len(v.removals) > 0 {
@@ -904,7 +919,7 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 				r.refusedBy = s.names()
 			}
 			r.HeldRemovals = v.removals
-			r.RemovalHours = v.hours
+			r.RemovalHours, r.LossHours = v.hours, v.lossHours
 			r.HeldSummary = waitingLine(v.held, v.removals, r.HeldID)
 		}
 		r.ApprovedRemovals, r.Back = v.approved, v.back
@@ -1035,7 +1050,11 @@ func (s *Syncer) waits(name, trigger string) bool {
 
 // fault is a source that failed in a sync, though it answered since the start. key is what its next failure is compared with, so
 // that each is said once, and line says what port49 goes on with.
-type fault struct{ source, key, line string }
+type fault struct {
+	source, key, line string
+	// empty is that the source answered with no device.
+	empty bool
+}
 
 // reads is what readSources found.
 type reads struct {
@@ -1052,7 +1071,7 @@ type reads struct {
 // readSources reads each source that is due: named in only, every one when only is empty, and any not tried since the
 // start. One that fails goes on with its last answer, or with the devices prev has of it if it may be filled in. The sync ends if a
 // source has neither, or if none answered and one of them had since the start. must says of a source that this sync needs its answer: a dry run needs every source's, an approval the sources of what it approves.
-// A source that answers in this very sync with no device gives none, and goesOnEmpty says whether the sync goes on with its last answer all the same: a dry run does, an approval only of devices that moved from it.
+// A source that answers in this very sync with no device gives none, and goesOnEmpty says whether the sync goes on with its last answer all the same: an approval only of devices that moved from it. A dry run needs every source's answer, so it does not.
 // The ones that failed last time come last, and the ones after a source that used up the time aren't asked. Called under mu.
 func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only []string, prev *Published, must, goesOnEmpty func(source string) bool) reads {
 	if s.fetched == nil {
@@ -1139,7 +1158,7 @@ func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only [
 			s.fails(name, key)
 			continue
 		}
-		f := fault{source: name, key: key}
+		f := fault{source: name, key: key, empty: empty}
 		if must(name) && !(empty && goesOnEmpty(name)) { // an emptied source may have lost its devices to another: an approval of them goes on with its last answer
 			return reads{faults: []fault{f}, failed: reason + s.whyAllWait(name, prev, true)}
 		}

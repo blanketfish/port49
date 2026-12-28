@@ -190,18 +190,13 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 	if prev == nil {
 		return nil
 	}
-	held := slices.Clone(j.list)
+	held := v.removals
 	for _, r := range j.all {
 		if j.approved[r.Device] {
 			v.approved = append(v.approved, r)
 		}
 	}
-	v.gone, v.hours, v.lossHours = j.gone, j.hours, j.lossHours
-	for _, r := range v.before {
-		if filled[r.Device] && !slices.ContainsFunc(held, func(h HeldRemoval) bool { return h.Device == r.Device }) {
-			held = append(held, r) // its source is not read, so nothing says that it is back or gone
-		}
-	}
+	v.hours, v.lossHours = j.hours, j.lossHours
 	if allow != nil {
 		for _, r := range allow.removals {
 			if _, entry := j.all[r.Device]; present[r.Device] && !entry && !slices.Contains(v.back, r.Device) {
@@ -210,22 +205,15 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 		}
 		slices.Sort(v.back)
 	}
-	slices.SortFunc(held, func(a, b HeldRemoval) int { return strings.Compare(a.Device, b.Device) })
 	slices.SortFunc(v.approved, func(a, b HeldRemoval) int { return strings.Compare(a.Device, b.Device) })
 	for _, g := range v.gone {
 		v.state.Gone = slices.DeleteFunc(slices.Clone(v.state.Gone), func(o goneRecord) bool { return o.Device == g.Device && o.Source == g.Source && o.Kind == g.Kind })
 		v.state.Gone = append(v.state.Gone, g)
 	}
-	v.removals = held
-	if len(held) > 0 {
-		if err := v.holdBack(policyRaw, prev, prevPol, nil, held, now); err != nil {
-			return err
-		}
-	}
 	// Approved and allowed is what really went through: a device that still waits, for any reason, is not.
 	waiting := func(device string) bool {
 		return slices.ContainsFunc(held, func(h HeldRemoval) bool { return h.Device == device }) ||
-			slices.ContainsFunc(v.held, func(c HeldChange) bool { return c.Device == device }) || v.pulled[device]
+			slices.ContainsFunc(v.held, func(c HeldChange) bool { return c.Device == device })
 	}
 	v.approved = slices.DeleteFunc(v.approved, func(r HeldRemoval) bool { return waiting(r.Device) })
 	v.allowed = slices.DeleteFunc(v.allowed, func(c HeldChange) bool { return waiting(c.Device) })
@@ -270,6 +258,25 @@ func (a *allowance) goesOnEmpty(source string) bool {
 		}
 	}
 	return true
+}
+
+// movedOutOf is what to add to the refusal of an approval that source's empty answer ends: if the approval lists changes besides, it
+// needs every source's answer, and the devices that moved out of source can be approved alone. "" if it does not apply.
+func (a *allowance) movedOutOf(source string) string {
+	if a == nil || len(a.changes) == 0 {
+		return ""
+	}
+	var names []string
+	for _, r := range a.removals {
+		if r.Source == source && r.To != "" {
+			names = append(names, r.Device)
+		}
+	}
+	if len(names) == 0 {
+		return ""
+	}
+	slices.Sort(names)
+	return ". This approval lists changes of other devices as well, so it needs " + source + "'s answer. To approve only the devices that moved out of it, add --device " + strings.Join(names, " ")
 }
 
 // waitingLine is the log's line about what waits for approval, once for each list: how many, which, what to run and by whom, and what
