@@ -103,11 +103,11 @@ const (
 )
 
 // "If the CA is lost" has a Containers tab with the blocks that find the old fingerprint, clear the volume and make the new CA, and forget the old one; the
-// encryption key page has a block that puts a saved key back. Both are written after this test; until then it skips, saying why.
+// encryption key page has a block that puts a saved key back.
 func TestTheKeyPagesHaveTheCompleteContainerBlocks(t *testing.T) {
 	blocks, _, ok := containerBlocks(t, issuingCAPage, "## If the CA is lost {#if-the-ca-is-lost}")
 	if !ok {
-		t.Skip("operate/keys/issuing-ca.md has no Containers tab under \"If the CA is lost\" yet (accuracy finding 3)")
+		t.Fatal("operate/keys/issuing-ca.md has no Containers tab under \"If the CA is lost\"")
 	}
 	all := strings.Join(blocks, "\n")
 	for _, w := range []string{"issuing as", "docker compose stop port49-broker", "port49_broker-state", "init-issuing-ca", "forget-issuing-ca --current sha256:<the old fingerprint>", "docker compose start port49-broker"} {
@@ -120,7 +120,7 @@ func TestTheKeyPagesHaveTheCompleteContainerBlocks(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !strings.Contains(string(body), "{#put-back}") {
-		t.Skip("operate/keys/encryption-key.md has no section \"Put a saved key back\" yet (accuracy finding 8)")
+		t.Fatal("operate/keys/encryption-key.md has no section \"Put a saved key back\"")
 	}
 	put := pageBlockAfter(t, string(body), "{#put-back}")
 	for _, w := range []string{"docker compose run --rm setup", "tar -C", "key sealing --id e2 --import", "port49_port49d-etc", "port49_broker-etc"} {

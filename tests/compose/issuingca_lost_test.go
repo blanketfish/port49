@@ -75,7 +75,7 @@ func lastFingerprint(text string) string {
 func TestComposeIssuingCAIsLostAndMadeAgain(t *testing.T) {
 	blocks, text, ok := containerBlocks(t, issuingCAPage, "## If the CA is lost {#if-the-ca-is-lost}")
 	if !ok {
-		t.Skip("operate/keys/issuing-ca.md has no Containers tab under \"If the CA is lost\" yet (accuracy finding 3)")
+		t.Fatal("operate/keys/issuing-ca.md has no Containers tab under \"If the CA is lost\"")
 	}
 	_ = text
 	var look, clear, forget string

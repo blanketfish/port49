@@ -78,9 +78,7 @@ func issuingCALostCell(t *testing.T, u stack) {
 	t.Helper()
 	text, ok := docblocks.Tabs(section(t, docPage(t, issuingCAPage), lostHeading), "systemd")
 	if !ok {
-		// A skip would end the whole smoke, which runs every cell in one test: the cell says why it did not run, and returns.
-		t.Log("CELL NOT RUN: operate/keys/issuing-ca.md has no systemd tab under \"If the CA is lost\" yet (docs-batch writes it: accuracy finding 3)")
-		return
+		t.Fatal("operate/keys/issuing-ca.md has no systemd tab under \"If the CA is lost\"")
 	}
 	blocks := shBlocks(text)
 	var look, clear, create, copyOver string
@@ -147,8 +145,7 @@ func issuingCALeakCell(t *testing.T, u stack) {
 	t.Helper()
 	sec := section(t, docPage(t, issuingCAPage), "{#leaked}")
 	if !strings.Contains(sec, "If the last rotation isn't finished") {
-		t.Log("CELL NOT RUN: operate/keys/issuing-ca.md does not say what to do when the CA leaks before the last rotation is finished yet (docs-batch writes it: accuracy finding 4)")
-		return
+		t.Fatal("operate/keys/issuing-ca.md does not say what to do when the CA leaks before the last rotation is finished")
 	}
 	if !strings.Contains(sec, "issuing-ca-previous.pem") {
 		t.Fatal("the section on a leak does not name issuing-ca-previous.pem")

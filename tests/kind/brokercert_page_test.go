@@ -43,8 +43,7 @@ func brokerTLSCommand(t *testing.T, readme string) string {
 func TestTheBrokerCertificatePageHasTheCellsCommands(t *testing.T) {
 	path := filepath.Join(kindtest.Root(), "docs", "site", "operate", "keys", "broker-certificate.md")
 	if _, err := os.Stat(path); err != nil {
-		// The page is written on docs/final-review. Take this skip out when it is merged: from then on a page without these commands fails here.
-		t.Skip("docs/site/operate/keys/broker-certificate.md is not on this branch yet; the kind cell broker_certificate reads it")
+		t.Fatalf("the kind cell broker_certificate reads %s: %v", path, err)
 	}
 	page := readFile(t, path)
 	same := page[strings.Index(page, "## With the same CA"):strings.Index(page, "## From another CA")]
@@ -53,8 +52,10 @@ func TestTheBrokerCertificatePageHasTheCellsCommands(t *testing.T) {
 		t.Fatal("the page has no Helm tab under \"With the same CA\"")
 	}
 	blocks := pageBlocks(helm)
-	if len(blocks) != 1 || !strings.Contains(blocks[0], "rollout restart statefulset/t-broker\n") || !strings.Contains(blocks[0], "rollout status statefulset/t-broker\n") {
-		t.Fatalf("the Helm tab has the blocks %q, want one that restarts the brokers and waits", blocks)
+	// Two blocks: the force-sync of the ExternalSecret (the cell's release has a plain Secret, so it does not run that one), then the restart.
+	if len(blocks) != 2 || !strings.Contains(blocks[0], "annotate externalsecret port49-broker-tls force-sync=") ||
+		!strings.Contains(blocks[1], "rollout restart statefulset/t-broker\n") || !strings.Contains(blocks[1], "rollout status statefulset/t-broker\n") {
+		t.Fatalf("the Helm tab has the blocks %q, want a force-sync, then one that restarts the brokers and waits", blocks)
 	}
 	if !strings.Contains(same, "`--dry-run=client -o yaml | kubectl apply -f -`") {
 		t.Error("the page no longer says to make port49-broker-tls again with --dry-run=client -o yaml | kubectl apply -f -")
