@@ -18,9 +18,8 @@ import (
 	"github.com/blanketfish/port49/internal/store"
 )
 
-// keyUsePhrase is what every line about the report of key use calls it. It is
-// joined here so no source line reads as a key followed by a word.
-const keyUsePhrase = "which TACACS+ key" + " each device uses"
+// keyUsePhrase is what every line about the report of key use calls it.
+const keyUsePhrase = "which TACACS+ keys the devices use"
 
 // keyUseEvery is how often a pass runs; a test shortens it.
 var keyUseEvery = keyuse.SaveEvery
@@ -57,12 +56,12 @@ func keyUseSayer(proc string, out io.Writer, grant func() string) func(error) {
 	return func(err error) {
 		switch {
 		case err == nil:
-			fmt.Fprintf(out, "%s: storing %s works again.\n", proc, keyUsePhrase)
+			fmt.Fprintf(out, "%s: %s can be stored again.\n", proc, keyUsePhrase)
 		case errors.Is(err, store.ErrRefused) && grant != nil:
-			fmt.Fprintf(out, "%s: etcd refuses to store %s. Logins work. `port49 keys status` can't answer until you run, "+
+			fmt.Fprintf(out, "%s: etcd refuses to save %s. Logins work. `port49 keys status` can't answer until you run, "+
 				"as etcd's root: %s\n", proc, keyUsePhrase, grant())
 		default:
-			fmt.Fprintf(out, "%s: %s can't be stored right now (%v). Logins aren't affected. port49d tries again every %d seconds.\n",
+			fmt.Fprintf(out, "%s: %s can't be saved right now (%v). Logins aren't affected. port49d tries again every %d seconds.\n",
 				proc, keyUsePhrase, err, int(keyUseEvery/time.Second))
 		}
 	}

@@ -851,7 +851,7 @@ func (r *runner) purgeRestored(ctx context.Context, why string, read etcdstore.W
 // keyUseForgotten ends the purge's line: a restore, or a broker that lost its
 // state folder, empties the report of key use, and the answer starts again at
 // "not seen".
-const keyUseForgotten = "which TACACS+ key" + " each device used is forgotten until its next login"
+const keyUseForgotten = "which TACACS+ keys the devices used are forgotten until their next login"
 
 // confirmPurged takes the store's witness as the replica's record once a
 // purge is done, if meta/witness is still at the ModRevision over (0: absent)

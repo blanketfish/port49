@@ -185,9 +185,9 @@ func TestTheKeyUseTextsSayWhatToDo(t *testing.T) {
 	say(nil)
 	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
 	want := []string{
-		"port49d: etcd refuses to store " + keyUsePhrase + ". Logins work. `port49 keys status` can't answer until you run, as etcd's root: " + grant(),
-		"port49d: " + keyUsePhrase + " can't be stored right now (store: unavailable: deadline). Logins aren't affected. port49d tries again every 30 seconds.",
-		"port49d: storing " + keyUsePhrase + " works again.",
+		"port49d: etcd refuses to save " + keyUsePhrase + ". Logins work. `port49 keys status` can't answer until you run, as etcd's root: " + grant(),
+		"port49d: " + keyUsePhrase + " can't be saved right now (store: unavailable: deadline). Logins aren't affected. port49d tries again every 30 seconds.",
+		"port49d: " + keyUsePhrase + " can be stored again.",
 	}
 	if !slices.Equal(lines, want) {
 		t.Fatalf("got\n%s\nwant\n%s", strings.Join(lines, "\n"), strings.Join(want, "\n"))
@@ -216,7 +216,7 @@ func TestAnOldEtcdRoleStartsServesAndSaysTheGrant(t *testing.T) {
 	tacacs, _ := runSplitDaemon(t, f.daemon, &out, 1)
 	dev := tacacsClient{t: t, addr: tacacs, key: []byte("run-test-secret")}
 	grantLine := "etcdctl role grant-permission port49_daemon readwrite --prefix=true " + ku
-	waitWithin(t, &out, "port49d: etcd refuses to store "+keyUsePhrase+". Logins work.", 10*time.Second)
+	waitWithin(t, &out, "port49d: etcd refuses to save "+keyUsePhrase+". Logins work.", 10*time.Second)
 	waitWithin(t, &out, grantLine, 5*time.Second)
 	if st := dev.login("alice", mintOn(t, api, f.pki, "leaf1")); st != wire.AuthenStatusPass {
 		t.Fatalf("a login with the old role: %s", authenName(st))
@@ -234,7 +234,7 @@ func TestAnOldEtcdRoleStartsServesAndSaysTheGrant(t *testing.T) {
 		clientv3.PermissionType(clientv3.PermReadWrite)); err != nil {
 		t.Fatal(err)
 	}
-	waitWithin(t, &out, "port49d: storing "+keyUsePhrase+" works again.", 10*time.Second)
+	waitWithin(t, &out, "port49d: "+keyUsePhrase+" can be stored again.", 10*time.Second)
 	if st := dev.login("alice", mintOn(t, api, f.pki, "leaf1")); st != wire.AuthenStatusPass {
 		t.Fatalf("a login after the grant: %s", authenName(st))
 	}
