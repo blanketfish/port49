@@ -2643,6 +2643,8 @@
       
         
       
+        
+      
     
     
     
@@ -2966,6 +2968,34 @@
     
   
     Start a sync by hand
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../change-source/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Move devices to another source
   
 
     
@@ -5564,7 +5594,7 @@
 <td>it's more than one device, and more than 10% of a source's devices in an hour</td>
 </tr>
 <tr>
-<td>A device comes from another source, and its address, TACACS+ key or access changes with it</td>
+<td>A device comes from <a href="../change-source/">another source</a>, and with that gets another address or TACACS+ key, moves between TCP and TLS, loses an attribute that your policy uses, or nobody could log in to it any more</td>
 <td>always</td>
 </tr>
 </tbody>
@@ -5629,7 +5659,7 @@ before.</p>
 </tbody>
 </table>
 <p>Otherwise there's no hurry.</p>
-<p><strong>Nobody planned it?</strong> Undo it in <strong>NetBox</strong> or <strong>Nautobot</strong>. The next sync clears it. The last line of the list says which source to edit.</p>
+<p><strong>Nobody planned it?</strong> Undo it in <strong>NetBox</strong> or <strong>Nautobot</strong>. The next sync clears it. The end of the list says which source to edit.</p>
 <h2 id="allow-a-held-change">Approve a planned change<a class="headerlink" href="#allow-a-held-change" title="Permanent link">&para;</a></h2>
 <p>If devices get another address or TACACS+ key, approve the list and change the devices in the same maintenance window.</p>
 <ol>

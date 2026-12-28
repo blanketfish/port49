@@ -16,7 +16,7 @@
         <link rel="prev" href="../move-to-tls/">
       
       
-        <link rel="next" href="../../people/give-access/">
+        <link rel="next" href="../change-source/">
       
       
         
@@ -2643,6 +2643,8 @@
       
         
       
+        
+      
     
     
     
@@ -2946,6 +2948,34 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../change-source/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Move devices to another source
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -5534,7 +5564,8 @@ now, run this:</p>
 </tr>
 </tbody>
 </table>
-<p>Add <code>--dry-run</code> to see what a sync would change, without changing anything. Add <code>--show-left-out</code> to list the devices port49 can't serve.
+<p>Add <code>--dry-run</code> to see what a sync would change, without changing anything. If you edited <code>port49-inventory.yaml</code>, it shows
+what the service would do after a restart. Add <code>--show-left-out</code> to list the devices port49 can't serve.
 Reference: <a href="../../../reference/commands/port49-inventory/#port49-inventory-sync"><code>port49-inventory sync</code></a>.</p>
 <h2 id="webhook">Take each change at once, with a webhook<a class="headerlink" href="#webhook" title="Permanent link">&para;</a></h2>
 <p>NetBox or Nautobot then tells port49 about each change, and a new device can log people in after 10 to 20 seconds.</p>

@@ -1551,6 +1551,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Where the settings are">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#try-a-change" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Try a change first
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -2800,6 +2817,8 @@
       
         
       
+        
+      
     
     
     
@@ -3026,6 +3045,34 @@
     
   
     Start a sync by hand
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/devices/change-source/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Move devices to another source
   
 
     
@@ -5551,6 +5598,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Where the settings are">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#try-a-change" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Try a change first
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -5662,8 +5726,8 @@
 
 
 <h1 id="what-the-sync-reads">What the sync reads<a class="headerlink" href="#what-the-sync-reads" title="Permanent link">&para;</a></h1>
-<p>Most networks need no setting here. Add one when your policy needs something that port49 doesn't read by itself, when a platform has another
-name, or when you log in to virtual routers and firewalls.</p>
+<p>Most networks need no setting here. Add one when your policy needs something port49 doesn't read, when a platform has another name, or when
+you log in to virtual routers and firewalls.</p>
 <h2 id="custom-fields">What your policy can use<a class="headerlink" href="#custom-fields" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -5741,7 +5805,7 @@ its site.</p>
 <a href="../../../agents/inventory/#nat">every case</a>. Moving devices to TLS has <a href="../../../operate/devices/move-to-tls/#synced-transport">a field of its own</a>. TACACS+ keys are never read:
 set them in the policy's <a href="../../../reference/config/policy/#key_groups-match-name"><code>key_groups</code></a>.</p>
 <h2 id="where">Where the settings are<a class="headerlink" href="#where" title="Permanent link">&para;</a></h2>
-<p>Every setting on this page is in port49's inventory settings, on <strong>the inventory server</strong>. In NetBox or Nautobot you only make tags and custom fields.</p>
+<p>Every setting on this page is in port49's inventory settings, on <strong>the inventory server</strong>. NetBox and Nautobot only get tags and custom fields.</p>
 <table>
 <thead>
 <tr>
@@ -5764,8 +5828,49 @@ set them in the policy's <a href="../../../reference/config/policy/#key_groups-m
 </tr>
 </tbody>
 </table>
-<p>After a change, restart the inventory service (<code>helm upgrade</code> does it with Helm). It reads your devices right away with the new settings, and its
-<a href="../../../troubleshoot/#read-the-log">log</a> says what changed. <code>sync --dry-run</code> can't show a change before the restart: the running service still has the old settings.</p>
+<p>A change is in force after a restart of the inventory service. Its <a href="../../../troubleshoot/#read-the-log">log</a> then says what changed.</p>
+<h3 id="try-a-change">Try a change first<a class="headerlink" href="#try-a-change" title="Permanent link">&para;</a></h3>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">systemd</label><label for="__tabbed_1_2">Containers</label><label for="__tabbed_1_3">Helm</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<ol>
+<li>
+<p>On <strong>the inventory server</strong>, edit the file, and see what it would do. Nothing changes yet:</p>
+<div class="highlight"><span class="filename">On the inventory server</span><pre><span></span><code>sudo<span class="w"> </span>port49-inventory<span class="w"> </span>sync<span class="w"> </span>--dry-run
+</code></pre></div>
+</li>
+<li>
+<p>If that is what you want, restart the service:</p>
+<div class="highlight"><span class="filename">On the inventory server</span><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class="w"> </span>port49-inventory
+</code></pre></div>
+</li>
+</ol>
+<p>Don't want the change? Undo it in the file now, or the next restart uses it.</p>
+</div>
+<div class="tabbed-block">
+<ol>
+<li>
+<p>In <strong>the Compose folder</strong>, edit the file, and see what it would do. This also puts your <code>policy.yaml</code>, tokens, CAs and certificate (from <code>local/</code>) in place, so finish or undo an edit there first:</p>
+<div class="highlight"><span class="filename">On the inventory server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </span>setup<span class="w"> </span>/usr/local/bin/setup.sh<span class="w"> </span>inventory
+docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>port49-inventory<span class="w"> </span>port49-inventory<span class="w"> </span>sync<span class="w"> </span>--dry-run
+</code></pre></div>
+</li>
+<li>
+<p>If that is what you want, restart the service:</p>
+<div class="highlight"><span class="filename">On the inventory server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>restart<span class="w"> </span>port49-inventory
+</code></pre></div>
+</li>
+</ol>
+<p>Don't want the change? Undo it in the file, and run the <code>setup</code> line again. Otherwise the next restart uses it.</p>
+</div>
+<div class="tabbed-block">
+<p>You can't try a change first, because <code>helm upgrade</code> restarts the service. If many devices would go or change, port49
+<a href="../../../operate/devices/held-changes/">asks you</a> before it does that.</p>
+</div>
+</div>
+</div>
+<p>The dry run starts with <code>port49-inventory.yaml or a secret it names has changed since the service started</code>. If it says <code>can't be loaded now</code>, correct the file. Reference:
+<a href="../../../reference/commands/port49-inventory/#port49-inventory-sync"><code>port49-inventory sync</code></a>.</p>
 <h2 id="filter-devices">Choose the devices<a class="headerlink" href="#filter-devices" title="Permanent link">&para;</a></h2>
 <p>port49 reads devices that are <strong>active</strong> and have the tag <strong><code>port49</code></strong>.</p>
 <table>
@@ -5793,13 +5898,13 @@ set them in the policy's <a href="../../../reference/config/policy/#key_groups-m
 <div class="admonition warning">
 <p class="admonition-title">A working device without the tag loses its logins</p>
 <p>Before you change the tag on a running port49, put the new tag on every device port49 serves. Then list the devices with that tag in NetBox or
-Nautobot, and check that none is missing: port49 removes a few without asking.</p>
+Nautobot, and check that none is missing: port49 removes a few without asking. <a href="#try-a-change">Try the change</a> too: it shows the devices that would go.</p>
 </div>
 <p>Don't set <code>has_primary_ip: true</code>. A device that loses its address would then disappear without an alert.</p>
 <h2 id="map">Add a line to <code>map</code><a class="headerlink" href="#map" title="Permanent link">&para;</a></h2>
 <p><a href="../../../reference/config/port49-inventory/#sync-map"><code>map</code></a> tells port49 which NetBox or Nautobot field to use for what. On the left is the name you use in your policy, on the
 right the field it comes from. port49 does <code>platform</code>, <code>site</code>, <code>location</code> and <code>role</code> by itself. Your lines add to them:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">NetBox</label><label for="__tabbed_1_2">Nautobot</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">NetBox</label><label for="__tabbed_2_2">Nautobot</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <div class="highlight"><span class="filename">port49-inventory.yaml</span><pre><span></span><code><span class="nt">sync</span><span class="p">:</span>
@@ -5838,7 +5943,7 @@ right the field it comes from. port49 does <code>platform</code>, <code>site</co
 <ol>
 <li>
 <p>Make the custom field:</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">NetBox</label><label for="__tabbed_2_2">Nautobot</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="3:2"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><div class="tabbed-labels"><label for="__tabbed_3_1">NetBox</label><label for="__tabbed_3_2">Nautobot</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>Under <strong>Customization &gt; Custom Fields</strong>, for the object type <strong>device</strong>. Use its <strong>Name</strong> below, not its label.</p>
@@ -5872,7 +5977,7 @@ right the field it comes from. port49 does <code>platform</code>, <code>site</co
 </table>
 </li>
 <li>
-<p>Add its line to <a href="#map"><code>map</code></a>, and restart the service:</p>
+<p>Add its line to <a href="#map"><code>map</code></a>, <a href="#try-a-change">try the change</a>, and restart the service:</p>
 <div class="highlight"><span class="filename">port49-inventory.yaml</span><pre><span></span><code><span class="nt">sync</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">netbox</span>
 <span class="w">    </span><span class="c1"># ... the lines you have ...</span>
@@ -5898,8 +6003,9 @@ right the field it comes from. port49 does <code>platform</code>, <code>site</co
 <p>Do this only if every device on that platform runs IOS XE. Without a translation, port49 can't give people their privilege level there.
 Reference: <a href="../../../reference/config/port49-inventory/#sync-platform_aliases"><code>platform_aliases</code></a>.</p>
 <h2 id="site-region-and-room">If the sync stops because of <code>site</code><a class="headerlink" href="#site-region-and-room" title="Permanent link">&para;</a></h2>
-<p>port49 refuses a list that could give people the wrong devices. Until you fix it, everyone on the last list keeps their access, new devices don't
-arrive, and a stolen device you removed stays in. On a new install, no device is served yet. The log and <code>sync --dry-run</code> say which of these it is:</p>
+<p>port49 stops a change that could give people the wrong devices. In the first two rows it refuses the whole list: until you fix it,
+everyone on the last list keeps their access, new devices don't arrive, and a stolen device you removed stays in. On a new install, no device is
+served yet. The log and <code>sync --dry-run</code> say which of these it is:</p>
 <table>
 <thead>
 <tr>
@@ -5918,10 +6024,11 @@ arrive, and a stolen device you removed stays in. On a new install, no device is
 </tr>
 <tr>
 <td><strong>Many devices would lose a value that your policy uses,</strong> such as <code>site</code></td>
-<td>A line in <code>map</code> is wrong, or says <code>none</code>: correct it. If you mean it, take the value out of your scopes and key groups first.</td>
+<td>A line in <code>map</code> is wrong, or says <code>none</code>: correct it. Until then these devices stay as they were, and the rest of the sync goes through. If you mean it, <a href="../../../operate/devices/held-changes/#allow-a-held-change">approve it</a>.</td>
 </tr>
 </tbody>
 </table>
+<p>After you correct <code>map</code>, <a href="#try-a-change">try the change</a> before you restart.</p>
 <div class="admonition warning">
 <p class="admonition-title">Changing <code>site</code> on a running port49 can lock people out</p>
 <p>Your policy still has the old values, so rules stop matching, and devices can get another TACACS+ key. Follow

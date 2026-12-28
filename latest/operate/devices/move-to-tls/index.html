@@ -2643,6 +2643,8 @@
       
         
       
+        
+      
     
     
     
@@ -2982,6 +2984,34 @@
     
   
     Start a sync by hand
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../change-source/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Move devices to another source
   
 
     
@@ -5602,7 +5632,8 @@
 <p>Leave it empty on every device. We haven't tested a selection field.</p>
 </li>
 <li>
-<p>Name it in <a href="../../../reference/config/port49-inventory/#sync-transport_field"><code>transport_field</code></a>, and restart the service:</p>
+<p>Name it in <a href="../../../reference/config/port49-inventory/#sync-transport_field"><code>transport_field</code></a>, <a href="../../../install/devices/what-the-sync-reads/#try-a-change">try the change</a>,
+   and restart the service:</p>
 <div class="highlight"><span class="filename">port49-inventory.yaml</span><pre><span></span><code><span class="nt">sync</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">netbox</span>
 <span class="w">    </span><span class="nt">transport_field</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">custom_fields.tacacs_transport</span>
@@ -5699,7 +5730,8 @@ TLS, and an empty field puts it back on TCP. So does an inventory file, for a de
 <p>Set <code>transport: tls</code> on the source, so that an empty field means TLS.</p>
 <ol>
 <li>Write <code>tcp</code> on every device that must keep its TACACS+ key. Without it, the device loses its logins in step 2.</li>
-<li>Add <code>transport: tls</code> under your source, and restart the service. From then on a new device needs a certificate before you add it.</li>
+<li>Add <code>transport: tls</code> under your source, and <a href="../../../install/devices/what-the-sync-reads/#try-a-change">try the change</a>. If it would move a device to
+   TLS, write <code>tcp</code> on that device first. Then restart the service. From then on a new device needs a certificate before you add it.</li>
 </ol>
 <p>What each platform does with its two servers and without a port, and every rare case, is in
 <a href="../../../agents/inventory/#tls">the full list</a>.</p>

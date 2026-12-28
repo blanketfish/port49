@@ -2630,6 +2630,8 @@
       
         
       
+        
+      
     
     
     
@@ -2856,6 +2858,34 @@
     
   
     Start a sync by hand
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operate/devices/change-source/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Move devices to another source
   
 
     
@@ -5750,9 +5780,9 @@ out. <code>cisco_ios</code> isn't translated, because it can be classic IOS. IOS
 <h3 id="tag-filter">Change the tag filter of a running service<a class="headerlink" href="#tag-filter" title="Permanent link">&para;</a></h3>
 <p>A working device without the tag is removed and loses its logins, and the log doesn't name it.</p>
 <ol>
-<li>Tag the devices with the new tag, set <code>filter.tags</code>, and restart the service.</li>
-<li>The devices that the filter would take out wait for approval, as <code>Waiting for approval: 500 devices</code>. If that is more than you want out, some lack the
-   tag. Find them before you go on. Logins go on, and the rest of the sync goes through.</li>
+<li>Tag the devices with the new tag, set <code>filter.tags</code>, and <a href="../../install/devices/what-the-sync-reads/#try-a-change">try the change</a>. It lists the devices that the
+   filter would take out. If one of them should stay, tag it. Then restart the service.</li>
+<li>More than 10% wait for approval, as <code>Waiting for approval: 500 devices</code>. Logins go on, and the rest of the sync goes through.</li>
 <li><a href="../../operate/devices/held-changes/#allow-a-held-change">Approve the list</a> when it is right.</li>
 <li>Run <a href="../../reference/commands/port49/#port49-inventory-diff"><code>port49 inventory diff --service URL ... --from SEQUENCE</code></a> with the sequence from before. It
    lists each removed device.</li>
@@ -5839,7 +5869,8 @@ until it is fixed. On a first install there is no list yet, and no device is ser
 <p>If you change <code>site</code> in place, scopes and key groups that match the old values stop matching. People lose access, a deny on such a scope no longer holds,
 and devices can get another TACACS+ key, so that their logins fail. The same goes for changing <code>region</code> from <code>top</code> to <code>path</code>. Do this instead:</p>
 <ol>
-<li>Add the new value under another name, such as <code>campus: location_type.Campus</code>, and keep <code>site</code> as it is. Restart port49-inventory.</li>
+<li>Add the new value under another name, such as <code>campus: location_type.Campus</code>, and keep <code>site</code> as it is. <a href="../../install/devices/what-the-sync-reads/#try-a-change">Try the change</a>:
+   no device may change its TACACS+ key. Then restart port49-inventory.</li>
 <li><a href="../../operate/devices/start-a-sync/">Start a sync</a>, and wait until every port49d has that bundle
    (<a href="../../reference/metrics/"><code>port49_inventory_bundle_sequence</code></a>). If the policy changes before that, its new scopes match no device. Then save the list with
    <a href="../../reference/commands/port49/#port49-inventory-export"><code>port49 inventory export --service URL ... --verify-key FILE --out inventory.yaml</code></a>.</li>
@@ -5903,7 +5934,10 @@ serves, or if no device would be left. Make sure that nothing blocks <code>/api/
   <a href="../../reference/config/port49-inventory/#state_dir"><code>state_dir</code></a> is missing or damaged.</li>
 <li>If a device moved from the failing source to another one, port49 has it twice until the failing source answers, and the sync is refused. Take the device out of the one that fails.</li>
 <li>A source that answers with no device, and another source that gives its devices now, is a move: nothing is lost, and the sync goes through.</li>
-<li><code>--dry-run</code> needs an answer from every source, so it fails for a source that answers with no device, also when its devices moved to another source. Run the sync: it goes through. <code>--approve</code> needs the sources of the devices it approves.</li>
+<li><code>--dry-run</code> needs an answer from every source, so it fails for a source that answers with no device while port49 still has devices from it, also when they moved
+  to another source. Run the sync: it goes through. Once none is left under the old source, <code>--dry-run</code> works again. <code>--approve</code> needs the sources of the devices it approves.</li>
+<li>A source that has no device in port49 any more, and can't be reached after a restart, holds back every sync. Take it out of <code>port49-inventory.yaml</code> before you switch it off
+  (<a href="../../operate/devices/change-source/">move to another source</a>).</li>
 </ul>
 <h2 id="removal-limit">The limit on removed devices<a class="headerlink" href="#removal-limit" title="Permanent link">&para;</a></h2>
 <p>There are two limits, each 10% by default: the service's

@@ -2638,6 +2638,8 @@
       
         
       
+        
+      
     
     
     
@@ -2864,6 +2866,34 @@
     
   
     Start a sync by hand
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../../operate/devices/change-source/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Move devices to another source
   
 
     
@@ -5704,7 +5734,7 @@ port49-inventory sync --approve ID [--device NAME] [--config FILE] [--json]
 <tr>
 <td><code>--dry-run</code></td>
 <td>nothing</td>
-<td>Publish nothing. Show what a sync would change, and which new TACACS+ keys, transports and addresses it would hold back.</td>
+<td>Publish nothing. Show what a sync would change, and which new TACACS+ keys, transports and addresses it would hold back. It reads port49-inventory.yaml again: if you edited it, or a secret it names, since the service started, it shows what the edited file would do after a restart, and says so.</td>
 </tr>
 <tr>
 <td><code>--json</code></td>
