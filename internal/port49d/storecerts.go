@@ -10,24 +10,8 @@ import (
 	"github.com/blanketfish/port49/internal/daemon/metrics"
 )
 
-// serverCertsEvery is how often the members' certificates are looked at again.
-const serverCertsEvery = time.Hour
-
-// keepServerCerts is recordServerCerts now and then every interval, until ctx ends. A member that is down keeps its last date: the
-// series are set, never deleted.
-func keepServerCerts(ctx context.Context, endpoints []string, tc *tls.Config, timeout time.Duration, m *metrics.Metrics,
-	component string, every time.Duration) {
-	t := time.NewTicker(every)
-	defer t.Stop()
-	for {
-		recordServerCerts(ctx, endpoints, tc, timeout, m, component)
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-		}
-	}
-}
+// serverCertsEvery is how often the members' certificates are looked at again, by the store client's look.
+var serverCertsEvery = time.Hour
 
 // recordServerCerts dials each of an etcd store's endpoints once, as the component whose identity tc carries, and
 // gauges what each shows: the member's certificate in port49_store_member_cert_expiry_timestamp_seconds (member is its

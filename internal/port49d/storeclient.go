@@ -6,6 +6,7 @@ import (
 	"crypto/x509"
 	"fmt"
 	"io"
+	"time"
 
 	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/daemon/metrics"
@@ -18,7 +19,8 @@ import (
 // user and a change could give port49 more than its role allows, and never when it is etcd's administrator. A file that is half
 // written, missing or wrong keeps the old pair, and is said once. The label is store_client, or directory_store_client for a
 // directory store of its own.
-func liveStoreClient(lf *liveFiles, tc *tls.Config, id config.EtcdIdentity, ref storeRef, name string, m *metrics.Metrics, out io.Writer, proc string) {
+func liveStoreClient(lf *liveFiles, tc *tls.Config, id config.EtcdIdentity, ref storeRef, name string, m *metrics.Metrics, out io.Writer, proc string,
+	members func(context.Context)) {
 	file := "store_client"
 	if ref.dir {
 		file = "directory_store_client"
@@ -29,7 +31,12 @@ func liveStoreClient(lf *liveFiles, tc *tls.Config, id config.EtcdIdentity, ref 
 	// Certificates stays: the etcd store reads the user's name from it (userOf), and a new certificate has that name or is not taken.
 	// crypto/tls asks GetClientCertificate first, so the pair in Certificates is never presented.
 	tc.GetClientCertificate = live.GetClient
-	lf.add(file, func(context.Context) bool {
+	last := time.Now() // the start looked at the members just now
+	lf.add(file, func(ctx context.Context) bool {
+		if members != nil && time.Since(last) >= serverCertsEvery {
+			last = time.Now()
+			members(ctx)
+		}
 		live.Look()
 		m.StoreCertExpiry.WithLabelValues(ref.certLabel(name)).Set(float64(leafEnd(live.Current())))
 		return live.Refused()

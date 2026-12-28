@@ -55,7 +55,7 @@ func newClientRig(t *testing.T, ref storeRef) *clientRig {
 	}
 	r.tc = &tls.Config{RootCAs: ca.Pool(), Certificates: []tls.Certificate{pair}, MinVersion: tls.VersionTLS12}
 	r.lf = newLiveFiles(r.m)
-	liveStoreClient(r.lf, r.tc, r.id, ref, "daemon", r.m, r.out, "port49d")
+	liveStoreClient(r.lf, r.tc, r.id, ref, "daemon", r.m, r.out, "port49d", nil)
 
 	srvCert, err := ca.Issue(testpki.Leaf{CommonName: "etcd", IPs: testpki.Loopback(), NoExtKeyUsage: true,
 		NotBefore: now.Add(-time.Hour), NotAfter: now.Add(24 * time.Hour)})
@@ -276,13 +276,24 @@ func TestTheMembersDatesAreReadAgain(t *testing.T) {
 			go func() { c.(*tls.Conn).Handshake(); c.Close() }()
 		}
 	}()
-	m := metrics.New(prometheus.NewRegistry())
+	r := newClientRig(t, storeRef{})
+	was := serverCertsEvery
+	serverCertsEvery = 5 * time.Millisecond
+	t.Cleanup(func() { serverCertsEvery = was })
+	m := r.m
+	r.lf = newLiveFiles(m)
+	liveStoreClient(r.lf, r.tc, r.id, storeRef{}, "daemon", m, r.out, "port49d", func(ctx context.Context) {
+		recordServerCerts(ctx, []string{"https://" + ln.Addr().String()}, &tls.Config{RootCAs: ca.Pool(), MinVersion: tls.VersionTLS12},
+			time.Second, m, "daemon")
+	})
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		keepServerCerts(ctx, []string{"https://" + ln.Addr().String()}, &tls.Config{RootCAs: ca.Pool(), MinVersion: tls.VersionTLS12},
-			time.Second, m, "daemon", 20*time.Millisecond)
+		for ctx.Err() == nil {
+			r.lf.look(ctx)
+			time.Sleep(10 * time.Millisecond)
+		}
 	}()
 	member := func() float64 { return testutil.ToFloat64(m.StoreMemberCertExpiry.WithLabelValues("daemon", "1")) }
 	waitFor := func(days int) {

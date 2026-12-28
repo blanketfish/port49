@@ -227,3 +227,12 @@ func loadPair(certFile, keyFile string) ([]byte, error) {
 	}
 	return pair.Certificate[0], nil
 }
+
+// liveDirectoryLogin registers the directory login with lf, as directory_login.
+func liveDirectoryLogin(cfg config.Config, pool *directory.Pool, m *metrics.Metrics, lf *liveFiles, proc string) {
+	if dl := newDirectoryLogin(cfg, pool, m, func(format string, args ...any) {
+		fmt.Fprintf(stderr, proc+": "+format+"\n", args...)
+	}); dl != nil {
+		lf.add("directory_login", dl.look)
+	}
+}
