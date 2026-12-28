@@ -12,12 +12,8 @@ import (
 )
 
 // limitOf is the share of a source's devices that may leave without approval, and whether it is off (100).
-func (s *Syncer) limitOf(source string) (percent int, off bool) {
-	percent, ok := s.Bounds[source]
-	if !ok {
-		percent = s.Default
-	}
-	return percent, percent >= 100
+func (s *Syncer) limitOf() (percent int, off bool) {
+	return s.MaxRemovedPercent, s.MaxRemovedPercent >= 100
 }
 
 // holdRemovals decides which of the sync's removals wait for approval, and keeps those devices as they were. A removal waits when
@@ -42,7 +38,7 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 	var held []HeldRemoval
 	seen := map[key]bool{} // each device that the sources still give in some other way than as it was
 	for source, entries := range bySource {
-		limit, off := s.limitOf(source)
+		limit, off := s.limitOf()
 		for _, r := range entries {
 			seen[key{r.Source, r.Device}] = true
 			if allow.approves(r) {
@@ -68,8 +64,8 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 	for _, d := range prev.Inv.Devices {
 		was[d.Name] = d
 	}
-	for _, loss := range lostAttributes(prev, v.next, fresh, s.Bounds, s.Default) {
-		if _, off := s.limitOf(loss.Source); off {
+	for _, loss := range lostAttributes(prev, v.next, fresh, s.MaxRemovedPercent) {
+		if _, off := s.limitOf(); off {
 			continue
 		}
 		for _, name := range loss.Devices {

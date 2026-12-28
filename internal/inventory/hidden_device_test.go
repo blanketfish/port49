@@ -34,7 +34,7 @@ func TestADeviceThatItsSourceLeavesOutIsNamedAndCounted(t *testing.T) {
 	rig, _, _, _ := twoSources(t)
 	k := &knowsFleet{memSource: rig.src}
 	rig.s.Sources[0] = k
-	rig.s.Bounds = map[string]int{"a": 100}
+	rig.s.MaxRemovedPercent = 100
 	if rig.sync(t); k.ok {
 		t.Error("the source is told of an inventory before there is one")
 	}

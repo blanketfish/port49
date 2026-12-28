@@ -406,7 +406,6 @@
     "sync.[].path": "reference/config/port49-inventory.md#sync-path",
     "sync.[].platform_aliases": "reference/config/port49-inventory.md#sync-platform_aliases",
     "sync.[].profile": "reference/config/port49-inventory.md#sync-profile",
-    "sync.[].safety.max_removed_percent": "reference/config/port49-inventory.md#sync-safety-max_removed_percent",
     "sync.[].token_secret_ref": "reference/config/port49-inventory.md#sync-token_secret_ref",
     "sync.[].transport": "reference/config/port49-inventory.md#sync-transport",
     "sync.[].transport_field": "reference/config/port49-inventory.md#sync-transport_field",

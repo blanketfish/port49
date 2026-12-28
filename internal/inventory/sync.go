@@ -172,8 +172,10 @@ type Syncer struct {
 	Sources []Source
 	// FilterLines is what each source reads by tag (SourceConfig.TagLines), for a dry run to say.
 	FilterLines []string
-	Bounds      map[string]int
-	Default     int
+	// MaxRemovedPercent is the share of any source's devices that may go without approval, and of the devices of a source that left the
+	// configuration. The sync allows no free device (bundle.OverLimit with oneFree false): it runs unattended against the bundle it last
+	// published, so one device per sync would drain a fleet.
+	MaxRemovedPercent int
 	// MaxConnectionChanges is how many devices may get another key, transport or address in an hour; more are held.
 	MaxConnectionChanges int
 	PolicyFile           string
@@ -878,7 +880,7 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		}
 		r.ApprovedRemovals, r.Back = v.approved, v.back
 		if len(v.held)+len(v.removals) > 0 {
-			r.RemovalLimit, r.ChangeLimit = s.Default, s.MaxConnectionChanges
+			r.RemovalLimit, r.ChangeLimit = s.MaxRemovedPercent, s.MaxConnectionChanges
 			r.ChangeCountLost = s.Now().Before(v.state.FullUntil)
 			if prev != nil {
 				r.SourceDevices = map[string]int{}
@@ -897,7 +899,7 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		return s.saveChanges(v.state)
 	}
 	now := s.Now()
-	if err := checkSafety(prev, prevPol, next, present, s.Bounds, s.Default, s.PolicyFile, now, v.approved); err != nil {
+	if err := checkSafety(prev, prevPol, next, present, s.MaxRemovedPercent, s.PolicyFile, now, v.approved); err != nil {
 		return held(s.refusal(err, next))
 	}
 	quarantined := quarantinedIn(next, now)

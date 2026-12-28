@@ -76,7 +76,7 @@ func startService(t *testing.T) *testService {
 	s.writeSource(t, leaf01)
 	m := inventory.NewMetrics(prometheus.NewRegistry())
 	s.syncer = &inventory.Syncer{Sources: []inventory.Source{inventory.FileSource{SourceName: "lab_file",
-		Path: filepath.Join(dir, "inventory.yaml")}}, Bounds: map[string]int{}, Default: 10,
+		Path: filepath.Join(dir, "inventory.yaml")}}, MaxRemovedPercent: 10,
 		PolicyFile: filepath.Join(dir, "policy.yaml"), Key: key, Metrics: m, Now: time.Now, Log: io.Discard,
 		State: inventory.State{Dir: filepath.Join(dir, "state"), Keep: 64}}
 	api := &inventory.API{Syncer: s.syncer, Syncers: []string{"user:alice@slice.port49.test"}, Now: time.Now,

@@ -67,8 +67,8 @@ safety:
 
 | Key | Type | Default | What it is for |
 |---|---|---|---|
-| <a id="safety-max_removed_percent"></a>`safety.max_removed_percent` | integer | `10` | The largest share of one source's devices, in percent, that a sync may take out of service. The service refuses more, so with fewer than ten devices raise it to remove even one. `100` turns the limit off. [Remove many devices](../../operate/devices/remove-many.md). |
-| <a id="safety-max_connection_changes"></a>`safety.max_connection_changes` | integer | `3` | How many devices may get another key or address, or move between TCP and TLS, in one hour. The service holds back more than that until someone [allows or undoes it](../../operate/devices/held-changes.md#held-changes); those devices go on working. `0` holds every change. |
+| <a id="safety-max_removed_percent"></a>`safety.max_removed_percent` | integer | `10` | The largest share of a source's devices, in percent, that a sync may take out of service. More wait for your approval, and the rest of the sync goes through. `100` turns the limit off. [Remove many devices](../../operate/devices/remove-many.md). |
+| <a id="safety-max_connection_changes"></a>`safety.max_connection_changes` | integer | `3` | How many devices may get another key or address, or move between TCP and TLS, in one hour. The service holds back more than that until someone [approves or undoes it](../../operate/devices/held-changes.md#held-changes); those devices go on working. `0` holds every change. |
 
 ## `sync`
 
@@ -90,7 +90,6 @@ sync:
 | <a id="sync-type"></a>`sync.[].type` | string | required | `file`, `netbox` or `nautobot`. |
 | <a id="sync-path"></a>`sync.[].path` | string |  | `file`, required: the inventory file, as an absolute path. |
 | <a id="sync-interval"></a>`sync.[].interval` | duration |  | How often this source is read, `1m` to `24h`. Without it, the top-level `interval`. |
-| <a id="sync-safety-max_removed_percent"></a>`sync.[].safety.max_removed_percent` | integer |  | This source's own removal limit, `0` to `100`. |
 | <a id="sync-url"></a>`sync.[].url` | string |  | Required for NetBox and Nautobot: its address. A proxy comes from `HTTPS_PROXY` in the service's environment. |
 | <a id="sync-ca_file"></a>`sync.[].ca_file` | string |  | Required for NetBox and Nautobot: the CA of its certificate, as an absolute path. |
 | <a id="sync-token_secret_ref"></a>`sync.[].token_secret_ref` | secret reference |  | Required for NetBox and Nautobot: where the API token is, as `env:NAME` or `file:/absolute/path`. |

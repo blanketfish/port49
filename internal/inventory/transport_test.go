@@ -128,8 +128,7 @@ func TestADeviceThatChangesSourceKeepsItsTransport(t *testing.T) {
 	nb := sottest.New(t, "netbox-4", 1)
 	rig.src.inv.Devices = rig.src.inv.Devices[1:]
 	rig.s.Sources = append(rig.s.Sources, netboxSourceOn(t, rig, nb, "b"))
-	rig.s.Bounds["b"] = 100
-	rig.s.Bounds["a"] = 100
+	rig.s.MaxRemovedPercent = 100
 	rig.wants(t, "from NetBox", "published", "leaf-01=tls_unconfirmed")
 }
 

@@ -26,7 +26,7 @@ type overBound struct {
 // A source prev had and the configuration no longer names is held to def,
 // since its devices are leaving. prev nil, the first sync the service
 // remembers, is bounded by nothing else: each port49d bounds it again.
-func checkSafety(prev *Published, prevPol, next *policy.Policy, present map[string]bool, bounds map[string]int, def int,
+func checkSafety(prev *Published, prevPol, next *policy.Policy, present map[string]bool, limit int,
 	policyFile string, at time.Time, approved []HeldRemoval) error {
 	if err := refuseOutright(next, policyFile); err != nil {
 		return err
@@ -47,10 +47,7 @@ func checkSafety(prev *Published, prevPol, next *policy.Policy, present map[stri
 	slices.Sort(names)
 	for _, name := range names {
 		was := prev.Doc.Sources[name]
-		b, ok := bounds[name]
-		if !ok {
-			b = def
-		}
+		b := limit
 		if len(was) == 0 || b >= 100 {
 			continue
 		}

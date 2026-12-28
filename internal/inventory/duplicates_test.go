@@ -158,7 +158,7 @@ func TestAServedDeviceThatIsLeftOutForItsNameIsLost(t *testing.T) {
 		rest := devices(30)
 		rest.Devices[0].Attributes = map[string]string{"site": "dc1"} // a site stays set on another device, or the loss of the attribute is refused
 		rig.src.inv.Devices = append(rest.Devices, record("leaf-x", "12", "dc1", ""), record("leaf-x", "57", "dc2", ""))
-		rig.s.Bounds["a"] = bound
+		rig.s.MaxRemovedPercent = bound
 		return rig
 	}
 	// Over the bound it waits for approval, served as it was, and nothing is lost.

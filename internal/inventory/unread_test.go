@@ -129,7 +129,7 @@ func TestTheLimitIsJudgedOnlyAtTheStart(t *testing.T) {
 		t.Fatalf("%+v", res)
 	}
 	for _, part := range []string{"source a: a is down", "more than 24 hours before this start (2026-12-18T05:00:00Z)",
-		"changes from the other sources wait for it too, removals included", "its 10 devices", "max_removed_percent"} {
+		"changes from the other sources wait for it too, removals included", "its 10 devices", "wait for your approval"} {
 		if !strings.Contains(res.Reason, part) {
 			t.Errorf("want %q in:\n%s", part, res.Reason)
 		}

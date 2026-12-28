@@ -102,7 +102,7 @@ func TestASetThatSwapsADeviceIsSaidAgain(t *testing.T) {
 	inv := withPDUs(devices(3), 5)
 	inv.Devices[len(inv.Devices)-1].Name = "pdu-900"
 	rig.src.inv = inv
-	rig.s.Bounds["a"] = 100
+	rig.s.MaxRemovedPercent = 100
 	rig.out.Reset()
 	rig.sync(t)
 	if len(linesWith(rig.out.String(), "5 devices have no address")) != 1 {
@@ -136,7 +136,7 @@ func TestDevicesLeftOutAreOneLineForEachReason(t *testing.T) {
 // A device port49 served gets a line by name, and only it raises the counter.
 func TestAServedDeviceThatStopsIsNamed(t *testing.T) {
 	rig := newSyncRig(t, keyByAttribute, withPDUs(devices(30), 2))
-	rig.s.Bounds["a"] = 50
+	rig.s.MaxRemovedPercent = 50
 	rig.sync(t)
 	rig.out.Reset()
 
@@ -171,7 +171,7 @@ func TestAServedDeviceThatStopsIsNamed(t *testing.T) {
 
 func TestAtMostTwentyLostDevicesAreNamed(t *testing.T) {
 	rig := newSyncRig(t, syncPolicy, devices(60))
-	rig.s.Bounds["a"] = 50
+	rig.s.MaxRemovedPercent = 50
 	rig.sync(t)
 	inv := devices(60)
 	for i := 0; i < 23; i++ {

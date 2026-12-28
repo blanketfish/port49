@@ -108,8 +108,8 @@ func (s *Syncer) whyAllWait(name string, prev *Published, all bool) string {
 	}
 	n := countOf(len(prev.Doc.Sources[name]))
 	return fmt.Sprintf(". %s%s. Logins go on as before. Get %s working again. If it is gone for good, take it out of "+
-		"port49-inventory.yaml and restart port49-inventory: that removes its %s from port49, and their logins fail. The service "+
-		"refuses that while safety.max_removed_percent is under 100, and so does each port49d with its own limit", since, wait, name, n)
+		"port49-inventory.yaml and restart port49-inventory: its %s then wait for your approval, and logins on them go on. Run "+
+		"`port49-inventory sync --dry-run` to see them, and `port49-inventory sync --approve ID` to remove them", since, wait, name, n)
 }
 
 // unreadSources is each source whose devices come from the bundle in force, with its line at now.

@@ -164,7 +164,7 @@ func TestSitesEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := &bytes.Buffer{}
-	s := &inventory.Syncer{Sources: []inventory.Source{src}, Bounds: map[string]int{"lab": 50}, Default: 50, MaxConnectionChanges: 50,
+	s := &inventory.Syncer{Sources: []inventory.Source{src}, MaxRemovedPercent: 50, MaxConnectionChanges: 50,
 		PolicyFile: pol, Key: key,
 		State:   inventory.State{Dir: filepath.Join(dir, "state"), MirrorDir: filepath.Join(dir, "mirror"), Keep: 8},
 		Metrics: inventory.NewMetrics(prometheus.NewRegistry()), Now: time.Now, Log: out}
@@ -265,7 +265,7 @@ func TestSitesEndToEnd(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			r := &inventory.Syncer{Sources: []inventory.Source{fresh}, Bounds: map[string]int{"lab": 50}, Default: 50, MaxConnectionChanges: 50,
+			r := &inventory.Syncer{Sources: []inventory.Source{fresh}, MaxRemovedPercent: 50, MaxConnectionChanges: 50,
 				PolicyFile: pol, Key: key, State: s.State, Metrics: inventory.NewMetrics(prometheus.NewRegistry()), Now: time.Now, Log: out}
 			if err := r.Restore(context.Background()); err != nil {
 				t.Fatal(err)
@@ -303,7 +303,7 @@ func TestSitesEndToEnd(t *testing.T) {
 		say("\n== 6. the other line, for a policy that names no site: site: none")
 		rn := restart(none)
 		try(rn, "site: none", inventory.OutcomeRefused)
-		rn.Bounds["lab"] = 100
+		rn.MaxRemovedPercent = 100
 		try(rn, "site: none, the limit at 100", inventory.OutcomePublished)
 		sitesRenameType(t, url, "Campus", "Site")
 	}

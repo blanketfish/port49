@@ -698,7 +698,7 @@ func (s *Syncer) Preview(ctx context.Context) Result {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.loadChanges(s.Now())
-	dry := &Syncer{Bounds: s.Bounds, Default: s.Default, MaxConnectionChanges: s.MaxConnectionChanges, PolicyFile: s.PolicyFile,
+	dry := &Syncer{MaxRemovedPercent: s.MaxRemovedPercent, MaxConnectionChanges: s.MaxConnectionChanges, PolicyFile: s.PolicyFile,
 		Key: s.Key, VerifyKeys: s.VerifyKeys, Timeout: s.Timeout, State: s.State, Metrics: NewMetrics(prometheus.NewRegistry()),
 		Now: s.Now, Log: io.Discard, changes: s.changes, changesSum: s.changesSum, dry: true,
 		leftOutSaid: maps.Clone(s.leftOutSaid), failing: maps.Clone(s.failing), out: map[string]*fetchOut{},

@@ -94,7 +94,7 @@ func newSyncRig(t *testing.T, policyBody string, inv admission.Inventory) *syncR
 }
 
 func (rig *syncRig) syncer(key ed25519.PrivateKey) *Syncer {
-	return &Syncer{Sources: []Source{rig.src}, Bounds: map[string]int{"a": 10}, Default: 10, MaxConnectionChanges: 3,
+	return &Syncer{Sources: []Source{rig.src}, MaxRemovedPercent: 10, MaxConnectionChanges: 3,
 		PolicyFile: filepath.Join(rig.dir, "policy.yaml"), Key: key,
 		State:   State{Dir: filepath.Join(rig.dir, "state"), MirrorDir: filepath.Join(rig.dir, "mirror"), Keep: 64},
 		Metrics: NewMetrics(prometheus.NewRegistry()), Now: time.Now, Log: rig.out}
@@ -183,7 +183,7 @@ func TestASourceOverItsBoundHoldsItsRemovalsOnce(t *testing.T) {
 	if res := rig.sync(t); len(res.HeldRemovals) != 4 || res.HeldID == id {
 		t.Fatalf("%+v", res)
 	}
-	rig.s.Bounds["a"] = 100
+	rig.s.MaxRemovedPercent = 100
 	if res := rig.sync(t); res.Outcome != "published" || res.Sequence != 4 || len(res.HeldRemovals) != 0 || rig.s.Current().Doc.Sequence != 4 {
 		t.Fatalf("the check off: %+v", res)
 	}
@@ -356,7 +356,7 @@ func TestAMirrorThatFellBehindIsWrittenAgain(t *testing.T) {
 
 func TestAnEmptyOrUnadmittedSyncIsRefusedWhateverTheBound(t *testing.T) {
 	rig := newSyncRig(t, syncPolicy, admission.Inventory{})
-	rig.s.Bounds["a"] = 100
+	rig.s.MaxRemovedPercent = 100
 	if res := rig.sync(t); res.Outcome != "refused" || !strings.Contains(res.Reason, "name no device") {
 		t.Fatalf("empty: %+v", res)
 	}
@@ -1476,7 +1476,7 @@ func TestTheServicesBoundAndPort49dsAgree(t *testing.T) {
 					now[d.Name] = true
 				}
 				service := checkSafety(prev, parse(prevInv, false), parse(next, false), now,
-					map[string]int{"a": bound}, bound, "policy.yaml", time.Now(), nil)
+					bound, "policy.yaml", time.Now(), nil)
 				port49d := bundle.CheckFrom(parse(prevInv, true), parse(next, true), bound, "fix the source of truth", nil, time.Now())
 				if (service == nil) != (port49d == nil) {
 					t.Fatalf("removed %d refused %d bare %d: the service says %v, port49d says %v", removed, refused,
@@ -1727,13 +1727,13 @@ func TestASyncDoesNotLetOneDeviceGoFree(t *testing.T) {
 	if !strings.Contains(rig.out.String(), "1 device waits for approval (list ") {
 		t.Fatalf("the line: %s", rig.out)
 	}
-	rig.s.Bounds["a"] = 20 // it waited before, so it waits until it is approved or undone
+	rig.s.MaxRemovedPercent = 20 // it waited before, so it waits until it is approved or undone
 	if res := rig.sync(t); res.Outcome != OutcomeUnchanged || len(res.HeldRemovals) != 1 {
 		t.Fatalf("one of five at 20%%, held before: %+v", res)
 	}
 	rig2 := newSyncRig(t, syncPolicy, devices(5))
 	rig2.sync(t)
-	rig2.s.Bounds["a"] = 20
+	rig2.s.MaxRemovedPercent = 20
 	rig2.src.inv = devices(4)
 	if res := rig2.sync(t); res.Outcome != "published" || len(res.HeldRemovals) != 0 {
 		t.Fatalf("one of five at 20%%: %+v", res)

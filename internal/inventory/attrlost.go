@@ -26,7 +26,7 @@ type attrLoss struct {
 // longer names, or an unknown one, takes the default limit. A changed value is no loss. A source is over when the count is over its
 // limit by the rule of the other limits, which lets one device go while another stays (and not with a limit of 0), so one cleared
 // flag passes. The first sync has no list in force and passes.
-func lostAttributes(prev *Published, next *policy.Policy, fresh []deviceAttrs, bounds map[string]int, def int) []attrLoss {
+func lostAttributes(prev *Published, next *policy.Policy, fresh []deviceAttrs, limit int) []attrLoss {
 	if prev == nil || len(fresh) == 0 {
 		return nil
 	}
@@ -61,10 +61,7 @@ func lostAttributes(prev *Published, next *policy.Policy, fresh []deviceAttrs, b
 	}
 	slices.Sort(names)
 	for _, name := range names {
-		b, ok := bounds[name]
-		if !ok {
-			b = def
-		}
+		b := limit
 		held := prev.Doc.Sources[name]
 		if b >= 100 || len(held) == 0 {
 			continue

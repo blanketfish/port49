@@ -41,7 +41,7 @@ func TestASourceWithNoTaggedDeviceDoesNotBlockTheOthers(t *testing.T) {
 	rig := newSyncRig(t, syncPolicy, devices(3))
 	nb := untagged{&memSource{name: "nb"}, noTagNote}
 	rig.s.Sources = append(rig.s.Sources, nb)
-	rig.s.Bounds["nb"] = 100
+	rig.s.MaxRemovedPercent = 100
 	if res := rig.sync(t); res.Outcome != OutcomePublished || res.Sequence != 1 {
 		t.Fatalf("a first install with the file and an untagged NetBox: %+v\n%s", res, rig.out)
 	}
@@ -50,7 +50,7 @@ func TestASourceWithNoTaggedDeviceDoesNotBlockTheOthers(t *testing.T) {
 		t.Fatalf("NetBox gets its first tagged devices: %+v\n%s", res, rig.out)
 	}
 	nb.inv.Devices = nil // the last tagged device leaves: a source that suddenly has none is not read, and nothing of it is removed
-	rig.s.Bounds["nb"] = 100
+	rig.s.MaxRemovedPercent = 100
 	if res := rig.sync(t); res.Outcome != OutcomeUnchanged || len(res.Unread) != 1 || res.Unread[0].Source != "nb" ||
 		!strings.Contains(res.Unread[0].Message, "answered with no device") || len(rig.s.Current().Inv.Devices) != 6 {
 		t.Fatalf("the last tagged device leaves, whatever the limit: %+v\n%s", res, rig.out)
@@ -63,7 +63,7 @@ func TestAnEmptyInventoryNamesTheUntaggedSource(t *testing.T) {
 	rig.src.inv.Devices = nil
 	nb := untagged{&memSource{name: "nb"}, noTagNote}
 	rig.s.Sources = []Source{nb}
-	rig.s.Bounds["nb"] = 10
+	rig.s.MaxRemovedPercent = 10
 	res := rig.sync(t)
 	if res.Outcome != OutcomeRefused || !strings.Contains(res.Reason, "the sources name no device") || !strings.Contains(res.Reason, noTagNote) {
 		t.Fatalf("the refusal: %+v", res)

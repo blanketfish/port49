@@ -74,7 +74,7 @@ func upto(n int) []int {
 func lostRig(t *testing.T, policy string, inv admission.Inventory) *syncRig {
 	t.Helper()
 	rig := newSyncRig(t, policy, inv)
-	rig.s.Bounds["a"], rig.s.Default = 10, 10
+	rig.s.MaxRemovedPercent = 10
 	if res := rig.sync(t); res.Outcome != OutcomePublished {
 		t.Fatalf("%+v %s", res, rig.out)
 	}
@@ -170,32 +170,12 @@ func TestHeldDevicesDoNotHideALostAttribute(t *testing.T) {
 	heldFor(t, rig.sync(t), "40 of 40 devices of source a")
 }
 
-// Renaming the source in the same edit hides nothing (D2): the devices are followed by name, and judged by the limit of the source that had them.
+// Renaming the source in the same edit hides nothing (D2): the devices are followed by name, and wait under the source that had them.
 func TestRenamingTheSourceHidesNoLoss(t *testing.T) {
 	rig := lostRig(t, guardedPolicy("", false), at("room", 40))
 	rig.src.name = "b"
-	rig.s.Bounds = map[string]int{"b": 100} // the new name's limit is no way out for the old
 	rig.src.inv = setAttr(rig.src.inv, "site", "")
 	heldFor(t, rig.sync(t), "source a")
-}
-
-// Every source is judged by its own limit (D6): a at 100 doesn't hide b's loss.
-func TestASourceAt100DoesNotHideAnother(t *testing.T) {
-	rig := newSyncRig(t, guardedPolicy("", false), at("room", 20))
-	second := &memSource{name: "b", inv: at("room", 40)}
-	second.inv.Devices = second.inv.Devices[20:]
-	rig.s.Sources = append(rig.s.Sources, second)
-	rig.s.Bounds["a"], rig.s.Bounds["b"], rig.s.Default = 100, 10, 10
-	if res := rig.sync(t); res.Outcome != OutcomePublished {
-		t.Fatalf("%+v %s", res, rig.out)
-	}
-	rig.src.inv = setAttr(rig.src.inv, "site", "")
-	second.inv = setAttr(second.inv, "site", "")
-	res := rig.sync(t)
-	heldFor(t, res, "of source b")
-	if strings.Contains(res.Reason, "of source a") {
-		t.Errorf("a is at 100: %s", res.Reason)
-	}
 }
 
 // Only the source that lost it is named.
@@ -204,15 +184,14 @@ func TestTwoSourcesOnlyOneLosesTheAttribute(t *testing.T) {
 	second := &memSource{name: "b", inv: at("room", 40)}
 	second.inv.Devices = second.inv.Devices[20:]
 	rig.s.Sources = append(rig.s.Sources, second)
-	rig.s.Bounds["b"] = 10
 	if res := rig.sync(t); res.Outcome != OutcomePublished {
 		t.Fatalf("%+v %s", res, rig.out)
 	}
 	rig.src.inv = setAttr(rig.src.inv, "site", "")
 	res := rig.sync(t)
 	heldFor(t, res, "of source a")
-	if strings.Contains(res.Reason, "source b") {
-		t.Errorf("%s", res.Reason)
+	if strings.Contains(res.HeldSummary, "source b") {
+		t.Errorf("%s", res.HeldSummary)
 	}
 }
 
@@ -266,14 +245,14 @@ func TestTheLimitAt100LetsItGoAndARestartKeepsTheCheck(t *testing.T) {
 		t.Fatal(err)
 	}
 	heldFor(t, rig.sync(t), "40 of 40 devices of source a")
-	rig.s.Bounds["a"] = 100
+	rig.s.MaxRemovedPercent = 100
 	notHeldForLoss(t, "limit 100", rig.sync(t))
 }
 
 // The floor of one is the one the other limits have: a limit of 0 refuses a single device, and so does a source of one device.
 func TestTheFloorOfOneHasTheEdgesOfTheOtherLimits(t *testing.T) {
 	rig := lostRig(t, guardedPolicy("", false), at("room", 12))
-	rig.s.Bounds["a"] = 0
+	rig.s.MaxRemovedPercent = 0
 	rig.src.inv = setAttr(rig.src.inv, "site", "", 0)
 	heldFor(t, rig.sync(t), "1 of 12 devices of source a")
 
@@ -285,7 +264,6 @@ func TestTheFloorOfOneHasTheEdgesOfTheOtherLimits(t *testing.T) {
 		m := &memSource{name: fmt.Sprintf("s%d", i), inv: at("room", 12)}
 		m.inv.Devices = m.inv.Devices[i : i+1]
 		srcs, mems = append(srcs, m), append(mems, m)
-		rig.s.Bounds[m.name] = 10
 	}
 	rig.s.Sources = srcs
 	if res := rig.sync(t); res.Outcome != OutcomePublished {
@@ -303,7 +281,6 @@ func TestASourceThatMayLoseOneDoesNotHideTheNext(t *testing.T) {
 	second := &memSource{name: "b", inv: at("room", 80)}
 	second.inv.Devices = second.inv.Devices[40:]
 	rig.s.Sources = append(rig.s.Sources, second)
-	rig.s.Bounds["a"], rig.s.Bounds["b"], rig.s.Default = 10, 10, 10
 	if res := rig.sync(t); res.Outcome != OutcomePublished {
 		t.Fatalf("%+v %s", res, rig.out)
 	}
@@ -311,17 +288,15 @@ func TestASourceThatMayLoseOneDoesNotHideTheNext(t *testing.T) {
 	second.inv = setAttr(second.inv, "site", "")      // b: all
 	res := rig.sync(t)
 	heldFor(t, res, "40 of 40 devices of source b")
-	if strings.Contains(res.Reason, "of source a") {
-		t.Errorf("%s", res.Reason)
+	if strings.Contains(res.HeldSummary, "of source a") {
+		t.Errorf("%s", res.HeldSummary)
 	}
 }
 
-// For a source that is not in the file any more, the devices wait under its old name, judged by the top-level limit.
-func TestARenamedSourceIsJudgedByTheTopLevelLimit(t *testing.T) {
+// For a source that is not in the file any more, the devices wait under its old name, by the same limit.
+func TestARenamedSourceIsHeldToTheSameLimit(t *testing.T) {
 	rig := lostRig(t, guardedPolicy("", false), at("room", 40))
 	rig.src.name = "b"
-	delete(rig.s.Bounds, "a")
-	rig.s.Bounds["b"] = 100 // the new name's limit does not count for the devices of the old
 	rig.src.inv = setAttr(rig.src.inv, "site", "")
 	res := rig.sync(t)
 	heldFor(t, res, "devices of source a")
