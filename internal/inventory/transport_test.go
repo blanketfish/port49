@@ -91,9 +91,9 @@ func TestAnEmptiedFieldNeverMovesADeviceOffTLS(t *testing.T) {
 	rig.wants(t, "emptied on tcp", "unchanged", "")
 }
 
-// A field deleted for the fleet is refused by the safety limit, and the
+// A field deleted for the fleet is held by the safety limit, and the
 // fleet stays in service.
-func TestADeletedFieldIsRefusedByTheSafetyLimit(t *testing.T) {
+func TestADeletedFieldIsHeldByTheSafetyLimit(t *testing.T) {
 	rig, nb, field := tlsRig(t)
 	var all []string
 	for i := 1; i <= 20; i++ {
@@ -107,9 +107,9 @@ func TestADeletedFieldIsRefusedByTheSafetyLimit(t *testing.T) {
 	for i := 1; i <= 3; i++ {
 		field(i, nil)
 	}
-	res := rig.wants(t, "three emptied", "refused", strings.Join(all, " "))
-	if !strings.Contains(res.Reason, "refuses 3 more (15%)") || !strings.HasSuffix(res.Reason, "; the first one refused: "+why) {
-		t.Errorf("the reason: %s", res.Reason)
+	res := rig.wants(t, "three emptied", "published", strings.Join(all, " "))
+	if len(res.HeldRemovals) != 3 || !strings.Contains(res.HeldSummary, "The first one that the policy refuses: "+why) {
+		t.Errorf("held %d: %s", len(res.HeldRemovals), res.HeldSummary)
 	}
 	nb.CustomFields = map[int]map[string]any{}
 	res = rig.wants(t, "the field deleted", "refused", strings.Join(all, " "))

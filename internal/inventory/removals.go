@@ -10,6 +10,10 @@ import (
 	"github.com/blanketfish/port49/internal/policy"
 )
 
+// AttributeLost is the service's own word for a device that kept its place in the sources and lost an attribute that a scope or a key
+// group names. port49d never sees it: at an approval the service writes the words that port49d counts, or none.
+const AttributeLost = "attribute_lost"
+
 // HeldRemoval is a device that the sources no longer keep in service, and that port49 keeps until someone approves.
 type HeldRemoval struct {
 	Device    string `json:"device"`
@@ -19,8 +23,8 @@ type HeldRemoval struct {
 	Addresses string `json:"addresses"`     // as bundle.AddressList writes them
 	Was       string `json:"was"`           // hash of the record in the list in force
 	Now       string `json:"now,omitempty"` // hash of the source's record; empty for How == removed
-	// why is the policy's text for How == refused, which a refusal quotes.
-	why string
+	// Why is the policy's text for How == refused: what a person must read to see the cause, such as a line lost from the configuration.
+	Why string `json:"why,omitempty"`
 }
 
 // removals is every device of prev that next takes out of service: one entry per source that had it, sorted by device and source, each
@@ -71,7 +75,7 @@ func removals(prev *Published, prevPol, next *policy.Policy, present map[string]
 			}
 			old := was[name]
 			h := HeldRemoval{Device: name, Source: source, How: how, Platform: old.Platform,
-				Addresses: bundle.AddressList(old.Addresses), Was: recordHash(old), why: why[name]}
+				Addresses: bundle.AddressList(old.Addresses), Was: recordHash(old), Why: why[name]}
 			if how != bundle.Removed {
 				h.Now = recordHash(now[name])
 			}

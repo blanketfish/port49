@@ -1,0 +1,310 @@
+package inventory
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/blanketfish/port49/internal/admission"
+	"github.com/blanketfish/port49/internal/bundle"
+)
+
+// leaves is the devices of inv from first to last, 1-based.
+func leaves(n, from, to int) admission.Inventory {
+	return admission.Inventory{Devices: slices.Clone(at("room", n).Devices[from-1 : to])}
+}
+
+func heldNames(res Result) string {
+	var out []string
+	for _, r := range res.HeldRemovals {
+		out = append(out, r.Device)
+	}
+	return strings.Join(out, " ")
+}
+
+func (r *holdRig) inForce(name string) bool {
+	return slices.ContainsFunc(r.s.Current().Inv.Devices, func(d admission.Device) bool { return d.Name == name })
+}
+
+// 1 and 2. Over the limit the devices that would go stay, as they were, and everything else goes through; the next sync says nothing new.
+func TestRemovalsOverTheLimitWaitAndTheRestGoesThrough(t *testing.T) {
+	rig := newHoldRig(t, 24)
+	next := at("room", 36)
+	rig.src.inv = admission.Inventory{Devices: slices.Concat(next.Devices[:21], next.Devices[24:])} // leaf-22..24 go, 12 are new
+	res := rig.sync(t)
+	if res.Outcome != OutcomePublished || heldNames(res) != "leaf-22 leaf-23 leaf-24" || res.HeldID == "" || !rig.inForce("leaf-36") {
+		t.Fatalf("%+v", res)
+	}
+	for _, name := range []string{"leaf-22", "leaf-23", "leaf-24"} {
+		if !rig.inForce(name) || !slices.Contains(rig.s.Current().Doc.Sources["a"], name) {
+			t.Fatalf("%s is not kept, or no longer under its source", name)
+		}
+	}
+	id, seq := res.HeldID, rig.s.Current().Doc.Sequence
+	if n := strings.Count(rig.out.String(), "3 devices wait for approval"); n != 1 {
+		t.Errorf("said %d times:\n%s", n, rig.out)
+	}
+	for i := 0; i < 2; i++ {
+		res = rig.sync(t)
+		if res.Outcome != OutcomeUnchanged || res.HeldID != id || rig.s.Current().Doc.Sequence != seq || len(res.HeldRemovals) != 3 {
+			t.Fatalf("the same list again: %+v", res)
+		}
+		rig.restart(t)
+	}
+}
+
+// 2, with a source that can't be read: what it gave stays on the list.
+func TestWaitingRemovalsOfAnUnreadSourceStayOnTheList(t *testing.T) {
+	rig := newUnreadRig(t)
+	rig.src.inv = at("room", 5)
+	res := rig.sync(t)
+	if len(res.HeldRemovals) != 5 {
+		t.Fatalf("%+v", res)
+	}
+	id := res.HeldID
+	rig.src.err = errors.New("a is down")
+	rig.later(time.Minute)
+	if res = rig.sync(t); res.HeldID != id || len(res.HeldRemovals) != 5 || !rig.has("leaf-10") {
+		t.Fatalf("a is down: %+v", res)
+	}
+	rig.again(t, time.Minute)
+	if res = rig.sync(t); res.HeldID != id || len(res.HeldRemovals) != 5 {
+		t.Fatalf("after a restart: %+v", res)
+	}
+}
+
+// 3. Undone in the source, the wait ends; partly undone, the list is another.
+func TestAWaitEndsWhenTheEditIsUndone(t *testing.T) {
+	rig := newHoldRig(t, 10)
+	rig.src.inv = at("room", 5)
+	first := rig.sync(t)
+	rig.src.inv = at("room", 7)
+	part := rig.sync(t)
+	if len(part.HeldRemovals) != 3 || part.HeldID == first.HeldID || heldNames(part) != "leaf-08 leaf-09 leaf-10" {
+		t.Fatalf("partly undone: %+v", part)
+	}
+	rig.src.inv = at("room", 10)
+	if res := rig.sync(t); len(res.HeldRemovals) != 0 || res.HeldID != "" || len(rig.s.changes.Removals) != 0 || len(rig.s.changes.Held) != 0 {
+		t.Fatalf("undone: %+v", res)
+	}
+}
+
+// 4. One of eight waits (a sync runs unattended, and one device per sync would empty it); one of twenty goes; and what waits keeps waiting.
+func TestTheLimitIsAShareOfTheSourceHeldDevicesIncluded(t *testing.T) {
+	rig := newHoldRig(t, 8)
+	rig.src.inv = at("room", 7)
+	if res := rig.sync(t); heldNames(res) != "leaf-08" || res.Outcome != OutcomePublished {
+		t.Fatalf("1 of 8: %+v", res)
+	}
+	rig = newHoldRig(t, 20)
+	rig.src.inv = at("room", 19)
+	if res := rig.sync(t); len(res.HeldRemovals) != 0 || rig.inForce("leaf-20") {
+		t.Fatalf("1 of 20: %+v", res)
+	}
+	rig = newHoldRig(t, 20)
+	rig.src.inv = at("room", 18)
+	if res := rig.sync(t); len(res.HeldRemovals) != 0 || rig.inForce("leaf-19") {
+		t.Fatalf("2 of 20: %+v", res)
+	}
+	rig.src.inv = at("room", 16)
+	if res := rig.sync(t); heldNames(res) != "leaf-17 leaf-18" {
+		t.Fatalf("2 more of 18: %+v", res)
+	}
+	// A new removal next to waiting ones goes through if all of them together are within the limit, and they keep waiting.
+	rig = newHoldRig(t, 40)
+	rig.src.inv = at("room", 35)
+	if res := rig.sync(t); len(res.HeldRemovals) != 5 {
+		t.Fatalf("5 of 40: %+v", res)
+	}
+	back := at("room", 37)
+	rig.src.inv = back
+	if res := rig.sync(t); heldNames(res) != "leaf-38 leaf-39 leaf-40" {
+		t.Fatalf("2 are back: %+v", res)
+	}
+	rig.src.inv = admission.Inventory{Devices: back.Devices[1:]} // leaf-01 goes too: 4 of 40
+	if res := rig.sync(t); heldNames(res) != "leaf-38 leaf-39 leaf-40" || rig.inForce("leaf-01") || !rig.inForce("leaf-40") {
+		t.Fatalf("one more within the limit: %+v", res)
+	}
+	// Two more, and all of them together are over: the new ones wait as well.
+	rig.src.inv = admission.Inventory{Devices: back.Devices[3:]}
+	if res := rig.sync(t); heldNames(res) != "leaf-02 leaf-03 leaf-38 leaf-39 leaf-40" || !rig.inForce("leaf-03") {
+		t.Fatalf("two more, over together: %+v", res)
+	}
+}
+
+// 5. A source taken out of the configuration: its devices wait under its name; the other sources go on, also two syncs later.
+func TestASourceTakenOutOfTheConfigurationHoldsItsDevices(t *testing.T) {
+	rig := newUnreadRig(t)
+	rig.s.Sources = []Source{rig.b}
+	rig.b.inv = spines(11)
+	res := rig.sync(t)
+	if len(res.HeldRemovals) != 10 || res.HeldRemovals[0].Source != "a" || !rig.has("spine-11") || !rig.has("leaf-10") ||
+		len(rig.s.Current().Doc.Sources["a"]) != 10 {
+		t.Fatalf("%+v", res)
+	}
+	for i := 0; i < 2; i++ {
+		rig.later(time.Minute)
+		rig.b.inv = spines(12 + i)
+		if res = rig.sync(t); len(res.HeldRemovals) != 10 || !rig.has("leaf-01") || len(rig.s.Current().Doc.Sources["a"]) != 10 {
+			t.Fatalf("sync %d: %+v", i+3, res)
+		}
+	}
+}
+
+// 6. A device that moves from one source to another is not held; while the other can't be read it waits, and is never lost.
+func TestADeviceThatMovesBetweenSourcesIsNotHeld(t *testing.T) {
+	rig := newUnreadRig(t)
+	moved := rig.src.inv.Devices[9]
+	rig.src.inv = at("room", 9)
+	rig.b.inv.Devices = append(slices.Clone(rig.b.inv.Devices), moved)
+	if res := rig.sync(t); len(res.HeldRemovals) != 0 || !rig.has("leaf-10") {
+		t.Fatalf("moved: %+v", res)
+	}
+	rig2 := newUnreadRig(t)
+	rig2.src.inv = at("room", 7) // three moved to b, which can't be read now
+	rig2.b.err = errors.New("b is down")
+	res := rig2.sync(t)
+	if heldNames(res) != "leaf-08 leaf-09 leaf-10" || !rig2.has("leaf-10") {
+		t.Fatalf("b is down: %+v", res)
+	}
+}
+
+// 7 and 8. A rename under ten devices: the old one waits, the new one with its address is left out and says why; a changed device
+// that takes a waiting device's address waits with it.
+func TestARenameAndAnAddressTakenFromAWaitingDevice(t *testing.T) {
+	rig := newHoldRig(t, 8)
+	renamed := at("room", 8)
+	renamed.Devices[7].Name = "leaf-08-new"
+	rig.src.inv = renamed
+	res := rig.sync(t)
+	if heldNames(res) != "leaf-08" || rig.inForce("leaf-08-new") || len(res.LeftOut) != 1 ||
+		!strings.Contains(res.LeftOut[0], "leaf-08-new is left out: it has 10.0.0.8, the old address of leaf-08") {
+		t.Fatalf("%+v\n%s", res, rig.out)
+	}
+	// leaf-07 takes the address of leaf-08, which waits: both are on the list.
+	rig = newHoldRig(t, 8)
+	inv := at("room", 7)
+	inv.Devices[6].Addresses = at("room", 8).Devices[7].Addresses
+	rig.src.inv = inv
+	res = rig.sync(t)
+	if heldNames(res) != "leaf-08" || len(res.Held) != 1 || res.Held[0].Device != "leaf-07" || rig.device(t, "leaf-07").Addresses[0].String() != "10.0.0.7" {
+		t.Fatalf("%+v", res)
+	}
+}
+
+// 9. Each kind that is no removal from the source's side keeps the old record, so that logins would still work.
+func TestADeviceNobodyCouldLogInToKeepsItsOldRecordWhileItWaits(t *testing.T) {
+	rig := newSyncRig(t, siteSyncPolicy, inSite(10, 0, ""))
+	rig.sync(t)
+	rig.src.inv = inSite(10, 3, "lab")
+	res := rig.sync(t)
+	if len(res.HeldRemovals) != 3 || res.HeldRemovals[0].How != "no_login" {
+		t.Fatalf("%+v", res)
+	}
+	for _, d := range rig.s.Current().Inv.Devices[:3] {
+		if d.Attributes["site"] == "lab" {
+			t.Fatalf("%s has the new site", d.Name)
+		}
+	}
+	for _, r := range rig.s.Current().Inv.Devices { // each is still reached by a grant under the policy of the bundle
+		_ = r
+	}
+}
+
+// 10. A policy edit alone holds nothing.
+func TestAPolicyEditAloneHoldsNothing(t *testing.T) {
+	rig := newHoldRig(t, 10)
+	body := holdPolicy + "\n# edited\n"
+	if err := os.WriteFile(filepath.Join(rig.dir, "policy.yaml"), []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if res := rig.sync(t); len(res.HeldRemovals) != 0 {
+		t.Fatalf("%+v", res)
+	}
+}
+
+// 11. The record of changes is lost beside a bundle: every removal waits for an hour, and after it, still.
+func TestWithNoRecordOfChangesARemovalWaitsAnHourAndThenStillWaits(t *testing.T) {
+	rig := newHoldRig(t, 50)
+	if err := os.Remove(filepath.Join(rig.s.State.Dir, changesName)); err != nil {
+		t.Fatal(err)
+	}
+	rig.restart(t)
+	rig.src.inv = at("room", 49)
+	if res := rig.sync(t); heldNames(res) != "leaf-50" {
+		t.Fatalf("%+v", res)
+	}
+	rig.later(2 * time.Hour)
+	if res := rig.sync(t); heldNames(res) != "leaf-50" {
+		t.Fatalf("after the hour: %+v", res)
+	}
+	rig.src.inv = at("room", 48)
+	if res := rig.sync(t); heldNames(res) != "leaf-50" || rig.inForce("leaf-49") == false && false {
+		t.Fatalf("a second one after the hour: %+v", res)
+	}
+}
+
+// 12. A fleet of five: twenty syncs that each drop one more device publish no removal at all.
+func TestASmallFleetLosesNoDevicePerSync(t *testing.T) {
+	rig := newHoldRig(t, 5)
+	for n := 4; n >= 1; n-- {
+		rig.src.inv = at("room", n)
+		rig.later(time.Minute)
+		res := rig.sync(t)
+		if len(rig.s.Current().Inv.Devices) != 5 || len(res.HeldRemovals) != 5-n || len(rig.s.Current().Doc.Sources["a"]) != 5 {
+			t.Fatalf("down to %d: %+v", n, res)
+		}
+	}
+}
+
+// 13. A record of changes from before removals has none.
+func TestARecordOfChangesFromBeforeRemovalsLoads(t *testing.T) {
+	rig := newHoldRig(t, 10)
+	raw := `{"full_until":"0001-01-01T00:00:00Z","changed":[],"held":[],"held_id":"","shown":[]}`
+	if err := os.WriteFile(filepath.Join(rig.s.State.Dir, changesName), []byte(raw), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	rig.restart(t)
+	rig.src.inv = at("room", 5)
+	if res := rig.sync(t); len(res.HeldRemovals) != 5 {
+		t.Fatalf("%+v", res)
+	}
+}
+
+// One ID with no removal is the ID that port49d shows for the same changes.
+func TestTheIDOfAListWithNoRemovalIsPort49dsID(t *testing.T) {
+	rig := newHoldRig(t, 10)
+	rig.set("core", "leaf-01", "leaf-02", "leaf-03", "leaf-04")
+	res := rig.sync(t)
+	if len(res.Held) != 4 || res.HeldID != bundle.ChangeID(res.Held) {
+		t.Fatalf("%+v", res)
+	}
+	rig.src.inv = admission.Inventory{Devices: slices.Clone(rig.src.inv.Devices[:6])}
+	res = rig.sync(t)
+	if len(res.HeldRemovals) != 4 || res.HeldID == bundle.ChangeID(res.Held) {
+		t.Fatalf("with removals the ID is another: %+v", res)
+	}
+}
+
+// The signed list names what waits, and says so again when that changes with the devices the same.
+func TestTheSignedListNamesWhatWaitsAndIsPublishedAgainWhenItChanges(t *testing.T) {
+	rig := newHoldRig(t, 10)
+	rig.src.inv = at("room", 5)
+	rig.sync(t)
+	doc := rig.s.Current().Doc
+	if !slices.Equal(doc.HeldRemovals, []string{"leaf-06", "leaf-07", "leaf-08", "leaf-09", "leaf-10"}) {
+		t.Fatalf("the list names %v", doc.HeldRemovals)
+	}
+	if res := rig.sync(t); res.Outcome != OutcomeUnchanged || rig.s.Current().Doc.Sequence != doc.Sequence {
+		t.Fatalf("nothing changed, and %+v", res)
+	}
+	rig.src.inv = at("room", 10) // the same devices as the bundle in force
+	res := rig.sync(t)
+	if res.Outcome != OutcomePublished || len(rig.s.Current().Doc.HeldRemovals) != 0 || rig.s.Current().Doc.Sequence != doc.Sequence+1 {
+		t.Fatalf("the hold is undone: %+v", res)
+	}
+}

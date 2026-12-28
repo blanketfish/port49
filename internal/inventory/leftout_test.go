@@ -223,7 +223,7 @@ func TestTheLostDeviceAlertHasWhatItReads(t *testing.T) {
 	}
 }
 
-// A refused sync changes nothing in force, so no device is lost by it.
+// A sync that holds removals keeps them in force, so no device is lost by it.
 func TestARefusedSyncLosesNoDevice(t *testing.T) {
 	rig := newSyncRig(t, syncPolicy, devices(10))
 	rig.sync(t)
@@ -232,7 +232,7 @@ func TestARefusedSyncLosesNoDevice(t *testing.T) {
 		inv.Devices[i].Platform = ""
 	}
 	rig.src.inv = inv
-	if res := rig.sync(t); res.Outcome != OutcomeRefused || testutil.ToFloat64(rig.s.Metrics.ServedLost) != 0 {
+	if res := rig.sync(t); len(res.HeldRemovals) != 5 || testutil.ToFloat64(rig.s.Metrics.ServedLost) != 0 {
 		t.Fatalf("%+v", res)
 	}
 }

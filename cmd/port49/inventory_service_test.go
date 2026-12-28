@@ -136,10 +136,10 @@ func TestInventorySyncPrintsWhatTheServiceDid(t *testing.T) {
 	if code := run(args, &out, &errOut); code != 0 || !strings.Contains(out.String(), "unchanged: bundle 1 is current") {
 		t.Fatalf("exit %d: %s", code, out.String())
 	}
-	svc.writeSource(t, "") // no device: refused
+	svc.writeSource(t, "") // a source that suddenly has no device is a failed read, and nothing of it is removed
 	out.Reset()
 	if code := run(args, &out, &errOut); code != 1 ||
-		!strings.Contains(out.String(), "refused; still publishing bundle 1: the sources name no device") {
+		!strings.Contains(out.String(), "failed; still publishing bundle 1: source lab_file: it answered with no device") {
 		t.Fatalf("exit %d: %s", code, out.String())
 	}
 }

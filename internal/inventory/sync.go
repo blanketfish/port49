@@ -66,6 +66,9 @@ type Result struct {
 	Held        []HeldChange `json:"held,omitempty"`
 	HeldID      string       `json:"allow_id,omitempty"`
 	HeldSummary string       `json:"held_summary,omitempty"`
+	// HeldRemovals is each device that the sources no longer keep in service and that port49 keeps until someone approves. HeldID is
+	// the ID of both lists.
+	HeldRemovals []HeldRemoval `json:"held_removals,omitempty"`
 	// Claims is each address that port49 keeps for a held device, though another one has it in the sources now, and ClaimsSummary the
 	// line about them.
 	Claims        []AddressClaim `json:"claimed_addresses,omitempty"`
@@ -635,8 +638,8 @@ func (s *Syncer) syncLocked(ctx context.Context, trigger string, only []string, 
 	}
 	s.sayUnread(res, s.Now())
 	if res.Outcome == OutcomePublished || res.Outcome == OutcomeUnchanged {
-		s.keepReads()
-		s.Metrics.DevicesHeld.Set(float64(len(res.Held)))
+		s.keepReads(res.HeldRemovals)
+		s.Metrics.DevicesHeld.Set(float64(heldDevices(res)))
 		s.Metrics.AddressesClaimed.Set(float64(len(res.Claims)))
 		s.sayHeld(res, allow)
 	}
@@ -797,6 +800,11 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 				s.PolicyFile + ": " + oneLine(err)})
 		}
 	}
+	// Judged on what the sources say, before anything is held back: a list that names no device, or that the policy admits none of,
+	// is never published, and no approval changes that.
+	if err := refuseOutright(next, s.PolicyFile); err != nil {
+		return held(s.refusal(err, next))
+	}
 	fresh := make([]deviceAttrs, len(inv.Devices)) // as the sources gave it, before devices are held
 	for i, d := range inv.Devices {
 		fresh[i] = deviceAttrs{d.Name, d.Attributes}
@@ -806,6 +814,21 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 	if err != nil {
 		return held(Result{Outcome: OutcomeFailed, Reason: "the inventory with the held devices does not load under policy_file " +
 			s.PolicyFile + ": " + oneLine(err)})
+	}
+	present := map[string]bool{}
+	for name := range owner {
+		present[name] = true
+	}
+	if err := s.holdRemovals(policyRaw, prev, prevPol, &v, present, filled, fresh, allow, s.Now()); err != nil {
+		return held(Result{Outcome: OutcomeFailed, Reason: "the inventory with the held devices does not load under policy_file " +
+			s.PolicyFile + ": " + oneLine(err)})
+	}
+	for _, r := range v.removals {
+		present[r.Device], owner[r.Device] = true, r.Source // served as before, so not lost
+		if !slices.Contains(sources[r.Source], r.Device) {
+			sources[r.Source] = append(sources[r.Source], r.Device)
+			slices.Sort(sources[r.Source])
+		}
 	}
 	next, inv = v.next, v.inv
 	for _, k := range kept {
@@ -830,9 +853,17 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		r.KeysReplaced = v.replaced
 		r.StillHeld, r.AllowWith = v.stillHeld(allow)
 		r.StillHeldSummary = stillHeldLine(r.StillHeld, r.AllowWith)
-		if len(v.held) > 0 {
-			r.HeldID = bundle.ChangeID(v.held)
+		if len(v.held)+len(v.removals) > 0 {
+			r.HeldID = listID(v.held, v.removals)
 			r.Claims, r.ClaimsSummary = v.claims, claimsLine(v.claims, s.claimsSaid, r.HeldID)
+		}
+		if len(v.removals) > 0 {
+			if r.HeldID != s.heldSaid {
+				// A device may have moved to another source: every source is read again once, as for a refusal, and not again for the same list.
+				r.refusedBy = s.names()
+			}
+			r.HeldRemovals = v.removals
+			r.HeldSummary = strings.TrimSpace(r.HeldSummary + " " + removalsLine(v.removals, r.HeldID))
 		}
 		return withLists(r)
 	}
@@ -843,23 +874,9 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		}
 		return s.saveChanges(v.state)
 	}
-	present := map[string]bool{}
-	for name := range owner {
-		present[name] = true
-	}
 	now := s.Now()
-	if err := checkSafety(prev, prevPol, next, present, s.Bounds, s.Default, s.PolicyFile, now, fresh); err != nil {
-		if len(next.Devices()) == 0 {
-			// Whoever reads this has no device at all: say which sources read by the default tag, and what to do.
-			err = fmt.Errorf("%w%s", err, noTaggedText(s.Sources))
-		}
-		by := s.names()
-		// Every source, since the devices one lost may be in another now. None when the source left the config:
-		// reading the others doesn't mend that.
-		if over := (overBound{}); errors.As(err, &over) && !slices.Contains(by, over.source) {
-			by = nil
-		}
-		return held(Result{Outcome: OutcomeRefused, Reason: err.Error(), refusedBy: by})
+	if err := checkSafety(prev, prevPol, next, present, s.Bounds, s.Default, s.PolicyFile, now); err != nil {
+		return held(s.refusal(err, next))
 	}
 	quarantined := quarantinedIn(next, now)
 	generic := genericIn(next)
@@ -877,7 +894,10 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 	// After a rotation the same fleet is published once more, under the new key. Without it a fleet that doesn't change keeps
 	// the old key in force, and a port49d that starts without that key has no copy it can open.
 	rotated := prev != nil && s.otherKey(prev)
-	if prev != nil && !readSince && !rotated && prev.Doc.Bundle == next.Bundle && maps.EqualFunc(prev.Doc.Sources, sources, slices.Equal[[]string]) {
+	// The signed list names what waits, so a hold that ends or begins with the same devices is published anew; after a restore, port49d
+	// refuses a list that names a device it no longer has.
+	heldNow := heldRemovalNames(v.removals)
+	if prev != nil && !readSince && !rotated && slices.Equal(prev.Doc.HeldRemovals, heldNow) && prev.Doc.Bundle == next.Bundle && maps.EqualFunc(prev.Doc.Sources, sources, slices.Equal[[]string]) {
 		if err := countChanges(); err != nil {
 			return held(Result{Outcome: OutcomeFailed, Reason: "state_dir " + s.State.Dir + ": " + oneLine(err)})
 		}
@@ -904,6 +924,7 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 	}
 	doc := bundle.NewDocument(seq, s.publishedAt(prev, now), policyRaw, next.PlatformSet(), inv, sources)
 	doc.UnreadSources = slices.Sorted(maps.Keys(s.unread))
+	doc.HeldRemovals = heldNow
 	raw, err := bundle.Seal(doc, s.Key)
 	if err != nil {
 		return held(Result{Outcome: OutcomeFailed, Reason: "sealing bundle " + fmt.Sprint(seq) + ": " + oneLine(err)})
@@ -930,6 +951,21 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 	rep := bundle.Diff(prevPol, next, now)
 	return withHeld(Result{Outcome: OutcomePublished, Sequence: seq, Bundle: next.Bundle, Summary: rep.Summary(),
 		Changes: rep.Changes, Quarantined: quarantined, LostDevices: named, NoAccess: rep.NoAccess, Generic: generic})
+}
+
+// refusal is the result for a sync that no limit lets through, err being checkSafety's or refuseOutright's.
+func (s *Syncer) refusal(err error, next *policy.Policy) Result {
+	if len(next.Devices()) == 0 {
+		// Whoever reads this has no device at all: say which sources read by the default tag, and what to do.
+		err = fmt.Errorf("%w%s", err, noTaggedText(s.Sources))
+	}
+	by := s.names()
+	// Every source, since the devices one lost may be in another now. None when the source left the config:
+	// reading the others doesn't mend that.
+	if over := (overBound{}); errors.As(err, &over) && !slices.Contains(by, over.source) {
+		by = nil
+	}
+	return Result{Outcome: OutcomeRefused, Reason: err.Error(), refusedBy: by}
 }
 
 // maxWait is the longest that a source's Retry-After keeps port49-inventory from reading it.
@@ -1578,4 +1614,26 @@ func noTaggedText(sources []Source) string {
 		return ". " + strings.Join(lines, ". ")
 	}
 	return ""
+}
+
+// heldDevices is how many devices wait, each once.
+func heldDevices(res Result) int {
+	names := map[string]bool{}
+	for _, c := range res.Held {
+		names[c.Device] = true
+	}
+	for _, r := range res.HeldRemovals {
+		names[r.Device] = true
+	}
+	return len(names)
+}
+
+// heldRemovalNames is the devices that wait for approval, each once, sorted; nil when none do.
+func heldRemovalNames(removals []HeldRemoval) []string {
+	var names []string
+	for _, r := range removals {
+		names = append(names, r.Device)
+	}
+	slices.Sort(names)
+	return slices.Compact(names)
 }

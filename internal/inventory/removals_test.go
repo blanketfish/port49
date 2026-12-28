@@ -88,7 +88,7 @@ func TestRemovalsListEveryDeviceTheSyncTakesOutOfService(t *testing.T) {
 	if r := byDevice["gone"]; r.Now != "" || !strings.HasPrefix(r.Was, "sha256:") || r.Addresses != "10.0.0.1" || r.Platform != "arista_eos" {
 		t.Errorf("a removed device: %+v", r)
 	}
-	if r := byDevice["refused"]; !strings.HasPrefix(r.Now, "sha256:") || r.Now == r.Was || r.why == "" {
+	if r := byDevice["refused"]; !strings.HasPrefix(r.Now, "sha256:") || r.Now == r.Was || r.Why == "" {
 		t.Errorf("a refused device: %+v", r)
 	}
 	if r := byDevice["bare"]; r.Addresses != "10.0.0.3" || r.Now == "" {

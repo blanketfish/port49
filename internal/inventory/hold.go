@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -58,6 +59,8 @@ type shownList struct {
 	ID      string       `json:"id"`
 	At      time.Time    `json:"at"`
 	Changes []HeldChange `json:"changes"`
+	// Removals is the removals that wait on the same list. A file from before them has none.
+	Removals []HeldRemoval `json:"removals,omitempty"`
 }
 
 // changeState is connection_changes.json. Nothing in it is written to once it is set: every change of it is a new value.
@@ -66,7 +69,10 @@ type changeState struct {
 	FullUntil time.Time `json:"full_until"`
 	// Changed is each device let through in the last hour by the limit, not by an operator.
 	Changed []countedChange `json:"changed"`
-	Held    []string        `json:"held"`
+	// Held is the names of the devices that wait, changes and removals.
+	Held []string `json:"held"`
+	// Removals is the removals that wait now, kept for good until they are approved or undone.
+	Removals []HeldRemoval `json:"removals,omitempty"`
 	// HeldID is the ID of the list held now, which stays in Shown however old it is.
 	HeldID string      `json:"held_id"`
 	Shown  []shownList `json:"shown"`
@@ -76,7 +82,7 @@ type changeState struct {
 
 // at is st at now: what is over is dropped, and a time in the future, after the clock went back, is now.
 func (st changeState) at(now time.Time) changeState {
-	out := changeState{FullUntil: st.FullUntil, Held: st.Held, HeldID: st.HeldID, Claims: st.Claims}
+	out := changeState{FullUntil: st.FullUntil, Held: st.Held, Removals: st.Removals, HeldID: st.HeldID, Claims: st.Claims}
 	if latest := now.Add(changeHour); out.FullUntil.After(latest) {
 		out.FullUntil = latest
 	}
@@ -99,10 +105,24 @@ func (st changeState) at(now time.Time) changeState {
 	return out
 }
 
-// showing is st with changes shown under id at now, as the newest list.
-func (st changeState) showing(id string, changes []HeldChange, now time.Time) changeState {
+// listID is the ID of a list of held changes and removals. With no removal it is bundle.ChangeID of the changes, which is the ID that
+// port49d shows for the same changes, so that one ID means one list in both.
+func listID(changes []HeldChange, removals []HeldRemoval) string {
+	if len(removals) == 0 {
+		return bundle.ChangeID(changes)
+	}
+	raw, _ := json.Marshal(struct {
+		Changes  []HeldChange  `json:"changes"`
+		Removals []HeldRemoval `json:"removals"`
+	}{changes, removals})
+	sum := sha256.Sum256(raw)
+	return hex.EncodeToString(sum[:8])
+}
+
+// showing is st with changes and removals shown under id at now, as the newest list.
+func (st changeState) showing(id string, changes []HeldChange, removals []HeldRemoval, now time.Time) changeState {
 	lists := slices.DeleteFunc(slices.Clone(st.Shown), func(l shownList) bool { return l.ID == id })
-	lists = append(lists, shownList{ID: id, At: now, Changes: changes})
+	lists = append(lists, shownList{ID: id, At: now, Changes: changes, Removals: removals})
 	for i := 0; len(lists) > maxShown; {
 		if lists[i].ID == st.HeldID {
 			i++
@@ -170,6 +190,7 @@ func (s *Syncer) saveChanges(st changeState) error {
 type allowance struct {
 	caller, id string
 	changes    map[HeldChange]bool
+	removals   map[HeldRemoval]bool
 }
 
 // verdict is what a sync publishes once the changes to hold are held.
@@ -178,8 +199,10 @@ type verdict struct {
 	inv                     admission.Inventory
 	held, allowed, loosened []HeldChange
 	released                []string
-	replaced                string // replacedLine
-	state                   changeState
+	// removals is the removals that wait, and before the ones that waited before this sync.
+	removals, before []HeldRemoval
+	replaced         string // replacedLine
+	state            changeState
 	// leftOut is why each new device that has a held device's old address is left out, and claims each such address, also one that a
 	// known device has.
 	leftOut map[string]string
@@ -194,6 +217,7 @@ type verdict struct {
 func (s *Syncer) hold(policyRaw []byte, prev *Published, prevPol, next *policy.Policy, inv admission.Inventory,
 	unserved []admission.Device, filled map[string]bool, allow *allowance, now time.Time) (verdict, error) {
 	v := verdict{next: next, inv: inv, state: s.changes.at(now)}
+	v.before = v.state.Removals
 	if prev == nil {
 		return v, nil
 	}
@@ -231,17 +255,13 @@ func (s *Syncer) hold(policyRaw []byte, prev *Published, prevPol, next *policy.P
 	v.loosened = rest
 	// With an allowance, what isn't on its list was not shown to anybody, however few there are.
 	if len(rest) > 0 && (allow != nil || stays || now.Before(v.state.FullUntil) || len(counted) > s.MaxConnectionChanges) {
-		if err := v.holdBack(policyRaw, prev, prevPol, rest, now); err != nil {
+		if err := v.holdBack(policyRaw, prev, prevPol, rest, nil, now); err != nil {
 			return verdict{}, err
 		}
 	}
 	v.held = append(v.held, unseen...)
 	slices.SortFunc(v.held, func(a, b HeldChange) int { return strings.Compare(a.Device, b.Device) })
 	v.moreClaims(inv, unserved, filled)
-	v.state.Held, v.state.HeldID, v.state.Claims = nil, "", v.claims
-	for _, c := range v.held {
-		v.state.Held = append(v.state.Held, c.Device)
-	}
 	for _, c := range v.loosened {
 		v.state.Changed = slices.DeleteFunc(slices.Clone(v.state.Changed), func(have countedChange) bool { return have.Device == c.Device })
 		v.state.Changed = append(v.state.Changed, countedChange{Device: c.Device, At: now})
@@ -255,14 +275,29 @@ func (s *Syncer) hold(policyRaw []byte, prev *Published, prevPol, next *policy.P
 	}
 	slices.Sort(v.released)
 	v.replaced = v.replacedLine(shown)
-	if len(v.held) > 0 {
-		id := bundle.ChangeID(v.held)
-		if !slices.ContainsFunc(v.state.Shown, func(l shownList) bool { return l.ID == id }) {
-			v.state = v.state.showing(id, v.held, now)
-		}
-		v.state.HeldID = id
-	}
+	v.settle(now)
 	return v, nil
+}
+
+// settle writes the list that waits into v's state: the names, the removals, the claims, and the list's ID, which is kept shown.
+func (v *verdict) settle(now time.Time) {
+	v.state.Held, v.state.HeldID, v.state.Claims, v.state.Removals = nil, "", v.claims, v.removals
+	names := map[string]bool{}
+	for _, c := range v.held {
+		names[c.Device] = true
+	}
+	for _, r := range v.removals {
+		names[r.Device] = true
+	}
+	v.state.Held = slices.Sorted(maps.Keys(names))
+	if len(names) == 0 {
+		return
+	}
+	id := listID(v.held, v.removals)
+	if !slices.ContainsFunc(v.state.Shown, func(l shownList) bool { return l.ID == id }) {
+		v.state = v.state.showing(id, v.held, v.removals, now)
+	}
+	v.state.HeldID = id
 }
 
 // moreClaims adds the claims that holdBack can't see. unserved is the devices that the sources gave and port49 can't serve, such as one
@@ -334,7 +369,7 @@ func releasedLine(device, why string) string {
 // about. What is published is always valid, because a held device's old address can't be another's too. A device that port49 knows and
 // that has it now keeps its own old addresses as well, also if an operator allowed its change. A new device is left out. Each round adds
 // to what is kept, so it ends.
-func (v *verdict) holdBack(policyRaw []byte, prev *Published, prevPol *policy.Policy, changes []HeldChange, now time.Time) error {
+func (v *verdict) holdBack(policyRaw []byte, prev *Published, prevPol *policy.Policy, changes []HeldChange, removals []HeldRemoval, now time.Time) error {
 	source, sourcePol := v.inv, v.next
 	was, is := devicesByName(prev.Inv), devicesByName(source)
 	held, record, address := map[string]HeldChange{}, map[string]bool{}, map[string]bool{}
@@ -349,7 +384,17 @@ func (v *verdict) holdBack(policyRaw []byte, prev *Published, prevPol *policy.Po
 	for _, c := range changes {
 		hold(c)
 	}
-	v.leftOut, v.pulled = map[string]string{}, map[string]bool{}
+	// A removal keeps the whole old record, the address too, so that a new device can't take it over. A removed device is not in
+	// the source: it is put back as it was.
+	for _, r := range removals {
+		record[r.Device], address[r.Device] = true, true
+	}
+	if v.leftOut == nil {
+		v.leftOut = map[string]string{}
+	}
+	if v.pulled == nil {
+		v.pulled = map[string]bool{}
+	}
 	for again := true; again; {
 		again = false
 		inv := admission.Inventory{KeyGroups: source.KeyGroups}
@@ -392,6 +437,11 @@ func (v *verdict) holdBack(policyRaw []byte, prev *Published, prevPol *policy.Po
 		if again {
 			continue
 		}
+		for _, r := range removals {
+			if _, there := is[r.Device]; !there && r.How == bundle.Removed {
+				inv.Devices = append(inv.Devices, was[r.Device])
+			}
+		}
 		next, err := bundle.Parse(policyRaw, inv, policy.Env{})
 		if err != nil {
 			return err
@@ -417,7 +467,9 @@ func (v *verdict) holdBack(policyRaw []byte, prev *Published, prevPol *policy.Po
 		v.held = append(v.held, c)
 	}
 	v.allowed = slices.DeleteFunc(v.allowed, func(c HeldChange) bool { _, v.pulled[c.Device] = held[c.Device]; return v.pulled[c.Device] })
-	v.claims = bundle.AddressClaims(v.inv, source)
+	v.claims = append(v.claims, bundle.AddressClaims(v.inv, source)...)
+	slices.SortFunc(v.claims, bundle.CompareClaims)
+	v.claims = slices.Compact(v.claims)
 	return nil
 }
 
@@ -664,8 +716,8 @@ func (s *Syncer) Preview(ctx context.Context) Result {
 			}
 		}
 	}
-	if len(res.Held) > 0 {
-		if err := s.saveChanges(s.changes.at(s.Now()).showing(res.HeldID, res.Held, s.Now())); err != nil {
+	if len(res.Held)+len(res.HeldRemovals) > 0 {
+		if err := s.saveChanges(s.changes.at(s.Now()).showing(res.HeldID, res.Held, res.HeldRemovals, s.Now())); err != nil {
 			res.Outcome, res.Reason = OutcomeFailed, "state_dir "+s.State.Dir+": "+oneLine(err)
 		}
 	}

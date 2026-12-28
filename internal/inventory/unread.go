@@ -165,11 +165,12 @@ func (s *Syncer) sayUnread(res Result, now time.Time) {
 }
 
 // keepReads writes when each source was last read, once what they gave is published or found unchanged. A source that
-// is filled in keeps its old time. A write that fails fails no sync. Called under mu.
-func (s *Syncer) keepReads() {
+// is filled in keeps its old time, and so does one with removals that wait: what was published of it is not what it gave. A write
+// that fails fails no sync. Called under mu.
+func (s *Syncer) keepReads(waiting []HeldRemoval) {
 	kept := sourceReads{Sources: map[string]time.Time{}}
 	for _, name := range s.names() {
-		if at, ok := s.readAt[name]; ok {
+		if at, ok := s.readAt[name]; ok && !slices.ContainsFunc(waiting, func(r HeldRemoval) bool { return r.Source == name }) {
 			s.lastRead[name] = at
 		}
 		if at, ok := s.lastRead[name]; ok {
