@@ -29,7 +29,9 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 	type key struct{ source, device string }
 	before := map[key]bool{}
 	for _, r := range v.before {
-		before[key{r.Source, r.Device}] = true
+		if r.Cause != CauseUnseen { // one that waits only for not being seen is judged by the limit at a sync of its own
+			before[key{r.Source, r.Device}] = true
+		}
 	}
 	bySource := map[string][]HeldRemoval{}
 	changes := map[string][]HeldChange{}
@@ -59,7 +61,11 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 		}
 		over := bundle.OverLimit(len(entries), len(prev.Doc.Sources[source]), limit, false)
 		for _, r := range entries {
-			if (over || allow != nil || now.Before(v.state.FullUntil) || before[key{r.Source, r.Device}]) && !allow.approves(r) {
+			must := over || now.Before(v.state.FullUntil) || before[key{r.Source, r.Device}]
+			if (must || allow != nil) && !allow.approves(r) {
+				if !must {
+					r.Cause = CauseUnseen
+				}
 				held = append(held, r)
 			}
 		}
@@ -90,7 +96,11 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 			if slices.ContainsFunc(held, func(h HeldRemoval) bool { return h.Device == name && h.Source == loss.Source }) {
 				continue // already waiting for a reason that port49d counts
 			}
-			if (loss.Over || allow != nil || now.Before(v.state.FullUntil) || before[key{loss.Source, name}]) && !approvedDevice[key{loss.Source, name}] && !allow.approves(r) {
+			must := loss.Over || now.Before(v.state.FullUntil) || before[key{loss.Source, name}]
+			if (must || allow != nil) && !approvedDevice[key{loss.Source, name}] && !allow.approves(r) {
+				if !must {
+					r.Cause = CauseUnseen
+				}
 				held = append(held, r)
 			}
 		}

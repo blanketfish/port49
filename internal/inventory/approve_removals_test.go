@@ -305,7 +305,7 @@ func TestWhatTheServicePublishesPort49dTakes(t *testing.T) {
 	}
 }
 
-// A removal that nobody was shown waits during an approval, however small; the next plain sync lets it go.
+// A removal that nobody was shown waits during an approval, however small; the next plain sync lets it go if it is within the limit.
 func TestARemovalNobodyWasShownWaitsDuringAnApproval(t *testing.T) {
 	rig := newUnreadRig(t)
 	rig.src.inv = at("room", 5)
@@ -316,10 +316,13 @@ func TestARemovalNobodyWasShownWaitsDuringAnApproval(t *testing.T) {
 	if heldNames(res) != "spine-10" || !rig.has("spine-10") || rig.has("leaf-10") {
 		t.Fatalf("%+v", res)
 	}
-	// It was shown now, so a plain sync keeps it until someone approves it or undoes it.
+	// It waits only for not being seen, so a plain sync judges it by the limit: one of ten goes with the next sync.
+	if len(res.HeldRemovals) != 1 || res.HeldRemovals[0].Cause != CauseUnseen {
+		t.Fatalf("%+v", res.HeldRemovals)
+	}
 	rig.again(t, time.Minute)
-	if res = rig.sync(t); heldNames(res) != "spine-10" {
-		t.Fatalf("%+v", res)
+	if res = rig.sync(t); heldNames(res) != "" || rig.has("spine-10") {
+		t.Fatalf("%+v\n%s", res, rig.out)
 	}
 }
 

@@ -155,7 +155,10 @@ func printUnread(w io.Writer, res inventory.Result) {
 const waitingLines = 10
 
 // why is the last column of a removal that waits.
-func whyRemoval(r inventory.HeldRemoval) string {
+func whyRemoval(r inventory.HeldRemoval, limit int) string {
+	if r.Cause == inventory.CauseUnseen {
+		return fmt.Sprintf("it came up while someone approved another list; it goes with the next sync if it is within the %d%% limit", limit)
+	}
 	switch r.How {
 	case bundle.Removed:
 		return "no longer in " + r.Source
@@ -169,6 +172,33 @@ func whyRemoval(r inventory.HeldRemoval) string {
 		return "lost an attribute that the policy uses"
 	}
 	return r.How
+}
+
+// removalKind is the word in front of a waiting removal: what port49 would do with the device.
+func removalKind(how string) string {
+	switch how {
+	case bundle.Removed:
+		return "remove"
+	case bundle.Refused:
+		return "refuse"
+	case bundle.NoAddress:
+		return "no addr"
+	case bundle.NoLogin:
+		return "no login"
+	}
+	return "change"
+}
+
+// whyLines is the cause of each kind of waiting device that has one in words, once each, at most three: which attribute was lost, or
+// what the policy says of a refused device. They are what a person needs to see which edit it was.
+func whyLines(res inventory.Result) []string {
+	var out []string
+	for _, r := range res.HeldRemovals {
+		if r.Why != "" && !slices.Contains(out, r.Why) && len(out) < 3 {
+			out = append(out, r.Why)
+		}
+	}
+	return out
 }
 
 // printHeld prints what an approval let through, the devices that could not be held any longer, and what waits for approval, as the
@@ -189,15 +219,26 @@ func printHeld(w io.Writer, res inventory.Result, full bool, name string, st ter
 
 // printApproved prints what the approval did, and which named devices are back in their source.
 func printApproved(w io.Writer, res inventory.Result, st termstyle.Style) {
-	n := len(res.ApprovedRemovals) + len(res.Allowed)
-	if n > 0 {
+	each := map[string]bool{}
+	for _, r := range res.ApprovedRemovals {
+		each[r.Device] = true
+	}
+	for _, c := range res.Allowed {
+		each[c.Device] = true
+	}
+	if n := len(each); n > 0 {
 		fmt.Fprintf(w, "\n%s\n", st.Green(fmt.Sprintf("Approved: %s", devicesOf(n))))
-		if len(res.ApprovedRemovals) > 0 {
-			names := make([]string, len(res.ApprovedRemovals))
-			for i, r := range res.ApprovedRemovals {
-				names[i] = r.Device
+		for _, how := range []string{bundle.Removed, bundle.Refused, bundle.NoAddress, bundle.NoLogin} {
+			var names []string
+			for _, r := range res.ApprovedRemovals {
+				if r.How == how {
+					names = append(names, r.Device)
+				}
 			}
-			fmt.Fprintf(w, "  removed  %s\n", inventory.Printable(upTo(names, waitingLines)))
+			if len(names) > 0 {
+				label := map[string]string{bundle.Removed: "removed", bundle.Refused: "refused", bundle.NoAddress: "no address", bundle.NoLogin: "no login"}[how]
+				fmt.Fprintf(w, "  %s  %s\n", label, inventory.Printable(upTo(names, waitingLines)))
+			}
 		}
 		for _, c := range res.Allowed {
 			fmt.Fprintf(w, "  changed  %s (change the device now: until it matches, logins on it fail)\n",
@@ -227,7 +268,14 @@ func upTo(names []string, n int) string {
 // printWaiting prints the removals and changes that wait for approval, why they wait, and what to do. A plain sync lists up to ten
 // of them; a dry run, and full, every one.
 func printWaiting(w io.Writer, res inventory.Result, full bool, name string, st termstyle.Style) {
-	total := len(res.Held) + len(res.HeldRemovals)
+	each := map[string]bool{}
+	for _, c := range res.Held {
+		each[c.Device] = true
+	}
+	for _, r := range res.HeldRemovals {
+		each[r.Device] = true
+	}
+	total := len(each) // a device that waits for two reasons is one device
 	if total == 0 {
 		return
 	}
@@ -236,7 +284,7 @@ func printWaiting(w io.Writer, res inventory.Result, full bool, name string, st 
 	width := 0
 	for _, r := range res.HeldRemovals {
 		rest := strings.TrimSpace(r.Platform + "  " + r.Addresses)
-		rows = append(rows, row{"remove", r.Device, rest + "  " + whyRemoval(r)})
+		rows = append(rows, row{removalKind(r.How), r.Device, rest + "  " + whyRemoval(r, res.RemovalLimit)})
 		width = max(width, len(r.Device))
 	}
 	for _, c := range res.Held {
@@ -258,7 +306,10 @@ func printWaiting(w io.Writer, res inventory.Result, full bool, name string, st 
 		fmt.Fprintf(w, "%s\n", waitingTotal(res))
 	}
 	fmt.Fprintln(w)
-	if len(res.HeldRemovals) > 0 {
+	for _, said := range whyLines(res) {
+		fmt.Fprintf(w, "  %s\n", inventory.Printable(said))
+	}
+	if slices.ContainsFunc(res.HeldRemovals, func(r inventory.HeldRemoval) bool { return r.Cause != inventory.CauseUnseen }) {
 		fmt.Fprintf(w, "port49 removes at most %d%% of a source's devices without asking (%s).\n", res.RemovalLimit, removalShares(res))
 	}
 	if len(res.Held) > 0 {

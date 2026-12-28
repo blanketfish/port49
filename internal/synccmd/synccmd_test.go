@@ -238,3 +238,29 @@ func TestAnApprovalOfAListThatChangedExits1AndSaysSo(t *testing.T) {
 		t.Errorf("json: exit %d: %s", code, out.String())
 	}
 }
+
+func TestWaitingDevicesSayWhatPort49WouldDoAndWhy(t *testing.T) {
+	res := inventory.Result{Outcome: "unchanged", Sequence: 5, HeldID: "83a94fbb50416621", RemovalLimit: 2, SourceDevices: map[string]int{"lab": 100},
+		HeldRemovals: []inventory.HeldRemoval{
+			{Device: "leaf-01", Source: "lab", How: inventory.AttributeLost, Platform: "arista_eos", Why: "3 of 10 devices of lab lost site, which scope guarded names"},
+			{Device: "leaf-02", Source: "lab", How: "refused", Platform: "arista_eos"},
+			{Device: "leaf-03", Source: "lab", How: "removed", Platform: "arista_eos", Cause: inventory.CauseUnseen},
+		},
+		Held: []inventory.HeldChange{{Device: "leaf-01", From: "key core", To: "key lab_key"}}}
+	var b bytes.Buffer
+	PrintResultAs(&b, res, false, "port49-inventory sync", termstyle.Style{})
+	for _, want := range []string{"Waiting for approval: 3 devices", "  change  leaf-01", "  refuse  leaf-02", "  remove  leaf-03",
+		"3 of 10 devices of lab lost site, which scope guarded names", "it came up while someone approved another list; it goes with the next sync if it is within the 2% limit"} {
+		if !strings.Contains(b.String(), want) {
+			t.Errorf("want %q in:\n%s", want, b.String())
+		}
+	}
+	b.Reset()
+	only := res
+	only.HeldRemovals = res.HeldRemovals[2:]
+	only.Held = nil
+	PrintResultAs(&b, only, false, "port49-inventory sync", termstyle.Style{})
+	if strings.Contains(b.String(), "removes at most 2%") {
+		t.Errorf("a device that waits only for not being seen is not over the limit:\n%s", b.String())
+	}
+}
