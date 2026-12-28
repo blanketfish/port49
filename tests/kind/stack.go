@@ -39,8 +39,9 @@ const (
 type smoke struct {
 	t         *testing.T
 	c         *kindtest.Cluster
-	root      string // the repository
-	pki       string // testpki.WriteKind's directory
+	root      string      // the repository
+	cas       testpki.CAs // the CAs of pki, in memory: a cell that renews a certificate signs it with the CA that signed the first
+	pki       string      // testpki.WriteKind's directory
 	chart     string
 	helm      string
 	policy    string
@@ -322,7 +323,9 @@ func bringUp(t *testing.T, name string, o Options) *smoke {
 	root := kindtest.Root()
 	s := &smoke{t: t, root: root, chart: filepath.Join(root, "deploy", "helm", "port49"), helm: "helm", rolesSecret: o.StoreRolesSecret}
 	s.pki = t.TempDir()
-	if err := testpki.WriteKind(s.pki, ns, 3, "alice@example.com", time.Now()); err != nil {
+	cas, err := testpki.WriteKindCAs(s.pki, ns, 3, "alice@example.com", time.Now())
+	s.cas = cas
+	if err != nil {
 		t.Fatal(err)
 	}
 	brokerDir := filepath.Join(s.pki, "broker")

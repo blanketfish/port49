@@ -5,6 +5,7 @@ package kind
 import (
 	"crypto/sha256"
 	"crypto/tls"
+	"github.com/blanketfish/port49/internal/docblocks"
 	"net"
 	"os"
 	"path/filepath"
@@ -12,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/blanketfish/port49/internal/docblocks"
 	"github.com/blanketfish/port49/internal/testpki"
 	"github.com/blanketfish/port49/tests/kind/kindtest"
 	"github.com/blanketfish/port49/tests/shapes/shapetest"
@@ -34,9 +34,8 @@ func servedBy(t *testing.T, addr string) (fingerprint string, notAfter time.Time
 
 // Cell broker_certificate: operate/keys/broker-certificate.md, "With the same CA", on Helm, as the page writes it. The Secret port49-broker-tls
 // is made again with the install's command and the page's `--dry-run=client -o yaml | kubectl apply -f -`; the brokers are restarted with the page's
-// block; the page's check shows the new end date. The certificate is from a CA of its own (the lab CA's key is not kept), which is the page's other
-// case, so the cell says only what both share: the served certificate is the new one, the old one is not served, a client that trusts the new CA signs in
-// and gets a token, and a client that trusts only the old CA is refused. The Secret and the brokers are put back as they were.
+// block; the page's check shows the new end date. The certificate is the lab CA's, so every client already trusts it and the cells after need no
+// restoring: the served certificate is the new one, the old one is not served, and a person signs in and gets a token through it.
 func (s *smoke) cellBrokerCertificate(t *testing.T) {
 	page := readFile(t, filepath.Join(s.root, "docs", "site", "operate", "keys", "broker-certificate.md"))
 	same := page[strings.Index(page, "## With the same CA"):strings.Index(page, "## From another CA")]
@@ -80,13 +79,11 @@ func (s *smoke) cellBrokerCertificate(t *testing.T) {
 	served := func() (string, time.Time) { return servedBy(t, s.forward("pod/t-broker-0", 8443)) }
 
 	oldPrint, _ := served()
-	from, until := time.Now().Add(-time.Hour), time.Now().Add(72*time.Hour)
-	ca, err := testpki.NewCA("broker certificate cell CA", from, until)
-	if err != nil {
-		t.Fatal(err)
-	}
-	leaf, err := ca.Issue(testpki.Leaf{CommonName: "port49 broker", DNSNames: []string{"localhost", "*." + ns + ".svc", "*." + ns + ".svc.cluster.local"},
-		IPs: testpki.Loopback(), NotBefore: from, NotAfter: until})
+	// The same CA, as the page's first case: a new certificate for the same names and a new key. The lab certificate's names: the broker's name,
+	// the service names of the namespace, and the loopback address the port-forward is reached at.
+	from, until := time.Now().Add(-time.Hour), time.Now().Add(20*time.Hour)
+	leaf, err := s.cas.Broker.Issue(testpki.Leaf{CommonName: "port49 lab broker",
+		DNSNames: []string{"port49-broker", "*." + ns + ".svc", "*." + ns + ".svc.cluster.local"}, IPs: testpki.Loopback(), NotBefore: from, NotAfter: until})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,24 +104,11 @@ func (s *smoke) cellBrokerCertificate(t *testing.T) {
 		t.Fatalf("the page's check does not show the new end date %s: %v: %s", end.UTC(), err, kindtest.Filter(out))
 	}
 
-	// The login that works, and the one that does not.
-	newTrust := t.TempDir()
-	if err := os.WriteFile(filepath.Join(newTrust, testpki.LabCA), ca.PEM(), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	// The login that works: the same people's CA, so a person signs in and gets a token through the new certificate, and the old certificate
+	// is no longer served (above). The CA is the same, so a client that trusted the old certificate trusts the new one.
 	addr := s.forward("pod/t-broker-0", 8443)
-	p := shapetest.SignIn(t, s.idp, newTrust, addr, person)
-	if a := shapetest.MintAnswerWith(t, newTrust, p, addr, "smoke1"); a.Status != 200 || !a.Login {
-		t.Fatalf("with the new CA a person got no token: %s", a.Why())
-	}
-	if a := shapetest.MintAnswerWith(t, s.brokerDir, p, addr, "smoke1"); a.Status != 0 {
-		t.Fatalf("a client that trusts only the old CA connected to the broker with the new certificate (status %d)", a.Status)
-	}
-
-	// Back as it was: the stack's own certificate, so that the cells after check the lab CA.
-	oldCert, oldKey := readFile(t, filepath.Join(s.brokerDir, testpki.LabServerCert)), readFile(t, filepath.Join(s.brokerDir, testpki.LabServerKey))
-	put([]byte(oldCert), []byte(oldKey))
-	if back, _ := served(); back != oldPrint {
-		t.Fatal("the broker does not serve the stack's own certificate again")
+	p := shapetest.SignIn(t, s.idp, s.brokerDir, addr, person)
+	if a := shapetest.MintAnswerWith(t, s.brokerDir, p, addr, "smoke1"); a.Status != 200 || !a.Login {
+		t.Fatalf("with the new certificate a person got no token: %s", a.Why())
 	}
 }
