@@ -29,7 +29,7 @@ No [directory](sign-in/groups.md), or do you want to name people one by one? Lis
 subjects:
   - name: port49_admins
     identity: ["user:alice@example.com", "user:bob@example.com"]
-    api: [revoke_others, lift_revocations, sync_inventory]
+    api: [revoke_others, lift_revocations]
 ```
 
 | Right in [`api`](../reference/config/policy.md#subjects-api) | Lets them |
@@ -38,7 +38,7 @@ subjects:
 | `lift_revocations` | give it back |
 | `reset_second_factor` | let someone set up a new authenticator, with a directory password |
 | `unlock_sign_in` | end the wait after wrong tries, with a directory password |
-| `sync_inventory` | start a sync with `port49 inventory sync`, and approve what waits. Starting needs no touch, and approving does |
+| `sync_inventory` | start an inventory sync, and approve changes that wait (with a touch) |
 | `explain_others` | see what someone else may do. This one needs no touch |
 
 - **This does not let them log in to any device.** That needs a grant.
