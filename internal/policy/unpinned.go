@@ -20,7 +20,7 @@ const (
 const JunosClassesPage = "https://blanketfish.github.io/port49/latest/install/device/juniper-junos/#junos-classes-first"
 
 // ErrNoPlatformSet is what a policy file with no platform_set line is refused with (spec §8). A policy that names
-// none would render with the oldest set, and the operator would get old device settings without knowing.
+// none would render with settings the operator never chose, and an upgrade could change them without their knowing.
 var ErrNoPlatformSet = errors.New("platform_set is missing")
 
 // errNoSet carries the whole text of a missing platform_set and is ErrNoPlatformSet to errors.Is.

@@ -630,7 +630,7 @@ func TestTheRPCReachRefusalSaysOnlyWhatIsMeasured(t *testing.T) {
 	}
 }
 
-// entry is in with set 1.2.0's entry deny on its dialect.
+// entry is in with the no-reach-denies reply's entry deny on its dialect.
 func entry(in Input, denies ...string) Input {
 	if len(denies) == 0 {
 		denies = []string{"junoscript **"}
@@ -648,7 +648,7 @@ func entryDenied(res Result, rule string) bool {
 // Where a deny is the only guard beneath a sent bit or the baseline, a dialect
 // with RPCEntryDenies keeps the capability shape and adds them; the device
 // then refuses junoscript, which is narrower than port49, never wider. With no
-// entry deny the answer is set 1.1.0's, unchanged (decision 44 ruling 1).
+// entry deny the answer is the no-entry-denies reply's, unchanged (decision 44 ruling 1).
 func TestAnEntryDenyClosesRPCBeneathADeny(t *testing.T) {
 	admin := []engine.Rule{permit("**"), deny("request security **")}
 	res, err := Project(entry(measuredInput(platform.BitDeliveryUserPermissions, "admin", JunosFacts, admin...)))
@@ -664,7 +664,7 @@ func TestAnEntryDenyClosesRPCBeneathADeny(t *testing.T) {
 	}
 	if res, err = Project(measuredInput(platform.BitDeliveryUserPermissions, "admin", JunosFacts, admin...)); err != nil ||
 		res.Shape != ShapeFailClosed || res.FailClosed != FailRefusedShape {
-		t.Fatalf("set 1.1.0, unchanged: %s %+v %v", res.Shape, res.Refusal, err)
+		t.Fatalf("the no-entry-denies reply, unchanged: %s %+v %v", res.Shape, res.Refusal, err)
 	}
 	// The baseline's deny: operator, everything its bits and the baseline
 	// reach but `start`.
@@ -687,7 +687,7 @@ func TestAnEntryDenyClosesRPCBeneathADeny(t *testing.T) {
 }
 
 // An allow the reply must send that meets an entry deny beats it on the device
-// (L11): the entry is not closed, and the answer is set 1.1.0's. The grant
+// (L11): the entry is not closed, and the answer is the no-entry-denies reply's. The grant
 // holds every baseline word but `op`, so its only baseline deny is `op **`
 // and the reply fits; `op url **` beneath that deny goes out as an allow. With
 // `op **` on the entry list the allow meets it and the composition falls back;
@@ -835,7 +835,7 @@ func TestTheEntryDenyClosesTheBaselinesXMLMode(t *testing.T) {
 }
 
 // Under the entry deny, `word **` denies render as one alternative; without
-// it each is its own, as set 1.1.0 renders (decision 44 ruling 10).
+// it each is its own, as the no-entry-denies reply renders (decision 44 ruling 10).
 func TestWordDeniesRenderAsOneAlternative(t *testing.T) {
 	rules := []engine.Rule{permit("**"), deny("start **"), deny("file **"), deny("show configuration **")}
 	res, err := Project(entry(measuredInput(platform.BitDeliveryUserPermissions, "admin", JunosFacts, rules...)))
@@ -861,7 +861,7 @@ func TestWordDeniesRenderAsOneAlternative(t *testing.T) {
 // goes out as `view` and an allow of each of view-configuration's carve-outs
 // it holds and no deny does: an allow of `show **` would beat the deny (L11).
 // The allow runs beyond the bits, unmeasured, so it is reported (Unreached).
-// Without the entry deny the answer is set 1.1.0's refused shape.
+// Without the entry deny the answer is the no-entry-denies reply's refused shape.
 func TestACarvedPermitGoesOutAsItsCarveOuts(t *testing.T) {
 	in := func(entries bool) Input {
 		in := measuredInput(platform.BitDeliveryUserPermissions, "readonly", JunosFacts, permit("show **"),
@@ -889,7 +889,7 @@ func TestACarvedPermitGoesOutAsItsCarveOuts(t *testing.T) {
 }
 
 // Under the entry deny, a readonly granted `show **` and no deny keeps the
-// narrow shape and both bits, as under set 1.1.0: the capability shape would
+// narrow shape and both bits, as under the no-entry-denies reply: the capability shape would
 // send `view` and an allow of `show **` beyond it, and only the bits are
 // measured to show the configuration (decision 44 ruling 10).
 func TestAReadonlyKeepsTheNarrowShapeWhereItsBitsReachIt(t *testing.T) {
@@ -903,8 +903,8 @@ func TestAReadonlyKeepsTheNarrowShapeWhereItsBitsReachIt(t *testing.T) {
 	}
 }
 
-// What set 1.2.0 renders, read from the shipped adapter and keyword tree,
-// not a fixture (decision 44 rulings 1 and 10), beside set 1.1.0's, which is
+// What the no-reach-denies reply renders, read from the shipped adapter and keyword tree,
+// not a fixture (decision 44 rulings 1 and 10), beside the no-entry-denies reply's, which is
 // unchanged: an operator granted everything but `show configuration` keeps
 // the capability shape with the entry deny; a readonly granted `show **`
 // keeps the narrow shape, byte for byte.

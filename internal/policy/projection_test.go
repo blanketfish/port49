@@ -59,7 +59,7 @@ const readonlyCarveOut = scopeOK + `roles:
 
 // bindingRPCs stands in a Junos whose wire deny binds native RPCs, where a
 // carve-out leaves its deny off the wire (readonlyCarveOut's `view` alone).
-// Set 1.1.0 is not one until L26c closes, and no carve-out omits a deny there
+// The no-entry-denies reply is not one until L26c closes, and no carve-out omits a deny there
 // (final review I-3); the tests that call it are about what the reply, CI and
 // explain say of an omitted deny, not whether one is omitted. Parse after it.
 func bindingRPCs(t *testing.T) {
@@ -205,7 +205,7 @@ grants:
 	}
 }
 
-// Moving the pin to the shipped set 1.1.0 with a custom level no adapter maps
+// Moving the pin to the shipped set with a custom level no adapter maps
 // quarantines no SRX: the platforms that render levels quarantine as before
 // (decision 20), and every Junos device still mints (final review I-1).
 func TestPinningTheShippedSetWithABitlessLevelQuarantinesNoSRX(t *testing.T) {
@@ -966,7 +966,7 @@ func TestTheProjectionMessageNamesWhatTheEntryDenyCloses(t *testing.T) {
 	}
 }
 
-// parseEntry is parseProjected under user_permissions with set 1.2.0's entry
+// parseEntry is parseProjected under user_permissions with the no-reach-denies reply's entry
 // deny on the test set, and view-configuration reaching `show log` too, so a
 // deny of `show configuration` is sent beneath the bit, not aligned with it.
 func parseEntry(t *testing.T, body string) *Policy {
@@ -1051,7 +1051,7 @@ func TestNoNetconfClosedWarningWithoutEntryDenies(t *testing.T) {
 const netconfRemedy = "an account keeps NETCONF only where its reply sends no deny: " +
 	"grant everything the level's bits reach (a readonly `**` does)"
 
-// On shipped set 1.2.0 a readonly grant of `show **` and `monitor **` has no
+// On the no-reach-denies reply a readonly grant of `show **` and `monitor **` has no
 // deny of its own and still takes the entry deny, from the bits' reach: the
 // warning carries the one remedy, which names no deny the grant wrote. A
 // readonly `**` sends no deny and gets no warning.
@@ -1115,7 +1115,7 @@ func TestThePredictionFollowsTheMeasuredAllowsPastTheBits(t *testing.T) {
 	}
 }
 
-// Under set 1.3.0 the readonly denying `show security` is sent
+// Under the shipped reply the readonly denying `show security` is sent
 // view-configuration (decision 48): explain says the device runs `show
 // configuration` and refuses `monitor`; the projection finding names the
 // reach deny and no shortfall; the view-configuration warning does not fire,

@@ -12,8 +12,8 @@ import (
 )
 
 // The Oxidized example, merged into a policy on the newest platform set, passes policy test and may read a Junos
-// configuration, in a reply under 255 bytes; its Cisco and Arista role is unchanged there. On the oldest set it
-// still loads.
+// configuration, in a reply under 255 bytes; its Cisco and Arista role is unchanged there. On the test set 0.9.0, which sends Junos no
+// rules, it still loads.
 func TestTheOxidizedExampleBacksUpJunos(t *testing.T) {
 	example := string(readFile(t, "../../examples/oxidized/policy.yaml"))
 	dir := t.TempDir()

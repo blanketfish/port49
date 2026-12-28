@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -54,5 +55,56 @@ func TestOnlyPlatformtestAddsASet(t *testing.T) {
 	}
 	if checked < 100 {
 		t.Fatalf("read %d Go files: too few", checked)
+	}
+}
+
+// Only platform set 1.4.0 ships. A file that names an older one in a pin, a path or a sentence describes a set
+// that no release has.
+
+var removedSetNames = []*regexp.Regexp{
+	regexp.MustCompile(`platform_set: 1\.[0-3]\.0`),
+	regexp.MustCompile(`platforms/1\.[0-3]\.0`),
+	regexp.MustCompile(`platforms/keywords/1\.[0-3]\.0`),
+	regexp.MustCompile(`[Ss]et .?1\.[0-3]\.0`),
+	regexp.MustCompile(`1\.[0-3]\.0, the oldest`),
+}
+
+var removedSetDirs = []string{"cmd/", "internal/", "platforms/", "deploy/", "examples/", "tests/qual/", "README.md", "docs/site/reference/"}
+
+// removedSetExceptions are the files allowed to name a removed set, each with why.
+var removedSetExceptions = map[string]string{
+	"tests/ci/test_set_test.go": "holds the expressions that look for them",
+}
+
+func TestNoFileNamesARemovedSet(t *testing.T) {
+	out, err := exec.Command("git", "-C", repoRoot, "ls-files", "-z").Output()
+	if err != nil {
+		t.Skipf("no git: %v", err)
+	}
+	checked := 0
+	for _, rel := range strings.Split(strings.TrimRight(string(out), "\x00"), "\x00") {
+		in := false
+		for _, d := range removedSetDirs {
+			in = in || strings.HasPrefix(rel, d)
+		}
+		if !in || removedSetExceptions[rel] != "" {
+			continue
+		}
+		b, err := os.ReadFile(filepath.Join(repoRoot, rel))
+		if err != nil { // deleted in the working tree
+			continue
+		}
+		checked++
+		for i, line := range strings.Split(string(b), "\n") {
+			for _, re := range removedSetNames {
+				if re.MatchString(line) {
+					t.Errorf("%s:%d names a platform set that no release has (only 1.4.0 ships): %s", rel, i+1, strings.TrimSpace(line))
+					break
+				}
+			}
+		}
+	}
+	if checked < 200 {
+		t.Fatalf("read %d files: too few", checked)
 	}
 }

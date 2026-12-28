@@ -708,7 +708,7 @@ func (p *Policy) onGeneric(name string) bool {
 const FindingProjectionArgumentAllow = "projection_argument_allow"
 
 // FindingProjectionNetconfClosed is a composition whose Junos reply refuses
-// `junoscript`: set 1.2.0's entry deny beneath a deny, or the narrow shape's
+// `junoscript`: the no-reach-denies reply's entry deny beneath a deny, or the narrow shape's
 // `.*`. That subject has no NETCONF, `xml-mode` or XML API session on those
 // devices (spec §8; decision 44). A warning: it fails neither policy test nor
 // policy diff, which prints the ones a change brings.
@@ -879,7 +879,7 @@ func (p *Policy) deviceFindings(name string, d admission.Device, instants []time
 		for _, u := range pr.Unsent {
 			reports[i] = append(reports[i], item{FindingProjectionArgumentAllow, unsentMessage(u, patterns, secrets)})
 		}
-		// Only where the pinned set lets NETCONF stay on (R8): under 1.1.0
+		// Only where the pinned set lets NETCONF stay on (R8): under the no-entry-denies reply
 		// check-config has it off on the whole device.
 		if pr.NetconfClosed() && len(p.dialect(d.Platform).RPCEntryDenies) > 0 {
 			reports[i] = append(reports[i], item{FindingProjectionNetconfClosed, netconfClosedMessage(*pr)})

@@ -109,8 +109,8 @@ func (p *Policy) decideResolved(res Resolution, d admission.Device, line string)
 // tests state it on a platform that does not authorize commands: the
 // post-login controls that do not reach a live session, and, on a projected
 // platform (Junos), the one request that does come and what bounds the rest.
-// The Junos sentence keys on the platform, not on projection: set 1.0.0's
-// juniper_junos projects nothing and L36 measured the re-authorization on it
+// The Junos sentence keys on the platform, not on projection: a juniper_junos
+// that projects nothing and L36 measured the re-authorization on it
 // all the same. L36 measured only juniper_junos, so any other platform,
 // juniper_evo included, is told only that none is known.
 func sessionOnlyLimit(platformName string, dialect platform.Dialect) string {

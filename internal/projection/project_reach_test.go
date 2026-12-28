@@ -18,9 +18,9 @@ func denyCommands(res Result) string {
 	return ""
 }
 
-// Set 1.3.0 sends a readonly granted `show **` less `show security **`
+// The shipped reply sends a readonly granted `show **` less `show security **`
 // `view view-configuration`, `monitor **` denied (decision 48): byte for byte
-// set 1.2.0's reply to the same grant writing `deny: [monitor **]`, which L68
+// the no-reach-denies reply to the same grant writing `deny: [monitor **]`, which L68
 // measured (row P). Its deny-commands is 173 bytes, within RFC 8907 (R2).
 func TestTheSet130ReadonlySendsViewConfiguration(t *testing.T) {
 	res, err := Project(shipped(newest, "readonly", permit("show **"), deny("show security **")))
@@ -77,7 +77,7 @@ func TestReachDeniesNeedTheEntryDeny(t *testing.T) {
 
 // A permit inside the undecided reach declines the reach deny (Review Focus
 // 3): a deny of `monitor **` would sit beneath `monitor interface **`. The
-// composition renders as set 1.2.0 renders it.
+// composition renders as the no-reach-denies reply renders it.
 func TestReachDeniesDeclineAPermittedReach(t *testing.T) {
 	rules := []engine.Rule{permit("show **"), permit("monitor interface **"), deny("show security **")}
 	is, err := Project(shipped(newest, "readonly", rules...))
@@ -191,7 +191,7 @@ func TestReachDeniesGuards(t *testing.T) {
 // The mechanism holds at any level whose ceiling holds view-configuration
 // (pre-flight I6). An operator granted `show **` and `clear **` less `show
 // security **` gets `clear view view-configuration` and the 173 bytes L68's
-// row O measured, where set 1.2.0 sends `clear view` and carved allows.
+// row O measured, where the no-reach-denies reply sends `clear view` and carved allows.
 func TestTheSet130OperatorSendsViewConfiguration(t *testing.T) {
 	rules := []engine.Rule{permit("show **"), permit("clear **"), deny("show security **")}
 	res, err := Project(shipped(newest, "operator", rules...))
@@ -219,7 +219,7 @@ func TestTheSet130OperatorSendsViewConfiguration(t *testing.T) {
 }
 
 // R2 (controller's ruling, 2026-10-16): where the reach denies would take
-// deny-commands past 255 bytes, the reply falls back to set 1.2.0's. That
+// deny-commands past 255 bytes, the reply falls back to the no-reach-denies reply's. That
 // means no view-configuration, the carved allows, and the device refusing
 // `show configuration`, here byte for byte the 249-byte reply 1.2.0 sends.
 // ReachOverflow names the denies left off, for the warning. `monitor` alone
@@ -260,7 +260,7 @@ func TestConfigurationBeneathSkipsAReachDeny(t *testing.T) {
 }
 
 // A readonly permitting exactly the hierarchies the bits do not reach, `show
-// configuration` among them, is rendered as set 1.2.0 renders it, with no reach
+// configuration` among them, is rendered as the no-reach-denies reply renders it, with no reach
 // deny: the `reached` guard. The reach words are all permitted, so view-
 // configuration would send the device's refusal of what port49 permits.
 func TestAPermitOfTheConfigurationHierarchiesSendsNoReachDeny(t *testing.T) {
@@ -288,7 +288,7 @@ func TestADoubleOverflowQuotesTheFallbacksLength(t *testing.T) {
 }
 
 // l68 are the attributes L68 measured for rows P and O
-// (tests/lab/results/L68-juniper_*.md): set 1.3.0's readonly and operator
+// (tests/lab/results/L68-juniper_*.md): the shipped reply's readonly and operator
 // replies where the grant permits `show configuration` under a deny beneath
 // `show`.
 var l68 = map[string][]string{
@@ -298,7 +298,7 @@ var l68 = map[string][]string{
 
 const l68Deny = `deny-commands=^( *show +security( .*)? *(\|.*)?| *(monitor|help|quit|exit|file|load|op|request|save|scp|set|start|test|junoscript)( .*)? *(\|.*)?| *set +cli( .*)? *(\|.*)?)$`
 
-// Set 1.3.0 renders byte for byte as set 1.2.0 for every grant, except where
+// The shipped reply renders byte for byte as the no-reach-denies reply for every grant, except where
 // 1.2.0's reply leaves a permitted `show configuration` refused on the device
 // (controller's ruling on the Task 6 lab run, 2026-10-16). There it sends L68's
 // measured reply. A plain readonly keeps the narrow shape and both bits (§8).

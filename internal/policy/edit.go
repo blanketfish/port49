@@ -283,7 +283,7 @@ func SetPlatformSet(raw []byte, version string) ([]byte, error) {
 			continue
 		}
 		if value.Kind != yaml.ScalarNode || value.Line != key.Line || value.Style&(yaml.LiteralStyle|yaml.FoldedStyle) != 0 {
-			return nil, errors.New("platform_set is not a one-line value; write it as `platform_set: 1.0.0`")
+			return nil, errors.New("platform_set is not a one-line value; write it as `platform_set: 1.4.0`")
 		}
 		if bytes.HasSuffix(lines[key.Line-1], []byte("\r\n")) {
 			eol = "\r\n"

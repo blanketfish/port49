@@ -17,7 +17,7 @@ host. Three files fit together:
   phase B); how often Oxidized's own schedule still tries is not measured.
 - `policy.yaml` is the port49 policy: a `config_backup` role for Arista and Cisco and a
   `config_backup_junos` role for Junos. Both confine the Oxidized host to `show` commands; on Junos
-  that needs platform set 1.1.0 or newer (see §5a). A device on another platform gets no grant until
+  port49 sends Junos the rules at login (see §5a). A device on another platform gets no grant until
   you add its platform to a scope.
 
 ## 1. What runs where
@@ -122,25 +122,20 @@ and all are true.
   each Oxidized model is unmeasured: [L49](https://blanketfish.github.io/port49/latest/agents/lab-register/#l49) ran at `admin`. Until it is, the exposure belongs to
   whoever holds a session opened with this run's tokens. Keep `router.db` and the workload key the Oxidized
   user's alone, and keep `PORT49_TTL` to one sweep.
-- **`projection` and `projection_netconf_closed` on `juniper_junos`**, with platform set 1.1.0 or
-  newer, which the starter policies use. port49 sends Junos the rules of `config_backup_junos` at
+- **`projection` and `projection_netconf_closed` on `juniper_junos`**, which the starter
+  policies use. port49 sends Junos the rules of `config_backup_junos` at
   login: every `show` command, and nothing else. The reply is 94 bytes, well under the 255 that
   [may lock a user out on Junos hardware](https://blanketfish.github.io/port49/latest/install/device/juniper-junos/#junos-reply-size).
   The user has no NETCONF session, which Oxidized does not need.
-- **`unenforced_rules` on `juniper_junos`**, with platform set 1.0.0, which a policy that names no
-  `platform_set` gets. There the rules of `config_backup_junos` are not sent, and the device's own
-  login class for `svc-oxidized` limits the backup. Read
-  [Junos and the platform set](https://blanketfish.github.io/port49/latest/agents/platform-sets-junos/#junos-from-1-0-0)
-  before you change the set.
 
 **A Junos backup on set 1.4.0** was tested with this role on vJunos-router 23.4R2-S2.1 and vSRX 21.4R3.15
 ([L101](https://blanketfish.github.io/port49/latest/agents/lab-register/#l101)). It was whole, except for two lines:
 
 - **The two lines for the TACACS+ keys are gone**, one under `tacplus-server` and one under `accounting`. The
-  first backup after the move from set 1.0.0 shows them as removed. They are still on the device. The keys were
+  first backup after a device moves to port49's login classes shows them as removed. They are still on the device. The keys were
   never in the backup: before, Junos showed `/* SECRET-DATA */` in their place. Keep them somewhere else,
   because a device you restore needs them.
-- **Passwords in the backup are hidden** on both sets: Junos shows `/* SECRET-DATA */` in their place.
+- **Passwords in the backup are hidden**: Junos shows `/* SECRET-DATA */` in their place.
 - **Paging doesn't cut a backup short.** The role doesn't permit `set cli screen-length 0`, but Oxidized runs
   each command in an SSH channel of its own, where Junos doesn't page.
 - **What Oxidized's `junos` model sends:** `show version`, `show chassis fabric reachability`,

@@ -14,9 +14,6 @@ The policy file says who may do what on which devices. [Roles, scopes and grants
 - An unknown key is refused, and the error names it.
 - Most policies set nothing under `platforms:`.
 
-!!! warning "Junos and platform set 1.0.0"
-    With platform set `1.0.0`, port49 does not send your `permit` and `deny` rules to Junos. What someone can run then depends on the login class on the device. Junos gets your rules from set `1.1.0` on.
-
 Every case and limit of a setting is in the [complete entries](../../agents/reference/config/policy.md), under the same anchor.
 
 ## Top-level keys
@@ -50,7 +47,7 @@ defaults:
 
 ## `platforms`
 
-port49's settings for one kind of device. You need this block only for a platform port49 doesn't know, or on Cisco IOS XR. Start from what [`port49 platform export`](../commands/port49.md#port49-platform-export) prints. A platform that gets its rules at login is Junos, from platform set `1.1.0`.
+port49's settings for one kind of device. You need this block only for a platform port49 doesn't know, or on Cisco IOS XR. Start from what [`port49 platform export`](../commands/port49.md#port49-platform-export) prints. A platform that gets its rules at login is Junos.
 
 ```yaml title="policy.yaml"
 platforms:
