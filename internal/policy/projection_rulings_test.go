@@ -7,6 +7,7 @@ import (
 
 	"github.com/blanketfish/port49/internal/admission"
 	"github.com/blanketfish/port49/internal/platform"
+	"github.com/blanketfish/port49/internal/platform/platformtest"
 )
 
 // myJunos is plan 5b pre-flight R-I1's probe: a platform no shipped set
@@ -43,21 +44,21 @@ func TestOnlyThePinnedSetProjects(t *testing.T) {
 		{"a new platform, on the projected set", "platform_set: " + projectedSet + "\n" + myJunos,
 			"platforms.my_junos.command_projection: platform set 9.0.0 does not project my_junos",
 			projectedEnv(platform.BitDeliveryUserPermissions)},
-		{"a new platform, unpinned", myJunos, "platforms.my_junos.command_projection: platform set 1.0.0 does not " +
+		{"a new platform, unpinned", myJunos, "platforms.my_junos.command_projection: platform set " + platformtest.Version + " does not " +
 			"project my_junos", env()},
 		{"a new platform with bits and no projection", "platform_set: " + projectedSet + "\n" + withoutProjection,
 			"platforms.my_junos.bits: platform set 9.0.0 does not project my_junos",
 			projectedEnv(platform.BitDeliveryUserPermissions)},
 		{"a new platform with only an empty carve_outs", strings.Replace(myJunos, `carve_outs: {trace: ["show log **"]}`,
-			"carve_outs: {}", 1), "platforms.my_junos.command_projection: platform set 1.0.0 does not project", env()},
-		{"replace: true over 1.0.0's juniper_junos", replaceOn100,
-			"platforms.juniper_junos.command_projection: platform set 1.0.0 does not project juniper_junos", env()},
+			"carve_outs: {}", 1), "platforms.my_junos.command_projection: platform set " + platformtest.Version + " does not project", env()},
+		{"replace: true over the older set's juniper_junos", replaceOn100,
+			"platforms.juniper_junos.command_projection: platform set " + platformtest.Version + " does not project juniper_junos", env()},
 		{"a new platform with a root template", "platform_set: " + projectedSet + "\n" +
 			strings.Replace(strings.Replace(myJunos, "user_permissions", "local_user_name", 1),
 				"    privilege:", "    local_user_names: {readonly: root}\n    privilege:", 1),
 			"does not project my_junos", projectedEnv(platform.BitDeliveryLocalUserName)},
 	} {
-		_, err := parseSet([]byte(c.body), c.env)
+		_, err := parseOlder([]byte(c.body), c.env)
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v, want %q", c.name, err, c.want)
 		}
@@ -212,5 +213,5 @@ func TestAProjectedPlatformTakesOnlyInertAttributes(t *testing.T) {
 	// An attribute the adapter lists inert loads there, and a platform that
 	// projects nothing is unchanged.
 	parseProjected(t, platform.BitDeliveryUserPermissions, role("juniper_junos", "home-directory=/var/tmp"))
-	mustParse(t, role("juniper_junos", "foo-bar=1"))
+	mustParseOlder(t, role("juniper_junos", "foo-bar=1"))
 }

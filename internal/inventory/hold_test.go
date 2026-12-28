@@ -23,7 +23,7 @@ import (
 
 // holdPolicy's keys come from site, from an address range, or from a name; its scope is on site.
 const holdPolicy = `
-platform_set: 1.0.0
+platform_set: 1.4.0
 scopes:
   - {name: all_devices, match: {}}
   - {name: rooms, match: {site: room}, on_missing: exclude}

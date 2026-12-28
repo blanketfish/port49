@@ -36,17 +36,31 @@ You need:
     ```
 
 2. Find each `the reply is ... bytes`. port49 warns over 255 but sends the reply anyway.
-3. Shorten every role that is over, and run the test again. Replace a deny with a short list of permits:
+3. Shorten every role that is over: replace a deny with a short list of permits, and test again.
     - `permit: ["show **"]` with `deny: ["show configuration **"]` is 272 bytes.
     - `permit: ["show version", "show interfaces **", "show route **"]` is 118 bytes.
 
     Don't only remove the deny. That also permits what it denied.
 
 - `the reply is at least` leaves out a name that the test can't know. Add the length of your longest user name.
-- Someone who matches several subjects gets one longer reply. To see its size, give one made-up subject all of those grants in a scratch
-  copy of the policy.
+- Someone who matches several subjects gets one longer reply. To see its size, give one made-up subject all those grants in a copy of the
+  policy.
 
-If you can't get under 255, first try that login on a hardware device with a test broker and store of its own.
+Still over 255? First try that login on spare hardware, with its own broker and store.
+
+### If the device already logs in through port49 {#junos-classes-first}
+
+A change of [`platform_set`](../../reference/config/policy.md#platform_set) or of the device's platform can change what port49 sends to Junos.
+
+!!! warning "First the login classes on every device, then the policy"
+    In the other order, people can be locked out or get more rights than before.
+
+1. Print the login classes with the new policy, as in step 4 of [Paste it, step by step](#paste-it-step-by-step).
+2. Load and commit them on every device. Until step 3, people may be refused every command.
+3. Put the new policy in place on every port49d and broker.
+4. Log in as someone with full access and as someone with a limited role.
+
+To go back, do it in reverse: first the old policy, then the old classes. Keep the user `remote`: without it the device ends every new login.
 
 ## Load the configuration
 

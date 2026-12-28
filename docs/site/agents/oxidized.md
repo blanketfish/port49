@@ -19,7 +19,8 @@ host. Three files fit together:
   spent token cost one authentication, refused `token_spent`, on each of the five platforms ([L49](lab-register.md#l49),
   phase B); how often Oxidized's own schedule still tries is not measured.
 - `policy.yaml` is the port49 policy: a `config_backup` role for Arista and Cisco and a
-  `config_backup_junos` role for Junos. Both confine the Oxidized host to `show` commands. A device on another platform gets no grant until
+  `config_backup_junos` role for Junos. Both confine the Oxidized host to `show` commands; on Junos
+  they reach the device at login (see [5a](#5a-what-port49-policy-test-says-about-this-snippet)). A device on another platform gets no grant until
   you add its platform to a scope.
 
 ## 1. What runs where

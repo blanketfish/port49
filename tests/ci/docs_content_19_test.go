@@ -19,13 +19,16 @@ func init() {
 		"A passing diff still needs a reader",
 	)
 	mustSay["operate/policy/platform-sets.md"] = append(mustSay["operate/policy/platform-sets.md"],
-		"don't just change the number", "agents/platform-sets-junos.md",
+		"don't just change the number", "install/device/juniper-junos.md#junos-classes-first",
 	)
 	mustSay["agents/policy.md"] = append(mustSay["agents/policy.md"],
 		"deny_scope_unlogged", "no match key", "acknowledge_stale", "is refused at load, whatever its roles carry",
 	)
-	mustSay["agents/platform-sets-junos.md"] = append(mustSay["agents/platform-sets-junos.md"],
-		"rpc_entry_denies", "view-configuration", "First the login classes on every device, then the policy",
+	mustSay["install/device/juniper-junos.md"] = append(mustSay["install/device/juniper-junos.md"],
+		"First the login classes on every device, then the policy",
+	)
+	mustSay["agents/platforms/juniper-junos.md"] = append(mustSay["agents/platforms/juniper-junos.md"],
+		"rpc_entry_denies", "view-configuration", "are made for `p49-remote`",
 	)
 	mustSay["install/second-factor-per-login.md"] = append(mustSay["install/second-factor-per-login.md"],
 		"Someone without the proof can't log in", "on_missing: include", "a device with no role also asks for a touch", "port49 refuses a grant on an `include` scope",

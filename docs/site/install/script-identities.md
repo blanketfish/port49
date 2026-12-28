@@ -109,14 +109,15 @@ On **your computer**, add the job to the policy. It gets a name of its own at th
 
 ```yaml title="policy.yaml"
 subjects:
-  - name: config_backup
+  - name: svc_backup
     identity: ["spiffe://example.com/host/backup-01"]
     username: svc-backup
     token_ttl: 5m
 ```
 
-Add a grant with a role that only reads ([How to write a policy](../operate/policy/roles-scopes-grants.md)) and
-[put the policy in place](../operate/policy/put-in-place.md).
+Add a grant with a role that only reads ([How to write a policy](../operate/policy/roles-scopes-grants.md)). For a backup job,
+copy [both example roles](../operate/policy/examples.md#a-backup-account-that-can-only-read): `config_backup` for Arista and Cisco, `config_backup_junos` for
+Junos. Then [put the policy in place](../operate/policy/put-in-place.md).
 
 ## 4. Check it
 

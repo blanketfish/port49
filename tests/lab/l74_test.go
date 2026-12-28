@@ -426,7 +426,7 @@ func (w *regionWorld) dirEndpoints() string {
 }
 
 func regionPolicy() string {
-	return `platform_set: 1.0.0
+	return `platform_set: 1.4.0
 scopes:
   - {name: all, match: {}}
 roles:

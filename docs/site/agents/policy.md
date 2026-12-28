@@ -140,3 +140,35 @@ once, one interval after login, so a change made after that first check doesn't 
 one. After a revocation, [end the session on the device](../operate/people/revoke.md).
 
 `explain` records in the decision log carry hypothetical verdicts, so a dashboard of denials should filter `event!="explain"`.
+
+## What `port49 platform upgrade` prints {#platform-upgrade}
+
+The steps are on [Move to a newer platform set](../operate/policy/platform-sets.md). The report has:
+
+- each adapter key that differs, even on a platform the inventory lacks, and how many devices and subjects it reaches;
+- the `acknowledge:` entry each key marked `gated` needs;
+- how many devices of each platform the inventory has, when something needs no entry because no device has the platform;
+- each key a `platforms:` block keeps its own value for;
+- what the move would quarantine, or turn into a reply that refuses (a projection refusal).
+
+`--write` rewrites the `platform_set` line and nothing else, even when the report lists problems. A port49d that reads the file loads it within seconds, so use it on a copy.
+
+A platform that no device in the inventory has needs no entry when the policy moves to a newer set. If port49d servers have different inventories, run
+[`port49 platform upgrade`](../reference/commands/port49.md#port49-platform-upgrade) and [`port49 policy diff`](../reference/commands/port49.md#port49-policy-diff) once with
+each. An entry is still needed:
+
+- if the policy has a `platforms:` block for that platform, in the old or the new version;
+- if the inventory has no devices at all.
+
+[`port49 platform list`](../reference/commands/port49.md#port49-platform-list) and [`port49 platform show`](../reference/commands/port49.md#port49-platform-show) print the
+newest set unless you give `--set` or the policy. A platform port49 ships no settings for gets the same generic ones in every set.
+
+## What `devices check-config` reports on enable and login lists {#check-config-lists}
+
+- **`arista_eos` and `cisco_iosxe`:** an enable list that holds `local`, `enable`, `line` or `none` anywhere in it, and a login list that holds `none`.
+- **`arista_eos`:** a console enable list that holds `none`, and one that holds `local` when the configuration sets no `enable password` or
+  `enable secret`. Without one, anyone who can log in on the console gets full access and is never asked for a password.
+- **`cisco_iosxe`:** a router with no enable secret. With no enable list either, anyone who can log in on the console gets full control without a
+  password. `enable password` also counts as set, but only `enable secret` was tested, so use that.
+
+Command: [`port49 devices check-config`](../reference/commands/port49.md#port49-devices-check-config).

@@ -14,7 +14,6 @@
 - [Lab register](https://blanketfish.github.io/port49/latest/agents/lab-register/): What each L-number on this site means, whether the lab has measured it, and the results notes that say so.
 - [Keys, people and servers: every case](https://blanketfish.github.io/port49/latest/agents/operate/): What port49 does with each key and certificate in every case, what a rotation waits for, and what we measured.
 - [Oxidized: every case](https://blanketfish.github.io/port49/latest/agents/oxidized/): What the Oxidized example does in every case, what each exit code means, and what the lab measured.
-- [Move Junos devices to a newer set](https://blanketfish.github.io/port49/latest/agents/platform-sets-junos/): Move Junos devices that are already in use from platform set 1.0.0 to a newer one, in the order that keeps people logged in.
 - [How Arista EOS behaves, and how we tested it](https://blanketfish.github.io/port49/latest/agents/platforms/arista-eos/): Every measured fact about Arista EOS and port49, with the release it was measured on and a link to the lab note.
 - [How Cisco IOS XE behaves, and how we tested it](https://blanketfish.github.io/port49/latest/agents/platforms/cisco-ios-xe/): Every measured fact about Cisco IOS XE and port49, with the release it was measured on and a link to the lab note.
 - [How Cisco IOS XR behaves, and how we tested it](https://blanketfish.github.io/port49/latest/agents/platforms/cisco-ios-xr/): Every measured fact about Cisco IOS XR and port49, with the release it was measured on and a link to the lab note.
@@ -127,7 +126,7 @@
 - [Example policies](https://blanketfish.github.io/port49/latest/operate/policy/examples/): Three complete policies to copy: a small team, teams per site with an on-call group, and a backup account that can only read.
 - [Test and review a change](https://blanketfish.github.io/port49/latest/operate/policy/test-and-review/): Check what a policy change gives to whom before it ships, write a test, clear a failed diff, and see why port49 decided something.
 - [Put a policy in place](https://blanketfish.github.io/port49/latest/operate/policy/put-in-place/): Test a change to the policy, put it in place for each install method, and check that every port49d and broker has it.
-- [Move to a newer platform set](https://blanketfish.github.io/port49/latest/operate/policy/platform-sets/): See what a newer platform set changes for your devices, and move your policy to it as a reviewed change.
+- [Move to a newer platform set](https://blanketfish.github.io/port49/latest/operate/policy/platform-sets/): What a platform set is, how to see what a newer one changes for your devices, and how to move your policy to it.
 - [What you have and when it expires](https://blanketfish.github.io/port49/latest/operate/keys/): Every key and certificate port49 uses, how long each lasts, what warns you before it ends, and how to replace it.
 - [Rotate a TACACS+ key](https://blanketfish.github.io/port49/latest/operate/keys/device-key/): Add a new key for your devices, move the devices to it, and take the old one away, without locking any device out.
 - [Rotate the encryption key](https://blanketfish.github.io/port49/latest/operate/keys/encryption-key/): Replace the key that encrypts port49's stored records, in three steps, without losing a record.
