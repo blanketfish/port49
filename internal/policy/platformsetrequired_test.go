@@ -103,11 +103,29 @@ func body2(set, body string) []byte {
 var hasPlatformSet = regexp.MustCompile(`(?m)^platform_set:`)
 
 // parseSet is Parse for a test body that does not care which platform set it renders with: a body with no
-// platform_set line gets the line for 1.0.0, the set such a body was read with before the line was required.
+// platform_set line gets the line for the newest set.
 // It goes last, so the line numbers in an error stay the body's own. A test of the refusal calls Parse.
 func parseSet(raw []byte, env Env) (*Policy, error) {
 	if !hasPlatformSet.Match(raw) {
-		raw = append(append(slices.Clone(raw), '\n'), "platform_set: "+platform.OldestSet+"\n"...)
+		raw = append(append(slices.Clone(raw), '\n'), "platform_set: "+platform.DefaultSet+"\n"...)
 	}
 	return Parse(raw, env)
+}
+
+// parseOlder is parseSet for a body that needs Junos sent no rules, as the test-only set does.
+func parseOlder(raw []byte, env Env) (*Policy, error) {
+	if !hasPlatformSet.Match(raw) {
+		raw = append(append(slices.Clone(raw), '\n'), "platform_set: "+platformtest.Version+"\n"...)
+	}
+	return Parse(raw, env)
+}
+
+// mustParseOlder is mustParse on the test-only set.
+func mustParseOlder(t *testing.T, body string) *Policy {
+	t.Helper()
+	p, err := parseOlder([]byte(body), env())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
 }

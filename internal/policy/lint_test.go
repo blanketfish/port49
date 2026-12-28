@@ -148,7 +148,7 @@ func TestLintReportsAPolicyWithNoTests(t *testing.T) {
 // inventory does not limit device privilege there, and is reported (review
 // I2; spec §7).
 func TestLintReportsACeilingThatDoesNotLimitDevicePrivilege(t *testing.T) {
-	p := mustParse(t, `
+	p := mustParseOlder(t, `
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: ro, privilege: readonly, permit: [show **]}]
 subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
@@ -166,7 +166,7 @@ grants: [{subject: s, scope: all_devices, roles: [ro], max_privilege: operator}]
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Fatalf("got %q", got)
 	}
-	if slices.ContainsFunc(mustParse(t, scopeOK+roleOK+subjOK+grantOK).Lint(noon), func(f Finding) bool {
+	if slices.ContainsFunc(mustParseOlder(t, scopeOK+roleOK+subjOK+grantOK).Lint(noon), func(f Finding) bool {
 		return f.Kind == FindingCeilingIndistinct
 	}) {
 		t.Fatal("no ceiling, nothing to report")

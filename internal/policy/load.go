@@ -968,7 +968,7 @@ func (p *Policy) builtinGeneric(version string) (platform.Dialect, bool) {
 	if _, ok := p.env.Sets[version]; !ok {
 		return platform.Dialect{}, false
 	}
-	return platform.Generic(platform.OldestSet)
+	return platform.Generic(platform.DefaultSet)
 }
 
 // platformNameShape is how an inventory writes a platform.

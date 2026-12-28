@@ -13,18 +13,20 @@ import (
 	"github.com/blanketfish/port49/internal/admission"
 	"github.com/blanketfish/port49/internal/engine"
 	"github.com/blanketfish/port49/internal/platform"
+	"github.com/blanketfish/port49/internal/platform/platformtest"
 	"github.com/blanketfish/port49/internal/projection"
 )
 
-// projectedSet is the test's second platform set: 1.0.0 with juniper_junos
+// projectedSet is the test's second platform set: the test-only set with juniper_junos
 // projected as spec §8 writes it, the bits the lab measures standing in for
-// the ones platforms/1.1.0 ships.
+// the ones platforms/1.4.0 ships.
 const projectedSet = "9.0.0"
 
 func projectedEnv(delivery string) Env {
 	e := env()
-	first, _ := platform.Set(platform.OldestSet)
-	second, _ := platform.Set(platform.OldestSet)
+	first := platformtest.Older()
+	second := platformtest.Older()
+	newest, _ := platform.Set(platform.DefaultSet)
 	p, d := platform.ProjectionJunosRegex, delivery
 	spec := platform.Spec{CommandProjection: &p, BitDelivery: &d,
 		Bits: &map[string][]string{"view": {"show **"}, "view-configuration": {"show configuration **"},
@@ -38,7 +40,7 @@ func projectedEnv(delivery string) Env {
 			"admin": "p49-admin"}
 	}
 	second["juniper_junos"] = spec.Over(second["juniper_junos"])
-	e.Sets = map[string]map[string]platform.Dialect{platform.OldestSet: first, projectedSet: second}
+	e.Sets = map[string]map[string]platform.Dialect{platformtest.Version: first, projectedSet: second, platform.DefaultSet: newest}
 	return e
 }
 
@@ -113,9 +115,9 @@ func TestAJunosSessionReplyIsTheProjection(t *testing.T) {
 	if q := p.Quarantines(noon); len(q) != 0 {
 		t.Fatalf("quarantines: %+v", q)
 	}
-	// The unpinned policy renders Junos with 1.0.0: nothing.
-	if res, _ := mustParse(t, readonlyCarveOut).ResolveSubject("s", deviceNamed(t, "srx-fw-04"), noon); len(res.Blob.Attributes) != 0 {
-		t.Errorf("1.0.0 projects nothing: %q", res.Blob.Attributes)
+	// The test-only set renders Junos with nothing.
+	if res, _ := mustParseOlder(t, readonlyCarveOut).ResolveSubject("s", deviceNamed(t, "srx-fw-04"), noon); len(res.Blob.Attributes) != 0 {
+		t.Errorf("the older set projects nothing: %q", res.Blob.Attributes)
 	}
 }
 
@@ -207,7 +209,7 @@ grants:
 // quarantines no SRX: the platforms that render levels quarantine as before
 // (decision 20), and every Junos device still mints (final review I-1).
 func TestPinningTheShippedSetWithABitlessLevelQuarantinesNoSRX(t *testing.T) {
-	p := mustParse(t, "platform_set: 1.1.0\n"+unmappedLevel+scopeOK+`roles:
+	p := mustParse(t, "platform_set: 1.4.0\n"+unmappedLevel+scopeOK+`roles:
   - {name: r, privilege: unmapped, permit: ["show **"]}
 `+subjOK+grantOK)
 	var got []string
@@ -375,7 +377,7 @@ func TestAProjectionIsNotSharedAcrossResolutions(t *testing.T) {
 		parseProjected(t, platform.BitDeliveryUserPermissions, scopeOK+`roles:
   - {name: r, privilege: readonly, permit: ["show version", "show interfaces terse"]}
 `+subjOK+grantOK),
-		mustParse(t, "platform_set: 1.1.0\n"+scopeOK+`roles:
+		mustParse(t, "platform_set: 1.4.0\n"+scopeOK+`roles:
   - {name: r, privilege: admin, permit: ["**"], deny: ["restart **"]}
 `+subjOK+grantOK),
 	} {
@@ -946,8 +948,8 @@ func TestUnenforcedRules(t *testing.T) {
 		}
 		return n
 	}
-	if n := count(mustParse(t, readonlyCarveOut)); n != 1 {
-		t.Errorf("1.0.0: %d", n)
+	if n := count(mustParseOlder(t, readonlyCarveOut)); n != 1 {
+		t.Errorf("the older set: %d", n)
 	}
 	if n := count(parseProjected(t, platform.BitDeliveryUserPermissions, readonlyCarveOut)); n != 0 {
 		t.Errorf("projected: %d", n)
@@ -1055,7 +1057,7 @@ const netconfRemedy = "an account keeps NETCONF only where its reply sends no de
 // readonly `**` sends no deny and gets no warning.
 func TestTheNetconfClosedRemedyIsTheReplysNotTheGrants(t *testing.T) {
 	closed := func(role string) []string {
-		p := mustParse(t, "platform_set: 1.2.0\n"+scopeOK+"roles:\n  - "+role+"\n"+subjOK+grantOK)
+		p := mustParse(t, "platform_set: 1.4.0\n"+scopeOK+"roles:\n  - "+role+"\n"+subjOK+grantOK)
 		var got []string
 		for _, f := range p.Projections(noon) {
 			if f.Kind == FindingProjectionNetconfClosed {
@@ -1078,10 +1080,10 @@ func TestTheNetconfClosedRemedyIsTheReplysNotTheGrants(t *testing.T) {
 // that an allow of `show configuration` is refused and the allows of `show
 // log`, `show firewall` and `show policer` run
 // (tests/lab/results/L26c-projected-juniper_*.md, the readonly rows). policy
-// test, explain and the projection finding say so on shipped set 1.2.0; what
+// test, explain and the projection finding say so where the adapter sends no reach denies; what
 // is sent does not change.
 func TestThePredictionFollowsTheMeasuredAllowsPastTheBits(t *testing.T) {
-	p := mustParse(t, "platform_set: 1.2.0\n"+scopeOK+`roles:
+	p := mustParse(t, "platform_set: "+platform.DefaultSet+"\n"+noReachDenies+scopeOK+`roles:
   - {name: r, privilege: readonly, permit: ["show **"], deny: ["show security **"]}
 `+subjOK+grantOK)
 	caveats := func(cmd string) string {
@@ -1119,7 +1121,7 @@ func TestThePredictionFollowsTheMeasuredAllowsPastTheBits(t *testing.T) {
 // reach deny and no shortfall; the view-configuration warning does not fire,
 // and the netconf-closed one does.
 func TestSet130PredictsTheConfigurationRuns(t *testing.T) {
-	p := mustParse(t, "platform_set: 1.3.0\n"+scopeOK+`roles:
+	p := mustParse(t, "platform_set: 1.4.0\n"+scopeOK+`roles:
   - {name: r, privilege: readonly, permit: ["show **"], deny: ["show security **"]}
 `+subjOK+grantOK)
 	caveats := func(cmd string) string {
@@ -1163,8 +1165,8 @@ func TestSet130OverflowWarnsAndFallsBack(t *testing.T) {
 	role := `roles:
   - {name: r, privilege: readonly, permit: ["show **"], deny: ["show security **", "show route **", "show bgp **", "show ospf **"]}
 `
-	was := mustParse(t, "platform_set: 1.2.0\n"+scopeOK+role+subjOK+grantOK)
-	p := mustParse(t, "platform_set: 1.3.0\n"+scopeOK+role+subjOK+grantOK)
+	was := mustParse(t, "platform_set: "+platform.DefaultSet+"\n"+noReachDenies+scopeOK+role+subjOK+grantOK)
+	p := mustParse(t, "platform_set: 1.4.0\n"+scopeOK+role+subjOK+grantOK)
 	fs := p.Projections(noon)
 	var warn []string
 	for _, f := range fs {
@@ -1183,7 +1185,7 @@ func TestSet130OverflowWarnsAndFallsBack(t *testing.T) {
 	}
 	for _, f := range was.Projections(noon) {
 		if f.Kind == FindingProjectionReachDenyOverflow {
-			t.Errorf("1.2.0 warns: %q", f.Message)
+			t.Errorf("without reach denies it warns: %q", f.Message)
 		}
 	}
 	if d := Compare(was, p, noon); !slices.ContainsFunc(d.ProjectionWarnings, func(f Finding) bool {
@@ -1350,7 +1352,7 @@ func TestFailClosedCompositionsKeepTheDevicesApartFromTheText(t *testing.T) {
 func TestAFailClosedCompositionALapseBringsOnIsLater(t *testing.T) {
 	e := env()
 	e.Devices = []admission.Device{deviceNamed(t, "srx-fw-04")}
-	p, err := parseSet([]byte(`platform_set: 1.1.0
+	p, err := parseSet([]byte(`platform_set: 1.4.0
 `+unmappedLevel+scopeOK+`roles:
   - {name: low, privilege: unmapped, permit: ["show version"]}
   - {name: high, privilege: admin, permit: ["**"]}
@@ -1368,3 +1370,7 @@ func TestAFailClosedCompositionALapseBringsOnIsLater(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 }
+
+// noReachDenies is the block that gives Junos the replies of the third set a development build had: the shipped adapter
+// without deny_reach_bits, so a deny is never sent beneath a bit the grant decides only in part.
+const noReachDenies = "platforms:\n  juniper_junos: {deny_reach_bits: []}\n"

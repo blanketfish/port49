@@ -6,6 +6,8 @@ import (
 
 	"github.com/blanketfish/port49/internal/admission"
 	"github.com/blanketfish/port49/internal/plainwords"
+	"github.com/blanketfish/port49/internal/platform"
+	"github.com/blanketfish/port49/internal/platform/platformtest"
 )
 
 // junosLogins is JunosLoginsRefused for a policy on set with this platforms:
@@ -47,14 +49,14 @@ func TestAJunosPlatformDefinedFromNothingIsReported(t *testing.T) {
 		`accept Junos's own service, add based_on: juniper_junos to the platform.`
 	const keys = "  junos_old: {supports: [session], privilege_attributes: [local-user-name, user-permissions]}"
 	for _, c := range []struct{ name, set, platforms, role, grant, want string }{
-		{"the block lists the attribute", "1.0.0", keys, "", "", says},
-		{"a grant sends it", "1.0.0", "  junos_old: {supports: [session]}", "", `junos_old: ["local-user-name=netops"]`, says},
-		{"a role sends it", "1.0.0", "  junos_old: {supports: [session]}", `junos_old: ["allow-commands=^show"]`, "", says},
-		{"a set that sends Junos its rules", "1.4.0", keys, "", "",
+		{"the block lists the attribute", platformtest.Version, keys, "", "", says},
+		{"a grant sends it", platformtest.Version, "  junos_old: {supports: [session]}", "", `junos_old: ["local-user-name=netops"]`, says},
+		{"a role sends it", platformtest.Version, "  junos_old: {supports: [session]}", `junos_old: ["allow-commands=^show"]`, "", says},
+		{"a set that sends Junos its rules", platform.DefaultSet, keys, "", "",
 			says + " The devices then get other replies, so load the login classes first: " + JunosClassesPage},
-		{"a variant is served as Junos", "1.0.0", "  junos_old: {based_on: juniper_junos}", "", "", ""},
-		{"nothing says it is Junos", "1.0.0", "  junos_old: {supports: [session]}", "", "", ""},
-		{"no device has it", "1.0.0", strings.Replace(keys, "junos_old", "junos_spare", 1) + "\n  junos_old: {based_on: juniper_junos}", "", "", ""},
+		{"a variant is served as Junos", platformtest.Version, "  junos_old: {based_on: juniper_junos}", "", "", ""},
+		{"nothing says it is Junos", platformtest.Version, "  junos_old: {supports: [session]}", "", "", ""},
+		{"no device has it", platformtest.Version, strings.Replace(keys, "junos_old", "junos_spare", 1) + "\n  junos_old: {based_on: juniper_junos}", "", "", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			found := junosLogins(t, c.set, c.platforms, c.role, c.grant)

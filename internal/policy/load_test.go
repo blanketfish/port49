@@ -252,7 +252,11 @@ func TestLoadRefusesByName(t *testing.T) {
 		{"a level ordered before its parent", "privilege_levels: [{name: readonly}, {name: x, parent: operator}, {name: operator}, {name: admin}]\n" + subjOK, "after its parent"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := parseSet([]byte(tt.yaml), env())
+			parse := parseSet
+			if strings.Contains(tt.yaml, "attributes: {juniper_junos:") {
+				parse = parseOlder // the newest set renders these from the rules, so no role sets them
+			}
+			_, err := parse([]byte(tt.yaml), env())
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("Parse = %v, want an error containing %q", err, tt.want)
 			}
@@ -517,11 +521,11 @@ func TestAPlaceholderGoesOnlyInAnInertAttribute(t *testing.T) {
 // name (TestLoadRefusesByName).
 func TestAPolicyPinsItsPlatformSet(t *testing.T) {
 	body := scopeOK + roleOK + subjOK + grantOK
-	p := mustParse(t, "platform_set: 1.0.0\n"+body)
-	if p.PlatformSet() != "1.0.0" {
+	p := mustParse(t, "platform_set: "+platform.DefaultSet+"\n"+body)
+	if p.PlatformSet() != platform.DefaultSet {
 		t.Fatalf("pinned: %q", p.PlatformSet())
 	}
-	want, _ := platform.Set("1.0.0")
+	want, _ := platform.Set(platform.DefaultSet)
 	if got := p.Dialect("cisco_iosxe"); !reflect.DeepEqual(got, want["cisco_iosxe"]) {
 		t.Fatalf("the pinned set's adapter: %+v", got)
 	}
@@ -802,7 +806,7 @@ func TestEveryShippedPolicyLoads(t *testing.T) {
 		}
 	}
 	for _, f := range files {
-		// A file a reader merges into a policy of their own names no set, as that policy does; it loads with 1.0.0.
+		// A file a reader merges into a policy of their own names no set, as that policy does; it loads with the newest set.
 		if slash := filepath.ToSlash(f); strings.HasSuffix(slash, "examples/oxidized/policy.yaml") ||
 			strings.HasSuffix(slash, "examples/kubernetes/policy.yaml") {
 			raw, err := os.ReadFile(f)
