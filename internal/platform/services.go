@@ -251,16 +251,13 @@ func offSays(again string) string {
 		"deactivated service still counts."
 }
 
-// closedByTheEntryDeny are the services a set that sends the entry deny
-// passes and set 1.1.0 does not: the lab measured the deny closing each
-// (entryServices).
+// closedByTheEntryDeny are the services the entry deny lets pass: the lab measured the deny closing each
+// (entryServices). A policy that sets rpc_entry_denies to [] takes the deny away, and each fails again.
 var closedByTheEntryDeny = []string{"netconf", "rest", "xnm-clear-text", "xnm-ssl", "outbound-ssh"}
 
-// servicesSays is a finding under a set that sends no entry deny (set 1.1.0):
-// only SSH and Telnet may be on. L12 measured that a command deny does not
-// bind a NETCONF RPC, while the login class's permissions do
-// (tests/lab/results/L12-netconf-juniper_*.md); any other service's reach is
-// unmeasured.
+// servicesSays is a finding where the adapter sends no entry deny, which only a platforms: block can do: only SSH
+// and Telnet may be on. L12 measured that a command deny does not bind a NETCONF RPC, while the login class's
+// permissions do (tests/lab/results/L12-netconf-juniper_*.md); any other service's reach is unmeasured.
 func servicesSays(svc word) string {
 	name, again := serviceName(svc)
 	why := "port49 hasn't confirmed that its restrictions apply there, so a restricted user might get around them."
@@ -268,15 +265,12 @@ func servicesSays(svc word) string {
 		why = "port49's command denies don't apply there, so a restricted user can run what a deny should have " +
 			"stopped, within their login class's permissions."
 	}
-	says := upper(name) + " is turned on. " + why + offSays(again) + " With the platform set this policy uses, only " +
-		"SSH and Telnet may be on."
+	says := upper(name) + " is turned on. " + why + offSays(again) + " This policy sets rpc_entry_denies to [] for " +
+		"the platform, so only SSH and Telnet may be on."
 	if slices.ContainsFunc(closedByTheEntryDeny, svc.keyword) {
-		// The command carries no backticks: the output redactor reads a
-		// quoted span's words and hides the version (RedactQuoted).
-		says += " To keep " + again + " on, move the policy to a newer platform set, where port49 closes it for " +
-			"users whose command denies it would get around. On a workstation with the policy, port49 platform " +
-			"upgrade --policy FILE --inventory FILE --to " + DefaultSet + " shows what changes. --write changes only the " +
-			"policy file: review and deploy the policy, because the device is covered only after that. If a platforms: block sets rpc_entry_denies to [], take that out too."
+		says += " To keep " + again + " on, take rpc_entry_denies out of the platforms: block: port49 then closes it for " +
+			"users whose command denies it would get around. Deploy the policy first, because the device is covered " +
+			"only after that."
 	}
 	return says
 }

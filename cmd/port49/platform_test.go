@@ -896,6 +896,12 @@ func TestAProjectionRefusalFailsTheGates(t *testing.T) {
 // fails a management service but the CLI's (branch M; Task 13a).
 func TestCheckConfigHoldsAJunosDeviceToTheReference(t *testing.T) {
 	pol, inv, cfg := junosFixture(t)
+	// The block that drops the entry deny gives the strict services list, as the fixture's set 1.1.0 did.
+	const withBlock = "platforms:\n  juniper_junos:\n    rpc_entry_denies: []\n"
+	if err := os.WriteFile(pol, bytes.Replace(readFile(t, pol), []byte("platform_set: 1.1.0\n"),
+		[]byte("platform_set: "+platform.DefaultSet+"\n"+withBlock), 1), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	var ref, errb bytes.Buffer
 	if code := run([]string{"platform", "export", "--policy", pol, "--inventory", inv, "--classes", "--config", cfg,
 		"juniper_junos"}, &ref, &errb); code != 0 {
@@ -937,38 +943,22 @@ func TestCheckConfigHoldsAJunosDeviceToTheReference(t *testing.T) {
 		!strings.Contains(out.String(), "SERVICE: "+device+":") {
 		t.Fatalf("netconf: code %d\n%s%s", code, out.String(), errb.String())
 	}
-	// The finding's second remedy is the command it prints: run as written,
-	// with the files filled in and --write, it makes the same capture pass.
-	_, cmd, ok := strings.Cut(out.String(), "port49 platform upgrade ")
-	cmd, _, closed := strings.Cut(cmd, " shows what changes")
-	if !ok || !closed {
-		t.Fatalf("no upgrade command in:\n%s", out.String())
+	// The finding's second remedy is to take the key out of the block: with it gone, the same capture passes.
+	if !strings.Contains(out.String(), "take rpc_entry_denies out of the platforms: block") ||
+		strings.Contains(out.String(), "port49 platform upgrade") {
+		t.Fatalf("the finding does not give the remedy:\n%s", out.String())
 	}
-	upgrade := []string{"platform", "upgrade"}
-	for _, w := range strings.Fields(strings.Replace(strings.Replace(cmd, "--policy FILE", "--policy "+pol, 1),
-		"--inventory FILE", "--inventory "+inv, 1)) {
-		upgrade = append(upgrade, w)
-	}
-	out.Reset()
-	if code := run(upgrade, &out, &errb); code != 0 {
-		t.Fatalf("%q: code %d\n%s%s", upgrade, code, out.String(), errb.String())
-	}
-	if code := run(append(args, "--config", cfg, device), &out, &errb); code != 1 {
-		t.Fatalf("the upgrade without --write changed the policy: code %d", code)
-	}
-	if code := run(append(upgrade, "--write"), &out, &errb); code != 0 {
-		t.Fatalf("--write: code %d\n%s%s", code, out.String(), errb.String())
+	if err := os.WriteFile(pol, bytes.Replace(readFile(t, pol), []byte(withBlock), nil, 1), 0o600); err != nil {
+		t.Fatal(err)
 	}
 	out.Reset()
 	if code := run(append(args, "--config", cfg, device), &out, &errb); code != 0 {
-		t.Fatalf("netconf after the upgrade: code %d\n%s%s", code, out.String(), errb.String())
+		t.Fatalf("netconf after the key is out of the block: code %d\n%s%s", code, out.String(), errb.String())
 	}
 }
 
-// Under set 1.2.0, NETCONF no longer fails check-config, because the reply
-// closes the entry points; a block that drops the entry denies with `[]`
-// renders the platform as set 1.1.0 does, and check-config holds it to 1.1.0's
-// NETCONF-off allowlist again (decision 44 ruling 5; final review F11).
+// NETCONF does not fail check-config, because the reply closes the entry points; a block that drops the entry
+// denies with `[]` sends no entry deny, and check-config holds it to the NETCONF-off allowlist (decision 44 ruling 5; final review F11).
 func TestCheckConfigWithoutEntryDenyListForbidsNetconf(t *testing.T) {
 	pol, inv, cfg := junosFixture(t)
 	body, err := os.ReadFile(pol)
@@ -977,7 +967,7 @@ func TestCheckConfigWithoutEntryDenyListForbidsNetconf(t *testing.T) {
 	}
 	pin := func(block string) {
 		t.Helper()
-		head := "platform_set: 1.2.0\n" + block
+		head := "platform_set: " + platform.DefaultSet + "\n" + block
 		if err := os.WriteFile(pol, []byte(strings.Replace(string(body), "platform_set: 1.1.0\n", head, 1)), 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -1005,11 +995,11 @@ func TestCheckConfigWithoutEntryDenyListForbidsNetconf(t *testing.T) {
 	}
 	pin("")
 	if code, out := check("set system services netconf ssh"); code != 0 {
-		t.Fatalf("1.2.0, NETCONF on: code %d\n%s", code, out)
+		t.Fatalf("with the entry deny, NETCONF on: code %d\n%s", code, out)
 	}
 	pin("platforms:\n  juniper_junos:\n    rpc_entry_denies: []\n")
 	if code, out := check("set system services netconf ssh"); code != 1 || !strings.Contains(out, "SERVICE: ") {
-		t.Fatalf("1.2.0 with rpc_entry_denies []: code %d\n%s", code, out)
+		t.Fatalf("with rpc_entry_denies []: code %d\n%s", code, out)
 	}
 }
 
