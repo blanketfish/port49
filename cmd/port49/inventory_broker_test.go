@@ -395,3 +395,37 @@ func TestADirectoryThatIsDownIsSaidInWords(t *testing.T) {
 		t.Fatalf("exit %d\n%q\nwant %q", code, se, want)
 	}
 }
+
+// Three of eight devices go, and the list is looked at through one broker and approved through another: the run is the service's, the
+// touch is the person's at the broker that asked for it, and only the approved devices go.
+func TestALookAtOneBrokerAndAnApprovalAtAnother(t *testing.T) {
+	first := newSyncLab(t)
+	var eight strings.Builder
+	for i := 1; i <= 8; i++ {
+		fmt.Fprintf(&eight, "  - {name: leaf-%02d, platform: arista_eos, addresses: [10.0.0.%d]}\n", i, i)
+	}
+	first.svc.writeSource(t, eight.String())
+	first.svc.sync(t)
+	first.svc.writeSource(t, strings.Join(strings.SplitAfter(eight.String(), "\n")[:5], ""))
+
+	code, out, _ := cli("inventory", "sync", "--dry-run", "--json")
+	var res inventory.Result
+	if code != 1 || json.Unmarshal([]byte(out), &res) != nil || len(res.HeldRemovals) != 3 {
+		t.Fatalf("exit %d: %s", code, out)
+	}
+
+	// The second broker is another process in front of the same service, with its own agent and key.
+	second := adminLab(t, nil)
+	second.b.Inventory = &viaBroker{inner: first.svc.broker}
+	code, so, se := cli("inventory", "sync", "--approve", res.HeldID, "--device", "leaf-07")
+	if code != 0 || second.touch.Signs() != 1 || first.touch.Signs() != 0 ||
+		!strings.Contains(se, "Touch your YubiKey to approve 1 device: leaf-07 (list "+res.HeldID+")") {
+		t.Fatalf("exit %d, signs %d and %d\n%s\n%s", code, second.touch.Signs(), first.touch.Signs(), so, se)
+	}
+	cur := first.svc.syncer.Current().Doc
+	inv := string(cur.Inventory)
+	if strings.Contains(inv, "leaf-07") || !strings.Contains(inv, "leaf-06") || !strings.Contains(inv, "leaf-08") || len(cur.HeldRemovals) != 2 ||
+		len(cur.ApprovedRemovals) != 1 || cur.ApprovedRemovals[0].Device != "leaf-07" {
+		t.Fatalf("held %v, approved %v", cur.HeldRemovals, cur.ApprovedRemovals)
+	}
+}
