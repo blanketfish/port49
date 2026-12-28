@@ -4,6 +4,7 @@ package compose
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -106,7 +107,35 @@ func TestComposeEtcdCertificates(t *testing.T) {
 	if err := s.cas.RenewEtcd(s.local, time.Now(), 23*time.Hour); err != nil {
 		t.Fatal(err)
 	}
+	// The page says port49d and the broker take the new etcd certificate within two minutes, with no restart: their logs say so and their containers
+	// are the ones that ran before.
+	const takes = "new connections get the new certificate in"
+	startedAt := func(svc string) string {
+		id, err := exec.Command("docker", "compose", "-p", project, "-f", s.file, "ps", "-q", svc).Output()
+		if err != nil || strings.TrimSpace(string(id)) == "" {
+			t.Fatalf("no %s container: %v", svc, err)
+		}
+		out, err := exec.Command("docker", "inspect", "-f", "{{.State.StartedAt}} {{.RestartCount}}", strings.TrimSpace(string(id))).Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.TrimSpace(string(out))
+	}
+	took := func(svc string) int { return strings.Count(s.run("logs", "--no-color", svc), takes) }
+	svcs := []string{"port49d", "port49-broker"}
+	was, began := map[string]int{}, map[string]string{}
+	for _, svc := range svcs {
+		was[svc], began[svc] = took(svc), startedAt(svc)
+	}
 	r.must("the page's up -d", up)
+	for _, svc := range svcs {
+		svc := svc
+		shapetest.WaitFor(t, svc+" to take the new etcd certificate without a restart", 3*time.Minute, func() bool { return took(svc) > was[svc] })
+		if startedAt(svc) != began[svc] {
+			t.Fatalf("%s restarted while it took the new etcd certificate", svc)
+		}
+	}
+	login("with the new etcd certificate and no restart")
 	if endOf(r.must("the listing again", see[0]), "local/etcd/etcd-2.pem") == endOf(first, "local/etcd/etcd-2.pem") {
 		t.Fatal("the page's listing shows the same end for etcd-2's certificate after the renewal")
 	}
