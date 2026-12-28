@@ -122,7 +122,7 @@ func TestAClosedKerberosClientSignsInNoMore(t *testing.T) {
 }
 
 // A bind that reached its deadline has ended for the pool, but its Kerberos exchange goes on. The client is destroyed after it, not
-// under it: no data race, and no sign-in with the key after Close.
+// under it: no data race, and at most the one sign-in that the abandoned bind itself sends (none after Close).
 func TestAKerberosClientIsNotDestroyedUnderAnAbandonedBind(t *testing.T) {
 	answer := make(chan struct{})
 	var with atomic.Int64
@@ -171,4 +171,7 @@ func TestAKerberosClientIsNotDestroyedUnderAnAbandonedBind(t *testing.T) {
 	cr.Close() // the pool is done with this login while the abandoned exchange still runs
 	close(answer)
 	time.Sleep(500 * time.Millisecond)
+	if n := with.Load(); n > 1 {
+		t.Errorf("%d sign-ins with the key at the KDC, want at most the abandoned bind's one", n)
+	}
 }
