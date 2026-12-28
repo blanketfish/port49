@@ -5712,19 +5712,21 @@ A port49d that restarts while the policy names a missing file doesn't start (<co
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<p><strong>Where you run kubectl and helm</strong>:</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>logs<span class="w"> </span>port49-port49d-0<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-R<span class="w"> </span>-c<span class="w"> </span><span class="s1">'fromjson? | select(has("event"))'</span><span class="w"> </span>&gt;<span class="w"> </span>port49d-a.log
+<p><strong>Where you run kubectl and helm</strong>. This writes one file for each port49d pod, such as <code>port49d-0.log</code>:</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code><span class="k">for</span><span class="w"> </span>pod<span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="k">$(</span>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/component<span class="o">=</span>port49d<span class="w"> </span>-o<span class="w"> </span>name<span class="k">)</span><span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<span class="w">  </span>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>logs<span class="w"> </span><span class="s2">"</span><span class="nv">$pod</span><span class="s2">"</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-R<span class="w"> </span>-c<span class="w"> </span><span class="s1">'fromjson? | select(has("event"))'</span><span class="w"> </span>&gt;<span class="w"> </span><span class="s2">"port49d-</span><span class="si">${</span><span class="nv">pod</span><span class="p">##*-</span><span class="si">}</span><span class="s2">.log"</span>
+<span class="k">done</span>
 </code></pre></div>
-<p>Do the same for each other port49d pod.</p>
 </div>
 </div>
 </div>
 </li>
 <li>
-<p>Give all the files to <a href="../../../reference/commands/port49/#port49-keys-status"><code>port49 keys status</code></a>. With NetBox or Nautobot,
+<p>Copy all the files to your policy folder, each with a name of its own, such as <code>port49d-b.log</code> for the second server. Give them to
+   <a href="../../../reference/commands/port49/#port49-keys-status"><code>port49 keys status</code></a>. With NetBox or Nautobot,
    <a href="../../../install/devices/move-from-a-file/#export">export the inventory</a> first.</p>
 <p>On <strong>your computer</strong>:</p>
-<div class="highlight"><span class="filename">On your computer, in your policy folder</span><pre><span></span><code>port49<span class="w"> </span>keys<span class="w"> </span>status<span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml<span class="w"> </span>port49d-a.log<span class="w"> </span>port49d-b.log
+<div class="highlight"><span class="filename">On your computer, in your policy folder</span><pre><span></span><code>port49<span class="w"> </span>keys<span class="w"> </span>status<span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml<span class="w"> </span>port49d-*.log
 </code></pre></div>
 </li>
 </ol>
@@ -5782,8 +5784,12 @@ docker<span class="w"> </span>run<span class="w"> </span>--rm<span class="w"> </
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<p><strong>With External Secrets,</strong> take the entry <code>core_v1</code> out of the ExternalSecret, and apply the file as in step 1. Otherwise the old key comes back. <strong>By hand,</strong> make the Secret
-again as in step 1, without the old key's <code>--from-file</code> line.</p>
+<p><strong>With External Secrets,</strong> take the entry <code>core_v1</code> out of the ExternalSecret, and apply the file as in step 1. Otherwise the old key comes back.</p>
+<p><strong>By hand,</strong> take the old key out of the Secret. <strong>Where you run kubectl and helm</strong>:</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>patch<span class="w"> </span>secret<span class="w"> </span>port49-device-keys<span class="w"> </span>--type<span class="o">=</span>json<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>-p<span class="w"> </span><span class="s1">'[{"op": "remove", "path": "/data/core_v1"}]'</span>
+kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>describe<span class="w"> </span>secret<span class="w"> </span>port49-device-keys
+</code></pre></div>
 </div>
 </div>
 </div>
@@ -5800,7 +5806,7 @@ again as in step 1, without the old key's <code>--from-file</code> line.</p>
 </ul>
 <h2 id="a-device-cant-log-in-afterwards">A device can't log in afterwards<a class="headerlink" href="#a-device-cant-log-in-afterwards" title="Permanent link">&para;</a></h2>
 <p><a href="../../../troubleshoot/one-login-fails/#which-key">Find out which key it uses</a>.</p>
-<p>We haven't tested the whole procedure with systemd or Helm.</p>
+<p>We haven't tested the whole procedure with Helm.</p>
 
 
 

@@ -5593,10 +5593,10 @@ docker<span class="w"> </span>compose<span class="w"> </span>logs<span class="w"
 </code></pre></div>
 </div>
 <div class="tabbed-block">
-<p><strong>Where you run kubectl and helm</strong>, search each port49d pod:</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>logs<span class="w"> </span>port49-port49d-0<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-R<span class="w"> </span><span class="s1">'fromjson? | select(.device.nas == "10.0.0.5" or .unvalidated.source == "10.0.0.5")'</span>
-kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>logs<span class="w"> </span>port49-port49d-0<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-R<span class="w"> </span><span class="s1">'fromjson? | select(.principal == "user:alice@example.com")'</span>
-kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>logs<span class="w"> </span>port49-port49d-0<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-rR<span class="w"> </span><span class="s1">'fromjson? | .unvalidated | select(.diagnosis == "unadmitted_source") | .source'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>sort<span class="w"> </span><span class="p">|</span><span class="w"> </span>uniq<span class="w"> </span>-c
+<p><strong>Where you run kubectl and helm</strong>. This searches every port49d pod:</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>logs<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/component<span class="o">=</span>port49d<span class="w"> </span>--tail<span class="o">=</span>-1<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-R<span class="w"> </span><span class="s1">'fromjson? | select(.device.nas == "10.0.0.5" or .unvalidated.source == "10.0.0.5")'</span>
+kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>logs<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/component<span class="o">=</span>port49d<span class="w"> </span>--tail<span class="o">=</span>-1<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-R<span class="w"> </span><span class="s1">'fromjson? | select(.principal == "user:alice@example.com")'</span>
+kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>logs<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/component<span class="o">=</span>port49d<span class="w"> </span>--tail<span class="o">=</span>-1<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-rR<span class="w"> </span><span class="s1">'fromjson? | .unvalidated | select(.diagnosis == "unadmitted_source") | .source'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>sort<span class="w"> </span><span class="p">|</span><span class="w"> </span>uniq<span class="w"> </span>-c
 </code></pre></div>
 </div>
 </div>
@@ -5604,7 +5604,7 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 <ul>
 <li><strong>Your device is in the third list?</strong> It connects from another address than the inventory has. See <code>unadmitted_source</code> below.</li>
 <li><strong>Nothing in any of them?</strong> The device didn't reach this port49d. Check its server list and the path.</li>
-<li><strong>The person got no token at all?</strong> Search the broker's log by person: <code>port49-broker</code> instead of <code>port49d</code>. If that finds nothing, port49 didn't
+<li><strong>The person got no token at all?</strong> Search the broker's log by person: <code>port49-broker</code> instead of <code>port49d</code>, and with Helm <code>component=broker</code>. If that finds nothing, port49 didn't
   know yet who it was: write <code>.verdict == "deny"</code> in place of <code>.principal == ...</code>, and look at the time.</li>
 </ul>
 <h2 id="what-the-record-says">What the record says<a class="headerlink" href="#what-the-record-says" title="Permanent link">&para;</a></h2>
