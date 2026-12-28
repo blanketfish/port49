@@ -67,9 +67,10 @@ func (p *Policy) oneAdminName() string {
 func (p *Policy) AdminFinding() (kind, message string) {
 	switch p.Admins() {
 	case NoAdmin:
-		return FindingNoAdmin, "no subject of people holds revoke_others, so nobody can end another person's access, " +
-			"for instance when a laptop is stolen. Add a subject of people with that right, for example: " +
-			"{name: admins, identity: [\"user:you@example.com\"], api: [revoke_others]}, or group: for a directory group"
+		return FindingNoAdmin, "nobody can end another person's access, for instance when a laptop is stolen. " +
+			"Give at least one person that right: add api: [revoke_others] to their entry under subjects. " +
+			"Not in the policy yet? Add an entry such as {name: admins, identity: [\"user:you@example.com\"], api: [revoke_others]}, " +
+			"or one with group: for a directory group"
 	case OneAdminPerson:
 		return FindingOneAdminPerson, fmt.Sprintf("the only admin is %s, named by identity:, and no group holds revoke_others. "+
 			"That is fine for a trial. Before production, give a group the right too, so that someone else can end "+

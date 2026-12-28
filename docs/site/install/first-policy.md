@@ -103,14 +103,15 @@ PASS bob on router1: "configure terminal" -> deny no_rule_matched
 3 tests, 0 failed; 0 shadowed denies, 0 unacknowledged; 0 quarantined, 0 projection refusals
 ```
 
-A line `keys: checked against the default key_secret_refs ...` comes too, and a `report: one_admin_person` line: only alice can end another person's access,
-which is fine for now. [Set up admin access](admin-access.md) adds a second admin. Lines that start with `report:` or `note:` are
+A line `keys: checked against the default key_secret_refs ...` comes too, and a `report: one_admin_person` line: alice holds the right to end another person's access, and using it takes a YubiKey.
+That is fine for now. [Set up admin access](admin-access.md) adds a group of admins. Most `report:` and `note:` lines are
 information. If something is wrong, the command exits with code 1:
 
 | The line says | Do this |
 |---|---|
 | `FAIL ... want ...` | The policy decided something else than the test wants. Correct one of them. |
 | `device "leaf1" is not in the inventory` | Use the same name in `inventory.yaml` and in the policy. |
+| `report: no_admin` | Nobody can end another person's access. Add `api: [revoke_others]` to a person's entry under `subjects:`, as alice's has. |
 | `keys: ... refuses the policy` | The path in the policy is outside `/etc/port49/keys`. Correct the path if the file is there. If you moved the key folder, add `--config` with a [`key_secret_refs`](../reference/config/port49d.md#key_secret_refs-file_dir) that names it. |
 
 Every option is in the reference: [`port49 policy test`](../reference/commands/port49.md#port49-policy-test).

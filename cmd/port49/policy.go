@@ -381,7 +381,7 @@ func policyTest(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "%d admission refusal(s), %d key fault(s)\n", admissionFails, keyFaults)
 	}
 	if noAdmin {
-		fmt.Fprintln(stdout, "no_admin: nobody in this policy can end another person's access; add the subject the report above shows")
+		fmt.Fprintln(stdout, "no_admin: nobody can end another person's access; give someone api: [revoke_others], as the report above says")
 	}
 	if failed > 0 || unacknowledged > 0 || quarantined > 0 || refused > 0 || admissionFails > 0 || keyFaults > 0 || noAdmin {
 		return 1

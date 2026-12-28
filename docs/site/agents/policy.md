@@ -58,7 +58,8 @@ This page holds the cases that [How to write a policy](../operate/policy/roles-s
 - An admin is a subject of people (`identity: user:...` or `group:`) with `revoke_others` in `api:`. A workload doesn't count. With no admin,
   `port49 policy test` fails with `no_admin`, and the daemons start anyway, log it once and set `port49_policy_no_admin` to 1. With one admin named by
   `identity:` and no group holding the right, `policy test` and both `check-config` commands warn with `one_admin_person`. A group is enough, since port49
-  can't count its members.
+  can't count its members, so a group counts even where the broker has no `broker.directory`: the broker logs then that the group mints for no one.
+  While a broker is held at start by a refused policy, `port49_policy_no_admin` shows the policy on disk, which isn't in force yet.
 - When one person matches several subjects, the grants compose, and reordering them never changes a decision. Roles are the union, the level is the
   highest of the roles, the `max_privilege` ceiling is the highest across the grants, and `max_session_age` is the least. One exception for `max_privilege`:
   if one of the subjects may use `enable` and another has `enable: none`, the second one's `max_privilege` counts only up to the level its own roles give.

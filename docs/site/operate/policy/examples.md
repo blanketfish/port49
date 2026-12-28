@@ -5,7 +5,7 @@ description: "Three complete policies to copy: a small team, teams per site with
 
 # Example policies
 
-Copy the closest example, change the names, and [try it](#try-it). Each is a whole policy that works as it stands.
+Copy the closest example, change the names, and [try it](#try-it). Each is a whole policy.
 
 If you know tac_plus or ISE: a **role** is a command set with a privilege level, a **subject** is a user or a user group, a **scope** is
 a device group, and a **grant** ties the three together ([how to write a policy](roles-scopes-grants.md)).
@@ -207,7 +207,7 @@ port49 policy test --policy policy.yaml --inventory inventory.yaml
 ```
 
 You should see a `PASS` line for each test and `0 failed`. If it says a key is outside the allowed folder, the path in the policy is
-wrong: the keys of all three installs are in `/etc/port49/keys`. `report:` and `note:` lines are information, except `report: no_admin`. Reference:
+wrong: the keys of all three installs are in `/etc/port49/keys`. Most `report:` and `note:` lines are information, but `no_admin` and `projection_refused` fail the test. Reference:
 [`port49 policy test`](../../reference/commands/port49.md#port49-policy-test).
 
 Next: [Put a policy in place](put-in-place.md).

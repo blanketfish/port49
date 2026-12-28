@@ -20,7 +20,7 @@ port49 policy diff --old old-policy.yaml --new policy.yaml --inventory inventory
 ```
 
 - [`policy test`](../../reference/commands/port49.md#port49-policy-test) loads the file as port49d does and runs its tests. You should see `0 failed`.
-  Read the `report:` lines too: they don't fail the test, except `no_admin`, which says nobody can [end another person's access](../../install/admin-access.md), and they may show a [misspelled scope](roles-scopes-grants.md#a-value-no-device-has) or a [Junos reply that is too
+  Read the `report:` lines too. Most don't fail the test, but `no_admin` and `projection_refused` do. They may show a [misspelled scope](roles-scopes-grants.md#a-value-no-device-has) or a [Junos reply that is too
   long](../../install/device/juniper-junos.md#junos-reply-size).
 - [`policy diff`](../../reference/commands/port49.md#port49-policy-diff) lists every change in access, for everyone on every device.
 

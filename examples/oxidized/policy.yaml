@@ -38,7 +38,7 @@ subjects:
     identity: ["spiffe://corp.example.com/host/oxidized-01"]
     username: svc-oxidized
     token_ttl: 900s
-  # Who may end another person's access (spec: nobody else can). Replace it with your admins.
+  # The person who may end another person's access. Replace it with your own admin.
   - name: port49_admins
     identity: ["user:admin@example.com"]
     api: [revoke_others]

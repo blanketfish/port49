@@ -6971,11 +6971,14 @@ sees an empty test list before that happens rather than after.
 **A policy that names nobody who can end another person's access** (the owner's ruling of 2026-12-27; §13 decision 86). An admin is a
 subject of people, `identity: user:...` or `group:`, with `revoke_others` in its `api:` list; a workload (`spiffe://`, a service
 account, `app:`, `machine_group:`) does not count. `port49 policy test` reports two findings:
-`no_admin` fails it (exit 1, like every other failure of that command): *no subject of people holds `revoke_others`, so nobody can end
-another person's access, for instance when a laptop is stolen; add a subject of people with `api: [revoke_others]`*, with the lines to
-add. `one_admin_person` is a warning and fails nothing: *the only admin is `user:...` named by `identity:`, and no group holds the
-right; if that person is away or their account is locked, nobody can end another person's access; give a group the right too*. A group
-counts as enough, since port49 can't count its members here. `port49d check-config` and `port49-broker check-config` say both as
+`no_admin` fails it (exit 1, like every other failure of that command): *nobody can end another person's access, for instance when a
+laptop is stolen. Give at least one person that right: add `api: [revoke_others]` to their entry under `subjects`. Not in the policy yet? Add an
+entry such as `{name: admins, identity: ["user:you@example.com"], api: [revoke_others]}`, or one with `group:` for a directory group*.
+`one_admin_person` is a warning and fails nothing: *the only admin is `user:...`, named by `identity:`, and no group holds `revoke_others`. That
+is fine for a trial. Before production, give a group the right too, so that someone else can end another person's access when that person is
+away or locked out*. A group
+counts as enough, since port49 can't count its members here, and it counts too where no `broker.directory` is configured (the broker logs
+that a group subject then mints for no one). `port49d check-config` and `port49-broker check-config` say both as
 warnings and don't fail, since they answer "would it start?". Both daemons load and serve such a policy, at start and at every reload;
 each logs a line when `no_admin` becomes true, or `one_admin_person` does, and not at each reload after it. `no_admin` also sets the
 gauge `port49_policy_no_admin` to 1 (no label), which the shipped ticket alert `port49_policy_no_admin` reads; `one_admin_person` has

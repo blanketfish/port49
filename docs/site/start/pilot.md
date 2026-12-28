@@ -94,8 +94,9 @@ You add the switch in step 4.
     ```
 
     **You should see:** `port49d` and `port49-broker` `healthy`, and `serving`. `docker compose logs port49d` says
-    `0 devices admitted`, because you haven't added the switch yet. It also says `one_admin_person`: only `alice` can end another person's access.
-    That is fine for a pilot. A real install [adds a group of admins](../install/admin-access.md).
+    `0 devices admitted`, because you haven't added the switch yet. It also says `one_admin_person`: `alice` holds the
+    right to end another person's access, so that the policy passes `port49 policy test`. Using it takes a YubiKey, which the pilot doesn't set up.
+    A real install [sets up admin access](../install/admin-access.md).
 
 3. Sign in as `alice`, using [`port49 login`](../reference/commands/port49.md#port49-login):
 

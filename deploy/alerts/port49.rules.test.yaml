@@ -343,7 +343,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "ticket"}
             exp_annotations:
-              summary: "Nobody can end another person's access, for example when a laptop is stolen, because no person or group holds the `revoke_others` right in the policy. Logins work as before. Add a subject of people with `api: [revoke_others]`: `port49 policy test` shows the lines to add. Then put the policy in place."
+              summary: "Nobody can end another person's access, for example when a laptop is stolen, because no person or group holds the `revoke_others` right in the policy. Logins work as before. Add `api: [revoke_others]` to a person's entry under `subjects:`, or add an entry for them: `port49 policy test` shows an example. Then put the policy in place."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_policy_no_admin"
   - interval: 1m
     input_series:

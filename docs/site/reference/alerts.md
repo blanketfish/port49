@@ -211,9 +211,9 @@ port49_policy_fail_closed_compositions > 0
 
 **ticket**, after 5m. Nobody can end another person's access, for example after a stolen laptop: no person or group holds `revoke_others`. Logins work as before.
 
-**Do:** Add a subject of people with `api: [revoke_others]`, as in [Set up admin access](../install/admin-access.md), and [put the policy in place](../operate/policy/put-in-place.md). `port49 policy test` shows the lines to add.
+**Do:** Add `api: [revoke_others]` to a person's entry under `subjects:`, or add an entry for them, as in [Set up admin access](../install/admin-access.md), and [put the policy in place](../operate/policy/put-in-place.md). `port49 policy test` shows an example.
 
-**Don't:** wait until a laptop is stolen. Until a person holds the right, the only way to end access is the offline way, on a broker server.
+**Don't:** wait until a laptop is stolen. Until a person holds the right, you can end access only by taking the person out of the policy, or the offline way, on a broker server.
 
 ```promql title="expr in port49.rules.yaml"
 port49_policy_no_admin == 1

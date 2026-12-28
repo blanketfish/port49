@@ -69,8 +69,8 @@ var commandNotes = map[string]string{
 	"explain": "With --policy and --inventory it reads those files and needs no broker. Without them it asks the " +
 		"broker about the policy in use, which needs `port49 login` first. Asking about someone else there needs the " +
 		"explain_others right.",
-	"policy test": "It also fails on problems no test covers, such as a device port49d would refuse or a deny rule " +
-		"that an earlier permit hides, or a policy where no person holds the revoke_others right. It reads no secret. Run it in CI on every policy change.",
+	"policy test": "It also fails on problems no test covers, such as a device port49d would refuse, a deny rule " +
+		"that an earlier permit hides, or a policy where nobody holds the revoke_others right. It reads no secret. Run it in CI on every policy change.",
 	"policy replay": "Each command is decided by the rules the log recorded with it, so this finds a changed or " +
 		"damaged log, or a port49 version that decides differently. To see what a policy edit changes, use " +
 		"`port49 policy diff`.\n\n" +
