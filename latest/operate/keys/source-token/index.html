@@ -5605,7 +5605,8 @@ kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> 
 <p><a href="../../devices/start-a-sync/">Run a dry sync</a>. If it reads your devices, delete the old token.</p>
 </li>
 </ol>
-<p>We haven't run these steps against a NetBox or Nautobot.</p>
+<p>A sync with a deleted or wrong token fails with <code>the token is wrong or has expired</code> and changes nothing: port49 keeps its devices. If a sync says
+<code>Waiting for approval</code> for most of your devices, the new token has fewer rights than the old one. Don't approve: make a token with the same rights.</p>
 <h2 id="webhook-secret">The webhook secret<a class="headerlink" href="#webhook-secret" title="Permanent link">&para;</a></h2>
 <p>Follow the same steps with the file <code>webhook-secret</code>. <a href="../../devices/start-a-sync/#webhook">Make a new one</a>, and set it in the webhook in NetBox or Nautobot
 right after the restart. Between the two, changes reach port49 only with the next planned sync.</p>
