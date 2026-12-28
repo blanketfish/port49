@@ -13584,7 +13584,8 @@ with the CA in the volume, not yet with the Secret" until the lab-kind run passe
 
 **82. A changed password, keytab or certificate file is used without a restart, and one that isn't used is said** (the owner, 2026-12-27: someone, or
 cert-manager, replaces a file and port49 takes it within two minutes; before this a changed directory password went unnoticed until the open connection broke,
-and then every password sign-in failed with no alert). Ruling 1, the common rule: port49 looks at each such file once a minute and at SIGHUP. An unchanged
+and then every password sign-in failed with no alert). Ruling 1, the common rule: port49 looks at each such file once a minute and at SIGHUP; each look is bounded, and no look holds up another, SIGHUP or
+the stop. A settled file that is bad (a keytab that is no keytab, a certificate refused for its content) is said at once, with no second look. An unchanged
 file does nothing and logs nothing. A good new file is used for new connections, with one log line, and open connections go on. A file that is half written,
 unreadable, missing, or whose certificate doesn't match its key keeps the old one in use, and is said once, at the second look that finds it so (a renewal
 writes one file after the other). A good file that is not acceptable (rulings 2 and 3) keeps the old one, and is said once with the reason. A file that can't
@@ -13593,12 +13594,21 @@ prove itself (a password, a keytab, a token) is used only when two looks in a ro
 `source_token`, `webhook_secret`; no label names a path), and one alert covers them all after 10 minutes. A restart reads the files afresh and refuses what
 it refuses today. Only a `file:` reference that names the real file is live; `env:` references, systemd credentials and Compose secrets never change under a
 running process. Ruling 2, certificates: a new certificate is refused while the old one is valid when it has ended, is not yet valid, is for the broker's
-HTTPS and lacks a DNS name or IP that the old one has, or is for etcd and has another common name (the name is the etcd user, so a change could widen what
-port49 may do); the certificate of etcd's `root` is never taken. If the old one has ended too, any valid new one is taken, except that another etcd common
+HTTPS and lacks a DNS name or IP that the old one has or is not for servers (its key usage lacks server authentication), or, when `tls_ca_bundle_file` is
+set, is covered by neither the bundle in use nor the bundle in the file (a client would refuse it), or is for etcd and has another common name (the name is
+the etcd user, so a change could widen what port49 may do); the certificate of etcd's `root` is never taken. A new etcd client certificate is taken only
+after a TLS handshake with the new pair succeeds with a member: an answer that refuses it keeps the old one and is said once (gauge 1); no answer from any
+member is no verdict, keeps the old one, is said once, and is tried again at the next look. Without a bundle, the log line for a new HTTPS certificate names
+the issuer when it changes. Open connections made with the old certificate are not ended: to end them too, restart port49d and the broker, one at a time. If the old one has ended too, any valid new one is taken, except that another etcd common
 name is never taken. Someone who changes names on purpose restarts. `tls_ca_bundle_file` is read at the same look, after the certificate, and judged against
 it as at the start. Ruling 3, the directory's login: the broker offers a changed credential to one server with one bind, even during a hold-off. Accepted:
 it is the credential from now on and every hold-off ends. Refused: the old one stays, one log line, and the new one is tried in place of the old when the old
-is refused, inside the existing hold-off, with no extra bind. No answer is no verdict and is tried at the next look. Both orders work, file first or directory
+is refused, inside the existing hold-off, with no extra bind. Every LDAP result code the server sent is a refusal, except busy (51) and unavailable (52), which are no answer; only a network error or a timeout is
+no answer, and no answer is no verdict and is tried at the next look. An offer is bounded by the directory health timeout, and counts in
+`port49_directory_queries_total{outcome="refused"}` when refused. A file that holds the login in use again withdraws a refused offer (it is never tried
+again), and a password put back and written later must settle again. A bind that began before the login changed steps no hold-off and changes no login.
+The connection bound with the replaced login is closed when its queries are done, and a replaced Kerberos client is destroyed when no bind uses it, so
+the old key is not used again. Every broker makes its own bind, so a wrong new password costs one failed bind per broker. Both orders work, file first or directory
 first, and a wrong password in the file costs one failed bind. `port49_directory_server_up` is 0 when the server refused port49's last login or its breaker is
 open, so `port49_directory_server_down` fires after 10 minutes while an old connection still answers (this amends the directory's decision 9, which
 left it at 1). Ruling 4: the CAs that port49 trusts for people and for scripts (`trust_anchor_file`) are still read only at the start. A CA decides who
