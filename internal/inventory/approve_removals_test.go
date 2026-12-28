@@ -1,0 +1,335 @@
+package inventory
+
+import (
+	"errors"
+	"fmt"
+	"math/rand"
+	"slices"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/blanketfish/port49/internal/admission"
+	"github.com/blanketfish/port49/internal/bundle"
+	"github.com/blanketfish/port49/internal/policy"
+)
+
+// threeGone is a fleet of ten that lost leaf-08, leaf-09 and leaf-10 in the source, which waits for approval.
+func threeGone(t *testing.T) (*holdRig, Result) {
+	t.Helper()
+	rig := newHoldRig(t, 10)
+	rig.src.inv = at("room", 7)
+	res := rig.sync(t)
+	if len(res.HeldRemovals) != 3 || res.HeldID == "" {
+		t.Fatalf("%+v", res)
+	}
+	return rig, res
+}
+
+func approvedNames(doc bundle.Document) string {
+	var out []string
+	for _, a := range doc.ApprovedRemovals {
+		out = append(out, a.Device+":"+a.How)
+	}
+	return fmt.Sprint(out)
+}
+
+// Approve one of three: that one goes, two stay under a new ID, and the next plain sync does not let them go.
+func TestApprovingOneOfThreeLetsOnlyThatOneGo(t *testing.T) {
+	rig, shown := threeGone(t)
+	before := rig.s.Current().Doc
+	rig.later(time.Minute)
+	res := rig.allow(t, shown.HeldID, "leaf-09")
+	if heldNames(res) != "leaf-08 leaf-10" || res.HeldID == shown.HeldID || rig.inForce("leaf-09") || !rig.inForce("leaf-08") || !rig.inForce("leaf-10") {
+		t.Fatalf("%+v", res)
+	}
+	doc := rig.s.Current().Doc
+	if approvedNames(doc) != "[leaf-09:removed]" || !doc.ApprovedRemovals[0].At.After(before.PublishedAt) || !doc.ApprovedRemovals[0].At.Equal(doc.PublishedAt) {
+		t.Fatalf("the list: %s, at %v, published %v", approvedNames(doc), doc.ApprovedRemovals, doc.PublishedAt)
+	}
+	if len(res.ApprovedRemovals) != 1 || res.ApprovedRemovals[0].Device != "leaf-09" {
+		t.Fatalf("the answer: %+v", res.ApprovedRemovals)
+	}
+	rig.later(time.Minute)
+	if res = rig.sync(t); heldNames(res) != "leaf-08 leaf-10" || !rig.inForce("leaf-08") {
+		t.Fatalf("a plain sync: %+v", res)
+	}
+}
+
+// The whole list by its ID, and the signed list that the next port49d takes.
+func TestApprovingTheWholeListByItsID(t *testing.T) {
+	rig, shown := threeGone(t)
+	rig.later(time.Minute)
+	res := rig.allow(t, shown.HeldID)
+	doc := rig.s.Current().Doc
+	if len(res.HeldRemovals) != 0 || approvedNames(doc) != "[leaf-08:removed leaf-09:removed leaf-10:removed]" || rig.inForce("leaf-08") || len(doc.HeldRemovals) != 0 {
+		t.Fatalf("%+v %s", res, approvedNames(doc))
+	}
+}
+
+// D2: what changed between the look and the approval is not approved.
+func TestWhatChangedAfterTheLookIsNotApproved(t *testing.T) {
+	t.Run("a device is back", func(t *testing.T) {
+		rig, shown := threeGone(t)
+		rig.src.inv = at("room", 8)
+		res := rig.allow(t, shown.HeldID)
+		if heldNames(res) != "leaf-09 leaf-10" && len(res.HeldRemovals) != 0 {
+			t.Fatalf("%+v", res)
+		}
+		if !slices.Equal(res.Back, []string{"leaf-08"}) || !rig.inForce("leaf-08") {
+			t.Fatalf("back %v", res.Back)
+		}
+	})
+	t.Run("another device disappeared too", func(t *testing.T) {
+		rig, shown := threeGone(t)
+		rig.src.inv = at("room", 6)
+		res := rig.allow(t, shown.HeldID)
+		if heldNames(res) != "leaf-07" || res.HeldID == shown.HeldID || !rig.inForce("leaf-07") || rig.inForce("leaf-08") {
+			t.Fatalf("%+v", res)
+		}
+	})
+	t.Run("a second approval of the same list", func(t *testing.T) {
+		rig, shown := threeGone(t)
+		rig.allow(t, shown.HeldID)
+		rig.later(time.Minute)
+		res := rig.allow(t, shown.HeldID)
+		if len(res.ApprovedRemovals) != 0 || len(res.HeldRemovals) != 0 || len(res.Back) != 0 || rig.s.Current().Doc.Sequence != 3 {
+			t.Fatalf("%+v", res)
+		}
+	})
+	t.Run("an ID nobody showed", func(t *testing.T) {
+		rig, _ := threeGone(t)
+		if _, err := rig.s.Approve(t.Context(), "user:alice@example.com", "0123456789abcdef", nil); !errors.Is(err, ErrUnknownChange) {
+			t.Fatal(err)
+		}
+	})
+	t.Run("a device that is not on the list", func(t *testing.T) {
+		rig, shown := threeGone(t)
+		if _, err := rig.s.Approve(t.Context(), "user:alice@example.com", shown.HeldID, []string{"leaf-01"}); !errors.Is(err, ErrNotOnList) {
+			t.Fatal(err)
+		}
+	})
+	t.Run("the service restarts before the approval", func(t *testing.T) {
+		rig, shown := threeGone(t)
+		rig.restart(t)
+		res := rig.allow(t, shown.HeldID)
+		if len(res.HeldRemovals) != 0 || rig.inForce("leaf-08") {
+			t.Fatalf("%+v", res)
+		}
+	})
+}
+
+// A device that nobody could log in to, approved: the new record is taken and the list says no_login.
+func TestApprovingADeviceNobodyCouldLogInTo(t *testing.T) {
+	rig := newSyncRig(t, siteSyncPolicy, inSite(10, 0, ""))
+	rig.s.Now = func() time.Time { return time.Date(2026, 12, 18, 3, 0, 0, 0, time.UTC) }
+	rig.sync(t)
+	rig.src.inv = inSite(10, 3, "lab")
+	shown := rig.sync(t)
+	if len(shown.HeldRemovals) != 3 || shown.HeldRemovals[0].How != "no_login" {
+		t.Fatalf("%+v", shown)
+	}
+	rig.s.Now = func() time.Time { return time.Date(2026, 12, 18, 3, 1, 0, 0, time.UTC) }
+	res, err := rig.s.Approve(t.Context(), "user:alice@example.com", shown.HeldID, nil)
+	if err != nil || len(res.HeldRemovals) != 0 || approvedNames(rig.s.Current().Doc) != "[leaf-01:no_login leaf-02:no_login leaf-03:no_login]" {
+		t.Fatalf("%+v %v %s", res, err, approvedNames(rig.s.Current().Doc))
+	}
+	for _, d := range rig.s.Current().Inv.Devices[:3] {
+		if d.Attributes["site"] != "lab" {
+			t.Fatalf("%s has not taken the new record", d.Name)
+		}
+	}
+}
+
+// An approval needs the sources of what it approves, and no others.
+func TestAnApprovalNeedsOnlyItsOwnSources(t *testing.T) {
+	rig := newUnreadRig(t)
+	rig.src.inv = at("room", 5)
+	shown := rig.sync(t)
+	if len(shown.HeldRemovals) != 5 {
+		t.Fatalf("%+v", shown)
+	}
+	rig.b.err = errors.New("b is down")
+	rig.again(t, time.Minute)
+	res := rig.allow(t, shown.HeldID)
+	if len(res.HeldRemovals) != 0 || rig.has("leaf-10") || len(res.ApprovedRemovals) != 5 {
+		t.Fatalf("b is down: %+v", res)
+	}
+	if !slices.Contains(rig.s.Current().Doc.UnreadSources, "b") && len(res.Unread) == 0 {
+		t.Errorf("b is not named: %+v", res.Unread)
+	}
+	// Its own source down: nothing happens and the list stays.
+	rig2 := newUnreadRig(t)
+	rig2.src.inv = at("room", 5)
+	shown = rig2.sync(t)
+	rig2.src.err = errors.New("a is down")
+	rig2.again(t, time.Minute)
+	res = rig2.allow(t, shown.HeldID)
+	if res.Outcome != OutcomeFailed || !rig2.has("leaf-10") {
+		t.Fatalf("a is down: %+v", res)
+	}
+	rig2.src.err = nil
+	rig2.again(t, time.Minute)
+	if res = rig2.allow(t, shown.HeldID); len(res.HeldRemovals) != 0 || rig2.has("leaf-10") {
+		t.Fatalf("a is back: %+v", res)
+	}
+}
+
+// More than 20 000 devices cannot be named by one approval.
+func TestAnApprovalOfMoreThan20000DevicesIsRefused(t *testing.T) {
+	rig := newHoldRig(t, 10)
+	var many []HeldRemoval
+	for i := 0; i <= bundle.MaxRemovals; i++ {
+		many = append(many, HeldRemoval{Device: fmt.Sprintf("x-%d", i), Source: "a", How: bundle.Removed})
+	}
+	rig.s.mu.Lock()
+	if err := rig.s.saveChanges(rig.s.changes.at(rig.now).showing("0123456789abcdef", nil, many, rig.now)); err != nil {
+		t.Fatal(err)
+	}
+	rig.s.mu.Unlock()
+	if _, err := rig.s.Approve(t.Context(), "user:alice@example.com", "0123456789abcdef", nil); !errors.Is(err, ErrTooManyToApprove) {
+		t.Fatalf("%v", err)
+	}
+	if _, err := rig.s.Approve(t.Context(), "user:alice@example.com", "0123456789abcdef", []string{"x-1"}); err != nil {
+		t.Fatalf("named: %v", err)
+	}
+}
+
+// The list that the service signs: kept 30 days, without a device that is in service again, one entry for a device, the newest 20 000.
+func TestTheSignedListOfApprovalsIsKeptTidy(t *testing.T) {
+	now := time.Date(2026, 12, 28, 3, 0, 0, 0, time.UTC)
+	p, err := bundle.Parse([]byte(syncPolicy), devices(3), policy.Env{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	inv := devices(3) // leaf-01..03 are in service
+	old := func(device, how string, age time.Duration) bundle.ApprovedRemoval {
+		return bundle.ApprovedRemoval{Device: device, How: how, At: now.Add(-age)}
+	}
+	prev := &Published{Doc: bundle.Document{PublishedAt: now.Add(-time.Hour), ApprovedRemovals: []bundle.ApprovedRemoval{
+		old("gone-new", bundle.Removed, time.Hour),
+		old("gone-old", bundle.Removed, 31*24*time.Hour),
+		old("leaf-01", bundle.Removed, time.Hour), // back in service
+		old("leaf-02", bundle.NoLogin, time.Hour),
+		old("leaf-03", bundle.NoAddress, time.Hour), // has an address again
+	}}}
+	got := approvedList(prev, []HeldRemoval{{Device: "leaf-02", How: bundle.Refused}, {Device: "gone-3", How: bundle.Removed}, {Device: "x", How: AttributeLost}}, inv, p, now)
+	if fmt.Sprint(got) != fmt.Sprint([]bundle.ApprovedRemoval{
+		{Device: "gone-3", How: bundle.Removed, At: now}, {Device: "gone-new", How: bundle.Removed, At: now.Add(-time.Hour)},
+		{Device: "leaf-02", How: bundle.Refused, At: now}}) {
+		t.Fatalf("%v", got)
+	}
+	// 20 001 entries: the oldest goes.
+	var many []bundle.ApprovedRemoval
+	for i := 0; i <= bundle.MaxRemovals; i++ {
+		many = append(many, old(fmt.Sprintf("gone-%d", i), bundle.Removed, time.Duration(i+1)*time.Second))
+	}
+	got = approvedList(&Published{Doc: bundle.Document{ApprovedRemovals: many}}, nil, inv, p, now)
+	if len(got) != bundle.MaxRemovals || slices.ContainsFunc(got, func(a bundle.ApprovedRemoval) bool { return a.Device == fmt.Sprintf("gone-%d", bundle.MaxRemovals) }) {
+		t.Fatalf("%d entries", len(got))
+	}
+}
+
+// Two approvals at the same moment: one sync at a time, and no entry lost.
+func TestTwoApprovalsAtOnceKeepBothEntries(t *testing.T) {
+	rig, shown := threeGone(t)
+	var wg sync.WaitGroup
+	for _, name := range []string{"leaf-08", "leaf-09"} {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			// The first approval changes the ID of what is left, and the second one's entry is the same.
+			_, _ = rig.s.Approve(t.Context(), "user:alice@example.com", shown.HeldID, []string{name})
+		}()
+	}
+	wg.Wait()
+	doc := rig.s.Current().Doc
+	if approvedNames(doc) != "[leaf-08:removed leaf-09:removed]" {
+		t.Fatalf("%s", approvedNames(doc))
+	}
+}
+
+// Whatever the service publishes, a port49d with the list before it in force takes: it counts only what nobody approved, and
+// the service holds more than 10% of that. Edits are random; every list is opened as port49d opens it.
+func TestWhatTheServicePublishesPort49dTakes(t *testing.T) {
+	for seed := int64(1); seed <= 6; seed++ {
+		rng := rand.New(rand.NewSource(seed))
+		rig := newHoldRig(t, 40)
+		next := 41
+		var prevDoc bundle.Document
+		var prevInv admission.Inventory
+		prevDoc, prevInv = rig.s.Current().Doc, rig.s.Current().Inv
+		parse := func(inv admission.Inventory) *policy.Policy {
+			p, err := bundle.Parse([]byte(holdPolicy), inv, policy.Env{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return p
+		}
+		for step := 0; step < 60; step++ {
+			rig.later(time.Duration(1+rng.Intn(40)) * time.Minute)
+			inv := admission.Inventory{Devices: slices.Clone(rig.src.inv.Devices)}
+			switch rng.Intn(4) {
+			case 0, 1: // some devices go
+				for k := rng.Intn(7); k > 0 && len(inv.Devices) > 5; k-- {
+					i := rng.Intn(len(inv.Devices))
+					inv.Devices = slices.Delete(inv.Devices, i, i+1)
+				}
+			case 2: // some come
+				for k := rng.Intn(4); k > 0; k-- {
+					inv.Devices = append(inv.Devices, at("room", 1).Devices[0])
+					inv.Devices[len(inv.Devices)-1].Name = fmt.Sprintf("leaf-%d", next)
+					inv.Devices[len(inv.Devices)-1].Addresses = devices(next).Devices[next-1].Addresses
+					next++
+				}
+			}
+			rig.src.inv = inv
+			res := rig.sync(t)
+			if rng.Intn(2) == 0 && res.HeldID != "" && len(res.HeldRemovals) > 0 {
+				res, _ = rig.s.Approve(t.Context(), "user:alice@example.com", res.HeldID, nil)
+			}
+			cur := rig.s.Current()
+			if cur.Doc.Sequence == prevDoc.Sequence {
+				continue
+			}
+			if _, _, err := bundle.Open(cur.Raw, rig.pubs()); err != nil {
+				t.Fatalf("seed %d step %d: port49d cannot open the list: %v", seed, step, err)
+			}
+			if err := bundle.CheckFrom(parse(prevInv), parse(cur.Inv), 10, "fix the source of truth", cur.Doc.ApprovedSince(prevDoc.PublishedAt), rig.now); err != nil {
+				t.Fatalf("seed %d step %d: port49d refuses the list: %v", seed, step, err)
+			}
+			prevDoc, prevInv = cur.Doc, cur.Inv
+		}
+	}
+}
+
+// A removal that nobody was shown waits during an approval, however small; the next plain sync lets it go.
+func TestARemovalNobodyWasShownWaitsDuringAnApproval(t *testing.T) {
+	rig := newUnreadRig(t)
+	rig.src.inv = at("room", 5)
+	shown := rig.sync(t)
+	rig.b.inv = spines(9) // one of ten, which the limit lets through on its own
+	rig.again(t, time.Minute)
+	res := rig.allow(t, shown.HeldID)
+	if heldNames(res) != "spine-10" || !rig.has("spine-10") || rig.has("leaf-10") {
+		t.Fatalf("%+v", res)
+	}
+	// It was shown now, so a plain sync keeps it until someone approves it or undoes it.
+	rig.again(t, time.Minute)
+	if res = rig.sync(t); heldNames(res) != "spine-10" {
+		t.Fatalf("%+v", res)
+	}
+}
+
+// A device whose record changed again between the look and the approval waits under a new ID.
+func TestARecordThatChangedAfterTheLookIsNotApproved(t *testing.T) {
+	rig := newSyncRig(t, siteSyncPolicy, inSite(10, 0, ""))
+	rig.sync(t)
+	rig.src.inv = inSite(10, 3, "lab")
+	shown := rig.sync(t)
+	rig.src.inv.Devices[0].Attributes = map[string]string{"site": "lab2"}
+	res, err := rig.s.Approve(t.Context(), "user:alice@example.com", shown.HeldID, nil)
+	if err != nil || heldNames(res) != "leaf-01" || res.HeldID == shown.HeldID {
+		t.Fatalf("%+v %v", res, err)
+	}
+}

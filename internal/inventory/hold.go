@@ -41,10 +41,12 @@ const (
 )
 
 var (
-	// ErrUnknownChange is Allow's refusal of an ID that the service does not keep.
+	// ErrUnknownChange is Approve's refusal of an ID that the service does not keep.
 	ErrUnknownChange = errors.New("no list of held changes with this ID is kept")
-	// ErrNotOnList is Allow's refusal of a device that the ID's list does not have.
+	// ErrNotOnList is Approve's refusal of a device that the ID's list does not have.
 	ErrNotOnList = errors.New("a device named is not on the list of this ID")
+	// ErrTooManyToApprove is Approve's refusal of more removals than one list may name; port49d would count the rest and refuse the list.
+	ErrTooManyToApprove = errors.New("more removals than one approval may name")
 )
 
 // HeldChange is one device's change of key, transport or address.
@@ -201,8 +203,11 @@ type verdict struct {
 	released                []string
 	// removals is the removals that wait, and before the ones that waited before this sync.
 	removals, before []HeldRemoval
-	replaced         string // replacedLine
-	state            changeState
+	// approved is the removals that the approval let through, and back the devices it named that the sources have in service again.
+	approved []HeldRemoval
+	back     []string
+	replaced string // replacedLine
+	state    changeState
 	// leftOut is why each new device that has a held device's old address is left out, and claims each such address, also one that a
 	// known device has.
 	leftOut map[string]string
@@ -603,6 +608,14 @@ func (s *Syncer) sayHeld(res Result, allow *allowance) {
 		fmt.Fprintf(s.Log, "port49-inventory: bundle %d: %s allowed change %s: %s. Their logins fail until the devices match\n",
 			res.Sequence, allow.caller, allow.id, bundle.ChangesText(res.Allowed))
 	}
+	if allow != nil && len(res.ApprovedRemovals) > 0 {
+		names := make([]string, len(res.ApprovedRemovals))
+		for i, r := range res.ApprovedRemovals {
+			names[i] = r.Device
+		}
+		fmt.Fprintf(s.Log, "port49-inventory: bundle %d: %s approved the removal of %s: %s\n",
+			res.Sequence, allow.caller, countOf(len(names)), upTo(names, maxLostNamed))
+	}
 	for _, l := range res.Released {
 		fmt.Fprintf(s.Log, "port49-inventory: bundle %d: %s\n", res.Sequence, l)
 	}
@@ -623,9 +636,10 @@ func (s *Syncer) sayHeld(res Result, allow *allowance) {
 	s.claimsSaid = res.Claims
 }
 
-// Allow runs one sync of every source that lets through the changes of the list shown as id that are still the same, or
-// of those only the ones of devices. Everything else stays held.
-func (s *Syncer) Allow(ctx context.Context, caller, id string, devices []string) (Result, error) {
+// Approve runs one sync that lets through the changes and removals of the list shown as id that are still the same, or of those
+// only the ones of devices. It reads the sources of what it approves, and every source when it approves a change. Everything else
+// stays held.
+func (s *Syncer) Approve(ctx context.Context, caller, id string, devices []string) (Result, error) {
 	allow, err := s.allowance(caller, id, devices)
 	if err != nil {
 		return Result{}, err
@@ -646,17 +660,25 @@ func (s *Syncer) allowance(caller, id string, devices []string) (*allowance, err
 	if i < 0 {
 		return nil, ErrUnknownChange
 	}
-	allow := &allowance{caller: caller, id: id, changes: map[HeldChange]bool{}}
+	allow := &allowance{caller: caller, id: id, changes: map[HeldChange]bool{}, removals: map[HeldRemoval]bool{}}
 	found := map[string]bool{}
 	for _, c := range shown[i].Changes {
 		if len(devices) == 0 || slices.Contains(devices, c.Device) {
 			allow.changes[c], found[c.Device] = true, true
 		}
 	}
+	for _, r := range shown[i].Removals {
+		if len(devices) == 0 || slices.Contains(devices, r.Device) {
+			allow.removals[r], found[r.Device] = true, true
+		}
+	}
 	for _, d := range devices {
 		if !found[d] {
 			return nil, ErrNotOnList
 		}
+	}
+	if len(allow.removals) > bundle.MaxRemovals {
+		return nil, ErrTooManyToApprove
 	}
 	return allow, nil
 }

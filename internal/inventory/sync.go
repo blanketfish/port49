@@ -69,6 +69,9 @@ type Result struct {
 	// HeldRemovals is each device that the sources no longer keep in service and that port49 keeps until someone approves. HeldID is
 	// the ID of both lists.
 	HeldRemovals []HeldRemoval `json:"held_removals,omitempty"`
+	// ApprovedRemovals is the removals that an approval let through, and Back the devices it named that the sources have in service again.
+	ApprovedRemovals []HeldRemoval `json:"approved_removals,omitempty"`
+	Back             []string      `json:"back,omitempty"`
 	// Claims is each address that port49 keeps for a held device, though another one has it in the sources now, and ClaimsSummary the
 	// line about them.
 	Claims        []AddressClaim `json:"claimed_addresses,omitempty"`
@@ -674,7 +677,7 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 	var kept []owned
 	hidden := 0
 	var unserved []admission.Device
-	read = s.readSources(ctx, caller, trigger, only, prev, allow != nil || s.dry)
+	read = s.readSources(ctx, caller, trigger, only, prev, func(source string) bool { return s.dry || allow.needs(source) })
 	if read.failed != "" {
 		return held(Result{Outcome: OutcomeFailed, Reason: read.failed, sourced: len(read.faults) > 0})
 	}
@@ -865,6 +868,7 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 			r.HeldRemovals = v.removals
 			r.HeldSummary = strings.TrimSpace(r.HeldSummary + " " + removalsLine(v.removals, r.HeldID))
 		}
+		r.ApprovedRemovals, r.Back = v.approved, v.back
 		return withLists(r)
 	}
 	// Written before anything is published, so that a change is never let through uncounted.
@@ -875,7 +879,7 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		return s.saveChanges(v.state)
 	}
 	now := s.Now()
-	if err := checkSafety(prev, prevPol, next, present, s.Bounds, s.Default, s.PolicyFile, now); err != nil {
+	if err := checkSafety(prev, prevPol, next, present, s.Bounds, s.Default, s.PolicyFile, now, v.approved); err != nil {
 		return held(s.refusal(err, next))
 	}
 	quarantined := quarantinedIn(next, now)
@@ -925,6 +929,7 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 	doc := bundle.NewDocument(seq, s.publishedAt(prev, now), policyRaw, next.PlatformSet(), inv, sources)
 	doc.UnreadSources = slices.Sorted(maps.Keys(s.unread))
 	doc.HeldRemovals = heldNow
+	doc.ApprovedRemovals = approvedList(prev, v.approved, inv, next, doc.PublishedAt)
 	raw, err := bundle.Seal(doc, s.Key)
 	if err != nil {
 		return held(Result{Outcome: OutcomeFailed, Reason: "sealing bundle " + fmt.Sprint(seq) + ": " + oneLine(err)})
@@ -997,9 +1002,9 @@ type reads struct {
 
 // readSources reads each source that is due: named in only, every one when only is empty, and any not tried since the
 // start. One that fails goes on with its last answer, or with the devices prev has of it if it may be filled in. The sync ends if a
-// source has neither, or if none answered and one of them had since the start. all is a sync that needs every source's answer.
+// source has neither, or if none answered and one of them had since the start. must says of a source that this sync needs its answer: a dry run needs every source's, an approval the sources of what it approves.
 // The ones that failed last time come last, and the ones after a source that used up the time aren't asked. Called under mu.
-func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only []string, prev *Published, all bool) reads {
+func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only []string, prev *Published, must func(source string) bool) reads {
 	if s.fetched == nil {
 		s.fetched, s.read, s.readAt = map[string]admission.Inventory{}, map[string]time.Time{}, map[string]time.Time{}
 	}
@@ -1017,7 +1022,7 @@ func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only [
 		}
 		if s.waits(name, trigger) { // with no last answer, or it would be skipped above
 			mustEnd = true
-			reasons = append(reasons, s.failing[name]+s.whyAllWait(name, prev, all))
+			reasons = append(reasons, s.failing[name]+s.whyAllWait(name, prev, must(name)))
 			r.faults = append(r.faults, fault{source: name, key: s.failing[name]})
 			continue
 		}
@@ -1025,7 +1030,7 @@ func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only [
 			why := fmt.Sprintf("%s used up sync_timeout (%s)", last, s.timeout())
 			s.unasked[name], unasked = true, append(unasked, name)
 			switch {
-			case all || !cached && s.unread[name] == nil && !s.fills(name, prev):
+			case must(name) || !cached && s.unread[name] == nil && !s.fills(name, prev):
 				mustEnd = true
 			case cached:
 				r.old = append(r.old, s.oldAnswer(name, "was not read, because "+why,
@@ -1070,7 +1075,7 @@ func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only [
 				". If it asks again then, port49-inventory waits again and doesn't log it. `port49-inventory sync` reads it sooner"
 			reason = "source " + name + ": " + why
 		}
-		if !cached && !all && s.fills(name, prev) {
+		if !cached && !must(name) && s.fills(name, prev) {
 			if s.unread[name] == nil {
 				s.unread[name] = &unread{}
 			}
@@ -1080,7 +1085,7 @@ func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only [
 			continue
 		}
 		f := fault{source: name, key: key}
-		if all {
+		if must(name) {
 			return reads{faults: []fault{f}, failed: reason + s.whyAllWait(name, prev, true)}
 		}
 		if cached {

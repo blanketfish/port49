@@ -1476,7 +1476,7 @@ func TestTheServicesBoundAndPort49dsAgree(t *testing.T) {
 					now[d.Name] = true
 				}
 				service := checkSafety(prev, parse(prevInv, false), parse(next, false), now,
-					map[string]int{"a": bound}, bound, "policy.yaml", time.Now())
+					map[string]int{"a": bound}, bound, "policy.yaml", time.Now(), nil)
 				port49d := bundle.CheckFrom(parse(prevInv, true), parse(next, true), bound, "fix the source of truth", nil, time.Now())
 				if (service == nil) != (port49d == nil) {
 					t.Fatalf("removed %d refused %d bare %d: the service says %v, port49d says %v", removed, refused,

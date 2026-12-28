@@ -40,8 +40,15 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 		bySource[r.Source] = append(bySource[r.Source], r)
 	}
 	var held []HeldRemoval
+	seen := map[key]bool{} // each device that the sources still give in some other way than as it was
 	for source, entries := range bySource {
 		limit, off := s.limitOf(source)
+		for _, r := range entries {
+			seen[key{r.Source, r.Device}] = true
+			if allow.approves(r) {
+				v.approved = append(v.approved, r)
+			}
+		}
 		if off {
 			continue
 		}
@@ -66,6 +73,7 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 			continue
 		}
 		for _, name := range loss.Devices {
+			seen[key{loss.Source, name}] = true
 			r := HeldRemoval{Device: name, Source: loss.Source, How: AttributeLost, Platform: was[name].Platform,
 				Addresses: bundle.AddressList(was[name].Addresses), Was: recordHash(was[name]), Now: recordHash(nowAttrs[name]), Why: loss.Reason}
 			if slices.ContainsFunc(held, func(h HeldRemoval) bool { return h.Device == name && h.Source == loss.Source }) {
@@ -80,6 +88,15 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 		if filled[r.Device] && !slices.ContainsFunc(held, func(h HeldRemoval) bool { return h.Device == r.Device && h.Source == r.Source }) {
 			held = append(held, r) // its source is not read, so nothing says that it is back or gone
 		}
+	}
+	if allow != nil {
+		for r := range allow.removals {
+			if present[r.Device] && !seen[key{r.Source, r.Device}] && !slices.Contains(v.back, r.Device) {
+				v.back = append(v.back, r.Device)
+			}
+		}
+		slices.Sort(v.back)
+		slices.SortFunc(v.approved, func(a, b HeldRemoval) int { return strings.Compare(a.Device, b.Device) })
 	}
 	slices.SortFunc(held, func(a, b HeldRemoval) int {
 		if c := strings.Compare(a.Device, b.Device); c != 0 {
@@ -99,6 +116,22 @@ func (s *Syncer) holdRemovals(policyRaw []byte, prev *Published, prevPol *policy
 
 // approves is whether the approval lists r: the whole entry, as it was shown.
 func (a *allowance) approves(r HeldRemoval) bool { return a != nil && a.removals[r] }
+
+// needs is whether the approval needs source's answer: it names a change, which carries no source, or a removal of that source.
+func (a *allowance) needs(source string) bool {
+	if a == nil {
+		return false
+	}
+	if len(a.changes) > 0 {
+		return true
+	}
+	for r := range a.removals {
+		if r.Source == source {
+			return true
+		}
+	}
+	return false
+}
 
 // removalsLine is the line about removals that wait, as the log says it once for each list.
 func removalsLine(removals []HeldRemoval, id string) string {

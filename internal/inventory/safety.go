@@ -27,7 +27,7 @@ type overBound struct {
 // since its devices are leaving. prev nil, the first sync the service
 // remembers, is bounded by nothing else: each port49d bounds it again.
 func checkSafety(prev *Published, prevPol, next *policy.Policy, present map[string]bool, bounds map[string]int, def int,
-	policyFile string, at time.Time) error {
+	policyFile string, at time.Time, approved []HeldRemoval) error {
 	if err := refuseOutright(next, policyFile); err != nil {
 		return err
 	}
@@ -36,7 +36,9 @@ func checkSafety(prev *Published, prevPol, next *policy.Policy, present map[stri
 	}
 	held := map[[2]string]HeldRemoval{}
 	for _, h := range removals(prev, prevPol, next, present, at) {
-		held[[2]string{h.Source, h.Device}] = h
+		if !slices.Contains(approved, h) { // approved: let through, though it stays in the total
+			held[[2]string{h.Source, h.Device}] = h
+		}
 	}
 	names := make([]string, 0, len(prev.Doc.Sources))
 	for name := range prev.Doc.Sources {

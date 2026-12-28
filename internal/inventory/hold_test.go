@@ -129,7 +129,7 @@ func (r *holdRig) addresses() string {
 
 func (r *holdRig) allow(t *testing.T, id string, devices ...string) Result {
 	t.Helper()
-	res, err := r.s.Allow(context.Background(), "user:alice@example.com", id, devices)
+	res, err := r.s.Approve(context.Background(), "user:alice@example.com", id, devices)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,7 +260,7 @@ func TestTheIDStandsForTheListThatWasShown(t *testing.T) {
 		want    error
 	}{{"00000000", nil, ErrUnknownChange}, {res.HeldID, []string{"leaf-06", "leaf-01"}, ErrNotOnList}} {
 		seq := rig.s.Current().Doc.Sequence
-		if _, err := rig.s.Allow(context.Background(), "user:alice@example.com", c.id, c.devices); err == nil || err.Error() != c.want.Error() {
+		if _, err := rig.s.Approve(context.Background(), "user:alice@example.com", c.id, c.devices); err == nil || err.Error() != c.want.Error() {
 			t.Errorf("%s %v: %v", c.id, c.devices, err)
 		}
 		if rig.s.Current().Doc.Sequence != seq {
@@ -561,7 +561,7 @@ func TestOnlyTheLastListsAreKept(t *testing.T) {
 		rig.set("room", fmt.Sprintf("leaf-%02d", i+1))
 		rig.s.Preview(context.Background())
 	}
-	if _, err := rig.s.Allow(context.Background(), "x", first, nil); err != ErrUnknownChange {
+	if _, err := rig.s.Approve(context.Background(), "x", first, nil); err != ErrUnknownChange {
 		t.Errorf("%v", err)
 	}
 	// The list held now can be allowed whatever was shown since, and however long no sync ran.
@@ -577,7 +577,7 @@ func TestOnlyTheLastListsAreKept(t *testing.T) {
 	rig.set("room", "leaf-12")
 	last := rig.s.Preview(context.Background()).HeldID
 	rig.later(25 * time.Hour)
-	if _, err := rig.s.Allow(context.Background(), "x", last, nil); err != ErrUnknownChange {
+	if _, err := rig.s.Approve(context.Background(), "x", last, nil); err != ErrUnknownChange {
 		t.Errorf("a day later: %v", err)
 	}
 	raw, err := os.ReadFile(filepath.Join(rig.dir, "state", changesName))

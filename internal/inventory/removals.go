@@ -2,6 +2,7 @@ package inventory
 
 import (
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/blanketfish/port49/internal/admission"
@@ -102,4 +103,59 @@ func removals(prev *Published, prevPol, next *policy.Policy, present map[string]
 // recordHash is the hash of one device's record as the list writes it.
 func recordHash(d admission.Device) string {
 	return engine.HashOf(bundle.Canonical(admission.Inventory{Devices: []admission.Device{d}}))
+}
+
+// removalMemory is how long an approved removal stays on the signed list: a port49d that was off for longer refuses the list and says so.
+const removalMemory = 30 * 24 * time.Hour
+
+// approvedList is the signed list's approved removals: the ones of the list in force that are still worth keeping, and the new ones,
+// each dated at, the published_at of the list. A device has one entry, the newest. An entry goes when it is older than 30 days, when
+// the device is in service again (in the inventory for removed, with an address for no_address, admitted for refused), and past the
+// newest 20 000.
+func approvedList(prev *Published, approved []HeldRemoval, inv admission.Inventory, next *policy.Policy, at time.Time) []bundle.ApprovedRemoval {
+	in := map[string]admission.Device{}
+	for _, d := range inv.Devices {
+		in[d.Name] = d
+	}
+	entries := map[string]bundle.ApprovedRemoval{}
+	if prev != nil {
+		for _, a := range prev.Doc.ApprovedRemovals {
+			d, there := in[a.Device]
+			switch {
+			case at.Sub(a.At) > removalMemory:
+				continue
+			case a.How == bundle.Removed && there:
+				continue
+			case a.How == bundle.NoAddress && there && len(d.Addresses) > 0:
+				continue
+			case a.How == bundle.Refused && there:
+				if r, ok := next.Admitted(a.Device); ok && r.Refused == "" {
+					continue
+				}
+			}
+			entries[a.Device] = a
+		}
+	}
+	for _, r := range approved {
+		switch r.How {
+		case bundle.Removed, bundle.Refused, bundle.NoAddress, bundle.NoLogin:
+			entries[r.Device] = bundle.ApprovedRemoval{Device: r.Device, How: r.How, At: at}
+		}
+	}
+	out := make([]bundle.ApprovedRemoval, 0, len(entries))
+	for _, a := range entries {
+		out = append(out, a)
+	}
+	slices.SortFunc(out, func(a, b bundle.ApprovedRemoval) int {
+		if c := b.At.Compare(a.At); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Device, b.Device)
+	})
+	out = out[:min(len(out), bundle.MaxRemovals)]
+	slices.SortFunc(out, func(a, b bundle.ApprovedRemoval) int { return strings.Compare(a.Device, b.Device) })
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }

@@ -97,6 +97,9 @@ func (f *Flags) Run(c *inventory.Client, name, after string, stdout, stderr io.W
 		case errors.Is(err, inventory.ErrNotOnList):
 			fmt.Fprintf(stderr, "%s: a device you named is not on the list of change %s, so nothing was let "+
 				"through. `%s --dry-run` shows the devices\n", name, f.allow, name)
+		case errors.Is(err, inventory.ErrTooManyToApprove):
+			fmt.Fprintf(stderr, "%s: change %s lists more than %d devices, and one approval may name that many at most, so nothing was let "+
+				"through. Name some of them with --device, and approve the rest in another call\n", name, f.allow, bundle.MaxRemovals)
 		case ctx.Err() == context.DeadlineExceeded || (errors.As(err, &ne) && ne.Timeout()):
 			fmt.Fprintf(stderr, "%s: no answer within %v; the service may still finish the sync: %s\n", name, Wait, after)
 		default:
