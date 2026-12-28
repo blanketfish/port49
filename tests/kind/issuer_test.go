@@ -158,8 +158,8 @@ func (s *smoke) restartBrokers(pods ...string) {
 // mintAt is a token request at a broker with a certificate that a broker issued: the status (0 is a refused handshake) and whether a token came.
 func (s *smoke) mintAt(pod string, p shapetest.Person) (int, bool) {
 	s.t.Helper()
-	status, login := shapetest.MintWith(s.t, s.brokerDir, p, s.forward("pod/"+pod, 8443), "smoke1")
-	return status, login != ""
+	a := shapetest.MintAnswerWith(s.t, s.brokerDir, p, s.forward("pod/"+pod, 8443), "smoke1")
+	return a.Status, a.Login
 }
 
 func (s *smoke) signInAt(pod string) shapetest.Person {
@@ -214,7 +214,7 @@ func (s *smoke) cellIssuerScale(t *testing.T) {
 
 // Cell issuer_rotate: the three steps with the commands of the page. C1 is made before. After stage and a restart; after switch and a restart of
 // one pod only, certificates of either broker are taken by both; after the rest, C1 still gets a token; after finish and a restart C1 is
-// refused and the record is the new CA. A second stage is refused and leaves the Secret as it was.
+// refused and the record is the new CA. A second stage is a repeat: it exits 0 and leaves the Secret as it was.
 func (s *smoke) cellIssuerRotate(t *testing.T) {
 	old := s.fingerprint("t-broker-0")
 	c1 := s.signInAt("t-broker-0")
@@ -227,11 +227,12 @@ func (s *smoke) cellIssuerRotate(t *testing.T) {
 		t.Fatalf("after stage the Secret has the files %q", got)
 	}
 	rv := s.resourceVersion()
-	if err := s.step("stage"); err == nil {
-		t.Fatal("a second stage was accepted")
+	// A second stage is a repeat: it exits 0, says it is staged already, and leaves the Secret as it was (the restart after it still comes).
+	if err := s.step("stage"); err != nil {
+		t.Fatalf("a second stage failed: %v", err)
 	}
 	if s.resourceVersion() != rv {
-		t.Fatal("the refused second stage changed the Secret")
+		t.Fatal("the repeated stage changed the Secret")
 	}
 	s.restartBrokers("t-broker-0", "t-broker-1")
 

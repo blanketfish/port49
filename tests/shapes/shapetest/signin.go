@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 	"time"
 
@@ -108,7 +109,11 @@ func (a MintAnswer) Why() string {
 	return fmt.Sprintf("status %d and no result", a.Status)
 }
 
-// MintAnswerWith asks POST /v1/tokens for one device with the certificate and key of p, as MintWith does, and says what the broker answered.
+// MintTTLSeconds is how long a token this asks for lives. A token nobody uses counts against the person's candidate cap (token.candidate_cap, 8 by
+// default) until it expires, so a test that mints often asks for a short one and never raises the cap.
+const MintTTLSeconds = 20
+
+// MintAnswerWith asks POST /v1/tokens for one device with the certificate and key of p and says what the broker answered.
 func MintAnswerWith(t *testing.T, brokerDir string, p Person, brokerAddr, device string) MintAnswer {
 	t.Helper()
 	pair, err := tls.X509KeyPair(p.Cert, p.Key)
@@ -116,7 +121,7 @@ func MintAnswerWith(t *testing.T, brokerDir string, p Person, brokerAddr, device
 		t.Fatalf("the issued certificate: %v", err)
 	}
 	resp, err := brokerClientWith(t, brokerDir, &pair).Post("https://"+brokerAddr+"/v1/tokens", "application/json",
-		bytes.NewReader([]byte(`{"devices":["`+device+`"]}`)))
+		bytes.NewReader([]byte(`{"devices":["`+device+`"],"ttl_seconds":`+strconv.Itoa(MintTTLSeconds)+`}`)))
 	if err != nil {
 		return MintAnswer{}
 	}
@@ -134,28 +139,6 @@ func MintAnswerWith(t *testing.T, brokerDir string, p Person, brokerAddr, device
 		}
 	}
 	return a
-}
-
-// MintWith asks the broker at brokerAddr for a token on device with the certificate p, and gives the HTTP status and the login, which is
-// empty unless the token was made. It is never printed. A broker that has no CA to trust for p refuses the handshake: the status is then 0.
-func MintWith(t *testing.T, brokerDir string, p Person, brokerAddr, device string) (status int, login string) {
-	t.Helper()
-	pair, err := tls.X509KeyPair(p.Cert, p.Key)
-	if err != nil {
-		t.Fatalf("the issued certificate: %v", err)
-	}
-	resp, err := brokerClientWith(t, brokerDir, &pair).Post("https://"+brokerAddr+"/v1/tokens", "application/json",
-		bytes.NewReader([]byte(`{"devices":["`+device+`"]}`)))
-	if err != nil {
-		return 0, ""
-	}
-	defer resp.Body.Close()
-	raw, _ := io.ReadAll(resp.Body)
-	var out api.MintResponse
-	if json.Unmarshal(raw, &out) == nil && len(out.Results) == 1 {
-		login = out.Results[0].Login
-	}
-	return resp.StatusCode, login
 }
 
 // brokerClientWith is an HTTPS client for the broker at the lab CA of brokerDir, with the client certificate pair when it is not nil.
