@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/blanketfish/port49/internal/oidc/oidctest"
+	"github.com/blanketfish/port49/internal/tacacs/wire"
 	"github.com/blanketfish/port49/internal/testpki"
 	"github.com/blanketfish/port49/tests/shapes/shapetest"
 )
@@ -207,5 +208,105 @@ func issuingCARotationCell(t *testing.T, u stack) {
 	}
 	if !mints(c2) {
 		t.Fatal("C2, a certificate of the new CA, got no token after the old CA was removed")
+	}
+}
+
+var encryptionBlockRE = regexp.MustCompile(`(?m)^encryption:\n(  .*\n)+`)
+var swapRE = regexp.MustCompile(`(?m)^  current: (\{.*\})\n  previous: (\{.*\})\n`)
+
+// setEncryption puts block in place of the `encryption:` block of the config at path, and says what it was.
+func (b box) setEncryption(path, block string) {
+	b.t.Helper()
+	cfg := b.sh("cat " + path)
+	if !encryptionBlockRE.MatchString(cfg) {
+		b.t.Fatalf("%s has no `encryption:` block", path)
+	}
+	b.put(path, "root:root", "0644", encryptionBlockRE.ReplaceAllLiteralString(cfg, block))
+}
+
+// brokerFiles is the page's block for port49d's config with the broker's key files: "In port49-broker.yaml the files are broker-encryption.key and
+// broker-encryption-e2.key".
+func brokerFiles(block string) string {
+	return strings.ReplaceAll(block, "/secrets/encryption", "/secrets/broker-encryption")
+}
+
+// encryptionKeyCell is operate/keys/encryption-key.md's systemd steps, as the page writes them, up to the day's wait. A device login works before,
+// after each step, and at the end with the old key's files gone and its name out of both configs.
+func encryptionKeyCell(t *testing.T, u stack) {
+	t.Helper()
+	b := u.b
+	b.installShim()
+	page := docPage(t, encryptionPage)
+	one, text := systemdBlocks(t, page, "## Step 1")
+	three, _ := systemdBlocks(t, page, "## Step 3")
+	if len(one) != 2 || len(three) != 1 {
+		t.Fatalf("the systemd tabs of %s have %d and %d blocks, want 2 and 1", encryptionPage, len(one), len(three))
+	}
+	step1 := yamlBlock(t, text)
+	const daemon, broker = "/etc/port49/port49d.yaml", "/etc/port49/port49-broker.yaml"
+	origD, origB := b.sh("cat "+daemon), b.sh("cat "+broker)
+	t.Cleanup(func() {
+		b.put(daemon, "root:root", "0644", origD)
+		b.put(broker, "root:root", "0644", origB)
+		b.exec("", "sh", "-c", "rm -f /etc/port49/secrets/*e2.key; systemctl restart port49d port49-broker")
+	})
+	loginWorks := func(when string) {
+		t.Helper()
+		if st := u.dev.Login("alice", u.mint()); st != wire.AuthenStatusPass {
+			t.Fatalf("%s: a device login got status %d", when, st)
+		}
+	}
+	loginWorks("before the rotation")
+
+	// Step 1: make the key, copy it to "another server", and import it there. The other server is this one, so the files are moved away first,
+	// as they are not on the other server, and the import must make the same two files.
+	lines := strings.Split(strings.TrimSpace(one[0]), "\n")
+	if len(lines) != 3 || !strings.Contains(lines[2], "--import") {
+		t.Fatalf("step 1's first block is not make, copy, import:\n%s", one[0])
+	}
+	b.runPage(encryptionPage, "step 1, make and copy", strings.Join(lines[:2], "\n"))
+	const aside = "/root/e2-made"
+	made := b.sh("cd /etc/port49/secrets && sha256sum encryption-e2.key broker-encryption-e2.key && mkdir -p " + aside +
+		" && mv encryption-e2.key broker-encryption-e2.key " + aside + "/")
+	b.runPage(encryptionPage, "step 1, import", lines[2])
+	if got := b.sh("cd /etc/port49/secrets && sha256sum encryption-e2.key broker-encryption-e2.key && rm -rf " + aside); got != made {
+		t.Fatalf("the import on the other server made other files than the first server's: %q, then %q", made, got)
+	}
+	if got := strings.TrimSpace(b.sh("stat -c '%U %a' /etc/port49/secrets/encryption-e2.key /etc/port49/secrets/broker-encryption-e2.key")); got != "port49d 400\nport49-broker 400" {
+		t.Fatalf("the new key files are %q, want port49d 400 and port49-broker 400", got)
+	}
+	b.setEncryption(daemon, step1)
+	b.setEncryption(broker, brokerFiles(step1))
+	b.runPage(encryptionPage, "step 1, check and restart", one[1])
+	loginWorks("after step 1")
+
+	// Step 2: swap current and previous in both files, restart in the same way.
+	if !strings.Contains(section(t, page, "## Step 2"), "Swap `current` and `previous`") {
+		t.Fatal("the page's step 2 no longer says to swap current and previous")
+	}
+	swapped := swapRE.ReplaceAllString(step1, "  current: $2\n  previous: $1\n")
+	if swapped == step1 || !strings.Contains(swapped, "current: {id: e2,") {
+		t.Fatalf("the cell could not swap the page's block:\n%s", step1)
+	}
+	b.setEncryption(daemon, swapped)
+	b.setEncryption(broker, brokerFiles(swapped))
+	b.runPage(encryptionPage, "step 2, check and restart", one[1])
+	loginWorks("after step 2")
+
+	// Step 3, with no day's wait: the page says that done too early it costs people their sessions, so the sessions the cells before made are
+	// gone, and only a login made after it is asked to work. Delete the previous line, restart, delete the old files.
+	final := regexp.MustCompile(`(?m)^  previous: .*\n`).ReplaceAllString(swapped, "")
+	b.setEncryption(daemon, final)
+	b.setEncryption(broker, brokerFiles(final))
+	b.runPage(encryptionPage, "step 3, check and restart", one[1])
+	b.runPage(encryptionPage, "step 3, remove the old files", three[0])
+	loginWorks("after step 3")
+	if _, err := b.exec("", "sh", "-c", "test -e /etc/port49/secrets/encryption.key || test -e /etc/port49/secrets/broker-encryption.key"); err == nil {
+		t.Fatal("the old key's files are still there after step 3")
+	}
+	for _, f := range []string{"/etc/port49/port49d.yaml", "/etc/port49/port49-broker.yaml"} {
+		if cfg := b.sh("cat " + f); strings.Contains(cfg, "id: e1") || strings.Contains(cfg, "previous:") {
+			t.Fatalf("%s still names the old key after step 3", f)
+		}
 	}
 }
