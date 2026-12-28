@@ -247,7 +247,7 @@ port49 still reads `inventory.yaml`. Now tell it to get its devices from the inv
         sudo systemctl restart port49d port49-broker
         ```
 
-    3. Check that each server has the list:
+    3. Wait a few seconds, then check that each server has the list:
 
         ```sh title="On the port49d and broker servers"
         curl -s 127.0.0.1:9049/metrics 127.0.0.1:9050/metrics | grep '^port49_inventory_bundle_sequence'
@@ -255,14 +255,14 @@ port49 still reads `inventory.yaml`. Now tell it to get its devices from the inv
 
 === "Containers"
 
-    1. The file `.env` from step 4 already names the inventory sync. There is nothing to edit.
+    1. The file `.env` from step 4 already names the inventory sync.
     2. In **the Compose folder**, start port49d and the broker with it:
 
         ```sh title="On the port49d server, in the Compose folder"
         docker compose up -d
         ```
 
-    3. Check that both have the list:
+    3. Wait a few seconds, then check that both have the list:
 
         ```sh title="On the port49d server, in the Compose folder"
         curl -s 127.0.0.1:9049/metrics 127.0.0.1:9050/metrics | grep '^port49_inventory_bundle_sequence'

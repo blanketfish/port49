@@ -278,6 +278,11 @@ Only for OIDC and a directory password. The broker signs a short-lived certifica
     ```sh title="On the broker server"
     sudo -u port49-broker port49-broker init-issuing-ca
     sudo systemctl restart port49-broker
+    ```
+
+    Wait a few seconds, then check:
+
+    ```sh title="On the broker server"
     sudo journalctl -u port49-broker -b | grep 'issuing as'
     ```
 

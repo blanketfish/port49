@@ -129,10 +129,15 @@ You add the switch in step 4.
 
         ```sh title="On the port49d server, in the Compose folder"
         docker compose up -d
+        ```
+
+        Wait about ten seconds, then check:
+
+        ```sh title="On the port49d server, in the Compose folder"
         docker compose logs port49d | grep 'inventory reloaded'
         ```
 
-        **You should see**, within about ten seconds: `inventory reloaded (inventory file changed): ... +1 device(s)`.
+        **You should see:** `inventory reloaded (inventory file changed): ... +1 device(s)`.
 
     - **Cisco IOS XR and Nokia SR Linux only:** the setup page gives you a `platforms:` block to add to the policy. In this pilot, the
       policy is the file `config/policy.yaml`. Add the block there, then load it with `docker compose up -d`.
