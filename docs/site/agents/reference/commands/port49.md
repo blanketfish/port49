@@ -515,7 +515,6 @@ Run it on: your computer.
 
 ```text title="Usage"
 port49 inventory sync [--dry-run | --approve ID [--device NAME]...] [--show-left-out] [--json]
-  [--dry-run | --approve ID [--device NAME]...]
 ```
 
 It goes through your agent and a broker, so run `port49 login` first. It needs the right sync_inventory in your policy, and an approval needs a touch of your security key. It waits up to 6 minutes. On the service's own host, root can use `port49-inventory sync`.

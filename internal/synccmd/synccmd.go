@@ -39,6 +39,8 @@ type Flags struct {
 	devices                     stringsFlag
 	// Context ends the command early, as Ctrl-C does; nil is never.
 	Context context.Context
+	// asked is how far the run got, for Ctrl-C to say only what is known: 0 nothing was sent, 1 the request is on its way, 2 it began.
+	asked int
 	// Touch is set where an approval asks for a touch: a refusal then says that no touch was asked for.
 	Touch bool
 }
@@ -103,6 +105,7 @@ var (
 // Run asks svc for the sync and prints what it did. name is the command, and after where to look if no answer comes. An approval
 // prints the list it approves first, and does not go on if the list is not the one the ID names.
 func (f *Flags) Run(svc Service, name, after string, stdout, stderr io.Writer) int {
+	svc = &progress{Service: svc, asked: &f.asked}
 	return f.RunWith(func(ctx context.Context) (inventory.Result, error) {
 		req := inventory.RunRequest{DryRun: f.dryRun}
 		if f.allow != "" {
@@ -113,11 +116,11 @@ func (f *Flags) Run(svc Service, name, after string, stdout, stderr io.Writer) i
 			if len(wt.Devices()) == 0 {
 				return inventory.Result{}, errNothingWaits
 			}
-			a := &inventory.Approval{ID: f.allow, Devices: slices.Clone(f.devices)}
+			a := &inventory.Approval{ID: f.allow, Devices: slices.Compact(slices.Sorted(slices.Values(f.devices)))}
 			if len(a.Devices) == 0 {
 				a.Count = len(wt.Devices())
 			} else {
-				a.Count = len(slices.Compact(slices.Sorted(slices.Values(a.Devices))))
+				a.Count = len(a.Devices)
 				if d, ok := offList(wt, a.Devices); ok {
 					return inventory.Result{}, &notOnList{d}
 				}
@@ -131,6 +134,21 @@ func (f *Flags) Run(svc Service, name, after string, stdout, stderr io.Writer) i
 		}
 		return Ask(ctx, svc, req, name, stderr)
 	}, name, after, stdout, stderr)
+}
+
+// progress is a Service that notes how far the command got.
+type progress struct {
+	Service
+	asked *int
+}
+
+func (p *progress) Start(ctx context.Context, req inventory.RunRequest) (inventory.RunState, error) {
+	*p.asked = 1
+	st, err := p.Service.Start(ctx, req)
+	if err == nil {
+		*p.asked = 2
+	}
+	return st, err
 }
 
 // errNothingWaits is a list that is kept and has nothing left on it: not a failure.
@@ -229,7 +247,16 @@ func (f *Flags) RunWith(ask func(context.Context) (inventory.Result, error), nam
 			return 0
 		}
 		if parent.Err() != nil {
-			fmt.Fprintf(stderr, "%s: stopped. The sync goes on at port49-inventory. Run the command again to see the result\n", name)
+			switch {
+			case f.asked == 0:
+				fmt.Fprintf(stderr, "%s: stopped. No sync was asked for, and nothing was approved\n", name)
+			case f.asked == 1 && f.allow != "":
+				fmt.Fprintf(stderr, "%s: stopped while the request was being sent, so it may have started. See what waits: %s --dry-run\n", name, name)
+			case f.asked == 1:
+				fmt.Fprintf(stderr, "%s: stopped while the request was being sent, so a sync may have started. Run the command again to see the result\n", name)
+			default:
+				fmt.Fprintf(stderr, "%s: stopped. The sync goes on at port49-inventory. Run the command again to see the result\n", name)
+			}
 			return 130
 		}
 		// A connection never made asked for nothing. Only an ask sent and

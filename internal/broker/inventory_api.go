@@ -86,8 +86,8 @@ func (b *Broker) inventoryFailed(w http.ResponseWriter, what string, err error, 
 	switch {
 	case errors.Is(err, inventory.ErrNotListed):
 		b.logf("broker: port49-inventory refused this broker's certificate (%s): its name is not under brokers", what)
-		writeError(w, http.StatusConflict, "broker_not_listed", "port49-inventory doesn't take a sync from this broker. Add its name, "+
-			"cn:NAME, under brokers: in port49-inventory.yaml and restart it")
+		writeError(w, http.StatusConflict, "broker_not_listed", "port49-inventory doesn't take a sync from this broker. Add the name that port49-inventory's log shows "+
+			"for this broker under brokers: in port49-inventory.yaml and restart it")
 		return
 	case errors.Is(err, inventory.ErrBusy):
 		writeError(w, http.StatusServiceUnavailable, "busy", "port49-inventory is busy with other syncs. Try again in a minute")
@@ -99,6 +99,17 @@ func (b *Broker) inventoryFailed(w http.ResponseWriter, what string, err error, 
 	case errors.Is(err, inventory.ErrUnknownRun):
 		writeError(w, http.StatusNotFound, "unknown_run", "port49-inventory has no run with this number. It restarted, or the run is over 32 runs ago. "+
 			"What was published stays; an approval may not have been carried out. Run the command again")
+		return
+	case errors.Is(err, inventory.ErrNotFound):
+		b.logf("broker: %s: port49-inventory has no such path: it is older than this broker", what)
+		writeError(w, http.StatusConflict, "inventory_too_old", "port49-inventory is older than this broker and doesn't know this call. "+
+			"Upgrade port49-inventory to the version of the broker, then run the command again")
+		return
+	case what == "asking about a run":
+		// The run began: a sync that the person asked for is, or was, running there.
+		b.logf("broker: %s: %s", what, printsafe.Line(err.Error(), 300))
+		writeError(w, http.StatusServiceUnavailable, "inventory_unanswered", "port49-inventory did not answer while you waited. What was "+
+			"published stays; an approval may not have been carried out. Run the command again to see the result")
 		return
 	case errors.Is(err, inventory.ErrNoConnection):
 		short = printsafe.Line(err.Error(), 300)

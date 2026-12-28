@@ -414,7 +414,7 @@ func TestTheServicesRefusalsAreSaidInWords(t *testing.T) {
 		word, want string
 	}{
 		{inventory.ErrNotListed, 409, "broker_not_listed",
-			"port49-inventory doesn't take a sync from this broker. Add its name, cn:NAME, under brokers: in port49-inventory.yaml and restart it"},
+			"port49-inventory doesn't take a sync from this broker. Add the name that port49-inventory's log shows for this broker under brokers: in port49-inventory.yaml and restart it"},
 		{inventory.ErrBusy, 503, "busy", "port49-inventory is busy with other syncs. Try again in a minute"},
 	} {
 		svc.startErr = c.err
@@ -495,6 +495,39 @@ func TestAListThatChangedAfterTheTouchIsRefusedInWords(t *testing.T) {
 	ans := decodeAdminAnswer(t, raw)
 	if code != 409 || ans.Error != "wrong_count" || ans.Detail != "list "+listID+" has changed since it was shown to you, so nothing was approved. "+
 		"See what waits now: port49 inventory sync --dry-run" || recordsWith(t, f, "sync_inventory", "") != 0 {
+		t.Fatalf("%d %s %q", code, ans.Error, ans.Detail)
+	}
+}
+
+// A question about a run that began is not a sync that was never asked for: whatever the service says then, the words never say "No sync was
+// asked for", and they say what to run to find out.
+func TestAQuestionAboutARunNeverSaysNoSyncWasAsked(t *testing.T) {
+	f := newMFAFixture(t, withSyncRightOnly())
+	svc := withInventory(f)
+	for _, err := range []error{
+		fmt.Errorf("%w: dial tcp 10.0.0.9:8445: connect: connection refused", inventory.ErrNoConnection),
+		errors.New("context deadline exceeded"),
+	} {
+		svc.stateErr = err
+		code, raw := f.alice.conn.do(t, "GET", invRunPath, nil, "")
+		ans := decodeAdminAnswer(t, raw)
+		if code != 503 || ans.Error != "inventory_unanswered" || strings.Contains(ans.Detail, "No sync was asked for") ||
+			!strings.Contains(ans.Detail, "Run the command again") || !strings.Contains(ans.Detail, "What was published stays") {
+			t.Errorf("%v: %d %s %q", err, code, ans.Error, ans.Detail)
+		}
+	}
+}
+
+// A service that is older than the broker answers 404 not_found on the new paths: the words say to update it, and that running the command
+// again does not help.
+func TestAnOlderServiceIsSaidToBeOlder(t *testing.T) {
+	f := newMFAFixture(t, withAllAdminRights())
+	svc := withInventory(f)
+	svc.startErr = fmt.Errorf("the inventory service answered 404 (not_found): %w", inventory.ErrNotFound)
+	code, raw := f.alice.conn.post(t, invSyncPath, nil, `{}`)
+	ans := decodeAdminAnswer(t, raw)
+	if code != 409 || ans.Error != "inventory_too_old" || ans.Detail != "port49-inventory is older than this broker and doesn't know this call. "+
+		"Upgrade port49-inventory to the version of the broker, then run the command again" {
 		t.Fatalf("%d %s %q", code, ans.Error, ans.Detail)
 	}
 }

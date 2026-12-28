@@ -1454,7 +1454,7 @@ says "the connection changed during the touch; run it again", posting nothing. A
 | The broker goes away during a sync or an approval | `the broker stopped answering. The sync goes on at port49-inventory. Run the command again to see the result`; exit 1 | run it again: it shows the list that waits |
 | port49-inventory is down | `the broker can't reach port49-inventory (…). No sync was asked for. Logins go on with the last list`; exit 1 | start the service; logins are not affected |
 | port49-inventory restarted during a run | `port49-inventory restarted during this sync. What was published stays; an approval may not have been carried out. Run the command again`; exit 1 | run `port49 inventory sync --dry-run` |
-| The broker's name is not under `brokers`, or 8 runs wait | `port49-inventory doesn't take a sync from this broker. Add its name, cn:NAME, under brokers: …`, or `port49-inventory is busy with other syncs. Try again in a minute`; exit 1 | add the name and restart the service; wait |
+| The broker's name is not under `brokers`, or 8 runs wait | `port49-inventory doesn't take a sync from this broker. Add the name that port49-inventory's log shows for this broker under brokers: …`, or `port49-inventory is busy with other syncs. Try again in a minute`; exit 1 | add the name and restart the service; wait |
 | The ID is not kept, or a device is not on it | `there is no list ID any more …` or `NAME is not on list ID`, each ending `No touch was asked for`; exit 1 | `port49 inventory sync --dry-run` shows what waits |
 | A right held through a `group:` subject, with the directory down | the right resolves as the directory cache allows (decisions 38 and 51); past that, `403 api_right_missing` | name at least two on-call admins by `identity:` as well (the shape READMEs say so) |
 | No attestation roots loaded | `503 admin_touch_unavailable: no attestation roots are loaded: broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file is not set, or the file it names is missing or unusable; the broker's operator must fix that before admin operations can run` | set the file, or put Yubico's roots where it names (the package installs them at `/usr/share/port49/`), then reload; if you changed the setting itself, restart |
@@ -5222,9 +5222,8 @@ exists to prevent.
 
 **The API is mutual TLS on every path** (plan 6b). The service verifies each client certificate
 against `client_ca_file` (§13, decision 69; decision 85 removed `syncer_ca_file`) and names the caller by the leaf's one URI SAN, verbatim, a workload's
-identity (design document §7), or, where there is none, `user:` and its one email SAN,
-lower-cased, or, with neither, `cn:` and its common name; a certificate with several of either is refused, since ambiguity fails closed. The
-CA decides what it may do at most: one of `client_ca_file` only reads. Two
+identity (design document §7), or, where there is none, `cn:` and its common name; a certificate with several URI SANs is refused, and one with only an email
+is refused too, since a person never connects (decision 85). Two
 lists in the service's configuration decide what a caller may do: `readers` (default `cn:port49d`) may read the bundle,
 its version, a diff and one device; `brokers` (default `cn:port49-broker`) may start a run and ask about it, and name the person it
 is for (design document §17: reading a snapshot is not the right to trigger a sync). A person never connects to the service: a broker

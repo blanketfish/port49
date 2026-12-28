@@ -58,6 +58,23 @@ var dialTimeout = 10 * time.Second
 // ErrNotListed is a service that took the caller's certificate and refused it: its name is not under brokers (or readers).
 var ErrNotListed = errors.New("the inventory service does not list this caller")
 
+// ErrNotFound is a service that has no such path: one older than the caller.
+var ErrNotFound = errors.New("the inventory service has no such path")
+
+// answeredError is an answer that is none of the service's own words.
+type answeredError struct {
+	code int
+	word string
+}
+
+func (e *answeredError) Error() string {
+	return fmt.Sprintf("the inventory service answered %d (%s)", e.code, e.word)
+}
+
+func (e *answeredError) Is(target error) bool {
+	return target == ErrNotFound && e.code == http.StatusNotFound && e.word == "not_found"
+}
+
 // ErrNoConnection is a dial or a TLS handshake that failed: the ask was never
 // sent, so the service did nothing for it.
 var ErrNoConnection = errors.New("no connection to the inventory service")
@@ -251,7 +268,7 @@ func answer(resp *http.Response, v any, max int64) error {
 		if !bundle.NameOK(e.Error) || len(e.Error) > 64 {
 			e.Error = "an unreadable error"
 		}
-		return fmt.Errorf("the inventory service answered %d (%s)", resp.StatusCode, e.Error)
+		return &answeredError{code: resp.StatusCode, word: e.Error}
 	}
 	body, err := readBounded(resp.Body, max)
 	if err != nil {

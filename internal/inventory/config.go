@@ -63,7 +63,7 @@ type Config struct {
 	// present one. Empty is no webhook.
 	WebhookListen                         string
 	WebhookTLSCertFile, WebhookTLSKeyFile string
-	// Readers may read; Brokers may read and start a sync in a person's name (decision 82). Each is its default where the file has none.
+	// Readers may read; Brokers may read and start a sync in a person's name (decision 85). Each is its default where the file has none.
 	Readers, Brokers           []string
 	SigningKeyFile, PolicyFile string
 	// VerifyKeyFiles are further public keys the service accepts for its own

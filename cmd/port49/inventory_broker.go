@@ -121,7 +121,7 @@ func (s *brokerSync) refused(req agent.AdminRequest, resp agent.AdminResponse) s
 			"Run the command again"
 	case e.Error == "no_inventory_service", e.Error == "broker_not_listed", e.Error == "busy", e.Error == "unknown_list",
 		e.Error == "not_on_list", e.Error == "wrong_count", e.Error == "too_many_devices", e.Error == "inventory_unreachable",
-		e.Error == "inventory_unanswered", e.Error == "inventory_reply_too_large":
+		e.Error == "inventory_unanswered", e.Error == "inventory_reply_too_large", e.Error == "inventory_too_old":
 		return detail
 	}
 	var b bytes.Buffer

@@ -8,7 +8,7 @@ description: Choose at least two people who may run port49 revoke and port49 dir
 **Choose at least two port49 admins before you add your devices.** An admin can cut off someone's access, for example when a laptop is stolen, and reset a lost
 second factor. This doesn't give them admin rights on your switches.
 
-Each admin needs a [YubiKey](../use/hardware-keys.md). Every admin command asks for a touch, so a stolen session alone can't run one.
+Each admin needs a [YubiKey](../use/hardware-keys.md). Every admin command that changes something asks for a touch, so a stolen session alone can't run one. Starting an inventory sync asks for none.
 
 Run the commands on **your computer**.
 

@@ -199,3 +199,23 @@ func TestAChallengeForAnotherApprovalIsRefusedByTheAgent(t *testing.T) {
 		})
 	}
 }
+
+// A plain sync whose answer is lost may have started: the agent says it was sent and not answered, never that the broker is unreachable.
+func TestAPlainSyncWhoseAnswerIsLostMayHaveStarted(t *testing.T) {
+	front := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			if req.URL.Path == api.InventorySyncPath {
+				next.ServeHTTP(httptest.NewRecorder(), req) // the broker does it
+				panic(http.ErrAbortHandler)                 // and the connection drops before the answer
+			}
+			next.ServeHTTP(w, req)
+		})
+	}
+	svc := &invFake{}
+	r := newRealRigWith(t, realOpts{mfa: true, admin: true, inventory: svc, front: front})
+	_, err := r.a.Admin(context.Background(), AdminRequest{Method: "POST", Path: api.InventorySyncPath, Body: []byte(`{}`)})
+	var lost *UnansweredAdminError
+	if !errors.As(err, &lost) || svc.n() != 1 {
+		t.Fatalf("got %v, started %d, want an *UnansweredAdminError and one run", err, svc.n())
+	}
+}

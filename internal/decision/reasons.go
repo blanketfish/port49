@@ -160,7 +160,7 @@ const (
 	// failed sign-in count (spec §5.7; §13 decision 47).
 	EventSignInUnlock = "sign_in_unlock"
 	// EventInventorySync is a decision: whether a person may start a sync, or approve what waits, through the broker
-	// (spec §5.7; §13 decision 85). permit once for a start, deny api_right_missing for a caller without the right.
+	// (spec §5.7; §13 decision 85). a record with no verdict for a start, deny api_right_missing for a caller without the right.
 	EventInventorySync = "sync_inventory"
 	// EventEnrollmentsImport is not a decision: an operator replaced or
 	// filled the enrollment store from an export (spec §5.7; §13 decision 47

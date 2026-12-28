@@ -308,3 +308,21 @@ func TestTheClientTellsAnUnknownRunAndAnUnknownList(t *testing.T) {
 		t.Errorf("approve: %v", err)
 	}
 }
+
+// A service that has no such path, one older than the client, is ErrNotFound, with the same words as before.
+func TestTheClientTellsAServiceThatHasNoSuchPath(t *testing.T) {
+	rig := newAPIRig(t)
+	srv := rig.fake(t, testpki.Loopback(), func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+		_, _ = w.Write([]byte(`{"error":"not_found"}`))
+	})
+	ca, cert, key := rig.clientFiles(t, testpki.Leaf{CommonName: "b", URIs: []*url.URL{uri(brokerID)}})
+	c, err := NewClient(srv.URL, ca, cert, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = c.Start(t.Context(), RunRequest{Person: testPerson})
+	if !errors.Is(err, ErrNotFound) || err.Error() != "the inventory service answered 404 (not_found)" {
+		t.Fatalf("%v", err)
+	}
+}

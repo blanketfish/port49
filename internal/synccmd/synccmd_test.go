@@ -623,3 +623,88 @@ func TestARunThatEndsInARefusalSaysWhy(t *testing.T) {
 		}
 	}
 }
+
+// slowService blocks one call until the command is stopped, as a person's Ctrl-C does.
+type slowService struct {
+	fakeService
+	blockWaiting, blockStart, blockState bool
+}
+
+func (s *slowService) Start(ctx context.Context, req inventory.RunRequest) (inventory.RunState, error) {
+	if s.blockStart {
+		<-ctx.Done()
+		return inventory.RunState{}, ctx.Err()
+	}
+	return s.fakeService.Start(ctx, req)
+}
+
+func (s *slowService) State(ctx context.Context, run string) (inventory.RunState, error) {
+	if s.blockState {
+		<-ctx.Done()
+		return inventory.RunState{}, ctx.Err()
+	}
+	return s.fakeService.State(ctx, run)
+}
+
+func (s *slowService) Waiting(ctx context.Context, id string) (inventory.Waiting, error) {
+	if s.blockWaiting {
+		<-ctx.Done()
+		return inventory.Waiting{}, ctx.Err()
+	}
+	return s.fakeService.Waiting(ctx, id)
+}
+
+func runStopped(t *testing.T, svc Service, args ...string) (int, string, string) {
+	t.Helper()
+	quick(t)
+	fs := flag.NewFlagSet("port49 inventory sync", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	f := Register(fs)
+	if err := fs.Parse(args); err != nil {
+		t.Fatal(err)
+	}
+	ctx, stop := context.WithCancel(context.Background())
+	f.Context = ctx
+	time.AfterFunc(30*time.Millisecond, stop)
+	var out, errOut bytes.Buffer
+	code := f.Run(svc, "port49 inventory sync", "the log", &out, &errOut)
+	return code, out.String(), errOut.String()
+}
+
+// Ctrl-C says only what is known: before anything was started, that nothing was; while the request was on its way, that it may have been;
+// after the run began, that it goes on.
+func TestCtrlCSaysOnlyWhatIsKnown(t *testing.T) {
+	list := inventory.Waiting{ID: "3f2a9c01d4e5b678", HeldRemovals: []inventory.HeldRemoval{{Device: "leaf-07", Reasons: []string{"removed"}}}}
+	for _, c := range []struct {
+		name string
+		svc  *slowService
+		args []string
+		want string
+	}{
+		{"reading the list", &slowService{fakeService: fakeService{waiting: list}, blockWaiting: true}, []string{"--approve", list.ID},
+			"port49 inventory sync: stopped. No sync was asked for, and nothing was approved\n"},
+		{"while the request is sent", &slowService{fakeService: fakeService{waiting: list}, blockStart: true}, []string{"--approve", list.ID},
+			"port49 inventory sync: stopped while the request was being sent, so it may have started. See what waits: port49 inventory sync --dry-run\n"},
+		{"after the run began", &slowService{fakeService: fakeService{waiting: list}, blockState: true}, nil,
+			"port49 inventory sync: stopped. The sync goes on at port49-inventory. Run the command again to see the result\n"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			code, _, errOut := runStopped(t, c.svc, c.args...)
+			if code != 130 || errOut != c.want {
+				t.Fatalf("exit %d\n%q\nwant %q", code, errOut, c.want)
+			}
+		})
+	}
+}
+
+// A device named twice is sent once, counted once, and printed once.
+func TestADeviceNamedTwiceIsApprovedOnce(t *testing.T) {
+	list := inventory.Waiting{ID: "3f2a9c01d4e5b678", HeldRemovals: []inventory.HeldRemoval{
+		{Device: "leaf-01", Reasons: []string{"removed"}}, {Device: "leaf-02", Reasons: []string{"removed"}}}}
+	svc := &fakeService{waiting: list, polls: 1, result: inventory.Result{Outcome: "published", Sequence: 5}}
+	code, out, _ := runFlags(t, svc, "--approve", list.ID, "--device", "leaf-01", "--device", "leaf-01")
+	if code != 0 || len(svc.started) != 1 || strings.Join(svc.started[0].Approve.Devices, ",") != "leaf-01" || svc.started[0].Approve.Count != 1 ||
+		!strings.HasPrefix(out, "Approve list "+list.ID+": 1 device\n") {
+		t.Fatalf("exit %d, started %+v\n%s", code, svc.started, out)
+	}
+}
