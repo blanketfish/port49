@@ -10,6 +10,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -81,6 +82,58 @@ func TrySignIn(t *testing.T, iss *oidctest.Issuer, brokerDir, brokerAddr, email 
 		t.Fatal(err)
 	}
 	return resp.StatusCode, "", Person{Cert: []byte(ok.Certificate), Key: pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER})}
+}
+
+// MintAnswer is what a mint at a broker said, without the login: Status is the HTTP status (0 when the connection failed), Login whether a login
+// came, and Verdict, Reason, Error and Detail are the codes of the first result or of an error body. Only closed codes are kept: never the login, never a body.
+type MintAnswer struct {
+	Status                 int
+	Login                  bool
+	Verdict, Reason, Error string
+	Detail                 string
+}
+
+// Why is the answer's codes for a failure message: the reason or the error code, never a login.
+func (a MintAnswer) Why() string {
+	switch {
+	case a.Status == 0:
+		return "the connection failed"
+	case a.Error != "":
+		return "error " + a.Error + " (" + a.Detail + ")"
+	case a.Reason != "":
+		return a.Verdict + " " + a.Reason
+	case a.Login:
+		return "a login came"
+	}
+	return fmt.Sprintf("status %d and no result", a.Status)
+}
+
+// MintAnswerWith asks POST /v1/tokens for one device with the certificate and key of p, as MintWith does, and says what the broker answered.
+func MintAnswerWith(t *testing.T, brokerDir string, p Person, brokerAddr, device string) MintAnswer {
+	t.Helper()
+	pair, err := tls.X509KeyPair(p.Cert, p.Key)
+	if err != nil {
+		t.Fatalf("the issued certificate: %v", err)
+	}
+	resp, err := brokerClientWith(t, brokerDir, &pair).Post("https://"+brokerAddr+"/v1/tokens", "application/json",
+		bytes.NewReader([]byte(`{"devices":["`+device+`"]}`)))
+	if err != nil {
+		return MintAnswer{}
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
+	a := MintAnswer{Status: resp.StatusCode}
+	var out api.MintResponse
+	if resp.StatusCode == 200 && json.Unmarshal(raw, &out) == nil && len(out.Results) == 1 {
+		it := out.Results[0]
+		a.Login, a.Verdict, a.Reason, a.Error, a.Detail = it.Login != "", it.Verdict, it.Reason, it.Error, it.Detail
+	} else if resp.StatusCode != 200 {
+		var e api.Error
+		if json.Unmarshal(raw, &e) == nil {
+			a.Error, a.Detail = e.Error, e.Detail
+		}
+	}
+	return a
 }
 
 // MintWith asks the broker at brokerAddr for a token on device with the certificate p, and gives the HTTP status and the login, which is
