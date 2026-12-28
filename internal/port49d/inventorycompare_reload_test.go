@@ -46,7 +46,7 @@ func compareRigWith(t *testing.T, onFile bool, old []admission.Device, policyBod
 
 // touchPolicy is sitePolicy with a scope that asks for a security key touch from the devices with tier core.
 const touchPolicy = `
-platform_set: 1.0.0
+platform_set: 1.4.0
 scopes:
   - {name: all_devices, match: {}}
   - {name: core_tier, match: {tier: core}, on_missing: exclude, security_log: true, per_login_mfa: {accept: [hardware_key_touch]}}

@@ -35,7 +35,7 @@ import (
 )
 
 const comparePolicy = `
-platform_set: 1.0.0
+platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
 subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
@@ -589,7 +589,7 @@ func cmpPol(extra, scopes, grants string) string {
 	if extra != "" {
 		roles += ", {name: bad, privilege: unmapped, permit: [\"**\"]}"
 	}
-	return "platform_set: 1.0.0\n" + extra + "scopes: " + scopes + "\nroles: [" + roles + "]\n" +
+	return "platform_set: 1.4.0\n" + extra + "scopes: " + scopes + "\nroles: [" + roles + "]\n" +
 		"subjects: [{name: s, identity: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}, " +
 		"{name: t, identity: [\"user:bob@example.com\"], username: bob, token_ttl: 60s}]\ngrants: " + grants + "\n" + cmpKeys
 }
