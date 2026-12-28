@@ -85,7 +85,7 @@ can't log in ([alert](../../reference/alerts.md#port49_key_secret_files_changed)
     kubectl -n port49 describe secret port49-device-keys
     ```
 
-    **By hand,** make the Secret again, with the old key too:
+    **By hand,** make the Secret again. Write one `--from-file` line for every key that the policy names, the old one too. port49d doesn't start without a key that the policy names:
 
     ```sh title="Where you run kubectl and helm"
     kubectl -n port49 create secret generic port49-device-keys \
@@ -124,7 +124,8 @@ keys:
 Follow [Put a policy in place](../policy/put-in-place.md). port49d logs `version N added`, with your number. If the key's file is missing, it tries again every 30 seconds.
 
 If the line doesn't come, look for `refused` in the log: the old policy is still in force, and nothing has changed for your devices
-([what to do](../policy/put-in-place.md#refused)). Go to step 4 only after the line is there.
+([what to do](../policy/put-in-place.md#refused)). Go to step 4 only when every port49d has logged the line. One that
+restarted after the change doesn't write it: there, no `refused` in the log is enough.
 
 ## 4. Change the devices
 
@@ -213,12 +214,38 @@ It lists the version that each device used last:
 
 ## A device can't log in afterwards
 
-On **the port49d server**, capture a login attempt, stop the capture with Ctrl-C, and ask [`port49d keys-diagnose`](../../reference/commands/port49d.md#port49d-keys-diagnose) which key the device
-uses:
+1. Capture a login attempt of the device, here `10.0.0.5`, and stop the capture with Ctrl-C. Do it on **the port49d server**. With Helm, do it on the node that runs the port49d pod:
 
-```sh title="On the port49d server"
-sudo tcpdump -s 0 -w leaf1.pcap 'tcp dst port 49 and src host 10.0.0.5'
-sudo -u port49d port49d keys-diagnose --device leaf1 --capture - < leaf1.pcap
-```
+    ```sh title="On the port49d server"
+    sudo tcpdump -s 0 -w leaf1.pcap 'tcp dst port 49 and src host 10.0.0.5'
+    ```
+
+2. Ask [`port49d keys-diagnose`](../../reference/commands/port49d.md#port49d-keys-diagnose) which key the device uses:
+
+    === "systemd"
+
+        On **the port49d server**:
+
+        ```sh title="On the port49d server"
+        sudo -u port49d port49d keys-diagnose --device leaf1 --capture - < leaf1.pcap
+        ```
+
+    === "Containers"
+
+        In **the Compose folder**:
+
+        ```sh title="On the port49d server, in the Compose folder"
+        docker compose exec -T port49d port49d keys-diagnose --device leaf1 --capture - < leaf1.pcap
+        ```
+
+    === "Helm"
+
+        **Where you run kubectl and helm**:
+
+        ```sh title="Where you run kubectl and helm"
+        kubectl -n port49 exec -i port49-port49d-0 -- port49d keys-diagnose --config /etc/port49/config/port49d.yaml --device leaf1 --capture - < leaf1.pcap
+        ```
+
+We haven't run the container and Helm commands of step 2.
 
 We haven't tested the whole procedure with systemd or Helm.

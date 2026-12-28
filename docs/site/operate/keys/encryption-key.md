@@ -217,6 +217,8 @@ Go on only when all three are true:
 
 ## Step 3: remove the old key
 
+Check that you have a copy of the old key [offline](#backups-and-exports-need-every-key-that-sealed-their-records). You need it for every backup from before today.
+
 === "systemd"
 
     Delete the `previous:` line in both files and restart, on **every port49d and broker server**.

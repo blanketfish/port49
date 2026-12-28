@@ -19,6 +19,8 @@ last device list. etcd has three members of its own.
     !!! warning "Never make new keys on the new server"
         Don't run `port49d key sealing` or `port49-broker init-issuing-ca` there. With other keys the servers can't read each other's records.
 
+    Don't add a server while you [rotate the issuing CA](../operate/keys/issuing-ca.md). Finish the rotation first.
+
     1. On **the new server**, install the package ([step 1 of the guide](systemd.md#1-get-the-software)). It also makes port49's users.
     2. On **the first port49d server**, send everything in `/etc/port49` to your home folder on the new one:
 

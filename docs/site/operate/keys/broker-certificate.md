@@ -77,26 +77,83 @@ Whoever has the private key can pose as the broker until the old certificate end
 
 People's computers know only the old CA. Teach them the new one first, or everyone's session ends and nobody can come back.
 
-1. Put the old and the new CA certificate, one after the other, in one file. Name it in
+1. Put the old and the new CA certificate, one after the other, in a file `broker-ca-bundle.pem`. Name it in
    [`broker.tls_ca_bundle_file`](../../reference/config/port49d.md#broker-tls_ca_bundle_file), and restart the brokers.
 
     === "systemd"
 
-        On **every broker server**, save the file as `/etc/port49/broker/broker-ca-bundle.pem`, mode 0644.
+        On **every broker server**, save the file as `/etc/port49/broker/broker-ca-bundle.pem`, mode 0644. Then:
+
+        ```yaml title="/etc/port49/port49-broker.yaml"
+        broker:
+          tls_ca_bundle_file: /etc/port49/broker/broker-ca-bundle.pem
+        ```
+
+        ```sh title="On the broker server"
+        sudo -u port49-broker port49-broker check-config && sudo systemctl restart port49-broker
+        ```
 
     === "Containers"
 
-        In **the Compose folder**, save the file as `local/broker/broker-ca-bundle.pem`. `docker compose up -d` doesn't copy this one, so copy it yourself:
+        In **the Compose folder**, save the file as `local/broker/broker-ca-bundle.pem`, and name it in the config:
+
+        ```yaml title="config/port49-broker.yaml"
+        broker:
+          tls_ca_bundle_file: /etc/port49/broker/broker-ca-bundle.pem
+        ```
+
+        `setup` doesn't copy this file, so the second command does. It has to be there before the restart:
 
         ```sh title="On the broker server, in the Compose folder"
-        docker compose run --rm --no-deps --entrypoint sh setup -c \
-          'install -m 0644 /src/local/broker/broker-ca-bundle.pem /vol/broker-etc/broker/'
+        docker compose run --rm setup &&
+          docker compose run --rm --no-deps --entrypoint sh setup -c \
+            'install -m 0644 /src/local/broker/broker-ca-bundle.pem /vol/broker-etc/broker/' &&
+          docker compose run --rm --no-deps port49-broker check-config &&
+          docker compose restart port49-broker
         ```
 
     === "Helm"
 
-        **Where you run kubectl and helm**, add the file to the Secret `port49-broker-tls` as `broker-ca-bundle.pem`. Its path is
-        `/etc/port49/broker/broker-ca-bundle.pem`, and the setting goes under `config.broker` in `values.yaml`.
+        Save the file as `~/port49-pki/broker-ca-bundle.pem`, and put it in the Secret `port49-broker-tls`.
+
+        **With External Secrets,** save it in Vault. **Where you run kubectl and helm**:
+
+        ```sh title="Where you run kubectl and helm"
+        vault kv put -mount=secret port49/broker/ca-bundle value=@"$HOME/port49-pki/broker-ca-bundle.pem"
+        ```
+
+        Then add an entry to the ExternalSecret `port49-broker-tls`, and apply the file. Run the second line again until it lists `broker-ca-bundle.pem`:
+
+        ```yaml title="deploy/helm/port49/examples/external-secret-install.yaml"
+            - secretKey: broker-ca-bundle.pem
+              remoteRef: {key: port49/broker/ca-bundle, property: value}
+        ```
+
+        ```sh title="Where you run kubectl and helm"
+        kubectl -n port49 apply -f deploy/helm/port49/examples/external-secret-install.yaml
+        kubectl -n port49 describe secret port49-broker-tls
+        ```
+
+        **By hand:**
+
+        ```sh title="Where you run kubectl and helm"
+        kubectl -n port49 create secret generic port49-broker-tls --dry-run=client -o json --from-file="$HOME/port49-pki/broker-ca-bundle.pem" \
+          | kubectl -n port49 patch secret port49-broker-tls --patch-file /dev/stdin
+        ```
+
+        Then name it in the config:
+
+        ```yaml title="values.yaml"
+        config:
+          broker:
+            broker:
+              tls_ca_bundle_file: /etc/port49/broker/broker-ca-bundle.pem
+        ```
+
+        ```sh title="Where you run kubectl and helm"
+        helm upgrade port49 deploy/helm/port49 -n port49 -f values.yaml
+        kubectl -n port49 rollout status statefulset/port49-broker
+        ```
 
 2. Wait until everyone has run [`port49 login`](../../reference/commands/port49.md#port49-login) once more. Their computer then saves both CAs.
 3. Change the certificate, as in [the steps above](#with-the-same-ca).

@@ -86,6 +86,7 @@ port49d opens by itself about a minute later. Then [keep etcd from filling up ag
     **Where you run kubectl and helm**:
 
     ```sh title="Where you run kubectl and helm"
+    kubectl -n port49-etcd delete pod etcd-root-shell --ignore-not-found
     kubectl -n port49-etcd apply -f - <<'YAML'
     apiVersion: v1
     kind: Pod

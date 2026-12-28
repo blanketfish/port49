@@ -315,7 +315,7 @@ When you need it: [more servers](https://blanketfish.github.io/port49/latest/ins
 
 ## Where each file ends up
 
-`setup` copies each component's files into a volume of its own, so no volume holds both etcd identities. It never replaces a key.
+`setup` copies each component's files into a volume of its own, so no volume holds both etcd identities. It never replaces an encryption key or a TACACS+ key.
 
 | Volume | Holds | Mounted in |
 |---|---|---|

@@ -89,8 +89,8 @@ Do this a month before they end. The CA stays the same. The same steps bring bac
         ```
 
         **By hand,** make each other Secret again with the command that made it
-        ([steps 2, 3 and 5 of the install](../../install/helm.md#2-set-up-etcd)). Etcd's own, `etcd-tls` and `port49-etcd-root`, are always made this way. Add `--dry-run=client -o yaml | kubectl apply -f -` at its end,
-        because the Secret exists. The backup job has its own `port49-etcd-root` in the namespace `port49`.
+        ([steps 2, 3 and 5 of the install](../../install/helm.md#2-set-up-etcd)), and add `--dry-run=client -o yaml | kubectl apply -f -` at the command's end,
+        because the Secret exists. Etcd's own, `etcd-tls` and `port49-etcd-root`, are always made this way. The backup job has its own `port49-etcd-root` in the namespace `port49`.
 
 3. Restart port49d and the broker, one server at a time. They read their certificate only when they start. etcd needs no restart: it reads the new files
    by itself.
@@ -143,6 +143,15 @@ port49-inventory's certificate comes from the same CA. Replace its [two files](.
 ## Replace the CA {#replace-the-ca}
 
 Do this before the CA ends. port49d and the broker don't start with an expired CA in their file, even beside a valid one.
+
+**Has it ended already?** Then nothing can connect anyway. Put only the new CA and the new certificates in place everywhere, and restart etcd first. We haven't tested this.
+
+On **your CA**, make the new CA. First move `~/port49-pki` to `~/port49-pki-old`. Then run [the script for etcd](../../install/index.md#etcds-certificates) again: it makes the new CA
+and every certificate for step 2. The broker's own files stay in the old folder: copy them back. For step 1, join the two CA certificates:
+
+```sh title="On your CA"
+cat ~/port49-pki-old/etcd-ca.pem ~/port49-pki/etcd-ca.pem > ~/port49-pki/etcd-ca-both.pem
+```
 
 In each step, change one etcd member or server at a time, and check that it is healthy before the next one.
 

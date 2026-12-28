@@ -40,7 +40,8 @@ A leaked key makes a certificate in anyone's name.
 
 You make the new CA on one broker, let every broker trust it, and then switch. With systemd and containers run
 [`port49-broker rotate-issuing-ca`](../../reference/commands/port49-broker.md#port49-broker-rotate-issuing-ca) twice **on the same broker**. **The second run switches.** If you
-aren't sure that the first one worked, look for `issuing-ca-next.pem` in the state directory before you run it again. Restart brokers one at a time, with etcd up.
+aren't sure that the first one worked, look for `issuing-ca-next.pem` in the state
+directory before you run it again. With containers: `docker run --rm -v port49_broker-state:/a alpine:3.22 ls /a`. Restart brokers one at a time, with etcd up.
 
 === "systemd"
 
@@ -131,6 +132,8 @@ aren't sure that the first one worked, look for `issuing-ca-next.pem` in the sta
     === "Secrets manager"
 
         The command refuses a Secret that External Secrets fills: [rotate in your secrets manager](../../install/secret-managers.md#rotate-the-issuing-ca).
+
+With systemd and containers, no `issuing-ca-next` file may be left at the end. With one there, the first run of the next rotation switches at once.
 
 "A day" covers the longest [`certificate_lifetime`](../../reference/config/port49d.md#broker-identity-issuance-certificate_lifetime), 24 hours.
 
