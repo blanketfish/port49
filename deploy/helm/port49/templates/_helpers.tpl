@@ -230,6 +230,21 @@ nothing. A config that names one with no Secret named is refused here, at render
 */}}
 {{- define "port49.signInCAKeys" -}}
 {{- $text := mustMergeOverwrite (fromYaml (include "port49.brokerConfig" .)) .Values.config.broker | toJson -}}
+{{- /* Each name has one meaning, so a CA can't serve another purpose: a company CA that vouched for a provider's HTTPS certificate must not decide who a person is. */ -}}
+{{- $cfg := mustMergeOverwrite (fromYaml (include "port49.brokerConfig" .)) .Values.config.broker -}}
+{{- $broker := index $cfg "broker" | default dict -}}
+{{- $id := index $broker "identity" | default dict -}}
+{{- $dir := "/etc/port49/sign-in-ca/" -}}
+{{- range $dom := list "humans" "machines" -}}
+{{- $own := "people-ca.pem" -}}
+{{- if eq $dom "machines" }}{{ $own = "workload-ca.pem" }}{{ end -}}
+{{- range $v := (index $id $dom | default list) -}}
+{{- $anchor := printf "%v" (index $v "trust_anchor_file" | default "") -}}
+{{- if and (hasPrefix $dir $anchor) (ne $anchor (printf "%s%s" $dir $own)) }}{{ fail (printf "broker.identity.%s trusts %s, and in %s only %s is for %s. Each file there has one meaning: people-ca.pem decides who a person is, workload-ca.pem who a workload is, idp-ca.pem is the CA of an identity provider's HTTPS certificate. Name the file for this purpose, or put this CA in a file outside it." $dom $anchor $dir $own $dom) }}{{ end -}}
+{{- $ca := printf "%v" (index $v "ca_file" | default "") -}}
+{{- if and (hasPrefix $dir $ca) (ne $ca (printf "%sidp-ca.pem" $dir)) }}{{ fail (printf "broker.identity.%s: the identity provider's ca_file is %s, and in %s only idp-ca.pem is for an identity provider. Name that file." $dom $ca $dir) }}{{ end -}}
+{{- end -}}
+{{- end -}}
 {{- $keys := regexFindAll "/etc/port49/sign-in-ca/[A-Za-z0-9_.-]+" $text -1 | uniq | sortAlpha -}}
 {{- if and $keys (not .Values.broker.signInCASecret) }}{{ fail "the broker config names a file in /etc/port49/sign-in-ca, but broker.signInCASecret is empty: name the Secret that holds it" }}{{ end -}}
 {{- range $k := $keys }}{{ trimPrefix "/etc/port49/sign-in-ca/" $k }} {{ end -}}

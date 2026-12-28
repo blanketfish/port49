@@ -756,7 +756,7 @@ func newTree(t *testing.T) *tree {
 	}
 	for _, f := range []string{
 		"/etc/port49/etcd-ca/ca.crt", "/etc/port49/etcd/tls.crt", "/etc/port49/etcd/tls.key",
-		"/etc/port49/broker/tls.crt", "/etc/port49/broker/tls.key", "/etc/port49/broker/ca.crt",
+		"/etc/port49/broker/tls.crt", "/etc/port49/broker/tls.key",
 		"/etc/port49/tls/tls.crt", "/etc/port49/tls/tls.key", "/etc/port49/tls/ca.crt",
 		"/etc/port49/attestation/attestation-roots.pem",
 	} {
@@ -981,6 +981,8 @@ var checks = []struct {
 	fn   func(*testing.T, renderer)
 }{
 	{"TestEveryCAThatDecidesWhoSignsInIsOneSecret", checkSignInCASecret},
+	{"TestEveryNamedCAIsMountedOrRefused", checkEveryNamedCAIsMountedOrRefused},
+	{"TestTheEnrollmentsJobMountsWhatTheBrokerDoes", checkTheEnrollmentsJobMountsWhatTheBrokerDoes},
 	{"TestTheBrokerPodHasNoFSGroup", checkBrokerFSGroup},
 	{"TestPort49dSetsOnRootMismatch", checkPort49dFSGroup},
 	{"TestBothAreStatefulSetsWithAPVCPerReplica", checkStatefulSets},
