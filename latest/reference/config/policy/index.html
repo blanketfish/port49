@@ -5432,10 +5432,6 @@
 <li>An unknown key is refused, and the error names it.</li>
 <li>Most policies set nothing under <code>platforms:</code>.</li>
 </ul>
-<div class="admonition warning">
-<p class="admonition-title">Junos and platform set 1.0.0</p>
-<p>With platform set <code>1.0.0</code>, port49 does not send your <code>permit</code> and <code>deny</code> rules to Junos. What someone can run then depends on the login class on the device. Junos gets your rules from set <code>1.1.0</code> on.</p>
-</div>
 <p>Every case and limit of a setting is in the <a href="../../../agents/reference/config/policy/">complete entries</a>, under the same anchor.</p>
 <h2 id="top-level-keys">Top-level keys<a class="headerlink" href="#top-level-keys" title="Permanent link">&para;</a></h2>
 <p>Which version of port49's platform settings the policy uses.</p>
@@ -5497,7 +5493,7 @@
 </tbody>
 </table>
 <h2 id="platforms"><code>platforms</code><a class="headerlink" href="#platforms" title="Permanent link">&para;</a></h2>
-<p>port49's settings for one kind of device. You need this block only for a platform port49 doesn't know, or on Cisco IOS XR. Start from what <a href="../../commands/port49/#port49-platform-export"><code>port49 platform export</code></a> prints. A platform that gets its rules at login is Junos, from platform set <code>1.1.0</code>.</p>
+<p>port49's settings for one kind of device. You need this block only for a platform port49 doesn't know, or on Cisco IOS XR. Start from what <a href="../../commands/port49/#port49-platform-export"><code>port49 platform export</code></a> prints. A platform that gets its rules at login is Junos.</p>
 <div class="highlight"><span class="filename">policy.yaml</span><pre><span></span><code><span class="nt">platforms</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">my_switch</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">supports</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">session</span><span class="p p-Indicator">]</span>
