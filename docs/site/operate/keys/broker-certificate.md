@@ -46,7 +46,15 @@ Whoever has the private key can pose as the broker until the old certificate end
 
     === "Helm"
 
-        **With External Secrets,** save the new files in Vault as in [the install](../../install/helm.md#3-make-the-secrets). **By hand,** make the Secret
+        **With External Secrets,** save the new files in Vault as in [the install](../../install/helm.md#3-make-the-secrets), and have the Secret filled now.
+        **Where you run kubectl and helm**, run the second line again until the time is new:
+
+        ```sh title="Where you run kubectl and helm"
+        kubectl -n port49 annotate externalsecret port49-broker-tls force-sync="$(date +%s)" --overwrite
+        kubectl -n port49 get externalsecret port49-broker-tls -o custom-columns=NAME:.metadata.name,FILLED:.status.refreshTime
+        ```
+
+        **By hand,** make the Secret
         `port49-broker-tls` again with the command of the install and `--dry-run=client -o yaml | kubectl apply -f -` at its end. Keep every entry it had.
 
         **Where you run kubectl and helm**, restart the brokers once the Secret is new:
@@ -56,7 +64,8 @@ Whoever has the private key can pose as the broker until the old certificate end
         kubectl -n port49 rollout status statefulset/port49-broker
         ```
 
-3. On **your computer**, check that the broker shows the new one:
+3. Wait a few seconds. Then, on **your computer**, check that the broker shows the new one. `Could not find certificate` means that it isn't up yet: try again. With several brokers, put
+   each server's own name in `-connect`.
 
     ```sh title="On your computer"
     openssl s_client -connect broker.example.com:8443 </dev/null 2>/dev/null | openssl x509 -noout -enddate

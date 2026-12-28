@@ -140,8 +140,16 @@ Then add the key to the config, check it ([port49d](../../reference/commands/por
     In `config/port49-broker.yaml` the files are `broker-encryption.key` and `broker-encryption-e2.key`.
 
     ```sh title="On the port49d server, in the Compose folder"
-    docker compose up -d
-    docker compose restart port49d port49-broker
+    docker compose run --rm setup &&
+      docker compose run --rm --no-deps port49d check-config &&
+      docker compose run --rm --no-deps port49-broker check-config &&
+      docker compose restart port49d port49-broker
+    ```
+
+    Wait a few seconds, then check:
+
+    ```sh title="On the port49d server, in the Compose folder"
+    curl 127.0.0.1:9049/readyz && curl 127.0.0.1:9050/readyz
     ```
 
 === "Helm"
@@ -160,7 +168,7 @@ Then add the key to the config, check it ([port49d](../../reference/commands/por
 
 ## Step 2: swap the two
 
-`e2` becomes `current`, and the old key `previous`. Restart in the same way.
+`e2` becomes `current`, and the old key `previous`. Check, restart and check again in the same way.
 
 === "systemd"
 

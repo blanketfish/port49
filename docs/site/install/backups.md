@@ -84,8 +84,9 @@ A snapshot holds everything in etcd, with your people and devices in readable fo
 
         ```sh title="Where you run kubectl and helm"
         kubectl -n port49 apply -f deploy/helm/port49/examples/backup-cronjob.yaml
-        kubectl -n port49 create job snapshot-check --from=cronjob/port49-etcd-snapshot
-        kubectl -n port49 wait --for=condition=complete job/snapshot-check --timeout=300s
+        kubectl -n port49 delete job snapshot-check --ignore-not-found
+        kubectl -n port49 create job snapshot-check --from=cronjob/port49-etcd-snapshot &&
+          kubectl -n port49 wait --for=condition=complete job/snapshot-check --timeout=300s
         ```
 
         **You should see:** `condition met`.
@@ -142,8 +143,9 @@ the export with one person in the store, and never an import, so try a restore f
     2. Run it once:
 
         ```sh title="Where you run kubectl and helm"
-        kubectl -n port49 create job export-check --from=cronjob/port49-enrollments-export
-        kubectl -n port49 wait --for=condition=complete job/export-check --timeout=300s
+        kubectl -n port49 delete job export-check --ignore-not-found
+        kubectl -n port49 create job export-check --from=cronjob/port49-enrollments-export &&
+          kubectl -n port49 wait --for=condition=complete job/export-check --timeout=300s
         ```
 
         **You should see:** `condition met`.

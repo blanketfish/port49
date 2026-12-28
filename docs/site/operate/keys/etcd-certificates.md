@@ -78,11 +78,18 @@ Do this a month before they end. The CA stays the same. The same steps bring bac
 
     === "Helm"
 
-        **With External Secrets,** save the new files in Vault with the same commands as in [the install](../../install/helm.md#3-make-the-secrets). They reach the Secrets
-        within an hour.
+        Put the new files in `~/port49-pki`.
 
-        **By hand,** put the new files in `~/port49-pki`, and make each Secret again with the command that made it
-        ([steps 2, 3 and 5 of the install](../../install/helm.md#2-set-up-etcd)). Add `--dry-run=client -o yaml | kubectl apply -f -` at its end,
+        **With External Secrets,** save port49d's and the broker's in Vault with the same commands as in [the install](../../install/helm.md#3-make-the-secrets), and have the Secrets
+        filled now. **Where you run kubectl and helm**, run the last line again until every time is new:
+
+        ```sh title="Where you run kubectl and helm"
+        kubectl -n port49 annotate externalsecret port49-etcd-ca port49-etcd-port49d port49-etcd-broker force-sync="$(date +%s)" --overwrite
+        kubectl -n port49 get externalsecret -o custom-columns=NAME:.metadata.name,FILLED:.status.refreshTime
+        ```
+
+        **By hand,** make each other Secret again with the command that made it
+        ([steps 2, 3 and 5 of the install](../../install/helm.md#2-set-up-etcd)). Etcd's own, `etcd-tls` and `port49-etcd-root`, are always made this way. Add `--dry-run=client -o yaml | kubectl apply -f -` at its end,
         because the Secret exists. The backup job has its own `port49-etcd-root` in the namespace `port49`.
 
 3. Restart port49d and the broker, one server at a time. They read their certificate only when they start. etcd needs no restart: it reads the new files
@@ -110,6 +117,12 @@ Do this a month before they end. The CA stays the same. The same steps bring bac
         docker compose restart port49-broker port49d
         ```
 
+        Wait a few seconds, then check:
+
+        ```sh title="On the port49d server, in the Compose folder"
+        curl 127.0.0.1:9049/readyz && curl 127.0.0.1:9050/readyz
+        ```
+
     === "Helm"
 
         Wait two minutes first, so that etcd's pods have the new files.
@@ -118,6 +131,7 @@ Do this a month before they end. The CA stays the same. The same steps bring bac
 
         ```sh title="Where you run kubectl and helm"
         kubectl -n port49 rollout restart statefulset/port49-broker statefulset/port49-port49d
+        kubectl -n port49 rollout status statefulset/port49-broker
         kubectl -n port49 rollout status statefulset/port49-port49d
         ```
 

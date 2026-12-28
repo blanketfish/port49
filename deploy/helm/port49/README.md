@@ -76,7 +76,7 @@ Every secret is a file in a Kubernetes Secret.
 1. Make a folder for the two keys, outside the repository:
 
     ```sh title="Where you run kubectl and helm"
-    mkdir -m 0700 ~/port49-secrets
+    mkdir -m 0700 -p ~/port49-secrets
     ```
 2. Make the encryption key with [`port49d key sealing`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-sealing). It encrypts what port49
    keeps in etcd:
@@ -298,9 +298,10 @@ until the roles are in and etcd's login check is on.
    it needs internet access:
 
     ```sh title="Where you run kubectl and helm"
-    kubectl -n port49-etcd create configmap port49-etcd-roles --from-file=roles.sh
+    kubectl -n port49-etcd create configmap port49-etcd-roles --from-file=roles.sh --dry-run=client -o yaml | kubectl apply -f -
     kubectl -n port49-etcd create secret generic port49-etcd-root --from-file=ca.crt="$HOME/port49-pki/etcd-ca.pem" \
       --from-file=tls.crt="$HOME/port49-pki/root.pem" --from-file=tls.key="$HOME/port49-pki/root-key.pem"
+    kubectl -n port49-etcd delete job etcd-init --ignore-not-found
     kubectl -n port49-etcd apply -f deploy/helm/port49/examples/etcd/etcd-init-job.yaml
     kubectl -n port49-etcd wait --for=condition=complete job/etcd-init --timeout=300s
     ```
@@ -309,7 +310,7 @@ until the roles are in and etcd's login check is on.
 
 ## 6. Start port49
 
-1. Put the policy and the inventory into `values.yaml`, under `policy:` and `inventory:`:
+1. Put the policy and the inventory into `values.yaml`, under `policy:` and `inventory:`. Run this once:
 
     ```sh title="Where you run kubectl and helm"
     { echo 'policy: |'; sed 's/^/  /' policy.yaml; echo 'inventory: |'; sed 's/^/  /' inventory.yaml; } >> values.yaml
@@ -363,6 +364,7 @@ Only for a directory password. It holds each person's authenticator.
 2. Run [`port49-broker init-enrollments`](https://blanketfish.github.io/port49/latest/reference/commands/port49-broker/#port49-broker-init-enrollments) in that Job:
 
     ```sh title="Where you run kubectl and helm"
+    kubectl -n port49 delete job port49-init-enrollments --ignore-not-found
     kubectl -n port49 apply -f deploy/helm/port49/examples/init-enrollments-job.yaml
     kubectl -n port49 wait --for=condition=complete job/port49-init-enrollments --timeout=300s
     kubectl -n port49 logs job/port49-init-enrollments

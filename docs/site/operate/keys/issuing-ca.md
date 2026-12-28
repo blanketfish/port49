@@ -219,6 +219,9 @@ Do this only when no broker and no backup has the CA any more, or when the copy 
         deploy/helm/port49/scripts/forget-issuing-ca.sh port49 port49 --current sha256:<the old fingerprint, from a broker's log>
     ```
 
+    If only the last line fails, run that line again, never the whole block: it would make one more CA. No log with the old fingerprint? Run the first two lines. A broker that restarts
+    then names both, and the one "the store records" is the old one. While the script runs, no broker answers.
+
     With [External Secrets](../../install/secret-managers.md), put the new CA into the manager instead (`vault kv put` with `-cas=<current version>`), then run the script.
 
 **No log with the old fingerprint?** With systemd and containers, run `forget-issuing-ca` with `sha256:` and any 64 digits. It removes nothing, and prints the one that etcd has. Then run it again

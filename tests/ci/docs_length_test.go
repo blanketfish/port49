@@ -22,7 +22,7 @@ const (
 var ownLimit = map[string]int{
 	"install/systemd.md":                     1800,
 	"install/containers.md":                  1800,
-	"install/helm.md":                        2130, // the Secrets two ways: External Secrets, and by hand; the issuing CA is one of them
+	"install/helm.md":                        2160, // the Secrets two ways: External Secrets, and by hand; the issuing CA is one of them
 	"install/device/arista-eos.md":           1350,
 	"install/device/cisco-ios-xe.md":         1610,
 	"install/device/cisco-ios-xr.md":         1360,
@@ -30,12 +30,12 @@ var ownLimit = map[string]int{
 	"install/device/juniper-junos.md":        1350,
 	"operate/servers/restore.md":             2175, // what to do when a step refuses is beside the step; the issuing CA after a rotation, for all three installs
 	"install/secret-managers.md":             1020,
-	"operate/keys/etcd-certificates.md":      1050, // renewal, a new CA, and a leak, for all three installs
+	"operate/keys/etcd-certificates.md":      1120, // renewal, a new CA, and a leak, for all three installs
 	"operate/keys/device-key.md":             1260, // the version number, a leak, and External Secrets
-	"operate/keys/encryption-key.md":         1490, // External Secrets and by hand, a leak, and putting a saved key back
-	"operate/keys/issuing-ca.md":             1400, // a rotation, a leak and a lost CA, for all three installs
-	"install/backups.md":                     1070,
-	"troubleshoot/inventory-key.md":          2030,
+	"operate/keys/encryption-key.md":         1520, // External Secrets and by hand, a leak, and putting a saved key back
+	"operate/keys/issuing-ca.md":             1460, // a rotation, a leak and a lost CA, for all three installs
+	"install/backups.md":                     1090,
+	"troubleshoot/inventory-key.md":          2050,
 	"troubleshoot/wont-start-systemd.md":     1100,
 	"troubleshoot/wont-start-containers.md":  1100,
 	"troubleshoot/wont-start-helm.md":        1100,

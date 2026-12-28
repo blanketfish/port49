@@ -113,10 +113,10 @@ port49d takes the new signing key once a sync works, so get NetBox or Nautobot w
         sudo systemctl restart port49-inventory
         ```
 
-    4. Wait until the first command prints a line. The numbers from the other two must be the same, and `persist_failed` must be 0:
+    4. Wait until the first command prints a line that is newer than the restart in step 3. The numbers from the other two must be the same, and `persist_failed` must be 0:
 
         ```sh title="On the inventory server"
-        sudo journalctl -u port49-inventory -b | grep 'first one signed with the signing key'
+        sudo journalctl -u port49-inventory --since "30 min ago" | grep 'first one signed with the signing key'
         curl -s 127.0.0.1:9051/metrics | grep '^port49_inventory_published_sequence'
         ```
 
@@ -162,9 +162,9 @@ port49d takes the new signing key once a sync works, so get NetBox or Nautobot w
     1. **Where you run kubectl and helm**, make the signing key, and save the old public key:
 
         ```sh title="Where you run kubectl and helm"
-        mkdir -m 0700 ~/port49-inventory/signing-new
-        port49d key inventory --dir ~/port49-inventory/signing-new
-        kubectl -n port49 get configmap port49-port49d -o jsonpath='{.data.inventory-signing\.pub}' > ~/port49-inventory/old.pub
+        mkdir -m 0700 ~/port49-inventory/signing-new &&
+          port49d key inventory --dir ~/port49-inventory/signing-new &&
+          kubectl -n port49 get configmap port49-port49d -o jsonpath='{.data.inventory-signing\.pub}' > ~/port49-inventory/old.pub
         ```
 
     2. Give the service the new signing key.
@@ -228,9 +228,9 @@ port49d takes the new signing key once a sync works, so get NetBox or Nautobot w
 
         ```sh title="Where you run kubectl and helm"
         helm upgrade port49 deploy/helm/port49 -n port49 -f values.yaml
-        rm -r ~/port49-inventory/signing
-        mv ~/port49-inventory/old.pub ~/port49-inventory/old-backup.pub
-        mv ~/port49-inventory/signing-new ~/port49-inventory/signing
+        [ -d ~/port49-inventory/signing-new ] && rm -r ~/port49-inventory/signing &&
+          mv ~/port49-inventory/signing-new ~/port49-inventory/signing &&
+          mv ~/port49-inventory/old.pub ~/port49-inventory/old-backup.pub
         ```
 
 The alert [`port49_inventory_bundle_refused`](../reference/alerts.md#port49_inventory_bundle_refused) can fire until you are done. If the new key leaks
@@ -372,7 +372,7 @@ After a restored backup or a damaged disk, the service may not be able to open i
 
         ```sh title="On the inventory server"
         sudo systemctl stop port49-inventory
-        sudo mv /var/lib/port49-inventory /var/lib/port49-inventory.old
+        sudo mv /var/lib/port49-inventory "/var/lib/port49-inventory.$(date +%Y%m%dT%H%M%S)"
         sudo install -d -o port49-inventory -g port49-inventory -m 0700 /var/lib/port49-inventory
         sudo systemctl start port49-inventory
         ```

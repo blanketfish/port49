@@ -171,7 +171,7 @@ Keep `--bump-revision` and `--mark-compacted`: they let port49 tell old tokens f
 
         ```sh title="On the port49d server, in the Compose folder"
         docker compose run -T --rm --no-deps --entrypoint sh setup -c '
-          for n in 1 2 3; do cd /vol/etcd-$n-data && mv before-restore before-restore-1; done'
+          for n in 1 2 3; do cd /vol/etcd-$n-data && mv before-restore "before-restore-$(date +%Y%m%dT%H%M%S)"; done'
         ```
 
     3. Open the [etcdctl shell](../../troubleshoot/etcd.md#make-room-containers-helm), and check:
@@ -228,10 +228,10 @@ Tokens that were used since the snapshot are unused again in it. Delete them bef
     A Job does it. **Where you run kubectl and helm**, in the `port49` folder, run:
 
     ```sh title="Where you run kubectl and helm"
+    kubectl -n port49-etcd delete job restore-unspent --ignore-not-found
     kubectl apply -f deploy/helm/port49/examples/velero/restore-unspent.yaml
     kubectl -n port49-etcd wait --for=condition=complete job/restore-unspent --timeout=4m
     kubectl -n port49-etcd logs job/restore-unspent --all-containers
-    kubectl -n port49-etcd delete job/restore-unspent
     ```
 
     **Check:** the `wait` returns. If it times out, the log says why.
