@@ -4540,6 +4540,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#port49d-inventory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d inventory
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#port49d-inventory-compare" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d inventory compare
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#port49d-key" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5449,6 +5471,28 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#port49d-inventory" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d inventory
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#port49d-inventory-compare" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49d inventory compare
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#port49d-key" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5661,6 +5705,14 @@
 <tr>
 <td><a href="#port49d-init-revocations"><code>port49d init-revocations</code></a></td>
 <td>Create the file where port49d keeps revocations. Run it once, on a new install.</td>
+</tr>
+<tr>
+<td><a href="#port49d-inventory"><code>port49d inventory</code></a></td>
+<td>Check the list of devices that port49d would take.</td>
+</tr>
+<tr>
+<td><a href="#port49d-inventory-compare"><code>port49d inventory compare</code></a></td>
+<td>Compare the list from NetBox or Nautobot with the one port49d uses now, before you switch. It changes nothing.</td>
 </tr>
 <tr>
 <td><a href="#port49d-key"><code>port49d key</code></a></td>
@@ -5952,6 +6004,71 @@ port49d COMMAND [FLAGS]
 <li><code>0</code>: the file was created, or was there already</li>
 <li><code>1</code>: it was not</li>
 <li><code>2</code>: the flags are wrong.</li>
+</ul>
+<h2 id="port49d-inventory">port49d inventory<a class="headerlink" href="#port49d-inventory" title="Permanent link">&para;</a></h2>
+<p>Check the list of devices that port49d would take.</p>
+<p>Run it on: the port49d server.</p>
+<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49d inventory compare [FLAGS] URL
+</code></pre></div>
+<h2 id="port49d-inventory-compare">port49d inventory compare<a class="headerlink" href="#port49d-inventory-compare" title="Permanent link">&para;</a></h2>
+<p>Compare the list from NetBox or Nautobot with the one port49d uses now, before you switch. It changes nothing.</p>
+<p>Run it on: the port49d server.</p>
+<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49d inventory compare [--config FILE] [--verify-key FILE] [--all] [--json] [--as-root] URL
+</code></pre></div>
+<p>URL is the address of the inventory service, https://HOST:8445. It asks the service for its list and gives it to the code that port49d's reload runs on a list from the service, so the first line says what port49d would do.</p>
+<p>There are four answers: it is safe to switch; some devices would work differently and need a look first (another platform, a second factor that a scope asks for, another address); logins would stop on N devices (N counts every device on which a login would stop, for any reason); or port49d would refuse the list, with the reason.</p>
+<p>Below it are the devices in each group, the new devices, and one line for what to do next.</p>
+<p>It compares with the inventory file's copy from port49d's last run, which is what a switch starts from, and says when the file on disk is another. With an inventory service already in port49d.yaml, it compares with the list port49d stored from that service.</p>
+<p>It reads port49d.yaml for the policy, the inventory file, the limits, and the certificate and CA that port49d uses for etcd; the service must list that certificate under readers.</p>
+<p>It looks for each file that holds one of the policy's keys for TACACS+ and reads none, and it checks the signature with the inventory signing key's public file (signing.pub): a list that does not verify is not shown. Nothing is written and nothing is switched.</p>
+<p>It checks people who are in one group and in two; where it can matter for people in three, it asks you to check first.</p>
+<p>Run it as the user port49d runs as, because it reads that user's key files: sudo -u port49d port49d inventory compare URL. As root it refuses and prints that command; --as-root is for a port49d that runs as root. Each list is cut after 20 devices; --all prints every one, and --json always does. Color shows only in a terminal.</p>
+<p>On exit 1 nothing is printed on standard output, and the reason is on standard error.</p>
+<table>
+<thead>
+<tr>
+<th>Flag</th>
+<th>Takes</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--all</code></td>
+<td>nothing</td>
+<td>Print every device. Without it each list is cut after 20 devices, with the count that is left.</td>
+</tr>
+<tr>
+<td><code>--as-root</code></td>
+<td>nothing</td>
+<td>Allow this to run as root. Use it only if port49d itself runs as root: root is refused files that another user owns.</td>
+</tr>
+<tr>
+<td><code>--config</code></td>
+<td><code>FILE</code></td>
+<td>The config file port49d starts with. It names the policy, the inventory file, the limits, and the certificate and CA that port49d uses for etcd. Default: /etc/port49/port49d.yaml.</td>
+</tr>
+<tr>
+<td><code>--json</code></td>
+<td>nothing</td>
+<td>Print the result as JSON with snake_case keys, for a script.</td>
+</tr>
+<tr>
+<td><code>--verify-key</code></td>
+<td><code>FILE</code></td>
+<td>The inventory signing key's public file, signing.pub, to check the list with. Give the flag again for each further file. Default: /etc/port49/inventory-signing.pub, or the files in inventory.service.verify_key_files.</td>
+</tr>
+</tbody>
+</table>
+<p>Example:</p>
+<div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code>sudo<span class="w"> </span>-u<span class="w"> </span>port49d<span class="w"> </span>port49d<span class="w"> </span>inventory<span class="w"> </span>compare<span class="w"> </span>https://port49-inventory.example.com:8445
+</code></pre></div>
+<p>Exit codes:</p>
+<ul>
+<li><code>0</code>: port49d would accept the list, nothing stops and nothing works differently</li>
+<li><code>1</code>: the lists could not be compared, and it says why</li>
+<li><code>2</code>: the flags are wrong</li>
+<li><code>3</code>: a login would stop, some device would work differently, port49d would refuse the list, or the policy of its next start can't be known.</li>
 </ul>
 <h2 id="port49d-key">port49d key<a class="headerlink" href="#port49d-key" title="Permanent link">&para;</a></h2>
 <p>Make the key files port49 needs. It prints no key.</p>
