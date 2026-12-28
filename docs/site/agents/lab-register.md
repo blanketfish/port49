@@ -680,6 +680,6 @@ Results notes: [L108-yubikey-5c-nfc.md](https://github.com/blanketfish/port49/bl
 
 ### [L110](#l110): A device put back from an Oxidized backup {#l110}
 
-**Open.** A device put back from an Oxidized backup, by the page's own steps (`examples/oxidized/README.md`, "Put a device back from a backup"), on each platform, with the shipped Oxidized example (`remove_secret: true`) and the example's role.
+**Closed**, measured 2026-12-28. A device put back from an Oxidized backup, by the page's own steps (`examples/oxidized/README.md`, "Put a device back from a backup"), on each platform, with the shipped Oxidized example (`remove_secret: true`) and the example's role.
 
-No results note yet.
+Results notes: [L110-restore-arista_eos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L110-restore-arista_eos.md), [L110-restore-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L110-restore-cisco_iosxe.md), [L110-restore-cisco_nxos.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L110-restore-cisco_nxos.md), [L110-restore-juniper_vjunos-router.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L110-restore-juniper_vjunos-router.md), [L110-restore-juniper_vsrx.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L110-restore-juniper_vsrx.md)
