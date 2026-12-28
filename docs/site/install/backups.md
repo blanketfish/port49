@@ -46,7 +46,7 @@ A snapshot holds everything in etcd, with your people and devices in readable fo
         systemctl enable --now port49-etcd-snapshot.timer
         ```
 
-        **You should see:** one file `etcd-<date>.db`.
+        **You should see:** one file `etcd-<time>.db`.
     4. Copy `/var/backups/port49/` to another computer every day.
 
     A failed run raises [port49_backup_unit_failed](../reference/alerts.md#port49_backup_unit_failed), if node_exporter runs with `--collector.systemd`.
