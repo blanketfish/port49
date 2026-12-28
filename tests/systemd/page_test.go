@@ -220,7 +220,7 @@ func TestTheIssuingCAPageHasTheBadDayBlocks(t *testing.T) {
 			t.Errorf("the systemd tab of \"If the CA is lost\" lacks %q:\n%s", w, all)
 		}
 	}
-	if sec := section(t, page, "{#leaked}"); !strings.Contains(sec, "If the last rotation isn't finished") || !strings.Contains(sec, "issuing-ca-previous.pem") {
+	if sec := section(t, page, "{#leaked-steps}"); !strings.Contains(sec, "If the last rotation isn't finished") || !strings.Contains(sec, "issuing-ca-previous.pem") {
 		t.Error("the section on a leak does not say what to do before the last rotation is finished")
 	}
 }

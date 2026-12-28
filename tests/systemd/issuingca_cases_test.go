@@ -163,7 +163,7 @@ func issuingCALostCell(t *testing.T, u stack) {
 // says to finish first, without the day's wait, and then to do the steps again. At the end the CAs of C1 and C2 are refused and C3 works.
 func issuingCALeakCell(t *testing.T, u stack) {
 	t.Helper()
-	sec := section(t, docPage(t, issuingCAPage), "{#leaked}")
+	sec := section(t, docPage(t, issuingCAPage), "{#leaked-steps}")
 	if !strings.Contains(sec, "If the last rotation isn't finished") {
 		t.Fatal("operate/keys/issuing-ca.md does not say what to do when the CA leaks before the last rotation is finished")
 	}
