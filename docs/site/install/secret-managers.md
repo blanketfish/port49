@@ -69,6 +69,35 @@ talk to Vault or any other manager itself: something must write each secret to a
 
 **You should see:** port49d starts, and its log has no line that refuses the file.
 
+## Rotate the issuing CA {#rotate-the-issuing-ca}
+
+With External Secrets, rotate in the manager's copy, `port49/issuing-ca`, in three steps: [`stage`](../reference/commands/port49d.md#port49d-key-issuing-ca-stage), then
+[`switch`](../reference/commands/port49d.md#port49d-key-issuing-ca-switch), a day later [`finish`](../reference/commands/port49d.md#port49d-key-issuing-ca-finish).
+`-cas` refuses a write after another one. Run each step with its word in place of `stage`:
+
+```sh title="Where you run kubectl and helm"
+v=$(vault kv metadata get -mount=secret -field=current_version port49/issuing-ca) &&
+  vault kv get -mount=secret -format=json -field=data port49/issuing-ca | port49d key issuing-ca stage | vault kv put -mount=secret -cas="$v" port49/issuing-ca - &&
+  kubectl -n port49 annotate externalsecret port49-issuing-ca force-sync="$(date +%s)" --overwrite &&
+  kubectl -n port49 describe secret port49-issuing-ca
+```
+
+Restart the brokers only when `describe` lists exactly these files; if not yet, run `describe` again:
+
+| After | The Secret has |
+|---|---|
+| `stage` | `issuing-ca.pem`, `issuing-ca.key`, `issuing-ca-next.pem`, `issuing-ca-next.key` |
+| `switch` | `issuing-ca.pem`, `issuing-ca.key`, `issuing-ca-previous.pem` |
+| `finish` | `issuing-ca.pem`, `issuing-ca.key` |
+
+```sh title="Where you run kubectl and helm"
+kubectl -n port49 rollout restart statefulset/port49-broker &&
+  kubectl -n port49 rollout status statefulset/port49-broker
+```
+
+If a block stops, run it again: a step that is done says so and changes nothing. After `finish`, a broker trusts the old CA until it restarts, and Vault's older versions hold
+the old key: destroy them (`vault kv destroy`). We haven't run these lines against a real Vault.
+
 ## How port49 reads secret files
 
 A config or policy never holds a secret, only its place, as `secret_ref`:

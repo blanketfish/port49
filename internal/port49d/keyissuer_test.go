@@ -147,11 +147,9 @@ func TestIssuingCAFromNewToFinishThroughASecret(t *testing.T) {
 	if _, has := prev[issuer.PreviousCertFile]; has {
 		t.Error("previous is still there after finish")
 	}
-	// Run again, each says why it did nothing and prints nothing.
-	for _, step := range []string{"finish"} {
-		if out, errs, code = r.run(feed(doc), step); code != 1 || out != "" || errs == "" {
-			t.Errorf("%s again: %d, stdout %q", step, code, out)
-		}
+	// Run again: it says it was done, changes nothing and exits 0 (TestAStepRunAgainSaysSoChangesNothingAndExitsZero looks at the files).
+	if out, errs, code = r.run(feed(doc), "finish"); code != 0 || out == "" || !strings.Contains(errs, "already finished") {
+		t.Errorf("finish again: %d, stdout %q, stderr %q", code, out, errs)
 	}
 }
 
@@ -269,9 +267,8 @@ func TestIssuingCARefusalsPrintNothingToStandardOutput(t *testing.T) {
 		{"not JSON", "apiVersion: v1\n", "stage", "isn't JSON"},
 		{"too big", strings.Repeat("x", 1<<20+1), "stage", "too big"},
 		{"a flat value that is not text", `{"issuing-ca.pem": 5}`, "stage", "text"},
-		{"stage twice", staged, "stage", "already staged"},
 		{"switch with nothing staged", good, "switch", "nothing is staged"},
-		{"finish with no previous", good, "finish", "no previous issuing CA"},
+		{"finish with a staged CA and no previous", staged, "finish", "run switch first"},
 		{"data that is not base64", secretDoc(func(_, d, _ map[string]any) { d["issuing-ca.key"] = "***" }), "stage", "base64"},
 		{"a key pasted as text where base64 goes", secretDoc(func(_, d, _ map[string]any) { d["issuing-ca.key"] = string(set["issuing-ca.key"]) }), "stage", "base64"},
 		{"stringData", secretDoc(func(_, _, doc map[string]any) { doc["stringData"] = map[string]any{"a": "b"} }), "stage", "stringData"},
@@ -305,5 +302,47 @@ func TestIssuingCAUnknownWordsAreRefusedWithoutEchoing(t *testing.T) {
 			t.Errorf("%v: %d %q", args, code, out)
 		}
 		_ = errs
+	}
+}
+
+// A step run again on what it made says so, changes nothing, prints the Secret as it was and exits 0, so that the restart after it in the chain
+// is not skipped. The wrong order stays refused (above).
+func TestAStepRunAgainSaysSoChangesNothingAndExitsZero(t *testing.T) {
+	r := &issuingCARun{t: t}
+	out, _, code := r.run("", "new")
+	if code != 0 {
+		t.Fatal(code)
+	}
+	for _, step := range []string{"stage", "switch", "finish"} {
+		first, errs, code := r.run(out, step)
+		if code != 0 {
+			t.Fatalf("%s: %d %q", step, code, errs)
+		}
+		_, before := r.decode(first)
+		again, errs, code := r.run(first, step)
+		if code != 0 {
+			t.Fatalf("%s again: exit %d, %q", step, code, errs)
+		}
+		_, after := r.decode(again)
+		if len(after) != len(before) {
+			t.Fatalf("%s again changed the files: %d then %d", step, len(before), len(after))
+		}
+		for n, v := range before {
+			if string(after[n]) != string(v) {
+				t.Errorf("%s again changed %s", step, n)
+			}
+		}
+		for _, want := range []string{"already", "Nothing was changed", "restart", "kubectl -n port49 get pods"} {
+			if !strings.Contains(errs, want) {
+				t.Errorf("%s again says no %q:\n%s", step, want, errs)
+			}
+		}
+		r.quiet("stderr of "+step+" again", errs)
+		out = first
+	}
+	// after finish, the note says that a broker trusts the old CA until it restarts
+	_, errs, _ := r.run(out, "finish")
+	if !strings.Contains(errs, "still trusts the old CA") {
+		t.Errorf("finish again does not say that a broker trusts the old CA until it restarts:\n%s", errs)
 	}
 }

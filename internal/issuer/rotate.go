@@ -64,6 +64,12 @@ func replaceName(msg, from, to string) string {
 	return string(bytes.ReplaceAll([]byte(msg), []byte(from), []byte(to)))
 }
 
+// AlreadyDone is the error of a step whose result the files hold already, for a run that was cut after the Secret changed and is run again. The
+// caller says so, changes nothing and goes on, so that the restart that follows the step is not skipped. Done is what to tell.
+type AlreadyDone struct{ Done string }
+
+func (a AlreadyDone) Error() string { return a.Done }
+
 func unfinished() error {
 	return fmt.Errorf("the last rotation isn't finished: %s is still there. Restart every broker, wait until no "+
 		"certificate the old CA signed is left (certificate_lifetime after the restart), then run finish", PreviousCertFile)
@@ -74,11 +80,11 @@ func unfinished() error {
 func (s Set) Stage(now time.Time) (Set, error) {
 	switch {
 	case s.has(NextCertFile) || s.has(NextKeyFile):
-		fp := "of an incomplete pair"
-		if c, err := readCA(Mem(s), NextCertFile); err == nil && c != nil {
-			fp = Fingerprint(c)
+		if _, err := s.pair(NextCertFile, NextKeyFile, now, false); err == nil && !s.has(PreviousCertFile) {
+			c, _ := readCA(Mem(s), NextCertFile)
+			return s, AlreadyDone{fmt.Sprintf("already staged (%s)", Fingerprint(c))}
 		}
-		return nil, fmt.Errorf("already staged (%s). Restart every broker, then run switch", fp)
+		return nil, errors.New("a staged pair is incomplete or can't be used, and a previous CA may be left: the files are in a state this tool did not leave")
 	case s.has(PreviousCertFile):
 		return nil, unfinished()
 	}
@@ -98,8 +104,10 @@ func (s Set) Stage(now time.Time) (Set, error) {
 // still trusted; the old key is dropped.
 func (s Set) Switch(now time.Time) (Set, error) {
 	switch {
+	case !s.has(NextCertFile) && !s.has(NextKeyFile) && s.has(PreviousCertFile):
+		return s, AlreadyDone{"already switched: the previous CA is there and nothing is staged"}
 	case !s.has(NextCertFile) && !s.has(NextKeyFile):
-		return nil, errors.New("nothing is staged. Run stage first, or this rotation was switched already")
+		return nil, errors.New("nothing is staged. Run stage first")
 	case s.has(PreviousCertFile):
 		return nil, unfinished()
 	case !s.has(CertFile):
@@ -119,8 +127,10 @@ func (s Set) Switch(now time.Time) (Set, error) {
 // Finish drops the previous certificate, so only the current CA is trusted.
 func (s Set) Finish(now time.Time) (Set, error) {
 	switch {
+	case !s.has(PreviousCertFile) && !s.has(NextCertFile) && !s.has(NextKeyFile):
+		return s, AlreadyDone{"already finished: there is no previous CA"}
 	case !s.has(PreviousCertFile):
-		return nil, errors.New("there is no previous issuing CA: finish was done already, or switch hasn't run")
+		return nil, errors.New("a new issuing CA is staged and no previous one is there: run switch first")
 	case s.has(NextCertFile) || s.has(NextKeyFile):
 		return nil, errors.New("a new issuing CA is staged: run switch, or take the staged files away, before finish")
 	}

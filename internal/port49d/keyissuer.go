@@ -138,6 +138,16 @@ func (k keyRun) issuingCAStep(step string, args []string) int {
 	default:
 		next, err = doc.set.Finish(now)
 	}
+	var done issuer.AlreadyDone
+	if errors.As(err, &done) {
+		// The Secret is in this step's state already, a run was cut after it changed. Nothing changes, and the chain goes on to the restart.
+		body, encErr := doc.encode(next)
+		if encErr != nil {
+			return k.fail("%s: %v", name, encErr)
+		}
+		fmt.Fprint(k.err, issuingCARepeatSaid(step, done.Done, doc.secret == nil))
+		return k.write(body)
+	}
 	if err != nil {
 		return k.fail("%s: %v", name, err)
 	}
@@ -164,9 +174,10 @@ func issuingCAStepSaid(step, cur, nxt, prev string, manager bool) string {
 			"Next: restart every broker, one after the other, "+advice.StoreFirst+", and wait until every certificate the old CA signed has expired "+
 			"(certificate_lifetime after the last restart). Then run finish.\n", cur, prev)
 	}
-	said := fmt.Sprintf("port49d key issuing-ca: finished: only %s is trusted now.\nNext: restart every broker, "+advice.StoreFirst+".\n", cur)
+	said := fmt.Sprintf("port49d key issuing-ca: finished: only %s is trusted once every broker has restarted; until a broker does, it still trusts the old CA.\n"+
+		"Next: restart every broker, "+advice.StoreFirst+". See which pods started since: "+podsRestarted+"\n", cur)
 	if manager {
-		said += "Then destroy the older versions of this secret in your secrets manager: they hold the old CA's key, which every broker still trusts until that is done.\n"
+		said += "Then destroy the older versions of this secret in your secrets manager: they hold the old CA's key, and until a broker restarts it trusts the old CA.\n"
 	}
 	return said
 }
@@ -176,6 +187,24 @@ func oldKeyGone(manager bool) string {
 		return "The old key is gone from this copy, but a secrets manager that keeps older versions keeps it there: destroy them when you run finish."
 	}
 	return "The old key is gone."
+}
+
+// podsRestarted is the command that shows when each broker pod started, which is what tells whether a restart came after a step.
+const podsRestarted = "kubectl -n port49 get pods -l app.kubernetes.io/component=broker -o custom-columns=POD:.metadata.name,STARTED:.status.startTime"
+
+// issuingCARepeatSaid is what a step says when the files are in its state already: nothing changed, and the restart still has to come.
+func issuingCARepeatSaid(step, done string, manager bool) string {
+	said := fmt.Sprintf("port49d key issuing-ca: %s: %s. Nothing was changed.\n", step, done)
+	switch step {
+	case "stage":
+		said += "Next: restart every broker, " + advice.StoreFirst + ", and go on only when each logs \"trusting the staged next CA too\". Then run switch.\n"
+	case "switch":
+		said += "Next: restart every broker, one after the other, " + advice.StoreFirst + ". A broker that wasn't restarted still signs with the old CA.\n"
+	default:
+		said += "A broker that wasn't restarted since the first run still trusts the old CA, and so does anyone who holds its key. Restart every broker, " +
+			advice.StoreFirst + ".\n"
+	}
+	return said + "See which pods started since: " + podsRestarted + "\n"
 }
 
 // write is the one write to standard output.

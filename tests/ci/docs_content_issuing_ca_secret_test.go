@@ -27,10 +27,10 @@ func TestTheHelmReadmeSaysWhatTheIssuingCASecretNeeds(t *testing.T) {
 // The issuing CA as a Secret: each string is a fact the page owes its reader.
 func init() {
 	mustSay["operate/keys/issuing-ca.md"] = append(mustSay["operate/keys/issuing-ca.md"],
-		"port49d key issuing-ca stage", "port49d key issuing-ca switch", "port49d key issuing-ca finish", "forget-issuing-ca.sh", "vault kv put",
+		"port49d key issuing-ca stage", "port49d key issuing-ca switch", "port49d key issuing-ca finish", "forget-issuing-ca.sh",
 	)
 	mustSay["install/secret-managers.md"] = append(mustSay["install/secret-managers.md"],
-		"port49-issuing-ca", "Who can read these Secrets", "-cas=0",
+		"port49-issuing-ca", "Who can read these Secrets", "-cas=0", "vault kv put", "issuing-ca-previous.pem",
 	)
 	mustSay["install/sign-in/which-one-is-yours.md"] = append(mustSay["install/sign-in/which-one-is-yours.md"],
 		"A stolen CA key is not limited by a touch",

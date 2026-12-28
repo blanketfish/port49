@@ -12,9 +12,10 @@ With systemd and containers the CA is two files in each broker's [state director
 `issuing-ca.pem` and `issuing-ca.key`. With Helm it is the Secret `port49-issuing-ca`. Every broker must have the same CA, or it doesn't start.
 
 !!! danger "If a broker lost its CA, don't rotate, and never run `init-issuing-ca` again"
-    Copy both files from another broker or a backup. A second `init-issuing-ca` makes a different CA.
-    [`port49-broker forget-issuing-ca`](../../reference/commands/port49-broker.md#port49-broker-forget-issuing-ca) is only for when every broker lost
-    it and no copy exists: then every certificate ends, and everyone signs in again. With Helm, see [If the CA is lost](#if-the-ca-is-lost).
+    Copy both files from another broker or a backup, unless that CA was replaced because it leaked: then never put it back. A second
+    `init-issuing-ca` makes a different CA.
+    [`port49-broker forget-issuing-ca`](../../reference/commands/port49-broker.md#port49-broker-forget-issuing-ca) is right once the CA the brokers
+    hold is the one you want, on every broker: then every certificate of the recorded CA ends, and everyone signs in again. With Helm, see [If the CA is lost](#if-the-ca-is-lost).
 
 ## Rotate it {#rotate-issuing-ca}
 
@@ -78,7 +79,7 @@ at a time, with etcd up.
 
 === "Helm"
 
-    Three [`port49d key issuing-ca`](../../reference/commands/port49d.md#port49d-key-issuing-ca) steps. Each block changes the Secret, then restarts the brokers, joined by `&&`: a failed step stops what follows.
+    Three [`port49d key issuing-ca`](../../reference/commands/port49d.md#port49d-key-issuing-ca) steps. Each block changes the Secret, then restarts the brokers, joined by `&&`: a failed step stops what follows. Run a block again if it was cut: a step whose result is there already says so, changes nothing, and the restart still comes. `Ctrl-C` on `rollout status` is safe.
 
     === "Kubernetes Secret"
 
@@ -109,19 +110,8 @@ at a time, with etcd up.
 
     === "Secrets manager"
 
-        The command refuses a Secret that External Secrets fills. Change the copy in your secrets manager instead: one secret, `port49/issuing-ca`.
-        After each step, sync and look:
-
-        ```sh title="Where you run kubectl and helm"
-        vault kv get -mount=secret -format=json -field=data port49/issuing-ca | port49d key issuing-ca stage | vault kv put -mount=secret port49/issuing-ca - &&
-          kubectl -n port49 annotate externalsecret port49-issuing-ca force-sync="$(date +%s)" --overwrite &&
-          kubectl -n port49 describe secret port49-issuing-ca
-        ```
-
-        Then restart the brokers as in the other tab, only when `describe` lists the files you expect.
-
-        Use `switch` and `finish` the same way, with `-cas=<the version you read>` on `vault kv put`. After `finish`, destroy the older versions (`vault kv destroy`):
-        they hold the old key. We haven't run the `vault` lines against a real Vault.
+        The command refuses a Secret that External Secrets fills. [Rotate in your secrets manager](../../install/secret-managers.md#rotate-the-issuing-ca) instead,
+        with the same three steps.
 
 "A day" covers the longest [`certificate_lifetime`](../../reference/config/port49d.md#broker-identity-issuance-certificate_lifetime), 24 hours.
 
@@ -140,15 +130,15 @@ An expired CA starts and logs `expired`. Nobody signs in with OIDC or a password
 
 ## If the CA is lost {#if-the-ca-is-lost}
 
-With Helm, put the Secret `port49-issuing-ca` back from your secrets manager or a backup: pods that wait for it start by themselves. Only when no copy
-exists, [`new`](../../reference/commands/port49d.md#port49d-key-issuing-ca-new) makes another CA, and the script makes the store forget the old one. Every
-certificate of the old CA stops working:
+With Helm, put the Secret `port49-issuing-ca` back from your secrets manager or a backup: pods that wait for it start by themselves. Don't, if that CA
+was replaced because it leaked, or you aren't sure: make another and forget the old one. The same holds when no copy exists. [`new`](../../reference/commands/port49d.md#port49d-key-issuing-ca-new)
+makes the CA, and the script makes the store forget the old one. Every certificate of the old CA stops working:
 
 ```sh title="Where you run kubectl and helm"
 kubectl -n port49 delete secret port49-issuing-ca --ignore-not-found &&
-    port49d key issuing-ca new | kubectl -n port49 create -f -
-deploy/helm/port49/scripts/forget-issuing-ca.sh port49 port49 --current sha256:<the old fingerprint, from a broker's log>
+    port49d key issuing-ca new | kubectl -n port49 create -f - &&
+    deploy/helm/port49/scripts/forget-issuing-ca.sh port49 port49 --current sha256:<the old fingerprint, from a broker's log>
 ```
 
-With [External Secrets](../../install/secret-managers.md), change the secrets manager's copy instead: it would overwrite this Secret.
+With [External Secrets](../../install/secret-managers.md), put the new CA into the secrets manager instead (`vault kv put` with `-cas=<current version>`: `-cas=0` refuses there), then run the script.
 

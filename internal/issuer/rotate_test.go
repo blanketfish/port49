@@ -6,6 +6,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/x509"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -125,20 +126,15 @@ func TestEachRotationStepRunTwiceRefusesAndChangesNothing(t *testing.T) {
 	s0 := must(NewSet(now))
 	s1 := must(s0.Stage(now))
 	s2 := must(s1.Switch(now))
-	s3 := must(s2.Finish(now))
 	for _, c := range []struct {
 		name string
 		set  Set
 		step func(Set, time.Time) (Set, error)
 		want string
 	}{
-		{"stage after stage", s1, Set.Stage, "already staged (" + fp(t, s1, NextCertFile) + "). Restart every broker, then run switch"},
 		{"stage before the last rotation is finished", s2, Set.Stage, "the last rotation isn't finished"},
-		{"switch with nothing staged", s0, Set.Switch, "nothing is staged. Run stage first, or this rotation was switched already"},
-		{"switch after switch", s2, Set.Switch, "nothing is staged. Run stage first, or this rotation was switched already"},
+		{"switch with nothing staged", s0, Set.Switch, "nothing is staged. Run stage first"},
 		{"switch before the last rotation is finished", must(withNext(t, s2, now)), Set.Switch, "the last rotation isn't finished"},
-		{"finish with no previous", s0, Set.Finish, "there is no previous issuing CA"},
-		{"finish after finish", s3, Set.Finish, "there is no previous issuing CA"},
 		{"finish while one is staged", must(withNext(t, s2, now)), Set.Finish, "is staged"},
 	} {
 		before := clone(c.set)
@@ -151,6 +147,37 @@ func TestEachRotationStepRunTwiceRefusesAndChangesNothing(t *testing.T) {
 		}
 		if !same(c.set, before) {
 			t.Errorf("%s: the argument changed", c.name)
+		}
+	}
+}
+
+// A step whose result the files hold already is not a refusal: it says so, changes nothing and returns the files as they are, so that the restart
+// after it is not skipped when a run was cut after the Secret changed (G4). A step in the wrong order is still refused, above.
+func TestAStepThatIsDoneAlreadyReturnsTheFilesAsTheyAre(t *testing.T) {
+	must := mustFor(t)
+	now := time.Now()
+	s0 := must(NewSet(now))
+	s1 := must(s0.Stage(now))
+	s2 := must(s1.Switch(now))
+	s3 := must(s2.Finish(now))
+	for _, c := range []struct {
+		name string
+		set  Set
+		step func(Set, time.Time) (Set, error)
+		want string
+	}{
+		{"stage after stage", s1, Set.Stage, "already staged (" + fp(t, s1, NextCertFile) + ")"},
+		{"switch after switch", s2, Set.Switch, "already switched"},
+		{"finish after finish", s3, Set.Finish, "already finished"},
+	} {
+		before := clone(c.set)
+		got, err := c.step(c.set, now)
+		var done AlreadyDone
+		if !errors.As(err, &done) || !strings.Contains(done.Done, c.want) {
+			t.Errorf("%s: %v, want AlreadyDone with %q", c.name, err, c.want)
+		}
+		if !same(got, before) || !same(c.set, before) {
+			t.Errorf("%s: the files changed", c.name)
 		}
 	}
 }
