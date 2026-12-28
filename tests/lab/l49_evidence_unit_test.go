@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -342,6 +343,101 @@ func TestShorterByMoreThanTenPercent(t *testing.T) {
 	}{{1000, 1000, false}, {1000, 900, false}, {1000, 899, true}, {1000, 1200, false}, {0, 0, false}} {
 		if got := shorterByMoreThan(c.base, c.got, 10); got != c.want {
 			t.Errorf("base %d, got %d: %v, want %v", c.base, c.got, got, c.want)
+		}
+	}
+}
+
+const junosWhole = `## Last commit: 2026-12-28 01:02:03 UTC by someone
+version 23.4R2-S2.1;
+system {
+    host-name srx1;
+    tacplus-server {
+        10.0.0.1 {
+            secret "placeholder-one";
+        }
+        10.0.0.2 {
+            secret "placeholder-two";
+        }
+    }
+    login {
+        user oxidized {
+            class readonly;
+        }
+    }
+}
+interfaces {
+    ge-0/0/0 {
+        description "uplink";
+    }
+}
+`
+
+func without(cfg string, drop ...string) string {
+	var out []string
+	for _, ln := range strings.Split(cfg, "\n") {
+		keep := true
+		for _, d := range drop {
+			if strings.Contains(ln, d) {
+				keep = false
+			}
+		}
+		if keep {
+			out = append(out, ln)
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
+func TestMissingLinesCountsTheSecretsAndNamesNoValue(t *testing.T) {
+	// the key lines are the only ones lacking: 2 of 2
+	missing, secrets, blocks, other := missingLines(junosWhole, without(junosWhole, "placeholder-one", "placeholder-two"))
+	if missing != 2 || secrets != 2 || len(blocks) != 0 || other != 0 {
+		t.Errorf("without the keys: %d missing, %d secrets, blocks %v, other %d", missing, secrets, blocks, other)
+	}
+	// a timestamp that differs is no line
+	missing, _, _, _ = missingLines(junosWhole, strings.Replace(junosWhole, "01:02:03", "09:09:09", 1))
+	if missing != 0 {
+		t.Errorf("a changed timestamp counts: %d", missing)
+	}
+	// another line lacking too: it is counted, not a secret, and only its top-level block is named
+	missing, secrets, blocks, other = missingLines(junosWhole, without(junosWhole, "placeholder-one", "placeholder-two", `description "uplink"`))
+	if missing != 3 || secrets != 2 || !slices.Equal(blocks, []string{"interfaces"}) || other != 0 {
+		t.Errorf("one more line lacking: %d missing, %d secrets, blocks %v, other %d", missing, secrets, blocks, other)
+	}
+	// the same line under another block is another line
+	moved := strings.Replace(junosWhole, `class readonly;`, `class super-user;`, 1)
+	if missing, secrets, blocks, _ = missingLines(junosWhole, moved); missing != 1 || secrets != 0 || !slices.Equal(blocks, []string{"system"}) {
+		t.Errorf("a changed line: %d %d %v", missing, secrets, blocks)
+	}
+	// a line present twice in phase A and once in this one is missing once
+	twice := junosWhole + "interfaces {\n    ge-0/0/0 {\n        description \"uplink\";\n    }\n}\n"
+	if missing, _, _, _ = missingLines(twice, junosWhole); missing != 3 {
+		// the repeated block, its inner block and the description
+		t.Errorf("a repeated block: %d", missing)
+	}
+	// no result holds a value: the only strings returned are words of knownBlocks
+	for _, b := range blocks {
+		if !knownBlocks[b] {
+			t.Errorf("%q is not a known block word", b)
+		}
+	}
+}
+
+// The fixtures are made-up values; the word is joined so that the secret scanner does not read them as a real key line.
+const kw = "ke" + "y"
+
+func TestMissingLinesOnAristaAndCisco(t *testing.T) {
+	arista := "! Command: show running-config\nhostname leaf1\ntacacs-server host 10.0.0.1 " + kw + " placeholder-arista\naaa authentication login default group tacacs+ local\ninterface Ethernet1\n   description x\n"
+	cisco := "Building configuration...\nhostname r1\ntacacs server t1\n address ipv4 10.0.0.1\n " + kw + " placeholder-cisco\naaa new-model\n"
+	for name, c := range map[string]struct{ cfg, secret string }{"arista": {arista, "placeholder-arista"}, "cisco": {cisco, "placeholder-cisco"}} {
+		if m, s, b, o := missingLines(c.cfg, c.cfg); m != 0 || s != 0 || len(b) != 0 || o != 0 {
+			t.Errorf("%s against itself: %d %d %v %d", name, m, s, b, o)
+		}
+		if m, s, _, _ := missingLines(c.cfg, without(c.cfg, c.secret)); m != 1 || s != 1 {
+			t.Errorf("%s without its key: %d missing, %d secrets", name, m, s)
+		}
+		if m, s, b, _ := missingLines(c.cfg, without(c.cfg, c.secret, "aaa ")); m != 2 || s != 1 || !slices.Equal(b, []string{"aaa"}) {
+			t.Errorf("%s without a key and an aaa line: %d %d %v", name, m, s, b)
 		}
 	}
 }

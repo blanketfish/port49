@@ -395,6 +395,126 @@ func missingBlocks(base []string, cfg string) []string {
 	return out
 }
 
+// configLines are the lines of a configuration that carry a setting, each as the path of blocks above it and its text,
+// joined by a NUL: the key that two backups of one device are compared by. Blank lines, comments (`#`, `##`, `!`, `/*`,
+// which is where the timestamps of Junos and IOS XE are) and the closing braces are left out. Junos is read by its
+// braces, Arista and Cisco by their indentation.
+func configLines(cfg string) []string {
+	var lines []string
+	for _, ln := range strings.Split(strings.ReplaceAll(cfg, "\r", ""), "\n") {
+		if strings.TrimSpace(ln) != "" {
+			lines = append(lines, ln)
+		}
+	}
+	braces := false
+	for _, ln := range lines {
+		if strings.HasSuffix(strings.TrimSpace(ln), "{") {
+			braces = true
+			break
+		}
+	}
+	type level struct {
+		indent int
+		text   string
+	}
+	var stack []level
+	var out []string
+	pathOf := func() string {
+		var p []string
+		for _, l := range stack {
+			p = append(p, l.text)
+		}
+		return strings.Join(p, "\x1f")
+	}
+	for _, ln := range lines {
+		t := strings.TrimSpace(ln)
+		if strings.ContainsRune("#!*", rune(t[0])) || strings.HasPrefix(t, "/*") ||
+			strings.HasPrefix(t, "Building configuration") || strings.HasPrefix(t, "Current configuration") {
+			continue
+		}
+		if braces {
+			switch {
+			case strings.HasPrefix(t, "}"):
+				if len(stack) > 0 {
+					stack = stack[:len(stack)-1]
+				}
+			case strings.HasSuffix(t, "{"):
+				out = append(out, pathOf()+"\x00"+t)
+				stack = append(stack, level{0, strings.TrimSpace(strings.TrimSuffix(t, "{"))})
+			default:
+				out = append(out, pathOf()+"\x00"+t)
+			}
+			continue
+		}
+		indent := len(ln) - len(strings.TrimLeft(ln, " \t"))
+		for len(stack) > 0 && stack[len(stack)-1].indent >= indent {
+			stack = stack[:len(stack)-1]
+		}
+		out = append(out, pathOf()+"\x00"+t)
+		stack = append(stack, level{indent, t})
+	}
+	return out
+}
+
+// isTacacsSecret reports whether a line of configLines is the secret of a TACACS+ server: `secret` under a Junos
+// `tacplus-server`, a `key` under an IOS XE or NX-OS `tacacs server`, or the `key` of a `tacacs-server` line.
+func isTacacsSecret(line string) bool {
+	path, text, _ := strings.Cut(line, "\x00")
+	under := func(prefix string) bool {
+		for _, p := range strings.Split(path, "\x1f") {
+			if p == prefix || strings.HasPrefix(p, prefix+" ") {
+				return true
+			}
+		}
+		return false
+	}
+	switch {
+	case strings.HasPrefix(text, "secret ") && under("tacplus-server"):
+		return true
+	case strings.HasPrefix(text, "key ") && (under("tacacs server") || under("tacacs-server host")):
+		return true
+	case strings.HasPrefix(text, "tacacs-server key "):
+		return true
+	case strings.HasPrefix(text, "tacacs-server host ") && strings.Contains(text, " key "):
+		return true
+	}
+	return false
+}
+
+// missingLines compares two backups of one device line by line: how many lines base has that got lacks (a line that is
+// in base twice and in got once is missing once), how many of them are the secret of a TACACS+ server, and the known
+// top-level words of the blocks the other missing lines are in. other counts the missing lines whose block is not in
+// knownBlocks. No line, path or value is returned.
+func missingLines(base, got string) (missing, secrets int, blocks []string, other int) {
+	have := map[string]int{}
+	for _, l := range configLines(got) {
+		have[l]++
+	}
+	seen := map[string]bool{}
+	for _, l := range configLines(base) {
+		if have[l] > 0 {
+			have[l]--
+			continue
+		}
+		missing++
+		if isTacacsSecret(l) {
+			secrets++
+			continue
+		}
+		path, text, _ := strings.Cut(l, "\x00")
+		top, _, _ := strings.Cut(path, "\x1f")
+		if top == "" {
+			top = text
+		}
+		if f := strings.Fields(top); len(f) > 0 && knownBlocks[f[0]] {
+			seen[f[0]] = true
+		} else {
+			other++
+		}
+	}
+	return missing, secrets, slices.Sorted(maps.Keys(seen)), other
+}
+
 // accessDenied is how many times Junos wrote ACCESS-DENIED in a configuration: it keeps the name of a section whose
 // content the login class may not read and writes that in its place (L26c, L68). A whole backup has none.
 func accessDenied(cfg string) int { return strings.Count(cfg, "ACCESS-DENIED") }
@@ -569,7 +689,8 @@ type l49Run struct {
 	// had no whole backup to compare with, and phase C is then INVALID.
 	blocks     []string
 	baseBytes  int
-	baseOther  int // lines of phase A's backup that start with a word outside knownBlocks
+	baseCfg    string // phase A's backup, kept in memory for the line comparison and never printed
+	baseOther  int    // lines of phase A's backup that start with a word outside knownBlocks
 	baseDenied int
 }
 
@@ -740,6 +861,7 @@ func (r *l49Run) phaseA(t *testing.T) {
 		if r.baseDenied == 0 {
 			r.blocks, r.baseOther = backupBlocks(cfg)
 			r.baseBytes = len(cfg)
+			r.baseCfg = cfg
 		} else {
 			r.say("  - Phase A's backup holds ACCESS-DENIED %d times: it is no backup to compare phase C's with.", r.baseDenied)
 		}
@@ -898,6 +1020,17 @@ func (r *l49Run) phasesBC(t *testing.T) {
 		cEv["backup_access_denied"], cEv["backup_blocks_missing"], cEv["backup_blocks_other_lines"] = denied, missing, other
 		cEv["phase_a_blocks_other_lines"] = r.baseOther
 		cEv["backup_blocks"] = have
+		// Line by line, each line with the blocks above it: what phase A's backup has and this one lacks. The note and the
+		// evidence get the two numbers. On Junos only the secret of a TACACS+ server may be missing (the device writes
+		// it for a reader who has the right, L68); another line fails the phase and names only its top-level block.
+		lost, secrets, lostBlocks, lostOther := missingLines(r.baseCfg, cfg)
+		r.say("  - Lines of phase A's backup that this one lacks: %d, of them the secret of a TACACS+ server: %d.", lost, secrets)
+		cEv["lines_missing"], cEv["lines_missing_secret"] = lost, secrets
+		junos := strings.HasPrefix(r.l.p.name, "juniper")
+		if lost > secrets && junos {
+			t.Errorf("phase C: the backup lacks %d lines of phase A's that are not a TACACS+ secret, in the blocks: %s (%d in a block "+
+				"that is not in the list; content not printed)", lost-secrets, strings.Join(lostBlocks, ", "), lostOther)
+		}
 		switch {
 		case denied > 0:
 			t.Errorf("phase C: the backup holds ACCESS-DENIED %d times: the example's role is refused part of the configuration on %s "+
