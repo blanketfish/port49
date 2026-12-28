@@ -48,7 +48,7 @@ broker:
 - [`servers`](../../reference/config/port49d.md#broker-directory-servers-uri): list more than one. The broker prefers its own
   [`site`](../../reference/config/port49d.md#broker-directory-servers-site), then the highest `priority`.
 - [`user_filter`](../../reference/config/port49d.md#broker-directory-user_filter): this one leaves out accounts disabled in Active Directory, so
-  disabling an account also ends its port49 access, within about 5 minutes. Without it, a disabled account keeps the access it has. Untested: try it with one
+  disabling an account also ends its port49 access, within about 5 minutes. Without it, a disabled account keeps its access. Untested: try it with one
   account. With OpenLDAP, leave the line out.
 - [`nested_groups`](../../reference/config/port49d.md#broker-directory-nested_groups): `in_chain` for Active Directory, `recursive`
   elsewhere, `direct` if no group holds another group.
