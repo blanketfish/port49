@@ -65,34 +65,24 @@ func (s *smoke) changeSource(t *testing.T, page pageCommands, nb *shapetest.NetB
 	writeFile(t, home("new-token"), shapetest.NetBoxToken)
 	writeFile(t, home("new-ca.pem"), string(nb2.CA))
 
-	// The files into the Secret: the page points to the signing key page's command and says to add the files. That command ends with a restart of the
-	// service, which this step must not do, so the cell leaves that one line out and says so in the failure message of the check below.
-	secret := pickBlock(t, page, []string{`--from-file=signing.key="$HOME/port49-inventory/signing/signing.key"`, "--server-side", "rollout restart"})
-	var lines []string
-	cut := 0
-	for _, l := range strings.Split(strings.TrimRight(secret, "\n"), "\n") {
-		switch {
-		case strings.Contains(l, "rollout restart"):
-			cut++
-		case strings.Contains(l, "--from-file=source-ca.pem=") && strings.HasSuffix(l, " |"):
-			lines = append(lines, strings.TrimSuffix(l, " |")+" \\",
-				"  --from-file=new-token=\"$HOME/port49-inventory/new-token\" \\",
-				"  --from-file=new-ca.pem=\"$HOME/port49-inventory/new-ca.pem\" |")
-		default:
-			lines = append(lines, l)
-		}
-	}
-	if cut != 1 || len(lines) != len(strings.Split(strings.TrimRight(secret, "\n"), "\n"))+1 {
-		t.Fatalf("the signing key page's block no longer has the shape the cell adds the two files to:\n%s", secret)
-	}
-	if out, err := page.sh(strings.Join(lines, "\n") + "\n"); err != nil {
-		t.Fatalf("the Secret with the two new files: %v: %s", err, kindtest.Filter(out))
+	// The files into the Secret: the page's own block for the by-hand way, five --from-file lines and a server-side apply, with no restart.
+	secret := pickBlock(t, cs, []string{"--from-file=new-token=", "--from-file=new-ca.pem=", "apply --server-side --force-conflicts"})
+	uid, restarts := inventoryState(s)
+	if out, err := cs.sh(secret); err != nil {
+		t.Fatalf("the page's block that makes the Secret with the two new files: %v: %s", err, kindtest.Filter(out))
 	}
 	for _, f := range []string{"new-token", "new-ca.pem", "source-token", "source-ca.pem", "signing.key"} {
 		if !strings.Contains(s.c.Kubectl("-n", ns, "get", "secret", "port49-inventory", "-o", "go-template={{range $k, $v := .data}}{{$k}} {{end}}"), f) {
-			t.Fatalf("the Secret port49-inventory lacks %s after the page's command with the two files added", f)
+			t.Fatalf("the Secret port49-inventory lacks %s after the page's block", f)
 		}
 	}
+	samePod := func(when string) {
+		t.Helper()
+		if u, r := inventoryState(s); u != uid || r != restarts {
+			t.Fatalf("the service restarted %s: pod %s with %s restarts, then %s with %s", when, uid, restarts, u, r)
+		}
+	}
+	samePod("at the page's Secret block")
 
 	// The edit of values.yaml as the page writes it, with this NetBox's address, and the page's `helm template | kubectl apply`.
 	cs.edit(func(values map[string]any) {
@@ -101,7 +91,6 @@ func (s *smoke) changeSource(t *testing.T, page pageCommands, nb *shapetest.NetB
 		}
 		values["inventoryService"].(map[string]any)["sync"].([]any)[0].(map[string]any)["url"] = nb2.URL
 	})
-	uid, restarts := inventoryState(s)
 	if out, err := cs.sh(template); err != nil {
 		t.Fatalf("the page's helm template | kubectl apply: %v: %s", err, kindtest.Filter(out))
 	}
@@ -111,9 +100,10 @@ func (s *smoke) changeSource(t *testing.T, page pageCommands, nb *shapetest.NetB
 		dry, _ = ss.sh(dryRun)
 		return strings.Contains(dry, "has changed since the service started")
 	})
-	if u, r := inventoryState(s); u != uid || r != restarts {
-		t.Fatalf("the service restarted while it took the edited file: pod %s with %s restarts, then %s with %s", uid, restarts, u, r)
-	}
+	samePod("while it took the edited file")
+	t.Logf("the owners of the inventory ConfigMap after the page's server-side apply, and whether it still has Helm's annotation: %s",
+		s.c.Kubectl("-n", ns, "get", "configmap", "-l", "app.kubernetes.io/component=inventory", "--show-managed-fields", "-o",
+			`go-template={{range .items}}{{range .metadata.managedFields}}{{.manager}}/{{.operation}} {{end}}{{index .metadata.annotations "meta.helm.sh/release-name"}}{{end}}`))
 	if !strings.Contains(dry, sottest.Name(2)) {
 		t.Fatalf("the dry run does not name %s, whose address the new source has differently:\n%s", sottest.Name(2), kindtest.Filter(dry))
 	}
@@ -136,7 +126,11 @@ func (s *smoke) changeSource(t *testing.T, page pageCommands, nb *shapetest.NetB
 	upgrade := func(what string) {
 		t.Helper()
 		if out, err := cs.sh(step.Commands); err != nil {
-			t.Fatalf("%s: the page's helm upgrade: %v: %s\npods:\n%s", what, err, kindtest.Filter(out), s.podFacts())
+			t.Fatalf("%s: the page's helm upgrade after the server-side apply: %v: %s\npods:\n%s", what, err, kindtest.Filter(out), s.podFacts())
+		}
+		// The apply did not print Helm's annotations; the upgrade brings them back.
+		if got := s.c.Kubectl("-n", ns, "get", "configmap", "-l", "app.kubernetes.io/component=inventory", "-o", `jsonpath={.items[0].metadata.annotations.meta\.helm\.sh/release-name}`); got != release {
+			t.Fatalf("%s: the inventory ConfigMap has the release annotation %q after the upgrade, want %q", what, got, release)
 		}
 		if out, err := ss.sh(startSync); err != nil && !strings.Contains(out, "Waiting for approval") {
 			t.Fatalf("%s: the sync: %v: %s", what, err, kindtest.Filter(out))

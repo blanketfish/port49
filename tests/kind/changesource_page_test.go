@@ -35,14 +35,14 @@ func TestTheChangeSourcePageHasTheCellsBlocks(t *testing.T) {
 	if n != 1 || blocksWith(ss, "port49-inventory sync --dry-run") != 1 {
 		t.Errorf("the sync pages' Helm tabs have %d plain sync blocks and %d dry-run blocks, want one each", n, blocksWith(ss, "port49-inventory sync --dry-run"))
 	}
-	keyPage := pageBlocks(readFile(t, filepath.Join(root, "troubleshoot", "inventory-key.md")))
-	n = 0
-	for _, b := range keyPage {
-		if strings.Contains(b, `--from-file=signing.key="$HOME/port49-inventory/signing/signing.key"`) && strings.Contains(b, "--server-side") && strings.Contains(b, "rollout restart") {
-			n++
-		}
+	// Steps 1 to 3 restart nothing: the service takes the Secret and the file by itself, and step 4's helm upgrade is the restart.
+	if n := blocksWith(cs, "rollout restart"); n != 0 {
+		t.Errorf("change-source.md's Helm tabs have %d blocks with `rollout restart`: the move is meant to restart the service only at step 4", n)
 	}
-	if n != 1 {
-		t.Error("inventory-key.md has no block that makes the Secret from the signing key's file, which the cell adds the two files to")
+	if blocksWith(cs, "--from-file=new-token=") != 1 || blocksWith(cs, "--from-file=new-ca.pem=") != 1 {
+		t.Error("change-source.md's Helm tabs have no one block that makes the Secret with the new-token and new-ca.pem files")
+	}
+	if got := blocksWith(cs, "apply --server-side --force-conflicts --field-manager=helm"); got != 1 {
+		t.Errorf("change-source.md's Helm tabs have %d blocks that apply the ConfigMap server-side as the manager helm, want 1", got)
 	}
 }
