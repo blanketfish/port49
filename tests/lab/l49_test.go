@@ -181,17 +181,13 @@ func authMethodsLine(platform, offered string, ok bool) string {
 
 // authorizationLine is the note line for a run that produced no
 // authorize_command record, which is a measurement: "" when n > 0. Junos
-// sends no per-command TACACS+ authorization for these commands, as the
-// snippet's unenforced_rules say; no other platform is said to agree.
+// sends no per-command TACACS+ authorization (its rules are sent at login),
+// and the line says only what was seen.
 func authorizationLine(platform string, n int) string {
 	if n > 0 {
 		return ""
 	}
-	s := "The device sent no per-command authorization for Oxidized's commands (no authorize_command record)."
-	if strings.HasPrefix(platform, "juniper_") {
-		s += " This is consistent with the snippet's `unenforced_rules` on Junos."
-	}
-	return s
+	return "The device sent no per-command authorization for Oxidized's commands (no authorize_command record)."
 }
 
 // processCrashed is whether ROOT/crash exists: the single file cli.rb writes

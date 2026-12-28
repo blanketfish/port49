@@ -575,3 +575,18 @@ func (o *oxidized) wrapperKH() string {
 	}
 	return filepath.Join(o.dir, "known_hosts")
 }
+
+// oxidizedText is the configuration in an answer to `?format=json`, and the
+// form it had. oxidized-web sends a list of lines, each with its line end; one
+// string is read too. Any other form is an error: read as text, it is one long
+// line in which no line of the configuration is found.
+func oxidizedText(body []byte) (text, form string, err error) {
+	var lines []string
+	if json.Unmarshal(body, &lines) == nil && len(lines) > 0 {
+		return strings.Join(lines, ""), "a list of lines", nil
+	}
+	if json.Unmarshal(body, &text) == nil && text != "" {
+		return text, "one string", nil
+	}
+	return "", "", fmt.Errorf("the backup is neither a JSON list of lines nor a JSON string, or it is empty (%d bytes)", len(body))
+}

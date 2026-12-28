@@ -502,53 +502,6 @@ entries:
     env: {PORT49_LAB_REMEASURE: L98, PORT49_L98_CONSOLE_LISTS: "on"}
     timeout_minutes: 60
     notes: [tests/lab/results/L98-backout-cisco_iosxe-iosxe1718.md]
-  # L101 takes one Junos image at a time. vjunos26 runs the main steps alone, and its row rests on that run.
-  # The vsrx minutes are the full run's 945 s and 171 s for three steps that run didn't have yet.
-  - id: L101-vjunos
-    measured_minutes: 17.6
-    target: lab-l101
-    run: '^TestL101Move$'
-    platforms: vjunos
-    rows: [L101]
-    env: {PORT49_LAB_REMEASURE: L101, PORT49_LAB_L101: "1"}
-    timeout_minutes: 240
-    notes: [tests/lab/results/L101-vJunos-router-23.4R2-S2.1-juniper_vjunos-router.md]
-  - id: L101-vsrx
-    measured_minutes: 18.6
-    target: lab-l101
-    run: '^TestL101Move$'
-    platforms: vsrx
-    rows: [L101]
-    env: {PORT49_LAB_REMEASURE: L101, PORT49_LAB_L101: "1"}
-    timeout_minutes: 240
-    notes: [tests/lab/results/L101-vSRX3-21.4R3.15-juniper_vsrx.md]
-  - id: L101-vjunos26
-    measured_minutes: 8.5
-    target: lab-l101
-    run: '^TestL101Move$'
-    platforms: vjunos26
-    rows: [L101]
-    env: {PORT49_LAB_REMEASURE: L101, PORT49_LAB_L101: "1", PORT49_LAB_L101_SHORT: "1"}
-    timeout_minutes: 240
-    notes: [tests/lab/results/L101-vJunos-router-26.2R1.7-juniper_vjunos-router.md]
-  - id: L101-oxidized-vjunos
-    measured_minutes: 6.1
-    target: lab-l101-oxidized
-    run: '^TestL101Oxidized$'
-    platforms: vjunos
-    rows: [L101]
-    env: {PORT49_LAB_REMEASURE: L101, PORT49_LAB_L101: "1"}
-    timeout_minutes: 120
-    notes: [tests/lab/results/L101-oxidized-juniper_vjunos-router.md]
-  - id: L101-oxidized-vsrx
-    measured_minutes: 6.0
-    target: lab-l101-oxidized
-    run: '^TestL101Oxidized$'
-    platforms: vsrx
-    rows: [L101]
-    env: {PORT49_LAB_REMEASURE: L101, PORT49_LAB_L101: "1"}
-    timeout_minutes: 120
-    notes: [tests/lab/results/L101-oxidized-juniper_vsrx.md]
   # vSRX web-api restarts during REST requests (plans README, "vSRX web-api restarts"): the vSRX `rest`
   # cell often reads "not measured" on a rerun. That verdict change is the known restart, not a regression.
   - id: L59
@@ -907,6 +860,8 @@ entries:
     notes: [tests/lab/results/L104-cisco_iosxe.md]
 
 excluded:
+  - rows: [L101]
+    reason: moves Junos devices from platform set 1.0.0, which no release has. Its harness and the set are in commit f8c75c3d8f21681b9588e9ef682343eae0be45a0. Check that commit out in a worktree to run it again (`git worktree add ../lab-l101 f8c75c3d8f21681b9588e9ef682343eae0be45a0`, then `make lab-l101 PLATFORM=vjunos` there); the results notes stay.
   - rows: [L108]
     reason: run by hand on a security key (a YubiKey 5C NFC), never by a harness. The note is tests/lab/results/L108-yubikey-5c-nfc.md.
   - rows: [L62]
