@@ -232,7 +232,19 @@ func (s *Syncer) saveChanges(st changeState) error {
 		s.changesSum = sum
 	}
 	s.keep(&st)
+	s.unspend(st.HeldID)
 	return nil
+}
+
+// unspend forgets what approvals dealt with on the list id: it is held again, or shown again, and its ID is the same, since the ID has
+// no time in it. Whatever waits on it waits.
+func (s *Syncer) unspend(id string) {
+	if id == "" {
+		return
+	}
+	s.spentMu.Lock()
+	delete(s.spent, id)
+	s.spentMu.Unlock()
 }
 
 // allowance is an operator's leave for the changes of one list that was shown, or of those only the devices named.
@@ -1061,6 +1073,7 @@ func (s *Syncer) Preview(ctx context.Context) Result {
 		if err := s.saveChanges(s.changes.at(s.Now()).showing(res.HeldID, res.Held, res.HeldRemovals, s.Now())); err != nil {
 			res.Outcome, res.Reason = OutcomeFailed, "state_dir "+s.State.Dir+": "+oneLine(err)
 		}
+		s.unspend(res.HeldID)
 	}
 	return res
 }
