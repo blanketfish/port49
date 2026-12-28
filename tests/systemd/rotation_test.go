@@ -158,20 +158,25 @@ func issuingCARotationCell(t *testing.T, u stack) {
 	})
 	b.put("/etc/port49/port49-broker.yaml", "root:root", "0644", withSignIn(t, orig, idp.URL, idpCA))
 	readme := readHost(t, filepath.Join(u.root, "deploy", "systemd", "README.md"))
-	init := shBlocks(section(t, readme, "7. Make the issuing CA"))
-	if len(init) != 1 || !strings.Contains(init[0], "port49-broker init-issuing-ca") {
-		t.Fatalf("step 7 of the README has %d blocks of commands, want the one that runs init-issuing-ca", len(init))
+	// Step 7 is the commands that make the CA and restart the broker and, in the same block or in one after "Wait a few seconds", the look in the
+	// journal for `issuing as`. The look comes before the broker has said it when it follows the restart at once, and finds nothing: the first CI run
+	// stopped there with grep's exit 1. So the lines that are not the look run once, and the look is repeated until it finds the line.
+	var once, look []string
+	for _, blk := range shBlocks(section(t, readme, "7. Make the issuing CA")) {
+		for _, l := range strings.Split(strings.TrimSpace(blk), "\n") {
+			if strings.Contains(l, "grep 'issuing as'") {
+				look = append(look, l)
+			} else {
+				once = append(once, l)
+			}
+		}
 	}
-	// The block makes the CA, restarts the broker and looks in the journal for `issuing as`. The look comes right after the restart, before the broker
-	// has said it (it waits for etcd), and finds nothing: the first CI run stopped there with grep's exit 1. So the cell runs the first two lines, and
-	// the look until it finds the line.
-	initLines := strings.Split(strings.TrimSpace(init[0]), "\n")
-	if len(initLines) != 3 || !strings.Contains(initLines[2], "grep 'issuing as'") {
-		t.Fatalf("step 7's block is not init, restart, look in the journal:\n%s", init[0])
+	if len(look) != 1 || len(once) < 2 || !strings.Contains(strings.Join(once, "\n"), "port49-broker init-issuing-ca") {
+		t.Fatalf("step 7 of the README has %d lines that look for `issuing as` and %d others, want 1 and the commands that run init-issuing-ca and restart", len(look), len(once))
 	}
-	b.runPage("deploy/systemd/README.md", "step 7", strings.Join(initLines[:2], "\n"))
-	shapetest.WaitFor(t, "the broker's journal to say `issuing as` (step 7's last line)", 2*time.Minute, func() bool {
-		_, err := b.exec("", "sh", "-c", initLines[2])
+	b.runPage("deploy/systemd/README.md", "step 7", strings.Join(once, "\n"))
+	shapetest.WaitFor(t, "the broker's journal to say `issuing as` (step 7's look)", 2*time.Minute, func() bool {
+		_, err := b.exec("", "sh", "-c", look[0])
 		return err == nil
 	})
 	shapetest.Ready(t, "127.0.0.1:9050")
