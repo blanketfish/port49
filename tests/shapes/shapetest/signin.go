@@ -116,6 +116,19 @@ const MintTTLSeconds = 20
 // MintAnswerWith asks POST /v1/tokens for one device with the certificate and key of p and says what the broker answered.
 func MintAnswerWith(t *testing.T, brokerDir string, p Person, brokerAddr, device string) MintAnswer {
 	t.Helper()
+	// A broker just started has not yet recorded what it serves in the store, and answers store_unavailable ("retry shortly", the start gate): that is tried
+	// again for up to a minute, as the other mints do. Any other answer, a denial for another reason included, is returned at once.
+	for deadline := time.Now().Add(time.Minute); ; time.Sleep(time.Second) {
+		a := mintAnswerOnce(t, brokerDir, p, brokerAddr, device)
+		if (a.Error != "store_unavailable" && a.Reason != "store_unavailable") || time.Now().After(deadline) {
+			return a
+		}
+		t.Logf("mint: store_unavailable, the broker's start gate; trying again")
+	}
+}
+
+func mintAnswerOnce(t *testing.T, brokerDir string, p Person, brokerAddr, device string) MintAnswer {
+	t.Helper()
 	pair, err := tls.X509KeyPair(p.Cert, p.Key)
 	if err != nil {
 		t.Fatalf("the issued certificate: %v", err)

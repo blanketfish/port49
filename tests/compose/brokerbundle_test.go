@@ -17,7 +17,7 @@ const brokerCertificatePage = "../../docs/site/operate/keys/broker-certificate.m
 
 // brokerBundleCell is step 1 of "From another CA" (operate/keys/broker-certificate.md), Containers tab, and step 5: a file with the old CA and a new one
 // is named in the broker's config and copied in with the page's block, which restarts the broker; it comes back ready and a login works. Without the
-// copy, the page says the file has to be there before the restart: check-config refuses. Taking the setting out and restarting leaves the broker as it was.
+// copy, the broker starts and check-config says no CA bundle is sent; after it, that line is gone and the broker's log says it sends the bundle. Taking the setting out and restarting leaves the broker as it was.
 func brokerBundleCell(t *testing.T, s stack, dev shapetest.Device, mint func() string) {
 	t.Helper()
 	blocks, text, ok := containerBlocks(t, brokerCertificatePage, "## From another CA {#another-ca}")
@@ -54,11 +54,19 @@ func brokerBundleCell(t *testing.T, s stack, dev shapetest.Device, mint func() s
 	if err := os.WriteFile(cfgPath, []byte(replaced(t, string(original), "\nbroker:\n", "\nbroker:\n"+setting)), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := r.sh("docker compose run --rm --no-deps port49-broker check-config 2>&1"); err == nil {
-		t.Fatalf("check-config accepts a bundle that is not in the volume yet:\n%s", out)
+	// The broker starts without the file and says so: check-config exits 0 with the line that no CA bundle is sent.
+	out := r.must("check-config before the copy", "docker compose run --rm --no-deps port49-broker check-config 2>&1")
+	if !strings.Contains(out, "no CA bundle is sent") {
+		t.Fatalf("check-config does not say that no CA bundle is sent while the file is not in the volume:\n%s", out)
 	}
 	r.must("the page's block", blocks[0])
 	s.ready("127.0.0.1:9050")
+	if out := r.must("check-config after the copy", "docker compose run --rm --no-deps port49-broker check-config 2>&1"); strings.Contains(out, "no CA bundle is sent") {
+		t.Fatalf("check-config still says that no CA bundle is sent after the page's block:\n%s", out)
+	}
+	if logs := s.run("logs", "--no-color", "port49-broker"); !strings.Contains(logs, "sent to every client") {
+		t.Fatal("the broker's log has no line that it sends the CA bundle to every client")
+	}
 	loginOnceTheStoreAnswers(t, dev, mint)
 	// Step 5.
 	if err := os.WriteFile(cfgPath, original, 0o644); err != nil {

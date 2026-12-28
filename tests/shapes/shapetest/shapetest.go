@@ -250,6 +250,13 @@ func mintItem(t *testing.T, brokerDir, cert, key, addr, device string) api.MintI
 func Mint(t *testing.T, brokerDir, brokerAddr, device string) string {
 	t.Helper()
 	it := mintItem(t, brokerDir, testpki.LabClientCert, testpki.LabClientKey, brokerAddr, device)
+	// A broker just started answers store_unavailable until it has recorded what it serves ("retry shortly"): that is tried again for a minute. Any
+	// other refusal fails at once.
+	for deadline := time.Now().Add(time.Minute); it.Login == "" && (it.Error == "store_unavailable" || it.Reason == "store_unavailable") && time.Now().Before(deadline); {
+		time.Sleep(time.Second)
+		t.Logf("mint: store_unavailable, the broker's start gate; trying again")
+		it = mintItem(t, brokerDir, testpki.LabClientCert, testpki.LabClientKey, brokerAddr, device)
+	}
 	if it.Login == "" {
 		// MintItem.String withholds tokens (internal/broker/api/api.go), so %v
 		// names the refusal and prints no credential.

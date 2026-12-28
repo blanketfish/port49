@@ -40,13 +40,6 @@ func (s stack) withSignIn() *oidctest.Issuer {
 	if !strings.Contains(cfg, x509) || !strings.Contains(cfg, "    # issuance: {}") {
 		s.t.Fatal("the shipped broker config no longer has the x509 entry and the commented issuance this test turns on")
 	}
-	// The stack's test configuration asks every sign-in for a security key's touch (shapetest.AdminBroker, for the admin cells). This test signs in
-	// by OIDC with no key, so that line is left out; the page under test says nothing about it.
-	touch := regexp.MustCompile(`(?m)^    per_login_mfa:\n      hardware_key_touch: \{[^\n]*\}\n`)
-	if !touch.MatchString(cfg) {
-		s.t.Fatal("the stack's broker config no longer has the per_login_mfa block that shapetest.AdminBroker adds")
-	}
-	cfg = touch.ReplaceAllString(cfg, "")
 	s.run("build")
 	s.run("create")
 	from, until := time.Now().Add(-time.Hour), time.Now().Add(20*time.Hour)
