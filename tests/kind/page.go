@@ -138,3 +138,16 @@ func nestedHelm(t *testing.T, page string) string {
 	}
 	return text
 }
+
+// nested is the map at the end of keys in values, if every step is a map.
+func nested(values map[string]any, keys ...string) (map[string]any, bool) {
+	cur := values
+	for _, k := range keys {
+		next, ok := cur[k].(map[string]any)
+		if !ok {
+			return nil, false
+		}
+		cur = next
+	}
+	return cur, true
+}
