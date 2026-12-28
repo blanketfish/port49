@@ -1,6 +1,7 @@
 package inventory
 
 import (
+	"bytes"
 	"errors"
 	"net/netip"
 	"slices"
@@ -90,6 +91,14 @@ func TestAMoveOfDevicesWithoutAnAddressRemovesNone(t *testing.T) {
 			}
 		}
 		res := moveAllToB(t, rig, restart, func(*admission.Device) {})
+		for _, l := range res.WithoutAddress {
+			if strings.HasPrefix(l, "source a:") {
+				t.Fatalf("restart %v: the source it left still has it in the list of devices without an address: %s", restart, l)
+			}
+		}
+		if len(res.WithoutAddress) != 5 {
+			t.Fatalf("restart %v: %d devices without an address, want 5: %v", restart, len(res.WithoutAddress), res.WithoutAddress)
+		}
 		if res.Outcome != OutcomePublished || len(res.HeldRemovals)+len(res.Held)+len(res.LeftOut) != 0 {
 			t.Fatalf("restart %v: %s, waits %s, left out %v", restart, res.Outcome, rwWaits(res), res.LeftOut)
 		}
@@ -116,6 +125,10 @@ func TestTheWaitingDeviceOfAFullMoveCanBeApproved(t *testing.T) {
 				if res.HeldID == "" {
 					t.Fatalf("nothing waits: %s %s", res.Outcome, res.Reason)
 				}
+				// leaf-02 is as it was before, which after a restart comes from the bundle: port49d has to know, for the time after a restore.
+				if got := slices.Contains(rig.s.Current().Doc.UnreadSources, "a"); got != restart {
+					t.Fatalf("while a device of source a waits, the bundle names a as filled in: %v, want %v", got, restart)
+				}
 				rig.later(time.Minute)
 				if again {
 					sources := rig.s.Sources
@@ -135,6 +148,15 @@ func TestTheWaitingDeviceOfAFullMoveCanBeApproved(t *testing.T) {
 				}
 				if got := rwSay(devicesByName(rig.s.Current().Inv)["leaf-02"]); !strings.Contains(got, "10.88.0.2") || rwSource(rig.s.Current(), "leaf-02") != "b" {
 					t.Fatalf("approved, and in force is %s under %q", got, rwSource(rig.s.Current(), "leaf-02"))
+				}
+				// Nothing is under source a any more, so nothing says that its devices are as they were, and the same approval again changes nothing.
+				if len(done.Unread) != 0 || len(rig.s.Current().Doc.UnreadSources) != 0 {
+					t.Fatalf("every device moved, and source a is still named: %+v, bundle %v", done.Unread, rig.s.Current().Doc.UnreadSources)
+				}
+				raw := rig.s.Current().Raw
+				rig.later(time.Minute)
+				if twice := rig.allow(t, res.HeldID); twice.Outcome != OutcomeUnchanged || !bytes.Equal(raw, rig.s.Current().Raw) {
+					t.Fatalf("the same approval again: %s %s", twice.Outcome, twice.Reason)
 				}
 			})
 		}

@@ -726,7 +726,8 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		}
 		lists[i] = got
 	}
-	bareTwins := twinsWithoutAddress(s.listsWithoutMoved(lists))
+	movedOut := s.movedOut(lists)
+	bareTwins := twinsWithoutAddress(withoutMovedOut(lists, movedOut))
 	for n, src := range s.Sources {
 		got := lists[n]
 		_, readNow := s.fetched[src.Name()]
@@ -759,7 +760,7 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 				problems[d.Name] = problem{src.Name(), sameNameNoAddress}
 				continue
 			}
-			if len(d.Addresses) == 0 {
+			if len(d.Addresses) == 0 && !movedOut[n][d.Name] {
 				bare = append(bare, fmt.Sprintf("source %s: device %s", src.Name(), d.Name))
 				groups = group(groups, src, noAddress, d.Name, d.Name)
 			}
@@ -963,6 +964,15 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		}
 		s.Metrics.GenericDevices.Set(float64(total))
 	}
+	// A source that answered with no device, and that no device is under any more, has nothing filled in: they all moved. One whose device
+	// waits stays named, since that device is as it was before.
+	unreads = slices.DeleteFunc(unreads, func(u UnreadSource) bool {
+		done := s.emptied[u.Source] && len(sources[u.Source]) == 0
+		if done {
+			delete(s.unread, u.Source)
+		}
+		return done
+	})
 	// After a restore, port49d refuses a document that names a source filled in, so one that was read since is published anew.
 	readSince := prev != nil && slices.ContainsFunc(prev.Doc.UnreadSources, func(name string) bool { return s.unread[name] == nil })
 	// After a rotation the same fleet is published once more, under the new key. Without it a fleet that doesn't change keeps
@@ -1249,8 +1259,8 @@ func (s *Syncer) withoutMoved(kept []owned) []owned {
 	return slices.DeleteFunc(slices.Clone(kept), func(k owned) bool { return s.emptied[k.src] && gives[k.d.Name] })
 }
 
-// listsWithoutMoved is withoutMoved for the sources' lists as they were read: a device that moved is one record, so it isn't its own twin.
-func (s *Syncer) listsWithoutMoved(lists []admission.Inventory) []admission.Inventory {
+// movedOut is, for each source, the names that it no longer has and another source gives: it answered with no device. Called under mu.
+func (s *Syncer) movedOut(lists []admission.Inventory) []map[string]bool {
 	gives := map[string]bool{}
 	for i, src := range s.Sources {
 		if !s.emptied[src.Name()] {
@@ -1259,10 +1269,21 @@ func (s *Syncer) listsWithoutMoved(lists []admission.Inventory) []admission.Inve
 			}
 		}
 	}
-	out := slices.Clone(lists)
+	out := make([]map[string]bool, len(lists))
 	for i, src := range s.Sources {
 		if s.emptied[src.Name()] {
-			out[i].Devices = slices.DeleteFunc(slices.Clone(out[i].Devices), func(d admission.Device) bool { return gives[d.Name] })
+			out[i] = gives
+		}
+	}
+	return out
+}
+
+// withoutMovedOut is the sources' lists without the devices that moved: each is one record, so it isn't its own twin.
+func withoutMovedOut(lists []admission.Inventory, movedOut []map[string]bool) []admission.Inventory {
+	out := slices.Clone(lists)
+	for i, moved := range movedOut {
+		if moved != nil {
+			out[i].Devices = slices.DeleteFunc(slices.Clone(out[i].Devices), func(d admission.Device) bool { return moved[d.Name] })
 		}
 	}
 	return out
