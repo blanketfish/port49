@@ -12,14 +12,9 @@ An [alert](../../reference/alerts.md#port49_broker_tls_certificate_expiring) war
 
 ## If it leaked {#leaked}
 
-Whoever has the private key can pose as the broker until the old certificate ends. A new certificate alone doesn't stop that.
-
 1. **Close the access that leaked it,** or the new one leaks too.
-2. **Shut the old certificate out:**
-    - **Your CA has a revocation list:** [replace the certificate](#with-the-same-ca), with a new private key, and revoke the old one at your CA. port49's client refuses a revoked
-      certificate. Set [`broker_crl: require`](../../reference/config/client.md#broker_crl) too, so that it also refuses when it can't read the list.
-    - **You made the CA with our example, or the CA's own key leaked:** no list helps. [Move to another CA](#another-ca) at once, and replace the file that
-      [`broker_ca`](../../reference/config/client.md#broker_ca) names on every computer and in every script. A computer that still has the old file can still be fooled.
+2. **Shut the old certificate out.** A new one alone doesn't: whoever has the key can pose as the broker until the old one ends.
+   [Revoke it, or move to another CA](#leaked-steps).
 3. **Look at who signed in since the leak.** If people sign in with a directory password, have each of them change it.
 
 ## With the same CA {#with-the-same-ca}
@@ -159,5 +154,12 @@ People's computers know only the old CA. Teach them the new one first, or everyo
 3. Change the certificate, as in [the steps above](#with-the-same-ca).
 4. People run `port49 login` again. They need no new file. Give the new CA file to anyone who didn't log in during step 2, and to every script.
 5. When everyone has the new CA, take the setting out.
+
+## After a leak: shut the old certificate out {#leaked-steps}
+
+- **Your CA has a revocation list:** [replace the certificate](#with-the-same-ca), with a new private key, and revoke the old one at your CA. port49's client refuses a revoked
+  certificate. Set [`broker_crl: require`](../../reference/config/client.md#broker_crl) too, so that it also refuses when it can't read the list.
+- **You made the CA with our example, or the CA's own key leaked:** no list helps. [Move to another CA](#another-ca) at once, and replace the file that
+  [`broker_ca`](../../reference/config/client.md#broker_ca) names on every computer and in every script. A computer that still has the old file can still be fooled.
 
 We ran both procedures with containers, except the command that copies the bundle in step 1. We haven't tested them with systemd or Helm.

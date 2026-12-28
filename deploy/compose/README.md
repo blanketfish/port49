@@ -472,7 +472,10 @@ Never make a new encryption key to get past this. port49 can't read what it stor
 lstat ...: no such file
 ```
 
-Put the file back under `local/keys/` and run `docker compose up -d`, or take the policy line that names it out.
+Put the file back under `local/keys/` and run `docker compose up -d`.
+
+If the key is lost, take the policy line that names it out. port49d then starts, but it refuses every device that still has that key, until you
+[put another key on it](https://blanketfish.github.io/port49/latest/operate/keys/device-key/).
 
 ## A directory above a key file can be written by others
 

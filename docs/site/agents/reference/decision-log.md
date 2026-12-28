@@ -21,6 +21,23 @@ Some words come up often. To mint is to issue a token, and to redeem is to log i
 
 With it, you can replay a logged decision offline and check that it gives the same verdict.
 
+## Find a record
+
+This shows every refusal on the device `leaf1`, with its time, event, username and reason. For containers and Helm, and for the broker's records, see [Read port49's log](../../troubleshoot/index.md#read-the-log).
+
+```sh title="On the port49d server"
+sudo journalctl -u port49d -b -o cat | jq -Rr 'fromjson? | select(.device.name == "leaf1" and .verdict == "deny")
+  | [.ts, .event, .session.username, .reason] | @tsv'
+```
+
+Then look up the last word in the [reason codes](reason-codes.md).
+
+To find every record of one kind, name its [event](#events):
+
+```sh title="On the port49d server"
+sudo journalctl -u port49d -b -o cat | jq -cR 'fromjson? | select(.event == "inventory_change")'
+```
+
 ## Events
 
 A decision event records one decision, with a verdict and a reason. `blob` is the one exception.

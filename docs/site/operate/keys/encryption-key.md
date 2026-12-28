@@ -5,14 +5,13 @@ description: Replace the key that encrypts port49's stored records, in three ste
 
 # Rotate the encryption key {#the-encryption-key}
 
-Encrypt what port49 stores in etcd with a new key. It takes three config changes with restarts, and a day's
-wait before the last.
+Encrypt what port49 stores in etcd with a new key, in three config changes with restarts, and a day's wait before the last.
 
-port49 can hold two keys. It writes with [`encryption.current`](../../reference/config/port49d.md#encryption-current), and can still read what
-[`encryption.previous`](../../reference/config/port49d.md#encryption-previous) wrote. port49d and the broker have the same keys everywhere.
+port49 writes with [`encryption.current`](../../reference/config/port49d.md#encryption-current), and can still read what
+[`encryption.previous`](../../reference/config/port49d.md#encryption-previous) wrote.
 
 !!! warning "Three rules that keep the records readable"
-    - Always give a new key a new id. port49 can't see a new secret under an old id, and then can't open the old records.
+    - Always give a new key a new id. With an old id, port49 can't open the old records.
     - Finish each step on every port49d and every broker, in every region, before you begin the next.
     - Finish one rotation, step 3 too, before you begin another. port49 holds only two keys.
 
@@ -22,10 +21,9 @@ config.
 ## If it leaked {#leaked}
 
 1. **Close the access that leaked it,** or the new one leaks too.
-2. **Shut the old key out.** Do the three steps below, step 3 too. The key alone opens nothing. With a copy of etcd or a backup, it opens every record, people's second
-   factors too, and a new key doesn't protect a copy that someone already has.
-3. **Look at who can have a copy.** If someone may have one, [reset the second factor](../people/reset-second-factor.md) of each person who has one, and delete the backups you
-   don't need.
+2. **Shut the old key out.** Do the three steps below, step 3 too.
+3. **Look at who can have a copy of etcd or a backup.** With one, the leaked key still opens every record in it, and a new key doesn't change that. [Reset the second
+   factor](../people/reset-second-factor.md) of each person who has one, and delete the backups you don't need.
 
 ## Step 1: add the new key
 
@@ -116,10 +114,13 @@ Then add the key to the config, check it ([port49d](../../reference/commands/por
     In `port49-broker.yaml` the files are `broker-encryption.key` and `broker-encryption-e2.key`. On one server after the other:
 
     ```sh title="On the port49d and broker servers"
-    sudo -u port49d port49d check-config
-    sudo -u port49-broker port49-broker check-config
-    sudo systemctl restart port49d port49-broker
+    sudo -u port49d port49d check-config &&
+      sudo -u port49-broker port49-broker check-config &&
+      sudo systemctl restart port49d port49-broker
     ```
+
+    If port49d gets the key as a [systemd credential](../../install/secret-managers.md#check-with-a-credential), its check always refuses. Check it as described there, then run the
+    other two commands.
 
     Wait a few seconds, then check:
 
@@ -217,7 +218,7 @@ Go on only when all three are true:
 
 ## Step 3: remove the old key
 
-Check that you have a copy of the old key [offline](#backups-and-exports-need-every-key-that-sealed-their-records). You need it for every backup from before today.
+<a id="backups-and-exports-need-every-key-that-sealed-their-records"></a>Check that you have a copy of the old key offline. Keep it as long as you keep a backup from before today: nothing else can read that backup.
 
 === "systemd"
 
@@ -280,10 +281,6 @@ Check that you have a copy of the old key [offline](#backups-and-exports-need-ev
     ```
 
     Don't roll back to an earlier Helm revision after this: it names the deleted file.
-
-## Keep the old key offline {#backups-and-exports-need-every-key-that-sealed-their-records}
-
-A backup can only be read with the key it was made under. Keep every old key as long as you keep a backup from its time.
 
 ## If something goes wrong
 

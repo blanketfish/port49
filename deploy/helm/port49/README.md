@@ -572,7 +572,9 @@ Run the commands **where you run kubectl and helm**.
 config: keys.k version 2 secret_ref file:...: lstat ...: no such file
 ```
 
-The Secret `port49-device-keys` has no entry with that name. Make it again with one entry for every version the policy names ([Rotate a TACACS+ key](https://blanketfish.github.io/port49/latest/operate/keys/device-key/)), or take the policy line that names it out.
+The Secret `port49-device-keys` has no entry with that name. Make it again with one entry for every version the policy names ([Rotate a TACACS+ key](https://blanketfish.github.io/port49/latest/operate/keys/device-key/)).
+
+If the key is lost, take the policy line that names it out. port49d then starts, but it refuses every device that still has that key, until you put another key on it.
 
 A pod in `ContainerCreating` misses a Secret, ConfigMap or Secret file: `kubectl describe pod` names it. [Make it as in the install](https://blanketfish.github.io/port49/latest/install/helm/#3-make-the-secrets).
 

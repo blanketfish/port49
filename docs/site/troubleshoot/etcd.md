@@ -17,7 +17,7 @@ port49d store-status
 
 | You see | Go to |
 |---|---|
-| The session store is `unreachable`, or port49d says `waiting for the store` | [etcd doesn't answer](#when-the-session-store-is-the-one-that-is-down) |
+| The session store is `unreachable`, `not opened yet`, or port49d says `waiting for the store` | [etcd doesn't answer](#when-the-session-store-is-the-one-that-is-down) |
 | `is full`, or the alarm `NOSPACE` | [Make room](#etcd-make-room) |
 | `reports corruption`, or a line about port49d's role or its writes | [etcd takes no writes](#etcd-takes-no-writes) |
 | Only the directory store is `unreachable` | [A region can't reach the directory](#a-region-loses-the-directory) |
@@ -112,6 +112,8 @@ port49d opens by itself about a minute later. Then [keep etcd from filling up ag
     kubectl -n port49-etcd wait --for=condition=Ready pod/etcd-root-shell --timeout=2m
     kubectl -n port49-etcd exec -it etcd-root-shell -- sh
     ```
+
+    If it says `etcdctl: not found`, wait a few seconds: the pod is still installing it.
 
     Delete the pod afterwards, because it can change everything in etcd: `kubectl -n port49-etcd delete pod etcd-root-shell`.
 

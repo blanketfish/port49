@@ -14,6 +14,18 @@ var dailyFields = []string{"ts", "event", "verdict", "reason", "principal", "dev
 	"policy.matched_deny.rule", "attribution", "record.vector", "task_id", "auth.credential_sha256", "unvalidated.source",
 	"unvalidated.diagnosis", "change.kind"}
 
+// findSection is on both pages of the decision log: the alerts link to it.
+const findSection = "\n## Find a record\n\n" +
+	"This shows every refusal on the device `leaf1`, with its time, event, username and reason. For containers and Helm, " +
+	"and for the broker's records, see [Read port49's log](../troubleshoot/index.md#read-the-log).\n\n" +
+	"```sh title=\"On the port49d server\"\nsudo journalctl -u port49d -b -o cat | " + findARecord + "\n```\n\n" +
+	"Then look up the last word in the [reason codes](reason-codes.md).\n\n" +
+	"To find every record of one kind, name its [event](#events):\n\n" +
+	"```sh title=\"On the port49d server\"\nsudo journalctl -u port49d -b -o cat | " + findAnEvent + "\n```\n"
+
+// findAnEvent prints each record of one event.
+const findAnEvent = `jq -cR 'fromjson? | select(.event == "inventory_change")'`
+
 // decisionLogForPeople is the decision log's page for people: how to find a record, the fields for that, and what the
 // log can hold that is secret.
 func decisionLogForPeople(events [][]string, desc map[string]Text) string {
@@ -22,11 +34,7 @@ func decisionLogForPeople(events [][]string, desc map[string]Text) string {
 		"All fields, with every value they can have, are in the [complete entries](%s).\n",
 		jsonString(oneLine(desc[descDescription].Full)), Header, strings.TrimSpace(desc[descIntro].ForPeople()), fullLink(decisionLogPage))
 
-	b.WriteString("\n## Find a record\n\n" +
-		"This shows every refusal on the device `leaf1`, with its time, event, username and reason. For containers and Helm, " +
-		"and for the broker's records, see [Read port49's log](../troubleshoot/index.md#read-the-log).\n\n" +
-		"```sh title=\"On the port49d server\"\nsudo journalctl -u port49d -b -o cat | " + findARecord + "\n```\n\n" +
-		"Then look up the last word in the [reason codes](reason-codes.md).\n")
+	b.WriteString(findSection)
 
 	b.WriteString("\n## Fields you will use\n\n| Field | What it says |\n|---|---|\n")
 	for _, f := range dailyFields {

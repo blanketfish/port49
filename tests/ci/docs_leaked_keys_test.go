@@ -1,6 +1,7 @@
 package ci
 
 import (
+	"fmt"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -8,9 +9,13 @@ import (
 )
 
 // A new key or certificate doesn't always shut the old one out, so every page about one says what to do if it leaked. The section is
-// the first one, and starts with the access that leaked it. The index links to it.
+// the first one, and starts with the access that leaked it. It is short, because most readers come for the steps below it: details are in a
+// section at the end of the page. The index links to it.
 
-const leakedHeading = "## If it leaked {#leaked}"
+const (
+	leakedHeading = "## If it leaked {#leaked}"
+	leakedWords   = 85 // about five lines on the site
+)
 
 var leakedSteps = []string{
 	"\n1. **Close the access that leaked it,**",
@@ -26,6 +31,9 @@ func leakFindings(text string) []string {
 	}
 	section, _, _ := strings.Cut(text[i+1+len(leakedHeading):], "\n## ")
 	var out []string
+	if n := len(strings.Fields(headingID.ReplaceAllString(mdAddress.ReplaceAllString(section, "]"), ""))); n > leakedWords {
+		out = append(out, fmt.Sprintf("the section on a leak has %d words, and its limit is %d. Move details to a section at the end of the page, and link it", n, leakedWords))
+	}
 	for _, step := range leakedSteps {
 		at := strings.Index(section, step)
 		if at < 0 {
@@ -79,6 +87,7 @@ func TestTheLeakCheckFindsAPageWithoutIt(t *testing.T) {
 		"not the first":    strings.Replace(good, leakedHeading, "## Other\n\n"+leakedHeading, 1),
 		"no first step":    strings.Replace(good, "Close the access", "Renew", 1),
 		"steps turned":     strings.NewReplacer("1. **Close the access that leaked it,**", "2. **Shut the", "2. **Shut the", "1. **Close the access that leaked it,**").Replace(good),
+		"too long":         strings.Replace(good, "Do it.", strings.Repeat("Do it. ", 60), 1),
 		"a step elsewhere": strings.Replace(good, "3. **Look at", "\n## Steps\n\n3. **Look at", 1),
 	} {
 		if len(leakFindings(bad)) == 0 {

@@ -11,9 +11,9 @@ has.
 ## If it leaked {#leaked}
 
 1. **Close the access that leaked it,** or the new one leaks too.
-2. **Shut the old one out.** Delete the token in **NetBox** or **Nautobot** now, before you have a new one. Syncs fail until then, and logins go on. Then do the steps in the next section. A
-   leaked [webhook secret](#webhook-secret) only lets someone start a sync: replace it.
-3. **Look at what was done with it.** In **NetBox** or **Nautobot**, look at the change log for changes made with the token.
+2. **Shut the old one out.** Delete the token in **NetBox** or **Nautobot** now, before you have a new one. Syncs fail until then, and logins go on. A leaked
+   [webhook secret](#webhook-secret) only lets someone start a sync: replace it.
+3. **Look at the change log** in **NetBox** or **Nautobot** for changes made with the token.
 
 ## Change it {#change-it}
 

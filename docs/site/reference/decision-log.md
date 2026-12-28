@@ -22,6 +22,12 @@ sudo journalctl -u port49d -b -o cat | jq -Rr 'fromjson? | select(.device.name =
 
 Then look up the last word in the [reason codes](reason-codes.md).
 
+To find every record of one kind, name its [event](#events):
+
+```sh title="On the port49d server"
+sudo journalctl -u port49d -b -o cat | jq -cR 'fromjson? | select(.event == "inventory_change")'
+```
+
 ## Fields you will use
 
 | Field | What it says |

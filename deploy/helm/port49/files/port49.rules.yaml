@@ -392,7 +392,7 @@ groups:
         for: 2m
         labels: {severity: page}
         annotations:
-          summary: "port49d is refusing every token login because it cannot read the store record that shows whether the store was restored (`meta/witness`). Some devices, such as IOS XE, refuse local accounts too. Run `port49d store-status`, then fix etcd or port49d's permission to read that record. Stopping port49d lets devices use local accounts, but first check that you have a working local login."
+          summary: "port49d is refusing every token login because it cannot read the store record that shows whether the store was restored (`meta/witness`). It closes its listeners by itself within about a minute, and devices then use their local accounts. Until then, some devices, such as IOS XE, refuse local accounts too. Run `port49d store-status`, then fix etcd or port49d's permission to read that record."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_redemption_restore_unjudged"
       - alert: port49_store_restore_detected
         expr: "(port49_store_restore_detected_timestamp_seconds > 0) and (time() - port49_store_restore_detected_timestamp_seconds < 86400)"

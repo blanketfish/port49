@@ -338,6 +338,7 @@ func DecisionLogPage(spec []byte, desc map[string]Text) (Renders, error) {
 	what := oneLine(desc[descDescription].Full)
 	b.WriteString(agentsHead("Decision log", decisionLogPage, what, desc[descIntro].Full))
 
+	b.WriteString(findSection)
 	b.WriteString("\n## Events\n\nA decision event records one decision, with a verdict and a reason. `blob` is the one exception.\n\n" +
 		"| Event | Written by | What it records |\n|---|---|---|\n")
 	for _, r := range events {
