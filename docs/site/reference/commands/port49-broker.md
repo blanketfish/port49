@@ -16,7 +16,7 @@ The two scripts that come with the Helm chart are in the [Helm chart reference](
 | [`port49-broker`](#port49-broker-running) | The broker, which signs people in and gives out login tokens. |
 | [`port49-broker check-config`](#port49-broker-check-config) | Check that the broker could start with this config. It starts nothing. |
 | [`port49-broker export-enrollments`](#port49-broker-export-enrollments) | Save an encrypted copy of people's second factors. |
-| [`port49-broker forget-issuing-ca`](#port49-broker-forget-issuing-ca) | Let the brokers start with a new CA, after every one of them lost the old one. |
+| [`port49-broker forget-issuing-ca`](#port49-broker-forget-issuing-ca) | Make the store take the CA the brokers hold now, for a restore from an older snapshot or a CA that was lost for good. |
 | [`port49-broker healthcheck`](#port49-broker-healthcheck) | Check that the broker is running, for a container's health check. |
 | [`port49-broker init-enrollments`](#port49-broker-init-enrollments) | Create the store for people's second factors. Run it once, on a new install. |
 | [`port49-broker init-issuing-ca`](#port49-broker-init-issuing-ca) | Create the CA the broker signs people's certificates with. Run it once. |
@@ -109,7 +109,7 @@ Exit codes:
 
 ## port49-broker forget-issuing-ca {#port49-broker-forget-issuing-ca}
 
-Let the brokers start with a new CA, after every one of them lost the old one.
+Make the store take the CA the brokers hold now, for a restore from an older snapshot or a CA that was lost for good.
 
 Run it on: the broker server.
 
@@ -206,7 +206,7 @@ port49-broker init-issuing-ca [--config FILE]
 
 Needed only with broker.identity.issuance in the config. Run it on one broker, as the user the broker runs as. Copy the two files it names to every other broker, and then restart the brokers, after checking that the store is reachable, because a start waits for it. If the CA is already there, it changes nothing.
 
-If the CA was lost, restore it from another broker or a backup instead: certificates from the old CA don't work with a new one.
+If the CA was lost, restore it from another broker or a backup instead, unless it leaked (never put a leaked CA back): certificates from the old CA don't work with a new one.
 
 | Flag | Takes | Meaning |
 |---|---|---|

@@ -33,7 +33,7 @@ var commandPurposes = map[string]string{
 	"port49-broker check-config":       "Check that the broker could start with this config. It starts nothing.",
 	"port49-broker init-enrollments":   "Create the store for people's second factors. Run it once, on a new install.",
 	"port49-broker export-enrollments": "Save an encrypted copy of people's second factors.",
-	"port49-broker forget-issuing-ca":  "Let the brokers start with a new CA, after every one of them lost the old one.",
+	"port49-broker forget-issuing-ca":  "Make the store take the CA the brokers hold now, for a restore from an older snapshot or a CA that was lost for good.",
 	"port49-broker healthcheck":        "Check that the broker is running, for a container's health check.",
 	"port49-broker store-status":       "Show whether a running broker can reach its stores.",
 	"port49-broker init-issuing-ca":    "Create the CA the broker signs people's certificates with. Run it once.",
@@ -134,7 +134,7 @@ var commandNotes = map[string]string{
 		"the user port49d runs as, then restart port49d (with the memory store, a " +
 		"restart ends every session). If the CA is already there, it changes " +
 		"nothing.\n\n" +
-		"If the CA was lost, restore it from a backup instead: certificates from the old CA don't work with a new one.",
+		"If the CA was lost, restore it from a backup instead, unless it leaked: certificates from the old CA don't work with a new one, and a leaked one must never be put back.",
 	"port49d rotate-issuing-ca": "Restart port49d after each run, as the output says. A port49d that runs the broker keeps its " +
 		"sessions in memory, so each restart ends everyone's session.\n\n" +
 		"First run: it makes the new CA and puts it beside the old one. Nothing is signed with it yet.\n\n" +
@@ -161,7 +161,7 @@ var commandNotes = map[string]string{
 	"port49-broker init-issuing-ca": "Needed only with broker.identity.issuance in the config. Run it on one broker, as the user " +
 		"the broker runs as. Copy the two files it names to every other broker, and then restart the brokers, " +
 		"after checking that the store is reachable, because a start waits for it. If the CA is already there, it changes nothing.\n\n" +
-		"If the CA was lost, restore it from another broker or a backup instead: certificates from the old CA don't work " +
+		"If the CA was lost, restore it from another broker or a backup instead, unless it leaked (never put a leaked CA back): certificates from the old CA don't work " +
 		"with a new one.",
 	"port49-broker rotate-issuing-ca": "Run it twice, on the same broker. After each run, copy the files the output names to every " +
 		"other broker. Then restart every broker, this one too, after checking that the store is " +

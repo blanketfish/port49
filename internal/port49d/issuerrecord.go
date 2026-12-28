@@ -99,7 +99,7 @@ func checkIssuerRecord(ctx context.Context, rec issuerRecorder, held heldCA, who
 			if where.provided {
 				return fmt.Errorf("issuance: the issuing CA in %s (%s) is behind a promotion: the store records %s, "+
 					"promoted from it by %s at %s. %s has an older state. Put the newer one back where it comes from, "+
-					"with %s in it, or restore it from a backup, and this broker starts by itself. Brokers that still run "+
+					"with %s in it, or restore it from a backup made after the promotion (never one from before it, if the old CA leaked), and this broker starts by itself. Brokers that still run "+
 					"go on with it, so don't restart those", where.dir, held.current, r.Current,
 					printsafe.Line(r.WrittenBy, 120), r.WrittenAt.Format(time.RFC3339), where.dir, issuer.PreviousCertFile)
 			}

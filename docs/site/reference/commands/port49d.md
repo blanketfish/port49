@@ -182,7 +182,7 @@ port49d init-issuing-ca [--config FILE]
 
 For a port49d that runs the broker itself, with broker.identity.issuance in its config. Run it as the user port49d runs as, then restart port49d (with the memory store, a restart ends every session). If the CA is already there, it changes nothing.
 
-If the CA was lost, restore it from a backup instead: certificates from the old CA don't work with a new one.
+If the CA was lost, restore it from a backup instead, unless it leaked: certificates from the old CA don't work with a new one, and a leaked one must never be put back.
 
 | Flag | Takes | Meaning |
 |---|---|---|

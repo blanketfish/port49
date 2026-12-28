@@ -43,8 +43,8 @@ func refuseUnusableCA(l *loadedIssuer, where issuerSource) error {
 	if l == nil || !where.provided || l.ca.Unavailable == nil || l.ca.NotValidNow {
 		return nil
 	}
-	return fmt.Errorf("issuance: the issuing CA in broker.issuing_ca_dir (%s) can't be used: %v. Put the right files back "+
-		"where that folder comes from, or restore them from a backup. The broker then starts by itself. Brokers that still run go on with "+
+	return fmt.Errorf("issuance: the issuing CA in broker.issuing_ca_dir (%s) can't be used: %v. If that CA did not leak, put the right files back "+
+		"where that folder comes from, or restore them from a backup: the broker then starts by itself. If it leaked, or you are not sure, put back nothing of it and make a new one.  Brokers that still run go on with "+
 		"the CA they read, so don't restart those", where.dir, l.ca.Unavailable)
 }
 

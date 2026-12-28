@@ -375,7 +375,7 @@ port49_key_secret_files_changed > 0
 
 **Severity:** page. **For:** 5m. **Family:** [Keys and the issuing CA](#keys-and-the-issuing-ca).
 
-A broker has no usable certificate authority (CA) for sign-in certificates, so it refuses OIDC and password sign-ins that need one. Its log says why, at start-up and when it refuses a sign-in: look for `issuance:`. If the CA files are missing, restore them from another broker or your backup, then restart this one.
+A broker has no usable certificate authority (CA) for sign-in certificates, so it refuses OIDC and password sign-ins that need one. Its log says why, at start-up and when it refuses a sign-in: look for `issuance:`. If the CA files are missing, restore them from another broker or your backup (not a CA that leaked), then restart this one.
 
 With Helm, put the Secret `port49-issuing-ca` back from your secrets manager or a backup, unless that CA leaked: a pod waits for it and starts by itself. If the CA expired, follow the key rotation guide. Run `port49-broker init-issuing-ca` only on a new install, because it makes a different CA.
 

@@ -495,7 +495,7 @@ port49d waits for etcd for [`start_timeout`](https://blanketfish.github.io/port4
 
 The issuing CA signs the certificates the broker gives people. Every broker must hold the same one.
 
-!!! warning "Don't run `init-issuing-ca` or `forget-issuing-ca` to fix this"
+!!! warning "Don't run `init-issuing-ca` or `forget-issuing-ca` until you know which CA is right"
     `init-issuing-ca` makes a different CA. After `forget-issuing-ca`, every certificate the old CA issued stops working.
 
 ```text title="What the log says"

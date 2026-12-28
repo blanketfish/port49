@@ -515,7 +515,7 @@ config: keys.k version 2 secret_ref file:...: lstat ...: no such file
 
 The Secret `port49-device-keys` has no entry with that name. Make it again with one entry for every version the policy names ([Rotate a device key](https://blanketfish.github.io/port49/latest/operate/keys/device-key/)), or take the policy line that names it out.
 
-A pod in `ContainerCreating` misses a Secret, a ConfigMap, or a file of a Secret: `kubectl describe pod` names it. [Make it as in the install](https://blanketfish.github.io/port49/latest/install/helm/#3-make-the-secrets).
+A pod in `ContainerCreating` misses a Secret, ConfigMap or Secret file: `kubectl describe pod` names it. [Make it as in the install](https://blanketfish.github.io/port49/latest/install/helm/#3-make-the-secrets).
 
 Never make a new encryption key to get past this. port49 can't read what it stored under the old one.
 
@@ -549,7 +549,7 @@ port49d waits for etcd for [`start_timeout`](https://blanketfish.github.io/port4
 
 ## The broker refuses its issuing CA
 
-**Don't restart the brokers that still run.** A running broker read its CA when it started; only the pod that starts now is refused.
+**Don't restart the brokers that still run:** they read their CA at the start; only the new pod is refused.
 The issuing CA is the Secret `port49-issuing-ca`, and every broker must read the same one.
 
 !!! warning "Don't run `init-issuing-ca` or `forget-issuing-ca` until you know which CA is right"
@@ -569,14 +569,14 @@ issuance: the issuing CA in /etc/port49/issuing-ca (sha256:...) is not the one t
 The first fingerprint is the Secret's, the second the store's. Ask first: was the store's CA replaced because it leaked, or are you not sure? Then put back
 nothing of it, neither key nor certificate: stop every broker, check that all read the CA you want, run `forget-issuing-ca.sh` with the second fingerprint, and people sign in again.
 If it did not leak, the Secret is wrong (put back the right one), or the store is older (a restore): run the script as above.
-If `finish` ran before any broker restarted, you can instead put the old certificate back as `issuing-ca-previous.pem`: it stays trusted until `finish` and a restart of every broker.
-If no copy of the CA exists, [make a new one and forget the old](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/#if-the-ca-is-lost).
+If `finish` ran before any broker restarted and the CA did not leak, you can instead put the old certificate back as `issuing-ca-previous.pem`: it stays trusted until `finish` and a restart of every broker.
+No copy of the CA left: [make a new one and forget the old](https://blanketfish.github.io/port49/latest/operate/keys/issuing-ca/#if-the-ca-is-lost).
 
 ```text title="What the log says"
 issuance: the store's issuing CA record kept changing under this start; start again
 ```
 
-Two brokers started at once. Kubernetes tries again.
+Two brokers started at once; Kubernetes tries again.
 
 ## The broker can't write its state directory
 
