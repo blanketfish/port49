@@ -269,8 +269,8 @@ func answer(resp *http.Response, v any, max int64) error {
 		if resp.StatusCode == http.StatusForbidden && e.Error == "forbidden" {
 			return ErrNotListed
 		}
-		for _, known := range []error{ErrUnknownChange, ErrNotOnList, ErrTooManyToApprove, ErrWrongCount, ErrBusy, ErrUnknownRun} {
-			if e.Error == allowErrors[known] {
+		for known, word := range allowErrors {
+			if e.Error == word {
 				return known
 			}
 		}
