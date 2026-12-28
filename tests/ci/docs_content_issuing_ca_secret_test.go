@@ -37,3 +37,30 @@ func init() {
 	)
 	mustSay["install/velero.md"] = append(mustSay["install/velero.md"], "issuing CA's key")
 }
+
+// kubectl replace --force copies its standard input into a file in the temporary folder before it deletes and creates; the CA's key must not go
+// through it. A lost CA is made with a delete, then a create, which stream.
+func TestNoPageOrCellPutsTheIssuingCAKeyThroughReplaceForce(t *testing.T) {
+	for _, dir := range []string{"docs/site", "deploy/helm", "tests/kind", "internal/port49d"} {
+		err := filepath.WalkDir(filepath.Join(repoRoot, filepath.FromSlash(dir)), func(p string, d os.DirEntry, err error) error {
+			if err != nil || d.IsDir() || strings.HasSuffix(p, "_test.go") && strings.Contains(p, "tests/ci") {
+				return err
+			}
+			if ext := filepath.Ext(p); ext != ".md" && ext != ".go" && ext != ".yaml" && ext != ".sh" && ext != ".tpl" {
+				return nil // no file that holds a key is read
+			}
+			b, err := os.ReadFile(p)
+			if err != nil {
+				return nil
+			}
+			text := string(b)
+			if strings.Contains(text, "replace --force") || strings.Contains(text, `"replace", "--force"`) {
+				t.Errorf("%s puts a key through kubectl replace --force", p)
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+}

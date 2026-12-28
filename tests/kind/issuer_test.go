@@ -85,6 +85,43 @@ func (s *smoke) step(name string) error {
 	return err
 }
 
+// replaceWithNewCA is the page's two commands for a lost CA: delete the Secret, then create it from `new`. a forced replace would copy
+// its standard input, the new key, into a file in the temporary folder, so it is never used for a key.
+func (s *smoke) replaceWithNewCA() error {
+	s.t.Helper()
+	s.c.Kubectl("-n", ns, "delete", "secret", caSecret, "--ignore-not-found")
+	_, err := s.pipe(s.port49dCmd("new"), s.kubectlCmd("create", "-f", "-"))
+	return err
+}
+
+// podUID is the pod's identity: a pod the StatefulSet makes again under the same name has another one.
+func (s *smoke) podUID(pod string) string {
+	return strings.TrimSpace(s.c.Kubectl("-n", ns, "get", "pod", pod, "-o", "jsonpath={.metadata.uid}"))
+}
+
+// newPodCrashLoops waits for a pod that is not the one with oldUID to crash-loop, and returns its log. The pod from the step before may
+// still be crash-looping, so the name alone proves nothing: the old pod's state must not pass for the new one's.
+func (s *smoke) newPodCrashLoops(pod, oldUID string, within time.Duration) (string, bool) {
+	s.t.Helper()
+	deadline := time.Now().Add(within)
+	for time.Now().Before(deadline) {
+		if uid, err := s.c.KubectlTry("", "-n", ns, "get", "pod", pod, "-o", "jsonpath={.metadata.uid}"); err == nil && strings.TrimSpace(uid) != "" &&
+			strings.TrimSpace(uid) != oldUID {
+			if p, err := s.c.Pod(ns, pod); err == nil && (p.Waiting == "CrashLoopBackOff" || p.Restarts >= 2) {
+				if again, _ := s.c.KubectlTry("", "-n", ns, "get", "pod", pod, "-o", "jsonpath={.metadata.uid}"); strings.TrimSpace(again) == strings.TrimSpace(uid) {
+					log, err := s.c.KubectlTry("", "-n", ns, "logs", pod, "--previous")
+					if err != nil || strings.TrimSpace(log) == "" {
+						log, _ = s.c.KubectlTry("", "-n", ns, "logs", pod)
+					}
+					return log, true
+				}
+			}
+		}
+		time.Sleep(3 * time.Second)
+	}
+	return "", false
+}
+
 // files is the names of the files in the CA's Secret, never what is in them.
 func (s *smoke) caFiles() string {
 	return strings.TrimSpace(s.c.Kubectl("-n", ns, "get", "secret", caSecret, "-o", `go-template={{range $k, $v := .data}}{{$k}} {{end}}`))
@@ -128,6 +165,16 @@ func (s *smoke) mintAt(pod string, p shapetest.Person) (int, bool) {
 func (s *smoke) signInAt(pod string) shapetest.Person {
 	s.t.Helper()
 	return shapetest.SignIn(s.t, s.idp, s.brokerDir, s.forward("pod/"+pod, 8443), person)
+}
+
+// wantRefused is a certificate that the broker's CAs no longer cover. A refusal that comes with a failed connection proves nothing, so the same
+// broker takes a new certificate first: the answer is the old certificate's alone.
+func (s *smoke) wantRefused(pod string, old shapetest.Person, why string) {
+	s.t.Helper()
+	s.wantMint(pod, s.signInAt(pod), why+" (control: a new certificate at the same broker)")
+	if status, ok := s.mintAt(pod, old); status == 200 || ok {
+		s.t.Fatalf("%s: %s took the old certificate (status %d)", why, pod, status)
+	}
 }
 
 func (s *smoke) wantMint(pod string, p shapetest.Person, why string) {
@@ -208,9 +255,7 @@ func (s *smoke) cellIssuerRotate(t *testing.T) {
 		t.Fatalf("after finish the Secret has the files %q", got)
 	}
 	s.restartBrokers("t-broker-0", "t-broker-1")
-	if status, ok := s.mintAt("t-broker-0", c1); status == 200 && ok {
-		t.Fatal("C1 still gets a token after finish")
-	}
+	s.wantRefused("t-broker-0", c1, "C1 after finish")
 	if a, b := s.fingerprint("t-broker-0"), s.fingerprint("t-broker-1"); a != fresh || b != fresh {
 		t.Fatalf("after finish the brokers issue as %s and %s, want the new CA %s", a, b, fresh)
 	}
@@ -256,24 +301,31 @@ func (s *smoke) cellIssuerWrongSecret(t *testing.T) {
 	}
 
 	// another CA: the restart rolls from the highest pod, the first to start crash-loops and the rollout stops there
-	if _, err := s.pipe(s.port49dCmd("new"), s.kubectlCmd("replace", "--force", "-f", "-")); err != nil {
+	if err := s.replaceWithNewCA(); err != nil {
 		t.Fatalf("a second CA: %v", err)
 	}
+	before := s.podUID("t-broker-1")
 	s.c.Kubectl("-n", ns, "rollout", "restart", "statefulset/"+release+"-broker")
-	if !s.c.WaitCrashLoop(ns, "t-broker-1", 5*time.Minute) {
-		t.Fatal("t-broker-1 does not crash-loop with another CA in the Secret")
+	log, ok := s.newPodCrashLoops("t-broker-1", before, 5*time.Minute)
+	if !ok {
+		t.Fatal("a new t-broker-1 does not crash-loop with another CA in the Secret")
 	}
-	log := s.c.Kubectl("-n", ns, "logs", "t-broker-1")
 	if got := regexp.MustCompile(`sha256:[0-9a-f]{64}`).FindAllString(log, -1); len(got) < 2 || !strings.Contains(log, original) {
 		t.Fatalf("the refusal names %d fingerprints, want the Secret's and the store's (%s)", len(got), original)
 	}
 	stillSignsIn("another CA in the Secret")
 
 	// a Secret without the key
-	put("replace --force", without)
+	s.c.Kubectl("-n", ns, "delete", "secret", caSecret, "--ignore-not-found")
+	put("create", without)
+	before = s.podUID("t-broker-1")
 	s.c.Kubectl("-n", ns, "delete", "pod", "t-broker-1", "--wait=false")
-	if !s.c.WaitCrashLoop(ns, "t-broker-1", 5*time.Minute) {
-		t.Fatal("t-broker-1 does not crash-loop with no key in the Secret")
+	noKeyLog, ok := s.newPodCrashLoops("t-broker-1", before, 5*time.Minute)
+	if !ok {
+		t.Fatal("a new t-broker-1 does not crash-loop with no key in the Secret")
+	}
+	if !strings.Contains(noKeyLog, "can't be used") || !strings.Contains(noKeyLog, "issuing-ca.key") {
+		t.Fatalf("the new pod's log does not say that the CA can't be used and name issuing-ca.key: %q", kindtest.Filter(noKeyLog))
 	}
 	stillSignsIn("a Secret without the key")
 
@@ -303,7 +355,7 @@ func (s *smoke) cellIssuerWrongSecret(t *testing.T) {
 // Cell issuer_forget, last: a new CA and forget-issuing-ca.sh with the old fingerprint. The brokers start and a sign-in works.
 func (s *smoke) cellIssuerForget(t *testing.T) {
 	old := s.fingerprint("t-broker-0")
-	if _, err := s.pipe(s.port49dCmd("new"), s.kubectlCmd("replace", "--force", "-f", "-")); err != nil {
+	if err := s.replaceWithNewCA(); err != nil {
 		t.Fatalf("a new CA: %v", err)
 	}
 	cmd := exec.Command("bash", filepath.Join(s.chart, "scripts", "forget-issuing-ca.sh"), ns, release, "--current", old)
@@ -392,8 +444,6 @@ func (s *smoke) cellESOIssuingCA(t *testing.T) {
 	if got := s.caFiles(); strings.Contains(got, "next") || strings.Contains(got, "previous") {
 		t.Fatalf("after finish the Secret still has the files %q: External Secrets keeps what the store dropped, so the page needs a kubectl patch to remove them", got)
 	}
-	if status, ok := s.mintAt("t-broker-0", c1); status == 200 && ok {
-		t.Fatal("C1 still gets a token after finish")
-	}
+	s.wantRefused("t-broker-0", c1, "C1 after finish")
 	s.wantMint("t-broker-2", s.signInAt("t-broker-1"), "a certificate of the new CA")
 }
