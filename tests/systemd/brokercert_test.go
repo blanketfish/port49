@@ -66,6 +66,7 @@ func brokerCertificateCell(t *testing.T, u stack) {
 		b.put("/etc/port49/broker/broker-key.pem", "port49-broker:port49-broker", "0400", oldKey)
 		b.put("/etc/port49/port49-broker.yaml", "root:root", "0644", oldCfg)
 		b.sh("rm -f /etc/port49/broker/broker-ca-bundle.pem; systemctl restart port49-broker")
+		shapetest.Ready(t, "127.0.0.1:9050") // a port that isn't served yet may drop a connection, and a mint takes that for a finding
 	}
 	finished := false
 	t.Cleanup(func() {
@@ -151,6 +152,7 @@ func brokerCertificateCell(t *testing.T, u stack) {
 	b.put("/etc/port49/broker/broker-ca-bundle.pem", "root:root", "0644", string(bundle))
 	b.put("/etc/port49/port49-broker.yaml", "root:root", "0644", replaced(t, oldCfg, "\nbroker:\n", "\nbroker:\n  tls_ca_bundle_file: /etc/port49/broker/broker-ca-bundle.pem\n"))
 	b.runPage(brokerCertPage, "another CA, step 1", other[0])
+	shapetest.Ready(t, "127.0.0.1:9050")
 	// 2. A login reads the bundle the broker sends, and the client keeps it as the CAs it trusts.
 	sent := shapetest.BrokerCABundle(t, u.brokerDir, addr)
 	if strings.Count(sent, "BEGIN CERTIFICATE") != 2 || !strings.Contains(sent, strings.TrimSpace(string(u.cas.Broker.PEM()))) || !strings.Contains(sent, strings.TrimSpace(string(other2.PEM()))) {
@@ -178,6 +180,7 @@ func brokerCertificateCell(t *testing.T, u stack) {
 	b.put("/etc/port49/port49-broker.yaml", "root:root", "0644", oldCfg)
 	b.sh("rm -f /etc/port49/broker/broker-ca-bundle.pem")
 	b.runPage(brokerCertPage, "another CA, step 5, the restart", other[0])
+	shapetest.Ready(t, "127.0.0.1:9050")
 	if got := shapetest.BrokerCABundle(t, shapetest.TrustDir(t, u.brokerDir, other2.PEM()), addr); got != "" {
 		t.Fatal("the broker still sends a CA bundle after the setting was taken out")
 	}
