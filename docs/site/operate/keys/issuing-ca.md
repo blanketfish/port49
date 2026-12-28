@@ -80,13 +80,7 @@ at a time, and check that etcd is up first: a broker waits for it at the start.
 
 === "Helm"
 
-    Three [`port49d key issuing-ca`](../../reference/commands/port49d.md#port49d-key-issuing-ca) steps, each followed by this restart. `kubectl` refuses a write
-    if the Secret changed in between. If a step fails, don't restart.
-
-    ```sh title="Where you run kubectl and helm"
-    kubectl -n port49 rollout restart statefulset/port49-broker
-    kubectl -n port49 rollout status statefulset/port49-broker
-    ```
+    Three [`port49d key issuing-ca`](../../reference/commands/port49d.md#port49d-key-issuing-ca) steps. Each block changes the Secret, then restarts the brokers, joined by `&&`: a failed step stops what follows.
 
     === "Kubernetes Secret"
 
@@ -94,42 +88,48 @@ at a time, and check that etcd is up first: a broker waits for it at the start.
            Each logs `trusting the staged next CA too`. Go on only when all do:
 
             ```sh title="Where you run kubectl and helm"
-            kubectl -n port49 get secret port49-issuing-ca -o json | port49d key issuing-ca stage | kubectl replace -f -
+            kubectl -n port49 get secret port49-issuing-ca -o json | port49d key issuing-ca stage | kubectl replace -f - &&
+              kubectl -n port49 rollout restart statefulset/port49-broker &&
+              kubectl -n port49 rollout status statefulset/port49-broker
             ```
 
         2. [`switch`](../../reference/commands/port49d.md#port49d-key-issuing-ca-switch) makes it the CA that signs. The old certificate stays, so sessions go on:
 
             ```sh title="Where you run kubectl and helm"
-            kubectl -n port49 get secret port49-issuing-ca -o json | port49d key issuing-ca switch | kubectl replace -f -
+            kubectl -n port49 get secret port49-issuing-ca -o json | port49d key issuing-ca switch | kubectl replace -f - &&
+              kubectl -n port49 rollout restart statefulset/port49-broker &&
+              kubectl -n port49 rollout status statefulset/port49-broker
             ```
 
         3. A day later, [`finish`](../../reference/commands/port49d.md#port49d-key-issuing-ca-finish) removes the old one:
 
             ```sh title="Where you run kubectl and helm"
-            kubectl -n port49 get secret port49-issuing-ca -o json | port49d key issuing-ca finish | kubectl replace -f -
+            kubectl -n port49 get secret port49-issuing-ca -o json | port49d key issuing-ca finish | kubectl replace -f - &&
+              kubectl -n port49 rollout restart statefulset/port49-broker &&
+              kubectl -n port49 rollout status statefulset/port49-broker
             ```
 
     === "Secrets manager"
 
         The command refuses a Secret that External Secrets fills. Change the copy in your secrets manager instead: one secret, `port49/issuing-ca`.
-        After each step, sync and look before you restart:
+        After each step, sync and look:
 
         ```sh title="Where you run kubectl and helm"
-        vault kv get -mount=secret -format=json -field=data port49/issuing-ca | port49d key issuing-ca stage | vault kv put -mount=secret port49/issuing-ca -
-        kubectl -n port49 annotate externalsecret port49-issuing-ca force-sync="$(date +%s)" --overwrite
-        kubectl -n port49 describe secret port49-issuing-ca
+        vault kv get -mount=secret -format=json -field=data port49/issuing-ca | port49d key issuing-ca stage | vault kv put -mount=secret port49/issuing-ca - &&
+          kubectl -n port49 annotate externalsecret port49-issuing-ca force-sync="$(date +%s)" --overwrite &&
+          kubectl -n port49 describe secret port49-issuing-ca
         ```
 
-        The commands are `stage`, then `switch`, then, a day later, `finish`, as in the other tab. `describe` lists names, never content: wait for the
-        files the step adds or removes. We haven't run the `vault` lines against a real Vault.
+        Then restart the brokers as in the other tab, only when `describe` lists the files you expect.
+
+        Use `switch` and `finish` the same way. `describe` lists names, never content. We haven't run the `vault` lines against a real Vault.
 
 "A day" covers the longest [`certificate_lifetime`](../../reference/config/port49d.md#broker-identity-issuance-certificate_lifetime), 24 hours. People still
 hold certificates from the old CA until then.
 
 ## Check it
 
-Every broker logs `issuing as ... (sha256:...)` at its start, with the same new fingerprint on each. With systemd or containers, a broker that says it `is behind a promotion` missed the copy
-in the switch step. For `issuance: this broker's issuing CA (...)`, see the page for [systemd](../../fix/wont-start-systemd.md#the-broker-refuses-its-issuing-ca),
+Every broker logs `issuing as ... (sha256:...)` at its start, with the same new fingerprint. With systemd or containers, `is behind a promotion` means a broker missed the copy. For `issuance: this broker's issuing CA (...)`, see the page for [systemd](../../fix/wont-start-systemd.md#the-broker-refuses-its-issuing-ca),
 [containers](../../fix/wont-start-containers.md#the-broker-refuses-its-issuing-ca) or [Helm](../../fix/wont-start-helm.md#the-broker-refuses-its-issuing-ca).
 
 ## If the CA's key leaked, or the CA has expired {#leaked}
