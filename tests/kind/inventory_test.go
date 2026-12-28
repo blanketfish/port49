@@ -115,7 +115,7 @@ func (s *smoke) cellInventory(t *testing.T) {
 	shapetest.WaitFor(t, "the inventory signing key's public file in the running pod t-port49d-0", 4*time.Minute, func() bool {
 		_, err := s.c.KubectlTry("", "-n", ns, "exec", "t-port49d-0", "--", "port49d", "inventory", "compare", "--config", "/etc/port49/config/port49d.yaml",
 			"--verify-key", "/etc/port49/config/inventory-signing.pub", "https://t-inventory."+ns+".svc:8445")
-		return err == nil || !strings.Contains(err.Error(), "inventory-signing.pub: no such file or directory")
+		return err == nil || !keyFileMissing(err.Error())
 	})
 	if out, err := page.try("inventory compare --config"); err == nil || !strings.Contains(out, "smoke1") ||
 		(!strings.Contains(out, "Don't switch yet") && !strings.Contains(out, "would refuse this list")) {
