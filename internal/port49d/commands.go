@@ -103,13 +103,13 @@ var commandNotes = map[string]string{
 		"service runs as, who must be able to write to the directory. It never replaces a file.\n\nIf you make a new pair, give port49d the new " +
 		"signing.pub before the service uses the new key, or port49d refuses new inventories.",
 	"port49d inventory compare": "URL is the address of the inventory service, https://HOST:8445. It asks the service for its list and gives it to " +
-		"the code that port49d's reload runs on a list from the service, so the first line says what port49d would do: that it is safe to switch, that logins would stop on N devices (N counts every device on which a login would stop, for any reason), or that port49d would refuse the list, with the reason. " +
+		"the code that port49d's reload runs on a list from the service, so the first line says what port49d would do. There are four answers: it is safe to switch; some devices would work differently and need a look first (another platform, a second factor that a scope asks for, another address); logins would stop on N devices (N counts every device on which a login would stop, for any reason); or port49d would refuse the list, with the reason. " +
 		"Below it are the devices in each group, the new devices, and one line for " +
 		"what to do next.\n\n" +
 		"It compares with the inventory file's copy from port49d's last run, which is what a switch starts from, and says when the file on " +
 		"disk is another. With an inventory service already in port49d.yaml, it compares with the list port49d stored from that " +
 		"service. It reads port49d.yaml for the policy, the inventory file, the limits, and the certificate and CA that port49d uses for " +
-		"etcd; the service must list that certificate under readers. It reads no device key, and it checks the signature with the " +
+		"etcd; the service must list that certificate under readers. It looks for each file that holds one of the policy's keys for TACACS+ and reads none, and it checks the signature with the " +
 		"inventory signing key's public file (signing.pub): a list that does not verify is not shown. Nothing is written and nothing is " +
 		"switched.\n\n" +
 		"Run it as the user port49d runs as, because it reads that user's key files: sudo -u port49d port49d inventory compare URL. As " +
@@ -203,7 +203,7 @@ var commandExits = map[string]string{
 	"port49d key sealing":              "0 done; 1 nothing was made, and it says why; 2 the flags are wrong.",
 	"port49d key device":               "0 done; 1 nothing was made, and it says why; 2 the flags are wrong.",
 	"port49d key inventory":            "0 done; 1 nothing was made, and it says why; 2 the flags are wrong.",
-	"port49d inventory compare":        "0 port49d would accept the list and no login stops; 1 the lists could not be compared, and it says why; 2 the flags are wrong; 3 a login would stop, or port49d would refuse the list.",
+	"port49d inventory compare":        "0 port49d would accept the list, nothing stops and nothing works differently; 1 the lists could not be compared, and it says why; 2 the flags are wrong; 3 a login would stop, some device would work differently, port49d would refuse the list, or the policy of its next start can't be known.",
 	"port49d keys-diagnose":            "0 a key matches; 1 none does, or the capture has no packet from the device; 2 the flags are wrong.",
 	"port49d store-status":             "0 every store answers; 3 a store does not answer, or is not open yet; 1 port49d did not answer, or is busy with another store-status; 2 the flags are wrong.",
 	"port49-broker store-status":       "0 every store answers; 3 a store does not answer, or is not open yet; 1 the broker did not answer, or is busy with another store-status; 2 the flags are wrong.",

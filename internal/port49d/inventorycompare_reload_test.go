@@ -6,6 +6,8 @@ import (
 	"crypto/ed25519"
 	"fmt"
 	"net/netip"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,15 +16,21 @@ import (
 	"github.com/blanketfish/port49/internal/admission"
 	"github.com/blanketfish/port49/internal/bundle"
 	"github.com/blanketfish/port49/internal/config"
+	"github.com/blanketfish/port49/internal/policy"
 )
 
 // compareRig is a port49d that has the devices old: after an inventory file (onFile), with the 10 % and 3 limits of a start,
 // or on a list of the service that it stored.
 func compareRig(t *testing.T, onFile bool, old []admission.Device) *serviceRig {
 	t.Helper()
-	rig := newServiceRig(t, sitePolicy)
+	return compareRigWith(t, onFile, old, sitePolicy)
+}
+
+func compareRigWith(t *testing.T, onFile bool, old []admission.Device, policyBody string) *serviceRig {
+	t.Helper()
+	rig := newServiceRig(t, policyBody)
 	rig.r.cfg.MaxRemovedPercent = 100 // the rig starts with one other device
-	rig.receive(rig.doc(t, 1, sitePolicy, 0, old...))
+	rig.receive(rig.doc(t, 1, policyBody, 0, old...))
 	rig.r.cfg.MaxRemovedPercent, rig.r.cfg.MaxConnectionChanges = 10, 3
 	rig.cfg = rig.r.cfg
 	if onFile {
@@ -34,6 +42,59 @@ func compareRig(t *testing.T, onFile bool, old []admission.Device) *serviceRig {
 	rig.out = &syncBuffer{}
 	rig.now = rig.now.Add(time.Minute)
 	return rig
+}
+
+// touchPolicy is sitePolicy with a scope that asks for a security key touch from the devices with tier core.
+const touchPolicy = `
+platform_set: 1.0.0
+scopes:
+  - {name: all_devices, match: {}}
+  - {name: core_tier, match: {tier: core}, on_missing: exclude, security_log: true, per_login_mfa: {accept: [hardware_key_touch]}}
+roles: [{name: r, privilege: admin, permit: ["**"]}]
+subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
+grants: [{subject: s, scope: all_devices, roles: [r]}]
+key_groups: [{match: {attributes: {site: room}}, key_ref: k}, {match: {attributes: {site: core}}, key_ref: core}]
+` + runKeys + "  core:\n    current: {version: 1, secret_ref: env:PORT49_KEY_CORE}\n"
+
+func onPlatform(ds []admission.Device, name string) []admission.Device {
+	out := slices.Clone(ds)
+	for i := range out {
+		out[i].Platform = name
+	}
+	return out
+}
+
+func inTier(ds []admission.Device, tier string) []admission.Device {
+	out := slices.Clone(ds)
+	for i := range out {
+		attrs := map[string]string{"tier": tier}
+		for k, v := range out[i].Attributes {
+			attrs[k] = v
+		}
+		out[i].Attributes = attrs
+	}
+	return out
+}
+
+// whatLoginsDo is what each subject's login to each device named is, from the policy's own decisions: whether it resolves, what it
+// is held to, and what the device would be told of three commands. It is the oracle that the table below holds compare to.
+func whatLoginsDo(p *policy.Policy, devices []admission.Device, now time.Time) map[string]string {
+	out := map[string]string{}
+	for _, d := range devices {
+		var parts []string
+		for _, s := range p.SubjectNames() {
+			for _, line := range []string{"show version", "configure terminal", "show running-config"} {
+				res, outcome, err := p.Decide(s, "", d, line, now)
+				if err != nil {
+					parts = append(parts, s+": no login")
+					break
+				}
+				parts = append(parts, fmt.Sprintf("%s %q: %v %s %s", s, line, outcome.Permit, outcome.Reason, res.PerLoginMFA.String()))
+			}
+		}
+		out[d.Name] = d.Platform + " " + strings.Join(parts, "; ")
+	}
+	return out
 }
 
 func twoAddresses(name string) admission.Device {
@@ -84,9 +145,19 @@ func TestCompareAndTheReloadAgreeOnEveryPair(t *testing.T) {
 		{"on the service: one of five is left out", false, room(1, 5), room(1, 4), false, true, 1},
 		{"on the service: the service counted the keys", false, room(1, 20), core(1, 20), false, false, 20},
 		{"on the service: the list is dated a day ahead", false, room(1, 20), room(1, 20), true, true, 0},
+		{"every device is on another platform", true, room(1, 20), onPlatform(room(1, 20), "cisco_iosxe"), false, false, 0},
+		{"on the service: every device is on another platform", false, room(1, 20), onPlatform(room(1, 20), "cisco_iosxe"), false, false, 0},
+		{"twenty devices join a scope that asks for a key touch", true, room(1, 20), inTier(room(1, 20), "core"), false, false, 0},
+		{"on the service: twenty devices join a scope that asks for a key touch", false, room(1, 20), inTier(room(1, 20), "core"), false, false, 0},
+		{"twenty devices leave a scope that asks for a key touch", true, inTier(room(1, 20), "core"), room(1, 20), false, false, 0},
+		{"new devices alone", true, room(1, 20), cat(room(1, 20), room(21, 22)), false, false, 0},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			rig := compareRig(t, c.onFile, c.old)
+			pol := sitePolicy
+			if strings.Contains(c.name, "key touch") {
+				pol = touchPolicy
+			}
+			rig := compareRigWith(t, c.onFile, c.old, pol)
 			before := rig.b.Policy.Load()
 			have := compareHave{old: before, firstFile: c.onFile}
 			if !c.onFile {
@@ -99,7 +170,7 @@ func TestCompareAndTheReloadAgreeOnEveryPair(t *testing.T) {
 			if c.ahead {
 				rig.now = rig.now.Add(24 * time.Hour)
 			}
-			d := rig.doc(t, 2, sitePolicy, 0, c.new...)
+			d := rig.doc(t, 2, pol, 0, c.new...)
 			if c.ahead {
 				rig.now = rig.now.Add(-24 * time.Hour)
 			}
@@ -120,6 +191,39 @@ func TestCompareAndTheReloadAgreeOnEveryPair(t *testing.T) {
 			}
 			if len(r.Stops) != c.stops {
 				t.Errorf("%d devices stop, want %d: %+v", len(r.Stops), c.stops, r.Stops)
+			}
+			// Whatever the policy's own decisions say would be different for a device that is kept must be said: as a login that
+			// stops, or as a device that works differently. Nothing may be left to "safe".
+			if j.next != nil {
+				kept := map[string]admission.Device{}
+				for _, d := range before.Devices() {
+					kept[d.Name] = d
+				}
+				var was, now2 []admission.Device
+				for _, d := range j.next.Devices() {
+					if o, ok := kept[d.Name]; ok {
+						was, now2 = append(was, o), append(now2, d)
+					}
+				}
+				a, b := whatLoginsDo(before, was, now), whatLoginsDo(j.next, now2, now)
+				said := map[string]bool{}
+				for _, s := range r.Stops {
+					said[s.Device] = true
+				}
+				for _, ch := range r.Changes {
+					said[ch.Device] = true
+				}
+				for name := range a {
+					if a[name] != b[name] && !said[name] {
+						t.Errorf("%s: the policy decides differently and compare says nothing:\n%s\n%s", name, a[name], b[name])
+					}
+				}
+			}
+			changing := map[string]int{"every device is on another platform": 20, "on the service: every device is on another platform": 20,
+				"twenty devices join a scope that asks for a key touch": 20, "on the service: twenty devices join a scope that asks for a key touch": 20,
+				"twenty devices leave a scope that asks for a key touch": 20}[c.name]
+			if r.DevicesChanging != changing {
+				t.Errorf("%d devices work differently, want %d: %+v", r.DevicesChanging, changing, r.Changes)
 			}
 			if !reloadRefused {
 				after := rig.b.Policy.Load()
@@ -192,5 +296,51 @@ func TestCompareWritesNothingInStateDirForAListThatWentBack(t *testing.T) {
 	}
 	if after := cmpTree(t, dir); after != before {
 		t.Fatalf("compare wrote in state_dir:\n%s\n--\n%s", before, after)
+	}
+}
+
+// The reload's judging of a service list ends the page about an address that was held for another device when the claim is undone, even
+// where the list is refused for something else (judgeList's stillClaimed). Compare shares judgeList, so a list that forgets it fails here.
+func TestAListOfTheServiceThatUndoesAClaimedAddressEndsThePageThoughRefused(t *testing.T) {
+	rig := compareRig(t, false, atSite("room", 1, 20))
+	claimed := func() float64 { return testutil.ToFloat64(rig.m.HeldAddressesClaimed) }
+	devices := readdressed("room", 1, 20)
+	devices[0].Addresses = atSite("room", 2, 2)[0].Addresses
+	seq := int64(2)
+	send := func(ds []admission.Device) {
+		rig.now = rig.now.Add(time.Minute)
+		rig.receive(rig.doc(t, seq, keyEdit, 0, ds...))
+		seq++
+	}
+	send(devices)
+	if claimed() != 1 {
+		t.Fatalf("gauge %v: %s", claimed(), rig.out.String())
+	}
+	send(devices[:10])
+	if claimed() != 1 {
+		t.Fatalf("another fault ended the page: gauge %v: %s", claimed(), rig.out.String())
+	}
+	send(atSite("room", 1, 10))
+	if claimed() != 0 || testutil.ToFloat64(rig.m.InventoryBundleRefused) != 1 {
+		t.Fatalf("gauge %v with the claim undone: %s", claimed(), rig.out.String())
+	}
+}
+
+// A service that went back is not trusted to have counted the changes of keys itself, and compare reads the record of that as the
+// reload does: the same list of keys that is taken without the record is refused with it.
+func TestCompareReadsTheRecordThatTheSequenceWentBack(t *testing.T) {
+	rig := compareRig(t, false, atSite("room", 1, 20))
+	p, err := readPersisted(rig.cfg.InventoryService.StateDir, []ed25519.PublicKey{rig.pub})
+	if err != nil || p == nil {
+		t.Fatal(p, err)
+	}
+	rig.now = rig.now.Add(time.Minute)
+	d := rig.doc(t, 2, sitePolicy, 0, atSite("core", 1, 20)...)
+	keys := []ed25519.PublicKey{rig.pub}
+	if j := judgeCompare(rig.r.cfg, compareHave{old: rig.b.Policy.Load(), inForce: p}, keys, d.raw, rig.now); j.refusal != nil {
+		t.Fatalf("without the record: %v", j.refusal)
+	}
+	if j := judgeCompare(rig.r.cfg, compareHave{old: rig.b.Policy.Load(), inForce: p, wentBack: 1}, keys, d.raw, rig.now); j.refusal == nil {
+		t.Fatal("with the record that the sequence went back, the changes of keys were taken on the service's word")
 	}
 }

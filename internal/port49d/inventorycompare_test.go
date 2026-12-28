@@ -152,7 +152,33 @@ func newCmpFixtureWith(t *testing.T, policyBody, current, next string, readers b
 	f.publish()
 	f.cfg = filepath.Join(f.dir, "port49d.yaml")
 	f.write(f.cfg, f.config("inventory_file: "+f.inv+"\n"), 0o600)
+	f.keepLastRun(policyBody, current)
 	return f
+}
+
+// keepLastRun is the record a running port49d leaves: the policy and the inventory file in force, by the bytes.
+func (f *cmpFixture) keepLastRun(policyBody, inventoryBody string) {
+	f.t.Helper()
+	spool := filepath.Join(f.dir, "acct.jsonl")
+	f.write(spool+".last_policy.yaml", policyBody, 0o600)
+	f.write(spool+".last_inventory.yaml", inventoryBody, 0o600)
+	rec, err := json.Marshal(lastRun{Version: lastRunVersion, Policy: keptFile{InForce: engine.HashOf([]byte(policyBody))},
+		Inventory: keptFile{InForce: engine.HashOf([]byte(inventoryBody))}})
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	f.write(spool+".last_run.json", string(rec), 0o600)
+}
+
+// forgetLastRun is a port49d that has never run on this file.
+func (f *cmpFixture) forgetLastRun() {
+	f.t.Helper()
+	spool := filepath.Join(f.dir, "acct.jsonl")
+	for _, n := range []string{".last_run.json", ".last_policy.yaml", ".last_inventory.yaml"} {
+		if err := os.Remove(spool + n); err != nil {
+			f.t.Fatal(err)
+		}
+	}
 }
 
 func (f *cmpFixture) write(path, body string, mode os.FileMode) {
@@ -279,7 +305,7 @@ func TestCompareSaysWhatEachChangeDoes(t *testing.T) {
 	}
 	tk := "TACACS+ " + "key "
 	for _, want := range []string{"leaf-01", tk + "prod_key → " + tk + "lab_key", "leaf-02", "tls → " + tk + "lab_key", "leaf-03",
-		"address 10.0.0.3 → 10.0.0.33", "leaf-04", "platform arista_eos → cisco_nxos", "Also changed, and nothing stops: 1 device",
+		"address 10.0.0.3 → 10.0.0.33", "leaf-04", "platform arista_eos → cisco_nxos", "Would be answered as another platform",
 		"Change the TACACS+ key, transport or address"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("no %q in:\n%s", want, out)
@@ -591,7 +617,7 @@ func TestCompareCountsEveryLoginThatWouldStop(t *testing.T) {
 			"", stopNoAccess, "no scope with a grant selects them any more"},
 		{"some people lose it", cmpPol("", partial, "[{subject: s, scope: lab, roles: [r]}, {subject: t, scope: everyone, roles: [r]}]"),
 			cmpDevices(cmpAt(1, 20, "arista_eos", "site: lab")...), cmpDevices(append(cmpAt(1, 1, "arista_eos", "site: hq"), cmpAt(2, 20, "arista_eos", "site: lab")...)...),
-			"", stopScope, "some people would lose them"},
+			"", stopScope, "some people would lose access to them"},
 		{"the policy would not serve it", comparePolicy, cmpDevices(cmpRange(1, 20)...),
 			cmpDevices(append(cmpRange(2, 20), cmpDev("leaf-01", "arista_eos", "172.16.0.1"))...), "inventory: {max_removed_percent: 100}\n",
 			stopNotServed, "port49d would not serve them"},
@@ -797,4 +823,202 @@ func TestCompareLooksForThePolicysTACACSKeys(t *testing.T) {
 			t.Fatalf("exit %d\n%s", code, out)
 		}
 	})
+}
+
+// scopeTouch is a policy with a scope that asks for a key touch of the devices at hq, which have no touch to give before.
+func scopeTouch() string {
+	return cmpPol("", "[{name: all_devices, match: {}}, {name: hq, match: {site: hq}, on_missing: exclude, security_log: true, "+
+		"per_login_mfa: {accept: [hardware_key_touch]}}]", "[{subject: s, scope: all_devices, roles: [r]}]")
+}
+
+// A list that loses no login can still change how the devices work, so it is not "Safe": the platform, and the second factor.
+func TestCompareChecksChangesThatLoseNoLoginFirst(t *testing.T) {
+	t.Run("another platform", func(t *testing.T) {
+		f := newCmpFixture(t, cmpDevices(cmpRange(1, 20)...), cmpDevices(cmpAt(1, 20, "cisco_iosxe", "")...), true)
+		code, out, _ := f.compare()
+		if first, _, _ := strings.Cut(out, "\n"); code != 3 || first != "Check these changes first: 20 devices would work differently." {
+			t.Fatalf("exit %d\n%s", code, out)
+		}
+		if !strings.Contains(out, "Would be answered as another platform") || strings.Contains(out, "Safe to switch") {
+			t.Fatalf("the platform change is not said:\n%s", out)
+		}
+		_, js, _ := f.compare("--json")
+		if !strings.Contains(js, `"verdict": "check_first"`) || !strings.Contains(js, `"devices_working_differently": 20`) {
+			t.Fatalf("%s", js)
+		}
+	})
+	t.Run("a key touch asked for", func(t *testing.T) {
+		f := newCmpFixtureWith(t, scopeTouch(), cmpDevices(cmpAt(1, 20, "arista_eos", "site: lab")...), cmpDevices(cmpAt(1, 20, "arista_eos", "site: hq")...), true)
+		code, out, _ := f.compare()
+		if code != 3 || !strings.HasPrefix(out, "Check these changes first: 20 devices would work differently.") ||
+			!strings.Contains(out, "Their logins would then need a security key touch (20 devices)") {
+			t.Fatalf("exit %d\n%s", code, out)
+		}
+	})
+	t.Run("a key touch lifted", func(t *testing.T) {
+		f := newCmpFixtureWith(t, scopeTouch(), cmpDevices(cmpAt(1, 20, "arista_eos", "site: hq")...), cmpDevices(cmpAt(1, 20, "arista_eos", "site: lab")...), true)
+		code, out, _ := f.compare()
+		if code != 3 || !strings.Contains(out, "Their logins would then need no second factor any more (20 devices)") {
+			t.Fatalf("exit %d\n%s", code, out)
+		}
+	})
+	t.Run("another address", func(t *testing.T) {
+		f := newCmpFixture(t, cmpDevices(cmpRange(1, 3)...), cmpDevices(append(cmpRange(2, 3),
+			"  - {name: leaf-01, platform: arista_eos, addresses: [10.0.0.1, 10.1.0.1]}\n")...), true)
+		code, out, _ := f.compare()
+		if code != 3 || !strings.HasPrefix(out, "Check these changes first: 1 device would work differently.") ||
+			!strings.Contains(out, "Would get another address (1 device)") {
+			t.Fatalf("exit %d\n%s", code, out)
+		}
+	})
+	t.Run("new devices alone stay safe", func(t *testing.T) {
+		f := newCmpFixture(t, cmpDevices(cmpRange(1, 3)...), cmpDevices(cmpRange(1, 4)...), true)
+		if code, out, _ := f.compare(); code != 0 || !strings.HasPrefix(out, "Safe to switch") {
+			t.Fatalf("exit %d\n%s", code, out)
+		}
+	})
+}
+
+// The next step fits the install and the cause, and does not tell anyone to replace what their config doesn't have.
+func TestCompareNextStepsFitTheInstall(t *testing.T) {
+	both := cmpDevices(cmpRange(1, 3)...)
+	f := newCmpFixture(t, both, both, true)
+	_, out, _ := f.compare()
+	for _, want := range []string{"systemd:", "add the inventory.service block", "remove inventory_file if it is there", "Compose: docker compose up -d",
+		"Helm: helm upgrade", "install/devices/netbox-nautobot/#point-at-service"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no %q in:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "replace inventory_file") {
+		t.Errorf("tells to replace a setting that a default config has not:\n%s", out)
+	}
+	for _, c := range []struct{ why, want string }{
+		{"more than inventory.max_removed_percent (10%)", "raise inventory.max_removed_percent"},
+		{"more than inventory.max_connection_changes (3)", "inventory.allow_changes"},
+		{"the new inventory names no device", "Tag devices in NetBox or Nautobot"},
+		{"is published 2h0m0s, more than 5m0s after this host's clock", "Check the clocks"},
+		{"bundle 3 is not later than bundle 3", "Check the clocks"},
+		{"keys.lab_key version 1 secret_ref file:/x: no such file", "Put the key file where the policy's secret_ref says"},
+		{"anything else", "Fix what the refusal says"},
+	} {
+		if got := refusalStep(c.why); !strings.Contains(got, c.want) || strings.Contains(got, "Do what the reason says") {
+			t.Errorf("%q: %q", c.why, got)
+		}
+	}
+}
+
+// port49d starts with the policy of its last run if it refused the one on disk. Compare judges with that one, and says so.
+func TestCompareJudgesWithThePolicyTheNextStartUses(t *testing.T) {
+	// 19 devices on the lab key and one on the prod key; the new list moves that one to an address no key group has.
+	cur := cmpDevices(append(cmpRange(1, 19), cmpDev("leaf-20", "arista_eos", "192.168.0.20"))...)
+	next := cmpDevices(append(cmpRange(1, 19), cmpDev("leaf-20", "arista_eos", "172.16.0.20"))...)
+	both := cur
+	f := newCmpFixture(t, cur, next, true)
+	// The policy on disk loses the key group of the second device, and port49d refused that edit.
+	edited := strings.Replace(comparePolicy, "  - {match: {cidr: 192.168.0.0/16}, key_ref: prod_key}\n", "", 1)
+	if edited == comparePolicy {
+		t.Fatal("the edit changed nothing")
+	}
+	f.write(filepath.Join(f.dir, "policy.yaml"), edited, 0o600)
+	_, v, err := policyVersion(filepath.Join(f.dir, "policy.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	spool := filepath.Join(f.dir, "acct.jsonl")
+	rec, _ := json.Marshal(lastRun{Version: lastRunVersion, Policy: keptFile{InForce: engine.HashOf([]byte(comparePolicy)),
+		Refused: &refusedFile{Version: v, Why: "a device has no key"}}, Inventory: keptFile{InForce: engine.HashOf([]byte(both))}})
+	f.write(spool+".last_run.json", string(rec), 0o600)
+	code, out, errOut := f.compare()
+	if code != 3 || !strings.HasPrefix(out, "Don't switch yet: logins would stop on 1 device.") || !strings.Contains(out, "leaf-20") ||
+		!strings.Contains(out, "port49d would not serve them") {
+		t.Fatalf("exit %d\n%s%s", code, out, errOut)
+	}
+	if !strings.Contains(out, "this start uses the one from the last run") || !strings.Contains(out, "because port49d refused that file") {
+		t.Fatalf("it does not say that the policy on disk was refused:\n%s", out)
+	}
+}
+
+// When port49d's record of its last run can't be read, the policy of the next start isn't known, and the answer is not Safe.
+func TestCompareIsNotSafeWhenItCannotTellWhichPolicyStarts(t *testing.T) {
+	both := cmpDevices(cmpDev("leaf-01", "arista_eos", "10.0.0.1"))
+	f := newCmpFixture(t, both, both, true)
+	f.write(filepath.Join(f.dir, "acct.jsonl.last_run.json"), "not json", 0o600)
+	code, out, _ := f.compare()
+	if first, _, _ := strings.Cut(out, "\n"); code != 3 || !strings.HasPrefix(first, "Check first: ") || strings.Contains(out, "Safe to switch") {
+		t.Fatalf("exit %d\n%s", code, out)
+	}
+	_, js, _ := f.compare("--json")
+	if !strings.Contains(js, `"verdict": "check_first"`) || strings.Contains(js, `"cannot_tell": []`) {
+		t.Fatalf("%s", js)
+	}
+}
+
+// With no record of a last run, port49d takes the first list at the switch without a reload's limits. The first line says what then
+// happens, and agrees with the note: not that port49d would refuse it.
+func TestCompareFirstLineAgreesWithTheNoteWithoutARecord(t *testing.T) {
+	f := newCmpFixture(t, cmpDevices(cmpRange(1, 4)...), cmpDevices(cmpRange(1, 2)...), true)
+	f.forgetLastRun()
+	code, out, _ := f.compare()
+	if first, _, _ := strings.Cut(out, "\n"); code != 3 || first != "Don't switch yet: logins would stop on 2 devices." {
+		t.Fatalf("exit %d\n%s", code, out)
+	}
+	if !strings.Contains(out, "no record of a last run") || !strings.Contains(out, "A reload would refuse this list") {
+		t.Fatalf("the note is not there:\n%s", out)
+	}
+}
+
+// The same with the service already named: the policy that port49d runs with is the last run's when it refused the one on disk.
+func TestCompareWithTheServiceJudgesWithThePolicyOfTheLastRun(t *testing.T) {
+	cur := cmpDevices(append(cmpRange(1, 19), cmpDev("leaf-20", "arista_eos", "192.168.0.20"))...)
+	f := newCmpFixture(t, cur, cur, true)
+	c, err := inventory.NewClient(f.url, f.ca, f.cert, f.key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _, _, err := c.Bundle(context.Background(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.write(filepath.Join(f.state, "bundle.json"), string(raw), 0o600)
+	f.source(cmpDevices(append(cmpRange(1, 19), cmpDev("leaf-20", "arista_eos", "172.16.0.20"))...))
+	f.write(f.cfg, f.config("inventory:\n  service:\n    url: "+f.url+"\n    ca_file: "+f.ca+"\n    tls_cert_file: "+f.cert+
+		"\n    tls_key_file: "+f.key+"\n    verify_key_files: ["+f.pub+"]\n    state_dir: "+f.state+"\n"), 0o600)
+	edited := strings.Replace(comparePolicy, "  - {match: {cidr: 192.168.0.0/16}, key_ref: prod_key}\n", "", 1)
+	f.write(filepath.Join(f.dir, "policy.yaml"), edited, 0o600)
+	_, v, err := policyVersion(filepath.Join(f.dir, "policy.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec, _ := json.Marshal(lastRun{Version: lastRunVersion, Policy: keptFile{InForce: engine.HashOf([]byte(comparePolicy)),
+		Refused: &refusedFile{Version: v, Why: "a device has no key"}}})
+	f.write(filepath.Join(f.dir, "acct.jsonl.last_run.json"), string(rec), 0o600)
+	code, out, errOut := f.compare()
+	if code != 3 || !strings.HasPrefix(out, "Don't switch yet: logins would stop on 1 device.") || !strings.Contains(out, "this start uses the one from the last run") ||
+		!strings.Contains(out, "port49d would not serve them") {
+		t.Fatalf("exit %d\n%s%s", code, out, errOut)
+	}
+}
+
+// A scope whose only grant has expired gives nobody a login, so leaving it takes none away.
+func TestCompareIgnoresAScopeWhoseGrantHasExpired(t *testing.T) {
+	pol := cmpPol("", "[{name: lab, match: {site: lab}}, {name: everyone, match: {}}]",
+		"[{subject: s, scope: lab, roles: [r], expires: 2020-01-01}, {subject: t, scope: everyone, roles: [r]}]")
+	f := newCmpFixtureWith(t, pol, cmpDevices(cmpAt(1, 20, "arista_eos", "site: lab")...), cmpDevices(cmpAt(1, 20, "arista_eos", "site: hq")...), true)
+	code, out, _ := f.compare()
+	if code == 3 && strings.Contains(out, "Don't switch yet") {
+		t.Fatalf("an expired grant counts:\n%s", out)
+	}
+}
+
+// Who is in which group is the directory's to say, so a change that touches the rules for people in two groups says it did not look.
+func TestCompareSaysItDoesNotCheckPeopleInSeveralGroups(t *testing.T) {
+	pol := cmpPol("", "[{name: all_devices, match: {}}, {name: hq, match: {site: hq}, on_missing: exclude, security_log: true, "+
+		"per_login_mfa: {accept: [hardware_key_touch]}}]", "[{subject: s, scope: all_devices, roles: [r]}]")
+	pol = strings.Replace(pol, "subjects: [", "subjects: [{name: g1, group: netops-a, token_ttl: 5m}, {name: g2, group: netops-b, token_ttl: 5m}, ", 1)
+	f := newCmpFixtureWith(t, pol, cmpDevices(cmpAt(1, 3, "arista_eos", "site: lab")...), cmpDevices(cmpAt(1, 3, "arista_eos", "site: hq")...), true)
+	code, out, errOut := f.compare()
+	if code != 3 || !strings.Contains(out, "People in more than one group are not checked") {
+		t.Fatalf("exit %d\n%s%s", code, out, errOut)
+	}
 }

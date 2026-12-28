@@ -247,17 +247,17 @@ Run it on: the port49d server.
 port49d inventory compare [--config FILE] [--verify-key FILE] [--all] [--json] [--as-root] URL
 ```
 
-URL is the address of the inventory service, https://HOST:8445.
+URL is the address of the inventory service, https://HOST:8445. It asks the service for its list and gives it to the code that port49d's reload runs on a list from the service, so the first line says what port49d would do.
 
-It asks the service for its list and gives it to the code that port49d's reload runs on a list from the service, so the first line says what port49d would do: that it is safe to switch, that logins would stop on N devices (N counts every device on which a login would stop, for any reason), or that port49d would refuse the list, with the reason.
+There are four answers: it is safe to switch; some devices would work differently and need a look first (another platform, a second factor that a scope asks for, another address); logins would stop on N devices (N counts every device on which a login would stop, for any reason); or port49d would refuse the list, with the reason.
 
 Below it are the devices in each group, the new devices, and one line for what to do next.
 
 It compares with the inventory file's copy from port49d's last run, which is what a switch starts from, and says when the file on disk is another. With an inventory service already in port49d.yaml, it compares with the list port49d stored from that service.
 
-It reads port49d.yaml for the policy, the inventory file, the limits, and the certificate and CA that port49d uses for etcd; the service must list that certificate under readers. It reads no device key, and it checks the signature with the inventory signing key's public file (signing.pub): a list that does not verify is not shown.
+It reads port49d.yaml for the policy, the inventory file, the limits, and the certificate and CA that port49d uses for etcd; the service must list that certificate under readers.
 
-Nothing is written and nothing is switched.
+It looks for each file that holds one of the policy's keys for TACACS+ and reads none, and it checks the signature with the inventory signing key's public file (signing.pub): a list that does not verify is not shown. Nothing is written and nothing is switched.
 
 Run it as the user port49d runs as, because it reads that user's key files: sudo -u port49d port49d inventory compare URL. As root it refuses and prints that command; --as-root is for a port49d that runs as root. Each list is cut after 20 devices; --all prints every one, and --json always does. Color shows only in a terminal.
 
@@ -279,10 +279,10 @@ sudo -u port49d port49d inventory compare https://port49-inventory.example.com:8
 
 Exit codes:
 
-- `0`: port49d would accept the list and no login stops
+- `0`: port49d would accept the list, nothing stops and nothing works differently
 - `1`: the lists could not be compared, and it says why
 - `2`: the flags are wrong
-- `3`: a login would stop, or port49d would refuse the list.
+- `3`: a login would stop, some device would work differently, port49d would refuse the list, or the policy of its next start can't be known.
 
 ## port49d key {#port49d-key}
 

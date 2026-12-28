@@ -27,15 +27,23 @@ type compareHave struct {
 	wentBack int64
 	// firstFile is set for the first list from the service after an inventory file, as a reload sees it (reloader.onFile).
 	firstFile bool
+	// unlimited is set where port49d takes the first list after the file with none of a reload's limits: it has no record of its last run to
+	// judge the list against.
+	unlimited bool
+	// unsure are reasons the next start may not use the policy that this compares with.
+	unsure []string
 }
 
 // compareJudged is what port49d's reload says of a list from the service.
 type compareJudged struct {
 	pub  *inventory.Published
 	next *policy.Policy
-	// refusal is why a reload would not take the list; nil if it would.
+	// refusal is why a reload would not take the list; nil if it would. limit is the part of it that is the reload's own limits on a
+	// list that opened and parsed: the first list after a file has none.
 	refusal error
-	taken   keyChangesTaken
+	// limit is what a reload's limits would have refused, where this list is taken without them.
+	limit error
+	taken keyChangesTaken
 	// unchecked is the keys of the policy that come from an environment variable: only the running port49d knows if it is set.
 	unchecked []string
 }
@@ -62,6 +70,10 @@ func judgeCompare(cfg config.Config, have compareHave, keys []ed25519.PublicKey,
 		return j
 	}
 	j.next, j.taken, j.refusal = r.judgeList(have.old, pub)
+	if j.next != nil && j.refusal != nil && have.unlimited {
+		// The first list after a file with no record of the last run is taken at the start, with none of a reload's limits.
+		j.limit, j.refusal = j.refusal, nil
+	}
 	if j.refusal == nil {
 		// A reload then puts the policy's TACACS+ keys in force (keys.build) and refuses the list if one can't be read. They are the
 		// policy's, not the list's, but this server may lack one the running port49d holds. Look for each; read none.

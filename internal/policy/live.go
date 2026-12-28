@@ -103,3 +103,6 @@ func (p *Policy) UsernameOf(principal string) (string, bool) {
 	}
 	return p.subs[name].Username, true
 }
+
+// SubjectNames is every declared subject, by name: a command that asks what each of them can do on a device.
+func (p *Policy) SubjectNames() []string { return sortedKeys(p.subs) }

@@ -96,6 +96,7 @@ const (
 	stopConnection = "key_transport_or_address"
 	stopAddress    = "address_lost"
 	stopScope      = "scope_lost"
+	stopPeople     = "people_lost"
 )
 
 // stopLine is a device on which a login would stop, with the one reason it is counted under.
@@ -106,14 +107,13 @@ type stopLine struct {
 	Detail   string `json:"detail,omitempty"`
 }
 
-// changeLine is a device whose platform would change, which stops nothing by itself.
+// changeLine is a device that would work differently without losing a login: another platform, other rules or a second factor
+// for its people, or another address. Group is the plain-words title it is listed under.
 type changeLine struct {
 	Device string `json:"device"`
 	Kind   string `json:"kind"`
-	From   string `json:"from"`
-	To     string `json:"to"`
+	Group  string `json:"group"`
 	Text   string `json:"text"`
-	Effect string `json:"effect"`
 }
 
 type compareSide struct {
@@ -124,23 +124,27 @@ type compareSide struct {
 
 // compareReport is what a compare found, as --json prints it.
 type compareReport struct {
-	// Verdict is safe, dont_switch or refused; Answer is the first line of the text output.
-	Verdict         string       `json:"verdict"`
-	Answer          string       `json:"answer"`
-	Service         string       `json:"service"`
-	Current         compareSide  `json:"current"`
-	New             compareSide  `json:"new"`
-	Same            bool         `json:"same"`
-	Accepted        bool         `json:"accepted"`
-	Refusal         string       `json:"refusal,omitempty"`
-	LoginsWouldStop bool         `json:"logins_would_stop"`
-	DevicesStopping int          `json:"devices_stopping"`
-	Stops           []stopLine   `json:"stops"`
+	// Verdict is safe, check_first, dont_switch or refused; Answer is the first line of the text output.
+	Verdict         string      `json:"verdict"`
+	Answer          string      `json:"answer"`
+	Service         string      `json:"service"`
+	Current         compareSide `json:"current"`
+	New             compareSide `json:"new"`
+	Same            bool        `json:"same"`
+	Accepted        bool        `json:"accepted"`
+	Refusal         string      `json:"refusal,omitempty"`
+	LoginsWouldStop bool        `json:"logins_would_stop"`
+	DevicesStopping int         `json:"devices_stopping"`
+	Stops           []stopLine  `json:"stops"`
+	// Changes are the devices that would work differently and lose no login; DevicesChanging counts each device once.
+	DevicesChanging int          `json:"devices_working_differently"`
 	Changes         []changeLine `json:"changes"`
-	Added           []deviceLine `json:"added"`
-	Other           []string     `json:"other_changes"`
-	Notes           []string     `json:"notes"`
-	Next            string       `json:"next"`
+	// CannotTell are the reasons port49d's next start may not be the one compared with.
+	CannotTell []string     `json:"cannot_tell"`
+	Added      []deviceLine `json:"added"`
+	Other      []string     `json:"other_changes"`
+	Notes      []string     `json:"notes"`
+	Next       string       `json:"next"`
 }
 
 // inventoryCompare is `port49d inventory compare URL`: it asks the inventory service for its list, checks the signature, and
@@ -278,6 +282,15 @@ func (c *comparison) run() int {
 		r.Same = j.next.Bundle == have.old.Bundle
 	}
 	r.Accepted = j.refusal == nil
+	if j.limit != nil {
+		line := platform.RedactQuoted(have.old.Redactions(), oneLine(quotesCut{j.limit}))
+		r.Notes = append(r.Notes, "A reload would refuse this list ("+strings.TrimSuffix(inventory.Printable(line), ".")+
+			"), but port49d takes the first list without these limits, so it takes it and what is listed here happens")
+	}
+	r.CannotTell = []string{}
+	for _, u := range have.unsure {
+		r.CannotTell = append(r.CannotTell, inventory.Printable(oneLine(quotesCut{errors.New(u)})))
+	}
 	if len(j.unchecked) > 0 {
 		r.Notes = append(r.Notes, "Not checked: "+strconv.Itoa(len(j.unchecked))+" TACACS+ "+"key(s) of the policy come from an environment variable ("+
 			strings.Join(j.unchecked, ", ")+"), and only the running port49d can tell if it is set. Check that each is set in the environment port49d runs in (its service file, container or pod).")
@@ -293,6 +306,7 @@ func (c *comparison) run() int {
 	r.DevicesStopping = len(r.Stops)
 	r.LoginsWouldStop = r.DevicesStopping > 0
 	r.finish(have.firstFile)
+
 	if c.asJSON {
 		enc := json.NewEncoder(c.env.out)
 		enc.SetIndent("", "  ")
@@ -302,7 +316,7 @@ func (c *comparison) run() int {
 	} else {
 		c.print(r)
 	}
-	if !r.Accepted || r.LoginsWouldStop {
+	if r.Verdict != "safe" {
 		return compareStopped
 	}
 	return compareOK
@@ -393,9 +407,14 @@ func (c *comparison) current(cfg config.Config) (compareHave, compareSide, []str
 			return have, compareSide{}, nil, c.fail("port49d has not stored a list yet in %s, so there is nothing to compare with. Start "+
 				"port49d and let it take a list from %s first; then run this again", s.StateDir, inventory.Printable(s.URL))
 		}
-		raw, err := readPolicyFile(cfg.Policy.File)
-		if err != nil {
-			return have, compareSide{}, nil, c.fail("%s %s: %v", policyKey(cfg), cfg.Policy.File, err)
+		// The policy port49d runs with is the last run's if it refused the one on disk, and the next start takes that one too.
+		start := chooseStart(cfg, []admission.Inventory{p.Inv})
+		raw := start.policy
+		if raw == nil {
+			var err error
+			if raw, err = readPolicyFile(cfg.Policy.File); err != nil {
+				return have, compareSide{}, nil, c.fail("%s %s: %v", policyKey(cfg), cfg.Policy.File, err)
+			}
 		}
 		old, err := parseBundle(cfg, raw, p.Inv)
 		if err != nil {
@@ -403,9 +422,10 @@ func (c *comparison) current(cfg config.Config) (compareHave, compareSide, []str
 		}
 		have = compareHave{old: old, inForce: p}
 		have.wentBack, _ = readWentBack(s.StateDir, p.Doc.Sequence)
+		have.unsure = start.cannotTell()
 		note := fmt.Sprintf("port49d.yaml already takes its devices from the inventory service (%s), so the list port49d has now is "+
 			"the one it stored from it", inventory.Printable(s.URL))
-		return have, compareSide{Source: "the list port49d stored from the inventory service", List: p.Doc.Sequence}, []string{note}, 0
+		return have, compareSide{Source: "the list port49d stored from the inventory service", List: p.Doc.Sequence}, append([]string{note}, start.lines...), 0
 	}
 
 	// An inventory file: what port49d would start from at the switch is the file of its last run.
@@ -418,6 +438,7 @@ func (c *comparison) current(cfg config.Config) (compareHave, compareSide, []str
 	svcCfg.InventoryService = &config.InventoryServiceConfig{StateDir: defaultServiceStateDir(cfg)}
 	moved, ok, merr := lastFile(svcCfg)
 	inv, source, notes := disk, "inventory file "+cfg.InventoryFile, []string(nil)
+	unlimited := false
 	switch {
 	case ok:
 		inv, source = moved.inv, "the copy of inventory file "+cfg.InventoryFile+" from port49d's last run"
@@ -426,26 +447,29 @@ func (c *comparison) current(cfg config.Config) (compareHave, compareSide, []str
 				"or it was changed after port49d read it. This compares with the copy port49d uses, which is what the switch starts from")
 		}
 	case merr != nil:
+		unlimited = true
 		notes = append(notes, "port49d can't use the copy of its last run ("+oneLine(quotesCut{merr})+"), so at the switch it takes the "+
-			"service's list without the limits. This applies them to the file on disk")
+			"service's list without the limits, as it is described here")
 	default:
+		unlimited = true
 		notes = append(notes, "port49d has no record of a last run on an inventory file, so at the switch it takes the service's "+
-			"first list without the limits. This applies them to the file on disk")
+			"first list without the limits, as it is described here")
 	}
 	pc := cfg
 	pc.Inventory = inv
-	if ok {
-		if start := chooseStart(pc, []admission.Inventory{inv}); start.policy != nil {
-			p := *pc.Policy
-			p.Start = start.policy
-			pc.Policy = &p
-		}
+	// The policy of the next start is the last run's when port49d refused the one on disk.
+	start := chooseStart(pc, []admission.Inventory{inv})
+	if start.policy != nil {
+		p := *pc.Policy
+		p.Start = start.policy
+		pc.Policy = &p
 	}
+	notes = append(notes, start.lines...)
 	old, err := loadPolicy(pc, "the inventory port49d has now")
 	if err != nil {
 		return have, compareSide{}, nil, c.fail("port49d would not start with the list it has now, so there is nothing to compare with: %v", err)
 	}
-	return compareHave{old: old, firstFile: true}, compareSide{Source: source}, notes, 0
+	return compareHave{old: old, firstFile: true, unlimited: unlimited, unsure: start.cannotTell()}, compareSide{Source: source}, notes, 0
 }
 
 // defaultServiceStateDir is inventory.service.state_dir where a config names none (config's serviceDefaults): beside the spool.
@@ -615,32 +639,114 @@ func (c *comparison) describe(r *compareReport, old, next *policy.Policy, now ti
 	for dev, scopes := range lostScopes(old, next, now) {
 		stop(dev, stopScope, "no longer in "+inventory.Printable(strings.Join(scopes, ", ")))
 	}
+	// What the policy itself says of each kept device that changed, person by person: this finds a lost login that no scope or
+	// address says, and a device that works differently.
+	touched := map[string]bool{}
+	for _, ch := range rep.Changes {
+		if ch.Kind != bundle.DeviceAdded && ch.Kind != bundle.DeviceRemoved {
+			touched[ch.Device] = true
+		}
+	}
+	for _, n := range rep.NoAccess {
+		touched[n] = true
+	}
+	names := namesOf(touched)
+	effects := effectsOf(old, next, names, now)
+	for _, name := range names {
+		if e, ok := effects[name]; ok && len(e.lost) > 0 {
+			stop(name, stopPeople, "no login any more for "+inventory.Printable(strings.Join(e.lost, ", ")))
+		}
+	}
 	slices.SortFunc(r.Stops, func(a, b stopLine) int {
 		if i, j := slices.Index(stopOrder, a.Reason), slices.Index(stopOrder, b.Reason); i != j {
 			return i - j
 		}
 		return strings.Compare(a.Device, b.Device)
 	})
-	changed := map[string]bool{}
+	// A device that works differently, and keeps its logins. Each is listed under every way it differs.
+	review := func(device, kind, group, text string) {
+		if stopped[device] {
+			return
+		}
+		r.Changes = append(r.Changes, changeLine{Device: inventory.Printable(device), Kind: kind, Group: group, Text: inventory.Printable(text)})
+	}
 	for _, ch := range rep.Changes {
+		if comes[ch.Device] {
+			continue
+		}
 		switch ch.Kind {
 		case bundle.PlatformChanged:
-			changed[ch.Device] = true
-			r.Changes = append(r.Changes, changeLine{Device: inventory.Printable(ch.Device), Kind: "platform", From: inventory.Printable(ch.From),
-				To: inventory.Printable(ch.To), Text: "platform " + inventory.Printable(ch.From+" → "+ch.To),
-				Effect: "its commands and privilege levels are read as the new platform's"})
+			review(ch.Device, kindPlatform, groupPlatform, "platform "+ch.From+" → "+ch.To)
+		case bundle.AddressAdded:
+			review(ch.Device, kindAddress, groupAddress, "new address "+ch.Address)
+		case bundle.AdmissionChanged:
+			if ch.To == "admitted" {
+				review(ch.Device, kindServed, groupServed, "it was "+ch.From)
+			}
 		}
+	}
+	for _, name := range names {
+		e, ok := effects[name]
+		if !ok {
+			continue
+		}
+		if e.touch != "" {
+			review(name, kindTouch, "Their logins would then need "+e.touch, "needs "+e.touch)
+		}
+		if len(e.rules) > 0 && e.touch == "" {
+			review(name, kindRules, groupRules, "other rules for "+strings.Join(e.rules, ", "))
+		}
+		if len(e.gained) > 0 {
+			review(name, kindMore, groupMore, "now open to "+strings.Join(e.gained, ", "))
+		}
+	}
+	slices.SortStableFunc(r.Changes, func(a, b changeLine) int {
+		if i, j := slices.Index(kindOrder, a.Kind), slices.Index(kindOrder, b.Kind); i != j {
+			return i - j
+		}
+		if c := strings.Compare(a.Group, b.Group); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Device, b.Device)
+	})
+	r.Changes = slices.CompactFunc(r.Changes, func(a, b changeLine) bool { return a.Device == b.Device && a.Group == b.Group })
+	seen := map[string]bool{}
+	for _, c := range r.Changes {
+		seen[c.Device] = true
+	}
+	r.DevicesChanging = len(seen)
+	if r.DevicesChanging > 0 && len(next.GroupSubjects()) > 1 {
+		r.Notes = append(r.Notes, "People in more than one group are not checked: only the directory knows who is in which, and the "+
+			"grants of two groups on one device add up")
 	}
 	for _, ch := range rep.Changes {
 		if line := alsoChanged(ch, comes, moved); line != "" {
 			r.Other = append(r.Other, inventory.Printable(line))
 		}
 	}
-	r.Changes = slices.CompactFunc(r.Changes, func(a, b changeLine) bool { return a.Device == b.Device && a.Kind == b.Kind })
 }
 
+// kindOrder is the order that groups of devices that work differently are said in.
+var kindOrder = []string{kindPlatform, kindTouch, kindRules, kindMore, kindAddress, kindServed}
+
+// How a device would work differently, and the title of each group of them.
+const (
+	kindPlatform = "platform"
+	kindAddress  = "address"
+	kindServed   = "served"
+	kindTouch    = "second_factor"
+	kindRules    = "rules"
+	kindMore     = "more_access"
+
+	groupPlatform = "Would be answered as another platform (its open sessions are denied until a new login)"
+	groupAddress  = "Would get another address"
+	groupServed   = "Would be served by port49d now"
+	groupRules    = "Would give some people other rights there"
+	groupMore     = "Would let more people log in"
+)
+
 // stopOrder is the order that groups of devices are said in.
-var stopOrder = []string{stopMissing, stopNotServed, stopNoAddress, stopQuarantine, stopNoAccess, stopConnection, stopAddress, stopScope}
+var stopOrder = []string{stopMissing, stopNotServed, stopNoAddress, stopQuarantine, stopNoAccess, stopConnection, stopAddress, stopScope, stopPeople}
 
 // alsoChanged is a change that stops nothing, in plain words, or "" for one that is said elsewhere.
 func alsoChanged(ch bundle.Change, comes, moved map[string]bool) string {
@@ -648,7 +754,10 @@ func alsoChanged(ch bundle.Change, comes, moved map[string]bool) string {
 	case bundle.AttributesChanged:
 		return fmt.Sprintf("%s: its attributes changed (%s → %s)", ch.Device, ch.From, ch.To)
 	case bundle.AddressAdded:
-		return fmt.Sprintf("%s: new address %s", ch.Device, ch.Address)
+		if comes[ch.Device] {
+			return fmt.Sprintf("%s: new address %s", ch.Device, ch.Address)
+		}
+		return ""
 	case bundle.AddressReused:
 		return fmt.Sprintf("address %s of %s now belongs to the new device %s", ch.Address, ch.From, ch.To)
 	case bundle.ScopeJoined:
@@ -656,10 +765,6 @@ func alsoChanged(ch bundle.Change, comes, moved map[string]bool) string {
 			return ""
 		}
 		return fmt.Sprintf("%s: now in scope %s", ch.Device, ch.Scope)
-	case bundle.AdmissionChanged:
-		if ch.To == "admitted" {
-			return fmt.Sprintf("%s: port49d would serve it now (it was %s)", ch.Device, ch.From)
-		}
 	}
 	return ""
 }
@@ -718,29 +823,62 @@ func (r *compareReport) finish(fromFile bool) {
 		r.Verdict, r.Answer = "refused", "port49d would refuse this list: "+r.Refusal+"."
 	case r.LoginsWouldStop:
 		r.Verdict, r.Answer = "dont_switch", fmt.Sprintf("Don't switch yet: logins would stop on %s.", plural(r.DevicesStopping))
+	case r.DevicesChanging > 0:
+		r.Verdict, r.Answer = "check_first", fmt.Sprintf("Check these changes first: %s would work differently.", plural(r.DevicesChanging))
+	case len(r.CannotTell) > 0:
+		r.Verdict, r.Answer = "check_first", "Check first: "+strings.TrimSuffix(r.CannotTell[0], ".")+"."
 	default:
 		r.Verdict, r.Answer = "safe", "Safe to switch: port49d would accept this list, and no login stops."
 	}
 	r.Next = r.nextStep(fromFile)
-	if r.Accepted && !r.LoginsWouldStop && fromFile {
+	if r.Verdict == "safe" && fromFile {
 		r.Notes = append(r.Notes, "The broker checks the first list against its own limits, which this does not read")
 	}
 }
 
-// nextStep is the one line that says what to do now, for the largest group of devices that stop.
+// installGuide is the page that has the step to take after a list passes, for each way of installing.
+const installGuide = "https://blanketfish.github.io/port49/latest/install/devices/netbox-nautobot/#point-at-service"
+
+// switchStep is the step that moves port49d and the broker from the inventory file to the service, for each install.
+func switchStep() string {
+	return "Go on with step 5 (" + installGuide + "). systemd: add the inventory.service block (url, verify_key_files) to port49d.yaml " +
+		"and port49-broker.yaml, remove inventory_file if it is there, run check-config for both, then restart each " + advice.StoreFirst +
+		". Compose: docker compose up -d. Helm: helm upgrade with --set inventoryService.startOnly=false."
+}
+
+// nextStep is the one thing to do now: for a refusal, from its cause; for devices that stop, for the largest group.
 func (r *compareReport) nextStep(fromFile bool) string {
-	if !r.Accepted {
-		return "Do what the reason says, then run this command again."
-	}
-	if !r.LoginsWouldStop {
+	switch {
+	case !r.Accepted:
+		return refusalStep(r.Refusal)
+	case r.LoginsWouldStop:
+		return stopStep(r.Stops)
+	case r.DevicesChanging > 0:
 		if fromFile {
-			return "In port49d.yaml and port49-broker.yaml, replace inventory_file with the inventory.service block, then restart each " + advice.StoreFirst + "."
+			return "Read the changes above. If each is meant, " + lowerFirst(switchStep()) + " If one is not, correct it in NetBox or Nautobot, then run this command again."
 		}
-		return "Nothing to do: port49d takes this list at its next poll."
+		return "Read the changes above. If each is meant, port49d takes this list at its next poll. If one is not, correct it in NetBox or Nautobot, then run this command again."
+	case len(r.CannotTell) > 0:
+		return "Fix what the line above says, then run this command again."
+	case fromFile:
+		return switchStep()
 	}
+	return "Nothing to do: port49d takes this list at its next poll."
+}
+
+// lowerFirst is s with its first letter lower-case, to continue a sentence.
+func lowerFirst(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToLower(s[:1]) + s[1:]
+}
+
+// stopStep is what to do about the largest group of devices on which logins stop.
+func stopStep(stops []stopLine) string {
 	count := map[string]int{}
 	best := ""
-	for _, s := range r.Stops {
+	for _, s := range stops {
 		count[s.Reason]++
 		if best == "" || count[s.Reason] > count[best] {
 			best = s.Reason
@@ -750,17 +888,39 @@ func (r *compareReport) nextStep(fromFile bool) string {
 	case stopMissing:
 		return fmt.Sprintf("Add the %s that the list leaves out to NetBox or Nautobot, then run this command again.", plural(count[best]))
 	case stopNotServed:
-		return "Fix the key_groups in the policy, or the devices' attributes in NetBox or Nautobot, so that each device has a key, then run this command again."
+		return "Fix the key_groups in the policy, or the devices' attributes in NetBox or Nautobot, so that each device has a TACACS+ key, then run this command again."
 	case stopNoAddress:
 		return "Give the devices an address in NetBox or Nautobot, then run this command again."
 	case stopQuarantine:
 		return "Fix what the policy says is wrong with these devices (for example their platform or attributes in NetBox or Nautobot), then run this command again."
-	case stopNoAccess, stopScope:
-		return "Check the devices' platform and attributes in NetBox or Nautobot against the scopes in the policy, then run this command again."
+	case stopNoAccess, stopScope, stopPeople:
+		return "Check the devices' platform and attributes in NetBox or Nautobot against the scopes and grants in the policy, then run this command again."
 	case stopAddress:
 		return "Put the missing addresses back in NetBox or Nautobot, then run this command again."
 	}
 	return "Change the TACACS+ key, transport or address on those devices to match, or put the old values into NetBox or Nautobot, then run this command again."
+}
+
+// refusalStep is what to do about a refusal, from what it says is wrong.
+func refusalStep(why string) string {
+	switch {
+	case strings.Contains(why, "max_removed_percent"):
+		return "Put the devices that the list drops back into NetBox or Nautobot. If they are meant to go, raise inventory.max_removed_percent in " +
+			"port49d.yaml for this change, then run this command again."
+	case strings.Contains(why, "max_connection_changes"), strings.Contains(why, "allow_changes"):
+		return "Put the old TACACS+ key, transport or address back in NetBox or Nautobot. If the change is meant, set inventory.allow_changes to the ID " +
+			"the refusal names in port49d.yaml, then run this command again."
+	case strings.Contains(why, "names no device"):
+		return "The service's list has no device. Tag devices in NetBox or Nautobot, run a sync, then run this command again."
+	case strings.Contains(why, "after this host's clock"), strings.Contains(why, "is not later than"):
+		return "The list is dated ahead of this server's clock, or is not newer than the one port49d has. Check the clocks of this server and the " +
+			"inventory service, wait for the service's next sync, then run this command again."
+	case strings.Contains(why, "secret_ref"):
+		return "Put the key file where the policy's secret_ref says, readable by the user port49d runs as, then run this command again."
+	case strings.Contains(why, "address"):
+		return "Two devices claim one address. Give each device its own address in NetBox or Nautobot, then run this command again."
+	}
+	return "Fix what the refusal says in NetBox or Nautobot, or in the policy, then run this command again."
 }
 
 // stopGroups names each group of devices, in the order they are said.
@@ -770,9 +930,10 @@ var stopGroups = map[string]string{
 	stopNoAddress:  "In the new list with no address, so no connection can be matched to them",
 	stopQuarantine: "In the new list, but the policy would take them out of service (quarantine)",
 	stopNoAccess:   "In the new list, but no scope with a grant selects them any more, so no one could log in",
-	stopConnection: "Would need the device changed too (another TACACS+ key, transport or address)",
+	stopConnection: "Would need the device changed too, to another TACACS+ key, transport or address",
 	stopAddress:    "Would lose an address, so logins from it stop",
-	stopScope:      "Would leave a scope that a grant uses, so some people would lose them",
+	stopScope:      "Would leave a scope that a grant uses, so some people would lose access to them",
+	stopPeople:     "Some people could no longer log in to them",
 }
 
 func (c *comparison) print(r compareReport) {
@@ -781,7 +942,7 @@ func (c *comparison) print(r compareReport) {
 	switch r.Verdict {
 	case "safe":
 		say("%s", st.Bold(st.Green(r.Answer)))
-	case "dont_switch":
+	case "dont_switch", "check_first":
 		say("%s", st.Bold(st.Yellow(r.Answer)))
 	default:
 		say("%s", st.Bold(st.Red(r.Answer)))
@@ -830,16 +991,22 @@ func (c *comparison) print(r compareReport) {
 		}
 		say("")
 	}
-	if len(r.Changes) > 0 {
-		say("Also changed, and nothing stops: %s", plural(len(r.Changes)))
-		show, more := cut(len(r.Changes))
-		for _, d := range r.Changes[:show] {
-			say("  %s: %s (%s)", d.Device, d.Text, d.Effect)
+	for i := 0; i < len(r.Changes); {
+		j := i
+		for j < len(r.Changes) && r.Changes[j].Kind == r.Changes[i].Kind && r.Changes[j].Group == r.Changes[i].Group {
+			j++
+		}
+		group := r.Changes[i:j]
+		say("%s", st.Bold(fmt.Sprintf("%s (%s):", group[0].Group, plural(len(group)))))
+		show, more := cut(len(group))
+		for _, d := range group[:show] {
+			say("  %s: %s", d.Device, d.Text)
 		}
 		if more != "" {
 			say("%s", more)
 		}
 		say("")
+		i = j
 	}
 	if len(r.Added) > 0 {
 		say("New in the list: %s", plural(len(r.Added)))
