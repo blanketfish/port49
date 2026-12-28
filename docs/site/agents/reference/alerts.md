@@ -1075,7 +1075,7 @@ The broker has not fetched an identity provider's signing keys for over 12 hours
 
 Its log gives the error.
 
-**Do:** Run `curl <issuer>/.well-known/openid-configuration` on the broker server, with the address in the `issuer` label. [The broker's log](../../troubleshoot/index.md#read-the-log) gives the error.
+**Do:** Run `curl <issuer>/.well-known/openid-configuration` on the broker server, with the address in the `issuer` label, without a `/` at its end. If the issuer has a `ca_file` in the config, add `--cacert` with it. For a Kubernetes issuer, use the address in its `jwks` instead. [The broker's log](../../troubleshoot/index.md#read-the-log) gives the error.
 
 **Why this threshold:** 12 hours is half the default of `jwks_max_age` (24h). At the full time, port49 refuses every token from that issuer. If you set another `jwks_max_age`, use half of yours.
 
@@ -1103,7 +1103,7 @@ increase(port49_oidc_logouts_total{outcome=~"store_error|partial"}[10m]) > 0
 
 The broker is refusing sign-ins because it has no usable signing keys for an identity provider (the issuer label says which). People and workloads that sign in through it cannot get new device tokens. Check that the broker can reach the provider. The broker recovers by itself once it fetches the keys.
 
-**Do:** Run `curl <issuer>/.well-known/openid-configuration` on the broker server, with the address in the `issuer` label. The broker recovers by itself.
+**Do:** Run `curl <issuer>/.well-known/openid-configuration` on the broker server, with the address in the `issuer` label, without a `/` at its end. If the issuer has a `ca_file` in the config, add `--cacert` with it. For a Kubernetes issuer, use the address in its `jwks` instead. The broker recovers by itself.
 
 **Why this threshold:** Each one is someone who could not sign in because the broker has no usable keys from the identity provider.
 
@@ -1235,7 +1235,7 @@ port49 has stopped using a directory server because it kept failing (the server 
 
 Check that server, the network to it, and port49's account on it. port49 uses it again once it answers.
 
-**Do:** Run `openssl s_client -connect <server>:636` on the broker server, with the name in the `server` label. It tests the network and the server's certificate. If the directory refuses port49's password or keytab, this alert doesn't fire: [change it](../../install/sign-in/groups.md#change-the-password).
+**Do:** Run `openssl s_client -connect <server> </dev/null` on the broker server, with the `server` label as it is: it has the port. If the server has `start_tls: true` in the config, add `-starttls ldap`. It tests the network and shows the server's certificate. If the directory refuses port49's password or keytab, this alert doesn't fire: [change it](../../install/sign-in/groups.md#change-the-password).
 
 **Why this threshold:** A ticket, because the broker uses your other directory servers meanwhile.
 

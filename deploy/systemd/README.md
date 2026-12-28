@@ -444,7 +444,10 @@ Never make a new encryption key to get past this. port49 can't read what it stor
 lstat ...: no such file
 ```
 
-Restore the file under `/etc/port49/keys`, or take the policy line that names it out.
+Restore the file under `/etc/port49/keys`.
+
+If the key is lost, take the policy line that names it out. port49d then starts, but it refuses every device that still has that key, until you
+[put another key on it](https://blanketfish.github.io/port49/latest/operate/keys/device-key/).
 
 ## A directory above a key file can be written by others
 

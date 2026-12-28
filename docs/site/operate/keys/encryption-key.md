@@ -116,10 +116,13 @@ Then add the key to the config, check it ([port49d](../../reference/commands/por
     In `port49-broker.yaml` the files are `broker-encryption.key` and `broker-encryption-e2.key`. On one server after the other:
 
     ```sh title="On the port49d and broker servers"
-    sudo -u port49d port49d check-config
-    sudo -u port49-broker port49-broker check-config
-    sudo systemctl restart port49d port49-broker
+    sudo -u port49d port49d check-config &&
+      sudo -u port49-broker port49-broker check-config &&
+      sudo systemctl restart port49d port49-broker
     ```
+
+    If port49d gets the key as a [systemd credential](../../install/secret-managers.md#check-with-a-credential), its check refuses every time. Check it the way that page says, then run the other two
+    commands.
 
     Wait a few seconds, then check:
 

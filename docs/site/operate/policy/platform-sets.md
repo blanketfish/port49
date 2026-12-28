@@ -9,10 +9,17 @@ A platform set is a numbered version of port49's settings for each device platfo
 [`platform_set`](../../reference/config/policy.md#platform_set), and port49 refuses a policy that names none. So an upgrade of port49 never changes what
 your devices get. You move to a newer set when you choose to.
 
-**The newest set is `1.4.0`.** If your policy says `platform_set: 1.4.0`, there is nothing to do. When a release of port49 brings a newer set, its release notes say so. Then
-follow the steps below.
+--8<-- "docs/site/_snippets/platform-sets.md"
 
-Run the commands on **your computer**.
+If your policy names the newest set, there is nothing to do. When a release of port49 brings a newer one, its release notes say so, and
+[`port49 policy test`](../../reference/commands/port49.md#port49-policy-test) prints a `notice:`. Then follow the steps below.
+
+Run the commands on **your computer**. [`port49 platform list`](../../reference/commands/port49.md#port49-platform-list) shows the same table. With your policy and inventory, it
+marks the set that your policy uses:
+
+```sh title="On your computer, in your policy folder"
+port49 platform list --policy policy.yaml --inventory inventory.yaml
+```
 
 !!! warning "Junos devices: don't just change the number"
     A new set can change what port49 sends to Junos at login. Then the login classes on the devices have to change first, or people can be locked out or get more rights than

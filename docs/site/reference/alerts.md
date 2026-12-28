@@ -671,7 +671,7 @@ port49_broker_tls_certificate_expiry_timestamp_seconds - time() < 30 * 86400
 
 **ticket**, after 5m. The broker hasn't been able to fetch an identity provider's signing keys for over 12 hours. After 24 hours sign-ins there fail.
 
-**Do:** Run `curl <issuer>/.well-known/openid-configuration` on the broker server, with the address in the `issuer` label. [The broker's log](../troubleshoot/index.md#read-the-log) gives the error.
+**Do:** Run `curl <issuer>/.well-known/openid-configuration` on the broker server, with the address in the `issuer` label, without a `/` at its end. If the issuer has a `ca_file` in the config, add `--cacert` with it. For a Kubernetes issuer, use the address in its `jwks` instead. [The broker's log](../troubleshoot/index.md#read-the-log) gives the error.
 
 ```promql title="expr in port49.rules.yaml"
 time() - port49_oidc_keys_last_success_timestamp_seconds > 12 * 3600
@@ -691,7 +691,7 @@ increase(port49_oidc_logouts_total{outcome=~"store_error|partial"}[10m]) > 0
 
 **ticket**, at once. The broker refuses sign-ins, because it has no usable keys from an identity provider.
 
-**Do:** Run `curl <issuer>/.well-known/openid-configuration` on the broker server, with the address in the `issuer` label. The broker recovers by itself.
+**Do:** Run `curl <issuer>/.well-known/openid-configuration` on the broker server, with the address in the `issuer` label, without a `/` at its end. If the issuer has a `ca_file` in the config, add `--cacert` with it. For a Kubernetes issuer, use the address in its `jwks` instead. The broker recovers by itself.
 
 ```promql title="expr in port49.rules.yaml"
 increase(port49_oidc_tokens_total{outcome="unavailable"}[10m]) > 0
@@ -790,7 +790,7 @@ increase(port49_directory_lookups_total{outcome="ambiguous"}[10m]) > 0
 
 **ticket**, after 10m. A directory server keeps failing, so port49 uses your others. If none is left, password sign-ins fail, and other logins work from saved data for up to 4 hours.
 
-**Do:** Run `openssl s_client -connect <server>:636` on the broker server, with the name in the `server` label. It tests the network and the server's certificate. If the directory refuses port49's password or keytab, this alert doesn't fire: [change it](../install/sign-in/groups.md#change-the-password).
+**Do:** Run `openssl s_client -connect <server> </dev/null` on the broker server, with the `server` label as it is: it has the port. If the server has `start_tls: true` in the config, add `-starttls ldap`. It tests the network and shows the server's certificate. If the directory refuses port49's password or keytab, this alert doesn't fire: [change it](../install/sign-in/groups.md#change-the-password).
 
 ```promql title="expr in port49.rules.yaml"
 port49_directory_server_up == 0

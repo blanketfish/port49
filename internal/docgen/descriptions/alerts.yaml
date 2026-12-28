@@ -230,7 +230,7 @@ port49_inventory_transport_changed:
 port49_oidc_keys_stale:
   family: identity-providers-and-restores
   short: "The broker hasn't been able to fetch an identity provider's signing keys for over 12 hours. After 24 hours sign-ins there fail."
-  do: "Run `curl <issuer>/.well-known/openid-configuration` on the broker server, with the address in the `issuer` label. [The broker's log](../troubleshoot/index.md#read-the-log) gives the error."
+  do: "Run `curl <issuer>/.well-known/openid-configuration` on the broker server, with the address in the `issuer` label, without a `/` at its end. If the issuer has a `ca_file` in the config, add `--cacert` with it. For a Kubernetes issuer, use the address in its `jwks` instead. [The broker's log](../troubleshoot/index.md#read-the-log) gives the error."
 port49_oidc_logouts_failing:
   family: identity-providers-and-restores
   short: "Someone signed out at your identity provider, and port49 couldn't end all their sessions, because its store didn't answer."
@@ -238,7 +238,7 @@ port49_oidc_logouts_failing:
 port49_oidc_tokens_unavailable:
   family: identity-providers-and-restores
   short: "The broker refuses sign-ins, because it has no usable keys from an identity provider."
-  do: "Run `curl <issuer>/.well-known/openid-configuration` on the broker server, with the address in the `issuer` label. The broker recovers by itself."
+  do: "Run `curl <issuer>/.well-known/openid-configuration` on the broker server, with the address in the `issuer` label, without a `/` at its end. If the issuer has a `ca_file` in the config, add `--cacert` with it. For a Kubernetes issuer, use the address in its `jwks` instead. The broker recovers by itself."
 port49_issue_touch_attestation_refused:
   family: identity-providers-and-restores
   short: "Three or more certificate requests in an hour were refused because the security key's proof does not trace back to the Yubico certificates the broker trusts. Most likely something other than `port49 login` is sending them, or someone is trying a key that is not a YubiKey."
@@ -274,7 +274,7 @@ port49_directory_lookups_ambiguous:
 port49_directory_server_down:
   family: directory-and-password-sign-in
   short: "A directory server keeps failing, so port49 uses your others. If none is left, password sign-ins fail, and other logins work from saved data for up to 4 hours."
-  do: "Run `openssl s_client -connect <server>:636` on the broker server, with the name in the `server` label. It tests the network and the server's certificate. If the directory refuses port49's password or keytab, this alert doesn't fire: [change it](../install/sign-in/groups.md#change-the-password)."
+  do: "Run `openssl s_client -connect <server> </dev/null` on the broker server, with the `server` label as it is: it has the port. If the server has `start_tls: true` in the config, add `-starttls ldap`. It tests the network and shows the server's certificate. If the directory refuses port49's password or keytab, this alert doesn't fire: [change it](../install/sign-in/groups.md#change-the-password)."
 port49_directory_group_names_ambiguous:
   family: directory-and-password-sign-in
   short: "Two directory groups have the same name, so port49 ignores it, and people miss access your policy gives them."
