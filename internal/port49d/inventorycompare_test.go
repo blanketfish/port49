@@ -899,6 +899,8 @@ func TestCompareNextStepsFitTheInstall(t *testing.T) {
 		{"more than inventory.max_removed_percent (10%)", "raise inventory.max_removed_percent"},
 		{"more than inventory.max_connection_changes (3)", "inventory.approve_changes"},
 		{"the new inventory names no device", "Tag devices in NetBox or Nautobot"},
+		{"bundle 4, published 2026-12-28T07:00:00Z, is not later than bundle 4 in force, published 2026-12-28T07:00:00Z: investigate the service and whoever can answer as it, and this restored from an older copy", "Check the clocks"},
+		{"port49-inventory was restored from an older copy while netbox can't be read, so a device that you removed since may be back", "Get the source that the refusal names working again"},
 		{"port49-inventory was restored from an older copy, and its inventory brings back 1 device", "port49-inventory sync --dry-run"},
 		{"nothing that you change reaches port49 now. The service's sequence went back to or below 42; the new inventory gives 5 devices another shared key, more than inventory.max_connection_changes (3)", "port49-inventory sync --approve ID --device NAME"},
 		{"is published 2h0m0s, more than 5m0s after this host's clock", "Check the clocks"},
@@ -1393,5 +1395,17 @@ func TestCompareSaysWhenPort49dAlreadyUsesThisList(t *testing.T) {
 	}
 	if code, out, _ = f.compare("--json"); code != 0 || !strings.Contains(out, `"accepted": true`) || !strings.Contains(out, `"verdict": "safe"`) {
 		t.Errorf("exit %d\n%s", code, out)
+	}
+}
+
+// port49d has this very list, but the policy of the next start can't be known: it is not safe, it needs a look first.
+func TestCompareOfTheListPort49dHasIsNotSafeWhenThePolicyOfTheNextStartIsUnknown(t *testing.T) {
+	f := newCmpFixture(t, cmpDevices(cmpRange(1, 20)...), cmpDevices(cmpRange(1, 20)...), true)
+	f.storeServiceList()
+	f.useService()
+	f.write(filepath.Join(f.dir, "acct.jsonl.last_run.json"), "not json", 0o600)
+	code, out, _ := f.compare()
+	if first, _, _ := strings.Cut(out, "\n"); code != 3 || !strings.HasPrefix(first, "Check first: ") {
+		t.Fatalf("exit %d\n%s", code, out)
 	}
 }

@@ -86,7 +86,11 @@ func (s *smoke) cellInventory(t *testing.T) {
 		if finished {
 			return
 		}
-		page.edit(noService)
+		// A cleanup only says what went wrong, as a log: a second failure here would hide the first.
+		if err := page.tryEdit(noService); err != nil {
+			t.Logf("putting the release back on the file after a failed cell: the values can't be read: %v", err)
+			return
+		}
 		if out, err := page.tryUpgrade(back, cmd, nil); err != nil {
 			t.Logf("putting the release back on the file after a failed cell: %v: %s", err, kindtest.Filter(out))
 			return

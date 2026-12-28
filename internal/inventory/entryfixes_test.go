@@ -235,3 +235,62 @@ func TestTheHoursNumbersStandOnceInTheTextOfADeviceOverTheLimit(t *testing.T) {
 		}
 	}
 }
+
+// The losses' half of the hour: seven devices lose a tag and pass (7 of 80); those and three more then lose their site too and wait; seven
+// others losing a tag are 14 in the hour, so they wait.
+func TestDevicesThatLostAnAttributeAndNowWaitStillCountInTheHour(t *testing.T) {
+	r := newRW(t, 80)
+	lostTag := func() (n int) {
+		for _, d := range r.s.Current().Inv.Devices {
+			if d.Name != "d-90" && d.Attributes["tag"] == "" {
+				n++
+			}
+		}
+		return
+	}
+	edit := func(from, to int, f func(d *admission.Device)) {
+		rwEdit(r, func(d []admission.Device) []admission.Device {
+			for i := from; i < to; i++ {
+				f(&d[i])
+			}
+			return d
+		})
+		r.later(5 * time.Minute)
+	}
+	edit(0, 7, func(d *admission.Device) { delete(d.Attributes, "tag") })
+	if res := r.sync(t); len(res.HeldRemovals) != 0 || lostTag() != 7 {
+		t.Fatalf("seven of 80 pass: %s, %d without a tag", rwWaits(res), lostTag())
+	}
+	edit(0, 10, func(d *admission.Device) { d.Attributes["site"] = "" })
+	if res := r.sync(t); len(res.HeldRemovals) != 10 {
+		t.Fatalf("ten lose their site and wait: %s", rwWaits(res))
+	}
+	edit(10, 17, func(d *admission.Device) { delete(d.Attributes, "tag") })
+	res := r.sync(t)
+	if lostTag() != 7 || len(res.HeldRemovals) != 17 {
+		t.Fatalf("seven more would be 14 of 80 in an hour: %d wait, %d without a tag\n%s", len(res.HeldRemovals), lostTag(), rwWaits(res))
+	}
+}
+
+// The hour's numbers beside entries that wait with their change count each device once: nine removed beside two that wait for a key change.
+func TestTheHoursLineCountsTheDevicesThatWaitedWithAChangeOnce(t *testing.T) {
+	r := newRW(t, 80)
+	rwEdit(r, func(d []admission.Device) []admission.Device {
+		for i := 0; i < 3; i++ {
+			d[i].Addresses = addrOf(i, 9)
+		}
+		d[5].Attributes["site"], d[6].Attributes["site"] = "lab", "lab"
+		return d
+	})
+	for k := 0; k < 3; k++ {
+		if res := r.sync(t); len(res.HeldRemovals) != 2 {
+			t.Fatalf("sync %d: %s", k+1, rwWaits(res))
+		}
+		r.later(10 * time.Minute)
+	}
+	rwEdit(r, func(d []admission.Device) []admission.Device { return d[:71] }) // nine removed: over the limit of 8
+	res := r.sync(t)
+	if h := res.RemovalHours["a"]; h.Would != 9 {
+		t.Fatalf("nine are removed, and the two that wait are not counted: %+v", h)
+	}
+}

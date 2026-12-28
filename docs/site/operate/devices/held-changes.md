@@ -29,7 +29,7 @@ You see this rarely. New devices never need approval, and the rest of the sync g
 
 ## Until you approve {#what-held-means}
 
-port49 keeps the devices on the list as they were: address, TACACS+ key, site, role and everything else. If only the address changed, port49 keeps the old address and takes the rest of the edit. Devices you haven't changed yet work as
+port49 keeps the devices on the list as they were: address, TACACS+ key, site, role and everything else. If only the address changed, port49 keeps the old address and takes the rest of the edit, unless the list gives another reason too. Devices you haven't changed yet work as
 before.
 
 | Approve or undo it right away if | Because |

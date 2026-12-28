@@ -263,6 +263,8 @@ same for IPv6. Taking wrong IPv6 addresses away again counts too.
 - A device that keeps an address but loses the one it connects from. Its logins fail. port49 can't tell which address a device connects from.
 - A device that gets one more address that sorts before the others. [`port49 ssh`](../reference/commands/port49.md#port49-ssh) then connects to that one.
 
+**A key that comes from the address:** if a device's key comes from a `key_groups` match on its address, an address change would give it another key too. port49 then keeps the old address and the old record together, whole, since the old address needs the old values.
+
 **In the first hour without `connection_changes.json`** in `state_dir`, every change and every removal is held, even of one device, until someone approves it.
 
 **The ID** fits only that list of changes. After another edit there is a new one. An old ID in `inventory.approve_changes` does no harm. If you change the policy and

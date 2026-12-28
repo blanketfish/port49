@@ -4,6 +4,7 @@ package kind
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -97,20 +98,31 @@ func (p pageCommands) valuesFile() string { return filepath.Join(p.home, "values
 // edit changes the values file that a reader of the pages keeps. The first time, it holds what the release runs with.
 func (p pageCommands) edit(change func(values map[string]any)) {
 	p.t.Helper()
+	if err := p.tryEdit(change); err != nil {
+		p.t.Fatal(err)
+	}
+}
+
+// tryEdit is edit that gives back what is wrong with the values file instead of failing the test, for a cleanup: a second failure would hide the
+// first. (Reading the release's values with helm, the first time, still fails the test if helm can't.)
+func (p pageCommands) tryEdit(change func(values map[string]any)) error {
 	raw, err := os.ReadFile(p.valuesFile())
 	if os.IsNotExist(err) {
 		raw = []byte(p.s.helmRun("get", "values", release, "-o", "yaml"))
 	} else if err != nil {
-		p.t.Fatal(err)
+		return err
 	}
-	values := parseValues(p.t, string(raw))
+	values := map[string]any{}
+	if err := yaml.Unmarshal(raw, &values); err != nil {
+		return fmt.Errorf("the values file: %w", err)
+	}
 	if change != nil {
 		change(values)
 	}
 	if raw, err = yaml.Marshal(values); err != nil {
-		p.t.Fatal(err)
+		return err
 	}
-	writeFile(p.t, p.valuesFile(), string(raw))
+	return os.WriteFile(p.valuesFile(), raw, 0o600)
 }
 
 // tryUpgrade writes the page's one edit of values.yaml with mark in it, and runs the commands under it. fill puts the test's own

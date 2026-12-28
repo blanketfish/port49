@@ -599,7 +599,7 @@ func (v *verdict) joinEntries(waiting []HeldRemoval, j judged, limit, changed in
 	v.gone = slices.DeleteFunc(slices.Clone(j.gone), func(g goneRecord) bool { return done[g.Device] })
 	// What waits counts in no hourly count.
 	for _, e := range waiting {
-		if e.Note != NoteChange {
+		if e.Note != NoteChange || j.waits[e.Device] { // one that waited before was left out of the count then
 			continue
 		}
 		for hours, has := range map[*map[string]HourCount]bool{&j.hours: e.FirstRemoval() != "", &j.lossHours: e.Has(AttributeLost)} {

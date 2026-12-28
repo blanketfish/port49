@@ -884,7 +884,7 @@ func plural(n int) string {
 // finish sets the verdict, the first line and the next step.
 func (r *compareReport) finish(fromFile bool) {
 	switch {
-	case r.already:
+	case r.already && len(r.CannotTell) == 0:
 		r.Verdict, r.Answer = "safe", "port49d already uses this list; nothing would change."
 	case !r.Accepted:
 		r.Verdict, r.Answer = "refused", "port49d would refuse this list: "+r.Refusal+"."
@@ -987,6 +987,11 @@ func stopStep(stops []stopLine) string {
 // refusalStep is what to do about a refusal, from what it says is wrong.
 func refusalStep(why string) string {
 	switch {
+	case strings.Contains(why, "restored from an older copy") && strings.Contains(why, "can't be read"):
+		return "Get the source that the refusal names working again: this ends by itself when the service publishes a new list. Then run this command again."
+	case strings.Contains(why, "after this host's clock"), strings.Contains(why, "is not later than"):
+		return "The list is dated ahead of this server's clock, or is not newer than the one port49d has. Check the clocks of this server and the " +
+			"inventory service, wait for the service's next sync, then run this command again."
 	case strings.Contains(why, "restored from an older copy"), strings.Contains(why, "sequence went back"):
 		// The same step as the refusal itself gives: the service's host decides, not NetBox or Nautobot alone.
 		return "On the port49-inventory host, run `port49-inventory sync --dry-run` and check that the devices it lists should really go. " +
