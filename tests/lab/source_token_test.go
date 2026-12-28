@@ -281,14 +281,17 @@ func TestSourceTokenReplace(t *testing.T) {
 		return plain, res
 	}
 	// What port49d reads: the service's current signed list, through the reader endpoint.
-	served := func() (seq string, n int) {
+	served := func(from ...string) (seq string, n int) {
 		out := filepath.Join(priv, "export.yaml")
+		if len(from) > 0 {
+			out = filepath.Join(priv, "export-"+from[0]+".yaml")
+		}
 		os.Remove(out)
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
-		raw, err := exec.CommandContext(ctx, filepath.Join(root, "bin", "port49"), "inventory", "export", "--service", "https://"+inventoryAddr,
+		raw, err := exec.CommandContext(ctx, filepath.Join(root, "bin", "port49"), append([]string{"inventory", "export", "--service", "https://" + inventoryAddr,
 			"--ca", filepath.Join(li.pki, testpki.InvCA), "--cert", filepath.Join(li.pki, testpki.InvOperatorCert), "--key", filepath.Join(li.pki, testpki.InvOperatorKey),
-			"--verify-key", li.pubFile, "--out", out).CombinedOutput()
+			"--verify-key", li.pubFile, "--out", out}, exportFrom(from)...)...).CombinedOutput()
 		if err != nil {
 			return fmt.Sprintf("export failed: %s", firstLine(string(raw))), 0
 		}
@@ -438,6 +441,36 @@ func TestSourceTokenReplace(t *testing.T) {
 		n == n0 && len(res.HeldRemovals) > 0 || n == n0 && isFail(plain, res), "ready %v, exit %d, outcome %s, waiting %d, served list %q with %d devices (before: %d). Words: %s",
 		ready, plain.Code, res.Outcome, len(res.HeldRemovals), seq, n, n0, oneLineMax(plain.Text, 600))
 
+	{
+		_, _ = served("1")
+		a, _ := os.ReadFile(filepath.Join(priv, "export-1.yaml"))
+		b, _ := os.ReadFile(filepath.Join(priv, "export.yaml"))
+		in := func(text string) map[string]int {
+			m := map[string]int{}
+			for _, l := range strings.Split(text, "\n") {
+				m[l]++
+			}
+			return m
+		}
+		ma, mb := in(string(a)), in(string(b))
+		var only []string
+		for l, c := range mb {
+			if c > ma[l] && strings.TrimSpace(l) != "" {
+				only = append(only, "now: "+strings.TrimSpace(l))
+			}
+		}
+		for l, c := range ma {
+			if c > mb[l] && strings.TrimSpace(l) != "" {
+				only = append(only, "was: "+strings.TrimSpace(l))
+			}
+		}
+		slices.Sort(only)
+		if len(only) > 16 {
+			only = only[:16]
+		}
+		say("-- the lines that differ between bundle 1 and the list in force (at most 16, sorted): %s", strings.Join(only, " | "))
+	}
+
 	// The way back: the full token, a restart, and the waiting list is empty again.
 	dropPerms(perms)
 	perms = nil
@@ -457,4 +490,11 @@ func mapKeys(m map[string]any) []string {
 	}
 	slices.Sort(k)
 	return k
+}
+
+func exportFrom(from []string) []string {
+	if len(from) > 0 {
+		return []string{"--from", from[0]}
+	}
+	return nil
 }
