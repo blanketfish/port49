@@ -68,11 +68,11 @@ func (s *smoke) sealingKeyRotation(t *testing.T, eso bool) {
 		t.Fatal(err)
 	}
 	tab.run("port49d key sealing --id e2 ")
-	const esoApply = "apply -f deploy/helm/port49/examples/external-secret-install.yaml"
+	const esoApply = "apply -f external-secret-install.yaml"
 	const exampleEntry = "    - secretKey: encryption.key\n      remoteRef: {key: port49/encryption/c1, property: value, decodingStrategy: Base64}\n"
-	// original is the shipped file; mine is the reader's copy of it, with the entries this stack needs uncommented (UseCommentedEntries, the same text that
-	// made the cluster's ExternalSecrets). Applying the shipped file as it is would take idp-ca.pem out of the Secret, and the brokers name it.
-	var example struct{ path, original, mine string }
+	// mine is the reader's copy of the example, made as the README says and edited for what this stack needs (readerCopies), in a folder of its own:
+	// the page's blocks run there and apply it as written, and the shipped file is never written.
+	var example struct{ path, mine string }
 	describeUntil := func(block string, done func(out string) bool) string {
 		t.Helper()
 		var out string
@@ -86,21 +86,17 @@ func (s *smoke) sealingKeyRotation(t *testing.T, eso bool) {
 		return out
 	}
 	if eso {
-		example.path = filepath.Join(s.root, "deploy", "helm", "port49", "examples", "external-secret-install.yaml")
-		example.original = readFile(t, example.path)
-		var err error
-		if example.mine, err = UseCommentedEntries("external-secret-install.yaml", example.original); err != nil {
-			t.Fatal(err)
-		}
-		// Whatever happens, the example file is as it was, and the ExternalSecret has the first key's entry again, so that a failure here does not leave
-		// a config that names a file the Secret no longer has.
+		tab.dir = s.readerCopies()
+		example.path = filepath.Join(tab.dir, "external-secret-install.yaml")
+		example.mine = readFile(t, example.path)
+		// Whatever happens, the copy is as it was and the ExternalSecret has the first key's entry again, so that a failure here does not leave a config
+		// that names a file the Secret no longer has.
 		t.Cleanup(func() {
-			writeFile(t, example.path, example.original)
+			writeFile(t, example.path, example.mine)
 			if _, err := s.c.KubectlTry(example.mine, "-n", ns, "apply", "-f", "-"); err != nil {
-				t.Logf("applying the example file again: %v", err)
+				t.Logf("applying the copy again: %v", err)
 			}
 		})
-		writeFile(t, example.path, example.mine) // the reader's file: edited for what their install needs
 		if !strings.Contains(example.mine, exampleEntry) {
 			t.Fatal("external-secret-install.yaml no longer has the entry for encryption.key that the page says to add below")
 		}

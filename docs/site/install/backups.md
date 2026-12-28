@@ -89,7 +89,7 @@ A snapshot holds everything in etcd, with your people and devices in readable fo
           kubectl -n port49 wait --for=condition=complete job/snapshot-check --timeout=300s
         ```
 
-        **You should see:** `condition met`.
+        **You should see:** `condition met`. `timed out waiting for the condition`? `kubectl -n port49 logs job/snapshot-check --all-containers` says why.
     3. Copy the volume's files out of the cluster every day.
 
     A failed run raises [port49_backup_job_failed](../reference/alerts.md#port49_backup_job_failed), if kube-state-metrics runs.
@@ -148,7 +148,7 @@ the export with one person in the store, and never an import, so try a restore f
           kubectl -n port49 wait --for=condition=complete job/export-check --timeout=300s
         ```
 
-        **You should see:** `condition met`.
+        **You should see:** `condition met`. `timed out waiting for the condition`? `kubectl -n port49 logs job/export-check --all-containers` says why.
 
 ## 3. Keep the other things a restore needs {#what-to-back-up}
 

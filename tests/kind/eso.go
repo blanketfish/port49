@@ -65,10 +65,7 @@ func (s *smoke) fillFromExamples(have map[string]map[string]string, files ...str
 	var entries []ESOEntry
 	var manifests [][]byte
 	for _, f := range files {
-		body, err := UseCommentedEntries(f, readFile(t, filepath.Join(s.root, "deploy", "helm", "port49", "examples", f)))
-		if err != nil {
-			t.Fatal(err)
-		}
+		body := readFile(t, filepath.Join(s.readerCopies(), f)) // the reader's copy, with the entries this stack needs already switched on
 		ex, err := ParseESOExample(f, []byte(body))
 		if err != nil {
 			t.Fatal(err)
