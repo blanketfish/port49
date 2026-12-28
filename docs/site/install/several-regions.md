@@ -33,7 +33,8 @@ There are two kinds of etcd here:
 
     !!! warning "With two regions, put the third member in a third place"
         etcd needs two of its three members. If two are in the region you lose, nobody can revoke access until it is back.
-2. In each region, set up a session etcd of three members ([step 2 of the install](systemd.md#2-set-up-etcd)), with certificates from the same CA.
+2. In each region, set up a session etcd of three members ([step 2 of the install](systemd.md#2-set-up-etcd)), with certificates from the same CA. The name in each
+   certificate must be the member's name in `endpoints` below.
 
 ## 2. Point each region at its etcd clusters
 

@@ -11,7 +11,7 @@
 # node's run.
 #
 # Environment:
-#   PORT49_BROKER       https://port49-broker.example.com:8443 (required)
+#   PORT49_BROKER       https://broker.example.com:8443 (required)
 #   PORT49_BROKER_CA    the CA that issued the broker's certificate (required)
 #   PORT49_CERT         this host's workload certificate, renewed by your CA (required)
 #   PORT49_KEY          its key, readable by this user alone (required)

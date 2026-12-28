@@ -28,7 +28,7 @@ Oxidized and `port49-oxidized-run` run on one host, under one user. The workload
 its key are that user's files. Cron runs the wrapper once per backup window:
 
 ```text title="crontab"
-17 2 * * *  PORT49_BROKER=https://port49-broker.example.com:8443 PORT49_BROKER_CA=... \
+17 2 * * *  PORT49_BROKER=https://broker.example.com:8443 PORT49_BROKER_CA=... \
             PORT49_CERT=... PORT49_KEY=... /usr/local/bin/port49-oxidized-run
 ```
 
@@ -178,7 +178,7 @@ there, and add the same name here.
 [`port49 workload identity`](../reference/commands/port49.md#port49-workload-identity) says whether port49 knows the job:
 
 ```sh title="Where your job runs"
-port49 workload identity --broker https://port49-broker.example.com:8443 \
+port49 workload identity --broker https://broker.example.com:8443 \
   --broker-ca ca.pem --cert w.pem --key w-key.pem
 ```
 

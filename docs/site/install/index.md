@@ -101,8 +101,13 @@ openssl verify -CAfile ~/port49-pki/etcd-ca.pem ~/port49-pki/{etcd-?,port49d,por
 
 Before they end, [renew them](../operate/keys/etcd-certificates.md#renew).
 
-If you will run port49-inventory, the optional program that reads NetBox or Nautobot, make its certificate in the same shell:
-`cert inventory inventory.example.com serverAuth DNS:inventory.example.com`.
+If you will run port49-inventory, the optional program that reads NetBox or Nautobot, make its certificate in the same shell. Its name must be the one port49d and the broker connect to:
+
+```sh title="On your CA"
+cert port49-inventory port49-inventory.example.com serverAuth DNS:port49-inventory.example.com   # systemd: the name of your inventory server
+```
+
+With containers, write `DNS:port49-inventory`. With Helm, write `DNS:port49-inventory.port49.svc`.
 
 ### The broker's certificate {#the-brokers-certificate}
 
