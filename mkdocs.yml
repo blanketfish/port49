@@ -166,6 +166,7 @@ nav:
           - "Protect your most important devices": operate/devices/protect.md
           - "Move devices to TLS": operate/devices/move-to-tls.md
           - "Start a sync by hand": operate/devices/start-a-sync.md
+          - "Move devices to another source": operate/devices/change-source.md
       - "People":
           - "Give someone access": operate/people/give-access.md
           - "Someone left the company or lost a laptop": operate/people/revoke.md
@@ -207,6 +208,7 @@ nav:
           - "An admin command is refused": troubleshoot/admin-command-refused.md
       - "Inventory":
           - "A sync fails": troubleshoot/sync-fails.md
+          - "port49d refuses a list or a policy": troubleshoot/list-refused.md
           - "Devices port49 leaves out": troubleshoot/devices-left-out.md
           - "A lost or leaked inventory key": troubleshoot/inventory-key.md
   - "Reference":

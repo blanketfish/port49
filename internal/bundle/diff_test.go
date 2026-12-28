@@ -498,7 +498,7 @@ func TestCheckFromNamesTheFixAndHintsOnlyWhereKeyGroupsWere(t *testing.T) {
 	// A policy and inventories as the file's other Check tests build them;
 	// old carries no inventory key groups.
 	old, new := checkPair(t, 10, 5) // ten devices, then five
-	err := CheckFrom(old, new, 10, "fix the source of truth", time.Now())
+	err := CheckFrom(old, new, 10, "fix the source of truth", nil, time.Now())
 	if err == nil || !strings.Contains(err.Error(), "fix the source of truth") ||
 		strings.Contains(err.Error(), "key_groups was deleted") {
 		t.Fatalf("got %v", err)
@@ -508,7 +508,7 @@ func TestCheckFromNamesTheFixAndHintsOnlyWhereKeyGroupsWere(t *testing.T) {
 	moved := old.Inventory().Devices
 	moved[0].Addresses = []netip.Addr{netip.MustParseAddr("192.0.2.1")}
 	moved[1].Addresses = []netip.Addr{netip.MustParseAddr("192.0.2.2")}
-	err = CheckFrom(old, mustBundle(t, moved...), 10, "fix the source of truth", time.Now())
+	err = CheckFrom(old, mustBundle(t, moved...), 10, "fix the source of truth", nil, time.Now())
 	if err == nil || !strings.Contains(err.Error(), "newly refused: d0, d1") ||
 		strings.Contains(err.Error(), "key_groups was deleted") {
 		t.Fatalf("got %v", err)
@@ -563,12 +563,12 @@ keys: {lab_key: {current: {version: 1, secret_ref: "env:PORT49_KEY_TEST"}}}
 	if got := strings.Join(Unaddressed(old, bare), ","); got != "leaf-01,leaf-02,leaf-03" {
 		t.Fatalf("Unaddressed: %q", got)
 	}
-	err = CheckFrom(old, bare, 10, "fix the source of truth", time.Now())
+	err = CheckFrom(old, bare, 10, "fix the source of truth", nil, time.Now())
 	if err == nil || !strings.Contains(err.Error(), "removes 0 of 3 devices and refuses 0 more and leaves 3 more with "+
 		"no address (100%)") || !strings.Contains(err.Error(), "left with no address: leaf-01, leaf-02, leaf-03") {
 		t.Fatalf("got %v", err)
 	}
-	if err := CheckFrom(old, bare, 100, "fix the source of truth", time.Now()); err != nil {
+	if err := CheckFrom(old, bare, 100, "fix the source of truth", nil, time.Now()); err != nil {
 		t.Fatalf("a bound of 100 is off: %v", err)
 	}
 	if got := Unaddressed(bare, old); len(got) != 0 {
@@ -604,7 +604,7 @@ keys: {lab_key: {current: {version: 1, secret_ref: "env:PORT49_KEY_TEST"}}}
 	if got := Unaddressed(before, next); len(got) != 0 {
 		t.Fatalf("an already refused device is counted: %v", got)
 	}
-	if err := CheckFrom(before, next, 10, "fix the source of truth", time.Now()); err != nil {
+	if err := CheckFrom(before, next, 10, "fix the source of truth", nil, time.Now()); err != nil {
 		t.Fatalf("stripping an already refused device: %v", err)
 	}
 }
@@ -904,7 +904,7 @@ func TestCheckAllowsOneRemovalFromASmallFleet(t *testing.T) {
 	}
 	// A reload from the inventory service is judged by the plain percentage: the sync that feeds it runs unattended,
 	// and one device per sync would empty a fleet.
-	if err := CheckFrom(old, mustBundle(t, five[1:]...), 10, "fix the source of truth", now); err == nil {
+	if err := CheckFrom(old, mustBundle(t, five[1:]...), 10, "fix the source of truth", nil, now); err == nil {
 		t.Fatal("the service's reload allowed one of five")
 	}
 }
@@ -941,5 +941,187 @@ func TestCheckAdmissionAllowsOneRefusalFromASmallFleet(t *testing.T) {
 	}
 	if err := CheckAdmission(old, p, 0, now); err == nil {
 		t.Fatal("one of five refused at an explicit 0%: allowed")
+	}
+}
+
+// An approved removal is left out of the limit under the reason its entry names, and no other.
+func TestCheckFromExcusesOnlyWhatWasApproved(t *testing.T) {
+	now := time.Now()
+	const fix = "fix the source of truth"
+	counts := func(t *testing.T, err error, want string) {
+		t.Helper()
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Fatalf("want a refusal with %q, got %v", want, err)
+		}
+	}
+	t.Run("removed", func(t *testing.T) {
+		old, new := checkPair(t, 10, 5)
+		all := map[string]string{"d5": Removed, "d6": Removed, "d7": Removed, "d8": Removed, "d9": Removed}
+		if err := CheckFrom(old, new, 10, fix, all, now); err != nil {
+			t.Fatalf("all five approved: %v", err)
+		}
+		part := map[string]string{"d5": Removed, "d6": Removed, "d7": Removed}
+		counts(t, CheckFrom(old, new, 10, fix, part, now), "removes 2 of 10 devices")
+		counts(t, CheckFrom(old, new, 10, fix, part, now), "(3 more were approved and are not counted)")
+		// The same names under another reason excuse nothing, and a name that is still there excuses nothing either.
+		wrong := map[string]string{"d5": NoLogin, "d6": Refused, "d7": NoAddress, "d8": Removed, "d9": Removed, "d0": Removed}
+		counts(t, CheckFrom(old, new, 10, fix, wrong, now), "removes 3 of 10 devices")
+		// Nil, as Check passes it, is the old behaviour.
+		counts(t, CheckFrom(old, new, 10, fix, nil, now), "removes 5 of 10 devices")
+		if err := CheckFrom(old, new, 10, fix, nil, now); strings.Contains(err.Error(), "approved") {
+			t.Fatalf("says nothing was approved: %v", err)
+		}
+	})
+	t.Run("refused", func(t *testing.T) {
+		old, _ := checkPair(t, 10, 10)
+		moved := old.Inventory().Devices
+		for i := 0; i < 4; i++ {
+			moved[i].Addresses = []netip.Addr{netip.MustParseAddr(fmt.Sprintf("192.0.2.%d", i+1))}
+		}
+		next := mustBundle(t, moved...)
+		if err := CheckFrom(old, next, 10, fix, map[string]string{"d0": Refused, "d1": Refused, "d2": Refused, "d3": Refused}, now); err != nil {
+			t.Fatalf("all four approved: %v", err)
+		}
+		counts(t, CheckFrom(old, next, 10, fix, map[string]string{"d0": Refused, "d1": Refused}, now), "refuses 2 more")
+		counts(t, CheckFrom(old, next, 10, fix, map[string]string{"d0": Refused, "d1": Refused}, now), "(2 more were approved and are not counted)")
+		counts(t, CheckFrom(old, next, 10, fix, map[string]string{"d0": Removed, "d1": NoLogin, "d2": NoAddress, "d3": "x"}, now), "refuses 4 more")
+	})
+	t.Run("no address", func(t *testing.T) {
+		pol := []byte("platform_set: 1.4.0\nscopes: [{name: all_devices, match: {}}]\nroles: [{name: r, privilege: admin, permit: [\"**\"]}]\n" +
+			"subjects: [{name: s, identity: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}]\n" +
+			"grants: [{subject: s, scope: all_devices, roles: [r]}]\n" +
+			"key_groups: [{match: {attributes: {site: dc1}}, key_ref: lab_key}]\n" +
+			"keys: {lab_key: {current: {version: 1, secret_ref: \"env:PORT49_KEY_TEST\"}}}\n")
+		inv := func(addressed bool) admission.Inventory {
+			var out admission.Inventory
+			for i := 1; i <= 3; i++ {
+				d := admission.Device{Name: fmt.Sprintf("leaf-%02d", i), Platform: "arista_eos",
+					Attributes: map[string]string{"site": "dc1"}, Transport: admission.TransportTCP}
+				if addressed {
+					d.Addresses = []netip.Addr{netip.AddrFrom4([4]byte{10, 0, 0, byte(i)})}
+				}
+				out.Devices = append(out.Devices, d)
+			}
+			return out
+		}
+		old, err := Parse(pol, inv(true), policy.Env{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		bare, err := Parse(pol, inv(false), policy.Env{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := CheckFrom(old, bare, 10, fix, map[string]string{"leaf-01": NoAddress, "leaf-02": NoAddress, "leaf-03": NoAddress}, now); err != nil {
+			t.Fatalf("all three approved: %v", err)
+		}
+		counts(t, CheckFrom(old, bare, 10, fix, map[string]string{"leaf-01": NoAddress, "leaf-02": NoAddress}, now),
+			"leaves 1 more with no address")
+		counts(t, CheckFrom(old, bare, 10, fix, map[string]string{"leaf-01": NoAddress, "leaf-02": NoAddress}, now),
+			"(2 more were approved and are not counted)")
+		counts(t, CheckFrom(old, bare, 10, fix, map[string]string{"leaf-01": Removed, "leaf-02": Refused, "leaf-03": NoLogin}, now),
+			"leaves 3 more with no address")
+	})
+	t.Run("no login", func(t *testing.T) {
+		var was, now2 []admission.Device
+		for i := 0; i < 10; i++ {
+			site := "dc1"
+			was = append(was, dev(fmt.Sprintf("d%d", i), fmt.Sprintf("10.0.2.%d", i+1), map[string]string{"site": site}))
+			if i < 4 {
+				site = "lab" // a scope no grant uses
+			}
+			now2 = append(now2, dev(fmt.Sprintf("d%d", i), fmt.Sprintf("10.0.2.%d", i+1), map[string]string{"site": site}))
+		}
+		old, next := accessBundle(t, accessPolicy, was...), accessBundle(t, accessPolicy, now2...)
+		counts(t, CheckFrom(old, next, 10, fix, nil, now), "nobody could log in to 4 more")
+		if err := CheckFrom(old, next, 10, fix, map[string]string{"d0": NoLogin, "d1": NoLogin, "d2": NoLogin, "d3": NoLogin}, now); err != nil {
+			t.Fatalf("all four approved: %v", err)
+		}
+		counts(t, CheckFrom(old, next, 10, fix, map[string]string{"d0": NoLogin, "d1": NoLogin}, now), "nobody could log in to 2 more")
+		counts(t, CheckFrom(old, next, 10, fix, map[string]string{"d0": NoLogin, "d1": NoLogin}, now), "(2 more were approved and are not counted)")
+		counts(t, CheckFrom(old, next, 10, fix, map[string]string{"d0": Removed, "d1": Refused, "d2": NoAddress, "d3": "x"}, now),
+			"nobody could log in to 4 more")
+	})
+	t.Run("the empty list is never excused", func(t *testing.T) {
+		old, _ := checkPair(t, 3, 3)
+		all := map[string]string{"d0": Removed, "d1": Removed, "d2": Removed}
+		counts(t, CheckFrom(old, mustBundle(t), 10, fix, all, now), "names no device")
+	})
+}
+
+// Approved devices stay in the total: 80 approved of 100 and 10 more lost is 10 of 100, as much as the limit allows with no
+// approval at all. Judged by the other 20 alone it would be 10 of 20.
+func TestApprovedDevicesStayInTheTotal(t *testing.T) {
+	old, new := checkPair(t, 100, 10)
+	approved := map[string]string{}
+	for i := 20; i < 100; i++ {
+		approved[fmt.Sprint("d", i)] = Removed
+	}
+	// d10..d19 are gone and not approved: 10 of 100.
+	if err := CheckFrom(old, new, 10, "fix the source of truth", approved, time.Now()); err != nil {
+		t.Fatalf("10 of 100 not approved, with 80 approved: %v", err)
+	}
+	approved["d99"] = "no_login" // not an approval of this loss
+	delete(approved, "d98")
+	err := CheckFrom(old, new, 10, "fix the source of truth", approved, time.Now())
+	if err == nil || !strings.Contains(err.Error(), "removes 12 of 100") || !strings.Contains(err.Error(), "removed and not approved: d10, d11, d12, d13, d14 and 7 more") {
+		t.Fatalf("12 of 100: %v", err)
+	}
+}
+
+// A device that is refused and also has no access counts once, under refused: an approval as refused covers it whole.
+func TestADeviceRefusedAndWithoutAccessIsExcusedByTheApprovalForRefused(t *testing.T) {
+	var was, now2 []admission.Device
+	for i := 0; i < 10; i++ {
+		was = append(was, dev(fmt.Sprintf("d%d", i), fmt.Sprintf("10.0.2.%d", i+1), map[string]string{"site": "dc1"}))
+		d := dev(fmt.Sprintf("d%d", i), fmt.Sprintf("10.0.2.%d", i+1), map[string]string{"site": "dc1"})
+		if i < 3 {
+			d.Addresses = []netip.Addr{netip.MustParseAddr(fmt.Sprintf("192.0.2.%d", i+1))} // no key group admits it
+			d.Attributes = map[string]string{"site": "lab"}                                 // and no grant reaches it
+		}
+		now2 = append(now2, d)
+	}
+	old, next := accessBundle(t, accessPolicy, was...), accessBundle(t, accessPolicy, now2...)
+	l := lossesOf(old, next, time.Now())
+	if len(l.refused) != 3 || len(l.lost) != 0 {
+		t.Fatalf("the fixture is not the case: refused %d, lost %d", len(l.refused), len(l.lost))
+	}
+	if err := CheckFrom(old, next, 10, "fix", map[string]string{"d0": Refused, "d1": Refused, "d2": Refused}, time.Now()); err != nil {
+		t.Fatalf("approved as refused: %v", err)
+	}
+	if err := CheckFrom(old, next, 10, "fix", map[string]string{"d0": NoLogin, "d1": NoLogin, "d2": NoLogin}, time.Now()); err == nil {
+		t.Fatal("approved as no_login, but counted as refused")
+	}
+}
+
+func TestApprovedUsedNamesWhatTheLimitLeftOut(t *testing.T) {
+	old, new := checkPair(t, 10, 5)
+	got := ApprovedUsed(old, new, map[string]string{"d5": Removed, "d7": Removed, "d8": NoLogin, "d0": Removed, "x": Removed}, time.Now())
+	if strings.Join(got, ",") != "d5,d7" {
+		t.Fatalf("got %v", got)
+	}
+	if ApprovedUsed(old, new, nil, time.Now()) != nil {
+		t.Fatal("nothing approved, something used")
+	}
+}
+
+// A list over the limit from the service says that port49d may have missed lists, since the service counts the hour; a file's reload does not.
+func TestARefusedListFromTheServiceSaysPort49dMayHaveMissedLists(t *testing.T) {
+	old, new := checkPair(t, 10, 5)
+	err := CheckFrom(old, new, 10, "fix the source of truth", nil, time.Now())
+	if err == nil || !strings.Contains(err.Error(), "port49d missed lists") || !strings.Contains(err.Error(), RaiseBound) {
+		t.Fatalf("%v", err)
+	}
+	if err = CheckFrom(old, new, 10, "fix the file", nil, time.Now()); err == nil || strings.Contains(err.Error(), "missed lists") {
+		t.Fatalf("%v", err)
+	}
+}
+
+// With nothing approved the refusal names the devices too, and does not say "not approved": nothing was.
+func TestCheckFromNamesTheRemovedDevicesWhenNoneWasApproved(t *testing.T) {
+	old, new := checkPair(t, 100, 88)
+	err := CheckFrom(old, new, 10, "fix the source of truth", nil, time.Now())
+	if err == nil || !strings.Contains(err.Error(), "; removed: d88, d89, d90, d91, d92 and 7 more") || strings.Contains(err.Error(), "not approved") {
+		t.Fatalf("12 of 100: %v", err)
 	}
 }

@@ -18,12 +18,12 @@ Logins go on with the last good device list, so you have time. But no change arr
     | `connection refused`, a timeout, a certificate error, `401` or `403` | Fix the address, the firewall, the CA file or the token in [`port49-inventory.yaml`](../reference/config/port49-inventory.md). |
     | `has no such tag` or `has no tag "port49"` | Make the tag and put it on the devices, or set [`filter.tags`](../reference/config/port49-inventory.md#sync-filter-tags). |
     | `the token can't see ...` | [Give the token that permission](#token-cant-see). |
-    | `the sources name no device` | No active device has your tag. Tag one. |
-    | `has no location type`, two sites with one name, or devices that `would lose an attribute` | [Fix `site`](../install/devices/what-the-sync-reads.md#site-region-and-room). |
-    | `removes N of M devices` | If it's a mistake, undo the edit in NetBox or Nautobot. If you meant it, [raise the limit](../operate/devices/remove-many.md). |
+    | `the sources name no device`, or `answered with no device` | No active device has your tag, or a source that had devices gives none now. Tag one, or fix the filter or the token. |
+    | `has no location type`, or two sites with one name | [Fix `site`](../install/devices/what-the-sync-reads.md#site-region-and-room). |
+    | `Waiting for approval`, `wait for approval` or `keep their old` | port49 [needs your approval](../operate/devices/held-changes.md). Everything else went through. |
+    | `removes N of M devices`, with an inventory file | If it's a mistake, undo the edit. If you meant it, [raise the limit](../operate/devices/remove-many.md). |
     | two devices with one name or address | [Tell them apart](devices-left-out.md#duplicates). |
     | `the service's policy admits none` | Your policy's [`key_groups`](../reference/config/policy.md#key_groups-match-cidr) don't cover the devices' addresses. |
-    | devices `keep their old` key or address | port49 [needs your approval](../operate/devices/held-changes.md). |
 
 2. Try again with a [sync that changes nothing](../operate/devices/start-a-sync.md), `--dry-run`. The service also tries again by
    itself every five minutes.
@@ -56,8 +56,9 @@ port49 keeps the devices of the source that fails, and goes on with the others.
 - **To publish a change from a working source now,** such as a stolen device you took out of a file, run
   [`port49-inventory sync`](../operate/devices/start-a-sync.md). It names the source it couldn't read and ends with exit code 3.
 - **Don't restart the service when the source has been down for a day.** It then publishes nothing from any source until that one answers.
-- **If the source is gone for good,** take it out of `port49-inventory.yaml`. That removes its devices, so
-  [raise the limit](../operate/devices/remove-many.md#a-deliberate-large-removal) for it.
+- **If the source is gone for good,** take it out of `port49-inventory.yaml`,
+  [try the change](../install/devices/what-the-sync-reads.md#try-a-change), and restart the service. Its devices then wait for you, and logins on them go on until you
+  [approve the removal](../operate/devices/held-changes.md#allow-a-held-change).
 
 ## The service isn't healthy {#service-fails}
 

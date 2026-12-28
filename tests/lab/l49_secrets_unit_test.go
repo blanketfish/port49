@@ -301,21 +301,49 @@ func TestTheNoteSaysWhichFormsAreCounted(t *testing.T) {
 	}
 }
 
-func TestPhaseEIsInvalidWhenTheBackupIsPhaseCsAndHadValuesToHide(t *testing.T) {
+func TestPhaseEIsInvalidWhenNoKindDropsThoughCHeldSomethingToHide(t *testing.T) {
 	f := makeFixture(t, "eos")
 	held := secretCounts(f.cfg)
-	if !unchangedByTheSetting("arista_eos", f.cfg, f.cfg, held) {
-		t.Error("the same backup, with local passwords in it, is not seen")
+	// the same backup, and a different one that hides nothing of what the model should hide
+	if !settingDidNotAct("arista_eos", held, held) {
+		t.Error("no kind dropped and C held local passwords: not seen")
 	}
-	if unchangedByTheSetting("arista_eos", f.cfg, strings.ReplaceAll(f.cfg, f.values[0], "<secret hidden>"), held) {
-		t.Error("a different backup is called the same")
+	otherLine := strings.Replace(f.cfg, "hostname leaf1", "hostname leaf2", 1)
+	if !settingDidNotAct("arista_eos", held, secretCounts(otherLine)) {
+		t.Error("a backup that differs in a line that is not a secret is taken for one that acted")
 	}
-	// nothing the setting should hide was in C: the same backup says nothing
-	if unchangedByTheSetting("arista_eos", "hostname a\n", "hostname a\n", secretCounts("hostname a\n")) {
-		t.Error("a backup without secrets is called unchanged")
+	// the local password hidden: acted
+	hidden := strings.ReplaceAll(f.cfg, f.values[0], "<secret hidden>")
+	if settingDidNotAct("arista_eos", held, secretCounts(hidden)) {
+		t.Error("a kind dropped and the setting is called not acting")
 	}
-	if unchangedByTheSetting("arista_eos", "", "", held) {
-		t.Error("no phase C backup is called unchanged")
+	// nothing the model hides was in C, or C was not counted: nothing to say
+	if settingDidNotAct("arista_eos", secretCounts("hostname a\n"), secretCounts("hostname a\n")) || settingDidNotAct("arista_eos", nil, held) {
+		t.Error("a phase without values to hide is called not acting")
+	}
+	// more values than before is not a drop
+	if !settingDidNotAct("arista_eos", map[string]secretCount{"local_password": {WithValue: 1}}, map[string]secretCount{"local_password": {WithValue: 2}}) {
+		t.Error("a kind with more values than in C is taken for one that dropped")
+	}
+	// a kind that the model does not hide dropping does not count as acting
+	if !settingDidNotAct("arista_eos", map[string]secretCount{"local_password": {WithValue: 1}, "snmp_secret": {WithValue: 2}},
+		map[string]secretCount{"local_password": {WithValue: 1}, "snmp_secret": {WithValue: 0}}) {
+		t.Error("the drop of a kind the model does not hide counts as the setting acting")
+	}
+}
+
+func TestABackupWithAMarkOfOxidizedIsSeen(t *testing.T) {
+	for cfg, want := range map[string]bool{
+		"username a secret sha512 <secret hidden>\n":                true,
+		"snmp-server community <configuration removed> ro\n":        true,
+		"radius-server host 1.1.1.1 key 7 <radius secret hidden>\n": true,
+		"snmp {\n    community <hidden> {\n    }\n}\n":              true,
+		"encrypted-password /* SECRET-DATA */;\n":                   false, // Junos's own mark
+		"username a secret sha512 " + fixtureSecret(t) + "\n":       false,
+	} {
+		if got := hasOxidizedMark(cfg); got != want {
+			t.Errorf("%q: %v, want %v", strings.SplitN(cfg, "\n", 2)[0], got, want)
+		}
 	}
 }
 

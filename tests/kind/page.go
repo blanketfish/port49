@@ -16,7 +16,7 @@ var pageRelease = []struct {
 	from *regexp.Regexp
 	to   string
 }{
-	{regexp.MustCompile(`(helm upgrade |helm get values )port49 `), "${1}t "},
+	{regexp.MustCompile(`(helm upgrade |helm template |helm get values )port49 `), "${1}t "},
 	{regexp.MustCompile(`port49-((?:port49d|broker|inventory)-\d)`), "t-$1"},
 	{regexp.MustCompile(`(statefulset/|configmap |https://)port49-`), "${1}t-"},
 	{regexp.MustCompile(`(configmap t-\S+ )port49-`), "${1}t-"},

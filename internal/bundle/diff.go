@@ -385,7 +385,7 @@ func (r Report) Security() []Change {
 // device under one reason. 100 turns the
 // share off; nothing turns the empty check off.
 func Check(old, new *policy.Policy, maxRemovedPercent int, now time.Time) error {
-	return checkFrom(old, new, maxRemovedPercent, "fix the file", now, true)
+	return checkFrom(old, new, maxRemovedPercent, "fix the file", nil, now, true)
 }
 
 // CheckFrom is Check with fix, what the bound's refusal tells the operator to
@@ -395,11 +395,15 @@ func Check(old, new *policy.Policy, maxRemovedPercent int, now time.Time) error 
 // carries key groups: a document from the service never does, and the hint
 // would send an operator looking for a file there is none of.
 //
+// approved is the devices a person approved the removal of, device to how (Document.ApprovedSince): one that leaves service
+// the way its entry says does not count toward the limit, and nothing else is excused. Pass nil for none. A refusal says how
+// many were not counted.
+//
 // CheckFrom judges by the plain percentage. Check, a reload of a file an operator edited, also lets one device go
 // (OverLimit); a reload of the inventory service's document, which a sync that runs unattended feeds, does not, so a
 // source that drops one device per sync cannot empty a fleet step by step.
-func CheckFrom(old, new *policy.Policy, maxRemovedPercent int, fix string, now time.Time) error {
-	return checkFrom(old, new, maxRemovedPercent, fix, now, false)
+func CheckFrom(old, new *policy.Policy, maxRemovedPercent int, fix string, approved map[string]string, now time.Time) error {
+	return checkFrom(old, new, maxRemovedPercent, fix, approved, now, false)
 }
 
 // OverLimit reports whether gone of was devices is more than percent allows: gone*100 > was*percent, the one rule
@@ -413,7 +417,8 @@ func OverLimit(gone, was, percent int, oneFree bool) bool {
 	return gone*100 > was*percent
 }
 
-func checkFrom(old, new *policy.Policy, maxRemovedPercent int, fix string, now time.Time, oneFree bool) error {
+func checkFrom(old, new *policy.Policy, maxRemovedPercent int, fix string, approved map[string]string, now time.Time,
+	oneFree bool) error {
 	if len(new.Devices()) == 0 {
 		return errors.New("the new inventory names no device; an empty inventory admits nothing, so it is never " +
 			"loaded; " + StopLast)
@@ -426,18 +431,19 @@ func checkFrom(old, new *policy.Policy, maxRemovedPercent int, fix string, now t
 	if was == 0 || maxRemovedPercent >= 100 {
 		return nil
 	}
-	after := byName(new.Devices())
-	removed := 0
-	for _, d := range old.Devices() {
-		if _, ok := after[d.Name]; !ok {
-			removed++
-		}
-	}
-	refused := NewlyRefused(old, new)
-	bare := Unaddressed(old, new)
-	lost := withoutCounted(NoAccess(old, new, now), refused, bare)
-	if gone := removed + len(refused) + len(bare) + len(lost); OverLimit(gone, was, maxRemovedPercent, oneFree) {
-		msg := fmt.Sprintf("the new inventory removes %d of %d devices and refuses %d more", removed, was, len(refused))
+	l := lossesOf(old, new, now)
+	// What was approved stays in was: a list that takes out 80 of 100 with approval and 10 more without is judged at 10 of 100,
+	// never above what the limit allows without any approval. Counting the rest against the unapproved devices alone would
+	// refuse good lists after a missed one (2 of 20 unapproved, then 10 approved: 2 of 10).
+	removed, refused, bare, lost := l.removed, l.refused, l.bare, l.lost
+	excused := len(removed) + len(refused) + len(bare) + len(lost)
+	removed = notApproved(removed, approved, Removed)
+	refused = slices.DeleteFunc(slices.Clone(refused), func(r admission.Resolved) bool { return approved[r.Device.Name] == Refused })
+	bare = notApproved(bare, approved, NoAddress)
+	lost = notApproved(lost, approved, NoLogin)
+	excused -= len(removed) + len(refused) + len(bare) + len(lost)
+	if gone := len(removed) + len(refused) + len(bare) + len(lost); OverLimit(gone, was, maxRemovedPercent, oneFree) {
+		msg := fmt.Sprintf("the new inventory removes %d of %d devices and refuses %d more", len(removed), was, len(refused))
 		if len(bare) > 0 {
 			msg += fmt.Sprintf(" and leaves %d more with no address", len(bare))
 		}
@@ -445,6 +451,16 @@ func checkFrom(old, new *policy.Policy, maxRemovedPercent int, fix string, now t
 			msg += fmt.Sprintf(", and nobody could log in to %d more", len(lost))
 		}
 		msg += fmt.Sprintf(" (%d%%), more than inventory.max_removed_percent (%d%%)", share(gone, was), maxRemovedPercent)
+		if excused > 0 {
+			msg += fmt.Sprintf(" (%d more were approved and are not counted)", excused)
+		}
+		if len(removed) > 0 { // whoever has to decide reads these names
+			msg += "; removed"
+			if excused > 0 {
+				msg += " and not approved"
+			}
+			msg += ": " + nameList(removed)
+		}
 		if len(bare) > 0 {
 			msg += "; left with no address: " + nameList(bare)
 		}
@@ -457,9 +473,74 @@ func checkFrom(old, new *policy.Policy, maxRemovedPercent int, fix string, now t
 		if len(lost) > 0 {
 			msg += "; nobody could log in to: " + nameList(lost) + ", because no scope with a grant selects them now"
 		}
+		if fix == "fix the source of truth" {
+			// The service lets through at most the limit in an hour, so more than that means this port49d missed lists.
+			return errors.New(msg + "; " + fix + ", or, if the change is meant, " + RaiseBound + ". The service lets through at most this share " +
+				"in an hour, so if nobody removed this many at once, port49d missed lists, for example while it was off or could not reach the service; " +
+				"then the change is meant. Raising the limit is for this one list: put it back afterwards")
+		}
 		return errors.New(msg + "; " + fix + ", or, if the change is meant, " + RaiseBound)
 	}
 	return nil
+}
+
+// losses is what takes devices of old out of service in new, each device under one reason.
+type losses struct {
+	removed []string
+	refused []admission.Resolved
+	bare    []string
+	lost    []string
+}
+
+func lossesOf(old, new *policy.Policy, now time.Time) losses {
+	after := byName(new.Devices())
+	var l losses
+	for _, d := range old.Devices() {
+		if _, ok := after[d.Name]; !ok {
+			l.removed = append(l.removed, d.Name)
+		}
+	}
+	l.refused = NewlyRefused(old, new)
+	l.bare = Unaddressed(old, new)
+	l.lost = withoutCounted(NoAccess(old, new, now), l.refused, l.bare)
+	return l
+}
+
+// ApprovedUsed is the devices of old that new takes out of service the way approved says, sorted: what CheckFrom leaves out of
+// its limit for this pair.
+func ApprovedUsed(old, new *policy.Policy, approved map[string]string, now time.Time) []string {
+	if len(approved) == 0 {
+		return nil
+	}
+	l := lossesOf(old, new, now)
+	var out []string
+	for _, n := range l.removed {
+		if approved[n] == Removed {
+			out = append(out, n)
+		}
+	}
+	for _, r := range l.refused {
+		if approved[r.Device.Name] == Refused {
+			out = append(out, r.Device.Name)
+		}
+	}
+	for _, n := range l.bare {
+		if approved[n] == NoAddress {
+			out = append(out, n)
+		}
+	}
+	for _, n := range l.lost {
+		if approved[n] == NoLogin {
+			out = append(out, n)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// notApproved is names without the devices approved as how.
+func notApproved(names []string, approved map[string]string, how string) []string {
+	return slices.DeleteFunc(slices.Clone(names), func(n string) bool { return approved[n] == how })
 }
 
 // withoutCounted is lost without the devices in refused and bare, which the bound counts under those reasons.

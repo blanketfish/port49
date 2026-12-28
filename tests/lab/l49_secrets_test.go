@@ -182,40 +182,44 @@ func secretCounts(cfg string) map[string]secretCount {
 		out[k] = secretCount{}
 	}
 	for _, line := range configLines(stripBlockComments(cfg)) {
-		path, text, _ := strings.Cut(line, "\x00")
-		masked := isMasked(text)
-		blocks := strings.Split(path, "\x1f")
-		for _, rule := range secretRules {
-			if len(rule.under) > 0 && !underAny(blocks, rule.under) {
-				continue
-			}
-			m := rule.re.FindStringSubmatch(text)
-			if m == nil {
-				continue
-			}
-			v := strings.Trim(typeDigit.ReplaceAllString(strings.TrimSpace(m[rule.re.SubexpIndex("v")]), ""), `"`)
-			c := out[rule.kind]
-			if rule.values != nil {
-				// one statement, several possible secrets: a value counts as long as one of them is still there
-				vals := rule.values(text)
-				if len(vals) == 0 {
-					break // the line names no secret at all
-				}
-				if !anyValueLeft(vals) {
-					c.Masked++
-				} else {
-					c.WithValue++
-				}
-			} else if v == "" || maskedValue.MatchString(text) || masked {
+		if kind, masked, ok := classifyStatement(line); ok {
+			c := out[kind]
+			if masked {
 				c.Masked++
 			} else {
 				c.WithValue++
 			}
-			out[rule.kind] = c
-			break
+			out[kind] = c
 		}
 	}
 	return out
+}
+
+// classifyStatement says whether a line of configLines is a statement that holds a secret: its kind, and whether the value is
+// masked (replaced by a mark, or missing). ok is false for any other line.
+func classifyStatement(line string) (kind string, masked, ok bool) {
+	path, text, _ := strings.Cut(line, "\x00")
+	masked0 := isMasked(text)
+	blocks := strings.Split(path, "\x1f")
+	for _, rule := range secretRules {
+		if len(rule.under) > 0 && !underAny(blocks, rule.under) {
+			continue
+		}
+		m := rule.re.FindStringSubmatch(text)
+		if m == nil {
+			continue
+		}
+		v := strings.Trim(typeDigit.ReplaceAllString(strings.TrimSpace(m[rule.re.SubexpIndex("v")]), ""), `"`)
+		if rule.values != nil {
+			vals := rule.values(text)
+			if len(vals) == 0 {
+				return "", false, false // the line names no secret at all
+			}
+			return rule.kind, !anyValueLeft(vals), true
+		}
+		return rule.kind, v == "" || maskedValue.MatchString(text) || masked0, true
+	}
+	return "", false, false
 }
 
 // anyValueLeft reports a value among the words that is not a mark.
@@ -306,19 +310,27 @@ func hidesKinds(platformName string) []string {
 	return nil
 }
 
-// unchangedByTheSetting reports phase E's backup equal to phase C's although C held a value of a kind the setting should
-// hide: then the setting did not act, or the backup is not a new one.
-func unchangedByTheSetting(platformName, cBackup, eBackup string, heldC map[string]secretCount) bool {
-	if cBackup == "" || cBackup != eBackup {
-		return false
-	}
+// settingDidNotAct reports that phase C held a value of a kind that remove_secret should hide on the platform, and no such kind
+// has fewer values in phase E: the setting did not act, whatever the two backups look like.
+func settingDidNotAct(platformName string, heldC, heldE map[string]secretCount) bool {
+	had := false
 	for _, k := range hidesKinds(platformName) {
-		if heldC[k].WithValue > 0 {
-			return true
+		if heldC[k].WithValue == 0 {
+			continue
+		}
+		had = true
+		if heldE[k].WithValue < heldC[k].WithValue {
+			return false
 		}
 	}
-	return false
+	return had
 }
+
+// oxidizedMark is what Oxidized puts in place of a value it hides (its 0.37.0 filters). Junos's own mark is not one.
+var oxidizedMark = regexp.MustCompile(`<(?:secret hidden|secret removed|configuration removed|radius secret hidden|hidden)>`)
+
+// hasOxidizedMark reports a mark of Oxidized in a backup: with remove_secret false there must be none.
+func hasOxidizedMark(cfg string) bool { return oxidizedMark.MatchString(cfg) }
 
 // kindsSentence names kinds, or says there are none.
 func kindsSentence(kinds []string) string {

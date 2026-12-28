@@ -63,18 +63,49 @@ type Result struct {
 	Reason  string            `json:"reason,omitempty"`
 	// Held is each change of a key, transport or address this sync held back, HeldID what allows them, and HeldSummary the line
 	// about them (spec §10, "Held changes").
-	Held        []HeldChange `json:"held,omitempty"`
-	HeldID      string       `json:"allow_id,omitempty"`
-	HeldSummary string       `json:"held_summary,omitempty"`
+	Held []HeldChange `json:"held,omitempty"`
+	// HeldSources is the source that gives each device of Held now, so that a command can say where to undo it.
+	HeldSources map[string]string `json:"held_sources,omitempty"`
+	// Sources is each source that port49-inventory.yaml names, while something waits: a device can wait under a source that it no longer names,
+	// where nobody can undo anything.
+	Sources []string `json:"sources,omitempty"`
+	HeldID  string   `json:"approve_id,omitempty"`
+	// HeldSummary is the line for the log. It is not in the answer: each command words it with its own name.
+	HeldSummary string `json:"-"`
+	// RemovalLimit is the share of a source's devices that may go without approval, SourceDevices how many devices each source has in
+	// the list in force, ChangeLimit how many devices may change their key, transport or address in an hour, and ChangeCountLost that
+	// the count of the last hour is lost: they let a command say why what waits waits.
+	RemovalLimit  int            `json:"removal_limit,omitempty"`
+	SourceDevices map[string]int `json:"source_devices,omitempty"`
+	// RemovalHours is for each source the removals of the last hour that port49 counts: how many would be gone, how many are gone already, and the
+	// size of the source when the hour began.
+	RemovalHours map[string]HourCount `json:"removal_hour,omitempty"`
+	// LossHours is the same for the devices that lost an attribute that a scope or a key group names, which have a count of their own.
+	LossHours       map[string]HourCount `json:"loss_hour,omitempty"`
+	ChangeLimit     int                  `json:"change_limit"`
+	ChangeCountLost bool                 `json:"change_count_lost,omitempty"`
+	// HeldRemovals is each device that the sources no longer keep in service and that port49 keeps until someone approves. HeldID is
+	// the ID of both lists.
+	HeldRemovals []HeldRemoval `json:"held_removals,omitempty"`
+	// ApprovedRemovals is the removals that an approval let through, and Back the devices it named that the sources have in service again.
+	ApprovedRemovals []HeldRemoval `json:"approved_removals,omitempty"`
+	Back             []string      `json:"back,omitempty"`
+	// Approval is what an approval did, and is set by Approve only: ApprovalDone when it let something through or found a named device
+	// back in service, ApprovalGone when every device of its list is gone or back, so there was nothing left to approve, and
+	// ApprovalChanged when a device of its list still waits, since its record is another one than the list showed. Approving is the ID
+	// of the list and ApprovingDevices how many devices it had.
+	Approval         string `json:"approval,omitempty"`
+	Approving        string `json:"approving,omitempty"`
+	ApprovingDevices int    `json:"approving_devices,omitempty"`
 	// Claims is each address that port49 keeps for a held device, though another one has it in the sources now, and ClaimsSummary the
 	// line about them.
 	Claims        []AddressClaim `json:"claimed_addresses,omitempty"`
-	ClaimsSummary string         `json:"claimed_addresses_summary,omitempty"`
+	ClaimsSummary string         `json:"-"`
 	// StillHeld is each device whose change an operator allowed and that is held all the same, AllowWith the ones to allow together
 	// with them, and StillHeldSummary the line that says so.
 	StillHeld        []string `json:"still_held,omitempty"`
 	AllowWith        []string `json:"allow_with,omitempty"`
-	StillHeldSummary string   `json:"still_held_summary,omitempty"`
+	StillHeldSummary string   `json:"-"`
 	// Allowed is each change an operator let through with this sync, and Released a line for each device that could not
 	// be held any longer.
 	Allowed  []HeldChange `json:"allowed,omitempty"`
@@ -86,6 +117,10 @@ type Result struct {
 	Unread []UnreadSource `json:"unread_sources,omitempty"`
 	// SourceNotes is what the sources would say in a sync that they have not said before, in a dry run only.
 	SourceNotes []string `json:"source_notes,omitempty"`
+	// ConfigChanged is the line of a dry run that read an edited port49-inventory.yaml: the service goes on with the file it started with.
+	ConfigChanged string `json:"config_changed,omitempty"`
+	// ConfigEdited is that the file differs from the one the service started with: a list that this dry run shows can't be approved yet.
+	ConfigEdited bool `json:"config_edited,omitempty"`
 	// DryRun is whether this is what a sync would do: nothing was published.
 	DryRun bool `json:"dry_run,omitempty"`
 	// Filters is a line for each source that reads by tag, saying which tag is in force. Only a dry run has them.
@@ -158,11 +193,15 @@ type Syncer struct {
 	Sources []Source
 	// FilterLines is what each source reads by tag (SourceConfig.TagLines), for a dry run to say.
 	FilterLines []string
-	Bounds      map[string]int
-	Default     int
+	// MaxRemovedPercent is the share of any source's devices that may go without approval, and of the devices of a source that left the
+	// configuration. The sync allows no free device (bundle.OverLimit with oneFree false): it runs unattended against the bundle it last
+	// published, so one device per sync would drain a fleet.
+	MaxRemovedPercent int
 	// MaxConnectionChanges is how many devices may get another key, transport or address in an hour; more are held.
 	MaxConnectionChanges int
-	PolicyFile           string
+	// Reread reads port49-inventory.yaml again for a dry run, which shows what the file says now: nil where the file is not read again.
+	Reread     func() (Reread, error)
+	PolicyFile string
 	// policyRead is the hash of the policy file the last sync read, and policyLook the one PolicyChanged saw last.
 	policyRead atomic.Value
 	policyLook string
@@ -189,6 +228,8 @@ type Syncer struct {
 	// failing is each source whose last fetch failed, and why, as last said but for localAddr: another source that works must not
 	// clear the gauge or hide the line.
 	failing map[string]string
+	// emptied is each source whose last answer had no device although port49 has some of it: what the others give now is not its.
+	emptied map[string]bool
 	// refusedBy is the sources to read again for a refusal in force, and unsourced is a failure or a refusal in force that no
 	// configured source can mend. read is when each source's last read ended, and tried when the last sync did.
 	refusedBy []string
@@ -635,8 +676,8 @@ func (s *Syncer) syncLocked(ctx context.Context, trigger string, only []string, 
 	}
 	s.sayUnread(res, s.Now())
 	if res.Outcome == OutcomePublished || res.Outcome == OutcomeUnchanged {
-		s.keepReads()
-		s.Metrics.DevicesHeld.Set(float64(len(res.Held)))
+		s.keepReads(res.HeldRemovals)
+		s.Metrics.DevicesHeld.Set(float64(heldDevices(res)))
 		s.Metrics.AddressesClaimed.Set(float64(len(res.Claims)))
 		s.sayHeld(res, allow)
 	}
@@ -671,8 +712,14 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 	var kept []owned
 	hidden := 0
 	var unserved []admission.Device
-	read = s.readSources(ctx, caller, trigger, only, prev, allow != nil || s.dry)
+	read = s.readSources(ctx, caller, trigger, only, prev, func(source string) bool { return s.dry || allow.needs(source) },
+		allow.goesOnEmpty)
 	if read.failed != "" {
+		for _, f := range read.faults {
+			if f.empty {
+				read.failed += allow.movedOutOf(f.source)
+			}
+		}
 		return held(Result{Outcome: OutcomeFailed, Reason: read.failed, sourced: len(read.faults) > 0})
 	}
 	unreads = append(s.unreadSources(prev, s.Now()), read.old...)
@@ -688,7 +735,8 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		}
 		lists[i] = got
 	}
-	bareTwins := twinsWithoutAddress(lists)
+	movedOut := s.movedOut(lists)
+	bareTwins := twinsWithoutAddress(withoutMovedOut(lists, movedOut))
 	for n, src := range s.Sources {
 		got := lists[n]
 		_, readNow := s.fetched[src.Name()]
@@ -721,7 +769,7 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 				problems[d.Name] = problem{src.Name(), sameNameNoAddress}
 				continue
 			}
-			if len(d.Addresses) == 0 {
+			if len(d.Addresses) == 0 && !movedOut[n][d.Name] {
 				bare = append(bare, fmt.Sprintf("source %s: device %s", src.Name(), d.Name))
 				groups = group(groups, src, noAddress, d.Name, d.Name)
 			}
@@ -761,6 +809,18 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		r.Unread, r.nothingRead, r.faults = unreads, read.nothing, read.faults
 		return r
 	}
+	kept = s.withoutMoved(kept)
+	// What an emptied source gave before stands in only for the devices that are still under it. One that went over to another source, and is gone from
+	// there now, was removed.
+	if prev != nil {
+		kept = slices.DeleteFunc(kept, func(k owned) bool { return s.emptied[k.src] && !slices.Contains(prev.Doc.Sources[k.src], k.d.Name) })
+	}
+	// A device that a source read now gives isn't filled in any more, whatever the source it left has answered since the start: its move is judged.
+	for _, k := range kept {
+		if _, readNow := s.fetched[k.src]; readNow && !s.emptied[k.src] {
+			delete(filled, k.d.Name)
+		}
+	}
 	var all []admission.Device
 	if dups := findDuplicates(kept); len(dups) > 0 {
 		same := s.duplicatesLine(dups)
@@ -797,15 +857,47 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 				s.PolicyFile + ": " + oneLine(err)})
 		}
 	}
+	// Judged on what the sources say, before anything is held back: a list that names no device, or that the policy admits none of,
+	// is never published, and no approval changes that.
+	if err := refuseOutright(next, s.PolicyFile); err != nil {
+		return held(s.refusal(err, next))
+	}
 	fresh := make([]deviceAttrs, len(inv.Devices)) // as the sources gave it, before devices are held
 	for i, d := range inv.Devices {
 		fresh[i] = deviceAttrs{d.Name, d.Attributes}
 	}
 	s.loadChanges(s.Now())
-	v, err := s.hold(policyRaw, prev, prevPol, next, inv, unserved, filled, allow, s.Now())
+	present := map[string]bool{}
+	for name := range owner {
+		present[name] = true
+	}
+	// Each device that waits for something waits once, whatever the number of its reasons, so what the entries are is settled before
+	// the held changes are.
+	judged := s.judge(entries(entryInput{prev: prev, prevPol: prevPol, next: next, source: devicesByName(inv), present: present, owner: owner,
+		filled: filled, fresh: fresh, limit: s.MaxRemovedPercent, at: s.Now()}), prev, s.changes.at(s.Now()), allow, s.Now())
+	v, err := s.hold(policyRaw, prev, prevPol, next, inv, unserved, filled, allow, judged, s.Now())
 	if err != nil {
 		return held(Result{Outcome: OutcomeFailed, Reason: "the inventory with the held devices does not load under policy_file " +
 			s.PolicyFile + ": " + oneLine(err)})
+	}
+	if err := s.holdRemovals(policyRaw, prev, prevPol, &v, judged, present, filled, allow, s.Now()); err != nil {
+		return held(Result{Outcome: OutcomeFailed, Reason: "the inventory with the held devices does not load under policy_file " +
+			s.PolicyFile + ": " + oneLine(err)})
+	}
+	s.sayMoves(prev, owner, v.removals)
+	for _, r := range v.removals {
+		present[r.Device], owner[r.Device] = true, r.Source // served as before, so not lost
+		if r.To != "" {                                     // it stays with the source that had it, whatever the sources give now
+			for src := range sources {
+				if src != r.Source {
+					sources[src] = slices.DeleteFunc(sources[src], func(name string) bool { return name == r.Device })
+				}
+			}
+		}
+		if !slices.Contains(sources[r.Source], r.Device) {
+			sources[r.Source] = append(sources[r.Source], r.Device)
+			slices.Sort(sources[r.Source])
+		}
 	}
 	next, inv = v.next, v.inv
 	for _, k := range kept {
@@ -828,11 +920,39 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		r.Held, r.Allowed, r.Released, r.HeldSummary = v.held, v.allowed, v.released, heldLine(v.held, s.MaxConnectionChanges,
 			s.Now().Before(v.state.FullUntil))
 		r.KeysReplaced = v.replaced
+		for _, c := range v.held {
+			if src, ok := owner[c.Device]; ok {
+				if r.HeldSources == nil {
+					r.HeldSources = map[string]string{}
+				}
+				r.HeldSources[c.Device] = src
+			}
+		}
 		r.StillHeld, r.AllowWith = v.stillHeld(allow)
 		r.StillHeldSummary = stillHeldLine(r.StillHeld, r.AllowWith)
-		if len(v.held) > 0 {
-			r.HeldID = bundle.ChangeID(v.held)
+		if len(v.held)+len(v.removals) > 0 {
+			r.HeldID, r.Sources = listID(v.held, v.removals), s.names()
 			r.Claims, r.ClaimsSummary = v.claims, claimsLine(v.claims, s.claimsSaid, r.HeldID)
+		}
+		if len(v.removals) > 0 {
+			if r.HeldID != s.heldSaid {
+				// A device may have moved to another source: every source is read again once, as for a refusal, and not again for the same list.
+				r.refusedBy = s.names()
+			}
+			r.HeldRemovals = v.removals
+			r.RemovalHours, r.LossHours = v.hours, v.lossHours
+			r.HeldSummary = waitingLine(r)
+		}
+		r.ApprovedRemovals, r.Back = v.approved, v.back
+		if len(v.held)+len(v.removals) > 0 {
+			r.RemovalLimit, r.ChangeLimit = s.MaxRemovedPercent, s.MaxConnectionChanges
+			r.ChangeCountLost = s.Now().Before(v.state.FullUntil)
+			if prev != nil {
+				r.SourceDevices = map[string]int{}
+				for name, names := range prev.Doc.Sources {
+					r.SourceDevices[name] = len(names)
+				}
+			}
 		}
 		return withLists(r)
 	}
@@ -843,23 +963,9 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		}
 		return s.saveChanges(v.state)
 	}
-	present := map[string]bool{}
-	for name := range owner {
-		present[name] = true
-	}
 	now := s.Now()
-	if err := checkSafety(prev, prevPol, next, present, s.Bounds, s.Default, s.PolicyFile, now, fresh); err != nil {
-		if len(next.Devices()) == 0 {
-			// Whoever reads this has no device at all: say which sources read by the default tag, and what to do.
-			err = fmt.Errorf("%w%s", err, noTaggedText(s.Sources))
-		}
-		by := s.names()
-		// Every source, since the devices one lost may be in another now. None when the source left the config:
-		// reading the others doesn't mend that.
-		if over := (overBound{}); errors.As(err, &over) && !slices.Contains(by, over.source) {
-			by = nil
-		}
-		return held(Result{Outcome: OutcomeRefused, Reason: err.Error(), refusedBy: by})
+	if err := checkSafety(prev, prevPol, next, present, s.MaxRemovedPercent, s.PolicyFile, now, v.approved); err != nil {
+		return held(s.refusal(err, next))
 	}
 	quarantined := quarantinedIn(next, now)
 	generic := genericIn(next)
@@ -872,12 +978,24 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		}
 		s.Metrics.GenericDevices.Set(float64(total))
 	}
+	// A source that answered with no device, and that no device is under any more, has nothing filled in: they all moved. One whose device
+	// waits stays named, since that device is as it was before.
+	unreads = slices.DeleteFunc(unreads, func(u UnreadSource) bool {
+		done := s.emptied[u.Source] && len(sources[u.Source]) == 0
+		if done {
+			delete(s.unread, u.Source)
+		}
+		return done
+	})
 	// After a restore, port49d refuses a document that names a source filled in, so one that was read since is published anew.
 	readSince := prev != nil && slices.ContainsFunc(prev.Doc.UnreadSources, func(name string) bool { return s.unread[name] == nil })
 	// After a rotation the same fleet is published once more, under the new key. Without it a fleet that doesn't change keeps
 	// the old key in force, and a port49d that starts without that key has no copy it can open.
 	rotated := prev != nil && s.otherKey(prev)
-	if prev != nil && !readSince && !rotated && prev.Doc.Bundle == next.Bundle && maps.EqualFunc(prev.Doc.Sources, sources, slices.Equal[[]string]) {
+	// The signed list names what waits, so a hold that ends or begins with the same devices is published anew; after a restore, port49d
+	// refuses a list that names a device it no longer has.
+	heldNow := heldRemovalNames(v.removals)
+	if prev != nil && !readSince && !rotated && slices.Equal(prev.Doc.HeldRemovals, heldNow) && prev.Doc.Bundle == next.Bundle && maps.EqualFunc(prev.Doc.Sources, sources, slices.Equal[[]string]) {
 		if err := countChanges(); err != nil {
 			return held(Result{Outcome: OutcomeFailed, Reason: "state_dir " + s.State.Dir + ": " + oneLine(err)})
 		}
@@ -904,6 +1022,8 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 	}
 	doc := bundle.NewDocument(seq, s.publishedAt(prev, now), policyRaw, next.PlatformSet(), inv, sources)
 	doc.UnreadSources = slices.Sorted(maps.Keys(s.unread))
+	doc.HeldRemovals = heldNow
+	doc.ApprovedRemovals = approvedList(prev, v.approved, inv, next, doc.PublishedAt)
 	raw, err := bundle.Seal(doc, s.Key)
 	if err != nil {
 		return held(Result{Outcome: OutcomeFailed, Reason: "sealing bundle " + fmt.Sprint(seq) + ": " + oneLine(err)})
@@ -932,6 +1052,21 @@ func (s *Syncer) sync(ctx, caller context.Context, trigger string, only []string
 		Changes: rep.Changes, Quarantined: quarantined, LostDevices: named, NoAccess: rep.NoAccess, Generic: generic})
 }
 
+// refusal is the result for a sync that no limit lets through, err being checkSafety's or refuseOutright's.
+func (s *Syncer) refusal(err error, next *policy.Policy) Result {
+	if len(next.Devices()) == 0 {
+		// Whoever reads this has no device at all: say which sources read by the default tag, and what to do.
+		err = fmt.Errorf("%w%s", err, noTaggedText(s.Sources))
+	}
+	by := s.names()
+	// Every source, since the devices one lost may be in another now. None when the source left the config:
+	// reading the others doesn't mend that.
+	if over := (overBound{}); errors.As(err, &over) && !slices.Contains(by, over.source) {
+		by = nil
+	}
+	return Result{Outcome: OutcomeRefused, Reason: err.Error(), refusedBy: by}
+}
+
 // maxWait is the longest that a source's Retry-After keeps port49-inventory from reading it.
 const maxWait = time.Hour
 
@@ -945,7 +1080,11 @@ func (s *Syncer) waits(name, trigger string) bool {
 
 // fault is a source that failed in a sync, though it answered since the start. key is what its next failure is compared with, so
 // that each is said once, and line says what port49 goes on with.
-type fault struct{ source, key, line string }
+type fault struct {
+	source, key, line string
+	// empty is that the source answered with no device.
+	empty bool
+}
 
 // reads is what readSources found.
 type reads struct {
@@ -961,9 +1100,10 @@ type reads struct {
 
 // readSources reads each source that is due: named in only, every one when only is empty, and any not tried since the
 // start. One that fails goes on with its last answer, or with the devices prev has of it if it may be filled in. The sync ends if a
-// source has neither, or if none answered and one of them had since the start. all is a sync that needs every source's answer.
+// source has neither, or if none answered and one of them had since the start. must says of a source that this sync needs its answer: a dry run needs every source's, an approval the sources of what it approves.
+// A source that answers in this very sync with no device gives none, and goesOnEmpty says whether the sync goes on with its last answer all the same: an approval only of devices that moved from it. A dry run needs every source's answer, so it does not.
 // The ones that failed last time come last, and the ones after a source that used up the time aren't asked. Called under mu.
-func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only []string, prev *Published, all bool) reads {
+func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only []string, prev *Published, must, goesOnEmpty func(source string) bool) reads {
 	if s.fetched == nil {
 		s.fetched, s.read, s.readAt = map[string]admission.Inventory{}, map[string]time.Time{}, map[string]time.Time{}
 	}
@@ -981,7 +1121,7 @@ func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only [
 		}
 		if s.waits(name, trigger) { // with no last answer, or it would be skipped above
 			mustEnd = true
-			reasons = append(reasons, s.failing[name]+s.whyAllWait(name, prev, all))
+			reasons = append(reasons, s.failing[name]+s.whyAllWait(name, prev, must(name)))
 			r.faults = append(r.faults, fault{source: name, key: s.failing[name]})
 			continue
 		}
@@ -989,7 +1129,7 @@ func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only [
 			why := fmt.Sprintf("%s used up sync_timeout (%s)", last, s.timeout())
 			s.unasked[name], unasked = true, append(unasked, name)
 			switch {
-			case all || !cached && s.unread[name] == nil && !s.fills(name, prev):
+			case must(name) || !cached && s.unread[name] == nil && !s.fills(name, prev):
 				mustEnd = true
 			case cached:
 				r.old = append(r.old, s.oldAnswer(name, "was not read, because "+why,
@@ -1004,6 +1144,14 @@ func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only [
 		delete(s.unasked, name)
 		began := s.Now()
 		got, err := s.fetch(ctx, caller, src, prev)
+		empty := false // it answered with no device, in this very sync
+		if err == nil {
+			err = suddenlyEmpty(src, got, prev)
+			if empty = err != nil; s.emptied == nil {
+				s.emptied = map[string]bool{}
+			}
+			s.emptied[name] = empty
+		}
 		s.read[name] = s.Now()                // after the fetch, which may take as long as Retry's pause
 		if err == nil || !s.waits(name, "") { // another failure doesn't end the time that it asked for
 			delete(s.notBefore, name)
@@ -1031,7 +1179,8 @@ func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only [
 				". If it asks again then, port49-inventory waits again and doesn't log it. `port49-inventory sync` reads it sooner"
 			reason = "source " + name + ": " + why
 		}
-		if !cached && !all && s.fills(name, prev) {
+		goesOn := !must(name) || empty && goesOnEmpty(name) // an emptied source may have lost its devices to another: an approval of them goes on
+		if !cached && goesOn && s.fills(name, prev) {
 			if s.unread[name] == nil {
 				s.unread[name] = &unread{}
 			}
@@ -1040,8 +1189,8 @@ func (s *Syncer) readSources(ctx, caller context.Context, trigger string, only [
 			s.fails(name, key)
 			continue
 		}
-		f := fault{source: name, key: key}
-		if all {
+		f := fault{source: name, key: key, empty: empty}
+		if !goesOn {
 			return reads{faults: []fault{f}, failed: reason + s.whyAllWait(name, prev, true)}
 		}
 		if cached {
@@ -1091,6 +1240,67 @@ func (s *Syncer) oldAnswer(name, what, until string) UnreadSource {
 		"%s since then, such as a stolen one, is still in port49. %s", name, what, u.LastRead.Format(time.RFC3339),
 		ago(s.Now().Sub(u.LastRead)), countOf(u.Devices), name, until)
 	return u
+}
+
+// sayMoves logs each device that now comes from another source than the one that had it, and passes, at most ten names. Called under mu.
+func (s *Syncer) sayMoves(prev *Published, owner map[string]string, waiting []HeldRemoval) {
+	if prev == nil {
+		return
+	}
+	var moved []string
+	for source, names := range prev.Doc.Sources {
+		for _, name := range names {
+			if to, ok := owner[name]; ok && to != source && !slices.ContainsFunc(waiting, func(r HeldRemoval) bool { return r.Device == name && r.To != "" }) {
+				moved = append(moved, fmt.Sprintf("%s (from %s to %s)", name, source, to))
+			}
+		}
+	}
+	slices.Sort(moved)
+	if len(moved) > 0 {
+		fmt.Fprintf(s.Log, "port49-inventory: %s now come from another source: %s\n", countOf(len(moved)), upTo(moved, 10))
+	}
+}
+
+// withoutMoved is kept without the old records of a source that answers with no device, for each name that another source gives now: the
+// device moved. What nobody else gives stays as it was. Called under mu.
+func (s *Syncer) withoutMoved(kept []owned) []owned {
+	gives := map[string]bool{}
+	for _, k := range kept {
+		if !s.emptied[k.src] {
+			gives[k.d.Name] = true
+		}
+	}
+	return slices.DeleteFunc(slices.Clone(kept), func(k owned) bool { return s.emptied[k.src] && gives[k.d.Name] })
+}
+
+// movedOut is, for each source, the names that it no longer has and another source gives: it answered with no device. Called under mu.
+func (s *Syncer) movedOut(lists []admission.Inventory) []map[string]bool {
+	gives := map[string]bool{}
+	for i, src := range s.Sources {
+		if !s.emptied[src.Name()] {
+			for _, d := range lists[i].Devices {
+				gives[d.Name] = true
+			}
+		}
+	}
+	out := make([]map[string]bool, len(lists))
+	for i, src := range s.Sources {
+		if s.emptied[src.Name()] {
+			out[i] = gives
+		}
+	}
+	return out
+}
+
+// withoutMovedOut is the sources' lists without the devices that moved: each is one record, so it isn't its own twin.
+func withoutMovedOut(lists []admission.Inventory, movedOut []map[string]bool) []admission.Inventory {
+	out := slices.Clone(lists)
+	for i, moved := range movedOut {
+		if moved != nil {
+			out[i].Devices = slices.DeleteFunc(slices.Clone(out[i].Devices), func(d admission.Device) bool { return moved[d.Name] })
+		}
+	}
+	return out
 }
 
 // movedFrom is what to do about the names in dups that two sources have when one of them can't be read: the devices may have moved from
@@ -1538,6 +1748,21 @@ func oneLine(err error) string {
 	return strings.Join(strings.Fields(strings.ReplaceAll(err.Error(), "\n", "; ")), " ")
 }
 
+// suddenlyEmpty is the error for a source that answered with no device, and none left out, although the list in force has devices
+// of it: that is a source that can't be read, not the removal of every device it gave. A source that never gave one may stay empty.
+// To retire a source, take it out of the configuration: its devices are then removals that wait for approval.
+func suddenlyEmpty(src Source, got admission.Inventory, prev *Published) error {
+	if prev == nil || len(got.Devices) > 0 || len(got.Withheld) > 0 || len(prev.Doc.Sources[src.Name()]) == 0 {
+		return nil
+	}
+	text := fmt.Sprintf("it answered with no device, and port49 has %d devices from it, so nothing of it is removed. If it is gone for "+
+		"good, take it out of port49-inventory.yaml", len(prev.Doc.Sources[src.Name()]))
+	if n, ok := src.(noTaggedDevices); ok && n.NoTaggedDevices() != "" {
+		text += ". " + n.NoTaggedDevices()
+	}
+	return errors.New(text)
+}
+
 // noTaggedDevices is a source that read no device because none has the tag the config left to its default (sot.Source).
 type noTaggedDevices interface{ NoTaggedDevices() string }
 
@@ -1560,4 +1785,26 @@ func noTaggedText(sources []Source) string {
 		return ". " + strings.Join(lines, ". ")
 	}
 	return ""
+}
+
+// heldDevices is how many devices wait, each once.
+func heldDevices(res Result) int {
+	names := map[string]bool{}
+	for _, c := range res.Held {
+		names[c.Device] = true
+	}
+	for _, r := range res.HeldRemovals {
+		names[r.Device] = true
+	}
+	return len(names)
+}
+
+// heldRemovalNames is the devices that wait for approval, each once, sorted; nil when none do.
+func heldRemovalNames(removals []HeldRemoval) []string {
+	var names []string
+	for _, r := range removals {
+		names = append(names, r.Device)
+	}
+	slices.Sort(names)
+	return slices.Compact(names)
 }

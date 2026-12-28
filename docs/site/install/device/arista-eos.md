@@ -139,8 +139,8 @@ We tested these steps over plain TCP only. On a switch that uses port49 already,
 
 1. Take the switch out of the inventory on every port49d it uses. If it comes from NetBox or Nautobot, change it there, or the next sync
    puts the switch back.
-2. Check that each port49d has loaded the change: its log says `inventory reloaded`. If it refuses to remove that many devices, or you have fewer than ten from NetBox or Nautobot,
-   [raise the limit for this change](../../operate/devices/remove-many.md#a-deliberate-large-removal). Then wait 1 minute over TCP, or 2
+2. Check that each port49d has loaded the change: its log says `inventory reloaded`. With fewer than ten devices from NetBox or Nautobot, [approve the removal](../../operate/devices/held-changes.md#allow-a-held-change)
+   first. If port49d refuses the change, [raise the limit](../../operate/devices/remove-many.md#a-deliberate-large-removal). Then wait 1 minute over TCP, or 2
    minutes over TLS.
 3. Log in over SSH with break-glass. Type `enable`, then `configure`, and paste the whole configuration again.
 4. Put the switch back in the inventory, and lower the limit again if you raised it. Go on with step 4 of the paste.

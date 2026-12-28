@@ -76,7 +76,7 @@ const usage = `usage:
                         OLD_INVENTORY NEW_INVENTORY
   port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQUENCE
   port49 inventory sync --service URL --ca FILE --cert FILE --key FILE [--show-left-out] [--json]
-    [--dry-run | --allow-changes ID [--device NAME]...]
+    [--dry-run | --approve ID [--device NAME]...]
   port49 inventory export --service URL --ca FILE --cert FILE --key FILE --verify-key FILE
                           [--from SEQUENCE] [--out FILE]
   port49 access review --policy FILE --inventory FILE --subject NAME

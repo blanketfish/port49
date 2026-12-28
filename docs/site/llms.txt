@@ -113,11 +113,12 @@
 - [Check that everything is healthy](https://blanketfish.github.io/port49/latest/operate/check-health/): Three quick checks that show whether port49d, the broker and etcd are healthy.
 - [Add, change or remove a device](https://blanketfish.github.io/port49/latest/operate/devices/change/): Add a device to port49, give it a new address or name, replace it or take it out, and see that port49 took the change.
 - [Recommended onboarding for NetBox and Nautobot](https://blanketfish.github.io/port49/latest/operate/devices/onboarding/): Add a new device to NetBox or Nautobot, configure it, and let port49 take over its logins within half a minute.
-- [When port49 needs your approval](https://blanketfish.github.io/port49/latest/operate/devices/held-changes/): See which changes of an address or a TACACS+ key are waiting for your approval, and approve or undo them.
-- [Remove many devices](https://blanketfish.github.io/port49/latest/operate/devices/remove-many/): Raise port49's limit on removed devices for one planned change, and put it back afterwards.
+- [When port49 needs your approval](https://blanketfish.github.io/port49/latest/operate/devices/held-changes/): See which removed or changed devices wait for your approval, and approve or undo them.
+- [Remove many devices](https://blanketfish.github.io/port49/latest/operate/devices/remove-many/): Approve a planned removal of many devices, or raise the limit for an inventory file and put it back afterwards.
 - [Protect your most important devices](https://blanketfish.github.io/port49/latest/operate/devices/protect/): Give a device a TACACS+ key of its own, so that an edit in NetBox or a reused address can't open it to the wrong people.
 - [Move devices to TLS](https://blanketfish.github.io/port49/latest/operate/devices/move-to-tls/): Move devices from the TACACS+ key to TLS one at a time, with the old server left on the device until the new one works.
 - [Start a sync by hand](https://blanketfish.github.io/port49/latest/operate/devices/start-a-sync/): Have port49 read NetBox or Nautobot now, or let a webhook do it at every change.
+- [Move devices to another source](https://blanketfish.github.io/port49/latest/operate/devices/change-source/): Move all devices from one NetBox or Nautobot to another, or from a file that port49-inventory reads, and switch the old one off last.
 - [Give someone access](https://blanketfish.github.io/port49/latest/operate/people/give-access/): Give a person access to devices, through a directory group or in the policy, and check that it works.
 - [Someone left the company or lost a laptop](https://blanketfish.github.io/port49/latest/operate/people/revoke/): Take someone's access away at once, close the device sessions port49 can't reach, and give access back.
 - [Reset a second factor](https://blanketfish.github.io/port49/latest/operate/people/reset-second-factor/): Let someone set up a new authenticator, clear a sign-in lock, or end access after a lost hardware key.
@@ -154,6 +155,7 @@
 - [etcd is down, full or damaged](https://blanketfish.github.io/port49/latest/troubleshoot/etcd/): What to do when a store does not answer, is full, is corrupt or takes no writes, and what port49 does meanwhile.
 - [An admin command is refused](https://blanketfish.github.io/port49/latest/troubleshoot/admin-command-refused/): Why port49 revoke, port49 directory or another admin command is refused, and what to do.
 - [A sync fails](https://blanketfish.github.io/port49/latest/troubleshoot/sync-fails/): What to do when port49 can't read NetBox or Nautobot, refuses what it read, or the inventory service isn't healthy.
+- [port49d refuses a list or a policy](https://blanketfish.github.io/port49/latest/troubleshoot/list-refused/): What to do when port49d or the broker goes on with the old device list or policy, because the new one changes or removes too many devices.
 - [Devices port49 leaves out](https://blanketfish.github.io/port49/latest/troubleshoot/devices-left-out/): What to do when a device from NetBox or Nautobot isn't in port49, shares a name or address, or is quarantined.
 - [A lost or leaked inventory key](https://blanketfish.github.io/port49/latest/troubleshoot/inventory-key/): What to do if port49-inventory's signing key or certificate is lost or leaks, or if the service doesn't start.
 
