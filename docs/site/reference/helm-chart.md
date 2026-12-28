@@ -116,7 +116,7 @@ deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:b
 | <a id="value-broker-state-storageClassName"></a>`broker.state.storageClassName` | `""` | The storage class of that volume. Empty uses the cluster's default. |
 | <a id="value-broker-tls-existingSecret"></a>`broker.tls.existingSecret` | `""` | Required. The Secret with the broker's certificate and key (`tls.crt`, `tls.key`) and the CA of people's certificates (`ca.crt`). |
 | <a id="value-broker-site"></a>`broker.site` | `""` | The directory site the brokers are in. Servers of that site are used first ([`broker.directory.site`](config/port49d.md#broker-directory-site)). |
-| <a id="value-broker-attestationRootsConfigMap"></a>`broker.attestationRootsConfigMap` | `""` | A ConfigMap with `attestation-roots.pem`, to trust other security keys than YubiKeys. It replaces the image's file, so put Yubico's certificates in it too. |
+| <a id="value-broker-attestationRootsConfigMap"></a>`broker.attestationRootsConfigMap` | `""` | A ConfigMap with `attestation-roots.pem`, a newer list of Yubico's certificates than the image has. It replaces the image's file. |
 | <a id="value-broker-directory-keytabSecret"></a>`broker.directory.keytabSecret` | `""` | The Secret with the Kerberos keytab and `krb5.conf` for the directory. |
 
 ### `keys`

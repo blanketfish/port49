@@ -13250,7 +13250,7 @@ the pinned list (RELEASING.md). The shipped `port49-broker.yaml` files and the c
 instead of the `client_ca_file` shorthand, because the two are refused together; the shorthand resolves to the same
 single x509 anchor, so who can sign in does not change (a test loads each shipped config both ways and compares
 them). The chart always renders it: `broker.attestationRootsConfigMap`, when set, replaces the image's file with the
-operator's own (Yubico's certificates plus theirs). There is no built-in default path: an unset key still means no
+operator's own copy, for a newer list of Yubico's certificates. There is no built-in default path: an unset key still means no
 roots. An unreadable file still never refuses the start. A broker with a policy subject that holds an admin-level
 right and no roots says so at start (ruling 15 of decision 54, now pinned by a start test). **Firmware 5.7.4 and
 later is unmeasured**: the file includes Root 1 and its intermediates, and docs say only that, not that those keys

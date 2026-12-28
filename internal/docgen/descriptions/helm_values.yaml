@@ -45,8 +45,8 @@ broker.site:
   short: "The directory site the brokers are in. Servers of that site are used first ([`broker.directory.site`](config/port49d.md#broker-directory-site))."
   full: "The directory site this release's brokers run in, passed to each as `PORT49_SITE`. The same for every replica. Only directory sign-in uses it: directory servers in the same site are preferred ([`broker.directory.site`](config/port49d.md#broker-directory-site))."
 broker.attestationRootsConfigMap:
-  short: "A ConfigMap with `attestation-roots.pem`, to trust other security keys than YubiKeys. It replaces the image's file, so put Yubico's certificates in it too."
-  full: "The name of a ConfigMap with a file `attestation-roots.pem`. Admin calls such as `port49 revoke` check that the person's key is a genuine YubiKey. Empty, the broker uses Yubico's certificates, which the image carries. To trust other keys too, put Yubico's certificates and yours in that file. It replaces the image's file."
+  short: "A ConfigMap with `attestation-roots.pem`, a newer list of Yubico's certificates than the image has. It replaces the image's file."
+  full: "The name of a ConfigMap with a file `attestation-roots.pem`. Admin calls such as `port49 revoke` check that the person's key is a genuine YubiKey. Empty, the broker uses Yubico's certificates, which the image carries. Set it only for a newer list of Yubico's certificates. It replaces the image's file, and it can't add another vendor's keys."
 broker.directory.keytabSecret:
   short: "The Secret with the Kerberos keytab and `krb5.conf` for the directory."
   full: "The name of a Secret with the directory bind keytab and `krb5.conf`, mounted in the broker at `/etc/port49/directory`. Only for directory sign-in."

@@ -849,7 +849,7 @@ It changes nothing on the security key. If something is missing there, it prints
 |---|---|---|
 | `--broker` | `URL` | The broker to get those CA certificates from, https://HOST:PORT. Default: the broker in your config file. |
 | `--module` | `PATH` | The PKCS#11 library that talks to your security key (libykcs11). Default: the one your config file's keys name, or one found on this computer. |
-| `--roots` | `FILE` | A PEM file with the security key maker's CA certificates, used to check that the keys were made on the device. Default: the broker's copy. |
+| `--roots` | `FILE` | A PEM file with Yubico's CA certificates, used to check that the keys were made on the device. Default: the broker's copy. |
 | `--session-slot` | `9a\|9e` | The slot on the security key that holds the key you sign in with: 9a, or 9e. Default: 9a. |
 | `--token` | `N` | Which security key to check, when more than one is plugged in. Run without it to see their numbers. |
 | `--touch-slot` | `SLOT` | The slot that holds the key you touch: 9c, or 82 to 95. Default: the slot your config file's touch_key names, else 9c if it holds a touch key, else the first slot with no key in it. port49 never replaces a key that is already in a slot. |
@@ -883,7 +883,7 @@ port49 hwkey status [--module PATH] [--token N] [--session-slot 9a|9e] [--touch-
 | `--broker` | `URL` | The broker to get those CA certificates from, https://HOST:PORT. Default: the broker in your config file. |
 | `--json` | nothing | Print the result as JSON. |
 | `--module` | `PATH` | The PKCS#11 library that talks to your security key (libykcs11). Default: the one your config file's keys name, or one found on this computer. |
-| `--roots` | `FILE` | A PEM file with the security key maker's CA certificates, used to check that the keys were made on the device. Default: the broker's copy. |
+| `--roots` | `FILE` | A PEM file with Yubico's CA certificates, used to check that the keys were made on the device. Default: the broker's copy. |
 | `--session-slot` | `9a\|9e` | The slot on the security key that holds the key you sign in with: 9a, or 9e. Default: 9a. |
 | `--token` | `N` | Which security key to check, when more than one is plugged in. Run without it to see their numbers. |
 | `--touch-slot` | `SLOT` | The slot that holds the key you touch: 9c, or 82 to 95. Default: the slot your config file's touch_key names, else 9c if it holds a touch key, else the first slot with no key in it. port49 never replaces a key that is already in a slot. |
