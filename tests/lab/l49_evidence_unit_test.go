@@ -358,13 +358,35 @@ system {
         10.0.0.1 {
             secret "@ONE@";
         }
-        10.0.0.2 {
-            secret "@TWO@";
+    }
+    radius-server {
+        10.0.0.4 {
+            secret "@RADIUS@";
+        }
+    }
+    accounting {
+        destination {
+            tacplus {
+                server {
+                    10.0.0.1 {
+                        secret "@TWO@";
+                    }
+                }
+            }
         }
     }
     login {
         user oxidized {
             class readonly;
+            authentication {
+                encrypted-password "@PW1@";
+            }
+        }
+        user admin {
+            class super-user;
+            authentication {
+                encrypted-password "@PW2@";
+            }
         }
     }
 }
@@ -401,32 +423,69 @@ func without(cfg string, drop ...string) string {
 	return strings.Join(out, "\n")
 }
 
+// junosFixture is the backup of phase A, with the values of this test.
+type junosValues struct{ one, two, radius, pw1, pw2 string }
+
+func junosFixture(t *testing.T) (string, junosValues) {
+	t.Helper()
+	v := junosValues{fixtureSecret(t), fixtureSecret(t), fixtureSecret(t), fixtureSecret(t), fixtureSecret(t)}
+	return strings.NewReplacer("@ONE@", v.one, "@TWO@", v.two, "@RADIUS@", v.radius, "@PW1@", v.pw1, "@PW2@", v.pw2).Replace(junosTemplate), v
+}
+
+// maskPasswords is a backup as the readonly role gets it: the password of each user is a comment.
+func maskPasswords(cfg string, v junosValues) string {
+	for _, pw := range []string{v.pw1, v.pw2} {
+		cfg = strings.Replace(cfg, `encrypted-password "`+pw+`";`, `encrypted-password /* SECRET-DATA */;`, 1)
+	}
+	return cfg
+}
+
 func TestMissingLinesCountsTheSecretsAndNamesNoValue(t *testing.T) {
-	one, two := fixtureSecret(t), fixtureSecret(t)
-	junosWhole := strings.NewReplacer("@ONE@", one, "@TWO@", two).Replace(junosTemplate)
-	// the key lines are the only ones lacking: 2 of 2
-	missing, secrets, blocks, other := missingLines(junosWhole, without(junosWhole, one, two))
-	if missing != 2 || secrets != 2 || len(blocks) != 0 || other != 0 {
-		t.Errorf("without the keys: %d missing, %d secrets, blocks %v, other %d", missing, secrets, blocks, other)
+	whole, v := junosFixture(t)
+	// as L101 measured: both TACACS+ secrets gone, the passwords masked: 2 of 2, and 2 masked lines
+	l101 := maskPasswords(without(whole, v.one, v.two), v)
+	missing, secrets, masked, blocks, other := missingLines(whole, l101)
+	if missing != 2 || secrets != 2 || masked != 2 || len(blocks) != 0 || other != 0 {
+		t.Errorf("as L101 measured: %d missing, %d secrets, %d masked, blocks %v, other %d", missing, secrets, masked, blocks, other)
+	}
+	// the same with a value that ends in the mark
+	trailing := strings.Replace(whole, `encrypted-password "`+v.pw1+`";`, `encrypted-password "x"; ## SECRET-DATA`, 1)
+	if missing, _, masked, _, _ = missingLines(whole, trailing); missing != 0 || masked != 1 {
+		t.Errorf("a value that ends in the mark: %d missing, %d masked", missing, masked)
+	}
+	// a password line that is really gone is missing, and is no TACACS+ secret
+	gone := without(maskPasswords(whole, v), "encrypted-password /* SECRET-DATA */")
+	if missing, secrets, masked, blocks, _ = missingLines(whole, gone); missing != 2 || secrets != 0 || masked != 0 || !slices.Equal(blocks, []string{"system"}) {
+		t.Errorf("passwords gone: %d missing, %d secrets, %d masked, blocks %v", missing, secrets, masked, blocks)
+	}
+	// a RADIUS secret that is missing is no TACACS+ secret: it counts as missing and fails
+	missing, secrets, _, blocks, _ = missingLines(whole, without(whole, v.radius))
+	if missing != 1 || secrets != 0 || !slices.Equal(blocks, []string{"system"}) {
+		t.Errorf("a RADIUS secret: %d missing, %d secrets, blocks %v", missing, secrets, blocks)
+	}
+	// each TACACS+ secret alone
+	for name, drop := range map[string]string{"tacplus-server": v.one, "accounting": v.two} {
+		if missing, secrets, _, _, _ = missingLines(whole, without(whole, drop)); missing != 1 || secrets != 1 {
+			t.Errorf("the %s secret alone: %d missing, %d secrets", name, missing, secrets)
+		}
 	}
 	// a timestamp that differs is no line
-	missing, _, _, _ = missingLines(junosWhole, strings.Replace(junosWhole, "01:02:03", "09:09:09", 1))
-	if missing != 0 {
+	if missing, _, _, _, _ = missingLines(whole, strings.Replace(whole, "01:02:03", "09:09:09", 1)); missing != 0 {
 		t.Errorf("a changed timestamp counts: %d", missing)
 	}
 	// another line lacking too: it is counted, not a secret, and only its top-level block is named
-	missing, secrets, blocks, other = missingLines(junosWhole, without(junosWhole, one, two, `description "uplink"`))
+	missing, secrets, _, blocks, other = missingLines(whole, without(whole, v.one, v.two, `description "uplink"`))
 	if missing != 3 || secrets != 2 || !slices.Equal(blocks, []string{"interfaces"}) || other != 0 {
 		t.Errorf("one more line lacking: %d missing, %d secrets, blocks %v, other %d", missing, secrets, blocks, other)
 	}
 	// the same line under another block is another line
-	moved := strings.Replace(junosWhole, `class readonly;`, `class super-user;`, 1)
-	if missing, secrets, blocks, _ = missingLines(junosWhole, moved); missing != 1 || secrets != 0 || !slices.Equal(blocks, []string{"system"}) {
+	moved := strings.Replace(whole, `class readonly;`, `class super-user;`, 1)
+	if missing, secrets, _, blocks, _ = missingLines(whole, moved); missing != 1 || secrets != 0 || !slices.Equal(blocks, []string{"system"}) {
 		t.Errorf("a changed line: %d %d %v", missing, secrets, blocks)
 	}
 	// a line present twice in phase A and once in this one is missing once
-	twice := junosWhole + "interfaces {\n    ge-0/0/0 {\n        description \"uplink\";\n    }\n}\n"
-	if missing, _, _, _ = missingLines(twice, junosWhole); missing != 3 {
+	twice := whole + "interfaces {\n    ge-0/0/0 {\n        description \"uplink\";\n    }\n}\n"
+	if missing, _, _, _, _ = missingLines(twice, whole); missing != 3 {
 		// the repeated block, its inner block and the description
 		t.Errorf("a repeated block: %d", missing)
 	}
@@ -443,13 +502,13 @@ func TestMissingLinesOnAristaAndCisco(t *testing.T) {
 	arista := "! Command: show running-config\nhostname leaf1\ntacacs-server host 10.0.0.1 key " + va + "\naaa authentication login default group tacacs+ local\ninterface Ethernet1\n   description x\n"
 	cisco := "Building configuration...\nhostname r1\ntacacs server t1\n address ipv4 10.0.0.1\n key " + vc + "\naaa new-model\n"
 	for name, c := range map[string]struct{ cfg, secret string }{"arista": {arista, va}, "cisco": {cisco, vc}} {
-		if m, s, b, o := missingLines(c.cfg, c.cfg); m != 0 || s != 0 || len(b) != 0 || o != 0 {
+		if m, s, _, b, o := missingLines(c.cfg, c.cfg); m != 0 || s != 0 || len(b) != 0 || o != 0 {
 			t.Errorf("%s against itself: %d %d %v %d", name, m, s, b, o)
 		}
-		if m, s, _, _ := missingLines(c.cfg, without(c.cfg, c.secret)); m != 1 || s != 1 {
+		if m, s, _, _, _ := missingLines(c.cfg, without(c.cfg, c.secret)); m != 1 || s != 1 {
 			t.Errorf("%s without its key: %d missing, %d secrets", name, m, s)
 		}
-		if m, s, b, _ := missingLines(c.cfg, without(c.cfg, c.secret, "aaa ")); m != 2 || s != 1 || !slices.Equal(b, []string{"aaa"}) {
+		if m, s, _, b, _ := missingLines(c.cfg, without(c.cfg, c.secret, "aaa ")); m != 2 || s != 1 || !slices.Equal(b, []string{"aaa"}) {
 			t.Errorf("%s without a key and an aaa line: %d %d %v", name, m, s, b)
 		}
 	}

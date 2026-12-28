@@ -456,6 +456,30 @@ func configLines(cfg string) []string {
 	return out
 }
 
+// underAccountingServer reports a path with `tacplus` and then `server` in it: `system accounting destination tacplus
+// server ADDRESS`, whose secret is the accounting key.
+func underAccountingServer(path string) bool {
+	parts := strings.Split(path, "\x1f")
+	for i := 0; i+1 < len(parts); i++ {
+		if parts[i] == "tacplus" && (parts[i+1] == "server" || strings.HasPrefix(parts[i+1], "server ")) {
+			return true
+		}
+	}
+	return false
+}
+
+// secretMask is what Junos writes where a reader may not see a value: a comment in place of it, or after it.
+func isMasked(text string) bool {
+	return strings.Contains(text, "/* SECRET-DATA */") || strings.HasSuffix(strings.TrimSpace(text), "## SECRET-DATA")
+}
+
+// maskedKey names the statement of a masked line: its path and its first word, which is what both backups share.
+func maskedKey(line string) string {
+	path, text, _ := strings.Cut(line, "\x00")
+	f, _, _ := strings.Cut(strings.TrimSpace(text), " ")
+	return path + "\x00" + f
+}
+
 // isTacacsSecret reports whether a line of configLines is the secret of a TACACS+ server: `secret` under a Junos
 // `tacplus-server`, a `key` under an IOS XE or NX-OS `tacacs server`, or the `key` of a `tacacs-server` line.
 func isTacacsSecret(line string) bool {
@@ -469,7 +493,7 @@ func isTacacsSecret(line string) bool {
 		return false
 	}
 	switch {
-	case strings.HasPrefix(text, "secret ") && under("tacplus-server"):
+	case strings.HasPrefix(text, "secret ") && (under("tacplus-server") || underAccountingServer(path)):
 		return true
 	case strings.HasPrefix(text, "key ") && (under("tacacs server") || under("tacacs-server host")):
 		return true
@@ -482,18 +506,37 @@ func isTacacsSecret(line string) bool {
 }
 
 // missingLines compares two backups of one device line by line: how many lines base has that got lacks (a line that is
-// in base twice and in got once is missing once), how many of them are the secret of a TACACS+ server, and the known
-// top-level words of the blocks the other missing lines are in. other counts the missing lines whose block is not in
-// knownBlocks. No line, path or value is returned.
-func missingLines(base, got string) (missing, secrets int, blocks []string, other int) {
+// in base twice and in got once is missing once), how many of them are the secret of a TACACS+ server, and how many
+// lines of got hold a value that the device masked for this reader (`/* SECRET-DATA */` or `## SECRET-DATA`). A masked
+// statement is compared by its path and first word only, in both backups: its value is not what the comparison is
+// about, and a statement that is really gone still counts as missing. The known top-level words of the blocks the other
+// missing lines are in are returned; other counts the missing lines whose block is not in knownBlocks. No line, path or
+// value is returned.
+func missingLines(base, got string) (missing, secrets, masked int, blocks []string, other int) {
+	baseLines, gotLines := configLines(base), configLines(got)
+	maskedKeys := map[string]bool{}
+	for _, l := range append(slices.Clone(baseLines), gotLines...) {
+		if _, text, _ := strings.Cut(l, "\x00"); isMasked(text) {
+			maskedKeys[maskedKey(l)] = true
+		}
+	}
+	mark := func(l string) string {
+		if k := maskedKey(l); maskedKeys[k] {
+			return k + " <masked>"
+		}
+		return l
+	}
 	have := map[string]int{}
-	for _, l := range configLines(got) {
-		have[l]++
+	for _, l := range gotLines {
+		if _, text, _ := strings.Cut(l, "\x00"); isMasked(text) {
+			masked++
+		}
+		have[mark(l)]++
 	}
 	seen := map[string]bool{}
-	for _, l := range configLines(base) {
-		if have[l] > 0 {
-			have[l]--
+	for _, l := range baseLines {
+		if m := mark(l); have[m] > 0 {
+			have[m]--
 			continue
 		}
 		missing++
@@ -512,7 +555,7 @@ func missingLines(base, got string) (missing, secrets int, blocks []string, othe
 			other++
 		}
 	}
-	return missing, secrets, slices.Sorted(maps.Keys(seen)), other
+	return missing, secrets, masked, slices.Sorted(maps.Keys(seen)), other
 }
 
 // accessDenied is how many times Junos wrote ACCESS-DENIED in a configuration: it keeps the name of a section whose
@@ -1023,9 +1066,10 @@ func (r *l49Run) phasesBC(t *testing.T) {
 		// Line by line, each line with the blocks above it: what phase A's backup has and this one lacks. The note and the
 		// evidence get the two numbers. On Junos only the secret of a TACACS+ server may be missing (the device writes
 		// it for a reader who has the right, L68); another line fails the phase and names only its top-level block.
-		lost, secrets, lostBlocks, lostOther := missingLines(r.baseCfg, cfg)
-		r.say("  - Lines of phase A's backup that this one lacks: %d, of them the secret of a TACACS+ server: %d.", lost, secrets)
-		cEv["lines_missing"], cEv["lines_missing_secret"] = lost, secrets
+		lost, secrets, masked, lostBlocks, lostOther := missingLines(r.baseCfg, cfg)
+		r.say("  - Lines of phase A's backup that this one lacks: %d, of them the secret of a TACACS+ server: %d. Lines whose value "+
+			"the device masked in this backup: %d (a configuration restored from it lacks those values).", lost, secrets, masked)
+		cEv["lines_missing"], cEv["lines_missing_secret"], cEv["lines_masked"] = lost, secrets, masked
 		junos := strings.HasPrefix(r.l.p.name, "juniper")
 		if lost > secrets && junos {
 			t.Errorf("phase C: the backup lacks %d lines of phase A's that are not a TACACS+ secret, in the blocks: %s (%d in a block "+
