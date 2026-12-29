@@ -2038,7 +2038,7 @@ func decodeFile(raw []byte, f *fileConfig) error {
 	dec := yaml.NewDecoder(bytes.NewReader(raw))
 	dec.KnownFields(true)
 	if err := dec.Decode(f); err != nil && err != io.EOF {
-		return fmt.Errorf("%w; %s", decodeFault(err), yamlfault.Fix(err))
+		return fmt.Errorf("%w%s", decodeFault(err), yamlfault.Suffix(err))
 	}
 	if err := yamlfault.OneDocument(dec); err != nil {
 		return fmt.Errorf("%w; port49d.yaml is one document: remove the `---` and everything after it", err)

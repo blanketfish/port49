@@ -211,7 +211,7 @@ func decodeFile(raw []byte, path string) (fileConfig, error) {
 	dec := yaml.NewDecoder(bytes.NewReader(raw))
 	dec.KnownFields(true)
 	if err := dec.Decode(&f); err != nil && err != io.EOF {
-		return f, fmt.Errorf("port49-inventory: %s: %w; %s", path, yamlfault.Of(err), yamlfault.Fix(err))
+		return f, fmt.Errorf("port49-inventory: %s: %w%s", path, yamlfault.Of(err), yamlfault.Suffix(err))
 	}
 	// virtual_machines: with nothing after it reads as if it weren't there, and whoever wrote it wants them read.
 	var keys struct {
@@ -732,7 +732,7 @@ func StateDirOf(path string) (string, error) {
 		StateDir string `yaml:"state_dir"`
 	}
 	if err := yaml.Unmarshal(raw, &f); err != nil {
-		return "", fmt.Errorf("%s: %w; %s", path, yamlfault.Of(err), yamlfault.Fix(err))
+		return "", fmt.Errorf("%s: %w%s", path, yamlfault.Of(err), yamlfault.Suffix(err))
 	}
 	if f.StateDir == "" {
 		return config.Layout.InventoryState, nil

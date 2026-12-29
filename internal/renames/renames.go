@@ -187,6 +187,17 @@ func YAMLHint(err error) error {
 	return errors.New(strings.Join(lines, "; "))
 }
 
+// HintSays is whether the entry of an unknown key says what to do itself (a key that only moved), so that no "use the new name"
+// follows it.
+func HintSays(entry string) bool {
+	m := yamlUnknown.FindStringSubmatch(entry)
+	if m == nil {
+		return false
+	}
+	e, ok := Lookup(m[3], m[2])
+	return ok && e.Say != ""
+}
+
 // HintEntry is the message for one entry of a yaml.TypeError, such as `line 5: field identity not found in type policy.fileSubject`,
 // when it names an old key. The key is looked up, never printed from the file: only a name of the table is ever shown.
 func HintEntry(entry string) (string, bool) {

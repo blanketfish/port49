@@ -524,7 +524,7 @@ func decodeFile(raw []byte, at string) (fileInventory, error) {
 	if err := dec.Decode(&f); err != nil && err != io.EOF {
 		// A line and a category, never the file's text: a record's key_ref
 		// pin is where a secret gets pasted (yamlfault).
-		return f, fmt.Errorf("admission: %s%w; %s", at, yamlfault.Of(err), yamlfault.Fix(err))
+		return f, fmt.Errorf("admission: %s%w%s", at, yamlfault.Of(err), yamlfault.Suffix(err))
 	}
 	if err := yamlfault.OneDocument(dec); err != nil {
 		return f, fmt.Errorf("admission: %s%w; the inventory is one document", at, err)

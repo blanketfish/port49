@@ -159,6 +159,11 @@ func TestThePolicyFileKeysAreAtTheTopLevel(t *testing.T) {
 		}
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want %q", c.name, err, c.want)
+			continue
+		}
+		// the message says what to do: no "use the new name" after it
+		if strings.Contains(err.Error(), "use the new name") || strings.HasSuffix(err.Error(), "; ") {
+			t.Errorf("%s: %v ends with a second instruction", c.name, err)
 		}
 	}
 }

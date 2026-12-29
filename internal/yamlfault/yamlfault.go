@@ -58,6 +58,9 @@ func Fix(err error) string {
 		switch typeCategory(e) {
 		case categoryUnknown:
 			if _, renamed := renames.HintEntry(e); renamed {
+				if renames.HintSays(e) {
+					continue // the message already says what to do
+				}
 				fix = "use the new name"
 				break
 			}
@@ -70,6 +73,14 @@ func Fix(err error) string {
 		}
 	}
 	return strings.Join(fixes, "; ")
+}
+
+// Suffix is Fix as the end of a message: "; " and the fix, or nothing when the message already says what to do.
+func Suffix(err error) string {
+	if fix := Fix(err); fix != "" {
+		return "; " + fix
+	}
+	return ""
 }
 
 // Described is err, a yaml.v3 decode error, as a strict decode of a policy
