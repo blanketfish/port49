@@ -44,8 +44,13 @@ type Grant struct {
 var (
 	daemonWrites = []string{famToken, famReceipt, famReceiptBy, famContext, famIndexed, famByPrincipal,
 		famBySid, famByCert, famBlob}
-	daemonReads = []string{famMark, famLedger}
-	daemonNever = []string{famIdem, famTokByPrin, famTokByCert, famSuperseded, famMembership, famMembershipK,
+	// daemonReports is read-write for the daemon too, but never a start's
+	// requirement and never part of the write probe: a role without it must
+	// still start, serve logins and close no listener. It holds the report of
+	// which key version each device used (keyuse.go).
+	daemonReports = []string{famKeyUse}
+	daemonReads   = []string{famMark, famLedger}
+	daemonNever   = []string{famIdem, famTokByPrin, famTokByCert, famSuperseded, famMembership, famMembershipK,
 		famOnce, famOIDCOwner, famLogout, famMFAProof, famSecondFactor, famSignInAttempts, famUnlock, famLift}
 	// daemonMetaReads are the keys of meta/ port49d's code reads, each
 	// granted by itself: seal_keys at a start, witness by the
@@ -96,6 +101,10 @@ func rolesFor(k keys, scope Scope) []Grant {
 	}
 	var out []Grant
 	for _, fam := range daemonWrites {
+		p := k.family(fam)
+		out = append(out, Grant{Role: RoleDaemon, Key: p, RangeEnd: clientv3.GetPrefixRangeEnd(p), Write: true})
+	}
+	for _, fam := range daemonReports {
 		p := k.family(fam)
 		out = append(out, Grant{Role: RoleDaemon, Key: p, RangeEnd: clientv3.GetPrefixRangeEnd(p), Write: true})
 	}
@@ -218,7 +227,7 @@ func brokerFamilies(scope Scope) []string {
 	if scope == ScopeDirectory {
 		return directoryFamilies
 	}
-	return slices.Concat(daemonWrites, daemonReads, daemonNever, []string{famMeta, famSnapshot})
+	return slices.Concat(daemonWrites, daemonReports, daemonReads, daemonNever, []string{famMeta, famSnapshot})
 }
 
 // requiredProbes are the probes a start must see answered for one identity:
@@ -236,7 +245,8 @@ func (s *Store) requiredProbes(ctx context.Context, broker bool, scope Scope) []
 		}
 	} else {
 		for _, g := range rolesFor(s.k, scope) {
-			if g.Role == RoleDaemon {
+			// The report's grant is printed, not required (daemonReports).
+			if g.Role == RoleDaemon && g.Key != s.k.family(famKeyUse) {
 				grants = append(grants, g)
 			}
 		}
@@ -477,7 +487,7 @@ func (k keys) beyondDaemon(key, end string, write bool) string {
 	}
 	// A write must fall inside one family the daemon writes, which keeps
 	// it off the marks and meta/ as well.
-	for _, fam := range daemonWrites {
+	for _, fam := range slices.Concat(daemonWrites, daemonReports) {
 		f := k.family(fam)
 		if key >= f && end != "" && end <= clientv3.GetPrefixRangeEnd(f) {
 			return ""

@@ -109,6 +109,7 @@ const (
 	pathRevoke     = "/v1/tokens/revoke"
 	pathLift       = "/v1/revocations/lift"
 	pathList       = "/v1/revocations"
+	pathKeyStatus  = "/v1/keys/status"
 	pathForget     = "/v1/directory/forget"
 	pathReset      = "/v1/directory/reset-second-factor"
 	pathUnlock     = "/v1/directory/unlock"
@@ -145,6 +146,13 @@ func classifyAdmin(req AdminRequest) (adminCall, error) {
 	if req.Method == http.MethodGet && req.Path == pathList {
 		if len(req.Body) != 0 {
 			return adminCall{}, adminRefused("the revocation list takes no body")
+		}
+		return adminCall{}, nil
+	}
+	if req.Path == pathKeyStatus {
+		// A read: no touch, no body, and GET only.
+		if req.Method != http.MethodGet || len(req.Body) != 0 {
+			return adminCall{}, adminRefused("the key status is read with GET and no body")
 		}
 		return adminCall{}, nil
 	}

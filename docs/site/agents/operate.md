@@ -29,7 +29,9 @@ The steps are on [Rotate a TACACS+ key](../operate/keys/device-key.md).
 
 ### What `port49 keys status` can't tell
 
-[The report](../reference/commands/port49.md#port49-keys-status) takes the version from each device's last valid login. It needs every port49d's log
+Run on your workstation, `port49 keys status` asks the broker. port49d stores the version each device used in etcd, so a restart doesn't clear it, and a device counts after its next login. Times can be 10 minutes behind. It needs the `read_key_status` right. It says "can go" only with proof, and a device it has not seen is "not seen yet". An old version is held back while a device has not used the current version from an address, or used the old one after the current one at the same port49d, or at another port49d long after the first new use (a device with a key for each port49d that was changed at one only, two devices behind one address). Each reason names the device, the address when it has several, the port49d and how long ago, and says what ends it: give the device the new version and log in once through that port49d, take an address that is no longer used out of the inventory, wait until a time 24 hours after the use, or ask again in a few minutes. A device that has changed is counted as "changed, waiting", not as still using the version. An ordinary change is "can go" within about 15 minutes of the last device's first use of the new key. After 24 hours a use that was only doubtful is let go, and "can go" says "Check leaf-01 first" for each (five at most, all of them in `--devices`, `--json` and `--csv`). "Can go" also says which addresses port49 has never seen a device use; they do not hold it back. A port49d that the device has not used since the change can't be seen: give the device the new key for every port49d it knows. A use in the last day from an address the inventory doesn't give the device, or by a name it lacks or has under another key, holds it back too: the broker's inventory may be behind. A port49d that stopped cleanly and starts again unable to reach etcd still shows as stopped. With one port49d on the memory store a restart empties it, and with a session store for each region it covers one region: run it in each. For those cases and a broker that is down, the report below reads the logs.
+
+[The log report](../reference/commands/port49.md#port49-keys-status) takes the version from each device's last valid login. It needs every port49d's log
 since before the rotation, rotated files too, and it stops at a compressed file.
 
 - A live log's last line is often half written. Run the report again.
@@ -48,6 +50,61 @@ version counts as in use, and the report says why:
 
 Log in once to each device it names, then run it again with the new log. It names ten at most. `--list` prints every one, one a line, for a script. That
 list leaves out devices known to have the old key and devices port49d refuses, so an empty list doesn't mean that the rotation is done.
+
+## Who still has an old TACACS+ key, from the logs {#keys-from-logs}
+
+`port49 keys status` also reads port49d's logs. Use that when the broker is down.
+
+1. On every port49d server, save the log since before step 3. Get older logs from your log system.
+
+    === "systemd"
+
+        On **the port49d server**:
+
+        ```sh title="On the port49d server"
+        sudo journalctl -u port49d -o cat | jq -R -c 'fromjson? | select(has("event"))' > port49d-a.log
+        ```
+
+    === "Containers"
+
+        In **the Compose folder**:
+
+        ```sh title="On the port49d server, in the Compose folder"
+        docker compose logs --no-log-prefix port49d | jq -R -c 'fromjson? | select(has("event"))' > port49d-a.log
+        ```
+
+    === "Helm"
+
+        **Where you run kubectl and helm**. This writes one file for each port49d pod, such as `port49d-0.log`:
+
+        ```sh title="Where you run kubectl and helm"
+        for pod in $(kubectl -n port49 get pods -l app.kubernetes.io/component=port49d -o name); do
+          kubectl -n port49 logs "$pod" | jq -R -c 'fromjson? | select(has("event"))' > "port49d-${pod##*-}.log"
+        done
+        ```
+
+2. Copy all the files to your policy folder, each with a name of its own, such as `port49d-b.log` for the second server. Give them to
+   [`port49 keys status`](../reference/commands/port49.md#port49-keys-status). With NetBox or Nautobot,
+   [export the inventory](../install/devices/move-from-a-file.md#export) first.
+
+    On **your computer**:
+
+    ```sh title="On your computer, in your policy folder"
+    port49 keys status --policy policy.yaml --inventory inventory.yaml port49d-*.log
+    ```
+
+It lists the version that each device used last:
+
+| Beside a device | What to do |
+|---|---|
+| the old version | Give it the new key, for every port49d server it uses. |
+| `(never seen in the log)` | It may have the old key. Log in to it once, then run the report again. |
+| `refused by port49d` | Nobody can log in there through port49. Fix the reason shown, then run the report again. |
+| `(set to TLS in the inventory)` | Check that it has logged in over TLS, or give it the new key. |
+| `(not in the inventory)` | Nothing, if you removed it. |
+
+!!! warning "Don't go on with an incomplete report"
+    If it says that it couldn't read a line or place a record, a device with the old key may be hidden there ([every case](#device-keys)).
 
 ## The encryption key: what still needs the old one {#rotation-waits}
 

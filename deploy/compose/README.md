@@ -367,6 +367,8 @@ cp -a .env .env.before-upgrade        # if you have one
 Do this before the containers restart: a new port49d can refuse to start for a grant the old roles lack. The stack applies the roles only once, at the
 install.
 
+A release that stores which key version each device used adds one grant to the `port49_daemon` role (read-write on `ku/`). Without it port49d starts and serves logins, and `port49 keys status` can't answer; port49d's log prints the one `etcdctl` command that is missing, and `store-roles` prints it with the others.
+
 The first two commands build the new version and print its roles with
 [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles). The third applies them as etcd's root. `already exists` errors are normal.
 

@@ -132,6 +132,7 @@ subjects:
 |---|---|---|
 | `revoke_others` | `/v1/tokens/revoke` naming another principal (a standing mark), or a `(device, username)` key whoever holds it; or an OIDC session by `sid` and issuer (§5.1.4; §13 decision 39); a revocation by certificate (`{"cert_issuer", "cert_serial"}`); and `GET /v1/revocations` | yes, except the list |
 | `explain_others` | `/v1/explain` for a principal other than the caller | no |
+| `read_key_status` | `GET /v1/keys/status`: how far a change to a new TACACS+ key is, from the records port49d stores (§10, decision 83) | no |
 | `lift_revocations` | `POST /v1/revocations/lift`, by principal or certificate; and `GET /v1/revocations` | yes, except the list |
 | `forget_principals` | `POST /v1/directory/forget` | yes |
 | `reset_second_factor` | `POST /v1/directory/reset-second-factor`, one principal or `all` | yes |
@@ -141,7 +142,7 @@ subjects:
 | `keys_show` | reserved: nothing renders a device key's secret (§12) | reserved |
 | `replay` | reserved: no endpoint reads the decision log | reserved |
 
-**Admin-level calls.** A call is admin-level when it writes, lifts or removes state that belongs to another principal or to the server's trust: a revocation of another principal, a certificate, a `(device, username)` key or an OIDC session; a lift; a directory pin; a second factor or a sign-in lockout; the enrollment store. A call that only reads (`explain_others`, the revocation list) or acts on the caller alone (`mine`) is not, and neither is an install-time initialization that refuses when anything is there (`init-revocations`, `init-enrollments`, `init-issuer`). An admin-level call needs its right and a fresh `hardware_key_touch` proof bound to that one request (§5.1.6). So an admin's certificate, bearer token or agent session, exposed alone, authorizes nothing admin-level.
+**Admin-level calls.** A call is admin-level when it writes, lifts or removes state that belongs to another principal or to the server's trust: a revocation of another principal, a certificate, a `(device, username)` key or an OIDC session; a lift; a directory pin; a second factor or a sign-in lockout; the enrollment store. A call that only reads (`explain_others`, `read_key_status`, the revocation list) or acts on the caller alone (`mine`) is not, and neither is an install-time initialization that refuses when anything is there (`init-revocations`, `init-enrollments`, `init-issuer`). An admin-level call needs its right and a fresh `hardware_key_touch` proof bound to that one request (§5.1.6). So an admin's certificate, bearer token or agent session, exposed alone, authorizes nothing admin-level.
 
 **Host-local authority.** A host-local command, run as the service's own user (the offline revoke refuses root, so that no one chowns the state directory at 3am) against the process's own files or store credentials, is not an API call. Its authority is the host's, and it needs no touch. Where it writes a decision record (the offline revoke and lift), the record's origin is `offline uid <n>`. This covers `revoke --offline`, `init-issuer`, `rotate-issuer`, `forget-issuer`, `store-roles`, `init-revocations`, `init-enrollments`, `export-enrollments`, `keys-diagnose` and `check-config`, each run with access to the broker or port49d host, and the offline ones with the brokers stopped. A provider-signed back-channel logout (`/v1/logout`) is the provider's act, authenticated by the provider's signature, not an admin call, and needs no right and no touch.
 
@@ -2533,9 +2534,9 @@ of the product, not a problem to optimize away.
 
 #### Events
 
-One envelope. Thirteen decision events, one at each point a decision is made, plus nine report
+One envelope. Thirteen decision events, one at each point a decision is made, plus ten report
 events (`account`, `account_gap`, `blob`, `inventory_change`, `directory_forget`,
-`second_factor_reset`, `sign_in_unlock`, `enrollments_import`, `generic_platform`) that share the envelope and carry no verdict:
+`second_factor_reset`, `sign_in_unlock`, `enrollments_import`, `generic_platform`, `read_key_status`) that share the envelope and carry no verdict:
 
 | `event` | Emitted by | Decides |
 |---|---|---|
@@ -2554,6 +2555,7 @@ events (`account`, `account_gap`, `blob`, `inventory_change`, `directory_forget`
 | `sync_inventory` | broker | whether a person may start a sync, a dry run, or approve the changes and removals that wait (`POST /v1/inventory/...`, §5.1.6; §13 decision 85): a record with no verdict, once for each start, carrying `inventory_sync: {operation: sync, dry_run or approve_inventory, list_id, count, devices (at most 100 names), run}` and the person as `principal`; and `deny api_right_missing` for a caller whose subject lacks `sync_inventory`, whatever it asked, with `operation` `status` for a question about a run or the list. A question that the right allows writes no record. A refused proof is an `admin_touch` record |
 | `enroll` | broker | whether a person's TOTP second factor is enrolled (`POST /v1/sign-in/confirm`; §13 decision 47 ruling 4): `permit second_factor_enrolled`, carrying `auth.directory_password` and `sign_in: {source}`, or a deny with the sign-in's reasons. Every enrollment is alertable: inside an enrollment window a stolen password enrolls the thief's authenticator |
 | `blob` | broker | not a decision: the full compiled blob, emitted once per hash so replay depends on the log alone (§5.1.1) |
+| `read_key_status` | broker | not a decision: written for a refusal only, `deny api_right_missing`, naming the caller in `origin` (§10, decision 83). A call that is answered writes nothing |
 
 Device accounting shares this envelope as the fourteenth event, `account`, and is specified in
 §5.8. It is not a decision — it is a report — so it carries no `policy` block and no verdict.
@@ -2780,7 +2782,7 @@ refused request named; any other path is recorded `mint`.
 | `context_stale` | the broker has been unreachable past `staleness_ceiling`, or the principal's directory membership has not been verified for that long (§5.1.3); context retained, denies until refreshed (§5.1.1, design document §9) |
 | `credential_revoked` | the context's `revoked_at` is set — CRL, OCSP, back-channel logout, every grant on the device withdrawn, a subject's username changed, the principal's directory entry gone, ambiguous or renamed to a username another holds, their subjects' composition refused, the policy in force not compiling for the context, or a refresh finding a context it could not open, where the `refresh` record before it says which (§5.1.3, §5.6); on `redeem`, a login whose resulting context is revoked because its token was not minted after the revocation, or a retransmission answered while the context it names is revoked (§5.6); on `mint`, a revocation by principal or by this certificate stands (§5.1.4), or an OIDC logout refuses the token's session or subject, or a CRL or OCSP response names the certificate or an intermediate above it, so nothing is minted and a held connection is closed; on `identity`, `explain` and `revoke`, an OIDC logout refuses the caller's token; on `refresh`, the caller's certificate is marked, or an OIDC logout refuses the caller's token, or a CRL or OCSP response names it or an intermediate above it, so nothing is extended; on `issue`, a mark on the principal or an OIDC logout refuses the sign-in's token, so nothing is issued; on `revoke`, a revocation's own record |
 | `revocation_lifted` | `revoke`: an operator lifted a revocation (§5.1.4). Mints by the principal or certificate are made again; a context the revocation marked stays revoked until a login whose token was minted after the revocation joins it (§5.6; §13, decision 15): for a principal's mark, after the lift; for a certificate's, by any of the principal's other certificates at any time |
-| `api_right_missing` | `revoke`, `explain`: the caller asked to act on another principal's tokens, sessions or decisions, or on a `(device, username)` whoever holds it, and its subject declares no `api:` right that unlocks it (§2); also `directory_forget`, `second_factor_reset`, `sign_in_unlock` and `enrollments_import`, for a call under a right the subject lacks (§5.1.6). The API answers 403 `api_right_missing`; nothing is done |
+| `api_right_missing` | `revoke`, `explain`, `read_key_status`: the caller asked to act on another principal's tokens, sessions or decisions, or on a `(device, username)` whoever holds it, and its subject declares no `api:` right that unlocks it (§2); also `directory_forget`, `second_factor_reset`, `sign_in_unlock` and `enrollments_import`, for a call under a right the subject lacks (§5.1.6). The API answers 403 `api_right_missing`; nothing is done |
 | `certificate_issued` | `issue`: the broker issued a short-lived client certificate for the key the sign-in's `nonce` names (§13 decision 43 ruling 8) |
 | `per_login_mfa_required` | `mint`: the device's per-login requirement (§5.1.5) applies and no proof covers it; the item carries a challenge, and nothing is minted for it. `refresh`: a context under a requirement no proof covers is not extended and keeps its ceiling |
 | `per_login_mfa_proved` | `per_login_mfa`: a proof posted to `POST /v1/mfa` verified (§13 decision 45 rulings 12 and 13) |
@@ -5648,6 +5650,93 @@ lab_key          1       88  —
 The 41 devices MUST be nameable, not merely counted — a rotation stalls on a specific list of
 boxes someone has to go and fix, and a count alone cannot be actioned.
 
+**The store's record beside the log's** (decision 83). The log is read from files; a second record
+answers without them. Each port49d notes in memory, for each device, key, version and source address, the time
+of the first and of the last use, and writes them to the session store in the background, never in a login's
+path: a login does one map write under a mutex and waits for nothing. A pass runs every 30 seconds. A use that
+is new is written at once, one already written at most every 10 minutes, and last the port49d's own record,
+whose time says "what I saw before this is stored". The first use is written once and the store keeps the
+earlier of two: a restart, a failed pass or a second pass never moves it later. A use is a packet whose body a
+key version opened, every such packet and not only the first, whether or not the login was then refused. The
+broker reads the records, compares them with the policy and inventory in force and answers `GET /v1/keys/status`
+under the right `read_key_status`; `port49 keys status` prints it.
+
+*When a version can go.* For a key whose current version is C, a version is **current** (C), **next** (in
+`accept`, higher than C, with no `retire_after`) or **old** (every other declared version: lower than C, or with a
+`retire_after`, or `retired`). A use of the current or a next version is a **new** use. A port49d writes a use at
+its next pass, not after 10 minutes, when its version differs from the last one it marked for that device and
+address, so a device that goes back and forth at one port49d is seen within a pass.
+
+Take the last old use **O** by a device from one address **A** at one port49d **S**; **F** is the device's first
+new use from A at any port49d, and **F_S** the first one at S. **Lag** is 13 minutes (a use is written again every
+10 minutes, a port49d may be silent for 2 before anyone knows, and a clock may be a minute off) and **Skew** 3 minutes
+(how far two port49d clocks may differ). O **blocks** its version in these cases, and in no others:
+
+0. A is not an address that this broker's inventory has for the device, and O is less than 24 hours old: port49d
+   admits only the addresses its own inventory has, so this broker's inventory is behind. It blocks like an unknown
+   device, with a sentence that names the device, the address and the port49d.
+1. The device has no new use from A: it has not changed, or it is the second member of a pair.
+2. S has a new use from A later than O. S's clock is one clock, so there is no slack: O blocks only if it came after
+   F_S, or more than Skew after F (the device went back, or has a key for each port49d that was changed at another
+   first), and is less than 24 hours old.
+3. S has none later than O:
+   a. O is more than Skew after F: it blocks until S sees a new use.
+   b. O is less than Lag old: S may hold a later use that it has not written yet.
+   c. S started after O, and the earlier of S's start and O plus Lag is later than F minus Skew: S may have lost a
+      later use in a crash. It blocks for 24 hours after O.
+   d. O is within Skew of F, either way: the clocks can't tell which came first. It blocks for 24 hours after O.
+   e. Otherwise O is the ordinary leftover from before the change.
+
+Only cases 1 and 3a and 0 mean that a device still uses the old version; the answer says "still uses it" of those. The
+others (2, 3b, 3c, 3d) are devices that have changed, where port49 can't yet tell that they are done; the answer
+counts them as "changed, waiting". Every blocking sentence says what ends the wait: the new version to give the
+device and the one login through that server (1, 3a), taking the address out of the inventory when the device no
+longer sends from it (1), the time 24 hours after the use (0, 2, 3c, 3d), or "ask again in N minutes" (3b); a use is
+forgotten 90 days after it in any case.
+
+Known and accepted, named in the answer where there is anything to name:
+- The 24 hours in 0, 2, 3c and 3d. When a device's old use was let go only because it was 24 hours old, "can go"
+  says "Check leaf-01 first: it used version 2 at aaa-1 25 hours ago, after it had used version 3." (at most five,
+  then "And N more"; every one is in `--devices`, `--json` and `--csv`). The records can't tell a device that went
+  back and changed again from a second device behind the same address that still has the old key, and to block for ever
+  would be wrong. For case 0 the line says "Check leaf-01 first: it used version 2 from 192.0.2.77 at aaa-1 25 hours
+  ago, and this broker's inventory doesn't have that address for it." Rule 2's second clause alone (the device never
+  went back at that port49d) is not listed after the day: it is a change made one port49d after the other. A device
+  that the inventory lacks, or has under another key, is not listed after its 24 hours either; most of those were
+  removed on purpose. A device that has changed and only waits is counted in the table under the version it uses now,
+  and a device with several blocks shows one that means "still uses it" before one that only waits.
+- A port49d that the device has not used since the change can't be seen: the answer says to give each device the new
+  key for every port49d it knows.
+- An old use that a crash lost, when the same port49d has seen the new key from that address since (two devices
+  behind one address, one still on the old key). Nothing can be seen until that device uses the old key again; then
+  O is after F_S and rule 2 blocks. Rule 3c does not apply to rule 2 on purpose: a fleet changed cleanly would go back
+  to "keep" for a day when a port49d restarted two hours later.
+- Uses that never reached the store. port49 can only judge uses that reached the store. A use is lost when port49d
+  ends before it could save it: the last 30 seconds before a crash, or everything since the store went away, when
+  port49d ends before the store is back. If a use of the old key from the same address at the same port49d
+  is stored, and it is no more than 13 minutes (Lag) older than the first new use, 3c still blocks for a day.
+  Otherwise nothing blocks until the device uses the old key there again. This
+  covers a first new use that was lost (F is then later than the truth, by as long as it takes until the device's next
+  new use), a port49d that could not store for longer than Lag and then crashed, and a device's first use of the old
+  key at a port49d.
+- An address in the inventory that has never sent anything (a standby member). It does not block, because many
+  devices have addresses they never send from. When a device has several addresses and one has never been seen while
+  another has, "can go" adds "port49 has never seen fw-1 use 192.0.2.22." (at most five, then "And N more"; `--devices` prints five of them and "And N more", `--json` and `--csv` have all).
+
+Rule 2 is why a polled fleet is "can go" within 15 minutes of its last change and not a day later: each device used
+the old key just before its own change, at the port49d that then saw the new key.
+
+A version is
+said to be able to go only on positive proof: nothing blocks it; every device has a new use; at least one port49d
+reports, every one with a record reports in the last 2 minutes (a clean stop marks the record stopped, which is no
+problem), no clock is off, and the broker sees every port49d; some device in the inventory has the key; and no
+port49d has uses from the last 7 days and no record of its own. A use in the last 24 hours of an old version by a
+name the inventory lacks, or has under another `key_ref`, blocks it too. A missing record is "not seen yet", never
+"done", so lost data can only make the answer more careful. The records are not encrypted (they name a device, an
+address, a key name, a version and times, which are in clear in the keys of other families), live under `ku/` with
+no lease, go when the version leaves the policy, after 90 days unused, or 7 days after a port49d's last report, and
+are all deleted after a restore. Seeding the count from the log of an earlier release is future work.
+
 #### Devices presenting a key that does not validate
 
 The same report MUST cover the other half of a rotation: devices we are failing to admit. This
@@ -7433,8 +7522,14 @@ It is the same evaluator the daemon runs. Beyond answering an auditor, a capture
 replayed against a candidate build turns "did this release change anyone's access" into a
 diff — which is the only form of that question a reviewer can actually check.
 
-**`port49 keys status --policy <file> --inventory <file> [--since D] [--list]
-<log>...`** reads the decision log (§5.7, `device.key_ref`, `device.key_version`, and the
+**`port49 keys status [--devices | --json | --csv]`** asks the broker (`GET /v1/keys/status`, right
+`read_key_status`, no touch, decision 83) and prints a tally for each key, or the list of devices, or the
+broker's answer. It needs no file. **`port49 keys status --policy <file> --inventory <file> [--since D] [--list]
+<log>...`** is the form for files; a file name after the flags selects it, and it works where the broker
+can't: the broker is down, a single port49d without etcd has restarted (its records are in memory), or there are
+several regions, each with a session store of its own, where the broker answers for its own region and never
+says that a version can go. A flag of one form with the other is refused by name. The form for files
+reads the decision log (§5.7, `device.key_ref`, `device.key_version`, and the
 `unvalidated` records) and counts devices per key version, names those whose latest validated
 exchange used a version other than `current`, with when, lists inventory devices never seen, and
 lists sources whose packets validated against nothing — separating a retired version, unknown
@@ -7602,6 +7697,11 @@ at different keyspaces are refused.
   or `meta/refresh_owed`. Nothing on the token indexes (`tp/`, `tc/`), the idempotency records
   (`id/`), the superseded record (`sp/`) or the lift records (`rl/`, decision 51).
   `CheckIdentity` probes a refused read of `meta/judged`.
+  Read-write also on `ku/`, where port49d reports which key version each device used (§10, decision 83):
+  in a shared or session keyspace, never in a directory one. `store-roles` prints it, and the start does
+  not require it and the write probe does not include it: a daemon whose role lacks it starts, serves
+  logins and closes no listener, logs the one `etcdctl` command that is missing, and `port49 keys status`
+  says no port49d is reporting.
 - **`port49_broker`.** Read-write on the whole keyspace.
 
 **`port49d store-status [--metrics <addr>]`** and **`port49-broker store-status [--metrics <addr>]`**
@@ -13790,6 +13890,28 @@ warning's text reads as fine for a trial.
 ## 14. Required test assertions
 
 Beyond those already listed in the design document's §14:
+
+**83. port49d stores which key version each device used, and the broker answers `port49 keys status` from it** (the owner, 2026-12-27, ruled again 2026-12-28 after review; §2, §5.7, §10,
+§12). It does not change the decision log or what validates. Ruling 1 (what port49d writes, and when): a login makes one map write under a mutex and never waits for the
+store or hears its error. The map has one entry for each device, key, version and source address, so it is bounded by the inventory's addresses and the declared versions; an entry unused for 90 days is dropped. One
+goroutine per port49d writes every 30 seconds, and once before the listeners open: a new entry at once, one already written when the use stored is 10 minutes old (so a use stored late, after failed passes, is written again at the next pass), then this port49d's own record, timed from before the pass. Each
+record holds the time of the last use and of the first, and the store keeps the earlier first of two writes. Each store call has its own timeout, not the pass. A clean stop writes the latest use of every entry, the ones whose version changed first and in batches as big as etcd allows, even one written a minute before, within 2 seconds,
+and then marks its own record stopped; it does not delete it. A stop that could not write everything logs one line with the number left and does not mark the record stopped, so the answer stays on the safe side. A port49d's name is its host name: the shipped Compose files set a fixed `hostname` for each port49d, so a container made again keeps its name. Two port49d servers with one name on one etcd would share a record, and one of them dead would hide its uses: port49d finds that itself. A write of its own record returns the record it replaces; when that one has another start time and was written after this port49d started, on two passes in a row, the record gets a `doubled` time, which later writes carry. A restart, a crash and a short overlap show that at most once, so they never set it. While the time is under 24 hours old, the answer is "not sure" with one problem line ("Two port49d servers use the name N, so port49 can't tell them apart. Give each its own hostname, then restart them after checking that the store is reachable, because a start waits for it. port49 is sure again a day after that."), and port49d logs the same, without the last sentence, once per run. It costs no extra read. Ruling 2 (what counts as a use): a packet whose body a key version opened, every such packet; a refused login still counts. A sender no key opens, or only a
+retired one, is never recorded. A device counts by the addresses the inventory gives it now, and by its present `key_ref`; a device on TLS is no part of a key's tally. A device that port49d refuses, or has in
+quarantine, is counted apart and blocks "can go". Ruling 3 (when the answer is "can go"): the rule of §10, which replaces "the newest use wins" and the 12 minutes that another port49d's older use counted: a version is
+current, next or old, and an old use O blocks by cases 1, 2 and 3a to 3e of §10 (no new use from the address; a later new use at the same
+port49d, with O after the first one there or long after the first anywhere; O long after the first new use; O under Lag old; a restart of the port49d;
+O within Skew of the first new use), cases 3c and 3d ending after 24 hours, and an old use in the last 24 hours from an address that the inventory doesn't give the device blocks like an unknown device (case 0). Every accepted case is named in §10, and "can go" names the old uses it let go only after 24 hours. Only on positive proof for every device, with every port49d that has a record reporting in the last 2 minutes and at least one reporting, no clock off by more than a minute,
+the broker seeing every port49d and none that stored uses without a record, and some device with the key in the inventory. A missing record is "not seen yet", so lost data only makes the answer more careful. A use of an old
+version in the last 24 hours by a name the inventory lacks, or has under another `key_ref`, blocks it. A silent port49d stops counting 7 days after its last report; there is no setting for it. The answer names what
+blocks: the device, the address when the device has several, the port49d, and how long ago. Ruling 4 (when records go): at the reload that takes a version out of the policy, each port49d deletes that version's records; a
+record not used for 90 days is deleted by the broker, once a day; a restore deletes the uses. Ruling 5 (who may ask): the right `read_key_status` (§2), a read with no touch, because the answer says which devices still
+take an old key. A refusal is recorded as `read_key_status` / `api_right_missing`. Ruling 6 (the etcd role): `port49_daemon` has read-write on `ku/` in a shared or session keyspace, printed by `store-roles` and never
+required at a start and not in the write probe, so an older role starts, serves and says the one `etcdctl` line that is missing. The records are not encrypted, have no lease, and hold no key, `secret_ref` or person (a
+record has a device's address; the answer to the broker's caller has the address of a device that has several, in the line that says what blocks). Ruling 7 (one
+server without etcd, and a store per region): without etcd the same code runs on the memory store, and a restart empties it; with a session store of its own for each region the answer covers one region, never says that the
+old version can go, and says to ask a broker in each region. Adding regions together is not built. Ruling 8 (the form for files stays): `port49 keys status` with log files, `--policy` and `--inventory` works as it did, for the broker
+being down, a restart of a port49d without etcd, or several regions; `--csv` is a form of the new command, and a cell that a spreadsheet would run as a formula starts with `'`. The metric `port49_key_version_devices` stays as it is.
 
 **Matching and precedence**
 

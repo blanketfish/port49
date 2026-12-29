@@ -125,7 +125,7 @@ func mfaPolicy(o mfaOpts) string {
 	}
 	if o.allAdminRight {
 		netopsAPI = ", api: [revoke_others, lift_revocations, forget_principals, reset_second_factor, " +
-			"unlock_sign_in, import_enrollments, sync_inventory]"
+			"unlock_sign_in, import_enrollments, sync_inventory, read_key_status]"
 	}
 	if o.syncOnly {
 		netopsAPI = ", api: [sync_inventory]"

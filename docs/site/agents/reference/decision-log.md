@@ -59,6 +59,7 @@ A decision event records one decision, with a verdict and a reason. `blob` is th
 | `sync_inventory` | port49-broker | A person started a sync, a dry run or an approval of waiting changes and removals with `port49 inventory sync`, through the broker. A record with no verdict is written once for each start, with `inventory_sync` saying what was asked. `deny` with `api_right_missing` is a caller whose subject lacks the right `sync_inventory`.<br><br>Asking how a run is going writes nothing when the right is there. An approval has an `admin_touch` record before it. |
 | `enroll` | port49-broker | Whether a person's authenticator is enrolled. Alert on every one when you are not enrolling people: someone with a stolen password could enroll their own. |
 | `blob` | port49-broker | The whole compiled policy blob, written once for each hash, so that you can replay decisions from the log alone. It is not a decision and has no verdict. |
+| `read_key_status` | port49-broker | A request for `port49 keys status` that was refused because the caller's subject lacks the right `read_key_status`, with the reason `api_right_missing` and the caller in `origin`. A request that is answered writes no record. |
 
 ### Report events
 

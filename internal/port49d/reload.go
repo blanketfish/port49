@@ -22,6 +22,7 @@ import (
 	"github.com/blanketfish/port49/internal/inventory"
 	"github.com/blanketfish/port49/internal/keyring"
 	"github.com/blanketfish/port49/internal/keyset"
+	"github.com/blanketfish/port49/internal/keyuse"
 	"github.com/blanketfish/port49/internal/platform"
 	"github.com/blanketfish/port49/internal/policy"
 	"github.com/blanketfish/port49/internal/store"
@@ -160,6 +161,9 @@ type reloader struct {
 	// the new bundle no longer admits under the key_ref they were seen on
 	// (plan 6a final review m6). It may be nil; run sets it.
 	seen *keyring.Seen
+	// keyUse is told each version the new bundle no longer names, so its
+	// records are deleted (decision 83).
+	keyUse *keyuse.Tracker
 	// generic writes the generic_platform records a bundle owes, at each swap
 	// (spec §5.7, §8). Daemon-only: nil in port49-broker, so a split
 	// deployment writes one record per port49d.
@@ -1453,6 +1457,9 @@ func (r *reloader) swap(pol *policy.Policy, kb keyBuild) time.Time {
 	}
 	if r.seen != nil {
 		r.seen.Keep(assigned)
+	}
+	if r.keyUse != nil {
+		withdrawGone(r.keyUse, old.KeySets(), pol.KeySets())
 	}
 	now := r.now()
 	if r.pass == nil {

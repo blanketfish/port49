@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/blanketfish/port49/internal/directory"
+	"github.com/blanketfish/port49/internal/keystatus"
 	"github.com/blanketfish/port49/internal/policy"
 	"github.com/blanketfish/port49/internal/printsafe"
 	"github.com/blanketfish/port49/internal/store"
@@ -122,7 +123,35 @@ func (b *Broker) RefreshDirectory(ctx context.Context) (RefreshReport, error) {
 		b.enrollmentPass(ctx)
 	}
 	b.pinPass(ctx)
+	b.keyUsePass(ctx)
 	return rep, err
+}
+
+// keyUsePass deletes the records of which key version each device used that
+// are past their time (decision 83): a use after keystatus.KeepUses, a port49d's
+// own record after keystatus.KeepReporters. It runs at the first pass after a
+// start and then once in 24 hours, and a pass that failed is owed at the next
+// refresh. An error is said once an hour and never fails the refresh, which
+// holds what a login needs.
+func (b *Broker) keyUsePass(ctx context.Context) {
+	if b.KeyUse == nil {
+		return
+	}
+	now := b.Now()
+	b.mu.Lock()
+	due := b.keyUseAt.IsZero() || now.Sub(b.keyUseAt) >= 24*time.Hour
+	b.mu.Unlock()
+	if !due {
+		return
+	}
+	if _, err := b.KeyUse.PruneKeyUses(ctx, now.Add(-keystatus.KeepUses), now.Add(-keystatus.KeepReporters)); err != nil {
+		b.sayOnce("key-use-prune", time.Hour, "broker: deleting old records of key use failed (%s); they stay until "+
+			"the next scheduled refresh, which tries again", printsafe.Line(err.Error(), 300))
+		return
+	}
+	b.mu.Lock()
+	b.keyUseAt = now
+	b.mu.Unlock()
 }
 
 // enrollmentPass is the directory-password sign-in's share of the scheduled

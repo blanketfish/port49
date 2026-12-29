@@ -259,7 +259,7 @@ tests:
         exp_alerts:
           - exp_labels: {key_ref: "k", version: "1", severity: "ticket"}
             exp_annotations:
-              summary: "An old TACACS+ key is about to stop working, within 7 days, and some devices still use it. After that, port49 logins on those devices fail. Run `port49 keys status` with your policy, inventory and port49d log to list them, then put the current key on each one."
+              summary: "An old TACACS+ key is about to stop working, within 7 days, and some devices still use it. After that, port49 logins on those devices fail. Run `port49 keys status --devices` on your workstation to list them, then put the current key on each one."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_key_retirement_within_7d"
   - interval: 1m
     input_series:
@@ -282,7 +282,7 @@ tests:
         exp_alerts:
           - exp_labels: {key_ref: "k", version: "1", severity: "page"}
             exp_annotations:
-              summary: "An old TACACS+ key is about to stop working, within a day, or already has, and some devices still use it. Once it stops, port49 logins on those devices fail. Run `port49 keys status` with your policy, inventory and port49d log to list them, then put the current key on each one. If you need more time and the old key has not leaked, set a later `retire_after` for it in the policy."
+              summary: "An old TACACS+ key is about to stop working, within a day, or already has, and some devices still use it. Once it stops, port49 logins on those devices fail. Run `port49 keys status --devices` on your workstation to list them, then put the current key on each one. If you need more time and the old key has not leaked, set a later `retire_after` for it in the policy."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_key_retirement_within_1d"
   - interval: 1m
     input_series:

@@ -1,5 +1,5 @@
-# One-shot, as etcd's root: the delete of design §13 step 3 (the unspent tokens and the two judged
-# records), for the Velero restore in README.md. Its name holds no word a log filter drops, so its
+# One-shot, as etcd's root: the delete of design §13 step 3 (the unspent tokens, the two judged
+# records and the records of which key version each device used), for the Velero restore in README.md. Its name holds no word a log filter drops, so its
 # events, describe and logs stay readable where secrets are filtered out.
 # It mounts the Secret `port49-etcd-root` (ca.crt tls.crt tls.key) at /etcd-root, as
 # examples/etcd/etcd-init-job.yaml does. It runs etcdctl from etcd's own image, the digest
@@ -7,8 +7,8 @@
 # so each etcdctl call is its own container. There is no `endpoint health` gate: it fails when any one
 # of the three members does not answer, while each delete needs only a quorum and fails on its own
 # without one; the Job's backoff then tries again (a new pod each time). The deletes are idempotent.
-# Edit PREFIX to your store prefix (stores.session.etcd.prefix) in each of the three containers;
-# Kubernetes puts it into $(PREFIX). Each container is written out in full: change one, change all three.
+# Edit PREFIX to your store prefix (stores.session.etcd.prefix) in each of the four containers;
+# Kubernetes puts it into $(PREFIX). Each container is written out in full: change one, change all four.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -41,6 +41,22 @@ spec:
         - name: judged
           image: gcr.io/etcd-development/etcd:v3.6.15@sha256:5ed4e32061aa061f970d6500629213e8579ef17571dcf9789074966acb9afad1
           command: [etcdctl, del, "$(PREFIX)v1/meta/judged"]
+          env:
+            - {name: PREFIX, value: /port49/}
+            - {name: ETCDCTL_ENDPOINTS, value: "https://etcd-0.etcd.port49-etcd.svc:2379,https://etcd-1.etcd.port49-etcd.svc:2379,https://etcd-2.etcd.port49-etcd.svc:2379"}
+            - {name: ETCDCTL_CACERT, value: /etcd-root/ca.crt}
+            - {name: ETCDCTL_CERT, value: /etcd-root/tls.crt}
+            - {name: ETCDCTL_KEY, value: /etcd-root/tls.key}
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: etcd-root, mountPath: /etcd-root, readOnly: true}
+        - name: key-use
+          image: gcr.io/etcd-development/etcd:v3.6.15@sha256:5ed4e32061aa061f970d6500629213e8579ef17571dcf9789074966acb9afad1
+          command: [etcdctl, del, --prefix, "$(PREFIX)v1/ku/d/"]
           env:
             - {name: PREFIX, value: /port49/}
             - {name: ETCDCTL_ENDPOINTS, value: "https://etcd-0.etcd.port49-etcd.svc:2379,https://etcd-1.etcd.port49-etcd.svc:2379,https://etcd-2.etcd.port49-etcd.svc:2379"}

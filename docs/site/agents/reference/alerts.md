@@ -79,7 +79,7 @@ An alert that has just fired: find it here, then read the do and don't of its fa
 - `port49_store_keyspace_unheld` has a second half for the case where every broker is gone and there is no
   metric left to read. It fires for a day after that. With the memory store, it never fires.
 
-**A key retirement alert that stops after a restart proves nothing.** A restart clears `port49_key_version_devices`, which counts only devices that have connected since the start. To see whether the devices have moved to the new key, run `port49 keys status` with the decision log.
+**A key retirement alert that stops after a restart proves nothing.** A restart clears `port49_key_version_devices`, which counts only devices that have connected since the start. To see whether the devices have moved to the new key, run `port49 keys status`. It keeps its record in etcd, so a restart doesn't clear it.
 
 **No rule covers new authenticators.** Someone with a stolen password could enroll their own. If you are not enrolling people, add an alert on `port49_sign_ins_total{outcome="enrolled"}`.
 
@@ -409,7 +409,7 @@ Replace it by following the key rotation guide, because the steps come in a set 
 
 **Severity:** ticket. **For:** none. **Family:** [Keys and the issuing CA](#keys-and-the-issuing-ca).
 
-An old TACACS+ key is about to stop working, within 7 days, and some devices still use it. After that, port49 logins on those devices fail. Run `port49 keys status` with your policy, inventory and port49d log to list them, then put the current key on each one.
+An old TACACS+ key is about to stop working, within 7 days, and some devices still use it. After that, port49 logins on those devices fail. Run `port49 keys status --devices` on your workstation to list them, then put the current key on each one.
 
 **Do:** List them with [`port49 keys status`](commands/port49.md#port49-keys-status), and put the current key on each.
 
@@ -423,7 +423,7 @@ An old TACACS+ key is about to stop working, within 7 days, and some devices sti
 
 **Severity:** page. **For:** none. **Family:** [Keys and the issuing CA](#keys-and-the-issuing-ca).
 
-An old TACACS+ key is about to stop working, within a day, or already has, and some devices still use it. Once it stops, port49 logins on those devices fail. Run `port49 keys status` with your policy, inventory and port49d log to list them, then put the current key on each one.
+An old TACACS+ key is about to stop working, within a day, or already has, and some devices still use it. Once it stops, port49 logins on those devices fail. Run `port49 keys status --devices` on your workstation to list them, then put the current key on each one.
 
 If you need more time and the old key has not leaked, set a later `retire_after` for it in the policy.
 

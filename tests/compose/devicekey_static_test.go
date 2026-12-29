@@ -12,6 +12,9 @@ import (
 // keyRotationPage is the page whose Containers tab makes a new device key and saves a copy of it.
 const keyRotationPage = "../../docs/site/operate/keys/device-key.md"
 
+// keysFromLogsPage has the way to see who still has the old key without the broker.
+const keysFromLogsPage = "../../docs/site/agents/operate.md"
+
 // The saved copy of the new device key, as the page's command names it, relative to deploy/compose.
 const savedDeviceKey = "local/tacacs_v2.tar"
 

@@ -9,34 +9,12 @@ import (
 
 	"github.com/blanketfish/port49/internal/admission"
 	"github.com/blanketfish/port49/internal/cmdhelp"
-	"github.com/blanketfish/port49/internal/keyset"
 	"github.com/blanketfish/port49/internal/keystatus"
 )
 
 // keysNow is the clock the key commands read a version's state by; tests
 // fix it.
 var keysNow = time.Now
-
-// statusKeys is each key's versions in the roles they hold at now.
-func statusKeys(sets map[string]keyset.Set, now time.Time) []keystatus.Key {
-	var out []keystatus.Key
-	for _, ref := range keyset.Sorted(sets) {
-		ks := sets[ref]
-		k := keystatus.Key{Ref: ref, Versions: []keystatus.Version{{Number: ks.Current.Version, State: "current"}}}
-		for _, v := range ks.Accept {
-			state := "accept"
-			if !v.RetireAt.IsZero() && !now.Before(v.RetireAt) {
-				state = "retired"
-			}
-			k.Versions = append(k.Versions, keystatus.Version{Number: v.Version, State: state, RetireAt: v.RetireAt})
-		}
-		for _, v := range ks.Retired {
-			k.Versions = append(k.Versions, keystatus.Version{Number: v.Version, State: "retired"})
-		}
-		out = append(out, k)
-	}
-	return out
-}
 
 // keysStatus is `port49 keys status` (spec §10, §12).
 func keysStatus(args []string, stdout, stderr io.Writer) int {
@@ -48,8 +26,28 @@ func keysStatus(args []string, stdout, stderr io.Writer) int {
 		"Default: all of it.")
 	list := fs.Bool("list", false, "Print only the names of the devices whose key version the log doesn't show, one a "+
 		"line. Log in to each once, then run this again. An empty list doesn't mean every device has the new key.")
+	asDevices := fs.Bool("devices", false, "List each device with its key version and where it stands, from the broker. Without log files only.")
+	asJSON := fs.Bool("json", false, "Print the broker's answer as JSON. Without log files only.")
+	asCSV := fs.Bool("csv", false, "List the devices as CSV: device, key_ref, version, state, last_used, port49d, reason. Without log files only.")
 	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
+	}
+	form := ""
+	for name, on := range map[string]bool{"devices": *asDevices, "json": *asJSON, "csv": *asCSV} {
+		if on && form != "" {
+			return cmdhelp.Wrong(fs, "use one of --devices, --json and --csv")
+		}
+		if on {
+			form = name
+		}
+	}
+	if fs.NArg() > 0 && form != "" {
+		return cmdhelp.Wrong(fs, "--%s works without log files. With them, use --list", form)
+	}
+	// No file name and none of the log form's flags: ask the broker. A flag of
+	// the log form with no file keeps its own refusal.
+	if fs.NArg() == 0 && files.policy == "" && files.inventory == "" && *since == 0 && !*list {
+		return keysOnline(form, stdout, stderr)
 	}
 	if code := needsLog(fs, &files, *since); code != 0 {
 		return code
@@ -79,27 +77,9 @@ func keysStatus(args []string, stdout, stderr io.Writer) int {
 		}
 		opt.From = newest.Add(-*since)
 	}
-	var devices []keystatus.Device
-	var hide redacting // a refusal quotes the policy's key groups
-	hide.learn(p)
-	for _, d := range p.Devices() {
-		r, _ := p.Admitted(d.Name)
-		why := r.Refused
-		// A quarantined device's connection is closed unread too (§10).
-		if cause, bad := p.Quarantined(d.Name, opt.Now); bad && why == "" {
-			why = "quarantined: " + cause
-			if d.Platform == "" {
-				why = "has no platform in the inventory"
-			}
-		}
-		why = hide.redact(why)
-		if d.EffectiveTransport() == admission.TransportTLS {
-			opt.TLS = append(opt.TLS, keystatus.Device{Name: d.Name, Addresses: d.Addresses, Refused: why})
-			continue // no key to phase out (decision 50 ruling 3)
-		}
-		devices = append(devices, keystatus.Device{Name: d.Name, KeyRef: r.KeyRef, Addresses: d.Addresses, Refused: why})
-	}
-	rep := keystatus.Infer(recs, devices, statusKeys(p.KeySets(), opt.Now), opt)
+	devices, tls, keys := keystatus.FromPolicy(p, opt.Now)
+	opt.TLS = tls
+	rep := keystatus.Infer(recs, devices, keys, opt)
 	for _, g := range gaps {
 		rep.Warnings = append(rep.Warnings, g.keyWarning())
 	}

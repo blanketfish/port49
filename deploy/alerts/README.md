@@ -196,7 +196,7 @@ exist, and their alerts never fire: `port49_store_directory_reachable`,
 
 **A key retirement alert that stops after a restart proves nothing.** A restart clears
 `port49_key_version_devices`, which counts only devices that have connected since the start. To see whether
-the devices have moved to the new key, run `port49 keys status` with the decision log.
+the devices have moved to the new key, run `port49 keys status`. It keeps its record in etcd, so a restart doesn't clear it.
 
 **No rule covers new authenticators.** Someone with a stolen password could enroll their own. If you are not
 enrolling people, add an alert on `port49_sign_ins_total{outcome="enrolled"}`.

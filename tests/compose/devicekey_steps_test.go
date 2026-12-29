@@ -27,7 +27,7 @@ func deviceKeyStepsOnTheStack(t *testing.T, s stack, v2 []byte) {
 	t.Helper()
 	page := keyRotationPage
 	put, _, ok1 := containerBlocks(t, putInPlacePage, "## Steps")
-	five, _, ok5 := containerBlocks(t, page, "## 5. See who still has the old key {#phase-out-the-old-version}")
+	five, _, ok5 := containerBlocks(t, keysFromLogsPage, "## Who still has an old TACACS+ key, from the logs {#keys-from-logs}")
 	six, _, ok6 := containerBlocks(t, page, "## 6. Take the old key away")
 	if !ok1 || !ok5 || !ok6 || len(put) != 2 || len(five) != 1 || len(six) != 1 {
 		t.Fatalf("the Containers tabs have %d (put in place), %d (step 5) and %d (step 6) blocks, want 2, 1 and 1 (tabs found: %t %t %t)", len(put), len(five), len(six), ok1, ok5, ok6)

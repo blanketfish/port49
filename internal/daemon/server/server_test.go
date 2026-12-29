@@ -1805,7 +1805,7 @@ func TestKeyVersionsAreMarkedAndADatePastRefuses(t *testing.T) {
 	ts := newTestServerWith(t, log, memory.New(time.Now), nil, func(d *Deps) {
 		d.Keys = keysOf(map[string]keyring.Set{"prod_key": {Ref: "prod_key", Versions: []keyring.Version{
 			{Number: 2, Secret: secretref.Of([]byte("k2"))}, {Number: 1, Secret: secretref.Of([]byte("k1")), RetireAt: time.Now().Add(-time.Hour)}}}})
-		d.KeySeen = seen.Mark
+		d.KeySeen = func(dev, ref string, v int, _ netip.Addr) { seen.Mark(dev, ref, v) }
 	})
 	c := dial(t, ts.addr, []byte("k2"))
 	c.send(t, wire.TypeAuthen, wire.AuthenStart{Action: wire.AuthenActionLogin, AuthenType: wire.AuthenTypePAP,

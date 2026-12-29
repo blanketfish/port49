@@ -3,6 +3,7 @@ package ci
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -72,5 +73,26 @@ func TestComposeHealthchecksPassReady(t *testing.T) {
 	}
 	if checked == 0 {
 		t.Error("no service has a healthcheck")
+	}
+}
+
+// port49d's name in `port49 keys status` and in the snapshot directory is its host name. A container
+// that is made again would get a new random one, and a server that never comes back would hold up an
+// old key version for ever, so the shipped Compose file gives port49d a fixed host name.
+func TestComposeGivesPort49dAFixedHostName(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join(repoRoot, "deploy", "compose", "compose.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var c struct {
+		Services map[string]struct {
+			Hostname string `yaml:"hostname"`
+		} `yaml:"services"`
+	}
+	if err := yaml.Unmarshal(raw, &c); err != nil {
+		t.Fatal(err)
+	}
+	if h := c.Services["port49d"].Hostname; h == "" || strings.ContainsAny(h, "${") {
+		t.Fatalf("port49d needs a fixed hostname in compose.yaml, got %q", h)
 	}
 }

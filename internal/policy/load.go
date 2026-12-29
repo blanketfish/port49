@@ -316,10 +316,14 @@ const (
 
 	// RightSyncInventory starts a sync, does a dry run and reads what waits, with no touch, and approves it with one.
 	RightSyncInventory = "sync_inventory"
+
+	// RightReadKeyStatus reads how far a change to a new key is (GET /v1/keys/status), with no touch: the answer
+	// says which devices still take an old key (decision 83).
+	RightReadKeyStatus = "read_key_status"
 )
 
 var apiRights = []string{RightRevokeOthers, RightExplainOthers, RightLiftRevocations, RightForgetPrincipals,
-	RightResetSecondFactor, RightUnlockSignIn, RightImportEnrollments, RightSyncInventory}
+	RightResetSecondFactor, RightUnlockSignIn, RightImportEnrollments, RightSyncInventory, RightReadKeyStatus}
 
 // AdminRights are the admin-level rights (spec §2): each needs a security key
 // press on top of the right (§5.1.6), so each is refused where no attestation

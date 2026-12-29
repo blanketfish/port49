@@ -88,6 +88,7 @@ const usage = `usage:
   port49 devices check-config --policy FILE --inventory FILE [--config PORT49D_YAML]
                               (--device NAME CONFIGFILE | --batch CONFIGFILE...)
   port49 devices capabilities --policy FILE --inventory FILE [--since DURATION] LOGFILE...|-
+  port49 keys status [--devices | --json | --csv]
   port49 keys status --policy FILE --inventory FILE [--since DURATION] [--list] LOGFILE...|-
   port49 keys show --policy FILE --inventory FILE DEVICE
   port49 hwkey setup [--module PATH] [--token N] [--session-slot 9a|9e] [--touch-slot SLOT] [--roots FILE] [--broker URL]

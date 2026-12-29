@@ -52,7 +52,11 @@ func (s *smoke) deviceKeyRotation(t *testing.T, eso bool) {
 		esoTab.dir = s.readerCopies() // the page applies `external-secret.yaml` from the folder of the reader's copies
 	}
 	finished := false
-	whole := s.newPageCommands(t, page) // the blocks outside the tabs: `port49 keys status`
+	// The way to see who still has the old key without the broker is on the detail page.
+	fromLogs := readFile(t, filepath.Join(root, "docs", "site", "agents", "operate.md"))
+	logTab := s.newPageCommands(t, nestedHelm(t, fromLogs))
+	logTab.dir = work
+	whole := s.newPageCommands(t, fromLogs) // the blocks outside the tabs: `port49 keys status`
 	whole.dir = work
 	secrets := filepath.Join(tab.home, "port49-secrets")
 	if err := os.MkdirAll(secrets, 0o700); err != nil {
@@ -221,10 +225,10 @@ func (s *smoke) deviceKeyRotation(t *testing.T, eso bool) {
 	save := func() string {
 		t.Helper()
 		// One block saves the log of every port49d pod: port49d-0.log and port49d-1.log.
-		if out, err := tab.sh(tab.blockAt("get pods -l app.kubernetes.io/component=port49d", 0)); err != nil {
+		if out, err := logTab.sh(logTab.blockAt("get pods -l app.kubernetes.io/component=port49d", 0)); err != nil {
 			t.Fatalf("the page's block that saves the log of every port49d pod: %v: %s", err, kindtest.Filter(out))
 		}
-		out, err := whole.try("port49 keys status")
+		out, err := whole.try("port49 keys status --policy")
 		if err != nil {
 			t.Fatalf("the page's port49 keys status: %v: %s", err, out)
 		}

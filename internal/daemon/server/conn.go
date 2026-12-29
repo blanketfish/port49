@@ -603,9 +603,7 @@ func (s *conn) deobfuscate(ctx context.Context, h wire.Header, obf []byte) ([]by
 			return nil, false
 		}
 		s.version = r.Version
-		if s.d.KeySeen != nil {
-			s.d.KeySeen(s.dev.Device.Name, s.keys.Ref, r.Version)
-		}
+		s.keySeen(r.Version)
 		if h.Flags&wire.FlagSingleConnect != 0 {
 			s.single = true
 		}
@@ -642,7 +640,15 @@ func (s *conn) deobfuscate(ctx context.Context, h wire.Header, obf []byte) ([]by
 		s.backoff(ctx, "malformed_backoff")
 		return nil, false
 	}
+	s.keySeen(s.version)
 	return body, true
+}
+
+// keySeen marks that a packet from this device was opened by version.
+func (s *conn) keySeen(version int) {
+	if s.d.KeySeen != nil {
+		s.d.KeySeen(s.dev.Device.Name, s.keys.Ref, version, s.src)
+	}
 }
 
 // withdrawnByReload reports whether a reload took the version this

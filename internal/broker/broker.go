@@ -128,9 +128,16 @@ type Broker struct {
 	mfaMu       sync.RWMutex // PerLoginMFA's roots are swapped at SIGHUP (SetAttestationRoots)
 	Minter      *token.Minter
 	Store       store.Store
-	Log         decision.Emitter
-	Metrics     *metrics.Metrics
-	Now         func() time.Time
+	// KeyUse is where port49d reports which key version each device used
+	// (decision 83); the scheduled pass deletes its old records. Nil: none.
+	KeyUse store.KeyUses
+	// KeyUseOneRegion says this broker sees only its own region's port49d servers, which
+	// is so with a session store of its own for each region; KeyUseInMemory says the records
+	// are in port49d's memory and a restart empties them.
+	KeyUseOneRegion, KeyUseInMemory bool
+	Log                             decision.Emitter
+	Metrics                         *metrics.Metrics
+	Now                             func() time.Time
 	// PinBudget bounds the scheduled pass's re-seal of directory pins so it
 	// cannot hold off the next stamping refresh: port49d sets it to half
 	// broker.refresh_interval. Zero is no bound.
@@ -252,6 +259,8 @@ type Broker struct {
 	pending map[[2]string]queuedRevoke
 	// said is, by key, when sayOnce last said it.
 	said map[string]time.Time
+	// keyUseAt is when the key-use records were last pruned (keyUsePass).
+	keyUseAt time.Time
 
 	// enrollLost is why the enrollment store is lost, "" when it is not;
 	// enrollLostSaid is the why its error line last said. Guarded by
@@ -289,6 +298,7 @@ func (b *Broker) Handler() http.Handler {
 	mux.HandleFunc("GET /v1/inventory/runs/{run}", b.inventoryRun)
 	mux.HandleFunc("GET /v1/inventory/waiting", b.inventoryWaiting)
 	mux.HandleFunc("POST /v1/inventory/approve", b.inventoryApprove)
+	mux.HandleFunc("GET /v1/keys/status", b.keyStatus)
 	mux.HandleFunc("POST /v1/explain", b.explain)
 	mux.HandleFunc("GET /healthz", b.healthz)
 	mux.HandleFunc("GET /readyz", b.readyz)

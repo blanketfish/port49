@@ -665,6 +665,9 @@ func runBroker(parent context.Context, cfgPath string) error {
 	wg.Add(1)
 	go func() { defer wg.Done(); runKeySets(ctx, brk.Identity) }()
 	brk.Sessions = session.New(bs.st, time.Now, cfg.ContextIdleTTL)
+	// Which key version each device used is read from the session store, which port49d writes; with a session store
+	// of its own for each region, this broker sees its region's servers only (decision 83).
+	brk.KeyUse, brk.KeyUseOneRegion = bs.raw, !cfg.Stores.Shared
 	brk.Marks = marks
 	brk.RevokeTimeout = revokeRunTimeout
 	brk.Proc = "port49-broker"

@@ -74,6 +74,9 @@ type stores struct {
 	author store.Store
 	// etcd is the daemon's raw backend on etcd. Nil on memory.
 	etcd *etcdstore.Store
+	// keyUse is where port49d reports which key version each device used: the
+	// raw etcd store, or the memory store.
+	keyUse store.KeyUses
 	// judged is etcd as meta/judged_bundle's reader, for keepDaemonBundle
 	// (re-check R5): the daemon's role reads that key, not meta/judged. Nil
 	// on memory.
@@ -144,7 +147,7 @@ func openStores(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metr
 		mem := memory.New(time.Now)
 		ledger.SetBase(mem.Seen() + 1)
 		st := crypt.Wrap(mem, keys, m.CryptOpenFailures, crypt.WithLedger(ledger), say)
-		return stores{daemon: st, broker: st, author: st, close: func() {}}, nil
+		return stores{daemon: st, broker: st, author: st, keyUse: mem, close: func() {}}, nil
 	}
 	ledger.Fence().OnTimeout(m.StoreFenceTimeouts.Inc)
 	// A run after a store gone shows the alarm a run before raised from
@@ -691,6 +694,7 @@ func openDaemon(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metr
 		daemon:     daemon,
 		author:     authorStore,
 		etcd:       d,
+		keyUse:     d,
 		judged:     d,
 		persistent: true,
 		dir:        dir,

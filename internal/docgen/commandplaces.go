@@ -52,11 +52,12 @@ var commandPlaces = func() map[string][]PlaceUse {
 		m["port49 "+c] = at(onAgentHost)
 	}
 	for _, c := range []string{"policy test", "policy replay", "policy diff", "access review", "grants remove", "platform list",
-		"platform show", "platform export", "platform upgrade", "devices check-config", "devices capabilities", "keys status",
+		"platform show", "platform export", "platform upgrade", "devices check-config", "devices capabilities",
 		"keys show"} {
 		m["port49 "+c] = at(inPolicyRepo)
 	}
 	m["port49 explain"] = []PlaceUse{{inPolicyRepo, ""}, {onWorkstation, "without --policy and --inventory, to ask the broker"}}
+	m["port49 keys status"] = []PlaceUse{{onWorkstation, ""}, {inPolicyRepo, "with log files"}}
 	m["port49 inventory diff"] = []PlaceUse{{inPolicyRepo, ""}, {onWorkstation, "with --service"}}
 
 	for _, c := range []string{"port49d", "port49d check-config", "port49d export-enrollments", "port49d healthcheck",
@@ -89,11 +90,19 @@ var commandPlaces = func() map[string][]PlaceUse {
 // PlacesOf is where a command runs, or nothing if the table has no entry for it.
 func PlacesOf(name string) []PlaceUse { return commandPlaces[name] }
 
+// placeLines are the commands whose two places read better as two sentences than as a bracket.
+var placeLines = map[string]string{
+	"port49 keys status": "Run it on: your computer. With log files, run it in your policy folder.",
+}
+
 // runItOn is the line under a command's description: the usual place first, the exceptions in brackets.
 func runItOn(name string) string {
 	us := commandPlaces[name]
 	if len(us) == 0 {
 		return ""
+	}
+	if line, ok := placeLines[name]; ok {
+		return line
 	}
 	one := func(u PlaceUse) string {
 		if u.When == "" {

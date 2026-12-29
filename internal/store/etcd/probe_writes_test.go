@@ -167,8 +167,8 @@ func TestTheWriteProbeSeesOneFamilyWithoutWrite(t *testing.T) {
 	d, ctx := openAs(t, srv, "port49-daemon", prefix), context.Background()
 	n := 0
 	for _, g := range Roles(prefix) {
-		if g.Role != RoleDaemon || !g.Write {
-			continue
+		if g.Role != RoleDaemon || !g.Write || g.Key == newKeys(prefix).family(famKeyUse) {
+			continue // ku/ is no part of the probe: TestAMissingKeyUseGrantNeverStopsADaemon
 		}
 		n++
 		revoke(t, srv, g)

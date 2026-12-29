@@ -90,7 +90,7 @@ func enumKeys() []enumKey {
 		{file: "policy.yaml", key: "subjects.[].api",
 			accept: []string{policy.RightRevokeOthers, policy.RightExplainOthers, policy.RightLiftRevocations,
 				policy.RightForgetPrincipals, policy.RightResetSecondFactor, policy.RightUnlockSignIn,
-				policy.RightImportEnrollments, policy.RightSyncInventory}},
+				policy.RightImportEnrollments, policy.RightSyncInventory, policy.RightReadKeyStatus}},
 		{file: "policy.yaml", key: "defaults.per_login_mfa.accept", accept: mfa,
 			others: []string{"per_login_mfa"}, loads: mfaLoads},
 		{file: "config.yaml", key: "method", accept: []string{"x509", "oidc", "directory"}, loads: userconfigKey("method")},
