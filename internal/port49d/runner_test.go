@@ -1021,7 +1021,7 @@ func TestAnIdleReplicasReloadHookRefusesAFailedReadAndNamesWhatItKeeps(t *testin
 	const line = "port49-broker: store: 1 revocation(s) this replica enforces are missing from the store as its " +
 		"marks feed reloads"
 	if s := out.String(); strings.Count(s, line) != 1 || !strings.HasSuffix(s, "revoke it again on "+
-		"port49-broker, then lift it with port49 revoke --lift): principal user:alice@example.com\n") ||
+		"port49-broker, then lift it with port49 revoke --undo): principal user:alice@example.com\n") ||
 		strings.Contains(s, "or restart this replica") {
 		t.Fatalf("said %q", s)
 	}

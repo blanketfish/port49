@@ -467,7 +467,7 @@ func TestACAMarkIsAnsweredAsTheCAsAndOffersNoLift(t *testing.T) {
 	} {
 		e := revokedError(store.Revocation{Kind: tc.kind, Origin: tc.origin, At: at})
 		if e.Error != string(decision.CredentialRevoked) || !strings.Contains(e.Detail, tc.want) ||
-			strings.Contains(e.Detail, "port49 revoke --lift") != tc.lift {
+			strings.Contains(e.Detail, "port49 revoke --undo") != tc.lift {
 			t.Errorf("%s %q: %+v", tc.kind, tc.origin, e)
 		}
 	}

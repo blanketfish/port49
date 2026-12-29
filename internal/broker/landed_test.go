@@ -445,7 +445,7 @@ func TestAPutBackOverALiftIsSaidAsAPutBack(t *testing.T) {
 		{"before", "broker: a revocation of user:alice@example.com made at 2026-10-21T02:59:40Z was put back after " +
 			"the lift at 2026-10-21T03:00:00Z by a port49-broker runner from its broker.state_dir/marks.json: its " +
 			"watch had not delivered the lift, which it cannot tell from a mark an etcd restore lost; it stands " +
-			"everywhere; lift it again with port49 revoke --lift if it was lifted on purpose", before, true},
+			"everywhere; lift it again with port49 revoke --undo if it was lifted on purpose", before, true},
 		{"after", "broker: a revocation of user:alice@example.com made at 2026-10-21T03:00:02Z after the lift at " +
 			"2026-10-21T03:00:00Z was put back by a port49-broker runner from its broker.state_dir/marks.json: the " +
 			"store had lost it (an etcd restore); it stands everywhere",

@@ -121,7 +121,7 @@ func TestRevokingAPrincipalReachesEverything(t *testing.T) {
 	}
 	text := rep.Text()
 	for _, want := range []string{"revoked user:alice@example.com", "2 live context(s) marked", "bare (alice)",
-		"port49 revoke --lift --principal user:alice@example.com"} {
+		"port49 revoke --undo --principal user:alice@example.com"} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("the text lacks %q:\n%s", want, text)
 		}

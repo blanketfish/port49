@@ -384,7 +384,7 @@ func TestComposeSmoke(t *testing.T) {
 	for _, lift := range []bool{false, true} {
 		args := []string{"run", "--rm", "--no-deps", "port49-broker", "revoke", "--offline", "--principal", bob}
 		if lift {
-			args = append(args, "--lift")
+			args = append(args, "--undo")
 		}
 		s.run("stop", "port49-broker")
 		s.run(args...)

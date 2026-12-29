@@ -148,7 +148,7 @@ context_stale:
   full: "The broker has not re-checked this session for longer than `session.stale_after` (4 hours by default). Either the brokers are down or the directory does not answer. Commands are denied until a re-check works. The session is kept."
 credential_revoked:
   short: "The session, the person or the certificate was revoked, or the person lost their last grant."
-  do: "Look at the `refresh` or `revoke` record before it. Undo a revocation with `port49 revoke --lift`."
+  do: "Look at the `refresh` or `revoke` record before it. Undo a revocation with `port49 revoke --undo`."
   full: "The session, the person or the certificate was revoked. An operator may have run `port49 revoke`, the certificate may be on a revocation list, the identity provider may have logged the person out, or the person may have lost their last grant on the device or their directory entry. The `refresh` or `revoke` record before it says which. Nothing is issued or extended. On a `revoke` event, this is the record of the revocation itself."
 device_unknown:
   short: "port49 doesn't serve a device at this address. It is not in the inventory, or port49d refuses it, for example because it has no key for it."

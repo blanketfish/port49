@@ -512,7 +512,7 @@ func TestAPartialLogoutSaysTheRecoveryOfItsRecord(t *testing.T) {
 	}
 	out := said.String()
 	if !strings.Contains(out, "if the decision log has a revoke record with origin backchannel_logout for "+alicePrincipal) ||
-		!strings.Contains(out, "--lift") || strings.Contains(out, "only after") {
+		!strings.Contains(out, "--undo") || strings.Contains(out, "only after") {
 		t.Fatalf("the recovery said:\n%s", out)
 	}
 }

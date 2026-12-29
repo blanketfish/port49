@@ -65,7 +65,7 @@ revoke-offline.sh NAMESPACE RELEASE -- REVOKE_FLAGS
 |---|---|
 | `NAMESPACE` | The Kubernetes namespace of the release. |
 | `RELEASE` | The Helm release name. |
-| `REVOKE_FLAGS` | Everything after `--` goes to [`port49-broker revoke`](commands/port49-broker.md#port49-broker-revoke), which the script runs with `--offline`. You give `--principal NAME` or a certificate, with `--lift` to undo, or `--list`. It can't be empty. |
+| `REVOKE_FLAGS` | Everything after `--` goes to [`port49-broker revoke`](commands/port49-broker.md#port49-broker-revoke), which the script runs with `--offline`. You give `--principal NAME` or a certificate, with `--undo` to undo, or `--list`. It can't be empty. |
 
 It scales the broker StatefulSet to 0, so no broker answers while it runs. It then runs `port49-broker revoke --offline` in a one-shot pod on broker-0's volume and config.
 
@@ -213,7 +213,7 @@ deploy/helm/port49/scripts/revoke-offline.sh port49 port49 -- --principal user:b
 | <a id="value-inventoryService-existingSecret"></a>`inventoryService.existingSecret` | `"port49-inventory"` | The name of the Secret with `signing.key` and the token and CA of each source. Only the service's pod mounts it: whoever has `signing.key` can make an inventory that port49d accepts. Make the key with [`port49d key inventory`](commands/port49d.md#port49d-key-inventory). |
 | <a id="value-inventoryService-tls-existingSecret"></a>`inventoryService.tls.existingSecret` | `"port49-inventory-tls"` | The name of the Secret with `tls.crt` and `tls.key` for the name `<release>-inventory.<namespace>.svc`, issued by the CA in `etcd.caSecret`. |
 | <a id="value-inventoryService-signingPublicKey"></a>`inventoryService.signingPublicKey` | `""` | The text of `signing.pub`, passed with `--set-file inventoryService.signingPublicKey=signing.pub`. port49d and the brokers use it to check the inventory. The chart refuses text that is a private key. |
-| <a id="value-inventoryService-backupSigningPublicKey"></a>`inventoryService.backupSigningPublicKey` | `""` | The text of the `signing.pub` from before, while you replace the signing key, or after the service's volume came back from a backup. Only the service accepts it, for its saved inventory. port49d and the brokers don't get it. |
+| <a id="value-inventoryService-previousSigningPublicKey"></a>`inventoryService.previousSigningPublicKey` | `""` | The text of the `signing.pub` from before, while you replace the signing key, or after the service's volume came back from a backup. Only the service accepts it, for its saved inventory. port49d and the brokers don't get it. |
 | <a id="value-inventoryService-url"></a>`inventoryService.url` | `""` | Where port49d and the brokers ask the service. Empty means `https://<release>-inventory.<namespace>.svc:8445`. Set it when the service needs another name, for example because the private key of its certificate leaked. It must start with `https://`. |
 | <a id="value-inventoryService-resources"></a>`inventoryService.resources` | `{}` | CPU and memory requests and limits of the inventory service container. Empty sets none. |
 | <a id="value-inventoryService-state-size"></a>`inventoryService.state.size` | `"1Gi"` | The size of the volume that holds the service's saved inventory and its record of changes. |

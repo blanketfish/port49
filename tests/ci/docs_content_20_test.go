@@ -24,7 +24,7 @@ func init() {
 	)
 	mustSay["agents/sign-in.md"] = append(mustSay["agents/sign-in.md"],
 		"POST /v1/certificate", "idp_mfa", "`sid`", "trust_domain_unresolved", "jwks_max_age",
-		"certificate_lifetime", "`sub`", "port49 revoke --lift",
+		"certificate_lifetime", "`sub`", "port49 revoke --undo",
 		"certificate_status_unavailable", "issuer_file", "disabled: true", "admitted with its revocation status unchecked",
 		"identity_unmapped", "multi-valued", "X509:<I>", "nested_groups", "enrollment_closed", "new_entries_for",
 		"systemctl reload port49-broker", "kill -s HUP", "attestationRootsConfigMap",

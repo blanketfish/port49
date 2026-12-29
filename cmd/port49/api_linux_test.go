@@ -70,9 +70,9 @@ func TestTheCLIReachesTheAPIThroughTheAgent(t *testing.T) {
 		strings.Contains(se, "touch your key") {
 		t.Fatalf("an admin call with no touch key: %d %q", code, se)
 	}
-	if code, _, se := cli("revoke", "--lift", "--device", "leaf1", "--username", "alice"); code != 2 ||
-		!strings.Contains(se, "--lift") {
-		t.Fatalf("--lift of a key: %d %q", code, se)
+	if code, _, se := cli("revoke", "--undo", "--device", "leaf1", "--username", "alice"); code != 2 ||
+		!strings.Contains(se, "--undo") {
+		t.Fatalf("--undo of a key: %d %q", code, se)
 	}
 }
 
@@ -130,7 +130,7 @@ func TestRevokeFlagsOutOfPlace(t *testing.T) {
 		{[]string{"revoke", "--list", "--principal", "user:bob@example.com"}, "--list"},
 		{[]string{"revoke", "--mine", "--principal", "user:bob@example.com"}, "--mine"},
 		{[]string{"revoke"}, "say what to revoke: --principal"},
-		{[]string{"revoke", "--lift"}, "which revocation to lift"},
+		{[]string{"revoke", "--undo"}, "which revocation to lift"},
 		{[]string{"revoke", "--principal", "user:bob@example.com", "--cert-issuer", "CN=x", "--cert-serial", "1"}, "one thing at a time"},
 	} {
 		var out, errb bytes.Buffer

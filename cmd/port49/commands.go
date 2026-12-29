@@ -102,7 +102,7 @@ var commandNotes = map[string]string{
 		"commands that add it. It writes issued_key and touch_key to your config file only when every check passes, " +
 		"and asks before it replaces a key already there.",
 	"revoke": "Needs `port49 login` first. --mine needs no right. Ending someone else's access needs revoke_others, " +
-		"--lift needs undo_revocations, and --list needs either. Every change except --mine also needs a press of " +
+		"--undo needs undo_revocations, and --list needs either. Every change except --mine also needs a press of " +
 		"your security key.\n\n" +
 		"Revoking someone else's principal, or any certificate, locks it out until someone lifts it. Naming your own " +
 		"principal only ends your sessions, as --mine does: to lock your own account, ask someone else who has " +
@@ -152,7 +152,7 @@ var commandExamples = map[string]string{
 	"keys show":                     "port49 keys show --policy policy.yaml --inventory inventory.yaml leaf1",
 	"hwkey setup":                   "port49 hwkey setup",
 	"hwkey status":                  "port49 hwkey status",
-	"revoke":                        "port49 revoke --principal user:alice@example.com\nport49 revoke --lift --principal user:alice@example.com",
+	"revoke":                        "port49 revoke --principal user:alice@example.com\nport49 revoke --undo --principal user:alice@example.com",
 	"directory forget":              "port49 directory forget user:alice@example.com",
 	"directory reset-second-factor": "port49 directory reset-second-factor user:alice@example.com",
 	"directory unlock":              "port49 directory unlock user:alice@example.com",

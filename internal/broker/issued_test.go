@@ -611,7 +611,7 @@ func TestTheOperatorLinesNameTheLogoutRecoveryWhenAnIssuedRefreshCannotMark(t *t
 	}
 	out := said.String()
 	for _, w := range []string{"backchannel_logout", "port49 revoke --principal " + alicePrincipal + "`",
-		"port49 revoke --lift --principal " + alicePrincipal,
+		"port49 revoke --undo --principal " + alicePrincipal,
 		"`port49 revoke --list` shows no mark for " + alicePrincipal} {
 		if !strings.Contains(out, w) {
 			t.Fatalf("the operator's line lacks %q: %s", w, out)

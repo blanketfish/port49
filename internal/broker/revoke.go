@@ -784,7 +784,7 @@ func (r RevokeReport) markText() string {
 		mints = "with this certificate"
 	}
 	fmt.Fprintf(&b, "revoked %s at %s: %d live context(s) marked, the unspent tokens under %d (device, username) "+
-		"key(s) deleted, %d held broker connection(s) closed; every mint %s is refused until `port49 revoke --lift %s`",
+		"key(s) deleted, %d held broker connection(s) closed; every mint %s is refused until `port49 revoke --undo %s`",
 		r.what(), r.Mark.At.UTC().Format(time.RFC3339), len(r.Contexts), r.TokenKeys, r.Connections, mints, r.flags())
 	switch { // decision 51; task 2 review M5, re-review RR-M1
 	case r.landedHere:
@@ -797,7 +797,7 @@ func (r RevokeReport) markText() string {
 	if r.Mark.Kind == store.RevocationPrincipal && strings.HasPrefix(r.Request.Principal, k8sid.Prefix) {
 		b.WriteString("\na token its cluster issued stays valid at port49 until its exp, or max_token_age after it was " +
 			"issued, whatever the cluster does; this mark refuses it now, and stands for a service account " +
-			"re-created under that name until `port49 revoke --lift`")
+			"re-created under that name until `port49 revoke --undo`")
 	}
 	if r.Mark.Kind == store.RevocationCert && r.decimal {
 		fmt.Fprintf(&b, "\nthe serial %s was read as hexadecimal; if you copied a decimal serial (openssl prints a "+
@@ -819,7 +819,7 @@ func (r RevokeReport) markText() string {
 	return b.String()
 }
 
-// LiftedText is what `port49 revoke --lift` prints. An unsaved lift is the
+// LiftedText is what `port49 revoke --undo` prints. An unsaved lift is the
 // reverse of an unsaved revocation: a restart puts the revocation back (M9).
 func (r RevokeReport) LiftedText() string {
 	var b strings.Builder

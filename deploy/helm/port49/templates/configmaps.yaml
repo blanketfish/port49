@@ -97,7 +97,7 @@ tls_cert_file: /etc/port49/inventory-tls/tls.crt
 tls_key_file: /etc/port49/inventory-tls/tls.key
 client_ca_file: /etc/port49/etcd-ca/ca.crt
 signing_key_file: /etc/port49/inventory/signing.key
-{{- if $s.backupSigningPublicKey }}
+{{- if $s.previousSigningPublicKey }}
 verify_key_files: [/etc/port49-inventory/inventory-signing-backup.pub]
 {{- end }}
 policy_file: /etc/port49-inventory/policy.yaml
@@ -164,7 +164,7 @@ data:
   port49-inventory.yaml: |
     {{- include "port49.inventoryYaml" . | nindent 4 }}
   policy.yaml: {{ .Values.policy | toJson }}
-  {{- with (include "port49.inventoryValues" . | fromYaml).backupSigningPublicKey }}
+  {{- with (include "port49.inventoryValues" . | fromYaml).previousSigningPublicKey }}
   inventory-signing-backup.pub: {{ . | toJson }}
   {{- end }}
 {{- end }}

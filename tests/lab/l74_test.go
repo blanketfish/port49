@@ -602,7 +602,7 @@ func l74CellB(w *regionWorld, row func(id, claim, observed string, agrees bool))
 	_, code, took := w.revoke(1, "--principal", "user:alice@example.com")
 	d2, ok2 := w.until(2, "deny", 30*time.Second)
 	d3, ok3 := w.until(3, "deny", 30*time.Second)
-	_, lcode, _ := w.revoke(1, "--principal", "user:alice@example.com", "--lift")
+	_, lcode, _ := w.revoke(1, "--principal", "user:alice@example.com", "--undo")
 	row("b", "a revocation made in region 1: the time until region 2's and region 3's next command is denied",
 		fmt.Sprintf("revoke exit %d in %v; region 2 denied after %v (%v), region 3 after %v (%v); lift exit %d",
 			code, took.Round(time.Millisecond), d2.Round(10*time.Millisecond), ok2, d3.Round(10*time.Millisecond), ok3, lcode),
@@ -720,8 +720,8 @@ func l74CellsCToG(w *regionWorld, row func(id, claim, observed string, agrees bo
 
 	w.guard()
 	out1, c1, t1 := w.revoke(3, "--principal", "user:bob@example.com")
-	out2, c2, t2 := w.revoke(3, "--principal", "user:carol@example.com", "--lift")
-	row("e", "during the cut, port49 revoke and port49 revoke --lift on region 3's broker: each refused, and how long each took",
+	out2, c2, t2 := w.revoke(3, "--principal", "user:carol@example.com", "--undo")
+	row("e", "during the cut, port49 revoke and port49 revoke --undo on region 3's broker: each refused, and how long each took",
 		fmt.Sprintf("revoke: exit %d in %v: %s; lift: exit %d in %v: %s", c1, t1.Round(time.Millisecond),
 			firstLine(out1), c2, t2.Round(time.Millisecond), firstLine(out2)),
 		c1 != 0 && c2 != 0 && t1 < 5*time.Second && t2 < 5*time.Second)
@@ -767,7 +767,7 @@ func l74CellsCToG(w *regionWorld, row func(id, claim, observed string, agrees bo
 	for _, p := range []string{"user:alice@example.com", "user:carol@example.com"} {
 		// Cleanup between cells: a lift that fails shows as a mint still refused
 		// just below, where the retry ends in INVALID.
-		w.revoke(1, "--principal", p, "--lift")
+		w.revoke(1, "--principal", p, "--undo")
 	}
 
 	// Broker 3 has the lifts before the next cut: a session opens at region 3
@@ -1052,7 +1052,7 @@ func l74CellI(w *regionWorld, row func(id, claim, observed string, agrees bool))
 	if err := feedStopped(w.brokers[3], 30*time.Second); err != nil {
 		w.t.Fatalf("INVALID: %v", err)
 	}
-	if _, lcode, _ := w.revoke(1, "--principal", "user:alice@example.com", "--lift"); lcode != 0 {
+	if _, lcode, _ := w.revoke(1, "--principal", "user:alice@example.com", "--undo"); lcode != 0 {
 		w.t.Fatalf("INVALID: the lift in region 1: exit %d", lcode)
 	}
 	// One write after the lift, and the compaction at that revision: etcd keeps
@@ -1131,7 +1131,7 @@ func l74CellI(w *regionWorld, row func(id, claim, observed string, agrees bool))
 			w.l79Lines(said[0], l79Who, 3), w.l79Lines(said[1], l79Who, 3), w.l79Lines(said[2], l79Who, 3)),
 		l74IAgrees(perr == nil, n, said))
 	// Cleanup after the last cell: nothing is measured from it.
-	w.revoke(1, "--principal", "user:alice@example.com", "--lift")
+	w.revoke(1, "--principal", "user:alice@example.com", "--undo")
 }
 
 // l74CellJ is stores I1: a revoke made during a cut, which the directory cannot record, still
@@ -1340,8 +1340,8 @@ func (w *regionWorld) l79Revoked() {
 // l79Clean lifts alice's mark from region 3's broker (its own copy) and from
 // region 1, so the next cell starts clean; INVALID if the mark is still in the directory.
 func (w *regionWorld) l79Clean() {
-	w.revoke(3, "--principal", l79Principal, "--lift")
-	w.revoke(1, "--principal", l79Principal, "--lift")
+	w.revoke(3, "--principal", l79Principal, "--undo")
+	w.revoke(1, "--principal", l79Principal, "--undo")
 	deadline := time.Now().Add(30 * time.Second)
 	for {
 		in, err := w.l79Marks(w.dirEndpoints())
@@ -1351,7 +1351,7 @@ func (w *regionWorld) l79Clean() {
 		if time.Now().After(deadline) {
 			w.t.Fatalf("INVALID: alice's mark could not be cleared after the cell (%v, %v)", in, err)
 		}
-		w.revoke(1, "--principal", l79Principal, "--lift")
+		w.revoke(1, "--principal", l79Principal, "--undo")
 		time.Sleep(time.Second)
 	}
 }
@@ -1380,7 +1380,7 @@ func l79CellJ(w *regionWorld, row func(id, claim, observed string, agrees bool))
 	cut := w.cutRegion3()
 	defer cut.heal()
 	cutAt := time.Now()
-	out, code, took := w.revoke(3, "--principal", l79Principal, "--lift")
+	out, code, took := w.revoke(3, "--principal", l79Principal, "--undo")
 	inDuring, derr := w.l79Marks("https://" + regionIP(1) + ":2379,https://" + regionIP(2) + ":2379")
 	if derr != nil {
 		w.t.Fatalf("INVALID: reading the mark during the cut: %v", derr)
@@ -1417,7 +1417,7 @@ func l79CellK(w *regionWorld, row func(id, claim, observed string, agrees bool))
 	out, code, took := w.revoke(3, "--principal", l79Principal)
 	st1, _ := w.dirMembers[1].ctl("https://"+regionIP(1)+":2379,https://"+regionIP(2)+":2379", "endpoint", "status", "-w", "json")
 	revAtCut := revisionOf(st1)
-	_, lcode, _ := w.revoke(1, "--principal", l79Principal, "--lift")
+	_, lcode, _ := w.revoke(1, "--principal", l79Principal, "--undo")
 	inDuring, derr := w.l79Marks("https://" + regionIP(1) + ":2379,https://" + regionIP(2) + ":2379")
 	if derr != nil {
 		w.t.Fatalf("INVALID: reading the mark during the cut: %v", derr)

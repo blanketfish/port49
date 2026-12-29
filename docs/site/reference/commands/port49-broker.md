@@ -231,7 +231,7 @@ Lock someone out, or undo that, while every broker is down.
 Run it on: the broker server.
 
 ```text title="Usage"
-port49-broker revoke --offline [--config FILE] [--lift] (--principal PRINCIPAL | --cert-issuer DN --cert-serial HEX)
+port49-broker revoke --offline [--config FILE] [--undo] (--principal PRINCIPAL | --cert-issuer DN --cert-serial HEX)
 port49-broker revoke --offline [--config FILE] --list
 ```
 
@@ -239,17 +239,17 @@ While a broker is running, use `port49 revoke` instead. It writes to the etcd st
 
 It locks the person or certificate out until someone lifts it, and that includes your own.
 
-After --lift, another host's broker can put the revocation back when it starts. Once a broker is running, lift it again with `port49 revoke --lift`.
+After --undo, another host's broker can put the revocation back when it starts. Once a broker is running, lift it again with `port49 revoke --undo`.
 
 | Flag | Takes | Meaning |
 |---|---|---|
 | `--cert-issuer` | `DN` | To lock out one certificate: its issuer, spelled as in the log, such as "CN=Example CA,O=Example". Needs --cert-serial. |
 | `--cert-serial` | `HEX` | With --cert-issuer: the certificate's serial number, in hex. |
 | `--config` | `FILE` | The config file port49-broker starts with. Default: /etc/port49/port49-broker.yaml. |
-| `--lift` | nothing | Undo a revocation instead. |
 | `--list` | nothing | List the revocations in force, and where each came from. |
 | `--offline` | nothing | Required. It says you know this is the command for when port49-broker is not running. |
 | `--principal` | `PRINCIPAL` | The person or workload to lock out, named as the log does, such as user:alice@example.com. |
+| `--undo` | nothing | Undo a revocation instead. |
 
 Example:
 

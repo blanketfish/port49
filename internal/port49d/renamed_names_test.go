@@ -38,3 +38,14 @@ func TestAnOldCommandWordSaysTheNewOne(t *testing.T) {
 		}
 	}
 }
+
+// The offline revoke of both programs says --undo for its old flag.
+func TestAnOldRevokeFlagSaysTheNewOne(t *testing.T) {
+	for _, proc := range []string{"port49d", "port49-broker"} {
+		var out bytes.Buffer
+		_, code, _ := parseOffline(proc, "/nonexistent.yaml", []string{"--offline", "--lift", "--principal", "user:a@example.com"}, &out)
+		if want := proc + " revoke: `--lift` is now called `--undo`"; code != 2 || !strings.Contains(out.String(), want) {
+			t.Errorf("%s: exit %d, printed %q, want %q", proc, code, out.String(), want)
+		}
+	}
+}

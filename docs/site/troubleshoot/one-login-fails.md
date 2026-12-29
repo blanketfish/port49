@@ -104,7 +104,7 @@ last `refresh` or `revoke` record.
 3. If it was a mistake, [lift it](../operate/people/revoke.md):
 
     ```sh title="On your computer"
-    port49 revoke --principal user:alice@example.com --lift
+    port49 revoke --principal user:alice@example.com --undo
     ```
 
 If the message says `this certificate was revoked at its CA`, a lift doesn't help. The person needs a new certificate.

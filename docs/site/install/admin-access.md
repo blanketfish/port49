@@ -72,7 +72,7 @@ port49 login
 Each admin lifts a revocation that doesn't exist. It needs the right and a touch, and changes nothing:
 
 ```sh title="On your computer"
-port49 revoke --lift --principal user:nobody@example.com
+port49 revoke --undo --principal user:nobody@example.com
 ```
 
 [`port49 revoke`](../reference/commands/port49.md#port49-revoke) should answer `no such revocation is in force`. If you see anything else, go to

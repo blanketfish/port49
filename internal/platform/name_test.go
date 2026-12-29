@@ -88,7 +88,7 @@ func TestALineRedactorHidesWhatALineQuotesAndLeavesTheRest(t *testing.T) {
 	values := &FileSecrets{}
 	values.Add([]string{"/srv/enable secret 0 " + secret, "leaf1", "/etc/port49/key/enc"})
 	l := NewLineRedactor(&out, AllRedactions, values)
-	plain := "port49d: run `port49 token`, then `port49 revoke --lift`: device leaf1, file \"/etc/port49/key/enc\" and " +
+	plain := "port49d: run `port49 token`, then `port49 revoke --undo`: device leaf1, file \"/etc/port49/key/enc\" and " +
 		"/etc/port49/key/enc\nport49d: the next\n"
 	if _, err := l.Write([]byte(plain)); err != nil || out.String() != plain {
 		t.Errorf("%v: an ordinary line is changed:\n%s", err, out.String())

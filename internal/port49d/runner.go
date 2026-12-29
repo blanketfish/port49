@@ -549,7 +549,7 @@ func (r *runner) reloadHook(ctx context.Context, rescans prometheus.Counter) fun
 func sayPutBack(put []store.Revocation) {
 	fmt.Fprintf(stderr, "port49-broker: runner: %d revocation(s) in broker.state_dir/marks.json were missing from the "+
 		"store (an etcd restore, or a lift this replica's watch had not delivered: compacted away, or it stopped first) "+
-		"and are put back: %s; lift any that were lifted on purpose with port49 revoke --lift\n", len(put),
+		"and are put back: %s; lift any that were lifted on purpose with port49 revoke --undo\n", len(put),
 		namedMarks(put))
 }
 

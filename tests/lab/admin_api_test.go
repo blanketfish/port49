@@ -169,7 +169,7 @@ func serveLabAgent(t, owner *testing.T, a *agent.Agent) *labAdmin {
 // code. A revocation of a principal asks first, so --yes goes with it.
 func (a *labAdmin) run(args ...string) (string, int) {
 	full := append([]string{"revoke"}, args...)
-	if hasArg(args, "--principal") && !hasArg(args, "--lift") && !hasArg(args, "--list") {
+	if hasArg(args, "--principal") && !hasArg(args, "--undo") && !hasArg(args, "--list") {
 		full = append(full, "--yes")
 	}
 	return a.runCmd(full...)

@@ -151,7 +151,7 @@ func TestRevokePrintsTheTouchPrompt(t *testing.T) {
 		t.Fatalf("list: exit %d, signs %d: %q %q", code, m.touch.Signs(), so, se)
 	}
 	// And a lift needs one of its own.
-	code, _, se = cli("revoke", "--lift", "--principal", "user:bob@example.com")
+	code, _, se = cli("revoke", "--undo", "--principal", "user:bob@example.com")
 	if code != 0 || !strings.Contains(se, "touch your key to undo user:bob@example.com") || m.touch.Signs() != 2 {
 		t.Fatalf("lift: exit %d, signs %d: %q", code, m.touch.Signs(), se)
 	}
@@ -279,7 +279,7 @@ func TestRevokeSidSendsTheSidAndItsIssuer(t *testing.T) {
 		{"revoke", "--sid", "s-1"},
 		{"revoke", "--sid-issuer", "https://idp.example.com"},
 		{"revoke", "--sid", "s-1", "--sid-issuer", "x", "--principal", "user:a@b.example"},
-		{"revoke", "--sid", "s-1", "--sid-issuer", "x", "--lift"},
+		{"revoke", "--sid", "s-1", "--sid-issuer", "x", "--undo"},
 		{"revoke", "--sid", "s-1", "--sid-issuer", "x", "--yes"},
 	} {
 		if code, _, _ := cli(args...); code != 2 {
@@ -312,7 +312,7 @@ func TestBrokerTextNeverReachesTheTerminalRaw(t *testing.T) {
 	_ = stub
 	for _, args := range [][]string{
 		{"revoke", "--list"},
-		{"revoke", "--lift", "--principal", "user:alice@example.com"},
+		{"revoke", "--undo", "--principal", "user:alice@example.com"},
 		{"revoke", "--principal", "user:bob@example.com", "--yes"},
 		{"revoke", "--principal", "user:carol@example.com", "--yes"},
 		{"revoke", "--principal", "user:dave@example.com", "--yes"},

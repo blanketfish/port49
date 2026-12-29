@@ -152,7 +152,7 @@ func TestRevokeOthersMarksAPrincipalAndEndsAKey(t *testing.T) {
 	}
 	mark := decodeRevoke(t, f.revokeAs(t, "bob@example.com", `{"principal":"user:alice@example.com"}`))
 	if mark.By != "principal" || !mark.Standing || mark.Saved != nil || mark.Subject != "netops" ||
-		!strings.Contains(mark.Text, "lift it with `port49 revoke --lift` and the same principal or certificate") {
+		!strings.Contains(mark.Text, "lift it with `port49 revoke --undo` and the same principal or certificate") {
 		t.Fatalf("bob's revocation of alice: %+v", mark)
 	}
 	rv, err := f.st.GetRevocation(ctx, store.RevocationPrincipal, alicePrincipal)
@@ -164,7 +164,7 @@ func TestRevokeOthersMarksAPrincipalAndEndsAKey(t *testing.T) {
 		t.Fatalf("alice's mint after the mark: %s", answer(w))
 	}
 	again := decodeRevoke(t, f.revokeAs(t, "bob@example.com", `{"principal":"`+alice2+`"}`))
-	if !strings.HasSuffix(again.Text, "lift it with `port49 revoke --lift` and the same principal or certificate "+
+	if !strings.HasSuffix(again.Text, "lift it with `port49 revoke --undo` and the same principal or certificate "+
 		"(it needs api: undo_revocations and a press of your security key)") {
 		t.Fatalf("the lift note: %s", again.Text)
 	}

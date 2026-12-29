@@ -56,7 +56,7 @@ func TestWrongArgumentsSayWhatIsWrong(t *testing.T) {
 		{"port49-broker init-enrollments", "--out f", "--out is export-enrollments's"},
 		{"port49-broker forget-issuing-ca", "", "it needs --current, the fingerprint of the old CA. A broker that can't start without that CA prints it"},
 		{"port49-broker revoke", "--offline extra", noWords},
-		{"port49-broker revoke", "--offline --list --lift", "--list takes no principal, certificate or --lift"},
+		{"port49-broker revoke", "--offline --list --undo", "--list takes no principal, certificate or --undo"},
 	} {
 		got, code := runAs(t, append(strings.Fields(c.name), strings.Fields(c.args)...))
 		if want := wrongLines(c.name, c.why); code != 2 || got != want {

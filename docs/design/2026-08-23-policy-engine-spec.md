@@ -1013,7 +1013,7 @@ revokes with `port49 revoke`, through their agent over the broker API (§5.1.6, 
 principal, or one certificate by its issuer and serial. A revocation is a **standing mark**, kept
 in the store and
 in `broker.revocations_file`, so a restart forgets none, and it stands until an operator lifts it
-(`port49 revoke --lift`). A principal's mark refuses every mint by that principal, on any
+(`port49 revoke --undo`). A principal's mark refuses every mint by that principal, on any
 connection and with any certificate; a certificate's refuses every mint made with it, but does not
 keep a context revoked: a login on the device whose token another of the principal's certificates
 minted after the revocation joins the context and lifts `revoked_at` (§13, decision 15). A mark
@@ -1094,7 +1094,7 @@ principal, a `sid` beside a principal or a key, an unknown field):
   above, a standing mark, with origin `api <caller>`; without the right it is refused 403
   `api_right_missing` and recorded. The response names the target's subject. A lift is
   `POST /v1/revocations/lift`, by principal or certificate, under `undo_revocations` and a touch
-  (§5.1.6); with the brokers stopped, `port49-broker revoke --offline --lift` (§12).
+  (§5.1.6); with the brokers stopped, `port49-broker revoke --offline --undo` (§12).
 - **`{"cert_issuer": …, "cert_serial": …}`**, under `revoke_others`, is a revocation by
   certificate: a standing mark on that certificate, origin `api <caller>`. Without the right it is
   refused 403 `api_right_missing` and recorded.
@@ -1194,7 +1194,7 @@ stale. An OCSP response answering `revoked` for a leaf at bind, mint or refresh 
 way, its origin `ocsp <responder>`. A `certificateHold` entry, a revoked intermediate, and an entry
 nothing holds write no mark: each is refused at every use. A mark whose origin is `crl …` or
 `ocsp …` is answered as the CA's revocation and names no lift; an operator's mark names
-`port49 revoke --lift`.
+`port49 revoke --undo`.
 
 A status that cannot be established (a stale list, a responder that does not answer, an issuer no
 source covers) is refused unless `on_unavailable: allow`. The refusal is answered as unavailable
@@ -7567,7 +7567,7 @@ certificate, its expiry and the agent's view, and writes nothing (`--json` is it
 not ready, 2 error.
 
 **`port49 revoke (--principal <principal> | --cert <file> | --cert-issuer <dn> --cert-serial
-<hex>) [--lift]`** and **`port49 revoke --list`** send the revocation, the lift or the list to the
+<hex>) [--undo]`** and **`port49 revoke --list`** send the revocation, the lift or the list to the
 broker through the operator's own agent (`POST /v1/tokens/revoke`, `POST /v1/revocations/lift`,
 `GET /v1/revocations`; §5.1.4), under the rights of §2 and the touch of §5.1.6: a revocation needs
 `revoke_others`, a lift `undo_revocations`, and each a security key press; the list needs either
@@ -7753,7 +7753,7 @@ store (decision 63 ruling 1).
 as the broker's user (host-local, §2); it writes `broker.state_dir/marks.json`, which the broker's user owns, so
 run as root against such a directory it changes nothing and refuses with one line naming `sudo -u <owner>
 port49-broker revoke --offline ...`. `port49d revoke --offline [--config FILE]
-(--principal P | --cert-issuer I --cert-serial S) [--lift] | --list` is the same for a port49d
+(--principal P | --cert-issuer I --cert-serial S) [--undo] | --list` is the same for a port49d
 with its broker in process, run with port49d stopped; it writes the store or
 `broker.revocations_file`, as the user that owns that file (port49d's user). Run as another uid,
 root included, it changes nothing and refuses with one line naming `sudo -u <owner> port49d revoke
@@ -13948,7 +13948,7 @@ with the line and the new key, as decision 87 ruling 4 does for the policy. No o
 broker's own CA are `init-issuing-ca`, `rotate-issuing-ca` and `forget-issuing-ca`, as its files, metrics and pages say, and `issuer` is left for an identity provider. Ruling 3 (the key
 commands): `port49d key` makes and diagnoses one kind of key per word: `encryption` (what was `sealing`), `device`, `inventory`, `issuing-ca`, and `diagnose` (what was the command `keys-diagnose`, which is now one of the
 words of `key`); `--device-owner` and `--device-group` of `key device` are `--owner` and `--group`, since `--device-group` read as a group of devices; `--daemon-user` of `key encryption` is `--port49d-user`. `key device`
-and the Helm chart's default Secret `port49-device-keys` were considered and kept: they make and hold the key for devices, and their text says "TACACS+ key". Ruling 4 (the flags that name port49d's file): `port49 login --config` is your own `config.yaml`, so the five client commands that read port49d's file take `--port49d-config` (`policy test`, `policy diff`, `inventory diff`, `platform export` and `devices check-config`), as `store-roles` takes `--broker-config`; the servers' own `--config` is their own file and stays. Ruling 5 (the limits): `conns` is spelled out and a limit says what it counts per what: `max_connections_per_device`, `max_connections_per_principal`, `max_pending_connections_per_source`; `limits.max_connections` is the total and keeps its name. Ruling 6 (the CA of people's certificates): it is `client_ca_file` wherever it is set, as it is for the TLS listener; the broker-wide `broker.client_ca_file`, a second spelling of the same setting, is removed, and a broker config must have `broker.identity` (settings audit A5). Ruling 7 (one word for a certificate as a way to sign in): the sign-in methods are `certificate`, `oidc` and `directory_password`, so the broker's `type: x509` is `type: certificate` in `humans` and `machines`, the `methods` list of `GET /v1/config` says `certificate`, and the kind of a revocation that names a certificate is `certificate` where it is stored (`store.RevocationCert`), logged (`revocation.by`), counted (the label `by` of the revocation metrics), answered by the API and printed by `port49 revoke --list`, and where it is a part of an etcd key. Nothing is released, so nothing reads the old kind or the old word in a stored session. `x509` stays where it names the certificate format (Go's crypto/x509, openssl, SPIFFE's X.509-SVID) and as the client's own `method:` until step 4. Ruling 8 (port49d is port49d): the process is `port49d` in the chart, the log and the pages, so the etcd identity it signs in with is `stores.*.etcd.port49d` (beside `etcd.broker`), the flag of `port49d key encryption` is `--port49d-user`, and the label `component` of the store metrics says `port49d`, and `port49d_directory` for the connection to a directory store of its own (it said `daemon` and `daemon_directory`). `broker` and `broker_directory` stay. Ruling 9 (ceiling): `ceiling` named four things, and now names one, the privilege a token may not pass (`max_privilege`; `platforms.*.ceiling_levels` stays, released platform sets are never edited). The warning that a session is about to end is `session.end_warning` (`end_warning_platforms`; the counter `port49_end_warnings_total`; `end_warning_seconds` in the answer of `GET /v1/config`), how old a check of a session may be before commands are refused is `session.stale_after` (its reason is `context_stale`, as before), the reason of a reply above the token's privilege is `max_privilege_exceeded`, and the alert for half of `stale_after` is `port49_directory_refresh_stale_soon` (the owner's plan listed the reason and the counter in step 2; they move here with the keys they belong to). 89_RULINGS
+and the Helm chart's default Secret `port49-device-keys` were considered and kept: they make and hold the key for devices, and their text says "TACACS+ key". Ruling 4 (the flags that name port49d's file): `port49 login --config` is your own `config.yaml`, so the five client commands that read port49d's file take `--port49d-config` (`policy test`, `policy diff`, `inventory diff`, `platform export` and `devices check-config`), as `store-roles` takes `--broker-config`; the servers' own `--config` is their own file and stays. Ruling 5 (the limits): `conns` is spelled out and a limit says what it counts per what: `max_connections_per_device`, `max_connections_per_principal`, `max_pending_connections_per_source`; `limits.max_connections` is the total and keeps its name. Ruling 6 (the CA of people's certificates): it is `client_ca_file` wherever it is set, as it is for the TLS listener; the broker-wide `broker.client_ca_file`, a second spelling of the same setting, is removed, and a broker config must have `broker.identity` (settings audit A5). Ruling 7 (one word for a certificate as a way to sign in): the sign-in methods are `certificate`, `oidc` and `directory_password`, so the broker's `type: x509` is `type: certificate` in `humans` and `machines`, the `methods` list of `GET /v1/config` says `certificate`, and the kind of a revocation that names a certificate is `certificate` where it is stored (`store.RevocationCert`), logged (`revocation.by`), counted (the label `by` of the revocation metrics), answered by the API and printed by `port49 revoke --list`, and where it is a part of an etcd key. Nothing is released, so nothing reads the old kind or the old word in a stored session. `x509` stays where it names the certificate format (Go's crypto/x509, openssl, SPIFFE's X.509-SVID) and as the client's own `method:` until step 4. Ruling 8 (port49d is port49d): the process is `port49d` in the chart, the log and the pages, so the etcd identity it signs in with is `stores.*.etcd.port49d` (beside `etcd.broker`), the flag of `port49d key encryption` is `--port49d-user`, and the label `component` of the store metrics says `port49d`, and `port49d_directory` for the connection to a directory store of its own (it said `daemon` and `daemon_directory`). `broker` and `broker_directory` stay. Ruling 9 (ceiling): `ceiling` named four things, and now names one, the privilege a token may not pass (`max_privilege`; `platforms.*.ceiling_levels` stays, released platform sets are never edited). The warning that a session is about to end is `session.end_warning` (`end_warning_platforms`; the counter `port49_end_warnings_total`; `end_warning_seconds` in the answer of `GET /v1/config`), how old a check of a session may be before commands are refused is `session.stale_after` (its reason is `context_stale`, as before), the reason of a reply above the token's privilege is `max_privilege_exceeded`, and the alert for half of `stale_after` is `port49_directory_refresh_stale_soon` (the owner's plan listed the reason and the counter in step 2; they move here with the keys they belong to). Ruling 10 (undo and previous): the word for taking a revocation back is `undo` in the flag as it is in the policy's right `undo_revocations`; the chart's key for the signing key being replaced is `previousSigningPublicKey`, as the encryption key's is `previous`. The chart refuses the old name with the new one. 89_RULINGS
 
 Renamed names:
 
@@ -13983,6 +13983,10 @@ Renamed names:
 | `metric` | `port49_ceiling_warnings_total` | `port49_end_warnings_total` |
 | `api config` | `ceiling_warning_seconds` | `end_warning_seconds` |
 | `alert` | `port49_directory_refresh_half_ceiling` | `port49_directory_refresh_stale_soon` |
+| `port49 revoke` | `--lift` | `--undo` |
+| `port49d revoke` | `--lift` | `--undo` |
+| `port49-broker revoke` | `--lift` | `--undo` |
+| `helm values inventoryService` | `backupSigningPublicKey` | `previousSigningPublicKey` |
 
 ## 14. Required test assertions
 

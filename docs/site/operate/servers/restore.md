@@ -365,7 +365,7 @@ stop working, and people sign in again. **If the old CA leaked, or you aren't su
 ## 6. Bring back what changed since the snapshot
 
 - **Access you had given back:** if the broker put an old revocation back, lift it again with
-  [`port49 revoke --lift`](../../reference/commands/port49.md#port49-revoke).
+  [`port49 revoke --undo`](../../reference/commands/port49.md#port49-revoke).
 - **Single sessions you had ended,** with `--device`, `--mine` or a logout: they are open again. End them again.
 - **Re-created directory entries:** run [`port49 directory forget`](../../reference/commands/port49.md#port49-directory-forget) again for each.
 - **Helm:** resume the GitOps controller. Without one, a `helm upgrade` brings back a deleted autoscaler.

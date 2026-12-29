@@ -135,7 +135,7 @@ func keptSayerAs(out io.Writer, proc, self, when, also string) func([]store.Revo
 			fmt.Fprintf(out, "%s: store: %d revocation(s) %s enforces are missing from the store "+
 				"%s (an etcd restore, or lifted on port49-broker while the feed was down) and stay in force "+
 				"here (to release one lifted on purpose, revoke it again on port49-broker, then lift it with "+
-				"port49 revoke --lift%s): %s\n", proc, len(kept), self, when, also, namedMarks(kept))
+				"port49 revoke --undo%s): %s\n", proc, len(kept), self, when, also, namedMarks(kept))
 		}
 	}
 }

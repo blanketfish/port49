@@ -68,4 +68,4 @@ If the broker couldn't decide about this device, `error` is the broker's own cod
 - `3`: the revocation is in force, but a step failed. Run the same command again: until it finishes, unused tokens and some open
   sessions can still work.
 
-`--lift` has the same codes.
+`--undo` has the same codes.

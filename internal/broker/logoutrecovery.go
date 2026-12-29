@@ -43,7 +43,7 @@ func (b *Broker) logoutRecovery(principal string) string {
 // record refuses the held ID token: revoke, then lift at once. its names the
 // principal's contexts in the sentence ("its", or the principal's own).
 func (b *Broker) endThenLift(principal, its string) string {
-	return "end " + its + " contexts with `port49 revoke --principal " + principal + "`, then `port49 revoke --lift " +
+	return "end " + its + " contexts with `port49 revoke --principal " + principal + "`, then `port49 revoke --undo " +
 		"--principal " + principal + "` so they may log in again; a lift can be lost across a " + b.proc() +
 		" stop, so last check that `port49 revoke --list` shows no mark for " + principal
 }

@@ -128,7 +128,7 @@ inventoryService with its defaults, as YAML. After an upgrade with --reuse-value
 doesn't either, so no template reads .Values.inventoryService itself.
 */}}
 {{- define "port49.inventoryValues" -}}
-{{- toYaml (mustMergeOverwrite (dict "sync" list "startOnly" false "existingSecret" "port49-inventory" "tls" (dict "existingSecret" "port49-inventory-tls") "signingPublicKey" "" "backupSigningPublicKey" "" "url" "" "resources" dict "state" (dict "size" "1Gi" "storageClassName" "")) (index .Values "inventoryService" | default dict)) -}}
+{{- toYaml (mustMergeOverwrite (dict "sync" list "startOnly" false "existingSecret" "port49-inventory" "tls" (dict "existingSecret" "port49-inventory-tls") "signingPublicKey" "" "previousSigningPublicKey" "" "url" "" "resources" dict "state" (dict "size" "1Gi" "storageClassName" "")) (index .Values "inventoryService" | default dict)) -}}
 {{- end }}
 
 {{/*
@@ -136,11 +136,12 @@ port49-inventory, on with inventoryService.sync. Each value that is missing or w
 */}}
 {{- define "port49.inventoryCheck" -}}
 {{- $s := include "port49.inventoryValues" . | fromYaml -}}
+{{- if hasKey $s "backupSigningPublicKey" }}{{ fail "inventoryService.backupSigningPublicKey is now called inventoryService.previousSigningPublicKey" }}{{ end }}
 {{- if $s.sync }}
 {{- if not $s.existingSecret }}{{ fail "inventoryService.sync needs inventoryService.existingSecret: the Secret with signing.key, and the token and the CA of each source" }}{{ end }}
 {{- if not $s.tls.existingSecret }}{{ fail "inventoryService.sync needs inventoryService.tls.existingSecret: the Secret with the service's certificate (tls.crt, tls.key)" }}{{ end }}
 {{- if not $s.signingPublicKey }}{{ fail "inventoryService.sync needs inventoryService.signingPublicKey: the text of signing.pub" }}{{ end }}
-{{- range $name, $key := dict "signingPublicKey" $s.signingPublicKey "backupSigningPublicKey" $s.backupSigningPublicKey }}
+{{- range $name, $key := dict "signingPublicKey" $s.signingPublicKey "previousSigningPublicKey" $s.previousSigningPublicKey }}
 {{- if and $key (or (contains "PRIVATE" $key) (not (contains "BEGIN PUBLIC KEY" $key))) }}{{ fail (printf "inventoryService.%s isn't a public key. Give it the text of signing.pub. signing.key belongs only into inventoryService.existingSecret" $name) }}{{ end }}
 {{- end }}
 {{- if and $s.url (not (hasPrefix "https://" $s.url)) }}{{ fail "inventoryService.url has to begin with https://, as in https://port49-inventory.port49.svc.cluster.local:8445. Without it, port49d and the brokers don't start" }}{{ end }}

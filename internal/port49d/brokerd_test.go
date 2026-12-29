@@ -2001,7 +2001,7 @@ func TestAnOfflineLiftDropsTheMarkFromTheHostsCopy(t *testing.T) {
 		t.Fatalf("control: the host's copy does not hold alice after the revocation: %q", got)
 	}
 	rerr.Reset()
-	if code := offlineRevoke([]string{"--offline", "--config", f.broker, "--principal", alice, "--lift"}, &rout,
+	if code := offlineRevoke([]string{"--offline", "--config", f.broker, "--principal", alice, "--undo"}, &rout,
 		&rerr); code != 0 {
 		t.Fatalf("lift: exit %d: %s", code, rerr.String())
 	}

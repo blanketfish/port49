@@ -288,7 +288,7 @@ func (fb *fakeBroker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if revoked {
 			w.Header().Set("Connection", "close")
 			writeJSON(w, 401, api.Error{Error: "credential_revoked",
-				Detail: "this principal was revoked at 2026-10-01T00:00:00Z; nothing is minted for it until an operator lifts the revocation (port49 revoke --lift)"})
+				Detail: "this principal was revoked at 2026-10-01T00:00:00Z; nothing is minted for it until an operator lifts the revocation (port49 revoke --undo)"})
 			return
 		}
 		if busy {
@@ -1224,7 +1224,7 @@ func TestTheSocketSaysARevocationWithoutSayingToLogIn(t *testing.T) {
 	t.Cleanup(func() { _ = srv.Close() })
 	_, err = NewClient(p).Token(context.Background(), TokenRequest{Device: "leaf1"})
 	if !errors.Is(err, ErrSessionOver) || err.Error() != "agent: the session is over: this principal was revoked at "+
-		"2026-10-01T00:00:00Z; nothing is minted for it until an operator lifts the revocation (port49 revoke --lift)" {
+		"2026-10-01T00:00:00Z; nothing is minted for it until an operator lifts the revocation (port49 revoke --undo)" {
 		t.Fatalf("through the socket: %v", err)
 	}
 }

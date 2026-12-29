@@ -109,7 +109,7 @@ func TestOfflineRevokeOnTheBrokerRefusesARunningBroker(t *testing.T) {
 	if err := os.WriteFile(cfg, []byte("metrics_listen: \""+srv.Listener.Addr().String()+"\"\nbroker:\n  state_dir: /var/lib/port49-broker\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	for _, args := range [][]string{{"--principal", "user:alice@example.com"}, {"--principal", "user:alice@example.com", "--lift"}} {
+	for _, args := range [][]string{{"--principal", "user:alice@example.com"}, {"--principal", "user:alice@example.com", "--undo"}} {
 		var log, say bytes.Buffer
 		code := offlineRevoke(append([]string{"--offline", "--config", cfg}, args...), &log, &say)
 		if code != 1 || !strings.Contains(say.String(), "something answers /readyz on "+srv.Listener.Addr().String()) ||

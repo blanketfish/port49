@@ -165,7 +165,7 @@ line. You need the `revoke_others` and `undo_revocations` rights ([Someone left 
 
 | Record | Steps |
 |---|---|
-| There is one | 1. Run [`port49 revoke --principal <principal>`](commands/port49.md#port49-revoke).<br>2. Run `port49 revoke --lift --principal <principal>`.<br>3. Check with `port49 revoke --list` that it is gone. |
+| There is one | 1. Run [`port49 revoke --principal <principal>`](commands/port49.md#port49-revoke).<br>2. Run `port49 revoke --undo --principal <principal>`.<br>3. Check with `port49 revoke --list` that it is gone. |
 | There is none | 1. Run `port49 revoke --principal <principal>`.<br>2. Lift it only **after the time in the line**. |
 
 If the line offers a command with `--sid`, use that one. It ends one session, and there is nothing to lift.

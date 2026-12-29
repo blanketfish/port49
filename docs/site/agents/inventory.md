@@ -363,7 +363,7 @@ The steps are on [A lost or leaked inventory key](../troubleshoot/inventory-key.
 - **Why the order differs if both leaked.** With systemd and containers the old signing key is out at once. Helm needs a sync for that, and the new name doesn't.
 - **What was already delivered stays** until the service signs a newer list.
 - With systemd, if `signing-2` and `signing-3` exist, count on: the old key is the one with the highest number.
-- Only the service accepts a key from its own `verify_key_files` or from `backupSigningPublicKey`. Once it has published a new list, you can take it out.
+- Only the service accepts a key from its own `verify_key_files` or from `previousSigningPublicKey`. Once it has published a new list, you can take it out.
 
 ### A new name with Helm {#helm-new-name}
 

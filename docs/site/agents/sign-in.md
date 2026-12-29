@@ -100,7 +100,7 @@ broker there. With two brokers, `<broker>` is the name both brokers' certificate
   `max(max_token_age, 24h)` plus twice `clock_skew`.
 - If the broker can't write the record, it answers 503 so that the provider may retry. Keycloak doesn't retry.
   [A logout did not land](../reference/log-lines.md#a-logout-did-not-land) has the two forms of the log line. Recover with
-  [`port49 revoke --principal <principal>`](../reference/commands/port49.md#port49-revoke) and then `port49 revoke --lift --principal <principal>`:
+  [`port49 revoke --principal <principal>`](../reference/commands/port49.md#port49-revoke) and then `port49 revoke --undo --principal <principal>`:
     - If the decision log shows the `backchannel_logout` record, lift at once.
     - If the logout wrote nothing, lift only after the time the line prints. Lifting early lets the held token mint again.
 

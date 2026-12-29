@@ -194,7 +194,7 @@ port49d takes the new signing key once a sync works, so get NetBox or Nautobot w
 
         ```yaml title="values.yaml"
         inventoryService:
-          backupSigningPublicKey: |      # the old key, while you replace it
+          previousSigningPublicKey: |      # the old key, while you replace it
             <the three lines of old.pub>
         ```
 
@@ -224,7 +224,7 @@ port49d takes the new signing key once a sync works, so get NetBox or Nautobot w
         kubectl -n port49 rollout status statefulset/port49-broker
         ```
 
-    5. Take `backupSigningPublicKey` out of `values.yaml` again. Put the new key in the old one's place, and [save it](../install/devices/netbox-nautobot.md#4-start-it):
+    5. Take `previousSigningPublicKey` out of `values.yaml` again. Put the new key in the old one's place, and [save it](../install/devices/netbox-nautobot.md#4-start-it):
 
         ```sh title="Where you run kubectl and helm"
         helm upgrade port49 deploy/helm/port49 -n port49 -f values.yaml
@@ -356,7 +356,7 @@ After a restored backup or a damaged disk, the service may not be able to open i
 
         ```yaml title="values.yaml"
         inventoryService:
-          backupSigningPublicKey: |      # the old signing.pub
+          previousSigningPublicKey: |      # the old signing.pub
             <the three lines of the old signing.pub>
         ```
 

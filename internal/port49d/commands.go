@@ -46,7 +46,7 @@ var commandPurposes = map[string]string{
 var commandUsage = map[string]string{
 	"port49d":                          "port49d [--config FILE]\nport49d --version\nport49d COMMAND [FLAGS]",
 	"port49d init-revocations":         "port49d init-revocations [--config FILE]",
-	"port49d revoke":                   "port49d revoke --offline [--config FILE] [--lift] (--principal PRINCIPAL | --cert-issuer DN --cert-serial HEX)\nport49d revoke --offline [--config FILE] --list",
+	"port49d revoke":                   "port49d revoke --offline [--config FILE] [--undo] (--principal PRINCIPAL | --cert-issuer DN --cert-serial HEX)\nport49d revoke --offline [--config FILE] --list",
 	"port49d init-enrollments":         "port49d init-enrollments [--config FILE]",
 	"port49d export-enrollments":       "port49d export-enrollments [--config FILE] [--out FILE]",
 	"port49d healthcheck":              "port49d healthcheck [--ready] [--config FILE]",
@@ -68,7 +68,7 @@ var commandUsage = map[string]string{
 	"port49d init-issuing-ca":          "port49d init-issuing-ca [--config FILE]",
 	"port49d rotate-issuing-ca":        "port49d rotate-issuing-ca [--config FILE]",
 	"port49-broker":                    "port49-broker [--config FILE]\nport49-broker --version\nport49-broker COMMAND [FLAGS]",
-	"port49-broker revoke":             "port49-broker revoke --offline [--config FILE] [--lift] (--principal PRINCIPAL | --cert-issuer DN --cert-serial HEX)\nport49-broker revoke --offline [--config FILE] --list",
+	"port49-broker revoke":             "port49-broker revoke --offline [--config FILE] [--undo] (--principal PRINCIPAL | --cert-issuer DN --cert-serial HEX)\nport49-broker revoke --offline [--config FILE] --list",
 	"port49-broker check-config":       "port49-broker check-config [--config FILE] [--as-root]",
 	"port49-broker init-enrollments":   "port49-broker init-enrollments [--config FILE]",
 	"port49-broker export-enrollments": "port49-broker export-enrollments [--config FILE] [--out FILE]",
@@ -162,8 +162,8 @@ var commandNotes = map[string]string{
 	"port49-broker revoke": "While a broker is running, use `port49 revoke` instead. It writes to the etcd store, and port49d " +
 		"follows it from there. Run it as the user the broker runs as.\n\n" +
 		"It locks the person or certificate out until someone lifts it, and that includes your own.\n\n" +
-		"After --lift, another host's broker can put the revocation back when it starts. Once a broker is running, lift it " +
-		"again with `port49 revoke --lift`.",
+		"After --undo, another host's broker can put the revocation back when it starts. Once a broker is running, lift it " +
+		"again with `port49 revoke --undo`.",
 	"port49-broker check-config": "Run it after an edit and before a restart, as the user the broker runs as, because it checks " +
 		"that this user can open each file. It reads no secret and doesn't contact etcd. It prints each file and folder the " +
 		"config uses, and says which ones the config leaves to a default.",

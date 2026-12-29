@@ -167,7 +167,7 @@ func (s *smoke) cellInventory(t *testing.T) {
 		t.Fatal("old.pub isn't the key in use")
 	}
 	page.run(`signing.key="$HOME/port49-inventory/signing-new/signing.key"`)
-	page.upgrade("the old key, while you replace it", "rollout restart statefulset/t-inventory", key("backupSigningPublicKey", "old.pub"))
+	page.upgrade("the old key, while you replace it", "rollout restart statefulset/t-inventory", key("previousSigningPublicKey", "old.pub"))
 	shapetest.WaitFor(t, "the service to sign with the new key", 3*time.Minute, func() bool {
 		_, err := page.try("logs t-inventory-0 | grep 'first one signed")
 		return err == nil
@@ -183,7 +183,7 @@ func (s *smoke) cellInventory(t *testing.T) {
 		}
 	}
 	page.edit(func(values map[string]any) {
-		delete(values["inventoryService"].(map[string]any), "backupSigningPublicKey")
+		delete(values["inventoryService"].(map[string]any), "previousSigningPublicKey")
 	})
 	page.run("mv ~/port49-inventory/signing-new ~/port49-inventory/signing")
 	rollout("inventory")
@@ -211,7 +211,7 @@ func (s *smoke) cellInventory(t *testing.T) {
 		return now > 0 && now < seq
 	})
 	writeFile(t, home("old-backup.pub"), oldPublic)
-	page.upgrade("the old signing.pub", "helm upgrade", key("backupSigningPublicKey", "old-backup.pub"))
+	page.upgrade("the old signing.pub", "helm upgrade", key("previousSigningPublicKey", "old-backup.pub"))
 	rollout("inventory")
 	login("after the service's volume was lost", "leaf-01")
 

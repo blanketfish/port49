@@ -124,7 +124,7 @@ func askRevoke(cfg string, req revokeReq) (revokeReply, error) {
 		args = append(args, "--cert-issuer", req.CertIssuer, "--cert-serial", req.CertSerial)
 	}
 	if req.Lift {
-		args = append(args, "--lift")
+		args = append(args, "--undo")
 	}
 	var log, out bytes.Buffer
 	if code := offlineRevoke(args, &log, &out); code != 0 {
@@ -463,7 +463,7 @@ func TestTheDaemonsReloadHookKeepsWhatTheStoreLost(t *testing.T) {
 	if !strings.Contains(out.String(), "port49d: store: 1 revocation(s) this port49d enforces are missing from "+
 		"the store as its marks feed reloads") || !strings.HasSuffix(out.String(),
 		"and stay in force here (to release one lifted on purpose, revoke it again on port49-broker, then lift "+
-			"it with port49 revoke --lift, or restart this port49d after checking that the store is reachable, because a start waits for it): principal user:alice@example.com\n") {
+			"it with port49 revoke --undo, or restart this port49d after checking that the store is reachable, because a start waits for it): principal user:alice@example.com\n") {
 		t.Fatalf("said %q", out.String())
 	}
 	if _, err := store.LoadMarks(ctx, feed, enforced, nil); err != nil {

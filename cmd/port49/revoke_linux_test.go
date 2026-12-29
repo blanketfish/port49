@@ -243,7 +243,7 @@ func TestRevokeUnconfirmedIsNeverNothingWasDone(t *testing.T) {
 		"answers again, and then stands everywhere, even over a lift made meanwhile; after the heal check `port49 revoke --list`"
 	for _, args := range [][]string{
 		{"revoke", "--principal", "user:carol@example.com", "--yes"},
-		{"revoke", "--lift", "--principal", "user:carol@example.com"},
+		{"revoke", "--undo", "--principal", "user:carol@example.com"},
 	} {
 		answer = func() (int, any) { return 503, api.Error{Error: "revocation_unconfirmed", Detail: detail} }
 		var out, errb bytes.Buffer
@@ -281,7 +281,7 @@ func TestRevokeNotRecordedIsNotAPassingOutage(t *testing.T) {
 		t.Errorf("exit %d:\n got %q\nwant %q", code, errb.String(), want)
 	}
 	errb.Reset()
-	if code := run([]string{"revoke", "--lift", "--principal", "user:carol@example.com"}, &out, &errb); code == 0 ||
+	if code := run([]string{"revoke", "--undo", "--principal", "user:carol@example.com"}, &out, &errb); code == 0 ||
 		!strings.Contains(errb.String(), "unavailable just now") || !strings.Contains(errb.String(), "run it again shortly") {
 		t.Errorf("a lift: exit %d: %q", code, errb.String())
 	}

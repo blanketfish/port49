@@ -3,7 +3,7 @@
 #
 #   revoke-offline.sh <namespace> <release> -- <port49-broker revoke flags>
 #   revoke-offline.sh prod port49 -- --principal user:bob@example.com
-#   revoke-offline.sh prod port49 -- --principal user:bob@example.com --lift
+#   revoke-offline.sh prod port49 -- --principal user:bob@example.com --undo
 #   revoke-offline.sh prod port49 -- --list
 #
 # For when no admin can use the API (README, "Admin operations"). It scales the broker

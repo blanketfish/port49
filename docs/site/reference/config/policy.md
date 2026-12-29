@@ -184,7 +184,7 @@ subjects:
 | <a id="subjects-api"></a>`subjects.[].api` | list of string |  | What the subject may ask the broker to do for others. The rights are in the next rows. |
 | <a id="subjects-api-revoke_others"></a>`revoke_others` | right in `api` |  | End other people's access with `port49 revoke`. Everyone can end their own without it. |
 | <a id="subjects-api-explain_others"></a>`explain_others` | right in `api` |  | Ask `port49 explain` about someone else. |
-| <a id="subjects-api-undo_revocations"></a>`undo_revocations` | right in `api` |  | Undo a revocation with `port49 revoke --lift`. This gives access back. |
+| <a id="subjects-api-undo_revocations"></a>`undo_revocations` | right in `api` |  | Undo a revocation with `port49 revoke --undo`. This gives access back. |
 | <a id="subjects-api-forget_principal"></a>`forget_principal` | right in `api` |  | Run `port49 directory forget`. |
 | <a id="subjects-api-reset_second_factor"></a>`reset_second_factor` | right in `api` |  | Run `port49 directory reset-second-factor` for someone who lost their authenticator. |
 | <a id="subjects-api-unlock_sign_in"></a>`unlock_sign_in` | right in `api` |  | Run `port49 directory unlock` after too many failed sign-ins. |

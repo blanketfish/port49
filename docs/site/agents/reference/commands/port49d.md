@@ -571,7 +571,7 @@ Lock someone out, or undo that, while port49d is stopped.
 Run it on: the port49d server.
 
 ```text title="Usage"
-port49d revoke --offline [--config FILE] [--lift] (--principal PRINCIPAL | --cert-issuer DN --cert-serial HEX)
+port49d revoke --offline [--config FILE] [--undo] (--principal PRINCIPAL | --cert-issuer DN --cert-serial HEX)
 port49d revoke --offline [--config FILE] --list
 ```
 
@@ -584,10 +584,10 @@ It locks the person or certificate out until someone lifts it, and that includes
 | `--cert-issuer` | `DN` | To lock out one certificate: its issuer, spelled as in the log, such as "CN=Example CA,O=Example". Needs --cert-serial. |
 | `--cert-serial` | `HEX` | With --cert-issuer: the certificate's serial number, in hex. |
 | `--config` | `FILE` | The config file port49d starts with. Default: /etc/port49/port49d.yaml. |
-| `--lift` | nothing | Undo a revocation instead. |
 | `--list` | nothing | List the revocations in force, and where each came from. |
 | `--offline` | nothing | Required. It says you know this is the command for when port49d is not running. |
 | `--principal` | `PRINCIPAL` | The person or workload to lock out, named as the log does, such as user:alice@example.com. |
+| `--undo` | nothing | Undo a revocation instead. |
 
 Example:
 

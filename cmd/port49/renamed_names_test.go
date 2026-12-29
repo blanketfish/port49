@@ -16,6 +16,7 @@ func TestAnOldFlagSaysTheNewOne(t *testing.T) {
 		{[]string{"policy", "diff", "--config", "x.yaml"}, "port49 policy diff: `--config` is now called `--port49d-config`\n"},
 		{[]string{"inventory", "diff", "--config", "x.yaml"}, "port49 inventory diff: `--config` is now called `--port49d-config`\n"},
 		{[]string{"platform", "export", "--config", "x.yaml"}, "port49 platform export: `--config` is now called `--port49d-config`\n"},
+		{[]string{"revoke", "--lift", "--principal", "user:a@example.com"}, "port49 revoke: `--lift` is now called `--undo`\n"},
 		{[]string{"devices", "check-config", "--config", "x.yaml"}, "port49 devices check-config: `--config` is now called `--port49d-config`\n"},
 	} {
 		var out, errb bytes.Buffer

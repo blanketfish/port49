@@ -77,7 +77,7 @@ func TestAnOfflineLiftAsAnotherUserRefusesBeforeAnyWrite(t *testing.T) {
 	}
 	asAnotherUser(t, f)
 	rerr.Reset()
-	code := offlineRevoke([]string{"--offline", "--config", f.broker, "--principal", alice, "--lift"}, &rout, &rerr)
+	code := offlineRevoke([]string{"--offline", "--config", f.broker, "--principal", alice, "--undo"}, &rout, &rerr)
 	if code != 1 || !strings.Contains(rerr.String(), "nothing was lifted") || !strings.Contains(rerr.String(), "run it as the user that owns") {
 		t.Fatalf("exit %d, want 1 with the refusal:\n%s", code, rerr.String())
 	}
@@ -128,7 +128,7 @@ func TestAWrongOwnerIsReportedBeforeABadMode(t *testing.T) {
 // client key is port49-broker's too: root at 3am must not be told to chown the key before it is told to
 // run as the owner (the key is the owner's, so the key refusal only follows from the same mistake).
 func TestAnOfflineRevokeAsAnotherUserSaysTheOwnerNotTheKeyFile(t *testing.T) {
-	for _, extra := range [][]string{nil, {"--lift"}} {
+	for _, extra := range [][]string{nil, {"--undo"}} {
 		f := splitFleet(t)
 		asAnotherUser(t, f)
 		other := fence.FileOwner
@@ -154,7 +154,7 @@ func TestAnOfflineRevokeAsAnotherUserSaysTheOwnerNotTheKeyFile(t *testing.T) {
 // from a non-owner, since the line to run it as the owner is the answer whatever else is wrong
 // (systemd smoke on e733e298).
 func TestAnOfflineRevokeAsAnotherUserSaysTheOwnerWhateverElseIsWrongWithTheConfig(t *testing.T) {
-	for _, extra := range [][]string{nil, {"--lift"}} {
+	for _, extra := range [][]string{nil, {"--undo"}} {
 		f := splitFleet(t)
 		asAnotherUser(t, f)
 		body, err := os.ReadFile(f.broker)
@@ -194,7 +194,7 @@ func TestAnOfflineRevokeAndLiftAsAnotherUserRefuseWhenStateDirIsLeftOut(t *testi
 		said string
 	}{
 		{"revoke", []string{"--principal", "user:bob@example.com"}, "nothing was revoked"},
-		{"lift", []string{"--principal", alice, "--lift"}, "nothing was lifted"},
+		{"lift", []string{"--principal", alice, "--undo"}, "nothing was lifted"},
 	} {
 		rerr.Reset()
 		code := offlineRevoke(append([]string{"--offline", "--config", f.broker}, c.args...), &rout, &rerr)

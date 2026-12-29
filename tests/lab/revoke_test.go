@@ -446,9 +446,9 @@ func TestRevokeEndToEnd(t *testing.T) {
 		loginSaid := revokedLogin(t, fail)
 
 		// 3. Lift, and a new login works.
-		liftText, ok := bob.cli("--lift", "--principal", slicePrincipal)
+		liftText, ok := bob.cli("--undo", "--principal", slicePrincipal)
 		if !ok {
-			fail("port49 revoke --lift: %s", liftText)
+			fail("port49 revoke --undo: %s", liftText)
 		}
 		sock2, pid2, stopAgent2 := revokeAgent(t)
 		defer stopAgent2()
@@ -474,7 +474,7 @@ func TestRevokeEndToEnd(t *testing.T) {
 		revokeReport(certText, l.p.node, sessionOnly, "the certificate's", fail)
 		offC := l.mark()
 		certSaid, agent2Gone, agent2After := revokedMint(sock2, pid2, l.p.node, "the certificate's", fail)
-		certLift, ok := bob.cli("--lift", "--cert", filepath.Join(slicePKIDir, testpki.LabClientCert))
+		certLift, ok := bob.cli("--undo", "--cert", filepath.Join(slicePKIDir, testpki.LabClientCert))
 		if !ok {
 			fail("lifting the certificate: %s", certLift)
 		}
@@ -541,7 +541,7 @@ func TestRevokeEndToEnd(t *testing.T) {
 			"| a login with a token minted before it, unspent | refused, `%s` |\n"+
 			"| the agent's next mint | %s: %s; the agent %s; a second `port49 token`: %s |\n"+
 			"| `port49 login` before the lift | %s |\n"+
-			"| `port49 revoke --lift`, then a new agent, a mint and a login | %s |\n"+
+			"| `port49 revoke --undo`, then a new agent, a mint and a login | %s |\n"+
 			"| `port49 revoke --cert` (the agent's certificate), then the agent's mint | %s: %s; the agent %s; a "+
 			"second `port49 token`: %s |\n\n"+
 			"Records: %d revoke for the principal, %d for the certificate, %d authorize_command deny "+

@@ -47,7 +47,7 @@ func startDaemonOn(t *testing.T, cfgPath string, out *syncBuffer) (addr string, 
 
 // port49d revoke --offline writes the mark into broker.revocations_file, and
 // the next start refuses the principal's mint with credential_revoked. --list
-// names the mark and its origin while it stands, and --lift takes it out
+// names the mark and its origin while it stands, and --undo takes it out
 // (spec §12; plan 12b Task 3e).
 func TestOfflineRevokeOnPort49d(t *testing.T) {
 	var out syncBuffer
@@ -93,7 +93,7 @@ func TestOfflineRevokeOnPort49d(t *testing.T) {
 	stop()
 
 	// The lift removes it.
-	if code, _, say := offline("--principal", alice, "--lift"); code != 0 || !strings.Contains(say, "lifted") {
+	if code, _, say := offline("--principal", alice, "--undo"); code != 0 || !strings.Contains(say, "lifted") {
 		t.Fatalf("lift: exit %d: %s", code, say)
 	}
 	if code, _, say := offline("--list"); code != 0 || !strings.Contains(say, "no revocation is in force") {
@@ -203,7 +203,7 @@ func TestOfflineListOnTheBroker(t *testing.T) {
 	}
 	// --list takes nothing else.
 	say.Reset()
-	if code := offlineRevoke([]string{"--offline", "--list", "--lift"}, &log, &say); code != 2 {
-		t.Errorf("--list --lift: exit %d: %s", code, say.String())
+	if code := offlineRevoke([]string{"--offline", "--list", "--undo"}, &log, &say); code != 2 {
+		t.Errorf("--list --undo: exit %d: %s", code, say.String())
 	}
 }

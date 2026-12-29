@@ -130,7 +130,7 @@ var chartScripts = []chartScript{
 		Args: [][2]string{
 			{"NAMESPACE", "The Kubernetes namespace of the release."},
 			{"RELEASE", "The Helm release name."},
-			{"REVOKE_FLAGS", "Everything after `--` goes to [`port49-broker revoke`](commands/port49-broker.md#port49-broker-revoke), which the script runs with `--offline`. You give `--principal NAME` or a certificate, with `--lift` to undo, or `--list`. It can't be empty."},
+			{"REVOKE_FLAGS", "Everything after `--` goes to [`port49-broker revoke`](commands/port49-broker.md#port49-broker-revoke), which the script runs with `--offline`. You give `--principal NAME` or a certificate, with `--undo` to undo, or `--list`. It can't be empty."},
 		},
 		Notes: []string{
 			"It scales the broker StatefulSet to 0, so no broker answers while it runs. It then runs `port49-broker revoke --offline` in a one-shot pod on broker-0's volume and config.",

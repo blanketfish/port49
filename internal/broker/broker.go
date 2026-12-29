@@ -1262,7 +1262,7 @@ func (b *Broker) landedLine(r store.Revocation) string {
 		return fmt.Sprintf("broker: a revocation of %s made at %s was put back after the lift at %s by a "+
 			"port49-broker runner from its broker.state_dir/marks.json: its watch had not delivered the lift, which "+
 			"it cannot tell from a mark an etcd restore lost; it stands everywhere; lift it again with port49 revoke "+
-			"--lift if it was lifted on purpose", key, r.At.UTC().Format(time.RFC3339), l.At.UTC().Format(time.RFC3339))
+			"--undo if it was lifted on purpose", key, r.At.UTC().Format(time.RFC3339), l.At.UTC().Format(time.RFC3339))
 	case err == nil && putBack:
 		return fmt.Sprintf("broker: a revocation of %s made at %s after the lift at %s was put back by a "+
 			"port49-broker runner from its broker.state_dir/marks.json: the store had lost it (an etcd restore); it "+
@@ -1344,7 +1344,7 @@ func revokedError(rv store.Revocation) api.Error {
 	}
 	return api.Error{Error: string(decision.CredentialRevoked), Detail: fmt.Sprintf(
 		"%s was revoked at %s; nothing is minted for it until an operator lifts the revocation "+
-			"(port49 revoke --lift)", what, rv.At.UTC().Format(time.RFC3339))}
+			"(port49 revoke --undo)", what, rv.At.UTC().Format(time.RFC3339))}
 }
 
 // unmint deletes the unspent tokens under every key a refused request

@@ -129,4 +129,4 @@ refusals and are not:
 
 Exit 3 is never a failure to revoke. The mark stands and refuses every new mint, but until a run finishes,
 unspent tokens may still log in (up to their TTL) and unmarked contexts keep authorizing.
-`port49 revoke --lift` takes the same codes. An answer with no text exits 1 with `it may have run`.
+`port49 revoke --undo` takes the same codes. An answer with no text exits 1 with `it may have run`.

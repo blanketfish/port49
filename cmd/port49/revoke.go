@@ -39,7 +39,7 @@ func revokeCmd(args []string, stdout, stderr io.Writer) int {
 	issuer := fs.String("cert-issuer", "", "The same without the file: the certificate's issuer, spelled as in the log, "+
 		"such as \"CN=Example CA,O=Example\". Needs --cert-serial.")
 	serial := fs.String("cert-serial", "", "With --cert-issuer: the certificate's serial number, in hex.")
-	lift := fs.Bool("lift", false, "Undo a revocation of a --principal or a certificate. Sessions it ended stay ended until "+
+	lift := fs.Bool("undo", false, "Undo a revocation of a --principal or a certificate. Sessions it ended stay ended until "+
 		"the person logs in to the device again.")
 	list := fs.Bool("list", false, "List the revocations in force. Only --principal and certificate revocations are on it.")
 	mine := fs.Bool("mine", false, "End all your own sessions and delete your unused tokens. Add --device and --username "+
@@ -78,10 +78,10 @@ func revokeCmd(args []string, stdout, stderr io.Writer) int {
 	case bySid && (*sid == "" || *sidIssuer == ""):
 		return cmdhelp.Wrong(fs, "a session is named by --sid and --sid-issuer, both")
 	case bySid && (*principal != "" || byCert || byKey || *lift || *mine || *list):
-		return cmdhelp.Wrong(fs, "--sid names one session; it takes no principal, certificate, key, --lift, --list or "+
+		return cmdhelp.Wrong(fs, "--sid names one session; it takes no principal, certificate, key, --undo, --list or "+
 			"--mine")
 	case *list && (*principal != "" || byCert || byKey || *lift || *mine):
-		return cmdhelp.Wrong(fs, "--list takes no principal, certificate, key, --lift or --mine")
+		return cmdhelp.Wrong(fs, "--list takes no principal, certificate, key, --undo or --mine")
 	case *mine && (*principal != "" || byCert || *lift):
 		return cmdhelp.Wrong(fs, "--mine names yourself (with --device and --username, your own session there); use "+
 			"--principal, --cert, or --device and --username alone for another")
@@ -92,7 +92,7 @@ func revokeCmd(args []string, stdout, stderr io.Writer) int {
 	case byCert && *certFile == "" && (*issuer == "" || *serial == ""):
 		return cmdhelp.Wrong(fs, "a certificate is named by --cert-issuer and --cert-serial, both")
 	case byKey && *lift:
-		return cmdhelp.Wrong(fs, "--lift names a principal or a certificate; a key (a session) has no mark to lift")
+		return cmdhelp.Wrong(fs, "--undo names a principal or a certificate; a key (a session) has no mark to lift")
 	}
 	if *mine {
 		return revokeMine(api.RevokeRequest{Mine: true, Device: *device, Username: *username}, stdout, stderr)
@@ -258,7 +258,7 @@ var (
 // does not.
 func confirmRevoke(principal string, stderr io.Writer) bool {
 	fmt.Fprintf(stderr, "revoke %s everywhere? It is a standing mark: every mint by it is refused until it is "+
-		"lifted with port49 revoke --lift. [y/N] ", principal)
+		"lifted with port49 revoke --undo. [y/N] ", principal)
 	line, _ := bufio.NewReader(confirmIn).ReadString('\n')
 	switch strings.ToLower(strings.TrimSpace(line)) {
 	case "y", "yes":

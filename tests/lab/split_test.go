@@ -430,9 +430,9 @@ func TestSplitEndToEnd(t *testing.T) {
 
 		// 5. Lift; the store hangs. Each port49d goes dark on its own store
 		// health checks (decision 37). Break-glass logs in once both are.
-		liftText, liftOK := s.revoke(t, "--lift", "--principal", slicePrincipal)
+		liftText, liftOK := s.revoke(t, "--undo", "--principal", slicePrincipal)
 		if !liftOK {
-			fail("port49 revoke --lift: %s", liftText)
+			fail("port49 revoke --undo: %s", liftText)
 		}
 		errA, errB = l.errLogSize(), s.B.errSize()
 		s.Proxy.Hang(true)
