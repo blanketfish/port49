@@ -123,6 +123,9 @@ func TestThePolicyFileKeysAreAtTheTopLevel(t *testing.T) {
 		{"the lab's mode: keys and no policy file", func() (Config, error) {
 			return Load(write(t, "lab.yaml", fmt.Sprintf(sample, write(t, "inventory.yaml", inv))))
 		}, "", 0, ""},
+		{"keys and an interval, no policy file", func() (Config, error) {
+			return Load(write(t, "lab-interval.yaml", fmt.Sprintf(sample, write(t, "inventory.yaml", inv))+"policy_watch_interval: 10s\n"))
+		}, "", 0, "policy_watch_interval has no policy_file to apply to"},
 		{"keys beside a policy file", func() (Config, error) {
 			return Load(write(t, "both.yaml", fmt.Sprintf(sample, write(t, "inventory.yaml", inv))+"policy_file: /p.yaml\n"))
 		}, "", 0, "keys: belongs in the policy file when port49d has a policy: move the block into /p.yaml and remove it here"},

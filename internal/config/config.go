@@ -1013,6 +1013,11 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 	}
 
 	switch {
+	case f.Keys != nil && f.PolicyFile == "" && f.PolicyWatchInterval != 0:
+		// `policy:` beside `keys:` was refused; the interval is the same line moved, so it is too.
+		return Config{}, errors.New("config: policy_watch_interval has no policy_file to apply to: keys: is the lab's " +
+			"mode and reads no policy file. Remove policy_watch_interval, or move keys: into a policy file and name it " +
+			"with policy_file")
 	case f.Keys != nil && c.Policy != nil: // `keys: {}` too (pre-flight M10)
 		return Config{}, fmt.Errorf("config: keys: belongs in the policy file when port49d has a policy: move the "+
 			"block into %s and remove it here", c.Policy.File)
