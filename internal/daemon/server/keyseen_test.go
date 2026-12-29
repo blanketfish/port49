@@ -112,9 +112,11 @@ type hangingUses struct {
 	release chan struct{}
 }
 
-func (h *hangingUses) PutKeyReporter(context.Context, store.KeyReporter) error { return nil }
-func (h *hangingUses) DropKeyVersion(context.Context, string, int) error       { return nil }
-func (h *hangingUses) DropKeyUses(context.Context) error                       { return nil }
+func (h *hangingUses) PutKeyReporter(context.Context, store.KeyReporter) (*store.KeyReporter, error) {
+	return nil, nil
+}
+func (h *hangingUses) DropKeyVersion(context.Context, string, int) error { return nil }
+func (h *hangingUses) DropKeyUses(context.Context) error                 { return nil }
 func (h *hangingUses) KeyUses(context.Context) ([]store.KeyUse, []store.KeyReporter, error) {
 	return nil, nil, nil
 }

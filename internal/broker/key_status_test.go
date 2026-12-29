@@ -155,7 +155,7 @@ func TestKeyStatusHoldsNoAddressAndNoSecretRef(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := spy.PutKeyReporter(context.Background(), store.KeyReporter{Server: "aaa-1", At: now, Started: now}); err != nil {
+	if _, err := spy.PutKeyReporter(context.Background(), store.KeyReporter{Server: "aaa-1", At: now, Started: now}); err != nil {
 		t.Fatal(err)
 	}
 	code, raw := f.bob.conn.do(t, "GET", keyStatusPath, nil, "")

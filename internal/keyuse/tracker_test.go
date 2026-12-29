@@ -83,12 +83,17 @@ func (f *fake) PutKeyUses(_ context.Context, us []store.KeyUse) error {
 	return nil
 }
 
-func (f *fake) PutKeyReporter(_ context.Context, r store.KeyReporter) error {
+func (f *fake) PutKeyReporter(_ context.Context, r store.KeyReporter) (*store.KeyReporter, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, "reporter")
+	var replaced *store.KeyReporter
+	if n := len(f.reporters); n > 0 {
+		old := f.reporters[n-1]
+		replaced = &old
+	}
 	f.reporters = append(f.reporters, r)
-	return nil
+	return replaced, nil
 }
 
 func (f *fake) DropKeyVersion(_ context.Context, keyRef string, version int) error {
@@ -680,5 +685,135 @@ func TestAUseStoredLateIsWrittenAgainAtOnceWhenAnotherCameSince(t *testing.T) {
 	_ = tr.Save(context.Background(), f)
 	if len(f.uses) != 1 || f.uses[0].At.Before(c.now().Add(-time.Minute)) {
 		t.Fatalf("the newer use must be written at the next pass: %+v", f.uses)
+	}
+}
+
+// twin is a second port49d with the same name, started later.
+func twin(c *clock) *Tracker { return New("aaa-1", c.now) }
+
+func doubledOf(f *fake) time.Time {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.reporters[len(f.reporters)-1].Doubled
+}
+
+func TestTwoPort49dWithOneNameAreMarkedAfterTwoPassesInARow(t *testing.T) {
+	a, f, c := setup()
+	ctx := context.Background()
+	_ = a.Save(ctx, f)
+	c.add(time.Minute)
+	b := twin(c)
+	told := 0
+	b.OnDoubled(func(string) { told++ })
+	for range 4 { // each replaces the other's record, which is newer than its own start
+		c.add(30 * time.Second)
+		_ = a.Save(ctx, f)
+		c.add(time.Second)
+		_ = b.Save(ctx, f)
+	}
+	if doubledOf(f).IsZero() {
+		t.Fatalf("no mark after the two kept replacing each other: %+v", f.reporters)
+	}
+	if told != 1 {
+		t.Fatalf("OnDoubled called %d times, want 1", told)
+	}
+}
+
+func TestOneDeadTwinStillLeavesTheMark(t *testing.T) {
+	a, f, c := setup()
+	ctx := context.Background()
+	_ = a.Save(ctx, f)
+	c.add(time.Minute)
+	b := twin(c)
+	for range 3 {
+		c.add(30 * time.Second)
+		_ = a.Save(ctx, f)
+		c.add(time.Second)
+		_ = b.Save(ctx, f)
+	}
+	for range 120 { // a dies; b writes for an hour
+		c.add(30 * time.Second)
+		_ = b.Save(ctx, f)
+	}
+	if got := doubledOf(f); got.IsZero() || c.now().Sub(got) > time.Hour {
+		t.Fatalf("mark = %v at %v, want one that b kept", got, c.now())
+	}
+}
+
+func TestARestartACrashAndAShortOverlapNeverMark(t *testing.T) {
+	ctx := context.Background()
+	t.Run("restart", func(t *testing.T) {
+		a, f, c := setup()
+		_ = a.Save(ctx, f)
+		c.add(30 * time.Second)
+		_ = a.Save(ctx, f)
+		_ = a.Stop(ctx, f)
+		c.add(5 * time.Second)
+		b := twin(c)
+		for range 5 {
+			_ = b.Save(ctx, f)
+			c.add(30 * time.Second)
+		}
+		if !doubledOf(f).IsZero() {
+			t.Fatal("a clean restart set the mark")
+		}
+	})
+	t.Run("crash", func(t *testing.T) {
+		a, f, c := setup()
+		_ = a.Save(ctx, f)
+		c.add(30 * time.Second)
+		_ = a.Save(ctx, f)
+		c.add(10 * time.Minute) // a died; b starts
+		b := twin(c)
+		for range 5 {
+			_ = b.Save(ctx, f)
+			c.add(30 * time.Second)
+		}
+		if !doubledOf(f).IsZero() {
+			t.Fatal("a crash and a restart set the mark")
+		}
+	})
+	t.Run("overlap", func(t *testing.T) {
+		a, f, c := setup()
+		_ = a.Save(ctx, f)
+		c.add(30 * time.Second)
+		b := twin(c)
+		told := 0
+		b.OnDoubled(func(string) { told++ })
+		_ = b.Save(ctx, f) // b's first pass
+		c.add(5 * time.Second)
+		_ = a.Stop(ctx, f) // a's last write, after b started
+		for range 5 {
+			c.add(30 * time.Second)
+			_ = b.Save(ctx, f)
+		}
+		if !doubledOf(f).IsZero() || told != 0 {
+			t.Fatalf("a short overlap set the mark (told %d)", told)
+		}
+	})
+}
+
+func TestARestartAfterTheMarkKeepsTheMarkUntilItsDayIsOut(t *testing.T) {
+	a, f, c := setup()
+	ctx := context.Background()
+	_ = a.Save(ctx, f)
+	c.add(time.Minute)
+	b := twin(c)
+	for range 3 {
+		c.add(30 * time.Second)
+		_ = a.Save(ctx, f)
+		c.add(time.Second)
+		_ = b.Save(ctx, f)
+	}
+	marked := doubledOf(f)
+	if marked.IsZero() {
+		t.Fatal("no mark to keep")
+	}
+	c.add(10 * time.Minute) // both gone; one comes back alone
+	r := twin(c)
+	_ = r.Save(ctx, f)
+	_ = r.Save(ctx, f)
+	if got := doubledOf(f); !got.Equal(marked) {
+		t.Fatalf("mark = %v after a restart, want %v kept", got, marked)
 	}
 }

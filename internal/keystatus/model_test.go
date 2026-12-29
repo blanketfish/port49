@@ -47,9 +47,9 @@ func (f *flaky) PutKeyUses(ctx context.Context, us []store.KeyUse) error {
 	return f.Store.PutKeyUses(ctx, us)
 }
 
-func (f *flaky) PutKeyReporter(ctx context.Context, r store.KeyReporter) error {
+func (f *flaky) PutKeyReporter(ctx context.Context, r store.KeyReporter) (*store.KeyReporter, error) {
 	if f.down() {
-		return errFlaky
+		return nil, errFlaky
 	}
 	return f.Store.PutKeyReporter(ctx, r)
 }

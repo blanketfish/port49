@@ -84,6 +84,12 @@ type keyUseRun struct {
 func startKeyUse(ctx context.Context, tr *keyuse.Tracker, st store.KeyUses, timeout time.Duration, proc string,
 	out io.Writer, grant func() string) *keyUseRun {
 	say := keyUseSayer(proc, out, grant)
+	if out != nil {
+		tr.OnDoubled(func(name string) {
+			fmt.Fprintf(out, "%s: Two port49d servers use the name %s, so `port49 keys status` can't tell them apart. "+
+				"Give each its own hostname, then restart them.\n", proc, name)
+		})
+	}
 	pc, cancelPass := context.WithTimeout(ctx, timeout)
 	if err := tr.Save(pc, st); err != nil {
 		say(err)

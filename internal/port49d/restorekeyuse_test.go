@@ -22,7 +22,7 @@ func TestARestoreForgetsWhichKeyDevicesUsed(t *testing.T) {
 		Addr: addr, At: now.Add(-time.Hour)}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := g.bs.raw.PutKeyReporter(g.ctx, store.KeyReporter{Server: "aaa-1", At: now, Started: now}); err != nil {
+	if _, err := g.bs.raw.PutKeyReporter(g.ctx, store.KeyReporter{Server: "aaa-1", At: now, Started: now}); err != nil {
 		t.Fatal(err)
 	}
 	// a purge cut short leaves them: it is owed again, and made then

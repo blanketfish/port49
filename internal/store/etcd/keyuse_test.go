@@ -50,7 +50,7 @@ func TestAKeyUseIsStoredInTheClearAndHoldsNoSecret(t *testing.T) {
 		Addr: netip.MustParseAddr("192.0.2.7"), At: at}}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.PutKeyReporter(ctx, store.KeyReporter{Server: "aaa-1", At: at, Started: t0}); err != nil {
+	if _, err := s.PutKeyReporter(ctx, store.KeyReporter{Server: "aaa-1", At: at, Started: t0}); err != nil {
 		t.Fatal(err)
 	}
 	resp, err := cli.Get(ctx, s.k.family(famKeyUse), clientv3.WithPrefix())
@@ -181,7 +181,7 @@ func TestAMissingKeyUseGrantNeverStopsADaemon(t *testing.T) {
 			if err := d.PutKeyUses(ctx, []store.KeyUse{use}); !errors.Is(err, ErrRefused) {
 				t.Fatalf("PutKeyUses = %v, want ErrRefused", err)
 			}
-			if err := d.PutKeyReporter(ctx, store.KeyReporter{Server: "s", At: t0, Started: t0}); !errors.Is(err, ErrRefused) {
+			if _, err := d.PutKeyReporter(ctx, store.KeyReporter{Server: "s", At: t0, Started: t0}); !errors.Is(err, ErrRefused) {
 				t.Fatalf("PutKeyReporter = %v, want ErrRefused", err)
 			}
 			if got := c.take(); len(got) != 0 {
@@ -207,7 +207,7 @@ func TestTheBrokerReadsAndPrunesWhatTheDaemonReported(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.PutKeyReporter(ctx, store.KeyReporter{Server: "s", At: t0, Started: t0}); err != nil {
+	if _, err := d.PutKeyReporter(ctx, store.KeyReporter{Server: "s", At: t0, Started: t0}); err != nil {
 		t.Fatal(err)
 	}
 	us, rs, err := b.KeyUses(ctx)

@@ -217,6 +217,10 @@ func servers(in *Input, out *api.KeyStatus) []string {
 			s.State = "reporting"
 			running = append(running, name)
 		}
+		if !r.Doubled.IsZero() && in.Now.Sub(r.Doubled) <= unknownFor {
+			problems = append(problems, fmt.Sprintf("Two port49d servers use the name %s, so port49 can't tell them apart. "+
+				"Give each its own hostname, then restart them.", name))
+		}
 		out.Servers = append(out.Servers, s)
 	}
 	// A server with uses in the last 7 days and no record of its own can't be told to be running.

@@ -76,8 +76,12 @@ type Tracker struct {
 	lastVer   map[who]int // the version last marked for each device and address
 	last      map[useKey]saved
 	withdrawn []withdrawn
-	failed    bool          // the last pass failed
-	perCall   time.Duration // each store call of a pass may take this long; 0 is the context's
+	doubled   time.Time         // when another port49d of this name was last found writing
+	foreign   int               // passes in a row that replaced another process's record
+	said      bool              // OnDoubled was called
+	onDoubled func(name string) // told once when the name is found used twice
+	failed    bool              // the last pass failed
+	perCall   time.Duration     // each store call of a pass may take this long; 0 is the context's
 }
 
 // New returns a tracker for the port49d named server.
@@ -249,7 +253,14 @@ func (t *Tracker) save(ctx context.Context, s store.KeyUses, stopped bool) error
 	}
 	cctx, cancel := t.call(ctx)
 	defer cancel()
-	return s.PutKeyReporter(cctx, store.KeyReporter{Server: t.server, At: passAt, Started: t.started, Stopped: stopped})
+	t.mu.Lock()
+	doubled := t.doubled
+	t.mu.Unlock()
+	prev, err := s.PutKeyReporter(cctx, store.KeyReporter{Server: t.server, At: passAt, Started: t.started, Stopped: stopped, Doubled: doubled})
+	if err == nil {
+		t.noteReplaced(prev, passAt)
+	}
+	return err
 }
 
 // forget removes drops that worked from the list still to do.
@@ -311,4 +322,39 @@ func (t *Tracker) Stop(ctx context.Context, s store.KeyUses) error {
 		return err
 	}
 	return nil
+}
+
+// OnDoubled sets what is called, once, when two port49d servers are found to
+// use this tracker's name.
+func (t *Tracker) OnDoubled(f func(name string)) {
+	t.mu.Lock()
+	t.onDoubled = f
+	t.mu.Unlock()
+}
+
+// noteReplaced reads the record this pass's write replaced. Two port49d with
+// one name show as records with another start time that were written after
+// this one started, twice in a row. A restart, a crash and a short overlap
+// show that at most once.
+func (t *Tracker) noteReplaced(prev *store.KeyReporter, passAt time.Time) {
+	t.mu.Lock()
+	if prev != nil && prev.Doubled.After(t.doubled) {
+		t.doubled = prev.Doubled // carry the mark; never refresh it from here
+	}
+	if prev != nil && !prev.Started.Equal(t.started) && prev.At.After(t.started) {
+		t.foreign++
+	} else {
+		t.foreign = 0
+	}
+	var tell func(string)
+	if t.foreign >= 2 {
+		t.doubled = passAt
+		if !t.said {
+			t.said, tell = true, t.onDoubled
+		}
+	}
+	t.mu.Unlock()
+	if tell != nil {
+		tell(t.server)
+	}
 }

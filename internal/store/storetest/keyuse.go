@@ -55,6 +55,7 @@ func RunKeyUses(t *testing.T, mk func(t *testing.T) store.KeyUses) {
 		{"PruneTakesOnlyWhatIsOlder", PruneTakesOnlyWhatIsOlder},
 		{"NamesWithASlashStayApart", NamesWithASlashStayApart},
 		{"ReportersAreKept", ReportersAreKept},
+		{"APutReturnsTheRecordItReplaces", APutReturnsTheRecordItReplaces},
 		{"TwoAddressesAreTwoRecords", TwoAddressesAreTwoRecords},
 		{"TheFirstUseIsNeverMovedLater", TheFirstUseIsNeverMovedLater},
 	} {
@@ -173,7 +174,7 @@ func DropKeyUsesLeavesTheReporters(t *testing.T, s store.KeyUses) {
 	if err := s.PutKeyUses(ctx, []store.KeyUse{kuUse("a", "prod", 1, "s", ku0)}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.PutKeyReporter(ctx, store.KeyReporter{Server: "s", At: ku0, Started: ku0}); err != nil {
+	if _, err := s.PutKeyReporter(ctx, store.KeyReporter{Server: "s", At: ku0, Started: ku0}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.DropKeyUses(ctx); err != nil {
@@ -200,7 +201,7 @@ func PruneTakesOnlyWhatIsOlder(t *testing.T, s store.KeyUses) {
 		{Server: "gone", At: ku0.Add(-time.Second)},
 		{Server: "edge", At: ku0},
 	} {
-		if err := s.PutKeyReporter(ctx, r); err != nil {
+		if _, err := s.PutKeyReporter(ctx, r); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -248,14 +249,31 @@ func NamesWithASlashStayApart(t *testing.T, s store.KeyUses) {
 // ReportersAreKept: a put replaces the server's record, and Stopped is kept.
 func ReportersAreKept(t *testing.T, s store.KeyUses) {
 	ctx := context.Background()
-	if err := s.PutKeyReporter(ctx, store.KeyReporter{Server: "s", At: ku0, Started: ku0}); err != nil {
+	if _, err := s.PutKeyReporter(ctx, store.KeyReporter{Server: "s", At: ku0, Started: ku0}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.PutKeyReporter(ctx, store.KeyReporter{Server: "s", At: ku0.Add(time.Minute), Started: ku0, Stopped: true}); err != nil {
+	if _, err := s.PutKeyReporter(ctx, store.KeyReporter{Server: "s", At: ku0.Add(time.Minute), Started: ku0, Stopped: true}); err != nil {
 		t.Fatal(err)
 	}
 	_, rs := kuRead(t, s)
 	if len(rs) != 1 || !rs[0].At.Equal(ku0.Add(time.Minute)) || !rs[0].Started.Equal(ku0) || !rs[0].Stopped {
+		t.Fatalf("got %+v", rs)
+	}
+}
+
+// APutReturnsTheRecordItReplaces: the first put replaces nothing, the next
+// returns what the first stored, with its mark, and the mark is read back.
+func APutReturnsTheRecordItReplaces(t *testing.T, s store.KeyUses) {
+	ctx := context.Background()
+	first := store.KeyReporter{Server: "s", At: ku0, Started: ku0, Doubled: ku0.Add(-time.Hour)}
+	if got, err := s.PutKeyReporter(ctx, first); err != nil || got != nil {
+		t.Fatalf("first put replaced %+v, %v", got, err)
+	}
+	got, err := s.PutKeyReporter(ctx, store.KeyReporter{Server: "s", At: ku0.Add(time.Minute), Started: ku0.Add(time.Second)})
+	if err != nil || got == nil || !got.At.Equal(first.At) || !got.Started.Equal(first.Started) || !got.Doubled.Equal(first.Doubled) {
+		t.Fatalf("second put replaced %+v, %v; want %+v", got, err, first)
+	}
+	if _, rs := kuRead(t, s); len(rs) != 1 || !rs[0].Doubled.IsZero() {
 		t.Fatalf("got %+v", rs)
 	}
 }
