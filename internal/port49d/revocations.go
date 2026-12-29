@@ -575,7 +575,7 @@ func sayFlagged(out io.Writer, proc string, n int) {
 // a kind was renamed. It names no principal and no certificate, so it enforces nothing.
 func unknownKindSays(proc string, r store.Revocation) string {
 	return fmt.Sprintf("%s: store: this port49 doesn't know what the revocation %s ends (its kind is %q), so it does not act on it. "+
-		"If a newer port49 wrote it, upgrade this one. Otherwise end the access again with `port49 revoke`, then remove this entry with "+
+		"If a newer port49 wrote it, upgrade this one. Otherwise end the access again with `port49 revoke`, then remove this entry, which `port49 revoke --list` shows as unknown kind, with "+
 		"`port49 revoke --undo %s`\n", proc, printsafe.Line(r.Key, 300), printsafe.Line(r.Kind, 64), broker.UnknownUndoFlags(r))
 }
 

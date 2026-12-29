@@ -51,13 +51,13 @@ func TestAnUnknownMarkInTheCopyDoesNotStopThePutBack(t *testing.T) {
 			t.Fatalf("%s %s did not come back: %v", n.Kind, n.Key, err)
 		}
 	}
-	if got := out.String(); strings.Count(got, odd.Key) != 1 || !strings.Contains(got, "know what the revocation") {
+	if got := out.String(); linesNaming(got, odd.Key) != 1 || !strings.Contains(got, "know what the revocation") {
 		t.Fatalf("the unknown mark was not said once by its key:\n%s", got)
 	}
 	if err := r.restoreMarks(g.ctx); err != nil {
 		t.Fatal(err)
 	}
-	if got := out.String(); strings.Count(got, odd.Key) != 1 {
+	if got := out.String(); linesNaming(got, odd.Key) != 1 {
 		t.Fatalf("the unknown mark was said again:\n%s", got)
 	}
 }
@@ -86,4 +86,15 @@ func TestAnUnknownMarkInTheCopyDoesNotStopTheTakeoverOrTheReload(t *testing.T) {
 	if err := r.reloadHook(g.ctx, rescans)(); err != nil {
 		t.Fatalf("the marks reload: %v", err)
 	}
+}
+
+// linesNaming is how many lines of out contain key.
+func linesNaming(out, key string) int {
+	n := 0
+	for _, l := range strings.Split(out, "\n") {
+		if strings.Contains(l, key) {
+			n++
+		}
+	}
+	return n
 }
