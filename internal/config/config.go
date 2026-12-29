@@ -16,6 +16,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"github.com/blanketfish/port49/internal/printsafe"
 	"io"
 	"io/fs"
 	"net/url"
@@ -179,6 +180,9 @@ type BrokerConfig struct {
 	// against: the x509 human verifier's client_ca_file, "" when there is none
 	// (plan 7h). It must hold exactly one certificate (broker.LoadTLS).
 	ClientCAFile string `yaml:"-"`
+	// SpentClientCAFile is the broker-wide client_ca_file that broker.identity replaced: read only to be refused with the
+	// lines to write in its place.
+	SpentClientCAFile string `yaml:"client_ca_file"`
 	// Identity is broker.identity resolved (plan 7h): the verifier lists.
 	// Always set once checked. ClientCAFile is then its x509 anchor, "" on an
 	// OIDC-only broker.
@@ -1296,6 +1300,11 @@ func withPolicyOf(b BrokerConfig, f *fileConfig) BrokerConfig {
 // broker's role broker.state_dir takes the revocations file's place
 // (Ruling 12): required, absolute, a directory that exists.
 func checkBroker(c Config, b BrokerConfig, role Role) (*BrokerConfig, error) {
+	if b.SpentClientCAFile != "" {
+		return nil, fmt.Errorf("config: broker.client_ca_file is gone: a broker needs broker.identity, which says how people sign in. "+
+			"Under broker:, replace that line with these lines:\n  identity:\n    humans:\n      - {type: certificate, client_ca_file: %s}",
+			printsafe.Line(b.SpentClientCAFile, 300))
+	}
 	id, err := checkIdentity(b.IdentitySet)
 	if err != nil {
 		return nil, err

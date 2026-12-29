@@ -75,6 +75,7 @@ var fileFields = map[string]fileClass{
 	// other
 	"bindYAML.TLSCertFile":               other(publicCert),
 	"BrokerConfig.TLSCertFile":           other(publicCert),
+	"BrokerConfig.SpentClientCAFile":     other("it is never opened: it is refused with the lines that replace it"),
 	"EtcdIdentity.CertFile":              other(publicCert),
 	"fileConfig.TLSCertFile":             other(publicCert),
 	"fileConfig.WebhookTLSCertFile":      other(publicCert),

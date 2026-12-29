@@ -42,8 +42,17 @@ func TestAnOldClientCAKeySaysTheNewOne(t *testing.T) {
 	}
 	alone := strings.Replace(brokerBlock, "  identity:\n    humans:\n      - {type: certificate, client_ca_file: /etc/port49/clients-ca.pem}\n",
 		"  client_ca_file: /etc/port49/clients-ca.pem\n", 1)
-	if _, err := loadWith(t, alone); err == nil || !strings.Contains(err.Error(), "`client_ca_file` is now called `broker.identity.humans[].client_ca_file`") {
+	_, err := loadWith(t, alone)
+	if err == nil || !strings.Contains(err.Error(), "a broker needs broker.identity") ||
+		!strings.Contains(err.Error(), "client_ca_file: /etc/port49/clients-ca.pem}") {
 		t.Errorf("broker-wide client_ca_file: %v", err)
+	} else {
+		// the lines in the message, put where the key was, load
+		lines := err.Error()[strings.Index(err.Error(), "  identity:"):]
+		fixed := strings.Replace(alone, "  client_ca_file: /etc/port49/clients-ca.pem\n", lines+"\n", 1)
+		if _, err := loadWith(t, fixed); err != nil {
+			t.Errorf("the lines of the message do not load: %v\n%s", err, lines)
+		}
 	}
 }
 

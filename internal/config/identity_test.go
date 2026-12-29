@@ -106,7 +106,7 @@ func TestIdentityRefusals(t *testing.T) {
 	other := `type: oidc, issuer: "https://contractor.example.net/realms/x", client_id: c, principal_claim: email`
 	for name, c := range map[string]struct{ block, want string }{
 		"client_ca_file beside identity": {strings.Replace(twoLists, "  identity:", "  client_ca_file: /etc/port49/clients-ca.pem\n  identity:", 1),
-			"`client_ca_file` is now called `broker.identity.humans[].client_ca_file`"},
+			"a broker needs broker.identity"},
 		"two anchors": {"  identity:\n    humans: [{type: certificate, client_ca_file: /a.pem}, {type: certificate, client_ca_file: /b.pem}]\n",
 			"broker.identity.humans: at most one certificate verifier"},
 		"domains on a certificate verifier": {"  identity:\n    humans: [{type: certificate, client_ca_file: /a.pem, principal_domains: [corp.example.com]}]\n",
