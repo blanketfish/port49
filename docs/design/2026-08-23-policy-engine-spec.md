@@ -5707,6 +5707,9 @@ Known and accepted, named in the answer where there is anything to name:
   O is after F_S and rule 2 blocks. Rule 3c does not apply to rule 2 on purpose: a fleet changed cleanly would go back
   to "keep" for a day when a port49d restarted two hours later.
 - A port49d that could not store for longer than Lag and then crashed: the uses of that spell never reached the store.
+- An old use that a port49d lost, in a crash or a stop that could not write it, which rule 3c can't hold: the old use
+  stored before it is older than Lag before the first new use, or none is stored (a device's first use at that port49d,
+  or a spell of failed passes shorter than Lag). The proof never reached the store.
 - A first new use that a crash lost: F is then later than the truth, by as long as it takes until the device's next
   new use.
 - An address in the inventory that has never sent anything (a standby member). It does not block, because many
@@ -13853,7 +13856,7 @@ Beyond those already listed in the design document's §14:
 **83. port49d stores which key version each device used, and the broker answers `port49 keys status` from it** (the owner, 2026-12-27, ruled again 2026-12-28 after review; §2, §5.7, §10,
 §12). It does not change the decision log or what validates. Ruling 1 (what port49d writes, and when): a login makes one map write under a mutex and never waits for the
 store or hears its error. The map has one entry for each device, key, version and source address, so it is bounded by the inventory's addresses and the declared versions; an entry unused for 90 days is dropped. One
-goroutine per port49d writes every 30 seconds, and once before the listeners open: a new entry at once, one already written at most every 10 minutes, then this port49d's own record, timed from before the pass. Each
+goroutine per port49d writes every 30 seconds, and once before the listeners open: a new entry at once, one already written when the use stored is 10 minutes old (so a use stored late, after failed passes, is written again at the next pass), then this port49d's own record, timed from before the pass. Each
 record holds the time of the last use and of the first, and the store keeps the earlier first of two writes. Each store call has its own timeout, not the pass. A clean stop writes the latest use of every entry, the ones whose version changed first and in batches as big as etcd allows, even one written a minute before, within 2 seconds,
 and then marks its own record stopped; it does not delete it. A stop that could not write everything logs one line with the number left and does not mark the record stopped, so the answer stays on the safe side. A port49d's name is its host name: the shipped Compose files set a fixed `hostname` for each port49d, so a container made again keeps its name. Ruling 2 (what counts as a use): a packet whose body a key version opened, every such packet; a refused login still counts. A sender no key opens, or only a
 retired one, is never recorded. A device counts by the addresses the inventory gives it now, and by its present `key_ref`; a device on TLS is no part of a key's tally. A device that port49d refuses, or has in
