@@ -5699,7 +5699,12 @@ Known and accepted, named in the answer where there is anything to name:
   says "Check leaf-01 first: it used version 2 at aaa-1 25 hours ago, after it had used version 3." (at most five,
   then "And N more"; every one is in `--devices`, `--json` and `--csv`). The records can't tell a device that went
   back and changed again from a second device behind the same address that still has the old key, and to block for ever
-  would be wrong.
+  would be wrong. For case 0 the line says "Check leaf-01 first: it used version 2 from 192.0.2.77 at aaa-1 25 hours
+  ago, and this broker's inventory doesn't have that address for it." Rule 2's second clause alone (the device never
+  went back at that port49d) is not listed after the day: it is a change made one port49d after the other. A device
+  that the inventory lacks, or has under another key, is not listed after its 24 hours either; most of those were
+  removed on purpose. A device that has changed and only waits is counted in the table under the version it uses now,
+  and a device with several blocks shows one that means "still uses it" before one that only waits.
 - A port49d that the device has not used since the change can't be seen: the answer says to give each device the new
   key for every port49d it knows.
 - An old use that a crash lost, when the same port49d has seen the new key from that address since (two devices
@@ -5716,7 +5721,7 @@ Known and accepted, named in the answer where there is anything to name:
   key at a port49d.
 - An address in the inventory that has never sent anything (a standby member). It does not block, because many
   devices have addresses they never send from. When a device has several addresses and one has never been seen while
-  another has, "can go" adds "port49 has never seen fw-1 use 192.0.2.22." (at most five, then "And N more").
+  another has, "can go" adds "port49 has never seen fw-1 use 192.0.2.22." (at most five, then "And N more"; `--devices` prints five of them and "And N more", `--json` and `--csv` have all).
 
 Rule 2 is why a polled fleet is "can go" within 15 minutes of its last change and not a day later: each device used
 the old key just before its own change, at the port49d that then saw the new key.

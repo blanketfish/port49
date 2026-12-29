@@ -87,11 +87,11 @@ type fleet struct {
 	tSeen                     map[[2]int]bool
 
 	// what the accepted cases excuse
-	longLost  map[mkey]bool      // an old use lost when the server had not stored for longer than Lag
-	lostOld   map[mkey]time.Time // the latest old use that a crash lost
-	storedOld map[mkey]time.Time // the latest old use of the key that a pass stored, in true time
-	storedNew map[mkey]time.Time // and the latest new use
-	firstLost map[[2]int]bool    // the first new use of (device, address) was lost in a crash
+	lostOld        map[mkey]time.Time   // the latest old use that a crash lost
+	storedOld      map[mkey]time.Time   // the latest old use of the key that a pass stored, in true time
+	storedNew      map[mkey]time.Time   // and the latest new use
+	storedFirstNew map[[2]int]time.Time // the first new use of (device, address) that a pass stored
+	firstLost      map[[2]int]bool      // the first new use of (device, address) was lost in a crash
 
 	lost, lostLong int
 	unheldUsed     int    // how often the lost-use excuse decided a check
@@ -105,7 +105,7 @@ func newFleet(t *testing.T, seed int64) *fleet {
 		srvName: []string{"aaa-1", "aaa-2", "aaa-3"}, isNew: map[mkey]bool{}, lacks: map[[2]int]bool{},
 		tOld: map[mkey]time.Time{}, tNewLast: map[mkey]time.Time{}, tNewFirst: map[mkey]time.Time{},
 		tFirst: map[[2]int]time.Time{}, tSeen: map[[2]int]bool{},
-		longLost: map[mkey]bool{}, lostOld: map[mkey]time.Time{}, storedOld: map[mkey]time.Time{}, storedNew: map[mkey]time.Time{}, firstLost: map[[2]int]bool{},
+		lostOld: map[mkey]time.Time{}, storedOld: map[mkey]time.Time{}, storedNew: map[mkey]time.Time{}, storedFirstNew: map[[2]int]time.Time{}, firstLost: map[[2]int]bool{},
 		mem: &flaky{Store: memory.New(func() time.Time { return cNow })}}
 	n := len(f.srvName)
 	f.off, f.up, f.trk, f.pending = make([]time.Duration, n), make([]bool, n), make([]*keyuse.Tracker, n), make([][]mark, n)
@@ -152,6 +152,11 @@ func (f *fleet) stored(i int) {
 		if m.new && m.at.After(f.storedNew[m.k]) {
 			f.storedNew[m.k] = m.at
 		}
+		if da := [2]int{m.k.dev, m.k.addr}; m.new {
+			if first, ok := f.storedFirstNew[da]; !ok || m.at.Before(first) {
+				f.storedFirstNew[da] = m.at
+			}
+		}
 	}
 	f.lastOK[i], f.pending[i] = f.now, nil
 }
@@ -184,9 +189,6 @@ func (f *fleet) lose(s int) {
 		f.lost++
 		if long {
 			f.lostLong++
-			if !m.new {
-				f.longLost[m.k] = true
-			}
 		}
 		if !m.new && m.at.After(f.lostOld[m.k]) {
 			f.lostOld[m.k] = m.at
@@ -343,14 +345,32 @@ func (f *fleet) lostAfterNew(k mkey) bool {
 	return ok && stored.After(f.storedOld[k])
 }
 
-// accepted is the cases that decision 83 names and does not block: an old use
-// lost when the server could not store for longer than Lag; the first new use of
-// the address lost in a crash; and, after a day, an old use within the clocks'
+// firstLostHides is the first new use of the address lost in a crash, when the first
+// new use that is stored is later than this old use: the old use then looks like one
+// from before the change.
+func (f *fleet) firstLostHides(k mkey, old time.Time) bool {
+	da := [2]int{k.dev, k.addr}
+	if !f.firstLost[da] {
+		return false
+	}
+	first, ok := f.storedFirstNew[da]
+	return ok && first.After(old)
+}
+
+// accepted is the cases that decision 83 names and does not block: uses that never
+// reached the store (the lost-use family, in lostUnheld, lostAfterNew and
+// firstLostHides); and, after a day, an old use within the clocks'
 // difference of the first new one, or at a port49d that restarted since close
 // before it. The clocks of two servers are off by up to 160 seconds.
 func (f *fleet) accepted(k mkey, old, first time.Time) bool {
-	if f.longLost[k] || f.lostUnheld(k, first) || f.lostAfterNew(k) || f.firstLost[[2]int{k.dev, k.addr}] {
+	if f.lostUnheld(k, first) || f.lostAfterNew(k) || f.firstLostHides(k, old) {
 		return true
+	}
+	// when the first new use was lost, the first one that is stored is the one the rule compares with
+	if da := [2]int{k.dev, k.addr}; f.firstLost[da] {
+		if stored, ok := f.storedFirstNew[da]; ok {
+			first = stored
+		}
 	}
 	// the day runs from the old use that is stored, which for a use that a crash lost is an older one
 	stamp := old
@@ -362,6 +382,7 @@ func (f *fleet) accepted(k mkey, old, first time.Time) bool {
 	if f.now.Sub(stamp) < 24*time.Hour {
 		return false
 	}
+	old = stamp // the rule compares the old use that is stored
 	near := Skew + 160*time.Second
 	if d := old.Sub(first); d >= -near && d <= near {
 		return true
@@ -478,7 +499,15 @@ func TestTheRuleNeverSaysCanGoWhileTheOldKeyIsStillUsedAndAlwaysEventually(t *te
 		seeds = 150
 	}
 	canGoChecks, lost, lostLong, unheld := 0, 0, 0, 0
-	for seed := range int64(seeds) {
+	// seed 5290 is the first fleet that rule 3c decides; it is always run
+	all := make([]int64, 0, seeds+1)
+	for i := range int64(seeds) {
+		all = append(all, i)
+	}
+	if seeds <= 5290 {
+		all = append(all, 5290)
+	}
+	for _, seed := range all {
 		f := newFleet(t, seed)
 		f.busy = seed%2 == 1
 		for i := range steps {

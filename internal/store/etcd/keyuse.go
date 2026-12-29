@@ -56,12 +56,12 @@ func keyUseErr(err error) error {
 	return unavailable(err)
 }
 
-// afterKeyUsePutRead runs between a put's read and its guarded write, for a
-// test that changes a record there.
 // keyUseBatch is how many uses one read and one guarded write carry: etcd's default
 // limit of operations in a transaction is 128 in each of compares, writes and reads.
 const keyUseBatch = 128
 
+// afterKeyUsePutRead runs between a put's read and its guarded write, for a
+// test that changes a record there.
 var afterKeyUsePutRead func()
 
 // keyUsePutTries is how often a put reads again after another write got in

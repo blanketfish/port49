@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/csv"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -279,5 +280,26 @@ func TestACanGoSentenceIsPrintedWhole(t *testing.T) {
 	_, out, _ := runKeys(t)
 	if !strings.Contains(out, "The end.") {
 		t.Fatalf("cut: %q", out)
+	}
+}
+
+// A fleet with IPv4 and IPv6 addresses can have thousands of addresses that never sent anything:
+// --devices prints five and "And N more"; --csv has every one.
+func TestKeysStatusDevicesLimitsTheNeverSeenAddresses(t *testing.T) {
+	st := api.KeyStatus{At: keyAt, Keys: []api.KeyProgress{{KeyRef: "prod_key", Devices: 8, Versions: []api.KeyVersion{{Version: 3, State: "current", Devices: 8}}}}}
+	for i := 1; i <= 8; i++ {
+		name := fmt.Sprintf("leaf-%02d", i)
+		st.Devices = append(st.Devices, api.KeyDevice{Device: name, KeyRef: "prod_key", Version: 3, State: "current",
+			Reason: fmt.Sprintf("port49 has never seen %s use 192.0.2.%d.", name, 100+i)})
+	}
+	keyStub(t, 200, st)
+	_, _, errs := runKeys(t, "--devices")
+	if got := strings.Count(errs, "port49 has never seen"); got != 5 || !strings.Contains(errs, "And 3 more addresses never seen.") {
+		t.Fatalf("want five lines and And 3 more, got %d:\n%s", got, errs)
+	}
+	keyStub(t, 200, st)
+	_, out, _ := runKeys(t, "--csv")
+	if got := strings.Count(out, "port49 has never seen"); got != 8 {
+		t.Fatalf("--csv must have all eight, got %d:\n%s", got, out)
 	}
 }

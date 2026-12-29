@@ -120,8 +120,8 @@ func TestAnAddressNeverSeenIsSaidInCanGo(t *testing.T) {
 	if v.Answer != "can_go" || len(v.Why) != 2 || v.Why[1] != "port49 has never seen fw-1 use 192.0.2.22." {
 		t.Fatalf("%+v", v)
 	}
-	if !strings.Contains(v.Why[0], "from every address it has") {
-		t.Fatalf("the sentence must say every address: %q", v.Why[0])
+	if strings.Contains(v.Why[0], "from every address it has") || !strings.Contains(v.Why[0], "from every address port49 has seen it use") {
+		t.Fatalf("the sentence must not claim an address that was never seen: %q", v.Why[0])
 	}
 }
 
@@ -162,5 +162,76 @@ func TestEachBlockingReasonSaysWhatEndsIt(t *testing.T) {
 				t.Errorf("%s: must not say %q in\n%s", c.name, w, all)
 			}
 		}
+	}
+}
+
+// Third review, 2: an old use from an address the broker still lacks, a day old, is named in "can go".
+func TestAnOldUseFromAnAddressTheBrokerLacksIsCheckedFirstAfterADay(t *testing.T) {
+	in := cIn()
+	in.Uses = append(in.Uses, cUse("leaf-01", 77, 2, "aaa-1", 25*time.Hour))
+	v := cVersion(t, Count(in), "prod", 2)
+	want := "Check leaf-01 first: it used version 2 from 192.0.2.77 at aaa-1 25 hours ago, and this broker's inventory doesn't have that address for it."
+	if v.Answer != "can_go" || len(v.Why) != 2 || v.Why[1] != want {
+		t.Fatalf("%+v", v)
+	}
+}
+
+// Later 1: a device with a block that means "still uses it" and one that only waits shows the first.
+func TestADeviceThatStillUsesItIsShownBeforeOneThatOnlyWaits(t *testing.T) {
+	in := cIn()
+	in.Devices = in.Devices[:1]
+	n := cUse("leaf-01", 1, 3, "aaa-1", time.Minute)
+	n.First = cNow.Add(-10 * 24 * time.Hour)
+	// aaa-2: old key three days ago (never saw the new one: still uses); aaa-1: went back three hours ago (waits)
+	in.Uses = []store.KeyUse{n, cUse("leaf-01", 1, 2, "aaa-2", 3*24*time.Hour), cUse("leaf-01", 1, 2, "aaa-1", 3*time.Hour)}
+	s := Count(in)
+	if r := cDevice(t, s, "leaf-01").Reason; !strings.Contains(r, "Give it version 3 for aaa-2") {
+		t.Fatalf("the block that still uses it must come first: %q", r)
+	}
+}
+
+// Later 2: a device that has changed and only waits is counted under the version it uses now.
+func TestADeviceThatHasChangedAndWaitsIsCountedUnderTheVersionItUsesNow(t *testing.T) {
+	in := cIn()
+	in.Devices = in.Devices[:1]
+	n := cUse("leaf-01", 1, 3, "aaa-1", time.Minute)
+	n.First = cNow.Add(-10 * 24 * time.Hour)
+	in.Uses = []store.KeyUse{n, cUse("leaf-01", 1, 2, "aaa-1", 3*time.Hour)}
+	s := Count(in)
+	if v := cVersion(t, s, "prod", 3); v.Devices != 1 {
+		t.Fatalf("version 3 must count the device: %+v", v)
+	}
+	v := cVersion(t, s, "prod", 2)
+	if v.Devices != 0 || v.Answer != "keep" || !strings.Contains(v.Why[0], "has changed and is waiting") {
+		t.Fatalf("version 2 must not count it, and the sentence names it: %+v", v)
+	}
+}
+
+// Later 3: after a day, rule 2's second clause alone (the device never went back at that port49d) is not on the list.
+func TestAnOldUseNotAfterTheFirstNewUseHereIsNotOnTheCheckList(t *testing.T) {
+	in := cIn()
+	in.Devices = in.Devices[:1]
+	// first new use at aaa-2 is 26 h ago; the old use at aaa-2 is 25 h ago, after it? no: before F_S, but more than Skew after F (at aaa-1, 40 h ago)
+	f1 := cUse("leaf-01", 1, 3, "aaa-1", time.Minute)
+	f1.First = cNow.Add(-40 * time.Hour)
+	f2 := cUse("leaf-01", 1, 3, "aaa-2", time.Minute)
+	f2.First = cNow.Add(-24 * time.Hour)
+	in.Uses = []store.KeyUse{f1, f2, cUse("leaf-01", 1, 2, "aaa-2", 25*time.Hour)}
+	v := cVersion(t, Count(in), "prod", 2)
+	if v.Answer != "can_go" || len(v.Why) != 1 {
+		t.Fatalf("a staggered change must not be on the list after a day: %+v", v)
+	}
+}
+
+// Later 5: a server called port49d is "port49d", not "port49d on port49d".
+func TestAServerNamedPort49dIsNotSaidTwice(t *testing.T) {
+	in := cIn()
+	in.Reporters = []store.KeyReporter{cRep("port49d", 30*time.Second)}
+	for i := range in.Uses {
+		in.Uses[i].Server = "port49d"
+	}
+	v := cVersion(t, Count(in), "prod", 2)
+	if strings.Contains(v.Why[0], "port49d on port49d") || !strings.Contains(v.Why[0], "and port49d is reporting.") {
+		t.Fatalf("%q", v.Why[0])
 	}
 }
