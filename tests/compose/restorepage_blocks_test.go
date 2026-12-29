@@ -143,7 +143,7 @@ func TestTheKeyPagesHaveTheCompleteContainerBlocks(t *testing.T) {
 		{"../../docs/site/operate/keys/etcd-certificates.md", "## Replace the CA {#replace-the-ca}", 1},
 		{"../../docs/site/operate/check-health.md", "## 2. Check etcd {#store-status}", 1},
 		{"../../docs/site/operate/policy/put-in-place.md", "## Steps", 2},
-		{"../../docs/site/operate/keys/device-key.md", "## 5. See who still has the old key {#phase-out-the-old-version}", 1},
+		{keysFromLogsPage, "## Who still has an old TACACS+ key, from the logs {#keys-from-logs}", 1},
 		{"../../docs/site/operate/keys/device-key.md", "## 6. Take the old key away", 1},
 	} {
 		if got, _, ok := containerBlocks(t, c.path, c.heading); !ok || len(got) != c.n {

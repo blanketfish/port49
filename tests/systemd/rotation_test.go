@@ -364,7 +364,7 @@ func deviceKeyCell(t *testing.T, u stack) {
 	b.installShim()
 	page := docPage(t, deviceKeyPage)
 	one, _ := systemdBlocks(t, page, "## 1. Make the new key")
-	five, _ := systemdBlocks(t, page, "## 5. See who")
+	five, _ := systemdBlocks(t, docPage(t, keysFromLogsPage), "## Who still has an old TACACS+ key")
 	six, _ := systemdBlocks(t, page, "## 6. Take the old key away")
 	if len(one) != 2 || len(five) != 1 || len(six) != 1 {
 		t.Fatalf("the systemd tabs of %s have %d, %d and %d blocks, want 2, 1 and 1", deviceKeyPage, len(one), len(five), len(six))
@@ -434,7 +434,7 @@ func deviceKeyCell(t *testing.T, u stack) {
 	waitLogin("the old key to log in while it is accepted", v1Key, 30*time.Second)
 
 	// 5. The log of who used which version, as the page saves it.
-	b.runPage(deviceKeyPage, "step 5, the log", five[0])
+	b.runPage(keysFromLogsPage, "the log", five[0])
 	if n := strings.TrimSpace(b.sh("wc -l < " + pageHome + "/port49d-a.log")); n == "0" {
 		t.Fatal("the page's command saved an empty log")
 	}
