@@ -123,7 +123,7 @@ func TestEachExampleIsAccepted(t *testing.T) {
 			t.Errorf("%s: the example %q is another command's", name, example)
 			continue
 		}
-		for flag, to := range map[string]string{"config": none, "broker-config": none, "dir": none, "metrics": "127.0.0.1:1"} {
+		for flag, to := range map[string]string{"config": none, "broker-config": none, "dir": none} {
 			if cmdhelp.Names(commandUsage[name], flag) {
 				f = append(f, "--"+flag, to)
 			}

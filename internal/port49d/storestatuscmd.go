@@ -50,7 +50,7 @@ func storeStatusText(s string) string {
 // GET /store/status on a process's metrics listener, the metrics_listen of the config file (defCfg), or defMetrics when
 // the default file is not there and no --config names one. Exit 0 when every
 // store answers, 3 when one does not (the answer is still printed), 1 when the listener does not answer or
-// another status is running, 2 on usage.
+// another status is running, 2 on usage, 1 too when the config file cannot be read.
 func storeStatusCmd(bin, defCfg, defMetrics string, args []string, stdout, stderr io.Writer) int {
 	name := bin + " store-status"
 	fs := flag.NewFlagSet(bin+" store-status", flag.ContinueOnError)
@@ -68,7 +68,7 @@ func storeStatusCmd(bin, defCfg, defMetrics string, args []string, stdout, stder
 	}
 	if err != nil {
 		fmt.Fprintln(stderr, name+":", storeStatusLine(err.Error()))
-		return 2
+		return 1
 	}
 	dial, err := healthcheck.DialAddr(listen)
 	if err != nil {
