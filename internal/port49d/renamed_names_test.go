@@ -2,6 +2,8 @@ package port49d
 
 import (
 	"bytes"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -46,6 +48,25 @@ func TestAnOldRevokeFlagSaysTheNewOne(t *testing.T) {
 		_, code, _ := parseOffline(proc, "/nonexistent.yaml", []string{"--offline", "--lift", "--principal", "user:a@example.com"}, &out)
 		if want := proc + " revoke: `--lift` is now called `--undo`"; code != 2 || !strings.Contains(out.String(), want) {
 			t.Errorf("%s: exit %d, printed %q, want %q", proc, code, out.String(), want)
+		}
+	}
+}
+
+// A revocations file written with the old kind word is refused with the
+// renames sentence, and a kind nobody knows names both words that load.
+func TestTheOldRevocationKindSaysTheNewOne(t *testing.T) {
+	for kind, want := range map[string]string{
+		"cert": "`cert` is now called `certificate`",
+		"zzz":  "kind must be principal or certificate",
+	} {
+		path := filepath.Join(safeDir(t), "revocations.json")
+		body := `{"revocations":[{"kind":"` + kind + `","key":"user:a@b","at":"2026-10-02T03:12:09Z","origin":"o"}]}`
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		_, err := loadRevocations(path)
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("kind %q: %v, want %q", kind, err, want)
 		}
 	}
 }

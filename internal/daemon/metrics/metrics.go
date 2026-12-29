@@ -351,7 +351,7 @@ type Metrics struct {
 	// 33). No labels.
 	EndWarnings prometheus.Counter
 	// port49_revocations_total{by, outcome}: revocations by what they named,
-	// principal or cert (a standing mark), self (a principal ending its own
+	// principal or certificate (a standing mark), self (a principal ending its own
 	// sessions) or key (one (device, username) ended), and outcome: applied,
 	// partial (a later step failed) or lifted (spec §5.1.4; decision 34).
 	Revocations *prometheus.CounterVec

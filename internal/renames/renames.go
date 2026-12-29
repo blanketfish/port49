@@ -86,7 +86,7 @@ var table = []Entry{
 	{Scope: "port49 platform export", Old: "--config", New: "--port49d-config", Search: `port49 (policy test|policy diff|inventory diff|platform export|devices check-config)[^\n]*--config\b|--config PORT49D_YAML|"(policy", "test|policy", "diff|inventory", "diff|platform", "export|devices", "check-config)"[^\n]*"--config"`},
 	{Scope: "port49 devices check-config", Old: "--config", New: "--port49d-config", Search: `port49 (policy test|policy diff|inventory diff|platform export|devices check-config)[^\n]*--config\b|--config PORT49D_YAML|"(policy", "test|policy", "diff|inventory", "diff|platform", "export|devices", "check-config)"[^\n]*"--config"`},
 	{Scope: "broker.identity type", Old: "x509", New: "certificate", Search: `\btype: *x509\b|"type": *"x509"|\{type: x509\b`},
-	{Scope: "revocation kind", Old: "cert", New: "certificate", Search: `"kind": *"cert"|"by": *"cert"|\brv/cert/|RevocationCert += +"cert"`},
+	{Scope: "revocation kind", Old: "cert", New: "certificate", Search: `"kind": *"cert"|"by": *"cert"|\brv/cert/|RevocationCert += +"cert"|principal or cert\b[^i]`},
 	{Scope: "config.EtcdConfig", Old: "daemon", New: "port49d", Search: `etcd\.daemon\b|\bdaemon: *\{cert_file`},
 	{Scope: "port49d key encryption", Old: "--daemon-user", New: "--port49d-user"},
 	{Scope: "metric label component", Old: "daemon", New: "port49d", Search: `component[=:] *\\?"daemon\\?"`},

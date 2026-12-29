@@ -23,6 +23,7 @@ import (
 	"github.com/blanketfish/port49/internal/decision"
 	"github.com/blanketfish/port49/internal/fence"
 	"github.com/blanketfish/port49/internal/inventory"
+	"github.com/blanketfish/port49/internal/renames"
 	"github.com/blanketfish/port49/internal/store"
 )
 
@@ -95,7 +96,10 @@ func readRevocations(path string) ([]store.Revocation, error) {
 		at, err := time.Parse(time.RFC3339Nano, e.At)
 		switch {
 		case e.Kind != store.RevocationPrincipal && e.Kind != store.RevocationCert:
-			return nil, fmt.Errorf("revocation %d: kind must be principal or cert", i)
+			if old, ok := renames.Lookup("revocation kind", e.Kind); ok {
+				return nil, fmt.Errorf("revocation %d: %s", i, old.Message())
+			}
+			return nil, fmt.Errorf("revocation %d: kind must be principal or certificate", i)
 		case e.Key == "" || len(e.Key) > 4096 || !utf8.ValidString(e.Key) ||
 			strings.IndexFunc(e.Key, func(r rune) bool { return r < 0x20 || r == 0x7f }) >= 0:
 			return nil, fmt.Errorf("revocation %d: its key is empty, too long, or not printable", i)
