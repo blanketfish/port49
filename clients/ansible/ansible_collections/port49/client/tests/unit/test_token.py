@@ -144,6 +144,14 @@ class Plugin(PluginCase):
             self.lookup(["denied"])
         self.assertEqual(sum(1 for c in self.calls.agent if c[0] == "token"), 2)  # a deny is one call, no retry here
 
+    def test_a_length_of_time_is_taken_for_ttl_and_a_bad_one_is_named(self):
+        self.lookup(["leaf1"], ttl="5m")
+        self.assertEqual(self.calls.agent[-1], ("token", "leaf1", False, "5m"))
+        for bad in ("soon", "5 m"):
+            with self.assertRaises(AnsibleError) as cm:
+                self.lookup(["leaf1"], ttl=bad)
+            self.assertIn("ttl", str(cm.exception))
+
     def test_a_workload_deny_for_one_device_names_the_code(self):
         # The run refused leaf2: the lookup for leaf2 fails with the code.
         with self.assertRaises(AnsibleError) as cm:

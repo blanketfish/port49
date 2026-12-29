@@ -29,8 +29,8 @@ options:
     type: bool
     default: false
   ttl:
-    description: The lifetime asked for, in seconds. The broker clamps it.
-    type: int
+    description: The lifetime asked for, in seconds such as C(300), or as a length of time such as C(5m). The broker clamps it.
+    type: raw
   port49:
     description: The port49 CLI.
     type: str
@@ -51,8 +51,8 @@ options:
     description: Workload mode, a touch key reference.
     type: str
   deadline:
-    description: Workload mode, how long to retry the broker, in seconds.
-    type: int
+    description: Workload mode, how long to retry the broker, in seconds such as C(120), or as a length of time such as C(2m).
+    type: raw
   known_hosts_file:
     description:
       - The file C(network_cli) keeps a device's address in. Only a device whose C(ansible_connection) is
@@ -324,6 +324,12 @@ class LookupModule(LookupBase):
                   "pip install ./clients/python from the port49 repository")
         opt = self.get_option
         field, enable, ttl = opt("field") or "login", bool(opt("enable")), opt("ttl")
+        for name in ("ttl", "deadline"):
+            if opt(name) is not None:
+                try:
+                    port49.client.seconds_arg(opt(name), name)
+                except ValueError as e:
+                    _fail(f"port49: {e}")
         if field == "enable" and not enable:
             _fail("port49: field=enable needs enable=true: no enable token is minted without it")
         # Present counts, even when empty (an unset variable): never fall back to the agent as the person.

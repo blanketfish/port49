@@ -65,7 +65,7 @@ class WorkloadTest(unittest.TestCase):
         argv = fake.argvs(self.dir)[0]
         self.assertEqual(argv[:2], ["workload", "token"])
         self.assertIn("--devices-file", argv)
-        self.assertEqual(argv[argv.index("--format") + 1], "json")
+        self.assertIn("--json", argv)
         self.assertNotIn("leaf1", argv)  # names travel in the file, never a flag
         self.assertEqual(fake.device_files(self.dir), [["leaf1", "leaf2", "core1"]])
 
@@ -115,6 +115,18 @@ class WorkloadTest(unittest.TestCase):
                             ("--ttl", "600s")]:
             self.assertEqual(argv[argv.index(flag) + 1], value)
         self.assertIn("--enable", argv)
+
+    def test_a_length_of_time_is_taken_as_well_as_seconds(self):
+        for given, want in [(300, "300s"), ("300", "300s"), ("5m", "5m"), ("1h30m", "1h30m"), (2.9, "2s")]:
+            self.workload({"stdout": json.dumps(MINTED)}, deadline=given).tokens(["leaf1"], ttl=given)
+            argv = fake.argvs(self.dir)[-1]
+            self.assertEqual(argv[argv.index("--ttl") + 1], want)
+            self.assertEqual(argv[argv.index("--deadline") + 1], want)
+
+    def test_a_length_that_is_not_one_is_refused_before_the_cli_runs(self):
+        for bad in ("five minutes", "5 m", "-1m", "m", True):
+            with self.assertRaises(ValueError):
+                self.workload({"stdout": json.dumps(MINTED)}).tokens(["leaf1"], ttl=bad)
 
     def test_no_token_in_errors(self):
         with self.assertRaises(Port49Error) as cm:

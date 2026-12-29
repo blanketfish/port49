@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import subprocess
 import tempfile
 import time
@@ -27,6 +28,23 @@ CLASSES = {
 # broker_unavailable may have minted, so it is Temporary but not retried; a key or PIN failure,
 # a deny, a broker_refused and a touch_timeout are never run again unasked.
 RETRIED = {"revocation_running", "connection_changed"}
+
+
+_DURATION = re.compile(r"^(\d+(\.\d+)?(ms|s|m|h))+$")
+
+
+def seconds_arg(value, name="duration"):
+    """A ttl or a deadline as the CLI reads it: 300 or "300" is 300 seconds, and "5m" or "1h30m" is that long."""
+    if isinstance(value, bool):
+        raise ValueError(f"{name} is a number of seconds, or a length of time such as 5m")
+    if isinstance(value, (int, float)):
+        return f"{int(value)}s"
+    text = str(value).strip()
+    if text.isdigit():
+        return f"{int(text)}s"
+    if _DURATION.match(text):
+        return text
+    raise ValueError(f"{name} {text!r} is not a number of seconds, or a length of time such as 5m or 1h30m")
 
 
 @dataclass(frozen=True)
@@ -139,7 +157,7 @@ class Agent:
         return obj
 
     def token(self, device, enable=False, ttl=None):
-        args = ["token", "--json"] + (["--enable"] if enable else []) + (["--ttl", f"{int(ttl)}s"] if ttl else [])
+        args = ["token", "--json"] + (["--enable"] if enable else []) + (["--ttl", seconds_arg(ttl, "ttl")] if ttl else [])
         argv = self._argv(*args) + ["--", device]
         for attempt in range(self.attempts):
             got = self._once(argv, device)
@@ -184,7 +202,7 @@ def _by_exit(ran, what):
 
 
 def _sweep_of(obj):
-    """(MintResults, stopped code or None) of a `workload token --format json` object. A null list is
+    """(MintResults, stopped code or None) of a `workload token --json` object. A null list is
     an empty one. Raises KeyError, TypeError or AttributeError on a shape that is not the CLI's."""
     res = MintResults(
         {it["device"]: Token.of(it) for it in obj.get("results") or [] if it.get("login")},
@@ -216,7 +234,7 @@ class Workload:
         if broker_crl:
             self.flags += ["--broker-crl", broker_crl]
         if deadline:
-            self.flags += ["--deadline", f"{int(deadline)}s"]
+            self.flags += ["--deadline", seconds_arg(deadline, "deadline")]
 
     def identity(self):
         ran = _run.run([self.port49, "workload", "identity", *self.flags, "--json"], stdin=subprocess.DEVNULL,
@@ -237,7 +255,7 @@ class Workload:
                 raise ValueError("devices must be a non-empty list of names, none empty, padded with whitespace, "
                                  "starting with # or holding a line break")
         flags = ["--enable"] if enable else []
-        flags += ["--ttl", f"{int(ttl)}s"] if ttl else []
+        flags += ["--ttl", seconds_arg(ttl, "ttl")] if ttl else []
         flags += ["--purpose", purpose] if purpose else []
         res = MintResults({}, {})
         err = self._once(flags, devices, scope, res)
@@ -250,7 +268,7 @@ class Workload:
         """The one run, its answer merged into res: the error to raise, or None. The answer, which
         may hold tokens, stays in this frame, so no traceback of the caller's can carry it in its
         locals."""
-        argv = [self.port49, "workload", "token", *self.flags, "--format", "json", *flags]
+        argv = [self.port49, "workload", "token", *self.flags, "--json", *flags]
         with tempfile.TemporaryDirectory(prefix="port49-") as tmp:
             if scope is not None:
                 argv += ["--scope", scope]
