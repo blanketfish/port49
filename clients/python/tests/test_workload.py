@@ -122,7 +122,7 @@ class WorkloadTest(unittest.TestCase):
         self.assertNotIn("LOGINTOKEN", str(cm.exception))
 
     def test_identity(self):
-        obj = {"principal": "spiffe://corp/oxidized", "method": "cert", "subject": "svc"}
+        obj = {"principal": "spiffe://corp/oxidized", "method": "certificate", "subject": "svc"}
         self.assertEqual(self.workload({"stdout": json.dumps(obj)}).identity(), obj)
         argv = fake.argvs(self.dir)[0]
         self.assertEqual(argv[:2], ["workload", "identity"])

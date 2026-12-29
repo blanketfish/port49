@@ -144,7 +144,7 @@ func TestSubjectsAndDirectoryShapes(t *testing.T) {
 	l := NewJSONLines(&b)
 	l.Emit(Record{TS: time.Unix(1_000_000, 0), Event: EventMint, Verdict: VerdictPermit, Reason: GrantsMatched,
 		Principal: "user:alice@corp.example.com",
-		Auth: &Auth{Method: "cert", Directory: &Directory{Source: "grace", VerifiedAt: "1970-01-12T13:46:40Z",
+		Auth: &Auth{Method: "certificate", Directory: &Directory{Source: "grace", VerifiedAt: "1970-01-12T13:46:40Z",
 			Server: "ldaps://dc-01", Site: "us-west"}},
 		Policy: &Policy{Bundle: "sha256:b", Subjects: []string{"netops_oncall", "netops_ro"}}})
 	var m map[string]any
@@ -206,7 +206,7 @@ func TestRevocationNamesAnOIDCSession(t *testing.T) {
 
 func TestSignInRecordBlocksMarshalAsTheSpecSays(t *testing.T) {
 	b, err := json.Marshal(Record{Event: EventIssue,
-		Auth: &Auth{Method: "cert", DirectoryPassword: &DirectoryPassword{AMR: []string{"pwd", "otp"},
+		Auth: &Auth{Method: "certificate", DirectoryPassword: &DirectoryPassword{AMR: []string{"pwd", "otp"},
 			AuthTime: "2026-10-14T00:00:00Z", EntrySHA256: "ab"}},
 		SignIn: &SignIn{Source: "192.0.2.0/32", Failed: "second_factor_skew", SkewSeconds: -90}})
 	if err != nil {

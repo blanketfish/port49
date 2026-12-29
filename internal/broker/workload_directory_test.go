@@ -225,7 +225,7 @@ func TestASessionRefreshSettlesAWorkloadsUsernameAsTheMintDoes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rep, err := f.b.RefreshSession(context.Background(), m, &a, store.Credential{Method: "cert"}, f.b.Now(), nil, nil, "", nil)
+	rep, err := f.b.RefreshSession(context.Background(), m, &a, store.Credential{Method: "certificate"}, f.b.Now(), nil, nil, "", nil)
 	if err != nil || len(rep.Sessions) != 1 || rep.Sessions[0].Outcome != "extended" {
 		t.Fatalf("its own declared username refused its refresh: %+v %v", rep, err)
 	}
@@ -233,7 +233,7 @@ func TestASessionRefreshSettlesAWorkloadsUsernameAsTheMintDoes(t *testing.T) {
 	other.Principal = "spiffe://corp.example.com/host/other"
 	om := policy.Member{Principal: other.Principal, Domain: policy.DomainMachines, Directory: true,
 		Username: "svc-oxidized", GroupNames: other.GroupNames}
-	if _, err := f.b.RefreshSession(context.Background(), om, &other, store.Credential{Method: "cert"}, f.b.Now(),
+	if _, err := f.b.RefreshSession(context.Background(), om, &other, store.Credential{Method: "certificate"}, f.b.Now(),
 		nil, nil, "", nil); !errors.Is(err, directory.ErrUsernameTaken) {
 		t.Fatalf("another workload's entry name: %v", err)
 	}

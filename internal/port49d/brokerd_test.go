@@ -676,7 +676,7 @@ func TestTheSettlePassKeepsAFreshProofsTokenUnderAnAddedRequirement(t *testing.T
 		ID: "fresh", Secret: []byte(fresh), Kind: store.KindLogin, ExpiresAt: rig.now.Add(res.TokenTTL),
 		Principal: alice, Username: res.Username, BlobHash: hash, MaxSessionAge: res.SessionAge.Of(rig.b.MaxSessionAge),
 		Enable: res.Enable, MaxPrivilege: res.MaxPrivilege, AuthTime: rig.now, MintedAt: rig.now,
-		Credential: store.Credential{Method: "cert", MFAMethod: "hardware_key_touch",
+		Credential: store.Credential{Method: "certificate", MFAMethod: "hardware_key_touch",
 			MFAAt: rig.now.Add(-30 * time.Second), MFAFresh: true}}); err != nil {
 		t.Fatal(err)
 	}

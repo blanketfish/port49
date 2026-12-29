@@ -34,7 +34,7 @@ func workloadBroker(t *testing.T, answer func(w http.ResponseWriter, req api.Min
 func workloadBrokerPaged(t *testing.T, batchMax int, answer func(w http.ResponseWriter, req api.MintRequest)) []string {
 	t.Helper()
 	return workloadBrokerWith(t, batchMax, answer, api.Identity{Principal: "spiffe://corp.example.com/host/oxidized-01",
-		Method: "cert", Subject: "svc_oxidized"})
+		Method: "certificate", Subject: "svc_oxidized"})
 }
 
 // workloadBrokerWith is workloadBrokerPaged with the identity /v1/identity answers.
@@ -323,7 +323,7 @@ func TestWorkloadIdentityPrintsTheWorkload(t *testing.T) {
 // The identity's text is the broker's: printed as one safe line each.
 func TestWorkloadIdentityPrintsSafeText(t *testing.T) {
 	flags := workloadBrokerWith(t, 100, mixed, api.Identity{Principal: "spiffe://corp.example.com/host/a\x1b[2Jb",
-		Method: "cert", Subject: "svc\nforged", Groups: []string{"g\x1b1"},
+		Method: "certificate", Subject: "svc\nforged", Groups: []string{"g\x1b1"},
 		Grants: []api.IdentityGrant{{Scope: "all\r", Roles: []string{"r\x07"}}}, AuthTime: "now\x1b"})
 	var out, errb bytes.Buffer
 	if code := run(append([]string{"workload", "identity"}, flags...), &out, &errb); code != 0 ||

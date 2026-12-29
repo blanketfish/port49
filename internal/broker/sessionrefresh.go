@@ -338,7 +338,7 @@ func (b *Broker) refuseRefresh(w http.ResponseWriter, now time.Time, principal s
 	via *decision.OIDC, viaDir *decision.DirectoryPassword, reason decision.Reason, code, detail string) {
 	b.Metrics.SessionRefreshes.WithLabelValues("refused").Inc()
 	b.emit(decision.Record{TS: now, Event: decision.EventRefresh, Verdict: decision.VerdictDeny, Reason: reason,
-		Principal: principal, Auth: &decision.Auth{Method: "cert", Fingerprint: cred.Fingerprint, OIDC: via,
+		Principal: principal, Auth: &decision.Auth{Method: "certificate", Fingerprint: cred.Fingerprint, OIDC: via,
 			DirectoryPassword: viaDir}})
 	writeError(w, http.StatusUnauthorized, code, detail)
 }

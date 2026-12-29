@@ -64,7 +64,7 @@ func TestAWorkloadCertificateIsAMachine(t *testing.T) {
 	wca := f.withWorkload(t)
 	cc, err := f.b.CertCallerOf(chainState(f.workloadCert(t, wca, workloadID), wca), f.now)
 	if err != nil || cc.Domain != DomainMachines || cc.Principal != workloadID || cc.Legacy != "" ||
-		cc.Cred.Method != "cert" || cc.Leaf == nil {
+		cc.Cred.Method != "certificate" || cc.Leaf == nil {
 		t.Fatalf("%+v %v", cc, err)
 	}
 }

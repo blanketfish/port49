@@ -80,7 +80,7 @@ func CertIdentity(cs *tls.ConnectionState, now time.Time) (store.Credential, *x5
 	chain := cs.VerifiedChains[0]
 	leaf := chain[0]
 	sum := sha256.Sum256(leaf.Raw)
-	cred := store.Credential{Method: "cert", Fingerprint: "sha256:" + hex.EncodeToString(sum[:]),
+	cred := store.Credential{Method: "certificate", Fingerprint: "sha256:" + hex.EncodeToString(sum[:]),
 		Issuer: leaf.Issuer.String(), Serial: leaf.SerialNumber.Text(16), Subject: leaf.Subject.String()}
 	for _, c := range chain {
 		if now.Before(c.NotBefore) || now.After(c.NotAfter) {

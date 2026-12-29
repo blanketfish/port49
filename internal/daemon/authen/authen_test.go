@@ -1187,7 +1187,7 @@ func (f *fixture) certBToken(t *testing.T) wire.AuthenStart {
 	if _, err := f.st.PutToken(context.Background(), store.TokenKey{NAS: "leaf-01", Username: "alice"},
 		store.Token{ID: "b", Secret: []byte(secret), Kind: store.KindLogin, Username: "alice",
 			Principal:  "user:alice@example.com",
-			Credential: store.Credential{Method: "cert", Issuer: "ca", Serial: "0b"}, Enable: "token",
+			Credential: store.Credential{Method: "certificate", Issuer: "ca", Serial: "0b"}, Enable: "token",
 			MaxPrivilege: 15, MintedAt: f.now.Add(-time.Minute), ExpiresAt: f.now.Add(time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
@@ -1330,7 +1330,7 @@ func TestALoginRefusedAfterItsJoinReplaysNoPassOnceTheRevocationIsLifted(t *test
 	if _, err := f.st.PutToken(context.Background(), store.TokenKey{NAS: "leaf-01", Username: "alice"},
 		store.Token{ID: "c", Secret: []byte(later), Kind: store.KindLogin, Username: "alice",
 			Principal:  "user:alice@example.com",
-			Credential: store.Credential{Method: "cert", Issuer: "ca", Serial: "0c"}, Enable: "token",
+			Credential: store.Credential{Method: "certificate", Issuer: "ca", Serial: "0c"}, Enable: "token",
 			MaxPrivilege: 15, MintedAt: f.now, ExpiresAt: f.now.Add(time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
@@ -1519,7 +1519,7 @@ func TestACommittedJoinWhoseReplyWasLostReplaysPass(t *testing.T) {
 	if _, err := f.st.PutToken(context.Background(), store.TokenKey{NAS: "leaf-01", Username: "alice"},
 		store.Token{ID: "a", Secret: []byte(certA), Kind: store.KindLogin, Username: "alice",
 			Principal:  "user:alice@example.com",
-			Credential: store.Credential{Method: "cert", Issuer: "ca", Serial: "0a"}, Enable: "token",
+			Credential: store.Credential{Method: "certificate", Issuer: "ca", Serial: "0a"}, Enable: "token",
 			MaxPrivilege: 15, MintedAt: f.now.Add(-time.Minute), ExpiresAt: f.now.Add(time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
@@ -1814,7 +1814,7 @@ func TestAnEnableReplayUnderAMarkOnThePresentedCertificateIsRefused(t *testing.T
 	if _, err := f.st.PutToken(context.Background(), store.TokenKey{NAS: "leaf-01", Username: "alice"},
 		store.Token{ID: "en", Secret: []byte(secret), Kind: store.KindEnable, Username: "alice",
 			Principal:  "user:alice@example.com",
-			Credential: store.Credential{Method: "cert", Issuer: "ca", Serial: "0b"},
+			Credential: store.Credential{Method: "certificate", Issuer: "ca", Serial: "0b"},
 			ExpiresAt:  f.now.Add(time.Minute)}); err != nil {
 		t.Fatal(err)
 	}
@@ -2544,7 +2544,7 @@ func TestAReplaceKeepsTheKeysItShares(t *testing.T) {
 		cs = &certReachStore{Store: st, certKey: certKey, ref: ref}
 		return cs
 	})
-	cert := store.Credential{Method: "cert", Issuer: "ca", Serial: "01"}
+	cert := store.Credential{Method: "certificate", Issuer: "ca", Serial: "01"}
 	f.seedLoginWith(t, "token", 15, func(c *store.Context) {
 		c.Credential = cert
 		c.SessionExpires = f.now.Add(time.Minute)
@@ -2730,7 +2730,7 @@ func TestALoginIndexesNoBlankSidOrCertificate(t *testing.T) {
 		cred store.Credential
 	}{
 		{"oidc", store.Credential{Method: "oidc", Sid: "sid-1", Sub: "a7f3"}},
-		{"certificate", store.Credential{Method: "cert", Issuer: "ca", Serial: "01"}},
+		{"certificate", store.Credential{Method: "certificate", Issuer: "ca", Serial: "01"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			f := setup(t)

@@ -48,14 +48,14 @@ func TestAnOIDCPersonMints(t *testing.T) {
 		t.Fatalf("tokens %d %v", len(toks), err)
 	}
 	cred := toks[0].Credential
-	if cred.Method != "cert" || cred.Sub != "sub-alice" || cred.Sid != store.SidKey(iss.URL, "s-sub-alice") ||
+	if cred.Method != "certificate" || cred.Sub != "sub-alice" || cred.Sid != store.SidKey(iss.URL, "s-sub-alice") ||
 		strings.Join(cred.AMR, ",") != "pwd,otp" || cred.ACR != "1" {
 		t.Fatalf("credential %+v", cred)
 	}
 	mints := eventsOf(f.records(t), decision.EventMint)
 	auth := mints[len(mints)-1]["auth"].(map[string]any)
 	o, _ := auth["oidc"].(map[string]any)
-	if auth["method"] != "cert" || o["issuer"] != iss.URL || o["sub"] != "sub-alice" || o["sid"] != "s-sub-alice" {
+	if auth["method"] != "certificate" || o["issuer"] != iss.URL || o["sub"] != "sub-alice" || o["sid"] != "s-sub-alice" {
 		t.Fatalf("the mint record's auth: %v", auth)
 	}
 	for _, key := range []string{store.SidKey(iss.URL, "s-sub-alice"), store.OIDCKey(store.OIDCSub, iss.URL, "sub-alice")} {
@@ -343,7 +343,7 @@ func TestIdentityAnswersAnOIDCCaller(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &id); err != nil || w.Code != 200 {
 		t.Fatalf("%s", shown(w))
 	}
-	if id.Principal != alicePrincipal || id.Method != "cert" || id.OIDC == nil || id.OIDC.Issuer != iss.URL ||
+	if id.Principal != alicePrincipal || id.Method != "certificate" || id.OIDC == nil || id.OIDC.Issuer != iss.URL ||
 		id.OIDC.Sid != "s-sub-alice" || id.AuthTime != f.b.Now().UTC().Format(time.RFC3339) {
 		t.Fatalf("identity %+v", id)
 	}

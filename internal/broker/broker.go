@@ -903,7 +903,7 @@ func (b *Broker) authenticate(w http.ResponseWriter, r *http.Request, event, not
 		}
 		b.emit(decision.Record{TS: now, Event: event, Verdict: decision.VerdictDeny,
 			Reason: reason, Principal: named,
-			Auth: &decision.Auth{Method: "cert", Fingerprint: cred.Fingerprint}})
+			Auth: &decision.Auth{Method: "certificate", Fingerprint: cred.Fingerprint}})
 		writeError(w, http.StatusUnauthorized, string(reason), err.Error())
 		return caller{}, false
 	}

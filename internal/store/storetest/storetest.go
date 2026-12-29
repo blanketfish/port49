@@ -697,7 +697,7 @@ func TokenCarriesItsProof(t *testing.T, newStore func() store.Store, now time.Ti
 		id := fmt.Sprintf("fresh-%v", fresh)
 		if _, err := s.PutToken(ctx, k, store.Token{ID: id, Secret: []byte("secret-" + id), Kind: store.KindLogin,
 			ExpiresAt: now.Add(time.Minute), Principal: "user:alice", Username: k.Username, MintedAt: now,
-			Credential: store.Credential{Method: "cert", MFAMethod: "hardware_key_touch",
+			Credential: store.Credential{Method: "certificate", MFAMethod: "hardware_key_touch",
 				MFAAt: now.Add(-30 * time.Second), MFAFresh: fresh}}); err != nil {
 			t.Fatal(err)
 		}

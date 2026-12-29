@@ -534,7 +534,7 @@ func TestAClientCertificateIsRefusedAtTheExchange(t *testing.T) {
 	if len(recs) != 1 || recs[0]["verdict"] != "deny" || recs[0]["reason"] != "trust_domain_unresolved" {
 		t.Fatalf("%v", recs)
 	}
-	if auth, _ := recs[0]["auth"].(map[string]any); auth["method"] != "cert" {
+	if auth, _ := recs[0]["auth"].(map[string]any); auth["method"] != "certificate" {
 		t.Fatalf("the credential presented was a certificate: %v", recs[0]["auth"])
 	}
 	if n := testutil.ToFloat64(f.b.Metrics.CertificatesIssued.WithLabelValues("refused")); n != 1 {

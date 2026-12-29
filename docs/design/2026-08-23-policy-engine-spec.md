@@ -98,7 +98,7 @@ the policy string are the same string and the subject matcher is a comparison:
 | machine OIDC | `app:` + the token's `azp`, else its `client_id` claim, verbatim: a client the verifier's `clients` lists, the token's `sub` that client's pinned identity; a token carrying a person's session claim (`auth_time`, `sid`, `nonce`, `scp`, `amr`) or an `idtyp` other than `app` is never a machine's (§13 decision 39 ruling 21) |
 
 Every example in this document that shows a principal shows the prefixed form. §5.1.4's
-`credential.method` takes `cert`, `oidc`, or `k8s`, matching the verifier types.
+`credential.method` takes `certificate`, `oidc`, or `k8s`, matching the verifier types.
 
 The amendment removes the human OIDC row's former "`preferred_username` by default": OIDC Core
 §5.7 says a relying party must not rely on that claim being unique, and Keycloak's documented
@@ -943,7 +943,7 @@ otherwise impossible?**
 
 ```
 credential:
-  method       cert | oidc | k8s     the verifier type that validated it (§2)
+  method       certificate | oidc | k8s    the verifier type that validated it (§2)
 
   # cert
   fingerprint  sha256:4c1e…        what an operator or tool actually pastes
@@ -996,7 +996,7 @@ the credential MUST be valid when the broker resolves it — and not the session
 every hour for no security gain. Session lifetime is port49 policy, held in
 `session_expires` and derived from `auth_time` (§5.6).
 
-**A certificate port49 issued** (plan 9b; §13 decision 43) carries both halves: `method: cert`
+**A certificate port49 issued** (plan 9b; §13 decision 43) carries both halves: `method: certificate`
 with its fingerprint, issuer (the broker's issuing CA), serial and subject, and the `iss`, `sub`,
 `sid`, `amr` and `acr` of the OIDC sign-in it was issued on, read from its one URI SAN. So a
 back-channel logout naming that `sid` reaches the certificate's sessions, and a revocation by its
@@ -1059,7 +1059,7 @@ is still held (see below); an OIDC back-channel logout, by `sid` or `sub`, with 
 (below).
 
 **A workload certificate, as built (plan 8; §13 decision 40).** A workload certificate is a
-certificate credential like a person's: `method: cert`, its fingerprint, issuer, serial and
+certificate credential like a person's: `method: certificate`, its fingerprint, issuer, serial and
 subject, and the marks, `certificate_status` and the listener's copy apply to it unchanged. Its
 principal is its SPIFFE ID, so a renewal, which brings a new serial under the same ID, needs
 nothing from port49, and a mark by certificate does not follow it: to stop a workload, revoke its
@@ -13901,7 +13901,7 @@ Renamed names:
 **88. The decision log's and the metrics' names are renamed so that one word means one thing** (the owner, 2026-12-29; the second of the names audit's steps). Everything a person's log query,
 dashboard or alert reads is changed together here, before the first release, so that none has to change later. Ruling 1 (one word for an admin right, its operation and its log event): the
 events of the four admin rights are `forget_principal`, `reset_second_factor`, `unlock_sign_in` and `import_enrollments`, as the rights and the touch records of operations are; each record's block takes the same
-name (`forget_principal` for the block that was `forget`). Nothing else about those records changes. Ruling 2 (a device's address): `device.address` is the device's address, as the inventory says `addresses` and `port49 token --json` says `address`; `device.nas` is gone. The store's key `(nas, username)` is an internal name and stays. Ruling 3 (a name is `privilege`, a number is `priv_lvl`): the level the device asked at is `session.priv_lvl`, the level port49 held is `session.held_priv_lvl`, and the block of a lowered level is `session.priv_lvl_clamped`, as `request.priv_lvl` and `packet_fields.priv_lvl` already are; `privilege` stays the word for a level's name (`readonly`) in the policy and the log. Ruling 4 (a certificate's fingerprint): a certificate has a fingerprint, `sha256:` and the hex digest, as `auth.fingerprint` and `certificate.fingerprint` have; `device.cert_fingerprint` and `unvalidated.cert_fingerprint` are written so, and a field ending `_sha256` holds bare hex of something else (a credential, a body). The one change of a value in this decision is this prefix. Ruling 5 (two small ones): a time is `*_at` where the log holds a moment, so `session.session_expires_at` is the one name of the session's end (the stored context keeps its own field name); and the block of an `issue_touch_refused` record is `issue_touch`, beside the event and the metric `port49_issue_touch_total`. Ruling 6 (the undoing of a revocation): the right is `undo_revocations` (decision 87), its reason is `revocation_undone`, and its admin operation, which the touch covers and the `admin_touch` record names, is `undo`; the words "lift" and "lifted" stay in the endpoint's path and in text that says what was done. The reasons of §5.7 are a closed vocabulary: its table above holds the new word first. Ruling 7 (the metrics and alerts): a metric or an alert is named in the words the documentation uses, and a certificate's expiry ends `_cert_expiry_timestamp_seconds` in every family. The table below holds each: the store's keeper is the `upkeep` (`port49_store_upkeep_held`, alert `port49_store_upkeep_stopped`), the session records still to be saved are `session_changes`, the pause of minting is `port49_broker_minting_paused`, and the directory's saved entries and the revocations are what the `feed` label calls them (`directory_entries`, `revocations`). `circuit_open`, `shed`, `reindexed`, `crypt` and `fence` stay, because a Prometheus user knows the word or the alert's text is enough. A dashboard or silence written against an old name finds nothing: that is the cost of doing it before the first release. RULINGS_HERE Ruling 9 (the guard): the names below are in `internal/renames`, and the
+name (`forget_principal` for the block that was `forget`). Nothing else about those records changes. Ruling 2 (a device's address): `device.address` is the device's address, as the inventory says `addresses` and `port49 token --json` says `address`; `device.nas` is gone. The store's key `(nas, username)` is an internal name and stays. Ruling 3 (a name is `privilege`, a number is `priv_lvl`): the level the device asked at is `session.priv_lvl`, the level port49 held is `session.held_priv_lvl`, and the block of a lowered level is `session.priv_lvl_clamped`, as `request.priv_lvl` and `packet_fields.priv_lvl` already are; `privilege` stays the word for a level's name (`readonly`) in the policy and the log. Ruling 4 (a certificate's fingerprint): a certificate has a fingerprint, `sha256:` and the hex digest, as `auth.fingerprint` and `certificate.fingerprint` have; `device.cert_fingerprint` and `unvalidated.cert_fingerprint` are written so, and a field ending `_sha256` holds bare hex of something else (a credential, a body). The one change of a value in this decision is this prefix. Ruling 5 (two small ones): a time is `*_at` where the log holds a moment, so `session.session_expires_at` is the one name of the session's end (the stored context keeps its own field name); and the block of an `issue_touch_refused` record is `issue_touch`, beside the event and the metric `port49_issue_touch_total`. Ruling 6 (the undoing of a revocation): the right is `undo_revocations` (decision 87), its reason is `revocation_undone`, and its admin operation, which the touch covers and the `admin_touch` record names, is `undo`; the words "lift" and "lifted" stay in the endpoint's path and in text that says what was done. The reasons of §5.7 are a closed vocabulary: its table above holds the new word first. Ruling 7 (the metrics and alerts): a metric or an alert is named in the words the documentation uses, and a certificate's expiry ends `_cert_expiry_timestamp_seconds` in every family. The table below holds each: the store's keeper is the `upkeep` (`port49_store_upkeep_held`, alert `port49_store_upkeep_stopped`), the session records still to be saved are `session_changes`, the pause of minting is `port49_broker_minting_paused`, and the directory's saved entries and the revocations are what the `feed` label calls them (`directory_entries`, `revocations`). `circuit_open`, `shed`, `reindexed`, `crypt` and `fence` stay, because a Prometheus user knows the word or the alert's text is enough. A dashboard or silence written against an old name finds nothing: that is the cost of doing it before the first release. Ruling 8 (the way a certificate signed in): the method word of a certificate sign-in is `certificate` in the log's `auth.method`, in the stored credential and in `port49 identity --json`, and `oidc` and `directory_password` are as they were; a store holding a session with the old word shows it as written and nothing reads it back as a method. `revocation.by` keeps `cert`, because there it names what was revoked, not how someone signed in. Ruling 9 (the guard): the names below are in `internal/renames`, and the
 tests of decision 87 ruling 5 hold for them too: an old name is a failure anywhere in the tree outside the history that stays as written. Nothing prints a message for an old log field or metric: a consumer reads
 them, and the consistency test and the generated reference are the guard.
 
@@ -13935,6 +13935,7 @@ Renamed names:
 | `metrics` | `port49_inventory_generic_platform_devices` | `port49_inventory_devices_generic_platform` |
 | `metric label feed` | `marks` | `revocations` |
 | `metric label feed` | `pins` | `directory_entries` |
+| `credential method` | `cert` | `certificate` |
 | `decision log session` | `session_expires` | `session_expires_at` |
 | `decision log blocks` | `certificate_touch` | `issue_touch` |
 | `decision log session` | `privilege` | `priv_lvl` |

@@ -683,7 +683,7 @@ func wantRefusedRecords(t *testing.T, f *fixture, lb *lockedBuffer, certs ...tls
 		r := recs[i]
 		auth, _ := r["auth"].(map[string]any)
 		if r["event"] != "mint" || r["verdict"] != "deny" || r["reason"] != "credential_revoked" ||
-			r["principal"] != "user:alice@example.com" || auth["method"] != "cert" ||
+			r["principal"] != "user:alice@example.com" || auth["method"] != "certificate" ||
 			auth["fingerprint"] != cred.Fingerprint || r["device"] != nil || len(r) != 6 {
 			t.Fatalf("record %d: %v", i, r)
 		}

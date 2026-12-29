@@ -68,6 +68,7 @@ var table = []Entry{
 	{Scope: "metrics", Old: "port49_inventory_generic_platform_devices", New: "port49_inventory_devices_generic_platform"},
 	{Scope: "metric label feed", Old: "marks", New: "revocations", Search: `feed!?=\\?"marks`},
 	{Scope: "metric label feed", Old: "pins", New: "directory_entries", Search: `feed!?=\\?"pins`},
+	{Scope: "credential method", Old: "cert", New: "certificate", Search: `Method: *"cert"|"method": *"cert"|\bmethod: cert\b|"method"\) != "cert"`},
 	{Scope: "decision log session", Old: "session_expires", New: "session_expires_at", Search: `session\.session_expires\b|\["session_expires"\]`},
 	{Scope: "decision log blocks", Old: "certificate_touch", New: "issue_touch"},
 	{Scope: "decision log session", Old: "privilege", New: "priv_lvl", Search: `session\.privilege\b|"privilege": ?[0-9]|\["privilege"\]`, Allow: []string{"internal/engine"}},

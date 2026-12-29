@@ -58,7 +58,7 @@ func TestAWorkloadMints(t *testing.T) {
 	if mint["principal"] != workloadID {
 		t.Fatalf("the mint record %v", mint)
 	}
-	if auth, _ := mint["auth"].(map[string]any); auth["method"] != "cert" {
+	if auth, _ := mint["auth"].(map[string]any); auth["method"] != "certificate" {
 		t.Fatalf("auth %v", mint["auth"])
 	}
 }
@@ -135,7 +135,7 @@ func TestIdentityAnswersAWorkload(t *testing.T) {
 	res := f.call(context.Background(), chainState(w, wca), "GET", "/v1/identity", "")
 	var id api.Identity
 	if res.Code != http.StatusOK || json.Unmarshal(res.Body.Bytes(), &id) != nil || id.Principal != workloadID ||
-		id.Subject != "svc_oxidized" || id.Method != "cert" || len(id.GroupDNs) != 0 {
+		id.Subject != "svc_oxidized" || id.Method != "certificate" || len(id.GroupDNs) != 0 {
 		t.Fatalf("%s", answer(res))
 	}
 }

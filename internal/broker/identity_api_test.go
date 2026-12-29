@@ -30,7 +30,7 @@ func TestIdentityAnswersTheCallerAlone(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &id); err != nil {
 		t.Fatal(err)
 	}
-	if id.Principal != alicePrincipal || id.Subject != "netops" || id.Method != "cert" ||
+	if id.Principal != alicePrincipal || id.Subject != "netops" || id.Method != "certificate" ||
 		!strings.HasPrefix(id.Fingerprint, "sha256:") || len(id.API) != 0 || len(id.Groups) != 0 {
 		t.Fatalf("%+v", id)
 	}
@@ -129,7 +129,7 @@ func TestNoRightWidensAMintOrARefresh(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.advance(30 * time.Minute)
-	if _, err := f.b.RefreshSession(ctx, policy.MemberOf(alicePrincipal), nil, store.Credential{Method: "cert"}, f.b.Now(), nil, nil, "", nil); err != nil {
+	if _, err := f.b.RefreshSession(ctx, policy.MemberOf(alicePrincipal), nil, store.Credential{Method: "certificate"}, f.b.Now(), nil, nil, "", nil); err != nil {
 		t.Fatal(err)
 	}
 	c, err := f.st.GetContext(ctx, store.ContextKey{NAS: "nx1", Username: "carol"})
@@ -143,7 +143,7 @@ func TestNoRightWidensAMintOrARefresh(t *testing.T) {
 // after the bind (decision 34; pre-flight M8); any other path stays mint.
 func TestARefusalAtBindIsRecordedUnderItsEndpointsEvent(t *testing.T) {
 	f := newFixture(t, 8)
-	cred := store.Credential{Method: "cert", Fingerprint: "sha256:ab12"}
+	cred := store.Credential{Method: "certificate", Fingerprint: "sha256:ab12"}
 	for _, path := range []string{"/v1/identity", "/v1/explain", "/v1/tokens/revoke", "/v1/tokens", "/v1/refresh", "/nowhere"} {
 		f.b.RefusedAtBind(path, alicePrincipal, cred, decision.CredentialRevoked)
 	}

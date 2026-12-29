@@ -1389,7 +1389,7 @@ func TestTheCredentialCarriesTheProofIntoTheToken(t *testing.T) {
 	if err != nil || len(cands) != 1 {
 		t.Fatalf("%d tokens: %v", len(cands), err)
 	}
-	if c := cands[0].Credential; c.MFAMethod != "hardware_key_touch" || !c.MFAAt.Equal(provedAt) || c.Method != "cert" {
+	if c := cands[0].Credential; c.MFAMethod != "hardware_key_touch" || !c.MFAAt.Equal(provedAt) || c.Method != "certificate" {
 		t.Fatalf("credential = %+v, want the touch proof made at %s", c, provedAt)
 	}
 	// A device with no requirement carries none.

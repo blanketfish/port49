@@ -527,7 +527,7 @@ func TestRevokeEndToEnd(t *testing.T) {
 			}
 			r := step.got[0]
 			if str(r, "principal") != slicePrincipal || str(sub(r, "auth"), "fingerprint") != fp ||
-				str(sub(r, "auth"), "method") != "cert" {
+				str(sub(r, "auth"), "method") != "certificate" {
 				fail("the mint deny credential_revoked after %s revocation names principal %q, method %q, "+
 					"fingerprint %q; want %q, cert, %q", step.what, str(r, "principal"), str(sub(r, "auth"), "method"),
 					str(sub(r, "auth"), "fingerprint"), slicePrincipal, fp)

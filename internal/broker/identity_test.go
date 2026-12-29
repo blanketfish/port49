@@ -36,7 +36,7 @@ func TestIdentity(t *testing.T) {
 	if err != nil || p != "user:alice@example.com" {
 		t.Fatalf("principal: %q %v", p, err)
 	}
-	if cred.Method != "cert" || cred.Issuer == "" || cred.Serial == "" || !strings.HasPrefix(cred.Fingerprint, "sha256:") {
+	if cred.Method != "certificate" || cred.Issuer == "" || cred.Serial == "" || !strings.HasPrefix(cred.Fingerprint, "sha256:") {
 		t.Fatalf("credential: %+v", cred)
 	}
 

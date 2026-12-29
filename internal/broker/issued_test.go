@@ -82,7 +82,7 @@ func TestAnIssuedCertificateMintsAsItsSignIn(t *testing.T) {
 	recs := eventsOf(f.records(t), decision.EventMint)
 	auth, _ := recs[len(recs)-1]["auth"].(map[string]any)
 	o, _ := auth["oidc"].(map[string]any)
-	if auth["method"] != "cert" || o["sid"] != "s-sub-alice" || o["issuer"] != iss.URL {
+	if auth["method"] != "certificate" || o["sid"] != "s-sub-alice" || o["issuer"] != iss.URL {
 		t.Fatalf("the mint record's auth: %v", auth)
 	}
 	toks, err := f.st.Candidates(context.Background(), store.TokenKey{NAS: "leaf1", Username: "alice"})

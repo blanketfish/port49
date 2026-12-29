@@ -647,7 +647,7 @@ func TestEveryTokenIsIndexedInItsOwnWrite(t *testing.T) {
 	m, st, _ := minter(t)
 	ctx := context.Background()
 	sub := subject()
-	sub.Credential = store.Credential{Method: "cert", Issuer: "CN=Corp CA", Serial: "3f9a01"}
+	sub.Credential = store.Credential{Method: "certificate", Issuer: "CN=Corp CA", Serial: "3f9a01"}
 	if _, err := m.Mint(ctx, Request{Subject: sub, Device: "leaf-01", TTL: time.Minute}); err != nil {
 		t.Fatal(err)
 	}
