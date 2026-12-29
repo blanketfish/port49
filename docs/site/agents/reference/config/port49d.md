@@ -13,7 +13,7 @@ The complete entries of [port49d and the broker](../../../reference/config/port4
 
 port49d reads `port49d.yaml` once, at start. `port49-broker.yaml` is the same schema, read by `port49-broker`.
 
-**A change takes effect at the next restart**, except for [the files port49 reads again while it runs](../../../../reference/config/port49d.md#read-again) and what an entry says SIGHUP re-reads.
+**A change takes effect at the next restart**, except for [the files port49 reads again while it runs](../../../reference/config/port49d.md#read-again) and what an entry says SIGHUP re-reads.
 
 **port49d reads a TACACS+ key's secret file (`secret_ref`) once**: at start, or when a policy reload adds that key version. Later reads, at SIGHUP and every 30s, only report a file that has changed or can no longer be read.
 
@@ -27,7 +27,7 @@ Paths are read as written: a relative path resolves against port49d's working di
 
 ## What port49 reads again while it runs {#read-again}
 
-[The list](../../../../reference/config/port49d.md#read-again) has every file. A port49d with no `broker:` block and no `policy_file` doesn't read the inventory file or the TACACS+ keys again.
+[The list](../../../reference/config/port49d.md#read-again) has every file. A port49d with no `broker:` block and no `policy_file` doesn't read the inventory file or the TACACS+ keys again.
 
 ## Checking a config before a restart {#checking-a-config-before-a-restart}
 
