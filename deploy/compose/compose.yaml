@@ -140,6 +140,8 @@ services:
     # on the one tag, and `never` keeps `up` from trying to pull it
     pull_policy: never
     restart: unless-stopped
+    # port49 names this server by its host name: a fixed one, so a container made again is the same server
+    hostname: port49d
     # the chart's hardening (deploy/helm/port49/templates/_helpers.tpl): neither process writes outside its
     # volumes, and port49d binds 49 by the sysctl, so no capability is needed
     security_opt: [no-new-privileges:true]
