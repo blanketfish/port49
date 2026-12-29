@@ -5668,10 +5668,13 @@ its next pass, not after 10 minutes, when its version differs from the last one 
 address, so a device that goes back and forth at one port49d is seen within a pass.
 
 Take the last old use **O** by a device from one address **A** at one port49d **S**; **F** is the device's first
-new use from A at any port49d, and **F_S** the first one at S. **Lag** is 12 minutes (a use is written again every
-10 minutes, and a port49d may be silent for 2 before anyone knows) and **Skew** 3 minutes (how far two port49d
-clocks may differ). O **blocks** its version in these cases, and in no others:
+new use from A at any port49d, and **F_S** the first one at S. **Lag** is 13 minutes (a use is written again every
+10 minutes, a port49d may be silent for 2 before anyone knows, and a clock may be a minute off) and **Skew** 3 minutes
+(how far two port49d clocks may differ). O **blocks** its version in these cases, and in no others:
 
+0. A is not an address that this broker's inventory has for the device, and O is less than 24 hours old: port49d
+   admits only the addresses its own inventory has, so this broker's inventory is behind. It blocks like an unknown
+   device, with a sentence that names the device, the address and the port49d.
 1. The device has no new use from A: it has not changed, or it is the second member of a pair.
 2. S has a new use from A later than O. S's clock is one clock, so there is no slack: O blocks only if it came after
    F_S, or more than Skew after F (the device went back, or has a key for each port49d that was changed at another
@@ -5684,10 +5687,34 @@ clocks may differ). O **blocks** its version in these cases, and in no others:
    d. O is within Skew of F, either way: the clocks can't tell which came first. It blocks for 24 hours after O.
    e. Otherwise O is the ordinary leftover from before the change.
 
-Known and accepted: in 3c and 3d the block ends after 24 hours, whatever the cause was. A third exception: an old use that a crash lost, when the same port49d has seen the new key from that address since (two devices behind one address, one still on the old key). Nothing can be seen until that device uses the old key again; then O is after F_S and rule 2 blocks. Rule 3c does not apply to rule 2 on purpose: a fleet changed cleanly would go back to "keep" for a day when a port49d restarted two hours later. A port49d that the device has
-not used since the change can't be seen either, so the answer says: give each device the new key for every port49d it
-knows. Rule 2 is why a polled fleet is "can go" within 15 minutes of its last change and not a day later: each device
-used the old key just before its own change, at the port49d that then saw the new key.
+Only cases 1 and 3a and 0 mean that a device still uses the old version; the answer says "still uses it" of those. The
+others (2, 3b, 3c, 3d) are devices that have changed, where port49 can't yet tell that they are done; the answer
+counts them as "changed, waiting". Every blocking sentence says what ends the wait: the new version to give the
+device and the one login through that server (1, 3a), taking the address out of the inventory when the device no
+longer sends from it (1), the time 24 hours after the use (0, 2, 3c, 3d), or "ask again in N minutes" (3b); a use is
+forgotten 90 days after it in any case.
+
+Known and accepted, named in the answer where there is anything to name:
+- The 24 hours in 0, 2, 3c and 3d. When a device's old use was let go only because it was 24 hours old, "can go"
+  says "Check leaf-01 first: it used version 2 at aaa-1 25 hours ago, after it had used version 3." (at most five,
+  then "And N more"; every one is in `--devices`, `--json` and `--csv`). The records can't tell a device that went
+  back and changed again from a second device behind the same address that still has the old key, and to block for ever
+  would be wrong.
+- A port49d that the device has not used since the change can't be seen: the answer says to give each device the new
+  key for every port49d it knows.
+- An old use that a crash lost, when the same port49d has seen the new key from that address since (two devices
+  behind one address, one still on the old key). Nothing can be seen until that device uses the old key again; then
+  O is after F_S and rule 2 blocks. Rule 3c does not apply to rule 2 on purpose: a fleet changed cleanly would go back
+  to "keep" for a day when a port49d restarted two hours later.
+- A port49d that could not store for longer than Lag and then crashed: the uses of that spell never reached the store.
+- A first new use that a crash lost: F is then later than the truth, by as long as it takes until the device's next
+  new use.
+- An address in the inventory that has never sent anything (a standby member). It does not block, because many
+  devices have addresses they never send from. When a device has several addresses and one has never been seen while
+  another has, "can go" adds "port49 has never seen fw-1 use 192.0.2.22." (at most five, then "And N more").
+
+Rule 2 is why a polled fleet is "can go" within 15 minutes of its last change and not a day later: each device used
+the old key just before its own change, at the port49d that then saw the new key.
 
 A version is
 said to be able to go only on positive proof: nothing blocks it; every device has a new use; at least one port49d
@@ -13827,13 +13854,13 @@ Beyond those already listed in the design document's §14:
 §12). It does not change the decision log or what validates. Ruling 1 (what port49d writes, and when): a login makes one map write under a mutex and never waits for the
 store or hears its error. The map has one entry for each device, key, version and source address, so it is bounded by the inventory's addresses and the declared versions; an entry unused for 90 days is dropped. One
 goroutine per port49d writes every 30 seconds, and once before the listeners open: a new entry at once, one already written at most every 10 minutes, then this port49d's own record, timed from before the pass. Each
-record holds the time of the last use and of the first, and the store keeps the earlier first of two writes. Each store call has its own timeout, not the pass. A clean stop writes the latest use of every entry first, even one written a minute before, within 2 seconds,
-and marks its own record stopped; it does not delete it. Ruling 2 (what counts as a use): a packet whose body a key version opened, every such packet; a refused login still counts. A sender no key opens, or only a
+record holds the time of the last use and of the first, and the store keeps the earlier first of two writes. Each store call has its own timeout, not the pass. A clean stop writes the latest use of every entry, the ones whose version changed first and in batches as big as etcd allows, even one written a minute before, within 2 seconds,
+and then marks its own record stopped; it does not delete it. A stop that could not write everything logs one line with the number left and does not mark the record stopped, so the answer stays on the safe side. A port49d's name is its host name: the shipped Compose files set a fixed `hostname` for each port49d, so a container made again keeps its name. Ruling 2 (what counts as a use): a packet whose body a key version opened, every such packet; a refused login still counts. A sender no key opens, or only a
 retired one, is never recorded. A device counts by the addresses the inventory gives it now, and by its present `key_ref`; a device on TLS is no part of a key's tally. A device that port49d refuses, or has in
 quarantine, is counted apart and blocks "can go". Ruling 3 (when the answer is "can go"): the rule of §10, which replaces "the newest use wins" and the 12 minutes that another port49d's older use counted: a version is
 current, next or old, and an old use O blocks by cases 1, 2 and 3a to 3e of §10 (no new use from the address; a later new use at the same
 port49d, with O after the first one there or long after the first anywhere; O long after the first new use; O under Lag old; a restart of the port49d;
-O within Skew of the first new use), cases 3c and 3d ending after 24 hours. Only on positive proof for every device, with every port49d that has a record reporting in the last 2 minutes and at least one reporting, no clock off by more than a minute,
+O within Skew of the first new use), cases 3c and 3d ending after 24 hours, and an old use in the last 24 hours from an address that the inventory doesn't give the device blocks like an unknown device (case 0). Every accepted case is named in §10, and "can go" names the old uses it let go only after 24 hours. Only on positive proof for every device, with every port49d that has a record reporting in the last 2 minutes and at least one reporting, no clock off by more than a minute,
 the broker seeing every port49d and none that stored uses without a record, and some device with the key in the inventory. A missing record is "not seen yet", so lost data only makes the answer more careful. A use of an old
 version in the last 24 hours by a name the inventory lacks, or has under another `key_ref`, blocks it. A silent port49d stops counting 7 days after its last report; there is no setting for it. The answer names what
 blocks: the device, the address when the device has several, the port49d, and how long ago. Ruling 4 (when records go): at the reload that takes a version out of the policy, each port49d deletes that version's records; a
