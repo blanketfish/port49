@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/netip"
+	"os/exec"
 	"sort"
 	"strings"
 	"sync"
@@ -1478,5 +1479,29 @@ func TestAnUnknownKindEntryIsRemovedByWhatTheListPrints(t *testing.T) {
 	}
 	if _, err := f.b.Lift(context.Background(), RevokeRequest{UnknownKind: "cert", UnknownKey: "CN=Old CA|0b", Origin: "api x"}); !errors.Is(err, ErrNotRevoked) {
 		t.Fatalf("a second undo: %v", err)
+	}
+}
+
+// A kind or key with a line break or an escape character never reaches the list as more than one line, nor a command: the list says the
+// name can't be typed. A single quote in a key survives one trip through a shell.
+func TestAnUnknownEntryWithAnUntypableNameIsOneLineAndNoCommand(t *testing.T) {
+	odd := store.Revocation{Kind: "cert", Key: "CN=A\nport49-broker: forged line\x1b[31m|0b", At: time.Unix(1_000_000, 0).UTC(), Origin: "o"}
+	got := RevocationsText([]store.Revocation{odd}, nil)
+	if strings.Count(got, "\n") != 0 || strings.ContainsAny(got, "\x1b\r") || strings.Contains(got, "--unknown-key") ||
+		!strings.Contains(got, "by hand") {
+		t.Fatalf("%q", got)
+	}
+	if UnknownNameTypable(odd.Kind, odd.Key) || UnknownNameTypable("cert\n", "k") || UnknownNameTypable("", "k") {
+		t.Fatal("an untypable name was taken for a typable one")
+	}
+	if _, _, _, err := (RevokeRequest{UnknownKind: odd.Kind, UnknownKey: odd.Key}).normal(); !errors.Is(err, ErrBadRevocation) {
+		t.Fatalf("the undo took it: %v", err)
+	}
+	quoted := store.Revocation{Kind: "cert", Key: "CN=O'Brien CA|0b"}
+	cmd := UnknownRemoval(quoted, "")
+	i := strings.Index(cmd, "--unknown-kind")
+	out, err := exec.Command("sh", "-c", "printf '%s\\n' "+cmd[i:]).Output()
+	if err != nil || string(out) != "--unknown-kind\ncert\n--unknown-key\nCN=O'Brien CA|0b\n" {
+		t.Fatalf("%q %v", out, err)
 	}
 }

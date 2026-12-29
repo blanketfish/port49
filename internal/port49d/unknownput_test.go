@@ -98,3 +98,17 @@ func linesNaming(out, key string) int {
 	}
 	return n
 }
+
+// The log line for an entry whose name has a line break and an escape character is one line with no raw control character and no
+// command; for a name with a single quote it carries the command.
+func TestTheUnknownKindLineIsOneLineForAnUntypableName(t *testing.T) {
+	odd := store.Revocation{Kind: "cert", Key: "CN=A\nport49-broker: forged\x1b[31m|0b"}
+	got := unknownKindSays("port49d", odd)
+	if strings.Count(got, "\n") != 1 || !strings.HasSuffix(got, "\n") || strings.ContainsAny(got, "\x1b\r") ||
+		strings.Contains(got, "--unknown-key") || !strings.Contains(got, "by hand") {
+		t.Fatalf("%q", got)
+	}
+	if got := unknownKindSays("port49d", store.Revocation{Kind: "cert", Key: "CN=O'Brien|0b"}); !strings.Contains(got, `--unknown-key 'CN=O'\''Brien|0b'`) {
+		t.Fatalf("%q", got)
+	}
+}

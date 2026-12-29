@@ -138,8 +138,7 @@ func (req RevokeRequest) normal() (RevokeRequest, string, string, error) {
 		switch {
 		case byCert || req.Principal != "":
 			return req, "", "", fmt.Errorf("%w: an entry of an unknown kind is named by its kind and key alone", ErrBadRevocation)
-		case req.UnknownKind == "" || req.UnknownKey == "" || len(req.UnknownKind) > 64 || len(req.UnknownKey) > 4096 ||
-			printsafe.Line(req.UnknownKind, 64) != req.UnknownKind || printsafe.Line(req.UnknownKey, 4096) != req.UnknownKey:
+		case !UnknownNameTypable(req.UnknownKind, req.UnknownKey):
 			return req, "", "", fmt.Errorf("%w: an entry of an unknown kind is named by its kind and its key, both, as `port49 revoke --list` prints them", ErrBadRevocation)
 		case store.KnownRevocationKind(req.UnknownKind):
 			return req, "", "", fmt.Errorf("%w: %q is a kind this port49 knows: undo it with --principal or --cert", ErrBadRevocation, req.UnknownKind)
@@ -688,9 +687,6 @@ func (r RevokeReport) what() string {
 
 // flags are the port49 revoke flags that name the same credential.
 func (r RevokeReport) flags() string {
-	if !store.KnownRevocationKind(r.Mark.Kind) {
-		return UnknownUndoFlags(r.Mark)
-	}
 	if r.Mark.Kind == store.RevocationPrincipal {
 		return "--principal " + r.Request.Principal
 	}
@@ -885,7 +881,7 @@ func RevocationsText(rs []store.Revocation, liftOf func(kind, key string) (store
 		}
 		if !store.KnownRevocationKind(r.Kind) {
 			line += "; this port49 does not act on it: if a newer port49 wrote it, upgrade this one; otherwise end the access again with " +
-				"port49 revoke, then remove this entry with: port49 revoke --undo " + UnknownUndoFlags(r)
+				"port49 revoke, then " + UnknownRemoval(r, "")
 		}
 		lines = append(lines, line)
 	}
@@ -903,7 +899,20 @@ func markWhat(r store.Revocation) string {
 	return "principal " + r.Key
 }
 
-// UnknownUndoFlags are the flags that name an entry of an unknown kind as `port49 revoke --list` prints it, quoted for a shell.
-func UnknownUndoFlags(r store.Revocation) string {
-	return "--unknown-kind " + shellQuote(r.Kind) + " --unknown-key " + shellQuote(r.Key)
+// UnknownNameTypable is whether an entry's kind and key can be typed back as --list prints them: both are there, within the limits, and
+// printsafe.Line leaves them as they are. One that is not (a control character, a line break) is never put in a command.
+func UnknownNameTypable(kind, key string) bool {
+	return kind != "" && key != "" && len(kind) <= 64 && len(key) <= 4096 &&
+		printsafe.Line(kind, 64) == kind && printsafe.Line(key, 4096) == key
+}
+
+// UnknownRemoval is the sentence part that says how to remove an entry of an unknown kind, after the access was ended again: the
+// command written out and quoted for a shell between quote (the log line puts it in backticks), or, when the name can't be typed, that
+// it has to be removed in etcd by hand, with the page that says how.
+func UnknownRemoval(r store.Revocation, quote string) string {
+	if !UnknownNameTypable(r.Kind, r.Key) {
+		return "remove this entry in etcd by hand, because its name can't be typed (see \"A revocation of an unknown kind\" in the log lines reference)"
+	}
+	return "remove this entry, which `port49 revoke --list` shows as unknown kind, with " + quote + "port49 revoke --undo --unknown-kind " +
+		shellQuote(r.Kind) + " --unknown-key " + shellQuote(r.Key) + quote
 }
