@@ -474,7 +474,7 @@ func TestExplainStatesDecision21sLimitOnAProjectedJunos(t *testing.T) {
 	for _, line := range []string{"show version", ""} {
 		e, err := p.Explain("s", "", "srx-fw-04", line, noon)
 		got := strings.Join(e.Caveats, "\n")
-		for _, want := range []string{"a session ceiling, a revocation, a username change and the session-ceiling warning",
+		for _, want := range []string{"the end of the longest session, a revocation, a username change and the warning before a session ends",
 			"authorization-time-interval", "L36-juniper_", "L40-juniper_", "close it on the device", "idle-timeout"} {
 			if err != nil || !strings.Contains(got, want) {
 				t.Errorf("%q: want %q in\n%s (%v)", line, want, got, err)

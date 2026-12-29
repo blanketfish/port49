@@ -1134,8 +1134,8 @@ func TestExportSaysEachClassAge(t *testing.T) {
 		t.Fatalf("code %d\n%s", code, errb.String())
 	}
 	header := errb.String()
-	for _, want := range []string{"p49-remote 1h0m0s (least ceiling landing in it)",
-		"Every juniper_junos session lands in p49-remote, so this is the least ceiling of any role on any " +
+	for _, want := range []string{"p49-remote 1h0m0s (the shortest max_session_age of the roles that land in it)",
+		"Every juniper_junos session lands in p49-remote, so this is the shortest max_session_age of any role on any " +
 			"juniper_junos device"} {
 		if !strings.Contains(header, want) {
 			t.Errorf("header lacks %q:\n%s", want, header)
@@ -1178,7 +1178,7 @@ func TestExportWithoutAPolicySaysNoPolicyWasRead(t *testing.T) {
 			t.Errorf("header lacks %q:\n%s", want, header)
 		}
 	}
-	for _, bad := range []string{"least ceiling", "no session lands in it"} {
+	for _, bad := range []string{"the shortest max_session_age of the roles", "no session lands in it"} {
 		if strings.Contains(header, bad) {
 			t.Errorf("header claims %q with no policy:\n%s", bad, header)
 		}

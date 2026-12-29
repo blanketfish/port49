@@ -1565,7 +1565,7 @@ func (b *Broker) mintOne(ctx context.Context, buf *heldLog, pol *policy.Policy, 
 	age := res.SessionAge.Of(b.MaxSessionAge)
 	if age > 0 && !b.Now().Before(c.authTime.Add(age)) {
 		item := deny(decision.SessionExpired, dev.Platform)
-		item.Detail = "this device's session ceiling has passed since you authenticated; run 'port49 refresh'"
+		item.Detail = "you signed in longer ago than this device allows; run 'port49 refresh'"
 		return item, nil
 	}
 	var supersededAt time.Time
@@ -1648,7 +1648,7 @@ func (b *Broker) mintOne(ctx context.Context, buf *heldLog, pol *policy.Policy, 
 	case errors.Is(err, token.ErrSessionExpired):
 		// The ceiling passed between the check above and the mint.
 		item := deny(decision.SessionExpired, dev.Platform)
-		item.Detail = "this device's session ceiling has passed since you authenticated; run 'port49 refresh'"
+		item.Detail = "you signed in longer ago than this device allows; run 'port49 refresh'"
 		return item, nil
 	case errors.Is(err, token.ErrNoAuthTime):
 		b.logf("broker: minting for %s on %q: %v", principal, name, err)

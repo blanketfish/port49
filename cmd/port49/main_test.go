@@ -1045,7 +1045,7 @@ func TestTokenWarnsNearTheDevicesCeiling(t *testing.T) {
 // tells the operator to refresh (pre-flight M12).
 func TestASessionExpiredDenialSaysToRefresh(t *testing.T) {
 	p := fakeAgent(t, http.StatusOK, api.MintItem{Device: "leaf1", Verdict: "deny", Reason: "session_expired",
-		Detail: "your session on leaf1 reached its ceiling; run 'port49 refresh'"})
+		Detail: "your session on leaf1 ended; run 'port49 refresh'"})
 	var out, errb bytes.Buffer
 	t.Setenv("PORT49_TEST_AGENT_SOCKET", p)
 	if code := run([]string{"token", "leaf1"}, &out, &errb); code != 1 || out.Len() != 0 ||

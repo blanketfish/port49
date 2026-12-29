@@ -78,7 +78,7 @@ func printSessions(w io.Writer, r api.RefreshResponse) {
 		var what string
 		switch s.Outcome {
 		case "extended":
-			what = "extended with no ceiling"
+			what = "extended, with no end"
 			if s.SessionExpires != "" {
 				what = "extended to " + s.SessionExpires
 			}

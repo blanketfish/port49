@@ -113,7 +113,7 @@ func (p *Policy) decideResolved(res Resolution, d admission.Device, line string)
 // re-authorization on a juniper_junos that projects nothing, and on one that projects. L36 measured only juniper_junos, so any other platform,
 // juniper_evo included, is told only that none is known.
 func sessionOnlyLimit(platformName string, dialect platform.Dialect) string {
-	const controls = "a session ceiling, a revocation, a username change and the session-ceiling warning each act " +
+	const controls = "the end of the longest session, a revocation, a username change and the warning before a session ends each act " +
 		"at the next authorization request"
 	if platformName != "juniper_junos" {
 		return controls + ", and the device is not known to make one after login, so do not rely on any of them " +

@@ -90,13 +90,13 @@ var ErrNoPrincipal = errors.New("token: a mint needs a principal to index its to
 // login would be refused session_expired with nothing saying why, or, read
 // by a caller that took a zero time as "no ceiling", run unbounded. A
 // `never` subject (MaxSessionAge zero) needs no AuthTime (spec §5.6).
-var ErrNoAuthTime = errors.New("token: a mint with a session ceiling needs the subject's auth_time")
+var ErrNoAuthTime = errors.New("token: a mint with a max_session_age needs the subject's auth_time")
 
 // ErrSessionExpired refuses a mint for a subject whose session ceiling has
 // passed: its token would open a context born expired (spec §5.6). The
 // broker refuses such a device per item before it mints; this is the
 // minter's own floor under that check.
-var ErrSessionExpired = errors.New("token: the subject's session ceiling has passed")
+var ErrSessionExpired = errors.New("token: the subject signed in longer ago than max_session_age allows")
 
 // ErrReplayLapsed refuses a ReplayOnly mint whose replay is no longer one:
 // the caller decided, from Replays, to skip a requirement that a fresh mint
@@ -284,7 +284,7 @@ func (m *Minter) replayOf(rec store.Idempotency, supersededAt time.Time) (prev R
 		// Its tokens' ceiling has passed: replayed, the caller would hold a
 		// token for a context born expired. Minted again under this
 		// request's subject, whose ceiling the broker checked.
-		return Result{}, "idempotency record names tokens past their session ceiling; minted again rather than replayed"
+		return Result{}, "idempotency record names tokens past the end of their session; minted again rather than replayed"
 	}
 	return prev, ""
 }

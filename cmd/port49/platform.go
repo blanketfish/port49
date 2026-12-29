@@ -694,13 +694,13 @@ func exportClasses(stdout, stderr io.Writer, name, platformName string, d platfo
 		case ok && got == 0:
 			each = append(each, class+" never (every session in it is never: no idle-timeout line)")
 		case ok:
-			each = append(each, fmt.Sprintf("%s %s (least ceiling landing in it)", class, got))
+			each = append(each, fmt.Sprintf("%s %s (the shortest max_session_age of the roles that land in it)", class, got))
 		default:
 			each = append(each, fmt.Sprintf("%s %s (session.max_session_age_default: no session lands in it)", class,
 				ages.Default))
 		}
 	}
-	says := fmt.Sprintf("each class's session ceiling in whole minutes (%s)", strings.Join(each, "; "))
+	says := fmt.Sprintf("each class's longest session in whole minutes (%s)", strings.Join(each, "; "))
 	shared := ""
 	switch {
 	case p == nil:
@@ -710,8 +710,8 @@ func exportClasses(stdout, stderr io.Writer, name, platformName string, d platfo
 			"check-config` holds each class to the policy's roles, so this reference fails it on every device " +
 			"where a role is shorter: rerun with --policy."
 	case d.BitDelivery != platform.BitDeliveryLocalUserName:
-		shared = " Every " + platformName + " session lands in " + platform.RemoteClass + ", so this is the least " +
-			"ceiling of any role on any " + platformName + " device."
+		shared = " Every " + platformName + " session lands in " + platform.RemoteClass + ", so this is the shortest " +
+			"max_session_age of any role on any " + platformName + " device."
 	}
 	fmt.Fprintf(stderr, "%s: %s, platform set %s: load only the `set` and `delete` lines, with `load set terminal`. "+
 		"Each class and user is deleted before it is set, which clears what was written under it. It does not clear "+

@@ -82,7 +82,7 @@ This page holds the cases that [How to write a policy](../operate/policy/roles-s
 | `max_session_age never (every role says never)` | the session has no end |
 
 Shortening a role shortens live sessions at the broker's next policy refresh. Lengthening it, or `never`, reaches a person's sessions only when they run
-`port49 refresh` or log in again. `policy diff` prints a `session ceiling:` line, which doesn't fail the run: a longer session is not a wider permission.
+`port49 refresh` or log in again. `policy diff` prints a `longest session:` line, which doesn't fail the run: a longer session is not a wider permission.
 A raise of `max_privilege` is a `RAISES` and fails.
 
 ## Tests

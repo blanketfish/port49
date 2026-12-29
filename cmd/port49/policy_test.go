@@ -873,8 +873,8 @@ func TestPolicyDiffSaysWhatARaisedCeilingLetsEnableDo(t *testing.T) {
 	raw := strings.Replace(string(readFile(t, oldPol)), "roles: [read_only, no_reload]}",
 		"roles: [read_only, no_reload], max_privilege: readonly}", 1)
 	for _, tt := range []struct{ enable, want string }{
-		{"", "(enable is none, so nothing escalates to the ceiling today; setting enable later would)"},
-		{", enable: token", "(enable: token can now escalate the session to the new ceiling)"},
+		{"", "(enable is none, so nobody can rise to the new highest privilege today; setting enable later would let them)"},
+		{", enable: token", "(enable: token can now raise the session to the new highest privilege)"},
 	} {
 		capped := strings.Replace(raw, `username: noc, token_ttl: 60s}`, `username: noc, token_ttl: 60s`+tt.enable+`}`, 1)
 		if err := os.WriteFile(oldPol, []byte(capped), 0o600); err != nil {
@@ -2178,13 +2178,13 @@ func TestDiffPrintsTheCeilingLine(t *testing.T) {
 		return code, out.String() + errb.String()
 	}
 	code, out := diff(capped("8h"), capped("1h"))
-	if code != 0 || !strings.Contains(out, "session ceiling: noc on 1 devices: 8h0m0s -> 1h0m0s") ||
+	if code != 0 || !strings.Contains(out, "longest session: noc on 1 devices: 8h0m0s -> 1h0m0s") ||
 		strings.Contains(out, "lengthened") {
 		t.Fatalf("shortened: code %d\n%s", code, out)
 	}
 	code, out = diff(capped("1h"), capped("never"))
-	if code != 0 || !strings.Contains(out, "session ceiling: noc on 1 devices: 1h0m0s -> never (lengthened: live sessions keep "+
-		"the shorter ceiling until they refresh)") {
+	if code != 0 || !strings.Contains(out, "longest session: noc on 1 devices: 1h0m0s -> never (lengthened: live sessions keep "+
+		"the shorter limit until they refresh)") {
 		t.Fatalf("lengthened: code %d\n%s", code, out)
 	}
 	code, out = diff(capped("1h"), raw)

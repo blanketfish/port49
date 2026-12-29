@@ -94,7 +94,7 @@ func TestExplainStatesDecision21sLimit(t *testing.T) {
 	for _, line := range []string{"show chassis hardware", ""} {
 		_, out := explained(t, p, "svc_oxidized", "", "srx-fw-04", line, false)
 		mustContain(t, out, "note: juniper_junos does not send per-command authorization",
-			"a session ceiling, a revocation, a username change and the session-ceiling warning each act at the "+
+			"the end of the longest session, a revocation, a username change and the warning before a session ends each act at the "+
 				"next authorization request", "which the device makes after login only where authorization-time-interval is set")
 		// Junos re-authorizes with authorization-time-interval set (L36) whether
 		// or not the platform set projects; a non-projected Junos has no classes.

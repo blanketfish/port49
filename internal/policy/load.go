@@ -1850,11 +1850,11 @@ func (p *Policy) buildTests(f file) error {
 			return fmt.Errorf("%s: device is required", row)
 		case strings.TrimSpace(t.Command) == "" && t.Privilege == "" && t.MaxPrivilege == "" && t.PrivLvl == "" &&
 			t.Enable == "" && t.Reply == nil && t.API == nil && t.PerLoginMFA == nil:
-			return fmt.Errorf("%s: command is required, or a session test's level, max_privilege, priv_lvl, enable, "+
+			return fmt.Errorf("%s: command is required, or a session test's privilege, max_privilege, priv_lvl, enable, "+
 				"reply, api or per_login_mfa", row)
 		case strings.TrimSpace(t.Command) == "" && (t.Expect != "" || t.Reason != ""):
 			return fmt.Errorf("%s: a session test takes no expect or reason: it passes where the subject is "+
-				"minted a token with the level and ceiling it names", row)
+				"minted a token with the privilege and max_privilege it names", row)
 		case strings.TrimSpace(t.Command) != "" && t.Expect != "permit" && t.Expect != "deny":
 			return fmt.Errorf("%s: expect is permit or deny", row)
 		case t.Reason != "" && !decision.Known(decision.Reason(t.Reason)):

@@ -200,14 +200,14 @@ func (p *Policy) resolved(sub *Subject, d admission.Device, c composition) (Reso
 	if c.ceiling != "" {
 		n, ok := p.privLvl(dialect, c.ceiling)
 		if !ok {
-			return Resolution{}, fmt.Errorf("max_privilege %s has no priv-lvl number on %s; the token's ceiling "+
-				"cannot be stated to port49d", c.ceiling, d.Platform)
+			return Resolution{}, fmt.Errorf("max_privilege %s has no priv-lvl number on %s, so the token "+
+				"cannot tell port49d the highest privilege", c.ceiling, d.Platform)
 		}
 		// The token reads a zero max_privilege as none (store.Context.
 		// PrivilegeCeiling), so a ceiling of 0 would be minted as no ceiling.
 		if n == 0 {
 			return Resolution{}, fmt.Errorf("max_privilege %s is priv-lvl 0 on %s, which the token cannot carry: "+
-				"it reads zero as no ceiling; use a level numbered 1 or above", c.ceiling, d.Platform)
+				"it reads zero as no limit; use a level numbered 1 or above", c.ceiling, d.Platform)
 		}
 		res.MaxPrivilege, res.HasCeiling = n, true
 	}
@@ -365,7 +365,7 @@ func (p *Policy) projectOnce(c composition, b engine.Blob, dialect platform.Dial
 			// decision 26). A quarantine would take every subject on the
 			// device dark for one composition.
 			return projection.FailClosed(in, projection.FailUnwritable, fmt.Sprintf("on %s, level %s maps to "+
-				"no permission bits and has no parent that does, so its ceiling cannot be written as the "+
+				"no permission bits and has no parent that does, so its highest privilege cannot be written as the "+
 				"device's bits: map it under privilege, or give it a parent that is mapped",
 				b.Platform, c.level))
 		}
@@ -807,7 +807,7 @@ func (p *Policy) jointCheck(res Resolution, d admission.Device) string {
 	// would let an admin role capped at operator through (spec §7).
 	if res.HasCeiling && res.Level != "" && p.levelIndex(res.Level) > p.levelIndex(res.Ceiling) {
 		return fmt.Sprintf("on %s its roles land it at %s, above its grants' max_privilege %s in "+
-			"privilege_levels: the ceiling caps the level on every platform, however %s numbers the two; raise "+
+			"privilege_levels: max_privilege caps the level on every platform, however %s numbers the two; raise "+
 			"max_privilege or lower the role", d.Platform, res.Level, res.Ceiling, d.Platform)
 	}
 	if res.HasCeiling && res.Level != "" {
@@ -829,7 +829,7 @@ func (p *Policy) jointCheck(res Resolution, d admission.Device) string {
 		}
 		if sent, at, ok := engine.GrantedPrivLvl(attrs); ok && sent > res.MaxPrivilege {
 			return fmt.Sprintf("on %s its session reply sends %s (%s), above its grants' max_privilege %s (%d): "+
-				"port49d refuses a session whose reply exceeds the ceiling, so every login would fail "+
+				"port49d refuses a session whose reply exceeds max_privilege, so every login would fail "+
 				"blob_unavailable; raise max_privilege or remove the attribute", d.Platform,
 				res.Attributes[at].Attribute, res.Attributes[at].Source, res.Ceiling, res.MaxPrivilege)
 		}
@@ -838,7 +838,7 @@ func (p *Policy) jointCheck(res Resolution, d admission.Device) string {
 		// fallback to local reads (final review I1).
 		if at, ok := p.exceeds(p.dialect(d.Platform), res.Ceiling, res.Level, res.Blob.Attributes); ok {
 			return fmt.Sprintf("on %s its session reply sends %s (%s), which is not what max_privilege %s renders "+
-				"there or a role its role_order ranks below that: the ceiling bounds every attribute the reply sends "+
+				"there or a role its role_order ranks below that: max_privilege bounds every attribute the reply sends "+
 				"that bears privilege, and a role no role_order ranks counts as the highest; raise "+
 				"max_privilege or remove the attribute", d.Platform, res.Attributes[at].Attribute,
 				res.Attributes[at].Source, res.Ceiling)

@@ -693,9 +693,9 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 			if slices.Contains(l.Raised, "max_privilege") {
 				// The ceiling is how far enable may take the session.
 				if l.NewEnable == "none" {
-					tail += " (enable is none, so nothing escalates to the ceiling today; setting enable later would)"
+					tail += " (enable is none, so nobody can rise to the new highest privilege today; setting enable later would let them)"
 				} else {
-					tail += " (enable: " + l.NewEnable + " can now escalate the session to the new ceiling)"
+					tail += " (enable: " + l.NewEnable + " can now raise the session to the new highest privilege)"
 				}
 			}
 		}
@@ -715,9 +715,9 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 		case sc.Lengthened && sc.DependsOnDefault:
 			tail = " (may lengthen: depends on session.max_session_age_default)"
 		case sc.Lengthened:
-			tail = " (lengthened: live sessions keep the shorter ceiling until they refresh)"
+			tail = " (lengthened: live sessions keep the shorter limit until they refresh)"
 		}
-		fmt.Fprintf(stdout, "session ceiling: %s on %d devices: %s -> %s%s%s\n", sc.Subject, len(sc.Devices), sc.Old, sc.New,
+		fmt.Fprintf(stdout, "longest session: %s on %d devices: %s -> %s%s%s\n", sc.Subject, len(sc.Devices), sc.Old, sc.New,
 			from(sc.At), tail)
 	}
 	// A change to what a login is asked for (spec §5.1.5): a weakening no

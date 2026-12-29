@@ -279,7 +279,7 @@ func (pl *player) recv() (wire.Header, []byte, error) {
 		return h, nil, err
 	}
 	if h.Length > wire.MaxBodyLen {
-		return h, nil, fmt.Errorf("reply body length %d over the ceiling", h.Length)
+		return h, nil, fmt.Errorf("reply body length %d over the limit of %d", h.Length, wire.MaxBodyLen)
 	}
 	body := make([]byte, h.Length)
 	if _, err := io.ReadFull(pl.c, body); err != nil {
