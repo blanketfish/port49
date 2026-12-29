@@ -144,12 +144,12 @@ type Metrics struct {
 	// when port49d runs with it 0.
 	StoreKeyspaceHeld *prometheus.GaugeVec
 	// StoreFeedUp is 1 while a feed's watch runs (plan 7e): feed is
-	// "contexts" or "revocations". 0 for longer than hold_ttl is an alarm: this
+	// "contexts", "revocations", "directory_entries" or "logouts". 0 for longer than hold_ttl is an alarm: this
 	// process's ledger or marks are not following the store.
 	StoreFeedUp *prometheus.GaugeVec
 	// StoreFeedLegsColocated is 1 while both legs of a feed's watch are on one
 	// etcd member (no redundancy against that member going dark); feed is
-	// contexts or marks.
+	// contexts or revocations.
 	StoreFeedLegsColocated *prometheus.GaugeVec
 	// StoreFeedRescans counts a feed's rescans after a compacted watch.
 	StoreFeedRescans *prometheus.CounterVec
@@ -899,7 +899,7 @@ func New(reg prometheus.Registerer) *Metrics {
 		StoreKeyspaceHeld: prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "port49_store_upkeep_held",
 			Help: "1 on the broker that runs the store's upkeep, 0 on the other brokers. Absent with the memory store, which needs no upkeep."}, nil),
 		StoreFeedUp: prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "port49_store_feed_up",
-			Help: "1 while this process is receiving changes from the store, by what it watches (feed): contexts, marks (revocations), pins (directory entries) or logouts."}, []string{"feed"}),
+			Help: "1 while this process is receiving changes from the store, by what it watches (feed): contexts, revocations, directory_entries or logouts."}, []string{"feed"}),
 		StoreFeedLegsColocated: prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "port49_store_feed_legs_colocated",
 			Help: "1 while both connections that watch the store for one feed are on the same etcd member. If that member stops answering, changes stop arriving until port49 moves one of them."}, []string{"feed"}),
 		StoreFeedRescans: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_store_feed_rescans_total",
