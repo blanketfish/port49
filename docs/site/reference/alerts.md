@@ -459,6 +459,16 @@ increase(port49_crypt_open_failures_total{record="token"}[10m]) > 0
 port49_directory_entries_unreadable > 0 and on(instance) port49_store_upkeep_held == 1
 ```
 
+### port49_revocations_unknown_kind {#port49_revocations_unknown_kind}
+
+**ticket**, at once. port49 does not know what a revocation in the store ends, so it does not act on it.
+
+**Do:** Run [`port49 revoke --list`](commands/port49.md#port49-revoke) to see the entry as `unknown kind`; the log names it too. If a newer port49 wrote it, upgrade this one. Otherwise end the access again with `port49 revoke`.
+
+```promql title="expr in port49.rules.yaml"
+port49_revocations_in_force{by="unknown"} > 0
+```
+
 ### port49_store_feed_rescans {#port49_store_feed_rescans}
 
 **ticket**, at once. port49 fell so far behind on updates that it had to read everything again. Once is harmless.
@@ -740,7 +750,7 @@ increase(port49_oidc_tokens_total{outcome="unavailable"}[10m]) > 0
 **Don't:** change the trusted certificates because of this alert alone, or take it for an attack before you have looked at the source: anyone who can reach the broker can cause it, and it says nothing about anyone's password.
 
 ```promql title="expr in port49.rules.yaml"
-sum by (instance) (increase(port49_issue_touch_total{outcome="refused",why=~"touch_slot_chain|session_slot_chain"}[1h])) >= 3
+sum by (instance) (increase(port49_issue_touch_total{outcome="refused",why=~"touch_slot_chain|sign_in_slot_chain"}[1h])) >= 3
 ```
 
 ### port49_workload_certificates_renewal_late {#port49_workload_certificates_renewal_late}

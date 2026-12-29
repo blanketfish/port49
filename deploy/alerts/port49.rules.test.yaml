@@ -853,6 +853,26 @@ tests:
       - eval_time: 5m
         alertname: port49_directory_entries_unreadable
         exp_alerts: []
+  # port49_revocations_unknown_kind
+  - interval: 1m
+    input_series:
+      - {series: "port49_revocations_in_force{instance=\"a\",by=\"unknown\"}", values: "1+0x30"}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: port49_revocations_unknown_kind
+        exp_alerts:
+          - exp_labels: {instance: "a", by: "unknown", severity: "ticket"}
+            exp_annotations:
+              summary: "This port49 does not know what a revocation in the store ends, so it does not act on it, and the person or certificate it was meant for still has access. If a newer port49 wrote it, upgrade this one. Otherwise end the access again with `port49 revoke`. The log names the entry, and `port49 revoke --list` shows it as unknown kind."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_revocations_unknown_kind"
+  - interval: 1m
+    input_series:
+      - {series: "port49_revocations_in_force{instance=\"a\",by=\"unknown\"}", values: "0+0x30"}
+      - {series: "port49_revocations_in_force{instance=\"a\",by=\"principal\"}", values: "3+0x30"}
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: port49_revocations_unknown_kind
+        exp_alerts: []
   # port49_store_feed_rescans
   - interval: 1m
     input_series:
@@ -1205,7 +1225,7 @@ tests:
   - interval: 1m
     input_series:
       - {series: "port49_issue_touch_total{instance=\"a\",outcome=\"refused\",why=\"touch_slot_chain\"}", values: "0 0 1 2 2 2 2 2 2 2 2 2"}
-      - {series: "port49_issue_touch_total{instance=\"a\",outcome=\"refused\",why=\"session_slot_chain\"}", values: "0 0 0 0 0 1 1 1 1 1 1 1"}
+      - {series: "port49_issue_touch_total{instance=\"a\",outcome=\"refused\",why=\"sign_in_slot_chain\"}", values: "0 0 0 0 0 1 1 1 1 1 1 1"}
     alert_rule_test:
       - eval_time: 10m
         alertname: port49_issue_touch_attestation_refused

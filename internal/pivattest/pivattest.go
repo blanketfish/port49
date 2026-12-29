@@ -193,7 +193,7 @@ func Verify(a Anchors, device, slot *x509.Certificate, now time.Time) (Attestati
 // name the same device serial; and the touch key's policy is always-touch. The
 // broker and `port49 hwkey` call it and repeat none of it. A refusal returns
 // the broker's fixed word, safe in a record, and the error that holds the
-// detail: touch_slot_chain, session_slot_chain, device_mismatch or
+// detail: touch_slot_chain, sign_in_slot_chain, device_mismatch or
 // touch_policy. The only PIN-policy rule is Verify's closed set.
 func VerifyPair(a Anchors, device, session, touch *x509.Certificate, now time.Time) (s, t Attestation, why string, err error) {
 	t, err = Verify(a, device, touch, now)
@@ -202,7 +202,7 @@ func VerifyPair(a Anchors, device, session, touch *x509.Certificate, now time.Ti
 	}
 	s, err = Verify(a, device, session, now)
 	if err != nil {
-		return Attestation{}, Attestation{}, "session_slot_chain", err
+		return Attestation{}, Attestation{}, "sign_in_slot_chain", err
 	}
 	// Both slots verified against the one device certificate, so what can
 	// differ is the serial each slot certificate names.

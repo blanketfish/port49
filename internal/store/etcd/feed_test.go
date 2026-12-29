@@ -667,6 +667,9 @@ func TestAMarkOfAnUnknownKindIsLoadedAndNamed(t *testing.T) {
 	if _, err := s.tok.Put(ctx, s.k.mark("cert", key), body); err != nil {
 		t.Fatal(err)
 	}
+	if err := s.PutRevocation(ctx, store.Revocation{Kind: store.RevocationPrincipal, Key: "user:alice@example.com", At: now}); err != nil {
+		t.Fatal(err)
+	}
 	marks := store.NewMarks()
 	var said []store.Revocation
 	var unknown int
@@ -678,11 +681,17 @@ func TestAMarkOfAnUnknownKindIsLoadedAndNamed(t *testing.T) {
 	if len(said) != 1 || said[0].Kind != "cert" || said[0].Key != key || unknown != 1 {
 		t.Fatalf("said %+v, counted %d", said, unknown)
 	}
+	if _, err := store.LoadMarks(ctx, s, marks, nil); err != nil || len(said) != 1 {
+		t.Fatalf("a reload: %v, said %d times", err, len(said))
+	}
+	if marks.Standing("user:alice@example.com", "").IsZero() {
+		t.Fatal("the normal mark beside it is not enforced after a load and a reload")
+	}
 	if !marks.Standing("", key).IsZero() {
 		t.Fatal("a mark of an unknown kind stands as a certificate's")
 	}
 	listed, err := s.ListRevocations(ctx)
-	if err != nil || len(listed) != 1 || listed[0].Kind != "cert" {
+	if err != nil || len(listed) != 2 {
 		t.Fatalf("the list: %+v %v", listed, err)
 	}
 	// The memory store cannot hold one: every write path checks the kind.

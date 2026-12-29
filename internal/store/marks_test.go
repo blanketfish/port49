@@ -1051,3 +1051,40 @@ func TestAMarkOfAKindNobodyKnowsEnforcesNothingAndIsCounted(t *testing.T) {
 		t.Fatalf("after it is deleted: counted %d, %d marks", unknown, m.Len())
 	}
 }
+
+// feedOf is a MarkFeed that answers with rs at every load.
+type feedOf struct{ rs []Revocation }
+
+func (f feedOf) Revocations(context.Context) (uint64, []Revocation, error) { return 1, f.rs, nil }
+func (feedOf) WatchRevocations(context.Context, uint64, func(Revocation, bool, uint64), func(uint64)) error {
+	return nil
+}
+
+// A mark of an unknown kind beside normal ones: the normal ones are enforced after the load and after a reload, and the odd one is said
+// once, not at each reload.
+func TestAnUnknownMarkBesideNormalOnesChangesNothingForThem(t *testing.T) {
+	at := time.Unix(1_000_000, 0).UTC()
+	certKey := CertKey("CN=Corp CA", "0a")
+	feed := feedOf{[]Revocation{
+		{Kind: "cert", Key: CertKey("CN=Old CA", "0b"), At: at},
+		{Kind: RevocationPrincipal, Key: "user:alice@example.com", At: at},
+		{Kind: RevocationCert, Key: certKey, At: at},
+	}}
+	m := NewMarks()
+	said := 0
+	m.OnUnknown(func(Revocation) { said++ })
+	for i := 0; i < 2; i++ { // a load, then a reload
+		if _, err := LoadMarks(context.Background(), feed, m, nil); err != nil {
+			t.Fatal(err)
+		}
+		if m.Standing("user:alice@example.com", "").IsZero() || m.Standing("", certKey).IsZero() {
+			t.Fatalf("load %d: a normal mark is not enforced", i+1)
+		}
+		if m.Standing("user:bob@example.com", "").IsZero() == false {
+			t.Fatalf("load %d: an unmarked principal is refused", i+1)
+		}
+	}
+	if said != 1 || m.Len() != 3 {
+		t.Fatalf("said %d times, %d marks", said, m.Len())
+	}
+}

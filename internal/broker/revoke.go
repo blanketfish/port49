@@ -459,7 +459,7 @@ func (b *Broker) Lift(ctx context.Context, req RevokeRequest) (RevokeReport, err
 	rep := RevokeReport{Request: req, By: cur.Kind, Mark: cur}
 	rep.Attempted = b.Persist != nil
 	rep.Saved, rep.SaveErr = b.persist(ctx)
-	b.recordRevocation(b.Now(), rep, decision.VerdictPermit, decision.RevocationUndone, "lifted")
+	b.recordRevocation(b.Now(), rep, decision.VerdictPermit, decision.RevocationUndone, "undone")
 	return rep, nil
 }
 
@@ -855,6 +855,9 @@ func RevocationsText(rs []store.Revocation, liftOf func(kind, key string) (store
 				line += fmt.Sprintf("; landed after an undo; the undo's record could not be read (%s)",
 					printsafe.Line(err.Error(), 300))
 			}
+		}
+		if !store.KnownRevocationKind(r.Kind) {
+			line += "; this port49 does not act on it: upgrade it if a newer port49 wrote this, otherwise end the access again with port49 revoke"
 		}
 		lines = append(lines, line)
 	}

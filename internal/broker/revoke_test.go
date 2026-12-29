@@ -428,7 +428,7 @@ func TestLiftingARevocation(t *testing.T) {
 		recs[1]["principal"] != alice || recs[1]["revocation"].(map[string]any)["origin"] != "offline uid 0" {
 		t.Fatalf("%v", recs)
 	}
-	if got := testutil.ToFloat64(f.b.Metrics.Revocations.WithLabelValues("principal", "lifted")); got != 1 {
+	if got := testutil.ToFloat64(f.b.Metrics.Revocations.WithLabelValues("principal", "undone")); got != 1 {
 		t.Fatalf("undone: %v", got)
 	}
 	if c, _ := f.st.GetContext(ctx, store.ContextKey{NAS: "leaf1", Username: "alice"}); c.RevokedAt.IsZero() {
@@ -1413,7 +1413,7 @@ func TestAMarkOfAnUnknownKindIsListedAsUnknown(t *testing.T) {
 		t.Fatalf("markWhat: %q", got)
 	}
 	text := RevocationsText([]store.Revocation{r}, nil)
-	if !strings.Contains(text, `unknown kind "cert": CN=Corp CA|0a since `) {
+	if !strings.Contains(text, `unknown kind "cert": CN=Corp CA|0a since `) || !strings.Contains(text, "otherwise end the access again with port49 revoke") {
 		t.Fatalf("the list says %q", text)
 	}
 	if mark := listedMark(r); mark.Kind != "unknown" || mark.Principal != "" {

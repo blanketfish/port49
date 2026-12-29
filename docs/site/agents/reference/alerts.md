@@ -851,6 +851,22 @@ Either set the missing key as `encryption.previous` and restart the broker, or c
 port49_directory_entries_unreadable > 0 and on(instance) port49_store_upkeep_held == 1
 ```
 
+### port49_revocations_unknown_kind {#port49_revocations_unknown_kind}
+
+**Severity:** ticket. **For:** none. **Family:** [Stores](#stores).
+
+This port49 does not know what a revocation in the store ends, so it does not act on it, and the person or certificate it was meant for still has access. If a newer port49 wrote it, upgrade this one. Otherwise end the access again with `port49 revoke`.
+
+The log names the entry, and `port49 revoke --list` shows it as unknown kind.
+
+**Do:** Run [`port49 revoke --list`](commands/port49.md#port49-revoke) to see the entry as `unknown kind`; the log names it too. If a newer port49 wrote it, upgrade this one. Otherwise end the access again with `port49 revoke`.
+
+**Why this threshold:** A newer port49 wrote it, or it predates a rename. It locks nobody out, so someone must end the access again. One is enough.
+
+```promql title="expr in port49.rules.yaml"
+port49_revocations_in_force{by="unknown"} > 0
+```
+
 ### port49_store_feed_rescans {#port49_store_feed_rescans}
 
 **Severity:** ticket. **For:** none. **Family:** [Stores](#stores).
@@ -1146,7 +1162,7 @@ Anyone who can reach the broker can cause this: a password sign-in's key is chec
 Anyone who can reach the broker can cause it, because a password sign-in's key is checked before the name and password.
 
 ```promql title="expr in port49.rules.yaml"
-sum by (instance) (increase(port49_issue_touch_total{outcome="refused",why=~"touch_slot_chain|session_slot_chain"}[1h])) >= 3
+sum by (instance) (increase(port49_issue_touch_total{outcome="refused",why=~"touch_slot_chain|sign_in_slot_chain"}[1h])) >= 3
 ```
 
 ### port49_workload_certificates_renewal_late {#port49_workload_certificates_renewal_late}

@@ -113,7 +113,7 @@ func TestAnUnknownMarkIsSaidAndCounted(t *testing.T) {
 	marks := store.NewMarks()
 	watchUnknownMarks(marks, m, "port49d", &out)
 	marks.Set(store.Revocation{Kind: "cert", Key: "CN=Corp CA|0a", At: time.Unix(1_000_000, 0)}, true)
-	for _, w := range []string{"port49d: store: the revocation of CN=Corp CA|0a has the kind \"cert\"", "enforces nothing", "unknown kind"} {
+	for _, w := range []string{"port49d: store: this port49 doesn't know what the revocation CN=Corp CA|0a ends", "does not act on it", "upgrade this one", "port49 revoke", "unknown kind"} {
 		if !strings.Contains(out.String(), w) {
 			t.Errorf("the line lacks %q: %q", w, out.String())
 		}

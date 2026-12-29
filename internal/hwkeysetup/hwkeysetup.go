@@ -236,7 +236,7 @@ func Inspect(k Keys, anchors *pivattest.Anchors, now time.Time) Report {
 		add(CheckTouchPolicy, false, "not checked: the touch slot's attestation failed")
 		add(CheckSameToken, false, "not checked: the touch slot's attestation failed")
 		return finish(r)
-	case "session_slot_chain":
+	case "sign_in_slot_chain":
 		add(CheckSessionAttested, false, "the sign-in slot's attestation "+detail())
 		add(CheckTouchAttested, true, "")
 		add(CheckTouchPolicy, false, "not checked: the sign-in slot's attestation failed")

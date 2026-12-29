@@ -503,7 +503,7 @@ func TestVerifyPairWords(t *testing.T) {
 	}{
 		{"a good pair", anchors, device, nil, nil, ""},
 		{"a touch chain to another root", otherAnchors, device, nil, nil, "touch_slot_chain"},
-		{"a session chain to another root", anchors, device, slotCert(t, otherDev, otherKey, slotOpts{serial: 77, pin: PINOnce, touch: TouchNever}), nil, "session_slot_chain"},
+		{"a session chain to another root", anchors, device, slotCert(t, otherDev, otherKey, slotOpts{serial: 77, pin: PINOnce, touch: TouchNever}), nil, "sign_in_slot_chain"},
 		{"two devices", anchors, device, slotCert(t, device, devKey, slotOpts{serial: 78, pin: PINOnce, touch: TouchNever}), nil, "device_mismatch"},
 		{"touch cached", anchors, device, nil, slotCert(t, device, devKey, slotOpts{serial: 77, pin: PINOnce, touch: TouchCached}), "touch_policy"},
 	} {

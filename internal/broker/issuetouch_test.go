@@ -393,7 +393,7 @@ func TestAnIssueTouchThatIsNotRightIsRefusedBeforeAnythingIsSpent(t *testing.T) 
 			return proof{key: twoTouch, atts: [][]byte{r.slotCert(t, otherDev, otherDevKey, &twoTouch.PublicKey, pivattest.TouchAlways),
 				r.device.Raw, r.atts[2]}}
 		}, "touch_slot_chain"},
-		{"a sign-in slot whose key is not the CSR's", func(t *testing.T, c *mfaConn) proof { return proof{key: elseKey, atts: elseAtts} }, "session_key"},
+		{"a sign-in slot whose key is not the CSR's", func(t *testing.T, c *mfaConn) proof { return proof{key: elseKey, atts: elseAtts} }, "sign_in_key"},
 		{"a device the roots do not cover", func(t *testing.T, c *mfaConn) proof {
 			return proof{key: rogueTouch, atts: [][]byte{r.slotCert(t, rogueDev, rogueDevKey, &rogueTouch.PublicKey, pivattest.TouchAlways),
 				rogueDev.Raw, r.slotCert(t, rogueDev, rogueDevKey, r.sess.Public(), pivattest.TouchNever)}}
@@ -488,7 +488,7 @@ func TestTheIssueTouchCounterCountsEachOutcomeWithItsWord(t *testing.T) {
 		outcome, why string
 		n            int
 	}{{"proved", "none", n + 1}, {"required", "none", n}, {"refused", "bad_signature", n}, {"refused", "touch_policy", n},
-		{"unavailable", "none", n}, {"refused", "session_key", 0}} {
+		{"unavailable", "none", n}, {"refused", "sign_in_key", 0}} {
 		if got := count(want.outcome, want.why); got != want.n {
 			t.Errorf("port49_issue_touch_total{outcome=%q,why=%q} is %d, want %d", want.outcome, want.why, got, want.n)
 		}

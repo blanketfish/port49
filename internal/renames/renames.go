@@ -71,6 +71,9 @@ var table = []Entry{
 	{Scope: "metrics", Old: "port49_inventory_generic_platform_devices", New: "port49_inventory_devices_generic_platform"},
 	{Scope: "metric label feed", Old: "marks", New: "revocations", Search: `feed!?=\\?"marks`},
 	{Scope: "metric label feed", Old: "pins", New: "directory_entries", Search: `feed!?=\\?"pins`},
+	{Scope: "metric label outcome", Old: "lifted", New: "undone", Search: `RevocationUndone, "lifted"|"principal", "lifted"`},
+	{Scope: "metric label why", Old: "session_slot_chain", New: "sign_in_slot_chain"},
+	{Scope: "metric label why", Old: "session_key", New: "sign_in_key"},
 	{Scope: "credential method", Old: "cert", New: "certificate", Search: `Method: *"cert"|"method": *"cert"|\bmethod: cert\b|"method"\) != "cert"`},
 	// decision 89: the server's commands, flags and settings
 	{Scope: "port49-broker", Old: "init-issuer", New: "init-issuing-ca"},

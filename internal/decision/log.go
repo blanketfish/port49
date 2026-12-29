@@ -172,8 +172,8 @@ type Admin struct {
 
 // IssueTouch is what an issue_touch_refused record says of the proof: one
 // fixed word of the set the admin_touch record's `why` uses (malformed_proof,
-// no_exporter, touch_slot_chain, session_slot_chain, device_mismatch,
-// touch_policy, session_key, bad_signature). Never the cause text, which can
+// no_exporter, touch_slot_chain, sign_in_slot_chain, device_mismatch,
+// touch_policy, sign_in_key, bad_signature). Never the cause text, which can
 // quote the request, and never the signature or an attestation.
 type IssueTouch struct {
 	Why string `json:"why"`

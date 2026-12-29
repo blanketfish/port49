@@ -617,8 +617,8 @@ func hexOf(b []byte) string {
 
 // whyWords is §5.7's closed set for an admin_touch record's why.
 var whyWords = []string{"no_roots", "bearer", "no_client_certificate", "no_exporter", "malformed_proof",
-	"unknown_challenge", "touch_slot_chain", "session_slot_chain", "device_mismatch", "touch_policy",
-	"session_key", "bad_signature"}
+	"unknown_challenge", "touch_slot_chain", "sign_in_slot_chain", "device_mismatch", "touch_policy",
+	"sign_in_key", "bad_signature"}
 
 // Every refusal path leaves a record whose why is one fixed word, and no
 // record holds the challenge, the signature, an attestation or the exporter
@@ -680,7 +680,7 @@ func TestTheRecordHoldsNoProofMaterial(t *testing.T) {
 	attempt("a signature over another request", "bad_signature", func(ch string) string {
 		return adminHeader(t, ch, sign(f.alice.touchKey, ch, carolBody), f.alice.atts)
 	})
-	attempt("a token that does not hold the connection's key", "session_key", func(ch string) string {
+	attempt("a token that does not hold the connection's key", "sign_in_key", func(ch string) string {
 		other, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 		key, atts := f.newToken(t, &other.PublicKey, pivattest.TouchAlways)
 		return adminHeader(t, ch, sign(key, ch, bobBody), atts)

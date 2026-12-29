@@ -264,6 +264,12 @@ groups:
         annotations:
           summary: "port49 cannot decrypt its record of which directory entry belongs to one or more people or workloads. They cannot sign in, get tokens or refresh a session. The broker's log names them and says which fix applies. Either set the missing key as `encryption.previous` and restart the broker, or confirm who the person is and run `port49 directory forget` for them."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_directory_entries_unreadable"
+      - alert: port49_revocations_unknown_kind
+        expr: "port49_revocations_in_force{by=\"unknown\"} > 0"
+        labels: {severity: ticket}
+        annotations:
+          summary: "This port49 does not know what a revocation in the store ends, so it does not act on it, and the person or certificate it was meant for still has access. If a newer port49 wrote it, upgrade this one. Otherwise end the access again with `port49 revoke`. The log names the entry, and `port49 revoke --list` shows it as unknown kind."
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_revocations_unknown_kind"
       - alert: port49_store_feed_rescans
         expr: "increase(port49_store_feed_rescans_total[10m]) > 0"
         labels: {severity: ticket}
@@ -383,7 +389,7 @@ groups:
           summary: "The broker is refusing sign-ins because it has no usable signing keys for an identity provider (the issuer label says which). People and workloads that sign in through it cannot get new device tokens. Check that the broker can reach the provider. The broker recovers by itself once it fetches the keys."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_oidc_tokens_unavailable"
       - alert: port49_issue_touch_attestation_refused
-        expr: "sum by (instance) (increase(port49_issue_touch_total{outcome=\"refused\",why=~\"touch_slot_chain|session_slot_chain\"}[1h])) >= 3"
+        expr: "sum by (instance) (increase(port49_issue_touch_total{outcome=\"refused\",why=~\"touch_slot_chain|sign_in_slot_chain\"}[1h])) >= 3"
         labels: {severity: ticket}
         annotations:
           summary: "Three or more requests for a certificate were refused in the last hour because the security key's proof does not trace back to the Yubico certificates this broker trusts (`attestation_roots_file`). Most likely something other than `port49 login` is sending requests to the broker, or somebody is trying a key that is not a YubiKey. People with a newer YubiKey are stopped by `port49 login` itself, before it sends anything, and they will tell you what it said. In the decision log, look at the `issue` and `enroll` records with `issue_touch_refused`: `issue_touch.why` says which check failed, and a password sign-in's `sign_in.source` says where it came from. Anyone who can reach the broker can cause this: a password sign-in's key is checked before the name or the password. Only if people report that login message, replace `attestation_roots_file` with Yubico's own current published file."

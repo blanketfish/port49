@@ -18,8 +18,8 @@ import (
 
 // IssueTouchWhys are the fixed words a refused issue touch carries (spec §5.7's
 // issue row): the closed set of port49_issue_touch_total's why on refused.
-var IssueTouchWhys = []string{"malformed_proof", "no_exporter", "touch_slot_chain", "session_slot_chain",
-	"device_mismatch", "touch_policy", "session_key", "bad_signature"}
+var IssueTouchWhys = []string{"malformed_proof", "no_exporter", "touch_slot_chain", "sign_in_slot_chain",
+	"device_mismatch", "touch_policy", "sign_in_key", "bad_signature"}
 
 type Metrics struct {
 	Requests       *prometheus.CounterVec   // port49_requests_total{exchange, outcome}
@@ -353,7 +353,7 @@ type Metrics struct {
 	// port49_revocations_total{by, outcome}: revocations by what they named,
 	// principal or certificate (a standing mark), self (a principal ending its own
 	// sessions) or key (one (device, username) ended), and outcome: applied,
-	// partial (a later step failed) or lifted (spec §5.1.4; decision 34).
+	// partial (a later step failed) or undone (spec §5.1.4; decision 34).
 	Revocations *prometheus.CounterVec
 	// port49_revocations_in_force{by}: marks standing now.
 	RevocationsInForce *prometheus.GaugeVec
@@ -1024,8 +1024,8 @@ func New(reg prometheus.Registerer) *Metrics {
 		IssueTouch: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_issue_touch_total",
 			Help: "Security key touches that certificate requests carry, when require_hardware_key_touch is on, by " +
 				"outcome (proved, required, refused, unavailable, abandoned) and why (none, except on refused: malformed_proof, " +
-				"no_exporter, touch_slot_chain, session_slot_chain, device_mismatch, touch_policy, session_key, " +
-				"bad_signature). Alert on a run of refused with touch_slot_chain or session_slot_chain."},
+				"no_exporter, touch_slot_chain, sign_in_slot_chain, device_mismatch, touch_policy, sign_in_key, " +
+				"bad_signature). Alert on a run of refused with touch_slot_chain or sign_in_slot_chain."},
 			[]string{"outcome", "why"}),
 		IssuingCANotAfter: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_issuing_ca_cert_expiry_timestamp_seconds",
 			Help: "The Unix time the CA that issues port49's certificates expires. 0 when none is loaded."}),

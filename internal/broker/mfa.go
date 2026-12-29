@@ -787,7 +787,7 @@ func (b *Broker) verifyTouchFor(r *http.Request, p *touchProof, label string, ms
 	case "":
 	case "touch_slot_chain":
 		return "the touch slot's attestation does not verify: " + printsafe.Line(err.Error(), 300), w
-	case "session_slot_chain":
+	case "sign_in_slot_chain":
 		return "the sign-in slot's attestation does not verify: " + printsafe.Line(err.Error(), 300), w
 	case "device_mismatch":
 		return "the touch key and the sign-in key are not attested by the same device", w
@@ -797,7 +797,7 @@ func (b *Broker) verifyTouchFor(r *http.Request, p *touchProof, label string, ms
 	}
 	eq, ok := sa.Key.(interface{ Equal(crypto.PublicKey) bool })
 	if !ok || !eq.Equal(sessionKey) {
-		return words.key, "session_key"
+		return words.key, "sign_in_key"
 	}
 	alg, ok := api.RefreshAlgorithm(ta.Key)
 	if !ok || p.touch.CheckSignature(alg, msg(ekm), p.sig) != nil {

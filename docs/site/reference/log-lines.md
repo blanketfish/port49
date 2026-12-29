@@ -22,7 +22,7 @@ anchor.
 | `the logout queue is full ...` | [The logout queue is full](#the-logout-queue-is-full) |
 | `identity_unmapped` or `no_grants_matched` after a long directory outage | [A directory outage past 24 hours](#a-directory-outage-past-24-hours) |
 | `port49_revocations_file_failed` at 1 | [Revocations file failed](#revocations-file-failed) |
-| `the revocation of <key> has the kind <kind>, which this port49 does not know ...` | [A revocation of an unknown kind](#a-revocation-of-an-unknown-kind) |
+| `this port49 doesn't know what the revocation <key> ends ...` | [A revocation of an unknown kind](#a-revocation-of-an-unknown-kind) |
 
 ## Shedding {#shedding}
 
@@ -215,9 +215,9 @@ revocation works now, but a restart would forget it.
 
 ## A revocation of an unknown kind {#a-revocation-of-an-unknown-kind}
 
-**You see:** `the revocation of <key> has the kind <kind>, which this port49 does not know, so it enforces nothing`, or `unknown kind` in
+**You see:** `this port49 doesn't know what the revocation <key> ends (its kind is <kind>), so it does not act on it`, or `unknown kind` in
 [`port49 revoke --list`](commands/port49.md#port49-revoke).
 
-**It means:** another version of port49 wrote that revocation, or it was written before a kind was renamed. It locks nobody out.
+**It means:** another version of port49 wrote that revocation, or it was written before a kind was renamed. This port49 does not act on it, so the person or certificate it was meant for still has access. [port49_revocations_unknown_kind](alerts.md#port49_revocations_unknown_kind) fires.
 
-**Do this:** run [`port49 revoke`](commands/port49.md#port49-revoke) again for the same person or certificate.
+**Do this:** if a newer port49 wrote it, upgrade this one. Otherwise run [`port49 revoke`](commands/port49.md#port49-revoke) again for the same person or certificate.
