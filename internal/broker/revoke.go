@@ -911,7 +911,7 @@ func UnknownNameTypable(kind, key string) bool {
 // it has to be removed in etcd by hand, with the page that says how.
 func UnknownRemoval(r store.Revocation, quote string) string {
 	if !UnknownNameTypable(r.Kind, r.Key) {
-		return "remove this entry in etcd by hand, because its name can't be typed (see \"A revocation of an unknown kind\" in the log lines reference)"
+		return "remove this entry in etcd by hand, because its name can't be typed (the log lines reference says how)"
 	}
 	return "remove this entry, which `port49 revoke --list` shows as unknown kind, with " + quote + "port49 revoke --undo --unknown-kind " +
 		shellQuote(r.Kind) + " --unknown-key " + shellQuote(r.Key) + quote
