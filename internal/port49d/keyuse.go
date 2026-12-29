@@ -118,8 +118,13 @@ func (k *keyUseRun) stop() {
 	switch {
 	case err == nil || k.out == nil:
 	case errors.As(err, &left):
-		fmt.Fprintf(k.out, "%s: stopped before %d records of %s were written (%v). Its own record is not marked stopped, "+
-			"so `port49 keys status` keeps its answer on the safe side until port49d runs again.\n", k.proc, left.Left, keyUsePhrase, err)
+		noun := "records"
+		if left.Left == 1 {
+			noun = "record"
+		}
+		fmt.Fprintf(k.out, "%s: stopped before %d %s of %s %s written (%v). Its own record is not marked stopped, "+
+			"so `port49 keys status` keeps its answer on the safe side until port49d runs again.\n", k.proc, left.Left, noun, keyUsePhrase,
+			map[bool]string{true: "was", false: "were"}[left.Left == 1], err)
 	default:
 		fmt.Fprintf(k.out, "%s: stopped without marking its record of %s as stopped (%v), so `port49 keys status` "+
 			"keeps its answer on the safe side until port49d runs again.\n", k.proc, keyUsePhrase, err)

@@ -171,6 +171,12 @@ func TestAStopDuringAnEtcdOutageEndsInTime(t *testing.T) {
 	if d := time.Since(begun); d > 4*time.Second {
 		t.Fatalf("the stop took %v", d)
 	}
+	// One line says how many uses were left, and that the record is not marked stopped.
+	text := out.String()
+	if i := strings.Index(text, "stopped before 1 record of which TACACS+ keys the devices use was written"); i < 0 ||
+		!strings.Contains(text, "not marked stopped") {
+		t.Fatalf("the stop must say what it left: %q", text)
+	}
 }
 
 func TestTheKeyUseTextsSayWhatToDo(t *testing.T) {
