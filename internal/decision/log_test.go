@@ -226,7 +226,7 @@ func TestSignInRecordBlocksMarshalAsTheSpecSays(t *testing.T) {
 		want string
 	}{
 		{"sign_in source only", SignIn{Source: "192.0.2.0/32"}, `{"source":"192.0.2.0/32"}`},
-		{"second_factor_reset created", SecondFactorReset{Created: true, Origin: "offline uid 0"},
+		{"reset_second_factor created", ResetSecondFactor{Created: true, Origin: "offline uid 0"},
 			`{"created":true,"origin":"offline uid 0"}`},
 	} {
 		got, err := json.Marshal(c.v)
@@ -239,11 +239,11 @@ func TestSignInRecordBlocksMarshalAsTheSpecSays(t *testing.T) {
 		v    any
 		want string
 	}{
-		{"sign_in_unlock", SignInUnlock{Failures: new(3), Origin: "offline uid 0"}, `{"failures":3,"origin":"offline uid 0"}`},
+		{"unlock_sign_in", UnlockSignIn{Failures: new(3), Origin: "offline uid 0"}, `{"failures":3,"origin":"offline uid 0"}`},
 		{"inventory_sync", InventorySync{Operation: "approve_inventory", ListID: "3f2a9c01d4e5b678", Count: 2, Devices: []string{"leaf-07", "leaf-08"}, Run: "0123456789abcdef"},
 			`{"operation":"approve_inventory","list_id":"3f2a9c01d4e5b678","count":2,"devices":["leaf-07","leaf-08"],"run":"0123456789abcdef"}`},
 		{"inventory_sync of a sync", InventorySync{Operation: "sync", Run: "0123456789abcdef"}, `{"operation":"sync","run":"0123456789abcdef"}`},
-		{"enrollments_import", EnrollmentsImport{Records: 2, ExportedAt: "2026-10-14T00:00:00Z", Origin: "o"},
+		{"import_enrollments", ImportEnrollments{Records: 2, ExportedAt: "2026-10-14T00:00:00Z", Origin: "o"},
 			`{"records":2,"exported_at":"2026-10-14T00:00:00Z","origin":"o"}`},
 	} {
 		got, err := json.Marshal(c.v)
@@ -251,15 +251,15 @@ func TestSignInRecordBlocksMarshalAsTheSpecSays(t *testing.T) {
 			t.Errorf("%s: %s %v, want %s", c.name, got, err, c.want)
 		}
 	}
-	b, _ = json.Marshal(Record{Event: EventSignInUnlock, SignInUnlock: &SignInUnlock{Failures: new(1), Origin: "o"},
-		SecondFactorReset: &SecondFactorReset{Origin: "o"}, EnrollmentsImport: &EnrollmentsImport{Origin: "o"}})
-	for _, want := range []string{`"sign_in_unlock":`, `"second_factor_reset":`, `"enrollments_import":`} {
+	b, _ = json.Marshal(Record{Event: EventUnlockSignIn, UnlockSignIn: &UnlockSignIn{Failures: new(1), Origin: "o"},
+		ResetSecondFactor: &ResetSecondFactor{Origin: "o"}, ImportEnrollments: &ImportEnrollments{Origin: "o"}})
+	for _, want := range []string{`"unlock_sign_in":`, `"reset_second_factor":`, `"import_enrollments":`} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("record %s lacks %s", b, want)
 		}
 	}
-	if EventEnroll != "enroll" || EventSecondFactorReset != "second_factor_reset" ||
-		EventSignInUnlock != "sign_in_unlock" || EventInventorySync != "sync_inventory" || EventEnrollmentsImport != "enrollments_import" {
+	if EventEnroll != "enroll" || EventResetSecondFactor != "reset_second_factor" ||
+		EventUnlockSignIn != "unlock_sign_in" || EventInventorySync != "sync_inventory" || EventImportEnrollments != "import_enrollments" {
 		t.Error("an event is not spelled as §5.7 spells it")
 	}
 }

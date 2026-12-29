@@ -1380,8 +1380,8 @@ parameter and is bound by the request hash. `GET /v1/revocations` answers `{"mar
 …}`, each mark `{kind: principal|cert, principal | cert_issuer and cert_serial, since, origin,
 landed_after_lift, lift_at, lift_revision}`: the fields `--list` prints, under `revoke_others` or
 `undo_revocations`, with no touch. A refusal for want of the right is recorded under the call's own
-event (`revoke`, `directory_forget`, `second_factor_reset`, `sign_in_unlock`,
-`enrollments_import`) as `deny api_right_missing` with the caller in `origin`.
+event (`revoke`, `forget_principal`, `reset_second_factor`, `unlock_sign_in`,
+`import_enrollments`) as `deny api_right_missing` with the caller in `origin`.
 
 **The inventory calls** (decision 85). `POST /v1/inventory/sync` (`{"dry_run": true}` or `{}`), `GET /v1/inventory/runs/{run}` and
 `GET /v1/inventory/waiting[?id=<id>]` need the right `sync_inventory` and no touch; `POST /v1/inventory/approve`
@@ -2535,8 +2535,8 @@ of the product, not a problem to optimize away.
 #### Events
 
 One envelope. Thirteen decision events, one at each point a decision is made, plus ten report
-events (`account`, `account_gap`, `blob`, `inventory_change`, `directory_forget`,
-`second_factor_reset`, `sign_in_unlock`, `enrollments_import`, `generic_platform`, `read_key_status`) that share the envelope and carry no verdict:
+events (`account`, `account_gap`, `blob`, `inventory_change`, `forget_principal`,
+`reset_second_factor`, `unlock_sign_in`, `import_enrollments`, `generic_platform`, `read_key_status`) that share the envelope and carry no verdict:
 
 | `event` | Emitted by | Decides |
 |---|---|---|
@@ -2596,29 +2596,29 @@ fields for a new name at an address that no device had in the swap before and an
 source-of-truth edit that moves privilege visible in the log it moved (§10), and
 `port49_inventory_changes_total{kind}` is its alarm.
 
-A seventeenth, `directory_forget`, is a report too: an operator ran `port49 directory forget
+A seventeenth, `forget_principal`, is a report too: an operator ran `port49 directory forget
 <principal>` over the broker API (§5.1.6), deleting the principal's directory membership and with
-it the entry the principal was pinned to (§13 decision 38) — `{"principal": ..., "forget":
+it the entry the principal was pinned to (§13 decision 38) — `{"principal": ..., "forget_principal":
 {"entry_id": ..., "dn": ..., "verified_at": ..., "refused": true|absent, "origin": "api
 <principal>"}}`. `verified_at` is the record's last verification or refusal. The principal's next
 verification pins the entry the directory gives it then, so this record is the trail for a
 principal moving to another entry by an operator's hand.
 
-An eighteenth, `second_factor_reset`, is a report too: an operator ran `port49 directory
+An eighteenth, `reset_second_factor`, is a report too: an operator ran `port49 directory
 reset-second-factor <principal>` over the broker API (§5.1.6; §13 decision 47 ruling 13) —
-`{"principal": ..., "second_factor_reset": {"enrolled_at": ..., "enrolled_from": ..., "reopen_until":
+`{"principal": ..., "reset_second_factor": {"enrolled_at": ..., "enrolled_from": ..., "reopen_until":
 ..., "origin": "api <principal>"}}`. The principal may enroll again until `reopen_until`. With
 `--all` it names no principal and carries `"all": true`: every entry with no active second factor
 may enroll until `reopen_until`, and a lost enrollment store (decision 47 D7) is replaced, the
 unreadable file kept beside it. `port49-broker init-enrollments` writes one too, naming no
 principal and carrying `"created": true` and no `reopen_until`: the enrollment store was created
 (D7). Alert on it as on `enroll`, and on `created` at any time but an install. A nineteenth,
-`sign_in_unlock`, is a report: an operator cleared a principal's failed-attempt count (`port49
-directory unlock`), `{"principal": ..., "sign_in_unlock": {"failures": N, "origin": ...}}`. `failures` is the
+`unlock_sign_in`, is a report: an operator cleared a principal's failed-attempt count (`port49
+directory unlock`), `{"principal": ..., "unlock_sign_in": {"failures": N, "origin": ...}}`. `failures` is the
 count the answering broker's session store held (absent when that store did not answer the clear: the unlock is in force, the count unknown); with a session store per region every region's
 count starts again at the unlock, which is a directory record (decision 51). A
-twentieth, `enrollments_import`, is a report: `port49 directory import` replaced or filled the
-enrollment store (D13), `{"enrollments_import": {"records": N, "exported_at": ..., "replaced":
+twentieth, `import_enrollments`, is a report: `port49 directory import` replaced or filled the
+enrollment store (D13), `{"import_enrollments": {"records": N, "exported_at": ..., "replaced":
 true|absent, "origin": ...}}`.
 
 A twenty-first, `generic_platform`, is a report too: port49d serves an admitted device whose
@@ -2782,7 +2782,7 @@ refused request named; any other path is recorded `mint`.
 | `context_stale` | the broker has been unreachable past `staleness_ceiling`, or the principal's directory membership has not been verified for that long (§5.1.3); context retained, denies until refreshed (§5.1.1, design document §9) |
 | `credential_revoked` | the context's `revoked_at` is set — CRL, OCSP, back-channel logout, every grant on the device withdrawn, a subject's username changed, the principal's directory entry gone, ambiguous or renamed to a username another holds, their subjects' composition refused, the policy in force not compiling for the context, or a refresh finding a context it could not open, where the `refresh` record before it says which (§5.1.3, §5.6); on `redeem`, a login whose resulting context is revoked because its token was not minted after the revocation, or a retransmission answered while the context it names is revoked (§5.6); on `mint`, a revocation by principal or by this certificate stands (§5.1.4), or an OIDC logout refuses the token's session or subject, or a CRL or OCSP response names the certificate or an intermediate above it, so nothing is minted and a held connection is closed; on `identity`, `explain` and `revoke`, an OIDC logout refuses the caller's token; on `refresh`, the caller's certificate is marked, or an OIDC logout refuses the caller's token, or a CRL or OCSP response names it or an intermediate above it, so nothing is extended; on `issue`, a mark on the principal or an OIDC logout refuses the sign-in's token, so nothing is issued; on `revoke`, a revocation's own record |
 | `revocation_lifted` | `revoke`: an operator lifted a revocation (§5.1.4). Mints by the principal or certificate are made again; a context the revocation marked stays revoked until a login whose token was minted after the revocation joins it (§5.6; §13, decision 15): for a principal's mark, after the lift; for a certificate's, by any of the principal's other certificates at any time |
-| `api_right_missing` | `revoke`, `explain`, `read_key_status`: the caller asked to act on another principal's tokens, sessions or decisions, or on a `(device, username)` whoever holds it, and its subject declares no `api:` right that unlocks it (§2); also `directory_forget`, `second_factor_reset`, `sign_in_unlock` and `enrollments_import`, for a call under a right the subject lacks (§5.1.6). The API answers 403 `api_right_missing`; nothing is done |
+| `api_right_missing` | `revoke`, `explain`, `read_key_status`: the caller asked to act on another principal's tokens, sessions or decisions, or on a `(device, username)` whoever holds it, and its subject declares no `api:` right that unlocks it (§2); also `forget_principal`, `reset_second_factor`, `unlock_sign_in` and `import_enrollments`, for a call under a right the subject lacks (§5.1.6). The API answers 403 `api_right_missing`; nothing is done |
 | `certificate_issued` | `issue`: the broker issued a short-lived client certificate for the key the sign-in's `nonce` names (§13 decision 43 ruling 8) |
 | `per_login_mfa_required` | `mint`: the device's per-login requirement (§5.1.5) applies and no proof covers it; the item carries a challenge, and nothing is minted for it. `refresh`: a context under a requirement no proof covers is not extended and keeps its ceiling |
 | `per_login_mfa_proved` | `per_login_mfa`: a proof posted to `POST /v1/mfa` verified (§13 decision 45 rulings 12 and 13) |
@@ -7879,7 +7879,7 @@ store from the file, refusing to replace one holding a later enrollment or reset
 
 **`port49-broker init-enrollments`** and **`port49d init-enrollments`** (install-time, as the
 broker's or port49d's user) create the enrollment store once per install (D7): they write the
-creation mark, refuse when a store or a mark is already there, and record `second_factor_reset`
+creation mark, refuse when a store or a mark is already there, and record `reset_second_factor`
 with `"created": true`; port49d never creates the store itself, and until this runs password
 sign-in is refused `enrollment_store_lost`. A broker already running is another process: it finds the
 new store at its next recheck (every 30 s; `broker.EnrollmentRecheckEvery`), and its sign-ins answer
@@ -13897,6 +13897,23 @@ Renamed names:
 | `policy.fileTest` | `level` | `privilege` |
 | `policy rights` | `forget_principals` | `forget_principal` |
 | `policy rights` | `lift_revocations` | `undo_revocations` |
+
+**88. The decision log's and the metrics' names are renamed so that one word means one thing** (the owner, 2026-12-29; the second of the names audit's steps). Everything a person's log query,
+dashboard or alert reads is changed together here, before the first release, so that none has to change later. Ruling 1 (one word for an admin right, its operation and its log event): the
+events of the four admin rights are `forget_principal`, `reset_second_factor`, `unlock_sign_in` and `import_enrollments`, as the rights and the touch records of operations are; each record's block takes the same
+name (`forget_principal` for the block that was `forget`). Nothing else about those records changes. Ruling 2 (the guard): the names below are in `internal/renames`, and the
+tests of decision 87 ruling 5 hold for them too: an old name is a failure anywhere in the tree outside the history that stays as written. Nothing prints a message for an old log field or metric: a consumer reads
+them, and the consistency test and the generated reference are the guard.
+
+Renamed names:
+
+| scope | old | new |
+|---|---|---|
+| `decision log events` | `directory_forget` | `forget_principal` |
+| `decision log events` | `second_factor_reset` | `reset_second_factor` |
+| `decision log events` | `sign_in_unlock` | `unlock_sign_in` |
+| `decision log events` | `enrollments_import` | `import_enrollments` |
+| `decision log blocks` | `forget` | `forget_principal` |
 
 ## 14. Required test assertions
 

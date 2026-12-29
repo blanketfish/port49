@@ -123,13 +123,13 @@ func (b *Broker) ResealSecondFactors(ctx context.Context) (int, error) {
 // record becomes reopened for reopen_for with no secret, so their next
 // sign-in enrolls (the lost phone at 3am). A record that will not open is
 // replaced too: the reset is the operator's way past it. It writes one
-// second_factor_reset record naming origin and the enrollment it cleared,
+// reset_second_factor record naming origin and the enrollment it cleared,
 // never its secret.
 //
 // With all (principal "") it is --all: it drops no active factor, puts the
 // mark {CreatedAt: kept or now, ReopenAllUntil: now + reopen_for} (replacing a
 // lost store, its unreadable file renamed aside and never deleted), clears the
-// lost state, and records second_factor_reset {"all": true}.
+// lost state, and records reset_second_factor {"all": true}.
 func (b *Broker) ResetSecondFactor(ctx context.Context, principal string, all bool, origin string) (string, error) {
 	if err := b.signInOps(); err != nil {
 		return "", err
@@ -187,12 +187,12 @@ func (b *Broker) ResetSecondFactor(ctx context.Context, principal string, all bo
 		return "", fmt.Errorf("broker: resetting %s failed: the store did not answer, so nothing changed: run it again",
 			printsafe.Line(principal, 200))
 	}
-	rec := decision.SecondFactorReset{ReopenUntil: decision.FormatTime(until), Origin: origin}
+	rec := decision.ResetSecondFactor{ReopenUntil: decision.FormatTime(until), Origin: origin}
 	if rev != 0 && f.State == store.SecondFactorActive {
 		rec.EnrolledAt, rec.EnrolledFrom = decision.FormatTime(f.EnrolledAt), f.EnrolledFrom
 	}
-	b.Log.Emit(decision.Record{TS: now, Event: decision.EventSecondFactorReset, Principal: principal,
-		SecondFactorReset: &rec})
+	b.Log.Emit(decision.Record{TS: now, Event: decision.EventResetSecondFactor, Principal: principal,
+		ResetSecondFactor: &rec})
 	b.say("sign-in: %s reset %s's second factor; they may enroll until %s", origin, printsafe.Line(principal, 200),
 		decision.FormatTime(until))
 	// The reset is the operator's word that this person may sign in: a wait they are in would refuse them
@@ -267,8 +267,8 @@ func (b *Broker) resetAll(ctx context.Context, origin string) (string, error) {
 	if sweepErr != nil {
 		b.logf("broker: reset --all: %v", sweepErr)
 	}
-	b.Log.Emit(decision.Record{TS: now, Event: decision.EventSecondFactorReset,
-		SecondFactorReset: &decision.SecondFactorReset{ReopenUntil: decision.FormatTime(until), All: true, Origin: origin}})
+	b.Log.Emit(decision.Record{TS: now, Event: decision.EventResetSecondFactor,
+		ResetSecondFactor: &decision.ResetSecondFactor{ReopenUntil: decision.FormatTime(until), All: true, Origin: origin}})
 	b.say("sign-in: %s reopened enrollment for every entry with no active second factor, until %s; second factors "+
 		"that did not open and were replaced: %d", origin, decision.FormatTime(until), unopened)
 	text := fmt.Sprintf("every entry with no active second factor may enroll until %s", decision.FormatTime(until))
@@ -343,7 +343,7 @@ func (b *Broker) unreadableCopy() string {
 
 // UnlockSignIn is `port49 directory unlock`: it clears the principal's failed
 // sign-in count, so their next sign-in is judged afresh, and records
-// sign_in_unlock with the count it held.
+// unlock_sign_in with the count it held.
 func (b *Broker) UnlockSignIn(ctx context.Context, principal, origin string) (string, error) {
 	if err := b.signInOps(); err != nil {
 		return "", err
@@ -381,15 +381,15 @@ func (b *Broker) UnlockSignIn(ctx context.Context, principal, origin string) (st
 	if err != nil {
 		b.logf("broker: the unlock of %s is in force; this region's old count could not be read: %v",
 			printsafe.Line(principal, 200), err)
-		b.Log.Emit(decision.Record{TS: b.Now(), Event: decision.EventSignInUnlock, Principal: principal,
-			SignInUnlock: &decision.SignInUnlock{Origin: origin}})
+		b.Log.Emit(decision.Record{TS: b.Now(), Event: decision.EventUnlockSignIn, Principal: principal,
+			UnlockSignIn: &decision.UnlockSignIn{Origin: origin}})
 		b.say("sign-in: %s started every region's count again for %s; this region's old count could not be read",
 			origin, printsafe.Line(principal, 200))
 		return fmt.Sprintf("unlocked %s: every region's count starts again; this region's old count could not be "+
 			"read, so how many it held is unknown", printsafe.Line(principal, 200)), nil
 	}
-	b.Log.Emit(decision.Record{TS: b.Now(), Event: decision.EventSignInUnlock, Principal: principal,
-		SignInUnlock: &decision.SignInUnlock{Failures: &n, Origin: origin}})
+	b.Log.Emit(decision.Record{TS: b.Now(), Event: decision.EventUnlockSignIn, Principal: principal,
+		UnlockSignIn: &decision.UnlockSignIn{Failures: &n, Origin: origin}})
 	b.say("sign-in: %s cleared %d failed sign-ins for %s here, and started every region's count again", origin, n,
 		printsafe.Line(principal, 200))
 	return fmt.Sprintf("cleared %d failed sign-ins for %s here; every region's count starts again", n,
@@ -400,7 +400,7 @@ func (b *Broker) UnlockSignIn(ctx context.Context, principal, origin string) (st
 // enrollment store: CreateEnrollmentMark{CreatedAt: now}. A store, a lost
 // one, or a record with no mark already there refuses it (ErrConflict): it
 // writes nothing, and the answer names import and reset-second-factor --all.
-// It records second_factor_reset {"created": true}, then looks at the store.
+// It records reset_second_factor {"created": true}, then looks at the store.
 func (b *Broker) InitEnrollments(ctx context.Context, origin string) (string, error) {
 	if err := b.signInOps(); err != nil {
 		return "", err
@@ -417,8 +417,8 @@ func (b *Broker) InitEnrollments(ctx context.Context, origin string) (string, er
 		return "", fmt.Errorf("broker: init-enrollments failed, so nothing was created: %s",
 			printsafe.Line(err.Error(), 300))
 	}
-	b.Log.Emit(decision.Record{TS: now, Event: decision.EventSecondFactorReset,
-		SecondFactorReset: &decision.SecondFactorReset{Created: true, Origin: origin}})
+	b.Log.Emit(decision.Record{TS: now, Event: decision.EventResetSecondFactor,
+		ResetSecondFactor: &decision.ResetSecondFactor{Created: true, Origin: origin}})
 	b.say("sign-in: %s created the enrollment store", origin)
 	if err := b.CheckEnrollmentStore(ctx); err != nil {
 		return "created the enrollment store; the broker could not read it back yet (" +
@@ -468,7 +468,7 @@ func (b *Broker) ExportEnrollments(ctx context.Context) ([]byte, error) {
 // ImportEnrollments is `port49 directory import`: it checks the export's seal
 // and writes it as the store, refusing one that would undo a second factor
 // enrolled or reset after the export was taken unless replace (D13). It
-// records enrollments_import, then looks at the store, so a restore clears a
+// records import_enrollments, then looks at the store, so a restore clears a
 // lost one at once.
 func (b *Broker) ImportEnrollments(ctx context.Context, sealed []byte, replace bool, origin string) (string, error) {
 	if err := b.signInOps(); err != nil {
@@ -490,8 +490,8 @@ func (b *Broker) ImportEnrollments(ctx context.Context, sealed []byte, replace b
 		// The text is the store's own about the export, never its content.
 		return "", fmt.Errorf("broker: the import failed, so nothing changed: %s", printsafe.Line(err.Error(), 300))
 	}
-	b.Log.Emit(decision.Record{TS: b.Now(), Event: decision.EventEnrollmentsImport,
-		EnrollmentsImport: &decision.EnrollmentsImport{Records: n, ExportedAt: decision.FormatTime(at), Replaced: replace,
+	b.Log.Emit(decision.Record{TS: b.Now(), Event: decision.EventImportEnrollments,
+		ImportEnrollments: &decision.ImportEnrollments{Records: n, ExportedAt: decision.FormatTime(at), Replaced: replace,
 			Origin: origin}})
 	b.say("sign-in: %s imported %d second factors exported at %s", origin, n, decision.FormatTime(at))
 	_ = b.CheckEnrollmentStore(ctx)

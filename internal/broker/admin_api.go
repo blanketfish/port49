@@ -340,7 +340,7 @@ func (b *Broker) directoryHead(w http.ResponseWriter, r *http.Request, event str
 // directoryForget is POST /v1/directory/forget (forget_principal, a touch).
 func (b *Broker) directoryForget(w http.ResponseWriter, r *http.Request) {
 	var req api.PrincipalRequest
-	d, ok := b.directoryHead(w, r, decision.EventDirectoryForget, &req)
+	d, ok := b.directoryHead(w, r, decision.EventForgetPrincipal, &req)
 	if !ok {
 		return
 	}
@@ -354,8 +354,8 @@ func (b *Broker) directoryForget(w http.ResponseWriter, r *http.Request) {
 			bad = ""
 		}
 	}
-	rec := decision.Record{TS: b.Now(), Event: decision.EventDirectoryForget, Principal: principal,
-		Forget: &decision.Forget{Origin: d.origin}}
+	rec := decision.Record{TS: b.Now(), Event: decision.EventForgetPrincipal, Principal: principal,
+		ForgetPrincipal: &decision.ForgetPrincipal{Origin: d.origin}}
 	if !b.adminRight(w, r, d.c, rec, []string{policy.RightForgetPrincipal}, "forgetting a directory pin") {
 		return
 	}
@@ -382,7 +382,7 @@ func (b *Broker) directoryForget(w http.ResponseWriter, r *http.Request) {
 // (reset_second_factor, a touch): one principal, or all.
 func (b *Broker) directoryResetSecondFactor(w http.ResponseWriter, r *http.Request) {
 	var req api.ResetSecondFactorRequest
-	d, ok := b.directoryHead(w, r, decision.EventSecondFactorReset, &req)
+	d, ok := b.directoryHead(w, r, decision.EventResetSecondFactor, &req)
 	if !ok {
 		return
 	}
@@ -404,8 +404,8 @@ func (b *Broker) directoryResetSecondFactor(w http.ResponseWriter, r *http.Reque
 			}
 		}
 	}
-	rec := decision.Record{TS: b.Now(), Event: decision.EventSecondFactorReset,
-		SecondFactorReset: &decision.SecondFactorReset{All: bad == "" && req.All, Origin: d.origin}}
+	rec := decision.Record{TS: b.Now(), Event: decision.EventResetSecondFactor,
+		ResetSecondFactor: &decision.ResetSecondFactor{All: bad == "" && req.All, Origin: d.origin}}
 	if bad == "" && !req.All {
 		rec.Principal = target
 	}
@@ -438,7 +438,7 @@ func (b *Broker) directoryResetSecondFactor(w http.ResponseWriter, r *http.Reque
 // directoryUnlock is POST /v1/directory/unlock (unlock_sign_in, a touch).
 func (b *Broker) directoryUnlock(w http.ResponseWriter, r *http.Request) {
 	var req api.PrincipalRequest
-	d, ok := b.directoryHead(w, r, decision.EventSignInUnlock, &req)
+	d, ok := b.directoryHead(w, r, decision.EventUnlockSignIn, &req)
 	if !ok {
 		return
 	}
@@ -452,8 +452,8 @@ func (b *Broker) directoryUnlock(w http.ResponseWriter, r *http.Request) {
 			bad = ""
 		}
 	}
-	rec := decision.Record{TS: b.Now(), Event: decision.EventSignInUnlock, Principal: principal,
-		SignInUnlock: &decision.SignInUnlock{Origin: d.origin}}
+	rec := decision.Record{TS: b.Now(), Event: decision.EventUnlockSignIn, Principal: principal,
+		UnlockSignIn: &decision.UnlockSignIn{Origin: d.origin}}
 	if !b.adminRight(w, r, d.c, rec, []string{policy.RightUnlockSignIn}, "clearing a sign-in lockout") {
 		return
 	}
@@ -481,13 +481,13 @@ func (b *Broker) directoryUnlock(w http.ResponseWriter, r *http.Request) {
 // api.MaxImportBytes. It sets its own read deadline, since the server's,
 // sized for a mint, would bound a 16 MiB body to about 4.5 Mbit/s (A-M7).
 func (b *Broker) directoryImport(w http.ResponseWriter, r *http.Request) {
-	c, ok := b.authenticate(w, r, decision.EventEnrollmentsImport, "imported nothing")
+	c, ok := b.authenticate(w, r, decision.EventImportEnrollments, "imported nothing")
 	if !ok {
 		return
 	}
 	origin := "api " + c.principal
-	rec := decision.Record{TS: b.Now(), Event: decision.EventEnrollmentsImport,
-		EnrollmentsImport: &decision.EnrollmentsImport{Origin: origin}}
+	rec := decision.Record{TS: b.Now(), Event: decision.EventImportEnrollments,
+		ImportEnrollments: &decision.ImportEnrollments{Origin: origin}}
 	if !b.adminRight(w, r, c, rec, []string{policy.RightImportEnrollments}, "importing the enrollment store") {
 		return
 	}

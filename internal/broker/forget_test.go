@@ -12,7 +12,7 @@ import (
 )
 
 // port49 directory forget deletes the principal's membership, pin
-// included, writes one directory_forget record naming the old entry and
+// included, writes one forget_principal record naming the old entry and
 // who asked, and says what it removed. A second forget finds nothing and
 // writes nothing. It never asks the directory (Ruling 3's escape).
 func TestForgetRemovesThePinAndIsRecorded(t *testing.T) {
@@ -39,7 +39,7 @@ func TestForgetRemovesThePinAndIsRecorded(t *testing.T) {
 	forgetsIn := func() []map[string]any {
 		var out []map[string]any
 		for _, rec := range f.records(t) {
-			if rec["event"] == "directory_forget" {
+			if rec["event"] == "forget_principal" {
 				out = append(out, rec)
 			}
 		}
@@ -47,9 +47,9 @@ func TestForgetRemovesThePinAndIsRecorded(t *testing.T) {
 	}
 	forgets := forgetsIn()
 	if len(forgets) != 1 {
-		t.Fatalf("%d directory_forget records, want 1", len(forgets))
+		t.Fatalf("%d forget_principal records, want 1", len(forgets))
 	}
-	body, _ := forgets[0]["forget"].(map[string]any)
+	body, _ := forgets[0]["forget_principal"].(map[string]any)
 	if forgets[0]["principal"] != alice || forgets[0]["verdict"] != nil || body["entry_id"] != "guid:0a1b" ||
 		body["dn"] != "CN=Alice,OU=Staff,DC=corp" || body["refused"] != true || body["origin"] != "offline uid 0" ||
 		body["verified_at"] == "" {
@@ -62,7 +62,7 @@ func TestForgetRemovesThePinAndIsRecorded(t *testing.T) {
 		t.Fatalf("a second forget: %q %v", text, err)
 	}
 	if n := len(forgetsIn()); n != 1 {
-		t.Fatalf("%d directory_forget records after a forget of nothing, want the one", n)
+		t.Fatalf("%d forget_principal records after a forget of nothing, want the one", n)
 	}
 	if n := r.Calls.Load(); n != 0 {
 		t.Fatalf("forget asked the directory %d times", n)
@@ -101,7 +101,7 @@ func TestAFailedForgetSaysToRunItAgain(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "run it again") || strings.Contains(err.Error(), "disk on fire") {
 		t.Fatalf("%v", err)
 	}
-	if n := len(eventsOf(f.records(t), "directory_forget")); n != 0 {
+	if n := len(eventsOf(f.records(t), "forget_principal")); n != 0 {
 		t.Fatalf("%d records for a forget that failed", n)
 	}
 }

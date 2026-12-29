@@ -20,7 +20,7 @@ import (
 // principal's record lives: max(directory.grace, 24h) after the last
 // verification or refusal, and every refusal renews it. Forget deletes the
 // record, pin included, so the principal's next verification pins the
-// entry the directory gives it then. It writes one directory_forget record
+// entry the directory gives it then. It writes one forget_principal record
 // naming origin and the entry the principal was pinned to. It never asks
 // the directory and grants nothing; whether the new entry is the same
 // person is the operator's to confirm before running it.
@@ -89,8 +89,8 @@ func (b *Broker) Forget(ctx context.Context, principal, origin string) (string, 
 		entry = "unknown (the record did not open)"
 	}
 	// Not a decision: it has no verdict, and is not counted as one.
-	b.Log.Emit(decision.Record{TS: b.Now(), Event: decision.EventDirectoryForget, Principal: principal,
-		Forget: &decision.Forget{EntryID: m.EntryID, DN: m.DN, VerifiedAt: decision.FormatTime(m.VerifiedAt),
+	b.Log.Emit(decision.Record{TS: b.Now(), Event: decision.EventForgetPrincipal, Principal: principal,
+		ForgetPrincipal: &decision.ForgetPrincipal{EntryID: m.EntryID, DN: m.DN, VerifiedAt: decision.FormatTime(m.VerifiedAt),
 			Refused: m.Refused, Origin: origin}})
 	b.say("directory: %s forgot %s, pinned to entry %s (%s)", origin, printsafe.Line(principal, 200),
 		printsafe.Line(entry, 120), printsafe.Line(m.DN, 200))

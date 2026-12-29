@@ -38,8 +38,8 @@ type Record struct {
 	Gap          *Gap          `json:"gap,omitempty"`
 	// Change is the inventory_change record's body (spec §5.7, §10).
 	Change *Change `json:"change,omitempty"`
-	// Forget is the directory_forget record's body (spec §5.7).
-	Forget *Forget `json:"forget,omitempty"`
+	// ForgetPrincipal is the forget_principal record's body (spec §5.7).
+	ForgetPrincipal *ForgetPrincipal `json:"forget_principal,omitempty"`
 	// Sweep names the sweep a mint record's device came from, when the
 	// request was by scope (spec §13 decision 42 ruling 4).
 	Sweep *Sweep `json:"sweep,omitempty"`
@@ -76,14 +76,14 @@ type Record struct {
 	// SignIn is a directory-password sign-in's source and, on a refusal, what
 	// failed (spec §5.7; §13 decision 47).
 	SignIn *SignIn `json:"sign_in,omitempty"`
-	// SecondFactorReset is the second_factor_reset record's body (spec §5.7).
-	SecondFactorReset *SecondFactorReset `json:"second_factor_reset,omitempty"`
+	// ResetSecondFactor is the reset_second_factor record's body (spec §5.7).
+	ResetSecondFactor *ResetSecondFactor `json:"reset_second_factor,omitempty"`
 	// InventorySync is the sync_inventory record's body (spec §5.7).
 	InventorySync *InventorySync `json:"inventory_sync,omitempty"`
-	// SignInUnlock is the sign_in_unlock record's body (spec §5.7).
-	SignInUnlock *SignInUnlock `json:"sign_in_unlock,omitempty"`
-	// EnrollmentsImport is the enrollments_import record's body (spec §5.7).
-	EnrollmentsImport *EnrollmentsImport `json:"enrollments_import,omitempty"`
+	// UnlockSignIn is the unlock_sign_in record's body (spec §5.7).
+	UnlockSignIn *UnlockSignIn `json:"unlock_sign_in,omitempty"`
+	// ImportEnrollments is the import_enrollments record's body (spec §5.7).
+	ImportEnrollments *ImportEnrollments `json:"import_enrollments,omitempty"`
 	// IndexError names what a failed index write cost, on the record for the
 	// session that lost it. Revocation must report the contexts it could not
 	// reach (spec §5.6), and this is the only place that says which they are.
@@ -102,10 +102,10 @@ type SignIn struct {
 	DirectoryData   string `json:"directory_data,omitempty"`
 }
 
-// SecondFactorReset is an operator's reset of a person's second factor, or
+// ResetSecondFactor is an operator's reset of a person's second factor, or
 // init-enrollments creating the store (Created). It names the enrollment
 // that was cleared, never its secret.
-type SecondFactorReset struct {
+type ResetSecondFactor struct {
 	EnrolledAt   string `json:"enrolled_at,omitempty"`
 	EnrolledFrom string `json:"enrolled_from,omitempty"`
 	ReopenUntil  string `json:"reopen_until,omitempty"` // absent on created
@@ -127,8 +127,8 @@ type InventorySync struct {
 	Run       string   `json:"run,omitempty"`
 }
 
-// SignInUnlock is an operator clearing a principal's failed-attempt count.
-type SignInUnlock struct {
+// UnlockSignIn is an operator clearing a principal's failed-attempt count.
+type UnlockSignIn struct {
 	// Failures is the count the answering broker held; nil, and so absent,
 	// when its session store did not answer the clear: the unlock is in
 	// force but the count is unknown, which is not zero.
@@ -136,9 +136,9 @@ type SignInUnlock struct {
 	Origin   string `json:"origin"`
 }
 
-// EnrollmentsImport is `port49 directory import` filling or replacing the
+// ImportEnrollments is `port49 directory import` filling or replacing the
 // enrollment store (decision 47 D13).
-type EnrollmentsImport struct {
+type ImportEnrollments struct {
 	Records    int    `json:"records"`
 	ExportedAt string `json:"exported_at"`
 	Replaced   bool   `json:"replaced,omitempty"`
@@ -508,10 +508,10 @@ type Change struct {
 	ToBundle   string `json:"to_bundle"`
 }
 
-// Forget is what a directory_forget record says: the entry the principal
+// ForgetPrincipal is what a forget_principal record says: the entry the principal
 // was pinned to, its last verification or refusal, and who asked. It names
 // no group and no mapping value.
-type Forget struct {
+type ForgetPrincipal struct {
 	EntryID    string `json:"entry_id,omitempty"`
 	DN         string `json:"dn,omitempty"`
 	VerifiedAt string `json:"verified_at"`

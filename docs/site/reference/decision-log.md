@@ -90,10 +90,10 @@ These decide nothing, so they have no verdict.
 | `account_gap` | Accounting records that port49 received and could not log. For that time, a command missing from the log may still have been run. |
 | `unvalidated` | A packet or connection that port49d refused. `unvalidated.diagnosis` says why. |
 | `inventory_change` | A change of policy or inventory that can affect who gets access to a device. |
-| `directory_forget` | Someone ran `port49 directory forget`. |
-| `second_factor_reset` | Someone reset a person's second factor, or created the store for them. |
-| `sign_in_unlock` | Someone ran `port49 directory unlock`. |
-| `enrollments_import` | Someone ran `port49 directory import`. |
+| `forget_principal` | Someone ran `port49 directory forget`. |
+| `reset_second_factor` | Someone reset a person's second factor, or created the store for them. |
+| `unlock_sign_in` | Someone ran `port49 directory unlock`. |
+| `import_enrollments` | Someone ran `port49 directory import`. |
 | `generic_platform` | port49 doesn't know a device's platform and uses generic settings. |
 
 ## Why a TLS connection was refused {#tls_outcome}

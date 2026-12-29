@@ -71,10 +71,10 @@ A report event is not a decision, so it has no verdict.
 | `account_gap` | port49d | Accounting records that port49 received but did not write to the log. The `gap` block says how many, since when and why. For that time, a command missing from the log may still have been run. |
 | `unvalidated` | port49d | A packet that fits no TACACS+ key, or a connection port49d refused or closed. The `unvalidated` block says why. It holds at most the header fields, never the packet's body or a hash of it. |
 | `inventory_change` | port49d and port49-broker | A change that can affect who gets access to a device, after port49 loaded a new policy or inventory. The `change` block says what changed, and the `device` block says on which device. `port49_inventory_changes_total{kind}` counts them, except for the scopes of a new or a removed device. |
-| `directory_forget` | port49-broker | An operator ran `port49 directory forget` for a principal. port49 deleted its saved group membership and the record of which directory entry the principal belongs to. The `forget` block names that entry. |
-| `second_factor_reset` | port49-broker | An operator reset a person's second factor (`port49 directory reset-second-factor`), or `port49-broker init-enrollments` created the enrollment store. The `second_factor_reset` block holds the cleared enrollment. |
-| `sign_in_unlock` | port49-broker | An operator cleared a principal's failed-attempt count (`port49 directory unlock`). The `sign_in_unlock` block holds the count the broker held. |
-| `enrollments_import` | port49-broker | An operator ran `port49 directory import`, which filled or replaced the enrollment store. The `enrollments_import` block holds the record count and the export time. |
+| `forget_principal` | port49-broker | An operator ran `port49 directory forget` for a principal. port49 deleted its saved group membership and the record of which directory entry the principal belongs to. The `forget` block names that entry. |
+| `reset_second_factor` | port49-broker | An operator reset a person's second factor (`port49 directory reset-second-factor`), or `port49-broker init-enrollments` created the enrollment store. The `reset_second_factor` block holds the cleared enrollment. |
+| `unlock_sign_in` | port49-broker | An operator cleared a principal's failed-attempt count (`port49 directory unlock`). The `unlock_sign_in` block holds the count the broker held. |
+| `import_enrollments` | port49-broker | An operator ran `port49 directory import`, which filled or replaced the enrollment store. The `import_enrollments` block holds the record count and the export time. |
 | `generic_platform` | port49d | port49 does not know the device's platform, so it uses its generic platform settings. port49d writes one record for each such device at start and after each change of policy or inventory. |
 
 ## Fields
@@ -197,11 +197,11 @@ A report event is not a decision, so it has no verdict.
 | `change.to` | string | The later value, on those kinds and on `device_added`, where it is `admitted`; on `address_moved` and `address_reused`, the device that holds the address now. |
 | `change.from_bundle` | string | The policy version before the change. |
 | `change.to_bundle` | string | The policy version after it. |
-| `forget.entry_id` | string | The id of the directory entry port49 had on record for the principal. |
-| `forget.dn` | string | The distinguished name of that entry. |
-| `forget.verified_at` | string | When the entry was last verified or refused. |
-| `forget.refused` | boolean | `true` when the last answer for the entry was a refusal. |
-| `forget.origin` | string | Who asked for the principal to be forgotten. |
+| `forget_principal.entry_id` | string | The id of the directory entry port49 had on record for the principal. |
+| `forget_principal.dn` | string | The distinguished name of that entry. |
+| `forget_principal.verified_at` | string | When the entry was last verified or refused. |
+| `forget_principal.refused` | boolean | `true` when the last answer for the entry was a refusal. |
+| `forget_principal.origin` | string | Who asked for the principal to be forgotten. |
 | `sweep.scope` | string | On a `mint` record from a request for every device in a scope (a sweep), the scope. |
 | `sweep.after` | string | A sweep gets its devices a page at a time. This is where the page started. |
 | `purpose` | string | On a `mint` record, what the caller said the tokens are for (`port49 workload token --purpose`). port49 logs it and decides nothing by it. It is cut after 200 bytes and marked `…`, and a line break or control character is logged as `?`.<br><br>`«redacted»` replaces text that looked like a port49 token, and a password or token in a URL. |
@@ -251,23 +251,23 @@ A report event is not a decision, so it has no verdict.
 | `sign_in.skew_seconds` | integer | For a clock too far off, by how many seconds. |
 | `sign_in.directory_result` | integer | The directory's result code, on a refusal that has one. |
 | `sign_in.directory_data` | string | The directory's diagnostic data, on a refusal that has one. Never the name typed, the password or the code. |
-| `second_factor_reset.enrolled_at` | string | When the enrollment that was cleared was made. |
-| `second_factor_reset.enrolled_from` | string | Where it was made from. |
-| `second_factor_reset.reopen_until` | string | Until when enrollment is open again. Absent on a store creation. |
-| `second_factor_reset.all` | boolean | `true` for a reset of every enrollment. |
-| `second_factor_reset.created` | boolean | `true` when the record is the creation of the enrollment store. |
-| `second_factor_reset.origin` | string | Who made the reset. |
+| `reset_second_factor.enrolled_at` | string | When the enrollment that was cleared was made. |
+| `reset_second_factor.enrolled_from` | string | Where it was made from. |
+| `reset_second_factor.reopen_until` | string | Until when enrollment is open again. Absent on a store creation. |
+| `reset_second_factor.all` | boolean | `true` for a reset of every enrollment. |
+| `reset_second_factor.created` | boolean | `true` when the record is the creation of the enrollment store. |
+| `reset_second_factor.origin` | string | Who made the reset. |
 | `inventory_sync.operation` | string | `sync`, `dry_run` or `approve_inventory`; `status` in a refusal of a question about a run or the list. |
 | `inventory_sync.list_id` | string | For an approval, the ID of the list of waiting changes and removals that the person looked at. |
 | `inventory_sync.count` | integer | For an approval, how many devices the person approved. |
 | `inventory_sync.devices` | list of string | For an approval, the names of those devices (all of the list when the person named none), 100 at most. The count has the rest. |
 | `inventory_sync.run` | string | The number that port49-inventory gave the run; its log has the same number. Absent when the request was sent and no answer came: the run may have started, so look in port49-inventory's log. |
-| `sign_in_unlock.failures` | integer | How many failed sign-ins were cleared. Absent when the session store did not answer: the unlock still works, but the number is not known. |
-| `sign_in_unlock.origin` | string | Who cleared the count. |
-| `enrollments_import.records` | integer | How many enrollment records the import wrote. |
-| `enrollments_import.exported_at` | string | When the imported export was made. |
-| `enrollments_import.replaced` | boolean | `true` when the import replaced an existing store. |
-| `enrollments_import.origin` | string | Who ran the import. |
+| `unlock_sign_in.failures` | integer | How many failed sign-ins were cleared. Absent when the session store did not answer: the unlock still works, but the number is not known. |
+| `unlock_sign_in.origin` | string | Who cleared the count. |
+| `import_enrollments.records` | integer | How many enrollment records the import wrote. |
+| `import_enrollments.exported_at` | string | When the imported export was made. |
+| `import_enrollments.replaced` | boolean | `true` when the import replaced an existing store. |
+| `import_enrollments.origin` | string | Who ran the import. |
 | `index_error` | string | Why port49 could not add this session to the store's index. Without the index entry, a later revocation may not find the session. This is different from `revocation.unreached`, which lists live contexts a revocation found and could not reach. |
 
 ## The tls_outcome values {#tls_outcome}

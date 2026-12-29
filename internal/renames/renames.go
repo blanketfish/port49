@@ -42,6 +42,12 @@ var table = []Entry{
 	{Scope: "policy.fileTest", Old: "level", New: "privilege", Search: `\blevel: *(readonly|operator|admin)\b`, Allow: []string{"internal/policy/renamed_names_test.go"}},
 	{Scope: "policy rights", Old: "forget_principals", New: "forget_principal", Allow: []string{"internal/policy/renamed_names_test.go"}},
 	{Scope: "policy rights", Old: "lift_revocations", New: "undo_revocations", Allow: []string{"internal/policy/renamed_names_test.go"}},
+	// decision 88: the decision log's and the metrics' names
+	{Scope: "decision log events", Old: "directory_forget", New: "forget_principal"},
+	{Scope: "decision log events", Old: "second_factor_reset", New: "reset_second_factor"},
+	{Scope: "decision log events", Old: "sign_in_unlock", New: "unlock_sign_in"},
+	{Scope: "decision log events", Old: "enrollments_import", New: "import_enrollments"},
+	{Scope: "decision log blocks", Old: "forget", New: "forget_principal", Search: `\["forget"\]|\\?"forget\\?": *\{|\bforget\.(entry_id|dn|verified_at|refused|origin)\b`},
 }
 
 // Entries is a copy of the table.

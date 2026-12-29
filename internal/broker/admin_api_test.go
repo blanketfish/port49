@@ -107,7 +107,7 @@ func adminRoutes(t *testing.T) []adminRoute {
 		{name: "lift by certificate", path: liftPath, body: liftCertBody, op: "lift", target: certTarget,
 			right: "undo_revocations", event: "revoke", setup: revoke(RevokeRequest{Issuer: testIssuer, Serial: "1a2b"})},
 		{name: "forget", path: forgetPath, body: daveBody, op: "forget_principal", target: daveKey,
-			right: "forget_principal", event: "directory_forget",
+			right: "forget_principal", event: "forget_principal",
 			setup: func(t *testing.T, f *mfaFixture) {
 				t.Helper()
 				if err := f.st.PutMembership(context.Background(), store.Membership{Principal: daveKey,
@@ -116,13 +116,13 @@ func adminRoutes(t *testing.T) []adminRoute {
 				}
 			}},
 		{name: "reset second factor", path: resetPath, body: daveBody, op: "reset_second_factor", target: daveKey,
-			right: "reset_second_factor", event: "second_factor_reset"},
+			right: "reset_second_factor", event: "reset_second_factor"},
 		{name: "reset every second factor", path: resetPath, body: resetAllBody, op: "reset_second_factor_all",
-			target: "all", right: "reset_second_factor", event: "second_factor_reset"},
+			target: "all", right: "reset_second_factor", event: "reset_second_factor"},
 		{name: "unlock", path: unlockPath, body: daveBody, op: "unlock_sign_in", target: daveKey,
-			right: "unlock_sign_in", event: "sign_in_unlock"},
+			right: "unlock_sign_in", event: "unlock_sign_in"},
 		{name: "import", path: importPath + "?replace=false", body: exp, op: "import_enrollments",
-			target: importTarget(exp), right: "import_enrollments", event: "enrollments_import"},
+			target: importTarget(exp), right: "import_enrollments", event: "import_enrollments"},
 	}
 }
 
@@ -488,7 +488,7 @@ func TestAnImportsProofIsBoundToItsReplaceFlag(t *testing.T) {
 	if again := f.adminAsk(t, c, wipe, body); !strings.HasPrefix(again.Target, "replace ") {
 		t.Fatalf("the prompt for a replace says %q", again.Target)
 	}
-	if recordsWith(t, f, "enrollments_import", "") != 0 {
+	if recordsWith(t, f, "import_enrollments", "") != 0 {
 		t.Fatal("an import ran")
 	}
 }
@@ -620,13 +620,13 @@ func TestARightlessCallerWithAMalformedBodyIsRefusedForTheRight(t *testing.T) {
 		{"lift naming nothing", liftPath, "revoke", `{}`},
 		{"lift not JSON", liftPath, "revoke", `not json`},
 		{"lift of an invalid target", liftPath, "revoke", `{"principal":"Not-A-Principal-xyz"}`},
-		{"forget of an invalid target", forgetPath, "directory_forget", `{"principal":"Not-A-Principal-xyz"}`},
-		{"forget", forgetPath, "directory_forget", `{"force":true}`},
-		{"forget of a non-principal", forgetPath, "directory_forget", `{"principal":"bob"}`},
-		{"reset naming both", resetPath, "second_factor_reset", `{"principal":"user:bob@example.com","all":true}`},
-		{"reset naming neither", resetPath, "second_factor_reset", `{}`},
-		{"unlock of a workload", unlockPath, "sign_in_unlock", `{"principal":"app:ci"}`},
-		{"unlock not JSON", unlockPath, "sign_in_unlock", `[`},
+		{"forget of an invalid target", forgetPath, "forget_principal", `{"principal":"Not-A-Principal-xyz"}`},
+		{"forget", forgetPath, "forget_principal", `{"force":true}`},
+		{"forget of a non-principal", forgetPath, "forget_principal", `{"principal":"bob"}`},
+		{"reset naming both", resetPath, "reset_second_factor", `{"principal":"user:bob@example.com","all":true}`},
+		{"reset naming neither", resetPath, "reset_second_factor", `{}`},
+		{"unlock of a workload", unlockPath, "unlock_sign_in", `{"principal":"app:ci"}`},
+		{"unlock not JSON", unlockPath, "unlock_sign_in", `[`},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			before := recordsWith(t, f, c.event, "api_right_missing")
@@ -705,7 +705,7 @@ func TestAProvedImportWithATruncatedBodyIsRefusedAndKeepsItsChallenge(t *testing
 					t.Fatalf("a truncated body wrote %d %s records", n, reason)
 				}
 			}
-			if recordsWith(t, f, "enrollments_import", "") != 0 {
+			if recordsWith(t, f, "import_enrollments", "") != 0 {
 				t.Fatal("a truncated body reached the import")
 			}
 		})

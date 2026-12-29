@@ -148,24 +148,24 @@ const (
 	// bundle swap made, written by the component that swapped (spec §5.7,
 	// §10).
 	EventInventoryChange = "inventory_change"
-	// EventDirectoryForget is not a decision: an operator removed a
+	// EventForgetPrincipal is not a decision: an operator removed a
 	// principal's directory membership, and with it the entry the principal
 	// was pinned to (spec §5.7; plan 7g, Ruling 3's escape).
-	EventDirectoryForget = "directory_forget"
-	// EventSecondFactorReset is not a decision: an operator reset a person's
+	EventForgetPrincipal = "forget_principal"
+	// EventResetSecondFactor is not a decision: an operator reset a person's
 	// second factor, or init-enrollments created the store (spec §5.7; §13
 	// decision 47).
-	EventSecondFactorReset = "second_factor_reset"
-	// EventSignInUnlock is not a decision: an operator cleared a principal's
+	EventResetSecondFactor = "reset_second_factor"
+	// EventUnlockSignIn is not a decision: an operator cleared a principal's
 	// failed sign-in count (spec §5.7; §13 decision 47).
-	EventSignInUnlock = "sign_in_unlock"
+	EventUnlockSignIn = "unlock_sign_in"
 	// EventInventorySync is a decision: whether a person may start a sync, or approve what waits, through the broker
 	// (spec §5.7; §13 decision 85). a record with no verdict for a start, deny api_right_missing for a caller without the right.
 	EventInventorySync = "sync_inventory"
-	// EventEnrollmentsImport is not a decision: an operator replaced or
+	// EventImportEnrollments is not a decision: an operator replaced or
 	// filled the enrollment store from an export (spec §5.7; §13 decision 47
 	// D13).
-	EventEnrollmentsImport = "enrollments_import"
+	EventImportEnrollments = "import_enrollments"
 	// EventGenericPlatform is not a decision: port49d serves an admitted
 	// device whose platform has no adapter with the generic adapter; one
 	// record per device per bundle (spec §5.7, §8).
