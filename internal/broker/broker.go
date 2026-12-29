@@ -176,6 +176,10 @@ type Broker struct {
 	// when empty, "port49-broker" on the broker (Task 15a review M-6).
 	Proc string
 
+	// Inventory is port49-inventory, which a person's sync and approval go to (decision 85); nil where the install reads its
+	// devices from a file.
+	Inventory InventoryService
+
 	// OnLift, when set, is told of each mark a lift over the API removed,
 	// after the store committed it and before the lift is answered: the
 	// runner's copy of the marks drops it (port49-broker's Lifted), and an
@@ -281,6 +285,10 @@ func (b *Broker) Handler() http.Handler {
 	mux.HandleFunc("POST /v1/directory/reset-second-factor", b.directoryResetSecondFactor)
 	mux.HandleFunc("POST /v1/directory/unlock", b.directoryUnlock)
 	mux.HandleFunc("POST /v1/directory/import", b.directoryImport)
+	mux.HandleFunc("POST /v1/inventory/sync", b.inventorySync)
+	mux.HandleFunc("GET /v1/inventory/runs/{run}", b.inventoryRun)
+	mux.HandleFunc("GET /v1/inventory/waiting", b.inventoryWaiting)
+	mux.HandleFunc("POST /v1/inventory/approve", b.inventoryApprove)
 	mux.HandleFunc("POST /v1/explain", b.explain)
 	mux.HandleFunc("GET /healthz", b.healthz)
 	mux.HandleFunc("GET /readyz", b.readyz)

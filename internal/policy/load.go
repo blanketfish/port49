@@ -301,8 +301,8 @@ var reservedLevels = []string{"readonly", "operator", "admin"}
 
 // The broker API rights a subject may declare (spec §2). revoke_others and
 // explain_others unlock a broker endpoint, as do the five admin rights below
-// (plan 12b; decision 54 ruling 15). sync, keys_show and replay were reserved
-// and granted nothing; they were removed (the owner's ruling of 2026-12-27), and
+// (plan 12b; decision 54 ruling 15), and so does sync_inventory (decision 85). keys_show and replay
+// were reserved and granted nothing; they were removed (the owner's ruling of 2026-12-27), and
 // come back with an endpoint that they guard.
 const (
 	RightRevokeOthers  = "revoke_others"
@@ -313,16 +313,19 @@ const (
 	RightResetSecondFactor = "reset_second_factor"
 	RightUnlockSignIn      = "unlock_sign_in"
 	RightImportEnrollments = "import_enrollments"
+
+	// RightSyncInventory starts a sync, does a dry run and reads what waits, with no touch, and approves it with one.
+	RightSyncInventory = "sync_inventory"
 )
 
 var apiRights = []string{RightRevokeOthers, RightExplainOthers, RightLiftRevocations, RightForgetPrincipals,
-	RightResetSecondFactor, RightUnlockSignIn, RightImportEnrollments}
+	RightResetSecondFactor, RightUnlockSignIn, RightImportEnrollments, RightSyncInventory}
 
 // AdminRights are the admin-level rights (spec §2): each needs a security key
 // press on top of the right (§5.1.6), so each is refused where no attestation
 // roots are loaded.
 var AdminRights = []string{RightRevokeOthers, RightLiftRevocations, RightForgetPrincipals, RightResetSecondFactor,
-	RightUnlockSignIn, RightImportEnrollments}
+	RightUnlockSignIn, RightImportEnrollments, RightSyncInventory}
 
 // Design §8: device tokens live 30–900s.
 const (

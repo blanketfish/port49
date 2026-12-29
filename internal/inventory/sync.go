@@ -221,7 +221,12 @@ type Syncer struct {
 	Now        func() time.Time
 	Log        io.Writer
 
-	mu      sync.Mutex
+	mu sync.Mutex
+	// spent is, for a list's ID, the devices that an approval of it has dealt with: gone, or let through. The list shows what is left of it,
+	// so that a second approval is told that nothing waits before a person is asked for a touch. A restart forgets it, and the second
+	// approval then reaches the service, which says that the devices are gone.
+	spent   map[string]map[string]bool
+	spentMu sync.Mutex // not mu: Waiting never waits for a sync
 	current atomic.Pointer[Published]
 	// said is the last refusal, or failure that is no source's, said, so each is said once.
 	said string
@@ -270,7 +275,9 @@ type Syncer struct {
 	out map[string]*fetchOut
 	// changes is connection_changes.json, nil before it is read, and changesSum the hash of what the file holds. heldSaid is
 	// the ID of the held list last said. dry is a copy that publishes nothing (Preview).
-	changes    *changeState
+	changes *changeState
+	// shown is changes as the last sync or Restore left it: what Waiting reads while a sync holds mu.
+	shown      atomic.Pointer[changeState]
 	changesSum [32]byte
 	heldSaid   string
 	claimsSaid []AddressClaim // as last logged
@@ -578,6 +585,9 @@ func (s *Syncer) Restore(ctx context.Context) error {
 	s.publish(best)
 	// Until the first sync that works, which a source that can't be read may put off.
 	if st, err := s.State.readChanges(); err == nil {
+		if s.changes == nil {
+			s.keep(&st)
+		}
 		s.Metrics.DevicesHeld.Set(float64(len(st.Held)))
 		s.Metrics.AddressesClaimed.Set(float64(len(st.Claims)))
 	}

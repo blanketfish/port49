@@ -240,6 +240,9 @@ func TestSignInRecordBlocksMarshalAsTheSpecSays(t *testing.T) {
 		want string
 	}{
 		{"sign_in_unlock", SignInUnlock{Failures: new(3), Origin: "offline uid 0"}, `{"failures":3,"origin":"offline uid 0"}`},
+		{"inventory_sync", InventorySync{Operation: "approve_inventory", ListID: "3f2a9c01d4e5b678", Count: 2, Devices: []string{"leaf-07", "leaf-08"}, Run: "0123456789abcdef"},
+			`{"operation":"approve_inventory","list_id":"3f2a9c01d4e5b678","count":2,"devices":["leaf-07","leaf-08"],"run":"0123456789abcdef"}`},
+		{"inventory_sync of a sync", InventorySync{Operation: "sync", Run: "0123456789abcdef"}, `{"operation":"sync","run":"0123456789abcdef"}`},
 		{"enrollments_import", EnrollmentsImport{Records: 2, ExportedAt: "2026-10-14T00:00:00Z", Origin: "o"},
 			`{"records":2,"exported_at":"2026-10-14T00:00:00Z","origin":"o"}`},
 	} {
@@ -256,7 +259,7 @@ func TestSignInRecordBlocksMarshalAsTheSpecSays(t *testing.T) {
 		}
 	}
 	if EventEnroll != "enroll" || EventSecondFactorReset != "second_factor_reset" ||
-		EventSignInUnlock != "sign_in_unlock" || EventEnrollmentsImport != "enrollments_import" {
+		EventSignInUnlock != "sign_in_unlock" || EventInventorySync != "sync_inventory" || EventEnrollmentsImport != "enrollments_import" {
 		t.Error("an event is not spelled as §5.7 spells it")
 	}
 }

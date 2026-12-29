@@ -29,7 +29,7 @@ func TestTheChangeSourcePageHasTheCellsBlocks(t *testing.T) {
 	if _, err := oneStep(valuesSteps(tab("operate/devices/change-source.md")), "netbox_new", "helm upgrade"); err != nil {
 		t.Error(err)
 	}
-	ss := pageBlocks(tab("operate/devices/start-a-sync.md") + tab("operate/devices/held-changes.md"))
+	ss := pageBlocks(tab("operate/devices/start-a-sync.md"))
 	n := 0
 	for _, b := range ss {
 		if strings.Contains(b, "port49-inventory sync") && !strings.Contains(b, "--dry-run") && !strings.Contains(b, "--approve") && !strings.Contains(b, "webhook") {

@@ -114,6 +114,7 @@ func passGuardAtStart(ctx context.Context, cfg config.Config, judged judgedReade
 					now := time.Now()
 					sayPolicy(procOf(cfg), pol, now)
 					sayFailClosed(procOf(cfg), pol, now, m)
+					reportAdmins(stderr, procOf(cfg), pol, m)
 					sayHiddenNames(stderr, cfg, procOf(cfg), was, pol)
 				}
 				return nil

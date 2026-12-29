@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // shortDir is a directory whose socket path is short enough, whatever the test's name.
@@ -32,12 +33,25 @@ func serveLocal(t *testing.T, rig *syncRig, dir string) *Client {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := &API{Syncer: rig.s, Now: rig.s.Now, Log: rig.out, Metrics: rig.s.Metrics}
+	runs := NewRuns(rig.s, rig.out)
+	t.Cleanup(runs.Close)
+	a := &API{Syncer: rig.s, Runs: runs, Now: rig.s.Now, Log: rig.out, Metrics: rig.s.Metrics}
 	srv := LocalServer(a.LocalHandler(), log.New(io.Discard, "", 0))
 	done := make(chan struct{})
 	go func() { defer close(done); srv.Serve(l) }()
 	t.Cleanup(func() { srv.Close(); <-done })
 	return NewLocalClient(dir)
+}
+
+// runLocal starts a run over the socket and asks until it is done.
+func runLocal(t *testing.T, c *Client, req RunRequest) (RunState, error) {
+	t.Helper()
+	st, err := c.Start(t.Context(), req)
+	for err == nil && st.State != RunDone {
+		time.Sleep(5 * time.Millisecond)
+		st, err = c.State(t.Context(), st.Run)
+	}
+	return st, err
 }
 
 // On the service's host nobody needs a certificate, and the log has the user's number.
@@ -46,22 +60,22 @@ func TestTheLocalSocketSyncs(t *testing.T) {
 	dir := shortDir(t)
 	c := serveLocal(t, rig, dir)
 	ctx := context.Background()
-	if res, err := c.Preview(ctx); err != nil || !res.DryRun || rig.s.Current() != nil {
-		t.Fatalf("%+v, %v", res, err)
+	if st, err := runLocal(t, c, RunRequest{DryRun: true}); err != nil || st.Result == nil || !st.Result.DryRun || rig.s.Current() != nil {
+		t.Fatalf("%+v, %v", st, err)
 	}
-	if res, err := c.Sync(ctx); err != nil || res.Outcome != "published" {
-		t.Fatalf("%+v, %v", res, err)
+	if st, err := runLocal(t, c, RunRequest{}); err != nil || st.Result == nil || st.Result.Outcome != "published" {
+		t.Fatalf("%+v, %v", st, err)
 	}
-	if _, err := c.Allow(ctx, "0000000000000000", nil); !errors.Is(err, ErrUnknownChange) {
+	if _, err := runLocal(t, c, RunRequest{Approve: &Approval{ID: "0000000000000000", Count: 1}}); !errors.Is(err, ErrUnknownChange) {
 		t.Fatal(err)
 	}
 	me := fmt.Sprintf("local (user %d)", os.Geteuid())
-	for _, want := range []string{"dry run requested by " + me, "sync requested by " + me, me + " asked to allow change"} {
+	for _, want := range []string{"dry run requested by " + me, "sync requested by " + me, "asked to approve list 0000000000000000, and it was refused"} {
 		if !strings.Contains(rig.out.String(), want) {
 			t.Errorf("want %q in: %s", want, rig.out.String())
 		}
 	}
-	// Nothing but the three paths, so the signed inventory isn't here either.
+	// Nothing but the paths of a run, so the signed inventory isn't here either.
 	for _, path := range []string{"/v1/bundle", "/v1/bundle/version", "/v1/devices/10.0.0.1", "/"} {
 		resp, err := c.do(ctx, "GET", path, nil, nil)
 		if err != nil || resp.StatusCode != http.StatusNotFound {
@@ -79,11 +93,11 @@ func TestTheLocalSocketSyncs(t *testing.T) {
 // the API refuses one without a certificate, whatever the lists name.
 func TestNeitherHandlerTakesTheOthersConnections(t *testing.T) {
 	rig := newSyncRig(t, syncPolicy, devices(3))
-	a := &API{Syncer: rig.s, Readers: []string{"local", ""}, Syncers: []string{"local", ""}, Now: rig.s.Now, Log: rig.out, Metrics: rig.s.Metrics}
+	a := &API{Syncer: rig.s, Runs: NewRuns(rig.s, rig.out), Readers: []string{"local", ""}, Brokers: []string{"local", ""}, Now: rig.s.Now, Log: rig.out, Metrics: rig.s.Metrics}
 	for name, h := range map[string]http.Handler{"local": a.LocalHandler(), "API": a.Handler()} {
-		for _, path := range []string{"/v1/sync", "/v1/sync/preview", "/v1/sync/allow?id=0000000000000000"} {
+		for _, path := range []string{"/v1/runs"} {
 			w := httptest.NewRecorder()
-			h.ServeHTTP(w, httptest.NewRequest("POST", path, nil))
+			h.ServeHTTP(w, httptest.NewRequest("POST", path, strings.NewReader(`{}`)))
 			if w.Code != http.StatusForbidden {
 				t.Errorf("%s %s: %d", name, path, w.Code)
 			}
@@ -162,14 +176,14 @@ func TestTheLocalCommandSaysThatTheServiceIsStopped(t *testing.T) {
 	if err := os.Chmod(dir, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	_, err := NewLocalClient(dir).Sync(context.Background())
+	_, err := NewLocalClient(dir).Start(context.Background(), RunRequest{})
 	if !errors.Is(err, ErrNoConnection) || !strings.Contains(err.Error(), "has mode 0750") || !strings.Contains(err.Error(), "`chmod 0700 "+dir+"`") {
 		t.Fatal(err)
 	}
 	if err := os.Chmod(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	_, err = NewLocalClient(dir).Sync(context.Background())
+	_, err = NewLocalClient(dir).Start(context.Background(), RunRequest{})
 	if !errors.Is(err, ErrNoConnection) || !strings.Contains(err.Error(), "stopped or still starting") || strings.Contains(err.Error(), "http://") {
 		t.Fatal(err)
 	}

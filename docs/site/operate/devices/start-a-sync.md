@@ -8,29 +8,53 @@ description: Have port49 read NetBox or Nautobot now, or let a webhook do it at 
 port49 reads NetBox and Nautobot every ten minutes ([`interval`](../../reference/config/port49-inventory.md#interval)). To have it read a change
 now, run this:
 
-=== "systemd"
+**On your computer**, after [`port49 login`](../../reference/commands/port49.md#port49-login). You need the
+[right `sync_inventory`](../../install/admin-access.md#rights):
 
-    On **the inventory server**:
+```sh title="On your computer"
+port49 inventory sync
+```
 
-    ```sh title="On the inventory server"
-    sudo port49-inventory sync
-    ```
+Your agent asks a broker, and the broker asks port49-inventory in your name. No touch of your security key is needed for this.
 
-=== "Containers"
+!!! note "On the inventory server, root can do the same without a broker"
+    If no broker answers, or you have no right yet, run this **on the inventory server**:
 
-    In **the Compose folder**:
+    === "systemd"
 
-    ```sh title="On the inventory server, in the Compose folder"
-    docker compose exec port49-inventory port49-inventory sync
-    ```
+        ```sh title="On the inventory server"
+        sudo port49-inventory sync
+        ```
 
-=== "Helm"
+        To look first, add `--dry-run`:
 
-    **Where you run kubectl and helm**:
+        ```sh title="On the inventory server"
+        sudo port49-inventory sync --dry-run
+        ```
 
-    ```sh title="Where you run kubectl and helm"
-    kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync
-    ```
+    === "Containers"
+
+        ```sh title="On the inventory server, in the Compose folder"
+        docker compose exec port49-inventory port49-inventory sync
+        ```
+
+        To look first, add `--dry-run`:
+
+        ```sh title="On the inventory server, in the Compose folder"
+        docker compose exec port49-inventory port49-inventory sync --dry-run
+        ```
+
+    === "Helm"
+
+        ```sh title="Where you run kubectl and helm"
+        kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync
+        ```
+
+        To look first, add `--dry-run`:
+
+        ```sh title="Where you run kubectl and helm"
+        kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync --dry-run
+        ```
 
 It answers with one of these, and port49d and the broker follow within 30 seconds:
 
@@ -43,7 +67,8 @@ It answers with one of these, and port49d and the broker follow within 30 second
 
 Add `--dry-run` to see what a sync would change, without changing anything. If you edited `port49-inventory.yaml`, it shows
 what the service would do after a restart. Add `--show-left-out` to list the devices port49 can't serve.
-Reference: [`port49-inventory sync`](../../reference/commands/port49-inventory.md#port49-inventory-sync).
+Reference: [`port49 inventory sync`](../../reference/commands/port49.md#port49-inventory-sync),
+[`port49-inventory sync`](../../reference/commands/port49-inventory.md#port49-inventory-sync).
 
 ## Take each change at once, with a webhook {#webhook}
 
@@ -154,11 +179,13 @@ If a message gets lost, or the sync it starts fails, the next regular sync bring
 
 ## Let other people start one {#who-may-sync}
 
-Root on the service's host needs no certificate, and neither does anyone who may use Docker there or run `kubectl exec` in the pod. They can also
-approve changes. For people elsewhere, set
-[`syncer_ca_file`](../../reference/config/port49-inventory.md#syncer_ca_file), the CA of people's certificates, and
-[`syncers`](../../reference/config/port49-inventory.md#syncers), such as `["user:alice@example.com"]`. They can then use
-[`port49 inventory sync`](../../reference/commands/port49.md#port49-inventory-sync), and also approve changes.
+Give them the right `sync_inventory` under their subject's `api:` in the policy ([how](../../install/admin-access.md#rights)), and they run
+`port49 inventory sync` on their own computers. The right also lets them see the list that waits. Approving needs it and a touch of their
+security key. A program with the right can start a sync and can't approve.
+
+Root on the service's host needs neither, and neither does anyone who may use Docker there or run `kubectl exec` in the pod.
+
+Which broker may ask the service is [`brokers`](../../reference/config/port49-inventory.md#brokers). Its default is the broker's name, `cn:port49-broker`.
 
 !!! danger "Never issue a person's certificate from etcd's CA"
     etcd lets in every certificate from its CA. One with the name `root` could control all of port49's data.

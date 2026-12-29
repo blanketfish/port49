@@ -5,6 +5,7 @@ package port49d
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -49,7 +50,7 @@ func wantWarning(t *testing.T, d *driftTree, want *regexp.Regexp) {
 	if words := plainwords.Find(line); len(words) > 0 {
 		t.Errorf("%s\nsays %q; use the plain words in docs/docs-style.md", line, words)
 	}
-	if !strings.Contains(check, "1 warning, ") || !strings.Contains(check, "a start would go on: read each warning above") {
+	if !strings.Contains(check, fmt.Sprintf("%d warnings, ", 1+baselineWarnings)) || !strings.Contains(check, "a start would go on: read each warning above") {
 		t.Errorf("the total does not count the warning:\n%s", check)
 	}
 }
@@ -106,7 +107,7 @@ func TestAnExpiredClientCAIsAWarning(t *testing.T) {
 	t.Run("one of the devices' two", func(t *testing.T) {
 		d := newDriftTree(t)
 		overwrite(t, d.p.caFile, string(expired.PEM())+string(d.p.ca.PEM()))
-		if start, check := warned(t, d); strings.Contains(start, "has expired") || strings.Contains(check, "warning") {
+		if start, check := warned(t, d); strings.Contains(start, "has expired") || warningLines(check) > baselineWarnings {
 			t.Errorf("an old CA beside the one in use is a rotation:\n%s\n%s", start, check)
 		}
 	})
@@ -130,7 +131,7 @@ func TestAnExpiredClientCAIsAWarning(t *testing.T) {
 	t.Run("devices' next beside the one in use", func(t *testing.T) {
 		d := newDriftTree(t)
 		overwrite(t, d.p.caFile, string(future.PEM())+string(d.p.ca.PEM()))
-		if start, check := warned(t, d); strings.Contains(start, "not valid until") || strings.Contains(check, "warning") {
+		if start, check := warned(t, d); strings.Contains(start, "not valid until") || warningLines(check) > baselineWarnings {
 			t.Errorf("a new CA beside the one in use is a rotation:\n%s\n%s", start, check)
 		}
 	})
@@ -165,7 +166,7 @@ func TestAnIdPSecondFactorNobodyIsAskedForIsAWarning(t *testing.T) {
 
 	d = tree(t)
 	d.setPolicy(t, func(s string) string { return s + "\ndefaults: {per_login_mfa: {accept: [idp_mfa]}}\n" })
-	if start, check := warned(t, d); strings.Contains(start, "asks nobody") || strings.Contains(check, "warning") {
+	if start, check := warned(t, d); strings.Contains(start, "asks nobody") || warningLines(check) > baselineWarnings {
 		t.Errorf("a policy that asks for a second factor is warned about:\n%s\n%s", start, check)
 	}
 

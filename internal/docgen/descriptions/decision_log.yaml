@@ -50,6 +50,9 @@ events.per_login_mfa:
 events.admin_touch:
   short: "Whether an admin command has the security key touch it needs."
   full: "Whether an admin command has the hardware key touch it needs. The command's own record follows when it does. `admin.why` gives the cause of a refusal."
+events.sync_inventory:
+  short: "A person started a sync or an approval from their computer, or was refused."
+  full: "A person started a sync, a dry run or an approval of waiting changes and removals with `port49 inventory sync`, through the broker. A record with no verdict is written once for each start, with `inventory_sync` saying what was asked. `deny` with `api_right_missing` is a caller whose subject lacks the right `sync_inventory`. Asking how a run is going writes nothing when the right is there. An approval has an `admin_touch` record before it."
 events.enroll:
   short: "Whether an authenticator is set up. Alert on it when you are not enrolling people."
   full: "Whether a person's authenticator is enrolled. Alert on every one when you are not enrolling people: someone with a stolen password could enroll their own."
@@ -270,6 +273,11 @@ second_factor_reset.reopen_until: "Until when enrollment is open again. Absent o
 second_factor_reset.all: "`true` for a reset of every enrollment."
 second_factor_reset.created: "`true` when the record is the creation of the enrollment store."
 second_factor_reset.origin: "Who made the reset."
+inventory_sync.operation: "`sync`, `dry_run` or `approve_inventory`; `status` in a refusal of a question about a run or the list."
+inventory_sync.list_id: "For an approval, the ID of the list of waiting changes and removals that the person looked at."
+inventory_sync.count: "For an approval, how many devices the person approved."
+inventory_sync.devices: "For an approval, the names of those devices (all of the list when the person named none), 100 at most. The count has the rest."
+inventory_sync.run: "The number that port49-inventory gave the run; its log has the same number. Absent when the request was sent and no answer came: the run may have started, so look in port49-inventory's log."
 sign_in_unlock.failures: "How many failed sign-ins were cleared. Absent when the session store did not answer: the unlock still works, but the number is not known."
 sign_in_unlock.origin: "Who cleared the count."
 enrollments_import.records: "How many enrollment records the import wrote."

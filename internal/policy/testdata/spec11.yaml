@@ -101,7 +101,7 @@ roles:
 
 subjects:
   - {name: netops_admins, group: "CN=netops-admins,OU=Groups,DC=example,DC=com",
-     enable: token, token_ttl: 60s}
+     enable: token, token_ttl: 60s, api: [revoke_others]}
   - {name: noc_tier1,     group: "CN=noc-tier1,OU=Groups,DC=example,DC=com",
      enable: none,  token_ttl: 60s}
   - {name: security_ir,   group: "CN=security-ir,OU=Groups,DC=example,DC=com",

@@ -300,7 +300,9 @@ func TestAFailedTakeoverLetsTheHoldGo(t *testing.T) {
 	go func() { defer close(done); r.run(rctx) }()
 	defer func() { rcancel(); <-done }()
 	waitWithin(t, &out, "port49-broker: runner: the takeover stopped: ", 20*time.Second)
-	hctx, hcancel := context.WithTimeout(ctx, 6*time.Second)
+	// With hold_ttl 10s, a hold that was let go is taken in up to 4.3s (a look each second, then a wait of a third of hold_ttl). One that
+	// wasn't takes 10s or more: its lease has at least two thirds left, and then the same wait.
+	hctx, hcancel := context.WithTimeout(ctx, 9*time.Second)
 	defer hcancel()
 	_, release, err := other.raw.Hold(hctx, cfg.Stores.Session.Etcd.HoldTTL, r.who, func(string) {})
 	if err != nil {

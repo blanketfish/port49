@@ -61,6 +61,7 @@ type mfaOpts struct {
 	junosCore     bool   // core-sw01 is on juniper_junos, which never asks about a command
 	adminRight    bool   // alice's subject declares api: [revoke_others]
 	allAdminRight bool   // and every other admin-level right (plan 12b, task 3c)
+	syncOnly      bool   // alice's subject declares api: [sync_inventory] and no other right (decision 85)
 	bobAPI        string // the one right bob's subject declares, if any
 	directory     bool   // the broker has a directory from the start, so each held connection is pinned to one
 	issuing       bool   // the broker has an issuing CA from the start (plan 9b), so its listener trusts it
@@ -81,6 +82,7 @@ func withTestDirectory() mfaOpt       { return func(o *mfaOpts) { o.directory = 
 func withIssuing() mfaOpt             { return func(o *mfaOpts) { o.issuing = true } }
 func withBobAPI(right string) mfaOpt  { return func(o *mfaOpts) { o.bobAPI = right } }
 func withBobLifting() mfaOpt          { return withBobAPI("lift_revocations") }
+func withSyncRightOnly() mfaOpt       { return func(o *mfaOpts) { o.syncOnly = true } }
 func withAllAdminRights() mfaOpt {
 	return func(o *mfaOpts) { o.adminRight, o.allAdminRight = true, true }
 }
@@ -123,7 +125,11 @@ func mfaPolicy(o mfaOpts) string {
 	}
 	if o.allAdminRight {
 		netopsAPI = ", api: [revoke_others, lift_revocations, forget_principals, reset_second_factor, " +
-			"unlock_sign_in, import_enrollments]"
+			"unlock_sign_in, import_enrollments, sync_inventory]"
+	}
+	if o.syncOnly {
+		netopsAPI = ", api: [sync_inventory]"
+		appAPI = "\n  - {name: bearer_app, identity: [\"app:Oxidized-01\"], username: svc-bearer, token_ttl: 60s, api: [sync_inventory]}"
 	}
 	if o.shortCeiling {
 		ceilingRole = "\n  - {name: short_session, max_session_age: 1h}"

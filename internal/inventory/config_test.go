@@ -18,9 +18,8 @@ listen: 127.0.0.1:8443
 tls_cert_file: /etc/i/server.pem
 tls_key_file: /etc/i/server-key.pem
 client_ca_file: /etc/i/ca.pem
-syncer_ca_file: /etc/i/people.pem
 readers: ["spiffe://example.com/port49d"]
-syncers: ["user:alice@example.com"]
+brokers: ["spiffe://example.com/port49-broker"]
 signing_key_file: /etc/i/signing.key
 policy_file: /etc/i/policy.yaml
 state_dir: /var/lib/port49-inventory
@@ -151,12 +150,28 @@ func TestAnUnknownKeyIsNamedByLineWithoutItsText(t *testing.T) {
 	}
 }
 
-// With nobody named, port49d and the broker read with the certificates they have for etcd, and nobody syncs over the network.
-func TestTheDefaultReadersArePort49dAndTheBroker(t *testing.T) {
-	c, err := loadString(t, strings.Replace(minimalConfig, "syncer_ca_file: /etc/i/people.pem\nreaders: [\"spiffe://example.com/port49d\"]\n"+
-		"syncers: [\"user:alice@example.com\"]\n", "", 1))
-	if err != nil || strings.Join(c.Readers, " ") != "cn:port49d cn:port49-broker" || len(c.Syncers) != 0 {
-		t.Fatalf("%q %q: %v", c.Readers, c.Syncers, err)
+// With nobody named, port49d reads and the broker reads and starts syncs, with the certificates they have for etcd.
+func TestTheDefaultReadersArePort49dAndTheBrokerBrokers(t *testing.T) {
+	c, err := loadString(t, strings.Replace(minimalConfig, "readers: [\"spiffe://example.com/port49d\"]\n"+
+		"brokers: [\"spiffe://example.com/port49-broker\"]\n", "", 1))
+	if err != nil || strings.Join(c.Readers, " ") != "cn:port49d" || strings.Join(c.Brokers, " ") != "cn:port49-broker" {
+		t.Fatalf("%q %q: %v", c.Readers, c.Brokers, err)
+	}
+}
+
+// syncers, syncer_ca_file and a person's name are gone: they are unknown keys or refused, with the way out.
+func TestSyncersAndSyncerCAFileAreGone(t *testing.T) {
+	for name, c := range map[string]struct{ from, to, want string }{
+		"syncers":        {"signing_key_file:", "syncers: [\"user:alice@example.com\"]\nsigning_key_file:", "unknown field"},
+		"syncer_ca_file": {"signing_key_file:", "syncer_ca_file: /etc/i/people.pem\nsigning_key_file:", "unknown field"},
+		"a person under brokers": {`["spiffe://example.com/port49-broker"]`, `["user:alice@example.com"]`,
+			"brokers[0] is a person (user:). A person doesn't connect to port49-inventory: give them the right sync_inventory"},
+		"a person under readers": {`["spiffe://example.com/port49d"]`, `["user:alice@example.com"]`, "readers[0] is a person"},
+	} {
+		_, err := loadString(t, strings.Replace(minimalConfig, c.from, c.to, 1))
+		if err == nil || !strings.Contains(err.Error(), c.want) || strings.Contains(err.Error(), "lice@") {
+			t.Errorf("%s: got %v, want %q", name, err, c.want)
+		}
 	}
 }
 
@@ -178,23 +193,16 @@ func TestTheLocalCommandNeedsOnlyStateDir(t *testing.T) {
 
 func TestWhatTheServiceCannotRunWithoutIsRefused(t *testing.T) {
 	for name, c := range map[string]struct{ from, to, want string }{
-		"nobody may read":                {"readers: [\"spiffe://example.com/port49d\"]\nsyncers: [\"user:alice@example.com\"]\n", "readers: []\n", "readers or syncers"},
-		"a common name that syncs":       {`syncers: ["user:alice@example.com"`, `syncers: ["cn:port49d"`, "syncers[0] is a common name"},
-		"a person and no syncer_ca_file": {"syncer_ca_file: /etc/i/people.pem\n", "", "syncers needs syncer_ca_file"},
-		"a URI and no syncer_ca_file": {"syncer_ca_file: /etc/i/people.pem\nreaders: [\"spiffe://example.com/port49d\"]\nsyncers: [\"user:alice@example.com\"]\n",
-			"syncers: [\"spiffe://example.com/ci\"]\n", "syncers needs syncer_ca_file"},
-		"a person who reads and no syncer_ca_file": {"syncer_ca_file: /etc/i/people.pem\nreaders: [\"spiffe://example.com/port49d\"]\nsyncers: [\"user:alice@example.com\"]\n",
-			"readers: [\"user:alice@example.com\"]\n", "readers[0] is a person"},
-		"a relative syncer_ca_file": {"/etc/i/people.pem", "people.pem", "syncer_ca_file must be an absolute path"},
-		"no source":                 {"sync:\n  - {name: lab_file, type: file, path: /etc/i/inventory.yaml}\n", "", "at least one sync source"},
-		"netbox":                    {"type: file", "type: netbox", "path is for a file source; a netbox source reads url"},
-		"an unknown type":           {"type: file", "type: infrahub", "type must be file, netbox or nautobot"},
-		"bad source name":           {"name: lab_file", "name: Lab-File", "sync[0].name"},
-		"file with no path":         {", path: /etc/i/inventory.yaml", "", "sync[0] (lab_file): path is required"},
-		"bound over 100":            {"state_dir:", "safety: {max_removed_percent: 101}\nstate_dir:", "between 0 and 100"},
-		"a bad identity":            {`"user:alice@example.com"`, `"alice"`, "syncers[0]"},
-		"interval too fast":         {"state_dir:", "interval: 10s\nstate_dir:", "interval must be between 1m and 24h"},
-		"sync_timeout":              {"state_dir:", "sync_timeout: 2h\nstate_dir:", "sync_timeout must be between 10s and 1h"},
+		"nobody may read":   {"readers: [\"spiffe://example.com/port49d\"]\nbrokers: [\"spiffe://example.com/port49-broker\"]\n", "readers: []\nbrokers: []\n", "readers or brokers"},
+		"no source":         {"sync:\n  - {name: lab_file, type: file, path: /etc/i/inventory.yaml}\n", "", "at least one sync source"},
+		"netbox":            {"type: file", "type: netbox", "path is for a file source; a netbox source reads url"},
+		"an unknown type":   {"type: file", "type: infrahub", "type must be file, netbox or nautobot"},
+		"bad source name":   {"name: lab_file", "name: Lab-File", "sync[0].name"},
+		"file with no path": {", path: /etc/i/inventory.yaml", "", "sync[0] (lab_file): path is required"},
+		"bound over 100":    {"state_dir:", "safety: {max_removed_percent: 101}\nstate_dir:", "between 0 and 100"},
+		"a bad identity":    {`"spiffe://example.com/port49-broker"`, `"alice"`, "brokers[0]"},
+		"interval too fast": {"state_dir:", "interval: 10s\nstate_dir:", "interval must be between 1m and 24h"},
+		"sync_timeout":      {"state_dir:", "sync_timeout: 2h\nstate_dir:", "sync_timeout must be between 10s and 1h"},
 		"negative bound": {"state_dir:", "safety: {max_removed_percent: -1}\nstate_dir:",
 			"safety.max_removed_percent must be between 0 and 100"},
 		"negative changes": {"state_dir:", "safety: {max_connection_changes: -1}\nstate_dir:",
@@ -203,7 +211,7 @@ func TestWhatTheServiceCannotRunWithoutIsRefused(t *testing.T) {
 			"an unknown field"},
 		"duplicate source": {"path: /etc/i/inventory.yaml}\n", "path: /etc/i/inventory.yaml}\n" +
 			"  - {name: lab_file, type: file, path: /etc/i/other.yaml}\n", "sync[1].name must be unique"},
-		"control character in an identity": {`"user:alice@example.com"`, `"user:al\x1bice@example.com"`, "syncers[0]"},
+		"control character in an identity": {`"spiffe://example.com/port49-broker"`, `"spiffe://example.com/port\x1b49"`, "brokers[0]"},
 		"DEL in an identity":               {`"spiffe://example.com/port49d"`, `"spiffe://example.com/port\x7f49d"`, "readers[0]"},
 		"relative state_dir":               {"state_dir: /var/lib/port49-inventory", "state_dir: var/lib/port49-inventory", "state_dir must be an absolute path"},
 		"relative tls_cert_file":           {"tls_cert_file: /etc/i/server.pem", "tls_cert_file: server.pem", "tls_cert_file must be an absolute path"},
@@ -227,26 +235,6 @@ func TestWhatTheServiceCannotRunWithoutIsRefused(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want %q", name, err, c.want)
 		}
-	}
-}
-
-// CallerOf names a person by a lower-cased email, so a `user:` entry with a
-// capital would match nobody, silently: it is refused, by list and index,
-// never quoting the value. A URI SAN is matched as written, capitals and all.
-func TestAUserIdentityIsWrittenInLowerCase(t *testing.T) {
-	for _, c := range []struct{ from, to, want string }{
-		{`"user:alice@example.com"`, `"user:Alice@example.com"`, "syncers[0]"},
-		{`"spiffe://example.com/port49d"`, `"user:bob@Example.COM"`, "readers[0]"},
-	} {
-		_, err := loadString(t, strings.Replace(minimalConfig, c.from, c.to, 1))
-		if err == nil || !strings.Contains(err.Error(), c.want) || !strings.Contains(err.Error(), "lower case") ||
-			strings.Contains(err.Error(), "lice@") || strings.Contains(err.Error(), "bob@") {
-			t.Errorf("%s: got %v", c.to, err)
-		}
-	}
-	if _, err := loadString(t, strings.Replace(minimalConfig, "spiffe://example.com/port49d",
-		"spiffe://example.com/Port49d", 1)); err != nil {
-		t.Errorf("a URI SAN with a capital: %v", err)
 	}
 }
 
@@ -669,8 +657,6 @@ func layoutFor(t *testing.T, leave ...string) config.FileLayout {
 }
 
 const sourcesOnly = `
-syncers: ["user:alice@example.com"]
-syncer_ca_file: /etc/i/people.pem
 sync:
   - {name: lab_file, type: file, path: /etc/i/inventory.yaml}
 `

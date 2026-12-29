@@ -24,6 +24,7 @@ port49_ledger_behind: "1 while the broker doesn't receive session changes from t
 port49_ledger_pending: "Session changes not yet saved to the list that protects against old copies of a session."
 port49_oidc_keys_last_success_timestamp_seconds: "The Unix time the broker fetched an issuer's signing keys. 0 before any."
 port49_policy_bundle_matches_runner: "1 while this process has the same policy as the broker that runs the store's upkeep."
+port49_policy_no_admin: "1 while the policy gives no person or group the `revoke_others` right, so nobody can end another person's access. Logins work as before."
 port49_policy_fail_closed_compositions: "Combinations of roles that port49 can't send in full to a device (Junos). `port49 policy test` names them."
 port49_redemption_restore_unjudged: "1 while port49d refuses every token, because it can't tell whether the store was restored from a backup."
 port49_redemption_restored_refused_total: "Tokens refused with token_spent because a restore brought them back."

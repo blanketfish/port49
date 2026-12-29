@@ -67,6 +67,19 @@ Also changed: the sign-in prompt named the identity provider's issuer URL on the
 authorization address, and Ryan opened it first. It now names the provider by host, so the address
 is the line's one link.
 
+## Cell (e), 2026-12-29: an inventory approval needs a touch
+
+**PASS**, `TestL86E` at commit f9f98b423, on another key: firmware 5.8.0 (read from ykman; serial masked), the same libykcs11 package, attested under the shipped Yubico roots.
+The key was plugged into another computer and reached the lab machine over USB/IP. The inventory service was a stand-in in the test; the key, the agent and the
+broker were real. The session certificate was a one-day one from the lab CA, given with `--cert`.
+
+| Step | Seen |
+|---|---|
+| Sign in, one PIN | exit 0 |
+| `port49 inventory sync --dry-run` | no touch asked; two devices wait, and the list has an ID; exit 1, as documented while something waits |
+| `--approve <list> --device leaf-07`, touched | the list first, then "Touch your YubiKey to approve 1 device: leaf-07 (list ...)"; exit 0 after 3.0 s; one approval started, for leaf-07 alone |
+| The same again, not touched | "no touch within 15s"; exit 1 after 14.3 s; nothing started |
+
 ## Not measured here
 
 - Whether slot 9e was written to: cell (c) does not read the token's objects, so L60 cell (g) ("the

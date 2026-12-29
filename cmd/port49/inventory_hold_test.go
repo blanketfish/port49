@@ -1,17 +1,11 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
-	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/blanketfish/port49/internal/inventory"
-	"github.com/blanketfish/port49/internal/testpki"
 )
 
 // The way through for a planned change: look at it, approve the list that was shown, or one device of it.
@@ -24,10 +18,7 @@ func TestInventorySyncShowsAndApprovesHeldChanges(t *testing.T) {
 	svc.writeSource(t, strings.ReplaceAll(two, "TR", "tcp"))
 	sync := func(flags ...string) (int, string) {
 		t.Helper()
-		var out, errOut bytes.Buffer
-		code := run(append([]string{"inventory", "sync", "--service", svc.url, "--ca", svc.ca, "--cert", svc.cert, "--key", svc.key},
-			flags...), &out, &errOut)
-		return code, out.String() + errOut.String()
+		return svc.runSync(t, flags...)
 	}
 
 	code, out := sync("--dry-run", "--json")
@@ -43,18 +34,14 @@ func TestInventorySyncShowsAndApprovesHeldChanges(t *testing.T) {
 			t.Errorf("exit %d, want %q in:\n%s", code, want, out)
 		}
 	}
-	// The command names itself, not the program of the service's host, which a person elsewhere doesn't have.
-	if strings.Contains(out, "port49-inventory") || strings.Contains(out, "Here, use") {
-		t.Errorf("the other program's name:\n%s", out)
-	}
 	if seq := svc.syncer.Current().Doc.Sequence; seq != 1 {
 		t.Errorf("a dry run published bundle %d", seq)
 	}
 
-	if code, out := sync("--approve", "0000000000000000"); code != 1 || !strings.Contains(out, "run `port49 inventory sync --dry-run`") {
+	if code, out := sync("--approve", "0000000000000000"); code != 1 || !strings.Contains(out, "See what waits now: port49 inventory sync --dry-run") {
 		t.Errorf("exit %d: %s", code, out)
 	}
-	if code, out := sync("--approve", res.HeldID, "--device", "leaf-09"); code != 1 || !strings.Contains(out, "is not on the list") {
+	if code, out := sync("--approve", res.HeldID, "--device", "leaf-09"); code != 1 || !strings.Contains(out, "is not on list") {
 		t.Errorf("exit %d: %s", code, out)
 	}
 	if code, out := sync("--approve", res.HeldID, "--device", "leaf-02"); code != 0 || !strings.Contains(out, "Approved: 1 device") ||
@@ -65,7 +52,7 @@ func TestInventorySyncShowsAndApprovesHeldChanges(t *testing.T) {
 	if code, out := sync("--approve", res.HeldID); code != 0 || !strings.Contains(out, "changed  leaf-01: tls") {
 		t.Errorf("exit %d: %s", code, out)
 	}
-	if code, out := sync("--approve", res.HeldID); code != 0 || !strings.Contains(out, "Already approved: the 2 devices on list "+res.HeldID+" are already gone") {
+	if code, out := sync("--approve", res.HeldID); code != 0 || out != "nothing on this list waits any more\n" {
 		t.Errorf("exit %d: %s", code, out)
 	}
 	if code, out := sync("--dry-run"); code != 0 || !strings.Contains(out, "nothing would change") {
@@ -82,15 +69,13 @@ func TestInventorySyncNamesWhoHasAHeldAddress(t *testing.T) {
 	svc.writeSource(t, strings.NewReplacer("0.A", "0.2", "0.B", "0.1").Replace(two))
 	sync := func(want int, flags []string, parts ...string) string {
 		t.Helper()
-		var out, errOut bytes.Buffer
-		code := run(append([]string{"inventory", "sync", "--service", svc.url, "--ca", svc.ca, "--cert", svc.cert, "--key", svc.key},
-			flags...), &out, &errOut)
+		code, out := svc.runSync(t, flags...)
 		for _, p := range parts {
-			if code != want || !strings.Contains(out.String()+errOut.String(), p) {
-				t.Errorf("exit %d, want %d and %q in:\n%s%s", code, want, p, out.String(), errOut.String())
+			if code != want || !strings.Contains(out, p) {
+				t.Errorf("exit %d, want %d and %q in:\n%s", code, want, p, out)
 			}
 		}
-		return out.String()
+		return out
 	}
 	out := sync(1, []string{"--dry-run"}, "Waiting for approval: 2 devices", "  change  leaf-01  address 10.0.0.1 → 10.0.0.2",
 		"\n  port49 still treats whoever connects from 10.0.0.1 as leaf-01. The inventory says it's leaf-02 now\n",
@@ -101,45 +86,4 @@ func TestInventorySyncNamesWhoHasAHeldAddress(t *testing.T) {
 		t.Errorf("%s", out)
 	}
 	sync(0, []string{"--approve", id}, "Approved: 2 devices", "changed  leaf-01: address 10.0.0.1 → 10.0.0.2")
-}
-
-func TestInventorySyncFlagsThatDoNotGoTogether(t *testing.T) {
-	for _, flags := range [][]string{{"--dry-run", "--approve", "7f3a91c2d4e5b608"}, {"--device", "leaf-01"}, {"--approve", "x y"}} {
-		var out, errOut bytes.Buffer
-		if code := run(append([]string{"inventory", "sync", "--service", "https://inv.example", "--ca", "a", "--cert", "b", "--key", "c"},
-			flags...), &out, &errOut); code != 2 {
-			t.Errorf("%v: exit %d: %s", flags, code, errOut.String())
-		}
-	}
-}
-
-// An older service would take a dry run for a sync if it were asked at the same path. It is told to be updated instead.
-func TestInventorySyncToAnOlderServicePublishesNothing(t *testing.T) {
-	dir := t.TempDir()
-	if err := os.Chmod(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	pki := filepath.Join(dir, "pki")
-	if err := testpki.WriteInventoryLab(pki, time.Now()); err != nil {
-		t.Fatal(err)
-	}
-	published := 0
-	url := serveAny(t, pki, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { // today's API at these paths
-		if r.URL.Path == "/v1/sync" {
-			published++
-			w.Write([]byte(`{"outcome":"published","sequence":2}`))
-			return
-		}
-		w.WriteHeader(http.StatusNotFound)
-		w.Write([]byte(`{"error":"not_found"}`))
-	}))
-	for _, flags := range [][]string{{"--dry-run"}, {"--approve", "7f3a91c2d4e5b608"}} {
-		var out, errOut bytes.Buffer
-		code := run(append([]string{"inventory", "sync", "--service", url, "--ca", filepath.Join(pki, testpki.InvCA), "--cert",
-			filepath.Join(pki, testpki.InvOperatorCert), "--key", filepath.Join(pki, testpki.InvOperatorKey)}, flags...), &out, &errOut)
-		if code != 1 || published != 0 || !strings.Contains(errOut.String(), "older than this command") ||
-			!strings.Contains(errOut.String(), "update port49-inventory") {
-			t.Errorf("%v: exit %d, published %d: %s", flags, code, published, errOut.String())
-		}
-	}
 }

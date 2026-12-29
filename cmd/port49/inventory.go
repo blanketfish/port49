@@ -10,7 +10,9 @@ import (
 	"io"
 	"net/url"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/blanketfish/port49/internal/admission"
@@ -313,8 +315,8 @@ func serviceFlags(fs *flag.FlagSet) *service {
 	fs.StringVar(&s.url, "service", "", "The inventory service's address, https://HOST[:PORT].")
 	fs.StringVar(&s.ca, "ca", "", "A PEM file with the CA that issued the service's certificate. Needed even for a "+
 		"public CA.")
-	fs.StringVar(&s.cert, "cert", "", "Your client certificate, a PEM file. The service must list its name: under "+
-		"syncers for `port49 inventory sync`, under readers or syncers for the other commands.")
+	fs.StringVar(&s.cert, "cert", "", "Your client certificate, a PEM file. The service must list its name under "+
+		"readers.")
 	fs.StringVar(&s.key, "key", "", "The private key of --cert, a PEM file. It is refused if every user on this computer "+
 		"can read it.")
 	return s
@@ -327,32 +329,26 @@ func needsService(fs *flag.FlagSet) int {
 	return cmdhelp.Wrong(fs, "%s", cmdhelp.Missing(fs, "service", "ca", "cert", "key"))
 }
 
-// inventorySync is `port49 inventory sync`: the service syncs now, as its
-// timer would, and says what it did. synccmd has the flags that
-// `port49-inventory sync` has too, and the exit codes.
+// inventorySync is `port49 inventory sync`: your agent asks a broker, and the broker asks port49-inventory in your name. synccmd has
+// the flags that `port49-inventory sync` has too, the polling, the printing and the exit codes.
 func inventorySync(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 inventory sync", flag.ContinueOnError)
 	setHelp(fs, stderr)
-	svc := serviceFlags(fs)
 	f := synccmd.Register(fs)
 	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
-	switch {
-	case !svc.complete():
-		return needsService(fs)
-	case fs.NArg() != 0:
+	if fs.NArg() != 0 {
 		return noWords(fs)
 	}
 	if wrong := f.Wrong(fs); wrong != "" {
 		return cmdhelp.Wrong(fs, "%s", wrong)
 	}
-	c, err := inventory.NewClient(svc.url, svc.ca, svc.cert, svc.key)
-	if err != nil {
-		fmt.Fprintln(stderr, "port49 inventory sync:", err)
-		return 1
-	}
-	return f.Run(c, "port49 inventory sync", "its log, or port49 inventory diff --service, says what it did", stdout, stderr)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	f.Context, f.Touch = ctx, true
+	const name = "port49 inventory sync"
+	return f.Run(&brokerSync{name: name, stderr: stderr}, name, "the log of port49-inventory says what it did", stdout, stderr)
 }
 
 // diffWait is how long `port49 inventory diff --service` waits for the

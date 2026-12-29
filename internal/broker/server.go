@@ -260,30 +260,23 @@ func LoadTLSAnchor(certFile, keyFile, anchorFile string) (tls.Certificate, *x509
 	return cert, anchor, nil
 }
 
-// LoadInventoryTLS is port49-inventory's server certificate and the CAs its callers' certificates are from: client_ca_file and,
-// where it is set, syncer_ca_file.
-func LoadInventoryTLS(certFile, keyFile, clientCAFile, syncerCAFile string) (tls.Certificate, *inventory.ClientCAs, error) {
+// LoadInventoryTLS is port49-inventory's server certificate and the CAs its callers' certificates are from: client_ca_file.
+func LoadInventoryTLS(certFile, keyFile, clientCAFile string) (tls.Certificate, *inventory.ClientCAs, error) {
 	cert, err := keyfile.LoadX509KeyPair(certFile, keyFile)
 	if err != nil {
 		return tls.Certificate{}, nil, fmt.Errorf("tls_cert_file %s, tls_key_file %s: %w", certFile, keyFile, err)
 	}
-	cas, err := ReadInventoryCAs(clientCAFile, syncerCAFile)
+	cas, err := ReadInventoryCAs(clientCAFile)
 	return cert, cas, err
 }
 
 // ReadInventoryCAs is the CAs alone, for `port49-inventory check-config`.
-func ReadInventoryCAs(clientCAFile, syncerCAFile string) (*inventory.ClientCAs, error) {
+func ReadInventoryCAs(clientCAFile string) (*inventory.ClientCAs, error) {
 	clients, err := readAnchors(clientCAFile, inventory.MaxClientCAs)
 	if err != nil {
 		return nil, fmt.Errorf("client_ca_file: %w", err)
 	}
-	var syncer *x509.Certificate
-	if syncerCAFile != "" {
-		if syncer, err = ReadAnchor(syncerCAFile); err != nil {
-			return nil, fmt.Errorf("syncer_ca_file: %w", err)
-		}
-	}
-	return inventory.NewClientCAs(clients, syncer)
+	return inventory.NewClientCAs(clients)
 }
 
 // ReadAnchor reads a trust anchor file: exactly one certificate, a CA's, as

@@ -90,6 +90,7 @@ func offlineLines(cfg config.Config, in startInputs, inventoryFrom string, set *
 		add(absentScopeLines(in.pol))
 		add(findingLines(in.pol, in.pol.JunosLoginsRefused()))
 		add(said(func(w io.Writer) { reportFailClosed(w, proc, in.pol, in.pol.FailClosedCompositions(now), m) }))
+		add(said(func(w io.Writer) { reportAdmins(w, proc, in.pol, m) }))
 		if cfg.Role == config.RoleDaemon {
 			add(notices(keyset.Notices(in.pol.KeySets(), now)))
 		}

@@ -17,6 +17,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/blanketfish/port49/internal/bundle"
 	"github.com/blanketfish/port49/internal/inventory"
@@ -36,7 +37,19 @@ type Flags struct {
 	showLeftOut, dryRun, asJSON bool
 	allow                       string
 	devices                     stringsFlag
+	// Context ends the command early, as Ctrl-C does; nil is never.
+	Context context.Context
+	// asked is how far the run got, for Ctrl-C to say only what is known: 0 nothing was sent, 1 the request is on its way, 2 it began.
+	asked int
+	// Touch is set where an approval asks for a touch: a refusal then says that no touch was asked for.
+	Touch bool
 }
+
+// notOnList is a device named with --device that the list does not have.
+type notOnList struct{ device string }
+
+func (e *notOnList) Error() string { return e.device + " is not on the list" }
+func (e *notOnList) Unwrap() error { return inventory.ErrNotOnList }
 
 // stringsFlag is a flag given once per value.
 type stringsFlag []string
@@ -75,25 +88,179 @@ func (f *Flags) Wrong(fs *flag.FlagSet) string {
 	return ""
 }
 
-// Run asks c for the sync and prints what it did. name is the command, and after where to look if no answer comes.
-func (f *Flags) Run(c *inventory.Client, name, after string, stdout, stderr io.Writer) int {
+// Service is what a sync command asks: the service itself over its local socket, or a broker in front of it.
+type Service interface {
+	Start(ctx context.Context, req inventory.RunRequest) (inventory.RunState, error)
+	State(ctx context.Context, run string) (inventory.RunState, error)
+	Waiting(ctx context.Context, id string) (inventory.Waiting, error)
+}
+
+// PollEvery is how often a started run is asked about, and StillWaiting how long before the command says that it still waits.
+// Variables for the tests.
+var (
+	PollEvery    = time.Second
+	StillWaiting = 15 * time.Second
+)
+
+// Run asks svc for the sync and prints what it did. name is the command, and after where to look if no answer comes. An approval
+// prints the list it approves first, and does not go on if the list is not the one the ID names.
+func (f *Flags) Run(svc Service, name, after string, stdout, stderr io.Writer) int {
+	svc = &progress{Service: svc, asked: &f.asked}
 	return f.RunWith(func(ctx context.Context) (inventory.Result, error) {
-		switch {
-		case f.dryRun:
-			return c.Preview(ctx)
-		case f.allow != "":
-			return c.Allow(ctx, f.allow, f.devices)
+		req := inventory.RunRequest{DryRun: f.dryRun}
+		if f.allow != "" {
+			wt, err := svc.Waiting(ctx, f.allow)
+			if err != nil {
+				return inventory.Result{}, err
+			}
+			if len(wt.Devices()) == 0 {
+				return inventory.Result{}, errNothingWaits
+			}
+			a := &inventory.Approval{ID: f.allow, Devices: slices.Compact(slices.Sorted(slices.Values(f.devices)))}
+			if len(a.Devices) == 0 {
+				a.Count = len(wt.Devices())
+			} else {
+				a.Count = len(a.Devices)
+				if d, ok := offList(wt, a.Devices); ok {
+					return inventory.Result{}, &notOnList{d}
+				}
+			}
+			if f.asJSON {
+				PrintApproving(stderr, wt, a.Devices) // standard output is the result alone
+			} else {
+				PrintApproving(stdout, wt, a.Devices)
+			}
+			req.Approve = a
 		}
-		return c.Sync(ctx)
+		return Ask(ctx, svc, req, name, stderr)
 	}, name, after, stdout, stderr)
+}
+
+// progress is a Service that notes how far the command got.
+type progress struct {
+	Service
+	asked *int
+}
+
+func (p *progress) Start(ctx context.Context, req inventory.RunRequest) (inventory.RunState, error) {
+	*p.asked = 1
+	st, err := p.Service.Start(ctx, req)
+	if err == nil {
+		*p.asked = 2
+	}
+	return st, err
+}
+
+// errNothingWaits is a list that is kept and has nothing left on it: not a failure.
+var errNothingWaits = errors.New("nothing on this list waits any more")
+
+// offList is the first device that is not on the list.
+func offList(wt inventory.Waiting, devices []string) (string, bool) {
+	all := wt.Devices()
+	i := slices.IndexFunc(devices, func(d string) bool { return !slices.Contains(all, d) })
+	if i < 0 {
+		return "", false
+	}
+	return devices[i], true
+}
+
+// Ask starts a run and asks about it until it is done, once a second. After StillWaiting it says, once, that it still waits.
+func Ask(ctx context.Context, svc Service, req inventory.RunRequest, name string, stderr io.Writer) (inventory.Result, error) {
+	st, err := svc.Start(ctx, req)
+	if err != nil {
+		return inventory.Result{}, err
+	}
+	began, said := time.Now(), false
+	for {
+		if st.State == inventory.RunDone {
+			switch {
+			case st.Result != nil:
+				return *st.Result, nil
+			case st.Error != "":
+				return inventory.Result{}, inventory.ErrorOf(st.Error)
+			}
+			return inventory.Result{}, errors.New("the run ended with no result")
+		}
+		if !said && time.Since(began) >= StillWaiting {
+			said = true
+			if st.State == inventory.RunWaiting {
+				fmt.Fprintf(stderr, "%s: still waiting: another sync is running\n", name)
+			} else {
+				fmt.Fprintf(stderr, "%s: still running: a source is slow to answer\n", name)
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return inventory.Result{}, ctx.Err()
+		case <-time.After(PollEvery):
+		}
+		if st, err = svc.State(ctx, st.Run); err != nil {
+			return inventory.Result{}, err
+		}
+	}
+}
+
+// PrintApproving prints what a person is about to approve: the lines of the list for the devices named, or for all of it.
+func PrintApproving(w io.Writer, wt inventory.Waiting, devices []string) {
+	// The rows are worded as a dry run words them, from the same fields of the same kind of answer.
+	res := inventory.Result{Sources: wt.Sources, RemovalLimit: wt.RemovalLimit}
+	want := func(d string) bool { return len(devices) == 0 || slices.Contains(devices, d) }
+	type row struct{ kind, device, rest string }
+	var rows []row
+	kindWidth, width := 0, 0
+	for _, r := range wt.HeldRemovals {
+		if want(r.Device) {
+			rows = append(rows, row{removalKind(r), r.Device, strings.TrimSpace(r.Platform+"  "+r.Addresses) + "  " + whyRemoval(r, res.RemovalLimit, res.LeftFile(r))})
+			kindWidth, width = max(kindWidth, len(removalKind(r))), max(width, len(r.Device))
+		}
+	}
+	for _, c := range wt.Held {
+		if want(c.Device) {
+			rows = append(rows, row{"change", c.Device, c.Text()})
+			kindWidth, width = max(kindWidth, len("change")), max(width, len(c.Device))
+		}
+	}
+	names := map[string]bool{}
+	for _, r := range rows {
+		names[r.device] = true
+	}
+	fmt.Fprintf(w, "Approve list %s: %s\n", inventory.Printable(wt.ID), devicesOf(len(names)))
+	for i, r := range rows {
+		if i == waitingLines {
+			fmt.Fprintf(w, "  ... and %d more\n", len(rows)-i)
+			break
+		}
+		fmt.Fprintf(w, "  %-*s  %-*s  %s\n", kindWidth, r.kind, width, inventory.Printable(r.device), inventory.Printable(r.rest))
+	}
 }
 
 // RunWith is Run with ask in place of the service's answer, for a test.
 func (f *Flags) RunWith(ask func(context.Context) (inventory.Result, error), name, after string, stdout, stderr io.Writer) int {
-	ctx, cancel := context.WithTimeout(context.Background(), Wait)
+	parent := f.Context
+	if parent == nil {
+		parent = context.Background()
+	}
+	ctx, cancel := context.WithTimeout(parent, Wait)
 	defer cancel()
 	res, err := ask(ctx)
 	if err != nil {
+		if errors.Is(err, errNothingWaits) {
+			fmt.Fprintf(stdout, "%s\n", err)
+			return 0
+		}
+		if parent.Err() != nil {
+			switch {
+			case f.asked == 0:
+				fmt.Fprintf(stderr, "%s: stopped. No sync was asked for, and nothing was approved\n", name)
+			case f.asked == 1 && f.allow != "":
+				fmt.Fprintf(stderr, "%s: stopped while the request was being sent, so it may have started. See what waits: %s --dry-run\n", name, name)
+			case f.asked == 1:
+				fmt.Fprintf(stderr, "%s: stopped while the request was being sent, so a sync may have started. Run the command again to see the result\n", name)
+			default:
+				fmt.Fprintf(stderr, "%s: stopped. The sync goes on at port49-inventory. Run the command again to see the result\n", name)
+			}
+			return 130
+		}
 		// A connection never made asked for nothing. Only an ask sent and
 		// not answered in time may still be running at the service.
 		var ne net.Error
@@ -101,15 +268,24 @@ func (f *Flags) RunWith(ask func(context.Context) (inventory.Result, error), nam
 		case errors.Is(err, inventory.ErrNoConnection):
 			fmt.Fprintf(stderr, "%s: %v; no sync was asked for\n", name, err)
 		case errors.Is(err, inventory.ErrUnknownChange):
-			fmt.Fprintf(stderr, "%s: the service doesn't know change %s, so nothing was let through. A list is "+
-				"kept for a day: run `%s --dry-run` again, look at the list and use its ID. An ID from port49d is for inventory.approve_changes in "+
-				"port49d.yaml, not for this command\n", name, f.allow, name)
+			fmt.Fprintf(stderr, "%s: there is no list %s any more, so nothing was approved. A list is kept for a day after it changed. "+
+				"See what waits now: %s --dry-run. An ID from port49d is for inventory.approve_changes in port49d.yaml, not for this "+
+				"command\n", name, f.allow, name)
+		case errors.Is(err, inventory.ErrNotOnList) && f.Touch:
+			var n *notOnList
+			errors.As(err, &n)
+			fmt.Fprintf(stderr, "%s: %s is not on list %s. No touch was asked for\n", name, inventory.Printable(n.device), f.allow)
 		case errors.Is(err, inventory.ErrNotOnList):
-			fmt.Fprintf(stderr, "%s: a device you named is not on the list of change %s, so nothing was let "+
-				"through. `%s --dry-run` shows the devices\n", name, f.allow, name)
+			fmt.Fprintf(stderr, "%s: a device you named is not on list %s, so nothing was approved. `%s --dry-run` shows the devices\n",
+				name, f.allow, name)
+		case errors.Is(err, inventory.ErrWrongCount):
+			fmt.Fprintf(stderr, "%s: list %s has changed since it was shown, so nothing was approved. Look at it again: %s --dry-run\n",
+				name, f.allow, name)
+		case errors.Is(err, inventory.ErrBusy):
+			fmt.Fprintf(stderr, "%s: port49-inventory is busy with other syncs. Try again in a minute\n", name)
 		case errors.Is(err, inventory.ErrTooManyToApprove):
-			fmt.Fprintf(stderr, "%s: change %s lists more than %d devices, and one approval may name that many at most, so nothing was let "+
-				"through. Name some of them with --device, and approve the rest in another call\n", name, f.allow, bundle.MaxRemovals)
+			fmt.Fprintf(stderr, "%s: list %s has more than %d devices, and one approval may name that many at most, so nothing was approved. "+
+				"Name some of them with --device, and approve the rest in another call\n", name, f.allow, bundle.MaxRemovals)
 		case ctx.Err() == context.DeadlineExceeded || (errors.As(err, &ne) && ne.Timeout()):
 			fmt.Fprintf(stderr, "%s: no answer within %v; the service may still finish the sync: %s\n", name, Wait, after)
 		default:

@@ -41,6 +41,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -400,6 +401,8 @@ type result struct {
 	stderr   string
 	took     time.Duration
 	timedOut bool
+	// pinRefused: the PIN was refused, and the command was ended before it asked again (runOpts.oneTry).
+	pinRefused bool
 	// tokenBytes is the length of what `port49 token` printed; the token
 	// itself is dropped unread.
 	tokenBytes int
@@ -416,6 +419,8 @@ type runOpts struct {
 	detached bool
 	// token: stdout is a token, measured and dropped, never shown.
 	token bool
+	// oneTry ends the command at port49's first "Wrong PIN", before it asks again: one try of the key's PIN is used, never two.
+	oneTry bool
 }
 
 // port49 runs the client binary with args. stderr, and stdout unless it is a
@@ -443,7 +448,11 @@ func (h *lab) port49(o runOpts, args ...string) result {
 		cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	}
 	var outb, errb bytes.Buffer
+	var wrong atomic.Bool
 	cmd.Stderr = io.MultiWriter(&errb, h.out)
+	if o.oneTry {
+		cmd.Stderr = io.MultiWriter(&errb, h.out, &onWrongPIN{stop: func() { wrong.Store(true); cancel() }})
+	}
 	if o.token {
 		cmd.Stdout = &outb
 	} else {
@@ -456,7 +465,7 @@ func (h *lab) port49(o runOpts, args ...string) result {
 	h.say("  $ port49 %s", strings.Join(args, " "))
 	start := time.Now()
 	err := cmd.Run()
-	r := result{took: time.Since(start), stderr: errb.String(), timedOut: ctx.Err() != nil}
+	r := result{took: time.Since(start), stderr: errb.String(), timedOut: ctx.Err() != nil && !wrong.Load(), pinRefused: wrong.Load()}
 	h.restoreTTY()
 	r.code = -1
 	if cmd.ProcessState != nil {
@@ -472,6 +481,26 @@ func (h *lab) port49(o runOpts, args ...string) result {
 		h.noteAgent(sock, r.stdout)
 	}
 	return r
+}
+
+// onWrongPIN calls stop once, at the first "Wrong PIN" in what is written to it.
+type onWrongPIN struct {
+	stop func()
+	seen []byte
+	done bool
+}
+
+func (w *onWrongPIN) Write(p []byte) (int, error) {
+	if w.done {
+		return len(p), nil
+	}
+	w.seen = append(w.seen, p...)
+	if bytes.Contains(w.seen, []byte("Wrong PIN")) {
+		w.done = true
+		w.stop()
+	}
+	w.seen = w.seen[max(0, len(w.seen)-64):]
+	return len(p), nil
 }
 
 // childEnv is the environment port49 runs in: a HOME of the run's own, so

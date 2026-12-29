@@ -92,6 +92,12 @@ const (
 	// says security_log: false, so an edit of the attribute that lifts the deny
 	// leaves no record (spec §5.5). A warning, since the file chose it.
 	FindingDenyScopeUnlogged = "deny_scope_unlogged"
+	// FindingNoAdmin is a policy where no subject of people holds revoke_others, so nobody can end another
+	// person's access. It fails policy test; the daemons start anyway and say it (spec §12; decision 86).
+	FindingNoAdmin = "no_admin"
+	// FindingOneAdminPerson is a policy whose only admin is one person named by identity:, with no group holding
+	// the right. A warning (spec §12; decision 86).
+	FindingOneAdminPerson = "one_admin_person"
 )
 
 // Lint computes the findings at now, ordered by kind and then message so two
@@ -146,6 +152,9 @@ func (p *Policy) Lint(now time.Time) []Finding {
 				"only with a pkcs11 key and a touch key on one token", name)
 		}
 	}
+	if kind, msg := p.AdminFinding(); kind != "" {
+		add(kind, "%s", msg)
+	}
 	for name, sub := range p.subs {
 		if len(p.Grants(name)) == 0 {
 			if len(sub.API) > 0 {
@@ -170,9 +179,12 @@ func (p *Policy) Lint(now time.Time) []Finding {
 			// The admin-level rights each need a security key press on top
 			// (spec §2, §5.1.6): name them, so a reviewer sees which.
 			if admin := slices.DeleteFunc(slices.Clone(sub.API), func(r string) bool {
-				return !slices.Contains(AdminRights, r)
+				return !slices.Contains(AdminRights, r) || r == RightSyncInventory
 			}); len(admin) > 0 {
 				msg += "; admin-level, each call needs a security key press: " + strings.Join(admin, " ")
+			}
+			if slices.Contains(sub.API, RightSyncInventory) {
+				msg += "; " + RightSyncInventory + " starts a sync without a key press and needs one to approve what waits"
 			}
 			add(FindingAPIRights, "%s", msg)
 		}

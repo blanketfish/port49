@@ -18,6 +18,8 @@ Logins go on with the last good device list, so you have time. But no change arr
     | `connection refused`, a timeout, a certificate error, `401` or `403` | Fix the address, the firewall, the CA file or the token in [`port49-inventory.yaml`](../reference/config/port49-inventory.md). |
     | `has no such tag` or `has no tag "port49"` | Make the tag and put it on the devices, or set [`filter.tags`](../reference/config/port49-inventory.md#sync-filter-tags). |
     | `the token can't see ...` | [Give the token that permission](#token-cant-see). |
+    | `the broker can't reach port49-inventory` | Start the service. Logins go on with the last list. Root can still run `port49-inventory sync` on its server. |
+    | `port49-inventory doesn't take a sync from this broker` | Add the name that the service's log shows for the broker (`refused cn:...`) under [`brokers`](../reference/config/port49-inventory.md#brokers), and restart the service. |
     | `the sources name no device`, or `answered with no device` | No active device has your tag, or a source that had devices gives none now. Tag one, or fix the filter or the token. |
     | `has no location type`, or two sites with one name | [Fix `site`](../install/devices/what-the-sync-reads.md#site-region-and-room). |
     | `Waiting for approval`, `wait for approval` or `keep their old` | port49 [needs your approval](../operate/devices/held-changes.md). Everything else went through. |

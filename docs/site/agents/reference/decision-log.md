@@ -56,6 +56,7 @@ A decision event records one decision, with a verdict and a reason. `blob` is th
 | `issue` | port49-broker | Whether a person's sign-in, at an identity provider or with a directory password, gets a certificate from port49. The `certificate` block describes the certificate. After a refused password sign-in, `sign_in.failed` says which check failed. The password, the code and the name typed are never logged. |
 | `per_login_mfa` | port49-broker | Whether the second factor a person gave for a login is accepted. |
 | `admin_touch` | port49-broker | Whether an admin command has the hardware key touch it needs. The command's own record follows when it does. `admin.why` gives the cause of a refusal. |
+| `sync_inventory` | port49-broker | A person started a sync, a dry run or an approval of waiting changes and removals with `port49 inventory sync`, through the broker. A record with no verdict is written once for each start, with `inventory_sync` saying what was asked. `deny` with `api_right_missing` is a caller whose subject lacks the right `sync_inventory`.<br><br>Asking how a run is going writes nothing when the right is there. An approval has an `admin_touch` record before it. |
 | `enroll` | port49-broker | Whether a person's authenticator is enrolled. Alert on every one when you are not enrolling people: someone with a stolen password could enroll their own. |
 | `blob` | port49-broker | The whole compiled policy blob, written once for each hash, so that you can replay decisions from the log alone. It is not a decision and has no verdict. |
 
@@ -255,6 +256,11 @@ A report event is not a decision, so it has no verdict.
 | `second_factor_reset.all` | boolean | `true` for a reset of every enrollment. |
 | `second_factor_reset.created` | boolean | `true` when the record is the creation of the enrollment store. |
 | `second_factor_reset.origin` | string | Who made the reset. |
+| `inventory_sync.operation` | string | `sync`, `dry_run` or `approve_inventory`; `status` in a refusal of a question about a run or the list. |
+| `inventory_sync.list_id` | string | For an approval, the ID of the list of waiting changes and removals that the person looked at. |
+| `inventory_sync.count` | integer | For an approval, how many devices the person approved. |
+| `inventory_sync.devices` | list of string | For an approval, the names of those devices (all of the list when the person named none), 100 at most. The count has the rest. |
+| `inventory_sync.run` | string | The number that port49-inventory gave the run; its log has the same number. Absent when the request was sent and no answer came: the run may have started, so look in port49-inventory's log. |
 | `sign_in_unlock.failures` | integer | How many failed sign-ins were cleared. Absent when the session store did not answer: the unlock still works, but the number is not known. |
 | `sign_in_unlock.origin` | string | Who cleared the count. |
 | `enrollments_import.records` | integer | How many enrollment records the import wrote. |

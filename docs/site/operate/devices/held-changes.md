@@ -47,31 +47,14 @@ Otherwise there's no hurry.
 
 If devices get another address or TACACS+ key, approve the list and change the devices in the same maintenance window.
 
-1. See what waits for approval. Nothing changes yet:
+1. See what waits for approval. Nothing changes yet. **On your computer**, after `port49 login`:
 
-    === "systemd"
+    ```sh title="On your computer"
+    port49 inventory sync --dry-run
+    ```
 
-        On **the inventory server**:
-
-        ```sh title="On the inventory server"
-        sudo port49-inventory sync --dry-run
-        ```
-
-    === "Containers"
-
-        In **the Compose folder**:
-
-        ```sh title="On the inventory server, in the Compose folder"
-        docker compose exec port49-inventory port49-inventory sync --dry-run
-        ```
-
-    === "Helm"
-
-        **Where you run kubectl and helm**:
-
-        ```sh title="Where you run kubectl and helm"
-        kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync --dry-run
-        ```
+    You need the [right `sync_inventory`](../../install/admin-access.md#rights). With no broker or no right, root runs
+    `port49-inventory sync --dry-run` **on the inventory server**, as [here](start-a-sync.md).
 
     You see one row for each device, and an ID:
 
@@ -81,7 +64,7 @@ If devices get another address or TACACS+ key, approve the list and change the d
       change  leaf-11  address 10.5.0.11 → 10.5.9.11
       change  leaf-12  address 10.5.0.12 → 10.5.9.12
       ...
-    Right?         port49-inventory sync --approve 3f2a9c01d4e5b678
+    Right?         port49 inventory sync --approve 3f2a9c01d4e5b678
     Only one?      Add --device leaf-07. A stolen device goes out at once that way.
     Not planned?   Undo it in netbox. The next sync clears it.
     ```
@@ -94,12 +77,13 @@ If devices get another address or TACACS+ key, approve the list and change the d
     !!! warning "After step 3, logins on a changed device fail until you do step 4"
         Take a few at a time, and have the local account ready. For a move to TLS, add the TLS server to the device before step 3.
 
-3. Run the same command with `--approve` and the ID in place of `--dry-run`. For part of the list, add `--device leaf-07`, once for
+3. Run the same command with `--approve` and the ID in place of `--dry-run`. It prints the devices it approves, then asks you to touch your
+   YubiKey: the touch is for that list, that many devices and those names only. For part of the list, add `--device leaf-07`, once for
    each device. What is left gets a new ID. port49d and the broker follow within 30 seconds.
 4. Change each device the answer marks with `change the device now`, and log in to one.
 
 If a device still waits although you named it, its new address still belongs to another device on the list. The answer names the devices to approve
-together. Reference: [`port49-inventory sync`](../../reference/commands/port49-inventory.md#port49-inventory-sync).
+together. Reference: [`port49 inventory sync`](../../reference/commands/port49.md#port49-inventory-sync).
 
 ### What a row says {#rows}
 

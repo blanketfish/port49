@@ -518,6 +518,11 @@ type Metrics struct {
 	// SetPolicyFailClosed writes it.
 	PolicyFailClosed prometheus.Gauge
 	failClosed       atomic.Int64
+	// port49_policy_no_admin: 1 while the policy in force gives no subject of people the revoke_others
+	// right, so nobody can end another person's access (spec §12; decision 86). The daemons serve such a
+	// policy; the gauge is the notice. No labels: no person is named in a metric. SetPolicyAdmins writes it.
+	PolicyNoAdmin prometheus.Gauge
+	admins        atomic.Int64
 	// port49_policy_refresh_pending: 1 from a policy swap or a grant's
 	// expiry until the settle pass 30s after it completes, and while a pass
 	// the store stopped, or that left a context still changing, is owed a
@@ -778,6 +783,19 @@ func (m *Metrics) WatchKeys(sample func() []KeySample, now func() time.Time) {
 func (m *Metrics) SetPolicyFailClosed(n int) (before int) {
 	before = int(m.failClosed.Swap(int64(n)))
 	m.PolicyFailClosed.Set(float64(n))
+	return before
+}
+
+// SetPolicyAdmins records how many admins the policy in force has (policy.AdminState, as a number),
+// sets port49_policy_no_admin to 1 for none, and returns the state it held before, so a line is said when
+// the state changes and not at each reload.
+func (m *Metrics) SetPolicyAdmins(state int, none bool) (before int) {
+	before = int(m.admins.Swap(int64(state)))
+	if none {
+		m.PolicyNoAdmin.Set(1)
+	} else {
+		m.PolicyNoAdmin.Set(0)
+	}
 	return before
 }
 
@@ -1068,6 +1086,8 @@ func New(reg prometheus.Registerer) *Metrics {
 			Help: "TACACS+ keys whose file: secret has changed on disk or can no longer be read since port49d loaded it, counted by version. port49d keeps using the secret it loaded."}),
 		PolicyFailClosed: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_policy_fail_closed_compositions",
 			Help: "Combinations of roles whose rules port49 can't send in full to a device that takes them at login (Junos). Those users can run only the commands port49 is sure their roles allow. `port49 policy test` names them."}),
+		PolicyNoAdmin: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_policy_no_admin",
+			Help: "1 while no person can end another person's access, because the policy gives no group or named person the revoke_others right. Logins work as before."}),
 		PolicyRefreshPending: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_policy_refresh_pending",
 			Help: "1 from a policy change or a grant's expiry until every open session has it."}),
 		PolicyBundleMatchesRunner: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_policy_bundle_matches_runner",
@@ -1226,7 +1246,7 @@ func New(reg prometheus.Registerer) *Metrics {
 		m.DevicesQuarantined, m.DevicesAdmissionRefused, m.DevicesGenericPlatform, m.ContextRefreshes, m.ContextsReindexed,
 		m.ContextsReindexFailures, m.SessionRefreshes, m.TokensSuperseded, m.CeilingWarnings,
 		m.Revocations, m.RevocationsInForce, m.RevocationsFileFailed, m.CertStatusChecks, m.CRLLoads, m.CRLNextUpdate,
-		m.CertStatusUnavailable, m.DirectoryQueries, m.DirectoryServerUp, m.DirectorySelected, m.DirectorySiteCrossings, m.DirectoryBindHoldoff, m.DirectoryWalksTruncated, m.DirectoryGroupNamesAmbiguous, m.DirectoryLookups, m.DirectoryPrewarmPrincipals, m.DirectoryPrewarmLastSuccess, m.DirectoryRefreshLastComplete, m.DirectoryPinsSealedPrevious, m.DirectoryPinsUnopenable, m.DirectoryPinsResealLastComplete, m.OIDCKeysLastSuccess, m.OIDCKeysFetchFailures, m.OIDCTokens, m.OIDCLogouts, m.PolicyReloads, m.PolicyFileRefused, m.KeySecretFilesChanged, m.PolicyFailClosed,
+		m.CertStatusUnavailable, m.DirectoryQueries, m.DirectoryServerUp, m.DirectorySelected, m.DirectorySiteCrossings, m.DirectoryBindHoldoff, m.DirectoryWalksTruncated, m.DirectoryGroupNamesAmbiguous, m.DirectoryLookups, m.DirectoryPrewarmPrincipals, m.DirectoryPrewarmLastSuccess, m.DirectoryRefreshLastComplete, m.DirectoryPinsSealedPrevious, m.DirectoryPinsUnopenable, m.DirectoryPinsResealLastComplete, m.OIDCKeysLastSuccess, m.OIDCKeysFetchFailures, m.OIDCTokens, m.OIDCLogouts, m.PolicyReloads, m.PolicyFileRefused, m.KeySecretFilesChanged, m.PolicyFailClosed, m.PolicyNoAdmin,
 		m.PolicyRefreshPending, m.PolicyBundleMatchesRunner, m.BrokerMintGateClosed, m.BrokerLogoutsQueueFull, m.RedemptionRestoreUnjudged, m.RedemptionRestoredRefused, m.TokenMintedAhead, m.StoreRestoreDetected,
 		m.InventoryReloads,
 		m.InventoryFileRefused,
