@@ -10,14 +10,21 @@ Status: `make packages` has built the snapshot and `make packages-check` passes 
 ## The first tag
 
 Before the first tag (the release workflow has never run) do these once. They need the PyPI trusted publisher
-and the `galaxy` and `release` environments set up. After the first tag publishes:
+and the `release` environment set up. After the first tag publishes:
 
-- Re-run the workflow's `galaxy` job once. The second publish of the same version must succeed, not fail: the
-  job passes only if Galaxy's "already exists" refusal matches the workflow's pattern, whose message text
-  after `HTTP Code: 400` was read from ansible-core's source and not yet seen from the real server. If the
-  re-run fails with that line, fix the pattern in `.github/workflows/release.yml` to the line it printed.
 - Pull the chart and the image by digest and check their attestations: `gh attestation verify
   oci://ghcr.io/blanketfish/charts/port49:<version> --repo blanketfish/port49`.
+
+## The Ansible collection on Galaxy
+
+The release doesn't publish to Ansible Galaxy, so an outage there never holds it. The collection is in the client package, and installs from the release's tag on GitHub.
+To publish it, after the release:
+
+1. Check on Galaxy that the namespace `port49` holds no version that we didn't publish.
+2. Make a new API key on Galaxy, and put it in the repository's `galaxy` environment as `GALAXY_API_KEY`.
+3. On GitHub, open **Actions**, **galaxy**, **Run workflow**, and choose the release's tag, not a branch.
+4. The first time, run it a second time. The second run must succeed too: it passes only if Galaxy's "already exists" refusal matches the workflow's pattern, whose message text after
+   `HTTP Code: 400` was read from ansible-core's source and not yet seen from the real server. If it fails with that line, fix the pattern in `.github/workflows/galaxy.yml`.
 
 ## Two packages
 
