@@ -6,6 +6,7 @@ package keyuse
 import (
 	"context"
 	"net/netip"
+	"slices"
 	"sync"
 	"time"
 
@@ -21,7 +22,7 @@ const (
 	// broker drop it.
 	Forget = 90 * 24 * time.Hour
 
-	chunk = 64 // puts in one store call
+	chunk = 128 // puts in one store call: etcd's default limit of operations in one transaction
 )
 
 // useKey is one entry: a device, from one address, on one key version. A
@@ -145,9 +146,19 @@ func (t *Tracker) call(ctx context.Context) (context.Context, context.CancelFunc
 }
 
 type due struct {
-	key useKey
-	use store.KeyUse
+	key    useKey
+	use    store.KeyUse
+	urgent bool
 }
+
+// NotWritten is a pass that left Left entries unwritten when its store call failed.
+type NotWritten struct {
+	Left int
+	Err  error
+}
+
+func (e *NotWritten) Error() string { return e.Err.Error() }
+func (e *NotWritten) Unwrap() error { return e.Err }
 
 // Save runs one pass: drop withdrawn versions, put the uses that are due,
 // and last put this server's own record. It stops at the first error, so the
@@ -185,9 +196,19 @@ func (t *Tracker) save(ctx context.Context, s store.KeyUses, stopped bool) error
 			continue
 		}
 		todo = append(todo, due{k, store.KeyUse{Device: k.device, KeyRef: k.keyRef, Version: k.version,
-			Server: t.server, Addr: k.addr, At: e.at, First: e.first}})
+			Server: t.server, Addr: k.addr, At: e.at, First: e.first}, e.urgent})
 	}
 	t.mu.Unlock()
+	// What changed version goes first, then the newest use: a pass that is cut short loses the least.
+	slices.SortFunc(todo, func(a, b due) int {
+		if a.urgent != b.urgent {
+			if a.urgent {
+				return -1
+			}
+			return 1
+		}
+		return b.use.At.Compare(a.use.At)
+	})
 
 	for i, w := range drops {
 		cctx, cancel := t.call(ctx)
@@ -212,7 +233,7 @@ func (t *Tracker) save(ctx context.Context, s store.KeyUses, stopped bool) error
 		err := s.PutKeyUses(cctx, us)
 		cancel()
 		if err != nil {
-			return err
+			return &NotWritten{Left: len(todo) + n, Err: err}
 		}
 		t.mu.Lock()
 		for _, d := range batch {

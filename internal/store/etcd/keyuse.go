@@ -58,6 +58,10 @@ func keyUseErr(err error) error {
 
 // afterKeyUsePutRead runs between a put's read and its guarded write, for a
 // test that changes a record there.
+// keyUseBatch is how many uses one read and one guarded write carry: etcd's default
+// limit of operations in a transaction is 128 in each of compares, writes and reads.
+const keyUseBatch = 128
+
 var afterKeyUsePutRead func()
 
 // keyUsePutTries is how often a put reads again after another write got in
@@ -83,7 +87,7 @@ func (s *Store) KeyUseGrant() Grant {
 // holds only if none of its keys changed since.
 func (s *Store) PutKeyUses(ctx context.Context, us []store.KeyUse) error {
 	for len(us) > 0 {
-		n := min(len(us), maxTxnOps)
+		n := min(len(us), keyUseBatch)
 		if err := s.putKeyUses(probing(ctx), us[:n]); err != nil {
 			return err
 		}

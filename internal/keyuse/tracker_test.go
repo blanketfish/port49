@@ -322,7 +322,7 @@ func TestStopLeavesTheReportRunningWhenTheSaveFails(t *testing.T) {
 	}
 }
 
-func TestSavePutsInChunksOf64(t *testing.T) {
+func TestSavePutsInChunksOf128(t *testing.T) {
 	tr, f, _ := setup()
 	for i := range 130 {
 		tr.Mark(fmt.Sprintf("dev-%d", i), "prod", 2, addr)
@@ -330,7 +330,7 @@ func TestSavePutsInChunksOf64(t *testing.T) {
 	if err := tr.Save(context.Background(), f); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"uses:64", "uses:64", "uses:2", "reporter"}
+	want := []string{"uses:128", "uses:2", "reporter"}
 	if got := f.callList(); !slices.Equal(got, want) {
 		t.Fatalf("got %v", got)
 	}
@@ -609,5 +609,54 @@ func TestStopWritesTheLatestUseEvenJustAfterAPass(t *testing.T) {
 	}
 	if len(f.uses) != 1 || !f.uses[0].At.Equal(c.now().Add(-time.Minute)) {
 		t.Fatalf("the last use must be written at the stop: %+v", f.uses)
+	}
+}
+
+// A stop that runs out of time says how many uses it left, writes the ones whose
+// version changed first, and does not mark the record stopped.
+func TestAStopThatRunsOutOfTimeSaysHowManyAreLeftAndWritesTheChangedVersionsFirst(t *testing.T) {
+	tr, f, c := setup()
+	for i := range 300 {
+		tr.Mark(fmt.Sprintf("leaf-%03d", i), "prod", 2, addr)
+	}
+	tr.Save(context.Background(), f) // every entry is written once
+	f.reset()
+	c.add(time.Minute)
+	for i := range 300 {
+		tr.Mark(fmt.Sprintf("leaf-%03d", i), "prod", 2, addr) // used again: not due for 10 minutes, but a stop writes it
+	}
+	tr.Mark("leaf-299", "prod", 3, addr) // a version that changed
+	f.onPut = func() {
+		f.mu.Lock()
+		f.failUses = true
+		f.mu.Unlock()
+	}
+	err := tr.Stop(context.Background(), f)
+	var nw *NotWritten
+	if !errors.As(err, &nw) || nw.Left != 301-128 {
+		t.Fatalf("want 173 left after one batch of 128, got %v", err)
+	}
+	if len(f.uses) != 128 || f.uses[0].Device != "leaf-299" || len(f.reporters) != 0 {
+		t.Fatalf("one batch of 128 was written, the changed version first, and the record must not be marked stopped: %d uses, %d reports", len(f.uses), len(f.reporters))
+	}
+}
+
+func TestAStopWritesTheChangedVersionFirst(t *testing.T) {
+	tr, f, c := setup()
+	for i := range 200 {
+		tr.Mark(fmt.Sprintf("leaf-%03d", i), "prod", 2, addr)
+	}
+	tr.Save(context.Background(), f)
+	f.reset()
+	c.add(time.Minute)
+	for i := range 200 {
+		tr.Mark(fmt.Sprintf("leaf-%03d", i), "prod", 2, addr)
+	}
+	tr.Mark("leaf-000", "prod", 3, addr) // the oldest device by name, changed version: urgent
+	if err := tr.Stop(context.Background(), f); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.uses) < 1 || f.uses[0].Device != "leaf-000" || f.uses[0].Version != 3 {
+		t.Fatalf("the use whose version changed must be written first: %v", f.uses[0].Device)
 	}
 }

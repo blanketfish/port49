@@ -74,6 +74,8 @@ type keyUseRun struct {
 	cancel context.CancelFunc
 	done   chan struct{}
 	once   sync.Once
+	proc   string
+	out    io.Writer
 }
 
 // startKeyUse does one pass before the listeners open, at most timeout, and
@@ -88,7 +90,7 @@ func startKeyUse(ctx context.Context, tr *keyuse.Tracker, st store.KeyUses, time
 	}
 	cancelPass()
 	rc, cancel := context.WithCancel(ctx)
-	k := &keyUseRun{tr: tr, st: st, cancel: cancel, done: make(chan struct{})}
+	k := &keyUseRun{tr: tr, st: st, cancel: cancel, done: make(chan struct{}), proc: proc, out: out}
 	tr.SetEvery(keyUseEvery)
 	go func() {
 		defer close(k.done)
@@ -104,13 +106,24 @@ func (k *keyUseRun) join() {
 }
 
 // stop is a clean stop: the passes end, then every use is written and this
-// port49d's own record is deleted, in at most keyUseStopWithin. With the store
-// down it gives up in that time and the stop goes on.
+// port49d's own record is marked stopped, in at most keyUseStopWithin. With the
+// store down, or too slow, it gives up in that time, says so in one line and the
+// stop goes on.
 func (k *keyUseRun) stop() {
 	k.join()
 	ctx, cancel := context.WithTimeout(context.Background(), keyUseStopWithin)
 	defer cancel()
-	_ = k.tr.Stop(ctx, k.st)
+	err := k.tr.Stop(ctx, k.st)
+	var left *keyuse.NotWritten
+	switch {
+	case err == nil || k.out == nil:
+	case errors.As(err, &left):
+		fmt.Fprintf(k.out, "%s: stopped before %d records of %s were written (%v). Its own record is not marked stopped, "+
+			"so `port49 keys status` keeps its answer on the safe side until port49d runs again.\n", k.proc, left.Left, keyUsePhrase, err)
+	default:
+		fmt.Fprintf(k.out, "%s: stopped without marking its record of %s as stopped (%v), so `port49 keys status` "+
+			"keeps its answer on the safe side until port49d runs again.\n", k.proc, keyUsePhrase, err)
+	}
 }
 
 // withdrawGone tells tr every version that old names and next doesn't, in any

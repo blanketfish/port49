@@ -319,3 +319,22 @@ func TestOnlyAPermissionDeniedIsAMissingKeyUseGrant(t *testing.T) {
 		}
 	}
 }
+
+// The batch is as big as etcd's default limit allows, and a real etcd takes it.
+func TestAPutOfMoreThanOneBatchIsAcceptedByEtcd(t *testing.T) {
+	t.Parallel()
+	cli := etcdtest.Client(t)
+	s := newStore(cli, cli, Config{Prefix: etcdtest.Prefix(), Now: func() time.Time { return t0 }})
+	var us []store.KeyUse
+	for i := range keyUseBatch + 40 {
+		us = append(us, store.KeyUse{Device: fmt.Sprintf("leaf-%03d", i), KeyRef: "prod", Version: 2, Server: "aaa-1",
+			Addr: netip.MustParseAddr("192.0.2.7"), At: t0.Add(time.Minute)})
+	}
+	if err := s.PutKeyUses(context.Background(), us); err != nil {
+		t.Fatal(err)
+	}
+	got, _, err := s.KeyUses(context.Background())
+	if err != nil || len(got) != len(us) {
+		t.Fatalf("%d of %d stored: %v", len(got), len(us), err)
+	}
+}
