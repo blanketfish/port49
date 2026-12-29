@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/blanketfish/port49/internal/advice"
 	"github.com/blanketfish/port49/internal/broker/api"
 	"github.com/blanketfish/port49/internal/keyuse"
 	"github.com/blanketfish/port49/internal/printsafe"
@@ -219,7 +220,7 @@ func servers(in *Input, out *api.KeyStatus) []string {
 		}
 		if !r.Doubled.IsZero() && in.Now.Sub(r.Doubled) <= unknownFor {
 			problems = append(problems, fmt.Sprintf("Two port49d servers use the name %s, so port49 can't tell them apart. "+
-				"Give each its own hostname, then restart them. port49 is sure again a day after that.", name))
+				"Give each its own hostname, then restart them "+advice.StoreFirst+". port49 is sure again a day after that.", name))
 		}
 		out.Servers = append(out.Servers, s)
 	}

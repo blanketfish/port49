@@ -280,7 +280,7 @@ func TestTwoPort49dWithOneNameAreSaidOnceInTheLog(t *testing.T) {
 		tick(time.Second)
 		_ = two.Save(ctx, mem)
 	}
-	want := "port49d: Two port49d servers use the name aaa-1, so `port49 keys status` can't tell them apart. Give each its own hostname, then restart them.\n"
+	want := "port49d: Two port49d servers use the name aaa-1, so `port49 keys status` can't tell them apart. Give each its own hostname, then restart them after checking that the store is reachable, because a start waits for it.\n"
 	if got := out.String(); strings.Count(got, want) != 1 {
 		t.Fatalf("log = %q, want the line once", got)
 	}
