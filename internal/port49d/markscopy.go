@@ -53,6 +53,8 @@ type marksCopy struct {
 	// marks feed brought from the store, so it cannot put back a mark a
 	// restore took from the store. takeFresh reads and clears it.
 	fresh bool
+	// sayUnknown is each mark of an unknown kind Missing left out and said, by key: the store refuses to hold it, so it is never put back.
+	sayUnknown map[[2]string]bool
 	// failing is set while writes fail, so a run of them is said once.
 	failing bool
 	// lastErr is the last write's error, nil when it landed.
@@ -334,7 +336,7 @@ func (c *marksCopy) takeFresh() bool {
 }
 
 // Missing is every mark the copy holds that stored lacks, sorted by kind
-// and key.
+// and key, but for one of a kind this port49 does not know.
 func (c *marksCopy) Missing(stored []store.Revocation) []store.Revocation {
 	if c == nil {
 		return nil
@@ -347,9 +349,22 @@ func (c *marksCopy) Missing(stored []store.Revocation) []store.Revocation {
 	defer c.mu.Unlock()
 	var out []store.Revocation
 	for _, r := range c.sorted() {
-		if !in[[2]string{r.Kind, r.Key}] {
-			out = append(out, r)
+		if in[[2]string{r.Kind, r.Key}] {
+			continue
 		}
+		if !store.KnownRevocationKind(r.Kind) {
+			// The store refuses to hold it, and an error here would end every put-back and the takeover: leave it out, said once.
+			k := [2]string{r.Kind, r.Key}
+			if !c.sayUnknown[k] {
+				if c.sayUnknown == nil {
+					c.sayUnknown = map[[2]string]bool{}
+				}
+				c.sayUnknown[k] = true
+				fmt.Fprint(stderr, unknownKindSays("port49-broker", r))
+			}
+			continue
+		}
+		out = append(out, r)
 	}
 	return out
 }

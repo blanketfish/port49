@@ -1,0 +1,89 @@
+package port49d
+
+import (
+	"io"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/prometheus/client_golang/prometheus"
+
+	"github.com/blanketfish/port49/internal/store"
+)
+
+// unknownBeside is a copy that holds a revocation of a kind this port49 does not know beside a principal's and a certificate's.
+func unknownBeside(t *testing.T) (c *marksCopy, normal []store.Revocation, odd store.Revocation) {
+	t.Helper()
+	at := time.Unix(1_000_000, 0).UTC()
+	odd = store.Revocation{Kind: "cert", Key: store.CertKey("CN=Old CA", "0b"), At: at}
+	normal = []store.Revocation{
+		{Kind: store.RevocationPrincipal, Key: "user:alice@example.com", At: at},
+		{Kind: store.RevocationCert, Key: store.CertKey("CN=Corp CA", "0a"), At: at},
+	}
+	c = openMarksCopy(filepath.Join(safeStateDir(t), "marks.json"), io.Discard)
+	for _, r := range append([]store.Revocation{odd}, normal...) {
+		c.Apply(store.MarkChange{Revocation: r, Standing: true})
+	}
+	return c, normal, odd
+}
+
+// After a restore that lost every mark, one of an unknown kind in the broker's copy must not stop the put-back of the others: the store
+// refuses it, and an error there would end the takeover and the marks reload, again and again.
+func TestAnUnknownMarkInTheCopyDoesNotStopThePutBack(t *testing.T) {
+	g := newPurgeRig(t)
+	var out syncBuffer
+	e := stderr
+	t.Cleanup(func() { stderr = e })
+	stderr = &out
+	r := g.runner("runner-a", openWitness(filepath.Join(safeDir(t), stateWitnessFile), "/port49/", io.Discard), g.bs.st)
+	c, normal, odd := unknownBeside(t)
+	r.copy = c
+	if err := r.restoreMarks(g.ctx); err != nil {
+		t.Fatalf("the put-back: %v", err)
+	}
+	stored, err := g.bs.st.ListRevocations(g.ctx)
+	if err != nil || len(stored) != len(normal) {
+		t.Fatalf("the store holds %+v (%v), want the two normal marks", stored, err)
+	}
+	for _, n := range normal {
+		if _, err := g.bs.st.GetRevocation(g.ctx, n.Kind, n.Key); err != nil {
+			t.Fatalf("%s %s did not come back: %v", n.Kind, n.Key, err)
+		}
+	}
+	if got := out.String(); strings.Count(got, odd.Key) != 1 || !strings.Contains(got, "know what the revocation") {
+		t.Fatalf("the unknown mark was not said once by its key:\n%s", got)
+	}
+	if err := r.restoreMarks(g.ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := out.String(); strings.Count(got, odd.Key) != 1 {
+		t.Fatalf("the unknown mark was said again:\n%s", got)
+	}
+}
+
+// The takeover itself finishes with such a mark in the copy, and so does a marks reload, which is accepted.
+func TestAnUnknownMarkInTheCopyDoesNotStopTheTakeoverOrTheReload(t *testing.T) {
+	g := newPurgeRig(t)
+	var out syncBuffer
+	e := stderr
+	t.Cleanup(func() { stderr = e })
+	stderr = &out
+	c, normal, _ := unknownBeside(t)
+	r := g.runner("runner-a", openWitness(filepath.Join(safeDir(t), stateWitnessFile), "/port49/", io.Discard), g.bs.st)
+	r.copy = c
+	r.ledger, r.marks = nil, store.NewMarks()
+	for _, n := range normal {
+		r.marks.Set(n, true)
+	}
+	if _, err := r.takeover(g.ctx); err != nil {
+		t.Fatalf("the takeover: %v", err)
+	}
+	if strings.Contains(out.String(), "the takeover stopped") {
+		t.Fatalf("the takeover stopped:\n%s", out.String())
+	}
+	rescans := prometheus.NewCounter(prometheus.CounterOpts{Name: "rescans"})
+	if err := r.reloadHook(g.ctx, rescans)(); err != nil {
+		t.Fatalf("the marks reload: %v", err)
+	}
+}
