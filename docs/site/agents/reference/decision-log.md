@@ -320,10 +320,6 @@ The log never contains a token, a challenge or a response, nor what a person typ
 
 If a password generator made it, that is no problem, because a random password of that length can't be guessed from its hash. If you made it up yourself, choose another length.
 
-**If you ran a build of `main` from before this change (December 2026):** port49d wrote the hash of every password typed at a login or an `enable` to its log, your break-glass password included. If you use etcd, the hash can be in etcd's own log too.
-
-Change the break-glass password, and treat the old logs as secret, also in every system they were sent to.
-
 ### Usernames port49d doesn't know {#usernames-port49d-doesnt-know}
 
 People sometimes type their password at the username prompt. So port49d leaves a username it doesn't know out of the log, and the record has `session.username_unknown: true` instead. The time, the device, the source address and the reason are still there.
@@ -347,7 +343,6 @@ Treat them as secret, because a name in them can be a password.
 - **A command.** If somebody types a password as a command, it is in `request` or `record`.
 - **etcd's own log.** The username as it was typed is part of the keys port49d reads, and etcd logs the keys of slow requests. Protect etcd's log like the decision log.
 - **The device's own log.**
-- **Logs written before this change (December 2026)**, under `session.username`.
 
 If that happens:
 

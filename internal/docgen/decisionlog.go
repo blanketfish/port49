@@ -401,10 +401,6 @@ func DecisionLogPage(spec []byte, desc map[string]Text) (Renders, error) {
 		"a password of exactly 30 letters and digits: it looks like a token, and its hash is logged. If a password " +
 		"generator made it, that is no problem, because a random password of that length can't be guessed from its hash. " +
 		"If you made it up yourself, choose another length.\n\n" +
-		"**If you ran a build of `main` from before this change (December 2026):** port49d wrote the hash of every " +
-		"password typed at a login or an `enable` to its log, your break-glass password included. If you use etcd, the " +
-		"hash can be in etcd's own log too. Change the break-glass password, and treat the old logs as secret, also in " +
-		"every system they were sent to.\n\n" +
 		"### Usernames port49d doesn't know {#usernames-port49d-doesnt-know}\n\n" +
 		"People sometimes type their password at the username prompt. So port49d leaves a username it doesn't know out " +
 		"of the log, and the record has `session.username_unknown: true` instead. The time, the device, the source address " +
@@ -427,8 +423,7 @@ func DecisionLogPage(spec []byte, desc map[string]Text) (Renders, error) {
 		"- **A command.** If somebody types a password as a command, it is in `request` or `record`.\n" +
 		"- **etcd's own log.** The username as it was typed is part of the keys port49d reads, and etcd logs the keys of slow " +
 		"requests. Protect etcd's log like the decision log.\n" +
-		"- **The device's own log.**\n" +
-		"- **Logs written before this change (December 2026)**, under `session.username`.\n\n" +
+		"- **The device's own log.**\n\n" +
 		"If that happens:\n\n" +
 		"1. Change the password everywhere it is used.\n" +
 		"2. Find the record by the device and the time of the login. A search for the password as it was typed can miss " +

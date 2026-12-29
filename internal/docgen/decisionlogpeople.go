@@ -80,10 +80,6 @@ The log never has a token, a challenge, or what a person types at a password pro
 There is one exception. A password of exactly 30 letters and digits looks like a token, so its hash is logged. For a random
 password that is no problem. If you made one up yourself, such as for break-glass, choose another length.
 
-!!! warning "If you ran a build of port49 from before December 2026"
-    Those builds logged the hash of every password typed at a login or ` + "`enable`" + `, your break-glass password included. etcd's
-    own log can have it too. Change the break-glass password, and keep the old logs secret wherever they were sent.
-
 ### Usernames port49d doesn't know {#usernames-port49d-doesnt-know}
 
 People sometimes type their password at the username prompt. So port49d leaves out a username it doesn't know, and the
