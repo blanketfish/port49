@@ -510,6 +510,8 @@ encryption:
   current: {id: c1, secret_ref: file:`+s.pkiFile("secrets/encryption.key")+`}
 key_secret_refs: {file_dir: `+s.pkiFile("keys")+`}
 accounting: {spool_path: `+filepath.Join(dir, "acct.jsonl")+`}
+policy_file: `+filepath.Join(dir, "policy.yaml")+`
+policy_watch_interval: 1s
 broker:
   listen: "`+net.JoinHostPort(s.gateway, fmt.Sprint(port))+`"
   tls_cert_file: `+filepath.Join(out, testpki.LabServerCert)+`
@@ -520,9 +522,7 @@ broker:
     machines:
       - {type: k8s, cluster: kind, issuer: https://kubernetes.default.svc.cluster.local,
          jwks: `+server+`/openid/v1/jwks, ca_file: `+s.clusterCA()+`, audience: port49, namespaces: [`+ns+`]}
-  policy_file: `+filepath.Join(dir, "policy.yaml")+`
   revocations_file: `+filepath.Join(dir, "revocations.json")+`
-  policy_watch_interval: 1s
   certificate_status: {disabled: true}
 `)
 	bin := filepath.Join(s.root, "bin", "port49d")

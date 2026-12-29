@@ -38,7 +38,7 @@ func TestAStartThatFailsSaysWhyAndExitsOne(t *testing.T) {
 	cfg := write("port49d.yaml", "listen: 127.0.0.1:0\nmetrics_listen: 127.0.0.1:0\n"+
 		"encryption: {current: {id: c1, secret_ref: \"file:"+filepath.Join(dir, "enc.key")+"\"}}\n"+
 		"inventory_file: "+filepath.Join(dir, "inventory.yaml")+"\n"+
-		"policy: {file: "+filepath.Join(dir, "policy.yaml")+"}\n"+
+		"policy_file: "+filepath.Join(dir, "policy.yaml")+"\n"+
 		"key_secret_refs: {file_dir: "+keys+"}\n"+
 		"accounting: {spool_path: "+filepath.Join(dir, "acct.jsonl")+"}\n", 0o600)
 	if code := Main([]string{"--config", cfg}); code != 1 {

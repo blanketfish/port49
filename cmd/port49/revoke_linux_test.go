@@ -271,7 +271,7 @@ func TestRevokeNotRecordedIsNotAPassingOutage(t *testing.T) {
 		"names until a lift on this port49d or its restart; this region's session store: 1 token keys deleted and 0 " +
 		"contexts marked revoked; other regions have not learned of it: run `port49 revoke` now against a broker in a " +
 		"region that reaches the directory, or here once the store answers; cut access another way: remove the " +
-		"principal's grants from broker.policy_file (live within two watch intervals)"
+		"principal's grants from policy_file (live within two watch intervals)"
 	newAdminStub(t, func(agent.AdminRequest) (int, any) {
 		return 503, api.Error{Error: "store_unavailable", Detail: detail}
 	})

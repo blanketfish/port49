@@ -31,7 +31,7 @@ func TestAnUnsafePolicyFileRefusesTheStart(t *testing.T) {
 	if err := os.Chmod(cfg.Broker.PolicyFile, 0o666); err != nil {
 		t.Fatal(err)
 	}
-	if err := buildWith(cfg); err == nil || !strings.Contains(err.Error(), "broker.policy_file "+cfg.Broker.PolicyFile) ||
+	if err := buildWith(cfg); err == nil || !strings.Contains(err.Error(), "policy_file "+cfg.Broker.PolicyFile) ||
 		!strings.Contains(err.Error(), "writable by others") {
 		t.Fatalf("%v", err)
 	}

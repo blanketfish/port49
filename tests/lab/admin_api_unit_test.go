@@ -27,8 +27,8 @@ func TestWithAdminTouchMovesTheClientCA(t *testing.T) {
 		t.Fatalf("the roots file: %v", err)
 	}
 	in := "listen: \"127.0.0.1:0\"\nmetrics_listen: \"127.0.0.1:0\"\naccounting: {spool_path: " + filepath.Join(dir, "a.jsonl") + "}\ninventory_file: " + filepath.Join(dir, "inv.yaml") +
-		"\nencryption:\n  current: {id: lab1, secret_ref: env:PORT49_LAB_ENC_KEY}\nbroker:\n  listen: \"127.0.0.1:0\"\n" +
-		"  tls_cert_file: /c.pem\n  tls_key_file: /k.pem\n" + clientCAConfigLine("/ca.pem") + "\n  policy_file: /p.yaml\n" +
+		"\nencryption:\n  current: {id: lab1, secret_ref: env:PORT49_LAB_ENC_KEY}\npolicy_file: /p.yaml\nbroker:\n  listen: \"127.0.0.1:0\"\n" +
+		"  tls_cert_file: /c.pem\n  tls_key_file: /k.pem\n" + clientCAConfigLine("/ca.pem") + "\n" +
 		"  revocations_file: " + filepath.Join(dir, "r.json") + "\n  certificate_status: {disabled: true}\n"
 	out, err := withAdminTouch(in, roots)
 	if err != nil {

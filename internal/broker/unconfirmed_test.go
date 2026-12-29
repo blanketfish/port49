@@ -297,7 +297,7 @@ func TestTheFallbackNoLongerSaysStopEveryPort49d(t *testing.T) {
 	ctx := context.Background()
 	f.b.Store = putRevocationUnavailable{f.b.Store}
 	_, err := f.b.Revoke(ctx, RevokeRequest{Principal: alice})
-	if err == nil || strings.Contains(err.Error(), "stop every port49d") || !strings.Contains(err.Error(), "broker.policy_file") {
+	if err == nil || strings.Contains(err.Error(), "stop every port49d") || !strings.Contains(err.Error(), "policy_file") {
 		t.Fatalf("the reach was done: %v", err)
 	}
 	// The reach itself failed: the process stop is offered again.
@@ -356,7 +356,7 @@ func TestTheUnrecordedRevokeAnswersAreExact(t *testing.T) {
 		"reaches the directory (the copy sent may land too); "
 	const notSentTail = "other regions have not learned of it: run `port49 revoke` now against a broker in a region that " +
 		"reaches the directory, or here once the store answers; "
-	const edit = "cut access another way: remove the principal's grants from broker.policy_file (live within two watch " +
+	const edit = "cut access another way: remove the principal's grants from policy_file (live within two watch " +
 		"intervals)"
 	stop := map[string]string{"port49d": ", or stop port49d",
 		"port49-broker": ", or stop every port49d in this region (port49-broker serves no device)"}
@@ -368,7 +368,7 @@ func TestTheUnrecordedRevokeAnswersAreExact(t *testing.T) {
 	closing := func(stop string) string {
 		return "after the heal, check `port49 revoke --list` here before running it again: if the mark is there it landed " +
 			"and needs nothing; if it is absent and nobody lifted it, run it again; meanwhile an operator can remove the " +
-			"principal's grants from broker.policy_file" + stop
+			"principal's grants from policy_file" + stop
 	}
 	notSentWhat := func(proc string) string {
 		return "the revocation was not recorded in the store and will not land later, but this " + proc + " denies what it " +

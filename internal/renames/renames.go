@@ -32,6 +32,9 @@ type Entry struct {
 	Scope, Old, New string
 	Search          string
 	Allow           []string
+	// Say is the sentence a person is told, when "`Old` is now called `New`" would not read right: a name that moved to
+	// another place keeps its own name.
+	Say string
 }
 
 // table is every rename, in the order they were made. Each step of the renames adds its rows here and, in the same commit, the
@@ -98,6 +101,12 @@ var table = []Entry{
 	{Scope: "port49d revoke", Old: "--lift", New: "--undo", Search: `--lift\b`},
 	{Scope: "port49-broker revoke", Old: "--lift", New: "--undo", Search: `--lift\b`},
 	{Scope: "helm values inventoryService", Old: "backupSigningPublicKey", New: "previousSigningPublicKey", Allow: []string{"deploy/helm/port49/templates/_helpers.tpl", "tests/helm/inventory_test.go"}},
+	{Scope: "config.fileConfig", Old: "policy", New: "policy_file", Search: `\bpolicy: *\{file:`,
+		Say: "`policy:` is now `policy_file:`, with `policy_watch_interval:` beside it, written at the top level"},
+	{Scope: "config.BrokerConfig", Old: "policy_file", New: "policy_file at the top level", Search: `\bbroker\.policy_file\b`,
+		Say: "`policy_file` is no longer inside `broker:`: write it at the top level, beside `broker:`"},
+	{Scope: "config.BrokerConfig", Old: "policy_watch_interval", New: "policy_watch_interval at the top level", Search: `\bbroker\.policy_watch_interval\b`,
+		Say: "`policy_watch_interval` is no longer inside `broker:`: write it at the top level, beside `broker:`"},
 	{Scope: "config.limitsYAML", Old: "per_nas_connections", New: "max_connections_per_device"},
 	{Scope: "config.BrokerConfig", Old: "max_conns_per_principal", New: "max_connections_per_principal"},
 	{Scope: "config.BrokerConfig", Old: "max_pending_conns_per_source", New: "max_pending_connections_per_source"},
@@ -125,7 +134,12 @@ func Lookup(scope, old string) (Entry, bool) {
 }
 
 // Message is what a person is told about an old name.
-func (e Entry) Message() string { return fmt.Sprintf("`%s` is now called `%s`", e.Old, e.New) }
+func (e Entry) Message() string {
+	if e.Say != "" {
+		return e.Say
+	}
+	return fmt.Sprintf("`%s` is now called `%s`", e.Old, e.New)
+}
 
 var yamlUnknown = regexp.MustCompile(`^(line \d+: )?field (\S+) not found in type (\S+)$`)
 

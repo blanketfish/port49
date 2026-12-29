@@ -195,7 +195,7 @@ func (f *cmpFixture) write(path, body string, mode os.FileMode) {
 
 // config is a port49d.yaml with source as the devices' place and its own etcd certificate and CA.
 func (f *cmpFixture) config(source string) string {
-	return source + "policy: {file: " + filepath.Join(f.dir, "policy.yaml") + "}\n" +
+	return source + "policy_file: " + filepath.Join(f.dir, "policy.yaml") + "\n" +
 		"encryption: {current: {id: v1, secret_ref: env:COMPARE_ENC}}\n" +
 		"accounting: {spool_path: " + filepath.Join(f.dir, "acct.jsonl") + "}\n" +
 		"stores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://127.0.0.1:2379]\n      ca_file: " + f.ca +
@@ -443,7 +443,7 @@ func TestCompareRefusalsSayWhatToDo(t *testing.T) {
 	})
 	t.Run("no etcd certificate to show", func(t *testing.T) {
 		f := newCmpFixture(t, both, both, true)
-		f.write(f.cfg, "inventory_file: "+f.inv+"\npolicy: {file: "+filepath.Join(f.dir, "policy.yaml")+"}\n"+
+		f.write(f.cfg, "inventory_file: "+f.inv+"\npolicy_file: "+filepath.Join(f.dir, "policy.yaml")+"\n"+
 			"encryption: {current: {id: v1, secret_ref: env:COMPARE_ENC}}\naccounting: {spool_path: "+filepath.Join(f.dir, "acct.jsonl")+"}\n", 0o600)
 		code, _, errOut := f.compare()
 		if code != 1 || !strings.Contains(errOut, "no certificate") || !strings.Contains(errOut, "port49 inventory export") {

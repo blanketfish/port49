@@ -58,7 +58,7 @@ key_groups:
 			`device "PSK «redacted» «redacted» «redacted»" (line 3), platform "acme password «redacted»" (line 6). ` +
 			"The log can still hold one whole, in a blob record or a session's reply. If one contains a secret, change that " +
 			"secret and rename the device or platform; if not, nothing needs doing",
-		"broker.policy_file " + files["policy"] + ": part of 1 name" + hiddenPolicy + `role "bearer «redacted»" (line 4). ` +
+		"policy_file " + files["policy"] + ": part of 1 name" + hiddenPolicy + `role "bearer «redacted»" (line 4). ` +
 			"The log's decision records still hold it whole. If it contains a secret, change that secret and the name; " +
 			"if not, nothing needs doing",
 	} {

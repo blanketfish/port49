@@ -1189,7 +1189,8 @@ func (r *loadRun) daemonYAML(transport string) string {
 	y := fmt.Sprintf(`listen: %q
 metrics_listen: %q
 inventory_file: %s
-policy: {file: %s, watch_interval: 5s}
+policy_file: %s
+policy_watch_interval: 5s
 encryption:
   current: {id: load, secret_ref: env:LOAD_ENC_KEY}
 accounting: {spool_path: %s}
@@ -1210,17 +1211,17 @@ func (r *loadRun) brokerYAML(transport string) string {
 inventory_file: %s
 encryption:
   current: {id: load, secret_ref: env:LOAD_ENC_KEY}
+policy_file: %s
+policy_watch_interval: 5s
 broker:
   listen: %q
   tls_cert_file: %s
   tls_key_file: %s
   identity: {humans: [{type: certificate, client_ca_file: %s}]}
-  policy_file: %s
   state_dir: %s
-  policy_watch_interval: 5s
   certificate_status: {disabled: true}
-`, loadBrokerMetrics, inv, loadBrokerAddr, filepath.Join(r.pki.lab, testpki.LabServerCert),
-		filepath.Join(r.pki.lab, testpki.LabServerKey), filepath.Join(r.pki.lab, testpki.LabCA), r.policyPath,
+`, loadBrokerMetrics, inv, r.policyPath, loadBrokerAddr, filepath.Join(r.pki.lab, testpki.LabServerCert),
+		filepath.Join(r.pki.lab, testpki.LabServerKey), filepath.Join(r.pki.lab, testpki.LabCA),
 		r.mkdir("broker-state")) + r.loadStoresYAML("broker")
 }
 

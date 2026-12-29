@@ -56,8 +56,6 @@ var fileFields = map[string]fileClass{
 	"TLSListenerConfig.IntermediatesFile":  trust("internal/port49d/tlslistener.go"),
 	"bindYAML.KRB5Conf":                    {class: "trust", file: "internal/directory/conn.go", call: "readKRB5Conf("},
 	// policy
-	"BrokerConfig.PolicyFile":               policy("internal/port49d/policyfile.go", "fence.Read("),
-	"policyYAML.File":                       policy("internal/port49d/policyfile.go", "fence.Read("),
 	"sourceYAML.Path":                       policy("internal/inventory/source.go", "fence.Read("),
 	"fileConfig.PolicyFile":                 policy("internal/inventory/sync.go", "fence.Read("),
 	"fileConfig.InventoryFile":              policy("internal/port49d/policyfile.go", "fence.Read("),

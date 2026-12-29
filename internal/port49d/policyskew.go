@@ -30,7 +30,7 @@ type bundleStore interface {
 // keepBundle records the bundle this replica serves, leased for ttl and
 // renewed every third of it and at every swap, and gauges whether it is
 // the runner's (plan 7e, Ruling 8; pre-flight I3): each replica reads its
-// own broker.policy_file, and propagation can skew them past any settle
+// own policy_file, and propagation can skew them past any settle
 // window. A mismatch is said once per pair of bundles. A store that does
 // not answer leaves the gauge as it was: the record lapses on its own.
 // readKeys is the round's last read, in what is left of its time
@@ -58,7 +58,7 @@ func keepBundle(ctx context.Context, raw bundleStore, who string, live *policy.L
 			m.PolicyBundleMatchesRunner.Set(b2f(match))
 			if pair := mine + " " + theirs; !match && pair != said {
 				fmt.Fprintf(out, "port49-broker: policy: this replica serves bundle %s and the runner (%s) serves "+
-					"bundle %s; set the same broker.policy_file content and broker.policy_watch_interval on every "+
+					"bundle %s; set the same policy_file content and policy_watch_interval on every "+
 					"replica\n", mine, lineHolder(holder), lineBundle(theirs))
 				said = pair
 			} else if match {
@@ -400,8 +400,8 @@ func keepDaemonBundle(ctx context.Context, judged judgedBundleReader, live *poli
 			m.PolicyBundleMatchesRunner.Set(b2f(match))
 			if pair := mine + " " + theirs; !match && pair != said {
 				fmt.Fprintf(out, "port49d: policy: this port49d serves bundle %s and the bundle last judged by "+
-					"the runner is %s; set the same policy file on port49d (policy.file) as on every port49-broker "+
-					"(broker.policy_file)\n", mine, lineBundle(theirs))
+					"the runner is %s; set the same policy file on port49d (policy_file) as on every port49-broker "+
+					"(policy_file)\n", mine, lineBundle(theirs))
 				said = pair
 			} else if match {
 				said = ""

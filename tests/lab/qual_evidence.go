@@ -517,11 +517,11 @@ func qualPermitProven(recs []map[string]any, command string) error {
 // fragment merged in, and a lab: block holding fault_file alone, so no seed
 // and no lab instrument can answer a request.
 func qualConfigYAML(lab, broker, fragment, policyPath string) (string, error) {
-	const want = "  policy_file: tests/lab/slice/policy.yaml\n"
+	const want = "\npolicy_file: tests/lab/slice/policy.yaml\n"
 	if !strings.Contains(broker, want) {
 		return "", errors.New("tests/lab/slice/broker.yaml no longer reads tests/lab/slice/policy.yaml")
 	}
-	broker = strings.Replace(broker, want, "  policy_file: "+policyPath+"\n", 1)
+	broker = strings.Replace(broker, want, "\npolicy_file: "+policyPath+"\n", 1)
 	var doc yaml.Node
 	if err := yaml.Unmarshal([]byte(lab+"\n"+broker), &doc); err != nil {
 		return "", err

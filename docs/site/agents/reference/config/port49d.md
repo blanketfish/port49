@@ -19,11 +19,11 @@ port49d reads `port49d.yaml` once, at start. `port49-broker.yaml` is the same sc
 - `inventory.max_removed_percent`, `inventory.max_connection_changes`, `inventory.approve_changes` and `inventory.service.verify_key_files`, at SIGHUP
 - the `tls_listener` certificate, key and CA files, every `reload_interval` and at SIGHUP
 
-A port49d with no `broker:` or `policy:` block re-reads only the `tls_listener` files. Everything else needs a restart.
+A port49d with no `broker:` block and no `policy_file` re-reads only the `tls_listener` files. Everything else needs a restart.
 
 **port49d reads a TACACS+ key's secret file (`secret_ref`) once**: at start, or when a policy reload adds that key version. Later reads, at SIGHUP and every 30s, only report a file that has changed or can no longer be read.
 
-Without a `broker:` or `policy:` block there are no later reads. port49d keeps the secret it read, so a changed secret goes in a new file under a new version.
+Without a `broker:` block or `policy_file` there are no later reads. port49d keeps the secret it read, so a changed secret goes in a new file under a new version.
 
 port49d does not start if the file has an unknown key, a key that port49 no longer uses, or a second YAML document. The error names the line, never the value.
 
@@ -52,9 +52,9 @@ It reads no secret, does not contact the store and opens no port, so you can run
 It stops at the first fault in the config, the inventory or the policy. If those are good, it prints every other fault at once, then what it did not check, then a total:
 
 ```text title="You should see"
-port49d: policy.file /etc/port49/policy.yaml: keys.example version 1 secret_ref file:/etc/port49/keys/example-v1: lstat /etc/port49/keys/example-v1: no such file or directory
+port49d: policy_file /etc/port49/policy.yaml: keys.example version 1 secret_ref file:/etc/port49/keys/example-v1: lstat /etc/port49/keys/example-v1: no such file or directory
 port49d check-config: path inventory_file: /etc/port49/inventory.yaml (default)
-port49d check-config: path policy.file: /etc/port49/policy.yaml (default)
+port49d check-config: path policy_file: /etc/port49/policy.yaml (default)
 port49d check-config: path accounting.spool_path: /var/spool/port49d/acct.jsonl (default)
 port49d check-config: not checked (an env: reference; the service reads it from its own environment, which this shell can't see): encryption.current.secret_ref (id "v1")
 port49d check-config: not checked (needs etcd): etcd's version, etcd's size limit and how full it is, the etcd users' permissions (port49d store-roles), the stored revocations, whether the store was restored from a backup, and this policy against the last one accepted
@@ -94,10 +94,12 @@ inventory_file: /etc/port49/inventory.yaml
 |---|---|---|
 | <a id="listen"></a>`listen` | string | Address of the TACACS+ listener (RFC 8907), `host:port`. Default `:49`. The value `none` turns the listener off, which needs `tls_listener`: a file with neither listener is refused. Needs a restart. |
 | <a id="metrics_listen"></a>`metrics_listen` | string | Address of the metrics, `/healthz` and `/readyz` listener. Default `127.0.0.1:9049`: only this host can scrape it. Write `:9049` for a Prometheus on another host, or in a container. Needs a restart. |
-| <a id="inventory_file"></a>`inventory_file` | string | Path of the device inventory. Default `/etc/port49/inventory.yaml`, used only when `inventory.service` is not set; name at most one of the two. If the default file is not there, port49d does not start and says so. Without a `broker:` or `policy:` block, the file is read only at start, so a removed device is still answered until a restart.<br><br>With one, port49d re-reads it as often as the policy file and at SIGHUP, and keeps the previous inventory if the new file does not load. A relative path resolves against port49d's working directory. |
+| <a id="inventory_file"></a>`inventory_file` | string | Path of the device inventory. Default `/etc/port49/inventory.yaml`, used only when `inventory.service` is not set; name at most one of the two. If the default file is not there, port49d does not start and says so. Without a `broker:` block or `policy_file`, the file is read only at start, so a removed device is still answered until a restart.<br><br>With one, port49d re-reads it as often as the policy file and at SIGHUP, and keeps the previous inventory if the new file does not load. A relative path resolves against port49d's working directory. |
 | <a id="receipt_idle_ttl"></a>`receipt_idle_ttl` | duration | A receipt lets a device send the same token again and still get in. This is how long it stays good after its last use; each use starts the time again. Default `15m`; must be greater than zero and not longer than `receipt_max_age`. After either limit the login fails, with `token_spent` in the log. Needs a restart. |
 | <a id="receipt_max_age"></a>`receipt_max_age` | duration | The longest a receipt lives after the token's first login, however often it is used. Default `2h`; must be greater than zero. Needs a restart. |
 | <a id="context_idle_ttl"></a>`context_idle_ttl` | duration | How long a context with no activity is kept. Default `12h`; must be greater than zero. It is also how long a session stays findable by a revocation, and the broker lists sessions again with its own value: set the same value in `port49d.yaml` and in `port49-broker.yaml`. Needs a restart. |
+| <a id="policy_file"></a>`policy_file` | string | Path of the policy file this process uses. Default `/etc/port49/policy.yaml`; without that file the process does not start and says so. Leave it out in a file that has a `keys:` block of its own: `keys:` with no policy_file is the lab's mode, and has no policy. It is checked for a change every `policy_watch_interval` and re-read at SIGHUP.<br><br>If a changed file does not load, the process keeps the policy it has. The file and its directory must be writable by port49's user or root alone. |
+| <a id="policy_watch_interval"></a>`policy_watch_interval` | duration | How often the policy file is read for a change. A change is loaded once two reads in a row agree, so an edit takes effect within two intervals and a write in progress is not loaded part-way. Default `5s`; `1s` to `5m`. SIGHUP loads what is on disk at once.<br><br>Write the file atomically: a temporary file renamed over it. A change to this key needs a restart. |
 
 ## `tls_listener`
 
@@ -272,11 +274,11 @@ How long a token lives is in the policy ([`subjects.[].token_ttl`](policy.md#sub
 The broker signs people in and gives out tokens.
 
 ```yaml title="port49-broker.yaml"
+policy_file: /etc/port49/policy.yaml
 broker:
   listen: ":8443"
   tls_cert_file: /etc/port49/broker/broker.pem
   tls_key_file: /etc/port49/broker/broker-key.pem
-  policy_file: /etc/port49/policy.yaml
   state_dir: /var/lib/port49-broker
 ```
 
@@ -286,9 +288,7 @@ broker:
 | <a id="broker-tls_cert_file"></a>`broker.tls_cert_file` | string | The broker's server certificate. Default `/etc/port49/broker/broker.pem`; without that file the broker does not start and says so. Read once, at start. |
 | <a id="broker-tls_ca_bundle_file"></a>`broker.tls_ca_bundle_file` | string | Optional. The CAs that clients should trust for the broker's certificate, which the broker sends them on `GET /v1/config`: the CA in use and, during a rotation, the next one. A bundle that does not verify `tls_cert_file` is not sent. Read once, at start. |
 | <a id="broker-tls_key_file"></a>`broker.tls_key_file` | string | The server certificate's private key. Default `/etc/port49/broker/broker-key.pem`; without that file the broker does not start and says so. It must be owned by port49's user or root, with no group or other mode bit, not a symlink, and at most 1 MiB. Read once, at start. |
-| <a id="broker-policy_file"></a>`broker.policy_file` | string | Path of the policy file this process uses. Default `/etc/port49/policy.yaml`; without that file the process does not start and says so. It is checked for a change every `policy_watch_interval` and re-read at SIGHUP. If a changed file does not load, the process keeps the policy it has.<br><br>The file and its directory must be writable by port49's user or root alone. |
 | <a id="broker-batch_max"></a>`broker.batch_max` | integer | The most devices one token request may name. For more devices, the client sends several requests. Default `100`; `1` to `1000`. Needs a restart. |
-| <a id="broker-policy_watch_interval"></a>`broker.policy_watch_interval` | duration | How often the policy file is read for a change. A change is loaded once two reads in a row agree, so an edit takes effect within two intervals and a write in progress is not loaded part-way. Default `5s`; `1s` to `5m`. SIGHUP loads what is on disk at once.<br><br>Write the file atomically: a temporary file renamed over it. A change to this key needs a restart. |
 | <a id="broker-revocations_file"></a>`broker.revocations_file` | string | port49d.yaml only (refused in `port49-broker.yaml`): where port49d saves the revocations made with `port49 revoke`, so that a restart does not forget them. Required in a `broker:` block, which port49d.yaml accepts only on the memory store.<br><br>Its directory must exist and be writable by port49's user or root alone, and the name may not be a symlink. port49d never creates it: run `port49d init-revocations` once per install. port49d rewrites it, mode 0600 and atomically, after every revocation and lift. Needs a restart. |
 | <a id="broker-max_connections_per_principal"></a>`broker.max_connections_per_principal` | integer | The most broker connections one principal may hold; a new one closes the oldest idle one, and is refused with 503 when all are busy. Default `4`; `1` to `64`. Needs a restart. |
 | <a id="broker-max_pending_connections_per_source"></a>`broker.max_pending_connections_per_source` | integer | The most connections one address may have open before the broker knows who is calling. The broker closes the next one. Default `16`; `1` to `256`. Needs a restart. |
@@ -490,9 +490,9 @@ inventory:
 
 | Key | Type | Description |
 |---|---|---|
-| <a id="inventory-max_removed_percent"></a>`inventory.max_removed_percent` | integer | The largest share of your devices, in percent, that one inventory reload may take out of service, by removing them or by making port49d refuse them. port49d refuses a reload that takes more, and keeps the previous inventory. Default `10`; `0` refuses every removal; `100` turns the limit off.<br><br>When port49d reads `inventory_file`, one device may go in a reload while another stays, so a fleet of fewer than ten devices can still remove one; from two devices on, the percentage decides. The inventory service's document gets no such exception.<br><br>An empty inventory is always refused: to take the last device off port49, stop port49d, and the device uses its local account. SIGHUP re-reads this key, so a deliberate large removal needs no restart: raise it, send SIGHUP, lower it again. Without a `broker:` or `policy:` block port49d never reloads the inventory, and this key does nothing. |
-| <a id="inventory-max_connection_changes"></a>`inventory.max_connection_changes` | integer | How many devices one reload of `inventory_file` may give another TACACS+ key or address, or move between TCP and TLS. Such a device can't log in until someone changes it too. port49d refuses a reload that changes more, and keeps the previous inventory. With `inventory.service` the limit applies only when port49d [can't rely on the service's own count](../../../troubleshoot/list-refused.md#changed-keys).<br><br>It applies to a reload of the policy too, where [an entry in the policy](../../../troubleshoot/list-refused.md#policy-key-changes) lets a planned change through. Default `3`; `0` refuses every such change. SIGHUP re-reads this key. Without a `broker:` or `policy:` block this key does nothing. `port49-broker` uses it only for the first inventory after a move from `inventory_file` to the service. |
-| <a id="inventory-approve_changes"></a>`inventory.approve_changes` | string | The ID of one change that `inventory.max_connection_changes` refused, from port49d's log or from `port49 inventory diff`. It lets through exactly that list of devices, so it does no harm if you leave it in the file.<br><br>With `inventory.service`, [look at the service first](../../../troubleshoot/list-refused.md#changed-keys): after a restore from an old copy, the list can give devices a key or an address they no longer have. SIGHUP re-reads this key. Without a `broker:` or `policy:` block this key does nothing. `port49-broker` uses it only for the first inventory after a move from `inventory_file` to the service. |
+| <a id="inventory-max_removed_percent"></a>`inventory.max_removed_percent` | integer | The largest share of your devices, in percent, that one inventory reload may take out of service, by removing them or by making port49d refuse them. port49d refuses a reload that takes more, and keeps the previous inventory. Default `10`; `0` refuses every removal; `100` turns the limit off.<br><br>When port49d reads `inventory_file`, one device may go in a reload while another stays, so a fleet of fewer than ten devices can still remove one; from two devices on, the percentage decides. The inventory service's document gets no such exception.<br><br>An empty inventory is always refused: to take the last device off port49, stop port49d, and the device uses its local account. SIGHUP re-reads this key, so a deliberate large removal needs no restart: raise it, send SIGHUP, lower it again. Without a `broker:` block or `policy_file` port49d never reloads the inventory, and this key does nothing. |
+| <a id="inventory-max_connection_changes"></a>`inventory.max_connection_changes` | integer | How many devices one reload of `inventory_file` may give another TACACS+ key or address, or move between TCP and TLS. Such a device can't log in until someone changes it too. port49d refuses a reload that changes more, and keeps the previous inventory. With `inventory.service` the limit applies only when port49d [can't rely on the service's own count](../../../troubleshoot/list-refused.md#changed-keys).<br><br>It applies to a reload of the policy too, where [an entry in the policy](../../../troubleshoot/list-refused.md#policy-key-changes) lets a planned change through. Default `3`; `0` refuses every such change. SIGHUP re-reads this key. Without a `broker:` block or `policy_file` this key does nothing. `port49-broker` uses it only for the first inventory after a move from `inventory_file` to the service. |
+| <a id="inventory-approve_changes"></a>`inventory.approve_changes` | string | The ID of one change that `inventory.max_connection_changes` refused, from port49d's log or from `port49 inventory diff`. It lets through exactly that list of devices, so it does no harm if you leave it in the file.<br><br>With `inventory.service`, [look at the service first](../../../troubleshoot/list-refused.md#changed-keys): after a restore from an old copy, the list can give devices a key or an address they no longer have. SIGHUP re-reads this key. Without a `broker:` block or `policy_file` this key does nothing. `port49-broker` uses it only for the first inventory after a move from `inventory_file` to the service. |
 
 ## `inventory.service`
 
@@ -530,7 +530,7 @@ stores:
 | Key | Type | Description |
 |---|---|---|
 | <a id="stores-directory"></a>`stores.directory` | block | The store for what every region has to agree on: revocations, second factors, the enrollment mark, unlocks, each person's link to their directory entry, and back-channel logouts. Without the block it is `memory`: one process, lost when it stops. With one region, leave out `stores.session`, and this store holds the session records too. [What the stores do](../../stores.md). |
-| <a id="stores-directory-backend"></a>`stores.directory.backend` | string | Where records live: `memory` (default) or `etcd`. A store with an `etcd` block is on `etcd`, so leave this out; `memory` written beside an `etcd` block is refused. A store on `etcd` needs its `etcd` block; `etcd` in port49d.yaml needs `policy:` and no `broker:` block, and `port49-broker.yaml` must use `etcd`. Needs a restart. |
+| <a id="stores-directory-backend"></a>`stores.directory.backend` | string | Where records live: `memory` (default) or `etcd`. A store with an `etcd` block is on `etcd`, so leave this out; `memory` written beside an `etcd` block is refused. A store on `etcd` needs its `etcd` block; `etcd` in port49d.yaml needs `policy_file` and no `broker:` block, and `port49-broker.yaml` must use `etcd`. Needs a restart. |
 | <a id="stores-directory-packet_deadline"></a>`stores.directory.packet_deadline` | duration | The longest port49d may spend on the store for one TACACS+ packet, so that the device gets an answer before it gives up. Default `2s`; `100ms` to `2s`; for the session store at least `etcd.call_timeout`. Needs a restart. |
 | <a id="stores-directory-etcd-endpoints"></a>`stores.directory.etcd.endpoints` | list of string | etcd endpoints, each `https://host:port` with no user information, path, query or fragment. At least one. port49 authenticates to etcd by client certificate. |
 | <a id="stores-directory-etcd-ca_file"></a>`stores.directory.etcd.ca_file` | string | Absolute path of the PEM CA that verifies etcd's certificate. Default `/etc/port49/etcd/ca.pem`; without that file the process does not start and says so. |
@@ -564,7 +564,7 @@ Only with [several regions](../../../install/several-regions.md). It has the set
 | Key | Type | Description |
 |---|---|---|
 | <a id="stores-session"></a>`stores.session` | block | The store for everything else: tokens, receipts, contexts, and each process's encrypted copy of what it knows from the directory. With several regions, each has its own. Without the block, `stores.directory` holds these too, in one store. When this store stops answering, port49d closes its listeners, so devices use their local login. [What the stores do](../../stores.md). |
-| <a id="stores-session-backend"></a>`stores.session.backend` | string | Where records live: `memory` (default) or `etcd`. A store with an `etcd` block is on `etcd`, so leave this out; `memory` written beside an `etcd` block is refused. A store on `etcd` needs its `etcd` block; `etcd` in port49d.yaml needs `policy:` and no `broker:` block, and `port49-broker.yaml` must use `etcd`. Needs a restart. |
+| <a id="stores-session-backend"></a>`stores.session.backend` | string | Where records live: `memory` (default) or `etcd`. A store with an `etcd` block is on `etcd`, so leave this out; `memory` written beside an `etcd` block is refused. A store on `etcd` needs its `etcd` block; `etcd` in port49d.yaml needs `policy_file` and no `broker:` block, and `port49-broker.yaml` must use `etcd`. Needs a restart. |
 | <a id="stores-session-packet_deadline"></a>`stores.session.packet_deadline` | duration | The longest port49d may spend on the store for one TACACS+ packet, so that the device gets an answer before it gives up. Default `2s`; `100ms` to `2s`; for the session store at least `etcd.call_timeout`. Needs a restart. |
 | <a id="stores-session-etcd-endpoints"></a>`stores.session.etcd.endpoints` | list of string | etcd endpoints, each `https://host:port` with no user information, path, query or fragment. At least one. port49 authenticates to etcd by client certificate. |
 | <a id="stores-session-etcd-ca_file"></a>`stores.session.etcd.ca_file` | string | Absolute path of the PEM CA that verifies etcd's certificate. Default `/etc/port49/etcd/ca.pem`; without that file the process does not start and says so. |
@@ -590,20 +590,6 @@ Only with [several regions](../../../install/several-regions.md). It has the set
 | <a id="stores-session-etcd-health-open_after"></a>`stores.session.etcd.health.open_after` | integer | port49d.yaml only: consecutive passing checks after which the listeners open again. Default `3`; `1` to `60`. |
 | <a id="stores-session-etcd-context_cache-ttl"></a>`stores.session.etcd.context_cache.ttl` | duration | port49d.yaml only (refused in `port49-broker.yaml`): how long port49d may answer from its own copy of a login context before it reads the store again. A revocation can take this much longer to reach a session. While the store does not answer, port49d also uses older copies, until it closes its listeners. Required when the block is present; `100ms` to `1m`.<br><br>Leave the block out and port49d reads the store every time. |
 | <a id="stores-session-etcd-context_cache-max_entries"></a>`stores.session.etcd.context_cache.max_entries` | integer | port49d.yaml only: the most contexts the cache holds. Default `65536`; `1` to `1048576`. |
-
-## `policy`
-
-For a port49d with a broker of its own beside it, which is the usual install.
-
-```yaml title="port49d.yaml"
-policy:
-  file: /etc/port49/policy.yaml
-```
-
-| Key | Type | Description |
-|---|---|---|
-| <a id="policy-file"></a>`policy.file` | string | Path of the policy file, for a port49d with no `broker:` block. Default `/etc/port49/policy.yaml`, used when the file has no `keys:` of its own (a `keys:` block with no policy is the lab's mode, and has no policy). If the default file is not there, port49d does not start and says so.<br><br>Refused beside a `broker:` block, whose policy is `broker.policy_file`. Re-read every `watch_interval` and at SIGHUP. |
-| <a id="policy-watch_interval"></a>`policy.watch_interval` | duration | How often the policy file is read for a change. Default `5s`; `1s` to `5m`. A change to this key needs a restart. |
 
 ## `key_secret_refs`
 
@@ -635,7 +621,6 @@ The broker never speaks TACACS+ and never holds a TACACS+ key. So `port49-broker
 | `receipt_idle_ttl` | receipts are port49d's |
 | `receipt_max_age` | receipts are port49d's |
 | `platforms` | session services are port49d's |
-| `policy` | port49-broker's policy is broker.policy_file |
 | `broker.revocations_file` | on etcd the store keeps the revocations |
 | `stores.directory.etcd.port49d` | the daemon's etcd identity is port49d's alone |
 | `stores.session.etcd.port49d` | the daemon's etcd identity is port49d's alone |

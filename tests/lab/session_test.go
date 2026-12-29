@@ -75,11 +75,11 @@ func (l *lab) sessionConfig() (string, error) {
 		return "", err
 	}
 	b := string(brokerYAML)
-	if !strings.Contains(b, "  policy_file: tests/lab/slice/policy.yaml\n") {
+	if !strings.Contains(b, "\npolicy_file: tests/lab/slice/policy.yaml\n") {
 		return "", fmt.Errorf("tests/lab/slice/broker.yaml no longer reads tests/lab/slice/policy.yaml, so the session " +
 			"policy cannot be swapped in")
 	}
-	b = strings.Replace(b, "  policy_file: tests/lab/slice/policy.yaml\n", "  policy_file: "+sessionPolicyFile+"\n", 1)
+	b = strings.Replace(b, "\npolicy_file: tests/lab/slice/policy.yaml\n", "\npolicy_file: "+sessionPolicyFile+"\n", 1)
 	cfg, err := l.derivedConfig("session", platformSessionAttributes[l.p.name], b)
 	if err != nil {
 		return "", err

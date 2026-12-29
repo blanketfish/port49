@@ -35,20 +35,18 @@ func l80EtcdDaemonYAML(qual, store string) (text, policy string, err error) {
 		switch m.Content[i].Value {
 		case "broker":
 			cut++
-			b := m.Content[i+1]
-			for j := 0; b.Kind == yaml.MappingNode && j+1 < len(b.Content); j += 2 {
-				if b.Content[j].Value == "policy_file" {
-					policy = b.Content[j+1].Value
-				}
-			}
 			continue
-		case "policy", "stores":
+		case "policy_file":
+			policy = m.Content[i+1].Value
+		case "policy_watch_interval":
+			continue
+		case "stores":
 			return "", "", errors.New("the conformance config already has a " + m.Content[i].Value + ": key")
 		}
 		kept = append(kept, m.Content[i], m.Content[i+1])
 	}
 	if cut != 1 || policy == "" {
-		return "", "", errors.New("the conformance config has no single broker: block with a policy_file to move out of the daemon")
+		return "", "", errors.New("the conformance config has no single broker: block, or no top-level policy_file, to move out of the daemon")
 	}
 	m.Content = kept
 	var buf bytes.Buffer
@@ -60,5 +58,5 @@ func l80EtcdDaemonYAML(qual, store string) (text, policy string, err error) {
 	if err := enc.Close(); err != nil {
 		return "", "", err
 	}
-	return buf.String() + "\npolicy:\n  file: " + policy + "\n  watch_interval: 1s\n" + store, policy, nil
+	return buf.String() + "policy_watch_interval: 1s\n" + store, policy, nil
 }

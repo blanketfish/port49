@@ -88,7 +88,7 @@ func TestAnOfflineFailureGivesTheToolsOwnAdvice(t *testing.T) {
 			"can still land when the directory answers again, and then stands everywhere, even over a lift made "+
 			"meanwhile. Until then this port49d denies what it names, until a lift on this port49d or its "+
 			"restart; after the heal check `port49 revoke --list` (%w); cut access another way: remove the "+
-			"principal's grants from broker.policy_file (live within two watch intervals), or stop port49d",
+			"principal's grants from policy_file (live within two watch intervals), or stop port49d",
 			store.ErrUnavailable))
 		if strings.Contains(s, "this port49d") || strings.Contains(s, "stop port49d") ||
 			!strings.Contains(s, store.ErrUnavailable.Error()) || !strings.HasPrefix(s, offlineSay) ||

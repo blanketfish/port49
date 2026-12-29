@@ -187,7 +187,8 @@ type BrokerConfig struct {
 	// WorkloadCAFile is the workload verifier's trust anchor file (plan 8):
 	// broker.identity.machines[].client_ca_file, "" without one.
 	WorkloadCAFile string `yaml:"-"`
-	PolicyFile     string `yaml:"policy_file"`
+	// PolicyFile is policy_file at the top level of the file, set from there (the in-process broker's policy).
+	PolicyFile string `yaml:"-"`
 	// BatchMax caps the devices in one mint request; a larger sweep pages
 	// (design §17). Default 100.
 	BatchMax int `yaml:"batch_max"`
@@ -200,7 +201,7 @@ type BrokerConfig struct {
 	// part-way for two intervals, or a SIGHUP sent mid-write, loads what is
 	// there. The file and its directory must be writable by port49d's user or
 	// root alone, or it is refused (spec §5.1.3).
-	PolicyWatchInterval time.Duration `yaml:"policy_watch_interval"`
+	PolicyWatchInterval time.Duration `yaml:"-"`
 	// RevocationsFile is where port49d keeps the revocations `port49 revoke`
 	// puts in force (plan 7a), so a restart forgets none. Required. Its
 	// directory must exist and be writable by port49d's user or root alone,
@@ -252,20 +253,14 @@ const (
 )
 
 // PolicyConfig is the policy file a process admits from, quarantines by and
-// redacts with: broker.policy_file with a broker in the process, or policy:
-// in a port49d.yaml with none (plan 7e).
+// redacts with: policy_file at the top level, which a port49d.yaml with
+// keys: leaves out and a port49-broker.yaml never does (plan 7e).
 type PolicyConfig struct {
 	File          string
 	WatchInterval time.Duration
 	// Start is the policy to start with in place of File's, nil for File's: port49d's copy from its last run, where it
 	// refused what File still has.
 	Start []byte
-}
-
-// policyYAML is policy:, the policy a port49d with no broker admits from.
-type policyYAML struct {
-	File          string        `yaml:"file"`
-	WatchInterval time.Duration `yaml:"watch_interval"`
 }
 
 // CertificateStatusConfig is broker.certificate_status (spec §5.1.4;
@@ -508,21 +503,22 @@ type fileConfig struct {
 	// replaced by the two bounds below, and a daemon that starts on a stale
 	// config is a daemon whose receipt window is not what the operator
 	// believes (spec §13, decision 15).
-	ReceiptTTL     time.Duration             `yaml:"receipt_ttl"`
-	ReceiptIdleTTL time.Duration             `yaml:"receipt_idle_ttl"`
-	ReceiptMaxAge  time.Duration             `yaml:"receipt_max_age"`
-	ContextIdleTTL time.Duration             `yaml:"context_idle_ttl"`
-	Accounting     AccountingConfig          `yaml:"accounting"`
-	DecisionLog    *decisionLogYAML          `yaml:"decision_log"`
-	Platforms      map[string]PlatformConfig `yaml:"platforms"`
-	Encryption     encryptionYAML            `yaml:"encryption"`
-	Session        sessionYAML               `yaml:"session"`
-	Token          TokenConfig               `yaml:"token"`
-	Broker         *BrokerConfig             `yaml:"broker"`
-	Lab            *LabConfig                `yaml:"lab"`
-	InventoryOpts  inventoryYAML             `yaml:"inventory"`
-	Stores         storesYAML                `yaml:"stores"`
-	Policy         *policyYAML               `yaml:"policy"`
+	ReceiptTTL          time.Duration             `yaml:"receipt_ttl"`
+	ReceiptIdleTTL      time.Duration             `yaml:"receipt_idle_ttl"`
+	ReceiptMaxAge       time.Duration             `yaml:"receipt_max_age"`
+	ContextIdleTTL      time.Duration             `yaml:"context_idle_ttl"`
+	Accounting          AccountingConfig          `yaml:"accounting"`
+	DecisionLog         *decisionLogYAML          `yaml:"decision_log"`
+	Platforms           map[string]PlatformConfig `yaml:"platforms"`
+	Encryption          encryptionYAML            `yaml:"encryption"`
+	Session             sessionYAML               `yaml:"session"`
+	Token               TokenConfig               `yaml:"token"`
+	Broker              *BrokerConfig             `yaml:"broker"`
+	Lab                 *LabConfig                `yaml:"lab"`
+	InventoryOpts       inventoryYAML             `yaml:"inventory"`
+	Stores              storesYAML                `yaml:"stores"`
+	PolicyFile          string                    `yaml:"policy_file"`
+	PolicyWatchInterval time.Duration             `yaml:"policy_watch_interval"`
 	// KeySecretRefs is where a policy's key references may point (decision 53
 	// ruling 12); nil takes secretref.DefaultAllowance's values.
 	KeySecretRefs *secretref.Allowance `yaml:"key_secret_refs"`
@@ -558,7 +554,7 @@ type InventoryLimits struct {
 // TLS with its own certificate, and fetches a new document when it changes.
 // Every document, from the service, from state_dir or from mirror_dir, is
 // verified against verify_key_files (spec §13, decision 30) and applied
-// against port49d's own broker.policy_file (decision 29).
+// against port49d's own policy_file (decision 29).
 type InventoryServiceConfig struct {
 	URL         string `yaml:"url"`
 	CAFile      string `yaml:"ca_file"`
@@ -581,7 +577,7 @@ type Config struct {
 	// Role is which process the file was loaded for: Load's is RoleDaemon,
 	// LoadBroker's RoleBroker.
 	Role Role
-	// Policy is the policy file in force: broker.policy_file with a broker
+	// Policy is the policy file in force: policy_file with a broker
 	// block, policy: with none, and nil with neither.
 	Policy *PolicyConfig
 	// Paths are the files and folders the config used, with the ones it left to a default marked: what
@@ -768,7 +764,7 @@ func RevocationsFile(raw []byte) (string, error) {
 	if c.Accounting.SpoolPath == "" {
 		c.Accounting.SpoolPath = Layout.SpoolFile()
 	}
-	if err := ownRevocationsFile(c, *f.Broker); err != nil {
+	if err := ownRevocationsFile(c, withPolicyOf(*f.Broker, &f)); err != nil {
 		return "", err
 	}
 	return f.Broker.RevocationsFile, nil
@@ -896,7 +892,7 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 	}
 	// inventory.service is applied against the policy in force (decision
 	// 29), whichever block names it.
-	hasPolicy := f.Broker != nil || f.Policy != nil
+	hasPolicy := f.Broker != nil || f.PolicyFile != ""
 	switch svc := f.InventoryOpts.Service; {
 	case svc != nil && c.InventoryFile != "":
 		return Config{}, fmt.Errorf("config: name inventory_file or inventory.service, not both: the two could " +
@@ -907,8 +903,7 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 	case svc != nil:
 		if !hasPolicy {
 			return Config{}, fmt.Errorf("config: inventory.service needs a policy: the inventory service sends " +
-				"devices, and the policy says which key each one uses; set policy.file, or broker.policy_file with a " +
-				"broker: block")
+				"devices, and the policy says which key each one uses; set policy_file")
 		}
 		if c.InventoryService, err = checkService(*svc, f, role); err != nil {
 			return Config{}, err
@@ -930,7 +925,7 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 	} {
 		if k.set && role == RoleDaemon && !hasPolicy {
 			c.Notices = append(c.Notices, k.key+" does nothing in this config: it limits a reload of "+
-				"the inventory, and with no `broker:` or `policy:` block port49d reads the inventory only at start")
+				"the inventory, and with no `broker:` block or `policy_file` port49d reads the inventory only at start")
 		}
 	}
 	if f.Session.EndWarning != nil {
@@ -976,7 +971,7 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 			"policy_file and state_dir")
 	}
 	if f.Broker != nil {
-		if c.Broker, err = checkBroker(c, *f.Broker, role); err != nil {
+		if c.Broker, err = checkBroker(c, withPolicyOf(*f.Broker, &f), role); err != nil {
 			return Config{}, err
 		}
 		// One process: the ceiling and the broker's clocks are one file's, so
@@ -990,26 +985,18 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 		}
 	}
 	switch {
-	case f.Policy != nil && f.Broker != nil:
-		// Under the broker's role brokerRefusals has refused policy: already.
-		return Config{}, errors.New("config: policy: beside a broker: block: the in-process broker's policy is " +
-			"broker.policy_file; remove policy:")
 	case f.Broker != nil:
 		c.Policy = &PolicyConfig{File: c.Broker.PolicyFile, WatchInterval: c.Broker.PolicyWatchInterval}
-	case f.Policy != nil:
-		p := PolicyConfig{File: f.Policy.File, WatchInterval: orD(f.Policy.WatchInterval, 5*time.Second)}
-		if p.File == "" {
-			return Config{}, errors.New("config: policy.file is required when policy: is present: name the policy " +
-				"file port49d admits from")
-		}
+	case f.PolicyFile != "":
+		p := PolicyConfig{File: f.PolicyFile, WatchInterval: orD(f.PolicyWatchInterval, 5*time.Second)}
 		if p.WatchInterval < time.Second || p.WatchInterval > 5*time.Minute {
-			return Config{}, fmt.Errorf("config: policy.watch_interval must be between 1s and 5m; got %s",
+			return Config{}, fmt.Errorf("config: policy_watch_interval must be between 1s and 5m; got %s",
 				p.WatchInterval)
 		}
 		c.Policy = &p
 	}
 	if c.Stores, err = checkStores(f.Stores, func(at string, s storeYAML, session bool) (StoreConfig, error) {
-		return checkStore(at, s, session, role, f.Broker != nil, f.Policy != nil)
+		return checkStore(at, s, session, role, f.Broker != nil, f.PolicyFile != "")
 	}); err != nil {
 		return Config{}, fmt.Errorf("config: %w", err)
 	}
@@ -1299,6 +1286,12 @@ func resolveKeys(c *Config, raw []byte) error {
 	return nil
 }
 
+// withPolicyOf is b with the policy_file and policy_watch_interval of the file it sits in, which are the broker's.
+func withPolicyOf(b BrokerConfig, f *fileConfig) BrokerConfig {
+	b.PolicyFile, b.PolicyWatchInterval = f.PolicyFile, f.PolicyWatchInterval
+	return b
+}
+
 // checkBroker checks a broker: block and applies its defaults. Under the
 // broker's role broker.state_dir takes the revocations file's place
 // (Ruling 12): required, absolute, a directory that exists.
@@ -1313,7 +1306,7 @@ func checkBroker(c Config, b BrokerConfig, role Role) (*BrokerConfig, error) {
 	}
 	required := []struct{ key, v string }{
 		{"broker.listen", b.Listen}, {"broker.tls_cert_file", b.TLSCertFile}, {"broker.tls_key_file", b.TLSKeyFile},
-		{"broker.policy_file", b.PolicyFile},
+		{"policy_file", b.PolicyFile},
 	}
 	fix := "is required when broker: is present"
 	if role == RoleBroker {
@@ -1375,7 +1368,7 @@ func checkBroker(c Config, b BrokerConfig, role Role) (*BrokerConfig, error) {
 	}
 	b.PolicyWatchInterval = orD(b.PolicyWatchInterval, 5*time.Second)
 	if b.PolicyWatchInterval < time.Second || b.PolicyWatchInterval > 5*time.Minute {
-		return nil, fmt.Errorf("config: broker.policy_watch_interval must be between 1s and 5m; got %s",
+		return nil, fmt.Errorf("config: policy_watch_interval must be between 1s and 5m; got %s",
 			b.PolicyWatchInterval)
 	}
 	// orI maps 0 alone to the default, so a negative value reaches the
@@ -1514,7 +1507,6 @@ func brokerRefusalTable(f fileConfig) []brokerRefusal {
 		{"receipt_idle_ttl", f.ReceiptIdleTTL != 0, "receipts are port49d's"},
 		{"receipt_max_age", f.ReceiptMaxAge != 0, "receipts are port49d's"},
 		{"platforms", len(f.Platforms) > 0, "session services are port49d's"},
-		{"policy:", f.Policy != nil, "port49-broker's policy is broker.policy_file"},
 		{"broker.revocations_file", f.Broker != nil && f.Broker.RevocationsFile != "",
 			"on etcd the store keeps the revocations"},
 		{"stores.directory.etcd.port49d", f.Stores.Directory != nil && f.Stores.Directory.Etcd != nil &&
@@ -1775,7 +1767,7 @@ func ownRevocationsFile(c Config, b BrokerConfig) error {
 		return fmt.Errorf("config: broker.revocations_file: %w", err)
 	}
 	others := []struct{ key, path string }{
-		{"broker.policy_file", b.PolicyFile}, {"broker.tls_cert_file", b.TLSCertFile},
+		{"policy_file", b.PolicyFile}, {"broker.tls_cert_file", b.TLSCertFile},
 		{"broker.tls_key_file", b.TLSKeyFile}, {"broker.identity.humans[].client_ca_file", b.ClientCAFile},
 		{"broker.identity.machines[].client_ca_file", b.WorkloadCAFile},
 		{"inventory_file", c.InventoryFile}, {"accounting.spool_path", c.Accounting.SpoolPath},
@@ -1863,7 +1855,7 @@ func checkCertificateStatus(cs *CertificateStatusConfig, b BrokerConfig) error {
 	}
 	others := []namedPath{
 		{"broker.revocations_file", b.RevocationsFile}, {"broker.revocations_file's marker", marker},
-		{"broker.policy_file", b.PolicyFile}, {"broker.tls_cert_file", b.TLSCertFile},
+		{"policy_file", b.PolicyFile}, {"broker.tls_cert_file", b.TLSCertFile},
 		{"broker.tls_key_file", b.TLSKeyFile}, {"broker.identity.humans[].client_ca_file", b.ClientCAFile},
 		{"broker.identity.machines[].client_ca_file", b.WorkloadCAFile},
 	}
@@ -2312,7 +2304,7 @@ func checkStoreShape(at string, s storeYAML, session bool) (StoreConfig, error) 
 // checkStore is checkStoreShape and then the role's requirements (plan 7e,
 // Rulings 1, 2): no host holds both etcd identities.
 //   - port49d on etcd names its own identity alone, the policy it admits
-//     from under policy:, and no broker: block;
+//     from by policy_file, and no broker: block;
 //   - port49-broker names its own identity alone, and runs on etcd;
 func checkStore(at string, s storeYAML, session bool, role Role, hasBroker, hasPolicy bool) (StoreConfig, error) {
 	out, err := checkStoreShape(at, s, session)
@@ -2349,11 +2341,11 @@ func checkStore(at string, s storeYAML, session bool, role Role, hasBroker, hasP
 		if hasBroker {
 			return StoreConfig{}, errors.New(at + ".backend: etcd runs the broker as its own process: " +
 				"move the broker: block, with " + at + ".etcd.broker, into port49-broker.yaml and start port49-broker; " +
-				"name the policy port49d admits from under policy: (file, watch_interval)")
+				"name the policy port49d admits from in policy_file")
 		}
 		if !hasPolicy {
 			return StoreConfig{}, errors.New(at + ".backend etcd needs a policy: it says which devices port49d serves " +
-				"and with which keys; set policy.file to the same policy file port49-broker uses")
+				"and with which keys; set policy_file to the same policy file port49-broker uses")
 		}
 		if e.Broker != nil {
 			return StoreConfig{}, errors.New(at + ".etcd.broker: the broker's identity is port49-broker's alone; " +

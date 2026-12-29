@@ -26,7 +26,7 @@ func tlsBase(t *testing.T, top, block string) string {
 	}
 	t.Setenv("T_ENC", "33333333333333333333333333333333")
 	lab := "keys: {}\n" // no policy: and no keys: would mean the default policy
-	if strings.Contains(block, "policy:") || strings.Contains(top, "policy:") {
+	if strings.Contains(block, "policy_file:") || strings.Contains(top, "policy_file:") {
 		lab = ""
 	}
 	body := top + lab + "metrics_listen: 127.0.0.1:0\ninventory_file: " + inv + "\n" +

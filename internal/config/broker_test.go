@@ -8,14 +8,14 @@ import (
 	"time"
 )
 
-const brokerBlock = `broker:
+const brokerBlock = `policy_file: /etc/port49/policy.yaml
+broker:
   listen: "127.0.0.1:8449"
   tls_cert_file: /etc/port49/broker.pem
   tls_key_file: /etc/port49/broker-key.pem
   identity:
     humans:
       - {type: certificate, client_ca_file: /etc/port49/clients-ca.pem}
-  policy_file: /etc/port49/policy.yaml
   revocations_file: /var/lib/port49/revocations.json
   certificate_status: {disabled: true}
 `
@@ -24,7 +24,7 @@ func loadWith(t *testing.T, extra string) (Config, error) {
 	t.Helper()
 	setKeyEnv(t)
 	body := fmt.Sprintf(sample, write(t, "inv.yaml", inv)) + extra
-	if strings.Contains(extra, "broker:") || strings.Contains(extra, "policy:") {
+	if strings.Contains(extra, "broker:") || strings.Contains(extra, "policy_file:") {
 		body = withPolicy(body)
 	}
 	return Load(write(t, "port49d.yaml", body))
@@ -84,12 +84,12 @@ func TestBatchMaxIsBounded(t *testing.T) {
 // live and is not; both are refused rather than clamped.
 func TestPolicyWatchIntervalIsBounded(t *testing.T) {
 	for _, v := range []string{"500ms", "10m"} {
-		if _, err := loadWith(t, brokerBlock+"  policy_watch_interval: "+v+"\n"); err == nil ||
-			!strings.Contains(err.Error(), "broker.policy_watch_interval") {
+		if _, err := loadWith(t, brokerBlock+"policy_watch_interval: "+v+"\n"); err == nil ||
+			!strings.Contains(err.Error(), "policy_watch_interval") {
 			t.Errorf("policy_watch_interval %s: %v", v, err)
 		}
 	}
-	c, err := loadWith(t, brokerBlock+"  policy_watch_interval: 30s\n")
+	c, err := loadWith(t, brokerBlock+"policy_watch_interval: 30s\n")
 	if err != nil || c.Broker.PolicyWatchInterval != 30*time.Second {
 		t.Fatalf("30s: %+v %v", c.Broker, err)
 	}

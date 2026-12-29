@@ -156,7 +156,7 @@ func policyOnlyRun(t *testing.T) (cfgPath, policyPath string) {
 		t.Fatal(err)
 	}
 	body := string(raw)
-	body = body[:strings.Index(body, "broker:\n")] + "policy: {file: " + b.PolicyFile + ", watch_interval: 1s}\n" +
+	body = body[:strings.Index(body, "broker:\n")] +
 		"inventory: {max_removed_percent: 100}\n"
 	if err := os.WriteFile(cfgPath, []byte(body), 0o600); err != nil {
 		t.Fatal(err)

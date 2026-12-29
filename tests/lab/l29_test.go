@@ -89,7 +89,7 @@ func l29Phases(src string) []l29Phase {
 				t.Fatal(err)
 			}
 			writeAtomic(t, policy, []byte(l29Pin(string(raw), l.p.node)), 0o600)
-			did := "port49d's broker.policy_file given `- {match: {name: " + l.p.node + "}, key_ref: lab_key2}` " +
+			did := "port49d's policy_file given `- {match: {name: " + l.p.node + "}, key_ref: lab_key2}` " +
 				"(a reviewed pin onto the rotation key, which the device does not hold); the service's copy unchanged"
 			return did, "port49d: policy reloaded"
 		}},
@@ -420,7 +420,7 @@ func TestQuarantineThroughASync(t *testing.T) {
 		}
 
 		// 4. The named fix, in both policy copies, and the next sync. port49d
-		// applies the inventory against its own broker.policy_file (spec §13,
+		// applies the inventory against its own policy_file (spec §13,
 		// decision 29), so the fix reaches it through that file's watch; the
 		// sync republishes the service's bundle under the fixed policy.
 		pr.at(t, "the named fix and the next sync")

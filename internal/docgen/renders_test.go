@@ -359,7 +359,7 @@ var shortOnly = map[string][]string{
 	"events.blob":    {"port49 policy replay"},
 	"metrics_listen": {"/metrics"},
 	"tls_listener.certificate_status.crls.[].name": {"corp_ca"},
-	"broker.policy_watch_interval":                 {"mv"},
+	"policy_watch_interval":                        {"mv"},
 	"broker.identity.machines.[].client_ca_file":   {"humans"},
 	"platforms.<name>.inert_attributes":            {"{device}"},
 	"roles.[].privilege":                           {"privilege_levels"},

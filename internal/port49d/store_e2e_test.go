@@ -82,11 +82,10 @@ func etcdSplitServerOpts(t *testing.T, policyBody string, others []string, o etc
 		t.Fatal(err)
 	}
 	body := string(raw)
-	body = body[:strings.Index(body, "broker:\n")] + fmt.Sprintf("policy: {file: %s, watch_interval: 1s}\n"+
-		"stores:\n  directory:\n    backend: etcd\n    packet_deadline: 1s\n    etcd:\n"+
+	body = body[:strings.Index(body, "broker:\n")] + fmt.Sprintf("stores:\n  directory:\n    backend: etcd\n    packet_deadline: 1s\n    etcd:\n"+
 		"      endpoints: [https://%s]\n      ca_file: %s\n      port49d: {cert_file: %s, key_file: %s}\n"+
 		"      call_timeout: 200ms\n      hold_ttl: 10s\n      breaker: {failures: 3, open_for: 2s}\n"+
-		"limits: {idle_timeout: 2m}\n", b.PolicyFile, proxy.Addr(),
+		"limits: {idle_timeout: 2m}\n", proxy.Addr(),
 		filepath.Join(srv.Dir, "ca.pem"), dc, dk)
 	if err := os.WriteFile(daemonCfg, []byte(body), 0o600); err != nil {
 		t.Fatal(err)

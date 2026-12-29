@@ -46,10 +46,12 @@ inventory_file: /etc/port49/inventory.yaml
 |---|---|---|---|
 | <a id="listen"></a>`listen` | string | `:49` | Where port49d listens for TACACS+. `none` turns it off, and then `tls_listener` is needed. |
 | <a id="metrics_listen"></a>`metrics_listen` | string | `127.0.0.1:9049` | Where `/metrics`, `/healthz` and `/readyz` answer. |
-| <a id="inventory_file"></a>`inventory_file` | string | `/etc/port49/inventory.yaml` | The file that lists your devices. Set this or `inventory.service`. port49d re-reads it by itself and keeps the old list if the new one doesn't load. Without a `broker:` or `policy:` block it reads the file only at start. |
+| <a id="inventory_file"></a>`inventory_file` | string | `/etc/port49/inventory.yaml` | The file that lists your devices. Set this or `inventory.service`. port49d re-reads it by itself and keeps the old list if the new one doesn't load. Without a `broker:` block or `policy_file` it reads the file only at start. |
 | <a id="receipt_idle_ttl"></a>`receipt_idle_ttl` | duration | `15m` | A device may send the same token again and still get in, for this long after the last use. Not longer than `receipt_max_age`. After that the login fails with `token_spent`. |
 | <a id="receipt_max_age"></a>`receipt_max_age` | duration | `2h` | The longest a used token can be sent again, counted from its first login. |
 | <a id="context_idle_ttl"></a>`context_idle_ttl` | duration | `12h` | How long port49d keeps the record of an open session that does nothing. |
+| <a id="policy_file"></a>`policy_file` | string | `/etc/port49/policy.yaml` | The policy file. port49d and the broker load a changed file by themselves, and keep the old policy if the new one doesn't load. |
+| <a id="policy_watch_interval"></a>`policy_watch_interval` | duration | `5s` | How often the policy file is read for a change, `1s` to `5m`. SIGHUP does it at once. Replace the file in one step (`mv`), so it is never read half-written. |
 
 ## `tls_listener`
 
@@ -224,11 +226,11 @@ How long a token lives is in the policy ([`subjects.[].token_ttl`](policy.md#sub
 The broker signs people in and gives out tokens.
 
 ```yaml title="port49-broker.yaml"
+policy_file: /etc/port49/policy.yaml
 broker:
   listen: ":8443"
   tls_cert_file: /etc/port49/broker/broker.pem
   tls_key_file: /etc/port49/broker/broker-key.pem
-  policy_file: /etc/port49/policy.yaml
   state_dir: /var/lib/port49-broker
 ```
 
@@ -238,9 +240,7 @@ broker:
 | <a id="broker-tls_cert_file"></a>`broker.tls_cert_file` | string | `/etc/port49/broker/broker.pem` | The broker's server certificate. |
 | <a id="broker-tls_ca_bundle_file"></a>`broker.tls_ca_bundle_file` | string |  | The CAs the broker tells clients to trust for its certificate. Use it while you replace that CA. |
 | <a id="broker-tls_key_file"></a>`broker.tls_key_file` | string | `/etc/port49/broker/broker-key.pem` | The private key of the broker's certificate. Only port49's user or root may own it, and nobody else may read it. |
-| <a id="broker-policy_file"></a>`broker.policy_file` | string | `/etc/port49/policy.yaml` | The policy file the broker uses. The broker loads a changed file by itself, and keeps the old policy if the new one doesn't load. |
 | <a id="broker-batch_max"></a>`broker.batch_max` | integer | `100` | The most devices one token request may name, `1` to `1000`. |
-| <a id="broker-policy_watch_interval"></a>`broker.policy_watch_interval` | duration | `5s` | How often the broker looks for a changed policy, `1s` to `5m`. SIGHUP does it at once. Replace the file in one step (`mv`), so it is never read half-written. |
 | <a id="broker-revocations_file"></a>`broker.revocations_file` | string |  | Only in `port49d.yaml`, with the memory store: where port49d saves revocations, so that a restart keeps them. Make the file once with `port49d init-revocations`. |
 | <a id="broker-max_connections_per_principal"></a>`broker.max_connections_per_principal` | integer | `4` | The most connections to the broker one person or workload may have, `1` to `64`. |
 | <a id="broker-max_pending_connections_per_source"></a>`broker.max_pending_connections_per_source` | integer | `16` | The most connections one address may open before the broker knows who is calling, `1` to `256`. |
@@ -543,20 +543,6 @@ Only with [several regions](../../install/several-regions.md). It has the settin
 | <a id="stores-session-etcd-context_cache-ttl"></a>`stores.session.etcd.context_cache.ttl` | duration |  | As [`stores.directory.etcd.context_cache.ttl`](#stores-directory-etcd-context_cache-ttl). |
 | <a id="stores-session-etcd-context_cache-max_entries"></a>`stores.session.etcd.context_cache.max_entries` | integer | `65536` | As [`stores.directory.etcd.context_cache.max_entries`](#stores-directory-etcd-context_cache-max_entries). |
 
-## `policy`
-
-For a port49d with a broker of its own beside it, which is the usual install.
-
-```yaml title="port49d.yaml"
-policy:
-  file: /etc/port49/policy.yaml
-```
-
-| Key | Type | Default | What it is for |
-|---|---|---|---|
-| <a id="policy-file"></a>`policy.file` | string | `/etc/port49/policy.yaml` | The policy file, for a port49d with no `broker:` block. port49d loads a changed file by itself. |
-| <a id="policy-watch_interval"></a>`policy.watch_interval` | duration | `5s` | How often port49d looks for a changed policy, `1s` to `5m`. |
-
 ## `key_secret_refs`
 
 Which secrets of the host the policy may use as TACACS+ keys.
@@ -587,7 +573,6 @@ The broker never speaks TACACS+ and never holds a TACACS+ key. So `port49-broker
 | `receipt_idle_ttl` | receipts are port49d's |
 | `receipt_max_age` | receipts are port49d's |
 | `platforms` | session services are port49d's |
-| `policy` | port49-broker's policy is broker.policy_file |
 | `broker.revocations_file` | on etcd the store keeps the revocations |
 | `stores.directory.etcd.port49d` | the daemon's etcd identity is port49d's alone |
 | `stores.session.etcd.port49d` | the daemon's etcd identity is port49d's alone |

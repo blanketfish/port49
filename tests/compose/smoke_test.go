@@ -177,7 +177,7 @@ func (c composeRotator) sh(stdin []byte, script string, args ...string) error {
 
 // WritePolicy is the operator's way (README): write config/policy.yaml, then
 // `docker compose up -d`, whose setup copies it into both -etc volumes. port49d
-// reads it at policy.watch_interval, with no restart.
+// reads it at policy_watch_interval, with no restart.
 func (c composeRotator) WritePolicy(policyYAML []byte) error {
 	if err := os.WriteFile(filepath.Join(c.s.config, "policy.yaml"), policyYAML, 0o644); err != nil {
 		return err

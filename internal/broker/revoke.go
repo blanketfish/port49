@@ -533,7 +533,7 @@ func (b *Broker) reachUnrecorded(ctx context.Context, mark store.Revocation, sen
 // the policy edit is the only cut left to offer; without it, on port49-broker, which serves no
 // device, stopping it cuts nothing: the port49d that serve the devices are what stop.
 func (b *Broker) fallback(reached bool) string {
-	const edit = "cut access another way: remove the principal's grants from broker.policy_file (live within " +
+	const edit = "cut access another way: remove the principal's grants from policy_file (live within " +
 		"two watch intervals)"
 	return edit + b.stopStep(reached)
 }

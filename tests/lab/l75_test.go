@@ -92,13 +92,13 @@ func l75BrokerYAML(o l75Opts) string {
 inventory_file: %[1]s/l75-inventory.yaml
 encryption:
   current: {id: l74, secret_ref: env:L74_ENC_KEY}
+policy_file: %[1]s/l75-policy.yaml
+policy_watch_interval: 5s
 broker:
   listen: "127.0.0.1:0"
   tls_cert_file: %[2]s
   tls_key_file: %[3]s
-  policy_file: %[1]s/l75-policy.yaml
   state_dir: %[4]s
-  policy_watch_interval: 5s
   certificate_status: {disabled: true}
   identity:
     humans:

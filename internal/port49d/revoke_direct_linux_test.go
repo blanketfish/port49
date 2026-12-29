@@ -82,7 +82,7 @@ func TestARevocationOnAHungStoreGivesUpAtTheDeadlineAndSaysSo(t *testing.T) {
 	_, err := brk.Revoke(context.Background(), broker.RevokeRequest{Principal: "user:alice@example.com",
 		Origin: "offline uid 0"})
 	if err == nil || !strings.Contains(err.Error(), "may not have been recorded") ||
-		!strings.Contains(err.Error(), "deadline exceeded") || !strings.Contains(err.Error(), "broker.policy_file") {
+		!strings.Contains(err.Error(), "deadline exceeded") || !strings.Contains(err.Error(), "policy_file") {
 		t.Fatalf("%v", err)
 	}
 	if d := time.Since(start); d > 5*time.Second {

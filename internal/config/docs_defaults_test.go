@@ -84,7 +84,7 @@ func TestTheDocsDescribeTheseDefaults(t *testing.T) {
 	want := map[string]string{
 		"inventory.max_removed_percent":                 strconv.Itoa(bc.MaxRemovedPercent),
 		"broker.batch_max":                              strconv.Itoa(b.BatchMax),
-		"broker.policy_watch_interval":                  shown(b.PolicyWatchInterval),
+		"policy_watch_interval":                         shown(b.PolicyWatchInterval),
 		"broker.max_connections_per_principal":          strconv.Itoa(b.MaxConnectionsPerPrincipal),
 		"broker.max_pending_connections_per_source":     strconv.Itoa(b.MaxPendingConnectionsPerSource),
 		"broker.refresh_interval":                       shown(b.RefreshInterval),

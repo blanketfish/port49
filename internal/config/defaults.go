@@ -93,7 +93,7 @@ const (
 
 // PathUse is one path a config uses, for `check-config` to print and for the refusal when a default is not there.
 type PathUse struct {
-	// Setting is the key as the config writes it, such as policy.file.
+	// Setting is the key as the config writes it, such as policy_file.
 	Setting string
 	Path    string
 	// Default is whether the config left the setting out, so the path is the one the package lays out.
@@ -195,11 +195,8 @@ func applyDefaults(f *fileConfig, role Role, uses *PathUses) {
 	if f.InventoryOpts.Service == nil {
 		uses.Fill("inventory_file", &f.InventoryFile, l.InventoryFile(), PathFile)
 	}
-	if role == RoleDaemon && f.Broker == nil && (f.Policy != nil || f.Keys == nil) {
-		if f.Policy == nil {
-			f.Policy = &policyYAML{}
-		}
-		uses.Fill("policy.file", &f.Policy.File, l.PolicyFile(), PathFile)
+	if f.Broker != nil || (role == RoleDaemon && (f.PolicyFile != "" || f.Keys == nil)) {
+		uses.Fill("policy_file", &f.PolicyFile, l.PolicyFile(), PathFile)
 	}
 	if b := f.Broker; b != nil {
 		b.Listen = or(b.Listen, ":8443")
@@ -208,7 +205,6 @@ func applyDefaults(f *fileConfig, role Role, uses *PathUses) {
 		if role == RoleBroker { // port49d with a broker block keeps revocations_file instead
 			uses.Fill("broker.state_dir", &b.StateDir, l.BrokerState, PathDir)
 		}
-		uses.Fill("broker.policy_file", &b.PolicyFile, l.PolicyFile(), PathFile)
 	}
 	attestationRoots(f, uses)
 	who := "port49d"

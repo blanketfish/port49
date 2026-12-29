@@ -521,11 +521,11 @@ port49_policy_refresh_pending == 1
 
 **Severity:** ticket. **For:** 5m. **Family:** [Policy, mint and admin calls](#policy-mint-and-admin-calls).
 
-This broker or port49d is using a different policy from the broker that manages the store, so access can depend on which one handles a login. Put the same policy file on every port49d (`policy.file`) and every broker (`broker.policy_file`). Each one loads the new file without a restart.
+This broker or port49d is using a different policy from the broker that manages the store, so access can depend on which one handles a login. Put the same policy file on every port49d (`policy_file`) and every broker (`policy_file`). Each one loads the new file without a restart.
 
-**Do:** [Put the same policy file](../../operate/policy/put-in-place.md) on every port49d (`policy.file`) and broker (`broker.policy_file`). They load it without a restart.
+**Do:** [Put the same policy file](../../operate/policy/put-in-place.md) on every port49d (`policy_file`) and broker (`policy_file`). They load it without a restart.
 
-**Why this threshold:** Every process normally loads a new policy within five minutes. Raise the time if you raise `broker.policy_watch_interval` or `policy.watch_interval`.
+**Why this threshold:** Every process normally loads a new policy within five minutes. Raise the time if you raise `policy_watch_interval` or `policy_watch_interval`.
 
 ```promql title="expr in port49.rules.yaml"
 port49_policy_matches_upkeep_broker == 0

@@ -23,7 +23,8 @@ encryption:
 listen: ":49"
 metrics_listen: ":9049"
 {{ include "port49.inventorySource" (dict "root" . "stateDir" "") }}
-policy: {file: /etc/port49/config/policy.yaml, watch_interval: 5s}
+policy_file: /etc/port49/config/policy.yaml
+policy_watch_interval: 5s
 {{ include "port49.encryption" . }}
 accounting:
   spool_path: /var/spool/port49d/data/acct.jsonl
@@ -49,11 +50,11 @@ metrics_listen: ":9050"
 {{- /* beside broker.state_dir: the initContainers make and repair both */}}
 {{ include "port49.inventorySource" (dict "root" . "stateDir" "/var/lib/port49-broker/inventory") }}
 {{ include "port49.encryption" . }}
+policy_file: /etc/port49/config/policy.yaml
 broker:
   listen: ":8443"
   tls_cert_file: /etc/port49/broker/tls.crt
   tls_key_file: /etc/port49/broker/tls.key
-  policy_file: /etc/port49/config/policy.yaml
   # a 0700 subdirectory the initContainer makes (the volume's root is not private enough)
   state_dir: /var/lib/port49-broker/state
   {{- if include "port49.issues" . }}

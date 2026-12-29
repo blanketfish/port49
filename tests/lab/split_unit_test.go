@@ -92,7 +92,7 @@ func TestSplitConfigsLoadInTheirRoles(t *testing.T) {
 				cfg.MetricsListen, cfg.Accounting.SpoolPath, n)
 		}
 		if cfg.Broker != nil || cfg.Policy == nil || cfg.Policy.File != pol {
-			t.Errorf("port49d %s: broker %v, policy %v; want no broker: block and policy.file %s", name, cfg.Broker,
+			t.Errorf("port49d %s: broker %v, policy %v; want no broker: block and policy_file %s", name, cfg.Broker,
 				cfg.Policy, pol)
 		}
 		if cfg.Lab == nil || len(cfg.Lab.SeedTokens) != 0 || len(cfg.Lab.SessionAttributes) == 0 {

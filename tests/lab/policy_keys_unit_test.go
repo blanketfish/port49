@@ -259,7 +259,7 @@ func TestQualPrivateInventoryAssignsEveryDeviceTheQualKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg := "# qual\n  policy_file: " + pol + "\ninventory_file: " + invSrc + "\n"
+	cfg := "# qual\npolicy_file: " + pol + "\ninventory_file: " + invSrc + "\n"
 	if _, err := privatePolicy(cfg, priv); err != nil {
 		t.Fatal(err)
 	}

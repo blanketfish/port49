@@ -82,7 +82,7 @@ port49_policy_refresh_pending:
 port49_policy_bundle_mismatch:
   family: policy-mint-and-admin-calls
   short: "This process uses another policy than the broker that does the store's upkeep, so access depends on which one handles a login."
-  do: "[Put the same policy file](../operate/policy/put-in-place.md) on every port49d (`policy.file`) and broker (`broker.policy_file`). They load it without a restart."
+  do: "[Put the same policy file](../operate/policy/put-in-place.md) on every port49d (`policy_file`) and broker (`policy_file`). They load it without a restart."
 port49_broker_minting_paused:
   family: policy-mint-and-admin-calls
   short: "A broker has issued no tokens for over a minute."

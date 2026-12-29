@@ -101,7 +101,7 @@ func TestAStartFallsBackToTheOtherCopyWhenThePolicyRefusesTheNewer(t *testing.T)
 	cfgPath := writeServiceRunConfig(t, b, svc, "", keyPath(t, key))
 	stop := runToListening(t, cfgPath, &out)
 	stop()
-	if !strings.Contains(out.String(), "port49d: inventory: the persisted copy, bundle 9, is not taken: broker.policy_file ") ||
+	if !strings.Contains(out.String(), "port49d: inventory: the persisted copy, bundle 9, is not taken: policy_file ") ||
 		!strings.Contains(out.String(), "admits none of the 2 device(s)") ||
 		!strings.Contains(out.String(), "port49d: inventory: starting from bundle 8 (the mirror's copy)") {
 		t.Fatalf("%s", out.String())

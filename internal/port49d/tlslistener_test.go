@@ -564,7 +564,7 @@ key_groups:
 		}
 		waitForCount(t, &out, line, n+1)
 	}
-	hup("port49d: policy reload (SIGHUP): broker.policy_file unchanged")
+	hup("port49d: policy reload (SIGHUP): policy_file unchanged")
 	if st, resumed := login(); st != wire.AuthenStatusPass || !resumed {
 		t.Fatalf("a SIGHUP that changes no file keeps the tickets: %d resumed %v", st, resumed)
 	}

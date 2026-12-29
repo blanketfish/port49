@@ -27,7 +27,7 @@ func loadService(t *testing.T, withFile, withBroker bool, block string) (Config,
 	if withBroker {
 		body += brokerBlock
 	}
-	if withBroker || strings.Contains(block, "policy:") || strings.Contains(block, "broker:") {
+	if withBroker || strings.Contains(block, "policy_file:") || strings.Contains(block, "broker:") {
 		body = withPolicy(body)
 	}
 	return Load(write(t, "port49d.yaml", body+block))
@@ -82,7 +82,7 @@ func TestTheInventoryServiceBlockIsRefusedWhereItCannotWork(t *testing.T) {
 		"both sources": {func() (Config, error) { return loadService(t, true, true, block) },
 			"name inventory_file or inventory.service, not both"},
 		"no broker": {func() (Config, error) { return loadService(t, false, false, block) },
-			"set policy.file, or broker.policy_file with a broker: block"},
+			"set policy_file"},
 		"plain http": {func() (Config, error) {
 			return loadService(t, false, true, strings.Replace(block, "https://", "http://", 1))
 		}, "inventory.service.url must be https"},

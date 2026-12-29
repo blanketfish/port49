@@ -34,7 +34,7 @@ func TestConfigRefusalsAreInPlainWords(t *testing.T) {
 		{"an unknown key", RoleDaemon, add("listne: x\n"), "an unknown field", "check the key's spelling and indentation"},
 		{"an unknown key in the broker's file", RoleBroker, add("listne: x\n"), "port49-broker.yaml: line ",
 			"check the key's spelling and indentation"},
-		{"a key given twice", RoleDaemon, add("policy: {file: /x}\n"), "a key given twice", "remove one of the two"},
+		{"a key given twice", RoleDaemon, add("policy_file: /x\n"), "a key given twice", "remove one of the two"},
 		{"a value of the wrong type", RoleDaemon, add("context_idle_ttl: [1]\n"), "a value of the wrong type",
 			"check the value against the configuration reference"},
 		{"receipt_ttl", RoleDaemon, add("receipt_ttl: 5m\n"), "receipt_ttl was replaced by receipt_idle_ttl",
@@ -54,8 +54,8 @@ func TestConfigRefusalsAreInPlainWords(t *testing.T) {
 			"use file:/absolute/path, naming a file that holds the same secret and that only the service can read"},
 		{"keys beside a policy", RoleDaemon, add("keys: {}\n"), "keys:", "move the block into /etc/port49/policy.yaml"},
 		{"a broker block on etcd", RoleDaemon, func(s string) string {
-			return strings.Replace(s, "policy: {file: /etc/port49/policy.yaml}\n", "broker:\n  listen: 127.0.0.1:0\n"+
-				"  tls_cert_file: /a\n  tls_key_file: /b\n  identity: {humans: [{type: certificate, client_ca_file: /c}]}\n  policy_file: /d\n"+
+			return strings.Replace(s, "policy_file: /etc/port49/policy.yaml\n", "policy_file: /d\nbroker:\n  listen: 127.0.0.1:0\n"+
+				"  tls_cert_file: /a\n  tls_key_file: /b\n  identity: {humans: [{type: certificate, client_ca_file: /c}]}\n"+
 				"  revocations_file: /e\n  certificate_status: {disabled: true}\n", 1)
 		}, "stores.directory.backend: etcd runs the broker as its own process", "into port49-broker.yaml"},
 		{"no etcd identity", RoleDaemon, swap("      port49d:", "#"), "stores.directory.etcd.port49d.cert_file is not set, so the default",

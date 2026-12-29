@@ -709,7 +709,7 @@ read on a timer and on `SIGHUP`, and a change is handled in four steps:
    can't, a restart would load the refused file unguarded: the refusal line says which, redacted as its other policy lines are
    (§5.8). Nothing is
    half-applied. The timer is
-   `broker.policy_watch_interval` (default 5s, 1s to 5m). A change it finds is loaded once
+   `policy_watch_interval` (default 5s, 1s to 5m). A change it finds is loaded once
    two reads in a row agree, and what is loaded is the bytes those two reads agreed on, so an
    edit is in force within two intervals of its write; a `SIGHUP` loads what is on disk at
    once. A file that differs at every read never has two agree and never loads — two tools
@@ -905,7 +905,7 @@ context still changing after that is left for the retry and the pass goes on to 
 so one busy session cannot hold every session after it on the superseded policy. A
 revocation is not left: it is written unconditionally (`revoked_at` alone), failing closed.
 
-**The bound.** A narrowing is in force for every mint within two `broker.policy_watch_interval`s
+**The bound.** A narrowing is in force for every mint within two `policy_watch_interval`s
 of the file's write (10s at the default), and reaches a live context in the first pass after
 that; the settle pass follows 30s later. It is delayed past that only where a login, an
 `enable` or a revocation on that same context lands inside the refresh's read-to-write window
@@ -5274,7 +5274,7 @@ replica holds a different combination. Nothing would report the mismatch.
 
 They therefore travel as **one versioned bundle**. The service publishes its inventory half, a
 signed document naming the policy it was built against; each port49d joins it to its own
-`broker.policy_file` (below; §13, decision 29):
+`policy_file` (below; §13, decision 29):
 
 ```
 bundle document, sequence 2291 (signed by the service)
@@ -5302,7 +5302,7 @@ moves.
 A joint check that no platform could pass is the policy's own error, not a device's: a class
 no platform defines, or a `max_privilege` no platform can number, refuses the policy at load.
 One that fails for some platforms quarantines the devices on them. port49d builds the bundle
-itself from `broker.policy_file` and the inventory, whether `inventory_file` (plan 6a) or the
+itself from `policy_file` and the inventory, whether `inventory_file` (plan 6a) or the
 document plan 6b's inventory service publishes (§13, decision 29): each quarantined device is logged with its cause at start and at every reload that
 loads, its mints are refused `device_quarantined`, and its connections are closed without a
 reply (plan 4).
@@ -5322,7 +5322,7 @@ correct policy for the device, not that the device is suspect, and port49 cannot
 console or a local account under either shape — so the choice is only whether the failure
 looks like a rejection or an outage, and the outage is the one whose consequences are known.
 Clearing it is the policy or adapter change CI named: port49d applies it from its own
-`broker.policy_file` at the reload (decision 29), and the service's next sync reports the device
+`policy_file` at the reload (decision 29), and the service's next sync reports the device
 no longer quarantined. Through the inventory service's syncs, on the same four images on
 2026-09-30 (`tests/lab/results/quarantine-sync-*.md`), a sync introducing a device its platform
 failed quarantined it, the rest of the sync applied, its connections were closed
@@ -5356,7 +5356,7 @@ The loaded policy carries the admission index, the device table and the quaranti
 one pointer swaps all four (§13, decision 28).
 
 This also closes a gap the documents otherwise leave open: **how policy reaches the broker** was
-previously unspecified. It reaches it from the broker's own `broker.policy_file`, reviewed and
+previously unspecified. It reaches it from the broker's own `policy_file`, reviewed and
 deployed beside port49d (§13, decision 29). The service holds the source-of-truth credentials and
 runs third-party connectors, and a compromise of it can already move devices between scopes and
 add addresses; taking policy from it too would let it grant anyone anything. The bundle document
@@ -5398,7 +5398,7 @@ serves `state_dir`'s bundle.
 
 | Component | Consumes | Why |
 |---|---|---|
-| broker | inventory (from the bundle), policy (its own `broker.policy_file`), platform set (the policy's pin) | resolves and compiles decisions |
+| broker | inventory (from the bundle), policy (its own `policy_file`), platform set (the policy's pin) | resolves and compiles decisions |
 | daemon | addresses, and the `key_ref` the bundle resolved from the policy's key groups | to admit a connection and select a key |
 
 The daemon deliberately does **not** evaluate policy or platform definitions. It receives
@@ -8059,7 +8059,7 @@ so nothing is left behind to match. Directory-driven humans are offboarded by gr
 these two commands are the offboarding path for machine subjects and literal identities,
 which is the cost decision 2 accepted. A subject block with no grants is reported by CI.
 
-**Rollback** is `git revert` of the policy change, deployed to port49d's `broker.policy_file`
+**Rollback** is `git revert` of the policy change, deployed to port49d's `policy_file`
 and the service's `policy_file`, and `port49 inventory sync`; the bundle
 that results is a new version, not a reused old one, so a rollback is attributable like any
 other publish. There is no pin-to-old-version command, because a consumer holding a bundle
@@ -13948,7 +13948,7 @@ with the line and the new key, as decision 87 ruling 4 does for the policy. No o
 broker's own CA are `init-issuing-ca`, `rotate-issuing-ca` and `forget-issuing-ca`, as its files, metrics and pages say, and `issuer` is left for an identity provider. Ruling 3 (the key
 commands): `port49d key` makes and diagnoses one kind of key per word: `encryption` (what was `sealing`), `device`, `inventory`, `issuing-ca`, and `diagnose` (what was the command `keys-diagnose`, which is now one of the
 words of `key`); `--device-owner` and `--device-group` of `key device` are `--owner` and `--group`, since `--device-group` read as a group of devices; `--daemon-user` of `key encryption` is `--port49d-user`. `key device`
-and the Helm chart's default Secret `port49-device-keys` were considered and kept: they make and hold the key for devices, and their text says "TACACS+ key". Ruling 4 (the flags that name port49d's file): `port49 login --config` is your own `config.yaml`, so the five client commands that read port49d's file take `--port49d-config` (`policy test`, `policy diff`, `inventory diff`, `platform export` and `devices check-config`), as `store-roles` takes `--broker-config`; the servers' own `--config` is their own file and stays. Ruling 5 (the limits): `conns` is spelled out and a limit says what it counts per what: `max_connections_per_device`, `max_connections_per_principal`, `max_pending_connections_per_source`; `limits.max_connections` is the total and keeps its name. Ruling 6 (the CA of people's certificates): it is `client_ca_file` wherever it is set, as it is for the TLS listener; the broker-wide `broker.client_ca_file`, a second spelling of the same setting, is removed, and a broker config must have `broker.identity` (settings audit A5). Ruling 7 (one word for a certificate as a way to sign in): the sign-in methods are `certificate`, `oidc` and `directory_password`, so the broker's `type: x509` is `type: certificate` in `humans` and `machines`, the `methods` list of `GET /v1/config` says `certificate`, and the kind of a revocation that names a certificate is `certificate` where it is stored (`store.RevocationCert`), logged (`revocation.by`), counted (the label `by` of the revocation metrics), answered by the API and printed by `port49 revoke --list`, and where it is a part of an etcd key. Nothing is released, so nothing reads the old kind or the old word in a stored session. `x509` stays where it names the certificate format (Go's crypto/x509, openssl, SPIFFE's X.509-SVID) and as the client's own `method:` until step 4. Ruling 8 (port49d is port49d): the process is `port49d` in the chart, the log and the pages, so the etcd identity it signs in with is `stores.*.etcd.port49d` (beside `etcd.broker`), the flag of `port49d key encryption` is `--port49d-user`, and the label `component` of the store metrics says `port49d`, and `port49d_directory` for the connection to a directory store of its own (it said `daemon` and `daemon_directory`). `broker` and `broker_directory` stay. Ruling 9 (ceiling): `ceiling` named four things, and now names one, the privilege a token may not pass (`max_privilege`; `platforms.*.ceiling_levels` stays, released platform sets are never edited). The warning that a session is about to end is `session.end_warning` (`end_warning_platforms`; the counter `port49_end_warnings_total`; `end_warning_seconds` in the answer of `GET /v1/config`), how old a check of a session may be before commands are refused is `session.stale_after` (its reason is `context_stale`, as before), the reason of a reply above the token's privilege is `max_privilege_exceeded`, and the alert for half of `stale_after` is `port49_directory_refresh_stale_soon` (the owner's plan listed the reason and the counter in step 2; they move here with the keys they belong to). Ruling 10 (undo and previous): the word for taking a revocation back is `undo` in the flag as it is in the policy's right `undo_revocations`; the chart's key for the signing key being replaced is `previousSigningPublicKey`, as the encryption key's is `previous`. The chart refuses the old name with the new one. 89_RULINGS
+and the Helm chart's default Secret `port49-device-keys` were considered and kept: they make and hold the key for devices, and their text says "TACACS+ key". Ruling 4 (the flags that name port49d's file): `port49 login --config` is your own `config.yaml`, so the five client commands that read port49d's file take `--port49d-config` (`policy test`, `policy diff`, `inventory diff`, `platform export` and `devices check-config`), as `store-roles` takes `--broker-config`; the servers' own `--config` is their own file and stays. Ruling 5 (the limits): `conns` is spelled out and a limit says what it counts per what: `max_connections_per_device`, `max_connections_per_principal`, `max_pending_connections_per_source`; `limits.max_connections` is the total and keeps its name. Ruling 6 (the CA of people's certificates): it is `client_ca_file` wherever it is set, as it is for the TLS listener; the broker-wide `broker.client_ca_file`, a second spelling of the same setting, is removed, and a broker config must have `broker.identity` (settings audit A5). Ruling 7 (one word for a certificate as a way to sign in): the sign-in methods are `certificate`, `oidc` and `directory_password`, so the broker's `type: x509` is `type: certificate` in `humans` and `machines`, the `methods` list of `GET /v1/config` says `certificate`, and the kind of a revocation that names a certificate is `certificate` where it is stored (`store.RevocationCert`), logged (`revocation.by`), counted (the label `by` of the revocation metrics), answered by the API and printed by `port49 revoke --list`, and where it is a part of an etcd key. Nothing is released, so nothing reads the old kind or the old word in a stored session. `x509` stays where it names the certificate format (Go's crypto/x509, openssl, SPIFFE's X.509-SVID) and as the client's own `method:` until step 4. Ruling 8 (port49d is port49d): the process is `port49d` in the chart, the log and the pages, so the etcd identity it signs in with is `stores.*.etcd.port49d` (beside `etcd.broker`), the flag of `port49d key encryption` is `--port49d-user`, and the label `component` of the store metrics says `port49d`, and `port49d_directory` for the connection to a directory store of its own (it said `daemon` and `daemon_directory`). `broker` and `broker_directory` stay. Ruling 9 (ceiling): `ceiling` named four things, and now names one, the privilege a token may not pass (`max_privilege`; `platforms.*.ceiling_levels` stays, released platform sets are never edited). The warning that a session is about to end is `session.end_warning` (`end_warning_platforms`; the counter `port49_end_warnings_total`; `end_warning_seconds` in the answer of `GET /v1/config`), how old a check of a session may be before commands are refused is `session.stale_after` (its reason is `context_stale`, as before), the reason of a reply above the token's privilege is `max_privilege_exceeded`, and the alert for half of `stale_after` is `port49_directory_refresh_stale_soon` (the owner's plan listed the reason and the counter in step 2; they move here with the keys they belong to). Ruling 10 (undo and previous): the word for taking a revocation back is `undo` in the flag as it is in the policy's right `undo_revocations`; the chart's key for the signing key being replaced is `previousSigningPublicKey`, as the encryption key's is `previous`. The chart refuses the old name with the new one. Ruling 11 (one place for the policy file): `policy_file` and `policy_watch_interval` are written at the top level of port49d.yaml and of port49-broker.yaml, whether or not the file has a `broker:` block (what was `policy: {file, watch_interval}` and `broker.policy_file`); the default file, the mode rule (a `keys:` block with no `policy_file` is the lab's mode) and the refusal of `keys:` beside a policy file are unchanged, and the old places are refused with the sentence that says where the key goes.
 
 Renamed names:
 
@@ -13987,6 +13987,9 @@ Renamed names:
 | `port49d revoke` | `--lift` | `--undo` |
 | `port49-broker revoke` | `--lift` | `--undo` |
 | `helm values inventoryService` | `backupSigningPublicKey` | `previousSigningPublicKey` |
+| `config.fileConfig` | `policy` | `policy_file` |
+| `config.BrokerConfig` | `policy_file` | `policy_file at the top level` |
+| `config.BrokerConfig` | `policy_watch_interval` | `policy_watch_interval at the top level` |
 
 ## 14. Required test assertions
 
@@ -14286,7 +14289,7 @@ being down, a restart of a port49d without etcd, or several regions; `--csv` is 
   the bundle with that device quarantined, the rest of the sync applies, a connection from
   the device is closed without a reply and logged `device_quarantined`, the device falls to
   its local method in the lab, and the named fix admits it: port49d takes the fix from its own
-  `broker.policy_file` (decision 29), and the service's next sync reports the device clear.
+  `policy_file` (decision 29), and the service's next sync reports the device clear.
   Passed through the inventory service's syncs on vEOS, the N9Kv, the C8000V and vJunos-router on
   2026-09-30 (plan 6b Task 19, `tests/lab/results/quarantine-sync-*.md`).
 - **Unencrypted flag**: a packet with `TAC_PLUS_UNENCRYPTED_FLAG` set is refused before its

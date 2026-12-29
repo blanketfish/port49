@@ -844,8 +844,8 @@ func TestMaxSessionAge(t *testing.T) {
 func TestWithABrokerAnOrphanIsTheDevicesProblemNotTheDaemons(t *testing.T) {
 	setKeyEnv(t)
 	orphan := write(t, "orphan.yaml", "devices:\n  - {name: orphan, addresses: [10.99.99.1]}\n")
-	body := withPolicy(fmt.Sprintf(sample, orphan)) + "broker: {listen: \"127.0.0.1:0\", tls_cert_file: c, tls_key_file: k, " +
-		"identity: {humans: [{type: certificate, client_ca_file: ca}]}, policy_file: p, revocations_file: r, " +
+	body := withPolicy(fmt.Sprintf(sample, orphan)) + "policy_file: p\nbroker: {listen: \"127.0.0.1:0\", tls_cert_file: c, tls_key_file: k, " +
+		"identity: {humans: [{type: certificate, client_ca_file: ca}]}, revocations_file: r, " +
 		"certificate_status: {disabled: true}}\n"
 	cfg, err := Load(write(t, "f.yaml", body))
 	if err != nil {
@@ -864,8 +864,8 @@ func TestWithABrokerAnOrphanIsTheDevicesProblemNotTheDaemons(t *testing.T) {
 func TestWithABrokerLoadDoesNotReadTheInventory(t *testing.T) {
 	setKeyEnv(t)
 	missing := filepath.Join(t.TempDir(), "never-read.yaml")
-	body := withPolicy(fmt.Sprintf(sample, missing)) + "broker: {listen: \"127.0.0.1:0\", tls_cert_file: c, tls_key_file: k, " +
-		"identity: {humans: [{type: certificate, client_ca_file: ca}]}, policy_file: p, revocations_file: r, " +
+	body := withPolicy(fmt.Sprintf(sample, missing)) + "policy_file: p\nbroker: {listen: \"127.0.0.1:0\", tls_cert_file: c, tls_key_file: k, " +
+		"identity: {humans: [{type: certificate, client_ca_file: ca}]}, revocations_file: r, " +
 		"certificate_status: {disabled: true}}\n"
 	cfg, err := Load(write(t, "f.yaml", body))
 	if err != nil {
@@ -1214,25 +1214,16 @@ func TestAnEncryptionKeyIDOutsideTheCharsetIsRefused(t *testing.T) {
 }
 
 // With the broker in the process, on memory, Config.Policy is
-// broker.policy_file and its interval: the code reads one field whichever
+// policy_file and its interval: the code reads one field whichever
 // block named the policy (plan 7e, Ruling 2).
 func TestAnInProcessBrokerSetsThePolicy(t *testing.T) {
-	c, err := loadWith(t, brokerBlock+"  policy_watch_interval: 30s\n")
+	c, err := loadWith(t, brokerBlock+"policy_watch_interval: 30s\n")
 	if err != nil || c.Policy == nil || c.Policy.File != "/etc/port49/policy.yaml" ||
 		c.Policy.WatchInterval != 30*time.Second || c.Admission != nil {
 		t.Fatalf("%+v %v", c.Policy, err)
 	}
 	if c, err := loadWith(t, ""); err != nil || c.Policy != nil {
 		t.Fatalf("no broker and no policy: %+v %v", c.Policy, err)
-	}
-}
-
-// policy: beside a broker: block is two policies: the in-process broker's
-// is broker.policy_file, so policy: is refused, named.
-func TestPolicyIsRefusedBesideABrokerBlock(t *testing.T) {
-	if _, err := loadWith(t, brokerBlock+"policy: {file: /etc/port49/p.yaml}\n"); err == nil ||
-		!strings.Contains(err.Error(), "policy:") {
-		t.Fatalf("policy: beside broker: %v", err)
 	}
 }
 
@@ -1559,7 +1550,7 @@ func TestAKeyFileNeedsNoTextMatchToOverlapTheAllowance(t *testing.T) {
 		"a neighbour":            {"DIR/srv.k", ""},
 	} {
 		p := tlsBase(t, "listen: 127.0.0.1:0\n",
-			tlsMinimal+"policy: {file: /etc/port49/policy.yaml}\nkey_secret_refs: {file_dir: "+c.dir+"}\n")
+			tlsMinimal+"policy_file: /etc/port49/policy.yaml\nkey_secret_refs: {file_dir: "+c.dir+"}\n")
 		_, err := Load(p)
 		if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
 			t.Errorf("%s: %v, want %q", name, err, c.want)

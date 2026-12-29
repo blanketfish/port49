@@ -376,7 +376,7 @@ func writeBusy(w http.ResponseWriter, detail string) {
 // once the store answers; meanwhile the one cut there is.
 func (b *Broker) unrecordedNote() string {
 	return "try again, or ask an operator holding api: revoke_others to run `port49 revoke --principal <principal>` " +
-		"once the store answers; meanwhile have an operator remove the principal's grants from broker.policy_file"
+		"once the store answers; meanwhile have an operator remove the principal's grants from policy_file"
 }
 
 // unconfirmedNote is what to do when a mark may or may not have been written: look before trying
@@ -385,7 +385,7 @@ func (b *Broker) unrecordedNote() string {
 func (b *Broker) unconfirmedNote(reached bool) string {
 	return "after the heal, check `port49 revoke --list` here before running it again: if the mark is there it landed " +
 		"and needs nothing; if it is absent and nobody lifted it, run it again; meanwhile an operator can remove the " +
-		"principal's grants from broker.policy_file" + b.stopStep(reached)
+		"principal's grants from policy_file" + b.stopStep(reached)
 }
 
 // ownNote is the first line of a self revocation asked by the caller's own

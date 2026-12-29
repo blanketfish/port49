@@ -131,7 +131,7 @@ func TestEachRoleHoldsItsOwnIdentityAlone(t *testing.T) {
 		want           string
 	}{
 		{"the daemon with a broker block", RoleDaemon, daemon, true, false, "move the broker: block"},
-		{"the daemon with no policy", RoleDaemon, daemon, false, false, "set policy.file to the same policy file"},
+		{"the daemon with no policy", RoleDaemon, daemon, false, false, "set policy_file to the same policy file"},
 		{"the daemon naming the broker's identity", RoleDaemon, func(*storeYAML) {}, false, true,
 			"stores.directory.etcd.broker: the broker's identity is port49-broker's alone"},
 		{"the daemon with no identity", RoleDaemon, func(s *storeYAML) { daemon(s); s.Etcd.Port49d = EtcdIdentity{} },

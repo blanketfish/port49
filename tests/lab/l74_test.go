@@ -459,7 +459,8 @@ func (w *regionWorld) daemonYAML(i int) string {
 	return fmt.Sprintf(`listen: "%[1]s:4949"
 metrics_listen: "%[1]s:9049"
 inventory_file: %[2]s/inventory.yaml
-policy: {file: %[2]s/policy.yaml, watch_interval: 5s}
+policy_file: %[2]s/policy.yaml
+policy_watch_interval: 5s
 encryption:
   current: {id: l74, secret_ref: env:L74_ENC_KEY}
 accounting: {spool_path: %[2]s/r%[3]d-acct.jsonl}
@@ -473,14 +474,14 @@ func (w *regionWorld) brokerYAML(i int) string {
 inventory_file: %[2]s/inventory.yaml
 encryption:
   current: {id: l74, secret_ref: env:L74_ENC_KEY}
+policy_file: %[2]s/policy.yaml
+policy_watch_interval: 5s
 broker:
   listen: "%[1]s:8443"
   tls_cert_file: %[3]s
   tls_key_file: %[4]s
   identity: {humans: [{type: certificate, client_ca_file: %[5]s}]}
-  policy_file: %[2]s/policy.yaml
   state_dir: %[6]s
-  policy_watch_interval: 5s
   certificate_status: {disabled: true}
 `, regionIP(i), w.dir, filepath.Join(w.pki.lab, testpki.LabServerCert),
 		filepath.Join(w.pki.lab, testpki.LabServerKey), filepath.Join(w.pki.lab, testpki.LabCA), state)

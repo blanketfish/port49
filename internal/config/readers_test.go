@@ -52,7 +52,7 @@ func TestRevocationsFileRefusesTheDefaultPaths(t *testing.T) {
 	defer UseLayout(l)()
 	for name, path := range map[string]string{"policy": l.PolicyFile(), "inventory": l.InventoryFile()} {
 		body := "broker:\n  revocations_file: " + path + "\n"
-		written := "inventory_file: " + l.InventoryFile() + "\nbroker:\n  policy_file: " + l.PolicyFile() + "\n  revocations_file: " + path + "\n"
+		written := "inventory_file: " + l.InventoryFile() + "\npolicy_file: " + l.PolicyFile() + "\nbroker:\n  revocations_file: " + path + "\n"
 		_, errWritten := RevocationsFile([]byte(written))
 		_, errDefault := RevocationsFile([]byte(body))
 		if errWritten == nil {

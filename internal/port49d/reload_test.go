@@ -306,7 +306,7 @@ func TestSIGHUPLoadsAtOnce(t *testing.T) {
 	rig := newReloadRig(t, minimalPolicy)
 	rig.with(func() { rig.r.reload(context.Background(), "SIGHUP") })
 	if n := testutil.ToFloat64(rig.m.PolicyReloads.WithLabelValues("unchanged")); n != 1 ||
-		!strings.Contains(rig.out.String(), "port49d: policy reload (SIGHUP): broker.policy_file unchanged") {
+		!strings.Contains(rig.out.String(), "port49d: policy reload (SIGHUP): policy_file unchanged") {
 		t.Fatalf("unchanged %v, stderr %q", n, rig.out.String())
 	}
 	rig.write(t, showOnly)

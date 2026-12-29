@@ -252,7 +252,7 @@ func (c *comparison) run() int {
 		return c.fail("%v", err)
 	}
 	if cfg.Policy == nil {
-		return c.fail("port49d.yaml has no policy: block, and without a policy there is no list of devices to compare. " +
+		return c.fail("port49d.yaml has no policy_file, and without a policy there is no list of devices to compare. " +
 			"Add the policy port49d runs with, then run this again")
 	}
 	creds, code := c.credentials(cfg)

@@ -2,7 +2,7 @@
 // decision 28): the policy loaded against the inventory, which carries the
 // admission index, the device table and the quarantine with it, and which
 // policy.Live swaps whole. port49d builds it from inventory_file and
-// broker.policy_file; plan 6b's inventory service publishes it. Diff and
+// policy_file; plan 6b's inventory service publishes it. Diff and
 // Check are what a swap and a review read.
 package bundle
 

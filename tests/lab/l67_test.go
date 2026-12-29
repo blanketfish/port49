@@ -1310,7 +1310,7 @@ func l67WaitForMintsOpen(read func() (string, error), limit, every time.Duration
 	}
 	var lines []string
 	for _, line := range strings.Split(last, "\n") {
-		if strings.Contains(line, "runner:") || strings.Contains(line, "policy:") {
+		if strings.Contains(line, "runner:") || strings.Contains(line, "policy_file:") {
 			lines = append(lines, strings.TrimSpace(line))
 		}
 	}
@@ -1604,6 +1604,8 @@ inventory_file: %[1]s
 encryption:
   current: {id: lab1, secret_ref: env:PORT49_LAB_ENC_KEY}
 accounting: {spool_path: %[2]s}
+policy_file: %[6]s
+policy_watch_interval: 1s
 broker:
   listen: "127.0.0.1:0"
   tls_cert_file: %[3]s
@@ -1617,9 +1619,7 @@ broker:
     per_login_mfa:
       hardware_key_touch: {attestation_roots_file: %[17]s}
     issuance: {}
-  policy_file: %[6]s
   revocations_file: %[7]s
-  policy_watch_interval: 1s
   refresh_interval: 5m
   certificate_status: {disabled: true}
   directory:

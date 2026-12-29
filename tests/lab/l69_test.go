@@ -431,6 +431,8 @@ encryption:
   current: {id: lab1, secret_ref: env:PORT49_LAB_ENC_KEY}
 accounting: {spool_path: %s}
 token: {candidate_cap: %d}
+policy_file: %s
+policy_watch_interval: 1s
 broker:
   listen: "127.0.0.1:0"
   tls_cert_file: %s
@@ -441,14 +443,13 @@ broker:
     per_login_mfa:
       hardware_key_touch: {attestation_roots_file: %s}
     machines:
-%s  policy_file: %s
-  revocations_file: %s
-  policy_watch_interval: 1s
+%s  revocations_file: %s
   certificate_status:
     disabled: true
 `, filepath.Join(dir, "inventory.yaml"), filepath.Join(dir, "acct.jsonl"), l48CandidateCap,
+		filepath.Join(dir, "policy.yaml"),
 		filepath.Join(pki, testpki.LabServerCert), filepath.Join(pki, testpki.LabServerKey),
-		filepath.Join(pki, testpki.LabCA), roots, machines.String(), filepath.Join(dir, "policy.yaml"),
+		filepath.Join(pki, testpki.LabCA), roots, machines.String(),
 		filepath.Join(dir, "revocations.json"))
 	policy = fmt.Sprintf(`platform_set: 1.4.0
 scopes:

@@ -464,15 +464,8 @@ func buildBrokerFrom(cfg config.Config, in startInputs, st store.Store, minter *
 	return srv, b, anchors, nil
 }
 
-// policyKey is the key that named the policy file, for every line about
-// it: broker.policy_file with a broker in the process, policy.file with
-// none (plan 7e).
-func policyKey(cfg config.Config) string {
-	if cfg.Broker != nil {
-		return "broker.policy_file"
-	}
-	return "policy.file"
-}
+// policyKey is the key that names the policy file, for every line about it.
+func policyKey(config.Config) string { return "policy_file" }
 
 // loadPolicy reads the policy file (cfg.Policy) and checks it against the
 // inventory the daemon admits from: a class a platform in it does not
@@ -1715,7 +1708,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 						tl.reload("SIGHUP")
 					}
 					fmt.Fprintln(stderr, "port49d: SIGHUP: the inventory file and the TACACS+ keys were not reloaded, because "+
-						"the config has no `broker:` or `policy:` block. port49d still answers a device you removed from the "+
+						"the config has no `broker:` block and no `policy_file`. port49d still answers a device you removed from the "+
 						"inventory. To load both, run `port49d check-config`, then restart port49d "+advice.Restart(sessionsInMemory(cfg)))
 				}
 			}

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 )
 
 // An old key of the limits says its new name and the line, and the server does not start.
@@ -71,6 +72,93 @@ func TestAnOldSessionKeySaysTheNewOne(t *testing.T) {
 	} {
 		if _, err := loadWith(t, "session: {"+old+"}\n"); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v", old, err)
+		}
+	}
+}
+
+// policy_file and policy_watch_interval are top-level keys in both files. Eight configs, each with what the same config loaded
+// before the move (the file, the interval, or the refusal), and then the old places, which say where the keys go.
+func TestThePolicyFileKeysAreAtTheTopLevel(t *testing.T) {
+	daemon := func(edit func(string) string) (Config, error) { return loadDaemonRole(t, edit(daemonRoleYAML(t))) }
+	broker := func(edit func(string) string) (Config, error) { return loadBrokerRole(t, edit(brokerRoleYAML(t))) }
+	same := func(s string) string { return s }
+	withInterval := func(v string) func(string) string {
+		return func(s string) string {
+			return strings.Replace(s, "policy_file: /etc/port49/policy.yaml\n", "policy_file: /etc/port49/policy.yaml\npolicy_watch_interval: "+v+"\n", 1)
+		}
+	}
+	policyOf := func(c Config) (string, time.Duration) {
+		if c.Policy == nil {
+			return "", 0
+		}
+		return c.Policy.File, c.Policy.WatchInterval
+	}
+	for _, c := range []struct {
+		name     string
+		load     func() (Config, error)
+		file     string
+		interval time.Duration
+		refusal  string
+	}{
+		{"port49d with a policy file", func() (Config, error) { return daemon(same) }, "/etc/port49/policy.yaml", 5 * time.Second, ""},
+		{"port49d with an interval", func() (Config, error) { return daemon(withInterval("30s")) }, "/etc/port49/policy.yaml", 30 * time.Second, ""},
+		{"port49d with an interval that is too short", func() (Config, error) { return daemon(withInterval("500ms")) }, "", 0,
+			"policy_watch_interval must be between 1s and 5m"},
+		{"port49d with an interval and no file", func() (Config, error) {
+			return daemon(func(s string) string {
+				return strings.Replace(s, "policy_file: /etc/port49/policy.yaml\n", "policy_watch_interval: 10s\n", 1)
+			})
+		}, Layout.PolicyFile(), 10 * time.Second, ""},
+		{"port49-broker with a policy file", func() (Config, error) { return broker(same) }, "/etc/port49/policy.yaml", 5 * time.Second, ""},
+		{"port49-broker with an interval", func() (Config, error) { return broker(withInterval("30s")) }, "/etc/port49/policy.yaml", 30 * time.Second, ""},
+		{"the lab's mode: keys and no policy file", func() (Config, error) {
+			return Load(write(t, "lab.yaml", fmt.Sprintf(sample, write(t, "inventory.yaml", inv))))
+		}, "", 0, ""},
+		{"keys beside a policy file", func() (Config, error) {
+			return Load(write(t, "both.yaml", fmt.Sprintf(sample, write(t, "inventory.yaml", inv))+"policy_file: /p.yaml\n"))
+		}, "", 0, "keys: belongs in the policy file when port49d has a policy: move the block into /p.yaml and remove it here"},
+	} {
+		setKeyEnv(t)
+		cfg, err := c.load()
+		if c.refusal != "" {
+			if err == nil || !strings.Contains(err.Error(), c.refusal) {
+				t.Errorf("%s: got %v, want %q", c.name, err, c.refusal)
+			}
+			continue
+		}
+		if err != nil {
+			t.Errorf("%s: %v", c.name, err)
+			continue
+		}
+		if f, i := policyOf(cfg); f != c.file || i != c.interval {
+			t.Errorf("%s: the policy file is %q every %s, want %q every %s", c.name, f, i, c.file, c.interval)
+		}
+		if cfg.Broker != nil && (cfg.Broker.PolicyFile != c.file || cfg.Broker.PolicyWatchInterval != c.interval) {
+			t.Errorf("%s: the broker reads %q every %s, want %q every %s", c.name, cfg.Broker.PolicyFile, cfg.Broker.PolicyWatchInterval, c.file, c.interval)
+		}
+	}
+	// The old places say where the keys go.
+	for _, c := range []struct {
+		name string
+		raw  string
+		want string
+	}{
+		{"policy block", strings.Replace(daemonRoleYAML(t), "policy_file: /etc/port49/policy.yaml\n", "policy: {file: /etc/port49/policy.yaml}\n", 1),
+			"`policy:` is now `policy_file:`, with `policy_watch_interval:` beside it, written at the top level"},
+		{"policy_file inside broker", strings.Replace(brokerRoleYAML(t), "broker:\n", "broker:\n  policy_file: /etc/port49/policy.yaml\n", 1),
+			"`policy_file` is no longer inside `broker:`: write it at the top level, beside `broker:`"},
+		{"policy_watch_interval inside broker", strings.Replace(brokerRoleYAML(t), "broker:\n", "broker:\n  policy_watch_interval: 5s\n", 1),
+			"`policy_watch_interval` is no longer inside `broker:`: write it at the top level, beside `broker:`"},
+	} {
+		setKeyEnv(t)
+		var err error
+		if strings.Contains(c.name, "inside") {
+			_, err = loadBrokerRole(t, c.raw)
+		} else {
+			_, err = loadDaemonRole(t, c.raw)
+		}
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: got %v, want %q", c.name, err, c.want)
 		}
 	}
 }

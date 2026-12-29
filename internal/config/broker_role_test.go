@@ -23,12 +23,12 @@ func brokerRoleYAML(t *testing.T) string {
 		"inventory_file: " + write(t, "inv.yaml", inv),
 		"encryption:",
 		"  current: {id: v2, secret_ref: env:PORT49_ENC_V2}",
+		"policy_file: /etc/port49/policy.yaml",
 		"broker:",
 		"  listen: 127.0.0.1:0",
 		"  tls_cert_file: /etc/port49/broker.pem",
 		"  tls_key_file: /etc/port49/broker-key.pem",
 		"  identity: {humans: [{type: certificate, client_ca_file: /etc/port49/clients-ca.pem}]}",
-		"  policy_file: /etc/port49/policy.yaml",
 		"  state_dir: " + state,
 		"  certificate_status: {disabled: true}",
 		"stores:",
@@ -54,7 +54,7 @@ func daemonRoleYAML(t *testing.T) string {
 	dir := storeFiles(t)
 	return withPolicy(fmt.Sprintf(sampleHead, write(t, "inv.yaml", inv))) +
 		"encryption:\n  current: {id: v2, secret_ref: env:PORT49_ENC_V2}\n" +
-		"policy: {file: /etc/port49/policy.yaml}\n" +
+		"policy_file: /etc/port49/policy.yaml\n" +
 		"stores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://etcd-0:2379]\n" +
 		"      ca_file: " + filepath.Join(dir, "ca.pem") + "\n" +
 		"      port49d: {cert_file: " + filepath.Join(dir, "d.pem") + ", key_file: " + filepath.Join(dir, "d-key.pem") + "}\n"
@@ -67,7 +67,7 @@ func loadDaemonRole(t *testing.T, raw string) (Config, error) {
 }
 
 // A port49-broker.yaml loads under the broker's role: its policy is
-// broker.policy_file, and metrics default to 127.0.0.1:9050. It names no key: the
+// policy_file, and metrics default to 127.0.0.1:9050. It names no key: the
 // policy's keys: block does.
 func TestABrokerConfigLoads(t *testing.T) {
 	c, err := loadBrokerRole(t, brokerRoleYAML(t))
@@ -92,7 +92,6 @@ func TestTheBrokersConfigNeverNamesADeviceKey(t *testing.T) {
 		"limits":                        "limits: {max_connections_per_device: 4}\n",
 		"receipt_idle_ttl":              "receipt_idle_ttl: 5m\n",
 		"platforms":                     "platforms: {arista_eos: {session_services: [shell]}}\n",
-		"policy:":                       "policy: {file: /etc/port49/policy.yaml}\n",
 		"broker.revocations_file":       "",
 		"lab.fault_file":                "lab: {fault_file: /tmp/f}\n",
 	} {
@@ -156,12 +155,12 @@ func TestTheDaemonsConfigNeverNamesTheBrokersIdentity(t *testing.T) {
 	if _, err := loadDaemonRole(t, withBrokerID); err == nil || !strings.Contains(err.Error(), "stores.directory.etcd.broker") {
 		t.Fatalf("a daemon config naming the broker's identity: %v", err)
 	}
-	withBlock := strings.Replace(base, "policy: {file: /etc/port49/policy.yaml}\n", brokerBlock, 1)
+	withBlock := strings.Replace(base, "policy_file: /etc/port49/policy.yaml\n", brokerBlock, 1)
 	if _, err := loadDaemonRole(t, withBlock); err == nil || !strings.Contains(err.Error(), "port49-broker.yaml") {
 		t.Fatalf("a broker: block in port49d.yaml on etcd: %v", err)
 	}
 	// No policy: is the default policy, not a refusal (the default's own tests are in defaults_test.go).
-	noPolicy := strings.Replace(base, "policy: {file: /etc/port49/policy.yaml}\n", "", 1)
+	noPolicy := strings.Replace(base, "policy_file: /etc/port49/policy.yaml\n", "", 1)
 	if c, err := loadDaemonRole(t, noPolicy); err != nil || c.Policy == nil || c.Policy.File != Layout.PolicyFile() {
 		t.Fatalf("port49d.yaml on etcd with no policy: %v", err)
 	}
@@ -269,7 +268,7 @@ func TestTheDaemonOnEtcdMintsNoSeed(t *testing.T) {
 }
 
 // policy: names its file, and watch_interval is bounded as
-// broker.policy_watch_interval is.
+// policy_watch_interval is.
 func TestThePolicyBlock(t *testing.T) {
 	c, err := loadDaemonRole(t, daemonRoleYAML(t))
 	if err != nil || c.Policy.File != "/etc/port49/policy.yaml" || c.Policy.WatchInterval != 5*time.Second ||
@@ -277,21 +276,21 @@ func TestThePolicyBlock(t *testing.T) {
 		t.Fatalf("%+v %v", c.Policy, err)
 	}
 	for block, want := range map[string]string{
-		"policy: {file: /p.yaml, watch_interval: 500ms}\n": "policy.watch_interval must be between 1s and 5m",
-		"policy: {file: /p.yaml, watch_interval: 6m}\n":    "policy.watch_interval must be between 1s and 5m",
+		"policy_file: /p.yaml\npolicy_watch_interval: 500ms\n": "policy_watch_interval must be between 1s and 5m",
+		"policy_file: /p.yaml\npolicy_watch_interval: 6m\n":    "policy_watch_interval must be between 1s and 5m",
 	} {
-		raw := strings.Replace(daemonRoleYAML(t), "policy: {file: /etc/port49/policy.yaml}\n", block, 1)
+		raw := strings.Replace(daemonRoleYAML(t), "policy_file: /etc/port49/policy.yaml\n", block, 1)
 		if _, err := loadDaemonRole(t, raw); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: %v, want %q", strings.TrimSpace(block), err, want)
 		}
 	}
-	// policy: with no file takes the default file, and keeps the interval it names.
-	raw := strings.Replace(daemonRoleYAML(t), "policy: {file: /etc/port49/policy.yaml}\n", "policy: {watch_interval: 10s}\n", 1)
+	// policy_watch_interval with no policy_file takes the default file, and keeps the interval it names.
+	raw := strings.Replace(daemonRoleYAML(t), "policy_file: /etc/port49/policy.yaml\n", "policy_watch_interval: 10s\n", 1)
 	if c, err := loadDaemonRole(t, raw); err != nil || c.Policy.File != Layout.PolicyFile() || c.Policy.WatchInterval != 10*time.Second {
 		t.Errorf("policy: with no file on etcd: %v", err)
 	}
-	raw = strings.Replace(daemonRoleYAML(t), "policy: {file: /etc/port49/policy.yaml}\n",
-		"policy: {file: /p.yaml, watch_interval: 30s}\n", 1)
+	raw = strings.Replace(daemonRoleYAML(t), "policy_file: /etc/port49/policy.yaml\n",
+		"policy_file: /p.yaml\npolicy_watch_interval: 30s\n", 1)
 	if c, err := loadDaemonRole(t, raw); err != nil || c.Policy.WatchInterval != 30*time.Second {
 		t.Fatalf("30s: %+v %v", c.Policy, err)
 	}
@@ -321,7 +320,7 @@ func TestTheBrokersConfigRequiresABrokerBlock(t *testing.T) {
 // inventory.service is applied against the policy in force, so policy:
 // with no broker is enough for it (decision 29; Task 13 review M-4).
 func TestTheInventoryServiceTakesThePolicyBlock(t *testing.T) {
-	c, err := loadService(t, false, false, serviceBlock(t)+"policy: {file: /etc/port49/p.yaml}\n")
+	c, err := loadService(t, false, false, serviceBlock(t)+"policy_file: /etc/port49/p.yaml\n")
 	if err != nil || c.InventoryService == nil || c.Policy == nil || c.Broker != nil {
 		t.Fatalf("%+v %v", c.Policy, err)
 	}
@@ -343,11 +342,11 @@ func TestStoresBlocksSaysWhereAStaleSeedKeyWent(t *testing.T) {
 func TestTheBrokersKeptListsAreInItsStateDir(t *testing.T) {
 	raw := brokerRoleYAML(t)
 	state := regexp.MustCompile(`(?m)^  state_dir: (\S+)$`).FindStringSubmatch(raw)[1]
-	raw = strings.Replace(raw, "  policy_file: /etc/port49/policy.yaml", "  policy_file: "+filepath.Join(state, "crl-main.der"), 1)
+	raw = strings.Replace(raw, "policy_file: /etc/port49/policy.yaml", "policy_file: "+filepath.Join(state, "crl-main.der"), 1)
 	raw = strings.Replace(raw, "  certificate_status: {disabled: true}",
 		"  certificate_status: {crls: [{name: main, file: /etc/port49/main.crl, issuer_file: /etc/port49/ca.pem}]}", 1)
 	if _, err := loadBrokerRole(t, raw); err == nil || !strings.Contains(err.Error(), "its kept list") ||
-		!strings.Contains(err.Error(), "broker.policy_file") {
+		!strings.Contains(err.Error(), "policy_file") {
 		t.Fatalf("%v", err)
 	}
 }
@@ -433,7 +432,7 @@ func TestARemovalLimitThatDoesNothingIsSaid(t *testing.T) {
 		"":                                       false,
 		"inventory: {max_removed_percent: 5}\n":  true,
 		"inventory: {max_removed_percent: 10}\n": true, // the default, written
-		"inventory: {max_removed_percent: 5}\npolicy: {file: /p.yaml}\n": false,
+		"inventory: {max_removed_percent: 5}\npolicy_file: /p.yaml\n": false,
 	} {
 		c, err := loadWith(t, extra)
 		if err != nil {
@@ -449,8 +448,8 @@ func TestAConnectionLimitThatDoesNothingIsSaid(t *testing.T) {
 	for _, key := range []string{"max_connection_changes: 5", "approve_changes: 7f3a91c2d4e5b608"} {
 		said := "inventory." + strings.Split(key, ":")[0] + " does nothing"
 		for extra, want := range map[string]bool{
-			"inventory: {" + key + "}\n":                          true,
-			"inventory: {" + key + "}\npolicy: {file: /p.yaml}\n": false,
+			"inventory: {" + key + "}\n":                       true,
+			"inventory: {" + key + "}\npolicy_file: /p.yaml\n": false,
 		} {
 			c, err := loadWith(t, extra)
 			if err != nil {

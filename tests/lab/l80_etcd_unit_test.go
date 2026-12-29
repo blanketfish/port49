@@ -98,9 +98,8 @@ func TestL80EtcdDaemonYAMLRefusesWhatItCannotDerive(t *testing.T) {
 	for name, in := range map[string]string{
 		"no broker block":    "listen: x\n",
 		"no policy_file":     "broker:\n  listen: x\n",
-		"already has policy": "broker:\n  policy_file: p\npolicy: {file: q}\n",
-		"already has stores": "broker:\n  policy_file: p\nstores: {}\n",
-		"two brokers":        "broker:\n  policy_file: p\nbroker:\n  policy_file: q\n",
+		"already has stores": "policy_file: p\nbroker:\n  listen: x\nstores: {}\n",
+		"two brokers":        "policy_file: p\nbroker:\n  listen: x\nbroker:\n  listen: y\n",
 	} {
 		if _, _, err := l80EtcdDaemonYAML(in, "\nstores: {}\n"); err == nil {
 			t.Errorf("%s: no error", name)

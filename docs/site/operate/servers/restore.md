@@ -284,7 +284,7 @@ those that were made while every broker was down. If you lost every broker's `st
 
 ## 5. Start port49
 
-1. Check the policy file ([`policy_file`](../../reference/config/port49d.md#broker-policy_file)) **on every broker host** before any broker starts. At this one start, port49
+1. Check the policy file ([`policy_file`](../../reference/config/port49d.md#policy_file)) **on every broker host** before any broker starts. At this one start, port49
    doesn't compare it with the last policy, and logs `no bundle has been judged on this keyspace`.
 2. **If you changed the encryption key after this snapshot,** with Helm you did this in step 1. With systemd and containers, put the old key's file back and name it as
    [`encryption.previous`](../../reference/config/port49d.md#encryption-previous), on every port49d and broker, before you start anything. `current` stays the new key. Without

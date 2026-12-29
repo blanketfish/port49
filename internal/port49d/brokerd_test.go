@@ -86,7 +86,7 @@ func splitFleetOpts(t *testing.T, policyBody string, others []string, o etcdtest
 		t.Fatal(err)
 	}
 	f.inventory = regexp.MustCompile(`(?m)^inventory_file: (\S+)$`).FindStringSubmatch(string(raw))[1]
-	f.policy = regexp.MustCompile(`(?m)^policy: \{file: ([^,]+),`).FindStringSubmatch(string(raw))[1]
+	f.policy = regexp.MustCompile(`(?m)^policy_file: (\S+)$`).FindStringSubmatch(string(raw))[1]
 	f.pki = filepath.Dir(f.policy) // brokerConfigWith writes the policy beside the PKI
 	f.broker = f.brokerVia(t, f.proxy.Addr(), "port49-broker", "")
 	f.policy = f.policyOf(t, f.broker)
@@ -97,7 +97,7 @@ func splitFleetOpts(t *testing.T, policyBody string, others []string, o etcdtest
 // etcd user cn, with extra appended under stores.directory.etcd, and returns its
 // path. Each has its own broker.listen and metrics_listen (both
 // 127.0.0.1:0), its own broker.state_dir (mode
-// 0700), and its own broker.policy_file, a copy of f.policy, in a safeDir.
+// 0700), and its own policy_file, a copy of f.policy, in a safeDir.
 func (f *fleet) brokerVia(t *testing.T, endpoint, cn, extra string) string {
 	t.Helper()
 	dir := safeDir(t)
@@ -118,14 +118,14 @@ metrics_listen: "127.0.0.1:0"
 inventory_file: %s
 encryption:
   current: {id: v1, secret_ref: env:T_RUN_ENC}
+policy_file: %s
+policy_watch_interval: 1s
 broker:
   listen: "127.0.0.1:0"
   tls_cert_file: %s
   tls_key_file: %s
   identity: {humans: [{type: certificate, client_ca_file: %s}]}
-  policy_file: %s
   state_dir: %s
-  policy_watch_interval: 1s
   certificate_status: {disabled: true}
 stores:
   directory:
@@ -137,8 +137,8 @@ stores:
       call_timeout: 200ms
       hold_ttl: 10s
       breaker: {failures: 3, open_for: 2s}
-%s`, f.inventory, filepath.Join(f.pki, testpki.LabServerCert),
-		filepath.Join(f.pki, testpki.LabServerKey), filepath.Join(f.pki, testpki.LabCA), pol, state, endpoint,
+%s`, f.inventory, pol, filepath.Join(f.pki, testpki.LabServerCert),
+		filepath.Join(f.pki, testpki.LabServerKey), filepath.Join(f.pki, testpki.LabCA), state, endpoint,
 		filepath.Join(f.srv.Dir, "ca.pem"), bc, bk, extra)), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -160,14 +160,14 @@ func (f *fleet) copyBrokerVia(t *testing.T) (string, *etcdtest.Proxy) {
 	return f.brokerVia(t, p.Addr(), "port49-broker", ""), p
 }
 
-// policyOf is the broker.policy_file the port49-broker.yaml at cfg names.
+// policyOf is the policy_file the port49-broker.yaml at cfg names.
 func (f *fleet) policyOf(t *testing.T, cfg string) string {
 	t.Helper()
 	raw, err := os.ReadFile(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return regexp.MustCompile(`(?m)^  policy_file: (\S+)$`).FindStringSubmatch(string(raw))[1]
+	return regexp.MustCompile(`(?m)^policy_file: (\S+)$`).FindStringSubmatch(string(raw))[1]
 }
 
 // judged writes meta/judged naming f's bundle, not in doubt, as a rolling
@@ -362,7 +362,7 @@ func runBrokerUntil(t *testing.T, cfg string, out *syncBuffer, want string, n in
 	return stop
 }
 
-// writePolicyOf rewrites the broker.policy_file the port49-broker.yaml at
+// writePolicyOf rewrites the policy_file the port49-broker.yaml at
 // cfg names with body, behind the fence's owner and mode rules.
 func (f *fleet) writePolicyOf(t *testing.T, cfg, body string) {
 	t.Helper()
@@ -1854,7 +1854,7 @@ func TestAnOfflineRevokeGoesOnWhenThePolicyFileDoesNotLoad(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, rerr.String())
 	}
 	say := rerr.String()
-	if strings.Count(say, "broker.policy_file") != 1 ||
+	if strings.Count(say, "policy_file") != 1 ||
 		!strings.Contains(say, "does not load") ||
 		!strings.Contains(say, "every live context as one to close on the device") ||
 		!strings.Contains(say, "revoked user:alice@example.com") ||
