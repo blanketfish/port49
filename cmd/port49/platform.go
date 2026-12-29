@@ -224,7 +224,7 @@ func platformShow(args []string, stdout, stderr io.Writer, export bool) int {
 	platformName := fs.Arg(0)
 	d, ok := set[platformName]
 	if !ok {
-		fmt.Fprintf(stderr, "%s: %q has no adapter here; the platforms are %s\n", name, platformName,
+		fmt.Fprintf(stderr, "%s: port49 has no settings for the platform %q; the platforms are %s\n", name, platformName,
 			strings.Join(sortedNames(set), ", "))
 		return 1
 	}
@@ -414,7 +414,7 @@ func upgradeReport(w io.Writer, before, after *policy.Policy, now time.Time) pol
 	printUnused(w, "  ", d, after)
 	switch {
 	case len(d.Adapters) == 0:
-		fmt.Fprintln(w, "  no adapter changes")
+		fmt.Fprintln(w, "  no platform settings change")
 	case d.UnacknowledgedAdapters() > 0:
 		fmt.Fprintf(w, "  port49 policy diff fails on the move until every gated entry above is under acknowledge: in the policy file. It also shows the replies the move changes\n")
 	default:

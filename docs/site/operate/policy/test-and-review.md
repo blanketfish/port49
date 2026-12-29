@@ -83,7 +83,7 @@ If the change is right, put that line under `tests:` and run both commands again
 | `API` | a new right over other people | add a test with the whole new `api:` list |
 | `per_login_mfa_weakened` | a second factor is asked less often, or not at all | add a test with the new `per_login_mfa:` |
 | `REGEX-CONSTRAINED` | a rule with a regular expression changed | add a test with a command it now allows, or [acknowledge it](#acknowledge) |
-| `ADAPTER` | port49's settings for a platform changed | [acknowledge it](#acknowledge) |
+| `PLATFORM` | port49's settings for a platform changed | [acknowledge it](#acknowledge) |
 | `KEYS` | many devices get another TACACS+ key | [see below](#many-devices-get-another-shared-key) |
 | `QUARANTINES`, `REFUSED`, `UNRESOLVED` | port49 would stop serving a device or a person | correct the policy. No test clears it |
 

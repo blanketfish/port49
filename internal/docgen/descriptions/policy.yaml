@@ -18,8 +18,8 @@ _intro:
     Paths below use `[]` for an item of a list and `<name>` for a name you choose. A key that holds a
     block has no entry of its own; look at the keys under it. Durations need a unit, for example `60s`.
 
-    An adapter is port49's settings for one platform. A platform set is a numbered
-    version of all the adapters port49 ships. Most policies set nothing under `platforms:`.
+    port49 has settings for each platform it knows. A platform set is a numbered
+    version of all the platform settings port49 ships. Most policies set nothing under `platforms:`.
 
     A session-only platform here is one that gets all its command rules at login and never asks about a
     single command. Junos is one: it gets your `permit` and `deny` rules at login.
@@ -30,7 +30,7 @@ _intro:
 
 platform_set:
   short: "Which version of port49's platform settings the policy uses, for example `1.4.0`, the newest. It changes only when you change it. port49 refuses a policy without it. [Move to a newer set](../../operate/policy/platform-sets.md)."
-  full: "Required. The version of the platform set this policy uses, for example `1.4.0`, the newest. An upgrade of port49 keeps using it, so the adapters change only when you change this. A policy with no `platform_set` is refused, and the error names the line to write. If port49 does not ship the version you name, the policy is refused and the error lists the ones it ships."
+  full: "Required. The version of the platform set this policy uses, for example `1.4.0`, the newest. An upgrade of port49 keeps using it, so the platform settings change only when you change this. A policy with no `platform_set` is refused, and the error names the line to write. If port49 does not ship the version you name, the policy is refused and the error lists the ones it ships."
 
 defaults.per_login_mfa.accept:
   short: "Which second factors count at each device login: `hardware_key_touch`, `idp_mfa` or both."
@@ -86,7 +86,7 @@ defaults.per_login_mfa.applies_to_machines:
   full: "For an attribute that names a device role, its values from least access to most, for example `network-operator` before `network-admin`. A value you don't list counts as more access than every listed one. `priv-lvl` ranks by its number and may not be listed."
 "platforms.<name>.device_config":
   short: "The configuration the device needs. `port49 platform show` prints it."
-  full: "The configuration a device needs for this adapter to work, one printable ASCII line per item. `port49 platform show` prints it."
+  full: "The configuration a device needs for these settings to work, one printable ASCII line per item. `port49 platform show` prints it."
 "platforms.<name>.redact.[].match":
   short: "Which commands hold a secret to hide in the log, as words: `*` for one word, `**` for any number."
   full: "Words that select the command this pattern applies to, `*` for one word and `**` for any number, at most two `**`. No regex or class."
@@ -98,7 +98,7 @@ defaults.per_login_mfa.applies_to_machines:
   full: "Remove every word from this position on; the first argument is `1`, and `0` is refused. Give `from` or `after`, not both."
 "platforms.<name>.verified":
   short: "port49's own. Not allowed in your file."
-  full: "Says how far port49 has tested a shipped adapter in its lab. Not allowed in a policy file, because port49 has not tested an adapter you write."
+  full: "Says how far port49 has tested the shipped settings in its lab. Not allowed in a policy file, because port49 has not tested settings you write."
 "platforms.<name>.unreachable":
   short: "For each level, the commands the device itself refuses. port49 uses it to report rules that can never work."
   full: "For each level, the commands the device itself refuses at that level, as rules. port49 uses them to report `permit` rules that can never have an effect."
@@ -146,7 +146,7 @@ defaults.per_login_mfa.applies_to_machines:
   full: "For a session-only platform: permission bits port49 may send when the policy permits some of the commands that only that bit allows (see `carve_outs`). port49 then denies the rest of the bit's commands at login. It has no effect if you drop `rpc_entry_denies`. You may remove a bit but not add one."
 "platforms.<name>.replace":
   short: "`true` drops port49's settings for this platform and starts from the generic ones."
-  full: "Set `true` to discard the shipped adapter of this name and start from the generic adapter. The shipped `unreachable` and `fallback` stay, and so do the limits on what you may change. Not with `based_on`."
+  full: "Set `true` to discard the shipped settings of this name and start from the generic ones. The shipped `unreachable` and `fallback` stay, and so do the limits on what you may change. Not with `based_on`."
 "platforms.<name>.based_on":
   short: "Start this new platform from one that port49 ships."
   full: "Start this new platform from another platform in your `platform_set`. Not for a name the set already ships, and not with `replace`."
@@ -339,10 +339,10 @@ defaults.per_login_mfa.applies_to_machines:
   full: "The deny rule as written in the role. It must exist."
 "acknowledge.[].platform":
   short: "The platform whose settings you changed. Set it with `field` and `sha256`."
-  full: "Names an adapter edit by its platform. Give `platform`, `field` and `sha256` together."
+  full: "Names a change of a platform's settings by its platform. Give `platform`, `field` and `sha256` together."
 "acknowledge.[].field":
   short: "The setting you changed."
-  full: "The adapter key the edit changed."
+  full: "The key under `platforms.<name>` that changed."
 "acknowledge.[].sha256":
   short: "The digest `port49 policy diff` prints for the new value."
   full: "The digest `port49 policy diff` prints for the key's new value, 64 lowercase hex digits. The entry acknowledges that edit and no later one."

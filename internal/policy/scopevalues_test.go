@@ -30,7 +30,7 @@ grants: [{subject: s, scope: all_devices, roles: [look]}]
 	}
 	var out []string
 	for _, f := range p.AbsentScopeValues(denies) {
-		if pin := strings.Contains(f.Message, " the device name "); pin != (f.Kind == FindingPinAbsent) ||
+		if pin := strings.Contains(f.Message, " the device name "); pin != (f.Kind == FindingScopeNameAbsent) ||
 			!pin && f.Kind != FindingScopeValueAbsent {
 			t.Errorf("kind %s", f.Kind)
 		}
@@ -134,7 +134,7 @@ func TestScopeValuesAreReportedByScopeAndAttribute(t *testing.T) {
 		"  - {name: all_devices, match: {}}\n"+scopes[:strings.Index(scopes, "\n")+1], 1))
 	n := 0
 	for _, f := range p.Lint(noon) {
-		if f.Kind == FindingScopeValueAbsent || f.Kind == FindingPinAbsent {
+		if f.Kind == FindingScopeValueAbsent || f.Kind == FindingScopeNameAbsent {
 			n++
 		}
 	}

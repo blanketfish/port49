@@ -219,7 +219,7 @@ platforms:
 
 | Key | Type | Description |
 |---|---|---|
-| <a id="platforms-name-session_services"></a>`platforms.<name>.session_services` | list of string | Replaces the built-in list of authorization `service` values a session on this platform may arrive with. `<name>` must be a platform port49 ships settings (an adapter) for, or port49d does not start. If you are renaming the service on your devices, list both names until you are done.<br><br>Omit the key to take the default; an empty list, or an empty string in it, is refused because it would deny every session on that platform. Needs a restart. |
+| <a id="platforms-name-session_services"></a>`platforms.<name>.session_services` | list of string | Replaces the built-in list of authorization `service` values a session on this platform may arrive with. `<name>` must be a platform port49 ships settings for, or port49d does not start. If you are renaming the service on your devices, list both names until you are done.<br><br>Omit the key to take the default; an empty list, or an empty string in it, is refused because it would deny every session on that platform. Needs a restart. |
 
 ## `encryption`
 

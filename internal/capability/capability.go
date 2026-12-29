@@ -344,7 +344,7 @@ func Infer(records []decision.Record, devices []Device, opt Options) Report {
 		}
 		for _, c := range row.Observed {
 			if !slices.Contains(d.Supports, c) {
-				row.Notes = append(row.Notes, c+" observed, and the adapter does not declare it")
+				row.Notes = append(row.Notes, c+" observed, and the platform's settings do not declare it")
 			}
 		}
 		rep.Rows = append(rep.Rows, row)

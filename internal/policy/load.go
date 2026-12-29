@@ -617,11 +617,11 @@ func (p *Policy) buildPlatforms(f file) error {
 		case name == genericPlatform:
 			// An acknowledge: entry names the generic adapter as platform
 			// generic (§12), so a block of that name would be read as it.
-			return fmt.Errorf("%s: generic is reserved: it names the generic adapter a platform with no adapter "+
+			return fmt.Errorf("%s: generic is reserved: it names the generic settings that a platform with none of its own "+
 				"gets, which a set ships and a block does not change; name the platform as the inventory does", at)
 		case b.Verified != nil:
-			return fmt.Errorf("%s: verified is port49's own claim about its lab; an adapter written "+
-				"here is unverified until it is contributed and measured, so remove the key", at)
+			return fmt.Errorf("%s: verified is port49's own claim about its lab; settings written "+
+				"here are unverified until they are contributed and measured, so remove the key", at)
 		case b.UnreachableNote != nil:
 			return fmt.Errorf("%s: unreachable_note is port49's own record of a block's unreachable rules the set "+
 				"did not measure; write the rules under unreachable", at)
@@ -1333,7 +1333,7 @@ func (p *Policy) checkPlaceholder(at, key, a string) error {
 	for _, name2 := range platforms {
 		if p.dialect(name2).BearsPrivilege(name) {
 			return fmt.Errorf("%s: %s is not listed inert on %s, so it takes no placeholder: only an "+
-				"attribute an adapter holds to carry no privilege may", at, name, platformName(name2))
+				"attribute that the platform's settings list as inert may", at, name, platformName(name2))
 		}
 	}
 	return nil
@@ -1374,7 +1374,7 @@ func (p *Policy) checkInertOnProjected(at, key, a string) error {
 		if d := p.dialect(plat); d.Projected() && d.BearsPrivilege(name) {
 			return fmt.Errorf("%s: %s is not listed inert on %s, whose reply is its projection's: whether the "+
 				"device reads it is unmeasured, and one it read would stand beside what the projection proved, so "+
-				"only an attribute the adapter lists inert is set there", at, name, plat)
+				"only an attribute the platform's settings list inert is set there", at, name, plat)
 		}
 	}
 	return nil
@@ -1923,7 +1923,7 @@ func (p *Policy) buildAcknowledgments(f file) error {
 		}
 		switch {
 		case kinds != 1:
-			return fmt.Errorf("acknowledge[%d]: name a deny by role and rule, an adapter edit by platform, field and sha256, "+
+			return fmt.Errorf("acknowledge[%d]: name a deny by role and rule, a change of a platform's settings by platform, field and sha256, "+
 				"or a move to another key by key_from, key_to and devices, one of the three", i)
 		case byKey && (a.KeyFrom == "" || a.KeyTo == "" || a.KeyFrom == a.KeyTo):
 			return fmt.Errorf("acknowledge[%d]: key_from and key_to are required, and name two different key sets", i)
@@ -1935,8 +1935,8 @@ func (p *Policy) buildAcknowledgments(f file) error {
 			return fmt.Errorf("acknowledge[%d]: role and rule are required: the entry names the exact deny it "+
 				"acknowledges", i)
 		case byAdapter && (a.Platform == "" || !slices.Contains(platform.SpecKeys(), a.Field)):
-			return fmt.Errorf("acknowledge[%d]: platform and field are required, and field is one of an adapter's "+
-				"keys: %s", i, strings.Join(platform.SpecKeys(), ", "))
+			return fmt.Errorf("acknowledge[%d]: platform and field are required, and field is one of the "+
+				"keys under platforms.<name>: %s", i, strings.Join(platform.SpecKeys(), ", "))
 		case byAdapter && !sha256Hex.MatchString(a.Sha256):
 			return fmt.Errorf("acknowledge[%d]: sha256 is required: the digest `port49 policy diff` prints for the "+
 				"key's new value, 64 lower-case hex digits, so the entry acknowledges that edit and no later one", i)

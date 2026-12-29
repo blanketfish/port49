@@ -126,7 +126,7 @@ func TestPlatformShowAndExportPrintTheAdapter(t *testing.T) {
 		}
 	}
 	if code := run([]string{"platform", "show", "junos"}, &out, &errb); code != 1 ||
-		!strings.Contains(errb.String(), `"junos" has no adapter here; the platforms are arista_eos,`) {
+		!strings.Contains(errb.String(), `port49 has no settings for the platform "junos"; the platforms are arista_eos,`) {
 		t.Fatalf("code %d %s", code, errb.String())
 	}
 }

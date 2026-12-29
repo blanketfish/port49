@@ -267,7 +267,7 @@ func TestLintReportsAPinTheInventoryLacks(t *testing.T) {
 	}
 	var got []string
 	for _, f := range p.Lint(time.Now()) {
-		if f.Kind == FindingPinAbsent {
+		if f.Kind == FindingScopeNameAbsent {
 			got = append(got, f.Message)
 		}
 	}

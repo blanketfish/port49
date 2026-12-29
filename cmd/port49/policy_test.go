@@ -1026,8 +1026,8 @@ func TestPolicyDiffGatesAnAdapterEdit(t *testing.T) {
 	}
 	var out, errb bytes.Buffer
 	if code := run([]string{"policy", "diff", "--old", oldPol, "--new", newPol, "--inventory", inv}, &out, &errb); code != 1 ||
-		!strings.Contains(out.String(), `ADAPTER: platforms.arista_eos.entity_classes {"loopback":`) ||
-		!strings.Contains(out.String(), "; 1 unacknowledged adapter edits; 0 projection refusals; 0 devices newly refused admission\n") {
+		!strings.Contains(out.String(), `PLATFORM: platforms.arista_eos.entity_classes {"loopback":`) ||
+		!strings.Contains(out.String(), "; 1 unacknowledged platform edits; 0 projection refusals; 0 devices newly refused admission\n") {
 		t.Fatalf("code %d\n%s%s", code, out.String(), errb.String())
 	}
 	// The entry is printed ready to paste, bound by digest to this edit.
@@ -1042,7 +1042,7 @@ func TestPolicyDiffGatesAnAdapterEdit(t *testing.T) {
 	}
 	out.Reset()
 	if code := run([]string{"policy", "diff", "--old", oldPol, "--new", newPol, "--inventory", inv}, &out, &errb); code != 0 ||
-		!strings.Contains(out.String(), "adapter (acknowledged: only Management1 is out of band): platforms.arista_eos.entity_classes") {
+		!strings.Contains(out.String(), "platform (acknowledged: only Management1 is out of band): platforms.arista_eos.entity_classes") {
 		t.Fatalf("code %d\n%s%s", code, out.String(), errb.String())
 	}
 	out.Reset()
@@ -1119,8 +1119,8 @@ func TestPolicyDiffAdapterLinesNeverPrintABlockSecret(t *testing.T) {
 	}
 	var out, errb bytes.Buffer
 	if code := run([]string{"policy", "diff", "--old", oldPol, "--new", newPol, "--inventory", inv}, &out, &errb); code != 1 ||
-		!strings.Contains(out.String(), "ADAPTER: platforms.arista_eos.config_checks") ||
-		!strings.Contains(out.String(), "ADAPTER: platforms.arista_eos.entity_classes") {
+		!strings.Contains(out.String(), "PLATFORM: platforms.arista_eos.config_checks") ||
+		!strings.Contains(out.String(), "PLATFORM: platforms.arista_eos.entity_classes") {
 		t.Fatalf("code %d\n%s%s", code, out.String(), errb.String())
 	}
 	for _, probe := range []string{"Hunter2a", "Hunter2b", "Hunter2c", "Hunter2d", "Hunter2e"} {

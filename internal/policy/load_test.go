@@ -156,7 +156,7 @@ func TestLoadRefusesByName(t *testing.T) {
 		{"an acknowledgment of two shapes", scopeOK + roleOK + subjOK +
 			"acknowledge: [{role: r, rule: x, platform: arista_eos, field: supports, reason: y}]\n", "one of the three"},
 		{"an acknowledgment of no adapter key", scopeOK + roleOK + subjOK +
-			"acknowledge: [{platform: arista_eos, field: suports, reason: y}]\n", "field is one of an adapter's keys"},
+			"acknowledge: [{platform: arista_eos, field: suports, reason: y}]\n", "field is one of the keys under platforms.<name>"},
 		{"an adapter acknowledgment with no digest", scopeOK + roleOK + subjOK +
 			"acknowledge: [{platform: arista_eos, field: supports, reason: y}]\n", "sha256 is required"},
 		{"an adapter acknowledgment with a short digest", scopeOK + roleOK + subjOK +

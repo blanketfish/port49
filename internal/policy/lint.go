@@ -25,20 +25,20 @@ type Finding struct {
 
 // The finding kinds.
 const (
-	FindingAttachedPermit      = "attached_permit"
-	FindingGrantlessSubject    = "grantless_subject"
-	FindingAPIRights           = "api_rights"
-	FindingGroupSubject        = "group_subject"
-	FindingMandatoryAttribute  = "mandatory_attribute"
-	FindingAttributeShadowed   = "attribute_shadowed"
-	FindingIncomparableVersion = "incomparable_version"
-	FindingDenyWidened         = "deny_widened"
-	FindingPermitJoinedName    = "permit_joined_name"
-	FindingNoTests             = "no_tests"
-	FindingCeilingIndistinct   = "ceiling_indistinct"
-	FindingAcknowledgeStale    = "acknowledge_stale"
-	FindingPlatformOverride    = "platform_override_redundant"
-	FindingRuleSecretLiteral   = "rule_secret_literal"
+	FindingAttachedPermit         = "attached_permit"
+	FindingGrantlessSubject       = "grantless_subject"
+	FindingAPIRights              = "api_rights"
+	FindingGroupSubject           = "group_subject"
+	FindingMandatoryAttribute     = "mandatory_attribute"
+	FindingAttributeShadowed      = "attribute_shadowed"
+	FindingIncomparableVersion    = "incomparable_version"
+	FindingDenyWidened            = "deny_widened"
+	FindingPermitJoinedName       = "permit_joined_name"
+	FindingNoTests                = "no_tests"
+	FindingMaxPrivilegeIndistinct = "max_privilege_indistinct"
+	FindingAcknowledgeStale       = "acknowledge_stale"
+	FindingPlatformOverride       = "platform_override_redundant"
+	FindingRuleSecretLiteral      = "rule_secret_literal"
 	// FindingDeviceConfigSecretLiteral is a `platforms:` block's device_config
 	// line carrying a value redaction hides (spec §5.8).
 	FindingDeviceConfigSecretLiteral = "device_config_secret_literal"
@@ -63,10 +63,10 @@ const (
 	// neither asks port49 about a command nor has them projected into its
 	// session reply: they decide nothing there (spec §9, "CI").
 	FindingUnenforcedRules = "unenforced_rules"
-	// FindingPinAbsent is a scope pinning a name the inventory lacks: it
+	// FindingScopeNameAbsent is a scope pinning a name the inventory lacks: it
 	// selects nothing there. A warning, not a failure, since a device may be
 	// pinned before it is onboarded (spec §10).
-	FindingPinAbsent = "pin_absent"
+	FindingScopeNameAbsent = "scope_name_absent"
 	// FindingScopeValueAbsent is a scope matching a value of another attribute
 	// that no device in the inventory has. A warning, since a site may be
 	// written down before its devices arrive (spec §12).
@@ -257,7 +257,7 @@ func (p *Policy) Lint(now time.Time) []Finding {
 	out = append(out, p.AbsentScopeValues(false)...)
 	out = append(out, p.JunosLoginsRefused()...)
 	for _, f := range p.indistinctCeilings() {
-		add(FindingCeilingIndistinct, "%s", f)
+		add(FindingMaxPrivilegeIndistinct, "%s", f)
 	}
 	secrets := p.HiddenValues()
 	for _, a := range p.acked {

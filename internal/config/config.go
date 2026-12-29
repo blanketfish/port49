@@ -2511,7 +2511,7 @@ func resolveSessionServices(c *Config, overrides map[string]PlatformConfig) erro
 	sort.Strings(names) // one bad key in a map: report the same one every run
 	for _, name := range names {
 		if !platform.Known(name) {
-			return fmt.Errorf("config: platforms: %q is not a platform port49 ships an adapter for; known platforms are %s",
+			return fmt.Errorf("config: platforms: %q is not a platform port49 ships settings for; known platforms are %s",
 				name, strings.Join(platform.Names(), ", "))
 		}
 		svc := overrides[name].SessionServices

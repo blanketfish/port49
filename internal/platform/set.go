@@ -60,7 +60,7 @@ func LoadSets(fsys fs.FS) (map[string]map[string]Dialect, error) {
 		}
 		generic, ok := generics[version]
 		if !ok {
-			return nil, fmt.Errorf("platform set %s: no generic adapter is frozen for it; add its entry to "+
+			return nil, fmt.Errorf("platform set %s: no generic settings are frozen for it; add its entry to "+
 				"generics, repeating the last set's if nothing changed", version)
 		}
 		files, err := fs.ReadDir(fsys, version)

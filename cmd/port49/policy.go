@@ -606,13 +606,13 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 		change := fmt.Sprintf("%s %s -> %s", adapterKey(a), a.OldShown, a.NewShown)
 		switch {
 		case !a.Gated:
-			fmt.Fprintf(stdout, "adapter: %s\n", change)
+			fmt.Fprintf(stdout, "platform: %s\n", change)
 		case a.Acknowledged:
-			fmt.Fprintf(stdout, "adapter (acknowledged: %s): %s\n", a.AcknowledgedBy, change)
+			fmt.Fprintf(stdout, "platform (acknowledged: %s): %s\n", a.AcknowledgedBy, change)
 		case a.Unused:
-			fmt.Fprintf(stdout, "adapter (no device in the inventory has this platform): %s\n", change)
+			fmt.Fprintf(stdout, "platform (no device in the inventory has this platform): %s\n", change)
 		default:
-			fmt.Fprintf(stdout, "ADAPTER: %s: the key changes what port49 decides or what this gate reads, so the "+
+			fmt.Fprintf(stdout, "PLATFORM: %s: the key changes what port49 decides or what this gate reads, so the "+
 				"diff cannot vouch for it; add {platform: %s, field: %s, sha256: %s, reason: \"...\"} under acknowledge:\n", change, a.Platform, a.Field, a.Sha256)
 		}
 	}
@@ -804,7 +804,7 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 		"%d unacknowledged privilege raises; %d unacknowledged per_login_mfa weakenings; %d unacknowledged "+
 		"regex-constrained widenings; %d unacknowledged "+
 		"principal or username changes; %d devices newly quarantined, %d released; %d mints newly refused; "+
-		"%d unresolved; %d unacknowledged adapter edits; %d projection refusals; %d devices newly refused "+
+		"%d unresolved; %d unacknowledged platform edits; %d projection refusals; %d devices newly refused "+
 		"admission\n", len(d.Changes), widen, narrow,
 		d.Unacknowledged(), d.UnacknowledgedLevels(), d.UnacknowledgedMFA(), d.UnacknowledgedRegex(),
 		d.UnacknowledgedPrincipals(),

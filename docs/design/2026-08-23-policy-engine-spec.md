@@ -3871,7 +3871,7 @@ the device configuration:
   all three), so a readonly session is fenced by the device and by port49 both.
 - `max_privilege: operator` does not limit device privilege there: it numbers 15, so `enable`
   can reach 15 under it. It still caps the level (§7), and `policy test` reports it as
-  `ceiling_indistinct`.
+  `max_privilege_indistinct`.
 
 IOS-XE is not in this rule: its level 7, given commands with `privilege exec level 7 ...`,
 is exactly the operator rung, so the device can enforce it (`ceiling-cisco_iosxe.md`).
@@ -4032,7 +4032,7 @@ above its grants' `max_privilege` in `privilege_levels` fails the joint check on
 however the platform numbers the two: a role at `admin` capped at `operator` is quarantined on
 `arista_eos` and `cisco_nxos`, where both are 15 (decision 23), exactly as on IOS-XE. Where a
 ceiling numbers the same as a higher level on a platform in inventory, `port49 policy test`
-reports `ceiling_indistinct`: `max_privilege: operator` does not limit device privilege there,
+reports `max_privilege_indistinct`: `max_privilege: operator` does not limit device privilege there,
 `enable` can reach 15 under it, and port49's command rules are the only fence (owner's ruling
 2026-09-24).
 
@@ -7132,7 +7132,7 @@ holds), and the policy loads. `port49 policy test` reports it as `scope_value_ab
 scope and attribute, naming each value in the scope's match, or the `re:` pattern, that no device in the
 inventory has, and up to ten of the values devices have, the nearest spellings first. A scope that
 matches devices by its other values is reported too, and the line says when a deny or a second factor
-does not apply. A missing device name is `pin_absent`, with the three nearest names. A comparison such
+does not apply. A missing device name is `scope_name_absent`, with the three nearest names. A comparison such
 as `lt` is not checked, because a patched fleet meets none, and an inventory with no devices reports
 nothing. Neither code fails the test: a site may be written down before its devices arrive, and a sync
 may be holding devices back, so the line speaks of this inventory and asks for the spelling, never for
@@ -7810,7 +7810,7 @@ what needs the store, the network, a secret or the last run, which the "not chec
 | a subject holds an admin-level right and no attestation roots are loaded | every admin operation is refused (above) |
 | a device is quarantined, one with no platform included | its mints are refused `device_quarantined` (§10) |
 | admission refuses a device, or `tls_listener` cannot identify it | its connections are declined (§10) |
-| a scope that delivers a deny or asks for a second factor matches a value or a name no device in the inventory has (`scope_value_absent`, `pin_absent`, above) | the deny or the second factor does not apply there. `check-config` alone says it: a start or reload would repeat it for as long as a prepared site is empty |
+| a scope that delivers a deny or asks for a second factor matches a value or a name no device in the inventory has (`scope_value_absent`, `scope_name_absent`, above) | the deny or the second factor does not apply there. `check-config` alone says it: a start or reload would repeat it for as long as a prepared site is empty |
 | a platform of the policy's own looks like Junos and accepts `shell` alone (`junos_logins_refused`, above) | every login there is refused, unless the devices ask for `shell`. `check-config` alone says it: where the devices do, a start or reload would repeat it for good |
 | a device's transport has no listener here | its connections are declined `transport_mismatch` |
 | compositions answer fail-closed, or a permit joins an interface name its platform sends apart | the login or the command is denied (§3 rule 5, §12 "Projection reports") |
@@ -13959,6 +13959,8 @@ Ruling 12 (a revocation of a kind nobody knows): a mark in the store whose kind 
 
 Ruling 13 (two names that stay): `platforms.<name>.ceiling_levels` keeps its name: it belongs to a platform set, it is a number for each level, and nobody needs to set it. The etcd role `port49_daemon` keeps its name: a reader sees it only in `etcdctl role list`, and a page that shows it says that it is port49d's role.
 
+Ruling 14 (the findings and the labels of the policy commands): the finding `ceiling_indistinct` is `max_privilege_indistinct` and `pin_absent` is `scope_name_absent`, after the keys of the policy they are about. The label `adapter:` of `policy diff` is `platform:`, and no message or page says adapter: the policy file calls these settings `platforms:`.
+
 Renamed names:
 
 | scope | old | new |
@@ -13992,6 +13994,9 @@ Renamed names:
 | `metric` | `port49_ceiling_warnings_total` | `port49_end_warnings_total` |
 | `api config` | `ceiling_warning_seconds` | `end_warning_seconds` |
 | `alert` | `port49_directory_refresh_half_ceiling` | `port49_directory_refresh_stale_soon` |
+| `policy finding` | `ceiling_indistinct` | `max_privilege_indistinct` |
+| `policy finding` | `pin_absent` | `scope_name_absent` |
+| `policy diff label` | `adapter` | `platform` |
 | `port49 revoke` | `--lift` | `--undo` |
 | `port49d revoke` | `--lift` | `--undo` |
 | `port49-broker revoke` | `--lift` | `--undo` |
@@ -14096,7 +14101,7 @@ being down, a restart of a port49d without etcd, or several regions; `--csv` is 
   that reorders the reserved levels fails at load.
 - **The ceiling caps the level**: an `admin` role capped at `operator` is quarantined on every
   platform, `arista_eos` and `cisco_nxos` included, where both number 15; there
-  `max_privilege: operator` is reported `ceiling_indistinct`.
+  `max_privilege: operator` is reported `max_privilege_indistinct`.
 - **Session tests**: `privilege:`, `max_privilege:`, `priv_lvl:` and `enable:` each pass only on the
   value the mint would give, and a session test fails where no token would be minted.
 - **The privilege gate sees what the device gets**: each of a role or grant attribute

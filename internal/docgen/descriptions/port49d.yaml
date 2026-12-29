@@ -263,7 +263,7 @@ decision_log.show_unknown_usernames_until:
 
 platforms.<name>.session_services:
   short: "The TACACS+ service names a session on this platform may use, in place of port49's list. While you rename the service on your devices, list both names."
-  full: "Replaces the built-in list of authorization `service` values a session on this platform may arrive with. `<name>` must be a platform port49 ships settings (an adapter) for, or port49d does not start. If you are renaming the service on your devices, list both names until you are done. Omit the key to take the default; an empty list, or an empty string in it, is refused because it would deny every session on that platform. Needs a restart."
+  full: "Replaces the built-in list of authorization `service` values a session on this platform may arrive with. `<name>` must be a platform port49 ships settings for, or port49d does not start. If you are renaming the service on your devices, list both names until you are done. Omit the key to take the default; an empty list, or an empty string in it, is refused because it would deny every session on that platform. Needs a restart."
 
 encryption.current:
   short: "The key port49 encrypts everything it stores with. Every port49d and broker in every region needs the same one."

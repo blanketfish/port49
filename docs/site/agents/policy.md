@@ -45,7 +45,7 @@ This page holds the cases that [How to write a policy](../operate/policy/roles-s
   [alert](../reference/alerts.md#port49_inventory_privilege_changes) covers both.
 - A scope with `per_login_mfa` and a match key other than `name` must say `security_log: true`.
 - `scope_value_absent` compares each value in a list, and a `re:` pattern. It doesn't compare a comparison such as `lt`. It names up to ten values, the
-  nearest spellings first. A device name that isn't in the inventory is reported as `pin_absent`, with the three nearest names. `port49d check-config` and
+  nearest spellings first. A device name that isn't in the inventory is reported as `scope_name_absent`, with the three nearest names. `port49d check-config` and
   `port49-broker check-config` print both as a warning, for scopes that deliver a deny or ask for a second factor. A start and a reload don't.
 
 ## Subjects and grants
@@ -150,7 +150,7 @@ one. After a revocation, [end the session on the device](../operate/people/revok
 
 The steps are on [Move to a newer platform set](../operate/policy/platform-sets.md). The report has:
 
-- each adapter key that differs, even on a platform the inventory lacks, and how many devices and subjects it reaches;
+- each key of a platform's settings that differs, even on a platform the inventory lacks, and how many devices and subjects it reaches;
 - the `acknowledge:` entry each key marked `gated` needs;
 - how many devices of each platform the inventory has, when something needs no entry because no device has the platform;
 - each key a `platforms:` block keeps its own value for;

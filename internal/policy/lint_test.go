@@ -155,7 +155,7 @@ subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60
 grants: [{subject: s, scope: all_devices, roles: [ro], max_privilege: operator}]`)
 	var got []string
 	for _, f := range p.Lint(noon) {
-		if f.Kind == FindingCeilingIndistinct {
+		if f.Kind == FindingMaxPrivilegeIndistinct {
 			got = append(got, f.Message)
 		}
 	}
@@ -167,7 +167,7 @@ grants: [{subject: s, scope: all_devices, roles: [ro], max_privilege: operator}]
 		t.Fatalf("got %q", got)
 	}
 	if slices.ContainsFunc(mustParseOlder(t, scopeOK+roleOK+subjOK+grantOK).Lint(noon), func(f Finding) bool {
-		return f.Kind == FindingCeilingIndistinct
+		return f.Kind == FindingMaxPrivilegeIndistinct
 	}) {
 		t.Fatal("no ceiling, nothing to report")
 	}

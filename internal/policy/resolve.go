@@ -926,7 +926,7 @@ func (p *Policy) jointCheck(res Resolution, d admission.Device) string {
 			}
 			// Not a level was refused above, so the value parses.
 			if n, _ := engine.PrivLvlValue(a.Attribute[len(name)+1:]); !slices.Contains(rendered, n) {
-				return fmt.Sprintf("on %s its session reply sends %s (%s), and %s's adapter renders priv-lvl %s only: "+
+				return fmt.Sprintf("on %s its session reply sends %s (%s), and %s's settings render priv-lvl %s only: "+
 					"what the device lets another level run is unmeasured, so it is not sent; use a level's own "+
 					"rendering", d.Platform, a.Attribute, a.Source, d.Platform, levelList(rendered))
 			}

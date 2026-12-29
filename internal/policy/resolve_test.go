@@ -683,7 +683,7 @@ grants: [{subject: s, scope: all_devices, roles: [ro]}]`
 	// is unmeasured, so the reply is not sent.
 	q := parse("cisco_iosxe", "priv-lvl=5")
 	if len(q) != 1 || q[0].Device != "xe-01" || !strings.Contains(causesOf(q[0])[0],
-		"sends priv-lvl=5 (role ro), and cisco_iosxe's adapter renders priv-lvl 1, 7 and 15 only") {
+		"sends priv-lvl=5 (role ro), and cisco_iosxe's settings render priv-lvl 1, 7 and 15 only") {
 		t.Fatalf("quarantines: %+v", q)
 	}
 	// Elsewhere 5 is a level, and the rendered ones pass on IOS-XE.
@@ -831,7 +831,7 @@ grants: [{subject: s, scope: all_devices, roles: [r]}]`), withDevice("acme-01", 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cause, q := p.Quarantined("acme-01", noon); !q || !strings.Contains(cause, "acme_os's adapter renders priv-lvl 15 only") {
+	if cause, q := p.Quarantined("acme-01", noon); !q || !strings.Contains(cause, "acme_os's settings render priv-lvl 15 only") {
 		t.Fatalf("%v %q", q, cause)
 	}
 }

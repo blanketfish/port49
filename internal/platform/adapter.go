@@ -67,10 +67,10 @@ func ParseSpecs(raw []byte) (map[string]Spec, error) {
 		return nil, err
 	}
 	if err := dec.Decode(&struct{}{}); err != io.EOF {
-		return nil, errors.New("an adapter file is one YAML document; remove the `---` separator and what follows it")
+		return nil, errors.New("a file of platform settings is one YAML document; remove the `---` separator and what follows it")
 	}
 	if len(f.Platforms) == 0 {
-		return nil, errors.New("an adapter file defines its platforms under a `platforms:` key, and this one defines none")
+		return nil, errors.New("a file of platform settings defines its platforms under a `platforms:` key, and this one defines none")
 	}
 	return f.Platforms, nil
 }
