@@ -145,9 +145,10 @@ func TestTheTableCheckSeesEachFault(t *testing.T) {
 }
 
 // What the search does not look in: history that stays as written (the lab's results, the spec's earlier decisions, the plans),
-// other checkouts, build output, and files that are never read (secrets).
+// other checkouts, build output, the chart's list of the old keys it refuses (it names them on purpose, and tests/helm keeps it
+// equal to the table), and files that are never read (secrets).
 var skipDirs = []string{".git", ".worktrees", ".superpowers", "node_modules", "bin", "vendor", "tests/lab/results", "tests/lab/evidence",
-	"tests/lab/logs", "tests/lab/captures", "docs/design", "docs/superpowers", "internal/renames", "docs/site/_build", "site"}
+	"tests/lab/logs", "tests/lab/captures", "docs/design", "docs/superpowers", "internal/renames", "deploy/helm/port49/files/renamed-keys.yaml", "docs/site/_build", "site"}
 
 func skipped(rel string) bool {
 	for _, d := range skipDirs {

@@ -315,3 +315,40 @@ the config names, so a drift would fail loudly, not silently). Called with the r
   secret: {secretName: {{ .Values.broker.directory.keytabSecret }}, defaultMode: 0440}
 {{- end }}
 {{- end }}
+
+{{/*
+An old key in config.port49d or config.broker stops the install here, with its new name: port49d and port49-broker refuse the key
+and every pod would crash-loop after an upgrade. The keys are in files/renamed-keys.yaml, which tests/helm keeps equal to the names
+port49 has renamed. A path step is a key, `*` (each key of a map) or `[]` (each item of a list); `value` makes the rule about that
+value of the key, not about the key.
+*/}}
+{{- define "port49.renamedKeys" -}}
+{{- $d := . -}}
+{{- range $rule := (.root.Files.Get "files/renamed-keys.yaml" | fromYamlArray) -}}
+{{- include "port49.renamedKeyWalk" (dict "node" $d.node "rule" $rule "steps" $rule.path "at" (printf "config.%s" $d.file)) -}}
+{{- end -}}
+{{- end }}
+{{- define "port49.renamedKeyWalk" -}}
+{{- $d := . -}}
+{{- $step := first .steps -}}
+{{- $rest := rest .steps -}}
+{{- if eq $step "[]" -}}
+{{- if kindIs "slice" .node -}}
+{{- range $item := .node -}}
+{{- include "port49.renamedKeyWalk" (dict "node" $item "rule" $d.rule "steps" $rest "at" (printf "%s[]" $d.at)) -}}
+{{- end -}}
+{{- end -}}
+{{- else if kindIs "map" .node -}}
+{{- if eq $step "*" -}}
+{{- range $k, $v := .node -}}
+{{- include "port49.renamedKeyWalk" (dict "node" $v "rule" $d.rule "steps" $rest "at" (printf "%s.%s" $d.at $k)) -}}
+{{- end -}}
+{{- else if hasKey .node $step -}}
+{{- if $rest -}}
+{{- include "port49.renamedKeyWalk" (dict "node" (index $d.node $step) "rule" $d.rule "steps" $rest "at" (printf "%s.%s" $d.at $step)) -}}
+{{- else if or (not (index $d.rule "value")) (eq (printf "%v" (index $d.node $step)) (index $d.rule "value")) -}}
+{{- fail (printf "%s.%s: %s. port49d and port49-broker refuse it, so every pod would fail at its start; change it here." $d.at $step $d.rule.say) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end }}

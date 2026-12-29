@@ -224,3 +224,16 @@ func TestTheInventoryRefusalsAreReachedOnRealHelm(t *testing.T) {
 		}
 	}
 }
+
+// Real helm refuses each old key of the server configs with its new name, as the Go renderer does.
+func TestAnOldConfigKeyIsRefusedAtRenderOnRealHelm(t *testing.T) {
+	for _, k := range chartRenamedKeys(t) {
+		for _, file := range []string{"port49d", "broker"} {
+			text := listed(file, k.Path[:len(k.Path)-1], k.Path[len(k.Path)-1], k.Value)
+			_, out, err := helmTemplate(t, baseValues(t, text)...)
+			if err == nil || !strings.Contains(out, k.Say) {
+				t.Errorf("config.%s %v: %v, want a refusal with %q\n%s", file, k.Path, err, k.Say, out)
+			}
+		}
+	}
+}

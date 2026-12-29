@@ -1,0 +1,15 @@
+# Old keys of config.port49d and config.broker, which the chart refuses at render (port49.renamedKeys). tests/helm keeps this list equal to
+# the names port49 has renamed: change a row of internal/renames and this file, in the same commit.
+- {scope: broker.identity type, old: x509, path: [broker, identity, "*", "[]", type], value: x509, say: "`x509` is now called `certificate`"}
+- {scope: config.EtcdConfig, old: daemon, path: [stores, "*", etcd, daemon], say: "`daemon` is now called `port49d`"}
+- {scope: config.sessionYAML, old: ceiling_warning, path: [session, ceiling_warning], say: "`ceiling_warning` is now called `end_warning`"}
+- {scope: config.sessionYAML, old: ceiling_warning_platforms, path: [session, ceiling_warning_platforms], say: "`ceiling_warning_platforms` is now called `end_warning_platforms`"}
+- {scope: config.sessionYAML, old: staleness_ceiling, path: [session, staleness_ceiling], say: "`staleness_ceiling` is now called `stale_after`"}
+- {scope: config.fileConfig, old: policy, path: [policy], say: "`policy:` is now `policy_file:`, with `policy_watch_interval:` beside it, written at the top level"}
+- {scope: config.BrokerConfig, old: policy_file, path: [broker, policy_file], say: "`policy_file` is no longer inside `broker:`: write it at the top level, beside `broker:`"}
+- {scope: config.BrokerConfig, old: policy_watch_interval, path: [broker, policy_watch_interval], say: "`policy_watch_interval` is no longer inside `broker:`: write it at the top level, beside `broker:`"}
+- {scope: config.limitsYAML, old: per_nas_connections, path: [limits, per_nas_connections], say: "`per_nas_connections` is now called `max_connections_per_device`"}
+- {scope: config.BrokerConfig, old: max_conns_per_principal, path: [broker, max_conns_per_principal], say: "`max_conns_per_principal` is now called `max_connections_per_principal`"}
+- {scope: config.BrokerConfig, old: max_pending_conns_per_source, path: [broker, max_pending_conns_per_source], say: "`max_pending_conns_per_source` is now called `max_pending_connections_per_source`"}
+- {scope: config.identityVerifierYAML, old: trust_anchor_file, path: [broker, identity, "*", "[]", trust_anchor_file], say: "`trust_anchor_file` is now called `client_ca_file`"}
+- {scope: config.BrokerConfig, old: client_ca_file, path: [broker, client_ca_file], say: "`client_ca_file` is now called `broker.identity.humans[].client_ca_file`"}
