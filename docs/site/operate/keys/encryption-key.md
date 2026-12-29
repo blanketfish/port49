@@ -197,7 +197,7 @@ Then add the key to the config, check it ([port49d](../../reference/commands/por
 
 ## Before you remove the old encryption key {#before-step-3}
 
-!!! danger "Step 3 is the only step that loses data"
+!!! danger "Only step 3 loses data"
     Done too early, people lose their sessions, and can't sign in with a password.
 
 Go on only when all three are true:
@@ -212,7 +212,8 @@ Go on only when all three are true:
    [`kubectl get --raw`](../check-health.md)):
 
     ```sh title="On the broker server"
-    curl -s 127.0.0.1:9050/metrics | grep -E 'pins_|port49_store_upkeep_held'
+    curl -s 127.0.0.1:9050/metrics |
+      grep -e '^port49_store_upkeep_held' -e '^port49_directory_entries_under_previous_key' -e '^port49_directory_entries_reencrypt_last_complete_timestamp_seconds'
     ```
 
     On the broker with `port49_store_upkeep_held 1`, `port49_directory_entries_under_previous_key` must be 0, and
