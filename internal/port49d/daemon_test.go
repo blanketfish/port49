@@ -33,6 +33,23 @@ const runKeys = "keys:\n  k:\n    current: {version: 1, secret_ref: env:PORT49_K
 // config alone holds the key sets (T_RUN_SECRET is what writeRunConfigWith sets).
 const runDaemonKeys = "keys:\n  k:\n    current: {version: 1, secret_ref: env:T_RUN_SECRET}\n"
 
+// withNoPolicy is a run config (raw) cut before its broker: block, with the top-level policy_file and policy_watch_interval
+// lines taken out and runDaemonKeys put in their place: the lab's mode, a port49d with no policy.
+func withNoPolicy(raw []byte) []byte {
+	head := raw
+	if i := bytes.Index(raw, []byte("\nbroker:")); i >= 0 {
+		head = raw[:i+1]
+	}
+	var out []byte
+	for _, ln := range bytes.SplitAfter(head, []byte("\n")) {
+		if bytes.HasPrefix(ln, []byte("policy_file:")) || bytes.HasPrefix(ln, []byte("policy_watch_interval:")) {
+			continue
+		}
+		out = append(out, ln...)
+	}
+	return append(out, runDaemonKeys...)
+}
+
 // labKeyRun is lab_key's set, which the fixtures' inventories pin.
 const labKeyRun = "  lab_key:\n    current: {version: 1, secret_ref: env:PORT49_KEY_RUN}\n"
 

@@ -70,7 +70,7 @@ func (f *fleet) twoStoresOn(t *testing.T, srv *etcdtest.Server) {
 	f.dsrv, f.dproxy, f.ddproxy = srv, etcdtest.NewProxy(t, ep), etcdtest.NewProxy(t, ep)
 	dc, dk := srv.ClientFiles(t, "port49-daemon")
 	bc, bk := srv.ClientFiles(t, "port49-broker")
-	withDirectory(t, f.daemon, f.ddproxy, srv, "daemon", dc, dk)
+	withDirectory(t, f.daemon, f.ddproxy, srv, "port49d", dc, dk)
 	withDirectory(t, f.broker, f.dproxy, srv, "broker", bc, bk)
 }
 
@@ -984,7 +984,7 @@ func TestADaemonServesNothingBeforeItsMarksLoad(t *testing.T) {
 	f.judged(t)
 	var cut atomic.Bool
 	stderr = onWrite{w: &out, hook: func(line string) {
-		if strings.Contains(line, "port49d: directory store: the daemon's etcd certificate") && cut.CompareAndSwap(false, true) {
+		if strings.Contains(line, "port49d: directory store: port49d's etcd certificate") && cut.CompareAndSwap(false, true) {
 			f.ddproxy.Hang(true)
 		}
 	}}

@@ -713,7 +713,7 @@ func TestRunWithNoPolicySaysWhatSIGHUPDoesNotReload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(cfgPath, append(raw[:strings.Index(string(raw), "\nbroker:")+1], runDaemonKeys...), 0o600); err != nil {
+	if err := os.WriteFile(cfgPath, withNoPolicy(raw), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -739,7 +739,7 @@ func TestRunWithNoPolicySaysWhatSIGHUPDoesNotReload(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, &out, "port49d: SIGHUP: the inventory file and the TACACS+ keys were not reloaded, because the config has no "+
-		"`broker:` or `policy:` block. port49d still answers a device you removed from the inventory. To load both, run "+
+		"`broker:` block and no `policy_file`. port49d still answers a device you removed from the inventory. To load both, run "+
 		"`port49d check-config`, then restart port49d (with the memory store, a restart ends every session)\n")
 }
 

@@ -36,7 +36,7 @@ func TestRunLeavesOutAUsernameItDoesNotKnow(t *testing.T) {
 				t.Fatal(err)
 			}
 			if !withPolicy {
-				raw = append(raw[:bytes.Index(raw, []byte("\nbroker:"))+1], runDaemonKeys...)
+				raw = withNoPolicy(raw)
 			}
 			configure := func(block string) {
 				t.Helper()
