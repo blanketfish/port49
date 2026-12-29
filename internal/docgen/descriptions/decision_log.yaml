@@ -227,6 +227,8 @@ purpose: "On a `mint` record, what the caller said the tokens are for (`port49 w
 store_call: "On a record refused `store_unavailable` because a call to the store failed, what the broker was doing: `reserve_idempotency_key`, `record_oidc_owner`, `read_revocations`, `read_logouts`, `read_supersede_mark`, `write_policy_blob`, `check_second_factor`, `hold_idempotency_key`, `count_unused_tokens`, `write_token` or `confirm_no_revocation`. Only records from a request for a token carry it, and those that share its sign-in checks. On any other record, its absence says nothing: see [A login was refused with store_unavailable](../troubleshoot/etcd.md#a-login-was-refused-with-store_unavailable)."
 store_outcome: "How the failed call named by `store_call` ended, in the words of the `outcome` label of `port49_store_calls_total`: `timeout`, `deadline`, `deadline_on_entry`, `unavailable`, `refused`, `canceled`, `saturated`, `circuit_open`, `feed_behind` or `error`. The store's own error is never logged. If it is missing, port49 does not know how the call ended."
 revocation.by: "What the revocation was made by, such as a principal or a certificate."
+revocation.kind: "The kind of an entry this port49 does not know, undone with `by: unknown`, as `port49 revoke --list` printed it."
+revocation.key: "The key of an entry this port49 does not know, undone with `by: unknown`, as `port49 revoke --list` printed it."
 revocation.issuer: "The issuer of a certificate revoked by serial."
 revocation.serial: "The serial of a certificate revoked by serial."
 revocation.oidc_issuer: "The OIDC issuer of a session or subject ended by a back-channel logout or a revocation by `sid` or `sub`."

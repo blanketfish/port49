@@ -51,8 +51,10 @@ var ErrNotRevoked = errors.New("broker: no such revocation is in force")
 const (
 	ByPrincipal = store.RevocationPrincipal
 	ByCert      = store.RevocationCert
-	ByOwn       = "self"
-	ByKey       = "key"
+	// ByUnknown is an undone entry of a kind this port49 does not know.
+	ByUnknown = "unknown"
+	ByOwn     = "self"
+	ByKey     = "key"
 
 	ByLogoutSid = store.OIDCSid // an OIDC session ended (plan 7h)
 	ByLogoutSub = store.OIDCSub // every session of an OIDC subject ended
@@ -64,7 +66,9 @@ const (
 type RevokeRequest struct {
 	Principal      string
 	Issuer, Serial string
-	Origin         string
+	// UnknownKind and UnknownKey name an entry of a kind this port49 does not know, as --list gave them: an undo only.
+	UnknownKind, UnknownKey string
+	Origin                  string
 }
 
 // RevokeReport is what a revocation reached. Err is the first step after
@@ -130,6 +134,18 @@ type RevokeReport struct {
 // accepts) is kept. It returns the mark's kind and key.
 func (req RevokeRequest) normal() (RevokeRequest, string, string, error) {
 	byCert := req.Issuer != "" || req.Serial != ""
+	if req.UnknownKind != "" || req.UnknownKey != "" {
+		switch {
+		case byCert || req.Principal != "":
+			return req, "", "", fmt.Errorf("%w: an entry of an unknown kind is named by its kind and key alone", ErrBadRevocation)
+		case req.UnknownKind == "" || req.UnknownKey == "" || len(req.UnknownKind) > 64 || len(req.UnknownKey) > 4096 ||
+			printsafe.Line(req.UnknownKind, 64) != req.UnknownKind || printsafe.Line(req.UnknownKey, 4096) != req.UnknownKey:
+			return req, "", "", fmt.Errorf("%w: an entry of an unknown kind is named by its kind and its key, both, as `port49 revoke --list` prints them", ErrBadRevocation)
+		case store.KnownRevocationKind(req.UnknownKind):
+			return req, "", "", fmt.Errorf("%w: %q is a kind this port49 knows: undo it with --principal or --cert", ErrBadRevocation, req.UnknownKind)
+		}
+		return req, req.UnknownKind, req.UnknownKey, nil
+	}
 	switch {
 	case (req.Principal != "") == byCert:
 		return req, "", "", ErrBadRevocation
@@ -457,6 +473,9 @@ func (b *Broker) Lift(ctx context.Context, req RevokeRequest) (RevokeReport, err
 		b.Conns.Revoked(cur, false)
 	}
 	rep := RevokeReport{Request: req, By: cur.Kind, Mark: cur}
+	if !store.KnownRevocationKind(cur.Kind) {
+		rep.By = ByUnknown
+	}
 	rep.Attempted = b.Persist != nil
 	rep.Saved, rep.SaveErr = b.persist(ctx)
 	b.recordRevocation(b.Now(), rep, decision.VerdictPermit, decision.RevocationUndone, "undone")
@@ -627,6 +646,8 @@ func (b *Broker) recordRevocation(now time.Time, rep RevokeReport, verdict strin
 	switch rep.By {
 	case ByCert:
 		body.Issuer, body.Serial = rep.Request.Issuer, rep.Request.Serial
+	case ByUnknown:
+		body.Kind, body.Key = rep.Mark.Kind, rep.Mark.Key
 	default:
 		rec.Principal = rep.Request.Principal // ByKey: the context's owner, when one was read
 	}
@@ -655,6 +676,9 @@ func (b *Broker) recordRevocation(now time.Time, rep RevokeReport, verdict strin
 // the broker compares it: lower-case hex, no colons, no leading zeros
 // (M23).
 func (r RevokeReport) what() string {
+	if !store.KnownRevocationKind(r.Mark.Kind) {
+		return markWhat(r.Mark)
+	}
 	if r.Mark.Kind == store.RevocationPrincipal {
 		return r.Request.Principal
 	}
@@ -664,6 +688,9 @@ func (r RevokeReport) what() string {
 
 // flags are the port49 revoke flags that name the same credential.
 func (r RevokeReport) flags() string {
+	if !store.KnownRevocationKind(r.Mark.Kind) {
+		return UnknownUndoFlags(r.Mark)
+	}
 	if r.Mark.Kind == store.RevocationPrincipal {
 		return "--principal " + r.Request.Principal
 	}
@@ -857,7 +884,8 @@ func RevocationsText(rs []store.Revocation, liftOf func(kind, key string) (store
 			}
 		}
 		if !store.KnownRevocationKind(r.Kind) {
-			line += "; this port49 does not act on it: upgrade it if a newer port49 wrote this, otherwise end the access again with port49 revoke"
+			line += "; this port49 does not act on it: if a newer port49 wrote it, upgrade this one; otherwise end the access again with " +
+				"port49 revoke, then remove this entry with: port49 revoke --undo " + UnknownUndoFlags(r)
 		}
 		lines = append(lines, line)
 	}
@@ -873,4 +901,9 @@ func markWhat(r store.Revocation) string {
 		return fmt.Sprintf("unknown kind %q: %s", printsafe.Line(r.Kind, 64), printsafe.Line(r.Key, 300))
 	}
 	return "principal " + r.Key
+}
+
+// UnknownUndoFlags are the flags that name an entry of an unknown kind as `port49 revoke --list` prints it, quoted for a shell.
+func UnknownUndoFlags(r store.Revocation) string {
+	return "--unknown-kind " + shellQuote(r.Kind) + " --unknown-key " + shellQuote(r.Key)
 }

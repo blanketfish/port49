@@ -1420,3 +1420,63 @@ func TestAMarkOfAnUnknownKindIsListedAsUnknown(t *testing.T) {
 		t.Fatalf("the API says %+v", mark)
 	}
 }
+
+// oddStore holds revocations of a kind this port49 does not know, as an older port49 left them: no write of this one makes one.
+type oddStore struct {
+	store.Store
+	odd map[[2]string]store.Revocation
+}
+
+func (o *oddStore) GetRevocation(ctx context.Context, kind, key string) (store.Revocation, error) {
+	if r, ok := o.odd[[2]string{kind, key}]; ok {
+		return r, nil
+	}
+	return o.Store.GetRevocation(ctx, kind, key)
+}
+
+func (o *oddStore) DeleteRevocation(ctx context.Context, kind, key string, by store.Lift) error {
+	if _, ok := o.odd[[2]string{kind, key}]; ok {
+		delete(o.odd, [2]string{kind, key})
+		return nil
+	}
+	return o.Store.DeleteRevocation(ctx, kind, key, by)
+}
+
+// `port49 revoke --undo` removes an entry that --list shows as unknown kind, by what the list prints for it: the entry is gone from the
+// store and the marks, the count of unknown entries falls to 0 (which ends the alert), and the record is the undo's, naming no guess.
+func TestAnUnknownKindEntryIsRemovedByWhatTheListPrints(t *testing.T) {
+	f := newFixture(t, 8)
+	odd := store.Revocation{Kind: "cert", Key: "CN=Old CA|0b", At: f.now, Origin: "o"}
+	f.b.Store = &oddStore{Store: f.st, odd: map[[2]string]store.Revocation{{odd.Kind, odd.Key}: odd}}
+	f.b.Marks = store.NewMarks()
+	unknown := -1
+	f.b.Marks.CountUnknown(func(n int) { unknown = n })
+	f.b.Marks.Set(odd, true)
+	if unknown != 1 {
+		t.Fatalf("counted %d", unknown)
+	}
+	listed := listedMark(odd)
+	if listed.Kind != "unknown" || listed.UnknownKind != "cert" || listed.UnknownKey != "CN=Old CA|0b" {
+		t.Fatalf("the list gives %+v", listed)
+	}
+	if _, err := f.b.Lift(context.Background(), RevokeRequest{UnknownKind: "principal", UnknownKey: "user:a@example.com", Origin: "api x"}); !errors.Is(err, ErrBadRevocation) {
+		t.Fatalf("a known kind is taken for an unknown one: %v", err)
+	}
+	rep, err := f.b.Lift(context.Background(), RevokeRequest{UnknownKind: listed.UnknownKind, UnknownKey: listed.UnknownKey, Origin: "api x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if unknown != 0 || f.b.Marks.Len() != 0 {
+		t.Fatalf("after the undo: counted %d, %d marks", unknown, f.b.Marks.Len())
+	}
+	if !strings.Contains(rep.LiftedText(), `unknown kind "cert": CN=Old CA|0b`) {
+		t.Fatalf("the answer says %q", rep.LiftedText())
+	}
+	body := eventsOf(f.records(t), "revoke")[0]["revocation"].(map[string]any)
+	if body["by"] != "unknown" || body["kind"] != "cert" || body["key"] != "CN=Old CA|0b" {
+		t.Fatalf("the record: %v", body)
+	}
+	if _, err := f.b.Lift(context.Background(), RevokeRequest{UnknownKind: "cert", UnknownKey: "CN=Old CA|0b", Origin: "api x"}); !errors.Is(err, ErrNotRevoked) {
+		t.Fatalf("a second undo: %v", err)
+	}
+}

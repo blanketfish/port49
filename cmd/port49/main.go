@@ -97,6 +97,7 @@ const usage = `usage:
   port49 revoke --device NAME --username NAME
   port49 revoke --sid SID --sid-issuer ISSUER
   port49 revoke --undo (--principal PRINCIPAL | --cert FILE | --cert-issuer DN --cert-serial HEX)
+  port49 revoke --undo --unknown-kind KIND --unknown-key KEY
   port49 revoke --list
   port49 revoke --mine [--device NAME --username NAME]
   port49 directory forget PRINCIPAL

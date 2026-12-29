@@ -522,7 +522,10 @@ type ForgetPrincipal struct {
 // Revocation is what a revocation reached (spec §5.7): identity, never a
 // credential. A count of zero is absent.
 type Revocation struct {
-	By     string `json:"by"`
+	By string `json:"by"`
+	// Kind and Key name an entry of a kind this port49 does not know that was undone (by "unknown"), as `port49 revoke --list` printed it.
+	Kind   string `json:"kind,omitempty"`
+	Key    string `json:"key,omitempty"`
 	Issuer string `json:"issuer,omitempty"`
 	Serial string `json:"serial,omitempty"`
 	// OIDCIssuer and Sid or Sub name an OIDC session or subject a

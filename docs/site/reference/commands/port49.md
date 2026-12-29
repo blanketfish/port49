@@ -915,6 +915,7 @@ port49 revoke (--cert FILE | --cert-issuer DN --cert-serial HEX)
 port49 revoke --device NAME --username NAME
 port49 revoke --sid SID --sid-issuer ISSUER
 port49 revoke --undo (--principal PRINCIPAL | --cert FILE | --cert-issuer DN --cert-serial HEX)
+port49 revoke --undo --unknown-kind KIND --unknown-key KEY
 port49 revoke --list
 port49 revoke --mine [--device NAME --username NAME]
 ```
@@ -939,6 +940,8 @@ If every broker is down, use `port49-broker revoke --offline` on the broker's ho
 | `--sid` | `SID` | End what one sign-in at the identity provider started: its session ID (sid), from the log. Needs --sid-issuer. |
 | `--sid-issuer` | `ISSUER` | With --sid: the identity provider's issuer URL, as the log names it. |
 | `--undo` | nothing | Undo a revocation of a --principal or a certificate. Sessions it ended stay ended until the person logs in to the device again. |
+| `--unknown-key` | `KEY` | With --undo and --unknown-kind: the entry's key, as --list prints it. |
+| `--unknown-kind` | `KIND` | With --undo and --unknown-key: remove an entry that --list shows as unknown kind, named as --list prints it. |
 | `--username` | `NAME` | With --device: the user name on the device. |
 | `--yes` | nothing | With --principal: don't ask before revoking. It asks only at a terminal. |
 
@@ -947,6 +950,7 @@ Example:
 ```sh title="On your computer"
 port49 revoke --principal user:alice@example.com
 port49 revoke --undo --principal user:alice@example.com
+port49 revoke --undo --unknown-kind KIND --unknown-key KEY
 ```
 
 Exit codes:

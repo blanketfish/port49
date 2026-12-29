@@ -358,3 +358,16 @@ func TestThePromptIsInTheAgentsLog(t *testing.T) {
 		t.Fatalf("the log carries proof material: %q", log.String())
 	}
 }
+
+// The touch for an undo of an entry that --list shows as unknown kind is bound to the words the broker signs it under.
+func TestAnUndoOfAnUnknownKindEntryIsBoundToItsKindAndKey(t *testing.T) {
+	call, err := classifyAdmin(AdminRequest{Method: "POST", Path: "/v1/revocations/lift",
+		Body: []byte(`{"unknown_kind":"cert","unknown_key":"CN=Old CA|0b"}`)})
+	if err != nil || call.op != "undo" || call.target != `unknown kind "cert": CN=Old CA|0b` {
+		t.Fatalf("%+v %v", call, err)
+	}
+	if _, err := classifyAdmin(AdminRequest{Method: "POST", Path: "/v1/revocations/lift",
+		Body: []byte(`{"unknown_kind":"cert","principal":"user:a@example.com"}`)}); err == nil {
+		t.Fatal("an unknown kind beside a principal was accepted")
+	}
+}

@@ -41,6 +41,9 @@ func revokeCmd(args []string, stdout, stderr io.Writer) int {
 	serial := fs.String("cert-serial", "", "With --cert-issuer: the certificate's serial number, in hex.")
 	lift := fs.Bool("undo", false, "Undo a revocation of a --principal or a certificate. Sessions it ended stay ended until "+
 		"the person logs in to the device again.")
+	unknownKind := fs.String("unknown-kind", "", "With --undo and --unknown-key: remove an entry that --list shows as unknown kind, "+
+		"named as --list prints it.")
+	unknownKey := fs.String("unknown-key", "", "With --undo and --unknown-kind: the entry's key, as --list prints it.")
 	list := fs.Bool("list", false, "List the revocations in force. Only --principal and certificate revocations are on it.")
 	mine := fs.Bool("mine", false, "End all your own sessions and delete your unused tokens. Add --device and --username "+
 		"to end just one. Your next login to a device also lets back in any session still open there under your user "+
@@ -91,6 +94,10 @@ func revokeCmd(args []string, stdout, stderr io.Writer) int {
 		return cmdhelp.Wrong(fs, "--cert, or --cert-issuer and --cert-serial; not both")
 	case byCert && *certFile == "" && (*issuer == "" || *serial == ""):
 		return cmdhelp.Wrong(fs, "a certificate is named by --cert-issuer and --cert-serial, both")
+	case (*unknownKind != "" || *unknownKey != "") && (!*lift || *principal != "" || byCert || byKey || bySid || *mine || *list):
+		return cmdhelp.Wrong(fs, "--unknown-kind and --unknown-key go with --undo alone: they name an entry that --list shows as unknown kind")
+	case (*unknownKind == "") != (*unknownKey == ""):
+		return cmdhelp.Wrong(fs, "an entry of an unknown kind is named by --unknown-kind and --unknown-key, both, as --list prints them")
 	case byKey && *lift:
 		return cmdhelp.Wrong(fs, "--undo names a principal or a certificate; a key (a session) has no mark to undo")
 	}
@@ -101,13 +108,13 @@ func revokeCmd(args []string, stdout, stderr io.Writer) int {
 		return revokeList(stdout, stderr)
 	}
 	forms := 0
-	for _, set := range []bool{*principal != "", byCert, byKey, bySid} {
+	for _, set := range []bool{*principal != "", byCert, byKey, bySid, *unknownKind != ""} {
 		if set {
 			forms++
 		}
 	}
 	if forms == 0 && *lift {
-		return cmdhelp.Wrong(fs, "say which revocation to undo: --principal or --cert")
+		return cmdhelp.Wrong(fs, "say which revocation to undo: --principal, --cert, or --unknown-kind with --unknown-key")
 	}
 	if forms == 0 {
 		return cmdhelp.Wrong(fs, which)
@@ -145,8 +152,9 @@ func revokeCmd(args []string, stdout, stderr io.Writer) int {
 		rev = api.RevokeRequest{Principal: *principal}
 	}
 	if *lift {
-		l := api.LiftRequest{Principal: rev.Principal, CertIssuer: rev.CertIssuer, CertSerial: rev.CertSerial}
-		return revokeAdmin("lift", "/v1/revocations/lift", l, stdout, stderr)
+		l := api.LiftRequest{Principal: rev.Principal, CertIssuer: rev.CertIssuer, CertSerial: rev.CertSerial,
+			UnknownKind: *unknownKind, UnknownKey: *unknownKey}
+		return revokeAdmin("undo", "/v1/revocations/lift", l, stdout, stderr)
 	}
 	if *principal != "" && !*yes && confirmTTY() && !confirmRevoke(*principal, stderr) {
 		fmt.Fprintln(stderr, "port49 revoke: nothing was revoked")

@@ -463,7 +463,7 @@ port49_directory_entries_unreadable > 0 and on(instance) port49_store_upkeep_hel
 
 **ticket**, at once. port49 does not know what a revocation in the store ends, so it does not act on it.
 
-**Do:** Run [`port49 revoke --list`](commands/port49.md#port49-revoke) to see the entry as `unknown kind`; the log names it too. If a newer port49 wrote it, upgrade this one. Otherwise end the access again with `port49 revoke`.
+**Do:** Run [`port49 revoke --list`](commands/port49.md#port49-revoke) to see the entry as `unknown kind`; the log names it too. If a newer port49 wrote it, upgrade this one. Otherwise end the access again with `port49 revoke`, then remove the entry with `port49 revoke --undo --unknown-kind KIND --unknown-key KEY`, as `--list` prints them. The metric falls to 0 and the alert ends.
 
 ```promql title="expr in port49.rules.yaml"
 port49_revocations_in_force{by="unknown"} > 0

@@ -268,7 +268,7 @@ groups:
         expr: "port49_revocations_in_force{by=\"unknown\"} > 0"
         labels: {severity: ticket}
         annotations:
-          summary: "This port49 does not know what a revocation in the store ends, so it does not act on it, and the person or certificate it was meant for still has access. If a newer port49 wrote it, upgrade this one. Otherwise end the access again with `port49 revoke`. The log names the entry, and `port49 revoke --list` shows it as unknown kind."
+          summary: "This port49 does not know what a revocation in the store ends, so it does not act on it, and the person or certificate it was meant for still has access. If a newer port49 wrote it, upgrade this one. Otherwise end the access again with `port49 revoke`, then remove the entry with `port49 revoke --undo --unknown-kind KIND --unknown-key KEY`, as `port49 revoke --list` prints them (the log line has the command written out)."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_revocations_unknown_kind"
       - alert: port49_store_feed_rescans
         expr: "increase(port49_store_feed_rescans_total[10m]) > 0"

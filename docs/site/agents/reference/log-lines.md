@@ -281,7 +281,7 @@ gauge has not fallen.
 
 **It means:** another version of port49 wrote that revocation, or it was written before a kind was renamed. This port49 does not act on it, so the person or certificate it was meant for still has access. [port49_revocations_unknown_kind](alerts.md#port49_revocations_unknown_kind) fires.
 
-**Do this:** if a newer port49 wrote it, upgrade this one. Otherwise run [`port49 revoke`](commands/port49.md#port49-revoke) again for the same person or certificate.
+**Do this:** if a newer port49 wrote it, upgrade this one. Otherwise run [`port49 revoke`](commands/port49.md#port49-revoke) again for the same person or certificate, then remove the entry: run `port49 revoke --undo --unknown-kind KIND --unknown-key KEY` with the kind and key that `port49 revoke --list` prints for it (the log line has the command written out). The alert ends when no entry is left.
 
 ## What happens at the connection limit
 

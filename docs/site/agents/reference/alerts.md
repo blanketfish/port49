@@ -855,11 +855,11 @@ port49_directory_entries_unreadable > 0 and on(instance) port49_store_upkeep_hel
 
 **Severity:** ticket. **For:** none. **Family:** [Stores](#stores).
 
-This port49 does not know what a revocation in the store ends, so it does not act on it, and the person or certificate it was meant for still has access. If a newer port49 wrote it, upgrade this one. Otherwise end the access again with `port49 revoke`.
+This port49 does not know what a revocation in the store ends, so it does not act on it, and the person or certificate it was meant for still has access. If a newer port49 wrote it, upgrade this one.
 
-The log names the entry, and `port49 revoke --list` shows it as unknown kind.
+Otherwise end the access again with `port49 revoke`, then remove the entry with `port49 revoke --undo --unknown-kind KIND --unknown-key KEY`, as `port49 revoke --list` prints them (the log line has the command written out).
 
-**Do:** Run [`port49 revoke --list`](commands/port49.md#port49-revoke) to see the entry as `unknown kind`; the log names it too. If a newer port49 wrote it, upgrade this one. Otherwise end the access again with `port49 revoke`.
+**Do:** Run [`port49 revoke --list`](commands/port49.md#port49-revoke) to see the entry as `unknown kind`; the log names it too. If a newer port49 wrote it, upgrade this one. Otherwise end the access again with `port49 revoke`, then remove the entry with `port49 revoke --undo --unknown-kind KIND --unknown-key KEY`, as `--list` prints them. The metric falls to 0 and the alert ends.
 
 **Why this threshold:** A newer port49 wrote it, or it predates a rename. It locks nobody out, so someone must end the access again. One is enough.
 

@@ -194,13 +194,17 @@ func (b *Broker) revocationsLift(w http.ResponseWriter, r *http.Request) {
 	bad := "the body is not an undo: name a principal, or a certificate's cert_issuer and cert_serial"
 	if decodeAdminBody(body, &req) == nil {
 		var err error
-		rr, kind, _, err = RevokeRequest{Principal: req.Principal, Issuer: req.CertIssuer, Serial: req.CertSerial}.normal()
+		rr, kind, _, err = RevokeRequest{Principal: req.Principal, Issuer: req.CertIssuer, Serial: req.CertSerial,
+			UnknownKind: req.UnknownKind, UnknownKey: req.UnknownKey}.normal()
 		if err != nil {
 			bad = strings.TrimPrefix(err.Error(), "broker: ")
 		} else {
 			bad = ""
 			target = rr.Principal
-			if kind == store.RevocationCert {
+			if !store.KnownRevocationKind(kind) {
+				rec.Revocation.By, rec.Revocation.Kind, rec.Revocation.Key = ByUnknown, rr.UnknownKind, rr.UnknownKey
+				target = fmt.Sprintf("unknown kind %q: %s", rr.UnknownKind, rr.UnknownKey) // as the agent signs it
+			} else if kind == store.RevocationCert {
 				rec.Revocation.By, rec.Revocation.Issuer, rec.Revocation.Serial = ByCert, rr.Issuer, rr.Serial
 				target = certTargetOf(rr)
 			} else {
@@ -555,7 +559,7 @@ func listedMark(m store.Revocation) api.Revocation {
 	case m.Kind == store.RevocationCert && i >= 0:
 		mark.Kind, mark.CertIssuer, mark.CertSerial = store.RevocationCert, m.Key[:i], m.Key[i+1:]
 	case !store.KnownRevocationKind(m.Kind):
-		mark.Kind = "unknown"
+		mark.Kind, mark.UnknownKind, mark.UnknownKey = "unknown", m.Kind, m.Key
 	default:
 		mark.Kind, mark.Principal = "principal", m.Key
 	}

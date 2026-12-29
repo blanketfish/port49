@@ -179,20 +179,23 @@ func classifyAdmin(req AdminRequest) (adminCall, error) {
 			return bad("not an undo", err)
 		}
 		switch {
-		case l.Principal != "" && l.CertIssuer == "" && l.CertSerial == "":
+		case l.UnknownKind != "" && l.UnknownKey != "" && l.Principal == "" && l.CertIssuer == "" && l.CertSerial == "":
+			// An entry --list shows as unknown kind: the target is what the broker signs it as (admin_api.go revocationsLift).
+			return adminCall{"undo", fmt.Sprintf("unknown kind %q: %s", l.UnknownKind, l.UnknownKey)}, nil
+		case l.Principal != "" && l.CertIssuer == "" && l.CertSerial == "" && l.UnknownKind == "":
 			p, err := normal.Principal(l.Principal)
 			if err != nil {
 				return bad("an undo of a principal", err)
 			}
 			return adminCall{"undo", p}, nil
-		case l.Principal == "" && l.CertIssuer != "" && l.CertSerial != "":
+		case l.Principal == "" && l.CertIssuer != "" && l.CertSerial != "" && l.UnknownKind == "":
 			t, err := certTarget(l.CertIssuer, l.CertSerial)
 			if err != nil {
 				return bad("an undo of a certificate", err)
 			}
 			return adminCall{"undo", t}, nil
 		}
-		return adminCall{}, adminRefused("an undo names a principal, or a certificate's cert_issuer and cert_serial")
+		return adminCall{}, adminRefused("an undo names a principal, a certificate's cert_issuer and cert_serial, or an unknown kind's unknown_kind and unknown_key")
 	case pathForget:
 		var p api.PrincipalRequest
 		if err := decodeStrict(req.Body, &p); err != nil {

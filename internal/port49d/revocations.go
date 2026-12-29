@@ -17,6 +17,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/blanketfish/port49/internal/broker"
 	"github.com/blanketfish/port49/internal/broker/api"
 	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/daemon/metrics"
@@ -574,8 +575,8 @@ func sayFlagged(out io.Writer, proc string, n int) {
 // a kind was renamed. It names no principal and no certificate, so it enforces nothing.
 func unknownKindSays(proc string, r store.Revocation) string {
 	return fmt.Sprintf("%s: store: this port49 doesn't know what the revocation %s ends (its kind is %q), so it does not act on it. "+
-		"If a newer port49 wrote it, upgrade this one. Otherwise end the access again with `port49 revoke`. "+
-		"`port49 revoke --list` shows it as unknown kind\n", proc, printsafe.Line(r.Key, 300), printsafe.Line(r.Kind, 64))
+		"If a newer port49 wrote it, upgrade this one. Otherwise end the access again with `port49 revoke`, then remove this entry with "+
+		"`port49 revoke --undo %s`\n", proc, printsafe.Line(r.Key, 300), printsafe.Line(r.Kind, 64), broker.UnknownUndoFlags(r))
 }
 
 // watchUnknownMarks says each mark of an unknown kind that arrives in marks, by its key, and counts them in port49_revocations_in_force

@@ -152,7 +152,7 @@ var commandExamples = map[string]string{
 	"keys show":                     "port49 keys show --policy policy.yaml --inventory inventory.yaml leaf1",
 	"hwkey setup":                   "port49 hwkey setup",
 	"hwkey status":                  "port49 hwkey status",
-	"revoke":                        "port49 revoke --principal user:alice@example.com\nport49 revoke --undo --principal user:alice@example.com",
+	"revoke":                        "port49 revoke --principal user:alice@example.com\nport49 revoke --undo --principal user:alice@example.com\nport49 revoke --undo --unknown-kind KIND --unknown-key KEY",
 	"directory forget":              "port49 directory forget user:alice@example.com",
 	"directory reset-second-factor": "port49 directory reset-second-factor user:alice@example.com",
 	"directory unlock":              "port49 directory unlock user:alice@example.com",
