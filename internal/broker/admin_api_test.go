@@ -778,3 +778,39 @@ func TestAnAdminFailureIsOnePrintableBoundedLine(t *testing.T) {
 		t.Fatalf("the detail is not one bounded printable line: %d bytes", len(ans.Detail))
 	}
 }
+
+// The touch for an undo of an entry that --list shows as unknown kind is bound to the target the agent signs
+// (internal/agent TestAnUndoOfAnUnknownKindEntryIsBoundToItsKindAndKey has the same words): the request as the agent sends it runs, and
+// the same proof sent with another key in the body is refused and removes nothing.
+func TestTheTouchForAnUnknownKindUndoIsBoundToItsKindAndKey(t *testing.T) {
+	const (
+		oddBody  = `{"unknown_kind":"cert","unknown_key":"CN=Old CA|0b"}`
+		sameKind = `{"unknown_kind":"cert","unknown_key":"CN=Old CA|0c"}`
+		target   = `unknown kind "cert": CN=Old CA|0b`
+	)
+	f := newMFAFixture(t, withAllAdminRights())
+	odd := &oddStore{Store: f.b.Store, odd: map[[2]string]store.Revocation{
+		{"cert", "CN=Old CA|0b"}: {Kind: "cert", Key: "CN=Old CA|0b", At: f.now, Origin: "o"},
+		{"cert", "CN=Old CA|0c"}: {Kind: "cert", Key: "CN=Old CA|0c", At: f.now, Origin: "o"}}}
+	f.b.Store = odd
+	c := f.alice.conn
+	ch := f.adminAsk(t, c, liftPath, oddBody)
+	if ch.Operation != "undo" || ch.Target != target {
+		t.Fatalf("the challenge shows %q %q, want undo %q", ch.Operation, ch.Target, target)
+	}
+	sig := f.adminSign(t, f.alice.touchKey, ch.Challenge, "POST", liftPath, oddBody, c.adminExporter(t))
+	header := adminHeader(t, ch.Challenge, sig, f.alice.atts)
+	code, raw := f.adminSend(t, c, liftPath, sameKind, header)
+	if code != 401 || decodeAdminAnswer(t, raw).Error != "admin_touch_refused" || len(odd.odd) != 2 {
+		t.Fatalf("another key under the same proof: %d %s, %d entries left", code, decodeAdminAnswer(t, raw).Error, len(odd.odd))
+	}
+	ch = f.adminAsk(t, c, liftPath, oddBody)
+	sig = f.adminSign(t, f.alice.touchKey, ch.Challenge, "POST", liftPath, oddBody, c.adminExporter(t))
+	code, raw = f.adminSend(t, c, liftPath, oddBody, adminHeader(t, ch.Challenge, sig, f.alice.atts))
+	if code != 200 || len(odd.odd) != 1 {
+		t.Fatalf("the proved undo: %d %s, %d entries left", code, raw, len(odd.odd))
+	}
+	if _, ok := odd.odd[[2]string{"cert", "CN=Old CA|0b"}]; ok {
+		t.Fatal("the named entry is still there")
+	}
+}
