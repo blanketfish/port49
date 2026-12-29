@@ -37,7 +37,7 @@ A script should read a command's exit code, not its text: the words are for a pe
 | [`port49 platform upgrade`](#port49-platform-upgrade) | Show what a newer platform set would change, and switch to it with --write. |
 | [`port49 devices check-config`](#port49-devices-check-config) | Check a device's saved configuration against what port49 needs on it. |
 | [`port49 devices capabilities`](#port49-devices-capabilities) | Find devices whose logs contradict what the inventory says they support. |
-| [`port49 keys status`](#port49-keys-status) | Show how far the change to a new TACACS+ key is. |
+| [`port49 keys status`](#port49-keys-status) | Show how many devices still use an old TACACS+ key. |
 | [`port49 keys show`](#port49-keys-show) | Show which TACACS+ key, and which version, to put on a device. |
 | [`port49 hwkey setup`](#port49-hwkey-setup) | Check your security key, and save its two keys in your config file. |
 | [`port49 hwkey status`](#port49-hwkey-status) | Check that your security key is ready for port49. It changes nothing. |
@@ -781,7 +781,7 @@ Exit codes:
 
 ## port49 keys status {#port49-keys-status}
 
-Show how far the change to a new TACACS+ key is.
+Show how many devices still use an old TACACS+ key.
 
 Run it on: your computer. With log files, run it in your policy folder.
 
