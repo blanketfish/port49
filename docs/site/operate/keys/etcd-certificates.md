@@ -225,4 +225,4 @@ The leaked key works until every etcd member has restarted in step 3 of [Replace
 
 With the key of `root`, the broker or the CA, someone may have changed the revocations. Revoke again what is missing in `port49 revoke --list`.
 
-We ran both procedures with systemd and with containers, without port49-inventory. We haven't tested them with Helm.
+We haven't tested either procedure with External Secrets, or replacing the CA while port49-inventory runs.

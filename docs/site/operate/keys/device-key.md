@@ -225,5 +225,3 @@ It lists the version that each device used last:
 ## A device can't log in afterwards
 
 [Find out which key it uses](../../troubleshoot/one-login-fails.md#which-key).
-
-We haven't tested the whole procedure with Helm.
