@@ -30,7 +30,7 @@ The client asks for the scope `openid` and whatever [`scopes`](../reference/conf
 authorization code flow with PKCE (`S256`) and `prompt=login`, and listens on `http://127.0.0.1:<port>/callback`. With
 [`oidc_redirect_port`](../reference/config/client.md#oidc_redirect_port) unset it takes port 18749, and stops with an error if that port is in use. `0` takes a free port.
 
-The config refuses an `oidc` entry under `humans` with no `issuance`, unless an `certificate` entry and `per_login_mfa.idp_mfa` are both there.
+The config refuses an `oidc` entry under `humans` with no `issuance`, unless a `certificate` entry and `per_login_mfa.idp_mfa` are both there.
 
 A refused token is one line in the broker's log an hour at most for each kind, such as
 `identity: a bearer token was refused (identity_unmapped): ...`.
@@ -233,7 +233,7 @@ What each directory accepted from port49 ([OpenLDAP](https://github.com/blanketf
 | Samba AD | refused with LDAP result 1, which port49 counts as a server fault: it stops asking every server | refused with result 8 until `ldap server require strong auth = allow_sasl_over_tls` | works | `in_chain` works |
 | Windows AD | works over `ldap://` with `start_tls: true`. Over `ldaps://` result 7. Result 49 means an unmapped certificate, or that the server's KDC is down | works by default. Refused with result 49 under `LdapEnforceChannelBinding = 2` | works | `in_chain` works |
 
-- `simple` reads its password from `file:/path` when the directory opens. Don't use `env:NAME`: a container's `docker inspect` shows it.
+- `simple` reads its password from `file:/path`. Don't use `env:NAME`: a container's `docker inspect` shows it.
 - A keytab that can't be read, or holds no key for the principal, stops the start, and the log names the key.
 - A refused bind sets `port49_directory_server_up` to 0 for that server, and counts in `port49_directory_queries_total{outcome="refused"}`, as does a refused offer of a changed password, keytab or certificate. The password, keytab and certificate files are read again each minute and at SIGHUP: a changed one is tried with one bind, and the old one stays in use until the directory accepts the new one.
 - Two entries claiming one principal are refused with `identity_ambiguous`, and a username that two entries claim with `username_collision`. The attributes need a case-insensitive matching rule.

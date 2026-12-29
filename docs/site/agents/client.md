@@ -93,7 +93,7 @@ anything, because the broker applies its own roots.
   find out why before you use `--roots`), or it serves no roots because
   [`attestation_roots_file`](../reference/config/port49d.md#broker-identity-per_login_mfa-hardware_key_touch-attestation_roots_file)
   isn't set.
-- `setup` asks before it replaces an `sign_in_key` or `touch_key` that names another key. With no terminal it changes nothing and exits
+- `setup` asks before it replaces a `sign_in_key` or `touch_key` that names another key. With no terminal it changes nothing and exits
   1. It reports a key from `/etc/port49/config.yaml` and doesn't edit it. With several tokens it lists them and exits 2: use
   `--security-key N`. A sign-in key in the TPM, a file or the Secure Enclave is reported as not on a token.
 - The PKCS#11 module is the `--module` flag, else the `module-path` of a key in the config, else a probe: `libykcs11.so.2` and

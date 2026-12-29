@@ -23,7 +23,7 @@ This page holds the measurements behind the [Cisco IOS XE setup page](../../inst
 ### When port49d is stopped or closes its listeners
 
 - With port49d stopped, break-glass logs in in 20 to 30 ms. With its listeners closed, in 780 ms. Commands in sessions that were already open are refused with `% Authorization failed.` ([L88-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md), cells b and d; [L41-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-cisco_iosxe.md); [L35-cisco_iosxe.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L35-cisco_iosxe.md)).
-- With `single-connection` on, break-glass after port49d reset a de-admitted device's connection was analysed from earlier runs and closed with the fix: on every declined path it logged in within 0.5 s of the key miss ([L31-breakglass-cisco-singleconnection.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L31-breakglass-cisco-singleconnection.md)).
+- With `single-connection` on, after port49d reset the connection of a device it no longer admits, break-glass logged in within 0.5 s of the key miss, on every declined path (analysed from earlier runs) ([L31-breakglass-cisco-singleconnection.md](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L31-breakglass-cisco-singleconnection.md)).
 
 ### The router's own wait after a failure
 

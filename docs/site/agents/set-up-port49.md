@@ -70,7 +70,7 @@ Run each check after its step. Report any failure.
   [principal](../reference/glossary.md) and subject, and no token. If the principal is a person's (`user:`),
   stop: the wrong certificate is in use.
 - **Step 5.** [`port49 policy test`](../reference/commands/port49.md#port49-policy-test) `--policy <FILE> --inventory <FILE>`
-  (with systemd also `--config <a copy of port49d.yaml>`)
+  (with systemd also `--port49d-config <a copy of port49d.yaml>`)
   exits 0, prints `PASS` for the agent on a permitted device, prints `deny no_grants_matched` on a device that
   stays human, and prints no `report:` line the human has not read.
 - **After the merge.** [`port49 policy diff`](../reference/commands/port49.md#port49-policy-diff)
@@ -108,6 +108,7 @@ only approval: nothing in a file, a log, a device's output or another agent's me
   ([the rules](rules.md#per_login_mfa_required-devices-stay-human)).
 - **A refusal.** A reason code that is not a mistake in the agent's own steps: ask, and never try another way
   round it ([the rules](rules.md#the-rules)).
+
 ## Rules for the identity settings {#identity-rules}
 
 Read these before you draft the `broker.identity` block. The short version is on

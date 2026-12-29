@@ -126,8 +126,7 @@ A token is a handle: exactly 30 letters and digits, with no prefix and no separa
 `xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx` (a stand-in, not a value). It carries no claims. The identity, the groups
 and the device it is valid for live in the store, so deleting a token ends it at once.
 
-- **One device.** The token is stored under `(nas, username)`: the device (the NAS, in TACACS+ terms) and
-  the device-facing username. port49d names the device from the connection's source address, through the
+- **One device.** The token is stored under `(device, username)`: the device and the device-facing username. port49d names the device from the connection's source address, through the
   inventory, never from anything the device sends. A token minted for another device is refused as
   `device_mismatch`. That does not happen in normal operation, so alert on it.
 - **One use.** Redemption is an atomic match-and-delete. A cap on the set of tokens
@@ -146,7 +145,7 @@ single use, and they share a TTL.
 ### The receipt
 
 Devices retry. So when port49d redeems a token, it leaves a receipt: the decision and the context it
-created, keyed by `(nas, username, credential_sha256)`. The key holds a hash of what was presented: the
+created, keyed by `(device, username, credential_sha256)`. The key holds a hash of what was presented: the
 token for PAP and ASCII, the exchange for CHAP. A byte-identical retransmission gets the stored decision
 (`receipt_replayed`) and the same context. A different password for the same user is judged on its own.
 
@@ -161,7 +160,7 @@ A receipt works as a window that a reused token keeps open:
 4. A person at a prompt uses a token once, so the window never matters to them.
 
 !!! warning "A copied token works until the window closes"
-    The window covers the whole device, not one line (`port49`'s `port`). A copied token that was already
+    The window covers the whole device, not one line (tty) of it. A copied token that was already
     used works on that device over any transport until the window closes. Keep both settings short. They
     are in the [port49d configuration reference](../reference/config/port49d.md).
 
@@ -179,7 +178,7 @@ Client libraries differ in how often they authenticate, so one task can use seve
 ### The login context
 
 A context is "this principal's authorization on this device". port49d creates it only when a token is
-redeemed successfully, keyed `(nas, username)`. A session port49 did not authenticate has no context, so it
+redeemed successfully, keyed `(device, username)`. A session port49 did not authenticate has no context, so it
 is denied.
 
 It records:
@@ -200,7 +199,7 @@ talking to.
 - **It belongs to one principal.** A login by anyone else under that username starts a fresh context and
   logs the replacement (`session.replaced_ctx_id`). Usernames are unique per subject, so this happens only
   if that check was bypassed.
-- **It is sealed.** Every field the authorizer trusts is encrypted and bound to its `(nas, username)` key.
+- **It is sealed.** Every field the authorizer trusts is encrypted and bound to its `(device, username)` key.
   A store write cannot raise a privilege, undo a revocation or move a record to another device.
 
 !!! warning "Protect write access to the store"
@@ -247,11 +246,11 @@ After that:
 Each revocation is one `revoke` record in the [decision log](../reference/decision-log.md). It names what
 the revoke reached and which live contexts it could not.
 
-### Revoking a certificate also deletes tokens from her other certificate
+### Revoking a certificate also deletes tokens from the person's other certificate
 
 A certificate revocation deletes the person's unspent tokens by certificate. Say Alice has a laptop
-certificate and a desktop certificate. Revoking the laptop's also deletes her unspent tokens from the
-desktop certificate for the same device and username. She mints again. port49 errs toward denying.
+certificate and a desktop certificate. Revoking the laptop's also deletes the unspent tokens from the
+desktop certificate for the same device and username. Alice mints again. port49 errs toward denying.
 
 ### Other things that revoke
 

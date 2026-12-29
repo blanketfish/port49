@@ -383,7 +383,7 @@ func pkcs11Name(ref string) string {
 	return name
 }
 
-// tokenKeyName is the canonical form of an sign_in_key reference, without its
+// tokenKeyName is the canonical form of a sign_in_key reference, without its
 // query (which may carry a module path or a pin-source): one key in any
 // spelling, so a changed spelling does not cost a sign-in. A reference that
 // does not parse (Open would refuse it) is named as written.

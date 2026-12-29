@@ -418,7 +418,7 @@ func issueCertificate(ctx context.Context, sf *sessionFlags, pool *x509.CertPool
 			return failed(err)
 		}
 	}
-	// The key is opened or made before the browser: an sign_in_key naming no
+	// The key is opened or made before the browser: a sign_in_key naming no
 	// key, or a TPM that will not make one, costs no password.
 	target, keyFile, err := issuedTarget(store, sf)
 	if err != nil {

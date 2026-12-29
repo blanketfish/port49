@@ -50,8 +50,8 @@ a second list with requests of their own.
 | Who | Certificate | May |
 |---|---|---|
 | port49d | the one it has for etcd, from [`client_ca_file`](../reference/config/port49-inventory.md#client_ca_file) | read the list |
+| port49-broker | the same, with its name under [`brokers`](../reference/config/port49-inventory.md#brokers) | read the list, start a sync in a person's name, and ask about it |
 | root and the service's own user, on its host | none | start a sync, approve what waits |
-| port49-broker | the same, with its name under [`brokers`](../reference/config/port49-inventory.md#brokers) | start a sync in a person's name, and ask about it |
 | A person | none: they never connect | `port49 inventory sync` through their agent and a broker, with the right `sync_inventory`. Approving also needs a touch of their security key |
 
 Names are exact: `cn:<name>` or a certificate's URI SAN such as `spiffe://...`. `*` is no wildcard. The broker tells the service whom it asks for, from the

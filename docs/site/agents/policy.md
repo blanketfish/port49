@@ -44,7 +44,7 @@ This page holds the cases that [How to write a policy](../operate/policy/roles-s
 - Without `security_log`, one case is still logged: a device that port49 already knew joins a scope that gives access. The
   [alert](../reference/alerts.md#port49_inventory_privilege_changes) covers both.
 - A scope with `per_login_mfa` and a match key other than `name` must say `security_log: true`.
-- `scope_value_absent` compares each value in a list, and an `re:` pattern. It doesn't compare a comparison such as `lt`. It names up to ten values, the
+- `scope_value_absent` compares each value in a list, and a `re:` pattern. It doesn't compare a comparison such as `lt`. It names up to ten values, the
   nearest spellings first. A device name that isn't in the inventory is reported as `pin_absent`, with the three nearest names. `port49d check-config` and
   `port49-broker check-config` print both as a warning, for scopes that deliver a deny or ask for a second factor. A start and a reload don't.
 
@@ -52,8 +52,8 @@ This page holds the cases that [How to write a policy](../operate/policy/roles-s
 
 - A subject with both `group:` and `machine_group:`, or either with `principal:`, is refused. `attached_roles.machines` reaches workloads alone.
 - The broker resolves a `machine_group:` through `broker.identity.machines[].directory`. With no mapping the subject mints for no one, and port49d's start
-  says so. Members take the username their own entry gives, or the one an `principal:` subject listing the same SPIFFE ID declares.
-- A literal machine identity declares a `username:`: lowercase printable ASCII, never `remote`, a `p49-` name or a platform's system user. A subject whose
+  says so. Members take the username their own entry gives, or the one a `principal:` subject listing the same SPIFFE ID declares.
+- A subject that names a workload in `principal:` declares a `username:`: lowercase printable ASCII, never `remote`, a `p49-` name or a platform's system user. A subject whose
   identities are all SPIFFE IDs may leave it out where the directory mapping supplies one. An offline `port49 policy test` reports `workload_no_username`.
 - An admin is a subject of people (`principal: user:...` or `group:`) with `revoke_others` in `api:`. A workload doesn't count. With no admin,
   `port49 policy test` fails with `no_admin`, and port49d and the broker start anyway, log it once and set `port49_policy_no_admin` to 1. With one admin named by
@@ -67,7 +67,7 @@ This page holds the cases that [How to write a policy](../operate/policy/roles-s
   `none` (the default), `auto` or `token`. With `none`, nothing escalates to it.
 - `privilege_levels:` may add levels with a `parent:`, the level a platform renders the new one as where it has no rendering. A level comes after its parent in
   the list, and `readonly`, `operator` and `admin` stay in it in that order.
-- To offboard a machine subject or a literal identity, run [`port49 grants remove`](../reference/commands/port49.md#port49-grants-remove). It prints the new policy;
+- To offboard a workload, or a person whom a subject names in `principal:`, run [`port49 grants remove`](../reference/commands/port49.md#port49-grants-remove). It prints the new policy;
   `--write` changes the file and `--pr` opens a pull request. If the policy without the subject doesn't load against the inventory, nothing is written. People in a directory group are offboarded in the directory.
 
 ### Session length
@@ -124,7 +124,7 @@ one. A key that a move to a newer platform set changes, on a platform no device 
 
 For a move of devices to another TACACS+ key: the entry counts only in the edit that adds it. For a later move between the same keys, change the entry, for
 example its reason. An entry that stays in the file does no harm; delete it only once every port49d has the edit. The limit without an entry is 3 devices, or
-`inventory.max_connection_changes` of the file given with `--config`. port49d refuses the policy above that limit too.
+`inventory.max_connection_changes` of the file given with `--port49d-config`. port49d refuses the policy above that limit too.
 An edit that undoes one of the last 24 hours needs no entry in port49d; `policy diff` can't know that and still fails.
 `policy diff` also prints a `keys:` line if a key set stops accepting its current version at once. That doesn't fail the run, because it is right after a leak.
 A `REFUSED: keys:` line means that an existing key version points to another secret. Add a new version instead.
