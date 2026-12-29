@@ -5708,8 +5708,9 @@ Known and accepted, named in the answer where there is anything to name:
   to "keep" for a day when a port49d restarted two hours later.
 - Uses that never reached the store. port49 can only judge uses that reached the store. A use is lost when port49d
   ends before it could save it: the last 30 seconds before a crash, or everything since the store went away, when
-  port49d ends before the store is back. If an earlier use of the old key from the same address at the same port49d
-  is stored, 3c still blocks for a day. If none is, nothing blocks until the device uses the old key there again. This
+  port49d ends before the store is back. If a use of the old key from the same address at the same port49d
+  is stored, and it is no more than 13 minutes (Lag) older than the first new use, 3c still blocks for a day.
+  Otherwise nothing blocks until the device uses the old key there again. This
   covers a first new use that was lost (F is then later than the truth, by as long as it takes until the device's next
   new use), a port49d that could not store for longer than Lag and then crashed, and a device's first use of the old
   key at a port49d.
