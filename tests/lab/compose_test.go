@@ -52,16 +52,18 @@ func healthDarkBound(interval, callTimeout time.Duration, closeAfter int) time.D
 // checks; the broker has none.
 func composeStoreBlock(component string) string {
 	identity := "port49d"
+	key := "port49d" // the etcd identity's key in the config
 	health := ""
 	if component == "broker" {
 		identity = "port49-broker"
+		key = "broker"
 	} else {
 		health = fmt.Sprintf("      health: {interval: %s, close_after: %d, open_after: %d}\n",
 			labHealthInterval, labCloseAfter, labOpenAfter)
 	}
 	return fmt.Sprintf("\nstores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://etcd-1:2379, https://etcd-2:2379, https://etcd-3:2379]\n"+
 		"      ca_file: /etc/port49/etcd/ca.pem\n      %s: {cert_file: /etc/port49/etcd/%s.pem, key_file: /etc/port49/etcd/%s-key.pem}\n"+
-		"      hold_ttl: 60s\n%s", component, identity, identity, health)
+		"      hold_ttl: 60s\n%s", key, identity, identity, health)
 }
 
 // Where the compose containers read the lab's secrets: the sealing key in each component's volume and the

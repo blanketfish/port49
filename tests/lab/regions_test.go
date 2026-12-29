@@ -523,8 +523,10 @@ func (p *regionProc) wait(want string, d time.Duration) (time.Duration, error) {
 // closed (L74 f, its second half).
 func regionStoresYAML(p *regionPKI, role, session string) string {
 	id, key := p.daemon, p.daemonKey
+	name := "port49d" // the etcd identity's key in the config
 	if role == "broker" {
 		id, key = p.broker, p.brokerKey
+		name = "broker"
 	}
 	var eps []string
 	for i := 1; i <= 3; i++ {
@@ -538,7 +540,7 @@ func regionStoresYAML(p *regionPKI, role, session string) string {
 		"      %s: {cert_file: %s, key_file: %s}\n      call_timeout: 500ms\n%s"+
 		"  session:\n    backend: etcd\n    etcd:\n      endpoints: [https://%s]\n      ca_file: %s\n"+
 		"      %s: {cert_file: %s, key_file: %s}\n%s",
-		strings.Join(eps, ", "), p.ca, role, id, key, extraDir, session, p.ca, role, id, key, extraSess)
+		strings.Join(eps, ", "), p.ca, name, id, key, extraDir, session, p.ca, name, id, key, extraSess)
 }
 
 // lastLine is s's last non-empty line.

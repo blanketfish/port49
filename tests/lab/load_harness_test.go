@@ -1170,8 +1170,10 @@ func (r *loadRun) writeFile(name, body string) string {
 // directory across the members, the session store beside it.
 func (r *loadRun) loadStoresYAML(role string) string {
 	id, key := r.pki.daemon, r.pki.daemonKey
+	name := "port49d" // the etcd identity's key in the config
 	if role == "broker" {
 		id, key = r.pki.broker, r.pki.brokerKey
+		name = "broker"
 	}
 	var eps []string
 	for _, m := range r.dirMembers {
@@ -1181,7 +1183,7 @@ func (r *loadRun) loadStoresYAML(role string) string {
 		"      %s: {cert_file: %s, key_file: %s}\n      call_timeout: %s\n"+
 		"  session:\n    backend: etcd\n    etcd:\n      endpoints: [https://%s]\n      ca_file: %s\n"+
 		"      %s: {cert_file: %s, key_file: %s}\n      hold_ttl: 15s\n",
-		strings.Join(eps, ", "), r.pki.ca, role, id, key, loadCallTimeout, r.sess.client, r.pki.ca, role, id, key)
+		strings.Join(eps, ", "), r.pki.ca, name, id, key, loadCallTimeout, r.sess.client, r.pki.ca, name, id, key)
 }
 
 func (r *loadRun) daemonYAML(transport string) string {
