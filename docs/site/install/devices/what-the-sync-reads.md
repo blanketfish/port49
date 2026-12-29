@@ -78,8 +78,27 @@ A change is in force after a restart of the inventory service. Its [log](../../t
 
 === "Helm"
 
-    You can't try a change first, because `helm upgrade` restarts the service. If many devices would go or change, port49
-    [asks you](../../operate/devices/held-changes.md) before it does that.
+    1. **Where you run kubectl and helm**, edit `values.yaml`, and give the running service the file. Nothing restarts. This also puts in the `policy` of
+       `values.yaml`, so finish or undo an edit there first:
+
+        ```sh title="Where you run kubectl and helm"
+        helm template port49 deploy/helm/port49 -n port49 -f values.yaml --show-only templates/configmaps.yaml |
+          kubectl -n port49 apply --server-side --force-conflicts --field-manager=helm -l app.kubernetes.io/component=inventory -f -
+        ```
+
+    2. Wait two minutes, then see what it would do:
+
+        ```sh title="Where you run kubectl and helm"
+        kubectl -n port49 exec port49-inventory-0 -- port49-inventory sync --dry-run
+        ```
+
+    3. If that is what you want, restart the service:
+
+        ```sh title="Where you run kubectl and helm"
+        helm upgrade port49 deploy/helm/port49 -n port49 -f values.yaml
+        ```
+
+    Don't want the change? Undo it in `values.yaml`, and run step 1 again. Otherwise the next restart uses it.
 
 The dry run starts with `port49-inventory.yaml or a secret it names has changed since the service started`. If it says `can't be loaded now`, correct the file. Reference:
 [`port49-inventory sync`](../../reference/commands/port49-inventory.md#port49-inventory-sync).
@@ -223,7 +242,7 @@ sync:
     virtual_machines: {}
 ```
 
-Leave ordinary servers out: with many of them, the [limit on removed devices](../../operate/devices/remove-many.md) no longer protects your network devices.
+Leave ordinary servers out: with many of them, the [limit on removed devices](../../operate/devices/held-changes.md) no longer protects your network devices.
 Each machine needs a name, a platform and a primary IP, as a device does. To use another tag, write
 [`virtual_machines: {filter: {tags: [firewall]}}`](../../reference/config/port49-inventory.md#sync-virtual_machines-filter-tags). In Nautobot, the tag must allow virtual machines among its content types.
 
