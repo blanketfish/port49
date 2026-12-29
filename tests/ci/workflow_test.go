@@ -92,7 +92,7 @@ type workflow struct {
 }
 
 // releaseJobPerms is what each job of release.yml may hold, and nothing else: a job that
-// publishes holds its one write, and the two that build with no token hold only a read. These
+// publishes holds its one write, and the one that builds with no token holds only a read. These
 // are the only exceptions to the contents: read rule, and no other workflow has any.
 var releaseJobPerms = map[string]map[string]string{
 	"check":        {"contents": "read"},
@@ -101,8 +101,6 @@ var releaseJobPerms = map[string]map[string]string{
 	"chart":        {"contents": "read", "packages": "write", "attestations": "write", "id-token": "write"},
 	"build-python": {"contents": "read"},
 	"pypi":         {"id-token": "write"},
-	"build-galaxy": {"contents": "read"},
-	"galaxy":       {},
 	"publish":      {"contents": "write"},
 }
 
@@ -113,6 +111,11 @@ func jobPermsOK(name, id string, p any) bool {
 		// token for Pages. The docs toolchain runs in deploy, which holds contents: read like any other job.
 		m, ok := p.(map[string]any)
 		return ok && len(m) == 1 && m["contents"] == "write"
+	}
+	if name == "galaxy.yml" && id == "galaxy" {
+		// it holds Galaxy's token in one step, and nothing of GitHub's
+		m, ok := p.(map[string]any)
+		return ok && len(m) == 0
 	}
 	if name != "release.yml" {
 		return readOnly(p)

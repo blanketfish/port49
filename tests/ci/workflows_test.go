@@ -130,14 +130,20 @@ func TestOnlyThePublishersHoldIDToken(t *testing.T) {
 		}
 	}
 	f, _ := release(t)
-	for id, want := range map[string]string{"pypi": "pypi", "galaxy": "galaxy", "goreleaser": "release", "image": "release", "chart": "release"} {
+	for id, want := range map[string]string{"pypi": "pypi", "goreleaser": "release", "image": "release", "chart": "release"} {
 		if f.Jobs[id].Environment != want {
 			t.Errorf("job %s has environment %v, want %s", id, f.Jobs[id].Environment, want)
 		}
 	}
 	for id, j := range f.Jobs {
-		if _, named := map[string]bool{"pypi": true, "galaxy": true, "goreleaser": true, "image": true, "chart": true}[id]; !named && j.Environment != nil {
+		if _, named := map[string]bool{"pypi": true, "goreleaser": true, "image": true, "chart": true}[id]; !named && j.Environment != nil {
 			t.Errorf("job %s names an environment (%v)", id, j.Environment)
+		}
+	}
+	gf := galaxy(t)
+	for id, j := range gf.Jobs {
+		if want := map[bool]any{true: "galaxy", false: nil}[id == "galaxy"]; j.Environment != want {
+			t.Errorf("galaxy.yml job %s has environment %v, want %v", id, j.Environment, want)
 		}
 	}
 	// no job names github-pages: the docs deploy pushes the gh-pages branch, and Pages builds that
@@ -163,11 +169,11 @@ func TestOnlyThePublishersHoldIDToken(t *testing.T) {
 	// GALAXY_API_KEY is read once, in the galaxy job's publish step's env, and nowhere else
 	for name, text := range allWorkflows(t) {
 		n := strings.Count(text, "secrets.GALAXY_API_KEY")
-		if want := map[bool]int{true: 1, false: 0}[name == "release.yml"]; n != want {
+		if want := map[bool]int{true: 1, false: 0}[name == "galaxy.yml"]; n != want {
 			t.Errorf("%s names secrets.GALAXY_API_KEY %d times, want %d", name, n, want)
 		}
 	}
-	for id, j := range f.Jobs {
+	for id, j := range gf.Jobs {
 		for _, s := range j.Steps {
 			for _, v := range s.Env {
 				if strings.Contains(v, "GALAXY_API_KEY") && !(id == "galaxy" && strings.Contains(s.Run, "ansible-galaxy collection publish")) {
@@ -197,8 +203,9 @@ func hasUses(j job, prefix string) bool {
 
 func TestPublishJobsBuildNothing(t *testing.T) {
 	f, _ := release(t)
-	for _, id := range []string{"pypi", "galaxy"} {
-		if hasUses(f.Jobs[id], "actions/checkout@") {
+	gf := galaxy(t)
+	for id, j := range map[string]job{"pypi": f.Jobs["pypi"], "galaxy": gf.Jobs["galaxy"]} {
+		if hasUses(j, "actions/checkout@") {
 			t.Errorf("%s has a checkout", id)
 		}
 	}
@@ -209,7 +216,7 @@ func TestPublishJobsBuildNothing(t *testing.T) {
 	} else if py.Steps[1].With["skip-existing"] != true || py.Steps[1].With["packages-dir"] != "dist" {
 		t.Errorf("pypi's publish options are %v, want packages-dir dist and skip-existing", py.Steps[1].With)
 	}
-	gx := f.Jobs["galaxy"]
+	gx := gf.Jobs["galaxy"]
 	if len(gx.Steps) != 4 || !strings.HasPrefix(gx.Steps[0].Uses, "actions/download-artifact@") ||
 		!strings.HasPrefix(gx.Steps[1].Uses, "actions/setup-python@") || gx.Steps[2].Run == "" || gx.Steps[3].Run == "" {
 		t.Fatalf("galaxy is not a download-artifact, a setup-python, a pip step and the publish step: %+v", gx.Steps)
@@ -236,15 +243,14 @@ func TestPublishJobsBuildNothing(t *testing.T) {
 		t.Errorf("galaxy's publish env is %v (names only)", envNames(pub.Env))
 	}
 	// no step but the publish holds the token, and no step that holds it runs pip
-	for id, j := range f.Jobs {
+	for id, j := range gf.Jobs {
 		for i, s := range j.Steps {
 			if _, held := s.Env["ANSIBLE_GALAXY_SERVER_PUBLIC_TOKEN"]; held && !(id == "galaxy" && i == 3) {
 				t.Errorf("job %s step %d holds the Galaxy token", id, i)
 			}
 		}
 	}
-	for _, id := range []string{"build-python", "build-galaxy"} {
-		j := f.Jobs[id]
+	for id, j := range map[string]job{"build-python": f.Jobs["build-python"], "build-galaxy": gf.Jobs["build-galaxy"]} {
 		if j.Permissions["id-token"] != nil || j.Environment != nil {
 			t.Errorf("%s holds a token or an environment", id)
 		}
@@ -265,7 +271,7 @@ func TestPublishJobsBuildNothing(t *testing.T) {
 	}
 	// the galaxy build hands its requirements file on with the tarball
 	found := false
-	for _, s := range f.Jobs["build-galaxy"].Steps {
+	for _, s := range gf.Jobs["build-galaxy"].Steps {
 		found = found || strings.Contains(s.Run, "cp packaging/requirements-release.txt galaxy-dist/")
 	}
 	if !found {
@@ -275,7 +281,14 @@ func TestPublishJobsBuildNothing(t *testing.T) {
 
 func TestCheckoutsKeepNoCredentials(t *testing.T) {
 	f, _ := release(t)
+	jobs := map[string]job{}
 	for id, j := range f.Jobs {
+		jobs[id] = j
+	}
+	for id, j := range galaxy(t).Jobs {
+		jobs["galaxy.yml "+id] = j
+	}
+	for id, j := range jobs {
 		for _, s := range j.Steps {
 			if !strings.HasPrefix(s.Uses, "actions/checkout@") {
 				continue
@@ -306,7 +319,7 @@ func TestGoReleaserIsThePinnedBinary(t *testing.T) {
 		case strings.HasPrefix(s.Uses, "actions/attest-build-provenance@"):
 			order = append(order, "attest")
 		case strings.Contains(s.Run, "--draft=false"):
-			t.Error("the goreleaser job undrafts the release before the image, chart, PyPI and Galaxy have published")
+			t.Error("the goreleaser job undrafts the release before the image, chart and PyPI have published")
 		case s.Run != "":
 			t.Errorf("the goreleaser job runs %q", s.Run)
 		}
@@ -394,8 +407,8 @@ func TestTheImageJobTagsAndAttests(t *testing.T) {
 			t.Errorf("%s does not need goreleaser", id)
 		}
 	}
-	// the jobs that publish wait for every check and build, and PyPI and Galaxy publish last
-	for _, id := range []string{"pypi", "galaxy"} {
+	// the jobs that publish wait for every check and build, and PyPI publishes last
+	for _, id := range []string{"pypi"} {
 		need, _ := f.Jobs[id].Needs.([]any)
 		got := map[string]bool{}
 		for _, n := range need {
@@ -474,7 +487,7 @@ func TestEveryPublishingJobWaitsForTheCheck(t *testing.T) {
 // that is not "already exists", the anchored refusal, and the phrase on a line that is not
 // Galaxy's error. Only the first and the third pass.
 func TestTheGalaxyPublishStepPassesOnlyOnSuccessOrAnExistingVersion(t *testing.T) {
-	f, _ := release(t)
+	f := galaxy(t)
 	run := f.Jobs["galaxy"].Steps[3].Run
 	const existing = "[ERROR]: GalaxyError: Error when publishing collection to public (https://galaxy.ansible.com/api/) (HTTP Code: 400, Message: Collection version already exists Code: conflict)\n"
 	for _, c := range []struct {
@@ -570,7 +583,7 @@ func TestTheReleaseLeavesDraftOnlyAfterEveryPublisher(t *testing.T) {
 		}
 	}
 	sort.Strings(needs)
-	if got, want := strings.Join(needs, ","), "chart,check,galaxy,goreleaser,image,pypi"; got != want {
+	if got, want := strings.Join(needs, ","), "chart,check,goreleaser,image,pypi"; got != want {
 		t.Errorf("publish needs %s, want %s", got, want)
 	}
 	if len(j.Permissions) != 1 || j.Permissions["contents"] != "write" {
@@ -792,5 +805,47 @@ func TestLabHostedIsLabelGatedAndHoldsNoIDToken(t *testing.T) {
 	}
 	if !strings.Contains(raw, "path: bin/lab-out/l84") {
 		t.Error("the artifact is not bin/lab-out/l84")
+	}
+}
+
+// galaxy is galaxy.yml, which publishes the Ansible collection by hand after a release.
+func galaxy(t *testing.T) flow {
+	t.Helper()
+	f, _ := load(t, "../../.github/workflows/galaxy.yml")
+	return f
+}
+
+// The release never waits for Ansible Galaxy: it names it in no job, and galaxy.yml starts only by hand, on a release tag of main.
+func TestGalaxyIsNoPartOfTheRelease(t *testing.T) {
+	rel, _ := release(t)
+	for id, j := range rel.Jobs {
+		if strings.Contains(id, "galaxy") || j.Environment == "galaxy" {
+			t.Errorf("release.yml job %s publishes to Galaxy: an outage there would hold the release", id)
+		}
+		for _, s := range j.Steps {
+			if strings.Contains(s.Run, "galaxy") {
+				t.Errorf("release.yml job %s runs %q", id, s.Run)
+			}
+		}
+	}
+	f := galaxy(t)
+	if got := triggers(f.On); len(got) != 1 || got[0] != "workflow_dispatch" {
+		t.Errorf("galaxy.yml starts on %v, want workflow_dispatch alone", got)
+	}
+	var runs []string
+	for _, s := range f.Jobs["check"].Steps {
+		runs = append(runs, s.Run)
+	}
+	all := strings.Join(runs, "\n")
+	for _, w := range []string{`"$GITHUB_REF_TYPE" = tag`, `git merge-base --is-ancestor "$GITHUB_SHA" origin/main`, `versioncheck -tag "$GITHUB_REF_NAME"`} {
+		if !strings.Contains(all, w) {
+			t.Errorf("galaxy.yml's check does not run %s", w)
+		}
+	}
+	if got := jobNeeds(t, "build-galaxy", f.Jobs["build-galaxy"]); strings.Join(got, ",") != "check" {
+		t.Errorf("build-galaxy needs %v, want check", got)
+	}
+	if got := jobNeeds(t, "galaxy", f.Jobs["galaxy"]); strings.Join(got, ",") != "check,build-galaxy" {
+		t.Errorf("galaxy needs %v, want check and build-galaxy", got)
 	}
 }
