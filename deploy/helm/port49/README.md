@@ -492,8 +492,6 @@ helm -n port49 history port49
 
 Do this before the upgrade: a new port49d can refuse to start for a grant the old roles lack. The chart doesn't apply them for you.
 
-A release that stores which key version each device used adds one grant to the `port49_daemon` role (read-write on `ku/`). Without it port49d starts and serves logins, and `port49 keys status` can't answer; port49d's log prints the one `etcdctl` command that is missing, and `store-roles` prints it with the others.
-
 1. Install the new `port49d` where you run `kubectl`, and make `roles.sh` with
    [`port49d store-roles`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles), as in point 1 of
    [step 5 of the install](https://blanketfish.github.io/port49/latest/install/helm/#5-give-port49-its-etcd-roles).
