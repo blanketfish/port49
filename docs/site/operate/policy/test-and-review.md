@@ -69,7 +69,7 @@ It fails until you show that you mean the change. Mostly you do that with a test
 `operator`, and the diff prints the test to add:
 
 ```text title="You should see"
-RAISES: bob on core1: level readonly -> operator, ... no session test asserts it: add {subject: bob, device: core1, priv_lvl: 7, privilege: operator}
+RAISES: bob on core1: privilege readonly -> operator, ... no session test asserts it: add {subject: bob, device: core1, priv_lvl: 7, privilege: operator}
 ```
 
 If the change is right, put that line under `tests:` and run both commands again.

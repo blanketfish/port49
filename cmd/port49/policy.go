@@ -321,12 +321,12 @@ func policyTest(args []string, stdout, stderr io.Writer) int {
 		if r.Test.Session() {
 			line = fmt.Sprintf("%s %s on %s: session -> deny %s", status, who, r.Test.Device, r.Reason)
 			if r.Ceiling != "" {
-				line = fmt.Sprintf("%s %s on %s: session -> level %s, max_privilege %s, priv_lvl %s, enable %s", status,
+				line = fmt.Sprintf("%s %s on %s: session -> privilege %s, max_privilege %s, priv_lvl %s, enable %s", status,
 					who, r.Test.Device, orNone(r.Level), r.Ceiling, r.PrivLvl, r.Enable)
 			}
 		} else if (r.Test.Privilege != "" || r.Test.MaxPrivilege != "" || r.Test.PrivLvl != "" || r.Test.Enable != "") &&
 			r.Ceiling != "" {
-			line += fmt.Sprintf(" at level %s, max_privilege %s, priv_lvl %s, enable %s", orNone(r.Level), r.Ceiling,
+			line += fmt.Sprintf(" at privilege %s, max_privilege %s, priv_lvl %s, enable %s", orNone(r.Level), r.Ceiling,
 				r.PrivLvl, r.Enable)
 		}
 		if r.MintError != "" {
@@ -345,7 +345,7 @@ func policyTest(args []string, stdout, stderr io.Writer) int {
 				want = append(want, r.Test.Reason)
 			}
 			if r.Test.Privilege != "" {
-				want = append(want, "level "+r.Test.Privilege)
+				want = append(want, "privilege "+r.Test.Privilege)
 			}
 			if r.Test.MaxPrivilege != "" {
 				want = append(want, "max_privilege "+r.Test.MaxPrivilege)
@@ -703,7 +703,7 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 		if !slices.Equal(l.OldReply, l.NewReply) {
 			reply = ", reply " + yamlList(out.values, l.OldReply) + " -> " + yamlList(out.values, l.NewReply)
 		}
-		fmt.Fprintf(stdout, "%s: %s on %s%s: level %s -> %s, max_privilege %s -> %s, priv_lvl %s -> %s, enable %s -> %s%s%s\n",
+		fmt.Fprintf(stdout, "%s: %s on %s%s: privilege %s -> %s, max_privilege %s -> %s, priv_lvl %s -> %s, enable %s -> %s%s%s\n",
 			label, l.Subject, strings.Join(l.Devices, ", "), from(l.At), orNone(l.OldLevel), orNone(l.NewLevel),
 			orNone(l.OldCeiling), orNone(l.NewCeiling), l.OldPrivLvl, l.NewPrivLvl, l.OldEnable, l.NewEnable, reply, tail)
 	}

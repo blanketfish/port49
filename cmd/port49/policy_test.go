@@ -648,8 +648,8 @@ func TestPolicyTestPrintsASessionTest(t *testing.T) {
 	var out, errb bytes.Buffer
 	code := run([]string{"policy", "test", "--policy", pol, "--inventory", inv}, &out, &errb)
 	for _, want := range []string{
-		"PASS ops on leaf-01: session -> level admin, max_privilege none, priv_lvl 15, enable none\n",
-		"FAIL noc on leaf-01: session -> level readonly, max_privilege none, priv_lvl 1, enable none, want level admin\n",
+		"PASS ops on leaf-01: session -> privilege admin, max_privilege none, priv_lvl 15, enable none\n",
+		"FAIL noc on leaf-01: session -> privilege readonly, max_privilege none, priv_lvl 1, enable none, want privilege admin\n",
 		"4 tests, 1 failed",
 	} {
 		if !strings.Contains(out.String(), want) {
@@ -674,7 +674,7 @@ func TestPolicyDiffGatesALevelRaise(t *testing.T) {
 	}
 	var out, errb bytes.Buffer
 	if code := run([]string{"policy", "diff", "--old", oldPol, "--new", newPol, "--inventory", inv}, &out, &errb); code != 1 ||
-		!strings.Contains(out.String(), "RAISES: noc on leaf-01: level readonly -> admin, max_privilege none -> none, "+
+		!strings.Contains(out.String(), "RAISES: noc on leaf-01: privilege readonly -> admin, max_privilege none -> none, "+
 			"priv_lvl 1 -> 15, enable none -> none, reply [\"priv-lvl=1\", \"roles=network-operator\"] -> "+
 			"[\"priv-lvl=15\", \"roles=network-admin\"]; no session test asserts it: add {subject: noc, device: leaf-01, "+
 			"priv_lvl: 15, privilege: admin, reply: [\"priv-lvl=15\", \"roles=network-admin\"]}") ||
@@ -683,7 +683,7 @@ func TestPolicyDiffGatesALevelRaise(t *testing.T) {
 	}
 	out.Reset()
 	if code := run([]string{"policy", "diff", "--old", newPol, "--new", oldPol, "--inventory", inv}, &out, &errb); code != 0 ||
-		!strings.Contains(out.String(), "privilege: noc on leaf-01: level admin -> readonly") {
+		!strings.Contains(out.String(), "privilege: noc on leaf-01: privilege admin -> readonly") {
 		t.Fatalf("a lowering: code %d\n%s%s", code, out.String(), errb.String())
 	}
 	if err := os.WriteFile(newPol, []byte(raised+"  - {subject: noc, device: leaf-01, privilege: admin, priv_lvl: 15, "+
@@ -692,7 +692,7 @@ func TestPolicyDiffGatesALevelRaise(t *testing.T) {
 	}
 	out.Reset()
 	if code := run([]string{"policy", "diff", "--old", oldPol, "--new", newPol, "--inventory", inv}, &out, &errb); code != 0 ||
-		!strings.Contains(out.String(), "raises (a session test asserts it): noc on leaf-01: level readonly -> admin") {
+		!strings.Contains(out.String(), "raises (a session test asserts it): noc on leaf-01: privilege readonly -> admin") {
 		t.Fatalf("acknowledged: code %d\n%s%s", code, out.String(), errb.String())
 	}
 }

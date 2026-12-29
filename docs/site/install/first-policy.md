@@ -97,8 +97,8 @@ port49 policy test --policy policy.yaml --inventory inventory.yaml
 
 ```text title="You should see"
 platform_set: 1.4.0
-PASS user:alice@example.com on leaf1: session -> level admin, max_privilege none, priv_lvl 15, enable none
-PASS user:bob@example.com on leaf1: session -> level readonly, max_privilege none, priv_lvl 1, enable none
+PASS user:alice@example.com on leaf1: session -> privilege admin, max_privilege none, priv_lvl 15, enable none
+PASS user:bob@example.com on leaf1: session -> privilege readonly, max_privilege none, priv_lvl 1, enable none
 PASS bob on router1: "configure terminal" -> deny no_rule_matched
 3 tests, 0 failed; 0 shadowed denies, 0 unacknowledged; 0 quarantined, 0 projection refusals
 ```
