@@ -93,7 +93,7 @@ func TestOfflineRevokeOnPort49d(t *testing.T) {
 	stop()
 
 	// The lift removes it.
-	if code, _, say := offline("--principal", alice, "--undo"); code != 0 || !strings.Contains(say, "undone") {
+	if code, _, say := offline("--principal", alice, "--undo"); code != 0 || !strings.Contains(say, "undid the revocation") {
 		t.Fatalf("undo: exit %d: %s", code, say)
 	}
 	if code, _, say := offline("--list"); code != 0 || !strings.Contains(say, "no revocation is in force") {
