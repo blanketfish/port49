@@ -207,7 +207,9 @@ func (o *ownLifts) floor(kind, key string, now time.Time) uint64 {
 }
 
 // ListRevocations is every mark, sorted by (Kind, Key) as stored, not as
-// escaped, read a page at a time (pre-flight I14).
+// escaped, read a page at a time (pre-flight I14). A mark that does not
+// decode stands by its key, as Revocations stands it: an error here would
+// hold up a broker's takeover, and with it every other revocation.
 func (s *Store) ListRevocations(ctx context.Context) ([]store.Revocation, error) {
 	prefix := s.k.family(famMark)
 	end := clientv3.GetPrefixRangeEnd(prefix)
@@ -219,11 +221,9 @@ func (s *Store) ListRevocations(ctx context.Context) ([]store.Revocation, error)
 			return nil, unavailable(err)
 		}
 		for _, kv := range resp.Kvs {
-			var r markRec
-			if err := json.Unmarshal(kv.Value, &r); err != nil {
-				return nil, notDecoded(fmt.Sprintf("mark %q", kv.Key))
+			if r, ok := s.markAt(kv.Key, kv.Value, "the list"); ok {
+				out = append(out, r)
 			}
-			out = append(out, r.revocation())
 		}
 		if !resp.More || len(resp.Kvs) == 0 {
 			break

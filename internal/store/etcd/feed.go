@@ -162,6 +162,24 @@ func (s *Store) markOf(key string) (string, string, bool) {
 	return kind, k, ok && s.k.mark(kind, k) == key
 }
 
+// markAt is the mark that value holds. One that does not decode stands by
+// the kind and key its etcd key names, as of now, and is said by its key.
+// ok is false for a key that names nothing, which is said and skipped by
+// who reads it.
+func (s *Store) markAt(etcdKey, value []byte, who string) (r store.Revocation, ok bool) {
+	var rec markRec
+	if json.Unmarshal(value, &rec) != nil {
+		kind, key, ok := s.markOf(string(etcdKey))
+		if !ok {
+			s.logf("etcd: the mark key %q does not parse; %s skipped it", etcdKey, who)
+			return store.Revocation{}, false
+		}
+		s.logf("etcd: the mark at %q does not decode; %s stands it as of now", etcdKey, who)
+		rec = markRec{Kind: kind, Key: key, At: s.now()}
+	}
+	return rec.revocation(), true
+}
+
 // Revocations is every mark in force at one revision, which it returns
 // (store.MarkFeed): ListRevocations read a page at a time on the token
 // client, every page at the first page's revision. A mark that does not
@@ -191,17 +209,9 @@ func (s *Store) Revocations(ctx context.Context) (uint64, []store.Revocation, er
 			rev = resp.Header.Revision
 		}
 		for _, kv := range resp.Kvs {
-			var r markRec
-			if json.Unmarshal(kv.Value, &r) != nil {
-				kind, key, ok := s.markOf(string(kv.Key))
-				if !ok {
-					s.logf("etcd: the mark key %q does not parse; the marks load skipped it", kv.Key)
-					continue
-				}
-				s.logf("etcd: the mark at %q does not decode; the marks load stands it as of now", kv.Key)
-				r = markRec{Kind: kind, Key: key, At: s.now()}
+			if r, ok := s.markAt(kv.Key, kv.Value, "the marks load"); ok {
+				out = append(out, r)
 			}
-			out = append(out, r.revocation())
 		}
 		if !resp.More || len(resp.Kvs) == 0 {
 			break
