@@ -9,12 +9,29 @@ description: "Every key of port49d.yaml and port49-broker.yaml, with its type, d
 
 port49d reads `port49d.yaml`, and the broker reads `port49-broker.yaml`. Both have the settings on this page.
 
-**A change needs a restart**, unless the entry says otherwise. These are re-read while port49d runs: the policy file, the inventory file, the `tls_listener` certificate files, and what says "SIGHUP re-reads it".
+**A change needs a restart**, unless the entry says otherwise. What port49d and the broker [read again while they run](#read-again) is below.
 
 - **Times** need a unit: `30s`, `15m`, `12h`.
 - **Secrets** are never in the file. A `secret_ref` says where one is.
 - **A TACACS+ key is read once.** To change one, put the new secret in a new file under a new version.
 - **An unknown key** stops the start. The error names its line.
+
+## What port49 reads again while it runs {#read-again}
+
+A change of these files needs no restart. A reload with systemd (`sudo systemctl reload port49d port49-broker`) makes port49 look at once.
+
+| File | Read again |
+|---|---|
+| the policy, the inventory file | every [`policy_watch_interval`](#policy_watch_interval) |
+| the certificate for etcd and its key | every minute |
+| the broker's HTTPS certificate, its key and [`tls_ca_bundle_file`](#broker-tls_ca_bundle_file) | every minute |
+| the broker's password, keytab or certificate for the directory | every minute |
+| the CA of the directory | at each new connection to it |
+| the certificate, key and CAs of `tls_listener` | every [`reload_interval`](#tls_listener-reload_interval) |
+
+A changed file is used once it is whole and works. Until then port49 goes on with the old one, and the log says why.
+
+**Read only at the start:** the CA of etcd (`ca_file`), the CAs of people's and scripts' certificates, the CA of the identity provider, the issuing CA and the encryption keys.
 
 ## Checking a config before a restart {#checking-a-config-before-a-restart}
 

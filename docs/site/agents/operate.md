@@ -114,7 +114,8 @@ The steps are on [etcd's certificates](../operate/keys/etcd-certificates.md).
 |---|---|
 | etcd member, its certificate and key | at each new connection |
 | etcd member, its CA file | at a restart |
-| port49d and the broker, certificate, key and CA for etcd | at a restart. An expired certificate, or an expired CA in the file, refuses the start. |
+| port49d and the broker, certificate and key for etcd | every minute, and at SIGHUP ([all such files](../reference/config/port49d.md#read-again)). An expired certificate refuses the start. |
+| port49d and the broker, `ca_file` for etcd | at a restart. An expired CA in the file refuses the start. |
 | port49-inventory, certificate and key | every minute |
 | port49-inventory, `client_ca_file` (at most two CAs) | at a restart |
 

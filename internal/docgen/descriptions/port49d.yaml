@@ -6,12 +6,29 @@ _intro:
   short: |
     port49d reads `port49d.yaml`, and the broker reads `port49-broker.yaml`. Both have the settings on this page.
 
-    **A change needs a restart**, unless the entry says otherwise. These are re-read while port49d runs: the policy file, the inventory file, the `tls_listener` certificate files, and what says "SIGHUP re-reads it".
+    **A change needs a restart**, unless the entry says otherwise. What port49d and the broker [read again while they run](#read-again) is below.
 
     - **Times** need a unit: `30s`, `15m`, `12h`.
     - **Secrets** are never in the file. A `secret_ref` says where one is.
     - **A TACACS+ key is read once.** To change one, put the new secret in a new file under a new version.
     - **An unknown key** stops the start. The error names its line.
+
+    ## What port49 reads again while it runs {#read-again}
+
+    A change of these files needs no restart. A reload with systemd (`sudo systemctl reload port49d port49-broker`) makes port49 look at once.
+
+    | File | Read again |
+    |---|---|
+    | the policy, the inventory file | every [`policy_watch_interval`](#policy_watch_interval) |
+    | the certificate for etcd and its key | every minute |
+    | the broker's HTTPS certificate, its key and [`tls_ca_bundle_file`](#broker-tls_ca_bundle_file) | every minute |
+    | the broker's password, keytab or certificate for the directory | every minute |
+    | the CA of the directory | at each new connection to it |
+    | the certificate, key and CAs of `tls_listener` | every [`reload_interval`](#tls_listener-reload_interval) |
+
+    A changed file is used once it is whole and works. Until then port49 goes on with the old one, and the log says why.
+
+    **Read only at the start:** the CA of etcd (`ca_file`), the CAs of people's and scripts' certificates, the CA of the identity provider, the issuing CA and the encryption keys.
 
     ## Checking a config before a restart {#checking-a-config-before-a-restart}
 
@@ -29,13 +46,7 @@ _intro:
   full: |
     port49d reads `port49d.yaml` once, at start. `port49-broker.yaml` is the same schema, read by `port49-broker`.
 
-    **A change takes effect at the next restart**, with these exceptions, which an entry marks:
-
-    - the policy file and the inventory file, re-read every `policy_watch_interval` and at SIGHUP
-    - `inventory.max_removed_percent`, `inventory.max_connection_changes`, `inventory.approve_changes` and `inventory.service.verify_key_files`, at SIGHUP
-    - the `tls_listener` certificate, key and CA files, every `reload_interval` and at SIGHUP
-
-    A port49d with no `broker:` block and no `policy_file` re-reads only the `tls_listener` files. Everything else needs a restart.
+    **A change takes effect at the next restart**, except for [the files port49 reads again while it runs](../../../reference/config/port49d.md#read-again) and what an entry says SIGHUP re-reads.
 
     **port49d reads a TACACS+ key's secret file (`secret_ref`) once**: at start, or when a policy reload adds that key version. Later reads, at SIGHUP and every 30s, only report a file that has changed or can no longer be read. Without a `broker:` block or `policy_file` there are no later reads. port49d keeps the secret it read, so a changed secret goes in a new file under a new version.
 
@@ -44,6 +55,10 @@ _intro:
     Durations are written with a unit (`30s`, `15m`, `12h`). A bare number is refused, except where an entry says `0` is allowed.
 
     Paths are read as written: a relative path resolves against port49d's working directory, not the file's directory.
+
+    ## What port49 reads again while it runs {#read-again}
+
+    [The list](../../../reference/config/port49d.md#read-again) has every file. A port49d with no `broker:` block and no `policy_file` doesn't read the inventory file or the TACACS+ keys again.
 
     ## Checking a config before a restart {#checking-a-config-before-a-restart}
 
@@ -294,13 +309,13 @@ broker.listen:
   full: "Address the broker's HTTPS API listens on. Default `:8443`. Needs a restart."
 broker.tls_cert_file:
   short: "The broker's server certificate."
-  full: "The broker's server certificate. Default `/etc/port49/broker/broker.pem`; without that file the broker does not start and says so. Read once, at start."
+  full: "The broker's server certificate. Default `/etc/port49/broker/broker.pem`; without that file the broker does not start and says so. The file is read again every minute and at SIGHUP."
 broker.tls_ca_bundle_file:
   short: "The CAs the broker tells clients to trust for its certificate. Use it while you replace that CA."
-  full: "Optional. The CAs that clients should trust for the broker's certificate, which the broker sends them on `GET /v1/config`: the CA in use and, during a rotation, the next one. A bundle that does not verify `tls_cert_file` is not sent. Read once, at start."
+  full: "Optional. The CAs that clients should trust for the broker's certificate, which the broker sends them on `GET /v1/config`: the CA in use and, during a rotation, the next one. A bundle that does not verify `tls_cert_file` is not sent. The file is read again every minute and at SIGHUP."
 broker.tls_key_file:
   short: "The private key of the broker's certificate. Only port49's user or root may own it, and nobody else may read it."
-  full: "The server certificate's private key. Default `/etc/port49/broker/broker-key.pem`; without that file the broker does not start and says so. It must be owned by port49's user or root, with no group or other mode bit, not a symlink, and at most 1 MiB. Read once, at start."
+  full: "The server certificate's private key. Default `/etc/port49/broker/broker-key.pem`; without that file the broker does not start and says so. It must be owned by port49's user or root, with no group or other mode bit, not a symlink, and at most 1 MiB. The file is read again with `tls_cert_file`."
 broker.identity:
   short: "Who may sign in, and how the broker checks them. At least one entry is needed under `humans` or `machines`."
   full: "Who the broker accepts, and how it checks them. `humans` lists the ways people sign in, and `machines` the ways scripts, jobs and workloads do. The config is refused if neither list holds a verifier, because the broker would accept no one. The other keys here apply to every verifier: how old a token may be, certificate issuance, and the second factors a policy can ask for."
@@ -510,31 +525,31 @@ broker.directory.site:
   full: "The site this broker runs in. When it is not written, the broker reads it from the `PORT49_SITE` environment variable. Servers whose `site` matches are preferred. Needs a restart."
 broker.directory.ca_file:
   short: "The CA of the directory servers' certificates, PEM."
-  full: "PEM CA that verifies the directory servers' certificates. Required, and it must be readable. Needs a restart."
+  full: "PEM CA that verifies the directory servers' certificates. Required, and it must be readable. The file is read again at each new connection; another path needs a restart."
 broker.directory.bind.mechanism:
   short: "How the broker logs in to the directory: `external` (certificate), `gssapi` (Kerberos) or `simple` (password)."
   full: "How the broker authenticates to the directory: `external` (a TLS client certificate), `gssapi` (Kerberos) or `simple` (a DN and password). Required. Needs a restart."
 broker.directory.bind.tls_cert_file:
   short: "`external`, required: the broker's client certificate."
-  full: "`external` only, required: the client certificate. Needs a restart."
+  full: "`external` only, required: the client certificate. The file is read again every minute and at SIGHUP; another path needs a restart."
 broker.directory.bind.tls_key_file:
   short: "`external`, required: its key. Only port49's user or root may own it, and nobody else may read it."
-  full: "`external` only, required: the client certificate's key. It must be owned by port49's user or root, with no group or other mode bit. Needs a restart."
+  full: "`external` only, required: the client certificate's key. It must be owned by port49's user or root, with no group or other mode bit. The file is read again with `tls_cert_file`; another path needs a restart."
 broker.directory.bind.keytab_file:
   short: "`gssapi`, required: the Kerberos keytab."
-  full: "`gssapi` only, required: the Kerberos keytab. Needs a restart."
+  full: "`gssapi` only, required: the Kerberos keytab. The file is read again every minute and at SIGHUP; another path needs a restart."
 broker.directory.bind.principal:
   short: "`gssapi`, required: the Kerberos principal."
   full: "`gssapi` only, required: the Kerberos principal to bind as. Needs a restart."
 broker.directory.bind.krb5_conf:
   short: "`gssapi`, required: the path of `krb5.conf`."
-  full: "`gssapi` only, required: path of the `krb5.conf` to use. Needs a restart."
+  full: "`gssapi` only, required: path of the `krb5.conf` to use. The file is read again with `keytab_file`; another path needs a restart."
 broker.directory.bind.bind_dn:
   short: "`simple`, required: the DN to log in as."
   full: "`simple` only, required: the DN to bind as. Needs a restart."
 broker.directory.bind.password_secret_ref:
   short: "`simple`, required: where the password is, as `env:NAME` or `file:/absolute/path`."
-  full: "`simple` only, required: where the bind password is read from, `env:NAME` or `file:/absolute/path`. It is read when the directory opens, not when the file is checked. Needs a restart."
+  full: "`simple` only, required: where the bind password is read from, `env:NAME` or `file:/absolute/path`. The file is read again every minute and at SIGHUP. A changed `env:` value or another reference needs a restart."
 broker.directory.base_dn:
   short: "Where in the directory people are."
   full: "Required. The base DN people are searched under; it must parse as an RFC 4514 DN. Needs a restart."

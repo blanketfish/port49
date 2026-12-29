@@ -13,13 +13,7 @@ The complete entries of [port49d and the broker](../../../reference/config/port4
 
 port49d reads `port49d.yaml` once, at start. `port49-broker.yaml` is the same schema, read by `port49-broker`.
 
-**A change takes effect at the next restart**, with these exceptions, which an entry marks:
-
-- the policy file and the inventory file, re-read every `policy_watch_interval` and at SIGHUP
-- `inventory.max_removed_percent`, `inventory.max_connection_changes`, `inventory.approve_changes` and `inventory.service.verify_key_files`, at SIGHUP
-- the `tls_listener` certificate, key and CA files, every `reload_interval` and at SIGHUP
-
-A port49d with no `broker:` block and no `policy_file` re-reads only the `tls_listener` files. Everything else needs a restart.
+**A change takes effect at the next restart**, except for [the files port49 reads again while it runs](../../../../reference/config/port49d.md#read-again) and what an entry says SIGHUP re-reads.
 
 **port49d reads a TACACS+ key's secret file (`secret_ref`) once**: at start, or when a policy reload adds that key version. Later reads, at SIGHUP and every 30s, only report a file that has changed or can no longer be read.
 
@@ -30,6 +24,10 @@ port49d does not start if the file has an unknown key, a key that port49 no long
 Durations are written with a unit (`30s`, `15m`, `12h`). A bare number is refused, except where an entry says `0` is allowed.
 
 Paths are read as written: a relative path resolves against port49d's working directory, not the file's directory.
+
+## What port49 reads again while it runs {#read-again}
+
+[The list](../../../../reference/config/port49d.md#read-again) has every file. A port49d with no `broker:` block and no `policy_file` doesn't read the inventory file or the TACACS+ keys again.
 
 ## Checking a config before a restart {#checking-a-config-before-a-restart}
 
@@ -285,9 +283,9 @@ broker:
 | Key | Type | Description |
 |---|---|---|
 | <a id="broker-listen"></a>`broker.listen` | string | Address the broker's HTTPS API listens on. Default `:8443`. Needs a restart. |
-| <a id="broker-tls_cert_file"></a>`broker.tls_cert_file` | string | The broker's server certificate. Default `/etc/port49/broker/broker.pem`; without that file the broker does not start and says so. Read once, at start. |
-| <a id="broker-tls_ca_bundle_file"></a>`broker.tls_ca_bundle_file` | string | Optional. The CAs that clients should trust for the broker's certificate, which the broker sends them on `GET /v1/config`: the CA in use and, during a rotation, the next one. A bundle that does not verify `tls_cert_file` is not sent. Read once, at start. |
-| <a id="broker-tls_key_file"></a>`broker.tls_key_file` | string | The server certificate's private key. Default `/etc/port49/broker/broker-key.pem`; without that file the broker does not start and says so. It must be owned by port49's user or root, with no group or other mode bit, not a symlink, and at most 1 MiB. Read once, at start. |
+| <a id="broker-tls_cert_file"></a>`broker.tls_cert_file` | string | The broker's server certificate. Default `/etc/port49/broker/broker.pem`; without that file the broker does not start and says so. The file is read again every minute and at SIGHUP. |
+| <a id="broker-tls_ca_bundle_file"></a>`broker.tls_ca_bundle_file` | string | Optional. The CAs that clients should trust for the broker's certificate, which the broker sends them on `GET /v1/config`: the CA in use and, during a rotation, the next one. A bundle that does not verify `tls_cert_file` is not sent. The file is read again every minute and at SIGHUP. |
+| <a id="broker-tls_key_file"></a>`broker.tls_key_file` | string | The server certificate's private key. Default `/etc/port49/broker/broker-key.pem`; without that file the broker does not start and says so. It must be owned by port49's user or root, with no group or other mode bit, not a symlink, and at most 1 MiB. The file is read again with `tls_cert_file`. |
 | <a id="broker-batch_max"></a>`broker.batch_max` | integer | The most devices one token request may name. For more devices, the client sends several requests. Default `100`; `1` to `1000`. Needs a restart. |
 | <a id="broker-revocations_file"></a>`broker.revocations_file` | string | port49d.yaml only (refused in `port49-broker.yaml`): where port49d saves the revocations made with `port49 revoke`, so that a restart does not forget them. Required in a `broker:` block, which port49d.yaml accepts only on the memory store.<br><br>Its directory must exist and be writable by port49's user or root alone, and the name may not be a symlink. port49d never creates it: run `port49d init-revocations` once per install. port49d rewrites it, mode 0600 and atomically, after every revocation and undo. Needs a restart. |
 | <a id="broker-max_connections_per_principal"></a>`broker.max_connections_per_principal` | integer | The most broker connections one principal may hold; a new one closes the oldest idle one, and is refused with 503 when all are busy. Default `4`; `1` to `64`. Needs a restart. |
@@ -428,15 +426,15 @@ broker:
 | <a id="broker-directory-servers-site"></a>`broker.directory.servers.[].site` | string | The site this server belongs to. When the broker's own site is known, servers of that site are tried first. Needs a restart. |
 | <a id="broker-directory-servers-start_tls"></a>`broker.directory.servers.[].start_tls` | boolean | Upgrade an `ldap://` connection with StartTLS. Refused on an `ldaps://` URI. Needs a restart. |
 | <a id="broker-directory-site"></a>`broker.directory.site` | string | The site this broker runs in. When it is not written, the broker reads it from the `PORT49_SITE` environment variable. Servers whose `site` matches are preferred. Needs a restart. |
-| <a id="broker-directory-ca_file"></a>`broker.directory.ca_file` | string | PEM CA that verifies the directory servers' certificates. Required, and it must be readable. Needs a restart. |
+| <a id="broker-directory-ca_file"></a>`broker.directory.ca_file` | string | PEM CA that verifies the directory servers' certificates. Required, and it must be readable. The file is read again at each new connection; another path needs a restart. |
 | <a id="broker-directory-bind-mechanism"></a>`broker.directory.bind.mechanism` | string | How the broker authenticates to the directory: `external` (a TLS client certificate), `gssapi` (Kerberos) or `simple` (a DN and password). Required. Needs a restart. |
-| <a id="broker-directory-bind-tls_cert_file"></a>`broker.directory.bind.tls_cert_file` | string | `external` only, required: the client certificate. Needs a restart. |
-| <a id="broker-directory-bind-tls_key_file"></a>`broker.directory.bind.tls_key_file` | string | `external` only, required: the client certificate's key. It must be owned by port49's user or root, with no group or other mode bit. Needs a restart. |
-| <a id="broker-directory-bind-keytab_file"></a>`broker.directory.bind.keytab_file` | string | `gssapi` only, required: the Kerberos keytab. Needs a restart. |
+| <a id="broker-directory-bind-tls_cert_file"></a>`broker.directory.bind.tls_cert_file` | string | `external` only, required: the client certificate. The file is read again every minute and at SIGHUP; another path needs a restart. |
+| <a id="broker-directory-bind-tls_key_file"></a>`broker.directory.bind.tls_key_file` | string | `external` only, required: the client certificate's key. It must be owned by port49's user or root, with no group or other mode bit. The file is read again with `tls_cert_file`; another path needs a restart. |
+| <a id="broker-directory-bind-keytab_file"></a>`broker.directory.bind.keytab_file` | string | `gssapi` only, required: the Kerberos keytab. The file is read again every minute and at SIGHUP; another path needs a restart. |
 | <a id="broker-directory-bind-principal"></a>`broker.directory.bind.principal` | string | `gssapi` only, required: the Kerberos principal to bind as. Needs a restart. |
-| <a id="broker-directory-bind-krb5_conf"></a>`broker.directory.bind.krb5_conf` | string | `gssapi` only, required: path of the `krb5.conf` to use. Needs a restart. |
+| <a id="broker-directory-bind-krb5_conf"></a>`broker.directory.bind.krb5_conf` | string | `gssapi` only, required: path of the `krb5.conf` to use. The file is read again with `keytab_file`; another path needs a restart. |
 | <a id="broker-directory-bind-bind_dn"></a>`broker.directory.bind.bind_dn` | string | `simple` only, required: the DN to bind as. Needs a restart. |
-| <a id="broker-directory-bind-password_secret_ref"></a>`broker.directory.bind.password_secret_ref` | secret reference | `simple` only, required: where the bind password is read from, `env:NAME` or `file:/absolute/path`. It is read when the directory opens, not when the file is checked. Needs a restart. |
+| <a id="broker-directory-bind-password_secret_ref"></a>`broker.directory.bind.password_secret_ref` | secret reference | `simple` only, required: where the bind password is read from, `env:NAME` or `file:/absolute/path`. The file is read again every minute and at SIGHUP. A changed `env:` value or another reference needs a restart. |
 | <a id="broker-directory-base_dn"></a>`broker.directory.base_dn` | string | Required. The base DN people are searched under; it must parse as an RFC 4514 DN. Needs a restart. |
 | <a id="broker-directory-groups_base_dn"></a>`broker.directory.groups_base_dn` | string | The base DN groups are searched under. Default `base_dn`. Needs a restart. |
 | <a id="broker-directory-user_filter"></a>`broker.directory.user_filter` | string | LDAP filter for a person's entry; it must compile. Default `(objectClass=person)`. Needs a restart. |
