@@ -214,7 +214,7 @@ func TestCheckConfigMatchesTheStartOnTheEtcdIdentity(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			m := regexp.MustCompile(`daemon: \{cert_file: (\S+), key_file: ([^}]+)\}`).FindStringSubmatch(string(raw))
+			m := regexp.MustCompile(`port49d: \{cert_file: (\S+), key_file: ([^}]+)\}`).FindStringSubmatch(string(raw))
 			if m == nil {
 				t.Fatal("no etcd identity in the config")
 			}
@@ -252,7 +252,7 @@ func TestCheckConfigReadsTheEtcdCertificateFileAsTheStartDoes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := regexp.MustCompile(`daemon: \{cert_file: (\S+), key_file: ([^}]+)\}`).FindStringSubmatch(string(raw))
+	m := regexp.MustCompile(`port49d: \{cert_file: (\S+), key_file: ([^}]+)\}`).FindStringSubmatch(string(raw))
 	if m == nil {
 		t.Fatal("no etcd identity in the config")
 	}
@@ -273,8 +273,8 @@ func TestCheckConfigReadsTheEtcdCertificateFileAsTheStartDoes(t *testing.T) {
 				t.Fatal(err)
 			}
 			now := time.Now()
-			_, _, startErr := identityAt("stores.directory.etcd.daemon", id, nil, now)
-			checkErr := checkIdentityAt("stores.directory.etcd.daemon", id, now)
+			_, _, startErr := identityAt("stores.directory.etcd.port49d", id, nil, now)
+			checkErr := checkIdentityAt("stores.directory.etcd.port49d", id, now)
 			if c.accept {
 				if startErr != nil || checkErr != nil {
 					t.Fatalf("start %v, check %v", startErr, checkErr)

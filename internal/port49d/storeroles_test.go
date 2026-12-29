@@ -68,7 +68,7 @@ func writeStoreRolesConfig(t *testing.T, dir, ca string, d, b [2]string, etcdLin
 		}
 	}
 	raw = append(raw, []byte("\nstores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://127.0.0.1:2379]\n"+
-		"      ca_file: "+ca+"\n      daemon: {cert_file: "+d[0]+", key_file: "+d[1]+"}\n"+
+		"      ca_file: "+ca+"\n      port49d: {cert_file: "+d[0]+", key_file: "+d[1]+"}\n"+
 		"      broker: {cert_file: "+b[0]+", key_file: "+b[1]+"}\n"+deeper.String())...)
 	p := filepath.Join(dir, "port49d.yaml")
 	if err := os.WriteFile(p, raw, 0o600); err != nil {
@@ -233,7 +233,7 @@ func TestStoreRolesRefusesAFileMissingItsIdentity(t *testing.T) {
 	f := splitFleet(t)
 	var out, errb bytes.Buffer
 	if code := storeRolesCmd([]string{"--config", f.broker, "--broker-config", f.broker}, &out, &errb); code != 1 ||
-		out.Len() != 0 || !strings.Contains(errb.String(), "stores.directory.etcd.daemon") {
+		out.Len() != 0 || !strings.Contains(errb.String(), "stores.directory.etcd.port49d") {
 		t.Fatalf("no daemon identity: exit %d, stdout %q, stderr %q", code, out.String(), errb.String())
 	}
 	errb.Reset()
@@ -255,7 +255,7 @@ func writeTwoStoreRolesConfig(t *testing.T, dir, ca string, d, b [2]string) stri
 	}
 	block := func(name, ep string) string {
 		return "  " + name + ":\n    backend: etcd\n    etcd:\n      endpoints: [https://" + ep + ":2379]\n" +
-			"      ca_file: " + ca + "\n      daemon: {cert_file: " + d[0] + ", key_file: " + d[1] + "}\n" +
+			"      ca_file: " + ca + "\n      port49d: {cert_file: " + d[0] + ", key_file: " + d[1] + "}\n" +
 			"      broker: {cert_file: " + b[0] + ", key_file: " + b[1] + "}\n"
 	}
 	raw = append(raw, []byte("\nstores:\n"+block("directory", "dir-0")+block("session", "sess-0"))...)

@@ -72,7 +72,7 @@ func (r *sshRig) set(status agent.Status, items ...api.MintItem) {
 func newSSHRig(t *testing.T, dev *deviceSSH, item api.MintItem, warn int, known ssh.PublicKey, extra ...string) *sshRig {
 	t.Helper()
 	r := &sshRig{mints: new(atomic.Int32), items: []api.MintItem{item},
-		status: agent.Status{CeilingWarningSeconds: warn}}
+		status: agent.Status{EndWarningSeconds: warn}}
 	r.sock = agentStub(t, http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		r.mu.Lock()
@@ -384,7 +384,7 @@ func TestAPort49UnderSSHIsNoCommand(t *testing.T) {
 
 // Within the ceiling warning at start, the warning comes before ssh runs
 // (decision 42 ruling 11; Review Focus 5).
-func TestTheCeilingWarningBeforeSSHStarts(t *testing.T) {
+func TestTheEndWarningBeforeSSHStarts(t *testing.T) {
 	dev := startDeviceSSH(t, []string{"password"}, "LOGINTOKEN", 0)
 	item := sshPermit
 	item.SessionExpiresAt = time.Now().Add(10 * time.Minute).UTC().Format(time.RFC3339)
@@ -424,7 +424,7 @@ func fastWarning(t *testing.T) func() []time.Duration {
 
 // A session that outlives the warning's moment gets the warning on the
 // terminal at it, once (decision 42 ruling 11; Review Focus 5).
-func TestTheCeilingWarningComesInSession(t *testing.T) {
+func TestTheEndWarningComesInSession(t *testing.T) {
 	armed := fastWarning(t)
 	dev := startDeviceSSH(t, []string{"password"}, "LOGINTOKEN", 3*time.Second)
 	item := sshPermit
@@ -451,7 +451,7 @@ func TestARefreshInSessionMovesTheWarning(t *testing.T) {
 	item.SessionExpiresAt = time.Now().Add(2 * time.Hour).UTC().Format(time.RFC3339)
 	later := time.Now().Add(5 * time.Hour).UTC().Format(time.RFC3339)
 	r := newSSHRig(t, dev, item, 3600, dev.key)
-	r.set(agent.Status{CeilingWarningSeconds: 3600, Sessions: []api.RefreshedSession{
+	r.set(agent.Status{EndWarningSeconds: 3600, Sessions: []api.RefreshedSession{
 		{Device: "spine1", Username: "alice", Outcome: "extended", SessionExpires: later},
 		{Device: "leaf1", Username: "alice", Outcome: "extended", SessionExpires: later},
 	}})

@@ -121,10 +121,10 @@ func checkRolesStepNamesThePodsCertificates(t *testing.T, r renderer) {
 		t.Fatalf("store-roles would refuse step 5's stores.yaml: %v", err)
 	}
 	e := s.Directory.Etcd
-	if e == nil || e.Daemon.CertFile == "" || e.Broker.CertFile == "" {
+	if e == nil || e.Port49d.CertFile == "" || e.Broker.CertFile == "" {
 		t.Fatal("step 5's stores.yaml must name port49d's and the broker's certificates")
 	}
-	for secret, cert := range map[string]string{"port49-etcd-port49d": e.Daemon.CertFile, "port49-etcd-broker": e.Broker.CertFile} {
+	for secret, cert := range map[string]string{"port49-etcd-port49d": e.Port49d.CertFile, "port49-etcd-broker": e.Broker.CertFile} {
 		want := `secret generic ` + secret + ` \\\n +--from-file=tls\.crt="` + regexp.QuoteMeta(strings.ReplaceAll(cert, home, "$HOME")) + `"`
 		if !regexp.MustCompile(want).MatchString(readme[:i]) {
 			t.Errorf("step 5 reads %s for the Secret %s, and step 3 does not make that Secret from the same file", cert, secret)

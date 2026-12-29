@@ -40,7 +40,7 @@ func TestTheWorkloadMappingStartLines(t *testing.T) {
 		"port49-broker: directory: a mapped workload mints only while a server answers or its membership was verified " +
 			"within grace (4h0m0s): past it its mints are refused directory_unavailable (port49 workload exits 75); its " +
 			"live device sessions go unstamped from the first scheduled refresh that cannot verify it, and deny " +
-			"context_stale once port49d's session.staleness_ceiling has passed since the last one that did; pre-warm " +
+			"context_stale once port49d's session.stale_after has passed since the last one that did; pre-warm " +
 			"every 1h0m0s keeps mapped workloads verified (machine_group members and each spiffe:// identity a subject " +
 			"lists, up to prewarm.max_principals (10000) besides the people's)\n",
 		"port49-broker: directory: uid must be writable only by directory administrators: whoever can write it on an " +

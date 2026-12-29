@@ -145,7 +145,7 @@ This is only for [several regions](../install/several-regions.md). Logins go on,
 1. Restore the link. Revocations made meanwhile arrive when it is back.
 2. Run `port49 revoke` and `port49 directory` from a region that reaches the directory.
 3. Don't restart port49 there. A restarted process serves logins only while its copy is younger than
-   [`session.staleness_ceiling`](../reference/config/port49d.md#session-staleness_ceiling) (4 hours).
+   [`session.stale_after`](../reference/config/port49d.md#session-stale_after) (4 hours).
 
 !!! warning "A person revoked elsewhere still gets in here"
     To stop them now, take their grants out of the policy file of this region, or stop its port49d.

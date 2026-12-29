@@ -32,14 +32,14 @@ func ownedPaths(path string) map[string]Config {
 		"broker.directory.bind.keytab_file":  broker(func(b *BrokerConfig) { b.Directory.Bind.KeytabFile = path }),
 		"broker state directory":             broker(func(b *BrokerConfig) { b.StateDir = path }),
 		"broker revocations directory":       broker(func(b *BrokerConfig) { b.RevocationsFile = filepath.Join(path, "revocations") }),
-		"stores.directory.etcd.daemon.key_file": {Stores: etcd(func(e *EtcdConfig) {
-			e.Daemon.KeyFile = path
+		"stores.directory.etcd.port49d.key_file": {Stores: etcd(func(e *EtcdConfig) {
+			e.Port49d.KeyFile = path
 		})},
 		"stores.directory.etcd.broker.key_file": {Stores: etcd(func(e *EtcdConfig) {
 			e.Broker = &EtcdIdentity{KeyFile: path}
 		})},
-		"stores.session.etcd.daemon.key_file": {Stores: StoresConfig{Session: StoreConfig{Etcd: &EtcdConfig{
-			Daemon: EtcdIdentity{KeyFile: path}}}}},
+		"stores.session.etcd.port49d.key_file": {Stores: StoresConfig{Session: StoreConfig{Etcd: &EtcdConfig{
+			Port49d: EtcdIdentity{KeyFile: path}}}}},
 		"encryption.current.secret_ref":  {encCurrent: encKeyYAML{SecretRef: "file:" + path}},
 		"encryption.previous.secret_ref": {encPrevious: encKeyYAML{SecretRef: "file:" + path}},
 		"bind password": broker(func(b *BrokerConfig) {

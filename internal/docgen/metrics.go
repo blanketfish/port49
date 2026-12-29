@@ -235,7 +235,7 @@ var metricFamilies = []struct {
 	Starts []string
 }{
 	{"Connections and requests", []string{"connection", "connections", "request", "requests", "authentication", "unvalidated"}},
-	{"Decisions and sessions", []string{"decisions", "session", "blob", "ceiling", "context", "contexts", "revocations", "policy", "per_login_mfa",
+	{"Decisions and sessions", []string{"decisions", "session", "blob", "end", "context", "contexts", "revocations", "policy", "per_login_mfa",
 		"admin"}},
 	{"Tokens and the broker", []string{"token", "tokens", "broker", "certificates_issued", "issue_touch", "workload"}},
 	{"Devices and inventory", []string{"devices", "inventory", "connection_changes", "start_took"}},

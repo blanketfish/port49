@@ -599,7 +599,7 @@ grants: [{subject: s, scope: all_devices, roles: [r]}]
 		Minter: token.NewMinter(l.st, log, rand.Reader, token.TagKey([]byte("k")), l.now, 8),
 		Store:  l.st, Log: log, Metrics: metrics.New(prometheus.NewRegistry()), Now: l.now,
 		MaxSessionAge: maxAge, BatchMax: 4, Sessions: session.New(l.st, l.now, time.Hour),
-		ContextIdleTTL: time.Hour, CeilingWarning: 30 * time.Minute, GraceWindow: 5 * time.Minute}
+		ContextIdleTTL: time.Hour, EndWarning: 30 * time.Minute, GraceWindow: 5 * time.Minute}
 	if o.piv != nil || o.acr != "" {
 		v := &broker.MFAVerifiers{ACRValues: o.acr}
 		if o.piv != nil {
@@ -992,7 +992,7 @@ func TestARefreshedAgentOutlivesItsFirstDeadline(t *testing.T) {
 }
 
 // port49 token warns on stderr when the device's own session ends within
-// the broker's ceiling_warning, plain and under --json, whose stdout stays
+// the broker's end_warning, plain and under --json, whose stdout stays
 // one object; outside the window, or with no warning configured, it says
 // nothing (decision 33; pre-flight M12).
 func TestTokenWarnsNearTheDevicesCeiling(t *testing.T) {
@@ -1002,7 +1002,7 @@ func TestTokenWarnsNearTheDevicesCeiling(t *testing.T) {
 		return agentStub(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
 			if r.URL.Path == "/status" {
-				_ = json.NewEncoder(w).Encode(agent.Status{CeilingWarningSeconds: warn})
+				_ = json.NewEncoder(w).Encode(agent.Status{EndWarningSeconds: warn})
 				return
 			}
 			_ = json.NewEncoder(w).Encode(item)

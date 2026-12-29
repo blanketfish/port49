@@ -26,8 +26,8 @@ const l34Claim = "Whether a device shows the `server_msg` port49 puts on a **per
 	"command's output appears and the session goes on."
 
 const sessionClaim = "Spec §13 decision 33, its session clauses. **The warning** rides on permits within " +
-	"`session.ceiling_warning` of the ceiling, to the platforms L34 finds show it and any an operator lists " +
-	"(`session.ceiling_warning_platforms`), and on `port49 token`'s stderr everywhere. **Past the ceiling** a " +
+	"`session.end_warning` of the ceiling, to the platforms L34 finds show it and any an operator lists " +
+	"(`session.end_warning_platforms`), and on `port49 token`'s stderr everywhere. **Past the ceiling** a " +
 	"context is kept through the grace window and deleted at its first authorization after it, and the store " +
 	"refuses to extend one past it. **The refresh** is a single-use 60s nonce signed over the connection's TLS " +
 	"exporter value; it extends only contexts the policy in force has just judged and kept, and only an " +
@@ -40,8 +40,8 @@ const sessionClaim = "Spec §13 decision 33, its session clauses. **The warning*
 // measurement, unmeasured ones included (Ruling 4).
 const (
 	sessionPolicyFile = "tests/lab/slice/session-policy.yaml"
-	sessionBlock      = "  ceiling_warning: 2m\n  grace_window: 2m\n" +
-		"  ceiling_warning_platforms: [arista_eos, cisco_nxos, cisco_iosxe, juniper_junos]\n"
+	sessionBlock      = "  end_warning: 2m\n  grace_window: 2m\n" +
+		"  end_warning_platforms: [arista_eos, cisco_nxos, cisco_iosxe, juniper_junos]\n"
 	sessionCeiling = 6 * time.Minute
 	sessionGrace   = 2 * time.Minute
 )
@@ -466,7 +466,7 @@ func TestSessionLifetime(t *testing.T) {
 			}
 			return "**not a permit**: " + s.cell(l.p.name)
 		}
-		l34Obs := fmt.Sprintf("Run at a 6m `max_session_age` with `session.ceiling_warning: 2m`; the login and the "+
+		l34Obs := fmt.Sprintf("Run at a 6m `max_session_age` with `session.end_warning: 2m`; the login and the "+
 			"command below came 4m10s after `port49 login`, inside the warning.\n\n"+
 			"| What | The device | The record |\n|---|---|---|\n"+
 			"| `port49 token` inside the warning | stderr: %s | — |\n"+
@@ -491,7 +491,7 @@ func TestSessionLifetime(t *testing.T) {
 				false: "the warning " + shown(inWarn.warned) + "; " + permitted(inWarn)}[sessionOnly],
 			sessionWarning, whole, refreshed, junosNote)
 
-		sessObs := fmt.Sprintf("Run at a 6m `max_session_age` (`%s`), `session.ceiling_warning: 2m`, "+
+		sessObs := fmt.Sprintf("Run at a 6m `max_session_age` (`%s`), `session.end_warning: 2m`, "+
 			"`session.grace_window: 2m`. `port49 login` at %s; the token's ceiling ran from the held connection's "+
 			"handshake.\n\n"+
 			"| Step | The device | The record |\n|---|---|---|\n"+

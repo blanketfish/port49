@@ -248,7 +248,7 @@ When the directory is unreachable, `/readyz` stays 200:
 
 1. For [`grace`](../reference/config/port49d.md#broker-directory-grace) (4h), port49 uses the membership it saved.
 2. Past `grace`, a mint or refresh is refused with `directory_unavailable`.
-3. Past [`session.staleness_ceiling`](../reference/config/port49d.md#session-staleness_ceiling) (4h), a command is denied with `context_stale`.
+3. Past [`session.stale_after`](../reference/config/port49d.md#session-stale_after) (4h), a command is denied with `context_stale`.
 
 A connection that a firewall dropped silently costs each query [`query_timeout`](../reference/config/port49d.md#broker-directory-query_timeout), and then the broker dials
 again. You see a short burst of slow mints with `port49_directory_server_up` still 1, counted by `port49_directory_queries_total{outcome="fault"}`. After
@@ -431,7 +431,7 @@ entry's `username_attribute`.
 | No entry holds its SPIFFE ID | `identity_unmapped` | add the value to its entry |
 | Two entries hold it | `identity_ambiguous` | remove one |
 | The directory is down past `grace` | `directory_unavailable`, and `port49 workload` exits 75 | restore the directory. Keep pre-warm on: it carries mapped workloads through a short outage |
-| The directory is down longer than `session.staleness_ceiling` | live device sessions deny `context_stale` | the same |
+| The directory is down longer than `session.stale_after` | live device sessions deny `context_stale` | the same |
 
 A rebuilt host with a new entry needs `port49 directory forget <SPIFFE ID>` from an admin.
 

@@ -276,9 +276,9 @@ type Agent struct {
 
 	mu       sync.Mutex
 	deadline time.Time
-	// ceilingWarning is /v1/config's ceiling_warning_seconds: how near a
+	// endWarning is /v1/config's end_warning_seconds: how near a
 	// device's own ceiling `port49 token` warns.
-	ceilingWarning time.Duration
+	endWarning time.Duration
 	// refreshed is the last refresh's per-context answer, for GET /status.
 	// A refresh replaces it whole, never edits it.
 	refreshed []api.RefreshedSession
@@ -469,7 +469,7 @@ func (a *Agent) Connect(ctx context.Context) (api.Config, error) {
 	}
 	a.mu.Lock()
 	a.deadline = a.now().Add(time.Duration(c.MaxSessionAgeSeconds) * time.Second)
-	a.ceilingWarning = time.Duration(c.CeilingWarningSeconds) * time.Second
+	a.endWarning = time.Duration(c.EndWarningSeconds) * time.Second
 	a.mu.Unlock()
 	a.batchMax.Store(int64(c.BatchMax))
 	return c, nil
@@ -2016,15 +2016,15 @@ type RefreshRequest struct {
 }
 
 // Status is GET /status on the agent's socket. CertFingerprint is the
-// session's certificate (CertFingerprint). CeilingWarningSeconds is the
-// broker's session.ceiling_warning: how near a device's own ceiling
+// session's certificate (CertFingerprint). EndWarningSeconds is the
+// broker's session.end_warning: how near a device's own ceiling
 // `port49 token` warns.
 type Status struct {
-	Broker                string `json:"broker"`
-	CertFingerprint       string `json:"cert_fingerprint"`
-	SessionEndsAt         string `json:"session_ends_at"`
-	Handshakes            int64  `json:"handshakes"`
-	CeilingWarningSeconds int    `json:"ceiling_warning_seconds"`
+	Broker            string `json:"broker"`
+	CertFingerprint   string `json:"cert_fingerprint"`
+	SessionEndsAt     string `json:"session_ends_at"`
+	Handshakes        int64  `json:"handshakes"`
+	EndWarningSeconds int    `json:"end_warning_seconds"`
 	// Sessions is the last refresh's answer per live context, absent before
 	// one: what `port49 ssh` reads when its in-session warning is due, so a
 	// `port49 refresh` in another terminal moves it (decision 42 ruling 11).
@@ -2173,12 +2173,12 @@ func (a *Agent) Handler() http.Handler {
 	})
 	mux.HandleFunc("GET /status", func(w http.ResponseWriter, r *http.Request) {
 		a.mu.Lock()
-		warn, sessions := a.ceilingWarning, a.refreshed
+		warn, sessions := a.endWarning, a.refreshed
 		a.mu.Unlock()
 		writeJSON(w, http.StatusOK, Status{Broker: a.broker, CertFingerprint: a.fingerprint,
 			TouchKeyState: a.touchKeyState(), BrokerCAPEM: a.brokerCAPEM, BrokerCRL: a.brokerCRL,
 			SessionEndsAt: a.SessionEndsAt().UTC().Format(time.RFC3339), Handshakes: a.Handshakes(),
-			CeilingWarningSeconds: int(warn / time.Second), Sessions: sessions,
+			EndWarningSeconds: int(warn / time.Second), Sessions: sessions,
 			KeyState: a.keyState(), TouchKey: a.touch != nil, TouchKeyUnusable: a.touchUnusable, KeyRef: a.keyRef,
 			SessionKeyStore: a.keyStore})
 	})

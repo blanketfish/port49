@@ -89,7 +89,7 @@ last `refresh` or `revoke` record.
 |---|---|
 | The session reached its longest life ([`max_session_age`](../reference/config/policy.md#roles-max_session_age)), or their company sign-in ended. | Sign in again with [`port49 login`](../reference/commands/port49.md#port49-login). |
 | `credential_revoked`: someone revoked them, or they lost their last access to the device. | Read the record. It says who, or why. |
-| `context_stale`: port49 couldn't re-check them for 4 hours ([`session.staleness_ceiling`](../reference/config/port49d.md#session-staleness_ceiling)). | Bring the broker or the directory back. Don't set this limit to `0s`: that removes it. |
+| `context_stale`: port49 couldn't re-check them for 4 hours ([`session.stale_after`](../reference/config/port49d.md#session-stale_after)). | Bring the broker or the directory back. Don't set this limit to `0s`: that removes it. |
 
 ## "The principal was revoked" {#it-says-the-principal-was-revoked-at}
 

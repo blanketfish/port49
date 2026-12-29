@@ -103,29 +103,29 @@ type LabConfig struct {
 
 // SessionConfig is the set of clocks a context lives by (spec §5.6).
 type SessionConfig struct {
-	// StalenessCeiling denies a context whose `refreshed_at` is older than
+	// StaleAfter denies a context whose `refreshed_at` is older than
 	// this, `context_stale`. Default 4h (plan 7g; OR-1): the broker's
 	// scheduled refresh stamps `refreshed_at` every `broker.refresh_interval`.
 	// An explicit `0s` turns it off, which every start says. The YAML key is
 	// read through sessionYAML alone (a pointer there tells 0s from absent),
 	// so this field takes none.
-	StalenessCeiling time.Duration `yaml:"-"`
+	StaleAfter time.Duration `yaml:"-"`
 
 	// GraceWindow is how long past `session_expires` a context is kept: the
 	// authorizer denies through it and then deletes the context (plan 7b);
 	// the broker's refresh resumes inside it.
 	GraceWindow time.Duration `yaml:"grace_window"`
 
-	// CeilingWarning is how long before session_expires a permitted reply
+	// EndWarning is how long before session_expires a permitted reply
 	// carries the warning in server_msg (spec §5.6; decision 33). Default
 	// 30m, long enough to finish a change; 0s turns it off; at most 24h. It
 	// is read through sessionYAML, so an explicit 0s is told from absent.
-	CeilingWarning time.Duration `yaml:"-"`
-	// CeilingWarningPlatforms are platforms the operator adds to the
-	// warning's allow-list (platform.CeilingWarning), unmeasured by L34.
+	EndWarning time.Duration `yaml:"-"`
+	// EndWarningPlatforms are platforms the operator adds to the
+	// warning's allow-list (platform.EndWarning), unmeasured by L34.
 	// Each is a platform name's shape, unchecked against the set: an
 	// operator may name a variant.
-	CeilingWarningPlatforms []string `yaml:"ceiling_warning_platforms"`
+	EndWarningPlatforms []string `yaml:"end_warning_platforms"`
 
 	// MaxSessionAgeDefault is the `max_session_age` a mint uses when policy
 	// names none; `session_expires = auth_time + max_session_age`.
@@ -345,11 +345,11 @@ type EtcdConfig struct {
 	CAFile    string   `yaml:"ca_file"`
 	// Prefix is the keyspace: default /port49/, and it must start with /.
 	Prefix string `yaml:"prefix"`
-	// Daemon and Broker are each component's own identity, its CN etcd's
+	// Port49d and Broker are each component's own identity, its CN etcd's
 	// user. Each file names its own alone: port49d.yaml the daemon's, and
 	// port49-broker.yaml the broker's (plan 7e, Ruling 1).
-	Daemon EtcdIdentity  `yaml:"daemon"`
-	Broker *EtcdIdentity `yaml:"broker"`
+	Port49d EtcdIdentity  `yaml:"port49d"`
+	Broker  *EtcdIdentity `yaml:"broker"`
 	// Roles is enforced (the default) or unenforced: whether port49d
 	// refuses to start when the daemon's identity can do more than its role.
 	Roles string `yaml:"roles"`
@@ -487,14 +487,14 @@ type limitsYAML struct {
 	AuthFailureWindow       *time.Duration `yaml:"auth_failure_window"`
 }
 
-// sessionYAML mirrors the session block. ceiling_warning is a pointer so an
+// sessionYAML mirrors the session block. end_warning is a pointer so an
 // absent key (take the 30m default) is told from an explicit 0s (off), as
-// limitsYAML does for its windows; staleness_ceiling is one for the same
+// limitsYAML does for its windows; stale_after is one for the same
 // reason (absent takes the 4h default).
 type sessionYAML struct {
-	SessionConfig    `yaml:",inline"`
-	CeilingWarning   *time.Duration `yaml:"ceiling_warning"`
-	StalenessCeiling *time.Duration `yaml:"staleness_ceiling"`
+	SessionConfig `yaml:",inline"`
+	EndWarning    *time.Duration `yaml:"end_warning"`
+	StaleAfter    *time.Duration `yaml:"stale_after"`
 }
 
 type fileConfig struct {
@@ -608,7 +608,7 @@ type Config struct {
 	ContextIdleTTL time.Duration
 	Accounting     AccountingConfig
 	Session        SessionConfig
-	// StalenessOff is session.staleness_ceiling set to 0s explicitly, for the
+	// StalenessOff is session.stale_after set to 0s explicitly, for the
 	// start line that says the check is off.
 	StalenessOff bool
 	Token        TokenConfig
@@ -669,11 +669,11 @@ type Config struct {
 
 const defaultWindow = 10 * time.Minute
 
-// defaultCeilingWarning and maxCeilingWarning bound session.ceiling_warning
+// defaultEndWarning and maxEndWarning bound session.end_warning
 // (spec §5.6; decision 33).
 const (
-	defaultCeilingWarning = 30 * time.Minute
-	maxCeilingWarning     = platform.MaxCeilingWarning
+	defaultEndWarning = 30 * time.Minute
+	maxEndWarning     = platform.MaxEndWarning
 )
 
 // platformNameShape is how an inventory writes a platform, as the policy
@@ -684,9 +684,9 @@ var platformNameShape = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 // sets none (spec §5.6: "The default is 12h").
 const DefaultMaxSessionAge = 12 * time.Hour
 
-// DefaultStalenessCeiling is session.staleness_ceiling where the file sets
+// DefaultStaleAfter is session.stale_after where the file sets
 // none (plan 7g; OR-1): the scheduled refresh keeps contexts well under it.
-const DefaultStalenessCeiling = 4 * time.Hour
+const DefaultStaleAfter = 4 * time.Hour
 
 // MaxSessionAge reads session.max_session_age_default from a port49d.yaml's
 // bytes, with Load's default and its refusal of a value that is not
@@ -871,11 +871,11 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 		ContextIdleTTL: orD(f.ContextIdleTTL, 12*time.Hour),
 		Lab:            f.Lab,
 		Session: SessionConfig{
-			StalenessCeiling:        DefaultStalenessCeiling,
-			GraceWindow:             orD(f.Session.GraceWindow, 10*time.Minute),
-			MaxSessionAgeDefault:    orD(f.Session.MaxSessionAgeDefault, DefaultMaxSessionAge),
-			CeilingWarning:          defaultCeilingWarning,
-			CeilingWarningPlatforms: f.Session.CeilingWarningPlatforms,
+			StaleAfter:           DefaultStaleAfter,
+			GraceWindow:          orD(f.Session.GraceWindow, 10*time.Minute),
+			MaxSessionAgeDefault: orD(f.Session.MaxSessionAgeDefault, DefaultMaxSessionAge),
+			EndWarning:           defaultEndWarning,
+			EndWarningPlatforms:  f.Session.EndWarningPlatforms,
 		},
 		Token:       TokenConfig{CandidateCap: orI(f.Token.CandidateCap, 8)},
 		encCurrent:  f.Encryption.Current,
@@ -933,14 +933,14 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 				"the inventory, and with no `broker:` or `policy:` block port49d reads the inventory only at start")
 		}
 	}
-	if f.Session.CeilingWarning != nil {
-		c.Session.CeilingWarning = *f.Session.CeilingWarning
+	if f.Session.EndWarning != nil {
+		c.Session.EndWarning = *f.Session.EndWarning
 	}
-	if sc := f.Session.StalenessCeiling; sc != nil {
-		c.Session.StalenessCeiling = *sc
+	if sc := f.Session.StaleAfter; sc != nil {
+		c.Session.StaleAfter = *sc
 		c.StalenessOff = *sc == 0
 	}
-	if err := checkSessionWarning(c.Session.CeilingWarning, c.Session.CeilingWarningPlatforms); err != nil {
+	if err := checkSessionWarning(c.Session.EndWarning, c.Session.EndWarningPlatforms); err != nil {
 		return Config{}, err
 	}
 	if err := checkPositive(c); err != nil {
@@ -984,7 +984,7 @@ func load(path string, role Role, res *secretref.Resolver) (Config, error) {
 		// ceiling (it is port49d's), so a split deployment is compared by
 		// neither (pre-flight I-15).
 		if role == RoleDaemon {
-			if err := checkCeilingAgainstBroker(c.Session.StalenessCeiling, c.Broker); err != nil {
+			if err := checkCeilingAgainstBroker(c.Session.StaleAfter, c.Broker); err != nil {
 				return Config{}, err
 			}
 		}
@@ -1517,10 +1517,10 @@ func brokerRefusalTable(f fileConfig) []brokerRefusal {
 		{"policy:", f.Policy != nil, "port49-broker's policy is broker.policy_file"},
 		{"broker.revocations_file", f.Broker != nil && f.Broker.RevocationsFile != "",
 			"on etcd the store keeps the revocations"},
-		{"stores.directory.etcd.daemon", f.Stores.Directory != nil && f.Stores.Directory.Etcd != nil &&
-			(f.Stores.Directory.Etcd.Daemon != EtcdIdentity{}), "the daemon's etcd identity is port49d's alone"},
-		{"stores.session.etcd.daemon", f.Stores.Session != nil && f.Stores.Session.Etcd != nil &&
-			(f.Stores.Session.Etcd.Daemon != EtcdIdentity{}), "the daemon's etcd identity is port49d's alone"},
+		{"stores.directory.etcd.port49d", f.Stores.Directory != nil && f.Stores.Directory.Etcd != nil &&
+			(f.Stores.Directory.Etcd.Port49d != EtcdIdentity{}), "the daemon's etcd identity is port49d's alone"},
+		{"stores.session.etcd.port49d", f.Stores.Session != nil && f.Stores.Session.Etcd != nil &&
+			(f.Stores.Session.Etcd.Port49d != EtcdIdentity{}), "the daemon's etcd identity is port49d's alone"},
 		{"lab.fault_file", lab.FaultFile != "", "the lab's fault switch is port49d's"},
 		{"lab.session_attributes", len(lab.SessionAttributes) > 0, "the lab's answers are port49d's"},
 		{"lab.command_attributes", len(lab.CommandAttributes) > 0, "the lab's answers are port49d's"},
@@ -1623,8 +1623,8 @@ func KeySecretRefsOf(raw []byte) (secretref.Allowance, error) {
 	return allow, nil
 }
 
-// SessionWarningOf reads session.ceiling_warning and
-// session.ceiling_warning_platforms from a port49d.yaml's bytes, with Load's
+// SessionWarningOf reads session.end_warning and
+// session.end_warning_platforms from a port49d.yaml's bytes, with Load's
 // default and checks and no secret read: what `port49 policy test --port49d-config`
 // adds to the size of a login reply.
 func SessionWarningOf(raw []byte) (within time.Duration, platforms []string, err error) {
@@ -1632,24 +1632,24 @@ func SessionWarningOf(raw []byte) (within time.Duration, platforms []string, err
 	if err != nil {
 		return 0, nil, err
 	}
-	within = defaultCeilingWarning
-	if f.Session.CeilingWarning != nil {
-		within = *f.Session.CeilingWarning
+	within = defaultEndWarning
+	if f.Session.EndWarning != nil {
+		within = *f.Session.EndWarning
 	}
-	if err := checkSessionWarning(within, f.Session.CeilingWarningPlatforms); err != nil {
+	if err := checkSessionWarning(within, f.Session.EndWarningPlatforms); err != nil {
 		return 0, nil, err
 	}
-	return within, f.Session.CeilingWarningPlatforms, nil
+	return within, f.Session.EndWarningPlatforms, nil
 }
 
 func checkSessionWarning(within time.Duration, platforms []string) error {
-	if within < 0 || within > maxCeilingWarning {
-		return fmt.Errorf("config: session.ceiling_warning is %s: set 0s to turn the warning off, or up to %s",
-			within, maxCeilingWarning)
+	if within < 0 || within > maxEndWarning {
+		return fmt.Errorf("config: session.end_warning is %s: set 0s to turn the warning off, or up to %s",
+			within, maxEndWarning)
 	}
 	for i, p := range platforms {
 		if !platformNameShape.MatchString(p) {
-			return fmt.Errorf("config: session.ceiling_warning_platforms[%d] is %q: a platform name is lowercase "+
+			return fmt.Errorf("config: session.end_warning_platforms[%d] is %q: a platform name is lowercase "+
 				"letters, digits and underscores, beginning with a letter", i, p)
 		}
 	}
@@ -1741,7 +1741,7 @@ func serviceDefaults(s *InventoryServiceConfig, f fileConfig, role Role) []servi
 		at, store = "stores.session", f.Stores.Session
 	}
 	if store != nil && store.Backend == BackendEtcd && store.Etcd != nil {
-		id, who := &store.Etcd.Daemon, "daemon"
+		id, who := &store.Etcd.Port49d, "port49d"
 		if role == RoleBroker {
 			id, who = store.Etcd.Broker, "broker"
 		}
@@ -2206,11 +2206,11 @@ func checkStoreShape(at string, s storeYAML, session bool) (StoreConfig, error) 
 		name string
 		id   EtcdIdentity
 	}
-	if e.Daemon != (EtcdIdentity{}) {
+	if e.Port49d != (EtcdIdentity{}) {
 		ids = append(ids, struct {
 			name string
 			id   EtcdIdentity
-		}{at + ".etcd.daemon", e.Daemon})
+		}{at + ".etcd.port49d", e.Port49d})
 	}
 	if e.Broker != nil {
 		ids = append(ids, struct {
@@ -2333,8 +2333,8 @@ func checkStore(at string, s storeYAML, session bool, role Role, hasBroker, hasP
 			return StoreConfig{}, errors.New(at + ".etcd.broker is missing: port49-broker signs in to etcd as a user of " +
 				"its own; set cert_file and key_file there to that user's certificate and key")
 		}
-		if e.Daemon != (EtcdIdentity{}) {
-			return StoreConfig{}, errors.New(at + ".etcd.daemon: the daemon's identity is port49d's alone; remove " +
+		if e.Port49d != (EtcdIdentity{}) {
+			return StoreConfig{}, errors.New(at + ".etcd.port49d: the daemon's identity is port49d's alone; remove " +
 				"it from port49-broker.yaml")
 		}
 		if s.Etcd.HealthSet != nil {
@@ -2359,8 +2359,8 @@ func checkStore(at string, s storeYAML, session bool, role Role, hasBroker, hasP
 			return StoreConfig{}, errors.New(at + ".etcd.broker: the broker's identity is port49-broker's alone; " +
 				"remove it from port49d.yaml")
 		}
-		if e.Daemon == (EtcdIdentity{}) {
-			return StoreConfig{}, errors.New(at + ".etcd.daemon is missing: port49d signs in to etcd as a user of its " +
+		if e.Port49d == (EtcdIdentity{}) {
+			return StoreConfig{}, errors.New(at + ".etcd.port49d is missing: port49d signs in to etcd as a user of its " +
 				"own; set cert_file and key_file there to that user's certificate and key")
 		}
 		// The checks are port49d's, so the bound is too: the broker cannot
@@ -2558,19 +2558,19 @@ func checkPositive(c Config) error {
 			return fmt.Errorf("config: %s must be greater than zero; got %s", f.name, f.d)
 		}
 	}
-	// staleness_ceiling is the one duration here whose zero is meaningful: an
+	// stale_after is the one duration here whose zero is meaningful: an
 	// explicit 0s means the check is off (omitting the key takes the 4h
 	// default). A positive one still has to outlast a refresh interval — under
 	// a minute it denies everyone `context_stale` about as fast as the broker
 	// can refresh them.
-	if c.Session.StalenessCeiling < 0 {
-		return fmt.Errorf("config: session.staleness_ceiling must not be negative; got %s (set it to 0s to disable the check)",
-			c.Session.StalenessCeiling)
+	if c.Session.StaleAfter < 0 {
+		return fmt.Errorf("config: session.stale_after must not be negative; got %s (set it to 0s to disable the check)",
+			c.Session.StaleAfter)
 	}
-	if c.Session.StalenessCeiling > 0 && c.Session.StalenessCeiling < time.Minute {
-		return fmt.Errorf("config: session.staleness_ceiling is %s: set it to at least 1m, or set it to 0s to "+
-			"disable the staleness check; a ceiling shorter than a refresh interval denies every live context context_stale",
-			c.Session.StalenessCeiling)
+	if c.Session.StaleAfter > 0 && c.Session.StaleAfter < time.Minute {
+		return fmt.Errorf("config: session.stale_after is %s: set it to at least 1m, or set it to 0s to "+
+			"disable the staleness check; a stale_after shorter than a refresh interval denies every live context context_stale",
+			c.Session.StaleAfter)
 	}
 	if c.Token.CandidateCap < 1 {
 		return fmt.Errorf("config: token.candidate_cap must be at least 1; got %d", c.Token.CandidateCap)
@@ -2613,11 +2613,11 @@ func checkCeilingAgainstBroker(ceiling time.Duration, b *BrokerConfig) error {
 		return nil
 	}
 	if b.RefreshInterval > ceiling/2 {
-		return fmt.Errorf("config: broker.refresh_interval %s: above half session.staleness_ceiling (%s); a context "+
+		return fmt.Errorf("config: broker.refresh_interval %s: above half session.stale_after (%s); a context "+
 			"would go stale between two passes", b.RefreshInterval, ceiling)
 	}
 	if b.Directory != nil && b.Directory.Grace > ceiling {
-		return fmt.Errorf("config: broker.directory.grace %s: above session.staleness_ceiling (%s), a grace mint would "+
+		return fmt.Errorf("config: broker.directory.grace %s: above session.stale_after (%s), a grace mint would "+
 			"be stale at its first command", b.Directory.Grace, ceiling)
 	}
 	return nil

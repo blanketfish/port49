@@ -35,7 +35,7 @@ const e2eClaim = "A person whose certificate maps to a directory entry is grante
 	"(alice ∈ g-leaf ∈ g-mid ∈ netops-oncall) and logs in to the device with the token the broker minted; " +
 	"a member removed from the chain loses the open session at the broker's next scheduled refresh; " +
 	"with the directory down, the broker mints from the stored membership within directory.grace and the " +
-	"open session's commands are permitted until session.staleness_ceiling, then denied context_stale; " +
+	"open session's commands are permitted until session.stale_after, then denied context_stale; " +
 	"when the directory returns the scheduled refresh stamps the context and the same session resumes; " +
 	"a broker restarted during the outage still mints for a principal it has stored, and refuses " +
 	"one it has never verified directory_unavailable (plan 7g Task 18; policy engine spec §14)."
@@ -128,7 +128,7 @@ func e2eBrokerYAML(broker, dir string) (string, error) {
 
 // e2eDaemonYAML sets port49d's staleness ceiling to the lab's.
 func e2eDaemonYAML(daemon string) (string, error) {
-	return swapLine(daemon, "  staleness_ceiling: 0s", "  staleness_ceiling: "+e2eCeiling.String())
+	return swapLine(daemon, "  stale_after: 0s", "  stale_after: "+e2eCeiling.String())
 }
 
 // e2eFiles is composeOptions.Files: the directory's policy, broker block and
@@ -588,7 +588,7 @@ func directoryEndToEnd(t *testing.T, l *lab) {
 	slapd, _ := c.run("exec", "-T", "openldap", "slapd", "-VV")
 	fmt.Fprintf(&preface, "Directory: OpenLDAP (`%s`), image `port49lab/openldap:bookworm` (%s), on the compose network as `openldap`, "+
 		"the broker bound by EXTERNAL over LDAPS. Configuration: `refresh_interval: %s`, `directory.grace: %s`, "+
-		"`session.staleness_ceiling: %s`, `nested_groups: recursive` (OpenLDAP answers in_chain empty, L42), "+
+		"`session.stale_after: %s`, `nested_groups: recursive` (OpenLDAP answers in_chain empty, L42), "+
 		"`certificate_mapping: san_email` (weak, pinned to the users CA), `prewarm: {interval: 5m}`. "+
 		"The lab policy grants `netops-oncall` (a group subject) and bob (a principal subject, no `username:`) "+
 		"`network_admin` on every device. The directory is stopped and started with `docker compose stop`/`start`; "+

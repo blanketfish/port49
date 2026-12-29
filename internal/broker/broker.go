@@ -144,9 +144,9 @@ type Broker struct {
 	PinBudget     time.Duration
 	MaxSessionAge time.Duration
 	BatchMax      int
-	// CeilingWarning is session.ceiling_warning, told to the agent by
+	// EndWarning is session.end_warning, told to the agent by
 	// /v1/config so `port49 token` warns too (plan 7b).
-	CeilingWarning time.Duration
+	EndWarning time.Duration
 	// ContextIdleTTL is the idle lifetime a refreshed context is extended to,
 	// and GraceWindow how long past its ceiling a refresh may still resume
 	// one (spec §5.6): port49d's context_idle_ttl and session.grace_window.
@@ -376,7 +376,7 @@ func heldOf(r *http.Request) *heldConn {
 
 func (b *Broker) config(w http.ResponseWriter, _ *http.Request) {
 	c := api.Config{MaxSessionAgeSeconds: int(b.MaxSessionAge / time.Second), BatchMax: b.BatchMax,
-		CeilingWarningSeconds: int(b.CeilingWarning / time.Second)}
+		EndWarningSeconds: int(b.EndWarning / time.Second)}
 	if !b.NoX509 {
 		c.Methods = append(c.Methods, "certificate")
 	}

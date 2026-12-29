@@ -300,7 +300,7 @@ func TestQualConfigAnswersFromThePolicyAlone(t *testing.T) {
 			t.Fatalf("the conformance config keeps %q: a seed or the lab instrument could answer", never)
 		}
 	}
-	for _, want := range []string{"policy_file: /x/qual-policy.yaml", "fault_file:", "staleness_ceiling: 0s"} {
+	for _, want := range []string{"policy_file: /x/qual-policy.yaml", "fault_file:", "stale_after: 0s"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("lacks %q", want)
 		}

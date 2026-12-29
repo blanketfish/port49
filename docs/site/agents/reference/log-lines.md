@@ -183,7 +183,7 @@ Any admin with `forget_principal` whose own pin opens can run `forget`. There is
 
 ??? info "How the re-seal pass works"
     From the code (we haven't tested it), sessions already open are denied `context_stale` once
-    [`session.staleness_ceiling`](config/port49d.md#session-staleness_ceiling) has passed. Each pass tries the pin again, so
+    [`session.stale_after`](config/port49d.md#session-stale_after) has passed. Each pass tries the pin again, so
     `port49_crypt_open_failures_total{record="membership"}` rises at least once per pass for each such pin. The
     pass never deletes or rewrites it. It says the line once an hour for at most 20 principals a pass
     (the first 20 in sorted order). The count's line says how many more are not named.
@@ -245,14 +245,14 @@ directory outage.
 **It means:** a person's directory membership is stored for 24 hours from its last check
 (`broker.directory.grace` cannot exceed 24 hours), and nothing renews it during an outage. Past 24 hours, a
 broker restart or any policy reload finds no membership and ends every directory session, whatever
-[`session.staleness_ceiling`](config/port49d.md#session-staleness_ceiling) is, including `0s`. Before 24 hours, sessions continue until the ceiling.
+[`session.stale_after`](config/port49d.md#session-stale_after) is, including `0s`. Before 24 hours, sessions continue until the ceiling.
 
 **Do this:** bring the directory back before 24 hours. Once it is back, people sign in again.
 
 **Don't:**
 
 - Restart a broker or edit the policy during a directory outage that is approaching 24 hours.
-- Raise `staleness_ceiling`. It does not help.
+- Raise `stale_after`. It does not help.
 
 ## Revocations file failed {#revocations-file-failed}
 

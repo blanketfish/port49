@@ -562,7 +562,7 @@ ctx:(nas, username)
 login) and on every scheduled refresh that verified the membership (§5.1.3), and on a session
 refresh (§5.6) as the earlier of the membership's verification and now; a policy refresh never
 writes it. When `now - refreshed_at`
-exceeds the configured `staleness_ceiling` (design document §9 and §12) the daemon denies
+exceeds the configured `stale_after` (design document §9 and §12) the daemon denies
 with `context_stale`, which is how "serve stale up to a ceiling, then fail closed" reaches
 the command path.
 
@@ -882,7 +882,7 @@ that membership, writing as a policy refresh does; and stamps `refreshed_at` wit
 verification time on every context it judged, changed or not. A principal the directory did not
 answer for is left as it is and unstamped, counted `unverified` in
 `port49_context_refreshes_total`, and its sessions deny `context_stale` once
-`session.staleness_ceiling` passes (§5.1.1). A principal whose entry is gone, is ambiguous or has
+`session.stale_after` passes (§5.1.1). A principal whose entry is gone, is ambiguous or has
 its username taken has every context revoked. A machine principal (`spiffe://`,
 `system:serviceaccount:`, `app:`) is never sent to the directory unless it is a workload
 certificate whose verifier maps it (§13 decision 41 ruling 6, plan 8b, 2026-10-09), which is
@@ -1526,7 +1526,7 @@ normalize(request)
   → if ctx.revoked_at set              → DENY (credential_revoked)
   → if now > ctx.session_expires       → DENY (session_expired)
   → if now - ctx.refreshed_at
-       > staleness_ceiling             → DENY (context_stale)
+       > stale_after             → DENY (context_stale)
   → if cmd ≠ "" and
        request level > ctx.privilege   → DENY (privilege_exceeded)
        (command authorization only; a session authorization, cmd empty, skips this line, §5.2)
@@ -2082,7 +2082,7 @@ did not generate and cannot verify MUST NOT delete state.
 | 1 | **Login redemption** on the same `(nas, username)` | port49 performed it — joins the same principal's live context and replaces another principal's, logging the replace (above). An `enable` redemption is not this: it updates `privilege` in place and keeps `ctx_id` (§7). **That is a requirement on plan 2's escalate path, not a description of the tree** — see below |
 | 2 | **Revocation** — an operator's `port49 revoke`, by principal or by certificate (§5.1.4); OIDC back-channel logout by `sid` or `sub`; a certificate appearing on a CRL or OCSP response by issuer and serial; a policy change withdrawing every grant on the device, or leaving a policy in force that cannot be resolved or compiled for the context, or a refresh finding a context it cannot open (§5.1.3, "Policy reload") | authoritative: from an operator or the identity layer (§5.1.4), or, for a policy change, from the policy in force, with a `refresh` record saying which (§5.7). Sets `revoked_at` rather than deleting, so the next command is denied `credential_revoked` with a `server_msg` saying so — distinguishable from a session port49 never saw. Row 6 reclaims the state |
 | 3 | **Session ceiling** — `session_expires` reached and the grace window elapsed | local, needs no external signal: the daemon deletes the context at its first authorization past the window, and a refresh past it extends nothing (plan 7b) |
-| 3a | **Staleness ceiling** — `now - refreshed_at` beyond `staleness_ceiling` because the broker has been unreachable that long, or the principal's directory membership has not been verified for that long (§5.1.3; design document §9) | local; denies `context_stale` with a `server_msg` naming the cause it cannot tell apart (a broker outage, or a membership the broker cannot verify), retains the context so recovery resumes it |
+| 3a | **Staleness ceiling** — `now - refreshed_at` beyond `stale_after` because the broker has been unreachable that long, or the principal's directory membership has not been verified for that long (§5.1.3; design document §9) | local; denies `context_stale` with a `server_msg` naming the cause it cannot tell apart (a broker outage, or a membership the broker cannot verify), retains the context so recovery resumes it |
 | 4 | **Username mismatch** on an enable exchange resolved through `(nas, rem_addr)` | a genuine conflict — denies and invalidates. On the command path this cannot arise: the username is the key |
 | 5 | — | **withdrawn 2026-09-20.** It read "authentication START on the same `(nas, port)` under a different username, including one port49 rejects". Under `(nas, username)` a START under a different username addresses a different context and is evidence of nothing about this one, so the row had no content left to carry. Deleting a live operator's context because someone else mistyped a name on the same device is exactly the mutual lockout the re-key removed |
 | 6 | **Idle TTL** | hygiene; bounds abandoned state |
@@ -2247,9 +2247,9 @@ forcing a reconnect. Requirements:
   lengthened ceiling or `never` takes effect at the next refresh or login.
 - **The warning.**
   - It rides on the `server_msg` of permitted session and command authorization replies, within
-    `session.ceiling_warning` (default 30m) of `session_expires`, to the platforms §15 L34 found
-    show it and still permit, and to any an operator lists in `session.ceiling_warning_platforms`.
-  - L34 found one: `cisco_iosxe`. In a run with a 2m `session.ceiling_warning`, IOS-XE showed
+    `session.end_warning` (default 30m) of `session_expires`, to the platforms §15 L34 found
+    show it and still permit, and to any an operator lists in `session.end_warning_platforms`.
+  - L34 found one: `cisco_iosxe`. In a run with a 2m `session.end_warning`, IOS-XE showed
     `port49: session ends in Nm - run 'port49 refresh'` before the prompt at login and with the
     output of `show version`, the one command the run checked, and the command still ran
     (`tests/lab/results/L34-cisco_iosxe.md`).
@@ -2771,7 +2771,7 @@ refused request named; any other path is recorded `mint`.
 | `receipt_replayed` | `redeem`: a byte-identical retransmission replayed the stored decision; not while the context it names is revoked — that is `credential_revoked` (§5.6). A login refused after its join replays as FAIL once the revocation is lifted |
 | `token_kind_mismatch` | `redeem`/`escalate`: a login token presented at `enable`, or the reverse (§7) |
 | `enable_refused` | `escalate`: the subject's mechanism is `none` |
-| `ceiling_exceeded` | `escalate`: the requested level is above `max_privilege` |
+| `max_privilege_exceeded` | `escalate`: the requested level is above `max_privilege` |
 | `no_rule_matched` | nothing matched; deny by default. Also a request that is not a session authorization (§5.2) yet names no command, such as `cmd=` with a `cmd-arg` |
 | `no_permit_dominates_deny` | a deny matched and no permit dominated it |
 | `context_missing` | no login context for `(nas, username)` — port49 did not authenticate this session under that name |
@@ -2779,7 +2779,7 @@ refused request named; any other path is recorded `mint`.
 | `rem_addr_mismatch` | enable arrived from a different address than the bound one |
 | `privilege_exceeded` | a command authorization's request level (`session.priv_lvl`) is above the session's held level (`session.held_priv_lvl`); session authorization is never denied this (§5.2) |
 | `session_expired` | the session ceiling was reached; context retained through the grace window (§5.6). On `mint`: the held connection's authentication is older than `session.max_session_age_default`; on every endpoint but the refresh's challenge and refresh, an OIDC token's `auth_time` is; either way the caller must authenticate again (§13, decision 17). Per item on `mint`: the device's ceiling (the least `max_session_age` of its roles, §5.6) has passed since the connection authenticated; run `port49 refresh`. On `refresh`: the context is past its grace window and is not extended. On `redeem`: the token's ceiling has passed; the login is refused FAIL, the token is not spent, and no context is written (§5.6). |
-| `context_stale` | the broker has been unreachable past `staleness_ceiling`, or the principal's directory membership has not been verified for that long (§5.1.3); context retained, denies until refreshed (§5.1.1, design document §9) |
+| `context_stale` | the broker has been unreachable past `stale_after`, or the principal's directory membership has not been verified for that long (§5.1.3); context retained, denies until refreshed (§5.1.1, design document §9) |
 | `credential_revoked` | the context's `revoked_at` is set — CRL, OCSP, back-channel logout, every grant on the device withdrawn, a subject's username changed, the principal's directory entry gone, ambiguous or renamed to a username another holds, their subjects' composition refused, the policy in force not compiling for the context, or a refresh finding a context it could not open, where the `refresh` record before it says which (§5.1.3, §5.6); on `redeem`, a login whose resulting context is revoked because its token was not minted after the revocation, or a retransmission answered while the context it names is revoked (§5.6); on `mint`, a revocation by principal or by this certificate stands (§5.1.4), or an OIDC logout refuses the token's session or subject, or a CRL or OCSP response names the certificate or an intermediate above it, so nothing is minted and a held connection is closed; on `identity`, `explain` and `revoke`, an OIDC logout refuses the caller's token; on `refresh`, the caller's certificate is marked, or an OIDC logout refuses the caller's token, or a CRL or OCSP response names it or an intermediate above it, so nothing is extended; on `issue`, a mark on the principal or an OIDC logout refuses the sign-in's token, so nothing is issued; on `revoke`, a revocation's own record |
 | `revocation_undone` | `revoke`: an operator lifted a revocation (§5.1.4). Mints by the principal or certificate are made again; a context the revocation marked stays revoked until a login whose token was minted after the revocation joins it (§5.6; §13, decision 15): for a principal's mark, after the lift; for a certificate's, by any of the principal's other certificates at any time |
 | `api_right_missing` | `revoke`, `explain`, `read_key_status`: the caller asked to act on another principal's tokens, sessions or decisions, or on a `(device, username)` whoever holds it, and its subject declares no `api:` right that unlocks it (§2); also `forget_principal`, `reset_second_factor`, `unlock_sign_in` and `import_enrollments`, for a call under a right the subject lacks (§5.1.6). The API answers 403 `api_right_missing`; nothing is done |
@@ -2818,9 +2818,9 @@ typing is an incident signal. `identity_ambiguous` MUST be alertable on its own,
 answered for longer than `broker.directory.grace` for someone, or that no membership is stored
 for them (never pre-warmed, or refused), so check the store before chasing a DC outage.
 Alert at half the ceiling,
-`time() - port49_directory_refresh_last_complete_timestamp_seconds > session.staleness_ceiling / 2`:
+`time() - port49_directory_refresh_last_complete_timestamp_seconds > session.stale_after / 2`:
 at the ceiling every live session denies `context_stale` from a reachable port49d, and the
-escapes are `session.staleness_ceiling: 0s` with a port49d restart, or stopping port49d so
+escapes are `session.stale_after: 0s` with a port49d restart, or stopping port49d so
 break-glass applies (L4). `0s` is no escape while the directory store is unreachable: a restarted
 port49d serves from its snapshot and closes its listeners once that is 4h old, `0s` or not
 (§13 decision 51, the snapshot). `session_expired` is a further category: expected, and a signal
@@ -7835,7 +7835,7 @@ session is held for the same broker and certificate, and exits 1 naming the runn
 otherwise; it also refreshes once after a new session connects. On a certificate port49 issued
 (§13 decision 43 ruling 11) the refresh is the same key signature, with no browser.
 `port49 token` warns on stderr when
-the device's session ends within `session.ceiling_warning`. `port49 explain` prints a subject's
+the device's session ends within `session.end_warning`. `port49 explain` prints a subject's
 ceiling on a device.
 
 **`port49 login`** takes `--broker`, `--broker-ca`, `--cert` and `--key` from the per-user config
@@ -7912,7 +7912,7 @@ token through the agent and logs in with the operator's OpenSSH (8.5 or later).
 - **The token** goes only to the device's own password prompt, once, through ssh's askpass, never
   a ProxyJump hop's (§13 decision 46 ruling 2).
 - **Exit and warnings.** It exits with ssh's status, and warns on the terminal within
-  `session.ceiling_warning` of the device's ceiling (decision 42 rulings 10 and 11).
+  `session.end_warning` of the device's ceiling (decision 42 rulings 10 and 11).
 
 **`port49 workload token … --scope NAME`** mints, page by page, every device the scope selects on
 which the workload holds a grant, in place of a device list (decision 42 rulings 1–5).
@@ -13948,7 +13948,7 @@ with the line and the new key, as decision 87 ruling 4 does for the policy. No o
 broker's own CA are `init-issuing-ca`, `rotate-issuing-ca` and `forget-issuing-ca`, as its files, metrics and pages say, and `issuer` is left for an identity provider. Ruling 3 (the key
 commands): `port49d key` makes and diagnoses one kind of key per word: `encryption` (what was `sealing`), `device`, `inventory`, `issuing-ca`, and `diagnose` (what was the command `keys-diagnose`, which is now one of the
 words of `key`); `--device-owner` and `--device-group` of `key device` are `--owner` and `--group`, since `--device-group` read as a group of devices; `--daemon-user` of `key encryption` is `--port49d-user`. `key device`
-and the Helm chart's default Secret `port49-device-keys` were considered and kept: they make and hold the key for devices, and their text says "TACACS+ key". Ruling 4 (the flags that name port49d's file): `port49 login --config` is your own `config.yaml`, so the five client commands that read port49d's file take `--port49d-config` (`policy test`, `policy diff`, `inventory diff`, `platform export` and `devices check-config`), as `store-roles` takes `--broker-config`; the servers' own `--config` is their own file and stays. Ruling 5 (the limits): `conns` is spelled out and a limit says what it counts per what: `max_connections_per_device`, `max_connections_per_principal`, `max_pending_connections_per_source`; `limits.max_connections` is the total and keeps its name. Ruling 6 (the CA of people's certificates): it is `client_ca_file` wherever it is set, as it is for the TLS listener; the broker-wide `broker.client_ca_file`, a second spelling of the same setting, is removed, and a broker config must have `broker.identity` (settings audit A5). Ruling 7 (one word for a certificate as a way to sign in): the sign-in methods are `certificate`, `oidc` and `directory_password`, so the broker's `type: x509` is `type: certificate` in `humans` and `machines`, the `methods` list of `GET /v1/config` says `certificate`, and the kind of a revocation that names a certificate is `certificate` where it is stored (`store.RevocationCert`), logged (`revocation.by`), counted (the label `by` of the revocation metrics), answered by the API and printed by `port49 revoke --list`, and where it is a part of an etcd key. Nothing is released, so nothing reads the old kind or the old word in a stored session. `x509` stays where it names the certificate format (Go's crypto/x509, openssl, SPIFFE's X.509-SVID) and as the client's own `method:` until step 4. 89_RULINGS
+and the Helm chart's default Secret `port49-device-keys` were considered and kept: they make and hold the key for devices, and their text says "TACACS+ key". Ruling 4 (the flags that name port49d's file): `port49 login --config` is your own `config.yaml`, so the five client commands that read port49d's file take `--port49d-config` (`policy test`, `policy diff`, `inventory diff`, `platform export` and `devices check-config`), as `store-roles` takes `--broker-config`; the servers' own `--config` is their own file and stays. Ruling 5 (the limits): `conns` is spelled out and a limit says what it counts per what: `max_connections_per_device`, `max_connections_per_principal`, `max_pending_connections_per_source`; `limits.max_connections` is the total and keeps its name. Ruling 6 (the CA of people's certificates): it is `client_ca_file` wherever it is set, as it is for the TLS listener; the broker-wide `broker.client_ca_file`, a second spelling of the same setting, is removed, and a broker config must have `broker.identity` (settings audit A5). Ruling 7 (one word for a certificate as a way to sign in): the sign-in methods are `certificate`, `oidc` and `directory_password`, so the broker's `type: x509` is `type: certificate` in `humans` and `machines`, the `methods` list of `GET /v1/config` says `certificate`, and the kind of a revocation that names a certificate is `certificate` where it is stored (`store.RevocationCert`), logged (`revocation.by`), counted (the label `by` of the revocation metrics), answered by the API and printed by `port49 revoke --list`, and where it is a part of an etcd key. Nothing is released, so nothing reads the old kind or the old word in a stored session. `x509` stays where it names the certificate format (Go's crypto/x509, openssl, SPIFFE's X.509-SVID) and as the client's own `method:` until step 4. Ruling 8 (port49d is port49d): the process is `port49d` in the chart, the log and the pages, so the etcd identity it signs in with is `stores.*.etcd.port49d` (beside `etcd.broker`), the flag of `port49d key encryption` is `--port49d-user`, and the label `component` of the store metrics says `port49d`, and `port49d_directory` for the connection to a directory store of its own (it said `daemon` and `daemon_directory`). `broker` and `broker_directory` stay. Ruling 9 (ceiling): `ceiling` named four things, and now names one, the privilege a token may not pass (`max_privilege`; `platforms.*.ceiling_levels` stays, released platform sets are never edited). The warning that a session is about to end is `session.end_warning` (`end_warning_platforms`; the counter `port49_end_warnings_total`; `end_warning_seconds` in the answer of `GET /v1/config`), how old a check of a session may be before commands are refused is `session.stale_after` (its reason is `context_stale`, as before), the reason of a reply above the token's privilege is `max_privilege_exceeded`, and the alert for half of `stale_after` is `port49_directory_refresh_stale_soon` (the owner's plan listed the reason and the counter in step 2; they move here with the keys they belong to). 89_RULINGS
 
 Renamed names:
 
@@ -13974,6 +13974,15 @@ Renamed names:
 | `config.BrokerConfig` | `client_ca_file` | `broker.identity.humans[].client_ca_file` |
 | `broker.identity type` | `x509` | `certificate` |
 | `revocation kind` | `cert` | `certificate` |
+| `config.EtcdConfig` | `daemon` | `port49d` |
+| `metric label component` | `daemon` | `port49d` |
+| `config.sessionYAML` | `ceiling_warning` | `end_warning` |
+| `config.sessionYAML` | `ceiling_warning_platforms` | `end_warning_platforms` |
+| `config.sessionYAML` | `staleness_ceiling` | `stale_after` |
+| `decision reason` | `ceiling_exceeded` | `max_privilege_exceeded` |
+| `metric` | `port49_ceiling_warnings_total` | `port49_end_warnings_total` |
+| `api config` | `ceiling_warning_seconds` | `end_warning_seconds` |
+| `alert` | `port49_directory_refresh_half_ceiling` | `port49_directory_refresh_stale_soon` |
 
 ## 14. Required test assertions
 
@@ -14491,7 +14500,7 @@ being down, a restart of a port49d without etcd, or several regions; `--csv` is 
   of a broker that issues is refused, and a machine's is not; a broker with no issuing CA key
   starts, answers a sign-in `issuance_unavailable`, and says so.
 - **Staleness ceiling**: with the broker unreachable, a context authorizes until
-  `staleness_ceiling` elapses since `refreshed_at`, then denies `context_stale` with a
+  `stale_after` elapses since `refreshed_at`, then denies `context_stale` with a
   `server_msg`, and resumes on the first refresh after the broker returns.
 - **Revocation is distinguishable**: a revoked context's next command is denied
   `credential_revoked`, not `context_missing`, until the idle TTL reclaims it.

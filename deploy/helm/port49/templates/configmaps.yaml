@@ -41,7 +41,7 @@ stores:
     etcd:
       endpoints: {{ .Values.etcd.endpoints | toJson }}
       ca_file: /etc/port49/etcd-ca/ca.crt
-      daemon: {cert_file: /etc/port49/etcd/tls.crt, key_file: /etc/port49/etcd/tls.key}
+      port49d: {cert_file: /etc/port49/etcd/tls.crt, key_file: /etc/port49/etcd/tls.key}
 {{- end }}
 
 {{- define "port49.brokerConfig" -}}

@@ -27,8 +27,8 @@ func storeFiles(t *testing.T) string {
 func etcdYAML(dir string) storeYAML {
 	return storeYAML{Backend: "etcd", Etcd: &EtcdConfig{
 		Endpoints: []string{"https://etcd-0:2379"}, CAFile: filepath.Join(dir, "ca.pem"),
-		Daemon: EtcdIdentity{CertFile: filepath.Join(dir, "d.pem"), KeyFile: filepath.Join(dir, "d-key.pem")},
-		Broker: &EtcdIdentity{CertFile: filepath.Join(dir, "b.pem"), KeyFile: filepath.Join(dir, "b-key.pem")}}}
+		Port49d: EtcdIdentity{CertFile: filepath.Join(dir, "d.pem"), KeyFile: filepath.Join(dir, "d-key.pem")},
+		Broker:  &EtcdIdentity{CertFile: filepath.Join(dir, "b.pem"), KeyFile: filepath.Join(dir, "b-key.pem")}}}
 }
 
 func TestTheStoreDefaultsToMemoryWithAPacketDeadline(t *testing.T) {
@@ -78,8 +78,8 @@ func TestTheStoreRefusesWhatWouldRunUnsafely(t *testing.T) {
 		{"a block on memory", func(s *storeYAML) { s.Backend = "memory" }, "stores.directory.etcd is set but stores.directory.backend is memory"},
 		{"plain http", func(s *storeYAML) { s.Etcd.Endpoints = []string{"http://etcd-0:2379"} }, "must be https://"},
 		{"no endpoints", func(s *storeYAML) { s.Etcd.Endpoints = nil }, "stores.directory.etcd.endpoints is empty"},
-		{"a key file missing", func(s *storeYAML) { s.Etcd.Daemon.KeyFile = filepath.Join(dir, "nope.pem") },
-			"stores.directory.etcd.daemon.key_file"},
+		{"a key file missing", func(s *storeYAML) { s.Etcd.Port49d.KeyFile = filepath.Join(dir, "nope.pem") },
+			"stores.directory.etcd.port49d.key_file"},
 		{"roles misspelt", func(s *storeYAML) { s.Etcd.Roles = "off" }, `stores.directory.etcd.roles "off"`},
 		{"a deadline past 2s", func(s *storeYAML) { s.PacketDeadline = 2500 * time.Millisecond },
 			"stores.directory.packet_deadline"},
@@ -122,7 +122,7 @@ func TestTheStoreRefusesWhatWouldRunUnsafely(t *testing.T) {
 func TestEachRoleHoldsItsOwnIdentityAlone(t *testing.T) {
 	dir := storeFiles(t)
 	daemon := func(s *storeYAML) { s.Etcd.Broker = nil }
-	brk := func(s *storeYAML) { s.Etcd.Daemon = EtcdIdentity{} }
+	brk := func(s *storeYAML) { s.Etcd.Port49d = EtcdIdentity{} }
 	for _, c := range []struct {
 		name           string
 		role           Role
@@ -134,12 +134,12 @@ func TestEachRoleHoldsItsOwnIdentityAlone(t *testing.T) {
 		{"the daemon with no policy", RoleDaemon, daemon, false, false, "set policy.file to the same policy file"},
 		{"the daemon naming the broker's identity", RoleDaemon, func(*storeYAML) {}, false, true,
 			"stores.directory.etcd.broker: the broker's identity is port49-broker's alone"},
-		{"the daemon with no identity", RoleDaemon, func(s *storeYAML) { daemon(s); s.Etcd.Daemon = EtcdIdentity{} },
-			false, true, "stores.directory.etcd.daemon is missing"},
+		{"the daemon with no identity", RoleDaemon, func(s *storeYAML) { daemon(s); s.Etcd.Port49d = EtcdIdentity{} },
+			false, true, "stores.directory.etcd.port49d is missing"},
 		{"the broker with no identity", RoleBroker, func(s *storeYAML) { brk(s); s.Etcd.Broker = nil }, true, false,
 			"stores.directory.etcd.broker is missing"},
 		{"the broker naming the daemon's identity", RoleBroker, func(*storeYAML) {}, true, false,
-			"stores.directory.etcd.daemon: the daemon's identity is port49d's alone"},
+			"stores.directory.etcd.port49d: the daemon's identity is port49d's alone"},
 		{"the broker on memory", RoleBroker, func(s *storeYAML) { *s = storeYAML{} }, true, false,
 			"port49-broker runs on etcd"},
 	} {
@@ -184,7 +184,7 @@ func TestAnEndpointsCredentialIsNeverPrinted(t *testing.T) {
 func storeDoc(dir, startTimeout string) string {
 	doc := "broker: {listen: \":8443\"}\nstores:\n  directory:\n    backend: etcd\n    etcd:\n" +
 		"      endpoints: [https://etcd-0:2379]\n      ca_file: " + filepath.Join(dir, "ca.pem") + "\n" +
-		"      daemon: {cert_file: " + filepath.Join(dir, "d.pem") + ", key_file: " + filepath.Join(dir, "d-key.pem") + "}\n" +
+		"      port49d: {cert_file: " + filepath.Join(dir, "d.pem") + ", key_file: " + filepath.Join(dir, "d-key.pem") + "}\n" +
 		"      broker: {cert_file: " + filepath.Join(dir, "b.pem") + ", key_file: " + filepath.Join(dir, "b-key.pem") + "}\n"
 	if startTimeout != "" {
 		doc += "      start_timeout: " + startTimeout + "\n"
@@ -253,8 +253,8 @@ func TestAStoreIdentityNamedRootIsRefused(t *testing.T) {
 		edit func(*storeYAML)
 		want string
 	}{
-		{"the daemon's", func(s *storeYAML) { s.Etcd.Daemon.CertFile = filepath.Join(dir, "root.pem") },
-			`stores.directory.etcd.daemon.cert_file: its CN is "root"`},
+		{"the daemon's", func(s *storeYAML) { s.Etcd.Port49d.CertFile = filepath.Join(dir, "root.pem") },
+			`stores.directory.etcd.port49d.cert_file: its CN is "root"`},
 		{"the broker's", func(s *storeYAML) { s.Etcd.Broker.CertFile = filepath.Join(dir, "root.pem") },
 			`stores.directory.etcd.broker.cert_file: its CN is "root"`},
 	} {
@@ -265,7 +265,7 @@ func TestAStoreIdentityNamedRootIsRefused(t *testing.T) {
 		}
 	}
 	y := etcdYAML(dir)
-	y.Etcd.Daemon.CertFile = filepath.Join(dir, "port49-x.pem")
+	y.Etcd.Port49d.CertFile = filepath.Join(dir, "port49-x.pem")
 	if _, err := checkStoreShape("stores.directory", y, true); err != nil {
 		t.Errorf("another CN: %v", err)
 	}
@@ -273,7 +273,7 @@ func TestAStoreIdentityNamedRootIsRefused(t *testing.T) {
 	// and LoadBroker do (pre-flight I8).
 	root := filepath.Join(dir, "root.pem")
 	if _, err := StoresBlocks([]byte(strings.Replace(storeDoc(dir, ""), filepath.Join(dir, "d.pem"), root, 1))); err == nil ||
-		!strings.Contains(err.Error(), `stores.directory.etcd.daemon.cert_file: its CN is "root"`) {
+		!strings.Contains(err.Error(), `stores.directory.etcd.port49d.cert_file: its CN is "root"`) {
 		t.Errorf("StoreBlocks, the daemon's: %v", err)
 	}
 	if _, err := StoresBlocks([]byte(strings.Replace(storeDoc(dir, ""), filepath.Join(dir, "b.pem"), root, 1))); err == nil ||
@@ -282,7 +282,7 @@ func TestAStoreIdentityNamedRootIsRefused(t *testing.T) {
 	}
 	certAt := regexp.MustCompile(`cert_file: \S+,`)
 	if _, err := loadDaemonRole(t, certAt.ReplaceAllString(daemonRoleYAML(t), "cert_file: "+root+",")); err == nil ||
-		!strings.Contains(err.Error(), `stores.directory.etcd.daemon.cert_file: its CN is "root"`) {
+		!strings.Contains(err.Error(), `stores.directory.etcd.port49d.cert_file: its CN is "root"`) {
 		t.Errorf("Load, the daemon's: %v", err)
 	}
 	if _, err := loadBrokerRole(t, certAt.ReplaceAllString(brokerRoleYAML(t), "cert_file: "+root+",")); err == nil ||
@@ -365,7 +365,7 @@ func TestTheBrokerRefusesTheDaemonsStoresBlocks(t *testing.T) {
 		{func(s *storeYAML) { s.Etcd.ContextCacheSet = &EtcdContextCache{TTL: time.Second} }, "stores.directory.etcd.context_cache is port49d's"},
 	} {
 		y := etcdYAML(dir)
-		y.Etcd.Daemon = EtcdIdentity{}
+		y.Etcd.Port49d = EtcdIdentity{}
 		c.edit(&y)
 		if _, err := checkStore("stores.directory", y, true, RoleBroker, true, false); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%v, want %q", err, c.want)
@@ -402,7 +402,7 @@ func TestHealthIntervalAgainstCallTimeoutIsPort49dsAlone(t *testing.T) {
 		t.Errorf("daemon with interval raised: %v", err)
 	}
 	b := etcdYAML(storeFiles(t))
-	b.Etcd.Daemon = EtcdIdentity{}
+	b.Etcd.Port49d = EtcdIdentity{}
 	b.Etcd.CallTimeout = 2 * time.Second
 	if _, err := checkStore("stores.directory", b, true, RoleBroker, true, false); err != nil {
 		t.Errorf("broker: %v", err)

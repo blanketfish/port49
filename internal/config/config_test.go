@@ -530,7 +530,7 @@ func TestEncryptionKeysAndSessionDefaults(t *testing.T) {
 encryption:
   current:  {id: v2, secret_ref: env:PORT49_ENC_V2}
   previous: {id: v1, secret_ref: env:PORT49_ENC_V1}
-session: {staleness_ceiling: 5m}
+session: {stale_after: 5m}
 token: {candidate_cap: 4}
 `
 	c, err := Load(write(t, "c.yaml", body))
@@ -544,7 +544,7 @@ token: {candidate_cap: 4}
 	if k.Previous.Bytes()[0] != '1' {
 		t.Fatalf("the previous key must be its own bytes, not a second copy of the current one: %+v", k.Previous)
 	}
-	if c.Session.StalenessCeiling != 5*time.Minute || c.Session.GraceWindow != 10*time.Minute ||
+	if c.Session.StaleAfter != 5*time.Minute || c.Session.GraceWindow != 10*time.Minute ||
 		c.Session.MaxSessionAgeDefault != 12*time.Hour || c.Token.CandidateCap != 4 {
 		t.Fatalf("%+v %+v", c.Session, c.Token)
 	}
@@ -680,30 +680,30 @@ func TestKey32RefusesAShortSecretRatherThanZeroPadding(t *testing.T) {
 	}
 }
 
-// TestStalenessCeilingDefaultsTo4h: the ceiling takes its default now that the
+// TestStaleAfterDefaultsTo4h: the ceiling takes its default now that the
 // broker's scheduled refresh stamps `refreshed_at` (plan 7g; OR-1).
-func TestStalenessCeilingDefaultsTo4h(t *testing.T) {
+func TestStaleAfterDefaultsTo4h(t *testing.T) {
 	setKeyEnv(t)
 	invPath := write(t, "inventory.yaml", inv)
 	c, err := Load(write(t, "c.yaml", fmt.Sprintf(sample, invPath)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Session.StalenessCeiling != DefaultStalenessCeiling {
-		t.Fatalf("session.staleness_ceiling must default to 4h, got %s", c.Session.StalenessCeiling)
+	if c.Session.StaleAfter != DefaultStaleAfter {
+		t.Fatalf("session.stale_after must default to 4h, got %s", c.Session.StaleAfter)
 	}
 	if c.Token.CandidateCap != 8 {
 		t.Fatalf("token.candidate_cap must default to 8, got %d", c.Token.CandidateCap)
 	}
 	// Set, it has to be long enough to outlast a refresh interval; a sub-minute
 	// ceiling is a config that denies everyone as fast as the broker can retry.
-	body := fmt.Sprintf(sample, invPath) + "\nsession: {staleness_ceiling: 30s}\n"
-	if _, err := Load(write(t, "d.yaml", body)); err == nil || !strings.Contains(err.Error(), "staleness_ceiling") {
-		t.Fatalf("a positive staleness_ceiling under a minute must be refused by name: %v", err)
+	body := fmt.Sprintf(sample, invPath) + "\nsession: {stale_after: 30s}\n"
+	if _, err := Load(write(t, "d.yaml", body)); err == nil || !strings.Contains(err.Error(), "stale_after") {
+		t.Fatalf("a positive stale_after under a minute must be refused by name: %v", err)
 	}
-	body = fmt.Sprintf(sample, invPath) + "\nsession: {staleness_ceiling: -1m}\n"
+	body = fmt.Sprintf(sample, invPath) + "\nsession: {stale_after: -1m}\n"
 	if _, err := Load(write(t, "e.yaml", body)); err == nil {
-		t.Fatal("a negative staleness_ceiling must be refused")
+		t.Fatal("a negative stale_after must be refused")
 	}
 }
 
@@ -1090,42 +1090,42 @@ func TestANoBrokerPinThatIsNoNameIsRefusedUnprinted(t *testing.T) {
 	}
 }
 
-// session.ceiling_warning defaults to 30m, an explicit 0s turns it off, and
+// session.end_warning defaults to 30m, an explicit 0s turns it off, and
 // above 24h is refused by name (spec §5.6; decision 33).
-func TestCeilingWarning(t *testing.T) {
+func TestEndWarning(t *testing.T) {
 	setKeyEnv(t)
 	invPath := write(t, "inventory.yaml", inv)
 	c, err := Load(write(t, "a.yaml", fmt.Sprintf(sample, invPath)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Session.CeilingWarning != 30*time.Minute || c.Session.CeilingWarningPlatforms != nil {
-		t.Fatalf("default: %s %v", c.Session.CeilingWarning, c.Session.CeilingWarningPlatforms)
+	if c.Session.EndWarning != 30*time.Minute || c.Session.EndWarningPlatforms != nil {
+		t.Fatalf("default: %s %v", c.Session.EndWarning, c.Session.EndWarningPlatforms)
 	}
-	body := fmt.Sprintf(sample, invPath) + "\nsession: {ceiling_warning: 0s, ceiling_warning_platforms: [arista_eos, cisco_nxos]}\n"
-	if c, err = Load(write(t, "b.yaml", body)); err != nil || c.Session.CeilingWarning != 0 ||
-		len(c.Session.CeilingWarningPlatforms) != 2 {
-		t.Fatalf("0s: %v %s %v", err, c.Session.CeilingWarning, c.Session.CeilingWarningPlatforms)
+	body := fmt.Sprintf(sample, invPath) + "\nsession: {end_warning: 0s, end_warning_platforms: [arista_eos, cisco_nxos]}\n"
+	if c, err = Load(write(t, "b.yaml", body)); err != nil || c.Session.EndWarning != 0 ||
+		len(c.Session.EndWarningPlatforms) != 2 {
+		t.Fatalf("0s: %v %s %v", err, c.Session.EndWarning, c.Session.EndWarningPlatforms)
 	}
-	body = fmt.Sprintf(sample, invPath) + "\nsession: {ceiling_warning: 45m, grace_window: 5m}\n"
-	if c, err = Load(write(t, "c.yaml", body)); err != nil || c.Session.CeilingWarning != 45*time.Minute ||
+	body = fmt.Sprintf(sample, invPath) + "\nsession: {end_warning: 45m, grace_window: 5m}\n"
+	if c, err = Load(write(t, "c.yaml", body)); err != nil || c.Session.EndWarning != 45*time.Minute ||
 		c.Session.GraceWindow != 5*time.Minute {
-		t.Fatalf("45m: %v %s %s", err, c.Session.CeilingWarning, c.Session.GraceWindow)
+		t.Fatalf("45m: %v %s %s", err, c.Session.EndWarning, c.Session.GraceWindow)
 	}
-	for _, bad := range []string{"{ceiling_warning: 25h}", "{ceiling_warning: -1m}"} {
+	for _, bad := range []string{"{end_warning: 25h}", "{end_warning: -1m}"} {
 		body = fmt.Sprintf(sample, invPath) + "\nsession: " + bad + "\n"
-		if _, err := Load(write(t, "d.yaml", body)); err == nil || !strings.Contains(err.Error(), "session.ceiling_warning") {
+		if _, err := Load(write(t, "d.yaml", body)); err == nil || !strings.Contains(err.Error(), "session.end_warning") {
 			t.Fatalf("%s must be refused naming the key: %v", bad, err)
 		}
 	}
-	for _, bad := range []string{"{ceiling_warning_platforms: [\"\"]}", "{ceiling_warning_platforms: [\"Arista EOS\"]}"} {
+	for _, bad := range []string{"{end_warning_platforms: [\"\"]}", "{end_warning_platforms: [\"Arista EOS\"]}"} {
 		body = fmt.Sprintf(sample, invPath) + "\nsession: " + bad + "\n"
-		if _, err := Load(write(t, "e.yaml", body)); err == nil || !strings.Contains(err.Error(), "session.ceiling_warning_platforms") {
+		if _, err := Load(write(t, "e.yaml", body)); err == nil || !strings.Contains(err.Error(), "session.end_warning_platforms") {
 			t.Fatalf("%s must be refused naming the key: %v", bad, err)
 		}
 	}
 	// MaxSessionAge decodes the same file shape, so the key is known there too.
-	if _, err := MaxSessionAge([]byte("session: {ceiling_warning: 10m}\n")); err != nil {
+	if _, err := MaxSessionAge([]byte("session: {end_warning: 10m}\n")); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -1236,18 +1236,18 @@ func TestPolicyIsRefusedBesideABrokerBlock(t *testing.T) {
 	}
 }
 
-// session.staleness_ceiling defaults to 4h now that the scheduled refresh
+// session.stale_after defaults to 4h now that the scheduled refresh
 // stamps refreshed_at (plan 2's hand-off; OR-1); 0s is off and said.
-func TestTheStalenessCeilingDefault(t *testing.T) {
+func TestTheStaleAfterDefault(t *testing.T) {
 	c, err := loadWith(t, "") // no session: block
-	if err != nil || c.Session.StalenessCeiling != DefaultStalenessCeiling || c.StalenessOff {
-		t.Fatalf("%v %v %v", c.Session.StalenessCeiling, c.StalenessOff, err)
+	if err != nil || c.Session.StaleAfter != DefaultStaleAfter || c.StalenessOff {
+		t.Fatalf("%v %v %v", c.Session.StaleAfter, c.StalenessOff, err)
 	}
-	c, err = loadWith(t, "session: {staleness_ceiling: 0s}")
-	if err != nil || c.Session.StalenessCeiling != 0 || !c.StalenessOff {
-		t.Fatalf("explicit 0s: %v %v %v", c.Session.StalenessCeiling, c.StalenessOff, err)
+	c, err = loadWith(t, "session: {stale_after: 0s}")
+	if err != nil || c.Session.StaleAfter != 0 || !c.StalenessOff {
+		t.Fatalf("explicit 0s: %v %v %v", c.Session.StaleAfter, c.StalenessOff, err)
 	}
-	if _, err := loadWith(t, "session: {staleness_ceiling: 30s}"); err == nil ||
+	if _, err := loadWith(t, "session: {stale_after: 30s}"); err == nil ||
 		!strings.Contains(err.Error(), "set it to 0s to disable") {
 		t.Fatalf("under a minute: %v", err)
 	}
@@ -1277,10 +1277,10 @@ func brokerDirectory(t *testing.T, refresh, grace string) string {
 // not outlive it (Ruling 14).
 func TestOneProcessChecksRefreshAndGraceAgainstTheCeiling(t *testing.T) {
 	for _, c := range []struct{ session, refresh, grace, want string }{
-		{"session: {staleness_ceiling: 8m}\n", "5m", "1m",
-			"broker.refresh_interval 5m0s: above half session.staleness_ceiling (8m0s); a context would go stale between two passes"},
-		{"session: {staleness_ceiling: 1h}\n", "5m", "2h",
-			"broker.directory.grace 2h0m0s: above session.staleness_ceiling (1h0m0s), a grace mint would be stale at its first command"},
+		{"session: {stale_after: 8m}\n", "5m", "1m",
+			"broker.refresh_interval 5m0s: above half session.stale_after (8m0s); a context would go stale between two passes"},
+		{"session: {stale_after: 1h}\n", "5m", "2h",
+			"broker.directory.grace 2h0m0s: above session.stale_after (1h0m0s), a grace mint would be stale at its first command"},
 	} {
 		if _, err := loadWith(t, c.session+brokerDirectory(t, c.refresh, c.grace)); err == nil ||
 			!strings.Contains(err.Error(), c.want) {
@@ -1291,7 +1291,7 @@ func TestOneProcessChecksRefreshAndGraceAgainstTheCeiling(t *testing.T) {
 	if _, err := loadWith(t, brokerDirectory(t, "5m", "4h")); err != nil {
 		t.Errorf("defaults: %v", err)
 	}
-	if _, err := loadWith(t, "session: {staleness_ceiling: 0s}\n"+brokerDirectory(t, "1h", "24h")); err != nil {
+	if _, err := loadWith(t, "session: {stale_after: 0s}\n"+brokerDirectory(t, "1h", "24h")); err != nil {
 		t.Errorf("an off ceiling: %v", err)
 	}
 }

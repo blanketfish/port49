@@ -30,7 +30,7 @@ serving.
   failed checks in a row, so devices use their local login. It opens them again by itself. The broker never
   closes anything: it answers 503 `store_unavailable`.
 - **A region loses the directory store.** Devices notice nothing. port49 serves from the copy it last read,
-  for at most [`session.staleness_ceiling`](../reference/config/port49d.md#session-staleness_ceiling) (4 hours).
+  for at most [`session.stale_after`](../reference/config/port49d.md#session-stale_after) (4 hours).
 - **etcd answers reads and takes no writes.** A token login fails at its write, so port49d closes its
   listeners as for a store that is down.
 
@@ -212,7 +212,7 @@ A context ends when any of these happens:
 2. It sits idle past [`context_idle_ttl`](../reference/config/port49d.md#context_idle_ttl).
 3. It is [revoked](../start/background/revocation.md).
 
-Past [`session.staleness_ceiling`](../reference/config/port49d.md#session-staleness_ceiling) (4 hours) a context does not end. It means the broker has been unreachable
+Past [`session.stale_after`](../reference/config/port49d.md#session-stale_after) (4 hours) a context does not end. It means the broker has been unreachable
 that long, or it could not check the person's directory membership that long. Then:
 
 1. port49d refuses the request, and the log says `context_stale`.

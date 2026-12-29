@@ -18,7 +18,7 @@ func etcdBlock(dir, indent, endpoint, prefix string, extra ...string) string {
 		indent + "  endpoints: [" + endpoint + "]\n" +
 		indent + "  ca_file: " + filepath.Join(dir, "ca.pem") + "\n" +
 		indent + "  prefix: " + prefix + "\n" +
-		indent + "  daemon: {cert_file: " + filepath.Join(dir, "d.pem") + ", key_file: " +
+		indent + "  port49d: {cert_file: " + filepath.Join(dir, "d.pem") + ", key_file: " +
 		filepath.Join(dir, "d-key.pem") + "}\n"
 	for _, e := range extra {
 		s += indent + "  " + e + "\n"

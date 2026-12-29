@@ -942,7 +942,7 @@ func sshCmd(args []string, stdout, stderr io.Writer) int {
 	}
 	// Asked before the signal trap, so a ^C while the agent is slow to answer
 	// ends the run before anything is sent (Task 3 re-review 3, N1).
-	warn := ceilingWarning(socket)
+	warn := endWarning(socket)
 	self, err := os.Executable()
 	if err != nil {
 		fmt.Fprintf(stderr, "%s: %v\n", cmd, err)

@@ -38,7 +38,7 @@ from 1, never its address. The two backup rules also carry the labels of the exp
 
 **Some thresholds depend on a port49 setting, and assume its default.** If you change one of these settings,
 change the rule too: `close_after` (default 5), `broker.refresh_interval` (5m), `jwks_max_age` (24h),
-`expiry_warning_fraction` (0.33) and `staleness_ceiling` (4h). The rules that depend on `hold_ttl` work
+`expiry_warning_fraction` (0.33) and `stale_after` (4h). The rules that depend on `hold_ttl` work
 with any value it can have, so leave them alone.
 
 **A lower setting can silence its alert:**
@@ -72,7 +72,7 @@ with any value it can have, so leave them alone.
 | The marks feed down, so revocation marks written elsewhere do not arrive: `port49_store_feed_up{feed="revocations"} == 0` | `port49_store_revocations_feed_down` | page | 1m | A page, because new revocations don't arrive. port49 normally reconnects within a minute. |
 | A store feed other than marks down: `port49_store_feed_up{feed}` 0 for longer than `hold_ttl` | `port49_store_feed_down` | ticket | 1m | A minute is four times the 15s `hold_ttl` default, and `hold_ttl` can't be longer than that. It covers every feed except `marks`, which has its own page. |
 | Both watch connections for one set of records on one etcd member: `port49_store_feed_legs_colocated` at 1 for 10m | `port49_store_feed_legs_colocated` | ticket | 10m | port49 tries at least every 30 seconds to move one connection to another member. After ten minutes, it probably can't reach another one. With a single etcd endpoint this alert never fires. |
-| port49 has stopped sending one kind of request to the store for a short while, so those calls fail at once | `port49_store_circuit_open` | ticket | 1m | A short pause is normal while etcd recovers. What fails depends on the `component` and `pool` labels. On port49d (`daemon`), `token` and `context` mean logins and commands; port49d closes its listeners after `hold_ttl` (the 15s `hold_ttl` default), so this alert comes after that, not before. `bulk` means only scans of many records, and logins still work. On a broker (`broker`), new tokens, refreshes and revocations fail, and nothing closes. `broker_enrollments` means password sign-in and enrollment fail. |
+| port49 has stopped sending one kind of request to the store for a short while, so those calls fail at once | `port49_store_circuit_open` | ticket | 1m | A short pause is normal while etcd recovers. What fails depends on the `component` and `pool` labels. On port49d (`port49d`), `token` and `context` mean logins and commands; port49d closes its listeners after `hold_ttl` (the 15s `hold_ttl` default), so this alert comes after that, not before. `bulk` means only scans of many records, and logins still work. On a broker (`broker`), new tokens, refreshes and revocations fail, and nothing closes. `broker_enrollments` means password sign-in and enrollment fail. |
 | Live login contexts found missing from the index: any increase of `port49_contexts_reindexed_total` | `port49_contexts_reindexed` | ticket | none | port49 never removes these records while a session is open, so one is enough. |
 | A login context that could not be re-indexed or judged: any increase of `port49_contexts_reindex_failures_total` | `port49_contexts_reindex_failures` | ticket | none | Each one is a session that a revocation may not find. With a wrong encryption key it happens again on every pass. |
 | etcd's roles refusing port49's store calls: any increase of `port49_store_calls_total{outcome="refused"}` | `port49_store_calls_refused` | page | none | Trying again does not help when etcd refuses a user, so one is enough. |
@@ -106,7 +106,7 @@ with any value it can have, so leave them alone.
 | Certificate requests refused because the security key's proof does not trace to the broker's roots: `sum(increase(port49_issue_touch_total{outcome="refused",why=~"touch_slot_chain\|session_slot_chain"}[1h])) >= 3` | `port49_issue_touch_attestation_refused` | ticket | none | Only where `require_hardware_key_touch` is on. Most likely something other than `port49 login` is sending requests, or someone is trying a key that is not a YubiKey: `port49 login` itself stops a person whose key is newer than the roots, before it sends anything. Anyone who can reach the broker can cause it, because a password sign-in's key is checked before the name and password. |
 | Workload certificates presented with their renewal late: `increase(port49_workload_certificates_renewal_late_total[1h]) > 0`, summed over replicas | `port49_workload_certificates_renewal_late` | ticket | none | Each broker counts a certificate once in 24 hours, so any increase is a certificate that is late for renewal. |
 | No scheduled directory refresh completed for three intervals: `time() - port49_directory_refresh_last_complete_timestamp_seconds > 3 × refresh_interval` | `port49_directory_refresh_stale` | ticket | 15m | 300 seconds is the default of `broker.refresh_interval` (5m). If you set another, use yours. Three missed refreshes are more than bad luck. The 15 minutes leave time for another broker to take over and finish its first refresh. [Notes](#notes) explains the rest of the expression. |
-| No directory refresh completed for half the staleness ceiling: `time() - port49_directory_refresh_last_complete_timestamp_seconds > session.staleness_ceiling / 2` | `port49_directory_refresh_half_ceiling` | page | 15m | 7200 seconds is half the default of `session.staleness_ceiling` (4h). If you set another, use half of yours. A page, because at the full time port49 denies every session it could not re-check. If you cannot fix it in time, read [Directory and password sign-in](https://blanketfish.github.io/port49/latest/reference/alerts/#directory-and-password-sign-in) before you stop or restart port49d. |
+| No directory refresh completed for half the staleness ceiling: `time() - port49_directory_refresh_last_complete_timestamp_seconds > session.stale_after / 2` | `port49_directory_refresh_stale_soon` | page | 15m | 7200 seconds is half the default of `session.stale_after` (4h). If you set another, use half of yours. A page, because at the full time port49 denies every session it could not re-check. If you cannot fix it in time, read [Directory and password sign-in](https://blanketfish.github.io/port49/latest/reference/alerts/#directory-and-password-sign-in) before you stop or restart port49d. |
 | Directory lookups that match more than one principal: `port49_directory_lookups_total{outcome="ambiguous"}` increasing | `port49_directory_lookups_ambiguous` | ticket | none | Each one is someone who was refused because two directory entries match them. |
 | A directory server that failed or refused port49's login: `port49_directory_server_up == 0` for a while | `port49_directory_server_down` | ticket | 10m | A ticket, because the broker uses your other directory servers meanwhile. A refused login also counts, also while an open connection still answers. |
 | Group names that two directory groups share: `port49_directory_group_names_ambiguous > 0` | `port49_directory_group_names_ambiguous` | ticket | 5m | Grants that name one of these groups give nobody access, so one is enough. The metric covers the last hour. |
@@ -185,7 +185,7 @@ exist, and their alerts never fire: `port49_store_directory_reachable`,
   covers that.
 - `port49_store_directory_stale` skips a value of 0, which means the process has not confirmed its copy yet.
   `port49_store_directory_unreachable` and `port49_store_feed_down` cover that.
-- `port49_directory_refresh_stale` and `port49_directory_refresh_half_ceiling` use the newest refresh of any
+- `port49_directory_refresh_stale` and `port49_directory_refresh_stale_soon` use the newest refresh of any
   broker, because only one broker does it at a time and the others show an old value. They stay quiet just
   after a restart, but not when a broker restarts in the middle of a directory outage. They fire for a day
   after every broker is gone.
@@ -273,7 +273,7 @@ there now, remove their grants from the policy file that region loads, or stop i
 port49 process before you change a key (a wrong `PORT49_ENC_V1` is one cause).
 
 **Don't:** restart port49d to clear a store alert: a process that restarts while it cannot reach the directory serves from a saved copy
-only up to `session.staleness_ceiling`. Don't alert on or probe `/readyz` for store health. Don't point a new
+only up to `session.stale_after`. Don't alert on or probe `/readyz` for store health. Don't point a new
 key at an old store: give a new key a new id.
 
 #### TLS (RFC 9887)
@@ -304,13 +304,13 @@ Don't skip re-issuing the revocations a restore lost.
 
 #### Directory and password sign-in
 
-**Do this:** for the refresh page, restore the directory servers before `session.staleness_ceiling` is reached: then every
+**Do this:** for the refresh page, restore the directory servers before `session.stale_after` is reached: then every
 session port49 could not check is denied `context_stale`. If you cannot restore them in time, there are two ways to
 keep people working, and each has a cost:
 
 - **Stop port49d,** so devices use their local accounts. First check that you have a working local login for them. No
   port49 login works until you start it again.
-- **Set `session.staleness_ceiling: 0s` and restart port49d, one replica at a time.** Someone removed from the directory
+- **Set `session.stale_after: 0s` and restart port49d, one replica at a time.** Someone removed from the directory
   can then keep access, so undo it afterwards. With the memory store, a restart ends every session.
 
 Do not use `0s` while `port49_store_directory_unreachable` is firing. If the directory store is a separate etcd, a

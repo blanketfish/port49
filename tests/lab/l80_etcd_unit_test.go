@@ -46,7 +46,7 @@ func TestL80EtcdConfigsLoadInTheirRoles(t *testing.T) {
 	}
 	ca, cert, key := write("ca.pem", "x\n"), write("c.pem", "x\n"), write("c-key.pem", "x\n")
 	daemonStore := "\nstores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://127.0.0.1:2379]\n      ca_file: " + ca +
-		"\n      daemon: {cert_file: " + cert + ", key_file: " + key + "}\n      hold_ttl: 20s\n"
+		"\n      port49d: {cert_file: " + cert + ", key_file: " + key + "}\n      hold_ttl: 20s\n"
 	brokerStore := "\nstores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://127.0.0.1:2379]\n      ca_file: " + ca +
 		"\n      broker: {cert_file: " + cert + ", key_file: " + key + "}\n      hold_ttl: 20s\n"
 	daemon, policy, err := l80EtcdDaemonYAML(qual, daemonStore)

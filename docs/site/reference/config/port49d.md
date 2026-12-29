@@ -200,16 +200,16 @@ How long sessions last ([how a session works](../../start/background/tokens-and-
 ```yaml title="port49d.yaml"
 session:
   max_session_age_default: 12h
-  ceiling_warning: 30m
+  end_warning: 30m
 ```
 
 | Key | Type | Default | What it is for |
 |---|---|---|---|
 | <a id="session-grace_window"></a>`session.grace_window` | duration | `10m` | After a session ends, how long `port49 refresh` can still bring it back. Commands are denied meanwhile. |
-| <a id="session-ceiling_warning_platforms"></a>`session.ceiling_warning_platforms` | list of string |  | More platforms that show people a warning before their session ends. |
+| <a id="session-end_warning_platforms"></a>`session.end_warning_platforms` | list of string |  | More platforms that show people a warning before their session ends. |
 | <a id="session-max_session_age_default"></a>`session.max_session_age_default` | duration | `12h` | How long a session may last when the policy sets no `max_session_age`. |
-| <a id="session-ceiling_warning"></a>`session.ceiling_warning` | duration | `30m` | How long before the end port49 starts to warn the person. `0s` turns the warning off; at most `24h`. |
-| <a id="session-staleness_ceiling"></a>`session.staleness_ceiling` | duration | `4h` | How long port49d serves an open session that the broker could not re-check. After that its commands are denied (`context_stale`). `0s` turns the check off; otherwise at least `1m`. |
+| <a id="session-end_warning"></a>`session.end_warning` | duration | `30m` | How long before the end port49 starts to warn the person. `0s` turns the warning off; at most `24h`. |
+| <a id="session-stale_after"></a>`session.stale_after` | duration | `4h` | How long port49d serves an open session that the broker could not re-check. After that its commands are denied (`context_stale`). `0s` turns the check off; otherwise at least `1m`. |
 
 ## `token`
 
@@ -487,8 +487,8 @@ stores:
 | <a id="stores-directory-etcd-endpoints"></a>`stores.directory.etcd.endpoints` | list of string |  | The URL of every etcd member, each `https://host:port`. |
 | <a id="stores-directory-etcd-ca_file"></a>`stores.directory.etcd.ca_file` | string | `/etc/port49/etcd/ca.pem` | The CA of etcd's certificates, PEM, as an absolute path. |
 | <a id="stores-directory-etcd-prefix"></a>`stores.directory.etcd.prefix` | string | `/port49/` | What the name of every port49 record in etcd starts with. |
-| <a id="stores-directory-etcd-daemon-cert_file"></a>`stores.directory.etcd.daemon.cert_file` | string | `/etc/port49/etcd/port49d.pem` | port49d's client certificate for etcd. Only in `port49d.yaml`. Its CN is the etcd user, and `root` is refused. |
-| <a id="stores-directory-etcd-daemon-key_file"></a>`stores.directory.etcd.daemon.key_file` | string | `/etc/port49/etcd/port49d-key.pem` | Its key. Only port49's user or root may own it, and nobody else may read it. |
+| <a id="stores-directory-etcd-port49d-cert_file"></a>`stores.directory.etcd.port49d.cert_file` | string | `/etc/port49/etcd/port49d.pem` | port49d's client certificate for etcd. Only in `port49d.yaml`. Its CN is the etcd user, and `root` is refused. |
+| <a id="stores-directory-etcd-port49d-key_file"></a>`stores.directory.etcd.port49d.key_file` | string | `/etc/port49/etcd/port49d-key.pem` | Its key. Only port49's user or root may own it, and nobody else may read it. |
 | <a id="stores-directory-etcd-broker-cert_file"></a>`stores.directory.etcd.broker.cert_file` | string | `/etc/port49/etcd/port49-broker.pem` | The broker's client certificate for etcd. Only in `port49-broker.yaml`. A CN of `root` is refused. |
 | <a id="stores-directory-etcd-broker-key_file"></a>`stores.directory.etcd.broker.key_file` | string | `/etc/port49/etcd/port49-broker-key.pem` | Its key. Only port49's user or root may own it, and nobody else may read it. |
 | <a id="stores-directory-etcd-roles"></a>`stores.directory.etcd.roles` | string | `enforced` | `enforced` stops port49d from starting when its etcd user has too many rights. `unenforced` is for a trial only: whoever steals port49d's etcd key can then lift revocations. |
@@ -521,8 +521,8 @@ Only with [several regions](../../install/several-regions.md). It has the settin
 | <a id="stores-session-etcd-endpoints"></a>`stores.session.etcd.endpoints` | list of string |  | As [`stores.directory.etcd.endpoints`](#stores-directory-etcd-endpoints). |
 | <a id="stores-session-etcd-ca_file"></a>`stores.session.etcd.ca_file` | string | `/etc/port49/etcd/ca.pem` | As [`stores.directory.etcd.ca_file`](#stores-directory-etcd-ca_file). |
 | <a id="stores-session-etcd-prefix"></a>`stores.session.etcd.prefix` | string | `/port49/` | As [`stores.directory.etcd.prefix`](#stores-directory-etcd-prefix). |
-| <a id="stores-session-etcd-daemon-cert_file"></a>`stores.session.etcd.daemon.cert_file` | string | `/etc/port49/etcd/port49d.pem` | As [`stores.directory.etcd.daemon.cert_file`](#stores-directory-etcd-daemon-cert_file). |
-| <a id="stores-session-etcd-daemon-key_file"></a>`stores.session.etcd.daemon.key_file` | string | `/etc/port49/etcd/port49d-key.pem` | As [`stores.directory.etcd.daemon.key_file`](#stores-directory-etcd-daemon-key_file). |
+| <a id="stores-session-etcd-port49d-cert_file"></a>`stores.session.etcd.port49d.cert_file` | string | `/etc/port49/etcd/port49d.pem` | As [`stores.directory.etcd.port49d.cert_file`](#stores-directory-etcd-port49d-cert_file). |
+| <a id="stores-session-etcd-port49d-key_file"></a>`stores.session.etcd.port49d.key_file` | string | `/etc/port49/etcd/port49d-key.pem` | As [`stores.directory.etcd.port49d.key_file`](#stores-directory-etcd-port49d-key_file). |
 | <a id="stores-session-etcd-broker-cert_file"></a>`stores.session.etcd.broker.cert_file` | string | `/etc/port49/etcd/port49-broker.pem` | As [`stores.directory.etcd.broker.cert_file`](#stores-directory-etcd-broker-cert_file). |
 | <a id="stores-session-etcd-broker-key_file"></a>`stores.session.etcd.broker.key_file` | string | `/etc/port49/etcd/port49-broker-key.pem` | As [`stores.directory.etcd.broker.key_file`](#stores-directory-etcd-broker-key_file). |
 | <a id="stores-session-etcd-roles"></a>`stores.session.etcd.roles` | string | `enforced` | As [`stores.directory.etcd.roles`](#stores-directory-etcd-roles). |
@@ -589,8 +589,8 @@ The broker never speaks TACACS+ and never holds a TACACS+ key. So `port49-broker
 | `platforms` | session services are port49d's |
 | `policy` | port49-broker's policy is broker.policy_file |
 | `broker.revocations_file` | on etcd the store keeps the revocations |
-| `stores.directory.etcd.daemon` | the daemon's etcd identity is port49d's alone |
-| `stores.session.etcd.daemon` | the daemon's etcd identity is port49d's alone |
+| `stores.directory.etcd.port49d` | the daemon's etcd identity is port49d's alone |
+| `stores.session.etcd.port49d` | the daemon's etcd identity is port49d's alone |
 | `lab.fault_file` | the lab's fault switch is port49d's |
 | `lab.session_attributes` | the lab's answers are port49d's |
 | `lab.command_attributes` | the lab's answers are port49d's |

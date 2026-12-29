@@ -185,7 +185,7 @@ limits:
 session:
   # The lab's seeded contexts are judged by no broker, so nothing stamps
   # refreshed_at (port49d-lab.yaml says the same).
-  staleness_ceiling: 0s
+  stale_after: 0s
 lab:
   session_attributes: ["priv-lvl=15"]
   seed_token_file: %s

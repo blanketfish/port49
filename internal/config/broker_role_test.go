@@ -57,7 +57,7 @@ func daemonRoleYAML(t *testing.T) string {
 		"policy: {file: /etc/port49/policy.yaml}\n" +
 		"stores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://etcd-0:2379]\n" +
 		"      ca_file: " + filepath.Join(dir, "ca.pem") + "\n" +
-		"      daemon: {cert_file: " + filepath.Join(dir, "d.pem") + ", key_file: " + filepath.Join(dir, "d-key.pem") + "}\n"
+		"      port49d: {cert_file: " + filepath.Join(dir, "d.pem") + ", key_file: " + filepath.Join(dir, "d-key.pem") + "}\n"
 }
 
 func loadDaemonRole(t *testing.T, raw string) (Config, error) {
@@ -84,25 +84,25 @@ func TestABrokerConfigLoads(t *testing.T) {
 // the key.
 func TestTheBrokersConfigNeverNamesADeviceKey(t *testing.T) {
 	for key, extra := range map[string]string{
-		"keys:":                        "keys: {prod_key: {current: {version: 3, secret_ref: env:T_PROD_V3}}}\n",
-		"listen":                       "listen: :49\n",
-		"stores.directory.etcd.daemon": "", // added under stores.directory.etcd below
-		"stores.session.etcd.daemon":   "", // a split: a session store beside the directory's, below
-		"accounting":                   "accounting: {spool_path: /x/acct.jsonl}\n",
-		"limits":                       "limits: {max_connections_per_device: 4}\n",
-		"receipt_idle_ttl":             "receipt_idle_ttl: 5m\n",
-		"platforms":                    "platforms: {arista_eos: {session_services: [shell]}}\n",
-		"policy:":                      "policy: {file: /etc/port49/policy.yaml}\n",
-		"broker.revocations_file":      "",
-		"lab.fault_file":               "lab: {fault_file: /tmp/f}\n",
+		"keys:":                         "keys: {prod_key: {current: {version: 3, secret_ref: env:T_PROD_V3}}}\n",
+		"listen":                        "listen: :49\n",
+		"stores.directory.etcd.port49d": "", // added under stores.directory.etcd below
+		"stores.session.etcd.port49d":   "", // a split: a session store beside the directory's, below
+		"accounting":                    "accounting: {spool_path: /x/acct.jsonl}\n",
+		"limits":                        "limits: {max_connections_per_device: 4}\n",
+		"receipt_idle_ttl":              "receipt_idle_ttl: 5m\n",
+		"platforms":                     "platforms: {arista_eos: {session_services: [shell]}}\n",
+		"policy:":                       "policy: {file: /etc/port49/policy.yaml}\n",
+		"broker.revocations_file":       "",
+		"lab.fault_file":                "lab: {fault_file: /tmp/f}\n",
 	} {
 		raw := brokerRoleYAML(t) + extra
 		switch key {
-		case "stores.directory.etcd.daemon":
-			raw = strings.Replace(raw, "      broker: {", "      daemon: {cert_file: /x, key_file: /y}\n      broker: {", 1)
-		case "stores.session.etcd.daemon":
+		case "stores.directory.etcd.port49d":
+			raw = strings.Replace(raw, "      broker: {", "      port49d: {cert_file: /x, key_file: /y}\n      broker: {", 1)
+		case "stores.session.etcd.port49d":
 			raw += "  session:\n    backend: etcd\n    etcd:\n      endpoints: [https://etcd-1:2379]\n" +
-				"      daemon: {cert_file: /x, key_file: /y}\n"
+				"      port49d: {cert_file: /x, key_file: /y}\n"
 		case "broker.revocations_file":
 			raw = strings.Replace(raw, "  state_dir:", "  revocations_file: /var/lib/port49/r.json\n  state_dir:", 1)
 		}
@@ -152,7 +152,7 @@ func TestTheDaemonsConfigNeverNamesTheBrokersIdentity(t *testing.T) {
 	if c, err := loadDaemonRole(t, base); err != nil || c.Policy == nil || c.Broker != nil {
 		t.Fatalf("the split daemon's config: %+v %v", c, err)
 	}
-	withBrokerID := strings.Replace(base, "      daemon: {", "      broker: {cert_file: /x, key_file: /y}\n      daemon: {", 1)
+	withBrokerID := strings.Replace(base, "      port49d: {", "      broker: {cert_file: /x, key_file: /y}\n      port49d: {", 1)
 	if _, err := loadDaemonRole(t, withBrokerID); err == nil || !strings.Contains(err.Error(), "stores.directory.etcd.broker") {
 		t.Fatalf("a daemon config naming the broker's identity: %v", err)
 	}
@@ -175,15 +175,15 @@ func TestStoresBlocksReadsEitherFileWithNoRole(t *testing.T) {
 	dir := storeFiles(t)
 	both := []byte(storeDoc(dir, ""))
 	sc, err := StoresBlocks(both)
-	if err != nil || sc.Directory.Etcd == nil || sc.Directory.Etcd.Daemon.CertFile == "" || sc.Directory.Etcd.Broker == nil {
+	if err != nil || sc.Directory.Etcd == nil || sc.Directory.Etcd.Port49d.CertFile == "" || sc.Directory.Etcd.Broker == nil {
 		t.Fatalf("a 7d file's two identities: %+v %v", sc, err)
 	}
 	if sc, err := StoresBlocks([]byte(brokerRoleYAML(t))); err != nil || sc.Directory.Etcd.Broker == nil ||
-		sc.Directory.Etcd.Daemon.CertFile != "" {
+		sc.Directory.Etcd.Port49d.CertFile != "" {
 		t.Fatalf("port49-broker.yaml: %+v %v", sc, err)
 	}
 	if sc, err := StoresBlocks([]byte(daemonRoleYAML(t))); err != nil || sc.Directory.Etcd.Broker != nil ||
-		sc.Directory.Etcd.Daemon.CertFile == "" {
+		sc.Directory.Etcd.Port49d.CertFile == "" {
 		t.Fatalf("port49d.yaml with no broker: %+v %v", sc, err)
 	}
 	misshapen := strings.Replace(storeDoc(dir, ""), "      endpoints: [https://etcd-0:2379]", "      endpoints: []", 1)

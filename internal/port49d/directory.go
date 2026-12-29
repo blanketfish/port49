@@ -130,7 +130,7 @@ func announceDirectory(w io.Writer, proc string, cfg config.Config, pol *policy.
 		"holding one value are both refused (identity_ambiguous, username_collision) until it is fixed\n", proc,
 		d.PrincipalAttribute, d.UsernameAttribute)
 	fmt.Fprintf(w, "%s: directory: grace %s; pre-warm %s; the scheduled refresh every %s stamps refreshed_at "+
-		"(session.staleness_ceiling denies a session past it)\n", proc, d.Grace, every(d.PrewarmInterval),
+		"(session.stale_after denies a session past it)\n", proc, d.Grace, every(d.PrewarmInterval),
 		cfg.Broker.RefreshInterval)
 	sayUnmappedGroups(w, proc, cfg, pol)
 	if wm := d.Workload; wm != nil {
@@ -154,7 +154,7 @@ func announceDirectory(w io.Writer, proc string, cfg config.Config, pol *policy.
 		fmt.Fprintf(w, "%s: directory: a mapped workload mints only while a server answers or its membership was "+
 			"verified within grace (%s): past it its mints are refused directory_unavailable (port49 workload exits "+
 			"75); its live device sessions go unstamped from the first scheduled refresh that cannot verify it, and "+
-			"deny context_stale once port49d's session.staleness_ceiling has passed since the last one that did; %s\n",
+			"deny context_stale once port49d's session.stale_after has passed since the last one that did; %s\n",
 			proc, d.Grace, warm)
 		fmt.Fprintf(w, "%s: directory: %s must be writable only by directory administrators: whoever can write it on "+
 			"an entry chooses which workload takes that entry's groups\n", proc, wm.Attribute)
@@ -190,7 +190,7 @@ func every(d time.Duration) string {
 // scheduled runs the scheduled refresh every interval until ctx ends, in
 // every process that mints, with a directory or without: it is what stamps
 // refreshed_at, so without it every context goes context_stale at
-// session.staleness_ceiling. A pass that stops is said; the next runs on
+// session.stale_after. A pass that stops is said; the next runs on
 // schedule.
 func scheduled(ctx context.Context, brk *broker.Broker, interval time.Duration, say func(string, ...any)) {
 	// The pin re-seal shares the pass with the stamping refresh: it gets half

@@ -539,7 +539,7 @@ broker.state_dir <dir> cannot be written by this process (uid N): permission den
 ## etcd's roles are not in force
 
 ```text title="What the log says"
-stores.directory.etcd.daemon: its identity (CN=port49d): ... etcd's roles for port49 are not in force (auth disabled, ...)
+stores.directory.etcd.port49d: its identity (CN=port49d): ... etcd's roles for port49 are not in force (auth disabled, ...)
 ```
 
 While etcd's authentication is off, any certificate can read and write everything, so `port49d` doesn't start.

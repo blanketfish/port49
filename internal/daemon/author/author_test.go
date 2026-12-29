@@ -828,7 +828,7 @@ func TestACommandReplyDoesNotRecordALevel(t *testing.T) {
 // login, an operator working steadily is denied "the broker is unreachable" at
 // login plus the ceiling, with no broker to reach — the same failure the idle
 // TTL was made extendable to avoid, wearing a worse message.
-func TestAZeroStalenessCeilingDisablesTheCheck(t *testing.T) {
+func TestAZeroStaleAfterDisablesTheCheck(t *testing.T) {
 	now := time.Unix(1_000_000, 0)
 	clock := func() time.Time { return now }
 	for _, tt := range []struct {
@@ -868,7 +868,7 @@ func TestAZeroStalenessCeilingDisablesTheCheck(t *testing.T) {
 }
 
 // The granted level never exceeds the ceiling the token was minted with, which
-// is the bound the enable path refuses above (`ceiling_exceeded`, spec §7).
+// is the bound the enable path refuses above (`max_privilege_exceeded`, spec §7).
 func TestTheGrantedLevelIsClampedToMaxPrivilege(t *testing.T) {
 	for _, tt := range []struct {
 		name  string
@@ -1170,7 +1170,7 @@ func nilIfEmpty(s string) any {
 	return s
 }
 
-// Inside ceiling_warning, a permitted reply carries the warning in
+// Inside end_warning, a permitted reply carries the warning in
 // server_msg, and the record says so; outside it, nothing (spec §5.6;
 // decision 33; L34).
 func TestAPermitNearTheCeilingWarns(t *testing.T) {
@@ -1181,7 +1181,7 @@ func TestAPermitNearTheCeilingWarns(t *testing.T) {
 		{30 * time.Minute, "port49: session ends in 30m - run 'port49 refresh'"},
 		{10 * time.Second, "port49: session ends in 1m - run 'port49 refresh'"}} {
 		f := newAuthorFixture(t) // its peer is arista_eos
-		f.h.WithCeilingWarning(30*time.Minute, []string{"arista_eos"})
+		f.h.WithEndWarning(30*time.Minute, []string{"arista_eos"})
 		f.putContext(t, f.now.Add(-time.Hour), f.now.Add(tc.left))
 		resp, rec := f.authorize(t, "cmd=show", "cmd-arg=version")
 		if resp.Status != wire.AuthorStatusPassAdd || string(resp.ServerMsg) != tc.want || rec["server_msg"] != nilIfEmpty(tc.want) {
@@ -1191,8 +1191,8 @@ func TestAPermitNearTheCeilingWarns(t *testing.T) {
 		if tc.want != "" {
 			want = 1
 		}
-		if got := testutil.ToFloat64(f.h.metrics.CeilingWarnings); got != want {
-			t.Errorf("%s left: port49_ceiling_warnings_total %v, want %v", tc.left, got, want)
+		if got := testutil.ToFloat64(f.h.metrics.EndWarnings); got != want {
+			t.Errorf("%s left: port49_end_warnings_total %v, want %v", tc.left, got, want)
 		}
 	}
 }
@@ -1201,7 +1201,7 @@ func TestAPermitNearTheCeilingWarns(t *testing.T) {
 // device answers at login (spec §5.6).
 func TestASessionPermitNearTheCeilingWarns(t *testing.T) {
 	f := newAuthorFixture(t)
-	f.h.WithCeilingWarning(30*time.Minute, []string{"arista_eos"})
+	f.h.WithEndWarning(30*time.Minute, []string{"arista_eos"})
 	f.putContext(t, f.now.Add(-time.Hour), f.now.Add(5*time.Minute))
 	if resp, _ := f.authorize(t); resp.Status != wire.AuthorStatusPassAdd ||
 		string(resp.ServerMsg) != "port49: session ends in 5m - run 'port49 refresh'" {
@@ -1210,10 +1210,10 @@ func TestASessionPermitNearTheCeilingWarns(t *testing.T) {
 }
 
 // A denial never carries the warning: its server_msg says why it was denied.
-// Nor does a context with no ceiling, nor a zero ceiling_warning.
+// Nor does a context with no ceiling, nor a zero end_warning.
 func TestTheWarningRidesOnlyOnACeilingedPermit(t *testing.T) {
 	f := newAuthorFixture(t)
-	f.h.WithCeilingWarning(30*time.Minute, []string{"arista_eos"})
+	f.h.WithEndWarning(30*time.Minute, []string{"arista_eos"})
 	f.putContext(t, f.now.Add(-time.Hour), f.now.Add(5*time.Minute))
 	if resp, _ := f.authorize(t, "cmd=reload"); resp.Status != wire.AuthorStatusFail ||
 		strings.Contains(string(resp.ServerMsg), "session ends") {
@@ -1223,13 +1223,13 @@ func TestTheWarningRidesOnlyOnACeilingedPermit(t *testing.T) {
 	if resp, _ := f.authorize(t, "cmd=show"); resp.Status != wire.AuthorStatusPassAdd || len(resp.ServerMsg) != 0 {
 		t.Fatalf("no ceiling: %v %q", resp.Status, resp.ServerMsg)
 	}
-	f.h.WithCeilingWarning(0, []string{"arista_eos"})
+	f.h.WithEndWarning(0, []string{"arista_eos"})
 	f.putContext(t, f.now.Add(-time.Hour), f.now.Add(time.Minute))
 	if resp, _ := f.authorize(t, "cmd=show"); resp.Status != wire.AuthorStatusPassAdd || len(resp.ServerMsg) != 0 {
-		t.Fatalf("ceiling_warning 0s: %v %q", resp.Status, resp.ServerMsg)
+		t.Fatalf("end_warning 0s: %v %q", resp.Status, resp.ServerMsg)
 	}
-	if got := testutil.ToFloat64(f.h.metrics.CeilingWarnings); got != 0 {
-		t.Fatalf("port49_ceiling_warnings_total %v", got)
+	if got := testutil.ToFloat64(f.h.metrics.EndWarnings); got != 0 {
+		t.Fatalf("port49_end_warnings_total %v", got)
 	}
 }
 
@@ -1237,7 +1237,7 @@ func TestTheWarningRidesOnlyOnACeilingedPermit(t *testing.T) {
 // permit, however close the ceiling (pre-flight M10).
 func TestAnUnlistedPlatformGetsNoWarning(t *testing.T) {
 	f := newAuthorFixture(t)
-	f.h.WithCeilingWarning(30*time.Minute, nil)
+	f.h.WithEndWarning(30*time.Minute, nil)
 	f.putContext(t, f.now.Add(-time.Hour), f.now.Add(time.Minute))
 	if resp, _ := f.authorize(t, "cmd=show", "cmd-arg=version"); resp.Status != wire.AuthorStatusPassAdd || len(resp.ServerMsg) != 0 {
 		t.Fatalf("%v %q", resp.Status, resp.ServerMsg)

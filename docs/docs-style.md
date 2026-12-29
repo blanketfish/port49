@@ -147,7 +147,7 @@ first use per page. Other words are shorthand the code and the design use; the d
 | runner | name the job: "the process that forwards pending logouts" |
 | witness record | port49d's record of the store's last state, which it uses to detect a restore |
 | keyspace, takeover | the store's records for that region; when another process takes over |
-| ceiling | the longest port49 will serve from a saved copy (`session.staleness_ceiling`, 4 hours) |
+| ceiling | the longest port49 will serve from a saved copy (`session.stale_after`, 4 hours) |
 | pin, pinned (directory sense) | port49 ties the principal to the directory entry it first saw |
 | holds the line | say what keeps working |
 | fails closed / fails open | refuses / allows when it can't check |

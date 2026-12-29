@@ -91,7 +91,7 @@ func TestStoreRolesSeesTheDefaultedEtcdIdentities(t *testing.T) {
 	l := layoutIn(t)
 	defer UseLayout(l)()
 	d, err := StoresBlocksFor([]byte(minimalDaemon), RoleDaemon)
-	if err != nil || d.Directory.Etcd.Daemon.CertFile != l.EtcdCert("port49d") || d.Directory.Etcd.CAFile != l.EtcdCA() {
+	if err != nil || d.Directory.Etcd.Port49d.CertFile != l.EtcdCert("port49d") || d.Directory.Etcd.CAFile != l.EtcdCA() {
 		t.Fatalf("port49d.yaml: %+v, %v", d.Directory.Etcd, err)
 	}
 	b, err := StoresBlocksFor([]byte(minimalBroker), RoleBroker)

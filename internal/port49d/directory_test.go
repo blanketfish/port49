@@ -228,7 +228,7 @@ func TestAGraceMintsSessionGoesStaleFromItsVerification(t *testing.T) {
 	e, o, h := stderr, stdout, openDirectoryHook
 	t.Cleanup(func() { stderr, stdout, openDirectoryHook = e, o, h })
 	stderr, stdout = &out, &log
-	verified := time.Now().Add(-config.DefaultStalenessCeiling + 20*time.Second)
+	verified := time.Now().Add(-config.DefaultStaleAfter + 20*time.Second)
 	openDirectoryHook = func(_ config.Config, st store.Store, _ *policy.Live, _ *metrics.Metrics,
 		_ func(string, ...any)) (*directory.Resolver, error) {
 		a := directory.Answer{Source: directory.Grace, Membership: store.Membership{

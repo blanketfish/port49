@@ -60,13 +60,13 @@ func TestAStoreIdentityIsCheckedWhereItIsRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	expired := writeIdentity(t, ca, "port49-daemon", now.Add(-48*time.Hour), now.Add(-time.Hour), 0o600)
-	_, _, err = identityAt("stores.directory.etcd.daemon", expired, ca.Pool(), now)
+	_, _, err = identityAt("stores.directory.etcd.port49d", expired, ca.Pool(), now)
 	var fault *storeFault
 	if !errors.As(err, &fault) || !strings.Contains(err.Error(), "expired at") || errors.Is(err, store.ErrUnavailable) {
 		t.Fatalf("an expired certificate: %v", err)
 	}
 	loose := writeIdentity(t, ca, "port49-daemon", now.Add(-time.Hour), now.Add(time.Hour), 0o644)
-	if _, _, err := identityAt("stores.directory.etcd.daemon", loose, ca.Pool(), now); !errors.As(err, &fault) || !strings.Contains(err.Error(), "world-readable") {
+	if _, _, err := identityAt("stores.directory.etcd.port49d", loose, ca.Pool(), now); !errors.As(err, &fault) || !strings.Contains(err.Error(), "world-readable") {
 		t.Fatalf("a key others can read: %v", err)
 	}
 	garbled := writeIdentity(t, ca, "port49-daemon", now.Add(-time.Hour), now.Add(time.Hour), 0o600)
@@ -74,17 +74,17 @@ func TestAStoreIdentityIsCheckedWhereItIsRead(t *testing.T) {
 		0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := identityAt("stores.directory.etcd.daemon", garbled, ca.Pool(), now); !errors.As(err, &fault) ||
+	if _, _, err := identityAt("stores.directory.etcd.port49d", garbled, ca.Pool(), now); !errors.As(err, &fault) ||
 		!strings.Contains(err.Error(), garbled.KeyFile) || errors.Is(err, store.ErrUnavailable) {
 		t.Fatalf("a certificate that does not parse: %v", err)
 	}
 	root := writeIdentity(t, ca, etcdstore.RootUser, now.Add(-time.Hour), now.Add(time.Hour), 0o600)
-	if _, _, err := identityAt("stores.directory.etcd.daemon", root, ca.Pool(), now); !errors.As(err, &fault) ||
+	if _, _, err := identityAt("stores.directory.etcd.port49d", root, ca.Pool(), now); !errors.As(err, &fault) ||
 		!strings.Contains(err.Error(), "etcd's administrator") {
 		t.Fatalf("a certificate for etcd's root: %v", err)
 	}
 	good := writeIdentity(t, ca, "port49-daemon", now.Add(-time.Hour), now.Add(time.Hour), 0o600)
-	if _, leaf, err := identityAt("stores.directory.etcd.daemon", good, ca.Pool(), now); err != nil || leaf.Subject.CommonName != "port49-daemon" {
+	if _, leaf, err := identityAt("stores.directory.etcd.port49d", good, ca.Pool(), now); err != nil || leaf.Subject.CommonName != "port49-daemon" {
 		t.Fatalf("a good identity: %v", err)
 	}
 }
@@ -105,7 +105,7 @@ func TestProbeTLSTellsAFaultFromAnOutage(t *testing.T) {
 		t.Fatal(err)
 	}
 	stranger := writeIdentity(t, other, "port49-daemon", now.Add(-time.Hour), now.Add(time.Hour), 0o600)
-	tc, _, err := identityAt("stores.directory.etcd.daemon", stranger, good.RootCAs, now)
+	tc, _, err := identityAt("stores.directory.etcd.port49d", stranger, good.RootCAs, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,28 +158,28 @@ func TestTheRolesCheckRunsTheBrokersUnderUnenforced(t *testing.T) {
 	e := &config.EtcdConfig{CallTimeout: 2 * time.Second, Roles: config.RolesEnforced}
 	sharedRef := storeRef{at: "stores.directory", scope: etcdstore.ScopeShared}
 
-	err := checkRoles(ctx, d, b2, e, map[string]*x509.Certificate{"daemon": dl, "broker": b2l}, sharedRef)
+	err := checkRoles(ctx, d, b2, e, map[string]*x509.Certificate{"port49d": dl, "broker": b2l}, sharedRef)
 	if !errors.Is(err, etcdstore.ErrNotSeparated) || !strings.Contains(err.Error(), "a store identity reaches past its role") ||
-		!strings.Contains(err.Error(), "port49d store-roles") || !strings.Contains(err.Error(), "stores.directory.etcd.daemon") {
+		!strings.Contains(err.Error(), "port49d store-roles") || !strings.Contains(err.Error(), "stores.directory.etcd.port49d") {
 		t.Fatalf("enforced, a daemon with the broker's role: %v", err)
 	}
 	e.Roles = config.RolesUnenforced
-	if err := checkRoles(ctx, d, b2, e, map[string]*x509.Certificate{"daemon": dl, "broker": b2l}, sharedRef); err != nil {
+	if err := checkRoles(ctx, d, b2, e, map[string]*x509.Certificate{"port49d": dl, "broker": b2l}, sharedRef); err != nil {
 		t.Fatalf("unenforced, the daemon's check is skipped: %v", err)
 	}
-	err = checkRoles(ctx, d, b, e, map[string]*x509.Certificate{"daemon": dl, "broker": bl}, sharedRef)
+	err = checkRoles(ctx, d, b, e, map[string]*x509.Certificate{"port49d": dl, "broker": bl}, sharedRef)
 	if !errors.Is(err, store.ErrRefused) || !strings.Contains(err.Error(), "stores.directory.etcd.broker") {
 		t.Fatalf("unenforced, a broker that cannot write meta/: %v", err)
 	}
 	// The daemon's identity alone (plan 7e): unenforced, its check is
 	// skipped and there is no broker's to run; enforced, it is refused as
 	// above.
-	if err := checkRoles(ctx, d, nil, e, map[string]*x509.Certificate{"daemon": dl}, sharedRef); err != nil {
+	if err := checkRoles(ctx, d, nil, e, map[string]*x509.Certificate{"port49d": dl}, sharedRef); err != nil {
 		t.Fatalf("unenforced, the daemon alone: %v", err)
 	}
 	e.Roles = config.RolesEnforced
-	if err := checkRoles(ctx, d, nil, e, map[string]*x509.Certificate{"daemon": dl}, sharedRef); !errors.Is(err,
-		etcdstore.ErrNotSeparated) || !strings.Contains(err.Error(), "stores.directory.etcd.daemon") {
+	if err := checkRoles(ctx, d, nil, e, map[string]*x509.Certificate{"port49d": dl}, sharedRef); !errors.Is(err,
+		etcdstore.ErrNotSeparated) || !strings.Contains(err.Error(), "stores.directory.etcd.port49d") {
 		t.Fatalf("enforced, the daemon alone with the broker's role: %v", err)
 	}
 }
@@ -688,7 +688,7 @@ func TestOpenStoresFencesEachLayerUnderItsGuard(t *testing.T) {
 	if got, err := sts.daemon.GetContext(ctx, k); !errors.Is(err, store.ErrUnavailable) {
 		t.Fatalf("the daemon read %q with the feed not running: %v", got.CtxID, err)
 	}
-	if n := testutil.ToFloat64(m.StoreCalls.WithLabelValues("daemon", "context", "feed_behind")); n != 1 {
+	if n := testutil.ToFloat64(m.StoreCalls.WithLabelValues("port49d", "context", "feed_behind")); n != 1 {
 		t.Fatalf("the daemon's guard counted %v feed_behind outcomes", n)
 	}
 	if n := testutil.ToFloat64(m.StoreFenceTimeouts); n != 1 {
@@ -699,7 +699,7 @@ func TestOpenStoresFencesEachLayerUnderItsGuard(t *testing.T) {
 	// base, it fails at its call_timeout deadline, wrapping ErrFeedBehind, and
 	// counts a fence timeout; the guard's context counter does not move,
 	// because the check takes no slot and trips no circuit.
-	guarded := testutil.ToFloat64(m.StoreCalls.WithLabelValues("daemon", "context", "timeout"))
+	guarded := testutil.ToFloat64(m.StoreCalls.WithLabelValues("port49d", "context", "timeout"))
 	cctx, stopCheck := context.WithTimeout(ctx, cfg.Stores.Session.Etcd.CallTimeout)
 	defer stopCheck()
 	if err := sts.health.check(cctx); !errors.Is(err, crypt.ErrFeedBehind) {
@@ -708,7 +708,7 @@ func TestOpenStoresFencesEachLayerUnderItsGuard(t *testing.T) {
 	if n := testutil.ToFloat64(m.StoreFenceTimeouts); n != 2 {
 		t.Fatalf("port49_store_fence_timeouts_total = %v after the check, want 2", n)
 	}
-	if n := testutil.ToFloat64(m.StoreCalls.WithLabelValues("daemon", "context", "timeout")); n != guarded {
+	if n := testutil.ToFloat64(m.StoreCalls.WithLabelValues("port49d", "context", "timeout")); n != guarded {
 		t.Fatalf("the guard counted the health check: context timeouts %v, were %v", n, guarded)
 	}
 }
@@ -844,7 +844,7 @@ func TestLineHolderEchoesOnlyTheShapePort49dWrites(t *testing.T) {
 func TestTheGuardNamesTheBlockItReadsThrough(t *testing.T) {
 	e := &config.EtcdConfig{}
 	for _, at := range []string{"stores.directory", "stores.session"} {
-		if got := guardConfig("port49d", "daemon", at, e, metrics.New(prometheus.NewRegistry()), io.Discard,
+		if got := guardConfig("port49d", "port49d", at, e, metrics.New(prometheus.NewRegistry()), io.Discard,
 			func(error) {}).HoldTTLKey; got != at+".etcd.hold_ttl" {
 			t.Errorf("%s: HoldTTLKey %q", at, got)
 		}

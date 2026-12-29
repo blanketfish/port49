@@ -1046,7 +1046,7 @@ func tokenCmd(args []string, stdout, stderr io.Writer) int {
 	// The device's own ceiling, said where the operator is looking, for a
 	// platform that does not show the server_msg warning (decision 33).
 	// Before the --json and plain prints, so both get it.
-	warnNearCeiling(stderr, device, item, ceilingWarning(socket))
+	warnNearCeiling(stderr, device, item, endWarning(socket))
 	if *asJSON {
 		_ = json.NewEncoder(stdout).Encode(item)
 		return 0

@@ -43,7 +43,7 @@ An alert that has just fired: find it here, then read the do and don't of its fa
 
 ## Thresholds and defaults
 
-**Some thresholds depend on a port49 setting, and assume its default.** If you change one of these settings, change the rule too: `close_after` (default 5), `broker.refresh_interval` (5m), `jwks_max_age` (24h), `expiry_warning_fraction` (0.33) and `staleness_ceiling` (4h). The rules that depend on `hold_ttl` work with any value it can have, so leave them alone.
+**Some thresholds depend on a port49 setting, and assume its default.** If you change one of these settings, change the rule too: `close_after` (default 5), `broker.refresh_interval` (5m), `jwks_max_age` (24h), `expiry_warning_fraction` (0.33) and `stale_after` (4h). The rules that depend on `hold_ttl` work with any value it can have, so leave them alone.
 
 **A lower setting can silence its alert:**
 
@@ -70,7 +70,7 @@ An alert that has just fired: find it here, then read the do and don't of its fa
   covers that.
 - `port49_store_directory_stale` skips a value of 0, which means the process has not confirmed its copy yet.
   `port49_store_directory_unreachable` and `port49_store_feed_down` cover that.
-- `port49_directory_refresh_stale` and `port49_directory_refresh_half_ceiling` use the newest refresh of any
+- `port49_directory_refresh_stale` and `port49_directory_refresh_stale_soon` use the newest refresh of any
   broker, because only one broker does it at a time and the others show an old value. They stay quiet just
   after a restart, but not when a broker restarts in the middle of a directory outage. They fire for a day
   after every broker is gone.
@@ -139,7 +139,7 @@ Don't read `port49_policy_file_refused` as "the change took effect".
 
 For `port49_store_health_failures_close` the listeners reopen by themselves once the store answers. For `port49_crypt_store_key_unknown` and `port49_crypt_context_open_failures`, compare `encryption.current` on every port49 process before you change a key (a wrong `PORT49_ENC_V1` is one cause).
 
-**Don't:** restart port49d to clear a store alert: a process that restarts while it cannot reach the directory serves from a saved copy only up to `session.staleness_ceiling`. Don't alert on or probe `/readyz` for store health. Don't point a new key at an old store: give a new key a new id.
+**Don't:** restart port49d to clear a store alert: a process that restarts while it cannot reach the directory serves from a saved copy only up to `session.stale_after`. Don't alert on or probe `/readyz` for store health. Don't point a new key at an old store: give a new key a new id.
 
 #### TLS (RFC 9887)
 
@@ -163,11 +163,11 @@ For a detected restore, follow [restore from a backup](https://blanketfish.githu
 
 #### Directory and password sign-in
 
-**Do this:** for the refresh page, restore the directory servers before `session.staleness_ceiling` is reached: then every session port49 could not check is denied `context_stale`. If you cannot restore them in time, there are two ways to keep people working, and each has a cost:
+**Do this:** for the refresh page, restore the directory servers before `session.stale_after` is reached: then every session port49 could not check is denied `context_stale`. If you cannot restore them in time, there are two ways to keep people working, and each has a cost:
 
 - **Stop port49d,** so devices use their local accounts. First check that you have a working local login for them. No
   port49 login works until you start it again.
-- **Set `session.staleness_ceiling: 0s` and restart port49d, one replica at a time.** Someone removed from the directory
+- **Set `session.stale_after: 0s` and restart port49d, one replica at a time.** Someone removed from the directory
   can then keep access, so undo it afterwards. With the memory store, a restart ends every session.
 
 Do not use `0s` while `port49_store_directory_unreachable` is firing. If the directory store is a separate etcd, a port49d that restarts then serves from a saved copy, and it closes its listeners once that copy is 4 hours old, even with `0s`. One that was not restarted keeps its listeners open.
@@ -693,7 +693,7 @@ Run `port49d store-status` (`port49-broker store-status` on a broker) and fix th
 
 **Do:** Run [`port49d store-status`](commands/port49d.md#port49d-store-status) and fix the store. port49 tries again by itself.
 
-**Why this threshold:** A short pause is normal while etcd recovers. What fails depends on the `component` and `pool` labels. On port49d (`daemon`), `token` and `context` mean logins and commands; port49d closes its listeners after `hold_ttl` (the 15s `hold_ttl` default), so this alert comes after that, not before. `bulk` means only scans of many records, and logins still work.
+**Why this threshold:** A short pause is normal while etcd recovers. What fails depends on the `component` and `pool` labels. On port49d (`port49d`), `token` and `context` mean logins and commands; port49d closes its listeners after `hold_ttl` (the 15s `hold_ttl` default), so this alert comes after that, not before. `bulk` means only scans of many records, and logins still work.
 
 On a broker (`broker`), new tokens, refreshes and revocations fail, and nothing closes. `broker_enrollments` means password sign-in and enrollment fail.
 
@@ -735,7 +735,7 @@ increase(port49_contexts_reindex_failures_total[10m]) > 0
 
 **Severity:** page. **For:** none. **Family:** [Stores](#stores).
 
-etcd is refusing port49's requests because of permissions (the component label says which process: daemon is port49d). Logins, new tokens or revocations that need those requests fail, and waiting does not fix it. Compare the users and roles in etcd with what `port49d store-roles` prints, and check that the process uses the right client certificate.
+etcd is refusing port49's requests because of permissions (the component label says which process: port49d or broker). Logins, new tokens or revocations that need those requests fail, and waiting does not fix it. Compare the users and roles in etcd with what `port49d store-roles` prints, and check that the process uses the right client certificate.
 
 **Do:** Compare etcd's users and roles with what [`port49d store-roles`](commands/port49d.md#port49d-store-roles) prints, and check the client certificate.
 
@@ -749,7 +749,7 @@ increase(port49_store_calls_total{outcome="refused"}[10m]) > 0
 
 **Severity:** ticket. **For:** 2m. **Family:** [Stores](#stores).
 
-No port49-broker is doing the store's background work. Policy and directory changes no longer reach open sessions, and sessions that go unchecked for 4 hours (`session.staleness_ceiling`) are refused. Check that at least one broker is running and can reach the store (`port49-broker store-status`).
+No port49-broker is doing the store's background work. Policy and directory changes no longer reach open sessions, and sessions that go unchecked for 4 hours (`session.stale_after`) are refused. Check that at least one broker is running and can reach the store (`port49-broker store-status`).
 
 **Do:** Check that a broker runs and reaches the store ([`port49-broker store-status`](commands/port49-broker.md#port49-broker-store-status)).
 
@@ -763,7 +763,7 @@ No port49-broker is doing the store's background work. Policy and directory chan
 
 **Severity:** ticket. **For:** none. **Family:** [Stores](#stores).
 
-The certificate port49 uses to connect to etcd expires within 30 days, or has already expired. The component label says whose: daemon is port49d, and _directory means the connection to the directory store. Once it expires, that process cannot reconnect, so logins (daemon), new tokens (broker) or new revocations (_directory) fail.
+The certificate port49 uses to connect to etcd expires within 30 days, or has already expired. The component label says whose: port49d or broker, and _directory means the connection to the directory store. Once it expires, that process cannot reconnect, so logins (port49d), new tokens (broker) or new revocations (_directory) fail.
 
 Put the renewed certificate and key in the files. port49 uses them within two minutes, with no restart.
 
@@ -1203,7 +1203,7 @@ Follow Restoring etcd from a snapshot in the backup and restore guide, and check
 
 **Severity:** ticket. **For:** 15m. **Family:** [Directory and password sign-in](#directory-and-password-sign-in).
 
-port49 has not managed to check everyone with an open session against the directory for over 15 minutes. A session that goes unchecked for 4 hours (`session.staleness_ceiling`) has its commands refused. Check that a port49-broker is running, that the directory servers answer, and that the store answers (`port49-broker store-status`).
+port49 has not managed to check everyone with an open session against the directory for over 15 minutes. A session that goes unchecked for 4 hours (`session.stale_after`) has its commands refused. Check that a port49-broker is running, that the directory servers answer, and that the store answers (`port49-broker store-status`).
 
 **Do:** Check that a broker runs, that the directory servers answer, and the store ([`port49-broker store-status`](commands/port49-broker.md#port49-broker-store-status)).
 
@@ -1213,17 +1213,17 @@ port49 has not managed to check everyone with an open session against the direct
 (time() - max(last_over_time(port49_directory_refresh_last_complete_timestamp_seconds[1d])) > 3 * 300) and on() (time() - max(last_over_time(process_start_time_seconds[1d]) and on(instance) last_over_time(port49_directory_refresh_last_complete_timestamp_seconds[1d])) > 3 * 300)
 ```
 
-### port49_directory_refresh_half_ceiling {#port49_directory_refresh_half_ceiling}
+### port49_directory_refresh_stale_soon {#port49_directory_refresh_stale_soon}
 
 **Severity:** page. **For:** 15m. **Family:** [Directory and password sign-in](#directory-and-password-sign-in).
 
-port49 has not managed to check everyone with an open session against the directory for over 2 hours. After 4 hours (`session.staleness_ceiling`), it refuses commands in every session it could not check. Get the broker, the directory servers and the store working before then. If you cannot, read the runbook before you stop or restart port49d.
+port49 has not managed to check everyone with an open session against the directory for over 2 hours. After 4 hours (`session.stale_after`), it refuses commands in every session it could not check. Get the broker, the directory servers and the store working before then. If you cannot, read the runbook before you stop or restart port49d.
 
 **Do:** Run [`port49-broker store-status`](commands/port49-broker.md#port49-broker-store-status), and get the broker, the directory servers and the store working before then. If you can't, read [the two ways to keep people working](#directory-and-password-sign-in).
 
 **Don't:** stop or restart port49d before you have read them.
 
-**Why this threshold:** 7200 seconds is half the default of `session.staleness_ceiling` (4h). If you set another, use half of yours. A page, because at the full time port49 denies every session it could not re-check. If you cannot fix it in time, read [Directory and password sign-in](https://blanketfish.github.io/port49/latest/reference/alerts/#directory-and-password-sign-in) before you stop or restart port49d.
+**Why this threshold:** 7200 seconds is half the default of `session.stale_after` (4h). If you set another, use half of yours. A page, because at the full time port49 denies every session it could not re-check. If you cannot fix it in time, read [Directory and password sign-in](https://blanketfish.github.io/port49/latest/reference/alerts/#directory-and-password-sign-in) before you stop or restart port49d.
 
 ```promql title="expr in port49.rules.yaml"
 (time() - max(last_over_time(port49_directory_refresh_last_complete_timestamp_seconds[1d])) > 2 * 3600) and on() (time() - max(last_over_time(process_start_time_seconds[1d]) and on(instance) last_over_time(port49_directory_refresh_last_complete_timestamp_seconds[1d])) > 2 * 3600)
@@ -1745,7 +1745,7 @@ increase(port49_cert_status_unavailable_total{component="broker"}[10m]) > 0
 
 **Severity:** ticket. **For:** none. **Family:** [Stores](#stores).
 
-The certificate one of etcd's members showed this port49 process expires within 30 days, or has already expired. The component label says whose view it is (daemon is port49d, broker is a broker, and _directory means the connection to the directory store), and member is the member's place in `etcd.endpoints`, counting from 1.
+The certificate one of etcd's members showed this port49 process expires within 30 days, or has already expired. The component label says whose view it is (port49d, broker, and _directory means the connection to the directory store), and member is the member's place in `etcd.endpoints`, counting from 1.
 
 Once it expires, this process refuses that member, and when it refuses them all, the store is unreachable: logins, tokens and revocations fail. Renew the certificate on that etcd member and restart the member. port49 reads the member's certificate again every hour, so the alert clears within an hour. Nothing needs a restart.
 

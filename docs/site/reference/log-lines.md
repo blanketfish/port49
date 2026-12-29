@@ -195,7 +195,7 @@ ends the sessions of everyone from the directory.
 **Don't:**
 
 - Restart a broker or change the policy when the directory has been down for nearly 24 hours.
-- Raise [`session.staleness_ceiling`](config/port49d.md#session-staleness_ceiling). It doesn't help here.
+- Raise [`session.stale_after`](config/port49d.md#session-stale_after). It doesn't help here.
 
 ## Revocations file failed {#revocations-file-failed}
 

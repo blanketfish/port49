@@ -224,7 +224,7 @@ func applyDefaults(f *fileConfig, role Role, uses *PathUses) {
 		}
 		e := s.y.Etcd
 		uses.Fill(s.at+".etcd.ca_file", &e.CAFile, l.EtcdCA(), PathFile)
-		id := &e.Daemon
+		id := &e.Port49d
 		if role == RoleBroker {
 			if e.Broker == nil {
 				e.Broker = &EtcdIdentity{}
@@ -247,7 +247,7 @@ func idName(role Role) string {
 	if role == RoleBroker {
 		return "broker"
 	}
-	return "daemon"
+	return "port49d"
 }
 
 func keyDirOf(a *secretref.Allowance) string {

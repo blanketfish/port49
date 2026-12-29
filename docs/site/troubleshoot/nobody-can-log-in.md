@@ -101,7 +101,7 @@ port49d is healthy here, so devices still ask it, and it refuses break-glass.
     For anything else, read [the broker's log](index.md#read-the-log). People who already hold a token can log in meanwhile.
 2. If that takes too long, use [a way in with break-glass](break-glass.md#no-token-way-in).
 
-Open sessions keep working at first. After [`session.staleness_ceiling`](../reference/config/port49d.md#session-staleness_ceiling)
+Open sessions keep working at first. After [`session.stale_after`](../reference/config/port49d.md#session-stale_after)
 (4 hours by default) port49 denies their commands with `context_stale`.
 
 ## Logins are slow {#slow-logins}

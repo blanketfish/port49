@@ -36,7 +36,7 @@ func TestTheRolesRefusalNamesEtcdctlAuthEnableWhenAuthIsOff(t *testing.T) {
 	b, bl := open("port49-broker")
 	e := &config.EtcdConfig{CallTimeout: 2 * time.Second, Roles: config.RolesEnforced}
 	ref := storeRef{at: "stores.directory", scope: etcdstore.ScopeShared}
-	certs := map[string]*x509.Certificate{"daemon": dl, "broker": bl}
+	certs := map[string]*x509.Certificate{"port49d": dl, "broker": bl}
 
 	// Only port49d can tell: with authentication off the broker's identity is allowed everything it
 	// asks for, so its check passes.

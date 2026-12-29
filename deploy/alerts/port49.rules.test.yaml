@@ -631,18 +631,18 @@ tests:
   # port49_store_circuit_open
   - interval: 1m
     input_series:
-      - {series: "port49_store_circuit_open{instance=\"a\",component=\"daemon\",pool=\"context\"}", values: "1+0x30"}
+      - {series: "port49_store_circuit_open{instance=\"a\",component=\"port49d\",pool=\"context\"}", values: "1+0x30"}
     alert_rule_test:
       - eval_time: 6m
         alertname: port49_store_circuit_open
         exp_alerts:
-          - exp_labels: {instance: "a", component: "daemon", pool: "context", severity: "ticket"}
+          - exp_labels: {instance: "a", component: "port49d", pool: "context", severity: "ticket"}
             exp_annotations:
               summary: "port49 has paused one kind of request to the store because those requests kept failing (see the pool label). On port49d, token or context means logins or commands fail and it closes its listeners; bulk does not affect logins. On a broker, new tokens, refreshes, revocations or password sign-ins fail. Run `port49d store-status` (`port49-broker store-status` on a broker) and fix the store. port49 tries again by itself."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_circuit_open"
   - interval: 1m
     input_series:
-      - {series: "port49_store_circuit_open{instance=\"a\",component=\"daemon\",pool=\"context\"}", values: "0+0x30"}
+      - {series: "port49_store_circuit_open{instance=\"a\",component=\"port49d\",pool=\"context\"}", values: "0+0x30"}
     alert_rule_test:
       - eval_time: 6m
         alertname: port49_store_circuit_open
@@ -688,18 +688,18 @@ tests:
   # port49_store_calls_refused
   - interval: 1m
     input_series:
-      - {series: "port49_store_calls_total{instance=\"a\",component=\"daemon\",pool=\"context\",outcome=\"refused\"}", values: "0+1x30"}
+      - {series: "port49_store_calls_total{instance=\"a\",component=\"port49d\",pool=\"context\",outcome=\"refused\"}", values: "0+1x30"}
     alert_rule_test:
       - eval_time: 5m
         alertname: port49_store_calls_refused
         exp_alerts:
-          - exp_labels: {instance: "a", component: "daemon", pool: "context", outcome: "refused", severity: "page"}
+          - exp_labels: {instance: "a", component: "port49d", pool: "context", outcome: "refused", severity: "page"}
             exp_annotations:
-              summary: "etcd is refusing port49's requests because of permissions (the component label says which process: daemon is port49d). Logins, new tokens or revocations that need those requests fail, and waiting does not fix it. Compare the users and roles in etcd with what `port49d store-roles` prints, and check that the process uses the right client certificate."
+              summary: "etcd is refusing port49's requests because of permissions (the component label says which process: port49d or broker). Logins, new tokens or revocations that need those requests fail, and waiting does not fix it. Compare the users and roles in etcd with what `port49d store-roles` prints, and check that the process uses the right client certificate."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_calls_refused"
   - interval: 1m
     input_series:
-      - {series: "port49_store_calls_total{instance=\"a\",component=\"daemon\",pool=\"context\",outcome=\"refused\"}", values: "4+0x30"}
+      - {series: "port49_store_calls_total{instance=\"a\",component=\"port49d\",pool=\"context\",outcome=\"refused\"}", values: "4+0x30"}
     alert_rule_test:
       - eval_time: 5m
         alertname: port49_store_calls_refused
@@ -715,7 +715,7 @@ tests:
         exp_alerts:
           - exp_labels: {severity: "ticket"}
             exp_annotations:
-              summary: "No port49-broker is doing the store's background work. Policy and directory changes no longer reach open sessions, and sessions that go unchecked for 4 hours (`session.staleness_ceiling`) are refused. Check that at least one broker is running and can reach the store (`port49-broker store-status`)."
+              summary: "No port49-broker is doing the store's background work. Policy and directory changes no longer reach open sessions, and sessions that go unchecked for 4 hours (`session.stale_after`) are refused. Check that at least one broker is running and can reach the store (`port49-broker store-status`)."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_upkeep_stopped"
   - interval: 1m
     input_series:
@@ -727,7 +727,7 @@ tests:
         exp_alerts:
           - exp_labels: {severity: "ticket"}
             exp_annotations:
-              summary: "No port49-broker is doing the store's background work. Policy and directory changes no longer reach open sessions, and sessions that go unchecked for 4 hours (`session.staleness_ceiling`) are refused. Check that at least one broker is running and can reach the store (`port49-broker store-status`)."
+              summary: "No port49-broker is doing the store's background work. Policy and directory changes no longer reach open sessions, and sessions that go unchecked for 4 hours (`session.stale_after`) are refused. Check that at least one broker is running and can reach the store (`port49-broker store-status`)."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_upkeep_stopped"
   - interval: 1m
     input_series:
@@ -747,18 +747,18 @@ tests:
   # port49_store_client_cert_expiring
   - interval: 1m
     input_series:
-      - {series: "port49_store_client_cert_expiry_timestamp_seconds{instance=\"a\",component=\"daemon\"}", values: "864000+0x30"}
+      - {series: "port49_store_client_cert_expiry_timestamp_seconds{instance=\"a\",component=\"port49d\"}", values: "864000+0x30"}
     alert_rule_test:
       - eval_time: 5m
         alertname: port49_store_client_cert_expiring
         exp_alerts:
-          - exp_labels: {instance: "a", component: "daemon", severity: "ticket"}
+          - exp_labels: {instance: "a", component: "port49d", severity: "ticket"}
             exp_annotations:
-              summary: "The certificate port49 uses to connect to etcd expires within 30 days, or has already expired. The component label says whose: daemon is port49d, and _directory means the connection to the directory store. Once it expires, that process cannot reconnect, so logins (daemon), new tokens (broker) or new revocations (_directory) fail. Put the renewed certificate and key in the files. port49 uses them within two minutes, with no restart."
+              summary: "The certificate port49 uses to connect to etcd expires within 30 days, or has already expired. The component label says whose: port49d or broker, and _directory means the connection to the directory store. Once it expires, that process cannot reconnect, so logins (port49d), new tokens (broker) or new revocations (_directory) fail. Put the renewed certificate and key in the files. port49 uses them within two minutes, with no restart."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_client_cert_expiring"
   - interval: 1m
     input_series:
-      - {series: "port49_store_client_cert_expiry_timestamp_seconds{instance=\"a\",component=\"daemon\"}", values: "3456000+0x30"}
+      - {series: "port49_store_client_cert_expiry_timestamp_seconds{instance=\"a\",component=\"port49d\"}", values: "3456000+0x30"}
     alert_rule_test:
       - eval_time: 5m
         alertname: port49_store_client_cert_expiring
@@ -1266,7 +1266,7 @@ tests:
         exp_alerts:
           - exp_labels: {severity: "ticket"}
             exp_annotations:
-              summary: "port49 has not managed to check everyone with an open session against the directory for over 15 minutes. A session that goes unchecked for 4 hours (`session.staleness_ceiling`) has its commands refused. Check that a port49-broker is running, that the directory servers answer, and that the store answers (`port49-broker store-status`)."
+              summary: "port49 has not managed to check everyone with an open session against the directory for over 15 minutes. A session that goes unchecked for 4 hours (`session.stale_after`) has its commands refused. Check that a port49-broker is running, that the directory servers answer, and that the store answers (`port49-broker store-status`)."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_directory_refresh_stale"
   - interval: 1m
     input_series:
@@ -1278,7 +1278,7 @@ tests:
         exp_alerts:
           - exp_labels: {severity: "ticket"}
             exp_annotations:
-              summary: "port49 has not managed to check everyone with an open session against the directory for over 15 minutes. A session that goes unchecked for 4 hours (`session.staleness_ceiling`) has its commands refused. Check that a port49-broker is running, that the directory servers answer, and that the store answers (`port49-broker store-status`)."
+              summary: "port49 has not managed to check everyone with an open session against the directory for over 15 minutes. A session that goes unchecked for 4 hours (`session.stale_after`) has its commands refused. Check that a port49-broker is running, that the directory servers answer, and that the store answers (`port49-broker store-status`)."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_directory_refresh_stale"
   - interval: 1m
     input_series:
@@ -1290,7 +1290,7 @@ tests:
         exp_alerts:
           - exp_labels: {severity: "ticket"}
             exp_annotations:
-              summary: "port49 has not managed to check everyone with an open session against the directory for over 15 minutes. A session that goes unchecked for 4 hours (`session.staleness_ceiling`) has its commands refused. Check that a port49-broker is running, that the directory servers answer, and that the store answers (`port49-broker store-status`)."
+              summary: "port49 has not managed to check everyone with an open session against the directory for over 15 minutes. A session that goes unchecked for 4 hours (`session.stale_after`) has its commands refused. Check that a port49-broker is running, that the directory servers answer, and that the store answers (`port49-broker store-status`)."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_directory_refresh_stale"
   - interval: 1m
     input_series:
@@ -1302,7 +1302,7 @@ tests:
         exp_alerts:
           - exp_labels: {severity: "ticket"}
             exp_annotations:
-              summary: "port49 has not managed to check everyone with an open session against the directory for over 15 minutes. A session that goes unchecked for 4 hours (`session.staleness_ceiling`) has its commands refused. Check that a port49-broker is running, that the directory servers answer, and that the store answers (`port49-broker store-status`)."
+              summary: "port49 has not managed to check everyone with an open session against the directory for over 15 minutes. A session that goes unchecked for 4 hours (`session.stale_after`) has its commands refused. Check that a port49-broker is running, that the directory servers answer, and that the store answers (`port49-broker store-status`)."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_directory_refresh_stale"
   - interval: 1m
     input_series:
@@ -1338,26 +1338,26 @@ tests:
       - eval_time: 25m
         alertname: port49_directory_refresh_stale
         exp_alerts: []
-  # port49_directory_refresh_half_ceiling
+  # port49_directory_refresh_stale_soon
   - interval: 1m
     input_series:
       - {series: "port49_directory_refresh_last_complete_timestamp_seconds{instance=\"a\"}", values: "100+0x300"}
       - {series: "process_start_time_seconds{instance=\"a\"}", values: "0+0x300"}
     alert_rule_test:
       - eval_time: 150m
-        alertname: port49_directory_refresh_half_ceiling
+        alertname: port49_directory_refresh_stale_soon
         exp_alerts:
           - exp_labels: {severity: "page"}
             exp_annotations:
-              summary: "port49 has not managed to check everyone with an open session against the directory for over 2 hours. After 4 hours (`session.staleness_ceiling`), it refuses commands in every session it could not check. Get the broker, the directory servers and the store working before then. If you cannot, read the runbook before you stop or restart port49d."
-              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_directory_refresh_half_ceiling"
+              summary: "port49 has not managed to check everyone with an open session against the directory for over 2 hours. After 4 hours (`session.stale_after`), it refuses commands in every session it could not check. Get the broker, the directory servers and the store working before then. If you cannot, read the runbook before you stop or restart port49d."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_directory_refresh_stale_soon"
   - interval: 1m
     input_series:
       - {series: "port49_directory_refresh_last_complete_timestamp_seconds{instance=\"a\"}", values: "0+60x300"}
       - {series: "process_start_time_seconds{instance=\"a\"}", values: "0+0x300"}
     alert_rule_test:
       - eval_time: 150m
-        alertname: port49_directory_refresh_half_ceiling
+        alertname: port49_directory_refresh_stale_soon
         exp_alerts: []
   - interval: 1m
     input_series:
@@ -1365,7 +1365,7 @@ tests:
       - {series: "process_start_time_seconds{instance=\"a\"}", values: "0+0x300"}
     alert_rule_test:
       - eval_time: 130m
-        alertname: port49_directory_refresh_half_ceiling
+        alertname: port49_directory_refresh_stale_soon
         exp_alerts: []
   # port49_directory_lookups_ambiguous
   - interval: 1m
@@ -2302,18 +2302,18 @@ tests:
   # port49_store_member_cert_expiring
   - interval: 1m
     input_series:
-      - {series: "port49_store_member_cert_expiry_timestamp_seconds{instance=\"a\",component=\"daemon\",member=\"2\"}", values: "1728000+0x30"}
+      - {series: "port49_store_member_cert_expiry_timestamp_seconds{instance=\"a\",component=\"port49d\",member=\"2\"}", values: "1728000+0x30"}
     alert_rule_test:
       - eval_time: 5m
         alertname: port49_store_member_cert_expiring
         exp_alerts:
-          - exp_labels: {instance: "a", component: "daemon", member: "2", severity: "ticket"}
+          - exp_labels: {instance: "a", component: "port49d", member: "2", severity: "ticket"}
             exp_annotations:
-              summary: "The certificate one of etcd's members showed this port49 process expires within 30 days, or has already expired. The component label says whose view it is (daemon is port49d, broker is a broker, and _directory means the connection to the directory store), and member is the member's place in `etcd.endpoints`, counting from 1. Once it expires, this process refuses that member, and when it refuses them all, the store is unreachable: logins, tokens and revocations fail. Renew the certificate on that etcd member and restart the member. port49 reads the member's certificate again every hour, so the alert clears within an hour. Nothing needs a restart."
+              summary: "The certificate one of etcd's members showed this port49 process expires within 30 days, or has already expired. The component label says whose view it is (port49d, broker, and _directory means the connection to the directory store), and member is the member's place in `etcd.endpoints`, counting from 1. Once it expires, this process refuses that member, and when it refuses them all, the store is unreachable: logins, tokens and revocations fail. Renew the certificate on that etcd member and restart the member. port49 reads the member's certificate again every hour, so the alert clears within an hour. Nothing needs a restart."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_member_cert_expiring"
   - interval: 1m
     input_series:
-      - {series: "port49_store_member_cert_expiry_timestamp_seconds{instance=\"a\",component=\"daemon\",member=\"2\"}", values: "3456000+0x30"}
+      - {series: "port49_store_member_cert_expiry_timestamp_seconds{instance=\"a\",component=\"port49d\",member=\"2\"}", values: "3456000+0x30"}
     alert_rule_test:
       - eval_time: 5m
         alertname: port49_store_member_cert_expiring
@@ -2321,18 +2321,18 @@ tests:
   # port49_store_ca_cert_expiring
   - interval: 1m
     input_series:
-      - {series: "port49_store_ca_cert_expiry_timestamp_seconds{instance=\"a\",component=\"daemon\"}", values: "6912000+0x30"}
+      - {series: "port49_store_ca_cert_expiry_timestamp_seconds{instance=\"a\",component=\"port49d\"}", values: "6912000+0x30"}
     alert_rule_test:
       - eval_time: 5m
         alertname: port49_store_ca_cert_expiring
         exp_alerts:
-          - exp_labels: {instance: "a", component: "daemon", severity: "ticket"}
+          - exp_labels: {instance: "a", component: "port49d", severity: "ticket"}
             exp_annotations:
               summary: "A CA certificate above etcd's member certificates expires within 90 days, or has already expired, as this port49 process saw it (the component label says whose view it is). Once it expires, port49 can no longer check etcd's members and refuses them all, so the store is unreachable: logins, tokens and revocations fail. Replacing a CA changes every certificate under it. Plan it now: give every port49 process and every etcd member the new CA beside the old in their CA files, renew the certificates, then restart one by one. The alert clears once this process connects again."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_ca_cert_expiring"
   - interval: 1m
     input_series:
-      - {series: "port49_store_ca_cert_expiry_timestamp_seconds{instance=\"a\",component=\"daemon\"}", values: "8640000+0x30"}
+      - {series: "port49_store_ca_cert_expiry_timestamp_seconds{instance=\"a\",component=\"port49d\"}", values: "8640000+0x30"}
     alert_rule_test:
       - eval_time: 5m
         alertname: port49_store_ca_cert_expiring
@@ -2403,7 +2403,7 @@ tests:
         exp_alerts: []
   - interval: 1m
     input_series:
-      - {series: "port49_store_client_cert_expiry_timestamp_seconds{instance=\"a\",component=\"daemon\"}", values: "86400000+0x120"}
+      - {series: "port49_store_client_cert_expiry_timestamp_seconds{instance=\"a\",component=\"port49d\"}", values: "86400000+0x120"}
     alert_rule_test:
       - eval_time: 90m
         alertname: port49_trusted_ca_expiring
@@ -2429,7 +2429,7 @@ tests:
         exp_alerts: []
   - interval: 1m
     input_series:
-      - {series: "port49_store_client_cert_expiry_timestamp_seconds{instance=\"a\",component=\"daemon\"}", values: "86400000+0x120"}
+      - {series: "port49_store_client_cert_expiry_timestamp_seconds{instance=\"a\",component=\"port49d\"}", values: "86400000+0x120"}
     alert_rule_test:
       - eval_time: 90m
         alertname: port49_directory_client_cert_expiring

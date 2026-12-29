@@ -51,7 +51,7 @@ stores:
     etcd:
       endpoints: [https://etcd-us.example.com:2379, https://etcd-eu.example.com:2379, https://etcd-ap.example.com:2379]
       ca_file: /etc/port49/etcd/ca.pem
-      daemon: {cert_file: /etc/port49/etcd/port49d.pem, key_file: /etc/port49/etcd/port49d-key.pem}
+      port49d: {cert_file: /etc/port49/etcd/port49d.pem, key_file: /etc/port49/etcd/port49d-key.pem}
       call_timeout: 500ms
       start_timeout: 0
   session:
@@ -59,7 +59,7 @@ stores:
     etcd:
       endpoints: [https://etcd-session-us-1.example.com:2379, https://etcd-session-us-2.example.com:2379, https://etcd-session-us-3.example.com:2379]
       ca_file: /etc/port49/etcd/ca.pem
-      daemon: {cert_file: /etc/port49/etcd/port49d.pem, key_file: /etc/port49/etcd/port49d-key.pem}
+      port49d: {cert_file: /etc/port49/etcd/port49d.pem, key_file: /etc/port49/etcd/port49d-key.pem}
 ```
 
 - [`endpoints`](../reference/config/port49d.md#stores-directory-etcd-endpoints): every member, because port49 doesn't find members by itself

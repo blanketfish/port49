@@ -234,7 +234,7 @@ func TestTheMirrorAndTheStateAreApart(t *testing.T) {
 // Without its own keys, the service's client takes the certificate and the CA of the session store, and a directory beside the
 // process's own state. A key that is set wins.
 func TestTheServicesDefaults(t *testing.T) {
-	const etcd = "{backend: etcd, etcd: {ca_file: CA, daemon: {cert_file: /d.pem, key_file: /d-key.pem}, broker: {cert_file: /b.pem, key_file: /b-key.pem}}}"
+	const etcd = "{backend: etcd, etcd: {ca_file: CA, port49d: {cert_file: /d.pem, key_file: /d-key.pem}, broker: {cert_file: /b.pem, key_file: /b-key.pem}}}"
 	dir := strings.ReplaceAll(etcd, "CA", "/dir-ca.pem")
 	ses := strings.ReplaceAll(etcd, "CA", "/ses-ca.pem")
 	url := "inventory: {service: {url: \"https://inv.example:8443\", verify_key_files: [/signing.pub]}}\n"

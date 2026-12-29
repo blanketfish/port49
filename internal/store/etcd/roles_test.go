@@ -289,7 +289,7 @@ func TestCheckIdentityReadsTheDaemonsGrants(t *testing.T) {
 	}
 	for name, g := range map[string]etcdtest.Grant{
 		"readwrite on rv/principal/":   sub(k.family(famMark)+store.RevocationPrincipal+"/", true),
-		"readwrite on rv/certificate/":        sub(k.family(famMark)+store.RevocationCert+"/", true),
+		"readwrite on rv/certificate/": sub(k.family(famMark)+store.RevocationCert+"/", true),
 		"readwrite on meta/hold":       {Role: RoleDaemon, Key: k.meta("hold"), Write: true},
 		"readwrite on id/user:alice/":  sub(k.family(famIdem)+"user:alice/", true),
 		"read on id/user:alice/":       sub(k.family(famIdem)+"user:alice/", false),

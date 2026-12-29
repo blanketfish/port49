@@ -53,3 +53,24 @@ func TestAnOldVerifierTypeSaysTheNewOne(t *testing.T) {
 		t.Errorf("type x509: %v", err)
 	}
 }
+
+// The identity port49d signs in to etcd with is etcd.port49d; the old key says so.
+func TestAnOldEtcdIdentityKeySaysTheNewOne(t *testing.T) {
+	old := strings.Replace(daemonRoleYAML(t), "      port49d: {", "      daemon: {", 1)
+	if _, err := loadDaemonRole(t, old); err == nil || !strings.Contains(err.Error(), "`daemon` is now called `port49d`") {
+		t.Errorf("etcd daemon: %v", err)
+	}
+}
+
+// The three session keys that said ceiling say their new names.
+func TestAnOldSessionKeySaysTheNewOne(t *testing.T) {
+	for old, want := range map[string]string{
+		"ceiling_warning: 5m":                        "`ceiling_warning` is now called `end_warning`",
+		"ceiling_warning_platforms: [juniper_junos]": "`ceiling_warning_platforms` is now called `end_warning_platforms`",
+		"staleness_ceiling: 2h":                      "`staleness_ceiling` is now called `stale_after`",
+	} {
+		if _, err := loadWith(t, "session: {"+old+"}\n"); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %v", old, err)
+		}
+	}
+}

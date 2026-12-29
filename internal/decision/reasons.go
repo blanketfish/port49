@@ -48,7 +48,7 @@ const (
 	PipeStageDenied       Reason = "pipe_stage_denied"
 	ServiceUnsupported    Reason = "service_unsupported"
 	EnableRefused         Reason = "enable_refused"
-	CeilingExceeded       Reason = "ceiling_exceeded"
+	MaxPrivilegeExceeded  Reason = "max_privilege_exceeded"
 	NoRuleMatched         Reason = "no_rule_matched"
 	NoPermitDominatesDeny Reason = "no_permit_dominates_deny"
 	ContextMissing        Reason = "context_missing"
@@ -230,7 +230,7 @@ var reasons = []Reason{
 	TokenRedeemed, TokenNotFound, TokenSpent, DeviceMismatch, CredentialMismatch, ReceiptReplayed,
 	TokenKindMismatch, StoreUnavailable,
 	ContextMatched, EscalationGranted, PermitDominates, PipeStageDenied, ServiceUnsupported, EnableRefused,
-	CeilingExceeded, NoRuleMatched, NoPermitDominatesDeny, ContextMissing, UsernameMismatch, RemAddrMismatch,
+	MaxPrivilegeExceeded, NoRuleMatched, NoPermitDominatesDeny, ContextMissing, UsernameMismatch, RemAddrMismatch,
 	PrivilegeExceeded, SessionExpired, ContextStale, CredentialRevoked, DeviceUnknown, PlatformUnknown,
 	BlobUnavailable, BlobPlatformMismatch, DeviceQuarantined, ProjectionFailClosed, RevocationUndone,
 	APIRightMissing, CertificateIssued,

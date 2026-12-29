@@ -225,20 +225,20 @@ groups:
         expr: "increase(port49_store_calls_total{outcome=\"refused\"}[10m]) > 0"
         labels: {severity: page}
         annotations:
-          summary: "etcd is refusing port49's requests because of permissions (the component label says which process: daemon is port49d). Logins, new tokens or revocations that need those requests fail, and waiting does not fix it. Compare the users and roles in etcd with what `port49d store-roles` prints, and check that the process uses the right client certificate."
+          summary: "etcd is refusing port49's requests because of permissions (the component label says which process: port49d or broker). Logins, new tokens or revocations that need those requests fail, and waiting does not fix it. Compare the users and roles in etcd with what `port49d store-roles` prints, and check that the process uses the right client certificate."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_calls_refused"
       - alert: port49_store_upkeep_stopped
         expr: "(sum(port49_store_upkeep_held) == 0) or (count(last_over_time(port49_store_upkeep_held[1d])) unless count(port49_store_upkeep_held))"
         for: 2m
         labels: {severity: ticket}
         annotations:
-          summary: "No port49-broker is doing the store's background work. Policy and directory changes no longer reach open sessions, and sessions that go unchecked for 4 hours (`session.staleness_ceiling`) are refused. Check that at least one broker is running and can reach the store (`port49-broker store-status`)."
+          summary: "No port49-broker is doing the store's background work. Policy and directory changes no longer reach open sessions, and sessions that go unchecked for 4 hours (`session.stale_after`) are refused. Check that at least one broker is running and can reach the store (`port49-broker store-status`)."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_upkeep_stopped"
       - alert: port49_store_client_cert_expiring
         expr: "port49_store_client_cert_expiry_timestamp_seconds - time() < 30 * 86400"
         labels: {severity: ticket}
         annotations:
-          summary: "The certificate port49 uses to connect to etcd expires within 30 days, or has already expired. The component label says whose: daemon is port49d, and _directory means the connection to the directory store. Once it expires, that process cannot reconnect, so logins (daemon), new tokens (broker) or new revocations (_directory) fail. Put the renewed certificate and key in the files. port49 uses them within two minutes, with no restart."
+          summary: "The certificate port49 uses to connect to etcd expires within 30 days, or has already expired. The component label says whose: port49d or broker, and _directory means the connection to the directory store. Once it expires, that process cannot reconnect, so logins (port49d), new tokens (broker) or new revocations (_directory) fail. Put the renewed certificate and key in the files. port49 uses them within two minutes, with no restart."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_client_cert_expiring"
       - alert: port49_crypt_store_key_unknown
         expr: "port49_crypt_store_key_unknown == 1"
@@ -414,15 +414,15 @@ groups:
         for: 15m
         labels: {severity: ticket}
         annotations:
-          summary: "port49 has not managed to check everyone with an open session against the directory for over 15 minutes. A session that goes unchecked for 4 hours (`session.staleness_ceiling`) has its commands refused. Check that a port49-broker is running, that the directory servers answer, and that the store answers (`port49-broker store-status`)."
+          summary: "port49 has not managed to check everyone with an open session against the directory for over 15 minutes. A session that goes unchecked for 4 hours (`session.stale_after`) has its commands refused. Check that a port49-broker is running, that the directory servers answer, and that the store answers (`port49-broker store-status`)."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_directory_refresh_stale"
-      - alert: port49_directory_refresh_half_ceiling
+      - alert: port49_directory_refresh_stale_soon
         expr: "(time() - max(last_over_time(port49_directory_refresh_last_complete_timestamp_seconds[1d])) > 2 * 3600) and on() (time() - max(last_over_time(process_start_time_seconds[1d]) and on(instance) last_over_time(port49_directory_refresh_last_complete_timestamp_seconds[1d])) > 2 * 3600)"
         for: 15m
         labels: {severity: page}
         annotations:
-          summary: "port49 has not managed to check everyone with an open session against the directory for over 2 hours. After 4 hours (`session.staleness_ceiling`), it refuses commands in every session it could not check. Get the broker, the directory servers and the store working before then. If you cannot, read the runbook before you stop or restart port49d."
-          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_directory_refresh_half_ceiling"
+          summary: "port49 has not managed to check everyone with an open session against the directory for over 2 hours. After 4 hours (`session.stale_after`), it refuses commands in every session it could not check. Get the broker, the directory servers and the store working before then. If you cannot, read the runbook before you stop or restart port49d."
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_directory_refresh_stale_soon"
       - alert: port49_directory_lookups_ambiguous
         expr: "increase(port49_directory_lookups_total{outcome=\"ambiguous\"}[10m]) > 0"
         labels: {severity: ticket}
@@ -642,7 +642,7 @@ groups:
         expr: "port49_store_member_cert_expiry_timestamp_seconds - time() < 30 * 86400"
         labels: {severity: ticket}
         annotations:
-          summary: "The certificate one of etcd's members showed this port49 process expires within 30 days, or has already expired. The component label says whose view it is (daemon is port49d, broker is a broker, and _directory means the connection to the directory store), and member is the member's place in `etcd.endpoints`, counting from 1. Once it expires, this process refuses that member, and when it refuses them all, the store is unreachable: logins, tokens and revocations fail. Renew the certificate on that etcd member and restart the member. port49 reads the member's certificate again every hour, so the alert clears within an hour. Nothing needs a restart."
+          summary: "The certificate one of etcd's members showed this port49 process expires within 30 days, or has already expired. The component label says whose view it is (port49d, broker, and _directory means the connection to the directory store), and member is the member's place in `etcd.endpoints`, counting from 1. Once it expires, this process refuses that member, and when it refuses them all, the store is unreachable: logins, tokens and revocations fail. Renew the certificate on that etcd member and restart the member. port49 reads the member's certificate again every hour, so the alert clears within an hour. Nothing needs a restart."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_member_cert_expiring"
       - alert: port49_store_ca_cert_expiring
         expr: "port49_store_ca_cert_expiry_timestamp_seconds - time() < 90 * 86400"

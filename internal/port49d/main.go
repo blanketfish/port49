@@ -372,7 +372,7 @@ func buildBrokerFrom(cfg config.Config, in startInputs, st store.Store, minter *
 	}
 	b := &broker.Broker{Policy: policy.NewLive(pol), Minter: minter, Store: st, Log: log, Metrics: m, Now: time.Now,
 		MaxSessionAge: cfg.Session.MaxSessionAgeDefault, BatchMax: cfg.Broker.BatchMax,
-		CeilingWarning: cfg.Session.CeilingWarning, ContextIdleTTL: cfg.ContextIdleTTL,
+		EndWarning: cfg.Session.EndWarning, ContextIdleTTL: cfg.ContextIdleTTL,
 		GraceWindow: cfg.Session.GraceWindow}
 	// The blob event's rule text is redacted as the daemon's records are,
 	// with the policy in force's patterns (spec §5.8).
@@ -1416,7 +1416,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		floor = restored
 	}
 	if cfg.StalenessOff {
-		fmt.Fprintln(stderr, procOf(cfg)+": session.staleness_ceiling is 0s: no context ever goes context_stale, so a "+
+		fmt.Fprintln(stderr, procOf(cfg)+": session.stale_after is 0s: no context ever goes context_stale, so a "+
 			"context the broker stopped refreshing keeps its last answer until its own session ends")
 	}
 	// The global connection cap (decision 53 ruling 8): sized from the
@@ -1446,7 +1446,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 			cfg.ContextIdleTTL, tags).WithMarks(authMarks).WithRestoreFloor(floor).WithNames(known.Names).
 			// Always "port49d": a broker-role process never reaches this runOnce.
 			WithSkewWatch(newSkewWatch(stderr, time.Now, "port49d")),
-		// `session.staleness_ceiling` defaults to 4h (plan 7g; OR-1): the
+		// `session.stale_after` defaults to 4h (plan 7g; OR-1): the
 		// broker's scheduled refresh stamps `refreshed_at` every
 		// `broker.refresh_interval`. An explicit 0s turns the check off, which
 		// the start says (cfg.StalenessOff).
@@ -1456,8 +1456,8 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		// warning rides on permits to the platforms L34 found show it, and
 		// to the operator's own list.
 		Author: author.New(labHandlerStore(sts.author, fault), authz, log, m, time.Now, cfg.SessionServices,
-			cfg.Session.StalenessCeiling, cfg.Session.GraceWindow, cfg.ContextIdleTTL).WithRedactor(redactorFor(live)).
-			WithCeilingWarning(cfg.Session.CeilingWarning, cfg.Session.CeilingWarningPlatforms).WithMarks(authMarks).WithNames(known.Names),
+			cfg.Session.StaleAfter, cfg.Session.GraceWindow, cfg.ContextIdleTTL).WithRedactor(redactorFor(live)).
+			WithEndWarning(cfg.Session.EndWarning, cfg.Session.EndWarningPlatforms).WithMarks(authMarks).WithNames(known.Names),
 		// The system-user table is injected rather than looked up through a
 		// package global, so nothing can mutate a security rule at run time.
 		// It carries `root` for juniper_junos and nothing else
@@ -1684,7 +1684,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	// The directory's duties, joined with certificate status's: the pool's
 	// health checks, pre-warm, and the scheduled refresh. The refresh runs
 	// with no directory too: it is what stamps refreshed_at, so without it a
-	// session goes context_stale at session.staleness_ceiling. port49d's
+	// session goes context_stale at session.stale_after. port49d's
 	// own broker is the only minter here, so the pass is its own.
 	if brk != nil {
 		sayDir := func(format string, args ...any) { fmt.Fprintf(stderr, "port49d: "+format+"\n", args...) }

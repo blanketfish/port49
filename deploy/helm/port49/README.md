@@ -292,7 +292,7 @@ until the roles are in and etcd's login check is on.
         etcd:
           endpoints: [https://etcd-0.etcd.port49-etcd.svc:2379]
           ca_file: $HOME/port49-pki/etcd-ca.pem
-          daemon: {cert_file: $HOME/port49-pki/port49d.pem, key_file: $HOME/port49-pki/port49d-key.pem}
+          port49d: {cert_file: $HOME/port49-pki/port49d.pem, key_file: $HOME/port49-pki/port49d-key.pem}
           broker: {cert_file: $HOME/port49-pki/port49-broker.pem, key_file: $HOME/port49-pki/port49-broker-key.pem}
     EOF
     port49d store-roles --config stores.yaml > roles.sh
@@ -672,7 +672,7 @@ broker.state_dir /var/lib/port49-broker/state cannot be written by this process 
 ## etcd's roles are not in force
 
 ```text title="What the log says"
-stores.directory.etcd.daemon: its identity (CN=port49d): ... etcd's roles for port49 are not in force (auth disabled, ...)
+stores.directory.etcd.port49d: its identity (CN=port49d): ... etcd's roles for port49 are not in force (auth disabled, ...)
 ```
 
 While etcd's login check is off, any certificate can read and write everything, so port49d doesn't start. [Give port49 its roles](https://blanketfish.github.io/port49/latest/install/helm/#5-give-port49-its-etcd-roles).

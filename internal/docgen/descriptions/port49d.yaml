@@ -272,16 +272,16 @@ encryption.previous.secret_ref:
 session.grace_window:
   short: "After a session ends, how long `port49 refresh` can still bring it back. Commands are denied meanwhile."
   full: "How long port49 keeps a context after the session ends (`session.session_expires_at`). Commands are denied during this time, but `port49 refresh` can still resume the session. After it, port49d deletes the context. Default `10m`; must be greater than zero. Needs a restart."
-session.ceiling_warning_platforms:
+session.end_warning_platforms:
   short: "More platforms that show people a warning before their session ends."
   full: "More platforms that show people a warning before their session ends, added to port49's own list. Each is a platform name: lowercase letters, digits and `_`, starting with a letter. port49 does not check that the platform exists. Needs a restart."
 session.max_session_age_default:
   short: "How long a session may last when the policy sets no `max_session_age`."
   full: "How long a session may last when the policy sets no `max_session_age`, counted from when the person authenticated. Default `12h`; must be greater than zero. Needs a restart."
-session.ceiling_warning:
+session.end_warning:
   short: "How long before the end port49 starts to warn the person. `0s` turns the warning off; at most `24h`."
   full: "How long before a session ends (`session.session_expires_at`) port49 starts to warn the person, in the message a permitted command returns (`server_msg`). Default `30m`; `0s` turns the warning off; at most `24h`. Needs a restart."
-session.staleness_ceiling:
+session.stale_after:
   short: "How long port49d serves an open session that the broker could not re-check. After that its commands are denied (`context_stale`). `0s` turns the check off; otherwise at least `1m`."
   full: "The longest port49 serves a session that the broker has not re-checked (`broker.refresh_interval`). After that, port49d denies its commands with `context_stale`. Default `4h`. `0s` turns the check off, and every start says so; otherwise at least `1m`. With a broker in the same process, `broker.refresh_interval` may not exceed half of it. Needs a restart."
 
@@ -603,7 +603,7 @@ broker.directory.failback.stability_window:
   full: "How long a preferred server must stay healthy before the broker moves back to it. Default `5m`; `0s` to `1h`. Needs a restart."
 broker.directory.grace:
   short: "How long the broker may use a person's saved groups while no directory server answers, `0s` to `24h`. After that it refuses them (`directory_unavailable`)."
-  full: "How long the broker may use a person's saved group membership while no directory server answers, counted from the last time the directory confirmed it. After that, the broker refuses them with `directory_unavailable`. If the directory's last answer was a refusal, it stands. Default `4h`; `0s` to `24h`; not above `session.staleness_ceiling` when both run in one process. Needs a restart."
+  full: "How long the broker may use a person's saved group membership while no directory server answers, counted from the last time the directory confirmed it. After that, the broker refuses them with `directory_unavailable`. If the directory's last answer was a refusal, it stands. Default `4h`; `0s` to `24h`; not above `session.stale_after` when both run in one process. Needs a restart."
 broker.directory.prewarm.interval:
   short: "How often the broker saves everyone's groups ahead of time, so that they can sign in while the directory is down. `0s` turns it off; otherwise `5m` to `24h`."
   full: "How often the broker looks up everyone it knows in the directory and saves the answer, so that they can still sign in if the directory goes down. Default `1h`; `0s` turns it off; otherwise `5m` to `24h`. Needs a restart."
@@ -612,7 +612,7 @@ broker.directory.prewarm.max_principals:
   full: "The most people the broker looks up in one such pass. If workloads are mapped to the directory too, it looks up as many of them again. Default `10000`; `1` to `1000000`. Needs a restart."
 broker.refresh_interval:
   short: "How often the broker checks again that everyone with an open session may still have it, `1m` to `1h`."
-  full: "How often the broker re-checks everyone with an open session, against the directory if you use one. Default `5m`; `1m` to `1h`. If the broker runs inside port49d, it may be at most half of `session.staleness_ceiling`. Needs a restart."
+  full: "How often the broker re-checks everyone with an open session, against the directory if you use one. Default `5m`; `1m` to `1h`. If the broker runs inside port49d, it may be at most half of `session.stale_after`. Needs a restart."
 
 lab.session_attributes:
   short: "Test lab only: attributes added to a session reply."
@@ -662,7 +662,7 @@ inventory.service.ca_file:
   full: "Absolute path of the PEM CA that verifies the service's certificate. Default: the `etcd.ca_file` of the session store. Required if the stores are in memory. Needs a restart."
 inventory.service.tls_cert_file:
   short: "The client certificate for the service. Without it, the one for etcd. Set it with `tls_key_file`."
-  full: "Absolute path of port49d's client certificate for the service, presented over mutual TLS. Default: the certificate port49d or the broker shows etcd (`etcd.daemon.cert_file` or `etcd.broker.cert_file` of the session store). Set it together with `tls_key_file`, or set neither. Required if the stores are in memory. Needs a restart."
+  full: "Absolute path of port49d's client certificate for the service, presented over mutual TLS. Default: the certificate port49d or the broker shows etcd (`etcd.port49d.cert_file` or `etcd.broker.cert_file` of the session store). Set it together with `tls_key_file`, or set neither. Required if the stores are in memory. Needs a restart."
 inventory.service.tls_key_file:
   short: "The key of that certificate. Only port49's user or root may own it, and nobody else may read it."
   full: "Absolute path of the client certificate's key. Default: the key of the certificate shown to etcd. Required if the stores are in memory. The file must be owned by port49's user or root, no group or other mode bit. Needs a restart."
@@ -700,10 +700,10 @@ stores.directory.etcd.ca_file:
 stores.directory.etcd.prefix:
   short: "What the name of every port49 record in etcd starts with."
   full: &st_prefix "The start of the name of every record port49 keeps in etcd. Default `/port49/`; it must start with `/`."
-stores.directory.etcd.daemon.cert_file:
+stores.directory.etcd.port49d.cert_file:
   short: "port49d's client certificate for etcd. Only in `port49d.yaml`. Its CN is the etcd user, and `root` is refused."
   full: &st_d_cert "port49d's client certificate for etcd. Only in `port49d.yaml`, refused in `port49-broker.yaml`. Default `/etc/port49/etcd/port49d.pem`. Absolute path. Its CN is the etcd user, and a CN of `root` is refused."
-stores.directory.etcd.daemon.key_file:
+stores.directory.etcd.port49d.key_file:
   short: "Its key. Only port49's user or root may own it, and nobody else may read it."
   full: &st_d_key "The key of port49d's etcd client certificate, absolute path. Default `/etc/port49/etcd/port49d-key.pem`. Owned by port49's user or root with no group or other mode bit."
 stores.directory.etcd.broker.cert_file:
@@ -778,11 +778,11 @@ stores.session.etcd.ca_file:
 stores.session.etcd.prefix:
   short: "As [`stores.directory.etcd.prefix`](#stores-directory-etcd-prefix)."
   full: *st_prefix
-stores.session.etcd.daemon.cert_file:
-  short: "As [`stores.directory.etcd.daemon.cert_file`](#stores-directory-etcd-daemon-cert_file)."
+stores.session.etcd.port49d.cert_file:
+  short: "As [`stores.directory.etcd.port49d.cert_file`](#stores-directory-etcd-port49d-cert_file)."
   full: *st_d_cert
-stores.session.etcd.daemon.key_file:
-  short: "As [`stores.directory.etcd.daemon.key_file`](#stores-directory-etcd-daemon-key_file)."
+stores.session.etcd.port49d.key_file:
+  short: "As [`stores.directory.etcd.port49d.key_file`](#stores-directory-etcd-port49d-key_file)."
   full: *st_d_key
 stores.session.etcd.broker.cert_file:
   short: "As [`stores.directory.etcd.broker.cert_file`](#stores-directory-etcd-broker-cert_file)."
@@ -926,7 +926,7 @@ _group.session: |
   ```yaml title="port49d.yaml"
   session:
     max_session_age_default: 12h
-    ceiling_warning: 30m
+    end_warning: 30m
   ```
 _group.token: |
   How long a token lives is in the policy ([`subjects.[].token_ttl`](policy.md#subjects-token_ttl)).

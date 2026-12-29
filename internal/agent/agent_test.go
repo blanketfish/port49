@@ -195,7 +195,7 @@ func (fb *fakeBroker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, ref.status, ref.e)
 	case "/v1/config":
 		writeJSON(w, 200, api.Config{Methods: []string{"certificate"}, MaxSessionAgeSeconds: 60, BatchMax: 10,
-			CeilingWarningSeconds: 1800})
+			EndWarningSeconds: 1800})
 	case "/v1/refresh/challenge":
 		fb.mu.Lock()
 		defer fb.mu.Unlock()
@@ -1622,7 +1622,7 @@ func newRealRigWith(t *testing.T, o realOpts) *realRig {
 		Minter: token.NewMinter(r.st, log, rand.Reader, token.TagKey([]byte("k")), r.clock, 8),
 		Store:  r.st, Log: log, Metrics: metrics.New(prometheus.NewRegistry()), Now: r.clock,
 		MaxSessionAge: time.Hour, BatchMax: 4, Sessions: session.New(r.st, r.clock, time.Hour),
-		ContextIdleTTL: time.Hour, CeilingWarning: 30 * time.Minute, GraceWindow: 5 * time.Minute, Inventory: o.inventory}
+		ContextIdleTTL: time.Hour, EndWarning: 30 * time.Minute, GraceWindow: 5 * time.Minute, Inventory: o.inventory}
 	cfg := Config{Cert: r.alice, BrokerCA: ca.Pool(), Now: r.clock, VerifyBroker: o.verify}
 	if o.mfa {
 		// The session key is on a fake token with the touch key, and the PIV
@@ -1919,7 +1919,7 @@ func TestABrokerUnableToAnswerEndsNothing(t *testing.T) {
 
 // The socket carries a refresh and its refusals: POST /refresh answers what
 // the broker extended, a revocation comes back a *RevokedError, and /status
-// says the broker's ceiling_warning.
+// says the broker's end_warning.
 func TestTheClientRefreshesOverTheSocket(t *testing.T) {
 	r := newRig(t)
 	p := filepath.Join(shortDir(t), "s", "agent.sock")
@@ -1932,7 +1932,7 @@ func TestTheClientRefreshesOverTheSocket(t *testing.T) {
 	t.Cleanup(func() { _ = srv.Close() })
 
 	c := NewClient(p)
-	if st, err := c.Status(context.Background()); err != nil || st.CeilingWarningSeconds != 1800 ||
+	if st, err := c.Status(context.Background()); err != nil || st.EndWarningSeconds != 1800 ||
 		st.CertFingerprint != CertFingerprint(r.a.cert) || !strings.HasPrefix(st.CertFingerprint, "sha256:") {
 		t.Fatalf("status %+v %v", st, err)
 	}

@@ -97,8 +97,8 @@ type rolesSection struct {
 // name a shell would read.
 func (s *rolesSection) check(cfgPath, brokerFile string) error {
 	switch {
-	case s.d == nil || s.d.Daemon == (config.EtcdIdentity{}):
-		return fmt.Errorf("%s names no %s.etcd.daemon: it is port49d.yaml's", cfgPath, s.what)
+	case s.d == nil || s.d.Port49d == (config.EtcdIdentity{}):
+		return fmt.Errorf("%s names no %s.etcd.port49d: it is port49d.yaml's", cfgPath, s.what)
 	case s.b == nil || s.b.Broker == nil:
 		return fmt.Errorf("%s names no %s.etcd.broker; --broker-config is port49-broker.yaml's", brokerFile, s.what)
 	case s.d.Prefix != s.b.Prefix:
@@ -107,7 +107,7 @@ func (s *rolesSection) check(cfgPath, brokerFile string) error {
 	}
 	s.users = map[string]string{}
 	for _, id := range []struct{ role, path string }{
-		{etcdstore.RoleDaemon, s.d.Daemon.CertFile},
+		{etcdstore.RoleDaemon, s.d.Port49d.CertFile},
 		{etcdstore.RoleBroker, s.b.Broker.CertFile},
 	} {
 		cn, err := commonName(id.path)
@@ -117,7 +117,7 @@ func (s *rolesSection) check(cfgPath, brokerFile string) error {
 		s.users[id.role] = cn
 	}
 	if s.users[etcdstore.RoleDaemon] == s.users[etcdstore.RoleBroker] {
-		return fmt.Errorf("%s.etcd.daemon and %s.etcd.broker are both CN %q: each component needs its own "+
+		return fmt.Errorf("%s.etcd.port49d and %s.etcd.broker are both CN %q: each component needs its own "+
 			"certificate", s.what, s.what, s.users[etcdstore.RoleDaemon])
 	}
 	// The output is run by etcd's root in a shell: a name that holds

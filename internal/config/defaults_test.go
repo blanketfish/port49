@@ -74,12 +74,12 @@ func TestADaemonTakesItsFilesFromThePackageLayout(t *testing.T) {
 		t.Fatalf("inventory %q, policy %+v", c.InventoryFile, c.Policy)
 	}
 	e := c.Stores.Directory.Etcd
-	if e.CAFile != l.EtcdCA() || e.Daemon.CertFile != l.EtcdCert("port49d") || e.Daemon.KeyFile != l.EtcdKey("port49d") {
+	if e.CAFile != l.EtcdCA() || e.Port49d.CertFile != l.EtcdCert("port49d") || e.Port49d.KeyFile != l.EtcdKey("port49d") {
 		t.Fatalf("%+v", e)
 	}
 	u := usesOf(c)
 	for _, s := range []string{"inventory_file", "policy.file", "stores.directory.etcd.ca_file",
-		"stores.directory.etcd.daemon.cert_file", "stores.directory.etcd.daemon.key_file"} {
+		"stores.directory.etcd.port49d.cert_file", "stores.directory.etcd.port49d.key_file"} {
 		if !u[s].Default {
 			t.Errorf("%s is not marked as a default: %+v", s, u[s])
 		}
@@ -196,7 +196,7 @@ func TestABrokerTakesItsOwnNames(t *testing.T) {
 	}
 	e := c.Stores.Directory.Etcd
 	if e.CAFile != l.EtcdCA() || e.Broker == nil || e.Broker.CertFile != l.EtcdCert("port49-broker") ||
-		e.Broker.KeyFile != l.EtcdKey("port49-broker") || e.Daemon != (EtcdIdentity{}) {
+		e.Broker.KeyFile != l.EtcdKey("port49-broker") || e.Port49d != (EtcdIdentity{}) {
 		t.Fatalf("%+v", e)
 	}
 	if !usesOf(c)["broker.state_dir"].Default || !usesOf(c)["broker.policy_file"].Default {

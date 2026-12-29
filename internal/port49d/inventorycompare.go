@@ -348,7 +348,7 @@ func (c *comparison) credentials(cfg config.Config) (credentials, int) {
 				"names no etcd certificate. Use `port49 inventory export` and `port49 inventory diff` with a certificate that " +
 				"the service lists under readers")
 		}
-		cr = credentials{st.Etcd.CAFile, st.Etcd.Daemon.CertFile, st.Etcd.Daemon.KeyFile}
+		cr = credentials{st.Etcd.CAFile, st.Etcd.Port49d.CertFile, st.Etcd.Port49d.KeyFile}
 	}
 	for _, f := range []string{cr.ca, cr.cert, cr.key} {
 		fh, err := os.Open(f)

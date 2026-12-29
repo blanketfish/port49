@@ -61,7 +61,7 @@ port49 writes with `encryption.current`, and opens records under either key. Aft
 |---|---|
 | Tokens, and the records that make a repeated request safe | 20 minutes |
 | Receipts | [`receipt_max_age`](../reference/config/port49d.md#receipt_max_age), 2 hours |
-| Each process's copy of the directory | [`session.staleness_ceiling`](../reference/config/port49d.md#session-staleness_ceiling), 4 hours |
+| Each process's copy of the directory | [`session.stale_after`](../reference/config/port49d.md#session-stale_after), 4 hours |
 | Sessions (contexts) | [`session.max_session_age_default`](../reference/config/port49d.md#session-max_session_age_default) plus [`session.grace_window`](../reference/config/port49d.md#session-grace_window), 12 hours and 10 minutes |
 | A person's group membership record | 24 hours. Every check reads this record before it writes it again, so one under the old key fails until it ends. |
 | Second factors, and the mark of the enrollment store | One complete pass of the broker, every [`refresh_interval`](../reference/config/port49d.md#broker-refresh_interval), writes them under the new key. `the re-seal could not open N second factors` or `the re-seal of second factors stopped` mean that it isn't done. |

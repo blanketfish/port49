@@ -61,7 +61,7 @@ func TestSplitConfigsLoadInTheirRoles(t *testing.T) {
 	}
 	ca, cert, key := file("ca.pem"), file("c.pem"), file("c-key.pem")
 	daemonStore := "\nstores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://127.0.0.1:2379]\n      ca_file: " + ca +
-		"\n      daemon: {cert_file: " + cert + ", key_file: " + key + "}\n      hold_ttl: 60s\n"
+		"\n      port49d: {cert_file: " + cert + ", key_file: " + key + "}\n      hold_ttl: 60s\n"
 	brokerStore := "\nstores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://127.0.0.1:2379]\n      ca_file: " + ca +
 		"\n      broker: {cert_file: " + cert + ", key_file: " + key + "}\n      hold_ttl: 60s\n"
 	state := filepath.Join(dir, "state")

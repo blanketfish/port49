@@ -1675,7 +1675,7 @@ func TestEnableCeilingRefusesOnlyWhatWasMinted(t *testing.T) {
 		reason  string
 		priv    uint8
 	}{
-		{"above the ceiling is refused", 7, wire.AuthenStatusFail, "ceiling_exceeded", 1},
+		{"above the ceiling is refused", 7, wire.AuthenStatusFail, "max_privilege_exceeded", 1},
 		{"at the ceiling escalates", 15, wire.AuthenStatusPass, "escalation_granted", 15},
 		{"no ceiling minted escalates", 0, wire.AuthenStatusPass, "escalation_granted", 15},
 	} {

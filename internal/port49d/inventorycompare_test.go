@@ -199,7 +199,7 @@ func (f *cmpFixture) config(source string) string {
 		"encryption: {current: {id: v1, secret_ref: env:COMPARE_ENC}}\n" +
 		"accounting: {spool_path: " + filepath.Join(f.dir, "acct.jsonl") + "}\n" +
 		"stores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://127.0.0.1:2379]\n      ca_file: " + f.ca +
-		"\n      daemon: {cert_file: " + f.cert + ", key_file: " + f.key + "}\n"
+		"\n      port49d: {cert_file: " + f.cert + ", key_file: " + f.key + "}\n"
 }
 
 // publish makes the service publish what its source holds now.

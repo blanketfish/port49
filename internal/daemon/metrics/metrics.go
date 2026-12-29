@@ -346,10 +346,10 @@ type Metrics struct {
 	// not mint what they carry. Each is one operator's `port49 token` to run
 	// again; none is a session ended.
 	TokensSuperseded prometheus.Counter
-	// port49_ceiling_warnings_total: permitted authorization replies that
+	// port49_end_warnings_total: permitted authorization replies that
 	// carried the session ceiling warning in server_msg (spec §5.6; decision
 	// 33). No labels.
-	CeilingWarnings prometheus.Counter
+	EndWarnings prometheus.Counter
 	// port49_revocations_total{by, outcome}: revocations by what they named,
 	// principal or cert (a standing mark), self (a principal ending its own
 	// sessions) or key (one (device, username) ended), and outcome: applied,
@@ -980,8 +980,8 @@ func New(reg prometheus.Registerer) *Metrics {
 				"refresh: refused, store_error or too_soon."}, []string{"outcome"}),
 		TokensSuperseded: prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_tokens_superseded_total",
 			Help: "Unused tokens deleted because a changed policy no longer allows them, counted once per device and username. The person runs port49 token again. No session ends."}),
-		CeilingWarnings: prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_ceiling_warnings_total",
-			Help: "Permitted replies that carried the warning that the session is about to end (session.ceiling_warning)."}),
+		EndWarnings: prometheus.NewCounter(prometheus.CounterOpts{Name: "port49_end_warnings_total",
+			Help: "Permitted replies that carried the warning that the session is about to end (session.end_warning)."}),
 		Revocations: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_revocations_total",
 			Help: "Revocations, by what was revoked and outcome: principal (a person or workload), certificate, self (someone's own sessions) or key (one username on one device)."}, []string{"by", "outcome"}),
 		RevocationsInForce: prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "port49_revocations_in_force",
@@ -1244,7 +1244,7 @@ func New(reg prometheus.Registerer) *Metrics {
 		m.StoreOps, m.StoreCalls, m.StoreCallSeconds, m.StoreCircuitOpen, m.DecisionLogWriteFailures, m.CryptOpenFailures, m.IndexRecordsUndecodable, m.StoreMemberSuspect, m.StoreFastFail, m.StoreKeyspaceHeld, m.StoreFeedUp, m.StoreFeedLegsColocated, m.StoreFeedRescans, m.StoreFenceTimeouts, m.StoreHealthChecks, m.StoreHealthFailures, m.StoreWritable, m.StoreGrantsMissing, m.ContextCacheLookups, m.ContextCacheEntries, m.LedgerPending, m.LedgerBehind, m.CryptStoreKeyUnknown, m.StoreCertExpiry, m.StoreMemberCertExpiry, m.StoreCACertExpiry, m.BrokerTLSCertExpiry, m.ChangedFileNotInUse, m.TrustedCAExpiry, m.DirectoryClientCertExpiry, m.StoreDirectoryReachable, m.StoreDirectoryConfirmed, m.StoreLogoutsPending, m.Attributions, m.BrokerItemErrors, m.BrokerIdempotency,
 		m.BrokerHandshakeFailures, m.BrokerConnectionEvents, m.BrokerConnections, m.BlobCache,
 		m.DevicesQuarantined, m.DevicesAdmissionRefused, m.DevicesGenericPlatform, m.ContextRefreshes, m.ContextsReindexed,
-		m.ContextsReindexFailures, m.SessionRefreshes, m.TokensSuperseded, m.CeilingWarnings,
+		m.ContextsReindexFailures, m.SessionRefreshes, m.TokensSuperseded, m.EndWarnings,
 		m.Revocations, m.RevocationsInForce, m.RevocationsFileFailed, m.CertStatusChecks, m.CRLLoads, m.CRLNextUpdate,
 		m.CertStatusUnavailable, m.DirectoryQueries, m.DirectoryServerUp, m.DirectorySelected, m.DirectorySiteCrossings, m.DirectoryBindHoldoff, m.DirectoryWalksTruncated, m.DirectoryGroupNamesAmbiguous, m.DirectoryLookups, m.DirectoryPrewarmPrincipals, m.DirectoryPrewarmLastSuccess, m.DirectoryRefreshLastComplete, m.DirectoryPinsSealedPrevious, m.DirectoryPinsUnopenable, m.DirectoryPinsResealLastComplete, m.OIDCKeysLastSuccess, m.OIDCKeysFetchFailures, m.OIDCTokens, m.OIDCLogouts, m.PolicyReloads, m.PolicyFileRefused, m.KeySecretFilesChanged, m.PolicyFailClosed, m.PolicyNoAdmin,
 		m.PolicyRefreshPending, m.PolicyBundleMatchesRunner, m.BrokerMintGateClosed, m.BrokerLogoutsQueueFull, m.RedemptionRestoreUnjudged, m.RedemptionRestoredRefused, m.TokenMintedAhead, m.StoreRestoreDetected,
@@ -1304,7 +1304,7 @@ func New(reg prometheus.Registerer) *Metrics {
 	m.StoreWritable.Set(1) // 0 only once a write probe has failed (writeState)
 	m.StoreGrantsMissing.Set(0)
 	// process_start_time_seconds among them: the directory refresh alerts
-	// (port49_directory_refresh_stale and _half_ceiling) gate a refresh
+	// (port49_directory_refresh_stale and _stale_soon) gate a refresh
 	// timestamp on uptime, so a fresh start does not fire them. No labels.
 	reg.MustRegister(collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
 	reg.MustRegister(keyCollector{m: m,

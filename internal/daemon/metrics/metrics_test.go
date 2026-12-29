@@ -47,7 +47,7 @@ func TestNewRegistersEveryMetric(t *testing.T) {
 	m.ContextsReindexFailures.Inc()
 	m.SessionRefreshes.WithLabelValues("extended").Inc()
 	m.TokensSuperseded.Inc()
-	m.CeilingWarnings.Inc()
+	m.EndWarnings.Inc()
 	m.Revocations.WithLabelValues("principal", "applied").Inc()
 	m.RevocationsInForce.WithLabelValues("certificate").Set(1)
 	m.RevocationsFileFailed.Set(0)
@@ -142,7 +142,7 @@ func TestNewRegistersEveryMetric(t *testing.T) {
 		"port49_contexts_reindex_failures_total":                false,
 		"port49_session_refreshes_total":                        false,
 		"port49_tokens_superseded_total":                        false,
-		"port49_ceiling_warnings_total":                         false,
+		"port49_end_warnings_total":                             false,
 		"port49_revocations_total":                              false,
 		"port49_revocations_in_force":                           false,
 		"port49_revocations_file_failed":                        false,

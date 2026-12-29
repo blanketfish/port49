@@ -654,7 +654,7 @@ func openDaemon(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metr
 	// reads the fenced store below the guard (storeCheck), so it waits for the
 	// context feed as a read does and takes no slot and trips no circuit.
 	fd := crypt.Fenced(d, ledger)
-	gd := guard.WrapRev(fd, guardConfig(procOf(cfg), "daemon", cfg.Stores.SessionPath(), e, m, out, gone))
+	gd := guard.WrapRev(fd, guardConfig(procOf(cfg), "port49d", cfg.Stores.SessionPath(), e, m, out, gone))
 	h := e.Health
 	fmt.Fprintf(out, "port49d: store: health checked every %v; every listener closes after %d consecutive failed "+
 		"checks and opens again after %d passes (%s.etcd.health)\n", h.Interval, h.CloseAfter, h.OpenAfter,
@@ -973,7 +973,7 @@ func attempt(ctx context.Context, cfg config.Config, ref storeRef, m *metrics.Me
 	if err != nil {
 		return nil, &storeFault{err}
 	}
-	name, id := "daemon", e.Daemon
+	name, id := "port49d", e.Port49d
 	if cfg.Role == config.RoleBroker {
 		name, id = "broker", *e.Broker
 	}
@@ -989,7 +989,7 @@ func attempt(ctx context.Context, cfg config.Config, ref storeRef, m *metrics.Me
 	// answers reads and takes no write must not be bound on, and is said as
 	// what it is (issue #227). The offline commands and the broker do not ask.
 	var roleRefusal error
-	if err == nil && floor && name == "daemon" && !ref.dir {
+	if err == nil && floor && name == "port49d" && !ref.dir {
 		wctx, cancel := context.WithTimeout(ctx, 4*e.CallTimeout)
 		perr := s.ProbeWrites(wctx, ref.scope)
 		cancel()
@@ -1010,7 +1010,7 @@ func attempt(ctx context.Context, cfg config.Config, ref storeRef, m *metrics.Me
 		}
 		if err == nil && roleRefusal != nil {
 			// The role check did not run (roles: unenforced) or found nothing.
-			err = fmt.Errorf("%s.daemon: %s %s (%v)", at, causeRole.what(0), causeRole.steps(), roleRefusal)
+			err = fmt.Errorf("%s.port49d: %s %s (%v)", at, causeRole.what(0), causeRole.steps(), roleRefusal)
 		}
 		// A server start holds the store to the version floor (decision 53
 		// ruling 9); the offline paths do not, so an emergency revoke against
@@ -1111,7 +1111,7 @@ func checkEtcdFiles(cfg config.Config, now time.Time) []error {
 		if _, err := etcdCA(at, e, now); err != nil {
 			errs = append(errs, err)
 		}
-		name, id := "daemon", e.Daemon
+		name, id := "port49d", e.Port49d
 		if cfg.Role == config.RoleBroker {
 			name, id = "broker", *e.Broker
 		}
@@ -1251,14 +1251,14 @@ func checkRoles(ctx context.Context, d, b *etcdstore.Store, e *config.EtcdConfig
 	if d != nil && e.Roles != config.RolesUnenforced {
 		if err := d.CheckIdentityAt(cctx, false, ref.scope); err != nil {
 			if errors.Is(err, etcdstore.ErrNotSeparated) {
-				return fmt.Errorf("%s.daemon: its identity (CN=%s): %w: etcd's roles for port49 are not in force "+
+				return fmt.Errorf("%s.port49d: its identity (CN=%s): %w: etcd's roles for port49 are not in force "+
 					"(auth disabled, or that user holds the broker's or root's role). Run 'port49d store-roles --config …' "+
 					"and apply its output as etcd's root. Then turn etcd's authentication on, once, as etcd's root: "+
 					"'etcdctl user add root --no-password && etcdctl user grant-role root root && etcdctl auth enable'. "+
 					"'etcdctl auth status' says whether it is on",
-					at, platform.Name(leaves["daemon"].Subject.CommonName), err)
+					at, platform.Name(leaves["port49d"].Subject.CommonName), err)
 			}
-			return fmt.Errorf("%s.daemon: its identity (CN=%s): %w", at, platform.Name(leaves["daemon"].Subject.CommonName), err)
+			return fmt.Errorf("%s.port49d: its identity (CN=%s): %w", at, platform.Name(leaves["port49d"].Subject.CommonName), err)
 		}
 	}
 	if b == nil {

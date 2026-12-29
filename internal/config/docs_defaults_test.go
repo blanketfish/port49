@@ -111,8 +111,8 @@ func TestTheDocsDescribeTheseDefaults(t *testing.T) {
 		"accounting.spool_path":             c.Accounting.SpoolPath,
 		"session.grace_window":              shown(c.Session.GraceWindow),
 		"session.max_session_age_default":   shown(c.Session.MaxSessionAgeDefault),
-		"session.ceiling_warning":           shown(c.Session.CeilingWarning),
-		"session.staleness_ceiling":         shown(c.Session.StalenessCeiling),
+		"session.end_warning":               shown(c.Session.EndWarning),
+		"session.stale_after":               shown(c.Session.StaleAfter),
 		"token.candidate_cap":               strconv.Itoa(c.Token.CandidateCap),
 	} {
 		want[key] = v

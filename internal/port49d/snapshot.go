@@ -20,13 +20,13 @@ import (
 var snapshotEvery = time.Minute
 
 // snapshotCeiling is how old a snapshot may be served (R19):
-// session.staleness_ceiling, or its default when it is off; a variable so
+// session.stale_after, or its default when it is off; a variable so
 // a test can shorten it without shortening the contexts' ceiling.
 var snapshotCeiling = func(cfg config.Config) time.Duration {
-	if c := cfg.Session.StalenessCeiling; c > 0 {
+	if c := cfg.Session.StaleAfter; c > 0 {
 		return c
 	}
-	return config.DefaultStalenessCeiling
+	return config.DefaultStaleAfter
 }
 
 // marksSnapshot is a marks record (ds/m/<writer>): the directory revision
@@ -208,7 +208,7 @@ func (f snapFeed) WatchRevocations(context.Context, uint64, func(r store.Revocat
 // cause is why the directory did not answer.
 func snapshotLine(proc string, v snapshotView, ceiling time.Duration, then string, cause error) string {
 	return fmt.Sprintf("%s: directory store: not answering; serving from %d snapshot(s), the newest %s's, confirmed "+
-		"%s ago: %d revocation(s) in their union; served until it is %s old (session.staleness_ceiling), then %s; "+
+		"%s ago: %d revocation(s) in their union; served until it is %s old (session.stale_after), then %s; "+
 		"the directory store said: %s",
 		proc, v.records, printsafe.Line(v.newest, 200), ageText(time.Since(v.confirmed)), len(v.marks), ceiling, then,
 		printsafeErr(cause))
@@ -218,7 +218,7 @@ func snapshotLine(proc string, v snapshotView, ceiling time.Duration, then strin
 // no snapshot serves: either none is young enough, or the session store's
 // records could not be read (serr).
 func noSnapshotLine(proc string, ref storeRef, cause, serr error, ceiling time.Duration) string {
-	why := fmt.Sprintf("no snapshot in the session store is younger than session.staleness_ceiling (%s)", ceiling)
+	why := fmt.Sprintf("no snapshot in the session store is younger than session.stale_after (%s)", ceiling)
 	if serr != nil {
 		why = fmt.Sprintf("the session store's snapshots could not be read (%s)", printsafeErr(serr))
 	}
@@ -287,7 +287,7 @@ func ceilingErr(fresh *store.Freshness, ceiling time.Duration) error {
 		return nil
 	}
 	if age, ok := fresh.Age(); ok && age > ceiling {
-		return fmt.Errorf("the snapshot this run serves from is %s old, past session.staleness_ceiling (%s)",
+		return fmt.Errorf("the snapshot this run serves from is %s old, past session.stale_after (%s)",
 			ageText(age), ceiling)
 	}
 	return nil

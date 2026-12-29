@@ -27,7 +27,7 @@ Load `deploy/alerts/port49.rules.yaml` as in [Turn on monitoring](../install/mon
 | `broker.refresh_interval` | `5m` |
 | `broker.identity.jwks_max_age` | `24h` |
 | `tls_listener.expiry_warning_fraction` | `0.33` |
-| `session.staleness_ceiling` | `4h` |
+| `session.stale_after` | `4h` |
 
 No alert names a device. The [decision log](decision-log.md#find-a-record) does.
 
@@ -779,11 +779,11 @@ port49_redemption_restore_unjudged == 1
 
 ## Directory and password sign-in {#directory-and-password-sign-in}
 
-If you can't get the directory back before 4 hours have passed (`session.staleness_ceiling`), there are two ways to keep people working. Both have a cost, so use them only then:
+If you can't get the directory back before 4 hours have passed (`session.stale_after`), there are two ways to keep people working. Both have a cost, so use them only then:
 
 - **Stop port49d.** Devices then use their local accounts. First check that you have one that works. No port49 login works until
   you start it again.
-- **Set `session.staleness_ceiling: 0s`** and restart port49d, one replica at a time. Someone removed from the directory can
+- **Set `session.stale_after: 0s`** and restart port49d, one replica at a time. Someone removed from the directory can
   then keep access, so undo it afterwards.
 
 Don't use `0s`, and don't restart port49d, while one of these also fires: `port49_store_directory_unreachable`, `port49_policy_file_refused` or `port49_inventory_persist_failed`. port49d may then not start, or start with an old policy or device list.
@@ -798,9 +798,9 @@ Don't use `0s`, and don't restart port49d, while one of these also fires: `port4
 (time() - max(last_over_time(port49_directory_refresh_last_complete_timestamp_seconds[1d])) > 3 * 300) and on() (time() - max(last_over_time(process_start_time_seconds[1d]) and on(instance) last_over_time(port49_directory_refresh_last_complete_timestamp_seconds[1d])) > 3 * 300)
 ```
 
-### port49_directory_refresh_half_ceiling {#port49_directory_refresh_half_ceiling}
+### port49_directory_refresh_stale_soon {#port49_directory_refresh_stale_soon}
 
-**page**, after 15m. port49 hasn't checked everyone with an open session for over 2 hours. After 4 hours (`session.staleness_ceiling`) it refuses their commands.
+**page**, after 15m. port49 hasn't checked everyone with an open session for over 2 hours. After 4 hours (`session.stale_after`) it refuses their commands.
 
 **Do:** Run [`port49-broker store-status`](commands/port49-broker.md#port49-broker-store-status), and get the broker, the directory servers and the store working before then. If you can't, read [the two ways to keep people working](#directory-and-password-sign-in).
 

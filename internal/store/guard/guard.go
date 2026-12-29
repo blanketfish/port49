@@ -79,7 +79,7 @@ func PoolOf(method string) Pool { return pools[method] }
 // Config is one component's guard.
 type Config struct {
 	Proc      string // "port49d" or "port49-broker": the process whose lines these are
-	Component string // "daemon" or "broker": the metrics' label and the lines' subject
+	Component string // "port49d" or "broker": the metrics' label and the lines' subject
 	// Store is the noun each line leads with after the process: "store" when
 	// empty, "directory store" for a directory store of its own (plan 11a).
 	Store string
@@ -343,7 +343,7 @@ func (p *pool) leave(now time.Time, probe bool, gen uint64, outcome, op string, 
 // gone reports, once per run, a pool whose circuit has stayed open, or
 // whose every call has been refused, for stopAfter: a refused run of at
 // least minRefused calls, none more than OpenFor apart (leave). The
-// line names the pool by component ("the daemon's context pool"), formatted
+// line names the pool by component ("the port49d context pool"), formatted
 // only when it is told, never on the hot path (review M3).
 func (p *pool) gone(now time.Time, stopAfter time.Duration, minRefused int, component string) (why string, tell bool) {
 	p.mu.Lock()

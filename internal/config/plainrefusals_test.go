@@ -58,8 +58,8 @@ func TestConfigRefusalsAreInPlainWords(t *testing.T) {
 				"  tls_cert_file: /a\n  tls_key_file: /b\n  identity: {humans: [{type: certificate, client_ca_file: /c}]}\n  policy_file: /d\n"+
 				"  revocations_file: /e\n  certificate_status: {disabled: true}\n", 1)
 		}, "stores.directory.backend: etcd runs the broker as its own process", "into port49-broker.yaml"},
-		{"no etcd identity", RoleDaemon, swap("      daemon:", "#"), "stores.directory.etcd.daemon.cert_file is not set, so the default",
-			"or set stores.directory.etcd.daemon.cert_file to the one you use"},
+		{"no etcd identity", RoleDaemon, swap("      port49d:", "#"), "stores.directory.etcd.port49d.cert_file is not set, so the default",
+			"or set stores.directory.etcd.port49d.cert_file to the one you use"},
 		{"no broker etcd identity", RoleBroker, swap("      broker:", "#"), "stores.directory.etcd.broker.cert_file is not set, so the default",
 			"or set stores.directory.etcd.broker.cert_file to the one you use"},
 		{"etcd over http", RoleDaemon, swap("https://", "http://"), "stores.directory.etcd.endpoints[0]", "must be https://host:port"},

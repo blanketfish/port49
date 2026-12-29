@@ -869,7 +869,7 @@ func TestADaemonWhoseDirectoryRoleReachesTooFarIsRefused(t *testing.T) {
 	go func() { errc <- run(context.Background(), f.daemon) }()
 	select {
 	case err := <-errc:
-		if err == nil || !strings.Contains(err.Error(), "stores.directory.etcd.daemon") {
+		if err == nil || !strings.Contains(err.Error(), "stores.directory.etcd.port49d") {
 			t.Fatalf("%v", err)
 		}
 	case <-time.After(60 * time.Second):
@@ -945,7 +945,7 @@ func TestADaemonRefusesNestedPrefixesOnOneCluster(t *testing.T) {
 	block := func(user, prefix, endpoint string) string {
 		c, k := srv.ClientFiles(t, user)
 		return fmt.Sprintf("    backend: etcd\n    etcd:\n      endpoints: [%s]\n      ca_file: %s\n      prefix: %s\n"+
-			"      daemon: {cert_file: %s, key_file: %s}\n      call_timeout: 500ms\n", endpoint,
+			"      port49d: {cert_file: %s, key_file: %s}\n      call_timeout: 500ms\n", endpoint,
 			filepath.Join(srv.Dir, "ca.pem"), prefix, c, k)
 	}
 	raw, err := os.ReadFile(f.daemon)
@@ -1164,7 +1164,7 @@ func TestASnapshotPastTheCeilingFailsClosed(t *testing.T) {
 	}
 	startSplitDaemon(t, f.daemon, &out, 2)
 	waitWithin(t, &out, "port49d: directory store: the snapshot this run serves from is", 60*time.Second)
-	waitWithin(t, &out, "past session.staleness_ceiling (20s)", time.Second)
+	waitWithin(t, &out, "past session.stale_after (20s)", time.Second)
 	waitWithin(t, &out, "closing every listener so that devices use their local method", 10*time.Second)
 }
 
@@ -1295,7 +1295,7 @@ func TestACeilingWithNoYoungerSnapshotKeepsTheListenersClosed(t *testing.T) {
 	}
 	startSplitDaemon(t, f.daemon, &out, 2)
 	waitWithin(t, &out, "closing every listener so that devices use their local method", 90*time.Second)
-	waitWithin(t, &out, "no snapshot in the session store is younger than session.staleness_ceiling (20s)", 60*time.Second)
+	waitWithin(t, &out, "no snapshot in the session store is younger than session.stale_after (20s)", 60*time.Second)
 	time.Sleep(3 * time.Second)
 	if n := strings.Count(out.String(), "port49d: listening on "); n != 2 {
 		t.Fatalf("the listeners opened %d times; want 2 (the first run, the snapshot run)", n)

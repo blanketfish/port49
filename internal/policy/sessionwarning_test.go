@@ -66,7 +66,7 @@ func TestTheReplySizeCountsTheSessionWarning(t *testing.T) {
 // judged as one that is too long.
 func TestTheReplySizeSaysWhereTheSessionWarningIsNotKnown(t *testing.T) {
 	p := mustParse(t, "platform_set: "+platform.DefaultSet+"\n"+scopeOK+roleOK+subjOK+grantOK)
-	const hint = " with the session warning, if your port49d.yaml sends it to this platform: pass --config to check"
+	const hint = " with the session warning, if your port49d.yaml sends it to this platform: pass --port49d-config to check"
 	for bytes, want := range map[int]string{203: "; the reply is 203 bytes", 204: "; the reply is 204 bytes, and up to 256" + hint,
 		255: "; the reply is 255 bytes, and up to 307" + hint, 256: "; the reply is 256 bytes" + ReplySizeWarning} {
 		res := Resolution{Blob: engine.Blob{Attributes: []string{strings.Repeat("x", bytes-7)}}}
@@ -85,7 +85,7 @@ func TestTheReplySizeWithTheSessionWarningAndAnUnknownName(t *testing.T) {
 	}{
 		"listed": {&SessionWarning{30 * time.Minute, []string{"juniper_junos"}}, start + "263 with the session warning"},
 		"port49d.yaml not read": {nil, start + "265 with the session warning, if your port49d.yaml sends it to this platform: " +
-			"pass --config to check"},
+			"pass --port49d-config to check"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			e := env()
@@ -131,7 +131,7 @@ func TestTheSessionWarningNotice(t *testing.T) {
 			}
 			want := ""
 			if c.want != "" {
-				want = "session.ceiling_warning_platforms in your port49d.yaml lists " + c.want + ". In a login shortly before " +
+				want = "session.end_warning_platforms in your port49d.yaml lists " + c.want + ". In a login shortly before " +
 					"the session ends, that makes the reply up to 50 bytes longer. Junos did not show this warning in our tests, " +
 					"so you lose nothing if you take " + c.want + " off the list"
 			}

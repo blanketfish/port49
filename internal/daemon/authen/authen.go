@@ -401,7 +401,7 @@ func (s *Session) redeem(ctx context.Context, method string, presented []byte, m
 		// the authorizer's clamp also uses: a zero MaxPrivilege is no ceiling,
 		// not a ceiling of zero (store.Context.PrivilegeCeiling).
 		if ceiling, ok := c.PrivilegeCeiling(); ok && s.start.PrivLvl > ceiling {
-			return s.fail(ctx, rec, decision.CeilingExceeded)
+			return s.fail(ctx, rec, decision.MaxPrivilegeExceeded)
 		}
 		// Defense in depth, and a high-signal event worth alerting on
 		// (spec §5.6). rem_addr is a bare address on both platforms measured.

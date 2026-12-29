@@ -50,7 +50,7 @@ func storeLab(t *testing.T) (block, brokerBlock string, proxy *etcdtest.Proxy, k
 	// port49d.yaml names the daemon's identity alone; the broker's is
 	// port49-broker.yaml's (plan 7e, Ruling 1).
 	block = fmt.Sprintf("\nstores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://%s]\n      ca_file: %s\n"+
-		"      daemon: {cert_file: %s, key_file: %s}\n      hold_ttl: 60s\n",
+		"      port49d: {cert_file: %s, key_file: %s}\n      hold_ttl: 60s\n",
 		proxy.Addr(), filepath.Join(srv.Dir, "ca.pem"), dc, dk)
 	bc, bk := srv.ClientFiles(t, "port49-broker")
 	brokerBlock = fmt.Sprintf("\nstores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://%s]\n      ca_file: %s\n"+
@@ -915,7 +915,7 @@ func TestStoreSnapshotRestore(t *testing.T) {
 		e := newRealEtcd(t, bin)
 		e.start(t, e.data)
 		daemonStore := fmt.Sprintf("\nstores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://%s]\n      ca_file: %s\n"+
-			"      daemon: {cert_file: %s, key_file: %s}\n      hold_ttl: 60s\n", e.client, e.ca, e.daemC, e.daemK)
+			"      port49d: {cert_file: %s, key_file: %s}\n      hold_ttl: 60s\n", e.client, e.ca, e.daemC, e.daemK)
 		brokerStore := fmt.Sprintf("\nstores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://%s]\n      ca_file: %s\n"+
 			"      broker: {cert_file: %s, key_file: %s}\n      hold_ttl: 60s\n", e.client, e.ca, e.brokC, e.brokK)
 		// port49-broker and port49d A on the real member (plan 7e): prepared,
