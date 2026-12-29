@@ -68,7 +68,7 @@ Every refusal names the file and the fix, and none prints a byte of the secret.
   TACACS+ key.
 - port49d refuses a policy's `secret_ref` outside [`key_secret_refs`](../reference/config/port49d.md#key_secret_refs) before it reads anything. Changing
   that setting needs a restart, and `port49-broker` refuses it.
-  [`port49 policy test --config port49d.yaml`](../reference/commands/port49.md#port49-policy-test) checks a policy against it.
+  [`port49 policy test --port49d-config port49d.yaml`](../reference/commands/port49.md#port49-policy-test) checks a policy against it.
 
 ## Why a secret agent passes or fails
 

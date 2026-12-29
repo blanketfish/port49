@@ -122,7 +122,7 @@ limits:
 
 | Key | Type | Default | What it is for |
 |---|---|---|---|
-| <a id="limits-per_nas_connections"></a>`limits.per_nas_connections` | integer | `32` | The most connections one device address may have open. |
+| <a id="limits-max_connections_per_device"></a>`limits.max_connections_per_device` | integer | `32` | The most connections one device address may have open. |
 | <a id="limits-max_connections"></a>`limits.max_connections` | integer |  | The most connections from all devices together, `64` to `1048576`. Leave it out and port49d works it out from its open-file limit. |
 | <a id="limits-idle_timeout"></a>`limits.idle_timeout` | duration | `30s` | How long a connection may wait for the next packet. |
 | <a id="limits-malformed_backoff_base"></a>`limits.malformed_backoff_base` | duration | `100ms` | How long port49d waits before it closes a connection that sent a broken packet. Each further one doubles the wait. |
@@ -238,13 +238,12 @@ broker:
 | <a id="broker-tls_cert_file"></a>`broker.tls_cert_file` | string | `/etc/port49/broker/broker.pem` | The broker's server certificate. |
 | <a id="broker-tls_ca_bundle_file"></a>`broker.tls_ca_bundle_file` | string |  | The CAs the broker tells clients to trust for its certificate. Use it while you replace that CA. |
 | <a id="broker-tls_key_file"></a>`broker.tls_key_file` | string | `/etc/port49/broker/broker-key.pem` | The private key of the broker's certificate. Only port49's user or root may own it, and nobody else may read it. |
-| <a id="broker-client_ca_file"></a>`broker.client_ca_file` | string |  | The one CA that signs people's client certificates. A short form of an `x509` entry under `broker.identity.humans`; don't set both. |
 | <a id="broker-policy_file"></a>`broker.policy_file` | string | `/etc/port49/policy.yaml` | The policy file the broker uses. The broker loads a changed file by itself, and keeps the old policy if the new one doesn't load. |
 | <a id="broker-batch_max"></a>`broker.batch_max` | integer | `100` | The most devices one token request may name, `1` to `1000`. |
 | <a id="broker-policy_watch_interval"></a>`broker.policy_watch_interval` | duration | `5s` | How often the broker looks for a changed policy, `1s` to `5m`. SIGHUP does it at once. Replace the file in one step (`mv`), so it is never read half-written. |
 | <a id="broker-revocations_file"></a>`broker.revocations_file` | string |  | Only in `port49d.yaml`, with the memory store: where port49d saves revocations, so that a restart keeps them. Make the file once with `port49d init-revocations`. |
-| <a id="broker-max_conns_per_principal"></a>`broker.max_conns_per_principal` | integer | `4` | The most connections to the broker one person or workload may have, `1` to `64`. |
-| <a id="broker-max_pending_conns_per_source"></a>`broker.max_pending_conns_per_source` | integer | `16` | The most connections one address may open before the broker knows who is calling, `1` to `256`. |
+| <a id="broker-max_connections_per_principal"></a>`broker.max_connections_per_principal` | integer | `4` | The most connections to the broker one person or workload may have, `1` to `64`. |
+| <a id="broker-max_pending_connections_per_source"></a>`broker.max_pending_connections_per_source` | integer | `16` | The most connections one address may open before the broker knows who is calling, `1` to `256`. |
 | <a id="broker-state_dir"></a>`broker.state_dir` | string | `/var/lib/port49-broker` | Only in `port49-broker.yaml`: an absolute folder of the broker's own, mode 0700, for its state. It holds the issuing CA, so keep it on a volume that survives a restart, and [back it up](../../install/backups.md#what-to-back-up). |
 | <a id="broker-issuing_ca_dir"></a>`broker.issuing_ca_dir` | string |  | Only in `port49-broker.yaml`: a folder with the issuing CA, if something else puts it there, such as a Kubernetes Secret. The broker only reads it, at its start. Without this setting the CA is in `broker.state_dir`. |
 | <a id="broker-refresh_interval"></a>`broker.refresh_interval` | duration | `5m` | How often the broker checks again that everyone with an open session may still have it, `1m` to `1h`. |
@@ -286,7 +285,7 @@ broker:
 |---|---|---|---|
 | <a id="broker-identity-humans"></a>`broker.identity.humans` | block |  | How people sign in: `x509` (certificate), `oidc` (identity provider) or `directory_password`. One entry for each way. |
 | <a id="broker-identity-humans-type"></a>`broker.identity.humans.[].type` | string |  | The way to sign in: `x509`, `oidc` or `directory_password`. |
-| <a id="broker-identity-humans-trust_anchor_file"></a>`broker.identity.humans.[].trust_anchor_file` | string |  | `x509`: the one CA certificate that signs people's certificates. |
+| <a id="broker-identity-humans-client_ca_file"></a>`broker.identity.humans.[].client_ca_file` | string |  | `x509`: the one CA certificate that signs people's certificates. |
 | <a id="broker-identity-humans-issuer"></a>`broker.identity.humans.[].issuer` | string | required | `oidc`: your provider's issuer URL, spelled exactly as in its discovery document. It must send `auth_time` in ID tokens. |
 | <a id="broker-identity-humans-client_id"></a>`broker.identity.humans.[].client_id` | string |  | `oidc`, required: the client id you registered for port49. |
 | <a id="broker-identity-humans-principal_claim"></a>`broker.identity.humans.[].principal_claim` | string | `preferred_username` | `oidc`, required: the claim that names the person: `preferred_username` (needs `scopes: [profile]`), `email` (needs `scopes: [email]`) or `upn`. Choose one that only your provider's administrators can set. |
@@ -313,7 +312,7 @@ broker:
   identity:
     machines:
       - type: x509
-        trust_anchor_file: /etc/port49/broker/workload-ca.pem
+        client_ca_file: /etc/port49/broker/workload-ca.pem
         spiffe_trust_domains: [example.com]
 ```
 
@@ -321,7 +320,7 @@ broker:
 |---|---|---|---|
 | <a id="broker-identity-machines"></a>`broker.identity.machines` | block |  | How scripts and workloads sign in: `x509` (certificate), `oidc` (client credentials) or `k8s` (service account token). |
 | <a id="broker-identity-machines-type"></a>`broker.identity.machines.[].type` | string |  | The way to sign in: `x509`, `oidc` or `k8s`. |
-| <a id="broker-identity-machines-trust_anchor_file"></a>`broker.identity.machines.[].trust_anchor_file` | string |  | `x509`: the one CA certificate that signs workload certificates. Not the same file as under `humans`. |
+| <a id="broker-identity-machines-client_ca_file"></a>`broker.identity.machines.[].client_ca_file` | string |  | `x509`: the one CA certificate that signs workload certificates. Not the same file as under `humans`. |
 | <a id="broker-identity-machines-spiffe_trust_domains"></a>`broker.identity.machines.[].spiffe_trust_domains` | list of string |  | `x509`, required: the SPIFFE trust domains this CA may sign for. Upper and lower case differ. |
 | <a id="broker-identity-machines-issuer"></a>`broker.identity.machines.[].issuer` | string | required | `oidc` and `k8s`: the issuer URL, spelled exactly as in the discovery document. |
 | <a id="broker-identity-machines-audience"></a>`broker.identity.machines.[].audience` | string |  | `oidc` and `k8s`, required: the audience a token must be made for. |

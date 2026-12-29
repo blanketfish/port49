@@ -385,16 +385,16 @@ Check a policy file, and run the tests written in it.
 Run it on: your computer, in your policy folder.
 
 ```text title="Usage"
-port49 policy test --policy FILE --inventory FILE [--config PORT49D_YAML]
+port49 policy test --policy FILE --inventory FILE [--port49d-config PORT49D_YAML]
 ```
 
 It also fails on problems no test covers, such as a device port49d would refuse, a deny rule that an earlier permit hides, or a policy where nobody holds the revoke_others right. It reads no secret. Run it in CI on every policy change.
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--config` | `PORT49D_YAML` | Your port49d.yaml. Two settings in it count here: key_secret_refs, which says where key secrets may live (left out, it is the folder /etc/port49/keys), and the session warning, which can make a login reply longer. Nothing else in it is checked: use `port49d check-config` for that. |
 | `--inventory` | `FILE` | The inventory file to read. If you run the inventory service, save one with `port49 inventory export`. |
 | `--policy` | `FILE` | The policy file to read. |
+| `--port49d-config` | `PORT49D_YAML` | Your port49d.yaml. Two settings in it count here: key_secret_refs, which says where key secrets may live (left out, it is the folder /etc/port49/keys), and the session warning, which can make a login reply longer. Nothing else in it is checked: use `port49d check-config` for that. |
 
 Example:
 
@@ -447,7 +447,7 @@ Compare two versions of a policy, and list who gains or loses what.
 Run it on: your computer, in your policy folder.
 
 ```text title="Usage"
-port49 policy diff --old FILE --new FILE --inventory FILE [--config PORT49D_YAML]
+port49 policy diff --old FILE --new FILE --inventory FILE [--port49d-config PORT49D_YAML]
 ```
 
 It fails on new access that no test in the new policy expects. Run it in CI on every policy change.
@@ -456,10 +456,10 @@ It also fails if many devices would get another TACACS+ key, because their login
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--config` | `PORT49D_YAML` | Read from this port49d.yaml how many devices may get another TACACS+ key (inventory.max_connection_changes). Default: 3 devices. No secret is read. |
 | `--inventory` | `FILE` | The inventory file to check both with. If you run the inventory service, save one with `port49 inventory export`. |
 | `--new` | `FILE` | The policy file after the change. |
 | `--old` | `FILE` | The policy file before the change. |
+| `--port49d-config` | `PORT49D_YAML` | Read from this port49d.yaml how many devices may get another TACACS+ key (inventory.max_connection_changes). Default: 3 devices. No secret is read. |
 
 Example:
 
@@ -481,7 +481,7 @@ Run it on: your computer, in your policy folder (your computer, with --service).
 
 ```text title="Usage"
 port49 inventory diff --policy FILE [--new-policy FILE]
-                      [--max-removed-percent N] [--max-connection-changes N] | [--config PORT49D_YAML]
+                      [--max-removed-percent N] [--max-connection-changes N] | [--port49d-config PORT49D_YAML]
                       OLD_INVENTORY NEW_INVENTORY
 port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQUENCE
 ```
@@ -492,13 +492,13 @@ Give two files, or use --service to compare an older published inventory with th
 |---|---|---|
 | `--ca` | `FILE` | A PEM file with the CA that issued the service's certificate. Needed even for a public CA. |
 | `--cert` | `FILE` | Your client certificate, a PEM file. The service must list its name under readers. |
-| `--config` | `PORT49D_YAML` | Read both limits and inventory.approve_changes from this port49d.yaml instead. No secret is read. |
 | `--from` | `SEQUENCE` | With --service: the number of the older published inventory to compare with, 1 or more. |
 | `--key` | `FILE` | The private key of --cert, a PEM file. It is refused if every user on this computer can read it. |
 | `--max-connection-changes` | `N` | Refuse a new inventory that gives more than this many devices another TACACS+ key, transport or address. port49d does the same, so use the number in your port49d.yaml (inventory.max_connection_changes). Default: 3. |
 | `--max-removed-percent` | `N` | Refuse a new inventory that takes more than this percent of the devices out of service, except that one device always goes while another stays (0 refuses even one). port49d does the same for an inventory file, so use the number in your port49d.yaml (inventory.max_removed_percent). Default: 10. |
 | `--new-policy` | `FILE` | The policy file to check the new inventory with, when the policy changes too. Default: --policy. |
 | `--policy` | `FILE` | The policy file to check the inventories with. |
+| `--port49d-config` | `PORT49D_YAML` | Read both limits and inventory.approve_changes from this port49d.yaml instead. No secret is read. |
 | `--service` | `URL` | The inventory service's address, https://HOST[:PORT]. |
 
 Example:
@@ -676,17 +676,17 @@ Run it on: your computer, in your policy folder.
 
 ```text title="Usage"
 port49 platform export [--set VERSION | --policy FILE --inventory FILE] (PLATFORM | --all --dir EMPTY_DIR |
-                       --classes --config PORT49D_YAML PLATFORM)
+                       --classes --port49d-config PORT49D_YAML PLATFORM)
 ```
 
 | Flag | Takes | Meaning |
 |---|---|---|
 | `--all` | nothing | Write every platform, one file each, in the directory --dir names. |
 | `--classes` | nothing | Print the login classes to configure on the device instead, as set commands. The explanation goes to standard error. Only for a platform that needs them, such as Junos. |
-| `--config` | `PORT49D_YAML` | With --classes: your port49d.yaml, for the session time limit to put in the classes. No secret is read. |
 | `--dir` | `EMPTY_DIR` | With --all: the directory to write to. It must exist and be empty. |
 | `--inventory` | `FILE` | The inventory file to read. If you run the inventory service, save one with `port49 inventory export`. |
 | `--policy` | `FILE` | The policy file to read. |
+| `--port49d-config` | `PORT49D_YAML` | With --classes: your port49d.yaml, for the session time limit to put in the classes. No secret is read. |
 | `--set` | `VERSION` | The version of port49's built-in platform definitions to read. Default: the newest. Use --policy and --inventory instead to see your policy's own version and changes. |
 
 Example:
@@ -727,7 +727,7 @@ Check a device's saved configuration against what port49 needs on it.
 Run it on: your computer, in your policy folder.
 
 ```text title="Usage"
-port49 devices check-config --policy FILE --inventory FILE [--config PORT49D_YAML]
+port49 devices check-config --policy FILE --inventory FILE [--port49d-config PORT49D_YAML]
                             (--device NAME CONFIGFILE | --batch CONFIGFILE...)
 ```
 
@@ -736,10 +736,10 @@ It reads the file and never contacts the device. Passwords and keys in the file 
 | Flag | Takes | Meaning |
 |---|---|---|
 | `--batch` | nothing | Check many files. Each must be named after its device: leaf1 or leaf1.conf for leaf1. |
-| `--config` | `PORT49D_YAML` | Your port49d.yaml. Needed for a platform whose login classes port49 checks, such as Junos, and refused for any other unless you use --batch. Only its session time limit is used, and no secret is read. |
 | `--device` | `NAME` | The device the configuration file is from, by its name in the inventory. Use this to check one file. |
 | `--inventory` | `FILE` | The inventory file to read. If you run the inventory service, save one with `port49 inventory export`. |
 | `--policy` | `FILE` | The policy file to read. |
+| `--port49d-config` | `PORT49D_YAML` | Your port49d.yaml. Needed for a platform whose login classes port49 checks, such as Junos, and refused for any other unless you use --batch. Only its session time limit is used, and no secret is read. |
 
 Example:
 

@@ -24,7 +24,7 @@ func TestRootOfTrustFilesAreReadThroughTheFence(t *testing.T) {
 		name string
 		read func(path string) error
 	}{
-		{"client_ca_file / trust_anchor_file (broker.ReadAnchor)", func(p string) error { _, err := broker.ReadAnchor(p); return err }},
+		{"client_ca_file / client_ca_file (broker.ReadAnchor)", func(p string) error { _, err := broker.ReadAnchor(p); return err }},
 		{"etcd ca_file (caCerts)", func(p string) error { _, _, err := caCerts(p); return err }},
 		{"crls issuer_file (readIssuerFile)", func(p string) error { _, err := readIssuerFile(p); return err }},
 		{"tls_ca_bundle_file (readCABundle)", func(p string) error { _, err := readCABundle(p); return err }},

@@ -89,11 +89,11 @@ Ansible, Puppet and other tools can put the same files in place, and so can a
 [secret manager](https://blanketfish.github.io/port49/latest/install/secret-managers/). Each file needs the
 [owner and mode port49 asks for](https://blanketfish.github.io/port49/latest/install/secret-managers/#the-secret-file-rule).
 
-1. Make the encryption key with [`port49d key sealing`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-sealing). It encrypts what port49
+1. Make the encryption key with [`port49d key encryption`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-encryption). It encrypts what port49
    keeps in etcd. On **the port49d server**, it writes one copy for port49d and one for the broker:
 
     ```sh title="On the port49d server"
-    sudo port49d key sealing
+    sudo port49d key encryption
     ```
 
     !!! warning "Copy `/etc/port49/secrets/encryption.key` to offline storage now"

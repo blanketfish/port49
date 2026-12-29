@@ -105,7 +105,7 @@ func TestInventoryDiffMarksEverySecurityChange(t *testing.T) {
 	}
 }
 
-// The policy's keys: block defines the keys and --config's bound is
+// The policy's keys: block defines the keys and --port49d-config's bound is
 // port49d.yaml's, as port49d reads them: a pin to a key the block does not
 // define refuses the device, and that counts against
 // inventory.max_removed_percent.
@@ -115,20 +115,20 @@ func TestInventoryDiffReadsTheConfigAsPort49dDoes(t *testing.T) {
 		"  - {name: leaf-02, platform: arista_eos, addresses: [10.0.1.2], key_ref: ghost_key}\n")
 	cfg := write("port49d.yaml", "inventory: {max_removed_percent: 50}\n")
 	var out, errOut bytes.Buffer
-	if code := run([]string{"inventory", "diff", "--policy", pol, "--config", cfg, old, new}, &out, &errOut); code != 0 ||
+	if code := run([]string{"inventory", "diff", "--policy", pol, "--port49d-config", cfg, old, new}, &out, &errOut); code != 0 ||
 		!strings.Contains(out.String(), "admission_changed leaf-02: admitted → refused") {
 		t.Fatalf("exit %d: %s%s", code, out.String(), errOut.String())
 	}
 	cfg10 := write("port49d-0.yaml", "inventory: {max_removed_percent: 0}\n")
 	out.Reset()
-	if code := run([]string{"inventory", "diff", "--policy", pol, "--config", cfg10, old, new}, &out, &errOut); code != 1 ||
+	if code := run([]string{"inventory", "diff", "--policy", pol, "--port49d-config", cfg10, old, new}, &out, &errOut); code != 1 ||
 		!strings.Contains(out.String(), "refused: the new inventory removes 0 of 2 devices and refuses 1 more") {
 		t.Fatalf("exit %d: %s%s", code, out.String(), errOut.String())
 	}
 	errOut.Reset()
-	if code := run([]string{"inventory", "diff", "--policy", pol, "--config", cfg, "--max-removed-percent", "20", old, new},
+	if code := run([]string{"inventory", "diff", "--policy", pol, "--port49d-config", cfg, "--max-removed-percent", "20", old, new},
 		&out, &errOut); code != 2 {
-		t.Fatalf("--config with --max-removed-percent: exit %d, want 2: %s", code, errOut.String())
+		t.Fatalf("--port49d-config with --max-removed-percent: exit %d, want 2: %s", code, errOut.String())
 	}
 }
 
@@ -255,7 +255,7 @@ func TestInventoryDiffFailsAChangePort49dWouldHalfTake(t *testing.T) {
 }
 
 // The policy's keys: block is what the key_refs are checked against (pre-flight
-// M17): a pin to a key it does not define is refused with no --config given,
+// M17): a pin to a key it does not define is refused with no --port49d-config given,
 // and no verdict says the key_refs went unchecked.
 func TestInventoryDiffChecksThePolicysKeyRefs(t *testing.T) {
 	_, pol, old, write := diffFiles(t)
@@ -304,7 +304,7 @@ func TestInventoryDiffNeverPrintsASecret(t *testing.T) {
 	}
 }
 
-// Without --config, a bundle with key groups in neither file admits only
+// Without --port49d-config, a bundle with key groups in neither file admits only
 // pinned devices, as port49d reads it and `policy test` judges it: one that
 // pins none is refused whatever the bound.
 func TestInventoryDiffRefusesTheKeyGroupsDeletedWithoutConfig(t *testing.T) {

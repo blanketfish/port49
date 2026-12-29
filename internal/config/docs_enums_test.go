@@ -103,7 +103,7 @@ func storeBackend(t *testing.T, v string) bool {
 }
 
 func identityType(t *testing.T, v string) bool {
-	_, err := checkIdentity(&identityYAML{Humans: []identityVerifierYAML{{Type: v}}}, "")
+	_, err := checkIdentity(&identityYAML{Humans: []identityVerifierYAML{{Type: v}}})
 	return unless(err, "one of x509, oidc, k8s or directory_password")
 }
 

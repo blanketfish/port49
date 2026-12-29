@@ -46,14 +46,14 @@ func inventoryDiff(args []string, stdout, stderr io.Writer) int {
 		"(inventory.max_removed_percent).")
 	maxChanged := fs.Int("max-connection-changes", 3, "Refuse a new inventory that gives more than this many devices another "+
 		"TACACS+ key, transport or address. port49d does the same, so use the number in your port49d.yaml (inventory.max_connection_changes).")
-	cfgPath := fs.String("config", "", "Read both limits and inventory.approve_changes from this port49d.yaml instead. No secret is read.")
+	cfgPath := fs.String("port49d-config", "", "Read both limits and inventory.approve_changes from this port49d.yaml instead. No secret is read.")
 	svc := serviceFlags(fs)
 	from := fs.Int64("from", 0, "With --service: the number of the older published inventory to compare with, 1 or more.")
 	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
 	if svc.url != "" {
-		for _, name := range []string{"policy", "new-policy", "max-removed-percent", "max-connection-changes", "config"} {
+		for _, name := range []string{"policy", "new-policy", "max-removed-percent", "max-connection-changes", "port49d-config"} {
 			if flagSet(fs, name) {
 				return cmdhelp.Wrong(fs, "--%s doesn't go with --service", name)
 			}
@@ -86,15 +86,15 @@ func inventoryDiff(args []string, stdout, stderr io.Writer) int {
 		return cmdhelp.Wrong(fs, "--max-connection-changes must be 0 or more")
 	}
 	if *cfgPath != "" && flagSet(fs, "max-removed-percent") {
-		return cmdhelp.Wrong(fs, "--config sets the bound from inventory.max_removed_percent; give one or the other")
+		return cmdhelp.Wrong(fs, "--port49d-config sets the bound from inventory.max_removed_percent; give one or the other")
 	}
 	if *cfgPath != "" && flagSet(fs, "max-connection-changes") {
-		return cmdhelp.Wrong(fs, "--config sets the limit from inventory.max_connection_changes; give one or the other")
+		return cmdhelp.Wrong(fs, "--port49d-config sets the limit from inventory.max_connection_changes; give one or the other")
 	}
 	if *newPol == "" {
 		*newPol = *polPath
 	}
-	// The policy's own keys: block names the keys; --config gives the limits.
+	// The policy's own keys: block names the keys; --port49d-config gives the limits.
 	limits := config.InventoryLimits{MaxRemovedPercent: *maxRemoved, MaxConnectionChanges: *maxChanged}
 	if *cfgPath != "" {
 		raw, err := os.ReadFile(*cfgPath)

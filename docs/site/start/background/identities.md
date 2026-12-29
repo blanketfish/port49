@@ -46,10 +46,10 @@ decides by the list in the broker's config that accepted the credential:
 broker:
   identity:
     humans:
-      - {type: x509, trust_anchor_file: /etc/port49/broker/client-ca.pem}
+      - {type: x509, client_ca_file: /etc/port49/broker/client-ca.pem}
     machines:
       - type: x509
-        trust_anchor_file: /etc/port49/broker/workload-ca.pem
+        client_ca_file: /etc/port49/broker/workload-ca.pem
         spiffe_trust_domains: [example.com]
 ```
 

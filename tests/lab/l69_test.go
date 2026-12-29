@@ -437,7 +437,7 @@ broker:
   tls_key_file: %s
   identity:
     humans:
-      - {type: x509, trust_anchor_file: %s}
+      - {type: x509, client_ca_file: %s}
     per_login_mfa:
       hardware_key_touch: {attestation_roots_file: %s}
     machines:

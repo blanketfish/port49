@@ -28,16 +28,16 @@ config.
 ## Step 1: add the new key
 
 The new key goes in as `previous`, so that everything can read it before anything writes with it.
-[`port49d key sealing`](../../reference/commands/port49d.md#port49d-key-sealing) makes it.
+[`port49d key encryption`](../../reference/commands/port49d.md#port49d-key-encryption) makes it.
 
 === "systemd"
 
     On **the port49d server**:
 
     ```sh title="On the port49d server"
-    sudo port49d key sealing --id e2
+    sudo port49d key encryption --id e2
     sudo cat /etc/port49/secrets/encryption-e2.key | ssh host 'umask 077; cat > encryption-e2.key'
-    ssh -t host 'sudo port49d key sealing --id e2 --import encryption-e2.key && shred -u encryption-e2.key'
+    ssh -t host 'sudo port49d key encryption --id e2 --import encryption-e2.key && shred -u encryption-e2.key'
     ```
 
     Make the encryption key on one server only, and copy it to every other port49d and broker server.
@@ -48,7 +48,7 @@ The new key goes in as `previous`, so that everything can read it before anythin
 
     ```sh title="On the port49d server, in the Compose folder"
     docker run --rm -v port49_port49d-etc:/e -v port49_broker-etc:/b --entrypoint port49d port49-setup:dev \
-      key sealing --id e2 --dir /e/secrets --broker-dir /b/secrets --daemon-user 65532 --broker-user 65532
+      key encryption --id e2 --dir /e/secrets --broker-dir /b/secrets --port49d-user 65532 --broker-user 65532
     mkdir -m 0700 -p ~/port49-secrets
     (umask 077; docker compose cp port49d:/etc/port49/secrets/encryption-e2.key - > ~/port49-secrets/encryption-e2.tar)
     ```
@@ -64,7 +64,7 @@ The new key goes in as `previous`, so that everything can read it before anythin
     Put your saved `~/port49-secrets` back, and make the key there:
 
     ```sh title="Where you run kubectl and helm"
-    port49d key sealing --id e2 --dir ~/port49-secrets --daemon-user "$(id -un)" --broker-user "$(id -un)"
+    port49d key encryption --id e2 --dir ~/port49-secrets --port49d-user "$(id -un)" --broker-user "$(id -un)"
     ```
 
     **With External Secrets,** save it in Vault:
@@ -299,7 +299,7 @@ docker compose run --rm setup
 mkdir -m 0700 -p ~/port49-secrets/restore
 tar -C ~/port49-secrets/restore -xf ~/port49-secrets/encryption-e2.tar
 docker run --rm -v "$HOME/port49-secrets/restore:/r:ro" -v port49_port49d-etc:/e -v port49_broker-etc:/b --entrypoint port49d port49-setup:dev \
-  key sealing --id e2 --import /r/encryption-e2.key --dir /e/secrets --broker-dir /b/secrets --daemon-user 65532 --broker-user 65532
+  key encryption --id e2 --import /r/encryption-e2.key --dir /e/secrets --broker-dir /b/secrets --port49d-user 65532 --broker-user 65532
 rm -rf ~/port49-secrets/restore
 ```
 

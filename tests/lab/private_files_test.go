@@ -97,7 +97,7 @@ func labPrivateSecret(t testing.TB, src string) (string, error) {
 }
 
 // stagedKeys are the config keys whose file a daemon reads through the fence, or as a secret.
-var stagedKeys = regexp.MustCompile(`\b(tls_cert_file|tls_key_file|client_ca_file|ca_file|trust_anchor_file|` +
+var stagedKeys = regexp.MustCompile(`\b(tls_cert_file|tls_key_file|client_ca_file|ca_file|client_ca_file|` +
 	`attestation_roots_file|tls_ca_bundle_file|issuer_file|cert_file|key_file|intermediates_file|keytab_file|` +
 	`signing_key_file|webhook_tls_cert_file|webhook_tls_key_file):\s*([^\s,}\]#]+)`)
 

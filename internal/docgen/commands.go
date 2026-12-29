@@ -78,7 +78,7 @@ func binaries() []binary {
 					names = slices.Insert(names, i+1, "port49d inventory compare")
 				}
 				if i := slices.Index(names, "port49d key"); i >= 0 {
-					names = slices.Insert(names, i+1, "port49d key sealing", "port49d key device", "port49d key inventory",
+					names = slices.Insert(names, i+1, "port49d key encryption", "port49d key device", "port49d key inventory", "port49d key diagnose",
 						"port49d key issuing-ca", "port49d key issuing-ca new", "port49d key issuing-ca stage", "port49d key issuing-ca switch", "port49d key issuing-ca finish")
 				}
 				return names, err

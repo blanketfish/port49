@@ -196,11 +196,6 @@ func announceIdentity(w io.Writer, proc string, cfg config.Config, _ *oidc.Set) 
 	if id == nil {
 		return
 	}
-	if id.Shorthand {
-		fmt.Fprintf(w, "%s: identity: humans: x509 from broker.client_ca_file (no broker.identity is configured); "+
-			"no OIDC verifier\n", proc)
-		return
-	}
 	var humans, machines []string
 	if id.X509AnchorFile != "" {
 		humans = append(humans, "x509 (trust anchor "+id.X509AnchorFile+")")

@@ -154,7 +154,8 @@ func skipped(rel string) bool {
 		}
 	}
 	base := filepath.Base(rel)
-	return base == "realm.json" || strings.HasSuffix(base, ".env") || strings.HasSuffix(base, "-key.pem") || strings.HasSuffix(base, ".keytab")
+	// A test of an old name's message has to write the old name: it is called renamed_names_test.go.
+	return base == "renamed_names_test.go" || base == "realm.json" || strings.HasSuffix(base, ".env") || strings.HasSuffix(base, "-key.pem") || strings.HasSuffix(base, ".keytab")
 }
 
 // oldNamesIn lists "path:line: old name" for every old name of entries found in a text file under root, outside skipDirs and the

@@ -61,15 +61,15 @@ const (
 // Mint alone touches no device, so bob and carol need no account on one.
 func oidcE2EFiles(files map[string]string) error {
 	b := files["port49-broker.yaml"]
-	i := strings.Index(b, "  client_ca_file:")
-	if i < 0 {
+	m := clientCALine.FindStringSubmatchIndex(b)
+	if m == nil {
 		return fmt.Errorf("port49-broker.yaml has no client_ca_file to replace")
 	}
-	j := strings.Index(b[i:], "\n") + i + 1
-	anchor := strings.TrimSpace(strings.TrimPrefix(b[i:j-1], "  client_ca_file:"))
+	i, j := m[0], m[1]+1
+	anchor := b[m[2]:m[3]]
 	files["port49-broker.yaml"] = b[:i] + `  identity:
     humans:
-      - {type: x509, trust_anchor_file: ` + anchor + `}
+      - {type: x509, client_ca_file: ` + anchor + `}
       - type: oidc
         issuer: https://keycloak.port49.lab:18443/realms/port49-lab
         client_id: port49-cli

@@ -117,8 +117,8 @@ func e2eDirectoryBlock(dir string) string {
 // derived it) and trusts the users CA, not the slice's, for client
 // certificates: alice's is issued by it.
 func e2eBrokerYAML(broker, dir string) (string, error) {
-	out, err := swapLine(broker, "  client_ca_file: /etc/port49/broker/client-ca.pem",
-		"  client_ca_file: "+dir+"/users-ca.pem")
+	out, err := swapLine(broker, clientCAConfigLine("/etc/port49/broker/client-ca.pem"),
+		clientCAConfigLine(dir+"/users-ca.pem"))
 	if err != nil {
 		return "", err
 	}

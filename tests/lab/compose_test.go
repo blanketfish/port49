@@ -68,7 +68,7 @@ func composeStoreBlock(component string) string {
 // device key in the port49d-keys volume (deploy/compose/setup.sh places each from local/).
 const (
 	composeEncKeyPath = "/etc/port49/secrets/encryption.key"
-	// the broker's own name, as in the product's compose and port49d key sealing
+	// the broker's own name, as in the product's compose and port49d key encryption
 	composeBrokerEncKeyPath = "/etc/port49/secrets/broker-encryption.key"
 	composeDeviceKeyPath    = "/etc/port49/keys/lab_key_v1"
 )
@@ -99,8 +99,8 @@ func composeLabFiles(base, brokerSlice, policy, inventory string) (map[string]st
 	}
 	// setup.sh places the broker's client CA as client-ca.pem and no other CA: the slice's broker-ca.pem, which the
 	// agents and the workload verify the broker with, goes there under that name (layOutComposeFiles).
-	if broker, err = swapLine(broker, "  client_ca_file: /etc/port49/broker/broker-ca.pem",
-		"  client_ca_file: /etc/port49/broker/client-ca.pem"); err != nil {
+	if broker, err = swapLine(broker, clientCAConfigLine("/etc/port49/broker/broker-ca.pem"),
+		clientCAConfigLine("/etc/port49/broker/client-ca.pem")); err != nil {
 		return nil, err
 	}
 	// An extra device at the gateway, so a source the userland proxy rewrites

@@ -102,7 +102,7 @@ broker:
   certificate_status: {disabled: true}
   identity:
     humans:
-      - {type: x509, trust_anchor_file: %[5]s}
+      - {type: x509, client_ca_file: %[5]s}
 %[6]s    per_login_mfa:
       hardware_key_touch: {attestation_roots_file: %[16]s}
 %[15]s  directory:

@@ -35,13 +35,13 @@ func TestInventoryDiffCountsChangedKeys(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, out)
 	}
 	cfg := write("allow.yaml", "inventory: {approve_changes: "+m[1]+"}\n")
-	if code, out := diff("--config", cfg, old, new); code != 0 {
+	if code, out := diff("--port49d-config", cfg, old, new); code != 0 {
 		t.Fatalf("the ID is not read from the config: exit %d: %s", code, out)
 	}
-	if code, _ := diff("--config", cfg, new, old); code != 1 {
+	if code, _ := diff("--port49d-config", cfg, new, old); code != 1 {
 		t.Fatal("the ID lets the way back through")
 	}
-	for _, args := range [][]string{{"--max-connection-changes", "-1"}, {"--config", cfg, "--max-connection-changes", "4"}} {
+	for _, args := range [][]string{{"--max-connection-changes", "-1"}, {"--port49d-config", cfg, "--max-connection-changes", "4"}} {
 		if code, out := diff(append(args, old, new)...); code != 2 {
 			t.Fatalf("%v: exit %d: %s", args, code, out)
 		}

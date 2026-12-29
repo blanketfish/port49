@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/blanketfish/port49/internal/port49d"
+	"github.com/blanketfish/port49/internal/renames"
 )
 
 // A refusal that names a command must name one that works. The broker told an operator at 3am to run
@@ -99,6 +100,10 @@ func TestEveryServerSubcommandNamedIsOneTheBinaryHas(t *testing.T) {
 					continue
 				}
 				seen++
+				// The design records decisions under the names of their day; a name the renames table lists is one of those.
+				if _, old := renames.CommandHint(bin, sub); old && strings.Contains(f, "docs/design/") {
+					continue
+				}
 				if !sets[bin][sub] {
 					t.Errorf("%s:%d names `%s %s`, which %s does not have", f, n+1, bin, sub, bin)
 				}

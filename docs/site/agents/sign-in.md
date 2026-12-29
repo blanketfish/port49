@@ -112,10 +112,8 @@ and the token forms and the missing retry in [the L45 note](https://github.com/b
 - The name is the one `rfc822Name` in the subject alternative names, in lower case. No address, or two, is refused. A certificate that lists extended key
   usages must list client authentication.
 - With [`broker.directory`](#directory) on, the directory entry gives the name, through [the mapping](#certificate-mapping).
-- [`trust_anchor_file`](../reference/config/port49d.md#broker-identity-humans-trust_anchor_file) holds one certificate, and it must be a CA's. An old version 1
+- [`client_ca_file`](../reference/config/port49d.md#broker-identity-humans-client_ca_file) holds one certificate, and it must be a CA's. An old version 1
   certificate can't say whether it is a CA, so it is refused.
-- A config with no `identity:` block can set [`broker.client_ca_file`](../reference/config/port49d.md#broker-client_ca_file) instead. It means the same, takes no
-  OIDC, and can't be used together with `identity:`.
 - `certificate_status` is required wherever a client certificate verifier is configured, in the broker block and in the `tls_listener` block. Without one, it is refused.
 - `disabled: true` takes no other key, and port49d says at every start
   ``certificate status checking is disabled (broker.certificate_status.disabled): a certificate revoked at its CA keeps minting until `port49 revoke --cert` ``.
@@ -355,8 +353,8 @@ because the key is newer than the broker's list. Tell whoever runs port49 to upd
 the file only from Yubico's own published roots: install the roots file of a newer port49 release over `attestation_roots_file` (the package and the tarball
 carry Yubico's current one), then reload the broker (SIGHUP). A reload that finds a bad file keeps the roots it has.
 
-Each login holds one of its address's `broker.max_pending_conns_per_source` connection slots
-([setting](../reference/config/port49d.md#broker-max_pending_conns_per_source)) while the person touches the key, because the broker does not yet know
+Each login holds one of its address's `broker.max_pending_connections_per_source` connection slots
+([setting](../reference/config/port49d.md#broker-max_pending_connections_per_source)) while the person touches the key, because the broker does not yet know
 who is calling. Behind one shared address (an office), more logins than that setting at the same moment are reset: raise it there.
 
 Turn it on at every broker. One without it still issues certificates the others accept (brokers that share an issuing CA, as in
@@ -408,7 +406,7 @@ broker:
   identity:
     machines:
       - type: x509
-        trust_anchor_file: /etc/port49/workload-ca.pem
+        client_ca_file: /etc/port49/workload-ca.pem
         spiffe_trust_domains: ["example.com"]
         directory:
           kind: spiffe_id

@@ -16,7 +16,7 @@ func TestTheStartAndCheckConfigSayTheTouchSettingDoesNotReachTheOrganizationsOwn
 		d := newDriftTree(t)
 		d.setConfig(t, func(s string) string {
 			return strings.Replace(s, "  client_ca_file: "+d.b.ClientCAFile+"\n", "  identity:\n    humans:\n"+
-				"      - {type: x509, trust_anchor_file: "+d.b.ClientCAFile+"}\n"+
+				"      - {type: x509, client_ca_file: "+d.b.ClientCAFile+"}\n"+
 				"      - {type: oidc, issuer: \"https://127.0.0.1:1\", client_id: port49-cli, principal_claim: email, "+
 				"principal_domains: [example.com]}\n    per_login_mfa:\n      hardware_key_touch: {attestation_roots_file: "+
 				shippedRootsCopy(t)+"}\n    issuance: {require_hardware_key_touch: "+require+"}\n", 1)

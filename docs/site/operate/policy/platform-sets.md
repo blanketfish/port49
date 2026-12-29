@@ -42,7 +42,7 @@ port49 platform list --policy policy.yaml --inventory inventory.yaml
 4. Test it, and compare the two:
 
     ```sh title="On your computer, in your policy folder"
-    port49 policy test --policy policy.yaml --inventory inventory.yaml --config port49d.yaml
+    port49 policy test --policy policy.yaml --inventory inventory.yaml --port49d-config port49d.yaml
     port49 policy diff --old old-policy.yaml --new policy.yaml --inventory inventory.yaml
     ```
 

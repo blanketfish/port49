@@ -20,10 +20,10 @@ On **every broker server**:
 broker:
   identity:
     humans:
-      - {type: x509, trust_anchor_file: /etc/port49/broker/client-ca.pem}
+      - {type: x509, client_ca_file: /etc/port49/broker/client-ca.pem}
 ```
 
-[`trust_anchor_file`](../../reference/config/port49d.md#broker-identity-humans-trust_anchor_file) holds one CA certificate. This is how port49
+[`client_ca_file`](../../reference/config/port49d.md#broker-identity-humans-client_ca_file) holds one CA certificate. This is how port49
 ships, so with systemd and containers you only need the file in place. With Helm it is the key `people-ca.pem` of the Secret
 `port49-sign-in-ca`, named by `broker.signInCASecret`, and the path is `/etc/port49/sign-in-ca/people-ca.pem`.
 

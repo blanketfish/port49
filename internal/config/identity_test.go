@@ -26,7 +26,7 @@ func brokerWithIdentity(identity string) string {
 }
 
 func brokerWithIdentityRaw(identity string) string {
-	return strings.Replace(brokerBlock, "  client_ca_file: /etc/port49/clients-ca.pem\n", identity, 1)
+	return strings.Replace(brokerBlock, "  identity:\n    humans:\n      - {type: x509, client_ca_file: /etc/port49/clients-ca.pem}\n", identity, 1)
 }
 
 // hasHumanOIDC reports whether principal lists an oidc verifier under humans.
@@ -41,7 +41,7 @@ func hasHumanOIDC(identity string) bool {
 
 const twoLists = `  identity:
     humans:
-      - {type: x509, trust_anchor_file: /etc/port49/clients-ca.pem}
+      - {type: x509, client_ca_file: /etc/port49/clients-ca.pem}
       - type: oidc
         issuer: https://sso.corp.example.com/realms/corp
         client_id: port49-cli
@@ -61,7 +61,7 @@ func TestTheTwoListsLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := c.Broker.Identity
-	if id == nil || id.Shorthand || id.X509AnchorFile != "/etc/port49/clients-ca.pem" ||
+	if id == nil || id.X509AnchorFile != "/etc/port49/clients-ca.pem" ||
 		c.Broker.ClientCAFile != "/etc/port49/clients-ca.pem" || len(id.OIDC) != 2 || id.Timing != oidc.DefaultTiming {
 		t.Fatalf("identity %+v", id)
 	}
@@ -74,19 +74,6 @@ func TestTheTwoListsLoad(t *testing.T) {
 	if m.Domain != oidc.Machines || m.Audience != "api://port49-svc" || m.PrincipalClaim != "" ||
 		len(m.Clients) != 1 || m.Clients[0] != (oidc.MachineClient{ClientID: "oxidized", Sub: "5f3c2d1e-0000-4000-8000-000000000049"}) {
 		t.Fatalf("machine %+v", m)
-	}
-}
-
-// With no broker.identity, broker.client_ca_file is the one human verifier,
-// exactly as before plan 7h.
-func TestNoIdentityIsTheShorthand(t *testing.T) {
-	c, err := loadWith(t, brokerBlock)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if id := c.Broker.Identity; id == nil || !id.Shorthand || id.X509AnchorFile != "/etc/port49/clients-ca.pem" ||
-		len(id.OIDC) != 0 {
-		t.Fatalf("identity %+v", id)
 	}
 }
 
@@ -119,11 +106,11 @@ func TestIdentityRefusals(t *testing.T) {
 	other := `type: oidc, issuer: "https://contractor.example.net/realms/x", client_id: c, principal_claim: email`
 	for name, c := range map[string]struct{ block, want string }{
 		"client_ca_file beside identity": {strings.Replace(twoLists, "  identity:", "  client_ca_file: /etc/port49/clients-ca.pem\n  identity:", 1),
-			"broker.client_ca_file: moved to broker.identity.humans[].trust_anchor_file"},
-		"two anchors": {"  identity:\n    humans: [{type: x509, trust_anchor_file: /a.pem}, {type: x509, trust_anchor_file: /b.pem}]\n",
+			"`client_ca_file` is now called `broker.identity.humans[].client_ca_file`"},
+		"two anchors": {"  identity:\n    humans: [{type: x509, client_ca_file: /a.pem}, {type: x509, client_ca_file: /b.pem}]\n",
 			"broker.identity.humans: at most one x509 verifier"},
-		"domains on an x509 verifier": {"  identity:\n    humans: [{type: x509, trust_anchor_file: /a.pem, principal_domains: [corp.example.com]}]\n",
-			"broker.identity.humans[0]: type x509 takes trust_anchor_file alone"},
+		"domains on an x509 verifier": {"  identity:\n    humans: [{type: x509, client_ca_file: /a.pem, principal_domains: [corp.example.com]}]\n",
+			"broker.identity.humans[0]: type x509 takes client_ca_file alone"},
 		"none": {"  identity:\n    humans: []\n", "broker.identity accepts no one"},
 		"HS256": {"  identity:\n    humans: [{" + hum + ", algorithms: [HS256]}]\n",
 			"broker.identity.humans[0].algorithms: HS256 is refused"},
@@ -333,10 +320,10 @@ func TestAVerifiersCAFileIsNotTheRevocationsFile(t *testing.T) {
 
 const workloadLists = `  identity:
     humans:
-      - {type: x509, trust_anchor_file: /etc/port49/clients-ca.pem}
+      - {type: x509, client_ca_file: /etc/port49/clients-ca.pem}
     machines:
       - type: x509
-        trust_anchor_file: /etc/port49/workloads-ca.pem
+        client_ca_file: /etc/port49/workloads-ca.pem
         spiffe_trust_domains: [corp.example.com, corp.example.com, lab.corp.example.com]
 `
 
@@ -361,7 +348,7 @@ func TestAWorkloadOnlyX509NeedsCertificateStatus(t *testing.T) {
       - {type: oidc, issuer: "https://sso.corp.example.com/realms/corp", client_id: port49-cli,
          principal_claim: email, principal_domains: [corp.example.com]}
     machines:
-      - {type: x509, trust_anchor_file: /etc/port49/workloads-ca.pem, spiffe_trust_domains: [corp.example.com]}
+      - {type: x509, client_ca_file: /etc/port49/workloads-ca.pem, spiffe_trust_domains: [corp.example.com]}
 `
 	c, err := loadWith(t, brokerWithIdentity(block))
 	if err != nil {
@@ -377,7 +364,7 @@ func TestAWorkloadOnlyX509NeedsCertificateStatus(t *testing.T) {
 }
 
 func TestWorkloadVerifierRefusals(t *testing.T) {
-	x := "type: x509, trust_anchor_file: /etc/port49/workloads-ca.pem"
+	x := "type: x509, client_ca_file: /etc/port49/workloads-ca.pem"
 	for name, c := range map[string]struct{ block, want string }{
 		"no trust domains": {"  identity:\n    machines: [{" + x + "}]\n",
 			"broker.identity.machines[0].spiffe_trust_domains is required: the SPIFFE trust domains whose workloads"},
@@ -385,18 +372,18 @@ func TestWorkloadVerifierRefusals(t *testing.T) {
 			`broker.identity.machines[0].spiffe_trust_domains: "Corp.example.com" is not a SPIFFE trust domain`},
 		"a path in a domain": {"  identity:\n    machines: [{" + x + ", spiffe_trust_domains: [corp.example.com/host]}]\n",
 			`"corp.example.com/host" is not a SPIFFE trust domain`},
-		"two": {"  identity:\n    machines: [{" + x + ", spiffe_trust_domains: [a]}, {type: x509, trust_anchor_file: /b.pem, spiffe_trust_domains: [b]}]\n",
+		"two": {"  identity:\n    machines: [{" + x + ", spiffe_trust_domains: [a]}, {type: x509, client_ca_file: /b.pem, spiffe_trust_domains: [b]}]\n",
 			"broker.identity.machines: at most one x509 verifier (the broker verifies a workload's chain against one anchor)"},
 		"no anchor": {"  identity:\n    machines: [{type: x509, spiffe_trust_domains: [a]}]\n",
-			"broker.identity.machines[0]: type x509 takes trust_anchor_file and spiffe_trust_domains alone"},
+			"broker.identity.machines[0]: type x509 takes client_ca_file and spiffe_trust_domains alone"},
 		"an oidc key on it": {"  identity:\n    machines: [{" + x + ", spiffe_trust_domains: [a], audience: x}]\n",
-			"broker.identity.machines[0]: type x509 takes trust_anchor_file and spiffe_trust_domains alone"},
-		"trust domains on a human x509": {"  identity:\n    humans: [{type: x509, trust_anchor_file: /a.pem, spiffe_trust_domains: [a]}]\n",
-			"broker.identity.humans[0]: type x509 takes trust_anchor_file alone"},
+			"broker.identity.machines[0]: type x509 takes client_ca_file and spiffe_trust_domains alone"},
+		"trust domains on a human x509": {"  identity:\n    humans: [{type: x509, client_ca_file: /a.pem, spiffe_trust_domains: [a]}]\n",
+			"broker.identity.humans[0]: type x509 takes client_ca_file alone"},
 		"trust domains on an oidc verifier": {"  identity:\n    machines: [{type: oidc, issuer: \"https://sso.corp.example.com/realms/corp\", audience: a, clients: [{client_id: svc, sub: s1}], spiffe_trust_domains: [a]}]\n",
 			"broker.identity.machines[0].spiffe_trust_domains is an x509 machine verifier's"},
-		"one file for both": {"  identity:\n    humans: [{type: x509, trust_anchor_file: /etc/port49/ca.pem}]\n    machines: [{type: x509, trust_anchor_file: /etc/port49/./ca.pem, spiffe_trust_domains: [a]}]\n",
-			"broker.identity's humans and machines trust_anchor_file are one file"},
+		"one file for both": {"  identity:\n    humans: [{type: x509, client_ca_file: /etc/port49/ca.pem}]\n    machines: [{type: x509, client_ca_file: /etc/port49/./ca.pem, spiffe_trust_domains: [a]}]\n",
+			"broker.identity's humans and machines client_ca_file are one file"},
 	} {
 		if _, err := loadWith(t, brokerWithIdentity(c.block)); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want %q", name, err, c.want)
@@ -409,7 +396,7 @@ func TestWorkloadVerifierRefusals(t *testing.T) {
 func TestTheWorkloadAnchorIsNotTheRevocationsFile(t *testing.T) {
 	block := strings.Replace(workloadLists, "/etc/port49/workloads-ca.pem", "/var/lib/port49/revocations.json", 1)
 	if _, err := loadWith(t, brokerWithIdentity(block)); err == nil ||
-		!strings.Contains(err.Error(), "broker.identity.machines[].trust_anchor_file") {
+		!strings.Contains(err.Error(), "broker.identity.machines[].client_ca_file") {
 		t.Fatalf("got %v", err)
 	}
 }
@@ -474,7 +461,7 @@ func TestAHumanOIDCVerifierNeedsIssuanceOrIdPMFA(t *testing.T) {
 // A per_login_mfa block that can verify nothing is refused: an operator who wrote it would believe a second
 // factor is in place (spec §5.1.5). idp_mfa: {} beside an identity provider stays: it takes the defaults.
 func TestAPerLoginMFABlockThatDoesNothingIsRefused(t *testing.T) {
-	x509Only := "  identity:\n    humans:\n      - {type: x509, trust_anchor_file: /etc/port49/clients-ca.pem}\n"
+	x509Only := "  identity:\n    humans:\n      - {type: x509, client_ca_file: /etc/port49/clients-ca.pem}\n"
 	machineOIDC := x509Only + "    machines:\n      - type: oidc\n        issuer: https://sso.corp.example.com/realms/corp\n" +
 		"        audience: \"api://port49-svc\"\n        clients: [{client_id: oxidized, sub: 5f3c2d1e-0000-4000-8000-000000000049}]\n"
 	const none = "broker.identity.per_login_mfa is empty, so it adds no second factor"
@@ -746,14 +733,14 @@ func TestK8sRefusals(t *testing.T) {
 		"no audience":                    {"  identity:\n    machines: [{" + strings.Replace(ok, "audience: port49, ", "", 1) + "}]\n", "broker.identity.machines[0].audience is required"},
 		"bad audience":                   {"  identity:\n    machines: [{" + strings.Replace(ok, "audience: port49", "audience: \"a b\"", 1) + "}]\n", "broker.identity.machines[0].audience must be 1 to 255 printable ASCII characters with no space"},
 		"long audience":                  {"  identity:\n    machines: [{" + strings.Replace(ok, "audience: port49", "audience: "+strings.Repeat("a", 256), 1) + "}]\n", "broker.identity.machines[0].audience must be 1 to 255 printable ASCII characters with no space"},
-		"k8s keys on x509 machine":       {"  identity:\n    machines: [{type: x509, trust_anchor_file: /a.pem, jwks: \"https://h/j\"}]\n", "type x509 takes trust_anchor_file and spiffe_trust_domains alone"},
-		"k8s keys on x509 human":         {"  identity:\n    humans: [{type: x509, trust_anchor_file: /a.pem, cluster: c}]\n", "type x509 takes trust_anchor_file alone"},
+		"k8s keys on x509 machine":       {"  identity:\n    machines: [{type: x509, client_ca_file: /a.pem, jwks: \"https://h/j\"}]\n", "type x509 takes client_ca_file and spiffe_trust_domains alone"},
+		"k8s keys on x509 human":         {"  identity:\n    humans: [{type: x509, client_ca_file: /a.pem, cluster: c}]\n", "type x509 takes client_ca_file alone"},
 		"k8s keys on directory_password": {"  identity:\n    humans: [{type: directory_password, principal_domains: [example.com], namespaces: [n]}]\n", "type directory_password takes"},
 		"no namespaces":                  {"  identity:\n    machines: [{" + strings.Replace(ok, ", namespaces: [netops]", "", 1) + "}]\n", "broker.identity.machines[0].namespaces is required"},
 		"bad namespace":                  {"  identity:\n    machines: [{" + strings.Replace(ok, "[netops]", "[NetOps]", 1) + "}]\n", "broker.identity.machines[0].namespaces: \"NetOps\""},
 		"wildcard":                       {"  identity:\n    machines: [{" + strings.Replace(ok, "[netops]", "[\"*\"]", 1) + "}]\n", "broker.identity.machines[0].namespaces: \"*\""},
 		"clients":                        {"  identity:\n    machines: [{" + ok + ", clients: [{client_id: x, sub: y}]}]\n", "broker.identity.machines[0]: type k8s takes issuer, cluster, jwks, audience, namespaces, ca_file and algorithms alone"},
-		"trust anchor":                   {"  identity:\n    machines: [{" + ok + ", trust_anchor_file: /a.pem}]\n", "type k8s takes issuer, cluster, jwks, audience, namespaces, ca_file and algorithms alone"},
+		"trust anchor":                   {"  identity:\n    machines: [{" + ok + ", client_ca_file: /a.pem}]\n", "type k8s takes issuer, cluster, jwks, audience, namespaces, ca_file and algorithms alone"},
 		"cluster on oidc": {"  identity:\n    machines: [{type: oidc, cluster: x, issuer: \"https://idp.example.com\", audience: x, clients: [{client_id: c, sub: s}]}]\n",
 			"broker.identity.machines[0]: jwks, namespaces and cluster are a k8s verifier's"},
 		"HS256": {"  identity:\n    machines: [{" + ok + ", algorithms: [HS256]}]\n", "broker.identity.machines[0].algorithms: HS256 is refused"},

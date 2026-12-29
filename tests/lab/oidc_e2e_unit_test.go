@@ -79,7 +79,7 @@ func TestOIDCE2EConfigAndPolicyLoad(t *testing.T) {
 		t.Fatalf("the broker's config does not load: %v\n%s", err, moved(files["port49-broker.yaml"]))
 	}
 	id := b.Broker.Identity
-	if id == nil || id.Shorthand || id.X509AnchorFile != filepath.Join(dir, "etc", "broker", "client-ca.pem") || len(id.OIDC) != 2 {
+	if id == nil || id.X509AnchorFile != filepath.Join(dir, "etc", "broker", "client-ca.pem") || len(id.OIDC) != 2 {
 		t.Fatalf("the identity block resolved to %+v", id)
 	}
 	issuer := "https://" + kcHost + ":" + kcPort + "/realms/" + kcRealm
@@ -119,7 +119,7 @@ func TestOIDCE2EFilesRefuseAFileTheyCannotEdit(t *testing.T) {
 	if err := oidcE2EFiles(map[string]string{"port49-broker.yaml": "broker: {}\n", "policy.yaml": "scopes: []\n"}); err == nil {
 		t.Error("a broker config with no client_ca_file was edited")
 	}
-	if err := oidcE2EFiles(map[string]string{"port49-broker.yaml": "broker:\n  client_ca_file: /x.pem\n",
+	if err := oidcE2EFiles(map[string]string{"port49-broker.yaml": "broker:\n" + clientCAConfigLine("/x.pem") + "\n",
 		"policy.yaml": "scopes: []\n"}); err == nil {
 		t.Error("a policy with no subjects block was edited")
 	}

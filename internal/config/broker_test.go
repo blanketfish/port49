@@ -12,7 +12,9 @@ const brokerBlock = `broker:
   listen: "127.0.0.1:8449"
   tls_cert_file: /etc/port49/broker.pem
   tls_key_file: /etc/port49/broker-key.pem
-  client_ca_file: /etc/port49/clients-ca.pem
+  identity:
+    humans:
+      - {type: x509, client_ca_file: /etc/port49/clients-ca.pem}
   policy_file: /etc/port49/policy.yaml
   revocations_file: /var/lib/port49/revocations.json
   certificate_status: {disabled: true}
@@ -50,12 +52,20 @@ func TestABrokerBlockLoads(t *testing.T) {
 // a broker with no trust anchor is not a broker that
 // trusts nobody, it is a config mistake, and it is refused at start.
 func TestABrokerBlockMissingAKeyIsRefused(t *testing.T) {
-	for _, key := range []string{"client_ca_file", "revocations_file"} {
+	for _, key := range []string{"identity", "revocations_file"} {
 		var kept []string
+		dropping := false
 		for _, line := range strings.Split(brokerBlock, "\n") {
-			if !strings.HasPrefix(strings.TrimSpace(line), key+":") {
-				kept = append(kept, line)
+			// The identity block is the key and the lines indented under it.
+			if dropping && strings.HasPrefix(line, "    ") {
+				continue
 			}
+			dropping = false
+			if strings.HasPrefix(strings.TrimSpace(line), key+":") {
+				dropping = true
+				continue
+			}
+			kept = append(kept, line)
 		}
 		if _, err := loadWith(t, strings.Join(kept, "\n")); err == nil || !strings.Contains(err.Error(), "broker."+key) {
 			t.Errorf("without %s: %v", key, err)
@@ -89,11 +99,11 @@ func TestPolicyWatchIntervalIsBounded(t *testing.T) {
 // decision 32).
 func TestTheBrokerConnectionCapsAreBounded(t *testing.T) {
 	c, err := loadWith(t, brokerBlock)
-	if err != nil || c.Broker.MaxConnsPerPrincipal != 4 || c.Broker.MaxPendingConnsPerSource != 16 {
+	if err != nil || c.Broker.MaxConnectionsPerPrincipal != 4 || c.Broker.MaxPendingConnectionsPerSource != 16 {
 		t.Fatalf("defaults: %+v %v", c.Broker, err)
 	}
-	for _, extra := range []string{"  max_conns_per_principal: 65\n", "  max_conns_per_principal: -1\n",
-		"  max_pending_conns_per_source: 257\n", "  max_pending_conns_per_source: -1\n"} {
+	for _, extra := range []string{"  max_connections_per_principal: 65\n", "  max_connections_per_principal: -1\n",
+		"  max_pending_connections_per_source: 257\n", "  max_pending_connections_per_source: -1\n"} {
 		key := strings.TrimSpace(strings.SplitN(extra, ":", 2)[0])
 		if _, err := loadWith(t, brokerBlock+extra); err == nil || !strings.Contains(err.Error(), "broker."+key) {
 			t.Errorf("%q: %v", extra, err)

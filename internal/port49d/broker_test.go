@@ -62,7 +62,7 @@ func brokerConfigWith(t *testing.T, policyBody string, others []string) config.C
 		Broker: &config.BrokerConfig{Listen: "127.0.0.1:0", TLSCertFile: filepath.Join(dir, testpki.LabServerCert),
 			TLSKeyFile: filepath.Join(dir, testpki.LabServerKey), ClientCAFile: filepath.Join(dir, testpki.LabCA),
 			PolicyFile: pol, BatchMax: 10, RevocationsFile: filepath.Join(dir, "revocations.json"),
-			MaxConnsPerPrincipal: 4, MaxPendingConnsPerSource: 16,
+			MaxConnectionsPerPrincipal: 4, MaxPendingConnectionsPerSource: 16,
 			CertificateStatus: &config.CertificateStatusConfig{Disabled: true}},
 		// config.Load mirrors broker.policy_file here (plan 7e).
 		Policy: &config.PolicyConfig{File: pol, WatchInterval: 5 * time.Second},
@@ -485,7 +485,7 @@ broker:
   listen: %q
   tls_cert_file: %s
   tls_key_file: %s
-  client_ca_file: %s
+  identity: {humans: [{type: x509, client_ca_file: %s}]}
   policy_file: %s
   revocations_file: %s
   policy_watch_interval: 1s

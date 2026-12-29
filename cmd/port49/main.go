@@ -68,11 +68,11 @@ const usage = `usage:
   port49 explain --policy FILE --inventory FILE (--subject NAME | --principal ID) --device NAME
                  [--command "LINE"] [--show-attributes]
   port49 explain --device NAME [--command "LINE"] [--principal ID]
-  port49 policy test --policy FILE --inventory FILE [--config PORT49D_YAML]
+  port49 policy test --policy FILE --inventory FILE [--port49d-config PORT49D_YAML]
   port49 policy replay [--line N] [--policy FILE --inventory FILE] LOGFILE|-
-  port49 policy diff --old FILE --new FILE --inventory FILE [--config PORT49D_YAML]
+  port49 policy diff --old FILE --new FILE --inventory FILE [--port49d-config PORT49D_YAML]
   port49 inventory diff --policy FILE [--new-policy FILE]
-                        [--max-removed-percent N] [--max-connection-changes N] | [--config PORT49D_YAML]
+                        [--max-removed-percent N] [--max-connection-changes N] | [--port49d-config PORT49D_YAML]
                         OLD_INVENTORY NEW_INVENTORY
   port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQUENCE
   port49 inventory sync [--dry-run | --approve ID [--device NAME]...] [--show-left-out] [--json]
@@ -83,9 +83,9 @@ const usage = `usage:
   port49 platform list [--set VERSION | --policy FILE --inventory FILE]
   port49 platform show [--set VERSION | --policy FILE --inventory FILE] PLATFORM
   port49 platform export [--set VERSION | --policy FILE --inventory FILE] (PLATFORM | --all --dir EMPTY_DIR |
-                         --classes --config PORT49D_YAML PLATFORM)
+                         --classes --port49d-config PORT49D_YAML PLATFORM)
   port49 platform upgrade --policy FILE --inventory FILE --to VERSION [--write]
-  port49 devices check-config --policy FILE --inventory FILE [--config PORT49D_YAML]
+  port49 devices check-config --policy FILE --inventory FILE [--port49d-config PORT49D_YAML]
                               (--device NAME CONFIGFILE | --batch CONFIGFILE...)
   port49 devices capabilities --policy FILE --inventory FILE [--since DURATION] LOGFILE...|-
   port49 keys status [--devices | --json | --csv]

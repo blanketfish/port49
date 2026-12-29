@@ -124,12 +124,12 @@ Ansible, Puppet and other tools can put the same files in `local/`, and so can a
     ```
 
     If people sign in with a certificate, copy `client-ca.pem` to `local/broker/` too.
-2. Make the encryption key with [`port49d key sealing`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-sealing). It encrypts what port49
+2. Make the encryption key with [`port49d key encryption`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-encryption). It encrypts what port49
    keeps in etcd. The command writes one copy for port49d and one for the broker:
 
     ```sh title="On the port49d server, in the Compose folder"
     docker run --rm -v "$PWD/local/secrets:/s" --entrypoint port49d port49-setup:dev \
-      key sealing --dir /s --daemon-user "$(id -u)" --broker-user "$(id -u)"
+      key encryption --dir /s --port49d-user "$(id -u)" --broker-user "$(id -u)"
     ```
 
     !!! warning "Copy `local/secrets/encryption.key` to offline storage now"
@@ -141,7 +141,7 @@ Ansible, Puppet and other tools can put the same files in `local/`, and so can a
 
     ```sh title="On the port49d server, in the Compose folder"
     docker run --rm -v "$PWD/local/keys:/k" --entrypoint port49d port49-setup:dev \
-      key device tacacs_v1 --dir /k --device-owner "$(id -u)" --device-group "$(id -g)"
+      key device tacacs_v1 --dir /k --owner "$(id -u)" --group "$(id -g)"
     ```
 
     You type this key into each device later. `cat local/keys/tacacs_v1` shows it: do that where nobody else sees your screen.

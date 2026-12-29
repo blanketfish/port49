@@ -428,19 +428,9 @@ func TestTheEnrollmentsBackupWithoutAPasswordVerifierIsRefusedAtRenderOnTheGoRen
 	}
 }
 
-// A values file that still sets config.broker.broker.client_ca_file is refused at render with a message
-// that says what is wrong and what to set; an identity of your own with a humans list renders.
-func TestAClientCAFileInTheValuesIsRefusedAtRender(t *testing.T) {
-	_, err := goRenderErr(t, baseValues(t, clientCAFileOwn)...)
-	if err == nil {
-		t.Fatal("a values file with config.broker.broker.client_ca_file rendered a broker config the broker refuses")
-	}
-	for _, w := range clientCAFileWants {
-		if !strings.Contains(err.Error(), w) {
-			t.Errorf("the refusal %q lacks %q", err, w)
-		}
-	}
-	own := "config:\n  broker:\n    broker:\n      identity:\n        humans:\n          - {type: x509, trust_anchor_file: /etc/my-ca/ca.pem}\n"
+// An identity of your own with a humans list renders.
+func TestAHumansListOfYourOwnRenders(t *testing.T) {
+	own := "config:\n  broker:\n    broker:\n      identity:\n        humans:\n          - {type: x509, client_ca_file: /etc/my-ca/ca.pem}\n"
 	if _, err := goRenderErr(t, baseValues(t, own)...); err != nil {
 		t.Errorf("a humans list of your own was refused: %v", err)
 	}

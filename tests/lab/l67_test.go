@@ -1262,7 +1262,7 @@ func l67Files(files map[string]string) error {
 		return err
 	}
 	b := files["port49-broker.yaml"]
-	for _, line := range []string{"  client_ca_file: " + e2eDirDir + "/users-ca.pem\n", "  certificate_status: {disabled: true}\n"} {
+	for _, line := range []string{clientCAConfigLine(e2eDirDir+"/users-ca.pem") + "\n", "  certificate_status: {disabled: true}\n"} {
 		if !strings.Contains(b, line) {
 			return fmt.Errorf("port49-broker.yaml has no line %q to remove", strings.TrimSpace(line))
 		}
@@ -1613,7 +1613,7 @@ broker:
       - type: directory_password
         principal_domains: [corp.example.com]
         second_factor: totp
-%[5]s      - {type: x509, trust_anchor_file: %[16]s}
+%[5]s      - {type: x509, client_ca_file: %[16]s}
     per_login_mfa:
       hardware_key_touch: {attestation_roots_file: %[17]s}
     issuance: {}

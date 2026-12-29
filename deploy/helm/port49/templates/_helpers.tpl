@@ -239,7 +239,7 @@ nothing. A config that names one with no Secret named is refused here, at render
 {{- $own := "people-ca.pem" -}}
 {{- if eq $dom "machines" }}{{ $own = "workload-ca.pem" }}{{ end -}}
 {{- range $v := (index $id $dom | default list) -}}
-{{- $anchor := printf "%v" (index $v "trust_anchor_file" | default "") -}}
+{{- $anchor := printf "%v" (index $v "client_ca_file" | default "") -}}
 {{- if and (hasPrefix $dir $anchor) (ne $anchor (printf "%s%s" $dir $own)) }}{{ fail (printf "broker.identity.%s trusts %s, and in %s only %s is for %s. Each file there has one meaning: people-ca.pem decides who a person is, workload-ca.pem who a workload is, idp-ca.pem is the CA of an identity provider's HTTPS certificate. Name the file for this purpose, or put this CA in a file outside it." $dom $anchor $dir $own $dom) }}{{ end -}}
 {{- $ca := printf "%v" (index $v "ca_file" | default "") -}}
 {{- if and (hasPrefix $dir $ca) (ne $ca (printf "%sidp-ca.pem" $dir)) }}{{ fail (printf "broker.identity.%s: the identity provider's ca_file is %s, and in %s only idp-ca.pem is for an identity provider. Name that file." $dom $ca $dir) }}{{ end -}}

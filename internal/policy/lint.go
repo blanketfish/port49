@@ -1002,7 +1002,7 @@ func (p *Policy) replySize(sub *Subject, d admission.Device, res Resolution, now
 		says += fmt.Sprintf(", and %s %d with the session warning", bound, most)
 	case !known && n <= 255 && n+extra > 255:
 		says += fmt.Sprintf(", and %s %d with the session warning, if your port49d.yaml sends it to this platform: "+
-			"pass --config to check", bound, n+extra)
+			"pass --port49d-config to check", bound, n+extra)
 	}
 	shared := p.sharesDevice(sub, d, now)
 	if shared {

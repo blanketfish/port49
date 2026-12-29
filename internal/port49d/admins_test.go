@@ -160,7 +160,7 @@ func TestCheckConfigPassesAPolicyWithAdminsAndRoots(t *testing.T) {
 		t.Fatal(err)
 	}
 	clientCA := regexp.MustCompile(`(?m)^  client_ca_file: .*\n`)
-	identity := "  identity:\n    humans:\n      - {type: x509, trust_anchor_file: " + b.ClientCAFile + "}\n" +
+	identity := "  identity:\n    humans:\n      - {type: x509, client_ca_file: " + b.ClientCAFile + "}\n" +
 		"    per_login_mfa:\n      hardware_key_touch: {attestation_roots_file: " + shippedRootsCopy(t) + "}\n"
 	if !clientCA.Match(raw) {
 		t.Fatal("the run config has no client_ca_file to replace")

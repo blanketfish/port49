@@ -29,11 +29,11 @@ func (a *armSpy) arm() (func() bool, func()) {
 func TestKeyCatchesSignalsOnlyOnceItIsAboutToWriteAFile(t *testing.T) {
 	refused := map[string]func(k *kt) int{
 		"an unknown user": func(k *kt) int {
-			_, _, c := k.run("sealing", "--dir", k.dir, "--daemon-user", "no-such-user-p49", "--broker-user", k.user)
+			_, _, c := k.run("sealing", "--dir", k.dir, "--port49d-user", "no-such-user-p49", "--broker-user", k.user)
 			return c
 		},
 		"a missing directory": func(k *kt) int {
-			_, _, c := k.run("sealing", "--dir", filepath.Join(k.dir, "none"), "--daemon-user", k.user, "--broker-user", k.user)
+			_, _, c := k.run("sealing", "--dir", filepath.Join(k.dir, "none"), "--port49d-user", k.user, "--broker-user", k.user)
 			return c
 		},
 		"a name that exists": func(k *kt) int {

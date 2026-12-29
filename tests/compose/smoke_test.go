@@ -443,7 +443,7 @@ func rotateEncryptionKey(t *testing.T, s stack, dev shapetest.Device, mint func(
 	var make1, restart1, ready1, delete3 string
 	for _, blk := range steps {
 		switch {
-		case strings.Contains(blk, "key sealing --id e2"):
+		case strings.Contains(blk, "key encryption --id e2"):
 			make1 = blk
 		case strings.Contains(blk, "check-config"):
 			restart1 = blk
@@ -472,7 +472,7 @@ func rotateEncryptionKey(t *testing.T, s stack, dev shapetest.Device, mint func(
 			t.Fatalf("the page's block made no %s in %s", key, v)
 		}
 	}
-	// Each component's sealing key has its own name, as `port49d key sealing` writes them: @KEY@ in a
+	// Each component's sealing key has its own name, as `port49d key encryption` writes them: @KEY@ in a
 	// block is "encryption" for port49d and "broker-encryption" for the broker.
 	edit := func(block string) {
 		t.Helper()

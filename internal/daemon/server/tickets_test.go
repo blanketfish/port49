@@ -106,7 +106,7 @@ func resumed(t *testing.T, f *tlsFixture, cert tls.Certificate, cache tls.Client
 	}
 	did := c.conn.ConnectionState().DidResume
 	// The server frees its per-source slot after the reply reaches us; two
-	// still held refuse the next dial (PerNASConnections 2).
+	// still held refuse the next dial (MaxConnectionsPerDevice 2).
 	c.conn.Close()
 	if !waitFor(t, func() bool {
 		release, ok := f.ts.limits.Acquire(loopback)

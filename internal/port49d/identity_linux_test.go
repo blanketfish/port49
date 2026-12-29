@@ -216,7 +216,7 @@ func TestReadinessNeverFollowsTheProvider(t *testing.T) {
 	if !clientCA.Match(raw) {
 		t.Fatal("the run config has no client_ca_file to replace")
 	}
-	identity := fmt.Sprintf("  identity:\n    humans:\n      - {type: x509, trust_anchor_file: %s}\n"+
+	identity := fmt.Sprintf("  identity:\n    humans:\n      - {type: x509, client_ca_file: %s}\n"+
 		"      - {type: oidc, issuer: %q, client_id: port49-cli, principal_claim: email, "+
 		"principal_domains: [example.com], ca_file: %s}\n"+
 		"    per_login_mfa:\n      idp_mfa: {}\n", b.ClientCAFile, issuer, ca)

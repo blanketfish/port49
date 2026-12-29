@@ -354,7 +354,7 @@ func TestAMissingBundleKeepsTheOldBundleAndSaysOnce(t *testing.T) {
 	}
 }
 
-// trust_anchor_file is read at the start only: a certificate of a CA that was put in its place afterwards is still refused,
+// client_ca_file is read at the start only: a certificate of a CA that was put in its place afterwards is still refused,
 // and one of the CA it held is still accepted.
 func TestTheTrustAnchorIsNotReadAgain(t *testing.T) {
 	r := newHTTPSRig(t, false)

@@ -516,7 +516,7 @@ broker:
   tls_key_file: `+filepath.Join(out, testpki.LabServerKey)+`
   identity:
     humans:
-      - {type: x509, trust_anchor_file: `+filepath.Join(out, testpki.LabCA)+`}
+      - {type: x509, client_ca_file: `+filepath.Join(out, testpki.LabCA)+`}
     machines:
       - {type: k8s, cluster: kind, issuer: https://kubernetes.default.svc.cluster.local,
          jwks: `+server+`/openid/v1/jwks, ca_file: `+s.clusterCA()+`, audience: port49, namespaces: [`+ns+`]}

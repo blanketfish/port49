@@ -42,7 +42,7 @@ func TestTrustDomainsPageExampleLoads(t *testing.T) {
 	if doc.Broker.Identity == nil {
 		t.Fatal("the example has no broker.identity")
 	}
-	if _, err := checkIdentity(doc.Broker.Identity, ""); err != nil {
+	if _, err := checkIdentity(doc.Broker.Identity); err != nil {
 		t.Fatalf("the page's example is refused: %v", err)
 	}
 }

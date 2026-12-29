@@ -155,7 +155,7 @@ func explainCmd(args []string, stdout, stderr io.Writer) int {
 // composition gets a projection's fail-closed reply (spec §8, "CI MUST refuse
 // the policy"; §13 decision 26), admission refuses a device (spec §10), or,
 // the policy declares no keys: block, a key group names a key_ref the block
-// does not define, or a key's secret_ref is outside key_secret_refs (--config
+// does not define, or a key's secret_ref is outside key_secret_refs (--port49d-config
 // names a port49d.yaml whose key_secret_refs and session warning alone are
 // read, no secret; with none the allowance is the default one).
 func policyTest(args []string, stdout, stderr io.Writer) int {
@@ -163,7 +163,7 @@ func policyTest(args []string, stdout, stderr io.Writer) int {
 	setHelp(fs, stderr)
 	var files policyFiles
 	files.register(fs)
-	cfgPath := fs.String("config", "", "Your port49d.yaml. Two settings in it count here: key_secret_refs, which says where "+
+	cfgPath := fs.String("port49d-config", "", "Your port49d.yaml. Two settings in it count here: key_secret_refs, which says where "+
 		"key secrets may live (left out, it is the folder /etc/port49/keys), and the session warning, which can make a login reply "+
 		"longer. Nothing else in it is checked: use `port49d check-config` for that.")
 	if err := cmdhelp.Parse(fs, args); err != nil {
@@ -232,7 +232,7 @@ func policyTest(args []string, stdout, stderr io.Writer) int {
 	// review. port49d always assesses admission, so a bundle with no key
 	// groups in either file admits only devices pinned on their records, and
 	// its start and reloads refuse one that admits none (I1): CI judges it as
-	// port49d does, --config or not. An inventory with no devices has
+	// port49d does, --port49d-config or not. An inventory with no devices has
 	// nothing to judge, as port49d's own check has not.
 	admissionFails := 0
 	refusals := p.AdmissionRefusals()
@@ -253,7 +253,7 @@ func policyTest(args []string, stdout, stderr io.Writer) int {
 	if *cfgPath == "" && namesAReference(p) {
 		// A fleet that narrows key_secret_refs would see CI green on a policy
 		// every port49d refuses, so say which allowance this checked.
-		fmt.Fprintf(stdout, "keys: checked against the default key_secret_refs (%s); pass --config to check "+
+		fmt.Fprintf(stdout, "keys: checked against the default key_secret_refs (%s); pass --port49d-config to check "+
 			"port49d.yaml's\n", allow)
 	}
 	for _, line := range keyReports(p, allow, now) {
@@ -415,7 +415,7 @@ func keyReports(p *policy.Policy, allow secretref.Allowance, now time.Time) []st
 		for _, v := range sets[ref].All() {
 			if r, err := secretref.Parse(v.SecretRef); err == nil && !allow.Allows(r) {
 				out = append(out, fmt.Sprintf("keys: key %s version %d secret_ref %s is outside key_secret_refs "+
-					"(%s), so port49d refuses the policy. %s, or pass --config with your port49d.yaml if that "+
+					"(%s), so port49d refuses the policy. %s, or pass --port49d-config with your port49d.yaml if that "+
 					"allows this one", ref, v.Version, r.ForRefusal(), allow, capitalFirst(allow.Advice(r))))
 			}
 		}
@@ -497,7 +497,7 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 	newPath := fs.String("new", "", "The policy file after the change.")
 	inventory := fs.String("inventory", "", "The inventory file to check both with. If you run the inventory service, save "+
 		"one with `port49 inventory export`.")
-	cfgPath := fs.String("config", "", "Read from this port49d.yaml how many devices may get another TACACS+ key "+
+	cfgPath := fs.String("port49d-config", "", "Read from this port49d.yaml how many devices may get another TACACS+ key "+
 		"(inventory.max_connection_changes). Default: 3 devices. No secret is read.")
 	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
@@ -521,7 +521,7 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 			l, err = config.InventoryLimitsOf(raw)
 		}
 		if err != nil {
-			fmt.Fprintf(stderr, "port49 policy diff: --config %s: %v\n", *cfgPath, err)
+			fmt.Fprintf(stderr, "port49 policy diff: --port49d-config %s: %v\n", *cfgPath, err)
 			return 1
 		}
 		limit = l.MaxConnectionChanges

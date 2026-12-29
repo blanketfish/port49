@@ -64,9 +64,6 @@ broker:
   {{- if hasKey $own "issuing_ca_dir" }}
   {{- fail "config.broker.broker.issuing_ca_dir is set, but the chart sets it itself, to the Secret broker.issuingCA.existingSecret. Remove it: an empty or other value makes the brokers read their own state_dir and start with no CA, or with a CA of their own." }}
   {{- end }}
-  {{- if index $own "client_ca_file" }}
-  {{- fail "config.broker.broker.client_ca_file is set, but the chart now names the client CA under broker.identity, and the broker refuses to start when both are present. Remove client_ca_file. The chart uses people-ca.pem from the Secret named by broker.signInCASecret (people-ca.pem) as the CA; if your CA is a different file, set config.broker.broker.identity.humans to a list with an x509 entry whose trust_anchor_file is that path (examples/values-issuance.yaml shows a humans list)." }}
-  {{- end }}
   # Who may sign in with a certificate of their own: the CA in broker.signInCASecret (people-ca.pem), a Secret of its own, so that
   # cert-manager or External Secrets can own broker.tls.existingSecret whole. Admin calls check the person's key
   # against Yubico's roots, which the image carries, or a newer copy of them (broker.attestationRootsConfigMap).
@@ -75,7 +72,7 @@ broker:
   identity:
     {{- if .Values.broker.signInCASecret }}
     humans:
-      - {type: x509, trust_anchor_file: /etc/port49/sign-in-ca/people-ca.pem}
+      - {type: x509, client_ca_file: /etc/port49/sign-in-ca/people-ca.pem}
     {{- end }}
     per_login_mfa:
       {{- if .Values.broker.attestationRootsConfigMap }}

@@ -29,7 +29,7 @@ const sampleKeys = `keys:
 const sampleHead = `
 listen: ":4949"
 inventory_file: %s
-` + sampleKeys + `limits: {per_nas_connections: 4}
+` + sampleKeys + `limits: {max_connections_per_device: 4}
 `
 
 // withPolicy drops the keys: block from body, as a config with a policy has
@@ -96,7 +96,7 @@ func setKeyEnv(t *testing.T) {
 func TestLoadRefusesUnknownKeys(t *testing.T) {
 	setKeyEnv(t)
 	invPath := write(t, "inventory.yaml", inv)
-	body := strings.Replace(fmt.Sprintf(sample, invPath), "per_nas_connections", "per_nas_conections", 1)
+	body := strings.Replace(fmt.Sprintf(sample, invPath), "max_connections_per_device", "per_nas_conections", 1)
 	p := write(t, "port49d.yaml", body)
 	_, err := Load(p)
 	if err == nil {
@@ -116,7 +116,7 @@ func TestLoadAppliesDefaultsAndResolvesKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Listen != ":4949" || c.MetricsListen != "127.0.0.1:9049" || c.Limits.PerNASConnections != 4 ||
+	if c.Listen != ":4949" || c.MetricsListen != "127.0.0.1:9049" || c.Limits.MaxConnectionsPerDevice != 4 ||
 		c.Limits.IdleTimeout == 0 || c.ReceiptIdleTTL == 0 || c.ReceiptMaxAge == 0 || c.ContextIdleTTL == 0 {
 		t.Fatalf("%+v", c)
 	}
@@ -178,7 +178,7 @@ func TestAuthFailureDelayCeilingIsUnderEveryMeasuredDeviceTimeout(t *testing.T) 
 	}
 	// An explicit value still wins; the default is a default, not a cap.
 	c, err = Load(write(t, "explicit.yaml",
-		strings.Replace(fmt.Sprintf(sample, invPath), "limits: {per_nas_connections: 4}",
+		strings.Replace(fmt.Sprintf(sample, invPath), "limits: {max_connections_per_device: 4}",
 			"limits: {auth_failure_delay_max: 750ms}", 1)))
 	if err != nil {
 		t.Fatal(err)
@@ -228,8 +228,8 @@ receipt_idle_ttl: 45s
 context_idle_ttl: 8h
 metrics_listen: "127.0.0.1:19049"
 `
-	body = strings.Replace(body, "limits: {per_nas_connections: 4}",
-		"limits:\n  per_nas_connections: 4\n  idle_timeout: 15s\n  malformed_window: 2m\n  auth_failure_window: 3m\n", 1)
+	body = strings.Replace(body, "limits: {max_connections_per_device: 4}",
+		"limits:\n  max_connections_per_device: 4\n  idle_timeout: 15s\n  malformed_window: 2m\n  auth_failure_window: 3m\n", 1)
 	c, err := Load(write(t, "d.yaml", body))
 	if err != nil {
 		t.Fatal(err)
@@ -250,8 +250,8 @@ func TestLoadRefusesZeroOrNegativeWindows(t *testing.T) {
 		"  auth_failure_window: 0s\n",
 		"  auth_failure_window: -1m\n",
 	} {
-		body := strings.Replace(fmt.Sprintf(sample, invPath), "limits: {per_nas_connections: 4}",
-			"limits:\n  per_nas_connections: 4\n"+bad, 1)
+		body := strings.Replace(fmt.Sprintf(sample, invPath), "limits: {max_connections_per_device: 4}",
+			"limits:\n  max_connections_per_device: 4\n"+bad, 1)
 		_, err := Load(write(t, "w.yaml", body))
 		if err == nil {
 			t.Fatalf("%q must be refused", strings.TrimSpace(bad))
@@ -845,7 +845,7 @@ func TestWithABrokerAnOrphanIsTheDevicesProblemNotTheDaemons(t *testing.T) {
 	setKeyEnv(t)
 	orphan := write(t, "orphan.yaml", "devices:\n  - {name: orphan, addresses: [10.99.99.1]}\n")
 	body := withPolicy(fmt.Sprintf(sample, orphan)) + "broker: {listen: \"127.0.0.1:0\", tls_cert_file: c, tls_key_file: k, " +
-		"client_ca_file: ca, policy_file: p, revocations_file: r, " +
+		"identity: {humans: [{type: x509, client_ca_file: ca}]}, policy_file: p, revocations_file: r, " +
 		"certificate_status: {disabled: true}}\n"
 	cfg, err := Load(write(t, "f.yaml", body))
 	if err != nil {
@@ -865,7 +865,7 @@ func TestWithABrokerLoadDoesNotReadTheInventory(t *testing.T) {
 	setKeyEnv(t)
 	missing := filepath.Join(t.TempDir(), "never-read.yaml")
 	body := withPolicy(fmt.Sprintf(sample, missing)) + "broker: {listen: \"127.0.0.1:0\", tls_cert_file: c, tls_key_file: k, " +
-		"client_ca_file: ca, policy_file: p, revocations_file: r, " +
+		"identity: {humans: [{type: x509, client_ca_file: ca}]}, policy_file: p, revocations_file: r, " +
 		"certificate_status: {disabled: true}}\n"
 	cfg, err := Load(write(t, "f.yaml", body))
 	if err != nil {
@@ -1346,11 +1346,11 @@ func TestNoBrokerModeAdmitsATLSDeviceWithNoKeyGroup(t *testing.T) {
 func TestASecondYAMLDocumentIsRefused(t *testing.T) {
 	setKeyEnv(t)
 	invPath := write(t, "inventory.yaml", inv)
-	raw := fmt.Sprintf(sample, invPath) + "---\nlimits: {per_nas_connections: 9999}\n"
+	raw := fmt.Sprintf(sample, invPath) + "---\nlimits: {max_connections_per_device: 9999}\n"
 	p := write(t, "port49d.yaml", raw)
 	// the error names the temp file's path, whose random digits can hold "9999": look for the key instead
 	if _, err := Load(p); err == nil || !strings.Contains(err.Error(), "more than one YAML document") ||
-		strings.Contains(err.Error(), "per_nas_connections") {
+		strings.Contains(err.Error(), "max_connections_per_device") {
 		t.Fatalf("Load: %v", err)
 	}
 	for name, read := range map[string]func([]byte) error{
@@ -1568,7 +1568,7 @@ func TestAKeyFileNeedsNoTextMatchToOverlapTheAllowance(t *testing.T) {
 }
 
 // KeySecretRefsOf reads key_secret_refs alone, defaulted and checked, with no
-// secret read (Task 8): what `port49 policy test --config` holds a policy to.
+// secret read (Task 8): what `port49 policy test --port49d-config` holds a policy to.
 func TestKeySecretRefsOfReadsTheAllowanceAlone(t *testing.T) {
 	got, err := KeySecretRefsOf([]byte("listen: \":49\"\n"))
 	if err != nil || got != secretref.DefaultAllowance {
@@ -1616,8 +1616,8 @@ func TestMaxConnectionsIsBounded(t *testing.T) {
 		value string
 		ok    bool
 	}{{"0", true}, {"64", true}, {"1048576", true}, {"10", false}, {"-1", false}, {"1048577", false}} {
-		body := strings.Replace(fmt.Sprintf(sample, invPath), "limits: {per_nas_connections: 4}",
-			"limits: {per_nas_connections: 4, max_connections: "+c.value+"}", 1)
+		body := strings.Replace(fmt.Sprintf(sample, invPath), "limits: {max_connections_per_device: 4}",
+			"limits: {max_connections_per_device: 4, max_connections: "+c.value+"}", 1)
 		cfg, err := Load(write(t, "m.yaml", body))
 		if c.ok != (err == nil) {
 			t.Fatalf("max_connections %s: %v", c.value, err)

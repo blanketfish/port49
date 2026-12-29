@@ -130,7 +130,7 @@ func TestTheEncryptionPageHasTheCellsBlocks(t *testing.T) {
 	one, text := systemdBlocks(t, page, "## Step 1")
 	// The restart and the readiness check may be one block or two (the page may say to wait between them).
 	all := strings.Join(one, "\n")
-	if len(one) < 2 || !strings.Contains(one[0], "port49d key sealing --id e2 --import") || !strings.Contains(all, "systemctl restart port49d port49-broker") ||
+	if len(one) < 2 || !strings.Contains(one[0], "port49d key encryption --id e2 --import") || !strings.Contains(all, "systemctl restart port49d port49-broker") ||
 		!strings.Contains(all, "readyz") {
 		t.Fatalf("step 1's systemd tabs have the blocks:\n%s", strings.Join(one, "\n--\n"))
 	}

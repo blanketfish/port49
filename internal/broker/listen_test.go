@@ -342,7 +342,7 @@ func TestOneSourceHoldsAtMostItsPendingCap(t *testing.T) {
 	eventually(t, "source_cap_refused counted", func() bool {
 		return testutil.ToFloat64(f.b.Metrics.BrokerConnectionEvents.WithLabelValues("source_cap_refused")) == 1
 	})
-	errs.waitFor(t, "max_pending_conns_per_source")
+	errs.waitFor(t, "max_pending_connections_per_source")
 	raws[0].Close()
 	eventually(t, "one pending", func() bool { return f.gauge("pending") == 1 })
 	c, _ := held(t, f, addr, f.alice) // admitted again, and bound: not pending

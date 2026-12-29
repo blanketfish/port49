@@ -86,10 +86,9 @@ var daemonSubcommands = map[string]func(args []string) int{
 	"check-config": func(a []string) int {
 		return checkConfigCmd("port49d", config.RoleDaemon, "/etc/port49/port49d.yaml", a, os.Stdout, os.Stderr)
 	},
-	"inventory":     func(a []string) int { return inventoryCmd(a, osCompareEnv()) },
-	"key":           func(a []string) int { return keyCmd(a, os.Stdout, os.Stderr) },
-	"keys-diagnose": func(a []string) int { return keysDiagnoseCmd(a, os.Stdin, os.Stdout, os.Stderr) },
-	"store-roles":   func(a []string) int { return storeRolesCmd(a, os.Stdout, os.Stderr) },
+	"inventory":   func(a []string) int { return inventoryCmd(a, osCompareEnv()) },
+	"key":         func(a []string) int { return keyCmd(a, os.Stdout, os.Stderr) },
+	"store-roles": func(a []string) int { return storeRolesCmd(a, os.Stdout, os.Stderr) },
 	"store-status": func(a []string) int {
 		return storeStatusCmd("port49d", "127.0.0.1:9049", a, os.Stdout, os.Stderr)
 	},
@@ -447,13 +446,13 @@ func buildBrokerFrom(cfg config.Config, in startInputs, st store.Store, minter *
 	}
 	srv, err := b.Server(cfg.Broker.Listen, cert, anchor)
 	if err != nil {
-		// The key an operator edits: client_ca_file when it is set, else
-		// broker.identity, which must then name an OIDC verifier.
+		// The key an operator edits: the x509 verifier's client_ca_file when
+		// there is one, else broker.identity, which must then name an OIDC verifier.
 		if cfg.Broker.ClientCAFile == "" {
 			return nil, nil, nil, fmt.Errorf("broker.identity (no x509 trust anchor is set, so it must name an oidc "+
 				"or directory_password verifier): %w", err)
 		}
-		return nil, nil, nil, fmt.Errorf("broker.client_ca_file %s: %w", cfg.Broker.ClientCAFile, err)
+		return nil, nil, nil, fmt.Errorf("broker.identity.humans[].client_ca_file %s: %w", cfg.Broker.ClientCAFile, err)
 	}
 	// net/http logs what no handler sees — a handshake refused for an expired
 	// or untrusted certificate — through ErrorLog. Left nil it goes to the

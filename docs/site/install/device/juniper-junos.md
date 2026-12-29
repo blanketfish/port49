@@ -32,7 +32,7 @@ You need:
     On **your computer**:
 
     ```sh title="On your computer, in your policy folder"
-    port49 policy test --policy policy.yaml --inventory inventory.yaml --config port49d.yaml
+    port49 policy test --policy policy.yaml --inventory inventory.yaml --port49d-config port49d.yaml
     ```
 
 2. Find each `the reply is ... bytes`. port49 warns over 255 but sends the reply anyway.
@@ -124,7 +124,7 @@ refuses the others.
         On **your computer**:
 
         ```sh title="On your computer, in your policy folder"
-        port49 platform export --classes --config port49d.yaml --policy policy.yaml --inventory inventory.yaml juniper_junos
+        port49 platform export --classes --port49d-config port49d.yaml --policy policy.yaml --inventory inventory.yaml juniper_junos
         ```
 
     === "Containers"
@@ -132,7 +132,7 @@ refuses the others.
         In **the Compose folder**:
 
         ```sh title="On the port49d server, in the Compose folder"
-        docker compose exec -T port49d port49 platform export --classes --config /etc/port49/port49d.yaml \
+        docker compose exec -T port49d port49 platform export --classes --port49d-config /etc/port49/port49d.yaml \
           --policy /etc/port49/policy.yaml --inventory /dev/stdin juniper_junos < inventory.yaml
         ```
 
@@ -143,7 +143,7 @@ refuses the others.
         **Where you run kubectl and helm**:
 
         ```sh title="Where you run kubectl and helm"
-        kubectl -n port49 exec -i port49-port49d-0 -- port49 platform export --classes --config /etc/port49/config/port49d.yaml \
+        kubectl -n port49 exec -i port49-port49d-0 -- port49 platform export --classes --port49d-config /etc/port49/config/port49d.yaml \
           --policy /etc/port49/config/policy.yaml --inventory /dev/stdin juniper_junos < inventory.yaml
         ```
 

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/blanketfish/port49/internal/cmdhelp"
+	"github.com/blanketfish/port49/internal/renames"
 )
 
 // helpFor is the words of the command name's --help, from the tables in commands.go. A program's own
@@ -48,7 +49,9 @@ func parseAll(fs *flag.FlagSet, args []string) bool {
 // unexpectedWord refuses a word where bin takes none, and is exit 2. A command after a flag is the
 // likely slip: the flags before it would otherwise start the server.
 func unexpectedWord(bin, word string, commands []string, w io.Writer) int {
-	switch {
+	switch hint, renamed := renames.CommandHint(bin, word); {
+	case renamed:
+		fmt.Fprintf(w, "%s: %s. Run %s --help to see the commands\n", bin, hint, bin)
 	case slices.Contains(commands, word):
 		fmt.Fprintf(w, "%s: the command comes before the flags. Run %s %s --help to see how to type it\n", bin, bin, word)
 	case cmdhelp.IsName(word):

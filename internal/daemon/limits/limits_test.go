@@ -7,7 +7,7 @@ import (
 )
 
 func cfg() Config {
-	return Config{PerNASConnections: 2, IdleTimeout: time.Second,
+	return Config{MaxConnectionsPerDevice: 2, IdleTimeout: time.Second,
 		MalformedBackoffBase: 100 * time.Millisecond, MalformedBackoffMax: time.Second, MalformedWindow: time.Minute,
 		AuthFailureDelayBase: 200 * time.Millisecond, AuthFailureDelayMax: 2 * time.Second, AuthFailureWindow: time.Minute}
 }

@@ -5,7 +5,7 @@ metrics_listen: ":9050"   # a published port needs the container's own address
 encryption:
   current: {id: c1, secret_ref: file:/etc/port49/secrets/broker-encryption.key}
 broker:
-  # Who may sign in. The trial authenticates people by certificate alone: trust_anchor_file is the
+  # Who may sign in. The trial authenticates people by certificate alone: client_ca_file is the
   # CA that signs their client certificates.
   #
   # To let people sign in at an identity provider (`port49 login` exchanges their ID token for a
@@ -16,7 +16,7 @@ broker:
   # register that URL, with "backchannel logout session required" on.
   identity:
     humans:
-      - {type: x509, trust_anchor_file: /etc/port49/broker/client-ca.pem}
+      - {type: x509, client_ca_file: /etc/port49/broker/client-ca.pem}
       # - type: oidc
       #   issuer: https://sso.corp.example.com/realms/corp
       #   client_id: port49-cli                # the public client people log in with

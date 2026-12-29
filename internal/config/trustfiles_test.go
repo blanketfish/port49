@@ -42,9 +42,8 @@ const publicCert = "a public certificate: replacing it can break TLS, not add tr
 
 var fileFields = map[string]fileClass{
 	// trust
-	"BrokerConfig.ClientCAFile":            trust("internal/broker/server.go"),
 	"fileConfig.ClientCAFile":              trust("internal/broker/server.go"),
-	"identityVerifierYAML.TrustAnchorFile": trust("internal/broker/server.go"),
+	"identityVerifierYAML.ClientCAFile":    trust("internal/broker/server.go"),
 	"identityVerifierYAML.CAFile":          trust("internal/port49d/permfa.go"),
 	"perLoginMFAYAML.AttestationRootsFile": trust("internal/port49d/permfa.go"),
 	"BrokerConfig.TLSCABundleFile":         trust("internal/port49d/cabundle.go"),

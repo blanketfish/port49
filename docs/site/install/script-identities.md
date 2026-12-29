@@ -55,7 +55,7 @@ On **every broker server**, add one of these entries to the config. Keep the ent
       identity:
         machines:
           - type: x509
-            trust_anchor_file: /etc/port49/broker/workload-ca.pem
+            client_ca_file: /etc/port49/broker/workload-ca.pem
             spiffe_trust_domains: ["example.com"]
       certificate_status:
         crls:
@@ -64,7 +64,7 @@ On **every broker server**, add one of these entries to the config. Keep the ent
             issuer_file: /etc/port49/broker/workload-ca.pem
     ```
 
-    - [`trust_anchor_file`](../reference/config/port49d.md#broker-identity-machines-trust_anchor_file): the CA that signs these certificates.
+    - [`client_ca_file`](../reference/config/port49d.md#broker-identity-machines-client_ca_file): the CA that signs these certificates.
     - [`spiffe_trust_domains`](../reference/config/port49d.md#broker-identity-machines-spiffe_trust_domains): the domain in the names.
     - [`crls`](../reference/config/port49d.md#broker-certificate_status-crls-url): the list of certificates that this CA revoked. If people sign in with
       certificates too, [their CA](sign-in/client-certificate.md#2-say-how-port49-learns-that-a-certificate-was-revoked) must be covered as well, or they are all

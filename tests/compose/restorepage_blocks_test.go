@@ -158,7 +158,7 @@ func TestTheKeyPagesHaveTheCompleteContainerBlocks(t *testing.T) {
 		t.Fatal("operate/keys/encryption-key.md has no section \"Put a saved key back\"")
 	}
 	put := pageBlockAfter(t, string(body), "{#put-back}")
-	for _, w := range []string{"docker compose run --rm setup", "tar -C", "key sealing --id e2 --import", "port49_port49d-etc", "port49_broker-etc"} {
+	for _, w := range []string{"docker compose run --rm setup", "tar -C", "key encryption --id e2 --import", "port49_port49d-etc", "port49_broker-etc"} {
 		if !strings.Contains(put, w) {
 			t.Errorf("the block that puts a saved key back lacks %q:\n%s", w, put)
 		}

@@ -262,7 +262,7 @@ type Metrics struct {
 	// client_closed or protocol.
 	BrokerHandshakeFailures *prometheus.CounterVec
 	// port49_broker_connection_events_total{event}: source_cap_refused (reset
-	// at accept, its source holding max_pending_conns_per_source),
+	// at accept, its source holding max_pending_connections_per_source),
 	// principal_cap_evicted (a principal's oldest idle held connection closed for
 	// its newest), principal_cap_refused (answered 503 too_many_connections and
 	// closed at bind: every connection the principal holds has a request in

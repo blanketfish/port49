@@ -157,14 +157,14 @@ func platformShow(args []string, stdout, stderr io.Writer, export bool) int {
 	dir := fs.String("dir", "", "With --all: the directory to write to. It must exist and be empty.")
 	classes := fs.Bool("classes", false, "Print the login classes to configure on the device instead, as set commands. The "+
 		"explanation goes to standard error. Only for a platform that needs them, such as Junos.")
-	cfgPath := fs.String("config", "", "With --classes: your port49d.yaml, for the session time limit to put in the "+
+	cfgPath := fs.String("port49d-config", "", "With --classes: your port49d.yaml, for the session time limit to put in the "+
 		"classes. No secret is read.")
 	if err := cmdhelp.Parse(fs, args); err != nil {
 		return 2
 	}
 	switch {
 	case !export && (*all || *classes || *dir != "" || *cfgPath != ""):
-		return cmdhelp.Wrong(fs, "--all, --dir, --classes and --config are for port49 platform export")
+		return cmdhelp.Wrong(fs, "--all, --dir, --classes and --port49d-config are for port49 platform export")
 	case a.conflicting():
 		return setOrFiles(fs)
 	case *all && *classes:
@@ -174,9 +174,9 @@ func platformShow(args []string, stdout, stderr io.Writer, export bool) int {
 	case !*all && *dir != "":
 		return cmdhelp.Wrong(fs, "--dir needs --all")
 	case *classes && *cfgPath == "":
-		return cmdhelp.Wrong(fs, "--classes needs --config")
+		return cmdhelp.Wrong(fs, "--classes needs --port49d-config")
 	case !*classes && *cfgPath != "":
-		return cmdhelp.Wrong(fs, "--config needs --classes")
+		return cmdhelp.Wrong(fs, "--port49d-config needs --classes")
 	case *all && fs.NArg() != 0:
 		return noWords(fs)
 	case !*all && fs.NArg() == 0:
@@ -717,7 +717,7 @@ func exportClasses(stdout, stderr io.Writer, name, platformName string, d platfo
 		"Each class and user is deleted before it is set, which clears what was written under it. It does not clear "+
 		"what reaches it from elsewhere: a configuration group applied from above still applies to the class, a "+
 		"deactivated statement above it leaves the lines inactive, and a protected one fails the load. To check that "+
-		"these classes and users hold exactly this on a device, run `port49 devices check-config --config` on its whole "+
+		"these classes and users hold exactly this on a device, run `port49 devices check-config --port49d-config` on its whole "+
 		"`show configuration | display set`. idle-timeout is %s. The device doesn't ask port49 again after login, so "+
 		"port49 can't end a session there. This timer ends an idle one.%s\n", name, platformName, setName, says, shared)
 	held := 0

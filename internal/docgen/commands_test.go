@@ -44,7 +44,7 @@ func TestCommandFlagsAreReadFromTheFlagSets(t *testing.T) {
 		{"port49 hwkey status", "json"},        // one function for setup and status
 		{"port49d check-config", "as-root"},    // bin+" check-config"
 		{"port49-broker healthcheck", "ready"}, // internal/healthcheck
-		{"port49d key device", "device-owner"}, // one word before three commands
+		{"port49d key device", "owner"},        // one word before three commands
 		{"port49d export-enrollments", "out"},  // proc+" "+op, through enrollmentsCmd
 		{"port49-inventory", "config"},         // the flag package, in main
 		{"port49d revoke", "offline"},          // proc+" revoke"

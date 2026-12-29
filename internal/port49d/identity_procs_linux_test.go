@@ -35,7 +35,7 @@ func brokerWithIdentity(t *testing.T, f *fleet, cfg string, iss *oidctest.Issuer
 	ca := writeFile(t, filepath.Dir(cfg), "idp-ca.pem", iss.CertPEM())
 	identity := "  identity:\n    humans:\n"
 	if withX509 {
-		identity += "      - {type: x509, trust_anchor_file: " + filepath.Join(f.pki, testpki.LabCA) + "}\n"
+		identity += "      - {type: x509, client_ca_file: " + filepath.Join(f.pki, testpki.LabCA) + "}\n"
 	}
 	identity += fmt.Sprintf("      - {type: oidc, issuer: %q, client_id: port49-cli, principal_claim: email, "+
 		"principal_domains: [example.com], ca_file: %s}\n", iss.URL, ca)

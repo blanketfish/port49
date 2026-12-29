@@ -100,7 +100,7 @@ func rewriteBrokerConfig(base string) (string, error) {
 			}
 			identity = i
 		case strings.HasPrefix(l, "  client_ca_file:"):
-			return "", errors.New("port49-broker.yaml still has the broker.client_ca_file shorthand, not a broker.identity block")
+			return "", errors.New("port49-broker.yaml still has a client_ca_file in the broker block, not a broker.identity block")
 		case identity >= 0 && strings.HasPrefix(l, "    issuance:"):
 			return "", errors.New("port49-broker.yaml's broker.identity already has issuance")
 		case identity >= 0 && strings.Contains(l, "type: oidc"):

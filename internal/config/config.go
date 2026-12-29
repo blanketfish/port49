@@ -176,17 +176,16 @@ type BrokerConfig struct {
 	// followed.
 	TLSKeyFile string `yaml:"tls_key_file"`
 	// ClientCAFile is the one trust anchor client certificates are verified
-	// against: broker.client_ca_file when there is no broker.identity, else
-	// the x509 human verifier's trust_anchor_file, "" when there is none
+	// against: the x509 human verifier's client_ca_file, "" when there is none
 	// (plan 7h). It must hold exactly one certificate (broker.LoadTLS).
-	ClientCAFile string `yaml:"client_ca_file"`
-	// Identity is broker.identity resolved (plan 7h): the verifier lists,
-	// or the shorthand of client_ca_file alone. Always set once checked.
-	// ClientCAFile is then its x509 anchor, "" on an OIDC-only broker.
+	ClientCAFile string `yaml:"-"`
+	// Identity is broker.identity resolved (plan 7h): the verifier lists.
+	// Always set once checked. ClientCAFile is then its x509 anchor, "" on an
+	// OIDC-only broker.
 	Identity    *oidc.Config  `yaml:"-"`
 	IdentitySet *identityYAML `yaml:"identity"`
 	// WorkloadCAFile is the workload verifier's trust anchor file (plan 8):
-	// broker.identity.machines[].trust_anchor_file, "" without one.
+	// broker.identity.machines[].client_ca_file, "" without one.
 	WorkloadCAFile string `yaml:"-"`
 	PolicyFile     string `yaml:"policy_file"`
 	// BatchMax caps the devices in one mint request; a larger sweep pages
@@ -213,15 +212,15 @@ type BrokerConfig struct {
 	// marker beside a file that loads with none. port49d writes the file, 0600
 	// and atomically, after every revocation and lift.
 	RevocationsFile string `yaml:"revocations_file"`
-	// MaxConnsPerPrincipal caps one principal's held broker connections; a
+	// MaxConnectionsPerPrincipal caps one principal's held broker connections; a
 	// new one closes the oldest idle one of its certificate, else the
 	// principal's oldest idle one, and is refused 503 when all are busy
 	// (spec §13 decision 32). Default 4; 1 to 64.
-	MaxConnsPerPrincipal int `yaml:"max_conns_per_principal"`
-	// MaxPendingConnsPerSource caps the broker connections one address holds
+	MaxConnectionsPerPrincipal int `yaml:"max_connections_per_principal"`
+	// MaxPendingConnectionsPerSource caps the broker connections one address holds
 	// that are not bound to a principal; the next is reset. Default 16; 1 to
 	// 256.
-	MaxPendingConnsPerSource int `yaml:"max_pending_conns_per_source"`
+	MaxPendingConnectionsPerSource int `yaml:"max_pending_connections_per_source"`
 	// CertificateStatus is required (plan 7b); see CertificateStatusConfig.
 	CertificateStatus *CertificateStatusConfig `yaml:"certificate_status"`
 	// StateDir is where port49-broker keeps the CRLs it verified,
@@ -477,15 +476,15 @@ type PlatformConfig struct {
 // an absent key (take the default) is distinguishable from an explicit zero
 // (which would mean "never reset" in the limiter, and is refused).
 type limitsYAML struct {
-	PerNASConnections    int            `yaml:"per_nas_connections"`
-	MaxConnections       int            `yaml:"max_connections"`
-	IdleTimeout          time.Duration  `yaml:"idle_timeout"`
-	MalformedBackoffBase time.Duration  `yaml:"malformed_backoff_base"`
-	MalformedBackoffMax  time.Duration  `yaml:"malformed_backoff_max"`
-	MalformedWindow      *time.Duration `yaml:"malformed_window"`
-	AuthFailureDelayBase time.Duration  `yaml:"auth_failure_delay_base"`
-	AuthFailureDelayMax  time.Duration  `yaml:"auth_failure_delay_max"`
-	AuthFailureWindow    *time.Duration `yaml:"auth_failure_window"`
+	MaxConnectionsPerDevice int            `yaml:"max_connections_per_device"`
+	MaxConnections          int            `yaml:"max_connections"`
+	IdleTimeout             time.Duration  `yaml:"idle_timeout"`
+	MalformedBackoffBase    time.Duration  `yaml:"malformed_backoff_base"`
+	MalformedBackoffMax     time.Duration  `yaml:"malformed_backoff_max"`
+	MalformedWindow         *time.Duration `yaml:"malformed_window"`
+	AuthFailureDelayBase    time.Duration  `yaml:"auth_failure_delay_base"`
+	AuthFailureDelayMax     time.Duration  `yaml:"auth_failure_delay_max"`
+	AuthFailureWindow       *time.Duration `yaml:"auth_failure_window"`
 }
 
 // sessionYAML mirrors the session block. ceiling_warning is a pointer so an
@@ -1256,13 +1255,13 @@ func daemonDefaults(c *Config, f fileConfig) error {
 	c.ReceiptMaxAge = orD(f.ReceiptMaxAge, 2*time.Hour)
 	c.Accounting = f.Accounting
 	c.Limits = limits.Config{
-		PerNASConnections:    orI(f.Limits.PerNASConnections, 32),
-		MaxConnections:       f.Limits.MaxConnections,
-		IdleTimeout:          orD(f.Limits.IdleTimeout, 30*time.Second),
-		MalformedBackoffBase: orD(f.Limits.MalformedBackoffBase, 100*time.Millisecond),
-		MalformedBackoffMax:  orD(f.Limits.MalformedBackoffMax, 5*time.Second),
-		MalformedWindow:      malformedWindow,
-		AuthFailureDelayBase: orD(f.Limits.AuthFailureDelayBase, 500*time.Millisecond),
+		MaxConnectionsPerDevice: orI(f.Limits.MaxConnectionsPerDevice, 32),
+		MaxConnections:          f.Limits.MaxConnections,
+		IdleTimeout:             orD(f.Limits.IdleTimeout, 30*time.Second),
+		MalformedBackoffBase:    orD(f.Limits.MalformedBackoffBase, 100*time.Millisecond),
+		MalformedBackoffMax:     orD(f.Limits.MalformedBackoffMax, 5*time.Second),
+		MalformedWindow:         malformedWindow,
+		AuthFailureDelayBase:    orD(f.Limits.AuthFailureDelayBase, 500*time.Millisecond),
 		// 2s, not 5s: the ceiling has to stay under the reply timeout of the
 		// devices being answered, or the FAIL it delays arrives after the
 		// device has given up and is read as an unreachable server — which
@@ -1304,7 +1303,7 @@ func resolveKeys(c *Config, raw []byte) error {
 // broker's role broker.state_dir takes the revocations file's place
 // (Ruling 12): required, absolute, a directory that exists.
 func checkBroker(c Config, b BrokerConfig, role Role) (*BrokerConfig, error) {
-	id, err := checkIdentity(b.IdentitySet, b.ClientCAFile)
+	id, err := checkIdentity(b.IdentitySet)
 	if err != nil {
 		return nil, err
 	}
@@ -1381,15 +1380,15 @@ func checkBroker(c Config, b BrokerConfig, role Role) (*BrokerConfig, error) {
 	}
 	// orI maps 0 alone to the default, so a negative value reaches the
 	// bound and is refused.
-	b.MaxConnsPerPrincipal = orI(b.MaxConnsPerPrincipal, 4)
-	if b.MaxConnsPerPrincipal < 1 || b.MaxConnsPerPrincipal > 64 {
-		return nil, fmt.Errorf("config: broker.max_conns_per_principal must be between 1 and 64; got %d",
-			b.MaxConnsPerPrincipal)
+	b.MaxConnectionsPerPrincipal = orI(b.MaxConnectionsPerPrincipal, 4)
+	if b.MaxConnectionsPerPrincipal < 1 || b.MaxConnectionsPerPrincipal > 64 {
+		return nil, fmt.Errorf("config: broker.max_connections_per_principal must be between 1 and 64; got %d",
+			b.MaxConnectionsPerPrincipal)
 	}
-	b.MaxPendingConnsPerSource = orI(b.MaxPendingConnsPerSource, 16)
-	if b.MaxPendingConnsPerSource < 1 || b.MaxPendingConnsPerSource > 256 {
-		return nil, fmt.Errorf("config: broker.max_pending_conns_per_source must be between 1 and 256; got %d",
-			b.MaxPendingConnsPerSource)
+	b.MaxPendingConnectionsPerSource = orI(b.MaxPendingConnectionsPerSource, 16)
+	if b.MaxPendingConnectionsPerSource < 1 || b.MaxPendingConnectionsPerSource > 256 {
+		return nil, fmt.Errorf("config: broker.max_pending_connections_per_source must be between 1 and 256; got %d",
+			b.MaxPendingConnectionsPerSource)
 	}
 	if role == RoleDaemon {
 		if err := ownRevocationsFile(c, b); err != nil {
@@ -1400,7 +1399,7 @@ func checkBroker(c Config, b BrokerConfig, role Role) (*BrokerConfig, error) {
 	switch {
 	case b.CertificateStatus == nil && x509:
 		return nil, fmt.Errorf("config: broker.certificate_status is required when people or workloads sign " +
-			"in with certificates (broker.client_ca_file, or type x509 under broker.identity): set crls or ocsp, which " +
+			"in with certificates (type x509 under broker.identity): set crls or ocsp, which " +
 			"say whether a certificate was revoked. {disabled: true} checks neither, so a certificate your CA revoked " +
 			"keeps working until you also run `port49 revoke --cert`; use it only for a trial")
 	case b.CertificateStatus != nil && !x509:
@@ -1606,7 +1605,7 @@ func (c Config) Keyring() map[string]keyring.Set {
 
 // KeySecretRefsOf reads key_secret_refs from a port49d.yaml's bytes, with
 // Load's defaults and checks and no secret read, as InventoryLimitsOf reads its
-// bound: what `port49 policy test --config` holds a policy's key references
+// bound: what `port49 policy test --port49d-config` holds a policy's key references
 // to. A typo is an error, never the default.
 func KeySecretRefsOf(raw []byte) (secretref.Allowance, error) {
 	f, _, err := decodeDefaulted(raw, RoleDaemon)
@@ -1626,7 +1625,7 @@ func KeySecretRefsOf(raw []byte) (secretref.Allowance, error) {
 
 // SessionWarningOf reads session.ceiling_warning and
 // session.ceiling_warning_platforms from a port49d.yaml's bytes, with Load's
-// default and checks and no secret read: what `port49 policy test --config`
+// default and checks and no secret read: what `port49 policy test --port49d-config`
 // adds to the size of a login reply.
 func SessionWarningOf(raw []byte) (within time.Duration, platforms []string, err error) {
 	f, _, err := decodeDefaulted(raw, RoleDaemon)
@@ -1777,8 +1776,8 @@ func ownRevocationsFile(c Config, b BrokerConfig) error {
 	}
 	others := []struct{ key, path string }{
 		{"broker.policy_file", b.PolicyFile}, {"broker.tls_cert_file", b.TLSCertFile},
-		{"broker.tls_key_file", b.TLSKeyFile}, {"broker.client_ca_file", b.ClientCAFile},
-		{"broker.identity.machines[].trust_anchor_file", b.WorkloadCAFile},
+		{"broker.tls_key_file", b.TLSKeyFile}, {"broker.identity.humans[].client_ca_file", b.ClientCAFile},
+		{"broker.identity.machines[].client_ca_file", b.WorkloadCAFile},
 		{"inventory_file", c.InventoryFile}, {"accounting.spool_path", c.Accounting.SpoolPath},
 	}
 	for _, iss := range identityIssuers(&b) {
@@ -1865,8 +1864,8 @@ func checkCertificateStatus(cs *CertificateStatusConfig, b BrokerConfig) error {
 	others := []namedPath{
 		{"broker.revocations_file", b.RevocationsFile}, {"broker.revocations_file's marker", marker},
 		{"broker.policy_file", b.PolicyFile}, {"broker.tls_cert_file", b.TLSCertFile},
-		{"broker.tls_key_file", b.TLSKeyFile}, {"broker.client_ca_file", b.ClientCAFile},
-		{"broker.identity.machines[].trust_anchor_file", b.WorkloadCAFile},
+		{"broker.tls_key_file", b.TLSKeyFile}, {"broker.identity.humans[].client_ca_file", b.ClientCAFile},
+		{"broker.identity.machines[].client_ca_file", b.WorkloadCAFile},
 	}
 	for _, iss := range identityIssuers(&b) {
 		others = append(others, namedPath{"broker.identity's kept keys for " + iss,
@@ -2599,8 +2598,8 @@ func checkPositive(c Config) error {
 		return fmt.Errorf("config: receipt_idle_ttl (%s) is longer than receipt_max_age (%s): "+
 			"the window can never slide, so the idle bound does nothing", c.ReceiptIdleTTL, c.ReceiptMaxAge)
 	}
-	if c.Limits.PerNASConnections < 1 {
-		return fmt.Errorf("config: limits.per_nas_connections must be at least 1; got %d", c.Limits.PerNASConnections)
+	if c.Limits.MaxConnectionsPerDevice < 1 {
+		return fmt.Errorf("config: limits.max_connections_per_device must be at least 1; got %d", c.Limits.MaxConnectionsPerDevice)
 	}
 	return nil
 }

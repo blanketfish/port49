@@ -284,7 +284,7 @@ func TestDiagnoseNotesAPacketSentUnencrypted(t *testing.T) {
 	}
 	code, out, errs := diagRun(t, "", "--config", cfg, "--device", "leaf-19", "--capture", writeCapture(t, diagPcap(segs)))
 	if code != 1 || out != "no key port49d holds validates this packet\n" ||
-		errs != "port49d keys-diagnose: the device sent this packet unencrypted, so no key applies\n" {
+		errs != "port49d key diagnose: the device sent this packet unencrypted, so no key applies\n" {
 		t.Fatalf("exit %d, stdout %q, stderr %q", code, out, errs)
 	}
 	if strings.Contains(errs, "fake-") || strings.Contains(out, "fake-") {

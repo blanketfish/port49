@@ -197,7 +197,7 @@ keys.<name>.retired.[].retire_after:
   short: "Not allowed on a `retired` version."
   full: *key_retire
 
-limits.per_nas_connections:
+limits.max_connections_per_device:
   short: "The most connections one device address may have open."
   full: "Most simultaneous connections from one device address. Default `32`; at least `1`. Needs a restart."
 limits.max_connections:
@@ -301,9 +301,6 @@ broker.tls_ca_bundle_file:
 broker.tls_key_file:
   short: "The private key of the broker's certificate. Only port49's user or root may own it, and nobody else may read it."
   full: "The server certificate's private key. Default `/etc/port49/broker/broker-key.pem`; without that file the broker does not start and says so. It must be owned by port49's user or root, with no group or other mode bit, not a symlink, and at most 1 MiB. Read once, at start."
-broker.client_ca_file:
-  short: "The one CA that signs people's client certificates. A short form of an `x509` entry under `broker.identity.humans`; don't set both."
-  full: "The CA certificate that signs people's client certificates; the file must hold exactly one. A short way to write one `x509` verifier under `broker.identity.humans`. Use it or `broker.identity`, not both; with `broker.identity`, set `trust_anchor_file` on the x509 verifier instead. Read once, at start."
 broker.identity:
   short: "Who may sign in, and how the broker checks them. At least one entry is needed under `humans` or `machines`."
   full: "Who the broker accepts, and how it checks them. `humans` lists the ways people sign in, and `machines` the ways scripts, jobs and workloads do. The config is refused if neither list holds a verifier, because the broker would accept no one. The other keys here apply to every verifier: how old a token may be, certificate issuance, and the second factors a policy can ask for."
@@ -316,7 +313,7 @@ broker.identity.machines:
 broker.identity.humans.[].type:
   short: "The way to sign in: `x509`, `oidc` or `directory_password`."
   full: &id_type "Which kind of verifier this is. Under `humans`: `x509`, `oidc` or `directory_password`. Under `machines`: `x509` (a workload certificate), `oidc` or `k8s`. Each type accepts only its own keys; another type's key is refused."
-broker.identity.humans.[].trust_anchor_file:
+broker.identity.humans.[].client_ca_file:
   short: "`x509`: the one CA certificate that signs people's certificates."
   full: &id_anchor "`x509` only: the PEM file of the one CA certificate that client certificates must chain to. At most one `x509` verifier per list, and the two lists may not name the same file. Read once, at start."
 broker.identity.humans.[].issuer:
@@ -370,7 +367,7 @@ broker.identity.humans.[].totp_label:
 broker.identity.machines.[].type:
   short: "The way to sign in: `x509`, `oidc` or `k8s`."
   full: *id_type
-broker.identity.machines.[].trust_anchor_file:
+broker.identity.machines.[].client_ca_file:
   short: "`x509`: the one CA certificate that signs workload certificates. Not the same file as under `humans`."
   full: *id_anchor
 broker.identity.machines.[].spiffe_trust_domains:
@@ -457,10 +454,10 @@ broker.policy_watch_interval:
 broker.revocations_file:
   short: "Only in `port49d.yaml`, with the memory store: where port49d saves revocations, so that a restart keeps them. Make the file once with `port49d init-revocations`."
   full: "port49d.yaml only (refused in `port49-broker.yaml`): where port49d saves the revocations made with `port49 revoke`, so that a restart does not forget them. Required in a `broker:` block, which port49d.yaml accepts only on the memory store. Its directory must exist and be writable by port49's user or root alone, and the name may not be a symlink. port49d never creates it: run `port49d init-revocations` once per install. port49d rewrites it, mode 0600 and atomically, after every revocation and lift. Needs a restart."
-broker.max_conns_per_principal:
+broker.max_connections_per_principal:
   short: "The most connections to the broker one person or workload may have, `1` to `64`."
   full: "The most broker connections one principal may hold; a new one closes the oldest idle one, and is refused with 503 when all are busy. Default `4`; `1` to `64`. Needs a restart."
-broker.max_pending_conns_per_source:
+broker.max_pending_connections_per_source:
   short: "The most connections one address may open before the broker knows who is calling, `1` to `256`."
   full: "The most connections one address may have open before the broker knows who is calling. The broker closes the next one. Default `16`; `1` to `256`. Needs a restart."
 broker.certificate_status.disabled:
@@ -968,7 +965,7 @@ _group.broker.identity.machines: |
     identity:
       machines:
         - type: x509
-          trust_anchor_file: /etc/port49/broker/workload-ca.pem
+          client_ca_file: /etc/port49/broker/workload-ca.pem
           spiffe_trust_domains: [example.com]
   ```
 _group.broker.certificate_status: |

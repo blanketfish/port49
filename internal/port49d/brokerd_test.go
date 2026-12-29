@@ -122,7 +122,7 @@ broker:
   listen: "127.0.0.1:0"
   tls_cert_file: %s
   tls_key_file: %s
-  client_ca_file: %s
+  identity: {humans: [{type: x509, client_ca_file: %s}]}
   policy_file: %s
   state_dir: %s
   policy_watch_interval: 1s

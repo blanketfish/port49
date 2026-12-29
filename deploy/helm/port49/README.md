@@ -78,11 +78,11 @@ Every secret is a file in a Kubernetes Secret.
     ```sh title="Where you run kubectl and helm"
     mkdir -m 0700 -p ~/port49-secrets
     ```
-2. Make the encryption key with [`port49d key sealing`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-sealing). It encrypts what port49
+2. Make the encryption key with [`port49d key encryption`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-encryption). It encrypts what port49
    keeps in etcd:
 
     ```sh title="Where you run kubectl and helm"
-    port49d key sealing --dir ~/port49-secrets --daemon-user "$(id -un)" --broker-user "$(id -un)"
+    port49d key encryption --dir ~/port49-secrets --port49d-user "$(id -un)" --broker-user "$(id -un)"
     ```
 
     !!! warning "Copy `~/port49-secrets/encryption.key` to offline storage now"
@@ -92,7 +92,7 @@ Every secret is a file in a Kubernetes Secret.
    [`port49d key device`](https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-key-device). A group of devices can share one:
 
     ```sh title="Where you run kubectl and helm"
-    port49d key device core_v1 --dir ~/port49-secrets --device-owner "$(id -un)" --device-group "$(id -gn)"
+    port49d key device core_v1 --dir ~/port49-secrets --owner "$(id -un)" --group "$(id -gn)"
     ```
 
     You type this key into each device later. `cat ~/port49-secrets/core_v1` shows it: do that where nobody else sees your screen.
@@ -274,7 +274,7 @@ config:
 ```
 
 **More than one.** Put one entry for each way under `humans:`. For certificates that is
-`- {type: x509, trust_anchor_file: /etc/port49/sign-in-ca/people-ca.pem}`, with `signInCASecret` and `certificate_status` as above.
+`- {type: x509, client_ca_file: /etc/port49/sign-in-ca/people-ca.pem}`, with `signInCASecret` and `certificate_status` as above.
 
 ## 5. Give port49 its etcd roles
 

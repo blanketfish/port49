@@ -2037,9 +2037,9 @@ func TestPolicyTestReadsTheKeysFromThePolicy(t *testing.T) {
 		"a keys block": {head + groups + keys("env:PORT49_KEY_NEW"), nil, 0, "report: key k version 2 has no retire_after"},
 		"no keys block, with key_groups": {head + groups, nil, 1,
 			"keys: the policy declares no keys: block"},
-		"no keys block, no key_groups":   {head, nil, 1, "keys: the policy declares no keys: block"},
-		"a ref outside the allowance":    {head + groups + keys("env:PORT49_ENC_V2"), nil, 1, "outside key_secret_refs"},
-		"the same, --config widening it": {head + groups + keys("env:PORT49_ENC_V2"), []string{"--config", cfgFile}, 0, ""},
+		"no keys block, no key_groups":           {head, nil, 1, "keys: the policy declares no keys: block"},
+		"a ref outside the allowance":            {head + groups + keys("env:PORT49_ENC_V2"), nil, 1, "outside key_secret_refs"},
+		"the same, --port49d-config widening it": {head + groups + keys("env:PORT49_ENC_V2"), []string{"--port49d-config", cfgFile}, 0, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var out, errOut bytes.Buffer
@@ -2105,7 +2105,7 @@ func TestPolicyDiffRefusesARekeyedVersion(t *testing.T) {
 }
 
 // policy test says which allowance it checked the references against when no
-// --config named port49d.yaml's: a fleet that narrows key_secret_refs would
+// --port49d-config named port49d.yaml's: a fleet that narrows key_secret_refs would
 // otherwise see CI go green on a policy every port49d refuses (re-review 8, M1).
 const testRow = "tests:\n  - {subject: s, device: leaf-01, command: \"show version\", expect: permit}\n"
 
@@ -2118,15 +2118,15 @@ func TestPolicyTestSaysWhichAllowanceItChecked(t *testing.T) {
 	keyed := head + "keys:\n  k:\n    current: {version: 3, secret_ref: env:PORT49_KEY_NEW}\n"
 	cfg := write("port49d.yaml", "key_secret_refs: {env_prefix: PORT49_KEY_}\n")
 	const line = "keys: checked against the default key_secret_refs (env: variables starting PORT49_KEY_, file: under /etc/port49/keys); " +
-		"pass --config to check port49d.yaml's"
+		"pass --port49d-config to check port49d.yaml's"
 	for name, c := range map[string]struct {
 		policy string
 		args   []string
 		want   bool
 	}{
-		"a reference, no --config":    {keyed, nil, true},
-		"a reference, with --config":  {keyed, []string{"--config", cfg}, false},
-		"keys: {} names no reference": {head + "keys: {}\n", nil, false},
+		"a reference, no --port49d-config":   {keyed, nil, true},
+		"a reference, with --port49d-config": {keyed, []string{"--port49d-config", cfg}, false},
+		"keys: {} names no reference":        {head + "keys: {}\n", nil, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var out, errOut bytes.Buffer
@@ -2365,7 +2365,7 @@ func TestPolicyDiffFailsOnManyDevicesWithAnotherKey(t *testing.T) {
 			"Their logins fail until you change the devices\n"},
 		"four devices": {moved, 4, nil, 1, `If it is meant, add {key_from: prod_key, key_to: core_key, devices: 4, reason: "..."} under acknowledge: in the ` +
 			"same edit. If this undoes an edit of the last 24 hours, port49d takes it without an entry. If the devices already have the new key, their logins fail\n"},
-		"four with a limit of four": {moved, 4, []string{"--config", cfg}, 0, "keys: 4 devices get"},
+		"four with a limit of four": {moved, 4, []string{"--port49d-config", cfg}, 0, "keys: 4 devices get"},
 		"acknowledged":              {moved + entry, 4, nil, 0, "keys (acknowledged: new keys): 4 devices get"},
 		"one more than the entry":   {moved + entry, 5, nil, 1, "covers 4 devices, and this moves 5"},
 		"an entry for far more": {moved + strings.Replace(entry, "devices: 4", "devices: 9999", 1), 4, nil, 0,
@@ -2428,14 +2428,14 @@ func TestThePolicyCommandsRefuseAPolicyWithNoPlatformSet(t *testing.T) {
 	}
 }
 
-// The help of --config says what key_secret_refs is when the file leaves it out, which is the folder the three installs keep their
+// The help of --port49d-config says what key_secret_refs is when the file leaves it out, which is the folder the three installs keep their
 // keys in; no shipped config sets it.
 func TestTheConfigHelpNamesTheDefaultKeyFolder(t *testing.T) {
 	var out, errOut bytes.Buffer
 	run([]string{"policy", "test", "--help"}, &out, &errOut)
 	text := out.String() + errOut.String()
 	if !strings.Contains(text, "/etc/port49/keys") || strings.Contains(text, "config file in the packages") {
-		t.Errorf("the help of policy test --config: %s", text)
+		t.Errorf("the help of policy test --port49d-config: %s", text)
 	}
 }
 

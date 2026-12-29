@@ -129,14 +129,14 @@ password in a script instead.
     sudo tcpdump -s 0 -w leaf1.pcap 'tcp dst port 49 and src host 10.0.0.5'
     ```
 
-2. Ask [`port49d keys-diagnose`](../reference/commands/port49d.md#port49d-keys-diagnose) which key the device uses:
+2. Ask [`port49d key diagnose`](../reference/commands/port49d.md#port49d-key-diagnose) which key the device uses:
 
     === "systemd"
 
         On **the port49d server**:
 
         ```sh title="On the port49d server"
-        sudo -u port49d port49d keys-diagnose --device leaf1 --capture - < leaf1.pcap
+        sudo -u port49d port49d key diagnose --device leaf1 --capture - < leaf1.pcap
         ```
 
     === "Containers"
@@ -144,7 +144,7 @@ password in a script instead.
         In **the Compose folder**:
 
         ```sh title="On the port49d server, in the Compose folder"
-        docker compose exec -T port49d port49d keys-diagnose --device leaf1 --capture - < leaf1.pcap
+        docker compose exec -T port49d port49d key diagnose --device leaf1 --capture - < leaf1.pcap
         ```
 
     === "Helm"
@@ -152,7 +152,7 @@ password in a script instead.
         **Where you run kubectl and helm**:
 
         ```sh title="Where you run kubectl and helm"
-        kubectl -n port49 exec -i port49-port49d-0 -- port49d keys-diagnose --config /etc/port49/config/port49d.yaml --device leaf1 --capture - < leaf1.pcap
+        kubectl -n port49 exec -i port49-port49d-0 -- port49d key diagnose --config /etc/port49/config/port49d.yaml --device leaf1 --capture - < leaf1.pcap
         ```
 
 We haven't run the container and Helm commands of step 2.

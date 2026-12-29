@@ -36,7 +36,7 @@ func (s stack) withSignIn() *oidctest.Issuer {
 		s.t.Fatal(err)
 	}
 	cfg := string(b)
-	const x509 = "      - {type: x509, trust_anchor_file: /etc/port49/broker/client-ca.pem}\n"
+	const x509 = "      - {type: x509, client_ca_file: /etc/port49/broker/client-ca.pem}\n"
 	if !strings.Contains(cfg, x509) || !strings.Contains(cfg, "    # issuance: {}") {
 		s.t.Fatal("the shipped broker config no longer has the x509 entry and the commented issuance this test turns on")
 	}

@@ -31,7 +31,7 @@ func TestCoreDumpsAreTurnedOffBeforeTheConfigIsRead(t *testing.T) {
 	}
 }
 
-// The subcommands read secrets too (keys-diagnose loads every device secret,
+// The subcommands read secrets too (key diagnose loads every device secret,
 // revoke --offline opens the store with its key), so each turns core dumps off
 // before it reads its config. The warning goes to stderr alone.
 func TestSubcommandsTurnCoreDumpsOffBeforeTheyReadAnything(t *testing.T) {
@@ -43,7 +43,7 @@ func TestSubcommandsTurnCoreDumpsOffBeforeTheyReadAnything(t *testing.T) {
 		start func([]string) int
 		args  []string
 	}{
-		{"port49d", Main, []string{"keys-diagnose", "--config", absent}},
+		{"port49d", Main, []string{"key diagnose", "--config", absent}},
 		{"port49d", Main, []string{"revoke", "--offline", "--config", absent}},
 		{"port49-broker", BrokerMain, []string{"revoke", "--offline", "--config", absent}},
 	} {

@@ -55,7 +55,7 @@ func TestConfigRefusalsAreInPlainWords(t *testing.T) {
 		{"keys beside a policy", RoleDaemon, add("keys: {}\n"), "keys:", "move the block into /etc/port49/policy.yaml"},
 		{"a broker block on etcd", RoleDaemon, func(s string) string {
 			return strings.Replace(s, "policy: {file: /etc/port49/policy.yaml}\n", "broker:\n  listen: 127.0.0.1:0\n"+
-				"  tls_cert_file: /a\n  tls_key_file: /b\n  client_ca_file: /c\n  policy_file: /d\n"+
+				"  tls_cert_file: /a\n  tls_key_file: /b\n  identity: {humans: [{type: x509, client_ca_file: /c}]}\n  policy_file: /d\n"+
 				"  revocations_file: /e\n  certificate_status: {disabled: true}\n", 1)
 		}, "stores.directory.backend: etcd runs the broker as its own process", "into port49-broker.yaml"},
 		{"no etcd identity", RoleDaemon, swap("      daemon:", "#"), "stores.directory.etcd.daemon.cert_file is not set, so the default",
@@ -71,10 +71,10 @@ func TestConfigRefusalsAreInPlainWords(t *testing.T) {
 			"broker.state_dir /nonexistent-p49", "If the broker has run here before, mount the volume that holds it"},
 		{"no certificate_status", RoleBroker, swap("  certificate_status: {disabled: true}\n", ""),
 			"broker.certificate_status is required", "set crls or ocsp"},
-		{"an identity provider nothing uses", RoleBroker, swap("  client_ca_file: /etc/port49/clients-ca.pem\n", "  identity:\n"+
+		{"an identity provider nothing uses", RoleBroker, swap("  identity: {humans: [{type: x509, client_ca_file: /etc/port49/clients-ca.pem}]}\n", "  identity:\n"+
 			"    humans: [{type: oidc, issuer: \"https://idp.example.com\", client_id: p, principal_claim: email, "+
 			"principal_domains: [example.com]}]\n"), "broker.identity.humans[0]", "add `issuance: {}`"},
-		{"a password with no second factor", RoleBroker, swap("  client_ca_file: /etc/port49/clients-ca.pem\n", "  identity:\n"+
+		{"a password with no second factor", RoleBroker, swap("  identity: {humans: [{type: x509, client_ca_file: /etc/port49/clients-ca.pem}]}\n", "  identity:\n"+
 			"    humans: [{type: directory_password, principal_domains: [example.com]}]\n"),
 			"broker.identity.humans[0].second_factor", "set it to totp"},
 		{"a key file in the policy's key directory", RoleDaemon, add("key_secret_refs: {env_prefix: PORT49_ENC_}\n"),

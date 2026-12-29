@@ -132,7 +132,7 @@ func TestTheDocsKeepSecretsOutOfTheRepository(t *testing.T) {
 	}
 
 	for _, bad := range []string{
-		"port49d key device core_v1 --dir . --device-owner me",
+		"port49d key device core_v1 --dir . --owner me",
 		"kubectl create secret generic x \\\n  --from-file=core_v1=./core_v1",
 		"head -c 32 /dev/urandom | base64 > repository-password",
 		"install -m 0600 /dev/stdin source-token",

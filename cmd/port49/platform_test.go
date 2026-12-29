@@ -683,13 +683,13 @@ func TestPlatformExportClasses(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, errb bytes.Buffer
-	if code := run([]string{"platform", "export", "--set", platformtest.Version, "--classes", "--config", cfg, "juniper_junos"},
+	if code := run([]string{"platform", "export", "--set", platformtest.Version, "--classes", "--port49d-config", cfg, "juniper_junos"},
 		&out, &errb); code != 1 || !strings.Contains(errb.String(), "projects nothing") {
 		t.Fatalf("test set: code %d\n%s%s", code, out.String(), errb.String())
 	}
 	out.Reset()
 	errb.Reset()
-	if code := run([]string{"platform", "export", "--classes", "--config", cfg, "juniper_junos"}, &out, &errb); code != 0 ||
+	if code := run([]string{"platform", "export", "--classes", "--port49d-config", cfg, "juniper_junos"}, &out, &errb); code != 0 ||
 		!strings.Contains(errb.String(), "platform set 1.4.0") ||
 		!strings.Contains(out.String(), "delete system login class p49-remote\n"+
 			"set system login class p49-remote idle-timeout 480\n") ||
@@ -714,10 +714,10 @@ func TestPlatformExportClasses(t *testing.T) {
 		t.Fatalf("templates:\n%s", out.String())
 	}
 	for _, args := range [][]string{
-		{"platform", "show", "--classes", "--config", cfg, "juniper_junos"},
+		{"platform", "show", "--classes", "--port49d-config", cfg, "juniper_junos"},
 		{"platform", "export", "--classes", "juniper_junos"},
-		{"platform", "export", "--config", cfg, "juniper_junos"},
-		{"platform", "export", "--classes", "--config", cfg, "--all", "--dir", t.TempDir()},
+		{"platform", "export", "--port49d-config", cfg, "juniper_junos"},
+		{"platform", "export", "--classes", "--port49d-config", cfg, "--all", "--dir", t.TempDir()},
 	} {
 		if code := run(args, &out, &errb); code != 2 {
 			t.Errorf("%q: code %d", args, code)
@@ -891,7 +891,7 @@ func TestAProjectionRefusalFailsTheGates(t *testing.T) {
 }
 
 // check-config holds a Junos device to the reference export --classes
-// writes: it needs --config for the classes' idle-timeout, passes the
+// writes: it needs --port49d-config for the classes' idle-timeout, passes the
 // reference itself, fails a template class carrying an allow (I8, M8), and
 // fails a management service but the CLI's (branch M; Task 13a).
 func TestCheckConfigHoldsAJunosDeviceToTheReference(t *testing.T) {
@@ -903,7 +903,7 @@ func TestCheckConfigHoldsAJunosDeviceToTheReference(t *testing.T) {
 		t.Fatal(err)
 	}
 	var ref, errb bytes.Buffer
-	if code := run([]string{"platform", "export", "--policy", pol, "--inventory", inv, "--classes", "--config", cfg,
+	if code := run([]string{"platform", "export", "--policy", pol, "--inventory", inv, "--classes", "--port49d-config", cfg,
 		"juniper_junos"}, &ref, &errb); code != 0 {
 		t.Fatalf("export: code %d\n%s", code, errb.String())
 	}
@@ -924,22 +924,22 @@ func TestCheckConfigHoldsAJunosDeviceToTheReference(t *testing.T) {
 	write()
 	var out bytes.Buffer
 	args := []string{"devices", "check-config", "--policy", pol, "--inventory", inv, "--device", "srx-01"}
-	if code := run(append(args, device), &out, &errb); code != 2 || !strings.Contains(errb.String(), "pass --config") {
-		t.Fatalf("no --config: code %d\n%s%s", code, out.String(), errb.String())
+	if code := run(append(args, device), &out, &errb); code != 2 || !strings.Contains(errb.String(), "pass --port49d-config") {
+		t.Fatalf("no --port49d-config: code %d\n%s%s", code, out.String(), errb.String())
 	}
 	out.Reset()
-	if code := run(append(args, "--config", cfg, device), &out, &errb); code != 0 {
+	if code := run(append(args, "--port49d-config", cfg, device), &out, &errb); code != 0 {
 		t.Fatalf("the reference: code %d\n%s%s", code, out.String(), errb.String())
 	}
 	write(`set system login class p49-remote allow-commands "^configure"`)
 	out.Reset()
-	if code := run(append(args, "--config", cfg, device), &out, &errb); code != 1 ||
+	if code := run(append(args, "--port49d-config", cfg, device), &out, &errb); code != 1 ||
 		!strings.Contains(out.String(), "TEMPLATE: "+device+":") {
 		t.Fatalf("drift: code %d\n%s%s", code, out.String(), errb.String())
 	}
 	write("set system services netconf ssh")
 	out.Reset()
-	if code := run(append(args, "--config", cfg, device), &out, &errb); code != 1 ||
+	if code := run(append(args, "--port49d-config", cfg, device), &out, &errb); code != 1 ||
 		!strings.Contains(out.String(), "SERVICE: "+device+":") {
 		t.Fatalf("netconf: code %d\n%s%s", code, out.String(), errb.String())
 	}
@@ -952,7 +952,7 @@ func TestCheckConfigHoldsAJunosDeviceToTheReference(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := run(append(args, "--config", cfg, device), &out, &errb); code != 0 {
+	if code := run(append(args, "--port49d-config", cfg, device), &out, &errb); code != 0 {
 		t.Fatalf("netconf after the key is out of the block: code %d\n%s%s", code, out.String(), errb.String())
 	}
 }
@@ -975,7 +975,7 @@ func TestCheckConfigWithoutEntryDenyListForbidsNetconf(t *testing.T) {
 	check := func(extra string) (int, string) {
 		t.Helper()
 		var ref, out, errb bytes.Buffer
-		if code := run([]string{"platform", "export", "--policy", pol, "--inventory", inv, "--classes", "--config", cfg,
+		if code := run([]string{"platform", "export", "--policy", pol, "--inventory", inv, "--classes", "--port49d-config", cfg,
 			"juniper_junos"}, &ref, &errb); code != 0 {
 			t.Fatalf("export: code %d\n%s", code, errb.String())
 		}
@@ -990,7 +990,7 @@ func TestCheckConfigWithoutEntryDenyListForbidsNetconf(t *testing.T) {
 			t.Fatal(err)
 		}
 		code := run([]string{"devices", "check-config", "--policy", pol, "--inventory", inv, "--device", "srx-01",
-			"--config", cfg, device}, &out, &errb)
+			"--port49d-config", cfg, device}, &out, &errb)
 		return code, out.String() + errb.String()
 	}
 	pin("")
@@ -1003,7 +1003,7 @@ func TestCheckConfigWithoutEntryDenyListForbidsNetconf(t *testing.T) {
 	}
 }
 
-// Under --batch, --config belongs to the whole run: a projected device reads
+// Under --batch, --port49d-config belongs to the whole run: a projected device reads
 // it, a device on a platform that projects nothing ignores it, and a mixed
 // fleet passes in one run. A projected device without it is still a usage
 // outcome (exit 2).
@@ -1019,7 +1019,7 @@ key_groups:
 		t.Fatal(err)
 	}
 	var ref, out, errb bytes.Buffer
-	if code := run([]string{"platform", "export", "--policy", pol, "--inventory", inv, "--classes", "--config", cfg,
+	if code := run([]string{"platform", "export", "--policy", pol, "--inventory", inv, "--classes", "--port49d-config", cfg,
 		"juniper_junos"}, &ref, &errb); code != 0 {
 		t.Fatalf("export: code %d\n%s", code, errb.String())
 	}
@@ -1039,16 +1039,16 @@ key_groups:
 		t.Fatal(err)
 	}
 	args := []string{"devices", "check-config", "--policy", pol, "--inventory", inv, "--batch"}
-	if code := run(append(args, "--config", cfg, srx, leaf), &out, &errb); code != 0 ||
+	if code := run(append(args, "--port49d-config", cfg, srx, leaf), &out, &errb); code != 0 ||
 		!strings.Contains(out.String(), "batch: 2 configurations checked, 0 failed\n") {
 		t.Fatalf("mixed: code %d\n%s%s", code, out.String(), errb.String())
 	}
 	out.Reset()
 	errb.Reset()
-	if code := run(append(args, srx, leaf), &out, &errb); code != 2 || !strings.Contains(errb.String(), "pass --config") ||
+	if code := run(append(args, srx, leaf), &out, &errb); code != 2 || !strings.Contains(errb.String(), "pass --port49d-config") ||
 		!strings.Contains(errb.String(), srx+": on juniper_junos port49 sends") ||
 		!strings.Contains(out.String(), "batch: 2 configurations checked, 1 failed\n") {
-		t.Fatalf("no --config: code %d\n%s%s", code, out.String(), errb.String())
+		t.Fatalf("no --port49d-config: code %d\n%s%s", code, out.String(), errb.String())
 	}
 	// A path with a format verb in it is named literally, and the platform
 	// is not lost to it.
@@ -1077,7 +1077,7 @@ key_groups:
 	}
 	out.Reset()
 	errb.Reset()
-	if code := run(append(args, "--config", cfg, grouped), &out, &errb); code != 1 ||
+	if code := run(append(args, "--port49d-config", cfg, grouped), &out, &errb); code != 1 ||
 		!strings.Contains(errb.String(), grouped+": ") || strings.Contains(errb.String(), grouped+": "+grouped) {
 		t.Fatalf("grouped: code %d\n%s%s", code, out.String(), errb.String())
 	}
@@ -1129,7 +1129,7 @@ func TestPlatformUpgradeGatesDenyReachBitsAndPreviewsTheOverflow(t *testing.T) {
 func TestExportSaysEachClassAge(t *testing.T) {
 	pol, inv, cfg := ageFixture(t)
 	var out, errb bytes.Buffer
-	if code := run([]string{"platform", "export", "--policy", pol, "--inventory", inv, "--classes", "--config", cfg,
+	if code := run([]string{"platform", "export", "--policy", pol, "--inventory", inv, "--classes", "--port49d-config", cfg,
 		"juniper_junos"}, &out, &errb); code != 0 {
 		t.Fatalf("code %d\n%s", code, errb.String())
 	}
@@ -1153,7 +1153,7 @@ func TestExportSaysEachClassAge(t *testing.T) {
 		t.Fatal(err)
 	}
 	out.Reset()
-	if code := run([]string{"platform", "export", "--policy", pol, "--inventory", inv, "--classes", "--config", cfg,
+	if code := run([]string{"platform", "export", "--policy", pol, "--inventory", inv, "--classes", "--port49d-config", cfg,
 		"juniper_junos"}, &out, &errb); code != 0 {
 		t.Fatalf("never: code %d\n%s", code, errb.String())
 	}
@@ -1168,7 +1168,7 @@ func TestExportSaysEachClassAge(t *testing.T) {
 func TestExportWithoutAPolicySaysNoPolicyWasRead(t *testing.T) {
 	_, _, cfg := ageFixture(t)
 	var out, errb bytes.Buffer
-	if code := run([]string{"platform", "export", "--classes", "--config", cfg, "juniper_junos"}, &out, &errb); code != 0 {
+	if code := run([]string{"platform", "export", "--classes", "--port49d-config", cfg, "juniper_junos"}, &out, &errb); code != 0 {
 		t.Fatalf("code %d\n%s", code, errb.String())
 	}
 	header := errb.String()

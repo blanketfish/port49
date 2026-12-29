@@ -280,7 +280,7 @@ func ReadInventoryCAs(clientCAFile string) (*inventory.ClientCAs, error) {
 }
 
 // ReadAnchor reads a trust anchor file: exactly one certificate, a CA's, as
-// client_ca_file and each trust_anchor_file must hold (design §19 step 3;
+// client_ca_file and each client_ca_file must hold (design §19 step 3;
 // plan 8 for the workload anchor).
 func ReadAnchor(path string) (*x509.Certificate, error) {
 	anchors, err := readAnchors(path, 1)

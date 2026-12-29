@@ -71,7 +71,7 @@ func TestAWorkloadBrokerBuildsAndSaysWhatItTrusts(t *testing.T) {
 		t.Fatal(err)
 	}
 	if b.Workload == nil || !b.Workload.Anchor.Equal(ca.Cert) || len(anchors) != 2 ||
-		anchors[1].key != "broker.identity.machines[].trust_anchor_file" {
+		anchors[1].key != "broker.identity.machines[].client_ca_file" {
 		t.Fatalf("workload %+v anchors %+v", b.Workload, anchors)
 	}
 	for _, want := range []string{
@@ -131,7 +131,7 @@ func TestAnUnreadableAnchorNamesItsKey(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "gone.pem")
 	cfg.Broker.WorkloadCAFile = missing
 	if err := buildWith(cfg); err == nil || !strings.Contains(err.Error(),
-		"broker.identity.machines[].trust_anchor_file "+missing+": lstat "+missing) {
+		"broker.identity.machines[].client_ca_file "+missing+": lstat "+missing) {
 		t.Fatalf("workload anchor: %v", err)
 	}
 	cfg.Broker.WorkloadCAFile = ""
@@ -154,8 +154,8 @@ func TestAnAnchorSignedByTheOtherRefusesTheStart(t *testing.T) {
 		"the human anchor signs the workload anchor": {root.Cert, sub.Cert},
 		"the workload anchor signs the human anchor": {sub.Cert, root.Cert},
 	} {
-		err := distinctAnchors(namedAnchor{key: "broker.client_ca_file", cert: c.human},
-			namedAnchor{key: "broker.identity.machines[].trust_anchor_file", cert: c.workload})
+		err := distinctAnchors(namedAnchor{key: "broker.identity.humans[].client_ca_file", cert: c.human},
+			namedAnchor{key: "broker.identity.machines[].client_ca_file", cert: c.workload})
 		if err == nil || !strings.Contains(err.Error(), "chains to both anchors and is refused at every request; anchor each "+
 			"list at its own issuing CA") {
 			t.Errorf("%s: %v", name, err)
@@ -190,16 +190,16 @@ func TestCertificateStatusCoversBothAnchors(t *testing.T) {
 	if uncoveredAnchor(ccfg, human.Cert) || !uncoveredAnchor(ccfg, work.Cert) {
 		t.Fatal("coverage: the users' anchor is covered and the workloads' is not")
 	}
-	wa := namedAnchor{key: "broker.identity.machines[].trust_anchor_file", cert: work.Cert}
+	wa := namedAnchor{key: "broker.identity.machines[].client_ca_file", cert: work.Cert}
 	// What the start says follows on_unavailable: refuse answers 503, allow
 	// admits the certificate unchecked.
 	line := anchorCoverLine(wa, ccfg, "refuse")
-	if !strings.Contains(line, "every certificate under \"CN=Workloads CA\" (broker.identity.machines[].trust_anchor_file) "+
+	if !strings.Contains(line, "every certificate under \"CN=Workloads CA\" (broker.identity.machines[].client_ca_file) "+
 		"will be refused (503; final at port49 workload)") || !strings.Contains(line, "turn the CA's CRL on") {
 		t.Fatalf("uncovered, refuse: %q", line)
 	}
 	line = anchorCoverLine(wa, ccfg, "allow")
-	if !strings.Contains(line, "every certificate under \"CN=Workloads CA\" (broker.identity.machines[].trust_anchor_file) "+
+	if !strings.Contains(line, "every certificate under \"CN=Workloads CA\" (broker.identity.machines[].client_ca_file) "+
 		"will be admitted with its revocation status unchecked (on_unavailable: allow)") ||
 		strings.Contains(line, "refused") || !strings.Contains(line, "turn the CA's CRL on") {
 		t.Fatalf("uncovered, allow: %q", line)
@@ -242,8 +242,8 @@ func workloadRunConfig(t *testing.T, b *config.BrokerConfig, workPath string) st
 	if !bytes.Contains(raw, []byte(was)) {
 		t.Fatalf("writeRunConfig no longer writes %q", was)
 	}
-	now := "  identity:\n    humans: [{type: x509, trust_anchor_file: " + b.ClientCAFile + "}]\n" +
-		"    machines: [{type: x509, trust_anchor_file: " + workPath + ", spiffe_trust_domains: [corp.example.com]}]\n"
+	now := "  identity:\n    humans: [{type: x509, client_ca_file: " + b.ClientCAFile + "}]\n" +
+		"    machines: [{type: x509, client_ca_file: " + workPath + ", spiffe_trust_domains: [corp.example.com]}]\n"
 	if err := os.WriteFile(cfgPath, bytes.Replace(raw, []byte(was), []byte(now), 1), 0o600); err != nil {
 		t.Fatal(err)
 	}

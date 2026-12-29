@@ -17,7 +17,7 @@ Look up a word here. To see them in use, read [How a login works](../start/how-a
 | device | A router, switch or firewall. port49d knows it by the address it connects from. |
 | directory | Your LDAP server or Active Directory, where people's groups are. |
 | directory store | The etcd that keeps what must be the same everywhere, such as revocations. All regions share one. |
-| encryption key | The key that encrypts what port49 keeps in etcd. Every port49d and broker has the same one. You make it once, with [`port49d key sealing`](commands/port49d.md#port49d-key-sealing). |
+| encryption key | The key that encrypts what port49 keeps in etcd. Every port49d and broker has the same one. You make it once, with [`port49d key encryption`](commands/port49d.md#port49d-key-encryption). |
 | enrollment store | Where the broker keeps each person's authenticator (second factor) for directory password sign-in. You make it once, with [`port49-broker init-enrollments`](commands/port49-broker.md#port49-broker-init-enrollments). |
 | etcd | The database port49 uses. It is a separate program that you install and look after. |
 | grant | A line in the policy that gives someone (a subject) some roles on some devices (a scope). |

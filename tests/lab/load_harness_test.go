@@ -1214,7 +1214,7 @@ broker:
   listen: %q
   tls_cert_file: %s
   tls_key_file: %s
-  client_ca_file: %s
+  identity: {humans: [{type: x509, client_ca_file: %s}]}
   policy_file: %s
   state_dir: %s
   policy_watch_interval: 5s
@@ -1390,7 +1390,7 @@ const loadClientTimeout = 30 * time.Second
 // loadBrokerTransport is a machine principal's transport to the broker. The
 // real agent never opens more than one connection to the broker
 // (internal/agent/agent.go, MaxConnsPerHost: 1), so a burst of forks queues on
-// that one connection; the broker's per-principal cap (max_conns_per_principal,
+// that one connection; the broker's per-principal cap (max_connections_per_principal,
 // spec §13 decision 53 ruling 8) evicts the oldest of a fifth. A transport
 // without the limit would open one connection a concurrent mint and have the
 // broker evict most of them, which the shipped client never does.

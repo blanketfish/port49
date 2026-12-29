@@ -17,7 +17,7 @@ last device list. etcd has three members of its own.
     You need a working [first server](systemd.md) and a new Linux server. For a third or fourth server, do these steps again.
 
     !!! warning "Never make new keys on the new server"
-        Don't run `port49d key sealing` or `port49-broker init-issuing-ca` there. With other keys the servers can't read each other's records.
+        Don't run `port49d key encryption` or `port49-broker init-issuing-ca` there. With other keys the servers can't read each other's records.
 
     Don't add a server while you [rotate the issuing CA](../operate/keys/issuing-ca.md). Finish the rotation first.
 

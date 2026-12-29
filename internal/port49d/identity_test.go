@@ -57,13 +57,6 @@ func TestTheIdentityStartLines(t *testing.T) {
 			t.Errorf("the start lines lack %q:\n%s", want, got)
 		}
 	}
-	cfg.Broker.Identity = &oidc.Config{X509AnchorFile: "/etc/port49/clients-ca.pem", Shorthand: true}
-	out = syncBuffer{}
-	announceIdentity(&out, "port49d", cfg, nil)
-	if !strings.Contains(out.String(), "identity: humans: x509 from broker.client_ca_file (no broker.identity is "+
-		"configured); no OIDC verifier") {
-		t.Fatalf("the shorthand's line:\n%s", out.String())
-	}
 }
 
 // oidcOnly is broker.identity with one OIDC human verifier and no x509

@@ -2672,10 +2672,15 @@ func splitBrokerYAML(base, sliceBroker string, o splitBrokerOpts) (string, error
 		case strings.HasPrefix(ln, "  revocations_file:"):
 		case strings.HasPrefix(ln, "  policy_file:"):
 			block = append(block, "  policy_file: "+o.Policy)
-		case strings.HasPrefix(ln, "  tls_") || strings.HasPrefix(ln, "  client_ca_file:"):
+		case strings.HasPrefix(ln, "  tls_"):
 			if o.PKI != "" {
 				k, v, _ := strings.Cut(strings.TrimSpace(ln), ": ")
 				ln = "  " + k + ": " + filepath.Join(o.PKI, filepath.Base(v))
+			}
+			block = append(block, ln)
+		case clientCALine.MatchString(ln):
+			if o.PKI != "" {
+				ln = clientCAConfigLine(filepath.Join(o.PKI, filepath.Base(clientCALine.FindStringSubmatch(ln)[1])))
 			}
 			block = append(block, ln)
 		default:

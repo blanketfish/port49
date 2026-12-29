@@ -1009,7 +1009,7 @@ func TestTLSAlternatingMismatchesKeepTheStrikeCap(t *testing.T) {
 	const base, max = time.Second, 4 * time.Second
 	log := &syncBuffer{}
 	f := newTLSFixture(t, log, func(d *Deps, _ *tlsFixture) {
-		d.Limits = limits.New(limits.Config{PerNASConnections: 4, IdleTimeout: time.Second,
+		d.Limits = limits.New(limits.Config{MaxConnectionsPerDevice: 4, IdleTimeout: time.Second,
 			MalformedBackoffBase: base, MalformedBackoffMax: max, MalformedWindow: time.Hour,
 			AuthFailureDelayBase: time.Millisecond, AuthFailureDelayMax: time.Millisecond,
 			AuthFailureWindow: time.Minute}, now)

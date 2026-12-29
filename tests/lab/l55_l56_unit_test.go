@@ -66,7 +66,7 @@ func TestL55AcceptedIsTheLoginForm(t *testing.T) {
 // and issues certificates.
 func TestL56FilesAskForTheEmailScopeAndIssue(t *testing.T) {
 	files := map[string]string{
-		"port49-broker.yaml": "broker:\n  client_ca_file: /etc/port49/ca.pem\n  listen: x\n",
+		"port49-broker.yaml": "broker:\n" + clientCAConfigLine("/etc/port49/ca.pem") + "\n  listen: x\n",
 		"policy.yaml":        "subjects:\ngrants:\n",
 	}
 	if err := l56Files(files); err != nil {

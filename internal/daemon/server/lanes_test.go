@@ -49,7 +49,7 @@ func newLaneServerWith(t *testing.T, log *syncBuffer, st store.Store, authz auth
 		t.Fatal(err)
 	}
 	return newTestServerOn(t, log, st, authz, func(d *Deps) {
-		lim := limits.New(limits.Config{PerNASConnections: 2, IdleTimeout: time.Second,
+		lim := limits.New(limits.Config{MaxConnectionsPerDevice: 2, IdleTimeout: time.Second,
 			MalformedBackoffBase: backoff, MalformedBackoffMax: backoff, MalformedWindow: time.Minute,
 			AuthFailureDelayBase: delay, AuthFailureDelayMax: delay, AuthFailureWindow: time.Minute}, time.Now)
 		var ids atomic.Int64
@@ -271,7 +271,7 @@ func inDelay(t *testing.T, ts *testServer, n float64) {
 func TestOverTLSADroppedConnectionGetsNoCleartextReply(t *testing.T) {
 	log := &syncBuffer{}
 	f := newTLSFixture(t, log, func(d *Deps, _ *tlsFixture) {
-		lim := limits.New(limits.Config{PerNASConnections: 2, IdleTimeout: time.Second,
+		lim := limits.New(limits.Config{MaxConnectionsPerDevice: 2, IdleTimeout: time.Second,
 			MalformedBackoffBase: time.Second, MalformedBackoffMax: time.Second, MalformedWindow: time.Minute,
 			AuthFailureDelayBase: 300 * time.Millisecond, AuthFailureDelayMax: 300 * time.Millisecond,
 			AuthFailureWindow: time.Minute}, time.Now)

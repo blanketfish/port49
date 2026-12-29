@@ -103,12 +103,12 @@ func (k *kt) run(args ...string) (stdout, stderr string, code int) {
 
 func (k *kt) seal(extra ...string) (string, string, int) {
 	k.t.Helper()
-	return k.run(append([]string{"sealing", "--dir", k.dir, "--daemon-user", k.user, "--broker-user", k.user}, extra...)...)
+	return k.run(append([]string{"sealing", "--dir", k.dir, "--port49d-user", k.user, "--broker-user", k.user}, extra...)...)
 }
 
 func (k *kt) device(name string, extra ...string) (string, string, int) {
 	k.t.Helper()
-	return k.run(append([]string{"device", name, "--dir", k.dir, "--device-owner", k.user, "--device-group", k.group}, extra...)...)
+	return k.run(append([]string{"device", name, "--dir", k.dir, "--owner", k.user, "--group", k.group}, extra...)...)
 }
 
 func (k *kt) path(n string) string { return filepath.Join(k.dir, n) }
@@ -188,7 +188,7 @@ func TestKeySealingWritesAnEqualPrivatePair(t *testing.T) {
 		t.Error("the key is in the output")
 	}
 	for _, want := range []string{k.path("encryption.key"), k.path("broker-encryption.key"), "0400", k.user,
-		"port49d key sealing --import"} {
+		"port49d key encryption --import"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the output does not say %q: %s", want, out)
 		}
@@ -209,7 +209,7 @@ func TestKeySealingDrawsFromCryptoRandByDefault(t *testing.T) {
 		if err := os.Mkdir(d, 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if _, errs, code := k.run("sealing", "--dir", d, "--daemon-user", k.user, "--broker-user", k.user); code != 0 {
+		if _, errs, code := k.run("sealing", "--dir", d, "--port49d-user", k.user, "--broker-user", k.user); code != 0 {
 			t.Fatalf("exit %d: %s", code, errs)
 		}
 		b, _ := os.ReadFile(filepath.Join(d, "encryption.key"))
@@ -569,11 +569,11 @@ func TestKeyNeedsRootForAnotherOwnerAndSaysWhichLine(t *testing.T) {
 		want string
 	}{
 		{"sealing, another daemon user", func(k *kt) []string {
-			return []string{"sealing", "--dir", k.dir, "--daemon-user", "root", "--broker-user", k.user}
-		}, "sudo port49d key sealing"},
+			return []string{"sealing", "--dir", k.dir, "--port49d-user", "root", "--broker-user", k.user}
+		}, "sudo port49d key encryption"},
 		{"device, root owner by default", func(k *kt) []string {
 			// the host has no group port49d; the owner is what is under test
-			return []string{"device", "core-v2", "--dir", k.dir, "--device-group", k.group}
+			return []string{"device", "core-v2", "--dir", k.dir, "--group", k.group}
 		}, "sudo port49d key device core-v2"},
 	}
 	for _, c := range cases {
@@ -603,8 +603,8 @@ func TestKeyNeedsRootForAnotherOwnerAndSaysWhichLine(t *testing.T) {
 
 func TestKeyRefusesAnUnknownUserNamingTheFlag(t *testing.T) {
 	k := newKT(t, goodKey(t))
-	_, errs, code := k.run("sealing", "--dir", k.dir, "--daemon-user", "no-such-user-p49", "--broker-user", k.user)
-	if code != 1 || !strings.Contains(errs, "--daemon-user") || !strings.Contains(errs, "no-such-user-p49") {
+	_, errs, code := k.run("sealing", "--dir", k.dir, "--port49d-user", "no-such-user-p49", "--broker-user", k.user)
+	if code != 1 || !strings.Contains(errs, "--port49d-user") || !strings.Contains(errs, "no-such-user-p49") {
 		t.Errorf("exit %d, stderr %q", code, errs)
 	}
 	k.wantNames("an unknown user")
@@ -613,7 +613,7 @@ func TestKeyRefusesAnUnknownUserNamingTheFlag(t *testing.T) {
 func TestKeyTakesAUidAndAGidByNumber(t *testing.T) {
 	k := newKT(t, goodKey(t))
 	n := strconv.Itoa(k.uid)
-	if _, errs, code := k.run("sealing", "--dir", k.dir, "--daemon-user", n, "--broker-user", n); code != 0 {
+	if _, errs, code := k.run("sealing", "--dir", k.dir, "--port49d-user", n, "--broker-user", n); code != 0 {
 		t.Fatalf("exit %d: %s", code, errs)
 	}
 	k.wantMode("encryption.key", 0o400)
@@ -634,7 +634,7 @@ func lookupGid(t *testing.T, name string) int {
 
 func TestKeyRefusesADirectoryThatIsNotThere(t *testing.T) {
 	k := newKT(t, goodKey(t))
-	_, errs, code := k.run("sealing", "--dir", filepath.Join(k.dir, "none"), "--daemon-user", k.user, "--broker-user", k.user)
+	_, errs, code := k.run("sealing", "--dir", filepath.Join(k.dir, "none"), "--port49d-user", k.user, "--broker-user", k.user)
 	if code != 1 || errs == "" {
 		t.Errorf("exit %d, stderr %q", code, errs)
 	}

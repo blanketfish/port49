@@ -48,7 +48,6 @@ var daemonSubcmds = map[string]subcmd{
 	"check-config":       {},
 	"inventory":          {sub: "compare", args: []string{"https://127.0.0.1:1"}},
 	"key":                {noFile: true},
-	"keys-diagnose":      {},
 	"store-roles":        {args: []string{"--broker-config", "{broker}"}},
 	"store-status":       {},
 	"init-issuing-ca":    {},

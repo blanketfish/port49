@@ -267,8 +267,8 @@ func prewarm(ctx context.Context, r *directory.Resolver, live *policy.Live, inte
 // brokerLimits are the broker listener's limits: the config's, and with a
 // directory the mapping's budget at bind, its query_timeout plus 1s.
 func brokerLimits(cfg config.Config, brk *broker.Broker) broker.ListenerLimits {
-	lim := broker.ListenerLimits{MaxPendingPerSource: cfg.Broker.MaxPendingConnsPerSource,
-		MaxPerPrincipal:  cfg.Broker.MaxConnsPerPrincipal,
+	lim := broker.ListenerLimits{MaxPendingPerSource: cfg.Broker.MaxPendingConnectionsPerSource,
+		MaxPerPrincipal:  cfg.Broker.MaxConnectionsPerPrincipal,
 		HandshakeTimeout: broker.DefaultListenerLimits.HandshakeTimeout}
 	if brk.Directory != nil {
 		lim.MapTimeout = brk.Directory.Cfg.QueryTimeout + time.Second

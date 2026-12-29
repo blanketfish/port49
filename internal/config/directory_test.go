@@ -282,7 +282,7 @@ func TestServersSharingAHostPortAreRefused(t *testing.T) {
 func passwordBrokerOnEtcd(t *testing.T) string {
 	t.Helper()
 	raw := brokerRoleYAML(t)
-	raw = strings.Replace(raw, "  client_ca_file: /etc/port49/clients-ca.pem\n", passwordBase, 1)
+	raw = strings.Replace(raw, "  identity: {humans: [{type: x509, client_ca_file: /etc/port49/clients-ca.pem}]}\n", passwordBase, 1)
 	ca := writeTemp(t, "dir-ca.pem", testCAPEM(t))
 	t.Setenv("PORT49_LDAP_PASSWORD", "x")
 	return strings.Replace(raw, "  certificate_status: {disabled: true}\n", `  directory:

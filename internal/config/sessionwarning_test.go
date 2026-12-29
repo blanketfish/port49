@@ -8,7 +8,7 @@ import (
 	"github.com/blanketfish/port49/internal/platform"
 )
 
-// SessionWarningOf reads the two settings with Load's default and checks: what `port49 policy test --config` counts.
+// SessionWarningOf reads the two settings with Load's default and checks: what `port49 policy test --port49d-config` counts.
 func TestSessionWarningOfReadsTheSettingsAlone(t *testing.T) {
 	for body, want := range map[string]struct {
 		within    time.Duration

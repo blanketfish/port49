@@ -360,39 +360,8 @@ func TestTheShippedBrokerConfigsTrustTheShippedYubicoRoots(t *testing.T) {
 				t.Fatalf("the shipped roots parse to %d roots, err %v; want the two Yubico roots", a.NumRoots, err)
 			}
 
-			// The same config with the shorthand put back: the identity block is replaced by
-			// client_ca_file naming its one x509 anchor.
-			lines := strings.Split(raw, "\n")
-			var short []string
-			for i := 0; i < len(lines); i++ {
-				if lines[i] != "  identity:" {
-					short = append(short, lines[i])
-					continue
-				}
-				short = append(short, "  client_ca_file: "+strings.TrimPrefix(id.X509AnchorFile, tr.dir))
-				for i+1 < len(lines) && (strings.HasPrefix(lines[i+1], "    ") || lines[i+1] == "") {
-					i++
-				}
-			}
-			tr.write("/etc/port49/port49-broker-shorthand.yaml", tr.move(strings.Join(short, "\n")), 0o644)
-			s, err := config.LoadBroker(filepath.Join(tr.dir, "/etc/port49/port49-broker-shorthand.yaml"))
-			if err != nil {
-				t.Fatalf("the shorthand form does not load: %v", err)
-			}
-			if !s.Broker.Identity.Shorthand || id.Shorthand {
-				t.Fatalf("shorthand flags: shorthand form %v, shipped form %v", s.Broker.Identity.Shorthand, id.Shorthand)
-			}
-			s.Broker.Identity.Shorthand, s.Broker.Identity.PerLoginMFA = false, nil
-			want := *id
-			want.PerLoginMFA = nil
-			if !reflect.DeepEqual(*s.Broker.Identity, want) || s.Broker.ClientCAFile != b.Broker.ClientCAFile {
-				t.Errorf("the shorthand form resolves differently:\nshorthand: %+v\nshipped:   %+v", *s.Broker.Identity, want)
-			}
 			if len(id.OIDC) != 0 || id.Issuance != nil || id.X509Machine != nil {
 				t.Errorf("the shipped identity adds a way to log in beyond its x509 CA: %+v", id)
-			}
-			if s.Broker.ClientCAFile == "" || s.Broker.ClientCAFile != id.X509AnchorFile {
-				t.Errorf("the CA that signs client certificates is %q in the shorthand form and %q in the shipped form", s.Broker.ClientCAFile, id.X509AnchorFile)
 			}
 		})
 	}

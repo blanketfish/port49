@@ -21,15 +21,15 @@ The TACACS+ server. With no command it runs the server. Its commands do one job 
 | [`port49d inventory`](#port49d-inventory) | Check the list of devices that port49d would take. |
 | [`port49d inventory compare`](#port49d-inventory-compare) | Compare the list from NetBox or Nautobot with the one port49d uses now, before you switch. It changes nothing. |
 | [`port49d key`](#port49d-key) | Make the key files port49 needs. It prints no key. |
-| [`port49d key sealing`](#port49d-key-sealing) | Make the key that port49d and the broker encrypt their stored records with. |
+| [`port49d key encryption`](#port49d-key-encryption) | Make the key that port49d and the broker encrypt their stored records with. |
 | [`port49d key device`](#port49d-key-device) | Make a TACACS+ key for your devices, in a file of its own. |
 | [`port49d key inventory`](#port49d-key-inventory) | Make the key pair the inventory service signs its inventory with. |
+| [`port49d key diagnose`](#port49d-key-diagnose) | Find which TACACS+ key a device is using, from a packet capture. |
 | [`port49d key issuing-ca`](#port49d-key-issuing-ca) | Make the issuing CA for a Kubernetes Secret or a secrets manager, and rotate it. |
 | [`port49d key issuing-ca new`](#port49d-key-issuing-ca-new) | Print a new issuing CA as a Secret, or as JSON, for a pipe. It never prints to a terminal. |
 | [`port49d key issuing-ca stage`](#port49d-key-issuing-ca-stage) | Add the next issuing CA to the Secret that comes in on standard input, and print the result. |
 | [`port49d key issuing-ca switch`](#port49d-key-issuing-ca-switch) | Make the staged issuing CA the one that signs, in the Secret that comes in, and print the result. |
 | [`port49d key issuing-ca finish`](#port49d-key-issuing-ca-finish) | Drop the previous issuing CA from the Secret that comes in, and print the result. |
-| [`port49d keys-diagnose`](#port49d-keys-diagnose) | Find which TACACS+ key a device is using, from a packet capture. |
 | [`port49d revoke`](#port49d-revoke) | Lock someone out, or undo that, while port49d is stopped. |
 | [`port49d rotate-issuing-ca`](#port49d-rotate-issuing-ca) | Replace the CA the broker signs people's certificates with, in two steps. |
 | [`port49d store-roles`](#port49d-store-roles) | Print the commands that create port49's users and roles in etcd. |
@@ -298,20 +298,20 @@ Make the key files port49 needs. It prints no key.
 Run it on: the port49d server.
 
 ```text title="Usage"
-port49d key sealing|device|inventory [FLAGS]
+port49d key encryption|device|inventory [FLAGS]
 ```
 
 Each command refuses to replace a file that is already there.
 
-## port49d key sealing {#port49d-key-sealing}
+## port49d key encryption {#port49d-key-encryption}
 
 Make the key that port49d and the broker encrypt their stored records with.
 
 Run it on: the port49d server (the broker server, and every other host that uses the same store, with --import; the machine where you run kubectl and helm, for a Helm install).
 
 ```text title="Usage"
-port49d key sealing [--id ID] [--dir DIR] [--broker-dir DIR] [--import FILE]
-                    [--daemon-user USER] [--broker-user USER]
+port49d key encryption [--id ID] [--dir DIR] [--broker-dir DIR] [--import FILE]
+                    [--port49d-user USER] [--broker-user USER]
 ```
 
 It writes the same key to two files, one for port49d and one for the broker. Every host that uses the same store needs the same key, so run this on one host and --import the file on the others.
@@ -321,16 +321,16 @@ Records made with one key can't be read with another. Keep a safe copy, and don'
 | Flag | Takes | Meaning |
 |---|---|---|
 | `--broker-dir` | `DIR` | The directory for the broker's file, if it is another one. Default: --dir. |
-| `--broker-user` | `USER` | The user the broker runs as, who will own broker-encryption.key. A number works as in --daemon-user. Default: port49-broker. |
-| `--daemon-user` | `USER` | The user port49d runs as, who will own encryption.key. A number is used as both the user and the group ID. Default: port49d. |
+| `--broker-user` | `USER` | The user the broker runs as, who will own broker-encryption.key. A number works as in --port49d-user. Default: port49-broker. |
 | `--dir` | `DIR` | The directory to write the files to. It must exist. Default: /etc/port49/secrets. |
 | `--id` | `ID` | A name for the key, when you change to a new one: the files are then encryption-ID.key and broker-encryption-ID.key. Default: none, so encryption.key and broker-encryption.key. This only makes the files: https://blanketfish.github.io/port49/latest/operate/keys/encryption-key/#the-encryption-key says how to change keys without losing records. |
 | `--import` | `FILE` | Use the key in this file, copied from another host, instead of making a new one. Delete the copy afterward. |
+| `--port49d-user` | `USER` | The user port49d runs as, who will own encryption.key. A number is used as both the user and the group ID. Default: port49d. |
 
 Example:
 
 ```sh title="On the port49d server"
-sudo port49d key sealing
+sudo port49d key encryption
 ```
 
 Exit codes:
@@ -346,7 +346,7 @@ Make a TACACS+ key for your devices, in a file of its own.
 Run it on: the port49d server (the machine where you run kubectl and helm, for a Helm install).
 
 ```text title="Usage"
-port49d key device NAME [--dir DIR] [--device-owner USER] [--device-group GROUP]
+port49d key device NAME [--dir DIR] [--owner USER] [--group GROUP]
 ```
 
 NAME is the name of the file. Type the key from the file into each device that uses it, and name the file in the policy (secret_ref: file:PATH). port49d reads keys only from the directory that key_secret_refs.file_dir names in port49d.yaml, or /etc/port49/keys if it names none. This command writes to --dir, by default /etc/port49/keys, which the shipped systemd config names.
@@ -355,9 +355,9 @@ It never replaces a file, and needs root to give the file to its owner.
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--device-group` | `GROUP` | The group that may read the file, by name or number. port49d must be in it. Default: port49d. |
-| `--device-owner` | `USER` | The user who will own the file, by name or number. Default: root. |
 | `--dir` | `DIR` | The directory to write the file to. It must exist. Default: /etc/port49/keys. |
+| `--group` | `GROUP` | The group that may read the file, by name or number. port49d must be in it. Default: port49d. |
+| `--owner` | `USER` | The user who will own the file, by name or number. Default: root. |
 
 Example:
 
@@ -399,6 +399,36 @@ Exit codes:
 
 - `0`: done
 - `1`: nothing was made, and it says why
+- `2`: the flags are wrong.
+
+## port49d key diagnose {#port49d-key-diagnose}
+
+Find which TACACS+ key a device is using, from a packet capture.
+
+Run it on: the port49d server.
+
+```text title="Usage"
+port49d key diagnose --device NAME --capture FILE|- [--config FILE]
+```
+
+Make the capture near the device, with whole packets: tcpdump -s 0 -w leaf1.pcap 'tcp dst port 49'. It prints the key's name and version, never the key or the packet.
+
+| Flag | Takes | Meaning |
+|---|---|---|
+| `--capture` | `FILE\|-` | The capture file, as tcpdump -w writes it, or - for standard input. pcapng files are refused. |
+| `--config` | `FILE` | The config file port49d starts with. Every key its policy names is tried, old versions too. Default: /etc/port49/port49d.yaml. |
+| `--device` | `NAME` | The device that sent the packet, by its name in the inventory file (inventory_file). |
+
+Example:
+
+```sh title="On the port49d server"
+sudo -u port49d port49d key diagnose --device leaf1 --capture - < leaf1.pcap
+```
+
+Exit codes:
+
+- `0`: a key matches
+- `1`: none does, or the capture has no packet from the device
 - `2`: the flags are wrong.
 
 ## port49d key issuing-ca {#port49d-key-issuing-ca}
@@ -526,36 +556,6 @@ Exit codes:
 
 - `0`: done
 - `1`: nothing was printed, and it says why
-- `2`: the flags are wrong.
-
-## port49d keys-diagnose {#port49d-keys-diagnose}
-
-Find which TACACS+ key a device is using, from a packet capture.
-
-Run it on: the port49d server.
-
-```text title="Usage"
-port49d keys-diagnose --device NAME --capture FILE|- [--config FILE]
-```
-
-Make the capture near the device, with whole packets: tcpdump -s 0 -w leaf1.pcap 'tcp dst port 49'. It prints the key's name and version, never the key or the packet.
-
-| Flag | Takes | Meaning |
-|---|---|---|
-| `--capture` | `FILE\|-` | The capture file, as tcpdump -w writes it, or - for standard input. pcapng files are refused. |
-| `--config` | `FILE` | The config file port49d starts with. Every key its policy names is tried, old versions too. Default: /etc/port49/port49d.yaml. |
-| `--device` | `NAME` | The device that sent the packet, by its name in the inventory file (inventory_file). |
-
-Example:
-
-```sh title="On the port49d server"
-sudo -u port49d port49d keys-diagnose --device leaf1 --capture - < leaf1.pcap
-```
-
-Exit codes:
-
-- `0`: a key matches
-- `1`: none does, or the capture has no packet from the device
 - `2`: the flags are wrong.
 
 ## port49d revoke {#port49d-revoke}

@@ -126,8 +126,8 @@ func writeWorkloadRunConfig(t *testing.T, b *config.BrokerConfig, pki string) st
 	if err != nil {
 		t.Fatal(err)
 	}
-	identity := fmt.Sprintf("  identity:\n    humans: [{type: x509, trust_anchor_file: %s}]\n"+
-		"    machines: [{type: x509, trust_anchor_file: %s, spiffe_trust_domains: [port49.test]}]\n",
+	identity := fmt.Sprintf("  identity:\n    humans: [{type: x509, client_ca_file: %s}]\n"+
+		"    machines: [{type: x509, client_ca_file: %s, spiffe_trust_domains: [port49.test]}]\n",
 		b.ClientCAFile, filepath.Join(pki, testpki.WorkloadCA))
 	text := strings.Replace(string(raw), fmt.Sprintf("  client_ca_file: %s\n", b.ClientCAFile), identity, 1)
 	if err := os.WriteFile(cfgPath, []byte(text), 0o600); err != nil {

@@ -598,7 +598,7 @@ func TestWorkloadE2EFilesLoadForBothRoles(t *testing.T) {
 		if id == nil || id.X509AnchorFile != filepath.Join(dir, "etc", "broker", "client-ca.pem") {
 			t.Errorf("%s: the identity block resolved to %+v", tc.name, id)
 		}
-		if !strings.Contains(files["port49-broker.yaml"], "trust_anchor_file: "+oxidizedAnchor+", spiffe_trust_domains: [port49.lab]") {
+		if !strings.Contains(files["port49-broker.yaml"], "client_ca_file: "+oxidizedAnchor+", spiffe_trust_domains: [port49.lab]") {
 			t.Errorf("%s: the machines verifier is not the workload anchor:\n%s", tc.name, files["port49-broker.yaml"])
 		}
 		d, err := config.Load(filepath.Join(dir, "etc", "port49d.yaml"))

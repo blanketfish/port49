@@ -142,9 +142,9 @@ subjects:
 | `keys_show` | reserved: nothing renders a device key's secret (§12) | reserved |
 | `replay` | reserved: no endpoint reads the decision log | reserved |
 
-**Admin-level calls.** A call is admin-level when it writes, lifts or removes state that belongs to another principal or to the server's trust: a revocation of another principal, a certificate, a `(device, username)` key or an OIDC session; a lift; a directory pin; a second factor or a sign-in lockout; the enrollment store. A call that only reads (`explain_others`, `read_key_status`, the revocation list) or acts on the caller alone (`mine`) is not, and neither is an install-time initialization that refuses when anything is there (`init-revocations`, `init-enrollments`, `init-issuer`). An admin-level call needs its right and a fresh `hardware_key_touch` proof bound to that one request (§5.1.6). So an admin's certificate, bearer token or agent session, exposed alone, authorizes nothing admin-level.
+**Admin-level calls.** A call is admin-level when it writes, lifts or removes state that belongs to another principal or to the server's trust: a revocation of another principal, a certificate, a `(device, username)` key or an OIDC session; a lift; a directory pin; a second factor or a sign-in lockout; the enrollment store. A call that only reads (`explain_others`, `read_key_status`, the revocation list) or acts on the caller alone (`mine`) is not, and neither is an install-time initialization that refuses when anything is there (`init-revocations`, `init-enrollments`, `init-issuing-ca`). An admin-level call needs its right and a fresh `hardware_key_touch` proof bound to that one request (§5.1.6). So an admin's certificate, bearer token or agent session, exposed alone, authorizes nothing admin-level.
 
-**Host-local authority.** A host-local command, run as the service's own user (the offline revoke refuses root, so that no one chowns the state directory at 3am) against the process's own files or store credentials, is not an API call. Its authority is the host's, and it needs no touch. Where it writes a decision record (the offline revoke and lift), the record's origin is `offline uid <n>`. This covers `revoke --offline`, `init-issuer`, `rotate-issuer`, `forget-issuer`, `store-roles`, `init-revocations`, `init-enrollments`, `export-enrollments`, `keys-diagnose` and `check-config`, each run with access to the broker or port49d host, and the offline ones with the brokers stopped. A provider-signed back-channel logout (`/v1/logout`) is the provider's act, authenticated by the provider's signature, not an admin call, and needs no right and no touch.
+**Host-local authority.** A host-local command, run as the service's own user (the offline revoke refuses root, so that no one chowns the state directory at 3am) against the process's own files or store credentials, is not an API call. Its authority is the host's, and it needs no touch. Where it writes a decision record (the offline revoke and lift), the record's origin is `offline uid <n>`. This covers `revoke --offline`, `init-issuing-ca`, `rotate-issuing-ca`, `forget-issuing-ca`, `store-roles`, `init-revocations`, `init-enrollments`, `export-enrollments`, `key diagnose` and `check-config`, each run with access to the broker or port49d host, and the offline ones with the brokers stopped. A provider-signed back-channel logout (`/v1/logout`) is the provider's act, authenticated by the provider's signature, not an admin call, and needs no right and no touch.
 
 A certificate revocation stays under `revoke_others` rather than a right of its own: it reaches a subset of what a revocation of the certificate's principal reaches, so a separate right would grant nothing `revoke_others` does not. A lift is its own right because it is the one call that weakens.
 
@@ -4815,7 +4815,7 @@ instrument for the differential test, not a runtime one.
 `start.*` as unanchored would also match `request start …`, diverging from our semantics.
 That belongs in the adapter and is asserted in the lab, never assumed.
 
-**The reference classes are exported.** `port49 platform export --classes --config
+**The reference classes are exported.** `port49 platform export --classes --port49d-config
 port49d.yaml PLATFORM` prints, as `set` lines, the configuration a projected platform's
 replies rest on: the adapter's `device_config` (on Junos `tacplus-options
 strict-authorization`), the `remote` template user in the bitless class `p49-remote`, and under
@@ -4838,7 +4838,7 @@ and no key or secret is read, so none is needed to run it. The explanation that 
 lines is printed on stderr, because Junos 21.4R3.15 answers `unknown command: #` to a comment
 pasted into `load set terminal`. One comment stays on stdout: a `device_config` line that holds a
 secret is printed as `# ...`, so that it is noticed and not applied.
-`port49 devices check-config --config port49d.yaml` holds a device to it (§12).
+`port49 devices check-config --port49d-config port49d.yaml` holds a device to it (§12).
 
 **Importing existing configuration.** Simple alternations of prefix patterns convert to
 token rules mechanically; arbitrary regex does not. A migration tool MUST convert what it can
@@ -5851,15 +5851,15 @@ How many retired versions are kept for diagnosis is configurable, and keeping no
 for a deployment that would rather not hold the material at all — at the cost of this column
 reading `no known key matches` for every straggler.
 
-**Cross-group probing is manual.** `port49d keys-diagnose --device <name> --capture <file.pcap>`,
+**Cross-group probing is manual.** `port49d key diagnose --device <name> --capture <file.pcap>`,
 run as port49d's user on a port49d host (or by `kubectl exec` in a port49d pod), with port49d's
 config and environment. It reads the first TACACS+ packet from that device's address in a classic
 pcap file the operator captured (`--capture -` reads standard input, so on Kubernetes, whose image
-is distroless and has no `tar` for `kubectl cp`: `kubectl exec -i <pod> -- port49d keys-diagnose
+is distroless and has no `tar` for `kubectl cp`: `kubectl exec -i <pod> -- port49d key diagnose
 --device D --capture - < f.pcap`), and tries every key the policy names, retired versions
 included. It prints only the group and version that validated, or `no key port49d holds validates
 this packet`. When the packet's header marks it unencrypted (the header's unencrypted flag, which is
-in the 12-byte header and not the body), it also writes one line to stderr: `port49d keys-diagnose:
+in the 12-byte header and not the body), it also writes one line to stderr: `port49d key diagnose:
 the device sent this packet unencrypted, so no key applies`, since a device with no key configured
 for this server would otherwise read as a wrong key. It never prints a packet byte or a key. The
 running port49d no longer keeps an
@@ -5871,7 +5871,7 @@ malformed packet is a CPU amplifier available to anyone who can reach port 49.
 
 **What this cannot distinguish.** A wrong key on the device and wrong key material in the
 secret manager present identically — nothing validated, and the packet cannot say why. The
-report states `no known key matches` and does not guess; `port49d keys-diagnose` is the instrument for
+report states `no known key matches` and does not guess; `port49d key diagnose` is the instrument for
 narrowing it. Claiming a cause the evidence does not support would make the whole report
 untrustworthy.
 
@@ -7203,7 +7203,7 @@ entry can see: IOS-XE's level-7 command method list, without which a level-7 com
 asked about (§6). On a projected platform it also reads the configuration, as `show configuration | display set |
 display inheritance` prints it (the other pipe order expands the same, L57): groups' statements
 expanded where they apply, one capture, refusing any other form (§8). It reads it against the reference
-`platform export --classes` writes, and `--config port49d.yaml`, with the policy whose roles set
+`platform export --classes` writes, and `--port49d-config port49d.yaml`, with the policy whose roles set
 each class's age, is required. A reference line the device lacks fails it, except that a class
 `idle-timeout` at or below the rendered value passes and a `never` class passes any value, so a
 grant that expires, or a scope that stops selecting a device, does not flag the fleet: the
@@ -7429,7 +7429,7 @@ added — are reported and do not fail.
 
 **Acknowledging a move to another key** (decision 65, #162). An edit of `key_groups:` can give many devices another shared key,
 and their logins fail until someone changes the devices. `policy diff` fails for more such devices than
-`inventory.max_connection_changes` (default 3; `--config` reads another limit from port49d.yaml), counted as §10 counts them,
+`inventory.max_connection_changes` (default 3; `--port49d-config` reads another limit from port49d.yaml), counted as §10 counts them,
 unless the new policy acknowledges the move:
 
 ```yaml
@@ -7545,7 +7545,7 @@ The version it used last stays in use (#147).
 It reads no secret: the policy's `keys:` block gives the key names, versions and dates (decision 53
 ruling 3); a port49d with no policy has no `keys status`. It is the instrument a
 rotation is driven by, and its output belongs in the pull request that retires a version.
-**`port49d keys-diagnose --device <name> --capture <file.pcap|->`** tries every key the policy
+**`port49d key diagnose --device <name> --capture <file.pcap|->`** tries every key the policy
 names on the first TACACS+ packet from that device in a capture, and names the group and version
 that matched; it runs on the host, as port49d's user, and is manual because the equivalent
 automatic probe would be a CPU amplifier on an unauthenticated listener (§10). It is host-local
@@ -7631,10 +7631,10 @@ purpose; §13, decision 32), when `broker.revocations_file` is a relative path (
 against the caller's directory, not port49d's), or when the file appeared while it ran (another
 init-revocations is running or has just run; nothing written); 2 on usage.
 
-**`port49d key sealing [--id <id>] [--dir <dir>] [--broker-dir <dir>] [--import <file>] [--daemon-user <u>] [--broker-user <u>]`**
-**`port49d key device <name> [--dir <dir>] [--device-owner <u>] [--device-group <g>]`**, and **`port49d key inventory --dir <dir>`** make the secret files an operator
-would otherwise make by shell recipe; they read no config and resolve no secret. `sealing` writes the
-sealing-key pair: `encryption[-<id>].key`, owned `<daemon-user>:<daemon-user>` 0400, and
+**`port49d key encryption [--id <id>] [--dir <dir>] [--broker-dir <dir>] [--import <file>] [--port49d-user <u>] [--broker-user <u>]`**
+**`port49d key device <name> [--dir <dir>] [--owner <u>] [--group <g>]`**, and **`port49d key inventory --dir <dir>`** make the secret files an operator
+would otherwise make by shell recipe; they read no config and resolve no secret. `encryption` writes the
+sealing-key pair: `encryption[-<id>].key`, owned `<port49d-user>:<port49d-user>` 0400, and
 `broker-encryption[-<id>].key`, owned `<broker-user>:<broker-user>` 0400, in `--dir` (default
 `/etc/port49/secrets`; `--broker-dir` puts the second file elsewhere, default `--dir`), holding the same 32
 bytes from `crypto/rand`. The last byte is never `0x0a`: a key file loses one trailing newline when
@@ -7670,7 +7670,7 @@ chown to another user: run by anyone else with an owner that is not that user (o
 of theirs), the command refuses before writing anything and prints the `sudo port49d key ...` line to run.
 On success it prints each path with its owner and mode and, for `sealing`, the next step (copy
 `encryption[-<id>].key` to every other host over a private channel, run
-`sudo port49d key sealing --import <that file>` there, then delete the copies); for `device`, where the key is and that the device's CLI needs it. It never
+`sudo port49d key encryption --import <that file>` there, then delete the copies); for `tacacs`, where the key is and that the device's CLI needs it. It never
 prints key bytes, and writes no log record and no reason code. It exits 0 when it wrote every file; 1
 when it wrote nothing: a refusal, an unknown user, a failed write; 2 on usage.
 
@@ -7951,7 +7951,7 @@ to any more (decision 75) — the review artifact §10 requires. It exits 1 when
 port49d would refuse the new inventory (empty, a collision, admitting no device, or more removed
 or newly refused or left with no grant that selects them than `--max-removed-percent`, default 10, or more devices with another key or
 transport than `--max-connection-changes`, default 3; it prints the ID that `inventory.approve_changes`
-takes). `--config <port49d.yaml>` reads both bounds and `inventory.approve_changes` instead. A device assigned a `key_ref` the policy's `keys:` block does not define is refused
+takes). `--port49d-config <port49d.yaml>` reads both bounds and `inventory.approve_changes` instead. A device assigned a `key_ref` the policy's `keys:` block does not define is refused
 as port49d refuses it. With `--new-policy` naming a different policy,
 port49d runs two bounded reloads; the diff shows each order step by step, each reload's changes
 marked as that swap logs them, and exits 1 when neither order takes both, and when either order
@@ -8034,7 +8034,7 @@ policy of its next start can't be known. The broker checks the first list agains
 **`port49 policy test`** makes the key checks §10 requires of CI from the policy's own `keys:`
 block: it fails on a policy with no `keys:` block, which port49d and port49-broker refuse
 (decision 53 ruling 3), on a key group naming a `key_ref` the block does not define, on a device
-assigned one, and on a reference outside `key_secret_refs` (the defaults, or `--config
+assigned one, and on a reference outside `key_secret_refs` (the defaults, or `--port49d-config
 <port49d.yaml>`'s; decision 53 ruling 12). It
 reads §10's "a policy whose `accept` set is empty for a `key_ref` still assigned by a key group"
 as that case: `current` is always accepted, so the set is empty only where the key is not
@@ -13942,6 +13942,37 @@ Renamed names:
 | `decision log session` | `held_privilege` | `held_priv_lvl` |
 | `decision log session` | `privilege_clamped` | `priv_lvl_clamped` |
 
+**89. The server's commands, flags and settings are renamed so that one word means one thing** (the owner, 2026-12-29; the third of the names audit's steps). Ruling 1 (the old name explains
+itself): a program that is given a name from the table below refuses it and says the new one, in one line (`` `--lift` is now called `--undo` ``), and starts nothing; a config file that holds an old key is refused at the start
+with the line and the new key, as decision 87 ruling 4 does for the policy. No old name works and none is explained in the documentation. Ruling 2 (the CA's commands): the commands of the
+broker's own CA are `init-issuing-ca`, `rotate-issuing-ca` and `forget-issuing-ca`, as its files, metrics and pages say, and `issuer` is left for an identity provider. Ruling 3 (the key
+commands): `port49d key` makes and diagnoses one kind of key per word: `encryption` (what was `sealing`), `device`, `inventory`, `issuing-ca`, and `diagnose` (what was the command `keys-diagnose`, which is now one of the
+words of `key`); `--device-owner` and `--device-group` of `key device` are `--owner` and `--group`, since `--device-group` read as a group of devices; `--daemon-user` of `key encryption` is `--port49d-user`. `key device`
+and the Helm chart's default Secret `port49-device-keys` were considered and kept: they make and hold the key for devices, and their text says "TACACS+ key". Ruling 4 (the flags that name port49d's file): `port49 login --config` is your own `config.yaml`, so the five client commands that read port49d's file take `--port49d-config` (`policy test`, `policy diff`, `inventory diff`, `platform export` and `devices check-config`), as `store-roles` takes `--broker-config`; the servers' own `--config` is their own file and stays. Ruling 5 (the limits): `conns` is spelled out and a limit says what it counts per what: `max_connections_per_device`, `max_connections_per_principal`, `max_pending_connections_per_source`; `limits.max_connections` is the total and keeps its name. Ruling 6 (the CA of people's certificates): it is `client_ca_file` wherever it is set, as it is for the TLS listener; the broker-wide `broker.client_ca_file`, a second spelling of the same setting, is removed, and a broker config must have `broker.identity` (settings audit A5). 89_RULINGS
+
+Renamed names:
+
+| scope | old | new |
+|---|---|---|
+| `port49-broker` | `init-issuer` | `init-issuing-ca` |
+| `port49-broker` | `rotate-issuer` | `rotate-issuing-ca` |
+| `port49-broker` | `forget-issuer` | `forget-issuing-ca` |
+| `port49d` | `keys-diagnose` | `key diagnose` |
+| `port49d key` | `sealing` | `encryption` |
+| `port49d key device` | `--device-owner` | `--owner` |
+| `port49d key device` | `--device-group` | `--group` |
+| `port49d key encryption` | `--daemon-user` | `--port49d-user` |
+| `port49 policy test` | `--config` | `--port49d-config` |
+| `port49 policy diff` | `--config` | `--port49d-config` |
+| `port49 inventory diff` | `--config` | `--port49d-config` |
+| `port49 platform export` | `--config` | `--port49d-config` |
+| `port49 devices check-config` | `--config` | `--port49d-config` |
+| `config.limitsYAML` | `per_nas_connections` | `max_connections_per_device` |
+| `config.BrokerConfig` | `max_conns_per_principal` | `max_connections_per_principal` |
+| `config.BrokerConfig` | `max_pending_conns_per_source` | `max_pending_connections_per_source` |
+| `config.identityVerifierYAML` | `trust_anchor_file` | `client_ca_file` |
+| `config.BrokerConfig` | `client_ca_file` | `broker.identity.humans[].client_ca_file` |
+
 ## 14. Required test assertions
 
 Beyond those already listed in the design document's §14:
@@ -14391,7 +14422,7 @@ being down, a restart of a port49d without etcd, or several regions; `--csv` is 
   no reply is constructed from it, while still being identified in the report. With diagnostic
   retention disabled, the same request is refused and reports `no known key matches`.
 - **Cross-group probing is manual only**: no code path tests another key group's material on
-  validation failure; `port49d keys-diagnose` does, and names the group that matched.
+  validation failure; `port49d key diagnose` does, and names the group that matched.
 - **Attempt accounting**: repeated failures from one source are counted, rate-limited with
   backoff, and never cause the daemon to log the obfuscated body.
 - **Retirement**: past `retire_after` the version is refused; an empty `accept` set for an
