@@ -100,7 +100,7 @@ var table = []Entry{
 	{Scope: "port49 revoke", Old: "--lift", New: "--undo", Search: `--lift\b`},
 	{Scope: "port49d revoke", Old: "--lift", New: "--undo", Search: `--lift\b`},
 	{Scope: "port49-broker revoke", Old: "--lift", New: "--undo", Search: `--lift\b`},
-	{Scope: "helm values inventoryService", Old: "backupSigningPublicKey", New: "previousSigningPublicKey", Allow: []string{"deploy/helm/port49/templates/_helpers.tpl", "tests/helm/inventory_test.go"}},
+	{Scope: "helm values inventoryService", Old: "backupSigningPublicKey", New: "previousSigningPublicKey", Allow: []string{"deploy/helm/port49/templates/_helpers.tpl", "deploy/helm/port49/values.schema.json", "tests/helm/inventory_test.go"}},
 	// decision 90: the client's names
 	{Scope: "userconfig.File", Old: "issued_key", New: "sign_in_key"},
 	{Scope: "userconfig.File", Old: "issued_key_store", New: "sign_in_key_store"},

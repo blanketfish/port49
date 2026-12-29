@@ -213,3 +213,14 @@ func TestExtraObjectsItemsMustBeManifestsAndAParentMaySwitchTheChart(t *testing.
 		t.Errorf("a parent chart's enabled is refused: %v\n%s", err, out)
 	}
 }
+
+// The inventory service's refusals are the template's, so real helm must reach them: the schema may not stop the old key first
+// with its own words.
+func TestTheInventoryRefusalsAreReachedOnRealHelm(t *testing.T) {
+	for name, c := range inventoryRefusals(t) {
+		_, out, err := helmTemplate(t, baseValues(t, c.values)...)
+		if err == nil || !strings.Contains(out, c.want) {
+			t.Errorf("%s: want a refusal naming %q: %v\n%s", name, c.want, err, out)
+		}
+	}
+}
