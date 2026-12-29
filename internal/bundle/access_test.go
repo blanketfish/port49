@@ -27,7 +27,7 @@ roles:
   - {name: r, privilege: readonly, permit: [show **]}
   - {name: more, permit: [clear **]}
   - {name: stop, deny: [reload **], reason: not yet patched}
-subjects: [{name: ops, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
+subjects: [{name: ops, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
 grants:
   - {subject: ops, scope: dc1, roles: [r]}
   - {subject: ops, scope: dc2, roles: [r]}

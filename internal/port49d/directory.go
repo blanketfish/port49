@@ -139,7 +139,7 @@ func announceDirectory(w io.Writer, proc string, cfg config.Config, pol *policy.
 		fmt.Fprintf(w, "%s: directory: workload certificates map by spiffe_id (weak, pinned to %s) through %s under "+
 			"%s; every workload this verifier accepts must have exactly one entry holding its SPIFFE ID: none is "+
 			"refused identity_unmapped, two or more identity_ambiguous, and while the directory is down past grace it is refused "+
-			"directory_unavailable; username from the identity subject listing the SPIFFE ID, else from %s; an entry "+
+			"directory_unavailable; username from the principal subject listing the SPIFFE ID, else from %s; an entry "+
 			"holding a SPIFFE ID in %s is never a person's; machine_group subjects match them, group subjects never\n",
 			proc, strings.Join(wm.Issuers, "; "), wm.Attribute, wm.UserFilter, d.UsernameAttribute, wm.Attribute)
 		warm := fmt.Sprintf("pre-warm %s keeps mapped workloads verified (machine_group members and each spiffe:// "+

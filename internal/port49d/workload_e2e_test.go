@@ -141,8 +141,8 @@ platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
 subjects:
-  - {name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}
-  - {name: svc, identity: ["` + e2eWorkloadID + `", "` + e2eWorkload2ID + `"], username: svc-oxidized,
+  - {name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}
+  - {name: svc, principal: ["` + e2eWorkloadID + `", "` + e2eWorkload2ID + `"], username: svc-oxidized,
      token_ttl: 600s}
 grants: [{subject: s, scope: all_devices, roles: [r]}, {subject: svc, scope: all_devices, roles: [r]}]
 ` + runKeys

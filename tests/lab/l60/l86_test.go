@@ -68,7 +68,7 @@ const (
 // l86Policy is labPolicy with the broker API's two admin rights on the subject:
 // the person who revokes and lifts, and the only one the lab has.
 func l86Policy(touch bool) string {
-	return strings.Replace(labPolicy(touch), "token_ttl: 60s}", "token_ttl: 60s, api: [revoke_others, lift_revocations, sync_inventory]}", 1)
+	return strings.Replace(labPolicy(touch), "token_ttl: 60s}", "token_ttl: 60s, api: [revoke_others, undo_revocations, sync_inventory]}", 1)
 }
 
 // l86Verdict is one cell's result.

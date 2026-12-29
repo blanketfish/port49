@@ -22,8 +22,8 @@ var faultyPolicy = strings.NewReplacer(
 	"username: alice, token_ttl: 60s}]", "username: alice, token_ttl: 60s, api: [revoke_others]}\n"+
 		"  - {name: g, group: netops, token_ttl: 60s}\n"+
 		"  - {name: mg, machine_group: backup-hosts, token_ttl: 60s}\n"+
-		"  - {name: wl, identity: [\"spiffe://port49.test/host/ox\"], username: wl, token_ttl: 60s}\n"+
-		"  - {name: sa, identity: [\"system:serviceaccount:netops:oxidized\"], username: sa, token_ttl: 60s}",
+		"  - {name: wl, principal: [\"spiffe://port49.test/host/ox\"], username: wl, token_ttl: 60s}\n"+
+		"  - {name: sa, principal: [\"system:serviceaccount:netops:oxidized\"], username: sa, token_ttl: 60s}",
 	"subjects: [{", "subjects:\n  - {",
 ).Replace(minimalPolicy) + "defaults: {per_login_mfa: {accept: [idp_mfa]}}\n"
 

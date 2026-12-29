@@ -46,8 +46,8 @@ roles:
   - {name: no_reload, deny: [reload **]}
   - {name: admin, privilege: admin, permit: ["**"]}
 subjects:
-  - {name: noc, identity: "user:noc@example.com", username: noc, token_ttl: 60s}
-  - {name: ops, identity: "user:ops@example.com", username: ops, token_ttl: 60s, api: [revoke_others]}
+  - {name: noc, principal: "user:noc@example.com", username: noc, token_ttl: 60s}
+  - {name: ops, principal: "user:ops@example.com", username: ops, token_ttl: 60s, api: [revoke_others]}
 grants:
   - {subject: noc, scope: all_devices, roles: [read_only, no_reload]}
   - {subject: ops, scope: all_devices, roles: [admin]}
@@ -470,7 +470,7 @@ func TestAccessReviewPrintsTheGrantRows(t *testing.T) {
 	// A group subject, a lapsed row, and a subject with no rows at all.
 	body := strings.Replace(string(readFile(t, pol)), "subjects:\n",
 		"subjects:\n  - {name: oncall, group: NetOps-OnCall, token_ttl: 60s}\n"+
-			"  - {name: idle, identity: \"user:idle@example.com\", username: idle, token_ttl: 60s}\n", 1)
+			"  - {name: idle, principal: \"user:idle@example.com\", username: idle, token_ttl: 60s}\n", 1)
 	body = strings.Replace(body, "grants:\n", "grants:\n  - {subject: oncall, scope: all_devices, roles: [read_only], expires: 2020-01-01}\n", 1)
 	if err := os.WriteFile(pol, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
@@ -612,7 +612,7 @@ func TestPolicyTestPrintsReportsNotesAndScheduledQuarantines(t *testing.T) {
 	body = strings.Replace(body, "  - {subject: ops, scope: all_devices, roles: [admin]}\n",
 		"  - {subject: ops, scope: all_devices, roles: [admin], expires: 2099-01-01}\n"+
 			"  - {subject: ops, scope: all_devices, roles: [op]}\n", 1)
-	body = unmappedLevel + strings.Replace(body, "subjects:\n", "subjects:\n  - {name: gone, identity: \"user:gone@example.com\", username: gone, token_ttl: 60s}\n", 1)
+	body = unmappedLevel + strings.Replace(body, "subjects:\n", "subjects:\n  - {name: gone, principal: \"user:gone@example.com\", username: gone, token_ttl: 60s}\n", 1)
 	body += "  - {subject: noc, device: leaf-01, command: \"show version | include x\", expect: permit}\n"
 	if err := os.WriteFile(pol, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
@@ -640,8 +640,8 @@ func TestPolicyTestPrintsReportsNotesAndScheduledQuarantines(t *testing.T) {
 // what it wanted when it fails (spec §12, "Policy tests").
 func TestPolicyTestPrintsASessionTest(t *testing.T) {
 	pol, inv := policyFixture(t)
-	body := string(readFile(t, pol)) + "  - {subject: ops, device: leaf-01, level: admin, max_privilege: none}\n" +
-		"  - {subject: noc, device: leaf-01, level: admin}\n"
+	body := string(readFile(t, pol)) + "  - {subject: ops, device: leaf-01, privilege: admin, max_privilege: none}\n" +
+		"  - {subject: noc, device: leaf-01, privilege: admin}\n"
 	if err := os.WriteFile(pol, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -677,7 +677,7 @@ func TestPolicyDiffGatesALevelRaise(t *testing.T) {
 		!strings.Contains(out.String(), "RAISES: noc on leaf-01: level readonly -> admin, max_privilege none -> none, "+
 			"priv_lvl 1 -> 15, enable none -> none, reply [\"priv-lvl=1\", \"roles=network-operator\"] -> "+
 			"[\"priv-lvl=15\", \"roles=network-admin\"]; no session test asserts it: add {subject: noc, device: leaf-01, "+
-			"priv_lvl: 15, level: admin, reply: [\"priv-lvl=15\", \"roles=network-admin\"]}") ||
+			"priv_lvl: 15, privilege: admin, reply: [\"priv-lvl=15\", \"roles=network-admin\"]}") ||
 		!strings.Contains(out.String(), "1 unacknowledged privilege raises") {
 		t.Fatalf("code %d\n%s%s", code, out.String(), errb.String())
 	}
@@ -686,7 +686,7 @@ func TestPolicyDiffGatesALevelRaise(t *testing.T) {
 		!strings.Contains(out.String(), "privilege: noc on leaf-01: level admin -> readonly") {
 		t.Fatalf("a lowering: code %d\n%s%s", code, out.String(), errb.String())
 	}
-	if err := os.WriteFile(newPol, []byte(raised+"  - {subject: noc, device: leaf-01, level: admin, priv_lvl: 15, "+
+	if err := os.WriteFile(newPol, []byte(raised+"  - {subject: noc, device: leaf-01, privilege: admin, priv_lvl: 15, "+
 		`reply: ["priv-lvl=15", "roles=network-admin"]}`+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -974,7 +974,7 @@ func TestPolicyDiffGatesAPrincipalWhoGainsASubject(t *testing.T) {
 		!strings.Contains(out.String(), "1 unacknowledged principal or username changes") {
 		t.Fatalf("code %d\n%s%s", code, out.String(), errb.String())
 	}
-	acked := swapped + `  - {principal: "user:mallory@example.com", device: leaf-01, level: admin, api: [revoke_others]}` + "\n"
+	acked := swapped + `  - {principal: "user:mallory@example.com", device: leaf-01, privilege: admin, api: [revoke_others]}` + "\n"
 	if err := os.WriteFile(newPol, []byte(acked), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -1378,7 +1378,7 @@ func TestToolsLoadTheBundleAsPort49dDoes(t *testing.T) {
 	inv := filepath.Join(dir, "inventory.yaml")
 	if err := os.WriteFile(pol, []byte("platform_set: 1.4.0\nscopes: [{name: all_devices, match: {}}]\n"+
 		"roles: [{name: r, privilege: readonly, permit: [show **]}]\n"+
-		"subjects: [{name: s, identity: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}]\n"+
+		"subjects: [{name: s, principal: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}]\n"+
 		"grants: [{subject: s, scope: all_devices, roles: [r]}]\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -1872,7 +1872,7 @@ func TestPolicyDiffNamesAMachineGroup(t *testing.T) {
 	}
 	// Acknowledged by a session test naming the subject: lowercase, exit 0.
 	if err := os.WriteFile(newPol, append(body("machine_group"),
-		"tests:\n  - {subject: backup, device: leaf-01, level: readonly}\n"...), 0o600); err != nil {
+		"tests:\n  - {subject: backup, device: leaf-01, privilege: readonly}\n"...), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	out.Reset()
@@ -1898,7 +1898,7 @@ func TestPolicyDiffNamesNoneForAMissingGroup(t *testing.T) {
 		}
 		return path
 	}
-	identity := write("identity.yaml", `{name: backup, identity: "app:backup", username: backup, token_ttl: 5m}`)
+	identity := write("identity.yaml", `{name: backup, principal: "app:backup", username: backup, token_ttl: 5m}`)
 	machines := write("machines.yaml", `{name: backup, machine_group: backup-hosts, token_ttl: 5m}`)
 	for _, tc := range []struct{ old, new, want string }{
 		{machines, identity, `SUBJECT: backup's machine_group "backup-hosts" -> none;`},
@@ -1929,7 +1929,7 @@ key_groups:
 		path := filepath.Join(dir, name)
 		body := "platform_set: 1.4.0\nscopes: [{name: all_devices, match: {}}]\n" +
 			"roles: [{name: op, privilege: operator, permit: [\"**\"]" + deny + "}]\n" +
-			"subjects: [{name: noc, identity: \"user:noc@example.com\", username: noc, token_ttl: 60s}]\n" +
+			"subjects: [{name: noc, principal: \"user:noc@example.com\", username: noc, token_ttl: 60s}]\n" +
 			"grants: [{subject: noc, scope: all_devices, roles: [op]}]\n"
 		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
@@ -1957,7 +1957,7 @@ func TestPolicyTestReportsTheSet130Reply(t *testing.T) {
 	pol := filepath.Join(dir, "policy.yaml")
 	if err := os.WriteFile(pol, []byte("platform_set: 1.4.0\nscopes: [{name: all_devices, match: {}}]\n"+
 		"roles: [{name: r, privilege: readonly, permit: [\"show **\"], deny: [\"show security **\"]}]\n"+
-		"subjects: [{name: noc, identity: \"user:noc@example.com\", username: noc, token_ttl: 60s, api: [revoke_others]}]\n"+
+		"subjects: [{name: noc, principal: \"user:noc@example.com\", username: noc, token_ttl: 60s, api: [revoke_others]}]\n"+
 		"grants: [{subject: noc, scope: all_devices, roles: [r]}]\n"+fixtureKeys), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -1985,7 +1985,7 @@ func TestPolicyDiffPrintsTheRenderedDenyReply(t *testing.T) {
 		path := filepath.Join(dir, name)
 		body := "platform_set: 1.4.0\nscopes: [{name: all_devices, match: {}}]\n" +
 			"roles: [{name: r, privilege: readonly, permit: [\"show **\"]" + deny + "}]\n" +
-			"subjects: [{name: noc, identity: \"user:noc@example.com\", username: noc, token_ttl: 60s}]\n" +
+			"subjects: [{name: noc, principal: \"user:noc@example.com\", username: noc, token_ttl: 60s}]\n" +
 			"grants: [{subject: noc, scope: all_devices, roles: [r]}]\n"
 		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
@@ -2021,7 +2021,7 @@ func TestPolicyTestReadsTheKeysFromThePolicy(t *testing.T) {
 	write, inv := policyKeysFixture(t)
 	const groups = "key_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: k}]\n"
 	const head = "platform_set: 1.4.0\nscopes: [{name: all_devices, match: {}}]\nroles: [{name: r, privilege: readonly, permit: [show **]}]\n" +
-		"subjects: [{name: s, identity: [\"user:alice@example.com\"], username: alice, token_ttl: 60s, api: [revoke_others]}]\n" +
+		"subjects: [{name: s, principal: [\"user:alice@example.com\"], username: alice, token_ttl: 60s, api: [revoke_others]}]\n" +
 		"grants: [{subject: s, scope: all_devices, roles: [r]}]\n"
 	keys := func(ref string) string {
 		return "keys:\n  k:\n    current: {version: 3, secret_ref: " + ref + "}\n" +
@@ -2112,7 +2112,7 @@ const testRow = "tests:\n  - {subject: s, device: leaf-01, command: \"show versi
 func TestPolicyTestSaysWhichAllowanceItChecked(t *testing.T) {
 	write, inv := policyKeysFixture(t)
 	const head = "platform_set: 1.4.0\nscopes: [{name: all_devices, match: {}}]\nroles: [{name: r, privilege: readonly, permit: [show **]}]\n" +
-		"subjects: [{name: s, identity: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}]\n" +
+		"subjects: [{name: s, principal: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}]\n" +
 		"grants: [{subject: s, scope: all_devices, roles: [r]}]\n" +
 		"key_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: k}]\n" + testRow
 	keyed := head + "keys:\n  k:\n    current: {version: 3, secret_ref: env:PORT49_KEY_NEW}\n"
@@ -2144,7 +2144,7 @@ func TestPolicyTestSaysWhichAllowanceItChecked(t *testing.T) {
 func TestPolicyTestNeverPrintsAPastedEnvName(t *testing.T) {
 	write, inv := policyKeysFixture(t)
 	body := "platform_set: 1.4.0\nscopes: [{name: all_devices, match: {}}]\nroles: [{name: r, privilege: readonly, permit: [show **]}]\n" +
-		"subjects: [{name: s, identity: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}]\n" +
+		"subjects: [{name: s, principal: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}]\n" +
 		"grants: [{subject: s, scope: all_devices, roles: [r]}]\n" +
 		"keys:\n  k:\n    current: {version: 3, secret_ref: env:FAKEtoken0123456789abcdef0123456789abcdef}\n"
 	var out, errOut bytes.Buffer
@@ -2208,7 +2208,7 @@ func TestPolicyDiffPrintsThePlaceholderOutsideTheQuotes(t *testing.T) {
 		path := filepath.Join(dir, name)
 		body := "platform_set: 1.4.0\nscopes: [{name: all_devices, match: {}}]\n" +
 			"roles: [{name: r, privilege: readonly, permit: [\"show **\"]" + deny + "}]\n" +
-			"subjects: [{name: noc, identity: \"user:noc@example.com\", username: noc, token_ttl: 60s}]\n" +
+			"subjects: [{name: noc, principal: \"user:noc@example.com\", username: noc, token_ttl: 60s}]\n" +
 			"grants: [{subject: noc, scope: all_devices, roles: [r]}]\n"
 		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
@@ -2303,7 +2303,7 @@ func TestPolicyDiffHidesWhatTheWholeCommandHid(t *testing.T) {
 				path := filepath.Join(dir, file)
 				body := c.prefix + "platform_set: 1.4.0\nscopes: [{name: all_devices, match: {}}]\n" +
 					"roles: [{name: r, privilege: readonly, permit: [\"show **\", \"set **\", \"snmp-server **\"]" + deny + "}]\n" +
-					"subjects: [{name: noc, identity: \"user:noc@example.com\", username: noc, token_ttl: 60s}]\n" +
+					"subjects: [{name: noc, principal: \"user:noc@example.com\", username: noc, token_ttl: 60s}]\n" +
 					"grants: [{subject: noc, scope: all_devices, roles: [r]}]\n"
 				if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 					t.Fatal(err)
@@ -2544,7 +2544,7 @@ func TestPolicyTestFailsAPolicyWithNoAdmin(t *testing.T) {
 		t.Fatal("the fixture changed: ops is the one admin")
 	}
 	raw = strings.ReplaceAll(raw, ", api: [revoke_others]}", "}")
-	const ops = `{name: ops, identity: "user:ops@example.com", username: ops, token_ttl: 60s`
+	const ops = `{name: ops, principal: "user:ops@example.com", username: ops, token_ttl: 60s`
 	try := func(subjects string) (int, string) {
 		t.Helper()
 		edited := strings.Replace(raw, ops+"}", subjects, 1)
@@ -2566,7 +2566,7 @@ func TestPolicyTestFailsAPolicyWithNoAdmin(t *testing.T) {
 	if code, out := try(group); code != 0 || strings.Contains(out, "no_admin") || strings.Contains(out, "one_admin_person") {
 		t.Fatalf("a group: code %d\n%s", code, out)
 	}
-	if code, out := try(ops + "}\n  - {name: bot, identity: \"spiffe://example.org/bot\", username: bot, token_ttl: 60s, api: [revoke_others]}"); code != 1 ||
+	if code, out := try(ops + "}\n  - {name: bot, principal: \"spiffe://example.org/bot\", username: bot, token_ttl: 60s, api: [revoke_others]}"); code != 1 ||
 		!strings.Contains(out, "no_admin") {
 		t.Fatalf("a workload: code %d\n%s", code, out)
 	}

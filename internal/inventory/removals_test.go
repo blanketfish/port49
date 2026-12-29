@@ -17,7 +17,7 @@ const removalsPolicy = `
 platform_set: 1.4.0
 scopes: [{name: dc1, match: {site: dc1}, on_missing: exclude}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
-subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: dc1, roles: [r]}]
 key_groups:
   - {match: {cidr: 10.0.0.0/8}, key_ref: lab_key}

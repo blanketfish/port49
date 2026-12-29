@@ -843,7 +843,7 @@ func TestL74BrokerConfigNamesTheTouchRoots(t *testing.T) {
 	if cfg.Broker.ClientCAFile != filepath.Join(w.pki.lab, testpki.LabCA) {
 		t.Fatalf("the x509 anchor is %q", cfg.Broker.ClientCAFile)
 	}
-	if !strings.Contains(regionPolicy(), "api: [revoke_others, lift_revocations]") {
+	if !strings.Contains(regionPolicy(), "api: [revoke_others, undo_revocations]") {
 		t.Fatal("the region policy gives the on-call no api rights")
 	}
 }

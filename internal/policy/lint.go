@@ -95,7 +95,7 @@ const (
 	// FindingNoAdmin is a policy where no subject of people holds revoke_others, so nobody can end another
 	// person's access. It fails policy test; the daemons start anyway and say it (spec §12; decision 86).
 	FindingNoAdmin = "no_admin"
-	// FindingOneAdminPerson is a policy whose only admin is one person named by identity:, with no group holding
+	// FindingOneAdminPerson is a policy whose only admin is one person named by principal:, with no group holding
 	// the right. A warning (spec §12; decision 86).
 	FindingOneAdminPerson = "one_admin_person"
 )
@@ -1018,7 +1018,7 @@ func (p *Policy) replySize(sub *Subject, d admission.Device, res Resolution, now
 }
 
 // sharesDevice is whether another subject that one principal can match beside
-// sub has a grant on d at now. A principal is in one identity list at most, so
+// sub has a grant on d at now. A principal is in one principal list at most, so
 // one of the two is a group's, and both are people's or both workloads'
 // (subjectsOf).
 func (p *Policy) sharesDevice(sub *Subject, d admission.Device, now time.Time) bool {

@@ -1920,7 +1920,7 @@ func TestAMachinePrincipalIsJudgedWithoutTheDirectory(t *testing.T) {
 }
 
 // A reload that withdraws a group's grant supersedes its members' unspent
-// tokens, though no identity subject names them (pre-flight I-13).
+// tokens, though no principal subject names them (pre-flight I-13).
 func TestAReloadSupersedesAGroupMembersTokens(t *testing.T) {
 	a := answerFor(corpAlice, "alice")
 	f, r := groupFixture(t, map[string]directory.Answer{corpAlice: a}, nil)
@@ -1986,9 +1986,9 @@ func TestAPassTellsTheDirectoryNotAnsweringFromNo(t *testing.T) {
 
 // identityPolicy is groupPolicy with alice also listed by identity.
 var identityPolicy = strings.Replace(groupPolicy,
-	"  - {name: ci, identity: [\"app:ci-runner\"], username: ci, token_ttl: 60s}\n",
-	"  - {name: ci, identity: [\"app:ci-runner\"], username: ci, token_ttl: 60s}\n"+
-		"  - {name: alice_id, identity: [\""+corpAlice+"\"], token_ttl: 60s}\n", 1) +
+	"  - {name: ci, principal: [\"app:ci-runner\"], username: ci, token_ttl: 60s}\n",
+	"  - {name: ci, principal: [\"app:ci-runner\"], username: ci, token_ttl: 60s}\n"+
+		"  - {name: alice_id, principal: [\""+corpAlice+"\"], token_ttl: 60s}\n", 1) +
 	"  - {subject: alice_id, scope: all_devices, roles: [ro], max_privilege: readonly}\n"
 
 // A directory principal listed by identity keeps her context through a

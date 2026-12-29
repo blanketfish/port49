@@ -110,7 +110,7 @@ On **your computer**, add the job to the policy. It gets a name of its own at th
 ```yaml title="policy.yaml"
 subjects:
   - name: svc_backup
-    identity: ["spiffe://example.com/host/backup-01"]
+    principal: ["spiffe://example.com/host/backup-01"]
     username: svc-backup
     token_ttl: 5m
 ```

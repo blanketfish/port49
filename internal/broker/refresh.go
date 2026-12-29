@@ -491,7 +491,7 @@ func (b *Broker) supersedeTokens(ctx context.Context, cur *policy.Policy, now ti
 		return is
 	}
 	keys := map[store.TokenKey]bool{}
-	// A group member is named by no identity subject, so the principals the
+	// A group member is named by no principal subject, so the principals the
 	// scan judges are those a prior declares and those the store holds a
 	// membership for (pre-flight I-13); read once per pass, and only under a
 	// directory.
@@ -1032,7 +1032,7 @@ func (b *Broker) storedJudge(ctx context.Context, principal string) (policy.Memb
 // storedWorkload is storedMember for a workload under the mapping (decision 41
 // ruling 6). A refusal has no groups and no username, so nothing it holds
 // stands, as for a person. With none stored (opted in, not yet verified) it
-// has no groups and the username its identity subject declares, if any: a
+// has no groups and the username its principal subject declares, if any: a
 // reload before its first verification keeps what it held under that
 // subject, never more (pre-flight M-2). Past grace it has no groups and the
 // username it last had. Otherwise it is the stored membership. The username

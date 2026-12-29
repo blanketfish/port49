@@ -817,7 +817,7 @@ scopes: [{name: all_devices, match: {}}]
 roles:
   - {name: op, privilege: unmapped, permit: [show **]}
   - {name: adm, privilege: admin, permit: ["**"]}
-subjects: [{name: s, identity: "user:alice@example.com", username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:alice@example.com", username: alice, token_ttl: 60s}]
 grants:
   - {subject: s, scope: all_devices, roles: [op], expires: `+opUntil.Format(time.RFC3339)+`}
   - {subject: s, scope: all_devices, roles: [adm], expires: `+adminUntil.Format(time.RFC3339)+`}

@@ -69,7 +69,7 @@ A revocation never ends by itself.
 ## Give someone their access back {#lifting}
 
 Use this after you took someone's access away, for example because their laptop was lost and they now have a new one. It undoes `port49 revoke` for that
-person: they can sign in and log in again. You need the `lift_revocations` right.
+person: they can sign in and log in again. You need the `undo_revocations` right.
 
 1. Make sure that the old laptop can't sign in. A certificate that is still valid on it would work again too.
 

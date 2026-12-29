@@ -495,7 +495,7 @@ func (s *smoke) cellWorkload(t *testing.T) {
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: network_admin, privilege: admin, permit: ["**"]}]
 subjects:
-  - {name: svc_backup, identity: ["`+principal+`"], username: svc-backup, token_ttl: 900s}
+  - {name: svc_backup, principal: ["`+principal+`"], username: svc-backup, token_ttl: 900s}
 grants:
   - {subject: svc_backup, scope: all_devices, roles: [network_admin], max_privilege: admin}
 key_groups: [{match: {cidr: `+s.subnet+`}, key_ref: k}]

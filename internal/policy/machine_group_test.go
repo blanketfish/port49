@@ -106,10 +106,10 @@ func TestOneSubjectOfBothDomainsIsALoadError(t *testing.T) {
 	for name, c := range map[string]struct{ subject, want string }{
 		"both keys": {`{name: a, group: g, machine_group: g, token_ttl: 5m}`,
 			"group names people and machine_group names workloads; a subject is one trust domain"},
-		"a machine_group and identities": {`{name: a, machine_group: g, identity: ["spiffe://corp.example.com/x"], token_ttl: 5m}`,
-			"a subject is a group or a list of identities, not both"},
+		"a machine_group and identities": {`{name: a, machine_group: g, principal: ["spiffe://corp.example.com/x"], token_ttl: 5m}`,
+			"a subject is a group or a list of principals, not both"},
 		"a username on a machine_group": {`{name: a, machine_group: g, username: svc, token_ttl: 5m}`,
-			"a machine_group's members take the username their identity subject declares, or their entry's"},
+			"a machine_group's members take the username their principal subject declares, or their entry's"},
 		"an equals sign that is no DN": {`{name: a, machine_group: "CN=a,,", token_ttl: 5m}`,
 			`machine_group "CN=a,," holds = but is not a DN`},
 	} {
@@ -139,10 +139,10 @@ func TestAMachineGroupIsAMachinesSubject(t *testing.T) {
 	}
 }
 
-// DeclaredFor is the username the identity subject listing a principal
+// DeclaredFor is the username the principal subject listing a principal
 // declares (decision 41 ruling 4).
 func TestDeclaredFor(t *testing.T) {
-	p, err := loadWorkloadText(t, `subjects: [{name: a, identity: ["`+wlPrincipal+`"], username: svc-oxidized, token_ttl: 5m}]`+
+	p, err := loadWorkloadText(t, `subjects: [{name: a, principal: ["`+wlPrincipal+`"], username: svc-oxidized, token_ttl: 5m}]`+
 		"\n"+minimalGrant, DirectoryOn)
 	if err != nil {
 		t.Fatal(err)
@@ -155,7 +155,7 @@ func TestDeclaredFor(t *testing.T) {
 // Under the mapping, a spiffe://-only subject takes its entry's username and
 // need not declare one; an app: identity still must (decision 41 ruling 4).
 func TestASPIFFEOnlySubjectNeedsNoUsernameUnderTheMapping(t *testing.T) {
-	spiffeOnly := `subjects: [{name: a, identity: ["` + wlPrincipal + `"], token_ttl: 5m}]` + "\n" + minimalGrant
+	spiffeOnly := `subjects: [{name: a, principal: ["` + wlPrincipal + `"], token_ttl: 5m}]` + "\n" + minimalGrant
 	for _, mode := range []DirectoryMode{DirectoryOn, DirectoryUnknown} {
 		if _, err := loadWorkloadText(t, spiffeOnly, mode); err != nil {
 			t.Fatalf("mode %d: %v", mode, err)
@@ -164,7 +164,7 @@ func TestASPIFFEOnlySubjectNeedsNoUsernameUnderTheMapping(t *testing.T) {
 	if _, err := loadWorkloadText(t, spiffeOnly, DirectoryOff); err == nil || !strings.Contains(err.Error(), "username is required") {
 		t.Fatalf("off: %v", err)
 	}
-	withApp := `subjects: [{name: a, identity: ["` + wlPrincipal + `", "app:oxidized"], token_ttl: 5m}]` + "\n" + minimalGrant
+	withApp := `subjects: [{name: a, principal: ["` + wlPrincipal + `", "app:oxidized"], token_ttl: 5m}]` + "\n" + minimalGrant
 	if _, err := loadWorkloadText(t, withApp, DirectoryOn); err == nil || !strings.Contains(err.Error(), "username is required") {
 		t.Fatalf("an app: identity: %v", err)
 	}
@@ -188,11 +188,11 @@ func TestLintSaysASPIFFEOnlySubjectWithoutUsernameNeedsTheMapping(t *testing.T) 
 	}
 	want := []string{`subject "a" declares no username: it mints only under broker.identity.machines[].directory, ` +
 		`where its entry's username_attribute names it`}
-	got := lint(`subjects: [{name: a, identity: ["` + wlPrincipal + `"], token_ttl: 5m}]`)
+	got := lint(`subjects: [{name: a, principal: ["` + wlPrincipal + `"], token_ttl: 5m}]`)
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %q\nwant %q", got, want)
 	}
-	if got := lint(`subjects: [{name: a, identity: ["` + wlPrincipal + `"], username: backup, token_ttl: 5m}]`); len(got) != 0 {
+	if got := lint(`subjects: [{name: a, principal: ["` + wlPrincipal + `"], username: backup, token_ttl: 5m}]`); len(got) != 0 {
 		t.Errorf("a declared username: %q", got)
 	}
 }
@@ -207,7 +207,7 @@ func TestAChangedMachineGroupIsGated(t *testing.T) {
 		t.Fatalf("%+v", d.Subjects)
 	}
 	tested := loadDiff(t, `subjects: [{name: oncall, machine_group: other-hosts, token_ttl: 5m}]`+grantOnCall+
-		"\ntests: [{subject: oncall, device: leaf-01, level: readonly}]")
+		"\ntests: [{subject: oncall, device: leaf-01, privilege: readonly}]")
 	if d := Compare(before, tested, noon); d.UnacknowledgedPrincipals() != 0 {
 		t.Fatalf("acknowledged: %+v", d.Subjects)
 	}
@@ -221,11 +221,11 @@ func TestAGroupMovedToMachineGroupIsGated(t *testing.T) {
 		d.Subjects[0].NewGroupKey != "machine_group" {
 		t.Fatalf("%+v", d.Subjects)
 	}
-	// An identity subject added is still gated by its principals, not as a group.
-	added := loadDiff(t, `subjects: [{name: oncall, group: backup-hosts, token_ttl: 5m}, {name: x, identity: ["app:x"], username: x, token_ttl: 5m}]`+grantOnCall)
+	// A principal subject added is still gated by its principals, not as a group.
+	added := loadDiff(t, `subjects: [{name: oncall, group: backup-hosts, token_ttl: 5m}, {name: x, principal: ["app:x"], username: x, token_ttl: 5m}]`+grantOnCall)
 	for _, s := range Compare(before, added, noon).Subjects {
 		if s.Subject == "x" {
-			t.Fatalf("an identity subject reported as a group change: %+v", s)
+			t.Fatalf("a principal subject reported as a group change: %+v", s)
 		}
 	}
 }
@@ -264,7 +264,7 @@ func TestAnOIDCMachineMatchesNoMachineGroup(t *testing.T) {
 // A spiffe://-only subject takes its username from the directory entry, so
 // the offline lists that name usernames leave it out and say who it is.
 func TestADirectoryNamedSubjectServesNoUsername(t *testing.T) {
-	p, err := loadWorkloadText(t, `subjects: [{name: a, identity: ["`+wlPrincipal+`"], token_ttl: 5m}]`+"\n"+minimalGrant, DirectoryOn)
+	p, err := loadWorkloadText(t, `subjects: [{name: a, principal: ["`+wlPrincipal+`"], token_ttl: 5m}]`+"\n"+minimalGrant, DirectoryOn)
 	if err != nil {
 		t.Fatal(err)
 	}

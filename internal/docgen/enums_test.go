@@ -88,8 +88,8 @@ func enumKeys() []enumKey {
 				return policyBody(t, "subjects:\n  - {name: a, group: g}\ntests:\n  - {subject: a, device: d, enable: "+v+"}\n")
 			}},
 		{file: "policy.yaml", key: "subjects.[].api",
-			accept: []string{policy.RightRevokeOthers, policy.RightExplainOthers, policy.RightLiftRevocations,
-				policy.RightForgetPrincipals, policy.RightResetSecondFactor, policy.RightUnlockSignIn,
+			accept: []string{policy.RightRevokeOthers, policy.RightExplainOthers, policy.RightUndoRevocations,
+				policy.RightForgetPrincipal, policy.RightResetSecondFactor, policy.RightUnlockSignIn,
 				policy.RightImportEnrollments, policy.RightSyncInventory, policy.RightReadKeyStatus}},
 		{file: "policy.yaml", key: "defaults.per_login_mfa.accept", accept: mfa,
 			others: []string{"per_login_mfa"}, loads: mfaLoads},

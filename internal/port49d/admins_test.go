@@ -22,7 +22,7 @@ import (
 const (
 	nobody       = ""
 	onePerson    = ", api: [revoke_others]"
-	twoPeople    = onePerson + "}, {name: t, identity: [\"user:bob@example.com\"], username: bob, token_ttl: 60s, api: [revoke_others]"
+	twoPeople    = onePerson + "}, {name: t, principal: [\"user:bob@example.com\"], username: bob, token_ttl: 60s, api: [revoke_others]"
 	noAdminLine  = "port49d: policy: no_admin: nobody can end another person's access, for instance when a laptop is stolen"
 	oneAdminLine = "port49d: policy: one_admin_person: the only admin is user:alice@example.com"
 )

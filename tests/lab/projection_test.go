@@ -405,7 +405,7 @@ func (l *lab) projectionSet(t *testing.T, v string) {
 // given, the slice operator granted them on every device.
 func projectionPolicy(variant, roles string) string {
 	return "platform_set: " + adapter.DefaultSet + "\n" + projectionVariants[variant] + "scopes:\n  - {name: all_devices, match: {}}\nroles:\n" + roles + "\n" +
-		"subjects:\n  - {name: slice_operator, identity: [\"" + slicePrincipal + "\"], username: " + sliceUser +
+		"subjects:\n  - {name: slice_operator, principal: [\"" + slicePrincipal + "\"], username: " + sliceUser +
 		", enable: none, token_ttl: 60s}\ngrants:\n  - {subject: slice_operator, scope: all_devices, roles: [r]}\n" + labPolicyKeys
 }
 

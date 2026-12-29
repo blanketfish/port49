@@ -453,8 +453,8 @@ func TestAPinMoveIsReportedKeyByKey(t *testing.T) {
 // Reach counts a subject only where it holds a grant on a device of the
 // platform, and nothing on a platform the inventory has none of.
 func TestReachCountsOnlyTheSubjectsAChangeTouches(t *testing.T) {
-	p, err := parseSet([]byte(scopeOK+roleOK+"subjects:\n  - {name: s, identity: [\"user:a@example.com\"], username: a, "+
-		"token_ttl: 60s}\n  - {name: idle, identity: [\"user:b@example.com\"], username: b, token_ttl: 60s}\n"+
+	p, err := parseSet([]byte(scopeOK+roleOK+"subjects:\n  - {name: s, principal: [\"user:a@example.com\"], username: a, "+
+		"token_ttl: 60s}\n  - {name: idle, principal: [\"user:b@example.com\"], username: b, token_ttl: 60s}\n"+
 		grantOK), env())
 	if err != nil {
 		t.Fatal(err)
@@ -656,7 +656,7 @@ platforms:
 scopes: [{name: all_devices, match: {}}]
 roles:
   - {name: r, privilege: admin, permit: ["**"], deny: ["`+rule+`"]}
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]
 `), e)
 	if err != nil {
@@ -710,7 +710,7 @@ platforms:
 scopes: [{name: all_devices, match: {}}]
 roles:
   - {name: r, privilege: admin, permit: ["**"], deny: ["`+deny+`"]}
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]
 `), e)
 		if err != nil {

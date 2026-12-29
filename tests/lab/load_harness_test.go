@@ -170,10 +170,10 @@ roles:
 subjects:
 `)
 	for p := range loadPrincipals {
-		fmt.Fprintf(&b, "  - {name: svc_%02d, identity: [\"user:%s\"], username: svc%02d, token_ttl: 900s}\n", p, loadPrincipalEmail(p), p)
+		fmt.Fprintf(&b, "  - {name: svc_%02d, principal: [\"user:%s\"], username: svc%02d, token_ttl: 900s}\n", p, loadPrincipalEmail(p), p)
 	}
 	for h := range loadHumans {
-		fmt.Fprintf(&b, "  - {name: human_%03d, identity: [\"user:human%03d@example.com\"], username: human%03d, token_ttl: 900s}\n", h, h, h)
+		fmt.Fprintf(&b, "  - {name: human_%03d, principal: [\"user:human%03d@example.com\"], username: human%03d, token_ttl: 900s}\n", h, h, h)
 	}
 	b.WriteString("grants:\n")
 	for p := range loadPrincipals {

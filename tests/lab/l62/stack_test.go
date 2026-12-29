@@ -70,7 +70,7 @@ platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: network_admin, privilege: admin, permit: ["**"]}]
 subjects:
-  - {name: oidc_alice, identity: ["user:alice@corp.example.com"], username: alice, token_ttl: 300s}
+  - {name: oidc_alice, principal: ["user:alice@corp.example.com"], username: alice, token_ttl: 300s}
 grants:
   - {subject: oidc_alice, scope: all_devices, roles: [network_admin], max_privilege: admin}
 key_groups: [{match: {cidr: 172.30.49.0/24}, key_ref: k}]

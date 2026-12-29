@@ -474,7 +474,7 @@ roles:
 subjects:
   - {name: ops, group: secret-group, token_ttl: 60s}
   - {name: oncall, group: oncall-group, token_ttl: 60s, api: [explain_others, revoke_others]}
-  - {name: ci, identity: ["app:ci-runner"], username: ci, token_ttl: 60s}
+  - {name: ci, principal: ["app:ci-runner"], username: ci, token_ttl: 60s}
 grants:
   - {subject: ops, scope: all_devices, roles: [ro], max_privilege: readonly}
   - {subject: oncall, scope: eos, roles: [network_admin]}
@@ -737,7 +737,7 @@ func TestRevokeMineNeedsNoDirectory(t *testing.T) {
 	}
 }
 
-// A machine principal (an app: identity subject) mints under a directory
+// A machine principal (an app: principal subject) mints under a directory
 // without the directory being asked (pre-flight I-10).
 func TestAMachinePrincipalMintsWithoutTheDirectory(t *testing.T) {
 	f, res := groupFixture(t, nil, directory.ErrUnavailable)

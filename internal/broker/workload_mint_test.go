@@ -20,7 +20,7 @@ import (
 )
 
 // workloadPolicy is testPolicy with svc_oxidized: the workload's SPIFFE ID
-// and an app: client, one subject (spec §2's multi-identity subject).
+// and an app: client, one subject (spec §2's multi-principal subject).
 const workloadPolicy = `
 platform_set: 1.4.0
 scopes:
@@ -29,8 +29,8 @@ roles:
   - {name: network_admin, privilege: admin, permit: ["**"]}
   - {name: backup, privilege: admin, permit: ["show running-config", "show version"]}
 subjects:
-  - {name: netops, identity: ["user:alice@example.com"], username: alice, enable: token, token_ttl: 60s}
-  - {name: svc_oxidized, identity: ["spiffe://corp.example.com/host/oxidized-01", "app:Oxidized-01"],
+  - {name: netops, principal: ["user:alice@example.com"], username: alice, enable: token, token_ttl: 60s}
+  - {name: svc_oxidized, principal: ["spiffe://corp.example.com/host/oxidized-01", "app:Oxidized-01"],
      username: svc-oxidized, token_ttl: 60s}
 grants:
   - {subject: netops, scope: all_devices, roles: [network_admin], max_privilege: admin}
@@ -117,7 +117,7 @@ func TestTwoIdentitiesOfOneSubjectMintOneUsername(t *testing.T) {
 func TestADirectoryUsernameAWorkloadDeclaresIsTheDirectorysCollision(t *testing.T) {
 	f, wca, w := newWorkloadFixture(t)
 	f.loadPolicy(t, strings.Replace(workloadPolicy,
-		`  - {name: netops, identity: ["user:alice@example.com"], username: alice, enable: token, token_ttl: 60s}`,
+		`  - {name: netops, principal: ["user:alice@example.com"], username: alice, enable: token, token_ttl: 60s}`,
 		`  - {name: netops, group: secret-group, enable: token, token_ttl: 60s}`, 1))
 	withDirectory(f, map[string]directory.Answer{alicePrincipal: answerFor(alicePrincipal, "svc-oxidized")}, nil)
 	res := f.post(context.Background(), f.state(f.alice), mintLeaf1, "k1")

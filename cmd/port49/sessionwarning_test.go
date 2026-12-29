@@ -16,7 +16,7 @@ func TestPolicyTestCountsTheSessionWarning(t *testing.T) {
 	// 217 bytes: under the limit alone, over it with the warning.
 	pol := write("p.yaml", "platform_set: "+platform.DefaultSet+"\nscopes: [{name: all_devices, match: {}}]\n"+
 		"roles: [{name: r, privilege: readonly, permit: [show **], deny: [show snmp **]}]\n"+
-		"subjects: [{name: s, identity: [\"user:alice@example.com\"], username: alice, token_ttl: 60s, api: [revoke_others]}]\n"+
+		"subjects: [{name: s, principal: [\"user:alice@example.com\"], username: alice, token_ttl: 60s, api: [revoke_others]}]\n"+
 		"grants: [{subject: s, scope: all_devices, roles: [r]}]\n"+
 		"key_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: k}]\nkeys: {k: {current: {version: 1, secret_ref: env:PORT49_KEY_A}}}\n"+
 		"tests:\n  - {subject: s, device: srx-01, command: \"show version\", expect: permit}\n")

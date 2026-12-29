@@ -29,7 +29,7 @@ func brokerWithIdentityRaw(identity string) string {
 	return strings.Replace(brokerBlock, "  client_ca_file: /etc/port49/clients-ca.pem\n", identity, 1)
 }
 
-// hasHumanOIDC reports whether identity lists an oidc verifier under humans.
+// hasHumanOIDC reports whether principal lists an oidc verifier under humans.
 func hasHumanOIDC(identity string) bool {
 	_, after, ok := strings.Cut(identity, "humans:")
 	if !ok {

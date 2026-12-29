@@ -17,7 +17,7 @@ func init() {
 		"enrollment_closed", "the password alone is enough", "**Wrong passwords.**", "reset-second-factor --all",
 	)
 	mustSay["install/admin-access.md"] = append(mustSay["install/admin-access.md"],
-		"revoke_others", "lift_revocations", "Choose at least two port49 admins", "group: ", "identity: [", "If your directory is down",
+		"revoke_others", "undo_revocations", "Choose at least two port49 admins", "group: ", "principal: [", "If your directory is down",
 	)
 	mustSay["install/script-identities.md"] = append(mustSay["install/script-identities.md"],
 		"machine_group", "step-ca", "step-ca-workload.tpl", "Use a separate CA", "wWWHomePage",

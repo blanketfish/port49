@@ -31,8 +31,8 @@ roles:
   - {name: r, privilege: admin, permit: ["**"]}
   - {name: long, ` + role + `}
 subjects:
-  - {name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}
-  - {name: t, identity: ["user:carol@example.com"], username: carol, token_ttl: 60s}
+  - {name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}
+  - {name: t, principal: ["user:carol@example.com"], username: carol, token_ttl: 60s}
 grants:
   - {subject: s, scope: all_devices, roles: [r]}
   - {subject: t, scope: all_devices, roles: [long]` + expiry + `}
@@ -348,8 +348,8 @@ roles:
   - {name: r, privilege: admin, permit: ["**"]}
   - {name: low, privilege: unmapped, permit: ["show version"]}
 subjects:
-  - {name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}
-  - {name: t, identity: ["user:carol@example.com"], username: carol, token_ttl: 60s}
+  - {name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}
+  - {name: t, principal: ["user:carol@example.com"], username: carol, token_ttl: 60s}
 grants:
   - {subject: s, scope: all_devices, roles: [r]}
   - {subject: t, scope: all_devices, roles: [low]}
@@ -375,9 +375,9 @@ roles:
   - {name: r, privilege: admin, permit: ["**"]}
   - {name: low, privilege: unmapped, permit: ["show version"]}
 subjects:
-  - {name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}
-  - {name: t, identity: ["user:carol@example.com"], username: carol, token_ttl: 60s}
-  - {name: u, identity: ["user:dave@example.com"], username: dave, token_ttl: 60s}
+  - {name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}
+  - {name: t, principal: ["user:carol@example.com"], username: carol, token_ttl: 60s}
+  - {name: u, principal: ["user:dave@example.com"], username: dave, token_ttl: 60s}
 grants:
   - {subject: s, scope: all_devices, roles: [r]}
   - {subject: t, scope: all_devices, roles: [low]}

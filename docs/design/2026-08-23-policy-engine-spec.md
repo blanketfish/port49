@@ -50,7 +50,7 @@ single mechanism covers both directory-driven human access and hand-maintained s
 accounts. A group is named by its name (the entry's `broker.directory.group_name_attribute`, `cn` by
 default), matched only while exactly one group under `broker.directory.groups_base_dn` has it,
 or by its DN. A principal matches every subject whose group it is in, transitively under
-`broker.directory.nested_groups`, and the one identity subject that lists it, if any; the
+`broker.directory.nested_groups`, and the one principal subject that lists it, if any; the
 grants of all of them compose (§5.1; §13 decision 38).
 
 **A subject MAY list several identities.** Matching already resolves a set — an LDAP group
@@ -60,7 +60,7 @@ non-event:
 ```yaml
 subjects:
   - name: svc_oxidized
-    identity:
+    principal:
       - "spiffe://port49/host/oxidized-01"        # VM, workload certificate
       - "system:serviceaccount:netops:oxidized"   # Kubernetes, once migrated
     enable: token
@@ -124,7 +124,7 @@ subjects:
     group: NetOps-OnCall
     api: [revoke_others, explain_others]
   - name: ci_policy_bot
-    identity: ["app:port49-ci"]
+    principal: ["app:port49-ci"]
     api: [explain_others]
 ```
 
@@ -133,8 +133,8 @@ subjects:
 | `revoke_others` | `/v1/tokens/revoke` naming another principal (a standing mark), or a `(device, username)` key whoever holds it; or an OIDC session by `sid` and issuer (§5.1.4; §13 decision 39); a revocation by certificate (`{"cert_issuer", "cert_serial"}`); and `GET /v1/revocations` | yes, except the list |
 | `explain_others` | `/v1/explain` for a principal other than the caller | no |
 | `read_key_status` | `GET /v1/keys/status`: how far a change to a new TACACS+ key is, from the records port49d stores (§10, decision 83) | no |
-| `lift_revocations` | `POST /v1/revocations/lift`, by principal or certificate; and `GET /v1/revocations` | yes, except the list |
-| `forget_principals` | `POST /v1/directory/forget` | yes |
+| `undo_revocations` | `POST /v1/revocations/lift`, by principal or certificate; and `GET /v1/revocations` | yes, except the list |
+| `forget_principal` | `POST /v1/directory/forget` | yes |
 | `reset_second_factor` | `POST /v1/directory/reset-second-factor`, one principal or `all` | yes |
 | `unlock_sign_in` | `POST /v1/directory/unlock` | yes |
 | `import_enrollments` | `POST /v1/directory/import` | yes |
@@ -173,17 +173,17 @@ fetches groups. No additional query:
 | Identity path | Username source |
 |---|---|
 | LDAP or AD | `sAMAccountName` / `uid`, from the group-resolution query |
-| OIDC | with `broker.directory`, the directory's `username_attribute`, read for the principal as a certificate's is; without it, the identity subject's declared `username:`. The `preferred_username` claim is never a username (§13 decision 39) |
+| OIDC | with `broker.directory`, the directory's `username_attribute`, read for the principal as a certificate's is; without it, the principal subject's declared `username:`. The `preferred_username` claim is never a username (§13 decision 39) |
 | certificate | via the certificate-to-directory mapping (§7 of the design document) |
-| workload certificate, mapped | its identity subject's declared `username:`; else the entry's `username_attribute`, found by the SPIFFE ID (§13 decision 41 ruling 4, plan 8b) |
+| workload certificate, mapped | its principal subject's declared `username:`; else the entry's `username_attribute`, found by the SPIFFE ID (§13 decision 41 ruling 4, plan 8b) |
 
-With `broker.directory`, a `user:` identity subject declares no `username:`; the broker refuses
+With `broker.directory`, a `user:` principal subject declares no `username:`; the broker refuses
 one at load. Without it, one is required, as before plan 7g.
 
 **Machine identities have no directory entry**, so the subject declares one. A machine principal is
 never sent to the directory, at mint or by the scheduled refresh, unless it is a workload
 certificate whose verifier maps it (`broker.identity.machines[].directory`, §13 decision 41, plan
-8b, 2026-10-09). Such a workload takes its identity subject's declared username when it declares
+8b, 2026-10-09). Such a workload takes its principal subject's declared username when it declares
 one, else its entry's `username_attribute` under §13 decision 38 ruling 3, and matches
 `machine_group:` subjects. No machine principal matches a human `group:` subject, then or after
 (§13 decisions 16 and 40 ruling 5):
@@ -191,7 +191,7 @@ one, else its entry's `username_attribute` under §13 decision 38 ruling 3, and 
 ```yaml
 subjects:
   - name: svc_oxidized
-    identity: ["system:serviceaccount:netops:oxidized"]
+    principal: ["system:serviceaccount:netops:oxidized"]
     username: svc-config-backup        # what the device will present
 ```
 
@@ -483,7 +483,7 @@ subject reaches; and its own login level never sits above the ceiling. A refusal
 from a cap not counted names it. The
 composed `enable` is still the strongest single subject's.
 
-**Several subjects compose.** A principal in two groups, or listed by an identity subject and
+**Several subjects compose.** A principal in two groups, or listed by a principal subject and
 in a group, holds the union of their grants, as one subject's grants compose. What a subject
 declares for itself composes so as never to weaken any one subject's demand: `token_ttl` is
 the least, among the matching subjects with a grant on the device; `enable` is the mechanism
@@ -1093,7 +1093,7 @@ principal, a `sid` beside a principal or a key, an unknown field):
 - **`{"principal": …}` naming another principal**, under `revoke_others`, is the revocation
   above, a standing mark, with origin `api <caller>`; without the right it is refused 403
   `api_right_missing` and recorded. The response names the target's subject. A lift is
-  `POST /v1/revocations/lift`, by principal or certificate, under `lift_revocations` and a touch
+  `POST /v1/revocations/lift`, by principal or certificate, under `undo_revocations` and a touch
   (§5.1.6); with the brokers stopped, `port49-broker revoke --offline --lift` (§12).
 - **`{"cert_issuer": …, "cert_serial": …}`**, under `revoke_others`, is a revocation by
   certificate: a standing mark on that certificate, origin `api <caller>`. Without the right it is
@@ -1379,7 +1379,7 @@ bounds a mint and would hold a 16 MiB body to about 4.5 Mbit/s. `?replace=true|f
 parameter and is bound by the request hash. `GET /v1/revocations` answers `{"marks": […], "text":
 …}`, each mark `{kind: principal|cert, principal | cert_issuer and cert_serial, since, origin,
 landed_after_lift, lift_at, lift_revision}`: the fields `--list` prints, under `revoke_others` or
-`lift_revocations`, with no touch. A refusal for want of the right is recorded under the call's own
+`undo_revocations`, with no touch. A refusal for want of the right is recorded under the call's own
 event (`revoke`, `directory_forget`, `second_factor_reset`, `sign_in_unlock`,
 `enrollments_import`) as `deny api_right_missing` with the caller in `origin`.
 
@@ -1457,7 +1457,7 @@ says "the connection changed during the touch; run it again", posting nothing. A
 | port49-inventory restarted during a run | `port49-inventory restarted during this sync. What was published stays; an approval may not have been carried out. Run the command again`; exit 1 | run `port49 inventory sync --dry-run` |
 | The broker's name is not under `brokers`, or 8 runs wait | `port49-inventory doesn't take a sync from this broker. Add the name that port49-inventory's log shows for this broker under brokers: …`, or `port49-inventory is busy with other syncs. Try again in a minute`; exit 1 | add the name and start the service again; wait |
 | The ID is not kept, or a device is not on it | `there is no list ID any more …` or `NAME is not on list ID`, each ending `No touch was asked for`; exit 1 | `port49 inventory sync --dry-run` shows what waits |
-| A right held through a `group:` subject, with the directory down | the right resolves as the directory cache allows (decisions 38 and 51); past that, `403 api_right_missing` | name at least two on-call admins by `identity:` as well (the shape READMEs say so) |
+| A right held through a `group:` subject, with the directory down | the right resolves as the directory cache allows (decisions 38 and 51); past that, `403 api_right_missing` | name at least two on-call admins by `principal:` as well (the shape READMEs say so) |
 | No attestation roots loaded | `503 admin_touch_unavailable: no attestation roots are loaded: broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file is not set, or the file it names is missing or unusable; the broker's operator must fix that before admin operations can run` | set the file, or put Yubico's roots where it names (the package installs them at `/usr/share/port49/`), then reload; if you changed the setting itself, restart |
 | The store is down | the proof needs no store; the operation answers `503 store_unavailable`, as today | `revoke --offline` when the store is back but the brokers are not; etcd's own `rv/` path otherwise (decision 36) |
 
@@ -2750,7 +2750,7 @@ refused request named; any other path is recorded `mint`.
 |---|---|
 | `grants_matched` | `mint`: at least one declared grant selected the device; blob written. `refresh`: the policy in force was written into the live context; or, on a session refresh, the context was extended. `identity`: the caller's subject holds a grant unexpired now |
 | `no_grants_matched` | `mint`: no declared grant for this principal selects the device; or, on a sweep page by `scope`, the page holds no device: the scope is not declared, selects no device the principal holds a grant on, or the page is past the end, which are one answer and one record carrying `sweep` and `policy.bundle` and no device (§13 decision 42 ruling 2), after the mint gate has passed. `refresh`: none does any more, and the live context is revoked. `identity`: it holds none |
-| `username_collision` | `mint`: the derived username is already held by a subject in another trust domain (§2); or the directory derives a username a policy subject declares (the declared one stands, whichever came first; §13 decision 38 ruling 3, decision 40 ruling 6), or a second directory entry holds the same username under `broker.directory.username_attribute` (§13 decision 38); or a workload under a directory mapping whose identity subject declares no username takes from its entry one a subject declares or a second entry holds (§13 decision 41 ruling 4, plan 8b). At the broker's bind and on `refresh` likewise; on `refresh` every context of the principal is revoked. The process log names both claimants |
+| `username_collision` | `mint`: the derived username is already held by a subject in another trust domain (§2); or the directory derives a username a policy subject declares (the declared one stands, whichever came first; §13 decision 38 ruling 3, decision 40 ruling 6), or a second directory entry holds the same username under `broker.directory.username_attribute` (§13 decision 38); or a workload under a directory mapping whose principal subject declares no username takes from its entry one a subject declares or a second entry holds (§13 decision 41 ruling 4, plan 8b). At the broker's bind and on `refresh` likewise; on `refresh` every context of the principal is revoked. The process log names both claimants |
 | `identity_unmapped` | at the broker's bind, and on `mint`, `identity`, `explain`, `revoke` and `issue`: an OIDC token that verified but whose principal claim is absent, not one string, not printable ASCII with an `@`, outside the verifier's `principal_domains`, or an `email` without `email_verified: true`, or a machine token with neither `azp` nor `client_id` (§13 decision 39); or a Kubernetes service account token that verified but whose `sub` is not `system:serviceaccount:<namespace>:<name>` in the form §2 gives, or whose namespace the cluster's `k8s` verifier does not list in `namespaces` (§13 decision 49 ruling 8); or the client certificate maps to no directory entry under `broker.directory.certificate_mapping`; or the value the mapping reads is not in the certificate (no SID extension; zero or several UPN or email SANs); or a weak mapping's issuer is not one its `issuers:` pins (design §7); or a certificate the workload anchor verified names no workload: zero or several URI SANs, a URI that is not a SPIFFE ID with a path, a trust domain outside `broker.identity.machines[].spiffe_trust_domains`, or a leaf that is a CA (§13 decision 40), answered 401 at bind over HTTP, never as a TLS alert; or, under a workload certificate's directory mapping (§13 decision 41, plan 8b), its issuer is not one `broker.identity.machines[].directory.issuers` pins, no entry under `base_dn` holds its SPIFFE ID in the mapping's `attribute`, or the entry found holds that attribute with other than one value equal to the SPIFFE ID byte for byte; or, while that mapping is configured, a person's entry holds in the mapping's `attribute` any value beginning `spiffe://`, so it is a workload's (§13 decision 41 ruling 4); or the entry's `principal_attribute` or `username_attribute` is absent, has several values, is not printable ASCII, gives a principal with no `@`, or a username that is not already canonical or is reserved (§2); or the principal it gives is pinned to another entry, by `objectGUID` or `entryUUID` (else DN), for as long as that principal's membership record lives or until an operator runs `port49 directory forget` (§13 decision 38). The API answers 401 and the connection is closed. On `refresh`: the principal's entry is gone or no longer usable, and every context of it is revoked |
 | `identity_ambiguous` | as `identity_unmapped`, when the certificate maps to two or more entries, or the server refuses the search for its size limit; or when a second entry holds the same `broker.directory.principal_attribute` value as the mapped entry, so two people would share one principal (§13 decision 38); or when two entries hold a workload's SPIFFE ID in the workload mapping's `attribute` (§13 decision 41, plan 8b); or when a uniqueness search (the username's, the principal's) does not return the entry itself, so the server's matching rule cannot prove the value is one entry's alone; or, on `issue` and `enroll`, when a directory sign-in's name matches two entries (§13 decision 47 ruling 9). Never resolved to the first entry (design §7). MUST be alertable on its own: two entries matching one identity is an impersonation path. On `refresh`: every context of the principal is revoked |
 | `directory_unavailable` | at the broker's bind, and on `mint`, `identity`, `explain` and `revoke`: no directory server answered within `broker.directory.query_timeout`, and the membership the store holds for the principal or the certificate was verified longer ago than `broker.directory.grace`, or there is none, or it records the directory's refusal (grace never overrules one) (§13 decision 38); for a workload under a directory mapping, the membership stored for its SPIFFE ID (§13 decision 41 ruling 7, plan 8b), which `port49 workload` retries within `--deadline` and then exits 75. Nothing is minted. The API answers 503 with `Retry-After`, to be retried, and no agent session is ended. Never on a scheduled or policy refresh: a principal the directory does not answer for keeps its contexts unstamped, and `context_stale` takes over at the ceiling. On a session refresh (`/v1/refresh`), as on `mint`: nothing is extended. On `issue` and `enroll`, a directory-password sign-in (§13 decision 47): no server answered the entry's search or the person's bind, or the broker's own search was refused (a bind account's rights or a `base_dn` put wrong: the log holds the LDAP result code); no grace applies, since a password is never kept, so the sign-in is refused 503 at once (design §12) |
@@ -4708,7 +4708,7 @@ strips a pipeline before matching and a deny anchored at its rule's last word wo
 bgp all | no-more`; both images enforced that shape, plain and piped
 (`L9-abbreviations-juniper_*.md`). The ERE's handling of arguments — a run of
 spaces, an argument that may hold a space — no longer decides anything: a rule that names an
-argument never reaches the wire (decision 27). A word is ASCII, carries no `{`, `}`, `"` or `\`, and escapes ERE's
+argument never reaches the wire (decision 27). A word is ASCII, carries no `{`, `}`, `"` or ``, and escapes ERE's
 operators; a regex or class pattern is carried only in the subset of RE2 that reads the same in
 POSIX ERE (literals, bracket expressions, `.`, grouping, alternation, `*`, `+`, `?`, a repeat
 of at most 8 written out, anchors at its ends), never as an empty group or alternative, and
@@ -6961,7 +6961,7 @@ subjects:
      enable: none,  token_ttl: 60s}
   - {name: security_ir,   group: "CN=security-ir,OU=Groups,DC=example,DC=com",
      enable: token, token_ttl: 60s}
-  - {name: svc_oxidized,  identity: "system:serviceaccount:netops:oxidized",
+  - {name: svc_oxidized,  principal: "system:serviceaccount:netops:oxidized",
      username: svc-config-backup, enable: token, token_ttl: 900s}
 
 grants:
@@ -6984,7 +6984,7 @@ tests:
      expect: deny}        # only the CVE deny matches
   - {subject: security_ir,  device: srx-fw-04, command: "show chassis cluster status",
      expect: permit}      # the assess permit dominates the CVE deny at every position
-  - {subject: svc_oxidized, device: leaf-01, level: admin}  # a session test
+  - {subject: svc_oxidized, device: leaf-01, privilege: admin}  # a session test
 ```
 
 Three things this example is chosen to show.
@@ -7033,7 +7033,7 @@ listing commands. This is contained, and is a reason to prefer literals and `*`.
 `subject` (or a `principal`) and a `device`, and asserts one or both of:
 
 - **a command:** `command:` with `expect: permit` or `deny`, and optionally the `reason:`;
-- **the session:** `level:`, the level the subject's roles compose to on that device;
+- **the session:** `privilege:`, the level the subject's roles compose to on that device;
   `max_privilege:`, the ceiling its grants compose to there (`none` for no ceiling);
   `priv_lvl:`, the device privilege the session lands at — the `priv-lvl` the session reply
   sends after §6 layering, or, where it sends none, the number the platform gives the level
@@ -7053,12 +7053,12 @@ or an expansion, so the gates below fail on the first one; the line is there so 
 sees an empty test list before that happens rather than after.
 
 **A policy that names nobody who can end another person's access** (the owner's ruling of 2026-12-27; §13 decision 86). An admin is a
-subject of people, `identity: user:...` or `group:`, with `revoke_others` in its `api:` list; a workload (`spiffe://`, a service
+subject of people, `principal: user:...` or `group:`, with `revoke_others` in its `api:` list; a workload (`spiffe://`, a service
 account, `app:`, `machine_group:`) does not count. `port49 policy test` reports two findings:
 `no_admin` fails it (exit 1, like every other failure of that command): *nobody can end another person's access, for instance when a
 laptop is stolen. Give at least one person that right: add `api: [revoke_others]` to their entry under `subjects`. Not in the policy yet? Add an
-entry such as `{name: admins, identity: ["user:you@example.com"], api: [revoke_others]}`, or one with `group:` for a directory group*.
-`one_admin_person` is a warning and fails nothing: *the only admin is `user:...`, named by `identity:`, and no group holds `revoke_others`. That
+entry such as `{name: admins, principal: ["user:you@example.com"], api: [revoke_others]}`, or one with `group:` for a directory group*.
+`one_admin_person` is a warning and fails nothing: *the only admin is `user:...`, named by `principal:`, and no group holds `revoke_others`. That
 is fine for a trial. Before production, give a group the right too, so that someone else can end another person's access when that person is
 away or locked out*. A group
 counts as enough, since port49 can't count its members here, and it counts too where no `broker.directory` is configured (the broker logs
@@ -7355,13 +7355,13 @@ same diff.
 
 Each fails unless a passing session test in the new policy, at that instant, on a device of the
 group reported, asserts the new value of every dimension that rose: `priv_lvl:` for the device
-privilege, `max_privilege:` for the ceiling, `level:` for the level, `enable:` for the mechanism,
+privilege, `max_privilege:` for the ceiling, `privilege:` for the level, `enable:` for the mechanism,
 `reply:` — the exact attribute list, in order, placeholders empty — for the session reply.
 The devices a raise is reported on hold the same blobs, levels, numbers, `enable` and reply, so a
 test on any one of them is the assertion for all. A lowering is reported and does not fail.
 
 **The gate also compares principals, not only subjects** (owner's ruling 2026-09-24, review C3):
-a subject is a name, and who holds its access is its `identity:` list and what the device sees
+a subject is a name, and who holds its access is its `principal:` list and what the device sees
 is its `username:`. For every principal either version lists, the diff reports one that now
 resolves to a subject it did not (added to a subject, or moved from another), and a subject whose
 `username:` changed. Each fails the gate unless a passing session test naming that `principal:`
@@ -7570,7 +7570,7 @@ not ready, 2 error.
 <hex>) [--lift]`** and **`port49 revoke --list`** send the revocation, the lift or the list to the
 broker through the operator's own agent (`POST /v1/tokens/revoke`, `POST /v1/revocations/lift`,
 `GET /v1/revocations`; §5.1.4), under the rights of §2 and the touch of §5.1.6: a revocation needs
-`revoke_others`, a lift `lift_revocations`, and each a security key press; the list needs either
+`revoke_others`, a lift `undo_revocations`, and each a security key press; the list needs either
 right and no touch. `--list` names each mark, since when and its origin; a mark flagged
 `landed_after_lift` (decision 51, the cache) adds `landed after the lift at <T> (revision <R>)`,
 read from the lift's record, or, once that record has expired, `landed after a lift; the lift's
@@ -7867,7 +7867,7 @@ decision 47).
 
 **`port49 directory forget <principal>`**, **`reset-second-factor <principal>|--all`**,
 **`unlock <principal>`** and **`import [--replace] < FILE`** go through the agent to the broker
-API, each under its right (`forget_principals`, `reset_second_factor`, `unlock_sign_in`,
+API, each under its right (`forget_principal`, `reset_second_factor`, `unlock_sign_in`,
 `import_enrollments`; §2) and a security key press (§5.1.6). `reset-second-factor` drops the
 principal's TOTP second factor and lets them enroll again for `enrollment.reopen_for` (§13
 decision 47 ruling 13), printing when and from where the dropped one was enrolled. `--all` drops
@@ -13882,6 +13882,22 @@ refused too, so naming people instead of a group is no safer in an outage. Rulin
 trial's, and the first-policy and pilot pages' give an admin by `identity:`; in the pilot the person doing it is the only one, and the
 warning's text reads as fine for a trial.
 
+**87. The policy file's names are renamed so that one word means one thing** (the owner, 2026-12-29; the first of the names audit's steps). Ruling 1 (the subject's list): a subject's
+principals are written `principal:`, one string or a list, as `identity:` was; `identity:` is the name of the broker's block of verifiers alone. Ruling 2 (the session test): the level a
+session test asserts is `privilege:`, beside `max_privilege:`, `priv_lvl:` and `enable:`; `level:` is gone. Ruling 3 (two rights): `forget_principal` and `undo_revocations` are the names of the two rights
+that were `forget_principals` and `lift_revocations`, so that a right is named for what it does, in the singular, as the other admin rights are; their endpoints, touches and records are as decision 54 wrote them. Ruling 4 (the old names): no old name works, there is no alias and no migration; a policy that writes one is refused at the load, with the line and the new name (line 5: `identity` is now called `principal`), and a right in `api:` says it the same way. Ruling 5 (the guard): the names below are in `internal/renames`, a test keeps that table and this one equal,
+and another fails on any of the old names in the tree outside the history that stays as written (results notes, evidence, earlier decisions, plans). Nothing else changes: a renamed policy
+resolves, mints and tests exactly as before.
+
+Renamed names:
+
+| scope | old | new |
+|---|---|---|
+| `policy.fileSubject` | `identity` | `principal` |
+| `policy.fileTest` | `level` | `privilege` |
+| `policy rights` | `forget_principals` | `forget_principal` |
+| `policy rights` | `lift_revocations` | `undo_revocations` |
+
 ## 14. Required test assertions
 
 Beyond those already listed in the design document's §14:
@@ -13954,7 +13970,7 @@ being down, a restart of a port49d without etcd, or several regions; `--csv` is 
 - **The ceiling caps the level**: an `admin` role capped at `operator` is quarantined on every
   platform, `arista_eos` and `cisco_nxos` included, where both number 15; there
   `max_privilege: operator` is reported `ceiling_indistinct`.
-- **Session tests**: `level:`, `max_privilege:`, `priv_lvl:` and `enable:` each pass only on the
+- **Session tests**: `privilege:`, `max_privilege:`, `priv_lvl:` and `enable:` each pass only on the
   value the mint would give, and a session test fails where no token would be minted.
 - **The privilege gate sees what the device gets**: each of a role or grant attribute
   `priv-lvl=15`, a custom level's `parent:` moved up, a level raised under either order, a
@@ -13975,7 +13991,7 @@ being down, a restart of a port49d without etcd, or several regions; `--csv` is 
   attribute no adapter lists (`note*{device}`) each fail at load; `home-directory*/home/{username}`
   loads under each platform that holds it inert and fails under `cisco_iosxe` and `all`
   (L22-cisco_iosxe.md).
-- **The gate sees broker rights**: `api: [explain_others, revoke_others, lift_revocations]` added to a
+- **The gate sees broker rights**: `api: [explain_others, revoke_others, undo_revocations]` added to a
   subject fails `port49 policy diff` until a test asserts the whole list with `api:`; a
   principal moved to a subject with more rights needs that assertion in its own test; a right
   lost passes.

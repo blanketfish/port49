@@ -20,7 +20,7 @@ On **your computer**, add a directory group to the policy, and put your admins i
 subjects:
   - name: port49_admins
     group: "cn=port49-admins,ou=groups,dc=example,dc=com"
-    api: [revoke_others, lift_revocations, reset_second_factor, unlock_sign_in, sync_inventory, read_key_status]
+    api: [revoke_others, undo_revocations, reset_second_factor, unlock_sign_in, sync_inventory, read_key_status]
 ```
 
 No [directory](sign-in/groups.md), or do you want to name people one by one? List them in one subject:
@@ -28,14 +28,14 @@ No [directory](sign-in/groups.md), or do you want to name people one by one? Lis
 ```yaml title="policy.yaml"
 subjects:
   - name: port49_admins
-    identity: ["user:alice@example.com", "user:bob@example.com"]
-    api: [revoke_others, lift_revocations]
+    principal: ["user:alice@example.com", "user:bob@example.com"]
+    api: [revoke_others, undo_revocations]
 ```
 
 | Right in [`api`](../reference/config/policy.md#subjects-api) | Lets them |
 |---|---|
 | `revoke_others` | end someone's access |
-| `lift_revocations` | give it back |
+| `undo_revocations` | give it back |
 | `reset_second_factor` | let someone set up a new authenticator, with a directory password |
 | `unlock_sign_in` | end the wait after wrong tries, with a directory password |
 | `sync_inventory` | start an inventory sync, and approve changes that wait (with a touch) |

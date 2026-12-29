@@ -10,11 +10,11 @@ const adminRightsPolicy = `
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: readonly, permit: [show **]}]
 subjects:
-  - {name: oncall, identity: ["user:bob@example.com"], username: bob, token_ttl: 60s, api: [lift_revocations, explain_others]}
-  - {name: dirs, identity: ["user:dan@example.com"], username: dan, token_ttl: 60s, api: [forget_principals, reset_second_factor, unlock_sign_in, import_enrollments]}
-  - {name: ops, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s, api: [explain_others]}
+  - {name: oncall, principal: ["user:bob@example.com"], username: bob, token_ttl: 60s, api: [undo_revocations, explain_others]}
+  - {name: dirs, principal: ["user:dan@example.com"], username: dan, token_ttl: 60s, api: [forget_principal, reset_second_factor, unlock_sign_in, import_enrollments]}
+  - {name: ops, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s, api: [explain_others]}
   - {name: g, group: "CN=g,OU=Groups,DC=example,DC=com", token_ttl: 60s, api: [revoke_others]}
-  - {name: plain, identity: ["user:eve@example.com"], username: eve, token_ttl: 60s}
+  - {name: plain, principal: ["user:eve@example.com"], username: eve, token_ttl: 60s}
 grants: [{subject: ops, scope: all_devices, roles: [r]}]`
 
 // The five rights the admin endpoints add are rights a subject may declare
@@ -25,20 +25,20 @@ func TestTheAdminRightsAreRights(t *testing.T) {
 		principal, right string
 		want             bool
 	}{
-		{"user:bob@example.com", RightLiftRevocations, true},
+		{"user:bob@example.com", RightUndoRevocations, true},
 		{"user:bob@example.com", RightRevokeOthers, false}, // a lift is not a revoke right
-		{"user:dan@example.com", RightForgetPrincipals, true},
+		{"user:dan@example.com", RightForgetPrincipal, true},
 		{"user:dan@example.com", RightResetSecondFactor, true},
 		{"user:dan@example.com", RightUnlockSignIn, true},
 		{"user:dan@example.com", RightImportEnrollments, true},
-		{"user:dan@example.com", RightLiftRevocations, false},
-		{"user:alice@example.com", RightForgetPrincipals, false},
+		{"user:dan@example.com", RightUndoRevocations, false},
+		{"user:alice@example.com", RightForgetPrincipal, false},
 	} {
 		if got := p.HasRight(c.principal, c.right); got != c.want {
 			t.Errorf("HasRight(%s, %s) = %v", c.principal, c.right, got)
 		}
 	}
-	if RightLiftRevocations != "lift_revocations" || RightForgetPrincipals != "forget_principals" ||
+	if RightUndoRevocations != "undo_revocations" || RightForgetPrincipal != "forget_principal" ||
 		RightResetSecondFactor != "reset_second_factor" || RightUnlockSignIn != "unlock_sign_in" ||
 		RightImportEnrollments != "import_enrollments" {
 		t.Fatal("a right's name is spec §2's")
@@ -48,12 +48,12 @@ func TestTheAdminRightsAreRights(t *testing.T) {
 // A misspelt right still fails the load, and the error names the list, which
 // now holds the admin rights.
 func TestAnUnknownRightStillFailsLoad(t *testing.T) {
-	body := strings.Replace(adminRightsPolicy, "lift_revocations", "lift_revocation", 1)
+	body := strings.Replace(adminRightsPolicy, "undo_revocations", "undo_revocation", 1)
 	_, err := parseSet([]byte(body), Env{Now: noon})
 	if err == nil || !strings.Contains(err.Error(), "api[0] is not a right") {
 		t.Fatalf("a misspelt right loaded: %v", err)
 	}
-	for _, r := range []string{"lift_revocations", "forget_principals", "reset_second_factor", "unlock_sign_in",
+	for _, r := range []string{"undo_revocations", "forget_principal", "reset_second_factor", "unlock_sign_in",
 		"import_enrollments", "revoke_others"} {
 		if !strings.Contains(err.Error(), r) {
 			t.Errorf("the error does not name %s: %v", r, err)
@@ -71,7 +71,7 @@ func TestAdminRightHoldersAreTheSubjectsWithAnAdminRight(t *testing.T) {
 		t.Fatalf("holders = %v, want [dirs g oncall]", got)
 	}
 	none := mustParse(t, strings.Replace(strings.Replace(strings.Replace(adminRightsPolicy,
-		"lift_revocations, ", "", 1), "forget_principals, reset_second_factor, unlock_sign_in, import_enrollments",
+		"undo_revocations, ", "", 1), "forget_principal, reset_second_factor, unlock_sign_in, import_enrollments",
 		"explain_others", 1), "api: [revoke_others]", "api: [explain_others]", 1))
 	if got := none.AdminRightHolders(); len(got) != 0 {
 		t.Fatalf("a policy with no admin-level right has holders %v", got)
@@ -92,11 +92,11 @@ func TestTheAPIRightsFindingNamesTheAdminLevelRights(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(got["oncall"], "admin-level") || !strings.Contains(got["oncall"], "lift_revocations") ||
-		strings.Contains(got["oncall"], "key press: lift_revocations explain_others") {
+	if !strings.Contains(got["oncall"], "admin-level") || !strings.Contains(got["oncall"], "undo_revocations") ||
+		strings.Contains(got["oncall"], "key press: undo_revocations explain_others") {
 		t.Errorf("oncall: %q", got["oncall"])
 	}
-	if !strings.Contains(got["dirs"], "forget_principals reset_second_factor unlock_sign_in import_enrollments") {
+	if !strings.Contains(got["dirs"], "forget_principal reset_second_factor unlock_sign_in import_enrollments") {
 		t.Errorf("dirs: %q", got["dirs"])
 	}
 	if strings.Contains(got["ops"], "admin-level") {

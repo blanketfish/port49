@@ -21,16 +21,16 @@ roles:
   - {name: network_admin, privilege: admin, permit: ["**"]}
   - {name: slice_denies, deny: ["show hostname", "show users"]}
 subjects:
-  - {name: slice_operator, identity: ["user:alice@slice.port49.test"], username: slice01,
+  - {name: slice_operator, principal: ["user:alice@slice.port49.test"], username: slice01,
      enable: token, token_ttl: 60s}
   # The on-call: no grant on any device, and the rights to revoke others and to lift (spec §2).
-  - {name: slice_oncall, identity: ["user:bob@slice.port49.test"], username: slice02, token_ttl: 60s,
-     api: [revoke_others, lift_revocations]}
+  - {name: slice_oncall, principal: ["user:bob@slice.port49.test"], username: slice02, token_ttl: 60s,
+     api: [revoke_others, undo_revocations]}
   # A peer: no right. What it asks of anyone else is refused.
-  - {name: slice_peer, identity: ["user:carol@slice.port49.test"], username: slice03, token_ttl: 60s}
+  - {name: slice_peer, principal: ["user:carol@slice.port49.test"], username: slice03, token_ttl: 60s}
   # A fourth person whose login name starts with the operator's (slice01 and slice012): a command that
   # names the first must leave this one alone.
-  - {name: slice_similar, identity: ["user:dave@slice.port49.test"], username: slice012, token_ttl: 60s}
+  - {name: slice_similar, principal: ["user:dave@slice.port49.test"], username: slice012, token_ttl: 60s}
 grants:
   - {subject: slice_operator, scope: all_devices, roles: [network_admin], max_privilege: admin}
   - {subject: slice_operator, scope: asks_for_commands, roles: [slice_denies], max_privilege: admin}

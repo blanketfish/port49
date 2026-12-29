@@ -78,7 +78,7 @@ func labPolicy(touch bool) string {
 			"per_login_mfa: {accept: [hardware_key_touch], reuse_for: 0m}}\n"
 	}
 	return "platform_set: 1.4.0\nscopes:\n" + scopes + `roles: [{name: r, privilege: admin, permit: ["**"]}]
-subjects: [{name: s, identity: ["user:` + labEmail + `"], username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: ["user:` + labEmail + `"], username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]
 `
 }

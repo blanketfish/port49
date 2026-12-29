@@ -189,11 +189,11 @@ func randomSpec(r *rand.Rand) fleetSpec {
 	nh, nm := 3+r.IntN(3), 2+r.IntN(2)
 	for i := range nh {
 		s.subjects = append(s.subjects, subjectSpec{name: fmt.Sprintf("h%d", i), line: fmt.Sprintf(
-			`{name: h%d, identity: ["user:h%d@example.com"], username: h%d, enable: %s, token_ttl: 60s}`, i, i, i, pick(r, "none", "token", "auto"))})
+			`{name: h%d, principal: ["user:h%d@example.com"], username: h%d, enable: %s, token_ttl: 60s}`, i, i, i, pick(r, "none", "token", "auto"))})
 	}
 	for i := range nm {
 		s.subjects = append(s.subjects, subjectSpec{name: fmt.Sprintf("m%d", i), line: fmt.Sprintf(
-			`{name: m%d, identity: ["spiffe://example.com/m%d"], username: m%d, token_ttl: 60s}`, i, i, i)})
+			`{name: m%d, principal: ["spiffe://example.com/m%d"], username: m%d, token_ttl: 60s}`, i, i, i)})
 	}
 	s.subjects = append(s.subjects, subjectSpec{name: "g0", line: `{name: g0, group: grp-0, enable: ` + pick(r, "none", "token") + `, token_ttl: 5m}`})
 	// Grants: several per subject, never one row twice.

@@ -143,7 +143,7 @@ func TestExplainNamesAQuarantinedDevice(t *testing.T) {
 	p := mustParse(t, unmappedLevel+`
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: op, privilege: unmapped, permit: [show **]}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [op]}]`)
 	_, out := explained(t, p, "s", "", "leaf-01", "show version", false)
 	mustContain(t, out, "deny device_quarantined", "leaf-01 (arista_eos) fails a joint check now",
@@ -161,7 +161,7 @@ scopes: [{name: all_devices, match: {}}, {name: dc, match: {site: dc1}}]
 roles:
   - {name: op, privilege: unmapped, permit: [show **]}
   - {name: adm, privilege: admin, permit: ["**"]}
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants:
   - {subject: s, scope: all_devices, roles: [op], expires: 2026-11-01}
   - {subject: s, scope: dc, roles: [adm], expires: 2026-10-01}`)
@@ -215,7 +215,7 @@ func TestExplainNamesTheMintItemError(t *testing.T) {
 		p, err := parseSet([]byte(`
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"], attributes: {arista_eos: ["`+attr+`"]}}]
-subjects: [{name: s, identity: "user:s@example.com", username: a_rather_long_username, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: a_rather_long_username, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]`), Env{Devices: append(inventory(),
 			admission.Device{Name: "sw=1", Platform: "arista_eos", Addresses: []netip.Addr{netip.MustParseAddr("10.9.9.9")}})})
 		if err != nil {
@@ -240,7 +240,7 @@ func TestExplainSaysNXOSShowsNoServerMsg(t *testing.T) {
 	p := mustParse(t, `
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: ro, privilege: readonly, permit: [show **]}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [ro]}]`)
 	for _, line := range []string{"", "show version"} {
 		_, out := explained(t, p, "s", "", "nx-01", line, false)
@@ -259,7 +259,7 @@ func TestExplainAPipeDenialNamesNoPermitters(t *testing.T) {
 	p := mustParse(t, `
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: ro, privilege: readonly, permit: [show **], pipe: {permit: [include *]}}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [ro]}]`)
 	_, out := explained(t, p, "s", "", "leaf-01", "show run | redirect x", false)
 	mustContain(t, out, "deny pipe_stage_denied", "stage       1")
@@ -276,8 +276,8 @@ func TestExplainNamesADeviceWithNoPlatform(t *testing.T) {
 scopes: [{name: all_devices, match: {}}, {name: nx, match: {platform: cisco_nxos}}]
 roles: [{name: ro, privilege: readonly, permit: [show **]}]
 subjects:
-  - {name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}
-  - {name: other, identity: "user:o@example.com", username: o, token_ttl: 60s}
+  - {name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}
+  - {name: other, principal: "user:o@example.com", username: o, token_ttl: 60s}
 grants: [{subject: s, scope: all_devices, roles: [ro]}, {subject: other, scope: nx, roles: [ro]}]`),
 		Env{Devices: append(inventory(), admission.Device{Name: "bare", Addresses: []netip.Addr{netip.MustParseAddr("10.9.9.8")}})})
 	if err != nil {
@@ -303,7 +303,7 @@ scopes: [{name: all_devices, match: {}}]
 roles: [{name: ro, privilege: readonly, permit: [show **], attributes: {cisco_nxos: ["home-directory*{principal}"]}}]
 subjects:
   - {name: g, group: "CN=g,OU=Groups,DC=example,DC=com", token_ttl: 60s}
-  - {name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}
+  - {name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}
 grants: [{subject: g, scope: all_devices, roles: [ro]}, {subject: s, scope: all_devices, roles: [ro]}]`)
 	_, out := explained(t, p, "g", "", "nx-01", "", false)
 	mustContain(t, out, "note: g is a group subject", "{principal} was filled in empty", "--principal")
@@ -371,7 +371,7 @@ func TestWouldPermitCompilesOncePerPlatform(t *testing.T) {
 	p := mustParse(t, `
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: ops, privilege: admin, permit: ["reload **"]}, {name: ro, privilege: readonly, permit: [show **]}]
-subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [ro]}]`)
 	first, err := p.wouldPermit("reload now", "arista_eos")
 	if err != nil || strings.Join(first, " ") != "ops" {
@@ -400,7 +400,7 @@ func TestANoGrantExplainWorksOutNoHiddenValues(t *testing.T) {
 	p := mustParse(t, `
 scopes: [{name: lab, match: {site: lab}, on_missing: exclude}]
 roles: [{name: r, permit: ["show **"], deny: ["snmp-server community public **"]}]
-subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: lab, roles: [r]}]`)
 	ng, err := p.Explain("s", "", "srx-fw-22", "show version", noon)
 	if err != nil || !ng.NoGrants || ng.hidden != nil {
@@ -423,7 +423,7 @@ func TestWouldPermitIsSafeConcurrently(t *testing.T) {
 	p := mustParse(t, `
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: ops, privilege: admin, permit: ["reload **"]}, {name: ro, privilege: readonly, permit: [show **]}]
-subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [ro]}]`)
 	var wg sync.WaitGroup
 	errs := make(chan string, 16)

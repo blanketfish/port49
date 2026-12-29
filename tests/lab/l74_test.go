@@ -432,9 +432,9 @@ scopes:
 roles:
   - {name: admin, privilege: admin, permit: ["**"]}
 subjects:
-  - {name: alice, identity: ["user:alice@example.com"], username: alice, token_ttl: 900s}
-  - {name: oncall, identity: ["user:oncall@example.com"], username: oncall, token_ttl: 900s,
-     api: [revoke_others, lift_revocations]}
+  - {name: alice, principal: ["user:alice@example.com"], username: alice, token_ttl: 900s}
+  - {name: oncall, principal: ["user:oncall@example.com"], username: oncall, token_ttl: 900s,
+     api: [revoke_others, undo_revocations]}
 grants:
   - {subject: alice, scope: all, roles: [admin]}
 key_groups:

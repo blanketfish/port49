@@ -22,7 +22,7 @@ roles:
   - {name: look, privilege: readonly, permit: [show **]}
   - {name: no_reload, deny: [reload **]}
   - {name: touch, per_login_mfa: {accept: [hardware_key_touch]}}
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [look]}]
 `), e)
 	if err != nil {
@@ -183,8 +183,8 @@ roles:
   - {name: touch, per_login_mfa: {accept: [hardware_key_touch]}}
   - {name: touch_all, per_login_mfa: {accept: [hardware_key_touch], applies_to_machines: true}}
 subjects:
-  - {name: person, identity: "user:s@example.com", username: s, token_ttl: 60s}
-  - {name: backup, identity: "app:backup", username: svc-backup, token_ttl: 60s}
+  - {name: person, principal: "user:s@example.com", username: s, token_ttl: 60s}
+  - {name: backup, principal: "app:backup", username: svc-backup, token_ttl: 60s}
 grants:
   - {subject: person, scope: all_devices, roles: [look]}
   - {subject: backup, scope: all_devices, roles: [look]}

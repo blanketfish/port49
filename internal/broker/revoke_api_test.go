@@ -165,7 +165,7 @@ func TestRevokeOthersMarksAPrincipalAndEndsAKey(t *testing.T) {
 	}
 	again := decodeRevoke(t, f.revokeAs(t, "bob@example.com", `{"principal":"`+alice2+`"}`))
 	if !strings.HasSuffix(again.Text, "lift it with `port49 revoke --lift` and the same principal or certificate "+
-		"(it needs api: lift_revocations and a press of your security key)") {
+		"(it needs api: undo_revocations and a press of your security key)") {
 		t.Fatalf("the lift note: %s", again.Text)
 	}
 }
@@ -369,7 +369,7 @@ func TestARevocationsFallbackNamesTheProcess(t *testing.T) {
 }
 
 // A request that asks for a lift on the revoke endpoint is told where a lift
-// is made: POST /v1/revocations/lift, under lift_revocations (plan 12b).
+// is made: POST /v1/revocations/lift, under undo_revocations (plan 12b).
 func TestALiftOnTheRevokeEndpointNamesTheLiftEndpoint(t *testing.T) {
 	f := newFixtureWithPolicy(t, 8, sharedPolicy)
 	w := f.revokeAs(t, "bob@example.com", `{"principal":"user:alice@example.com","lift":true}`)
@@ -386,8 +386,8 @@ scopes:
 roles:
   - {name: network_admin, privilege: admin, permit: ["**"]}
 subjects:
-  - {name: netops, identity: ["user:alice@example.com"], username: alice, enable: token, token_ttl: 60s}
-  - {name: oncall, identity: ["user:carol@example.com"], username: carol, token_ttl: 60s, api: [revoke_others]}
+  - {name: netops, principal: ["user:alice@example.com"], username: alice, enable: token, token_ttl: 60s}
+  - {name: oncall, principal: ["user:carol@example.com"], username: carol, token_ttl: 60s, api: [revoke_others]}
 grants:
   - {subject: netops, scope: all_devices, roles: [network_admin], max_privilege: admin}
   - {subject: oncall, scope: all_devices, roles: [network_admin], max_privilege: admin}

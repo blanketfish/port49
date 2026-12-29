@@ -46,9 +46,9 @@ roles:
   - {name: refused, privilege: readonly, permit: ["show **"], deny: ["show configuration system"]}
   - {name: ro, privilege: readonly, permit: ["show **"]}
 subjects:
-  - {name: s, identity: ["user:a@example.com"], username: a, token_ttl: 60s}
-  - {name: t, identity: ["user:b@example.com"], username: b, token_ttl: 60s}
-  - {name: u, identity: ["user:c@example.com"], username: c, token_ttl: 60s}
+  - {name: s, principal: ["user:a@example.com"], username: a, token_ttl: 60s}
+  - {name: t, principal: ["user:b@example.com"], username: b, token_ttl: 60s}
+  - {name: u, principal: ["user:c@example.com"], username: c, token_ttl: 60s}
 grants:
   - {subject: s, scope: all_devices, roles: [admin]}
   - {subject: t, scope: all_devices, roles: [ro]}
@@ -227,12 +227,12 @@ roles:
   - {name: version, privilege: readonly, permit: ["show **"], deny: ["show version detail"]}
   - {name: named, privilege: readonly, permit: ["show **"], deny: ["show arp no-resolve"]}
 subjects:
-  - {name: sp, identity: ["user:p@example.com"], username: p, token_ttl: 60s}
-  - {name: ss, identity: ["user:s@example.com"], username: s, token_ttl: 60s}
-  - {name: sr, identity: ["user:r@example.com"], username: r, token_ttl: 60s}
-  - {name: sv, identity: ["user:v@example.com"], username: v, token_ttl: 60s}
-  - {name: sn, identity: ["user:n@example.com"], username: n, token_ttl: 60s}
-  - {name: si, identity: ["user:i@example.com"], username: i, token_ttl: 60s}
+  - {name: sp, principal: ["user:p@example.com"], username: p, token_ttl: 60s}
+  - {name: ss, principal: ["user:s@example.com"], username: s, token_ttl: 60s}
+  - {name: sr, principal: ["user:r@example.com"], username: r, token_ttl: 60s}
+  - {name: sv, principal: ["user:v@example.com"], username: v, token_ttl: 60s}
+  - {name: sn, principal: ["user:n@example.com"], username: n, token_ttl: 60s}
+  - {name: si, principal: ["user:i@example.com"], username: i, token_ttl: 60s}
 grants:
   - {subject: sp, scope: all_devices, roles: [plat]}
   - {subject: ss, scope: all_devices, roles: [ro]}

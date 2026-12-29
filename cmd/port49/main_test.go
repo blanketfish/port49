@@ -482,7 +482,7 @@ type labOpts struct {
 	// enrollment store that does not exist until `port49 directory
 	// init-enrollments` creates it.
 	signIn *fakeSignInDirectory
-	// admin gives alice's subject api: revoke_others, lift_revocations; front
+	// admin gives alice's subject api: revoke_others, undo_revocations; front
 	// wraps the broker's handler (admin_test.go).
 	admin bool
 	front func(http.Handler) http.Handler
@@ -572,14 +572,14 @@ func newLabBrokerOpts(t *testing.T, o labOpts) *labBroker {
 	}
 	rights := ""
 	if o.admin {
-		rights = ", api: [revoke_others, lift_revocations, forget_principals, reset_second_factor, unlock_sign_in, import_enrollments, sync_inventory]"
+		rights = ", api: [revoke_others, undo_revocations, forget_principal, reset_second_factor, unlock_sign_in, import_enrollments, sync_inventory]"
 	}
 	policyFile := filepath.Join(t.TempDir(), "policy.yaml")
 	if err := os.WriteFile(policyFile, []byte(`
 platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}`+requirement+`}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
-subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s`+rights+`}]
+subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s`+rights+`}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]
 `), 0o600); err != nil {
 		t.Fatal(err)

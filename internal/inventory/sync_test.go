@@ -29,7 +29,7 @@ const syncPolicy = `
 platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
-subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]
 key_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: lab_key}]
 `
@@ -841,7 +841,7 @@ privilege_levels: [{name: readonly}, {name: operator}, {name: unmapped}, {name: 
 platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: unmapped, permit: ["show **"]}]
-subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]
 key_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: lab_key}]
 `
@@ -1382,7 +1382,7 @@ const attrPolicy = `
 platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
-subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]
 key_groups: [{match: {attributes: {site: dc1}}, key_ref: lab_key}]
 `
@@ -1661,7 +1661,7 @@ const siteSyncPolicy = `
 platform_set: 1.4.0
 scopes: [{name: dc1, match: {site: dc1}, on_missing: exclude}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
-subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: dc1, roles: [r]}]
 key_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: lab_key}]
 `

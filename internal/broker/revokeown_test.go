@@ -23,8 +23,8 @@ scopes:
 roles:
   - {name: network_admin, privilege: admin, permit: ["**"]}
 subjects:
-  - {name: netops, identity: ["user:alice@example.com", "user:alice2@example.com"], username: alice, token_ttl: 60s}
-  - {name: oncall, identity: ["user:bob@example.com"], username: bob, token_ttl: 60s, api: [revoke_others]}
+  - {name: netops, principal: ["user:alice@example.com", "user:alice2@example.com"], username: alice, token_ttl: 60s}
+  - {name: oncall, principal: ["user:bob@example.com"], username: bob, token_ttl: 60s, api: [revoke_others]}
 grants:
   - {subject: netops, scope: all_devices, roles: [network_admin], max_privilege: admin}
 `

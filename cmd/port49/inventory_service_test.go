@@ -36,7 +36,7 @@ const servicePolicy = `
 platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
-subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]
 key_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: lab_key}]
 `
@@ -162,7 +162,7 @@ func TestInventoryDiffAgainstTheServiceSaysWhenNobodyCanLogInAnyMore(t *testing.
 	svc := startService(t)
 	sitePolicy := "platform_set: 1.4.0\nscopes: [{name: dc1, match: {site: dc1}, on_missing: exclude}]\n" +
 		"roles: [{name: r, privilege: admin, permit: [\"**\"]}]\n" +
-		"subjects: [{name: s, identity: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}]\n" +
+		"subjects: [{name: s, principal: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}]\n" +
 		"grants: [{subject: s, scope: dc1, roles: [r]}]\nkey_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: lab_key}]\n"
 	if err := os.WriteFile(filepath.Join(svc.dir, "policy.yaml"), []byte(sitePolicy), 0o600); err != nil {
 		t.Fatal(err)

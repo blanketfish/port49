@@ -442,7 +442,7 @@ reclaimPolicy: Delete
 	if o.DeviceAddr != "" {
 		deviceNet, deviceAddr = o.DeviceNet, o.DeviceAddr
 	}
-	pol = shapetest.AdminPolicy(t, pol, subject+"\n  - {name: svc_backup, identity: [\"system:serviceaccount:"+ns+":oxidized\"], username: svc-backup, token_ttl: 900s}")
+	pol = shapetest.AdminPolicy(t, pol, subject+"\n  - {name: svc_backup, principal: [\"system:serviceaccount:"+ns+":oxidized\"], username: svc-backup, token_ttl: 900s}")
 	pol, err = smokePolicy(pol, deviceNet, o.KeysFrom != nil || o.SecretsFromExamples)
 	if err != nil {
 		t.Fatalf("the shipped policy: %v", err)

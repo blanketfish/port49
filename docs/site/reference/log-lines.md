@@ -132,7 +132,7 @@ they can't sign in or get a token. The alert [port49_directory_pins_unopenable](
 | The key is unknown, and you no longer have it | Run [`port49 directory forget <principal>`](commands/port49.md#port49-directory-forget). Then make sure that it is the same person who signs in next: port49 ties the name to that entry. |
 | The record does not match its seal | Somebody changed it outside port49. Find out who. Then run `port49 directory forget <principal>`, and check the person as above. |
 
-You need the `forget_principals` right, and your own entry must open.
+You need the `forget_principal` right, and your own entry must open.
 
 **Don't:** remove `encryption.previous` while `port49_directory_pins_sealed_previous` is above 0
 ([Replace the encryption key](../operate/keys/encryption-key.md#the-encryption-key)).
@@ -161,7 +161,7 @@ You need the `forget_principals` right, and your own entry must open.
 may try again. If it doesn't, the person's open sessions go on.
 
 **Do this:** look in the [decision log](decision-log.md) for a `revoke` record for this person, with the origin `backchannel_logout`, just before the
-line. You need the `revoke_others` and `lift_revocations` rights ([Someone left the company or lost a laptop](../operate/people/revoke.md)).
+line. You need the `revoke_others` and `undo_revocations` rights ([Someone left the company or lost a laptop](../operate/people/revoke.md)).
 
 | Record | Steps |
 |---|---|

@@ -102,7 +102,7 @@ var commandNotes = map[string]string{
 		"commands that add it. It writes issued_key and touch_key to your config file only when every check passes, " +
 		"and asks before it replaces a key already there.",
 	"revoke": "Needs `port49 login` first. --mine needs no right. Ending someone else's access needs revoke_others, " +
-		"--lift needs lift_revocations, and --list needs either. Every change except --mine also needs a press of " +
+		"--lift needs undo_revocations, and --list needs either. Every change except --mine also needs a press of " +
 		"your security key.\n\n" +
 		"Revoking someone else's principal, or any certificate, locks it out until someone lifts it. Naming your own " +
 		"principal only ends your sessions, as --mine does: to lock your own account, ask someone else who has " +
@@ -112,7 +112,7 @@ var commandNotes = map[string]string{
 		"If every broker is down, use `port49-broker revoke --offline` on the broker's host.",
 	"directory forget": "Use it when someone's directory entry was deleted and made again, so port49 refuses the new " +
 		"one. First confirm that the new entry is the same person: the next sign-in ties the name to whatever entry " +
-		"the directory returns. Needs the forget_principals right and a press of your security key.",
+		"the directory returns. Needs the forget_principal right and a press of your security key.",
 	"directory reset-second-factor": "Their old authenticator stops working at once. Until they set up a new one, or " +
 		"the time the broker allows (reopen_for) ends, their password alone is enough to do it, so confirm who is " +
 		"asking first. If they haven't set one up by then, run this again. Needs the reset_second_factor right and a press of your security key.",

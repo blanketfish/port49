@@ -182,17 +182,17 @@ subjects:
 | Key | Type | Description |
 |---|---|---|
 | <a id="subjects-name"></a>`subjects.[].name` | string | The subject's name. Required and unique. |
-| <a id="subjects-group"></a>`subjects.[].group` | string | A directory group of people, as a DN or a group name. Give `group` or `identity` (or `machine_group`), exactly one. The usernames come from the directory; do not set `username`. |
+| <a id="subjects-group"></a>`subjects.[].group` | string | A directory group of people, as a DN or a group name. Give `group` or `principal` (or `machine_group`), exactly one. The usernames come from the directory; do not set `username`. |
 | <a id="subjects-machine_group"></a>`subjects.[].machine_group` | string | A directory group of workloads, which needs a `directory` block on the broker's `x509` machines verifier. Not with `group`. Do not set `username`. |
-| <a id="subjects-identity"></a>`subjects.[].identity` | string or list of string | A list of principals: `user:<email>` (lowercase), a SPIFFE ID, `system:serviceaccount:<namespace>:<name>` or `app:<client_id>`. Do not mix people and machines in one subject; a principal belongs to one subject. |
-| <a id="subjects-username"></a>`subjects.[].username` | string | The username the device sends, for an `identity` subject that has no directory to derive it from. Printable ASCII, already canonical (lowercase, no `DOMAIN\` prefix, no `@suffix`), unique across subjects, and never `remote`, `p49-*` or a platform system user. |
+| <a id="subjects-principal"></a>`subjects.[].principal` | string or list of string | A list of principals: `user:<email>` (lowercase), a SPIFFE ID, `system:serviceaccount:<namespace>:<name>` or `app:<client_id>`. Do not mix people and machines in one subject; a principal belongs to one subject. |
+| <a id="subjects-username"></a>`subjects.[].username` | string | The username the device sends, for a `principal` subject that has no directory to derive it from. Printable ASCII, already canonical (lowercase, no `DOMAIN\` prefix, no `@suffix`), unique across subjects, and never `remote`, `p49-*` or a platform system user. |
 | <a id="subjects-enable"></a>`subjects.[].enable` | string | What the enable command on a device takes to give the subject more privilege: `none` (default), `auto` or `token`. |
 | <a id="subjects-token_ttl"></a>`subjects.[].token_ttl` | duration | How long a device token lives, `30s` to `900s`. Required on a subject a grant names. |
-| <a id="subjects-api"></a>`subjects.[].api` | list of string | The broker API rights the subject holds, a list from `revoke_others`, `explain_others`, `lift_revocations`, `forget_principals`, `reset_second_factor`, `unlock_sign_in`, `import_enrollments`, `sync_inventory` and `read_key_status`. |
-| <a id="subjects-api-revoke_others"></a>`revoke_others` | right in `api` | Lets the subject end other people's access with `port49 revoke`: a person's, a certificate's or one session's. It also lists revocations (`--list`). Each change needs a press of the person's security key. Everyone can end their own sessions (`--mine`) with no right. It does not undo a revocation: that is `lift_revocations`. |
+| <a id="subjects-api"></a>`subjects.[].api` | list of string | The broker API rights the subject holds, a list from `revoke_others`, `explain_others`, `undo_revocations`, `forget_principal`, `reset_second_factor`, `unlock_sign_in`, `import_enrollments`, `sync_inventory` and `read_key_status`. |
+| <a id="subjects-api-revoke_others"></a>`revoke_others` | right in `api` | Lets the subject end other people's access with `port49 revoke`: a person's, a certificate's or one session's. It also lists revocations (`--list`). Each change needs a press of the person's security key. Everyone can end their own sessions (`--mine`) with no right. It does not undo a revocation: that is `undo_revocations`. |
 | <a id="subjects-api-explain_others"></a>`explain_others` | right in `api` | Lets the subject ask the broker `port49 explain --principal` about another person. Without it, a subject can only ask about themself. It needs no press of the security key. |
-| <a id="subjects-api-lift_revocations"></a>`lift_revocations` | right in `api` | Lets the subject undo a revocation with `port49 revoke --lift`, and list revocations with `--list`. Each lift needs a press of the person's security key. It is a right of its own because lifting is the one call that gives access back. |
-| <a id="subjects-api-forget_principals"></a>`forget_principals` | right in `api` | Lets the subject run `port49 directory forget`, which makes port49 forget which directory entry belongs to a person or workload. Needs a press of the person's security key. |
+| <a id="subjects-api-undo_revocations"></a>`undo_revocations` | right in `api` | Lets the subject undo a revocation with `port49 revoke --lift`, and list revocations with `--list`. Each lift needs a press of the person's security key. It is a right of its own because lifting is the one call that gives access back. |
+| <a id="subjects-api-forget_principal"></a>`forget_principal` | right in `api` | Lets the subject run `port49 directory forget`, which makes port49 forget which directory entry belongs to a person or workload. Needs a press of the person's security key. |
 | <a id="subjects-api-reset_second_factor"></a>`reset_second_factor` | right in `api` | Lets the subject run `port49 directory reset-second-factor`, so that someone who lost their authenticator can set up a new one. Needs a press of the person's security key. |
 | <a id="subjects-api-unlock_sign_in"></a>`unlock_sign_in` | right in `api` | Lets the subject run `port49 directory unlock`, which clears someone's failed password sign-ins so they can try again. Needs a press of the person's security key. |
 | <a id="subjects-api-import_enrollments"></a>`import_enrollments` | right in `api` | Lets the subject run `port49 directory import`, which restores people's second factors from an export and replaces the ones the broker holds. Needs a press of the person's security key. |
@@ -234,12 +234,12 @@ tests:
 | Key | Type | Description |
 |---|---|---|
 | <a id="tests-subject"></a>`tests.[].subject` | string | The subject the test runs as. Give `subject` or `principal`, one of the two. |
-| <a id="tests-principal"></a>`tests.[].principal` | string | A principal identity the test runs as, in any form `identity` takes. |
+| <a id="tests-principal"></a>`tests.[].principal` | string | A principal identity the test runs as, in any form `principal` takes. |
 | <a id="tests-device"></a>`tests.[].device` | string | The inventory device the test runs against. Required. |
 | <a id="tests-command"></a>`tests.[].command` | string | The command to authorize. A test without a command is a session test. |
 | <a id="tests-expect"></a>`tests.[].expect` | string | `permit` or `deny`. Required with a command; not allowed on a session test. |
 | <a id="tests-reason"></a>`tests.[].reason` | string | Optional, with a command. The reason code the decision must carry for the test to pass, on a permit or a deny: for example `no_grants_matched` or `permit_dominates`. A code that is not on the reason codes page is refused at load. Not allowed on a session test. |
-| <a id="tests-level"></a>`tests.[].level` | string | Session test: the privilege level the subject's token must have. |
+| <a id="tests-privilege"></a>`tests.[].privilege` | string | Session test: the privilege level the subject's token must have. |
 | <a id="tests-max_privilege"></a>`tests.[].max_privilege` | string | Session test: the limit the token must carry, which is the highest privilege level it allows, or `none` for no limit. |
 | <a id="tests-priv_lvl"></a>`tests.[].priv_lvl` | string | Session test: the `priv-lvl` number (0 to 15) the reply must carry, or `none`. |
 | <a id="tests-enable"></a>`tests.[].enable` | string | Session test: the enable mode the subject must have, `none`, `auto` or `token`. |

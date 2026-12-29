@@ -21,10 +21,10 @@ import (
 // replaces the base's of that name.
 const mfaBase = `
 subjects:
-  - {name: alice, identity: ["user:alice@example.com"], token_ttl: 5m}
-  - {name: alice-group, identity: ["user:alice-g@example.com"], token_ttl: 5m}
-  - {name: alice-core, identity: ["user:alice-c@example.com"], token_ttl: 5m}
-  - {name: oxidized, identity: ["spiffe://example.com/oxidized"], username: oxidized, token_ttl: 5m}
+  - {name: alice, principal: ["user:alice@example.com"], token_ttl: 5m}
+  - {name: alice-group, principal: ["user:alice-g@example.com"], token_ttl: 5m}
+  - {name: alice-core, principal: ["user:alice-c@example.com"], token_ttl: 5m}
+  - {name: oxidized, principal: ["spiffe://example.com/oxidized"], username: oxidized, token_ttl: 5m}
 scopes:
   - {name: all_devices, match: {}}
 roles:
@@ -582,7 +582,7 @@ func TestPolicyDiffASameQuarantinePairIsNoNewQuarantine(t *testing.T) {
 	before := mfaBundle(t, disjointPolicy)
 	after := mfaBundle(t, disjointPolicy+`
 subjects:
-  - {name: oncall, identity: ["user:oncall@example.com"], token_ttl: 5m}
+  - {name: oncall, principal: ["user:oncall@example.com"], token_ttl: 5m}
 grants:
   - {subject: oncall, scope: all_devices, roles: [netadmin]}
 `)
@@ -593,7 +593,7 @@ grants:
 	pair := mfaBundle(t, strings.Replace(disjointPolicy, "scopes:\n",
 		"  - {name: emerg, permit: [\"show **\"], per_login_mfa: {accept: [idp_mfa]}}\nscopes:\n", 1)+`
 subjects:
-  - {name: oncall, identity: ["user:oncall@example.com"], token_ttl: 5m}
+  - {name: oncall, principal: ["user:oncall@example.com"], token_ttl: 5m}
 grants:
   - {subject: oncall, scope: all_devices, roles: [emerg]}
 `)
@@ -710,7 +710,7 @@ func TestNewMFADisjointIsByDeviceAndLevelPair(t *testing.T) {
 	base := mfaBundle(t, disjointPolicy)
 	same := mfaBundle(t, disjointPolicy+`
 subjects:
-  - {name: oncall, identity: ["user:oncall@example.com"], token_ttl: 5m}
+  - {name: oncall, principal: ["user:oncall@example.com"], token_ttl: 5m}
 grants:
   - {subject: oncall, scope: all_devices, roles: [netadmin]}
 `)
@@ -721,7 +721,7 @@ grants:
 	other := mfaBundle(t, strings.Replace(disjointPolicy, "roles:\n",
 		"roles:\n  - {name: noc, permit: [\"show **\"], per_login_mfa: {accept: [idp_mfa]}}\n", 1)+`
 subjects:
-  - {name: oncall, identity: ["user:oncall@example.com"], token_ttl: 5m}
+  - {name: oncall, principal: ["user:oncall@example.com"], token_ttl: 5m}
 grants:
   - {subject: oncall, scope: all_devices, roles: [noc]}
 `)

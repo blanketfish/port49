@@ -34,8 +34,15 @@ type Entry struct {
 	Allow           []string
 }
 
-// table is every rename, in the order they were made. It is empty until the first step adds its rows.
-var table []Entry
+// table is every rename, in the order they were made. Each step of the renames adds its rows here and, in the same commit, the
+// spec's `Renamed names:` table of its decision.
+var table = []Entry{
+	// decision 87: the policy's names
+	{Scope: "policy.fileSubject", Old: "identity", New: "principal", Search: `(^|[\s{,-])identity: +(\[|"|\\"|(user|app|spiffe|system|group):)|^\s*- identity:\s*$`, Allow: []string{"internal/policy/renamed_names_test.go"}},
+	{Scope: "policy.fileTest", Old: "level", New: "privilege", Search: `\blevel: *(readonly|operator|admin)\b`, Allow: []string{"internal/policy/renamed_names_test.go"}},
+	{Scope: "policy rights", Old: "forget_principals", New: "forget_principal", Allow: []string{"internal/policy/renamed_names_test.go"}},
+	{Scope: "policy rights", Old: "lift_revocations", New: "undo_revocations", Allow: []string{"internal/policy/renamed_names_test.go"}},
+}
 
 // Entries is a copy of the table.
 func Entries() []Entry { return append([]Entry(nil), table...) }
@@ -78,6 +85,20 @@ func YAMLHint(err error) error {
 		return err
 	}
 	return errors.New(strings.Join(lines, "; "))
+}
+
+// HintEntry is the message for one entry of a yaml.TypeError, such as `line 5: field identity not found in type policy.fileSubject`,
+// when it names an old key. The key is looked up, never printed from the file: only a name of the table is ever shown.
+func HintEntry(entry string) (string, bool) {
+	m := yamlUnknown.FindStringSubmatch(entry)
+	if m == nil {
+		return "", false
+	}
+	e, ok := Lookup(m[3], m[2])
+	if !ok {
+		return "", false
+	}
+	return m[1] + e.Message(), true
 }
 
 var flagUnknown = regexp.MustCompile(`^flag provided but not defined: -{1,2}([^\s=]+)$`)

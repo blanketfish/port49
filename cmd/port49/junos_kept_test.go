@@ -30,7 +30,7 @@ key_groups: [{match: {cidr: 192.0.2.0/24}, key_ref: k}]
 keys: {k: {current: {version: 1, secret_ref: "file:/etc/port49/keys/k"}}}
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: readonly, permit: [` + rules + `]}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]
 tests:
   - {subject: s, device: srx-01, command: "show version", expect: permit}

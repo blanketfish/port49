@@ -88,7 +88,7 @@ scopes:
 roles:
   - {name: network_admin, privilege: admin, permit: ["**"]}
 subjects:
-  - {name: svc_oxidized, identity: ["%s"], username: %s, token_ttl: 900s}
+  - {name: svc_oxidized, principal: ["%s"], username: %s, token_ttl: 900s}
 grants:
   - {subject: svc_oxidized, scope: all_devices, roles: [network_admin], max_privilege: admin}
 key_groups:

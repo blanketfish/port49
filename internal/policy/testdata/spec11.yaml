@@ -106,7 +106,7 @@ subjects:
      enable: none,  token_ttl: 60s}
   - {name: security_ir,   group: "CN=security-ir,OU=Groups,DC=example,DC=com",
      enable: token, token_ttl: 60s}
-  - {name: svc_oxidized,  identity: "system:serviceaccount:netops:oxidized",
+  - {name: svc_oxidized,  principal: "system:serviceaccount:netops:oxidized",
      username: svc-config-backup, enable: token, token_ttl: 900s}
 
 grants:
@@ -129,4 +129,4 @@ tests:
      expect: deny}        # only the CVE deny matches
   - {subject: security_ir,  device: srx-fw-04, command: "show chassis cluster status",
      expect: permit}      # the assess permit dominates the CVE deny at every position
-  - {subject: svc_oxidized, device: leaf-01, level: admin}  # a session test
+  - {subject: svc_oxidized, device: leaf-01, privilege: admin}  # a session test

@@ -189,7 +189,7 @@ one up.
 - **A machine OIDC client** is for a workload that gets its token from your identity provider. The
   verifier lists the client ids it accepts, each tied to its subject. The principal is `app:<client_id>`.
 
-A workload's access is its own identity subject's in policy. It can be mapped to a directory entry for
+A workload's access is its own principal subject's in policy. It can be mapped to a directory entry for
 group membership, but only to a machine-scoped group.
 
 A deleted service account's token stays valid until its own expiry or [`broker.identity.max_token_age`](../reference/config/port49d.md#broker-identity-max_token_age),

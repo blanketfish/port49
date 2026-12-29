@@ -1654,7 +1654,7 @@ scopes:
 roles:
   - {name: network_admin, privilege: admin, permit: ["**"]}
 subjects:
-  - {name: alice, identity: ["user:alice@corp.example.com"], token_ttl: 900s, api: [unlock_sign_in]}
+  - {name: alice, principal: ["user:alice@corp.example.com"], token_ttl: 900s, api: [unlock_sign_in]}
 grants:
   - {subject: alice, scope: all_devices, roles: [network_admin], max_privilege: admin}
 key_groups:

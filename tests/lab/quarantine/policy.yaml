@@ -11,7 +11,7 @@ scopes:
 roles:
   - {name: quarantines_all, privilege: operator, permit: ["show interfaces @loopback"]}
 subjects:
-  - {name: quarantine_probe, identity: ["user:alice@slice.port49.test"], username: slice01,
+  - {name: quarantine_probe, principal: ["user:alice@slice.port49.test"], username: slice01,
      enable: token, token_ttl: 60s}
 grants:
   - {subject: quarantine_probe, scope: all_devices, roles: [quarantines_all], max_privilege: admin}

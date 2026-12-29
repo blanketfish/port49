@@ -63,7 +63,7 @@ const (
 )
 
 // e2ePolicy is the lab policy: the netops-oncall group, granted
-// network_admin on every device, and bob as an identity subject with no
+// network_admin on every device, and bob as a principal subject with no
 // username (the directory supplies it).
 const e2ePolicy = `# The directory end-to-end lab's policy (plan 7g, Task 18).
 platform_set: 1.4.0
@@ -73,7 +73,7 @@ roles:
   - {name: network_admin, privilege: admin, permit: ["**"]}
 subjects:
   - {name: netops_oncall, group: netops-oncall, token_ttl: 15m}
-  - {name: bob, identity: ["user:bob@corp.example.com"], token_ttl: 15m}
+  - {name: bob, principal: ["user:bob@corp.example.com"], token_ttl: 15m}
 grants:
   - {subject: netops_oncall, scope: all_devices, roles: [network_admin]}
   - {subject: bob, scope: all_devices, roles: [network_admin]}
@@ -590,7 +590,7 @@ func directoryEndToEnd(t *testing.T, l *lab) {
 		"the broker bound by EXTERNAL over LDAPS. Configuration: `refresh_interval: %s`, `directory.grace: %s`, "+
 		"`session.staleness_ceiling: %s`, `nested_groups: recursive` (OpenLDAP answers in_chain empty, L42), "+
 		"`certificate_mapping: san_email` (weak, pinned to the users CA), `prewarm: {interval: 5m}`. "+
-		"The lab policy grants `netops-oncall` (a group subject) and bob (an identity subject, no `username:`) "+
+		"The lab policy grants `netops-oncall` (a group subject) and bob (a principal subject, no `username:`) "+
 		"`network_admin` on every device. The directory is stopped and started with `docker compose stop`/`start`; "+
 		"its entrypoint keeps the seeded data and every entryUUID across a restart (a reloaded fixture would change them, which the pin refuses).\n\n",
 		oneLineMax(strings.SplitN(strings.TrimSpace(slapd), "\n", 2)[0], 120), imageID("port49lab/openldap:bookworm"),

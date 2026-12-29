@@ -49,7 +49,7 @@ roles:
 subjects:
   # Both identities: the mock's broker issues alice@example.com (testpki.WriteLabWith), the lab's
   # slice PKI alice@slice.port49.test (tests/lab/slice_test.go).
-  - {name: qual_operator, identity: ["user:alice@example.com", "user:alice@slice.port49.test"], username: qual01, token_ttl: 60s}
+  - {name: qual_operator, principal: ["user:alice@example.com", "user:alice@slice.port49.test"], username: qual01, token_ttl: 60s}
 grants:
   - {subject: qual_operator, scope: all_devices, roles: [qual_admin], max_privilege: admin}
   - {subject: qual_operator, scope: qual_junos, roles: [qual_denies_junos], max_privilege: admin}

@@ -186,7 +186,7 @@ func revokeAdmin(what, path string, in any, stdout, stderr io.Writer) int {
 }
 
 // revokeList prints the revocations in force: a read under revoke_others or
-// lift_revocations, with no touch.
+// undo_revocations, with no touch.
 func revokeList(stdout, stderr io.Writer) int {
 	resp, code := adminCall("port49 revoke", agent.AdminRequest{Method: http.MethodGet, Path: "/v1/revocations"}, "", stderr)
 	if code != 0 {

@@ -16,7 +16,7 @@ import (
 var mintRefused = `
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: ro, privilege: readonly, permit: [show **], attributes: {arista_eos: ["home-directory*/` + strings.Repeat("h", 220) + `/{username}"], cisco_nxos: ["home-directory*/` + strings.Repeat("h", 220) + `/{username}"]}}]
-subjects: [{name: s, identity: "user:s@example.com", username: a-username-long-enough-to-overflow, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: a-username-long-enough-to-overflow, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [ro]}]
 `
 
@@ -54,7 +54,7 @@ func TestATestOnADeviceWithNoPlatformIsDeviceUnconfigured(t *testing.T) {
 	p, err := parseSet([]byte(`
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: ro, privilege: readonly, permit: [show **]}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [ro]}]
 tests:
   - {subject: s, device: bare, command: "show version", expect: deny}
@@ -99,7 +99,7 @@ scopes: [{name: all_devices, match: {}}]
 roles:
   - {name: joined, privilege: readonly, permit: [interface GigabitEthernet1 **]}
   - {name: split, privilege: readonly, permit: [interface Loopback 0 **]}
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [joined, split]}]
 tests:
   - {subject: s, device: xe-01, command: "interface GigabitEthernet1 shutdown", expect: deny, reason: no_rule_matched}
@@ -144,18 +144,18 @@ roles:
   - {name: ro, privilege: readonly, permit: [show **]}
   - {name: adm, privilege: admin, permit: ["**"]}
 subjects:
-  - {name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}
+  - {name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}
 grants:
   - {subject: s, scope: all_devices, roles: [ro]}
   - {subject: s, scope: nx, roles: [adm], max_privilege: admin}
 tests:
-  - {subject: s, device: leaf-01, level: readonly, max_privilege: none}
-  - {subject: s, device: nx-01, level: admin, max_privilege: admin}
-  - {subject: s, device: nx-01, command: "show version", expect: permit, level: admin}
-  - {subject: s, device: leaf-01, level: admin}
+  - {subject: s, device: leaf-01, privilege: readonly, max_privilege: none}
+  - {subject: s, device: nx-01, privilege: admin, max_privilege: admin}
+  - {subject: s, device: nx-01, command: "show version", expect: permit, privilege: admin}
+  - {subject: s, device: leaf-01, privilege: admin}
   - {subject: s, device: nx-01, max_privilege: none}
-  - {subject: s, device: leaf-01, command: "show version", expect: permit, level: admin}
-  - {principal: "user:nobody@example.com", device: leaf-01, level: readonly}
+  - {subject: s, device: leaf-01, command: "show version", expect: permit, privilege: admin}
+  - {principal: "user:nobody@example.com", device: leaf-01, privilege: readonly}
 `)
 	want := []bool{true, true, true, false, false, false, false}
 	results := p.RunTests(noon)
@@ -174,9 +174,9 @@ tests:
 	quarantined := mustParse(t, unmappedLevel+`
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: odd, privilege: unmapped, permit: [show **]}]
-subjects: [{name: q, identity: "user:q@example.com", username: q, token_ttl: 60s}]
+subjects: [{name: q, principal: "user:q@example.com", username: q, token_ttl: 60s}]
 grants: [{subject: q, scope: all_devices, roles: [odd]}]
-tests: [{subject: q, device: leaf-01, level: unmapped}]
+tests: [{subject: q, device: leaf-01, privilege: unmapped}]
 `).RunTests(noon)
 	if r := quarantined[0]; r.Pass || r.Reason != decision.DeviceQuarantined {
 		t.Fatalf("a session test on a quarantined device: %+v", r)
@@ -193,7 +193,7 @@ roles:
   - {name: ro, privilege: readonly, permit: [show **]}
   - {name: lift, attributes: {arista_eos: ["priv-lvl=15"]}}
 subjects:
-  - {name: s, identity: "user:s@example.com", username: s, token_ttl: 60s, enable: token}
+  - {name: s, principal: "user:s@example.com", username: s, token_ttl: 60s, enable: token}
 grants:
   - {subject: s, scope: all_devices, roles: [ro, lift], max_privilege: admin}
 tests:
@@ -222,7 +222,7 @@ func TestASessionTestAssertsTheReply(t *testing.T) {
 	p := mustParse(t, `
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: ro, privilege: readonly, permit: [show **], attributes: {arista_eos: ["home-directory*/h/{username}"], cisco_nxos: ["home-directory*/h/{username}"]}}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [ro]}]
 tests:
   - {subject: s, device: leaf-01, reply: ["priv-lvl=1", "roles=network-operator", "home-directory*/h/"]}

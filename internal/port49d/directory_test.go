@@ -128,7 +128,7 @@ platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
 subjects:
-  - {name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}
+  - {name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}
   - {name: netops, group: netops-ro, token_ttl: 5m}
 grants: [{subject: s, scope: all_devices, roles: [r]}, {subject: netops, scope: all_devices, roles: [r]}]
 ` + runKeys
@@ -147,7 +147,7 @@ const directoryPolicy = `
 platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
-subjects: [{name: s, identity: ["user:alice@example.com"], token_ttl: 60s}]
+subjects: [{name: s, principal: ["user:alice@example.com"], token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]
 ` + runKeys
 
@@ -409,7 +409,7 @@ func TestTheResolverReadsTheLivePolicysDeclaredUsernames(t *testing.T) {
 	if who, ok := r.DeclaredBy("ci"); ok {
 		t.Fatalf("ci declared by %q before a policy declares it", who)
 	}
-	with := strings.Replace(directoryPolicy, "subjects: [", `subjects: [{name: ci_runner, identity: ["app:ci"], username: ci, token_ttl: 60s}, `, 1)
+	with := strings.Replace(directoryPolicy, "subjects: [", `subjects: [{name: ci_runner, principal: ["app:ci"], username: ci, token_ttl: 60s}, `, 1)
 	with = strings.Replace(with, "grants: [", "grants: [{subject: ci_runner, scope: all_devices, roles: [r]}, ", 1)
 	live.Swap(buildPolicy(t, cfg, with))
 	if who, ok := r.DeclaredBy("ci"); !ok || who != "ci_runner" {

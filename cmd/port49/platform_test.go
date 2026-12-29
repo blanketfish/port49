@@ -824,13 +824,13 @@ roles:
   - {name: read_only, privilege: readonly, permit: ["show **"]}
   - {name: interfaces, privilege: readonly, permit: ["show interfaces **"], deny: ["show interfaces terse"]}
 subjects:
-  - {name: noc, identity: "user:noc@example.com", username: noc, token_ttl: 60s}
-  - {name: ops, identity: "user:ops@example.com", username: ops, token_ttl: 60s}
+  - {name: noc, principal: "user:noc@example.com", username: noc, token_ttl: 60s}
+  - {name: ops, principal: "user:ops@example.com", username: ops, token_ttl: 60s}
 grants:
   - {subject: noc, scope: all_devices, roles: [read_only]}
   - {subject: ops, scope: all_devices, roles: [interfaces]}
 tests:
-  - {subject: noc, device: srx-01, level: readonly}
+  - {subject: noc, device: srx-01, privilege: readonly}
 `,
 		inv: `
 devices:
@@ -1112,7 +1112,7 @@ func TestPlatformUpgradeGatesDenyReachBitsAndPreviewsTheOverflow(t *testing.T) {
 	if err := os.WriteFile(pol, []byte("platform_set: "+platformtest.Version+"\nscopes: [{name: all_devices, match: {}}]\n"+
 		"roles: [{name: r, privilege: readonly, permit: [\"show **\"], deny: [\"show security **\", "+
 		"\"show route **\", \"show bgp **\", \"show ospf **\"]}]\n"+
-		"subjects: [{name: noc, identity: \"user:noc@example.com\", username: noc, token_ttl: 60s}]\n"+
+		"subjects: [{name: noc, principal: \"user:noc@example.com\", username: noc, token_ttl: 60s}]\n"+
 		"grants: [{subject: noc, scope: all_devices, roles: [r]}]\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

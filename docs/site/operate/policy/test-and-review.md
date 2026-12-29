@@ -54,7 +54,7 @@ Pick one device of each kind. For one person or job, write [`principal`](../../r
 
 ```yaml title="policy.yaml"
 tests:
-  - {principal: "user:bob@example.com", device: core1, level: readonly}
+  - {principal: "user:bob@example.com", device: core1, privilege: readonly}
 ```
 
 A test is about that group alone, and it doesn't ask your directory who is in it. Someone in two groups gets the access of both together: the highest privilege, the
@@ -69,7 +69,7 @@ It fails until you show that you mean the change. Mostly you do that with a test
 `operator`, and the diff prints the test to add:
 
 ```text title="You should see"
-RAISES: bob on core1: level readonly -> operator, ... no session test asserts it: add {subject: bob, device: core1, priv_lvl: 7, level: operator}
+RAISES: bob on core1: level readonly -> operator, ... no session test asserts it: add {subject: bob, device: core1, priv_lvl: 7, privilege: operator}
 ```
 
 If the change is right, put that line under `tests:` and run both commands again.

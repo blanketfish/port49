@@ -324,7 +324,7 @@ func policyTest(args []string, stdout, stderr io.Writer) int {
 				line = fmt.Sprintf("%s %s on %s: session -> level %s, max_privilege %s, priv_lvl %s, enable %s", status,
 					who, r.Test.Device, orNone(r.Level), r.Ceiling, r.PrivLvl, r.Enable)
 			}
-		} else if (r.Test.Level != "" || r.Test.MaxPrivilege != "" || r.Test.PrivLvl != "" || r.Test.Enable != "") &&
+		} else if (r.Test.Privilege != "" || r.Test.MaxPrivilege != "" || r.Test.PrivLvl != "" || r.Test.Enable != "") &&
 			r.Ceiling != "" {
 			line += fmt.Sprintf(" at level %s, max_privilege %s, priv_lvl %s, enable %s", orNone(r.Level), r.Ceiling,
 				r.PrivLvl, r.Enable)
@@ -344,8 +344,8 @@ func policyTest(args []string, stdout, stderr io.Writer) int {
 			if r.Test.Reason != "" {
 				want = append(want, r.Test.Reason)
 			}
-			if r.Test.Level != "" {
-				want = append(want, "level "+r.Test.Level)
+			if r.Test.Privilege != "" {
+				want = append(want, "level "+r.Test.Privilege)
 			}
 			if r.Test.MaxPrivilege != "" {
 				want = append(want, "max_privilege "+r.Test.MaxPrivilege)
@@ -624,7 +624,7 @@ func policyDiff(args []string, stdout, stderr io.Writer) int {
 			fmt.Fprintf(stdout, "principal (a session test asserts it): %s now resolves to subject %s (was %s)\n",
 				p.Principal, p.NewSubject, orNone(p.OldSubject))
 		default:
-			assert := "level: ..."
+			assert := "privilege: ..."
 			if len(p.APIGained) > 0 {
 				assert += ", api: " + yamlList(out.values, p.APIGained) + " (the subject's whole list)"
 			}

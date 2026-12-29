@@ -6,7 +6,7 @@
 # change it.
 platform_set: 1.4.0
 subjects:
-  - {name: alice, identity: ["user:alice@example.com"], username: alice, token_ttl: 15m, api: [revoke_others]}
+  - {name: alice, principal: ["user:alice@example.com"], username: alice, token_ttl: 15m, api: [revoke_others]}
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: network_admin, privilege: admin, permit: ["**"]}]
 grants:

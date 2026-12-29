@@ -81,7 +81,7 @@ func withAdminRight() mfaOpt          { return func(o *mfaOpts) { o.adminRight =
 func withTestDirectory() mfaOpt       { return func(o *mfaOpts) { o.directory = true } }
 func withIssuing() mfaOpt             { return func(o *mfaOpts) { o.issuing = true } }
 func withBobAPI(right string) mfaOpt  { return func(o *mfaOpts) { o.bobAPI = right } }
-func withBobLifting() mfaOpt          { return withBobAPI("lift_revocations") }
+func withBobLifting() mfaOpt          { return withBobAPI("undo_revocations") }
 func withSyncRightOnly() mfaOpt       { return func(o *mfaOpts) { o.syncOnly = true } }
 func withAllAdminRights() mfaOpt {
 	return func(o *mfaOpts) { o.adminRight, o.allAdminRight = true, true }
@@ -118,18 +118,18 @@ func mfaPolicy(o mfaOpts) string {
 	if o.adminRight {
 		// A machine's bearer is the one bearer left that reaches the admin
 		// proof, to be told it cannot prove.
-		appAPI = "\n  - {name: bearer_app, identity: [\"app:Oxidized-01\"], username: svc-bearer, token_ttl: 60s, api: [revoke_others]}"
+		appAPI = "\n  - {name: bearer_app, principal: [\"app:Oxidized-01\"], username: svc-bearer, token_ttl: 60s, api: [revoke_others]}"
 	}
 	if o.bobAPI != "" {
 		bobsAPI = ", api: [" + o.bobAPI + "]"
 	}
 	if o.allAdminRight {
-		netopsAPI = ", api: [revoke_others, lift_revocations, forget_principals, reset_second_factor, " +
+		netopsAPI = ", api: [revoke_others, undo_revocations, forget_principal, reset_second_factor, " +
 			"unlock_sign_in, import_enrollments, sync_inventory, read_key_status]"
 	}
 	if o.syncOnly {
 		netopsAPI = ", api: [sync_inventory]"
-		appAPI = "\n  - {name: bearer_app, identity: [\"app:Oxidized-01\"], username: svc-bearer, token_ttl: 60s, api: [sync_inventory]}"
+		appAPI = "\n  - {name: bearer_app, principal: [\"app:Oxidized-01\"], username: svc-bearer, token_ttl: 60s, api: [sync_inventory]}"
 	}
 	if o.shortCeiling {
 		ceilingRole = "\n  - {name: short_session, max_session_age: 1h}"
@@ -143,10 +143,10 @@ scopes:
 roles:
   - {name: network_admin, privilege: admin, permit: ["**"]}%s
 subjects:
-  - {name: netops, identity: ["user:alice@example.com"], username: alice, enable: token, token_ttl: 60s%s}
-  - {name: bobs, identity: ["user:bob@example.com"], username: bob, token_ttl: 60s%s}
-  - {name: svc_oxidized, identity: ["spiffe://corp.example.com/host/oxidized-01"], username: svc-oxidized, token_ttl: 60s}
-  - {name: svc_k8s, identity: ["system:serviceaccount:netops:oxidized"], username: svc-k8s, token_ttl: 60s}%s
+  - {name: netops, principal: ["user:alice@example.com"], username: alice, enable: token, token_ttl: 60s%s}
+  - {name: bobs, principal: ["user:bob@example.com"], username: bob, token_ttl: 60s%s}
+  - {name: svc_oxidized, principal: ["spiffe://corp.example.com/host/oxidized-01"], username: svc-oxidized, token_ttl: 60s}
+  - {name: svc_k8s, principal: ["system:serviceaccount:netops:oxidized"], username: svc-k8s, token_ttl: 60s}%s
 grants:
   - {subject: netops, scope: core, roles: [network_admin], max_privilege: admin}
   - {subject: netops, scope: edge, roles: [network_admin], max_privilege: admin}%s

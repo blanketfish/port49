@@ -616,7 +616,7 @@ func TestCheckConfigNamesSubjectsWhoseUsernameIsTheDirectorys(t *testing.T) {
 	pol, inv := policyFixture(t)
 	body := strings.Replace(string(readFile(t, pol)), "subjects:\n",
 		"subjects:\n  - {name: oncall, group: NetOps-OnCall, token_ttl: 60s}\n"+
-			"  - {name: oxidized, identity: \"spiffe://corp.example.com/host/oxidized-01\", token_ttl: 60s}\n", 1)
+			"  - {name: oxidized, principal: \"spiffe://corp.example.com/host/oxidized-01\", token_ttl: 60s}\n", 1)
 	body = strings.Replace(body, "grants:\n", "grants:\n  - {subject: oncall, scope: all_devices, roles: [read_only]}\n"+
 		"  - {subject: oxidized, scope: all_devices, roles: [read_only]}\n", 1)
 	if err := os.WriteFile(pol, []byte(body), 0o600); err != nil {

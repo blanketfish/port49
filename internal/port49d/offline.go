@@ -458,7 +458,7 @@ func emptyOfflinePolicy() *policy.Policy {
 const noPolicyBody = "platform_set: " + platform.DefaultSet + `
 scopes: [{name: none, match: {}}]
 roles: [{name: none, privilege: readonly, permit: []}]
-subjects: [{name: none, identity: ["app:offline-no-policy"], username: none, token_ttl: 60s}]
+subjects: [{name: none, principal: ["app:offline-no-policy"], username: none, token_ttl: 60s}]
 grants: [{subject: none, scope: none, roles: [none]}]
 `
 

@@ -213,11 +213,11 @@ func lastLine(n *yaml.Node) int {
 	return last
 }
 
-// identities is a subject mapping's identity list, written as one string or
+// identities is a subject mapping's principal list, written as one string or
 // as a sequence (spec §2, §11).
 func identities(m *yaml.Node) []string {
 	for i := 0; i+1 < len(m.Content); i += 2 {
-		if m.Content[i].Value != "identity" {
+		if m.Content[i].Value != "principal" {
 			continue
 		}
 		v := m.Content[i+1]

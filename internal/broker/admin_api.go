@@ -167,7 +167,7 @@ func (b *Broker) revokeCertificate(w http.ResponseWriter, r *http.Request, pol *
 }
 
 // revocationsLift is POST /v1/revocations/lift: a principal, or a
-// certificate by its issuer and serial, under lift_revocations and a touch.
+// certificate by its issuer and serial, under undo_revocations and a touch.
 // revoke_others does not lift: a lift is the one call that weakens (spec §2).
 func (b *Broker) revocationsLift(w http.ResponseWriter, r *http.Request) {
 	c, ok := b.authenticate(w, r, decision.EventRevoke, "lifted nothing")
@@ -208,7 +208,7 @@ func (b *Broker) revocationsLift(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if !b.adminRight(w, r, c, rec, []string{policy.RightLiftRevocations}, "lifting a revocation") {
+	if !b.adminRight(w, r, c, rec, []string{policy.RightUndoRevocations}, "lifting a revocation") {
 		return
 	}
 	if bad != "" {
@@ -254,14 +254,14 @@ func (b *Broker) revocationsLift(w http.ResponseWriter, r *http.Request) {
 
 // revocationsList is GET /v1/revocations: every mark in force, as `port49
 // revoke --list` prints it. It reads, so it needs revoke_others or
-// lift_revocations and no touch (spec §2).
+// undo_revocations and no touch (spec §2).
 func (b *Broker) revocationsList(w http.ResponseWriter, r *http.Request) {
 	c, ok := b.authenticate(w, r, decision.EventRevoke, "listed nothing")
 	if !ok {
 		return
 	}
 	rec := decision.Record{TS: b.Now(), Event: decision.EventRevoke, Principal: c.principal}
-	if !b.adminRight(w, r, c, rec, []string{policy.RightRevokeOthers, policy.RightLiftRevocations},
+	if !b.adminRight(w, r, c, rec, []string{policy.RightRevokeOthers, policy.RightUndoRevocations},
 		"listing the revocations") {
 		return
 	}
@@ -337,7 +337,7 @@ func (b *Broker) directoryHead(w http.ResponseWriter, r *http.Request, event str
 	return adminDirectory{c: c, body: body, origin: "api " + c.principal, decodeFailed: decodeAdminBody(body, v) != nil}, true
 }
 
-// directoryForget is POST /v1/directory/forget (forget_principals, a touch).
+// directoryForget is POST /v1/directory/forget (forget_principal, a touch).
 func (b *Broker) directoryForget(w http.ResponseWriter, r *http.Request) {
 	var req api.PrincipalRequest
 	d, ok := b.directoryHead(w, r, decision.EventDirectoryForget, &req)
@@ -356,7 +356,7 @@ func (b *Broker) directoryForget(w http.ResponseWriter, r *http.Request) {
 	}
 	rec := decision.Record{TS: b.Now(), Event: decision.EventDirectoryForget, Principal: principal,
 		Forget: &decision.Forget{Origin: d.origin}}
-	if !b.adminRight(w, r, d.c, rec, []string{policy.RightForgetPrincipals}, "forgetting a directory pin") {
+	if !b.adminRight(w, r, d.c, rec, []string{policy.RightForgetPrincipal}, "forgetting a directory pin") {
 		return
 	}
 	if bad != "" {

@@ -95,8 +95,8 @@ roles:
   - {name: a, permit: ["show  version", show **]}
   - {name: b, permit: [show **], deny: [reload **]}
 subjects:
-  - {name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}
-  - {name: t, identity: "user:t@example.com", username: t, token_ttl: 60s}
+  - {name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}
+  - {name: t, principal: "user:t@example.com", username: t, token_ttl: 60s}
 grants:
   - {subject: s, scope: all_devices, roles: [a, b]}
   - {subject: t, scope: all_devices, roles: [b]}
@@ -126,7 +126,7 @@ roles:
      attributes: {all: ["idletime*30", "timeout*480"], arista_eos: ["priv-lvl=2"]}}
   - {name: homes, attributes: {arista_eos: ["home-directory*/home/{username}"], all: ["idletime*10"]}}
 subjects:
-  - {name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}
+  - {name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}
 grants:
   - {subject: s, scope: all_devices, roles: [limited, homes]}
   - {subject: s, scope: dc_fabric, roles: [limited], attributes: {arista_eos: ["timeout*60"]}}
@@ -173,32 +173,32 @@ func TestJointCheckFailuresQuarantineTheDevice(t *testing.T) {
 		{"a class the platform does not define", `
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: tech, permit: [interface @physical]}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [tech]}]`, `role "tech" names @physical, which`,
 			[]string{"nx-01", "srx-fw-04", "srx-fw-05", "srx-fw-22", "srx-lab-01", "xe-01"}},
 		{"a level the platform cannot render", unmappedLevel + `
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: op, privilege: unmapped, permit: [show **]}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [op]}]`, "level unmapped has no rendering on",
 			[]string{"campus-sw-7", "leaf-01", "nx-01", "xe-01"}},
 		{"a landing level above the ceiling", `
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: adm, privilege: admin, permit: ["**"]}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [adm], max_privilege: readonly}]`, "above its grants' max_privilege", all},
 		// §6 layering lets a role or grant override priv-lvl, and the device
 		// is told what the reply says, not what the level renders to.
 		{"a role's priv-lvl above the ceiling", `
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: ro, privilege: readonly, permit: [show **], attributes: {arista_eos: ["priv-lvl=15"]}}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [ro], max_privilege: readonly}]`,
 			"its session reply sends priv-lvl=15 (role ro)", []string{"campus-sw-7", "leaf-01"}},
 		{"a grant's priv-lvl above the ceiling", `
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: ro, privilege: readonly, permit: [show **]}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [ro], max_privilege: readonly, attributes: {arista_eos: ["priv-lvl*15"]}}]`,
 			"its session reply sends priv-lvl*15 (grant all_devices", []string{"campus-sw-7", "leaf-01"}},
 	} {
@@ -228,7 +228,7 @@ grants: [{subject: s, scope: all_devices, roles: [ro], max_privilege: readonly, 
 	if p := mustParse(t, `
 scopes: [{name: eos, match: {platform: arista_eos}}]
 roles: [{name: tech, permit: [interface @physical]}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: eos, roles: [tech]}]`); len(p.Quarantines(noon)) != 0 {
 		t.Fatalf("quarantined %+v", p.Quarantines(noon))
 	}
@@ -237,7 +237,7 @@ grants: [{subject: s, scope: eos, roles: [tech]}]`); len(p.Quarantines(noon)) !=
 	if _, err := parseSet([]byte(unmappedLevel+`
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: ro, privilege: readonly, permit: [show **]}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [ro], max_privilege: unmapped}]`), env()); err == nil ||
 		!strings.Contains(err.Error(), "no priv-lvl number on any platform") {
 		t.Fatalf("Parse = %v", err)
@@ -252,8 +252,8 @@ func TestAPrincipalWithNoGrantThereDoesNotHearTheQuarantine(t *testing.T) {
 scopes: [{name: all_devices, match: {}}, {name: nx, match: {platform: cisco_nxos}}]
 roles: [{name: op, privilege: unmapped, permit: [show **]}]
 subjects:
-  - {name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}
-  - {name: other, identity: "user:o@example.com", username: o, token_ttl: 60s}
+  - {name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}
+  - {name: other, principal: "user:o@example.com", username: o, token_ttl: 60s}
 grants: [{subject: s, scope: all_devices, roles: [op]}, {subject: other, scope: nx, roles: [op]}]`)
 	leaf, ok := p.Device("leaf-01")
 	if !ok {
@@ -300,7 +300,7 @@ func TestABlobTheEngineRefusesQuarantinesTheDevice(t *testing.T) {
 	_, got := quarantinedAt(t, `
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: ro, privilege: readonly, permit: [show **]}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [ro]}]`, e)
 	if len(got) != 2 || len(got["leaf-01"]) != 1 || len(got["campus-sw-7"]) != 1 ||
 		!strings.Contains(got["leaf-01"][0], "compiled blob for arista_eos is refused") ||
@@ -332,7 +332,7 @@ scopes: [{name: all_devices, match: {}}, {name: dc, match: {site: dc1}}]
 roles:
   - {name: op, privilege: unmapped, permit: [show **]}
   - {name: adm, privilege: admin, permit: ["**"]}
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants:
   - {subject: s, scope: all_devices, roles: [op], expires: 2026-11-01}
   - {subject: s, scope: dc, roles: [adm], expires: 2026-10-01}`, env())
@@ -375,7 +375,7 @@ scopes: [{name: all_devices, match: {}}, {name: dc, match: {site: dc1}}]
 roles:
   - {name: adm, privilege: admin, permit: ["**"]}
   - {name: adm2, privilege: admin, permit: [show **]}
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants:
   - {subject: s, scope: all_devices, roles: [adm], max_privilege: admin, expires: 2026-10-01}
   - {subject: s, scope: dc, roles: [adm2], max_privilege: readonly}`, env())
@@ -398,7 +398,7 @@ func TestAnExpiredGrantQuarantinesNothing(t *testing.T) {
 	p, got := quarantinedAt(t, `
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: op, privilege: operator, permit: [show **]}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [op], expires: 2026-09-01}]`, env())
 	if len(got) != 0 {
 		t.Fatalf("quarantined %q", got)
@@ -419,7 +419,7 @@ func TestACeilingOfZeroIsACeiling(t *testing.T) {
 	p, got := quarantinedAt(t, `
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: ro, privilege: readonly, permit: [show **]}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [ro], max_privilege: readonly}]`, e)
 	if len(got) != 2 || !strings.Contains(got["leaf-01"][0], "max_privilege readonly is priv-lvl 0 on arista_eos") {
 		t.Fatalf("quarantined %q", got)
@@ -441,7 +441,7 @@ scopes: [{name: all_devices, match: {}}, {name: dc, match: {site: dc1}, on_missi
 roles:
   - {name: ops, permit: [show **, "terminal length *", ping *], deny: [reload **, write erase **]}
   - {name: net, permit: [configure **, show running-config], deny: [show tech-support **]}
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants:
   - {subject: s, scope: all_devices, roles: [ops]}
   - {subject: s, scope: dc, roles: [net, ops]}
@@ -450,7 +450,7 @@ grants:
 grants:
   - {subject: s, scope: dc, roles: [ops, net]}
   - {subject: s, scope: all_devices, roles: [ops]}
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 roles:
   - {name: net, deny: [show tech-support **], permit: [show running-config, configure **]}
   - {name: ops, deny: [write erase **, reload **], permit: [ping *, "terminal length *", show **]}
@@ -486,7 +486,7 @@ func TestACeilingNumberedOnlyZeroIsRefused(t *testing.T) {
 privilege_levels: [{name: floor}, {name: readonly}, {name: operator}, {name: admin}]
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: ro, privilege: floor, permit: [show **]}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [ro], max_privilege: floor}]`), e); err == nil ||
 		!strings.Contains(err.Error(), "no priv-lvl number on any platform") {
 		t.Fatalf("Parse = %v", err)
@@ -520,7 +520,7 @@ func TestARoleAboveItsCeilingsLevelIsQuarantinedWhereverItNumbers(t *testing.T) 
 	p := mustParse(t, `
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: adm, privilege: admin, permit: ["**"]}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [adm], max_privilege: operator}]`)
 	for _, d := range inventory() {
 		cause, q := p.Quarantined(d.Name, noon)
@@ -543,7 +543,7 @@ func TestAnAttributeIOSXEDoesNotTakeQuarantinesIt(t *testing.T) {
 	body := `
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: ro, privilege: readonly, permit: [show **], attributes: {KEY: ["p49-nonsense*1"]}}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [ro]}]`
 	p := mustParseOlder(t, strings.Replace(body, "KEY", "all", 1))
 	q := p.Quarantines(noon)
@@ -576,7 +576,7 @@ func TestHomeDirectoryIsRefusedOnIOSXE(t *testing.T) {
 	body := `
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: ro, privilege: readonly, permit: [show **], attributes: {KEY: ["VALUE"]}}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [ro]}]`
 	parse := func(key, value string) (*Policy, error) {
 		return parseSet([]byte(strings.NewReplacer("KEY", key, "VALUE", value).Replace(body)), env())
@@ -609,7 +609,7 @@ func TestIdletimeAndTimeoutAreNumbers(t *testing.T) {
 	body := `
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: ro, privilege: readonly, permit: [show **], attributes: {KEY: [ATTR]}}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [ro]}]`
 	parse := func(key, attr string) (*Policy, error) {
 		return parseOlder([]byte(strings.NewReplacer("KEY", key, "ATTR", `"`+attr+`"`).Replace(body)), env())
@@ -663,7 +663,7 @@ func TestAPrivLvlThatIsNotALevelQuarantines(t *testing.T) {
 	body := `
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: ro, privilege: readonly, permit: [show **], attributes: {KEY: [ATTR]}}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [ro]}]`
 	parse := func(key, attr string) []Quarantine {
 		return mustParseOlder(t, strings.NewReplacer("KEY", key, "ATTR", `"`+attr+`"`).Replace(body)).Quarantines(noon)
@@ -715,7 +715,7 @@ func TestAGrantsAttributeIOSXEDoesNotTakeQuarantinesIt(t *testing.T) {
 	p := mustParse(t, `
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: ro, privilege: readonly, permit: [show **]}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [ro], attributes: {cisco_iosxe: ["p49-nonsense*1"]}}]`)
 	q := p.Quarantines(noon)
 	if len(q) != 1 || q[0].Device != "xe-01" || !strings.Contains(causesOf(q[0])[0],
@@ -734,7 +734,7 @@ func TestARoleAttributeAboveTheCeilingQuarantines(t *testing.T) {
 	body := `
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: readonly, permit: [show **], attributes: {KEY: ["ATTR"]}}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r], max_privilege: readonly}]`
 	for _, tt := range []struct {
 		key, attr string
@@ -763,7 +763,7 @@ grants: [{subject: s, scope: all_devices, roles: [r], max_privilege: readonly}]`
 	p := mustParseOlder(t, `
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: readonly, permit: [show **]}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r], max_privilege: readonly, attributes: {cisco_nxos: ["shell:roles*network-admin"]}}]`)
 	if q := p.Quarantines(noon); len(q) != 1 || q[0].Device != "nx-01" {
 		t.Errorf("a grant's role: %+v", q)
@@ -826,7 +826,7 @@ platforms:
     ceiling_levels: {readonly: 3, operator: 5}
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: readonly, permit: [show **], attributes: {acme_os: ["priv-lvl=5"]}}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]`), withDevice("acme-01", "acme_os"))
 	if err != nil {
 		t.Fatal(err)
@@ -846,7 +846,7 @@ func TestAPrivLvlToAPlatformThatRendersARoleQuarantines(t *testing.T) {
 		p := mustParseOlder(t, `
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: readonly, permit: [show **], attributes: {`+key+`: ["priv-lvl=1"]}}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]`)
 		var got []string
 		for _, q := range p.Quarantines(noon) {
@@ -877,7 +877,7 @@ platforms:
     fallback: {admin: "every partition, configuration included"}
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: readonly, permit: [show **], attributes: {f5_bigip: ["F5-LTM-User-Role*0"]}}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]GRANT}]`
 	parse := func(grant string) *Policy {
 		t.Helper()
@@ -925,7 +925,7 @@ platforms:
     ceiling_levels: {readonly: 1, operator: 7, admin: 15}
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: readonly, permit: [show **], attributes: {f5_bigip: ["f5-ltm-user-role*0"]}}]
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r], max_privilege: readonly}]`), withDevice("bigip-01", "f5_bigip"))
 	if err == nil || !strings.Contains(err.Error(), "platforms.f5_bigip.accepted_attributes") ||
 		!strings.Contains(err.Error(), "F5-LTM-User-Role") || !strings.Contains(err.Error(), "f5-ltm-user-role") {
@@ -947,7 +947,7 @@ func sessionAgePolicy(t *testing.T, ages ...string) *Policy {
 		roles, names = append(roles, line+"}"), append(names, name)
 	}
 	return mustParse(t, "scopes: [{name: all_devices, match: {}}]\nroles:\n"+strings.Join(roles, "\n")+"\n"+
-		"subjects: [{name: s, identity: [\"user:a@example.com\"], username: a, token_ttl: 60s}]\n"+
+		"subjects: [{name: s, principal: [\"user:a@example.com\"], username: a, token_ttl: 60s}]\n"+
 		"grants: [{subject: s, scope: all_devices, roles: ["+strings.Join(names, ", ")+"]}]\n")
 }
 
@@ -980,7 +980,7 @@ func TestTheSessionAgeIsTheLeastOfTheRoles(t *testing.T) {
 	p := mustParse(t, "scopes: [{name: all_devices, match: {}, attached_roles: {humans: [r1]}}]\nroles:\n"+
 		"  - {name: r0, privilege: admin, permit: [\"**\"], max_session_age: 8h}\n"+
 		"  - {name: r1, deny: [reload **], max_session_age: 1h}\n"+
-		"subjects: [{name: s, identity: [\"user:a@example.com\"], username: a, token_ttl: 60s}]\n"+
+		"subjects: [{name: s, principal: [\"user:a@example.com\"], username: a, token_ttl: 60s}]\n"+
 		"grants: [{subject: s, scope: all_devices, roles: [r0]}]\n")
 	res, err := p.Resolve("user:a@example.com", deviceNamed(t, "leaf-01"), noon)
 	if err != nil {

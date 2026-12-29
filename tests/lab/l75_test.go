@@ -153,12 +153,12 @@ scopes:
 roles:
   - {name: admin, privilege: admin, permit: ["**"]}
 subjects:
-  - {name: carol, identity: ["user:carol@corp.example.com"], token_ttl: 900s,
-     api: [unlock_sign_in, reset_second_factor, forget_principals]}
-  - {name: bob, identity: ["user:bob@corp.example.com"], token_ttl: 900s,
-     api: [unlock_sign_in, reset_second_factor, forget_principals]}
-  - {name: dave, identity: ["user:dave@corp.example.com"], token_ttl: 900s}
-  - {name: alice, identity: ["user:alice@corp.example.com"], token_ttl: 900s}
+  - {name: carol, principal: ["user:carol@corp.example.com"], token_ttl: 900s,
+     api: [unlock_sign_in, reset_second_factor, forget_principal]}
+  - {name: bob, principal: ["user:bob@corp.example.com"], token_ttl: 900s,
+     api: [unlock_sign_in, reset_second_factor, forget_principal]}
+  - {name: dave, principal: ["user:dave@corp.example.com"], token_ttl: 900s}
+  - {name: alice, principal: ["user:alice@corp.example.com"], token_ttl: 900s}
 grants:
   - {subject: carol, scope: all, roles: [admin]}
   - {subject: bob, scope: all, roles: [admin]}

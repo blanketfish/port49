@@ -48,8 +48,8 @@ func TestTheIdentityStartLines(t *testing.T) {
 			"5f3c2d1e-0000-4000-8000-000000000049); principal app:<azp>; algorithms RS256)\n",
 		"the principal claim must be one only the identity provider's administrators can set",
 		"turn off \"trust email\"",
-		"port49-broker: identity: " + iss.URL + " is fetched ",
-		"port49-broker: identity: " + iss.URL + " is trusted through the system's root certificates (no ca_file)\n",
+		"port49-broker: principal: " + iss.URL + " is fetched ",
+		"port49-broker: principal: " + iss.URL + " is trusted through the system's root certificates (no ca_file)\n",
 		"port49-broker: identity: keys refreshed every 1h0m0s; trusted without a refresh until 24h0m0s after the last " +
 			"(broker.identity.jwks_max_age); clock_skew 1m0s; max_token_age 2h0m0s\n",
 	} {
@@ -249,8 +249,8 @@ platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
 subjects:
-  - {name: a, identity: ["system:serviceaccount:netops:oxidized"], username: a, token_ttl: 60s}
-  - {name: b, identity: ["system:serviceaccount:kube-system:default"], username: b, token_ttl: 60s}
+  - {name: a, principal: ["system:serviceaccount:netops:oxidized"], username: a, token_ttl: 60s}
+  - {name: b, principal: ["system:serviceaccount:kube-system:default"], username: b, token_ttl: 60s}
 grants:
   - {subject: a, scope: all_devices, roles: [r], max_privilege: admin}
   - {subject: b, scope: all_devices, roles: [r], max_privilege: admin}

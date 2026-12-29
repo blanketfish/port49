@@ -48,7 +48,7 @@ subjects:
   - {name: netops_ro, group: netops-ro, enable: auto, token_ttl: 15m}
   - {name: netops_oncall, group: "CN=netops-oncall,OU=G,DC=corp", enable: token, token_ttl: 5m,
      api: [revoke_others]}
-  - {name: alice_direct, identity: ["user:alice@corp.example.com"], token_ttl: 10m}
+  - {name: alice_direct, principal: ["user:alice@corp.example.com"], token_ttl: 10m}
 grants:
   - {subject: netops_ro, scope: all_devices, roles: [ro]}
   - {subject: netops_oncall, scope: leaf, roles: [ops]}
@@ -88,7 +88,7 @@ func ceilingPolicy(t *testing.T) *Policy {
 	return p
 }
 
-// A member in a named group, a DN-named group and an identity subject
+// A member in a named group, a DN-named group and a principal subject
 // matches all three; on a leaf every grant composes, with the least
 // token_ttl and the most demanding enable among those granting there
 // (Ruling 5).
@@ -155,11 +155,11 @@ func TestACompositionAJointCheckRefusesIsRefused(t *testing.T) {
 	}
 }
 
-// With a directory, a human identity subject declares no username; without
+// With a directory, a human principal subject declares no username; without
 // one it must; offline, either loads (Ruling 16).
 func TestAHumanUsernameAndTheDirectory(t *testing.T) {
-	with := "subjects: [{name: a, identity: [\"user:a@x.com\"], username: a, token_ttl: 5m}]\n" + minimalGrant
-	without := "subjects: [{name: a, identity: [\"user:a@x.com\"], token_ttl: 5m}]\n" + minimalGrant
+	with := "subjects: [{name: a, principal: [\"user:a@x.com\"], username: a, token_ttl: 5m}]\n" + minimalGrant
+	without := "subjects: [{name: a, principal: [\"user:a@x.com\"], token_ttl: 5m}]\n" + minimalGrant
 	if _, err := loadText(t, with, DirectoryOn); err == nil || !strings.Contains(err.Error(), "the directory supplies human usernames") {
 		t.Fatalf("on: %v", err)
 	}
@@ -174,7 +174,7 @@ func TestAHumanUsernameAndTheDirectory(t *testing.T) {
 }
 
 // A group subject never matches a machine principal, whatever the member's
-// groups say; a directory-less member matches identity subjects alone.
+// groups say; a directory-less member matches principal subjects alone.
 func TestAGroupSubjectNeverMatchesAMachine(t *testing.T) {
 	p := memberPolicy(t, DirectoryOn)
 	m := Member{Principal: "spiffe://port49/host/x", Directory: true, Username: "x", GroupNames: []string{"netops-ro"}}
@@ -321,8 +321,8 @@ func TestADirectoryMemberWithNoUsernameIsRefused(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 	// Offline-loaded, with alice_direct declaring a username, still refused.
-	off, err := loadText(t, strings.Replace(memberYAML, `identity: ["user:alice@corp.example.com"],`,
-		`identity: ["user:alice@corp.example.com"], username: alice,`, 1), DirectoryUnknown)
+	off, err := loadText(t, strings.Replace(memberYAML, `principal: ["user:alice@corp.example.com"],`,
+		`principal: ["user:alice@corp.example.com"], username: alice,`, 1), DirectoryUnknown)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -338,8 +338,8 @@ func TestADirectoryMemberWithNoUsernameIsRefused(t *testing.T) {
 // A policy loaded with the directory off matches no group, whatever the
 // caller flags.
 func TestNoGroupMatchesWithTheDirectoryOff(t *testing.T) {
-	p, err := loadText(t, strings.Replace(memberYAML, `identity: ["user:alice@corp.example.com"],`,
-		`identity: ["user:alice@corp.example.com"], username: alice,`, 1), DirectoryOff)
+	p, err := loadText(t, strings.Replace(memberYAML, `principal: ["user:alice@corp.example.com"],`,
+		`principal: ["user:alice@corp.example.com"], username: alice,`, 1), DirectoryOff)
 	if err != nil {
 		t.Fatal(err)
 	}

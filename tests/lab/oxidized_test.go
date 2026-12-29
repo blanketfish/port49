@@ -155,7 +155,7 @@ func workloadE2EFiles(files map[string]string, roleBlock string, roleNames ...st
 	for _, add := range []struct{ key, entries string }{
 		{"scopes:\n", scopes},
 		{"roles:\n", roleBlock},
-		{"subjects:\n", fmt.Sprintf("  - {name: svc_oxidized, identity: [%q], username: %s, token_ttl: 900s}\n", l48ID, oxidizedUser)},
+		{"subjects:\n", fmt.Sprintf("  - {name: svc_oxidized, principal: [%q], username: %s, token_ttl: 900s}\n", l48ID, oxidizedUser)},
 		{"grants:\n", grants},
 	} {
 		if !strings.Contains(files["policy.yaml"], add.key) {

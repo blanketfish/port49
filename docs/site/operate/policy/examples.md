@@ -22,9 +22,9 @@ Alice and Carol may do everything. Bob, on the helpdesk, may only run `show` com
 platform_set: 1.4.0
 
 subjects:
-  - {name: alice, identity: ["user:alice@example.com"], username: alice, token_ttl: 5m, api: [revoke_others]}
-  - {name: carol, identity: ["user:carol@example.com"], username: carol, token_ttl: 5m}
-  - {name: bob, identity: ["user:bob@example.com"], username: bob, token_ttl: 5m}
+  - {name: alice, principal: ["user:alice@example.com"], username: alice, token_ttl: 5m, api: [revoke_others]}
+  - {name: carol, principal: ["user:carol@example.com"], username: carol, token_ttl: 5m}
+  - {name: bob, principal: ["user:bob@example.com"], username: bob, token_ttl: 5m}
 
 scopes:
   - name: all_devices            # no match: every device
@@ -50,9 +50,9 @@ keys:
     current: {version: 1, secret_ref: "file:/etc/port49/keys/example-v1"}
 
 tests:
-  - {principal: "user:alice@example.com", device: core1, level: admin}
-  - {principal: "user:carol@example.com", device: core1, level: admin}
-  - {principal: "user:bob@example.com", device: core1, level: readonly}
+  - {principal: "user:alice@example.com", device: core1, privilege: admin}
+  - {principal: "user:carol@example.com", device: core1, privilege: admin}
+  - {principal: "user:bob@example.com", device: core1, privilege: readonly}
   - {subject: bob, device: core1, command: "show ip interface brief", expect: permit}
   - {subject: bob, device: leaf1, command: "reload", expect: deny}
 ```
@@ -121,13 +121,13 @@ keys:
     current: {version: 1, secret_ref: "file:/etc/port49/keys/example-v1"}
 
 tests:                           # core1 is in Amsterdam, leaf2 in Dublin
-  - {subject: amsterdam_team, device: core1, level: admin}
-  - {subject: amsterdam_team, device: leaf2, level: readonly}
+  - {subject: amsterdam_team, device: core1, privilege: admin}
+  - {subject: amsterdam_team, device: leaf2, privilege: readonly}
   - {subject: amsterdam_team, device: leaf2, command: "configure terminal", expect: deny}
-  - {subject: dublin_team, device: leaf2, level: admin}
+  - {subject: dublin_team, device: leaf2, privilege: admin}
   - {subject: dublin_team, device: core1, command: "configure terminal", expect: deny}
-  - {subject: on_call, device: core1, level: admin, api: [revoke_others]}
-  - {subject: on_call, device: leaf2, level: admin}
+  - {subject: on_call, device: core1, privilege: admin, api: [revoke_others]}
+  - {subject: on_call, device: leaf2, privilege: admin}
 ```
 
 Someone in two groups gets both. For access that ends by itself, add [`expires`](../../reference/config/policy.md#grants-expires) to a grant, such as
@@ -146,10 +146,10 @@ platform_set: 1.4.0
 
 subjects:
   - name: svc_backup
-    identity: ["spiffe://example.com/host/backup-01"]
+    principal: ["spiffe://example.com/host/backup-01"]
     username: svc-backup
     token_ttl: 15m
-  - {name: alice, identity: ["user:alice@example.com"], username: alice, token_ttl: 15m, api: [revoke_others]}
+  - {name: alice, principal: ["user:alice@example.com"], username: alice, token_ttl: 15m, api: [revoke_others]}
 
 scopes:
   - name: backup_cli
@@ -184,7 +184,7 @@ keys:
     current: {version: 1, secret_ref: "file:/etc/port49/keys/example-v1"}
 
 tests:
-  - {principal: "spiffe://example.com/host/backup-01", device: core1, level: admin}
+  - {principal: "spiffe://example.com/host/backup-01", device: core1, privilege: admin}
   - {subject: svc_backup, device: core1, command: "show running-config", expect: permit}
   - {subject: svc_backup, device: core1, command: "configure terminal", expect: deny}
   - {subject: svc_backup, device: edge1, command: "show configuration", expect: permit}

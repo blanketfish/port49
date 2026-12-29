@@ -202,7 +202,7 @@ const showOnly = `
 platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: readonly, permit: [show **]}]
-subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]
 ` + runKeys
 
@@ -1004,8 +1004,8 @@ roles:
   - {name: r, privilege: admin, permit: ["**"], per_login_mfa: {accept: [idp_mfa]}}
   - {name: ro, privilege: readonly, permit: ["show **"], per_login_mfa: {accept: [idp_mfa]}}
 subjects:
-  - {name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}
-  - {name: b, identity: ["user:bob@example.com"], username: bob, token_ttl: 60s}
+  - {name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}
+  - {name: b, principal: ["user:bob@example.com"], username: bob, token_ttl: 60s}
 grants:
   - {subject: s, scope: all_devices, roles: [r]}
   - {subject: b, scope: all_devices, roles: [ro]}
@@ -1157,7 +1157,7 @@ func TestAGrantReachingAnMFAQuarantinedDeviceIsNotRefused(t *testing.T) {
 	}
 	before := rig.b.Policy.Load().Source
 	emergency := strings.Replace(mfaReloadPolicy, "subjects:\n",
-		"subjects:\n  - {name: e, identity: [\"user:oncall@example.com\"], username: oncall, token_ttl: 60s}\n", 1)
+		"subjects:\n  - {name: e, principal: [\"user:oncall@example.com\"], username: oncall, token_ttl: 60s}\n", 1)
 	emergency = strings.Replace(emergency, "grants:\n",
 		"grants:\n  - {subject: e, scope: all_devices, roles: [r]}\n", 1)
 	swapTo(t, rig, emergency)
@@ -1355,9 +1355,9 @@ func TestTheAdminTouchLineIsSaidWhereASubjectHoldsAnAdminRight(t *testing.T) {
 		t.Fatalf("said for a right that is not admin-level:\n%s", rig.out.String())
 	}
 	holder := strings.Replace(policyWithGroups, "username: alice, token_ttl: 60s}",
-		"username: alice, token_ttl: 60s, api: [lift_revocations]}", 1)
+		"username: alice, token_ttl: 60s, api: [undo_revocations]}", 1)
 	swapTo(t, rig, holder)
-	if !strings.Contains(string(rig.b.Policy.Load().Raw()), "lift_revocations") {
+	if !strings.Contains(string(rig.b.Policy.Load().Raw()), "undo_revocations") {
 		t.Fatalf("the policy with the right was not applied:\n%s", rig.out.String())
 	}
 	if n := strings.Count(rig.out.String(), "port49d: "+line+"\n"); n != 1 {

@@ -51,9 +51,9 @@ func TestARefusalQuotesNothingFromTheFile(t *testing.T) {
 			"cannot decode a value with a custom tag"},
 		{"a backtick in keys", roleOK + subjOK + "keys:\n  k:\n    current: Hunt`er2-pasted-here\n",
 			"found text where a different kind of value belongs"},
-		{"a subject's enable", roleOK + "subjects:\n  - {name: s, identity: [\"user:a@example.com\"], username: a, " +
+		{"a subject's enable", roleOK + "subjects:\n  - {name: s, principal: [\"user:a@example.com\"], username: a, " +
 			"enable: Hunter2, token_ttl: 60s}\n", `subject "s": enable must be none, auto or token`},
-		{"a subject's api right", roleOK + "subjects:\n  - {name: s, identity: [\"user:a@example.com\"], username: a, " +
+		{"a subject's api right", roleOK + "subjects:\n  - {name: s, principal: [\"user:a@example.com\"], username: a, " +
 			"token_ttl: 60s, api: [Hunter2]}\n", `subject "s": api[0] is not a right`},
 		{"a scope's on_missing", "scopes:\n  - {name: x, match: {site: dc1}, on_missing: Hunter2}\n" + subjOK,
 			`scope "x": on_missing is include or exclude`},

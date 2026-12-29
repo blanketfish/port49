@@ -13,7 +13,7 @@ import (
 
 const unusedPolicy = `scopes: [{name: all_devices, match: {}}]
 roles: [{name: ro, privilege: readonly, permit: ["show **"]}]
-subjects: [{name: a, identity: ["user:a@example.com"], username: a, token_ttl: 60s}]
+subjects: [{name: a, principal: ["user:a@example.com"], username: a, token_ttl: 60s}]
 grants: [{subject: a, scope: all_devices, roles: [ro]}]
 `
 

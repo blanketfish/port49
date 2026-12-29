@@ -45,8 +45,8 @@ Edit `policy.yaml`. Keep its `platform_set:`, `key_groups:` and `keys:`. Replace
 platform_set: 1.4.0
 
 subjects:                        # who
-  - {name: alice, identity: ["user:alice@example.com"], username: alice, token_ttl: 15m, api: [revoke_others]}
-  - {name: bob, identity: ["user:bob@example.com"], username: bob, token_ttl: 15m}
+  - {name: alice, principal: ["user:alice@example.com"], username: alice, token_ttl: 15m, api: [revoke_others]}
+  - {name: bob, principal: ["user:bob@example.com"], username: bob, token_ttl: 15m}
 
 scopes:                          # where
   - {name: first_devices, match: {name: [leaf1, router1]}}
@@ -71,13 +71,13 @@ keys:
     current: {version: 1, secret_ref: "file:/etc/port49/keys/example-v1"}
 
 tests:
-  - {principal: "user:alice@example.com", device: leaf1, level: admin}
-  - {principal: "user:bob@example.com", device: leaf1, level: readonly}
+  - {principal: "user:alice@example.com", device: leaf1, privilege: admin}
+  - {principal: "user:bob@example.com", device: leaf1, privilege: readonly}
   - {subject: bob, device: router1, command: "configure terminal", expect: deny}
 ```
 
 - [`platform_set`](../reference/config/policy.md#platform_set) is required. It names the version of port49's settings for each device platform.
-- [`identity`](../reference/config/policy.md#subjects-identity) is the name the person signs in with, after `user:`.
+- [`principal`](../reference/config/policy.md#subjects-principal) is the name the person signs in with, after `user:`.
   [`username`](../reference/config/policy.md#subjects-username) is the name the device logs. If your broker has a directory, delete every
   `username:`. The directory gives the names, and the broker refuses the file otherwise.
 - [`api: [revoke_others]`](../reference/config/policy.md#subjects-api) lets alice end another person's access. `port49 policy test` fails on a policy where nobody can.

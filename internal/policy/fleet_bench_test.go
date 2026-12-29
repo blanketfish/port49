@@ -32,10 +32,10 @@ roles:
 subjects:
 `, permit)
 	for p := range benchPrincipals {
-		fmt.Fprintf(&b, "  - {name: svc_%02d, identity: [\"user:svc%02d@example.com\"], username: svc%02d, token_ttl: 900s}\n", p, p, p)
+		fmt.Fprintf(&b, "  - {name: svc_%02d, principal: [\"user:svc%02d@example.com\"], username: svc%02d, token_ttl: 900s}\n", p, p, p)
 	}
 	for h := range benchHumans {
-		fmt.Fprintf(&b, "  - {name: human_%03d, identity: [\"user:human%03d@example.com\"], username: human%03d, token_ttl: 900s}\n", h, h, h)
+		fmt.Fprintf(&b, "  - {name: human_%03d, principal: [\"user:human%03d@example.com\"], username: human%03d, token_ttl: 900s}\n", h, h, h)
 	}
 	b.WriteString("grants:\n")
 	for p := range benchPrincipals {
@@ -203,10 +203,10 @@ func variedFleet(n int, mfaScope bool) (string, []admission.Device) {
 		"  - {name: load_site, privilege: readonly, permit: [\"show version\", \"show interfaces **\"]}\n" +
 		"  - {name: load_denies, deny: [\"show users\"]}\nsubjects:\n")
 	for p := range benchPrincipals {
-		fmt.Fprintf(&b, "  - {name: svc_%02d, identity: [\"user:svc%02d@example.com\"], username: svc%02d, token_ttl: 900s}\n", p, p, p)
+		fmt.Fprintf(&b, "  - {name: svc_%02d, principal: [\"user:svc%02d@example.com\"], username: svc%02d, token_ttl: 900s}\n", p, p, p)
 	}
 	for h := range benchHumans {
-		fmt.Fprintf(&b, "  - {name: human_%03d, identity: [\"user:human%03d@example.com\"], username: human%03d, token_ttl: 900s}\n", h, h, h)
+		fmt.Fprintf(&b, "  - {name: human_%03d, principal: [\"user:human%03d@example.com\"], username: human%03d, token_ttl: 900s}\n", h, h, h)
 	}
 	b.WriteString("grants:\n")
 	expires := func(i int) string {

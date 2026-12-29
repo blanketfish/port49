@@ -34,8 +34,8 @@ roles:
   - {name: backup, privilege: readonly, permit: [show chassis hardware, show version]}
   - {name: cve, deny: [show chassis **]}
 subjects:
-  - {name: svc, identity: "app:backup", username: svc-backup, token_ttl: 60s}
-  - {name: other, identity: "app:other", username: svc-other, token_ttl: 60s}
+  - {name: svc, principal: "app:backup", username: svc-backup, token_ttl: 60s}
+  - {name: other, principal: "app:other", username: svc-other, token_ttl: 60s}
 grants:
   - {subject: svc, scope: all_devices, roles: [backup, cve]}
   - {subject: other, scope: all_devices, roles: [backup, cve]}
@@ -69,7 +69,7 @@ roles:
   - {name: op, privilege: unmapped, permit: [show version]}
   - {name: ro, privilege: readonly, permit: [show chassis hardware]}
   - {name: cve, deny: [show chassis **]}
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants:
   - {subject: s, scope: all_devices, roles: [op], expires: 2026-10-01}
   - {subject: s, scope: all_devices, roles: [ro, cve]}
@@ -97,7 +97,7 @@ roles:
   - {name: backup, privilege: readonly, permit: [show version]}
   - {name: noc, privilege: readonly, permit: [show version]}
   - {name: cve, deny: [show **]}
-subjects: [{name: svc, identity: "app:backup", username: svc-backup, token_ttl: 60s}]
+subjects: [{name: svc, principal: "app:backup", username: svc-backup, token_ttl: 60s}]
 grants: [{subject: svc, scope: all_devices, roles: [backup, noc, cve]}]
 tests:
   - {subject: svc, device: leaf-01, command: "show version", expect: permit}
@@ -121,7 +121,7 @@ roles:
   - {name: ro, privilege: readonly, permit: [show chassis hardware]}
   - {name: cve, deny: [show chassis **]}
   - {name: blk, deny: [show chassis hardware]}
-subjects: [{name: s, identity: "user:s@example.com", username: s, token_ttl: 60s}]
+subjects: [{name: s, principal: "user:s@example.com", username: s, token_ttl: 60s}]
 grants:
   - {subject: s, scope: all_devices, roles: [ro, cve]}
   - {subject: s, scope: all_devices, roles: [blk], expires: 2026-09-01}

@@ -99,7 +99,7 @@ func TestDirectoryE2EConfigsLoad(t *testing.T) {
 	}
 }
 
-// The lab policy loads: a group subject with no username, an identity subject
+// The lab policy loads: a group subject with no username, a principal subject
 // with none, each granted network_admin on every device.
 func TestDirectoryE2EPolicyLoads(t *testing.T) {
 	p, err := policy.Parse([]byte(e2ePolicy), policy.Env{})

@@ -84,10 +84,10 @@ func oidcE2EFiles(files map[string]string) error {
         ca_file: /etc/port49-oidc/idp-ca.pem
 ` + b[j:]
 	for _, add := range []struct{ key, entries string }{
-		{"subjects:\n", `  - {name: oidc_alice, identity: ["user:alice@corp.example.com"], username: alice, token_ttl: 300s}
-  - {name: oidc_bob, identity: ["user:bob@corp.example.com"], username: bob, token_ttl: 300s}
-  - {name: oidc_carol, identity: ["user:carol@corp.example.com"], username: carol, token_ttl: 300s}
-  - {name: oidc_svc, identity: ["app:port49-svc"], username: svc-backup, token_ttl: 300s}
+		{"subjects:\n", `  - {name: oidc_alice, principal: ["user:alice@corp.example.com"], username: alice, token_ttl: 300s}
+  - {name: oidc_bob, principal: ["user:bob@corp.example.com"], username: bob, token_ttl: 300s}
+  - {name: oidc_carol, principal: ["user:carol@corp.example.com"], username: carol, token_ttl: 300s}
+  - {name: oidc_svc, principal: ["app:port49-svc"], username: svc-backup, token_ttl: 300s}
 `},
 		{"grants:\n", `  - {subject: oidc_alice, scope: all_devices, roles: [network_admin], max_privilege: admin}
   - {subject: oidc_bob, scope: all_devices, roles: [network_admin], max_privilege: admin}

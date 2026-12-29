@@ -235,7 +235,7 @@ func TestARefusedDeviceDoesNotResolve(t *testing.T) {
 // are checked first, as for a quarantine (design §17; plan 6a I2).
 func TestARefusedDeviceIsNeverRevealedAheadOfTheGrants(t *testing.T) {
 	body := strings.Replace(keyGrouped, "grants:\n",
-		"  - {name: bob, identity: \"user:bob@example.com\", username: bob, token_ttl: 60s}\n"+
+		"  - {name: bob, principal: \"user:bob@example.com\", username: bob, token_ttl: 60s}\n"+
 			"grants:\n  - {subject: bob, scope: dc_fabric, roles: [read_only]}\n", 1)
 	e := env()
 	e.Devices = append(e.Devices, admission.Device{Name: "stray", Platform: "arista_eos",

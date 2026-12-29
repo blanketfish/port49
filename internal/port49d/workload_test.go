@@ -46,9 +46,9 @@ func withWorkloadAnchor(t *testing.T, cfg *config.Config, ca *testpki.CA) string
 // workloadPolicyBody is minimalPolicy with a workload subject naming id.
 func workloadPolicyBody(id string) string {
 	return strings.NewReplacer(
-		`subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]`,
-		`subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s},
-           {name: svc, identity: ["`+id+`"], username: svc-oxidized, token_ttl: 60s}]`,
+		`subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}]`,
+		`subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s},
+           {name: svc, principal: ["`+id+`"], username: svc-oxidized, token_ttl: 60s}]`,
 		`grants: [{subject: s, scope: all_devices, roles: [r]}]`,
 		`grants: [{subject: s, scope: all_devices, roles: [r]}, {subject: svc, scope: all_devices, roles: [r]}]`,
 	).Replace(minimalPolicy)

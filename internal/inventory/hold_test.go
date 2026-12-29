@@ -29,7 +29,7 @@ scopes:
   - {name: rooms, match: {site: room}, on_missing: exclude}
   - {name: mixed, match: {site: room, platform: cisco_iosxe}, on_missing: exclude}
 roles: [{name: r, privilege: admin, permit: ["**"]}]
-subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]
 keys:
   room: {current: {version: 1, secret_ref: "file:/etc/port49/keys/room-v1"}}

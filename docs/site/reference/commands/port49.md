@@ -918,7 +918,7 @@ port49 revoke --list
 port49 revoke --mine [--device NAME --username NAME]
 ```
 
-Needs `port49 login` first. --mine needs no right. Ending someone else's access needs revoke_others, --lift needs lift_revocations, and --list needs either. Every change except --mine also needs a press of your security key.
+Needs `port49 login` first. --mine needs no right. Ending someone else's access needs revoke_others, --lift needs undo_revocations, and --list needs either. Every change except --mine also needs a press of your security key.
 
 Revoking someone else's principal, or any certificate, locks it out until someone lifts it. Naming your own principal only ends your sessions, as --mine does: to lock your own account, ask someone else who has revoke_others. The other forms end sessions, and the person can sign in again.
 
@@ -967,7 +967,7 @@ Run it on: your computer.
 port49 directory forget PRINCIPAL
 ```
 
-Use it when someone's directory entry was deleted and made again, so port49 refuses the new one. First confirm that the new entry is the same person: the next sign-in ties the name to whatever entry the directory returns. Needs the forget_principals right and a press of your security key.
+Use it when someone's directory entry was deleted and made again, so port49 refuses the new one. First confirm that the new entry is the same person: the next sign-in ties the name to whatever entry the directory returns. Needs the forget_principal right and a press of your security key.
 
 Example:
 

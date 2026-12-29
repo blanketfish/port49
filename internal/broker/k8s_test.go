@@ -19,8 +19,8 @@ scopes:
 roles:
   - {name: network_admin, privilege: admin, permit: ["**"]}
 subjects:
-  - {name: netops, identity: ["user:alice@example.com"], username: alice, enable: token, token_ttl: 60s}
-  - {name: backup, identity: ["system:serviceaccount:netops:oxidized"], username: svc-backup, token_ttl: 60s}
+  - {name: netops, principal: ["user:alice@example.com"], username: alice, enable: token, token_ttl: 60s}
+  - {name: backup, principal: ["system:serviceaccount:netops:oxidized"], username: svc-backup, token_ttl: 60s}
 grants:
   - {subject: netops, scope: all_devices, roles: [network_admin], max_privilege: admin}
   - {subject: backup, scope: all_devices, roles: [network_admin], max_privilege: admin}

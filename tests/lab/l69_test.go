@@ -456,8 +456,8 @@ scopes:
 roles:
   - {name: network_admin, privilege: admin, permit: ["**"]}
 subjects:
-  - {name: svc_backup, identity: ["%s"], username: svc-backup, token_ttl: 60s}
-  - {name: oncall, identity: ["%s"], username: oncall, token_ttl: 60s, api: [revoke_others, lift_revocations]}
+  - {name: svc_backup, principal: ["%s"], username: svc-backup, token_ttl: 60s}
+  - {name: oncall, principal: ["%s"], username: oncall, token_ttl: 60s, api: [revoke_others, undo_revocations]}
 grants:
   - {subject: svc_backup, scope: all_devices, roles: [network_admin], max_privilege: admin}
 key_groups:

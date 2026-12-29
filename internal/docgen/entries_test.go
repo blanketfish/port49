@@ -67,8 +67,8 @@ func TestTheApiRightEntriesAreTheLoadersRights(t *testing.T) {
 		t.Error("the loader takes a word that is no right, so the test proves nothing")
 	}
 	// Every right the loader names is listed: the enum test's set is the loader's constants.
-	for _, r := range []string{policy.RightRevokeOthers, policy.RightExplainOthers, policy.RightLiftRevocations,
-		policy.RightForgetPrincipals, policy.RightResetSecondFactor, policy.RightUnlockSignIn,
+	for _, r := range []string{policy.RightRevokeOthers, policy.RightExplainOthers, policy.RightUndoRevocations,
+		policy.RightForgetPrincipal, policy.RightResetSecondFactor, policy.RightUnlockSignIn,
 		policy.RightImportEnrollments, policy.RightSyncInventory, policy.RightReadKeyStatus} {
 		if !slices.Contains(listed, r) {
 			t.Errorf("the right %q has no entry on the policy page", r)

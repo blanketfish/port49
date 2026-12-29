@@ -396,12 +396,12 @@ func (b *Broker) ownNote() string {
 }
 
 // liftNote says how a standing mark made over HTTP is lifted: the same
-// command with --lift, under lift_revocations and a press of the operator's
+// command with --lift, under undo_revocations and a press of the operator's
 // security key (spec §5.1.6). Revoking stays allowed without it: it is the
 // safe direction.
 func (b *Broker) liftNote() string {
 	return "lift it with `port49 revoke --lift` and the same principal or certificate (it needs api: " +
-		"lift_revocations and a press of your security key)"
+		"undo_revocations and a press of your security key)"
 }
 
 // proc is Proc, "port49d" when empty.

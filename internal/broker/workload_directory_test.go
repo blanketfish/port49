@@ -134,7 +134,7 @@ func TestAPersonNeverMatchesAMachineGroup(t *testing.T) {
 func TestAWorkloadsOwnDeclaredUsernameIsNoCollision(t *testing.T) {
 	f, wca, w := newWorkloadFixture(t)
 	f.loadPolicy(t, strings.Replace(mappedPolicy, "grants:\n",
-		"  - {name: svc_oxidized, identity: [\""+workloadID+"\"], username: svc-oxidized, token_ttl: 60s}\ngrants:\n", 1)+
+		"  - {name: svc_oxidized, principal: [\""+workloadID+"\"], username: svc-oxidized, token_ttl: 60s}\ngrants:\n", 1)+
 		"  - {subject: svc_oxidized, scope: all_devices, roles: [backup], max_privilege: admin}\n")
 	f.mapped(wca, map[string]directory.Answer{workloadID: workloadAnswer("svc-oxidized", "backup-hosts")}, nil)
 	resp := decodeMint(t, f.post(context.Background(), chainState(w, wca), mintLeaf1, "k1"))
@@ -155,7 +155,7 @@ func TestAWorkloadsOwnDeclaredUsernameIsNoCollision(t *testing.T) {
 func TestAnEntryUsernameASubjectDeclaresIsTheWorkloadsCollision(t *testing.T) {
 	f, wca, w := newWorkloadFixture(t)
 	f.loadPolicy(t, strings.Replace(mappedPolicy, "grants:\n",
-		"  - {name: netops, identity: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}\ngrants:\n", 1)+
+		"  - {name: netops, principal: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}\ngrants:\n", 1)+
 		"  - {subject: netops, scope: all_devices, roles: [network_admin]}\n")
 	f.mapped(wca, map[string]directory.Answer{workloadID: workloadAnswer("alice", "backup-hosts")}, nil)
 	res := f.post(context.Background(), chainState(w, wca), mintLeaf1, "k1")
@@ -210,7 +210,7 @@ func TestAnUnpinnedIssuerIsIdentityUnmapped(t *testing.T) {
 func TestASessionRefreshSettlesAWorkloadsUsernameAsTheMintDoes(t *testing.T) {
 	f, wca, w := newWorkloadFixture(t)
 	f.loadPolicy(t, strings.Replace(mappedPolicy, "grants:\n",
-		"  - {name: svc_oxidized, identity: [\""+workloadID+"\"], username: svc-oxidized, token_ttl: 60s}\ngrants:\n", 1)+
+		"  - {name: svc_oxidized, principal: [\""+workloadID+"\"], username: svc-oxidized, token_ttl: 60s}\ngrants:\n", 1)+
 		"  - {subject: svc_oxidized, scope: all_devices, roles: [backup], max_privilege: admin}\n")
 	a := workloadAnswer("svc-oxidized", "backup-hosts")
 	f.mapped(wca, map[string]directory.Answer{workloadID: a}, nil)
@@ -245,7 +245,7 @@ func TestASessionRefreshSettlesAWorkloadsUsernameAsTheMintDoes(t *testing.T) {
 func TestAReloadBeforeAWorkloadsFirstVerificationKeepsItsDeclaredName(t *testing.T) {
 	f, wca, _ := newWorkloadFixture(t)
 	body := strings.Replace(mappedPolicy, "grants:\n",
-		"  - {name: svc_oxidized, identity: [\""+workloadID+"\"], username: svc-oxidized, token_ttl: 60s}\ngrants:\n", 1) +
+		"  - {name: svc_oxidized, principal: [\""+workloadID+"\"], username: svc-oxidized, token_ttl: 60s}\ngrants:\n", 1) +
 		"  - {subject: svc_oxidized, scope: all_devices, roles: [backup], max_privilege: admin}\n"
 	f.loadPolicy(t, body)
 	f.mapped(wca, nil, nil) // nothing stored for the workload

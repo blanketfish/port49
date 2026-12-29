@@ -37,10 +37,10 @@ roles:
   - {name: cve_2026_xxxx, deny: [show chassis cluster **]}
   - {name: cve_2026_xxxx_machines, deny: [show chassis cluster **]}
 subjects:
-  - {name: noc, identity: "user:noc@example.com", username: noc, token_ttl: 60s}
-  - {name: svc, identity: "app:backup", username: svc-backup, token_ttl: 60s}
-  - {name: temp, identity: "user:temp@example.com", username: temp, token_ttl: 60s}
-  - {name: idle, identity: "user:idle@example.com", username: idle, token_ttl: 60s}
+  - {name: noc, principal: "user:noc@example.com", username: noc, token_ttl: 60s}
+  - {name: svc, principal: "app:backup", username: svc-backup, token_ttl: 60s}
+  - {name: temp, principal: "user:temp@example.com", username: temp, token_ttl: 60s}
+  - {name: idle, principal: "user:idle@example.com", username: idle, token_ttl: 60s}
 grants:
   - {subject: noc, scope: all_devices, roles: [read_only]}
   - {subject: noc, scope: dc_fabric, roles: [dc_admin], max_privilege: admin}
@@ -167,7 +167,7 @@ scopes:
 roles:
   - {name: read_only, privilege: readonly, permit: [show **]}
 subjects:
-  - {name: noc, identity: "user:noc@example.com", username: noc, token_ttl: 60s}
+  - {name: noc, principal: "user:noc@example.com", username: noc, token_ttl: 60s}
 `
 
 // Every comparison on a key is evaluated, so the order a map yields them in
@@ -216,7 +216,7 @@ roles:
   - {name: read_only, privilege: readonly, permit: [show **]}
   - {name: no_reload, deny: [reload]}
 subjects:
-  - {name: noc, identity: "user:noc@example.com", username: noc, token_ttl: 60s}
+  - {name: noc, principal: "user:noc@example.com", username: noc, token_ttl: 60s}
 grants:
   - {subject: noc, scope: all_devices, roles: [read_only]}
 `)

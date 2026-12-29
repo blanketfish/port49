@@ -103,11 +103,11 @@ func adminRoutes(t *testing.T) []adminRoute {
 		{name: "revoke by certificate", path: revokePath, body: certBody, op: "revoke_certificate", target: certTarget,
 			right: "revoke_others", event: "revoke", revokeRight: true},
 		{name: "lift by principal", path: liftPath, body: daveBody, op: "lift", target: daveKey,
-			right: "lift_revocations", event: "revoke", setup: revoke(RevokeRequest{Principal: daveKey})},
+			right: "undo_revocations", event: "revoke", setup: revoke(RevokeRequest{Principal: daveKey})},
 		{name: "lift by certificate", path: liftPath, body: liftCertBody, op: "lift", target: certTarget,
-			right: "lift_revocations", event: "revoke", setup: revoke(RevokeRequest{Issuer: testIssuer, Serial: "1a2b"})},
+			right: "undo_revocations", event: "revoke", setup: revoke(RevokeRequest{Issuer: testIssuer, Serial: "1a2b"})},
 		{name: "forget", path: forgetPath, body: daveBody, op: "forget_principal", target: daveKey,
-			right: "forget_principals", event: "directory_forget",
+			right: "forget_principal", event: "directory_forget",
 			setup: func(t *testing.T, f *mfaFixture) {
 				t.Helper()
 				if err := f.st.PutMembership(context.Background(), store.Membership{Principal: daveKey,
@@ -276,28 +276,28 @@ func TestARevokesProofIsNotALiftsProof(t *testing.T) {
 	}
 }
 
-// A lift is its own right: revoke_others alone cannot lift, and lift_revocations
+// A lift is its own right: revoke_others alone cannot lift, and undo_revocations
 // alone cannot revoke.
 func TestALiftIsNotARevokeRight(t *testing.T) {
 	f := newAdminFixture(t)
 	code, raw := f.alice.conn.post(t, liftPath, nil, bobBody)
 	if ans := decodeAdminAnswer(t, raw); code != 403 || ans.Error != "api_right_missing" ||
-		!strings.Contains(ans.Detail, "lift_revocations") {
-		t.Fatalf("revoke_others lifting: %d %s, want 403 api_right_missing naming lift_revocations", code, ans.Error)
+		!strings.Contains(ans.Detail, "undo_revocations") {
+		t.Fatalf("revoke_others lifting: %d %s, want 403 api_right_missing naming undo_revocations", code, ans.Error)
 	}
 	g := newMFAFixture(t, withBobLifting())
 	code, raw = g.bob.conn.post(t, revokePath, nil, carolBody)
 	if ans := decodeAdminAnswer(t, raw); code != 403 || ans.Error != "api_right_missing" {
-		t.Fatalf("lift_revocations revoking: %d %s, want 403 api_right_missing", code, ans.Error)
+		t.Fatalf("undo_revocations revoking: %d %s, want 403 api_right_missing", code, ans.Error)
 	}
 	code, raw = g.bob.conn.post(t, liftPath, nil, carolBody)
 	if ans := decodeAdminAnswer(t, raw); code != 401 || ans.Error != "admin_touch_required" {
-		t.Fatalf("lift_revocations lifting: %d %s, want 401 admin_touch_required", code, ans.Error)
+		t.Fatalf("undo_revocations lifting: %d %s, want 401 admin_touch_required", code, ans.Error)
 	}
 }
 
 // GET /v1/revocations is the list --list printed: revoke_others or
-// lift_revocations reads it, with no touch; neither is 403.
+// undo_revocations reads it, with no touch; neither is 403.
 func TestTheListNeedsARightAndNoTouch(t *testing.T) {
 	ctx := context.Background()
 	t.Run("revoke_others", func(t *testing.T) {
@@ -336,7 +336,7 @@ func TestTheListNeedsARightAndNoTouch(t *testing.T) {
 			t.Fatal("the list asked for a touch")
 		}
 	})
-	t.Run("lift_revocations", func(t *testing.T) {
+	t.Run("undo_revocations", func(t *testing.T) {
 		f := newMFAFixture(t, withBobLifting())
 		code, raw := f.bob.conn.do(t, "GET", listPath, nil, "")
 		var out api.RevocationList
@@ -352,10 +352,10 @@ func TestTheListNeedsARightAndNoTouch(t *testing.T) {
 		}
 	})
 	t.Run("a directory right alone", func(t *testing.T) {
-		f := newMFAFixture(t, withBobAPI("forget_principals"))
+		f := newMFAFixture(t, withBobAPI("forget_principal"))
 		code, _ := f.bob.conn.do(t, "GET", listPath, nil, "")
 		if code != 403 {
-			t.Fatalf("forget_principals read the list: %d", code)
+			t.Fatalf("forget_principal read the list: %d", code)
 		}
 	})
 }

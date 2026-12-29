@@ -15,6 +15,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/blanketfish/port49/internal/renames"
 )
 
 // Of is err, a yaml.v3 decode error, as it is shown.
@@ -163,6 +165,9 @@ func describeEntry(e string) string {
 			}
 			return at + "found " + tagWords[tag] + " where " + typeWords(rest[i+len(" into "):]) + " belongs"
 		}
+	}
+	if hint, ok := renames.HintEntry(e); ok {
+		return hint
 	}
 	if entryField.MatchString(rest) {
 		return at + "an unknown field; check the key's spelling and indentation"

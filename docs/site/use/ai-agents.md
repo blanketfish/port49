@@ -33,9 +33,9 @@ key_groups:
   - {match: {cidr: 192.0.2.0/24}, key_ref: core}
 
 subjects:
-  - {name: alice, identity: ["user:alice@example.com"], username: alice, token_ttl: 15m, api: [revoke_others]}   # an admin: skip it if your policy has one
+  - {name: alice, principal: ["user:alice@example.com"], username: alice, token_ttl: 15m, api: [revoke_others]}   # an admin: skip it if your policy has one
   - name: agent_readonly
-    identity: ["spiffe://example.com/agent/netops-readonly"]
+    principal: ["spiffe://example.com/agent/netops-readonly"]
     username: svc-agent-ro
     token_ttl: 120s
 

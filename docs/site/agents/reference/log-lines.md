@@ -71,7 +71,7 @@ that found the queue full.
 broker answered 503 so the provider may retry, and the provider's event log shows the 503. If the provider
 does not retry, the line ends with the commands to run, in one of two forms.
 
-**Do this:** both forms run through your agent and need the `revoke_others` and `lift_revocations` rights
+**Do this:** both forms run through your agent and need the `revoke_others` and `undo_revocations` rights
 ([Someone left the company or lost a laptop](../../operate/people/revoke.md)).
 
 | Form | How you tell | Steps |
@@ -175,7 +175,7 @@ Sign-in, mint and refresh fail for that principal.
 | The record does not match its seal | It was changed outside port49, and no key helps. Run [`port49 directory forget <principal>`](commands/port49.md#port49-directory-forget). |
 | The key is gone | Run `port49 directory forget <principal>`. The person's next sign-in pins them again. Confirm that the person who signs in is the same person ([Stores](../stores.md)). |
 
-Any admin with `forget_principals` whose own pin opens can run `forget`. There is no offline forget on
+Any admin with `forget_principal` whose own pin opens can run `forget`. There is no offline forget on
 `port49-broker`.
 
 **Don't:** remove `encryption.previous` while `port49_directory_pins_sealed_previous` is above 0

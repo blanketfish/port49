@@ -20,7 +20,7 @@ import (
 // added to its subjects list after carol's.
 var explainPolicy = strings.Replace(testPolicy, "username: carol, token_ttl: 60s}\n",
 	"username: carol, token_ttl: 60s}\n"+
-		`  - {name: oncall, identity: ["user:bob@example.com"], username: bob, token_ttl: 60s, api: [explain_others]}`+"\n", 1)
+		`  - {name: oncall, principal: ["user:bob@example.com"], username: bob, token_ttl: 60s, api: [explain_others]}`+"\n", 1)
 
 func (f *fixture) explainAs(t *testing.T, email, body string) *httptest.ResponseRecorder {
 	t.Helper()
@@ -112,8 +112,8 @@ platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}, {name: eos, match: {platform: arista_eos}, on_missing: exclude}]
 roles: [{name: r, permit: ["**"], deny: [interface @loopback]}]
 subjects:
-  - {name: c, identity: "user:carol@example.com", username: carol, token_ttl: 60s}
-  - {name: s, identity: "user:alice@example.com", username: alice, token_ttl: 60s}
+  - {name: c, principal: "user:carol@example.com", username: carol, token_ttl: 60s}
+  - {name: s, principal: "user:alice@example.com", username: alice, token_ttl: 60s}
 grants: [{subject: s, scope: all_devices, roles: [r]}, {subject: c, scope: eos, roles: [r]}]
 key_groups: [{match: {cidr: 172.100.100.0/27}, key_ref: k}]
 keys: {k: {current: {version: 1, secret_ref: "env:PORT49_KEY_TEST"}}}

@@ -1530,7 +1530,7 @@ const realPolicy = `
 platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
-subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]
 `
 
@@ -1548,7 +1548,7 @@ type realOpts struct {
 	// follows for a POST whose body it cannot replay, as a GET with the
 	// request's custom headers (the agent session among them).
 	redirectMFA string
-	// admin gives alice's subject api: revoke_others and lift_revocations, so
+	// admin gives alice's subject api: revoke_others and undo_revocations, so
 	// the admin calls of spec §5.1.6 are hers (admin_test.go).
 	admin bool
 	// front, when set, wraps the broker's handler.
@@ -1562,7 +1562,7 @@ const realMFAPolicy = `
 platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}, per_login_mfa: {accept: [hardware_key_touch], reuse_for: 15m}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
-subjects: [{name: s, identity: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
+subjects: [{name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}]
 grants: [{subject: s, scope: all_devices, roles: [r]}]
 `
 
@@ -1592,7 +1592,7 @@ func newRealRigWith(t *testing.T, o realOpts) *realRig {
 		polText = realMFAPolicy
 	}
 	if o.admin {
-		polText = strings.Replace(polText, "token_ttl: 60s}", "token_ttl: 60s, api: [revoke_others, lift_revocations, sync_inventory]}", 1)
+		polText = strings.Replace(polText, "token_ttl: 60s}", "token_ttl: 60s, api: [revoke_others, undo_revocations, sync_inventory]}", 1)
 	}
 	path := filepath.Join(t.TempDir(), "policy.yaml")
 	if err := os.WriteFile(path, []byte(polText), 0o600); err != nil {

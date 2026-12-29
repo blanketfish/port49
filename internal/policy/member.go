@@ -43,7 +43,7 @@ type Member struct {
 	GroupNames []string
 }
 
-// MemberOf is a principal with no directory: identity subjects alone.
+// MemberOf is a principal with no directory: principal subjects alone.
 func MemberOf(principal string) Member { return Member{Principal: principal} }
 
 // ErrCompositionRefused is composition_refused (spec §5.7): the principal's
@@ -54,7 +54,7 @@ var ErrCompositionRefused = errors.New("policy: the principal's subjects compose
 // identity_unmapped (spec §5.7), and nothing is minted.
 var ErrNoUsername = errors.New("policy: the directory gave this principal no username")
 
-// subjectsOf is every subject m matches, by name: the identity subject
+// subjectsOf is every subject m matches, by name: the principal subject
 // listing it, and each group subject whose group m is in (spec §2;
 // decision 38).
 func (p *Policy) subjectsOf(m Member) []*Subject {
@@ -93,7 +93,7 @@ func (p *Policy) groupDomainOf(m Member) string {
 	return ""
 }
 
-// DeclaredFor is the username the identity subject listing principal declares,
+// DeclaredFor is the username the principal subject listing principal declares,
 // "" when none lists it or it declares none (decision 41 ruling 4).
 func (p *Policy) DeclaredFor(principal string) string {
 	if name, ok := p.byID[principal]; ok {
@@ -142,7 +142,7 @@ func (p *Policy) AdminRightHolders() []string {
 }
 
 // ResolveMember is spec §5.1 for m on d at now: every matching subject's
-// grants compose (Ruling 5). One identity subject and no directory is
+// grants compose (Ruling 5). One principal subject and no directory is
 // Resolve exactly as before plan 7g.
 func (p *Policy) ResolveMember(m Member, d admission.Device, now time.Time) (Resolution, error) {
 	subs := p.subjectsOf(m)
