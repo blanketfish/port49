@@ -147,7 +147,7 @@ port49_store_upkeep_stopped:
   do: "Check that a broker runs and reaches the store ([`port49-broker store-status`](commands/port49-broker.md#port49-broker-store-status))."
 port49_store_client_cert_expiring:
   family: stores
-  short: "A certificate that port49 shows etcd expires within 30 days. After that, logins (`daemon`), tokens (`broker`) or revocations (`_directory`) fail."
+  short: "A certificate that port49 shows etcd expires within 30 days. After that, logins (`port49d`), tokens (`broker`) or revocations (`_directory`) fail."
   do: "[Renew it](../operate/keys/etcd-certificates.md#renew). port49 uses the new files within two minutes, with no restart."
 port49_crypt_store_key_unknown:
   family: stores

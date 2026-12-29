@@ -409,7 +409,7 @@ increase(port49_store_calls_total{outcome="refused"}[10m]) > 0
 
 ### port49_store_client_cert_expiring {#port49_store_client_cert_expiring}
 
-**ticket**, at once. A certificate that port49 shows etcd expires within 30 days. After that, logins (`daemon`), tokens (`broker`) or revocations (`_directory`) fail.
+**ticket**, at once. A certificate that port49 shows etcd expires within 30 days. After that, logins (`port49d`), tokens (`broker`) or revocations (`_directory`) fail.
 
 **Do:** [Renew it](../operate/keys/etcd-certificates.md#renew). port49 uses the new files within two minutes, with no restart.
 
