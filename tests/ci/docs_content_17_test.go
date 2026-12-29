@@ -22,7 +22,7 @@ func init() {
 	)
 	// The restore steps moved to operate/servers/restore.md, and why a restored token is refused to agents/restores.md.
 	mustSay["operate/servers/restore.md"] = append(mustSay["operate/servers/restore.md"],
-		"port49 directory import",
+		"port49 directory import-enrollments",
 		"restore-unspent",
 		"export-enrollments",
 		"!!! warning \"Unmeasured\"",

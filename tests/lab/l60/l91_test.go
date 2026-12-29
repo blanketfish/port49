@@ -10,7 +10,7 @@
 //
 //	(a) status before setup: exit 1, the config checks FAIL, the slot checks pass,
 //	    no PIN asked, no serial printed
-//	(b) setup: exit 0, only issued_key and touch_key change, and Ryan's own
+//	(b) setup: exit 0, only sign_in_key and touch_key change, and Ryan's own
 //	    `ykman piv info` reads the same before and after by sha256sum (their yes or no only)
 //	(c) whether libykcs11 lists a slot's key with no certificate in it: an
 //	    observation, "no such slot" when the token has none
@@ -45,7 +45,7 @@ const (
 	stopSentinel    = "/tmp/port49-STOP-LAB"
 	l91ResultsNote  = "tests/lab/results/L91-ser8.md"
 	l91SlotChecks   = "session_slot touch_slot attestation_roots session_attested touch_attested touch_policy same_token"
-	l91ConfigChecks = "config_issued_key config_touch_key"
+	l91ConfigChecks = "config_sign_in_key config_touch_key"
 )
 
 // What Ryan types around setup. `ykman piv info` holds the serial, so its output is never written to a
@@ -108,12 +108,12 @@ func l91VerdictA(r result) l86Verdict {
 }
 
 // configOnlyKeysChanged is whether after differs from before only in its
-// issued_key and touch_key lines: every other line of each is the same, in order.
+// sign_in_key and touch_key lines: every other line of each is the same, in order.
 func configOnlyKeysChanged(before, after string) bool {
 	rest := func(s string) []string {
 		var out []string
 		for _, l := range strings.Split(s, "\n") {
-			if !strings.HasPrefix(l, "issued_key:") && !strings.HasPrefix(l, "touch_key:") {
+			if !strings.HasPrefix(l, "sign_in_key:") && !strings.HasPrefix(l, "touch_key:") {
 				out = append(out, l)
 			}
 		}
@@ -143,13 +143,13 @@ func l91VerdictB(r result, before, after string, ykmanSame int) l86Verdict {
 	case holdsSerial(r.stdout + r.stderr):
 		return l86Verdict{false, "the output holds a serial"}
 	case !configOnlyKeysChanged(before, after):
-		return l86Verdict{false, "the config changed in a line other than issued_key and touch_key"}
-	case !strings.Contains(after, "issued_key:") || !strings.Contains(after, "touch_key:"):
-		return l86Verdict{false, "setup did not write issued_key and touch_key"}
+		return l86Verdict{false, "the config changed in a line other than sign_in_key and touch_key"}
+	case !strings.Contains(after, "sign_in_key:") || !strings.Contains(after, "touch_key:"):
+		return l86Verdict{false, "setup did not write sign_in_key and touch_key"}
 	case ykmanSame != 1:
 		return l86Verdict{false, "Ryan reports `ykman piv info` differs before and after"}
 	}
-	return l86Verdict{true, "exit 0; only issued_key and touch_key changed; ykman piv info reads the same before and after (Ryan's yes)"}
+	return l86Verdict{true, "exit 0; only sign_in_key and touch_key changed; ykman piv info reads the same before and after (Ryan's yes)"}
 }
 
 // l91VerdictD: status after setup with an agent logged in.
@@ -282,7 +282,7 @@ func TestL91(t *testing.T) {
 	if err := os.WriteFile(cfgPath, []byte(base), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	h.obs("scope", "port49 hwkey status and setup on the SER8's YubiKey; the config has no issued_key or touch_key at the start")
+	h.obs("scope", "port49 hwkey status and setup on the SER8's YubiKey; the config has no sign_in_key or touch_key at the start")
 
 	// (a)
 	if !h.ranOn("a") {
@@ -312,7 +312,7 @@ func TestL91(t *testing.T) {
 	}
 	keyless := h.askInt("Does your token have slot 9e holding a key but NO certificate? 1 = yes, 0 = no (if unsure, 0)")
 	if keyless == 1 {
-		rc := h.hwkey("c_status_9e", []string{"--session-slot", "9e"}, "status")
+		rc := h.hwkey("c_status_9e", []string{"--sign-in-slot", "9e"}, "status")
 		h.obs("c_libykcs11_lists_a_key_without_a_certificate", strconv.FormatBool(checkResults(rc.stdout)["session_slot"] == "ok"))
 	} else {
 		h.obs("c_libykcs11_lists_a_key_without_a_certificate", "no such slot on this token")

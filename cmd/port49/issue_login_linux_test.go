@@ -66,7 +66,7 @@ func (o *oidcLab) flags(t *testing.T, socket string, extra ...string) []string {
 	t.Helper()
 	t.Setenv("PORT49_TEST_AGENT_SOCKET", socket)
 	return append([]string{"--oidc", "--broker", o.url, "--broker-ca", filepath.Join(o.dir, testpki.LabCA),
-		"--oidc-ca", o.idpCA, "--redirect-port", "0"}, extra...)
+		"--oidc-ca", o.idpCA, "--oidc-redirect-port", "0"}, extra...)
 }
 
 // issuedPaths is where the login keeps this broker's certificate and key.
@@ -542,7 +542,7 @@ func TestLoginOIDCWithNoWayBackSaysSoAtOnce(t *testing.T) {
 	start := time.Now()
 	if code := run(append([]string{"login"}, o.flags(t, privateSocket(t))...), &out, &errb); code != 1 ||
 		time.Since(start) > 10*time.Second || !strings.Contains(errb.String(), "ssh -t") ||
-		!strings.Contains(errb.String(), "--redirect-port") || strings.Contains(errb.String(), "https://") {
+		!strings.Contains(errb.String(), "--oidc-redirect-port") || strings.Contains(errb.String(), "https://") {
 		t.Fatalf("code %d after %s, stderr %q", code, time.Since(start), errb.String())
 	}
 }

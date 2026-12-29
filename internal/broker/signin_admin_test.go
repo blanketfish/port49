@@ -509,7 +509,7 @@ func TestInitEnrollmentsCreatesTheStoreOnce(t *testing.T) {
 	before, _ := os.ReadFile(path)
 	_, err = f.b.InitEnrollments(ctx, "o")
 	after, _ := os.ReadFile(path)
-	if err == nil || !strings.Contains(err.Error(), "port49 directory import") ||
+	if err == nil || !strings.Contains(err.Error(), "port49 directory import-enrollments") ||
 		!strings.Contains(err.Error(), "reset-second-factor --all") || !bytes.Equal(before, after) {
 		t.Fatalf("a tampered file: %v", err)
 	}

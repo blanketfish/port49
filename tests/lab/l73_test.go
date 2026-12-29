@@ -103,7 +103,7 @@ type l73Env struct {
 	x           map[string]bool      // the Want words the image's help listed
 	applied     *l73DeviceTLS        // IOS XE, NX-OS, EOS: the lines now on the device, undone before the next
 	dir         string               // 0700: configs, inventories, keys, state
-	home        string               // a port49 CLI's HOME, issued_key_store: file
+	home        string               // a port49 CLI's HOME, sign_in_key_store: file
 	evDir       string
 	capDir      string // git-ignored, outside writeEvidence's *.pcap glob
 	pki         *l73PKI
@@ -213,7 +213,7 @@ func newL73Env(t *testing.T, l *lab, d l73Dialect) *l73Env {
 		t.Fatal(err)
 	}
 	// L73 runs no port49 CLI; any it ever runs gets HOME=e.home, whose
-	// config pins issued_key_store: file (the lab never probes the TPM).
+	// config pins sign_in_key_store: file (the lab never probes the TPM).
 	e.home = e.mkdir("home")
 	if err := pinFileKeyStore(e.home); err != nil {
 		t.Fatal(err)

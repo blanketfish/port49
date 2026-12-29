@@ -24,7 +24,7 @@ func TestAPortInUseStopsTheSignIn(t *testing.T) {
 	if err == nil {
 		t.Fatal("a taken port did not stop the sign-in")
 	}
-	for _, want := range []string{strconv.Itoa(port), "already in use", "another program", "another person", "oidc_redirect_port", "--redirect-port"} {
+	for _, want := range []string{strconv.Itoa(port), "already in use", "another program", "another person", "oidc_redirect_port", "--oidc-redirect-port"} {
 		if !strings.Contains(strings.ToLower(err.Error()), strings.ToLower(want)) {
 			t.Errorf("the error lacks %q: %v", want, err)
 		}

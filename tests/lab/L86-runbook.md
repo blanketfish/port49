@@ -17,7 +17,7 @@ a serial or a token.
 |---|---|---|
 | (a) | Two admin calls 5 s apart, touch policy `always` | each call needs its own touch; the untouched second fails with the timeout words |
 | (b) | No touch at all | the CLI prints the timeout line, exits 1, and `port49 revoke --list` shows no mark |
-| (c) | The real OIDC path: `port49 login --oidc` against the lab's Keycloak with `issued_key_store: pkcs11` (the session key is the one in slot 9e), then an admin call with the touch key (9c) | the certificate was issued for the sign-in, and the admin call succeeds with one touch |
+| (c) | The real OIDC path: `port49 login --oidc` against the lab's Keycloak with `sign_in_key_store: pkcs11` (the session key is the one in slot 9e), then an admin call with the touch key (9c) | the certificate was issued for the sign-in, and the admin call succeeds with one touch |
 | (d) | The key unplugged with the agent running | the CLI says to insert the key, nothing is sent, and the broker's log has no `admin_touch_refused` |
 
 Cell (c) is the row's own cell: an OIDC-issued session key in the token's slot, L60's open issued-key cell

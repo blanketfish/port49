@@ -44,17 +44,17 @@ func TestTheRedirectPortDefaultsTo18749(t *testing.T) {
 	if got := port(t); got != 18749 {
 		t.Errorf("nothing set: port %d, want 18749", got)
 	}
-	if got := port(t, "--redirect-port", "0"); got != 0 {
-		t.Errorf("--redirect-port 0: port %d, want 0", got)
+	if got := port(t, "--oidc-redirect-port", "0"); got != 0 {
+		t.Errorf("--oidc-redirect-port 0: port %d, want 0", got)
 	}
-	if got := port(t, "--redirect-port", "19000"); got != 19000 {
-		t.Errorf("--redirect-port 19000: port %d", got)
+	if got := port(t, "--oidc-redirect-port", "19000"); got != 19000 {
+		t.Errorf("--oidc-redirect-port 19000: port %d", got)
 	}
 	add(t, "oidc_redirect_port: 0\n")
 	if got := port(t); got != 0 {
 		t.Errorf("oidc_redirect_port: 0 in the file: port %d, want 0", got)
 	}
-	if got := port(t, "--redirect-port", "19000"); got != 19000 {
+	if got := port(t, "--oidc-redirect-port", "19000"); got != 19000 {
 		t.Errorf("a flag over the file's 0: port %d", got)
 	}
 }
@@ -82,7 +82,7 @@ func TestTheRedirectPortInTheFileIsUsed(t *testing.T) {
 	fs2.SetOutput(io.Discard)
 	var sf2 sessionFlags
 	sf2.register(fs2)
-	if err := fs2.Parse([]string{"--config", file, "--oidc", "--redirect-port", "0"}); err != nil {
+	if err := fs2.Parse([]string{"--config", file, "--oidc", "--oidc-redirect-port", "0"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := sf2.fill(fs2); err != nil || sf2.signInPort() != 0 {
@@ -117,7 +117,7 @@ func TestTheSecondFactorSignInUsesTheRedirectPort(t *testing.T) {
 	}
 }
 
-// A --redirect-port flag is not replaced by the file when the session is
+// A --oidc-redirect-port flag is not replaced by the file when the session is
 // filled again (the second-factor sign-in fills with no flags in hand).
 func TestAFlagPortIsNotReplacedByTheFile(t *testing.T) {
 	file := labConfig(t, privateDir(t), configBroker)
@@ -131,7 +131,7 @@ func TestAFlagPortIsNotReplacedByTheFile(t *testing.T) {
 	fs := flag.NewFlagSet("t", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	sf.register(fs)
-	if err := fs.Parse([]string{"--config", file, "--oidc", "--redirect-port", "19000"}); err != nil {
+	if err := fs.Parse([]string{"--config", file, "--oidc", "--oidc-redirect-port", "19000"}); err != nil {
 		t.Fatal(err)
 	}
 	for range 2 {

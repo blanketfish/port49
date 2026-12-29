@@ -204,7 +204,7 @@ func Advice(r Report, s Slots) []string {
 		other := map[string]string{"9a": "9e", "9e": "9a"}[s.Session]
 		if h, probed := s.Holds[other]; probed && !h {
 			out = append(out, fmt.Sprintf("# Slot %s is the other place for it. This run reads that slot first.", other),
-				s.portLine([2]string{"session-slot", other}))
+				s.portLine([2]string{"sign-in-slot", other}))
 		} else {
 			out = append(out, fmt.Sprintf("# Its other place, slot %s, is in use or could not be read. Free a slot you no longer need yourself, "+
 				"then run port49 hwkey setup again.", other))
@@ -220,7 +220,7 @@ func (s Slots) slotFlags() [][2]string {
 		f = append(f, [2]string{"touch-slot", s.Touch})
 	}
 	if s.Session != "9a" {
-		f = append(f, [2]string{"session-slot", s.Session})
+		f = append(f, [2]string{"sign-in-slot", s.Session})
 	}
 	return f
 }
@@ -259,7 +259,7 @@ func nextFree(cur string, holds map[string]bool) string {
 func (s Slots) otherSlot(sl string) []string {
 	flag, next := "touch-slot", ""
 	if sl == s.Session {
-		flag = "session-slot"
+		flag = "sign-in-slot"
 		if o := map[string]string{"9a": "9e", "9e": "9a"}[sl]; o != "" {
 			if h, probed := s.Holds[o]; probed && !h {
 				next = o

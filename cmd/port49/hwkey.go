@@ -66,9 +66,9 @@ func hwkeyCmd(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	module := fs.String("module", "", "The PKCS#11 library that talks to your security key (libykcs11). Default: the one "+
 		"your config file's keys name, or one found on this computer.")
-	tokenN := fs.Int("token", 0, "Which security key to check, when more than one is plugged in. Run without it to see "+
+	tokenN := fs.Int("security-key", 0, "Which security key to check, when more than one is plugged in. Run without it to see "+
 		"their numbers.")
-	sessionSlot := fs.String("session-slot", "9a", "The slot on the security key that holds the key you sign in with: 9a, or 9e.")
+	sessionSlot := fs.String("sign-in-slot", "9a", "The slot on the security key that holds the key you sign in with: 9a, or 9e.")
 	touchSlot := fs.String("touch-slot", "", "The slot that holds the key you touch: 9c, or 82 to 95. Default: the slot your "+
 		"config file's touch_key names, else 9c if it holds a touch key, else the first slot with no key in it. "+
 		"port49 never replaces a key that is already in a slot.")
@@ -87,7 +87,7 @@ func hwkeyCmd(args []string, stdout, stderr io.Writer) int {
 		return cmdhelp.Wrong(fs, "--json is for port49 hwkey status")
 	}
 	if *sessionSlot != "9a" && *sessionSlot != "9e" {
-		return cmdhelp.Wrong(fs, "--session-slot must be 9a, or 9e if your site keeps the key you sign in with there")
+		return cmdhelp.Wrong(fs, "--sign-in-slot must be 9a, or 9e if your site keeps the key you sign in with there")
 	}
 	if *touchSlot != "" && !slices.Contains(hwkeysetup.TouchSlots, *touchSlot) {
 		return cmdhelp.Wrong(fs, "--touch-slot must be 9c, or one of 82 to 95")
@@ -165,7 +165,7 @@ func hwkeyCmd(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "no token found in %s: insert your security key\n", path)
 		return 1
 	case *tokenN == 0 && len(tokens) > 1:
-		fmt.Fprintf(stderr, "port49: %d tokens are present; pick one with --token N:\n", len(tokens))
+		fmt.Fprintf(stderr, "port49: %d tokens are present; pick one with --security-key N:\n", len(tokens))
 		for i, t := range tokens {
 			fmt.Fprintf(stderr, "  %d  %s  %s\n", i+1, t.Model, t.MaskedLabel)
 		}
@@ -173,7 +173,7 @@ func hwkeyCmd(args []string, stdout, stderr io.Writer) int {
 	case *tokenN == 0:
 		tok = tokens[0]
 	case *tokenN < 1 || *tokenN > len(tokens):
-		fmt.Fprintf(stderr, "port49: --token %d: the module shows %d token(s)\n", *tokenN, len(tokens))
+		fmt.Fprintf(stderr, "port49: --security-key %d: the module shows %d token(s)\n", *tokenN, len(tokens))
 		return 2
 	default:
 		tok = tokens[*tokenN-1]
@@ -201,7 +201,7 @@ func hwkeyCmd(args []string, stdout, stderr io.Writer) int {
 	h.several = countYubiKeys(tokens) > 1
 	fs.Visit(func(f *flag.Flag) {
 		switch f.Name {
-		case "module", "token", "roots", "broker", "session-slot", "touch-slot":
+		case "module", "security-key", "roots", "broker", "sign-in-slot", "touch-slot":
 			h.given = append(h.given, [2]string{f.Name, f.Value.String()})
 		}
 	})
@@ -486,7 +486,7 @@ func (h *hwkeyRun) finish(r hwkeysetup.Report) int {
 		return h.finishHuman(r)
 	}
 	if r.Token != "" {
-		fmt.Fprintf(h.stdout, "token: %s\n", r.Token)
+		fmt.Fprintf(h.stdout, "security key: %s\n", r.Token)
 	}
 	for _, c := range r.Checks {
 		switch {
@@ -566,7 +566,7 @@ func exitOf(r hwkeysetup.Report) int {
 	return 1
 }
 
-// writeKeys is setup's last step, on a ready token: issued_key and touch_key
+// writeKeys is setup's last step, on a ready token: sign_in_key and touch_key
 // in the user's config, if they are not already there.
 func (h *hwkeyRun) writeKeys() int {
 	issued, err := hwkeysetup.SlotURI(h.module, h.token.Label, h.slot)
@@ -583,7 +583,7 @@ func (h *hwkeyRun) writeKeys() int {
 func (h *hwkeyRun) setKeys(issued, touch string) int {
 	// A key the system config supplies is reported, not edited.
 	for _, k := range []struct{ name, merged, user, want string }{
-		{"issued_key", h.cfg.IssuedKey, h.user.IssuedKey, issued},
+		{"sign_in_key", h.cfg.IssuedKey, h.user.IssuedKey, issued},
 		{"touch_key", h.cfg.TouchKey, h.user.TouchKey, touch},
 	} {
 		if k.user == "" && k.merged != "" && k.merged != k.want {
@@ -592,7 +592,7 @@ func (h *hwkeyRun) setKeys(issued, touch string) int {
 			return 1
 		}
 	}
-	for _, k := range []struct{ name, user, want string }{{"issued_key", h.user.IssuedKey, issued}, {"touch_key", h.user.TouchKey, touch}} {
+	for _, k := range []struct{ name, user, want string }{{"sign_in_key", h.user.IssuedKey, issued}, {"touch_key", h.user.TouchKey, touch}} {
 		if k.user != "" && k.user != k.want {
 			fmt.Fprintf(h.stdout, "%s in %s is\n  %s\nthe key found is\n  %s\n", k.name, h.userPath, k.user, k.want)
 			if !stdinIsTerminal() {
@@ -613,9 +613,9 @@ func (h *hwkeyRun) setKeys(issued, touch string) int {
 		return 2
 	}
 	if !changed {
-		fmt.Fprintf(h.stdout, "issued_key and touch_key in %s already name this token; nothing changed\n", h.userPath)
+		fmt.Fprintf(h.stdout, "sign_in_key and touch_key in %s already name this token; nothing changed\n", h.userPath)
 		return 0
 	}
-	fmt.Fprintf(h.stdout, "wrote issued_key and touch_key to %s\n", h.userPath)
+	fmt.Fprintf(h.stdout, "wrote sign_in_key and touch_key to %s\n", h.userPath)
 	return 0
 }

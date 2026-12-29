@@ -71,7 +71,7 @@ func buildExtras() []Extra {
 		out = append(out, e)
 		after = e.Path
 	}
-	return append(out, Extra{Page: clientPage, Path: "module-path", Type: "part of a key reference", After: "issued_key"})
+	return append(out, Extra{Page: clientPage, Path: "module-path", Type: "part of a key reference", After: "sign_in_key"})
 }
 
 // Entries is the rows of s's page, in order: its keys, with each extra after the key it follows.

@@ -25,7 +25,7 @@ import (
 // An agent that takes the connection and never answers (stopped, or stuck in its key's library),
 // here in this very process, which logout must never signal.
 func TestALogoutWithASilentAgentIsNotNobodySignedIn(t *testing.T) {
-	logoutHome(t, "method: directory\nissued_key_store: file\n")
+	logoutHome(t, "method: directory_password\nsign_in_key_store: file\n")
 	sock := privateSocket(t)
 	ln, err := net.Listen("unix", sock)
 	if err != nil {
@@ -93,7 +93,7 @@ func quickAnswerWait(t *testing.T) {
 
 // A silent agent that is provably this user's own port49 agent is ended.
 func TestALogoutEndsASilentAgentItCanProveIsTheirs(t *testing.T) {
-	f := logoutHome(t, "method: directory\nissued_key_store: file\n")
+	f := logoutHome(t, "method: directory_password\nsign_in_key_store: file\n")
 	keep(t, f.cert, f.key)
 	sock := privateSocket(t)
 	reaped, _ := startSilent(t, sock, true)
@@ -114,7 +114,7 @@ func TestALogoutEndsASilentAgentItCanProveIsTheirs(t *testing.T) {
 
 // A process at the socket that is not a port49 agent (an ssh -L or a socat that forwards it) gets no signal.
 func TestALogoutSignalsNothingThatIsNotAnAgent(t *testing.T) {
-	logoutHome(t, "method: directory\nissued_key_store: file\n")
+	logoutHome(t, "method: directory_password\nsign_in_key_store: file\n")
 	sock := privateSocket(t)
 	reaped, _ := startSilent(t, sock, false)
 	t.Setenv("PORT49_TEST_AGENT_SOCKET", sock)
@@ -133,7 +133,7 @@ func TestALogoutSignalsNothingThatIsNotAnAgent(t *testing.T) {
 
 // If the socket no longer names the same process just before the signal, nothing is signalled (pid reuse).
 func TestALogoutSignalsNothingWhenTheSocketNamesAnotherProcessNow(t *testing.T) {
-	logoutHome(t, "method: directory\nissued_key_store: file\n")
+	logoutHome(t, "method: directory_password\nsign_in_key_store: file\n")
 	sock := privateSocket(t)
 	reaped, pid := startSilent(t, sock, true)
 	t.Setenv("PORT49_TEST_AGENT_SOCKET", sock)
@@ -184,7 +184,7 @@ func TestAnEndedSilentAgentWithNoKnownBrokerSaysACertificateMayBeLeft(t *testing
 // An agent whose key is held for a touch in another window answers /logout at once, with its broker: it never
 // looks silent, and its certificate is found (review finding 16).
 func TestAnAgentHoldingItsKeyForATouchStillAnswersLogout(t *testing.T) {
-	f := logoutHome(t, "method: oidc\nissued_key_store: file\n")
+	f := logoutHome(t, "method: oidc\nsign_in_key_store: file\n")
 	keep(t, f.cert, f.key)
 	sock, _ := leavingAgentSlowStatus(t, logoutBroker, 3*time.Second)
 	t.Setenv("PORT49_TEST_AGENT_SOCKET", sock)
@@ -320,11 +320,11 @@ func TestANamedStoreDoesNotHideTheOtherLoginsCertificate(t *testing.T) {
 		config, ref string
 		kept        func(f logoutFiles) string
 	}{
-		"config says file, the agent holds a token key": {"issued_key_store: file\n", "pkcs11:token=YubiKey;id=%01",
+		"config says file, the agent holds a token key": {"sign_in_key_store: file\n", "pkcs11:token=YubiKey;id=%01",
 			func(f logoutFiles) string { return f.tokenCert }},
-		"config says pkcs11, the agent holds a file key": {"issued_key_store: pkcs11\nissued_key: \"pkcs11:token=YubiKey;id=%01\"\n", "",
+		"config says pkcs11, the agent holds a file key": {"sign_in_key_store: pkcs11\nsign_in_key: \"pkcs11:token=YubiKey;id=%01\"\n", "",
 			func(f logoutFiles) string { return f.cert }},
-		"config says tpm, the agent holds a file key": {"issued_key_store: tpm\n", "", func(f logoutFiles) string { return f.cert }},
+		"config says tpm, the agent holds a file key": {"sign_in_key_store: tpm\n", "", func(f logoutFiles) string { return f.cert }},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := logoutHome(t, "method: oidc\n"+c.config)
@@ -343,7 +343,7 @@ func TestANamedStoreDoesNotHideTheOtherLoginsCertificate(t *testing.T) {
 // An agent that answers /logout and names no broker: the agent is stopped, but the certificate may be left, and
 // logout says so (re-review finding 22).
 func TestAnAgentThatNamesNoBrokerLeavesTheWordsAndExit1(t *testing.T) {
-	f := logoutHome(t, "method: oidc\nissued_key_store: file\n")
+	f := logoutHome(t, "method: oidc\nsign_in_key_store: file\n")
 	keep(t, f.cert, f.key)
 	sock, _ := leavingAgent(t, "") // answers /logout with no broker
 	t.Setenv("PORT49_TEST_AGENT_SOCKET", sock)
@@ -370,7 +370,7 @@ func TestTheAdviceAfterASilentAgentNamesTheConfigFile(t *testing.T) {
 		t.Fatalf("the advice does not name --config: %q", errb.String())
 	}
 	other := filepath.Join(filepath.Dir(f.config), "other.yaml")
-	if err := os.WriteFile(other, []byte("broker: "+logoutBroker+"\nissued_key_store: pkcs11\nissued_key: \"pkcs11:token=YubiKey;id=%01\"\n"), 0o600); err != nil {
+	if err := os.WriteFile(other, []byte("broker: "+logoutBroker+"\nsign_in_key_store: pkcs11\nsign_in_key: \"pkcs11:token=YubiKey;id=%01\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	out.Reset()

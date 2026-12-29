@@ -418,7 +418,7 @@ func issueCertificate(ctx context.Context, sf *sessionFlags, pool *x509.CertPool
 			return failed(err)
 		}
 	}
-	// The key is opened or made before the browser: an issued_key naming no
+	// The key is opened or made before the browser: an sign_in_key naming no
 	// key, or a TPM that will not make one, costs no password.
 	target, keyFile, err := issuedTarget(store, sf)
 	if err != nil {
@@ -439,14 +439,14 @@ func issueCertificate(ctx context.Context, sf *sessionFlags, pool *x509.CertPool
 			ignoredClause(sf), unprefixed(refused.err), keyFile)
 		key, keyBytes, err = newIssuedKey(store, sf, keyFile)
 	case errors.As(err, &refused):
-		return failed(fmt.Errorf("issued_key_store is tpm, and the TPM could not make a key (%v): %s",
+		return failed(fmt.Errorf("sign_in_key_store is tpm, and the TPM could not make a key (%v): %s",
 			unprefixed(refused.err), tpmRefusalAdvice(refused.err)))
 	case err == nil && store == storeTPM && cmp.Or(sf.issuedKeyStore, storeAuto) == storeAuto:
 		// Said once the key is made, so it is never contradicted by a second line.
 		fmt.Fprintf(stderr, "port49 login: %sthe key is made in this machine's TPM\n", ignoredClause(sf))
 	case err == nil && store == storePKCS && cmp.Or(sf.issuedKeyStore, storeAuto) == storeAuto:
 		// Said once the key was found: a key that is out has no such line.
-		fmt.Fprintln(stderr, "port49 login: the key is the one issued_key names, on your token")
+		fmt.Fprintln(stderr, "port49 login: the key is the one sign_in_key names, on your token")
 	}
 	if err != nil {
 		return failed(err)
@@ -747,7 +747,7 @@ func signIn(ctx context.Context, p oidcclient.Provider, e oidcclient.Endpoints, 
 	}
 	t, err := oidcclient.Login(ctx, p, e, o)
 	if errors.Is(err, oidcclient.ErrNoWayBack) {
-		return t, fmt.Errorf("%w; run the command in a terminal (ssh -t), or log in with --redirect-port N and "+
+		return t, fmt.Errorf("%w; run the command in a terminal (ssh -t), or log in with --oidc-redirect-port N and "+
 			"forward that port to this host (ssh -L N:127.0.0.1:N)", err)
 	}
 	return t, err
@@ -836,7 +836,7 @@ func pickProvider(c api.Config, issuer string) (api.OIDCProvider, error) {
 		}
 		return api.OIDCProvider{}, fmt.Errorf("the broker does not list %s; it lists %s", issuer, strings.Join(listed, ", "))
 	case len(c.OIDC) > 1:
-		return api.OIDCProvider{}, fmt.Errorf("the broker lists %d identity providers (%s); name one with --issuer or "+
+		return api.OIDCProvider{}, fmt.Errorf("the broker lists %d identity providers (%s); name one with --oidc-issuer or "+
 			"oidc_issuer", len(c.OIDC), strings.Join(listed, ", "))
 	}
 	return c.OIDC[0], nil

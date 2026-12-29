@@ -1,6 +1,6 @@
 # L62 session runbook: the SER8's TPM
 
-Spec §15 L62 on beehive, the SER8. `issued_key_store: tpm` on a real TPM 2.0 through
+Spec §15 L62 on beehive, the SER8. `sign_in_key_store: tpm` on a real TPM 2.0 through
 `/dev/tpmrm0`, for a non-root user in `tss`. Eight steps: one session-start step (0), then one
 per clause. Steps 1 to 3 need only the SER8. Steps 4 to 7 also need the second host (Part B).
 L62 closed on 2026-10-15 (`tests/lab/results/L62-ser8.md`); this runbook is kept to re-run it,
@@ -117,15 +117,15 @@ broker_ca: broker-ca.pem
 method: oidc
 oidc_ca: oidc-ca.pem
 oidc_redirect_port: 18749
-issued_key_store: tpm
+sign_in_key_store: tpm
 ```
 
-`config-file.yaml` is the same with `issued_key_store: file`. `config-pkcs11.yaml` (ser8 only)
+`config-file.yaml` is the same with `sign_in_key_store: file`. `config-pkcs11.yaml` (ser8 only)
 is the same with:
 
 ```
-issued_key_store: pkcs11
-issued_key: "pkcs11:id=%04?module-path=/usr/lib/x86_64-linux-gnu/libykcs11.so"
+sign_in_key_store: pkcs11
+sign_in_key: "pkcs11:id=%04?module-path=/usr/lib/x86_64-linux-gnu/libykcs11.so"
 ```
 
 That is slot 9e's key (CKA_ID 0x04, per `L60-ser8.md` (c)). port49 writes nothing to the token.
@@ -419,7 +419,7 @@ o sudo -iu p49notss env PORT49_CONFIG=/var/lib/port49-l62/notss/config-tpm.yaml 
 
 **Pass:**
 - `id` shows no `tss`;
-- exit 1 with `issued_key_store is tpm, and port49 cannot open the TPM (/dev/tpmrm0): add this
+- exit 1 with `sign_in_key_store is tpm, and port49 cannot open the TPM (/dev/tpmrm0): add this
   user to the tss group, then log in again`;
 - no `open this address` line. The refusal comes before any sign-in, so it costs no password.
 

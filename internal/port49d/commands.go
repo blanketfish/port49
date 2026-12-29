@@ -64,7 +64,7 @@ var commandUsage = map[string]string{
 	"port49d key issuing-ca finish":    "port49d key issuing-ca finish",
 	"port49d key diagnose":             "port49d key diagnose --device NAME --capture FILE|- [--config FILE]",
 	"port49d store-roles":              "port49d store-roles [--config FILE] [--broker-config FILE]",
-	"port49d store-status":             "port49d store-status [--metrics HOST:PORT]",
+	"port49d store-status":             "port49d store-status [--config FILE]",
 	"port49d init-issuing-ca":          "port49d init-issuing-ca [--config FILE]",
 	"port49d rotate-issuing-ca":        "port49d rotate-issuing-ca [--config FILE]",
 	"port49-broker":                    "port49-broker [--config FILE]\nport49-broker --version\nport49-broker COMMAND [FLAGS]",
@@ -74,7 +74,7 @@ var commandUsage = map[string]string{
 	"port49-broker export-enrollments": "port49-broker export-enrollments [--config FILE] [--out FILE]",
 	"port49-broker forget-issuing-ca":  "port49-broker forget-issuing-ca --current sha256:HEX [--config FILE]",
 	"port49-broker healthcheck":        "port49-broker healthcheck [--ready] [--config FILE]",
-	"port49-broker store-status":       "port49-broker store-status [--metrics HOST:PORT]",
+	"port49-broker store-status":       "port49-broker store-status [--config FILE]",
 	"port49-broker init-issuing-ca":    "port49-broker init-issuing-ca [--config FILE]",
 	"port49-broker rotate-issuing-ca":  "port49-broker rotate-issuing-ca [--config FILE]",
 }
@@ -92,7 +92,7 @@ var commandNotes = map[string]string{
 		"It locks the person or certificate out until someone lifts it, and that includes your own.",
 	"port49d init-enrollments": "For a port49d that runs the broker itself, with directory password sign-in. Run it as the " +
 		"user port49d runs as. If the store is already there, it changes nothing and exits 1.",
-	"port49d export-enrollments": "Restore it with `port49 directory import`. It opens only with the encryption key port49d " +
+	"port49d export-enrollments": "Restore it with `port49 directory import-enrollments`. It opens only with the encryption key port49d " +
 		"has now, so keep that key too.",
 	"port49d check-config": "Run it after an edit and before a restart, as the user port49d runs as, because it checks that " +
 		"this user can open each file. It reads no secret and doesn't contact etcd. It prints each file and folder the " +
@@ -169,7 +169,7 @@ var commandNotes = map[string]string{
 		"config uses, and says which ones the config leaves to a default.",
 	"port49-broker init-enrollments": "Needed only with directory password sign-in. Run it on one broker, as the user the " +
 		"broker runs as. If the store is already there, it changes nothing and exits 1.",
-	"port49-broker export-enrollments": "Restore it with `port49 directory import`. It opens only with the encryption key the " +
+	"port49-broker export-enrollments": "Restore it with `port49 directory import-enrollments`. It opens only with the encryption key the " +
 		"broker has now, so keep that key too.",
 	"port49-broker forget-issuing-ca": "Use it once the CA the brokers hold is the one you want and the store records another: after a restore " +
 		"from a snapshot older than a rotation, or when no copy of the old CA is left. Every certificate the recorded CA " +

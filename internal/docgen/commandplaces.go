@@ -45,7 +45,7 @@ var commandPlaces = func() map[string][]PlaceUse {
 	m := map[string][]PlaceUse{}
 	for _, c := range []string{"version", "login", "token", "refresh", "logout", "identity", "ssh", "inventory sync", "inventory export",
 		"hwkey setup", "hwkey status", "revoke", "directory forget", "directory reset-second-factor", "directory unlock",
-		"directory import"} {
+		"directory import-enrollments"} {
 		m["port49 "+c] = at(onWorkstation)
 	}
 	for _, c := range []string{"workload token", "workload identity"} {

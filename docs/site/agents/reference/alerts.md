@@ -174,7 +174,7 @@ Do not use `0s` while `port49_store_directory_unreachable` is firing. If the dir
 
 With a single etcd, port49d closes its listeners while etcd is down, and restarting it does not help. Do not restart port49d while `port49_policy_file_refused` or `port49_inventory_persist_failed` is firing either, unless the log says that it goes on with its policy after a restart: it may not start, or may start with the wrong policy or an older device list.
 
-For a lost enrollment store, restore the file or run `port49 directory import` from the export ([restore the enrollment store](https://blanketfish.github.io/port49/latest/operate/servers/restore/#restore-the-enrollment-store)).
+For a lost enrollment store, restore the file or run `port49 directory import-enrollments` from the export ([restore the enrollment store](https://blanketfish.github.io/port49/latest/operate/servers/restore/#restore-the-enrollment-store)).
 
 When the broker's line names a check instead (an owner, a mode, a link, a size), fix what it names: after a restore left `/var/lib/port49/enrollments.json` owned by uid 1000, it reads `the file /var/lib/port49/enrollments.json: owner uid 1000, wants uid 999 or root - chown it`. The file is `enrollments.json` in `broker.state_dir`, or beside `broker.revocations_file` when that is unset.
 
@@ -1279,7 +1279,7 @@ port49_directory_group_names_ambiguous > 0
 
 **Severity:** page. **For:** 2m. **Family:** [Directory and password sign-in](#directory-and-password-sign-in).
 
-A broker cannot use its store of second factors, so it refuses every password sign-in. Other ways to sign in are not affected. Its log says why. If people had enrolled, fix what the log names or restore your export with `port49 directory import`. Run `port49-broker init-enrollments` only on a new install: everyone has to enroll again.
+A broker cannot use its store of second factors, so it refuses every password sign-in. Other ways to sign in are not affected. Its log says why. If people had enrolled, fix what the log names or restore your export with `port49 directory import-enrollments`. Run `port49-broker init-enrollments` only on a new install: everyone has to enroll again.
 
 **Do:** [Read the broker's log](../../troubleshoot/index.md#read-the-log): it gives the reason. Fix it, or [restore your export](../../operate/servers/restore.md#restore-the-enrollment-store).
 
@@ -1311,7 +1311,7 @@ increase(port49_sign_ins_total{outcome="throttled"}[10m]) > 0
 
 **Severity:** page. **For:** none. **Family:** [Directory and password sign-in](#directory-and-password-sign-in).
 
-A password sign-in was refused because the broker's store of second factors is lost, unreadable or never set up. Every password sign-in there fails until this is fixed. Its log says why. If people had enrolled, fix that or restore your export with `port49 directory import`. Run `port49-broker init-enrollments` only on a new install: everyone has to enroll again.
+A password sign-in was refused because the broker's store of second factors is lost, unreadable or never set up. Every password sign-in there fails until this is fixed. Its log says why. If people had enrolled, fix that or restore your export with `port49 directory import-enrollments`. Run `port49-broker init-enrollments` only on a new install: everyone has to enroll again.
 
 **Do:** [Read the broker's log](../../troubleshoot/index.md#read-the-log): it gives the reason. Fix it, or [restore your export](../../operate/servers/restore.md#restore-the-enrollment-store).
 

@@ -46,7 +46,7 @@ func TestInventoryDiff(t *testing.T) {
 	new := write("new.yaml", "devices:\n  - {name: leaf-01, platform: arista_eos, addresses: [10.0.1.1, 10.66.0.1], attributes: {site: campus}}\n"+
 		"  - {name: leaf-02, platform: arista_eos, addresses: [10.0.1.2]}\n")
 	var out, errOut bytes.Buffer
-	if code := run([]string{"inventory", "diff", "--policy", pol, old, new}, &out, &errOut); code != 0 {
+	if code := run([]string{"inventory", "diff", "--policy", pol, "--old", old, "--new", new}, &out, &errOut); code != 0 {
 		t.Fatalf("exit %d: %s%s", code, out.String(), errOut.String())
 	}
 	for _, want := range []string{"+0 device(s), -0, 1 changed", "! address added leaf-01: 10.66.0.1",
@@ -58,12 +58,12 @@ func TestInventoryDiff(t *testing.T) {
 	half := write("half.yaml", "devices:\n  - {name: leaf-01, platform: arista_eos, addresses: [10.0.1.1]}\n")
 	out.Reset()
 	// One device out of two is allowed at the default 10%: the other stays. At an explicit 0 it is refused.
-	if code := run([]string{"inventory", "diff", "--policy", pol, old, half}, &out, &errOut); code != 0 ||
+	if code := run([]string{"inventory", "diff", "--policy", pol, "--old", old, "--new", half}, &out, &errOut); code != 0 ||
 		!strings.Contains(out.String(), "ok: port49d would take the new inventory") {
 		t.Fatalf("exit %d:\n%s", code, out.String())
 	}
 	out.Reset()
-	if code := run([]string{"inventory", "diff", "--policy", pol, "--max-removed-percent", "0", old, half}, &out, &errOut); code != 1 ||
+	if code := run([]string{"inventory", "diff", "--policy", pol, "--max-removed-percent", "0", "--old", old, "--new", half}, &out, &errOut); code != 1 ||
 		!strings.Contains(out.String(), "refused: the new inventory removes 1 of 2 devices") {
 		t.Fatalf("exit %d:\n%s", code, out.String())
 	}
@@ -94,7 +94,7 @@ func TestInventoryDiffMarksEverySecurityChange(t *testing.T) {
 		"  - {name: leaf-02, platform: arista_eos, addresses: [10.0.1.2], key_ref: lab_key}\n"+
 		"  - {name: leaf-03, platform: arista_eos, addresses: [10.0.1.3]}\n")
 	var out, errOut bytes.Buffer
-	if code := run([]string{"inventory", "diff", "--policy", pol, old, new}, &out, &errOut); code != 0 {
+	if code := run([]string{"inventory", "diff", "--policy", pol, "--old", old, "--new", new}, &out, &errOut); code != 0 {
 		t.Fatalf("exit %d: %s%s", code, out.String(), errOut.String())
 	}
 	for _, want := range []string{"! device added leaf-03 (arista_eos) at 10.0.1.3: admitted",
@@ -115,18 +115,18 @@ func TestInventoryDiffReadsTheConfigAsPort49dDoes(t *testing.T) {
 		"  - {name: leaf-02, platform: arista_eos, addresses: [10.0.1.2], key_ref: ghost_key}\n")
 	cfg := write("port49d.yaml", "inventory: {max_removed_percent: 50}\n")
 	var out, errOut bytes.Buffer
-	if code := run([]string{"inventory", "diff", "--policy", pol, "--port49d-config", cfg, old, new}, &out, &errOut); code != 0 ||
+	if code := run([]string{"inventory", "diff", "--policy", pol, "--port49d-config", cfg, "--old", old, "--new", new}, &out, &errOut); code != 0 ||
 		!strings.Contains(out.String(), "admission_changed leaf-02: admitted → refused") {
 		t.Fatalf("exit %d: %s%s", code, out.String(), errOut.String())
 	}
 	cfg10 := write("port49d-0.yaml", "inventory: {max_removed_percent: 0}\n")
 	out.Reset()
-	if code := run([]string{"inventory", "diff", "--policy", pol, "--port49d-config", cfg10, old, new}, &out, &errOut); code != 1 ||
+	if code := run([]string{"inventory", "diff", "--policy", pol, "--port49d-config", cfg10, "--old", old, "--new", new}, &out, &errOut); code != 1 ||
 		!strings.Contains(out.String(), "refused: the new inventory removes 0 of 2 devices and refuses 1 more") {
 		t.Fatalf("exit %d: %s%s", code, out.String(), errOut.String())
 	}
 	errOut.Reset()
-	if code := run([]string{"inventory", "diff", "--policy", pol, "--port49d-config", cfg, "--max-removed-percent", "20", old, new},
+	if code := run([]string{"inventory", "diff", "--policy", pol, "--port49d-config", cfg, "--max-removed-percent", "20", "--old", old, "--new", new},
 		&out, &errOut); code != 2 {
 		t.Fatalf("--port49d-config with --max-removed-percent: exit %d, want 2: %s", code, errOut.String())
 	}
@@ -139,7 +139,7 @@ func TestInventoryDiffRefusesAnInventoryThatAdmitsNone(t *testing.T) {
 	none := write("none.yaml", "devices:\n  - {name: leaf-01, platform: arista_eos, addresses: [192.0.2.1]}\n"+
 		"  - {name: leaf-02, platform: arista_eos, addresses: [192.0.2.2]}\n")
 	var out, errOut bytes.Buffer
-	if code := run([]string{"inventory", "diff", "--policy", pol, "--max-removed-percent", "100", old, none},
+	if code := run([]string{"inventory", "diff", "--policy", pol, "--max-removed-percent", "100", "--old", old, "--new", none},
 		&out, &errOut); code != 1 || !strings.Contains(out.String(), "refused: the new inventory admits none of the 2 device(s)") {
 		t.Fatalf("exit %d: %s%s", code, out.String(), errOut.String())
 	}
@@ -151,7 +151,7 @@ func TestInventoryDiffOfTheSameInventory(t *testing.T) {
 	same := write("same.yaml", "devices:\n  - {name: leaf-02, platform: arista_eos, addresses: [10.0.1.2]}\n"+
 		"  - {name: leaf-01, platform: arista_eos, addresses: [10.0.1.1]}\n")
 	var out, errOut bytes.Buffer
-	if code := run([]string{"inventory", "diff", "--policy", pol, old, same}, &out, &errOut); code != 0 ||
+	if code := run([]string{"inventory", "diff", "--policy", pol, "--old", old, "--new", same}, &out, &errOut); code != 0 ||
 		!strings.Contains(out.String(), "unchanged: the same inventory, respelled") {
 		t.Fatalf("exit %d: %s%s", code, out.String(), errOut.String())
 	}
@@ -170,7 +170,7 @@ func TestInventoryDiffWithANewPolicySaysTheOrder(t *testing.T) {
 	old := write("old.yaml", devices+"key_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: prod_key}]\n")
 	new := write("new.yaml", devices)
 	var out, errOut bytes.Buffer
-	if code := run([]string{"inventory", "diff", "--policy", oldPol, "--new-policy", newPol, old, new}, &out, &errOut); code != 0 {
+	if code := run([]string{"inventory", "diff", "--policy", oldPol, "--new-policy", newPol, "--old", old, "--new", new}, &out, &errOut); code != 0 {
 		t.Fatalf("exit %d: %s%s", code, out.String(), errOut.String())
 	}
 	for _, want := range []string{"policy file first: taken",
@@ -182,7 +182,7 @@ func TestInventoryDiffWithANewPolicySaysTheOrder(t *testing.T) {
 	}
 	// The key groups deleted from both files: one policy, so one reload.
 	out.Reset()
-	if code := run([]string{"inventory", "diff", "--policy", oldPol, "--new-policy", oldPol, old, new}, &out, &errOut); code != 1 ||
+	if code := run([]string{"inventory", "diff", "--policy", oldPol, "--new-policy", oldPol, "--old", old, "--new", new}, &out, &errOut); code != 1 ||
 		!strings.Contains(out.String(), "refused: the new inventory admits none of the 2 device(s)") {
 		t.Fatalf("exit %d: %s%s", code, out.String(), errOut.String())
 	}
@@ -190,7 +190,7 @@ func TestInventoryDiffWithANewPolicySaysTheOrder(t *testing.T) {
 	// (the inventory in force still has them), and the inventory's after it
 	// is refused, so port49d stays on the bundle between.
 	out.Reset()
-	if code := run([]string{"inventory", "diff", "--policy", oldPol, "--new-policy", write("bare2.yaml", bare+"\n"), old, new},
+	if code := run([]string{"inventory", "diff", "--policy", oldPol, "--new-policy", write("bare2.yaml", bare+"\n"), "--old", old, "--new", new},
 		&out, &errOut); code != 1 || !strings.Contains(out.String(), "refused: if the policy file lands first, port49d "+
 		"takes it, then refuses the inventory file (the new inventory admits none") {
 		t.Fatalf("exit %d: %s%s", code, out.String(), errOut.String())
@@ -210,7 +210,7 @@ func TestInventoryDiffWithANewPolicyInNeitherOrder(t *testing.T) {
 	new := write("new.yaml", "devices:\n  - {name: leaf-01, platform: arista_eos, addresses: [10.9.0.1]}\n"+
 		"  - {name: leaf-02, platform: arista_eos, addresses: [10.9.0.2]}\n")
 	var out, errOut bytes.Buffer
-	if code := run([]string{"inventory", "diff", "--policy", oldPol, "--new-policy", newPol, old, new}, &out, &errOut); code != 1 ||
+	if code := run([]string{"inventory", "diff", "--policy", oldPol, "--new-policy", newPol, "--old", old, "--new", new}, &out, &errOut); code != 1 ||
 		!strings.Contains(out.String(), "refused: port49d would take both files in neither order") ||
 		strings.Contains(out.String(), "stays on that bundle") {
 		t.Fatalf("exit %d: %s%s", code, out.String(), errOut.String())
@@ -236,7 +236,7 @@ func TestInventoryDiffFailsAChangePort49dWouldHalfTake(t *testing.T) {
 	old := write("old.yaml", oldBody.String())
 	new := write("new.yaml", oldBody.String()+added.String())
 	var out, errOut bytes.Buffer
-	code := run([]string{"inventory", "diff", "--policy", oldPol, "--new-policy", newPol, old, new}, &out, &errOut)
+	code := run([]string{"inventory", "diff", "--policy", oldPol, "--new-policy", newPol, "--old", old, "--new", new}, &out, &errOut)
 	got := out.String()
 	if code != 1 {
 		t.Fatalf("exit %d, want 1:\n%s%s", code, got, errOut.String())
@@ -262,7 +262,7 @@ func TestInventoryDiffChecksThePolicysKeyRefs(t *testing.T) {
 	new := write("new.yaml", "devices:\n  - {name: leaf-01, platform: arista_eos, addresses: [10.0.1.1]}\n"+
 		"  - {name: leaf-02, platform: arista_eos, addresses: [10.0.1.2], key_ref: ghost_key}\n")
 	var out, errOut bytes.Buffer
-	code := run([]string{"inventory", "diff", "--policy", pol, "--max-removed-percent", "100", old, new}, &out, &errOut)
+	code := run([]string{"inventory", "diff", "--policy", pol, "--max-removed-percent", "100", "--old", old, "--new", new}, &out, &errOut)
 	if !strings.Contains(out.String(), "admission_changed leaf-02: admitted → refused") {
 		t.Fatalf("exit %d: a pin to a key the policy does not define is not refused:\n%s%s", code, out.String(), errOut.String())
 	}
@@ -287,7 +287,7 @@ func TestInventoryDiffNeverPrintsASecret(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			new := write(name+".yaml", body)
 			var out, errOut bytes.Buffer
-			code := run([]string{"inventory", "diff", "--policy", pol, "--max-removed-percent", "0", old, new}, &out, &errOut)
+			code := run([]string{"inventory", "diff", "--policy", pol, "--max-removed-percent", "0", "--old", old, "--new", new}, &out, &errOut)
 			all := out.String() + errOut.String()
 			if code != 1 {
 				t.Errorf("exit %d, want 1:\n%s", code, all)
@@ -315,7 +315,7 @@ func TestInventoryDiffRefusesTheKeyGroupsDeletedWithoutConfig(t *testing.T) {
 	old := write("old.yaml", devices+"key_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: prod_key}]\n")
 	new := write("new.yaml", devices)
 	var out, errOut bytes.Buffer
-	if code := run([]string{"inventory", "diff", "--policy", pol, "--max-removed-percent", "100", old, new},
+	if code := run([]string{"inventory", "diff", "--policy", pol, "--max-removed-percent", "100", "--old", old, "--new", new},
 		&out, &errOut); code != 1 || !strings.Contains(out.String(), "refused: the new inventory admits none of the 2 device(s)") {
 		t.Fatalf("exit %d: %s%s", code, out.String(), errOut.String())
 	}
@@ -323,7 +323,7 @@ func TestInventoryDiffRefusesTheKeyGroupsDeletedWithoutConfig(t *testing.T) {
 	pinned := write("pinned.yaml", "devices:\n  - {name: leaf-01, platform: arista_eos, addresses: [10.0.1.1], key_ref: prod_key}\n"+
 		"  - {name: leaf-02, platform: arista_eos, addresses: [10.0.1.2]}\n")
 	out.Reset()
-	if code := run([]string{"inventory", "diff", "--policy", pol, "--max-removed-percent", "100", old, pinned},
+	if code := run([]string{"inventory", "diff", "--policy", pol, "--max-removed-percent", "100", "--old", old, "--new", pinned},
 		&out, &errOut); code != 0 {
 		t.Fatalf("exit %d: %s%s", code, out.String(), errOut.String())
 	}
@@ -341,7 +341,7 @@ func TestInventoryDiffMarksEachReloadStep(t *testing.T) {
 	new := write("new.yaml", "devices:\n  - {name: leaf-01, platform: arista_eos, addresses: [10.0.1.1], attributes: {site: campus}}\n"+
 		"  - {name: leaf-02, platform: arista_eos, addresses: [10.0.1.2]}\n")
 	var out, errOut bytes.Buffer
-	if code := run([]string{"inventory", "diff", "--policy", pol, "--new-policy", narrowed, old, new}, &out, &errOut); code != 0 {
+	if code := run([]string{"inventory", "diff", "--policy", pol, "--new-policy", narrowed, "--old", old, "--new", new}, &out, &errOut); code != 0 {
 		t.Fatalf("exit %d: %s%s", code, out.String(), errOut.String())
 	}
 	got := out.String()
@@ -387,7 +387,7 @@ func TestInventoryDiffFailsAPolicyWithNoKeysBlock(t *testing.T) {
 	_, _, old, write := diffFiles(t)
 	pol := write("nokeys.yaml", strings.Replace(diffPolicy, diffKeys, "", 1))
 	var out, errOut bytes.Buffer
-	code := run([]string{"inventory", "diff", "--policy", pol, old, old}, &out, &errOut)
+	code := run([]string{"inventory", "diff", "--policy", pol, "--old", old, "--new", old}, &out, &errOut)
 	if code != 1 || !strings.Contains(out.String()+errOut.String(), "the policy declares no keys: block") {
 		t.Fatalf("exit %d, want 1 with the keys: line:\n%s%s", code, out.String(), errOut.String())
 	}
@@ -404,7 +404,7 @@ func TestInventoryDiffSaysWhenNobodyCanLogInAnyMore(t *testing.T) {
 	new := write("new-sites.yaml", "devices:\n  - {name: mx1, platform: arista_eos, addresses: [10.0.1.1], attributes: {site: dc1}}\n"+
 		"  - {name: leaf-02, platform: arista_eos, addresses: [10.0.1.2], attributes: {site: campus}}\n")
 	var out, errOut bytes.Buffer
-	code := run([]string{"inventory", "diff", "--policy", pol, "--max-removed-percent", "50", old, new}, &out, &errOut)
+	code := run([]string{"inventory", "diff", "--policy", pol, "--max-removed-percent", "50", "--old", old, "--new", new}, &out, &errOut)
 	line, verdict := strings.Index(out.String(), "! nobody can log in to mx1 any more"), strings.Index(out.String(), "ok: port49d would take")
 	if code != 0 || line < 0 || verdict < 0 || line > verdict {
 		t.Fatalf("exit %d:\n%s%s", code, out.String(), errOut.String())
@@ -412,7 +412,7 @@ func TestInventoryDiffSaysWhenNobodyCanLogInAnyMore(t *testing.T) {
 	// With two files the inventory-first step carries it too.
 	out.Reset()
 	other := write("site-policy-2.yaml", strings.Replace(diffPolicy, noGrantAllDevices, "", 1)+"# edited\n")
-	code = run([]string{"inventory", "diff", "--policy", pol, "--new-policy", other, "--max-removed-percent", "50", old, new},
+	code = run([]string{"inventory", "diff", "--policy", pol, "--new-policy", other, "--max-removed-percent", "50", "--old", old, "--new", new},
 		&out, &errOut)
 	got := out.String()
 	if inv := strings.Index(got, "inventory file first:\n"); code != 0 || inv < 0 ||

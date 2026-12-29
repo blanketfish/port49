@@ -9,7 +9,7 @@
 //	(a) TestL86A  two admin calls 5 s apart: each needs its own touch
 //	(b) TestL86B  no touch: the time to failure, the words, no mark
 //	(c) TestL86C  the real OIDC path: the lab's Keycloak, `port49 login --oidc` with
-//	              issued_key_store: pkcs11 (slot 9e), one admin call, one touch
+//	              sign_in_key_store: pkcs11 (slot 9e), one admin call, one touch
 //	    TestL86C9eFallback  the proxy: a lab-CA certificate in 9e; does not close (c)
 //	(d) TestL86D  the key unplugged: the CLI says to insert it, nothing is sent
 //
@@ -128,9 +128,9 @@ func l86VerdictB(c result, list result, target string) l86Verdict {
 // l86VerdictC: the session key was issued by the OIDC sign-in (the login exited 0,
 // said the certificate is the sign-in's, asked the token's PIN once, and the
 // broker's log holds a permitted issue record), and the admin call with that key
-// succeeds with one touch. The cell pins issued_key_store: pkcs11, which refuses
+// succeeds with one touch. The cell pins sign_in_key_store: pkcs11, which refuses
 // rather than falls back, so the key is the token's; login says "the key is the
-// one issued_key names" only when it chose the store itself, never under a
+// one sign_in_key names" only when it chose the store itself, never under a
 // pinned store (L86 run 2026-11-01). The one PIN prompt is the token's own
 // evidence: no other store asks for a PIN.
 func l86VerdictC(login, call result, issued bool, pinPrompts, touches int) l86Verdict {
@@ -494,7 +494,7 @@ func TestL86B(t *testing.T) {
 
 // Cell (c): the real OIDC path (row L86 (c); L60 cell (g)'s open issued-key cell). The
 // lab's Keycloak and an in-process broker that verifies its ID tokens and issues
-// certificates; `port49 login --oidc` with issued_key_store: pkcs11, so the session key
+// certificates; `port49 login --oidc` with sign_in_key_store: pkcs11, so the session key
 // is the key Ryan made in slot 9e and the certificate is the broker's, issued for the
 // sign-in; then one admin call with the same token's touch key, one touch.
 func TestL86C(t *testing.T) {
@@ -515,13 +515,13 @@ func TestL86C(t *testing.T) {
 	if err := cfg.writeConfig(h.home); err != nil {
 		t.Fatalf("INVALID: the cell's config: %v", err)
 	}
-	h.obs("scope", "the real OIDC path: Keycloak realm "+kcRealm+", sign-in as "+l86OIDCUser+", issued_key_store: pkcs11 "+
+	h.obs("scope", "the real OIDC path: Keycloak realm "+kcRealm+", sign-in as "+l86OIDCUser+", sign_in_key_store: pkcs11 "+
 		"(slot 9e, CKA_ID "+id+"), touch key slot 9c")
 	h.step("1", "port49 login --oidc prints an address: open it in your browser, sign in as %s "+
 		"(password: see the runbook), then type your PIN at port49's own prompt (the key in slot 9e signs the "+
 		"certificate request). %s", l86OIDCUser, pinHelp)
 	login := h.port49(runOpts{deadline: oidcDeadline, terminal: true}, "login", "--oidc", "--no-browser",
-		"--broker-ca", b.serverCA, "--oidc-ca", k.caFile, "--redirect-port", strconv.Itoa(kcRedirectPort), onSock(c.sock))
+		"--broker-ca", b.serverCA, "--oidc-ca", k.caFile, "--oidc-redirect-port", strconv.Itoa(kcRedirectPort), onSock(c.sock))
 	login.stderr = l86LoginWords(login.stderr)
 	h.obsResult("login", login)
 	pinPrompts := h.askInt("How many times did port49 ask for the PIN?")

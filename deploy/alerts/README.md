@@ -321,7 +321,7 @@ etcd is down, and restarting it does not help. Do not restart port49d while `por
 start, or may start with the wrong policy or an older device list.
 
 For a lost enrollment store, restore the file or run
-`port49 directory import` from the export ([restore the enrollment store](https://blanketfish.github.io/port49/latest/operate/servers/restore/#restore-the-enrollment-store)). When the
+`port49 directory import-enrollments` from the export ([restore the enrollment store](https://blanketfish.github.io/port49/latest/operate/servers/restore/#restore-the-enrollment-store)). When the
 broker's line names a check instead (an owner, a mode, a link, a size), fix what it names: after a restore
 left `/var/lib/port49/enrollments.json` owned by uid 1000, it reads
 `the file /var/lib/port49/enrollments.json: owner uid 1000, wants uid 999 or root - chown it`. The file is

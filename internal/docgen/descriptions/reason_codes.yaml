@@ -241,7 +241,7 @@ enrollment_closed:
 enrollment_store_lost:
   short: "The broker can't read its store of second factors, so nobody can sign in with a password."
   do: "On a new install, run `port49-broker init-enrollments`. Otherwise [restore it](../operate/servers/restore.md): `init-enrollments` would make everyone enroll again."
-  full: "The broker can't read the store that holds people's authenticators, so nobody can sign in with a password. Certificates already issued, tokens and sign-in at an identity provider still work. `port49_directory_enrollment_store_ok` is 0, so alert on that. On a new install, run `port49-broker init-enrollments`. Otherwise restore the file or the etcd snapshot (`port49 directory import`). `port49 directory reset-second-factor --all` is the last choice: everyone must enroll again."
+  full: "The broker can't read the store that holds people's authenticators, so nobody can sign in with a password. Certificates already issued, tokens and sign-in at an identity provider still work. `port49_directory_enrollment_store_ok` is 0, so alert on that. On a new install, run `port49-broker init-enrollments`. Otherwise restore the file or the etcd snapshot (`port49 directory import-enrollments`). `port49 directory reset-second-factor --all` is the last choice: everyone must enroll again."
 second_factor_enrolled:
   short: "Someone set up an authenticator."
   do: "Alert on it when you are not enrolling people: a stolen password is enough to do it."

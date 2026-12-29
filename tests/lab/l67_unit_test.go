@@ -412,7 +412,7 @@ func TestPinFileKeyStore(t *testing.T) {
 	}
 	f, ok, err := userconfig.Load(filepath.Join(dir, "config.yaml"))
 	if err != nil || !ok || f.IssuedKeyStore != "file" {
-		t.Fatalf("the config loads as %+v, %v, %v; want issued_key_store file", f, ok, err)
+		t.Fatalf("the config loads as %+v, %v, %v; want sign_in_key_store file", f, ok, err)
 	}
 }
 

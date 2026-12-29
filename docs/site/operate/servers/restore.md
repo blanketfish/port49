@@ -384,10 +384,10 @@ Use this only if people sign in with a directory password, their second factors 
 On **your computer**:
 
 ```sh title="On your computer"
-port49 directory import < enrollments-<date>.json
+port49 directory import-enrollments < enrollments-<date>.json
 ```
 
-[`port49 directory import`](../../reference/commands/port49.md#port49-directory-import) needs admin rights and your security key. It refuses if someone enrolled or was reset after the
+[`port49 directory import-enrollments`](../../reference/commands/port49.md#port49-directory-import-enrollments) needs admin rights and your security key. It refuses if someone enrolled or was reset after the
 export. `--replace` imports anyway: those changes are lost, and an authenticator you had reset works again.
 
 If it lacks the export's encryption key, the message names it. Set that key as `encryption.previous`.

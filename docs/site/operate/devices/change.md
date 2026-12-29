@@ -84,7 +84,7 @@ Someone who is logged in when the device goes keeps the session, and the device 
 To see what a file would change before you use it, on **your computer**:
 
 ```sh title="On your computer, in your policy folder"
-port49 inventory diff --policy policy.yaml old.yaml new.yaml
+port49 inventory diff --policy policy.yaml --old old.yaml --new new.yaml
 ```
 
 A line that starts with `!` needs your attention, and the last line says whether port49d would take the file. For NetBox or Nautobot, use

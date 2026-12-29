@@ -62,7 +62,7 @@ var brokerSubcommands = map[string]func(args []string) int{
 		return healthcheck.Command(helpFor("port49-broker healthcheck"), "/etc/port49/port49-broker.yaml", config.DefaultBrokerMetricsListen, a, os.Stderr)
 	},
 	"store-status": func(a []string) int {
-		return storeStatusCmd("port49-broker", "127.0.0.1:9050", a, os.Stdout, os.Stderr)
+		return storeStatusCmd("port49-broker", "/etc/port49/port49-broker.yaml", config.DefaultBrokerMetricsListen, a, os.Stdout, os.Stderr)
 	},
 	"init-issuing-ca": func(a []string) int {
 		return issuerCmd("port49-broker", "init-issuing-ca", "/etc/port49/port49-broker.yaml", config.LoadBroker, a,

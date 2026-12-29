@@ -105,7 +105,7 @@ Run it on: the port49d server.
 port49d export-enrollments [--config FILE] [--out FILE]
 ```
 
-Restore it with `port49 directory import`. It opens only with the encryption key port49d has now, so keep that key too.
+Restore it with `port49 directory import-enrollments`. It opens only with the encryption key port49d has now, so keep that key too.
 
 | Flag | Takes | Meaning |
 |---|---|---|
@@ -665,14 +665,14 @@ Show whether a running port49d can reach its stores.
 Run it on: the port49d server.
 
 ```text title="Usage"
-port49d store-status [--metrics HOST:PORT]
+port49d store-status [--config FILE]
 ```
 
 It asks the port49d that is running on this host.
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--metrics` | `HOST:PORT` | The address to ask. Set it if metrics_listen in the config is not the default. Default: 127.0.0.1:9049. |
+| `--config` | `FILE` | The config file port49d starts with. Only its metrics_listen is read, for the address to ask. Default: /etc/port49/port49d.yaml. |
 
 Example:
 

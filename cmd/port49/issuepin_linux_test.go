@@ -215,7 +215,7 @@ func TestAWrongPINAfterTheCredentialsSendsNothing(t *testing.T) {
 }
 
 // A key that is not plugged in is one plain line, with no address and no word about the key
-// "the issued_key names" (it was not found), however the login was typed.
+// "the sign_in_key names" (it was not found), however the login was typed.
 func TestAnUnpluggedKeyIsOnePlainLine(t *testing.T) {
 	w := newTouchWorld(t, pivattest.TouchAlways)
 	tb := newTouchBroker(t, w, false)
@@ -233,14 +233,14 @@ func TestAnUnpluggedKeyIsOnePlainLine(t *testing.T) {
 	}
 }
 
-// "The key is the one issued_key names" is said once the key was found, and then once.
+// "The key is the one sign_in_key names" is said once the key was found, and then once.
 func TestTheKeyIsNamedOnceItWasFound(t *testing.T) {
 	w := newTouchWorld(t, pivattest.TouchAlways)
 	tb := newTouchBroker(t, w, false)
 	typingInto(t, w, "", fakePassword, fakeCode)
 	var out, errb bytes.Buffer
 	_, _, _ = issueCertificate(context.Background(), touchFlags(tb.signInBroker), tb.pool, &out, &errb)
-	if n := strings.Count(errb.String(), "the key is the one issued_key names"); n != 1 {
+	if n := strings.Count(errb.String(), "the key is the one sign_in_key names"); n != 1 {
 		t.Fatalf("said %d times: %q", n, errb.String())
 	}
 }

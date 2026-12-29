@@ -36,13 +36,13 @@ func tokenKey(t *testing.T) (ref, label string) {
 func issuedKeyConfig(t *testing.T, ref string) string {
 	t.Helper()
 	cfg := filepath.Join(privateDir(t), "config.yaml")
-	if err := os.WriteFile(cfg, []byte("issued_key_store: pkcs11\nissued_key: \""+ref+"\"\n"), 0o600); err != nil {
+	if err := os.WriteFile(cfg, []byte("sign_in_key_store: pkcs11\nsign_in_key: \""+ref+"\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return cfg
 }
 
-// issued_key_store: pkcs11 signs the CSR with the key the user made and
+// sign_in_key_store: pkcs11 signs the CSR with the key the user made and
 // writes the certificate alone: no key file, and nothing to the token. The PIN
 // is asked once, before the browser, and travels to the agent on a descriptor.
 func TestLoginOIDCSignsWithTheTokensKeyAndWritesNothingToIt(t *testing.T) {
@@ -119,7 +119,7 @@ func mustURI(t *testing.T, ref string) pkcs11.URI {
 	return u
 }
 
-// An issued_key that names no key refuses before the browser, saying to make
+// An sign_in_key that names no key refuses before the browser, saying to make
 // one with the token's own tool, and makes none.
 func TestAnIssuedKeyThatNamesNoKeyRefusesBeforeTheBrowser(t *testing.T) {
 	made, label := tokenKey(t)
@@ -189,7 +189,7 @@ func TestATokenHostAndAFileHostSharingAHomeSignInOnce(t *testing.T) {
 	t.Cleanup(func() { stopAgentAt(sock) })
 	tokenCfg := issuedKeyConfig(t, ref)
 	fileCfg := filepath.Join(privateDir(t), "file.yaml")
-	if err := os.WriteFile(fileCfg, []byte("issued_key_store: file\n"), 0o600); err != nil {
+	if err := os.WriteFile(fileCfg, []byte("sign_in_key_store: file\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	login := func(cfg string, signIns int, wantStore string) {

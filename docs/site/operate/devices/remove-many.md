@@ -16,7 +16,7 @@ one stays.
 On **your computer**, compare the two files. The last line says `ok` or `refused`:
 
 ```sh title="On your computer, in your policy folder"
-port49 inventory diff --policy policy.yaml old.yaml new.yaml
+port49 inventory diff --policy policy.yaml --old old.yaml --new new.yaml
 ```
 
 Reference: [`port49 inventory diff`](../../reference/commands/port49.md#port49-inventory-diff).

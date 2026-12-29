@@ -127,13 +127,13 @@ func TestLogoutStopsTheAgentAndDeletesWhatLoginKept(t *testing.T) {
 		kept, gone   func(f logoutFiles) []string
 		keptSurvives func(f logoutFiles) []string
 	}{
-		"a file key": {"method: directory\nissued_key_store: file\n",
+		"a file key": {"method: directory_password\nsign_in_key_store: file\n",
 			func(f logoutFiles) []string { return []string{f.cert, f.key} },
 			func(f logoutFiles) []string { return []string{f.cert, f.key} }, nil},
-		"a key on a token": {"method: oidc\nissued_key_store: pkcs11\nissued_key: \"pkcs11:token=YubiKey;id=%01\"\n",
+		"a key on a token": {"method: oidc\nsign_in_key_store: pkcs11\nsign_in_key: \"pkcs11:token=YubiKey;id=%01\"\n",
 			func(f logoutFiles) []string { return []string{f.tokenCert} },
 			func(f logoutFiles) []string { return []string{f.tokenCert} }, nil},
-		"a key in a TPM": {"method: oidc\nissued_key_store: tpm\n",
+		"a key in a TPM": {"method: oidc\nsign_in_key_store: tpm\n",
 			func(f logoutFiles) []string { return []string{f.tpmCert, f.tpmKey} },
 			func(f logoutFiles) []string { return []string{f.tpmCert} },
 			func(f logoutFiles) []string { return []string{f.tpmKey} }},
@@ -175,7 +175,7 @@ func TestLogoutStopsTheAgentAndDeletesWhatLoginKept(t *testing.T) {
 // With no agent, a held certificate is still deleted, since a later login would
 // use it with no sign-in; with neither, nobody was signed in, and that is no error.
 func TestLogoutWithNoAgent(t *testing.T) {
-	f := logoutHome(t, "method: directory\nissued_key_store: file\n")
+	f := logoutHome(t, "method: directory_password\nsign_in_key_store: file\n")
 	t.Setenv("PORT49_TEST_AGENT_SOCKET", filepath.Join(privateDir(t), "none.sock"))
 	var out, errb bytes.Buffer
 	if code := run([]string{"logout"}, &out, &errb); code != 0 || out.String() != "port49: nobody was signed in\n" {
@@ -196,7 +196,7 @@ func TestLogoutNeverDeletesAPersonsOwnCertificate(t *testing.T) {
 	own := privateDir(t)
 	cert, key := filepath.Join(own, "me.pem"), filepath.Join(own, "me-key.pem")
 	keep(t, cert, key)
-	f := logoutHome(t, "method: x509\ncert: "+cert+"\nkey: "+key+"\n")
+	f := logoutHome(t, "method: certificate\ncert: "+cert+"\nkey: "+key+"\n")
 	keep(t, f.cert, f.key) // what port49 issued is deleted all the same, whatever the config names
 	sock, signedOut := leavingAgent(t, logoutBroker)
 	t.Setenv("PORT49_TEST_AGENT_SOCKET", sock)
@@ -247,7 +247,7 @@ func TestLogoutHelpSaysWhatItDoesNotDo(t *testing.T) {
 
 // A login with another config than the default one: the key the agent holds names the certificate to delete.
 func TestLogoutDeletesTheCertificateOfTheKeyTheAgentHolds(t *testing.T) {
-	f := logoutHome(t, "method: oidc\n") // this config names no issued_key
+	f := logoutHome(t, "method: oidc\n") // this config names no sign_in_key
 	keep(t, f.tokenCert)
 	sock, _ := leavingAgentKey(t, logoutBroker, "pkcs11:token=YubiKey;id=%01")
 	t.Setenv("PORT49_TEST_AGENT_SOCKET", sock)
@@ -263,7 +263,7 @@ func TestLogoutDeletesTheCertificateOfTheKeyTheAgentHolds(t *testing.T) {
 // With the store on auto, logout looks in every store a login could have used: the file's pair, the TPM's
 // certificate and the token's, whatever this login used (review finding 9).
 func TestLogoutUnderAutoDeletesEveryStoresCertificate(t *testing.T) {
-	f := logoutHome(t, "method: oidc\nissued_key: \"pkcs11:token=YubiKey;id=%01\"\n") // issued_key_store unset: auto
+	f := logoutHome(t, "method: oidc\nsign_in_key: \"pkcs11:token=YubiKey;id=%01\"\n") // sign_in_key_store unset: auto
 	keep(t, f.cert, f.key, f.tpmCert, f.tpmKey, f.tokenCert)
 	t.Setenv("PORT49_TEST_AGENT_SOCKET", filepath.Join(privateDir(t), "none.sock"))
 	var out, errb bytes.Buffer

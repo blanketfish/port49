@@ -93,10 +93,10 @@ func enumKeys() []enumKey {
 				policy.RightImportEnrollments, policy.RightSyncInventory, policy.RightReadKeyStatus}},
 		{file: "policy.yaml", key: "defaults.per_login_mfa.accept", accept: mfa,
 			others: []string{"per_login_mfa"}, loads: mfaLoads},
-		{file: "config.yaml", key: "method", accept: []string{"x509", "oidc", "directory"}, loads: userconfigKey("method")},
+		{file: "config.yaml", key: "method", accept: []string{"certificate", "oidc", "directory_password"}, loads: userconfigKey("method")},
 		{file: "config.yaml", key: "broker_crl", accept: []string{"check", "require", "off"}, loads: userconfigKey("broker_crl")},
-		{file: "config.yaml", key: "issued_key_store",
-			accept: []string{"auto", "file", "tpm", "secure_enclave", "pkcs11"}, loads: userconfigKey("issued_key_store"),
+		{file: "config.yaml", key: "sign_in_key_store",
+			accept: []string{"auto", "file", "tpm", "secure_enclave", "pkcs11"}, loads: userconfigKey("sign_in_key_store"),
 			others: []string{"pkcs11:", "tpm:"}},
 	}
 }

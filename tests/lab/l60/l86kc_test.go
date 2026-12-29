@@ -5,7 +5,7 @@
 // is in the lab package behind -tags lab and is not importable, so the same steps are
 // here), and the in-process broker made to verify its ID tokens and issue the
 // certificate for the key `port49 login --oidc` puts on the token
-// (issued_key_store: pkcs11).
+// (sign_in_key_store: pkcs11).
 //
 // Nothing here reads realm.json or a password: Ryan types the lab user's password
 // into Keycloak's own form in a browser.
@@ -323,7 +323,7 @@ func l86OIDCPolicy(touch bool) string {
 }
 
 // l86Config is the user config `port49 login --oidc` reads in the cell's own HOME:
-// the issued key a token's, named by issued_key, and the touch key on the same token.
+// the issued key a token's, named by sign_in_key, and the touch key on the same token.
 // The two CA files go on the login's command line (--broker-ca, --oidc-ca), as every
 // other cell's broker CA does: a throwaway directory's file is not one the config's
 // ownership walk takes.
@@ -338,8 +338,8 @@ func (c l86Config) text() string {
 		"method: oidc\n" +
 		"oidc_redirect_port: " + strconv.Itoa(c.redirectPort) + "\n" +
 		"touch_key: " + strconv.Quote(c.touchKey) + "\n" +
-		"issued_key_store: pkcs11\n" +
-		"issued_key: " + strconv.Quote(c.issuedKey) + "\n"
+		"sign_in_key_store: pkcs11\n" +
+		"sign_in_key: " + strconv.Quote(c.issuedKey) + "\n"
 }
 
 // writeConfig writes ~/.port49/config.yaml under home, the directory 0700 and the

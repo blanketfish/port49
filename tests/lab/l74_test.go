@@ -98,7 +98,7 @@ type regionWorld struct {
 	secrets   []string
 	mu        sync.Mutex
 	// home is the $HOME every port49 CLI run gets: its .port49/config.yaml
-	// pins issued_key_store: file (pinFileKeyStore), so no run probes the
+	// pins sign_in_key_store: file (pinFileKeyStore), so no run probes the
 	// machine's TPM (lab rules). guard is the STOP and disk check, run
 	// before every cell.
 	home  string
@@ -172,7 +172,12 @@ func (w *regionWorld) failureLine(out string) string {
 
 // storeStatus is `port49d store-status` at region i's port49d, or its broker.
 func (w *regionWorld) storeStatus(addr string) (string, int, time.Duration) {
-	return w.run(w.port49d, "store-status", "--metrics", addr)
+	// store-status reads the address from a config file's metrics_listen, so a file holding just that is written.
+	cfg := filepath.Join(w.dir, "store-status-"+strings.NewReplacer(":", "-", ".", "-").Replace(addr)+".yaml")
+	if err := os.WriteFile(cfg, []byte("metrics_listen: \""+addr+"\"\n"), 0o600); err != nil {
+		panic(err)
+	}
+	return w.run(w.port49d, "store-status", "--config", cfg)
 }
 
 // port49 runs the CLI and answers its output, exit code and duration.

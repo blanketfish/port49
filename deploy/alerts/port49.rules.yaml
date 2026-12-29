@@ -448,7 +448,7 @@ groups:
         for: 2m
         labels: {severity: page}
         annotations:
-          summary: "A broker cannot use its store of second factors, so it refuses every password sign-in. Other ways to sign in are not affected. Its log says why. If people had enrolled, fix what the log names or restore your export with `port49 directory import`. Run `port49-broker init-enrollments` only on a new install: everyone has to enroll again."
+          summary: "A broker cannot use its store of second factors, so it refuses every password sign-in. Other ways to sign in are not affected. Its log says why. If people had enrolled, fix what the log names or restore your export with `port49 directory import-enrollments`. Run `port49-broker init-enrollments` only on a new install: everyone has to enroll again."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_directory_enrollment_store_lost"
       - alert: port49_sign_ins_throttled
         expr: "increase(port49_sign_ins_total{outcome=\"throttled\"}[10m]) > 0"
@@ -460,7 +460,7 @@ groups:
         expr: "increase(port49_sign_ins_total{outcome=\"enrollment_store_lost\"}[10m]) > 0"
         labels: {severity: page}
         annotations:
-          summary: "A password sign-in was refused because the broker's store of second factors is lost, unreadable or never set up. Every password sign-in there fails until this is fixed. Its log says why. If people had enrolled, fix that or restore your export with `port49 directory import`. Run `port49-broker init-enrollments` only on a new install: everyone has to enroll again."
+          summary: "A password sign-in was refused because the broker's store of second factors is lost, unreadable or never set up. Every password sign-in there fails until this is fixed. Its log says why. If people had enrolled, fix that or restore your export with `port49 directory import-enrollments`. Run `port49-broker init-enrollments` only on a new install: everyone has to enroll again."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_sign_ins_enrollment_store_lost"
   - name: port49_accounting
     rules:

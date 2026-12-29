@@ -151,7 +151,7 @@ func TestTheConfigsTouchSlotIsKept(t *testing.T) {
 	l.put("84", pivattest.TouchAlways)
 	l.statusReady("")
 	u, _ := hwkeysetup.SlotURI(l.module, l.token("YubiKey 5C", hwSerial).Label, "84")
-	l.writeConfig("broker: https://b.example:8443\nissued_key: \"" + strings.Split(strings.Split(l.config(), "issued_key: \"")[1], "\"")[0] +
+	l.writeConfig("broker: https://b.example:8443\nsign_in_key: \"" + strings.Split(strings.Split(l.config(), "sign_in_key: \"")[1], "\"")[0] +
 		"\"\ntouch_key: \"" + u + "\"\n")
 	slot, r := statusSlot(t, "--roots", l.roots())
 	if slot != "84" || !r.Ready {
@@ -177,12 +177,12 @@ func TestASessionKeyThatNeedsATouchIsNeverReplaced(t *testing.T) {
 	l.put("9a", pivattest.TouchAlways)
 	code, out, _ := hwRun("setup", "--roots", l.roots())
 	if code != 1 || len(generated(out)) != 0 || !strings.Contains(out, "needs a touch each time") ||
-		!strings.Contains(out, "port49 hwkey setup --roots ") || !strings.Contains(out, "--session-slot 9e") {
+		!strings.Contains(out, "port49 hwkey setup --roots ") || !strings.Contains(out, "--sign-in-slot 9e") {
 		t.Fatalf("exit %d\n%s", code, out)
 	}
 	l.put("9e", pivattest.TouchNever)
 	_, out, _ = hwRun("setup", "--roots", l.roots())
-	if len(generated(out)) != 0 || strings.Contains(out, "--session-slot 9e") {
+	if len(generated(out)) != 0 || strings.Contains(out, "--sign-in-slot 9e") {
 		t.Fatalf("9e holds a key and is offered:\n%s", out)
 	}
 }
@@ -261,7 +261,7 @@ func TestNoYkmanLineWhenItCouldActOnAnotherKey(t *testing.T) {
 	l.versions([2]int{5, 74})
 	l.tokens = append(l.tokens, l.token("YubiKey 5C", "87654321"))
 	l.versions([2]int{5, 74})
-	_, out, errb := hwRun("setup", "--roots", l.roots(), "--token", "1")
+	_, out, errb := hwRun("setup", "--roots", l.roots(), "--security-key", "1")
 	if strings.Contains(out, "\nykman") || !strings.Contains(out, "Unplug all but one") || strings.Contains(out+errb, "87654321") {
 		t.Errorf("\n%s%s", out, errb)
 	}

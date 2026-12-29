@@ -48,7 +48,7 @@ func userPrincipal(principal string) (string, error) {
 
 // lostRemedy is what an operator does about an enrollment store that is lost,
 // the words every refusal of an operator op on one ends with.
-const lostRemedy = "restore it (`port49 directory import`, or the etcd snapshot), or replace it with `port49 " +
+const lostRemedy = "restore it (`port49 directory import-enrollments`, or the etcd snapshot), or replace it with `port49 " +
 	"directory reset-second-factor --all`; on a new install run `port49-broker init-enrollments`"
 
 // ResealSecondFactors is the scheduled pass that seals every record and the
@@ -465,7 +465,7 @@ func (b *Broker) ExportEnrollments(ctx context.Context) ([]byte, error) {
 	return raw, nil
 }
 
-// ImportEnrollments is `port49 directory import`: it checks the export's seal
+// ImportEnrollments is `port49 directory import-enrollments`: it checks the export's seal
 // and writes it as the store, refusing one that would undo a second factor
 // enrolled or reset after the export was taken unless replace (D13). It
 // records import_enrollments, then looks at the store, so a restore clears a

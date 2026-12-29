@@ -90,7 +90,7 @@ var daemonSubcommands = map[string]func(args []string) int{
 	"key":         func(a []string) int { return keyCmd(a, os.Stdout, os.Stderr) },
 	"store-roles": func(a []string) int { return storeRolesCmd(a, os.Stdout, os.Stderr) },
 	"store-status": func(a []string) int {
-		return storeStatusCmd("port49d", "127.0.0.1:9049", a, os.Stdout, os.Stderr)
+		return storeStatusCmd("port49d", "/etc/port49/port49d.yaml", config.DefaultDaemonMetricsListen, a, os.Stdout, os.Stderr)
 	},
 	"init-issuing-ca": func(a []string) int {
 		return issuerCmd("port49d", "init-issuing-ca", "/etc/port49/port49d.yaml", config.Load, a, os.Stdout, os.Stderr)

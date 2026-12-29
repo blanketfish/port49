@@ -74,7 +74,7 @@ A report event is not a decision, so it has no verdict.
 | `forget_principal` | port49-broker | An operator ran `port49 directory forget` for a principal. port49 deleted its saved group membership and the record of which directory entry the principal belongs to. The `forget` block names that entry. |
 | `reset_second_factor` | port49-broker | An operator reset a person's second factor (`port49 directory reset-second-factor`), or `port49-broker init-enrollments` created the enrollment store. The `reset_second_factor` block holds the cleared enrollment. |
 | `unlock_sign_in` | port49-broker | An operator cleared a principal's failed-attempt count (`port49 directory unlock`). The `unlock_sign_in` block holds the count the broker held. |
-| `import_enrollments` | port49-broker | An operator ran `port49 directory import`, which filled or replaced the enrollment store. The `import_enrollments` block holds the record count and the export time. |
+| `import_enrollments` | port49-broker | An operator ran `port49 directory import-enrollments`, which filled or replaced the enrollment store. The `import_enrollments` block holds the record count and the export time. |
 | `generic_platform` | port49d | port49 does not know the device's platform, so it uses its generic platform settings. port49d writes one record for each such device at start and after each change of policy or inventory. |
 
 ## Fields

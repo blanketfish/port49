@@ -70,34 +70,34 @@ func TestChooseIssuedStore(t *testing.T) {
 		{name: "auto with no TPM is a file", dialErr: noTPM, want: "file",
 			say: []string{"no TPM this user can use (", "no TPM answers", "); the key is a file ("}},
 		{name: "auto with a TPM is the TPM and says nothing yet", want: "tpm"},
-		{name: "auto with a lone issued_key says it is ignored", sf: sessionFlags{issuedKey: tokenRef}, dialErr: noTPM, want: "file",
-			say: []string{"issued_key is used only with touch_key", "the key is a file"}},
+		{name: "auto with a lone sign_in_key says it is ignored", sf: sessionFlags{issuedKey: tokenRef}, dialErr: noTPM, want: "file",
+			say: []string{"sign_in_key is used only with touch_key", "the key is a file"}},
 		{name: "auto with a TPM the user may not open names the group", dialErr: &fs.PathError{Op: "open", Err: syscall.EACCES},
 			want: "file", say: []string{"add this user to the tss group", "the key is a file"}},
 		{name: "file is a file and says nothing", sf: sessionFlags{issuedKeyStore: "file"}, want: "file"},
 		{name: "tpm named with no TPM refuses", sf: sessionFlags{issuedKeyStore: "tpm"}, dialErr: noTPM,
-			say: []string{"issued_key_store is tpm", "no TPM answers"}},
+			say: []string{"sign_in_key_store is tpm", "no TPM answers"}},
 		{name: "tpm named with a TPM is the TPM", sf: sessionFlags{issuedKeyStore: "tpm"}, want: "tpm"},
-		{name: "pkcs11 named without issued_key refuses", sf: sessionFlags{issuedKeyStore: "pkcs11"},
-			say: []string{"issued_key"}},
+		{name: "pkcs11 named without sign_in_key refuses", sf: sessionFlags{issuedKeyStore: "pkcs11"},
+			say: []string{"sign_in_key"}},
 		{name: "secure_enclave on Linux refuses", sf: sessionFlags{issuedKeyStore: "secure_enclave"},
-			say: []string{"issued_key_store is secure_enclave", "the Secure Enclave is macOS's, and this is linux"}},
-		{name: "a TPM reference is no issued_key for pkcs11", sf: sessionFlags{issuedKeyStore: "pkcs11", issuedKey: "tpm:handle=0x81000001"},
-			say: []string{"issued_key", "pkcs11:"}},
+			say: []string{"sign_in_key_store is secure_enclave", "the Secure Enclave is macOS's, and this is linux"}},
+		{name: "a TPM reference is no sign_in_key for pkcs11", sf: sessionFlags{issuedKeyStore: "pkcs11", issuedKey: "tpm:handle=0x81000001"},
+			say: []string{"sign_in_key", "pkcs11:"}},
 	}
 	if clientkey.HasPKCS11 {
 		cases = append(cases,
-			tc{name: "auto with touch_key and issued_key is the token", sf: sessionFlags{touchKey: tokenRef, issuedKey: tokenRef},
+			tc{name: "auto with touch_key and sign_in_key is the token", sf: sessionFlags{touchKey: tokenRef, issuedKey: tokenRef},
 				want: "pkcs11"}, // said once the key is found, not here
 			tc{name: "pkcs11 named is the token", sf: sessionFlags{issuedKeyStore: "pkcs11", issuedKey: tokenRef}, want: "pkcs11"},
-			tc{name: "auto with issued_key alone does not pick the token", sf: sessionFlags{issuedKey: tokenRef}, want: "tpm"})
+			tc{name: "auto with sign_in_key alone does not pick the token", sf: sessionFlags{issuedKey: tokenRef}, want: "tpm"})
 	} else {
 		cases = append(cases,
-			tc{name: "auto with touch_key and issued_key passes over pkcs11 and uses the TPM",
+			tc{name: "auto with touch_key and sign_in_key passes over pkcs11 and uses the TPM",
 				sf: sessionFlags{touchKey: tokenRef, issuedKey: tokenRef}, want: "tpm"},
-			tc{name: "auto with touch_key and issued_key passes over pkcs11 and uses the file",
+			tc{name: "auto with touch_key and sign_in_key passes over pkcs11 and uses the file",
 				sf: sessionFlags{touchKey: tokenRef, issuedKey: tokenRef}, dialErr: noTPM, want: "file",
-				say: []string{"built without PKCS#11 support, so issued_key is not used", "the key is a file"}},
+				say: []string{"built without PKCS#11 support, so sign_in_key is not used", "the key is a file"}},
 			tc{name: "pkcs11 named in the static build refuses naming the client release",
 				sf:  sessionFlags{issuedKeyStore: "pkcs11", issuedKey: tokenRef},
 				say: []string{"built without PKCS#11 support", "client release"}})
@@ -178,7 +178,7 @@ func TestAHeldTPMPairIsFound(t *testing.T) {
 }
 
 // Under `auto` the held pair is the one of the store `auto` would choose now
-// (decision 45 ruling 7): a host that gained touch_key and issued_key while
+// (decision 45 ruling 7): a host that gained touch_key and sign_in_key while
 // holding a TPM pair resolves to its token certificate once that exists, so it
 // does not sign in at every login.
 func TestAutoLooksForTheHeldPairOfTheStoreItWouldChoose(t *testing.T) {
@@ -284,23 +284,23 @@ func TestAHeldTokenPairComesBeforeTheFileKey(t *testing.T) {
 	}
 }
 
-// A lone issued_key under `auto` is ignored, and the line says so in a clause
+// A lone sign_in_key under `auto` is ignored, and the line says so in a clause
 // (ruling 7), where touch_key with it is used or, in the static build, said to
 // be passed over.
 func TestAutoSaysWhenALoneIssuedKeyIsIgnored(t *testing.T) {
-	if got := ignoredClause(&sessionFlags{issuedKey: tokenRef}); !strings.Contains(got, "issued_key is used only with touch_key") ||
-		!strings.Contains(got, "issued_key_store: pkcs11") {
-		t.Errorf("a lone issued_key: %q", got)
+	if got := ignoredClause(&sessionFlags{issuedKey: tokenRef}); !strings.Contains(got, "sign_in_key is used only with touch_key") ||
+		!strings.Contains(got, "sign_in_key_store: pkcs11") {
+		t.Errorf("a lone sign_in_key: %q", got)
 	}
 	if got := ignoredClause(&sessionFlags{}); got != "" {
-		t.Errorf("no issued_key: %q", got)
+		t.Errorf("no sign_in_key: %q", got)
 	}
 	if got := ignoredClause(&sessionFlags{issuedKey: "tpm:handle=0x81000001"}); got != "" {
-		t.Errorf("a TPM issued_key is not a token's: %q", got)
+		t.Errorf("a TPM sign_in_key is not a token's: %q", got)
 	}
 	if clientkey.HasPKCS11 {
 		if got := ignoredClause(&sessionFlags{issuedKey: tokenRef, touchKey: tokenRef}); got != "" {
-			t.Errorf("touch_key and issued_key are used: %q", got)
+			t.Errorf("touch_key and sign_in_key are used: %q", got)
 		}
 	} else if got := ignoredClause(&sessionFlags{issuedKey: tokenRef, touchKey: tokenRef}); !strings.Contains(got, "built without PKCS#11 support") {
 		t.Errorf("the static build: %q", got)
@@ -342,7 +342,7 @@ func TestTPMKeyStagingNamesAreUniquePerLogin(t *testing.T) {
 	}
 }
 
-// A pkcs11 issued_key names the held key: the certificate is the .pem, the
+// A pkcs11 sign_in_key names the held key: the certificate is the .pem, the
 // key is the reference.
 func TestAHeldPKCS11PairIsTheReference(t *testing.T) {
 	home := privateDir(t)
@@ -367,7 +367,7 @@ func TestAHeldPKCS11PairIsTheReference(t *testing.T) {
 	}
 }
 
-// A named issued_key_store looks only for its own pair (decision 45 ruling 7,
+// A named sign_in_key_store looks only for its own pair (decision 45 ruling 7,
 // amended): a named tpm never runs on the file .key, nor a named file on the
 // TPM's key, and the pair that is not there reads as no held pair. Under
 // `auto` the file .key is acceptable.

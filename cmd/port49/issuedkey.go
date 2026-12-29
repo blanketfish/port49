@@ -134,16 +134,16 @@ func (e *tpmRefused) Error() string { return e.err.Error() }
 func (e *tpmRefused) Unwrap() error { return e.err }
 
 // ignoredClause is what `auto` says it passed over, to lead the store's line:
-// "" when it passed over nothing. It passes over a token's issued_key in the
-// static build, and a lone issued_key, one without touch_key, in any build.
+// "" when it passed over nothing. It passes over a token's sign_in_key in the
+// static build, and a lone sign_in_key, one without touch_key, in any build.
 func ignoredClause(sf *sessionFlags) string {
 	switch {
 	case !strings.HasPrefix(sf.issuedKey, "pkcs11:"):
 		return ""
 	case sf.touchKey == "":
-		return "issued_key is used only with touch_key, or with issued_key_store: pkcs11; "
+		return "sign_in_key is used only with touch_key, or with sign_in_key_store: pkcs11; "
 	case !hasPKCS11:
-		return "this port49 was built without PKCS#11 support, so issued_key is not used; use the client release for it; "
+		return "this port49 was built without PKCS#11 support, so sign_in_key is not used; use the client release for it; "
 	}
 	return ""
 }
@@ -156,9 +156,9 @@ func fileKeyPath(sf *sessionFlags) string {
 	return "its .key file"
 }
 
-// pkcs11Wanted is whether issued_key is a token's key `auto` may use: both
-// touch_key and issued_key set, so the session key sits on the token a touch
-// proves from (ruling 12), and issued_key a pkcs11: reference.
+// pkcs11Wanted is whether sign_in_key is a token's key `auto` may use: both
+// touch_key and sign_in_key set, so the session key sits on the token a touch
+// proves from (ruling 12), and sign_in_key a pkcs11: reference.
 func pkcs11Wanted(sf *sessionFlags) bool {
 	return sf.touchKey != "" && strings.HasPrefix(sf.issuedKey, "pkcs11:")
 }
@@ -177,26 +177,26 @@ func chooseIssuedStore(sf *sessionFlags, stderr io.Writer) (store string, err er
 		return storeFile, nil
 	case storeTPM:
 		if err := tpmUsable(); err != nil {
-			return "", fmt.Errorf("issued_key_store is tpm, and %v", err)
+			return "", fmt.Errorf("sign_in_key_store is tpm, and %v", err)
 		}
 		return storeTPM, nil
 	case storePKCS:
 		switch {
 		case sf.issuedKey == "":
-			return "", errors.New("issued_key_store is pkcs11, and issued_key names no key: set issued_key to the " +
+			return "", errors.New("sign_in_key_store is pkcs11, and sign_in_key names no key: set sign_in_key to the " +
 				"pkcs11: reference of a key you made on the token with its own tool (ykman piv keys generate); " +
 				"port49 never makes a key on a token")
 		case !strings.HasPrefix(sf.issuedKey, "pkcs11:"):
-			return "", fmt.Errorf("issued_key_store is pkcs11, and issued_key %q is not a pkcs11: reference", sf.issuedKey)
+			return "", fmt.Errorf("sign_in_key_store is pkcs11, and sign_in_key %q is not a pkcs11: reference", sf.issuedKey)
 		case !hasPKCS11:
-			return "", errors.New("issued_key_store is pkcs11, and this port49 was built without PKCS#11 support (the " +
+			return "", errors.New("sign_in_key_store is pkcs11, and this port49 was built without PKCS#11 support (the " +
 				"static build, as in the container image); use the client release")
 		}
 		return storePKCS, nil
 	case storeEncl:
 		// Experimental and opt-in (ruling 6): reached only by this name.
 		if err := seAvailable(); err != nil {
-			return "", fmt.Errorf("issued_key_store is secure_enclave, and %s", strings.TrimPrefix(err.Error(), "secureenclave: "))
+			return "", fmt.Errorf("sign_in_key_store is secure_enclave, and %s", strings.TrimPrefix(err.Error(), "secureenclave: "))
 		}
 		return storeEncl, nil
 	}
@@ -219,7 +219,7 @@ func tpmRefusalAdvice(err error) string {
 	switch tpm.RefusalOf(err) {
 	case tpm.RefusedOwnerAuth:
 		return "the owner hierarchy has a password, which port49 does not supply: clear it with the TPM's own tools, " +
-			"or use issued_key_store: auto or file"
+			"or use sign_in_key_store: auto or file"
 	case tpm.RefusedLockout:
 		return "the TPM is in dictionary-attack lockout: wait for it to clear, or reset it with `tpm2_dictionarylockout -c`"
 	case tpm.RefusedDevice:
@@ -330,14 +330,14 @@ func newIssuedKey(store string, sf *sessionFlags, tpmPath string) (crypto.Signer
 			// seen (label, serial and manufacturer only).
 			var nm *hwkey.NoMatchError
 			if errors.As(err, &nm) && len(nm.Present) > 0 {
-				return nil, nil, fmt.Errorf("issued_key: no token present matches %s (present: %s); the reference may be wrong, "+
+				return nil, nil, fmt.Errorf("sign_in_key: no token present matches %s (present: %s); the reference may be wrong, "+
 					"or insert the token holding it and log in again", pkcs11Name(sf.issuedKey), presentTokens(nm.Present))
 			}
 			return nil, nil, errors.New("your security key isn't plugged in: plug it in and run `port49 login` again")
 		}
 		if err != nil {
-			return nil, nil, fmt.Errorf("issued_key %s: %s; port49 never makes a key on a token: make one with the "+
-				"token's own tool (for a YubiKey, `ykman piv keys generate`) and name it with issued_key",
+			return nil, nil, fmt.Errorf("sign_in_key %s: %s; port49 never makes a key on a token: make one with the "+
+				"token's own tool (for a YubiKey, `ykman piv keys generate`) and name it with sign_in_key",
 				pkcs11Name(sf.issuedKey), unprefixed(err))
 		}
 		return k, nil, nil
@@ -383,7 +383,7 @@ func pkcs11Name(ref string) string {
 	return name
 }
 
-// tokenKeyName is the canonical form of an issued_key reference, without its
+// tokenKeyName is the canonical form of an sign_in_key reference, without its
 // query (which may carry a module path or a pin-source): one key in any
 // spelling, so a changed spelling does not cost a sign-in. A reference that
 // does not parse (Open would refuse it) is named as written.
@@ -402,7 +402,7 @@ func tokenTarget(sf *sessionFlags) (string, error) {
 	return userconfig.IssuedTokenPaths(sf.broker, tokenKeyName(sf.issuedKey))
 }
 
-// pickHeldPair is the pair this login looks for. When issued_key_store names a
+// pickHeldPair is the pair this login looks for. When sign_in_key_store names a
 // store, only that store's pair (decision 45 ruling 7, amended; the Secure
 // Enclave's is never looked for under auto, which never picks it): a named tpm
 // host with no TPM pair of its own is not run on the file .key, which is the

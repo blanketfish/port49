@@ -25,7 +25,7 @@ inventory file, and the service's list when it has reason to doubt it. A stolen 
 1. On **your computer**, run this, and check the list:
 
     ```sh title="On your computer, in your policy folder"
-    port49 inventory diff --policy policy.yaml --port49d-config port49d.yaml old.yaml new.yaml
+    port49 inventory diff --policy policy.yaml --port49d-config port49d.yaml --old old.yaml --new new.yaml
     ```
 
 2. Put the ID it prints in [`inventory.approve_changes`](../reference/config/port49d.md#inventory-approve_changes) in `port49d.yaml`, and

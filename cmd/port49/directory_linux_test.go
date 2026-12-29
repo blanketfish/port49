@@ -45,16 +45,16 @@ func TestDirectoryCommandsSendOneCall(t *testing.T) {
 		t.Fatalf("reset --all: %d", code)
 	}
 	directoryStdin = strings.NewReader("x")
-	if code, _, _ := cli("directory", "import"); code != 0 {
+	if code, _, _ := cli("directory", "import-enrollments"); code != 0 {
 		t.Fatalf("import: %d", code)
 	}
 	directoryStdin = strings.NewReader("x")
-	if code, so, se := cli("directory", "import", "--replace"); code != 3 || !strings.Contains(so, "imported") ||
+	if code, so, se := cli("directory", "import-enrollments", "--replace"); code != 3 || !strings.Contains(so, "imported") ||
 		!strings.Contains(se, "run the same command again") {
 		t.Fatalf("a partial import: %d %q %q", code, so, se)
 	}
 	directoryStdin = strings.NewReader("")
-	if code, _, se := cli("directory", "import"); code != 1 || !strings.Contains(se, "no export on standard input") {
+	if code, _, se := cli("directory", "import-enrollments"); code != 1 || !strings.Contains(se, "no export on standard input") {
 		t.Fatalf("an empty import: %d %q", code, se)
 	}
 	var paths []string
@@ -75,7 +75,7 @@ func TestDirectoryCommandsTakeTheirArguments(t *testing.T) {
 		{"directory", "reset-second-factor", "--all", "user:a@b"},
 		{"directory", "reset-second-factor", "user:a@b", "user:c@d"},
 		{"directory", "unlock"}, {"directory", "forget"}, {"directory", "forget", "user:a@b", "user:c@d"},
-		{"directory", "import", "extra"}, {"directory"}, {"directory", "remember", "user:a@b"}} {
+		{"directory", "import-enrollments", "extra"}, {"directory"}, {"directory", "remember", "user:a@b"}} {
 		var out, errb bytes.Buffer
 		if code := run(args, &out, &errb); code != 2 {
 			t.Errorf("%v: exit %d %q", args, code, errb.String())

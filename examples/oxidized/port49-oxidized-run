@@ -133,7 +133,7 @@ mint_nodes() {
   : >"$skipped"
   "$port49" workload token --broker "$PORT49_BROKER" --broker-ca "$PORT49_BROKER_CA" \
     --cert "$PORT49_CERT" --key "$PORT49_KEY" "${targets[@]}" \
-    --ttl "${PORT49_TTL:-15m}" --purpose "oxidized backup" --format tsv --out "$tsv" || status=$?
+    --ttl "${PORT49_TTL:-15m}" --purpose "oxidized backup" --out "$tsv" || status=$?
   case $status in
   0 | 1 | 75) ;; # 75 may carry the pages minted before the deadline
   *)

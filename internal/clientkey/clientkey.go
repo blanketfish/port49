@@ -182,7 +182,7 @@ func chainFor(certPath string, key hwkey.Key) ([]*x509.Certificate, error) {
 }
 
 // StoreOf is the store a session key reference names, one word of the
-// issued_key_store set: pkcs11, tpm, secure_enclave, or file for a path. It
+// sign_in_key_store set: pkcs11, tpm, secure_enclave, or file for a path. It
 // returns the word and never any part of the reference, which can carry a token
 // serial.
 func StoreOf(ref string) string {

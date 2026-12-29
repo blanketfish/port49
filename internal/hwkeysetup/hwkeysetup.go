@@ -81,7 +81,7 @@ const (
 	CheckSameToken        = "same_token"
 
 	// Status alone.
-	CheckConfigIssuedKey   = "config_issued_key"
+	CheckConfigIssuedKey   = "config_sign_in_key"
 	CheckConfigTouchKey    = "config_touch_key"
 	CheckIssuedCertificate = "issued_certificate"
 	CheckCertificateExpiry = "certificate_expiry"
@@ -105,7 +105,7 @@ type Check struct {
 // Report is what Inspect finds. Token is the token's label with the serial
 // masked as <serial>; Roots is the roots line's text after "roots: ".
 type Report struct {
-	Token  string  `json:"token"`
+	Token  string  `json:"security_key"`
 	Roots  string  `json:"roots"`
 	Checks []Check `json:"checks"`
 	Ready  bool    `json:"ready"`

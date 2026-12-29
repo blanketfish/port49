@@ -37,6 +37,8 @@ import (
 func inventoryDiff(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 inventory diff", flag.ContinueOnError)
 	setHelp(fs, stderr)
+	oldInvFile := fs.String("old", "", "The inventory file in use now.")
+	newInvFile := fs.String("new", "", "The inventory file you want to use.")
 	polPath := fs.String("policy", "", "The policy file to check the inventories with.")
 	newPol := fs.String("new-policy", "", "The policy file to check the new inventory with, when the policy changes too. "+
 		"Default: --policy.")
@@ -53,7 +55,7 @@ func inventoryDiff(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if svc.url != "" {
-		for _, name := range []string{"policy", "new-policy", "max-removed-percent", "max-connection-changes", "port49d-config"} {
+		for _, name := range []string{"old", "new", "policy", "new-policy", "max-removed-percent", "max-connection-changes", "port49d-config"} {
 			if flagSet(fs, name) {
 				return cmdhelp.Wrong(fs, "--%s doesn't go with --service", name)
 			}
@@ -76,10 +78,10 @@ func inventoryDiff(args []string, stdout, stderr io.Writer) int {
 	switch {
 	case *polPath == "":
 		return cmdhelp.Wrong(fs, "%s", cmdhelp.Missing(fs, "policy"))
-	case fs.NArg() < 2:
-		return cmdhelp.Wrong(fs, "name two inventory files, the old one and then the new one")
-	case fs.NArg() > 2:
-		return cmdhelp.Wrong(fs, "%s", cmdhelp.Extra(fs, 2))
+	case *oldInvFile == "" || *newInvFile == "":
+		return cmdhelp.Wrong(fs, "name the two inventory files: --old FILE is the one in use now, --new FILE the one you want to use")
+	case fs.NArg() != 0:
+		return noWords(fs)
 	case *maxRemoved < 0 || *maxRemoved > 100:
 		return cmdhelp.Wrong(fs, "--max-removed-percent must be between 0 and 100")
 	case *maxChanged < 0:
@@ -110,10 +112,10 @@ func inventoryDiff(args []string, stdout, stderr io.Writer) int {
 	}
 	bound := limits.MaxRemovedPercent
 	env := policy.Env{}
-	oldInv, newInv := fs.Arg(0), fs.Arg(1)
+	oldInv, newInv := *oldInvFile, *newInvFile
 	old, err := bundle.Load(*polPath, oldInv, env)
 	if err != nil {
-		fmt.Fprintln(stderr, "port49 inventory diff: the bundle in force (--policy, OLD_INVENTORY):", loadFault(err))
+		fmt.Fprintln(stderr, "port49 inventory diff: the bundle in force (--policy, --old):", loadFault(err))
 		return 1
 	}
 	new, err := bundle.Load(*newPol, newInv, env)

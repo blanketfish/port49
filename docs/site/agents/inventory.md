@@ -163,7 +163,7 @@ and devices can get another TACACS+ key, so that their logins fail. The same goe
 
     ```sh title="On your computer, in your policy folder"
     port49 policy diff --old policy.yaml --new policy-new.yaml --inventory inventory.yaml
-    port49 inventory diff --policy policy.yaml --new-policy policy-new.yaml inventory.yaml inventory.yaml
+    port49 inventory diff --policy policy.yaml --new-policy policy-new.yaml --old inventory.yaml --new inventory.yaml
     ```
 
     The first lists who gains or loses access. A site is wider than a room, so people can gain devices. Read the lines that begin with `access:`, because a

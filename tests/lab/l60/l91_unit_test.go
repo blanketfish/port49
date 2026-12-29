@@ -19,7 +19,7 @@ ok    session_attested
 ok    touch_attested
 ok    touch_policy
 ok    same_token
-FAIL  config_issued_key: not set: run ` + "`port49 hwkey setup`" + `
+FAIL  config_sign_in_key: not set: run ` + "`port49 hwkey setup`" + `
 FAIL  config_touch_key: not set: run ` + "`port49 hwkey setup`" + `
 ok    issued_certificate: no certificate yet
 ok    certificate_expiry: no certificate yet
@@ -35,7 +35,7 @@ func TestL91VerdictAWantsExit1ConfigFailsAndSlotChecksPass(t *testing.T) {
 	for name, r := range map[string]result{
 		"exit 0":              {code: 0, stdout: l91StatusBefore},
 		"a slot check failed": {code: 1, stdout: strings.Replace(l91StatusBefore, "ok    touch_policy", "FAIL  touch_policy: x", 1)},
-		"config check passed": {code: 1, stdout: strings.Replace(l91StatusBefore, "FAIL  config_issued_key", "ok    config_issued_key", 1)},
+		"config check passed": {code: 1, stdout: strings.Replace(l91StatusBefore, "FAIL  config_sign_in_key", "ok    config_sign_in_key", 1)},
 		"a PIN was asked":     {code: 1, stdout: l91StatusBefore, stderr: "PIN for the token:"},
 		"a serial":            {code: 1, stdout: l91StatusBefore + "serial 12345678\n"},
 		"a label with serial": {code: 1, stdout: l91StatusBefore + "YubiKey PIV #4242424\n"},
@@ -52,10 +52,10 @@ func TestConfigOnlyTheKeysChanged(t *testing.T) {
 		name, after string
 		want        bool
 	}{
-		{"keys replaced and appended", "# mine\nbroker: https://b\ntouch_key: new\n\ncert: c\nissued_key: k\n", true},
-		{"a line changed", "# mine\nbroker: https://other\ntouch_key: new\n\ncert: c\nissued_key: k\n", false},
-		{"a line dropped", "# mine\ntouch_key: new\n\ncert: c\nissued_key: k\n", false},
-		{"a line added", "# mine\nbroker: https://b\ntouch_key: new\n\ncert: c\nissued_key: k\nbroker_crl: off\n", false},
+		{"keys replaced and appended", "# mine\nbroker: https://b\ntouch_key: new\n\ncert: c\nsign_in_key: k\n", true},
+		{"a line changed", "# mine\nbroker: https://other\ntouch_key: new\n\ncert: c\nsign_in_key: k\n", false},
+		{"a line dropped", "# mine\ntouch_key: new\n\ncert: c\nsign_in_key: k\n", false},
+		{"a line added", "# mine\nbroker: https://b\ntouch_key: new\n\ncert: c\nsign_in_key: k\nbroker_crl: off\n", false},
 		{"unchanged", before, true},
 	}
 	for _, c := range cases {
@@ -66,7 +66,7 @@ func TestConfigOnlyTheKeysChanged(t *testing.T) {
 }
 
 func TestL91VerdictBNeedsExit0KeysOnlyAndTheSameYkman(t *testing.T) {
-	before, after := "broker: b\n", "broker: b\nissued_key: i\ntouch_key: t\n"
+	before, after := "broker: b\n", "broker: b\nsign_in_key: i\ntouch_key: t\n"
 	if v := l91VerdictB(result{}, before, after, 1); !v.pass {
 		t.Fatalf("%v", v)
 	}

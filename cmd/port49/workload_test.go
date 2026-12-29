@@ -294,7 +294,7 @@ func TestWorkloadTokenWritesItsOutputPrivately(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, errb bytes.Buffer
-	args := append(append([]string{"workload", "token"}, flags...), "--devices-file", list, "--out", outFile, "--format", "json")
+	args := append(append([]string{"workload", "token"}, flags...), "--devices-file", list, "--out", outFile, "--json")
 	if code := run(args, &out, &errb); code != 0 || out.Len() != 0 {
 		t.Fatalf("exit %d stdout %q stderr %q", code, out.String(), errb.String())
 	}
@@ -672,12 +672,12 @@ func mixedMFA(w http.ResponseWriter, req api.MintRequest) {
 	_ = json.NewEncoder(w).Encode(resp)
 }
 
-// --format json lists the refused beside the minted, with no token and no
+// --json lists the refused beside the minted, with no token and no
 // challenge, and exits 1 as before.
 func TestWorkloadJSONListsTheRefused(t *testing.T) {
 	flags := workloadBroker(t, mixedMFA)
 	var out, errb bytes.Buffer
-	code := run(append(append([]string{"workload", "token", "--format", "json"}, flags...), "leaf1", "fw1", "core1"),
+	code := run(append(append([]string{"workload", "token", "--json"}, flags...), "leaf1", "fw1", "core1"),
 		&out, &errb)
 	var got workloadJSON
 	if code != 1 || json.Unmarshal(out.Bytes(), &got) != nil || len(got.Results) != 1 || len(got.Refused) != 2 ||
@@ -708,7 +708,7 @@ func goldenJSON(t *testing.T, name string, stdout []byte) {
 func TestWorkloadJSONOnEveryDeviceDenied(t *testing.T) {
 	flags := workloadBroker(t, mixedMFA)
 	var out, errb bytes.Buffer
-	code := run(append(append([]string{"workload", "token", "--format", "json"}, flags...), "fw1"), &out, &errb)
+	code := run(append(append([]string{"workload", "token", "--json"}, flags...), "fw1"), &out, &errb)
 	var got workloadJSON
 	if code != 77 || json.Unmarshal(out.Bytes(), &got) != nil || len(got.Results) != 0 || len(got.Refused) != 1 {
 		t.Fatalf("code %d stdout %q stderr %q", code, out.String(), errb.String())
@@ -724,7 +724,7 @@ func TestWorkloadJSONOnAnEmptySweep(t *testing.T) {
 			Subject: "svc_oxidized"})
 	})
 	var out, errb bytes.Buffer
-	code := run(append(append([]string{"workload", "token", "--format", "json"}, flags...), "--scope", "none"),
+	code := run(append(append([]string{"workload", "token", "--json"}, flags...), "--scope", "none"),
 		&out, &errb)
 	if code != 77 {
 		t.Fatalf("code %d stdout %q stderr %q", code, out.String(), errb.String())
@@ -741,7 +741,7 @@ func TestWorkloadJSONOutStillWritesOnlyAPermit(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out, errb bytes.Buffer
-	code := run(append(append([]string{"workload", "token", "--format", "json", "--out", path}, flags...), "fw1"),
+	code := run(append(append([]string{"workload", "token", "--json", "--out", path}, flags...), "fw1"),
 		&out, &errb)
 	if b, _ := os.ReadFile(path); code != 77 || string(b) != "LAST" || out.Len() != 0 {
 		t.Fatalf("code %d file %q stdout %q", code, b, out.String())
@@ -775,7 +775,7 @@ func refusedBy(got workloadJSON) map[string]string {
 func TestWorkloadJSONNamesWhatAFinalErrorLeftAfterADeny(t *testing.T) {
 	flags := workloadBrokerPaged(t, 1, stopAt("leaf2", http.StatusBadRequest))
 	var out, errb bytes.Buffer
-	code := run(append(append([]string{"workload", "token", "--format", "json"}, flags...), "fw1", "leaf2", "leaf3"),
+	code := run(append(append([]string{"workload", "token", "--json"}, flags...), "fw1", "leaf2", "leaf3"),
 		&out, &errb)
 	var got workloadJSON
 	if code != 77 || json.Unmarshal(out.Bytes(), &got) != nil || len(got.Results) != 0 || got.Stopped != "broker_refused" ||
@@ -792,7 +792,7 @@ func TestWorkloadJSONNamesWhatAFinalErrorLeftAfterADeny(t *testing.T) {
 func TestWorkloadJSONNamesWhatAFinalErrorLeftAfterAPermit(t *testing.T) {
 	flags := workloadBrokerPaged(t, 1, stopAt("leaf2", http.StatusBadRequest))
 	var out, errb bytes.Buffer
-	code := run(append(append([]string{"workload", "token", "--format", "json"}, flags...), "leaf1", "leaf2"), &out, &errb)
+	code := run(append(append([]string{"workload", "token", "--json"}, flags...), "leaf1", "leaf2"), &out, &errb)
 	var got workloadJSON
 	if code != 1 || json.Unmarshal(out.Bytes(), &got) != nil || len(got.Results) != 1 || got.Stopped != "broker_refused" ||
 		len(got.Refused) != 1 || refusedBy(got)["leaf2"] != "broker_refused" {
@@ -804,7 +804,7 @@ func TestWorkloadJSONNamesWhatAFinalErrorLeftAfterAPermit(t *testing.T) {
 func TestWorkloadJSONFilesAServerFaultAsAgentError(t *testing.T) {
 	flags := workloadBrokerPaged(t, 1, stopAt("leaf2", http.StatusInternalServerError))
 	var out, errb bytes.Buffer
-	code := run(append(append([]string{"workload", "token", "--format", "json"}, flags...), "leaf1", "leaf2"), &out, &errb)
+	code := run(append(append([]string{"workload", "token", "--json"}, flags...), "leaf1", "leaf2"), &out, &errb)
 	var got workloadJSON
 	if code != 1 || json.Unmarshal(out.Bytes(), &got) != nil || got.Stopped != "agent_error" ||
 		refusedBy(got)["leaf2"] != "agent_error" {
@@ -816,7 +816,7 @@ func TestWorkloadJSONFilesAServerFaultAsAgentError(t *testing.T) {
 func TestWorkloadJSONOnExit75NamesTheUnminted(t *testing.T) {
 	flags := workloadBrokerPaged(t, 1, stopAt("leaf2", http.StatusServiceUnavailable))
 	var out, errb bytes.Buffer
-	code := run(append(append([]string{"workload", "token", "--format", "json"}, flags...), "--deadline", "100ms",
+	code := run(append(append([]string{"workload", "token", "--json"}, flags...), "--deadline", "100ms",
 		"fw1", "leaf1", "leaf2", "leaf3"), &out, &errb)
 	var got workloadJSON
 	if code != 75 || json.Unmarshal(out.Bytes(), &got) != nil || len(got.Results) != 1 || got.Stopped != "broker_unavailable" ||
@@ -839,7 +839,7 @@ func TestWorkloadJSONOnAScopeSweepThatStops(t *testing.T) {
 				ExpiresAt: "2026-10-08T03:00:00Z"}}})
 	})
 	var out, errb bytes.Buffer
-	code := run(append(append([]string{"workload", "token", "--format", "json"}, flags...), "--scope", "dc"), &out, &errb)
+	code := run(append(append([]string{"workload", "token", "--json"}, flags...), "--scope", "dc"), &out, &errb)
 	var got workloadJSON
 	if code != 1 || json.Unmarshal(out.Bytes(), &got) != nil || len(got.Results) != 1 || got.Stopped != "broker_refused" ||
 		len(got.Refused) != 0 || !strings.Contains(out.String(), `"refused":[]`) {
@@ -851,7 +851,7 @@ func TestWorkloadJSONOnAScopeSweepThatStops(t *testing.T) {
 func TestWorkloadJSONOfAFinishedRunHasNoStopped(t *testing.T) {
 	flags := workloadBroker(t, mixedMFA)
 	var out, errb bytes.Buffer
-	run(append(append([]string{"workload", "token", "--format", "json"}, flags...), "leaf1", "fw1"), &out, &errb)
+	run(append(append([]string{"workload", "token", "--json"}, flags...), "leaf1", "fw1"), &out, &errb)
 	if strings.Contains(out.String(), "stopped") {
 		t.Fatalf("stdout %q", out.String())
 	}
@@ -867,7 +867,7 @@ func TestWorkloadJSONRefusesAnErroredItemAndATokenlessPermit(t *testing.T) {
 		}})
 	})
 	var out, errb bytes.Buffer
-	code := run(append(append([]string{"workload", "token", "--format", "json"}, flags...), "brk", "nolog"), &out, &errb)
+	code := run(append(append([]string{"workload", "token", "--json"}, flags...), "brk", "nolog"), &out, &errb)
 	var got workloadJSON
 	if code != 77 || json.Unmarshal(out.Bytes(), &got) != nil || len(got.Refused) != 2 ||
 		got.Refused[0].Error != "broker_error" || strings.ContainsRune(got.Refused[0].Detail, 0x1b) ||

@@ -192,7 +192,7 @@ func TestInventoryDiffServiceFlagsDoNotMix(t *testing.T) {
 		{"inventory", "diff", "--service", "https://inv.example", "--ca", "a", "--cert", "b", "--key", "c", "--from",
 			"1", "old.yaml", "new.yaml"},
 		{"inventory", "diff", "--service", "https://inv.example", "--ca", "a", "--cert", "b", "--key", "c"},
-		{"inventory", "diff", "--policy", "p", "--from", "1", "old.yaml", "new.yaml"},
+		{"inventory", "diff", "--policy", "p", "--from", "1", "--old", "old.yaml", "--new", "new.yaml"},
 	} {
 		var out, errOut bytes.Buffer
 		if code := run(args, &out, &errOut); code != 2 {

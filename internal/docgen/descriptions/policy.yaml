@@ -263,8 +263,8 @@ defaults.per_login_mfa.applies_to_machines:
   short: "Run `port49 directory unlock` after too many failed sign-ins."
   full: "Lets the subject run `port49 directory unlock`, which clears someone's failed password sign-ins so they can try again. Needs a press of the person's security key."
 "subjects.[].api.import_enrollments":
-  short: "Run `port49 directory import`, which replaces everyone's second factors."
-  full: "Lets the subject run `port49 directory import`, which restores people's second factors from an export and replaces the ones the broker holds. Needs a press of the person's security key."
+  short: "Run `port49 directory import-enrollments`, which replaces everyone's second factors."
+  full: "Lets the subject run `port49 directory import-enrollments`, which restores people's second factors from an export and replaces the ones the broker holds. Needs a press of the person's security key."
 "subjects.[].api.sync_inventory":
   short: "Run `port49 inventory sync` from your own computer. To approve what waits, a press of your security key too."
   full: "Lets the subject run `port49 inventory sync` through the broker: start a sync, do a dry run with `--dry-run`, and see what waits. That needs no press of the security key. To approve waiting changes and removals with `--approve ID`, the subject needs a press of the person's security key too, so a script with this right can start a sync and never approve one. Nobody has this right unless the policy gives it."

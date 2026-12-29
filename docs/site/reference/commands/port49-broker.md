@@ -88,7 +88,7 @@ Run it on: the broker server.
 port49-broker export-enrollments [--config FILE] [--out FILE]
 ```
 
-Restore it with `port49 directory import`. It opens only with the encryption key the broker has now, so keep that key too.
+Restore it with `port49 directory import-enrollments`. It opens only with the encryption key the broker has now, so keep that key too.
 
 | Flag | Takes | Meaning |
 |---|---|---|
@@ -304,14 +304,14 @@ Show whether a running broker can reach its stores.
 Run it on: the broker server.
 
 ```text title="Usage"
-port49-broker store-status [--metrics HOST:PORT]
+port49-broker store-status [--config FILE]
 ```
 
 It asks the broker that is running on this host.
 
 | Flag | Takes | Meaning |
 |---|---|---|
-| `--metrics` | `HOST:PORT` | The address to ask. Set it if metrics_listen in the config is not the default. Default: 127.0.0.1:9050. |
+| `--config` | `FILE` | The config file port49-broker starts with. Only its metrics_listen is read, for the address to ask. Default: /etc/port49/port49-broker.yaml. |
 
 Example:
 

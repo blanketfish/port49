@@ -29,7 +29,7 @@ func writeConf(t *testing.T, body string, mode os.FileMode) string {
 // stands; the lines before and after it, comments, odd indentation, a quoted
 // value and blank lines included, are byte-identical.
 func TestSetKeysReplacesInPlace(t *testing.T) {
-	before := "# my port49 config\nbroker: \"https://broker.example.com:4433\"\ntouch_key: pkcs11:old\n\n   # indented comment\nbroker_ca:    /etc/ca.pem   # trailing\nmethod: x509\n"
+	before := "# my port49 config\nbroker: \"https://broker.example.com:4433\"\ntouch_key: pkcs11:old\n\n   # indented comment\nbroker_ca:    /etc/ca.pem   # trailing\nmethod: certificate\n"
 	p := writeConf(t, before, 0o640)
 	changed, err := SetKeys(p, issuedRef, touchRef)
 	if err != nil || !changed {
@@ -49,8 +49,8 @@ func TestSetKeysReplacesInPlace(t *testing.T) {
 			t.Fatalf("line %d changed: %q -> %q", i+1, old[i], lines[i])
 		}
 	}
-	if !strings.Contains(string(got), "issued_key: ") || !strings.HasSuffix(string(got), "\n") {
-		t.Fatalf("issued_key was not appended: %q", got)
+	if !strings.Contains(string(got), "sign_in_key: ") || !strings.HasSuffix(string(got), "\n") {
+		t.Fatalf("sign_in_key was not appended: %q", got)
 	}
 	if fi, _ := os.Stat(p); fi.Mode().Perm() != 0o640 {
 		t.Fatalf("mode %v, want the file's own 0640", fi.Mode().Perm())
@@ -107,7 +107,7 @@ func TestSetKeysRefusesAFileItWouldBreak(t *testing.T) {
 // (plain, single-quoted, with a comment), is left byte-identical: setup says it
 // changed nothing, and it did not.
 func TestSetKeysLeavesAMatchingHandWrittenLineAlone(t *testing.T) {
-	body := "broker: x\nissued_key: '" + issuedRef + "'   # mine\ntouch_key:   \"" + touchRef + "\"\n"
+	body := "broker: x\nsign_in_key: '" + issuedRef + "'   # mine\ntouch_key:   \"" + touchRef + "\"\n"
 	p := writeConf(t, body, 0o600)
 	changed, err := SetKeys(p, issuedRef, touchRef)
 	after, _ := os.ReadFile(p)

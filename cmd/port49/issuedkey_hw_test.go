@@ -213,7 +213,7 @@ func TestATPMHostAndAFileHostSharingAHomeSignInOnce(t *testing.T) {
 	sock := privateSocket(t)
 	t.Cleanup(func() { stopAgentAt(sock) })
 	fileCfg := filepath.Join(privateDir(t), "file.yaml")
-	if err := os.WriteFile(fileCfg, []byte("issued_key_store: file\n"), 0o600); err != nil {
+	if err := os.WriteFile(fileCfg, []byte("sign_in_key_store: file\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	const (
@@ -258,7 +258,7 @@ func TestSwitchingAHostFromFileToTPMSignsInOnce(t *testing.T) {
 	t.Cleanup(func() { stopAgentAt(sock) })
 	conf := func(store string) string {
 		cfg := filepath.Join(privateDir(t), store+".yaml")
-		if err := os.WriteFile(cfg, []byte("issued_key_store: "+store+"\n"), 0o600); err != nil {
+		if err := os.WriteFile(cfg, []byte("sign_in_key_store: "+store+"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		return cfg
@@ -285,7 +285,7 @@ func TestSwitchingAHostFromFileToTPMSignsInOnce(t *testing.T) {
 	}
 }
 
-// Under `auto`, a lone issued_key without touch_key is ignored, and the line
+// Under `auto`, a lone sign_in_key without touch_key is ignored, and the line
 // that says which store the key went to says so.
 func TestAutoSaysALoneIssuedKeyIsIgnored(t *testing.T) {
 	hwtest.SWTPM(t)
@@ -295,12 +295,12 @@ func TestAutoSaysALoneIssuedKeyIsIgnored(t *testing.T) {
 	sock := privateSocket(t)
 	t.Cleanup(func() { stopAgentAt(sock) })
 	cfg := filepath.Join(privateDir(t), "config.yaml")
-	if err := os.WriteFile(cfg, []byte("issued_key: \""+tokenRef+"\"\n"), 0o600); err != nil {
+	if err := os.WriteFile(cfg, []byte("sign_in_key: \""+tokenRef+"\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	code, out, errb := o.loginOn(t, sock, "--config", cfg)
 	if code != 0 || strings.Count(errb, "the key is made in this machine's TPM") != 1 ||
-		!strings.Contains(errb, "issued_key is used only with touch_key, or with issued_key_store: pkcs11") {
+		!strings.Contains(errb, "sign_in_key is used only with touch_key, or with sign_in_key_store: pkcs11") {
 		t.Fatalf("code %d stdout %q stderr %q", code, out, errb)
 	}
 }

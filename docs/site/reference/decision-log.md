@@ -93,7 +93,7 @@ These decide nothing, so they have no verdict.
 | `forget_principal` | Someone ran `port49 directory forget`. |
 | `reset_second_factor` | Someone reset a person's second factor, or created the store for them. |
 | `unlock_sign_in` | Someone ran `port49 directory unlock`. |
-| `import_enrollments` | Someone ran `port49 directory import`. |
+| `import_enrollments` | Someone ran `port49 directory import-enrollments`. |
 | `generic_platform` | port49 doesn't know a device's platform and uses generic settings. |
 
 ## Why a TLS connection was refused {#tls_outcome}

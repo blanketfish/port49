@@ -1189,7 +1189,7 @@ func (x *l67X) endToEnd(t *testing.T, which string, cli *l67CLI, device string, 
 		t.Fatalf("INVALID: %s: login --directory exit %d: %s", which, login.Exit, login.Said)
 	}
 	if l67ProbedTheTPM(login.Said) {
-		t.Fatalf("INVALID: %s: login looked for a TPM, so issued_key_store was not the file the lab pins", which)
+		t.Fatalf("INVALID: %s: login looked for a TPM, so sign_in_key_store was not the file the lab pins", which)
 	}
 	person := &l67Person{name: "alice", secret: login.Secret, last: login.Step, rec: &x.sec}
 	tok := cli.token(t, device)
@@ -2069,7 +2069,7 @@ type l67CLI struct {
 	agent                       *l56CLI
 }
 
-// pinFileKeyStore writes home's $HOME/.port49/config.yaml with issued_key_store:
+// pinFileKeyStore writes home's $HOME/.port49/config.yaml with sign_in_key_store:
 // file, so a lab CLI keeps its key in a file and never probes (or makes a key
 // in) the machine's TPM, which "auto" does wherever /dev/tpmrm0 opens.
 func pinFileKeyStore(home string) error {
@@ -2077,7 +2077,7 @@ func pinFileKeyStore(home string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, "config.yaml"), []byte("issued_key_store: file\n"), 0o600)
+	return os.WriteFile(filepath.Join(dir, "config.yaml"), []byte("sign_in_key_store: file\n"), 0o600)
 }
 
 // l67ProbedTheTPM is whether a login's screen says it looked for a TPM: only
@@ -2205,7 +2205,7 @@ func l67Said(screen string, secrets ...string) string {
 func (c *l67CLI) login(t *testing.T, in l67LoginIn) l67LoginOut {
 	t.Helper()
 	term, slave := newL67Term(t)
-	args := append([]string{"login", "--directory", "--name", in.name, "--broker", c.broker, "--broker-ca", c.ca}, in.extra...)
+	args := append([]string{"login", "--directory", "--sign-in-name", in.name, "--broker", c.broker, "--broker-ca", c.ca}, in.extra...)
 	cmd := exec.Command(c.bin, args...)
 	cmd.Env = c.env
 	withAgent(cmd, c.sock)

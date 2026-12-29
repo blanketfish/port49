@@ -181,7 +181,7 @@ func newL56CLI(t *testing.T, proxy, idpCA string) *l56CLI {
 		env: append(env, "HOME="+home, "HTTPS_PROXY=http://"+proxy, "NO_PROXY=127.0.0.1",
 			"PORT49_TEST_AGENT_SOCKET="+filepath.Join(home, "run", "agent.sock"),
 			"BROWSER=", "DISPLAY=", "WAYLAND_DISPLAY=")}
-	c.flags = []string{"--oidc", "--no-browser", "--redirect-port", "18749", "--broker", sliceBrokerURL,
+	c.flags = []string{"--oidc", "--no-browser", "--oidc-redirect-port", "18749", "--broker", sliceBrokerURL,
 		"--broker-ca", filepath.Join(root, slicePKIDir, testpki.LabCA), "--oidc-ca", idpCA}
 	t.Cleanup(c.stopAgent)
 	return c

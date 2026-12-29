@@ -33,7 +33,7 @@ small CA of its own. No device ever sees it.
   CA's key is in it. Don't trust this CA anywhere else.
 - **On the person's computer:** a key kept in a file can be copied, and the copy works until the certificate ends. A key in
   a TPM or a [hardware key](../../use/hardware-keys.md) can't be copied.
-  [`issued_key_store`](../../reference/config/client.md#issued_key_store) says where it is kept.
+  [`sign_in_key_store`](../../reference/config/client.md#sign_in_key_store) says where it is kept.
 
 **Wrong passwords.** Your directory's own lockout rules apply: a wrong password at `port49 login` counts there, as it does anywhere else. port49 also makes you wait after 5 wrong tries, for 1 minute at first and up to 1 hour. An admin can clear that with [`port49 directory unlock`](../../reference/commands/port49.md#port49-directory-unlock). Logging in to a device never uses your directory password.
 

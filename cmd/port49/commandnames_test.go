@@ -16,7 +16,7 @@ import (
 // `port49-broker init-enrollments`). Every `port49 directory <sub>` that server code or the spec
 // names is one the CLI accepts.
 func TestEveryDirectorySubcommandARefusalNamesIsOneTheCLIAccepts(t *testing.T) {
-	real := map[string]bool{"forget": true, "unlock": true, "reset-second-factor": true, "import": true}
+	real := map[string]bool{"forget": true, "unlock": true, "reset-second-factor": true, "import-enrollments": true}
 	var files []string
 	for _, g := range []string{"../../internal/broker/*.go", "../../internal/port49d/*.go", "../../internal/directory/*.go"} {
 		m, _ := filepath.Glob(g)
@@ -42,6 +42,9 @@ func TestEveryDirectorySubcommandARefusalNamesIsOneTheCLIAccepts(t *testing.T) {
 			// old form to say it is gone
 			lineStart := strings.LastIndex(text[:m[0]], "\n") + 1
 			lineEnd := m[1] + strings.Index(text[m[1]:]+"\n", "\n")
+			if _, old := renames.CommandHint("port49 directory", sub); old && strings.Contains(f, "docs/design/") {
+				continue // the design records decisions under the names of their day
+			}
 			if !real[sub] && !strings.Contains(text[lineStart:lineEnd], "(socket)") {
 				t.Errorf("%s names `%s`, which the CLI does not accept (init-enrollments and export run on the broker host as port49-broker or port49d)", f, name)
 			}

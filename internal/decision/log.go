@@ -136,7 +136,7 @@ type UnlockSignIn struct {
 	Origin   string `json:"origin"`
 }
 
-// ImportEnrollments is `port49 directory import` filling or replacing the
+// ImportEnrollments is `port49 directory import-enrollments` filling or replacing the
 // enrollment store (decision 47 D13).
 type ImportEnrollments struct {
 	Records    int    `json:"records"`

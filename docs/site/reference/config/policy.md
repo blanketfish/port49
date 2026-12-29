@@ -188,7 +188,7 @@ subjects:
 | <a id="subjects-api-forget_principal"></a>`forget_principal` | right in `api` |  | Run `port49 directory forget`. |
 | <a id="subjects-api-reset_second_factor"></a>`reset_second_factor` | right in `api` |  | Run `port49 directory reset-second-factor` for someone who lost their authenticator. |
 | <a id="subjects-api-unlock_sign_in"></a>`unlock_sign_in` | right in `api` |  | Run `port49 directory unlock` after too many failed sign-ins. |
-| <a id="subjects-api-import_enrollments"></a>`import_enrollments` | right in `api` |  | Run `port49 directory import`, which replaces everyone's second factors. |
+| <a id="subjects-api-import_enrollments"></a>`import_enrollments` | right in `api` |  | Run `port49 directory import-enrollments`, which replaces everyone's second factors. |
 | <a id="subjects-api-sync_inventory"></a>`sync_inventory` | right in `api` |  | Run `port49 inventory sync` from your own computer. To approve what waits, a press of your security key too. |
 | <a id="subjects-api-read_key_status"></a>`read_key_status` | right in `api` |  | Run `port49 keys status` to see how far a change to a new key is. No press of the security key. |
 

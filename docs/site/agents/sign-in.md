@@ -215,7 +215,7 @@ went missing must not reopen enrollment for everyone. If the store is missing or
 
 1. Password sign-in is refused with 503 `enrollment_store_lost`. Every other sign-in keeps working. `port49_directory_enrollment_store_ok` is 0.
 2. If the log says a key is missing, put it back as `encryption.previous` and restart the broker. Otherwise restore from a backup with
-   [`port49 directory import`](../reference/commands/port49.md#port49-directory-import). With no backup, run
+   [`port49 directory import-enrollments`](../reference/commands/port49.md#port49-directory-import-enrollments). With no backup, run
    `port49 directory reset-second-factor --all` and let everyone enroll again.
 3. [`port49-broker export-enrollments`](../reference/commands/port49-broker.md#port49-broker-export-enrollments) writes the copy for the backup.
 
@@ -324,7 +324,7 @@ person's password and computer but not their key gets no certificate, and cannot
    the roots the proof is judged by. With no roots in force it issues nothing: `503 issuance_unavailable`, unrecorded,
    nothing spent. Only a start without usable roots leaves none: a reload with a file that does not load keeps the roots the broker has.
 2. `GET /v1/config` says `issuance.hardware_key_touch_required: true`, and nothing when it is off. `port49 login` reads it, and before any browser or password it
-   checks, with no PIN, that `issued_key` and `touch_key` are on one security key that the served roots accept, and that the key is there and its PIN is not blocked.
+   checks, with no PIN, that `sign_in_key` and `touch_key` are on one security key that the served roots accept, and that the key is there and its PIN is not blocked.
    Otherwise it stops and says `port49 hwkey setup`. It then asks the name, password and code (or opens the browser), and the key's PIN last, before the request opens.
    A wrong PIN sends nothing, so no attempt or code is spent, and the PIN is asked at most twice per run, at a terminal and only for a YubiKey, never a second time when the refusal says the next wrong PIN would lock it; with no terminal or another token it is asked once.
 3. The client makes the touch last, on the request's own connection. It sends the `POST` with its headers first and a chunked body, reads that connection's exporter

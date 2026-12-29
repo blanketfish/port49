@@ -31,7 +31,7 @@ func TestANamedStoreThatCannotBeUsedRefusesBeforeTheSignIn(t *testing.T) {
 	dialTPM(t, errors.New("no tpm here"))
 	machineIs(t, "aaaaaaaa")
 	cfg := filepath.Join(privateDir(t), "config.yaml")
-	if err := os.WriteFile(cfg, []byte("issued_key_store: tpm\n"), 0o600); err != nil {
+	if err := os.WriteFile(cfg, []byte("sign_in_key_store: tpm\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	sock := privateSocket(t)
@@ -39,7 +39,7 @@ func TestANamedStoreThatCannotBeUsedRefusesBeforeTheSignIn(t *testing.T) {
 	t.Setenv(runCLIEnv, "1")
 	var out, errb bytes.Buffer
 	code := run(append([]string{"login", "--config", cfg}, o.flags(t, sock)...), &out, &errb)
-	if code == 0 || !strings.Contains(errb.String(), "issued_key_store is tpm") {
+	if code == 0 || !strings.Contains(errb.String(), "sign_in_key_store is tpm") {
 		t.Fatalf("code %d stdout %q stderr %q", code, out.String(), errb.String())
 	}
 	if n := len(o.as.Authorizations()); n != 0 {
@@ -157,7 +157,7 @@ func TestAutoFallsBackToAFileOnlyWhenTheTPMRefuses(t *testing.T) {
 	}
 }
 
-// A named issued_key_store: tpm is the TPM or an error, never a file (decision
+// A named sign_in_key_store: tpm is the TPM or an error, never a file (decision
 // 45 ruling 7): a TPM that opens but cannot make a key refuses, naming the TPM
 // and the fix, before the sign-in.
 func TestANamedTPMStoreNeverFallsBackToAFile(t *testing.T) {
@@ -166,7 +166,7 @@ func TestANamedTPMStoreNeverFallsBackToAFile(t *testing.T) {
 	dialTPM(t, nil) // opens, and answers no command: no key can be made
 	machineIs(t, "aaaaaaaa")
 	cfg := filepath.Join(privateDir(t), "config.yaml")
-	if err := os.WriteFile(cfg, []byte("issued_key_store: tpm\n"), 0o600); err != nil {
+	if err := os.WriteFile(cfg, []byte("sign_in_key_store: tpm\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	sock := privateSocket(t)
@@ -174,7 +174,7 @@ func TestANamedTPMStoreNeverFallsBackToAFile(t *testing.T) {
 	t.Setenv(runCLIEnv, "1")
 	var out, errb bytes.Buffer
 	code := run(append([]string{"login", "--config", cfg}, o.flags(t, sock)...), &out, &errb)
-	for _, want := range []string{"issued_key_store is tpm", "the TPM could not make a key", tpm.DevicePath, "tss"} {
+	for _, want := range []string{"sign_in_key_store is tpm", "the TPM could not make a key", tpm.DevicePath, "tss"} {
 		if !strings.Contains(errb.String(), want) {
 			t.Errorf("%q is not in %q", want, errb.String())
 		}
@@ -202,7 +202,7 @@ func TestANamedTPMHostWithNoTPMKeySaysSo(t *testing.T) {
 	writePair(t, fc, fk) // a file host's pair on the shared home
 	generateTPMReturns(t, hwkey.ErrKeyAbsent)
 	cfg := filepath.Join(privateDir(t), "config.yaml")
-	if err := os.WriteFile(cfg, []byte("issued_key_store: tpm\n"), 0o600); err != nil {
+	if err := os.WriteFile(cfg, []byte("sign_in_key_store: tpm\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	sock := privateSocket(t)
@@ -229,7 +229,7 @@ func TestANamedTPMRefusalAdviceFollowsTheCause(t *testing.T) {
 		wantNone []string
 	}{
 		{"owner auth", fmt.Errorf("create: %w", tpm2.TPMRCAuthFail),
-			[]string{"owner hierarchy has a password", "clear it", "issued_key_store: auto or file"}, []string{"tpm2_dictionarylockout", "tss"}},
+			[]string{"owner hierarchy has a password", "clear it", "sign_in_key_store: auto or file"}, []string{"tpm2_dictionarylockout", "tss"}},
 		{"hierarchy", fmt.Errorf("create: %w", tpm2.TPMRCHierarchy),
 			[]string{"owner hierarchy has a password", "clear it"}, []string{"tpm2_dictionarylockout", "tss"}},
 		{"lockout", fmt.Errorf("create: %w", tpm2.TPMRCLockout),
@@ -246,7 +246,7 @@ func TestANamedTPMRefusalAdviceFollowsTheCause(t *testing.T) {
 			machineIs(t, "aaaaaaaa")
 			generateTPMReturns(t, tc.err)
 			cfg := filepath.Join(privateDir(t), "config.yaml")
-			if err := os.WriteFile(cfg, []byte("issued_key_store: tpm\n"), 0o600); err != nil {
+			if err := os.WriteFile(cfg, []byte("sign_in_key_store: tpm\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			sock := privateSocket(t)

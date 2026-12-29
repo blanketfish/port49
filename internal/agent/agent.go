@@ -100,7 +100,7 @@ type Config struct {
 	// KeyRef is the session key's reference in canonical form, never a PIN;
 	// "" for a file key. `port49 login` compares it before it opens a token.
 	KeyRef string
-	// KeyStore is where the session key lives, one word of the issued_key_store
+	// KeyStore is where the session key lives, one word of the sign_in_key_store
 	// set (file, tpm, pkcs11, secure_enclave), never a reference. Status reports
 	// it so a remedy is chosen by it and not by matching a message.
 	KeyStore string
@@ -2051,7 +2051,7 @@ type Status struct {
 	// "" for a file key: what login compares before it opens a token.
 	KeyRef string `json:"key_ref,omitempty"`
 	// SessionKeyStore is where the session key lives: file, tpm, pkcs11 or
-	// secure_enclave (the issued_key_store values; never a reference, so it can
+	// secure_enclave (the sign_in_key_store values; never a reference, so it can
 	// carry no serial). "" when the agent was not told.
 	SessionKeyStore string `json:"session_key_store,omitempty"`
 }

@@ -200,7 +200,7 @@ func TestSetupWritesBothKeysWhenReady(t *testing.T) {
 	}
 	u, err := pkcs11.ParseURI(f.IssuedKey)
 	if err != nil || len(u.ID) != 1 || u.ID[0] != 0x01 || u.ModulePath != l.module {
-		t.Fatalf("issued_key = %q (%v)", f.IssuedKey, err)
+		t.Fatalf("sign_in_key = %q (%v)", f.IssuedKey, err)
 	}
 	if u, err = pkcs11.ParseURI(f.TouchKey); err != nil || u.ID[0] != 0x02 {
 		t.Fatalf("touch_key = %q (%v)", f.TouchKey, err)
@@ -275,7 +275,7 @@ func TestModuleSourceOrder(t *testing.T) {
 	keyMod := filepath.Join(l.root, "key", "libykcs11.so")
 	l.installModule(flagMod)
 	l.installModule(keyMod)
-	l.writeConfig("issued_key: \"pkcs11:token=x;id=%01?module-path=" + keyMod + "\"\n")
+	l.writeConfig("sign_in_key: \"pkcs11:token=x;id=%01?module-path=" + keyMod + "\"\n")
 	_, out, _ := hwRun("status", "--roots", l.roots(), "--module", flagMod)
 	if !strings.Contains(out, "module: "+flagMod+"\n") {
 		t.Errorf("--module did not win:\n%s", out)
@@ -383,10 +383,10 @@ func TestTwoTokensNeedTheTokenFlag(t *testing.T) {
 	if strings.Contains(out+errb, "87654321") {
 		t.Error("the second serial is printed")
 	}
-	if code, out, errb = hwRun("status", "--roots", l.roots(), "--token", "2"); strings.Contains(errb, "tokens are present") {
-		t.Fatalf("--token 2: exit %d\n%s%s", code, out, errb)
+	if code, out, errb = hwRun("status", "--roots", l.roots(), "--security-key", "2"); strings.Contains(errb, "tokens are present") {
+		t.Fatalf("--security-key 2: exit %d\n%s%s", code, out, errb)
 	}
-	if !strings.Contains(out, "token: YubiKey PIV #<serial>") {
+	if !strings.Contains(out, "security key: YubiKey PIV #<serial>") {
 		t.Errorf("token line:\n%s", out)
 	}
 }
@@ -442,7 +442,7 @@ func TestSetupNeverOpensTheTokenForWriting(t *testing.T) {
 
 func TestATPMSessionKeyNamesIdpMFA(t *testing.T) {
 	l := newHWLab(t, pivattest.TouchAlways)
-	l.writeConfig("issued_key_store: tpm\n")
+	l.writeConfig("sign_in_key_store: tpm\n")
 	for _, cmd := range []string{"setup", "status"} {
 		code, out, _ := hwRun(cmd, "--roots", l.roots())
 		if code != 1 || !strings.Contains(out, "`idp_mfa`") || !strings.Contains(out, "not on a token") || l.listed != 0 {
@@ -480,7 +480,7 @@ func TestSetupSaysWhatToRunWhenTheTouchPolicyIsWrong(t *testing.T) {
 	l := newHWLab(t, pivattest.TouchCached)
 	code, out, _ := hwRun("setup", "--roots", l.roots())
 	// The key in 9c is someone's other key: it is left alone, and nothing is generated for 82 without the person's word.
-	if code != 1 || strings.Contains(out, "keys generate") || !strings.Contains(out, "slot 82") || strings.Contains(l.config(), "issued_key") {
+	if code != 1 || strings.Contains(out, "keys generate") || !strings.Contains(out, "slot 82") || strings.Contains(l.config(), "sign_in_key") {
 		t.Fatalf("exit %d\n%s", code, out)
 	}
 }
@@ -504,7 +504,7 @@ func (l *hwLab) statusReady(extra string) {
 	tok := l.token("YubiKey 5C", hwSerial)
 	issued, _ := hwkeysetup.SlotURI(l.module, tok.Label, "9a")
 	touch, _ := hwkeysetup.SlotURI(l.module, tok.Label, "9c")
-	l.writeConfig("broker: https://b.example:8443\nissued_key: \"" + issued + "\"\ntouch_key: \"" + touch + "\"\n" + extra)
+	l.writeConfig("broker: https://b.example:8443\nsign_in_key: \"" + issued + "\"\ntouch_key: \"" + touch + "\"\n" + extra)
 }
 
 func (l *hwLab) heldCertificate(pub *ecdsa.PublicKey, notAfter time.Time) {
@@ -600,13 +600,13 @@ func TestStatusJSONIsSnakeCaseAndMasked(t *testing.T) {
 			t.Errorf("check name %q is outside the closed set", c.Name)
 		}
 	}
-	for _, k := range []string{"token", "roots", "ready", "checks"} {
+	for _, k := range []string{"security_key", "roots", "ready", "checks"} {
 		if _, ok := generic[k]; !ok {
 			t.Errorf("no %q", k)
 		}
 	}
-	if generic["token"] != "YubiKey PIV #<serial>" {
-		t.Errorf("token = %v", generic["token"])
+	if generic["security_key"] != "YubiKey PIV #<serial>" {
+		t.Errorf("security_key = %v", generic["security_key"])
 	}
 }
 
@@ -757,7 +757,7 @@ type closeProbe struct {
 func (c closeProbe) Close() error { c.atClose(); return c.Key.Close() }
 
 // Setup closes the token's keys before it writes the config (the brief's order):
-// when the first key is closed the file still holds no issued_key.
+// when the first key is closed the file still holds no sign_in_key.
 func TestSetupClosesTheKeysBeforeTheConfigWrite(t *testing.T) {
 	l := newHWLab(t, pivattest.TouchAlways)
 	l.writeConfig("broker: https://b.example:8443\n")
@@ -777,7 +777,7 @@ func TestSetupClosesTheKeysBeforeTheConfigWrite(t *testing.T) {
 		t.Fatalf("%d keys closed, want 2", len(atClose))
 	}
 	for i, c := range atClose {
-		if strings.Contains(c, "issued_key") {
+		if strings.Contains(c, "sign_in_key") {
 			t.Errorf("key %d was closed after the config was written", i)
 		}
 	}

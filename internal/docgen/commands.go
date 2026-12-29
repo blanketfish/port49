@@ -103,7 +103,7 @@ func binaries() []binary {
 // run time and one function serves several commands.
 var flagFuncs = map[string]string{
 	"port49 directory forget": "directoryCmd", "port49 directory unlock": "directoryCmd",
-	"port49 directory reset-second-factor": "directoryCmd", "port49 directory import": "directoryCmd",
+	"port49 directory reset-second-factor": "directoryCmd", "port49 directory import-enrollments": "directoryCmd",
 	"port49 platform show": "platformShow", "port49 platform export": "platformShow",
 	"port49d init-enrollments": "enrollmentsCmd", "port49d export-enrollments": "enrollmentsCmd",
 	"port49-broker init-enrollments": "enrollmentsCmd", "port49-broker export-enrollments": "enrollmentsCmd",

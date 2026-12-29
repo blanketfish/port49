@@ -96,7 +96,7 @@ func TestRevokeHasNoSocketFlag(t *testing.T) {
 		{"directory", "forget", "--socket", "/tmp/x.sock", "user:bob@example.com"},
 		{"directory", "unlock", "--socket", "/tmp/x.sock", "user:bob@example.com"},
 		{"directory", "reset-second-factor", "--socket", "/tmp/x.sock", "--all"},
-		{"directory", "import", "--socket", "/tmp/x.sock"},
+		{"directory", "import-enrollments", "--socket", "/tmp/x.sock"},
 	} {
 		code, _, se := cli(args...)
 		if code != 2 || !strings.Contains(se, "there is no flag --") {
@@ -219,7 +219,7 @@ func TestTheImportPromptShowsReplace(t *testing.T) {
 	for _, tc := range []struct {
 		args []string
 		mode string
-	}{{[]string{"directory", "import", "--replace"}, "replace"}, {[]string{"directory", "import"}, "merge"}} {
+	}{{[]string{"directory", "import-enrollments", "--replace"}, "replace"}, {[]string{"directory", "import-enrollments"}, "merge"}} {
 		directoryStdin = strings.NewReader(body)
 		_, _, se := cli(tc.args...)
 		want := "touch your key to import_enrollments " + tc.mode + " " + hex.EncodeToString(sum[:])[:12]
