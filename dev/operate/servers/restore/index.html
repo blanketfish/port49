@@ -5844,13 +5844,14 @@ the <code>etcdutl</code> command of the systemd tab against each member's data v
 </div>
 <p><strong>Check:</strong> every member <code>is healthy</code>, and every revision is above 1,000,000,000. A revision of 1 means that etcd is empty. Don't go on.</p>
 <h2 id="3-delete-the-old-tokens">3. Delete the old tokens<a class="headerlink" href="#3-delete-the-old-tokens" title="Permanent link">&para;</a></h2>
-<p>Tokens that were used since the snapshot are unused again in it. Delete them before port49 starts. If you changed
+<p>Tokens used since the snapshot are unused again in it. Delete them and key-use records before port49 starts. If you changed
 <a href="../../../reference/config/port49d/#stores-session-etcd-prefix"><code>prefix</code></a>, use yours in place of <code>/port49/</code>.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="3:3"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><input id="__tabbed_3_3" name="__tabbed_3" type="radio" /><div class="tabbed-labels"><label for="__tabbed_3_1">systemd</label><label for="__tabbed_3_2">Containers</label><label for="__tabbed_3_3">Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>On <strong>one etcd server</strong>, in the same shell:</p>
 <div class="highlight"><span class="filename">On an etcd server</span><pre><span></span><code>etcdctl<span class="w"> </span>del<span class="w"> </span>--prefix<span class="w"> </span>/port49/v1/t/
+etcdctl<span class="w"> </span>del<span class="w"> </span>--prefix<span class="w"> </span>/port49/v1/ku/d/
 etcdctl<span class="w"> </span>del<span class="w"> </span>/port49/v1/meta/judged
 etcdctl<span class="w"> </span>del<span class="w"> </span>/port49/v1/meta/judged_bundle
 </code></pre></div>
@@ -5863,6 +5864,7 @@ new <code>data-dir</code>. Do one member at a time, and check it before the next
 <div class="tabbed-block">
 <p>In <strong>the Compose folder</strong>, go on in the same etcdctl shell:</p>
 <div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>etcdctl<span class="w"> </span>del<span class="w"> </span>--prefix<span class="w"> </span>/port49/v1/t/
+etcdctl<span class="w"> </span>del<span class="w"> </span>--prefix<span class="w"> </span>/port49/v1/ku/d/
 etcdctl<span class="w"> </span>del<span class="w"> </span>/port49/v1/meta/judged
 etcdctl<span class="w"> </span>del<span class="w"> </span>/port49/v1/meta/judged_bundle
 </code></pre></div>

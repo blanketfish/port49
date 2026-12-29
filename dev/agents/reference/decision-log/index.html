@@ -5637,6 +5637,11 @@
 <td>port49-broker</td>
 <td>The whole compiled policy blob, written once for each hash, so that you can replay decisions from the log alone. It is not a decision and has no verdict.</td>
 </tr>
+<tr>
+<td><a href="../../../reference/config/policy/#subjects-api-read_key_status"><code>read_key_status</code></a></td>
+<td>port49-broker</td>
+<td>A request for <a href="../../../reference/commands/port49/#port49-keys-status"><code>port49 keys status</code></a> that was refused because the caller's subject lacks the right <a href="../../../reference/config/policy/#subjects-api-read_key_status"><code>read_key_status</code></a>, with the reason <code>api_right_missing</code> and the caller in <code>origin</code>. A request that is answered writes no record.</td>
+</tr>
 </tbody>
 </table>
 <h3 id="report-events">Report events<a class="headerlink" href="#report-events" title="Permanent link">&para;</a></h3>

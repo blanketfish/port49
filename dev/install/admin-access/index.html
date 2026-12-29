@@ -5567,7 +5567,7 @@ second factor. This doesn't give them admin rights on your switches.</p>
 <div class="highlight"><span class="filename">policy.yaml</span><pre><span></span><code><span class="nt">subjects</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">port49_admins</span>
 <span class="w">    </span><span class="nt">group</span><span class="p">:</span><span class="w"> </span><span class="s">"cn=port49-admins,ou=groups,dc=example,dc=com"</span>
-<span class="w">    </span><span class="nt">api</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">revoke_others</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">lift_revocations</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">reset_second_factor</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">unlock_sign_in</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">sync_inventory</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">api</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">revoke_others</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">lift_revocations</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">reset_second_factor</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">unlock_sign_in</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">sync_inventory</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">read_key_status</span><span class="p p-Indicator">]</span>
 </code></pre></div>
 <p>No <a href="../sign-in/groups/">directory</a>, or do you want to name people one by one? List them in one subject:</p>
 <div class="highlight"><span class="filename">policy.yaml</span><pre><span></span><code><span class="nt">subjects</span><span class="p">:</span>
@@ -5602,6 +5602,10 @@ second factor. This doesn't give them admin rights on your switches.</p>
 <tr>
 <td><a href="../../reference/config/policy/#subjects-api-sync_inventory"><code>sync_inventory</code></a></td>
 <td>start an inventory sync, and approve changes that wait (with a touch)</td>
+</tr>
+<tr>
+<td><a href="../../reference/config/policy/#subjects-api-read_key_status"><code>read_key_status</code></a></td>
+<td>see how far a change to a new key is (<a href="../../reference/commands/port49/#port49-keys-status"><code>port49 keys status</code></a>). This one needs no touch</td>
 </tr>
 <tr>
 <td><a href="../../reference/config/policy/#subjects-api-explain_others"><code>explain_others</code></a></td>

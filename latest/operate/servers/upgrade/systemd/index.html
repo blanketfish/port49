@@ -5623,6 +5623,7 @@ back.</p>
 </code></pre></div>
 <h2 id="3-apply-the-etcd-roles-when-the-release-notes-say-so">3. Apply the etcd roles when the release notes say so<a class="headerlink" href="#3-apply-the-etcd-roles-when-the-release-notes-say-so" title="Permanent link">&para;</a></h2>
 <p>Do this before any restart: a new port49d can refuse to start for a grant the old roles lack. port49d doesn't apply them for you.</p>
+<p>A release that stores which key version each device used adds one grant to the <code>port49_daemon</code> role (read-write on <code>ku/</code>). Without it port49d starts and serves logins, and <code>port49 keys status</code> can't answer; port49d's log prints the one <code>etcdctl</code> command that is missing, and <code>store-roles</code> prints it with the others.</p>
 <ol>
 <li>On one port49d server, install the new package (the first command of step 4). Nothing restarts.</li>
 <li>Print the roles with <a href="https://blanketfish.github.io/port49/latest/reference/commands/port49d/#port49d-store-roles"><code>port49d store-roles</code></a> and run them as etcd's root,

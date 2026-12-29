@@ -6454,7 +6454,7 @@
 </tr>
 <tr>
 <td><a href="#port49-keys-status"><code>port49 keys status</code></a></td>
-<td>Show which devices still use an old version of their TACACS+ key.</td>
+<td>Show how many devices still use an old TACACS+ key.</td>
 </tr>
 <tr>
 <td><a href="#port49-keys-show"><code>port49 keys show</code></a></td>
@@ -7674,11 +7674,13 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <li><code>2</code>: the flags are wrong.</li>
 </ul>
 <h2 id="port49-keys-status">port49 keys status<a class="headerlink" href="#port49-keys-status" title="Permanent link">&para;</a></h2>
-<p>Show which devices still use an old version of their TACACS+ key.</p>
-<p>Run it on: your computer, in your policy folder.</p>
-<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49 keys status --policy FILE --inventory FILE [--since DURATION] [--list] LOGFILE...|-
+<p>Show how many devices still use an old TACACS+ key.</p>
+<p>Run it on: your computer. With log files, run it in your policy folder.</p>
+<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49 keys status [--devices | --json | --csv]
+port49 keys status --policy FILE --inventory FILE [--since DURATION] [--list] LOGFILE...|-
 </code></pre></div>
-<p>Read this before you remove an old key version. A device still on that version would lose port49 and fall back to its local login.</p>
+<p>Needs port49 login first, and the read_key_status right. port49d stores the key each device used, so a device counts after its next login. Times can be 10 minutes behind. Read this before you remove an old version: a device that still uses it would lose port49 and fall back to its local login.</p>
+<p>With log files it reads those and needs no broker. Use that when the broker is down, after a restart of a port49d without etcd, or for several regions.</p>
 <table>
 <thead>
 <tr>
@@ -7689,9 +7691,24 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 </thead>
 <tbody>
 <tr>
+<td><code>--csv</code></td>
+<td>nothing</td>
+<td>List the devices as CSV: device, key_ref, version, state, last_used, port49d, reason. Without log files only.</td>
+</tr>
+<tr>
+<td><code>--devices</code></td>
+<td>nothing</td>
+<td>List each device with its key version and where it stands, from the broker. Without log files only.</td>
+</tr>
+<tr>
 <td><code>--inventory</code></td>
 <td><code>FILE</code></td>
 <td>The inventory file to read. If you run the inventory service, save one with <a href="./#port49-inventory-export"><code>port49 inventory export</code></a>.</td>
+</tr>
+<tr>
+<td><code>--json</code></td>
+<td>nothing</td>
+<td>Print the broker's answer as JSON. Without log files only.</td>
 </tr>
 <tr>
 <td><code>--list</code></td>
@@ -7711,7 +7728,7 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 </tbody>
 </table>
 <p>Example:</p>
-<div class="highlight"><span class="filename">On your computer, in your policy folder</span><pre><span></span><code>port49<span class="w"> </span>keys<span class="w"> </span>status<span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml<span class="w"> </span>decisions.jsonl
+<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>port49<span class="w"> </span>keys<span class="w"> </span>status
 </code></pre></div>
 <h2 id="port49-keys-show">port49 keys show<a class="headerlink" href="#port49-keys-show" title="Permanent link">&para;</a></h2>
 <p>Show which TACACS+ key, and which version, to put on a device.</p>

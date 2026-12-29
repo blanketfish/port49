@@ -5736,7 +5736,7 @@ A port49d that restarts while the policy names a missing file doesn't start (<co
 (<a href="../../../troubleshoot/wont-start-systemd/#a-key-file-is-missing-after-a-restart">systemd</a>, <a href="../../../troubleshoot/wont-start-containers/#a-key-file-is-missing-after-a-restart">containers</a>, <a href="../../../troubleshoot/wont-start-helm/#a-key-file-is-missing-after-a-restart">Helm</a>).</p>
 </div>
 <p>On <strong>your computer</strong>, edit <code>policy.yaml</code>, with your own names (the Compose stack calls the key set <code>k</code>). The new key becomes <code>current</code>. The old one moves to <code>accept</code>.</p>
-<p><a id="next-number"></a>Use the next number after the highest one you have ever used, also if that key is long gone. The example goes from 1 to 2.</p>
+<p><a id="next-number"></a>Use the next number after the highest one you have ever used, also if that key is long gone.</p>
 <div class="highlight"><span class="filename">policy.yaml</span><pre><span></span><code><span class="nt">keys</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">example</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">current</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">version</span><span class="p">:</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">,</span><span class="nt"> secret_ref</span><span class="p">:</span><span class="w"> </span><span class="s">"file:/etc/port49/keys/example-v2"</span><span class="p p-Indicator">}</span>
@@ -5756,81 +5756,29 @@ A port49d that restarts while the policy names a missing file doesn't start (<co
 <p>Read the new TACACS+ key from its file, and set it on each device (<a href="../../../install/device/">device pages</a>).
 <a href="../../../use/ansible/">Ansible</a> does many at once. <a href="../../../reference/commands/port49/#port49-keys-show"><code>port49 keys show</code></a> says which key a device needs.</p>
 <h2 id="phase-out-the-old-version">5. See who still has the old key<a class="headerlink" href="#phase-out-the-old-version" title="Permanent link">&para;</a></h2>
-<ol>
-<li>
-<p>On every port49d server, save the log since before step 3. Get older logs from your log system.</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="2:3"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><input id="__tabbed_2_3" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">systemd</label><label for="__tabbed_2_2">Containers</label><label for="__tabbed_2_3">Helm</label></div>
-<div class="tabbed-content">
-<div class="tabbed-block">
-<p>On <strong>the port49d server</strong>:</p>
-<div class="highlight"><span class="filename">On the port49d server</span><pre><span></span><code>sudo<span class="w"> </span>journalctl<span class="w"> </span>-u<span class="w"> </span>port49d<span class="w"> </span>-o<span class="w"> </span>cat<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-R<span class="w"> </span>-c<span class="w"> </span><span class="s1">'fromjson? | select(has("event"))'</span><span class="w"> </span>&gt;<span class="w"> </span>port49d-a.log
+<p>On <strong>your computer</strong>. Run <a href="../../../reference/commands/port49/#port49-login"><code>port49 login</code></a> first. You need the right <a href="../../../install/admin-access/"><code>read_key_status</code></a> in the policy.</p>
+<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>port49<span class="w"> </span>keys<span class="w"> </span>status
 </code></pre></div>
-</div>
-<div class="tabbed-block">
-<p>In <strong>the Compose folder</strong>:</p>
-<div class="highlight"><span class="filename">On the port49d server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>logs<span class="w"> </span>--no-log-prefix<span class="w"> </span>port49d<span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-R<span class="w"> </span>-c<span class="w"> </span><span class="s1">'fromjson? | select(has("event"))'</span><span class="w"> </span>&gt;<span class="w"> </span>port49d-a.log
+<p>It shows how many devices use each version, and says whether the old key can go:</p>
+<div class="highlight"><span class="filename">Example</span><pre><span></span><code>example, a TACACS+ key, 6 devices
+  version 2, current  5   last used 2 minutes ago
+  version 1, old      1   last used 4 minutes ago, works until 2027-01-31
+Keep version 1: 1 device still uses it.
+  leaf-04 used version 1 at aaa-1 4 minutes ago, and hasn't used version 2 yet. Give it version 2, then log in to it once through aaa-1.
 </code></pre></div>
-</div>
-<div class="tabbed-block">
-<p><strong>Where you run kubectl and helm</strong>. This writes one file for each port49d pod, such as <code>port49d-0.log</code>:</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code><span class="k">for</span><span class="w"> </span>pod<span class="w"> </span><span class="k">in</span><span class="w"> </span><span class="k">$(</span>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>get<span class="w"> </span>pods<span class="w"> </span>-l<span class="w"> </span>app.kubernetes.io/component<span class="o">=</span>port49d<span class="w"> </span>-o<span class="w"> </span>name<span class="k">)</span><span class="p">;</span><span class="w"> </span><span class="k">do</span>
-<span class="w">  </span>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span>logs<span class="w"> </span><span class="s2">"</span><span class="nv">$pod</span><span class="s2">"</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span>-R<span class="w"> </span>-c<span class="w"> </span><span class="s1">'fromjson? | select(has("event"))'</span><span class="w"> </span>&gt;<span class="w"> </span><span class="s2">"port49d-</span><span class="si">${</span><span class="nv">pod</span><span class="p">##*-</span><span class="si">}</span><span class="s2">.log"</span>
-<span class="k">done</span>
-</code></pre></div>
-</div>
-</div>
-</div>
-</li>
-<li>
-<p>Copy all the files to your policy folder, each with a name of its own, such as <code>port49d-b.log</code> for the second server. Give them to
-   <a href="../../../reference/commands/port49/#port49-keys-status"><code>port49 keys status</code></a>. With NetBox or Nautobot,
-   <a href="../../../install/devices/move-from-a-file/#export">export the inventory</a> first.</p>
-<p>On <strong>your computer</strong>:</p>
-<div class="highlight"><span class="filename">On your computer, in your policy folder</span><pre><span></span><code>port49<span class="w"> </span>keys<span class="w"> </span>status<span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml<span class="w"> </span>port49d-*.log
-</code></pre></div>
-</li>
-</ol>
-<p>It lists the version that each device used last:</p>
-<table>
-<thead>
-<tr>
-<th>Beside a device</th>
-<th>What to do</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>the old version</td>
-<td>Give it the new key.</td>
-</tr>
-<tr>
-<td><code>(never seen in the log)</code></td>
-<td>It may have the old key. Log in to it once, then run the report again.</td>
-</tr>
-<tr>
-<td><code>refused by port49d</code></td>
-<td>Nobody can log in there through port49. Fix the reason shown, then run the report again.</td>
-</tr>
-<tr>
-<td><code>(set to TLS in the inventory)</code></td>
-<td>Check that it has logged in over TLS, or give it the new key.</td>
-</tr>
-<tr>
-<td><code>(not in the inventory)</code></td>
-<td>Nothing, if you removed it.</td>
-</tr>
-</tbody>
-</table>
-<div class="admonition warning">
-<p class="admonition-title">Don't go on with an incomplete report</p>
-<p>If it says that it couldn't read a line or place a record, a device with the old key may be hidden there (<a href="../../../agents/operate/#device-keys">every case</a>).</p>
-</div>
+<ul>
+<li><strong>Keep:</strong> do what the lines below it say, then ask again. A device counts after its next login. After the last one, the answer can take 15 minutes, and sometimes
+  a day. The command then says until when.</li>
+<li><strong>Can go:</strong> first check the devices it names, if any. port49 can't see a server that a device hasn't used since the change, so make sure that each device has the new key for every port49d server.</li>
+</ul>
+<p><a href="../../../reference/commands/port49/#port49-keys-status"><code>port49 keys status --devices</code></a> lists every device, and <code>--csv</code> gives you a file for a spreadsheet. With several regions, ask a broker in each region.</p>
+<p><strong>If the broker can't answer,</strong> port49 can also <a href="../../../agents/operate/#keys-from-logs">read it from port49d's logs</a>.</p>
 <h2 id="6-take-the-old-key-away">6. Take the old key away<a class="headerlink" href="#6-take-the-old-key-away" title="Permanent link">&para;</a></h2>
 <ol>
 <li>Take the <code>accept:</code> lines out of the policy, and put it in place. port49d logs <code>version 1 removed</code>.</li>
 <li>
 <p>Then delete the old file.</p>
-<div class="tabbed-set tabbed-alternate" data-tabs="3:3"><input checked="checked" id="__tabbed_3_1" name="__tabbed_3" type="radio" /><input id="__tabbed_3_2" name="__tabbed_3" type="radio" /><input id="__tabbed_3_3" name="__tabbed_3" type="radio" /><div class="tabbed-labels"><label for="__tabbed_3_1">systemd</label><label for="__tabbed_3_2">Containers</label><label for="__tabbed_3_3">Helm</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:3"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><input id="__tabbed_2_3" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">systemd</label><label for="__tabbed_2_2">Containers</label><label for="__tabbed_2_3">Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <p>On <strong>every port49d server</strong>:</p>
