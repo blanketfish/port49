@@ -329,7 +329,7 @@ func TestAnUnknownDeviceOnTheOldKeyBlocksForADay(t *testing.T) {
 	if d := cDevice(t, s, "leaf-99"); d.State != "not_in_inventory" || d.Version != 2 {
 		t.Fatalf("%+v", d)
 	}
-	if !strings.Contains(strings.Join(cVersion(t, s, "prod", 2).Why, "\n"), "leaf-99 used version 2 in the last day, and this broker's inventory has no such device with this key. If the device is new, or was just set to TLS, wait until the broker has it.") {
+	if !strings.Contains(strings.Join(cVersion(t, s, "prod", 2).Why, "\n"), "leaf-99 used version 2 at aaa-1 23 hours ago, and this broker's inventory has no such device with this key. If the device is new, wait until the broker has it. If it was set to TLS, this ends at 2026-12-27 10:00 UTC, a day after that use.") {
 		t.Fatalf("%v", cVersion(t, s, "prod", 2).Why)
 	}
 	in.Uses[2] = cUse("leaf-99", 50, 2, "aaa-1", 25*time.Hour)

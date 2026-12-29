@@ -521,11 +521,13 @@ func unknownDevices(in Input, keys map[string]*keyInfo, inventory map[string]str
 		name := printsafe.Line(u.Device, 80)
 		if other, ok := inventory[u.Device]; ok {
 			x.other = other
-			x.line = fmt.Sprintf("%s used version %d of this key in the last day, and this broker's inventory has it under the key %s. "+
-				"If it was moved, wait until the broker has the change.", name, u.Version, printsafe.Line(other, 80))
+			x.line = fmt.Sprintf("%s used version %d of this key at %s %s ago, and this broker's inventory has it under the key %s. "+
+				"If it was moved, wait until the broker has the change; otherwise this ends at %s, a day after that use.",
+				name, u.Version, printsafe.Line(u.Server, 80), span(in.Now.Sub(u.At)), printsafe.Line(other, 80), until(u))
 		} else {
-			x.line = fmt.Sprintf("%s used version %d in the last day, and this broker's inventory has no such device with this key. "+
-				"If the device is new, or was just set to TLS, wait until the broker has it.", name, u.Version)
+			x.line = fmt.Sprintf("%s used version %d at %s %s ago, and this broker's inventory has no such device with this key. "+
+				"If the device is new, wait until the broker has it. If it was set to TLS, this ends at %s, a day after that use.",
+				name, u.Version, printsafe.Line(u.Server, 80), span(in.Now.Sub(u.At)), until(u))
 		}
 		out[u.KeyRef] = append(out[u.KeyRef], x)
 	}

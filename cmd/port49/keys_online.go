@@ -149,6 +149,7 @@ func ago(now, t time.Time) string {
 // keyStatusTally prints each key's versions and the answer for its old ones.
 func keyStatusTally(st api.KeyStatus, w io.Writer) {
 	style := styleOf(w)
+	noOld := false
 	for i, k := range st.Keys {
 		if i > 0 {
 			fmt.Fprintln(w)
@@ -192,6 +193,7 @@ func keyStatusTally(st api.KeyStatus, w io.Writer) {
 		}
 		if oldVersions == 0 {
 			fmt.Fprintln(w, "No old version.")
+			noOld = true
 		}
 		for _, v := range k.Versions {
 			for j, why := range v.Why {
@@ -206,6 +208,11 @@ func keyStatusTally(st api.KeyStatus, w io.Writer) {
 				}
 				fmt.Fprintln(w, text)
 			}
+		}
+	}
+	if noOld { // with an old version its sentence carries the problems; without one nothing else would say them
+		for _, p := range st.Problems {
+			fmt.Fprintln(w, style.Yellow(keySentence(p)))
 		}
 	}
 	if st.TLSDevices > 0 {

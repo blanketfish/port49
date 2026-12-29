@@ -149,6 +149,17 @@ func TestKeysStatusDoneIsGreenOnlyAtATerminal(t *testing.T) {
 	}
 }
 
+// With no old version there is no sentence to carry the problems, so the tally prints them.
+func TestKeysStatusSaysTheProblemsWhenThereIsNoOldVersion(t *testing.T) {
+	st := api.KeyStatus{At: keyAt, Problems: []string{"No port49d has reported yet. port49d's log says why."},
+		Keys: []api.KeyProgress{{KeyRef: "prod_key", Devices: 3, NotSeen: 3, Versions: []api.KeyVersion{{Version: 3, State: "current"}}}}}
+	keyStub(t, 200, st)
+	_, out, _ := runKeys(t)
+	if !strings.Contains(out, "No old version.") || !strings.Contains(out, "No port49d has reported yet. port49d's log says why.") {
+		t.Fatalf("%q", out)
+	}
+}
+
 // Names are the devices' or the broker's, not ours: nothing in them reaches a
 // terminal or splits a line or a field.
 func TestAHostileNameIsSafeInEveryForm(t *testing.T) {
