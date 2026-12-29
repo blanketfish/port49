@@ -39,9 +39,17 @@ func TestAnOldClientCAKeySaysTheNewOne(t *testing.T) {
 	if _, err := loadWith(t, old); err == nil || !strings.Contains(err.Error(), "`trust_anchor_file` is now called `client_ca_file`") {
 		t.Errorf("trust_anchor_file: %v", err)
 	}
-	alone := strings.Replace(brokerBlock, "  identity:\n    humans:\n      - {type: x509, client_ca_file: /etc/port49/clients-ca.pem}\n",
+	alone := strings.Replace(brokerBlock, "  identity:\n    humans:\n      - {type: certificate, client_ca_file: /etc/port49/clients-ca.pem}\n",
 		"  client_ca_file: /etc/port49/clients-ca.pem\n", 1)
 	if _, err := loadWith(t, alone); err == nil || !strings.Contains(err.Error(), "`client_ca_file` is now called `broker.identity.humans[].client_ca_file`") {
 		t.Errorf("broker-wide client_ca_file: %v", err)
+	}
+}
+
+// The old word of a verifier's type is refused with the new one.
+func TestAnOldVerifierTypeSaysTheNewOne(t *testing.T) {
+	old := strings.Replace(brokerBlock, "type: certificate", "type: x509", 1)
+	if _, err := loadWith(t, old); err == nil || !strings.Contains(err.Error(), "`x509` is now called `certificate`") {
+		t.Errorf("type x509: %v", err)
 	}
 }

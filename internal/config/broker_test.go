@@ -14,7 +14,7 @@ const brokerBlock = `broker:
   tls_key_file: /etc/port49/broker-key.pem
   identity:
     humans:
-      - {type: x509, client_ca_file: /etc/port49/clients-ca.pem}
+      - {type: certificate, client_ca_file: /etc/port49/clients-ca.pem}
   policy_file: /etc/port49/policy.yaml
   revocations_file: /var/lib/port49/revocations.json
   certificate_status: {disabled: true}

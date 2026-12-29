@@ -283,9 +283,9 @@ broker:
 
 | Key | Type | Default | What it is for |
 |---|---|---|---|
-| <a id="broker-identity-humans"></a>`broker.identity.humans` | block |  | How people sign in: `x509` (certificate), `oidc` (identity provider) or `directory_password`. One entry for each way. |
-| <a id="broker-identity-humans-type"></a>`broker.identity.humans.[].type` | string |  | The way to sign in: `x509`, `oidc` or `directory_password`. |
-| <a id="broker-identity-humans-client_ca_file"></a>`broker.identity.humans.[].client_ca_file` | string |  | `x509`: the one CA certificate that signs people's certificates. |
+| <a id="broker-identity-humans"></a>`broker.identity.humans` | block |  | How people sign in: `certificate` (certificate), `oidc` (identity provider) or `directory_password`. One entry for each way. |
+| <a id="broker-identity-humans-type"></a>`broker.identity.humans.[].type` | string |  | The way to sign in: `certificate`, `oidc` or `directory_password`. |
+| <a id="broker-identity-humans-client_ca_file"></a>`broker.identity.humans.[].client_ca_file` | string |  | `certificate`: the one CA certificate that signs people's certificates. |
 | <a id="broker-identity-humans-issuer"></a>`broker.identity.humans.[].issuer` | string | required | `oidc`: your provider's issuer URL, spelled exactly as in its discovery document. It must send `auth_time` in ID tokens. |
 | <a id="broker-identity-humans-client_id"></a>`broker.identity.humans.[].client_id` | string |  | `oidc`, required: the client id you registered for port49. |
 | <a id="broker-identity-humans-principal_claim"></a>`broker.identity.humans.[].principal_claim` | string | `preferred_username` | `oidc`, required: the claim that names the person: `preferred_username` (needs `scopes: [profile]`), `email` (needs `scopes: [email]`) or `upn`. Choose one that only your provider's administrators can set. |
@@ -311,17 +311,17 @@ For [script and machine identities](../../install/script-identities.md).
 broker:
   identity:
     machines:
-      - type: x509
+      - type: certificate
         client_ca_file: /etc/port49/broker/workload-ca.pem
         spiffe_trust_domains: [example.com]
 ```
 
 | Key | Type | Default | What it is for |
 |---|---|---|---|
-| <a id="broker-identity-machines"></a>`broker.identity.machines` | block |  | How scripts and workloads sign in: `x509` (certificate), `oidc` (client credentials) or `k8s` (service account token). |
-| <a id="broker-identity-machines-type"></a>`broker.identity.machines.[].type` | string |  | The way to sign in: `x509`, `oidc` or `k8s`. |
-| <a id="broker-identity-machines-client_ca_file"></a>`broker.identity.machines.[].client_ca_file` | string |  | `x509`: the one CA certificate that signs workload certificates. Not the same file as under `humans`. |
-| <a id="broker-identity-machines-spiffe_trust_domains"></a>`broker.identity.machines.[].spiffe_trust_domains` | list of string |  | `x509`, required: the SPIFFE trust domains this CA may sign for. Upper and lower case differ. |
+| <a id="broker-identity-machines"></a>`broker.identity.machines` | block |  | How scripts and workloads sign in: `certificate` (certificate), `oidc` (client credentials) or `k8s` (service account token). |
+| <a id="broker-identity-machines-type"></a>`broker.identity.machines.[].type` | string |  | The way to sign in: `certificate`, `oidc` or `k8s`. |
+| <a id="broker-identity-machines-client_ca_file"></a>`broker.identity.machines.[].client_ca_file` | string |  | `certificate`: the one CA certificate that signs workload certificates. Not the same file as under `humans`. |
+| <a id="broker-identity-machines-spiffe_trust_domains"></a>`broker.identity.machines.[].spiffe_trust_domains` | list of string |  | `certificate`, required: the SPIFFE trust domains this CA may sign for. Upper and lower case differ. |
 | <a id="broker-identity-machines-issuer"></a>`broker.identity.machines.[].issuer` | string | required | `oidc` and `k8s`: the issuer URL, spelled exactly as in the discovery document. |
 | <a id="broker-identity-machines-audience"></a>`broker.identity.machines.[].audience` | string |  | `oidc` and `k8s`, required: the audience a token must be made for. |
 | <a id="broker-identity-machines-clients-client_id"></a>`broker.identity.machines.[].clients.[].client_id` | string |  | `oidc`: a client id that may sign in, as `app:<client id>`. |
@@ -331,11 +331,11 @@ broker:
 | <a id="broker-identity-machines-cluster"></a>`broker.identity.machines.[].cluster` | string |  | `k8s`, required: a name for this cluster in port49's log. |
 | <a id="broker-identity-machines-jwks"></a>`broker.identity.machines.[].jwks` | string |  | `k8s`, required: the `https` URL of the cluster's signing keys, usually the API server's `/openid/v1/jwks`. |
 | <a id="broker-identity-machines-namespaces"></a>`broker.identity.machines.[].namespaces` | list of string |  | `k8s`, required: the namespaces whose service accounts may sign in. |
-| <a id="broker-identity-machines-directory-kind"></a>`broker.identity.machines.[].directory.kind` | string |  | `x509`: how a workload finds its directory entry. Must be `spiffe_id`. |
-| <a id="broker-identity-machines-directory-attribute"></a>`broker.identity.machines.[].directory.attribute` | string |  | `x509`, required: the directory attribute that holds the SPIFFE ID. |
-| <a id="broker-identity-machines-directory-allow_weak"></a>`broker.identity.machines.[].directory.allow_weak` | boolean |  | `x509`: must be `true`. You accept that port49 trusts the name the CA wrote in the certificate. |
-| <a id="broker-identity-machines-directory-issuers"></a>`broker.identity.machines.[].directory.issuers` | list of string |  | `x509`, required: the CAs a workload certificate may come from, each as an issuer DN. |
-| <a id="broker-identity-machines-directory-user_filter"></a>`broker.identity.machines.[].directory.user_filter` | string | `broker.directory.user_filter` | `x509`: the LDAP filter for a workload's entry. Without it, `broker.directory.user_filter`. |
+| <a id="broker-identity-machines-directory-kind"></a>`broker.identity.machines.[].directory.kind` | string |  | `certificate`: how a workload finds its directory entry. Must be `spiffe_id`. |
+| <a id="broker-identity-machines-directory-attribute"></a>`broker.identity.machines.[].directory.attribute` | string |  | `certificate`, required: the directory attribute that holds the SPIFFE ID. |
+| <a id="broker-identity-machines-directory-allow_weak"></a>`broker.identity.machines.[].directory.allow_weak` | boolean |  | `certificate`: must be `true`. You accept that port49 trusts the name the CA wrote in the certificate. |
+| <a id="broker-identity-machines-directory-issuers"></a>`broker.identity.machines.[].directory.issuers` | list of string |  | `certificate`, required: the CAs a workload certificate may come from, each as an issuer DN. |
+| <a id="broker-identity-machines-directory-user_filter"></a>`broker.identity.machines.[].directory.user_filter` | string | `broker.directory.user_filter` | `certificate`: the LDAP filter for a workload's entry. Without it, `broker.directory.user_filter`. |
 
 ## `broker.certificate_status`
 
@@ -397,7 +397,7 @@ broker:
 | <a id="broker-directory-username_attribute"></a>`broker.directory.username_attribute` | string | `sAMAccountName` | The attribute with the username a device sees. |
 | <a id="broker-directory-group_name_attribute"></a>`broker.directory.group_name_attribute` | string | `cn` | The attribute with a group's name. |
 | <a id="broker-directory-member_attribute"></a>`broker.directory.member_attribute` | string | `member` | The attribute that lists a group's members. |
-| <a id="broker-directory-certificate_mapping-kind"></a>`broker.directory.certificate_mapping.kind` | string |  | How a client certificate finds its directory entry: `issuer_serial`, `sid`, `san_upn`, `san_email`, `subject_dn` or `cn`. Needed when people sign in with `x509`. All but the first two are weak: they need `allow_weak` and `issuers`. |
+| <a id="broker-directory-certificate_mapping-kind"></a>`broker.directory.certificate_mapping.kind` | string |  | How a client certificate finds its directory entry: `issuer_serial`, `sid`, `san_upn`, `san_email`, `subject_dn` or `cn`. Needed when people sign in with `certificate`. All but the first two are weak: they need `allow_weak` and `issuers`. |
 | <a id="broker-directory-certificate_mapping-attribute"></a>`broker.directory.certificate_mapping.attribute` | string |  | The attribute to compare with. Each kind has its own default, such as `userPrincipalName` for `san_upn`. |
 | <a id="broker-directory-certificate_mapping-allow_weak"></a>`broker.directory.certificate_mapping.allow_weak` | boolean |  | `true` accepts a mapping that trusts a name the CA wrote in the certificate. Set `issuers` with it. |
 | <a id="broker-directory-certificate_mapping-issuers"></a>`broker.directory.certificate_mapping.issuers` | list of string |  | The only CAs the mapping accepts, each as an issuer DN. Needed with `allow_weak`. |

@@ -54,7 +54,7 @@ On **every broker server**, add one of these entries to the config. Keep the ent
     broker:
       identity:
         machines:
-          - type: x509
+          - type: certificate
             client_ca_file: /etc/port49/broker/workload-ca.pem
             spiffe_trust_domains: ["example.com"]
       certificate_status:

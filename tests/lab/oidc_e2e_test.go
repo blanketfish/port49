@@ -69,7 +69,7 @@ func oidcE2EFiles(files map[string]string) error {
 	anchor := b[m[2]:m[3]]
 	files["port49-broker.yaml"] = b[:i] + `  identity:
     humans:
-      - {type: x509, client_ca_file: ` + anchor + `}
+      - {type: certificate, client_ca_file: ` + anchor + `}
       - type: oidc
         issuer: https://keycloak.port49.lab:18443/realms/port49-lab
         client_id: port49-cli

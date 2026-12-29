@@ -206,7 +206,7 @@ broker:
     issuance: {}
 ```
 
-**More than one.** Put one entry for each way under `humans:`. While the `x509` entry stays, keep `certificate_status` and `client-ca.pem`.
+**More than one.** Put one entry for each way under `humans:`. While the `certificate` entry stays, keep `certificate_status` and `client-ca.pem`.
 
 ## 5. Give port49 its etcd roles
 

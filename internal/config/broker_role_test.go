@@ -27,7 +27,7 @@ func brokerRoleYAML(t *testing.T) string {
 		"  listen: 127.0.0.1:0",
 		"  tls_cert_file: /etc/port49/broker.pem",
 		"  tls_key_file: /etc/port49/broker-key.pem",
-		"  identity: {humans: [{type: x509, client_ca_file: /etc/port49/clients-ca.pem}]}",
+		"  identity: {humans: [{type: certificate, client_ca_file: /etc/port49/clients-ca.pem}]}",
 		"  policy_file: /etc/port49/policy.yaml",
 		"  state_dir: " + state,
 		"  certificate_status: {disabled: true}",
@@ -419,7 +419,7 @@ func TestTheBrokersStateDirIsItsOwn(t *testing.T) {
 // A port49d with no broker of its own lets nobody log in, so a half-written broker: block is never answered with
 // "remove it".
 func TestABrokerBlockWithAKeyMissingIsNotAdvisedAway(t *testing.T) {
-	_, err := loadWith(t, "broker: {identity: {humans: [{type: x509, client_ca_file: /ca.pem}]}, tls_cert_file: /c.pem}\n")
+	_, err := loadWith(t, "broker: {identity: {humans: [{type: certificate, client_ca_file: /ca.pem}]}, tls_cert_file: /c.pem}\n")
 	if err == nil || !strings.Contains(err.Error(), "broker.revocations_file is required when broker: is present") ||
 		strings.Contains(err.Error(), "remove") {
 		t.Errorf("a broker: block with no listen: %v", err)

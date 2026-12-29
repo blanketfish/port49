@@ -98,7 +98,7 @@ func TestWithNoHumanX509OnlyTheWorkloadAnchorAccepts(t *testing.T) {
 	f.withWorkload(t)
 	f.b.NoX509 = true
 	if _, err := f.b.CertCallerOf(f.state(f.alice), f.now); !errors.Is(err, ErrUntrusted) ||
-		!strings.Contains(err.Error(), "no human x509 verifier") {
+		!strings.Contains(err.Error(), "no human certificate verifier") {
 		t.Fatalf("got %v", err)
 	}
 }

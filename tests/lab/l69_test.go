@@ -415,7 +415,7 @@ func (r *l69Run) verifier(c *kindCluster, namespaces ...string) k8sVerifier {
 // k8sBrokerFiles are port49d.yaml, policy.yaml and inventory.yaml for a broker
 // whose machines are vs and whose on-call (alice, who may revoke and lift) presses
 // a software key that chains to roots: L48's
-// localBrokerFiles with its x509 verifier replaced (certificate_status is
+// localBrokerFiles with its certificate verifier replaced (certificate_status is
 // disabled, there is none). The policy's one subject, svc_backup, is
 // l69SA.
 func k8sBrokerFiles(dir, pki, roots string, vs []k8sVerifier) (cfg, policy, inventory string) {
@@ -437,7 +437,7 @@ broker:
   tls_key_file: %s
   identity:
     humans:
-      - {type: x509, client_ca_file: %s}
+      - {type: certificate, client_ca_file: %s}
     per_login_mfa:
       hardware_key_touch: {attestation_roots_file: %s}
     machines:

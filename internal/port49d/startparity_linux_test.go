@@ -44,7 +44,7 @@ key_groups:
 var startOnly = []*regexp.Regexp{
 	regexp.MustCompile(`^(broker listening|listening|metrics|RFC 9887 listener|RFC 8907 listener off) `),
 	regexp.MustCompile(`^(signal received, draining|accounting spool drained, exiting)$`),
-	regexp.MustCompile(`^identity: (humans|machines): `),
+	regexp.MustCompile(`^identity: (humans|machines): |^identity: keys refreshed `),
 	regexp.MustCompile(`^broker: \d+ revocation\(s\) in force from `),
 	regexp.MustCompile(`^broker: certificate status checking is disabled `),
 	regexp.MustCompile(`^at most \d+ TACACS\+ connections at once `),
@@ -90,7 +90,7 @@ func TestCheckConfigSaysEveryFaultTheStartSays(t *testing.T) {
 	d.setConfig(t, func(s string) string {
 		s = strings.Replace(s, "  certificate_status: {disabled: true}\n", "  certificate_status: {disabled: true}\n"+
 			"  device_identity: {dns_suffixes: [example.net]}\n", 1)
-		return strings.Replace(s, "  client_ca_file: ", "  tls_ca_bundle_file: "+bundle+"\n  client_ca_file: ", 1)
+		return strings.Replace(s, "  identity: ", "  tls_ca_bundle_file: "+bundle+"\n  identity: ", 1)
 	})
 	start, check := warned(t, d)
 	sameLines(t, "port49d", start, check)

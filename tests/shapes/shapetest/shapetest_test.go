@@ -63,7 +63,7 @@ func TestWithAcceptV2(t *testing.T) {
 }
 
 func TestAdminRender(t *testing.T) {
-	broker := "broker:\n  identity:\n    humans:\n      - {type: x509, client_ca_file: /etc/port49/broker/broker-ca.pem}\n  policy_file: /p\n"
+	broker := "broker:\n  identity:\n    humans:\n      - {type: certificate, client_ca_file: /etc/port49/broker/broker-ca.pem}\n  policy_file: /p\n"
 	out := AdminBroker(t, broker, "/etc/port49/broker/attestation-roots.pem")
 	if strings.Contains(out, "/usr/share/port49") || !strings.Contains(out, "client_ca_file: /etc/port49/broker/broker-ca.pem") ||
 		!strings.Contains(out, "attestation_roots_file: /etc/port49/broker/attestation-roots.pem") {

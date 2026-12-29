@@ -55,7 +55,7 @@ config:
     broker:
       identity:
         humans:
-          - {type: x509, client_ca_file: /etc/port49/sign-in-ca/people-ca.pem}
+          - {type: certificate, client_ca_file: /etc/port49/sign-in-ca/people-ca.pem}
           - {type: directory_password, principal_domains: [corp.example.com], second_factor: totp}
       directory:
         servers:

@@ -33,7 +33,7 @@ var startWriters = map[string]struct {
 	"tlsListener.sayUnidentifiable":    {1, "shared, through unidentifiableLine"},
 	"announceDirectory": {11, "sayUnmappedGroups is shared; the rest says the directory settings back, and standing " +
 		"advice about them"},
-	"announceIdentity": {10, "left out: the identity settings said back, and standing advice about them"},
+	"announceIdentity": {9, "left out: the identity settings said back, and standing advice about them"},
 	"announceTransports": {3, "sayUnserved is shared; left out: what the listeners opened, and RFC 9887's advice on " +
 		"running two"},
 	"tlsListener.apply": {5, "sayExpired and sayUnidentifiable are shared; the rest says what was loaded"},

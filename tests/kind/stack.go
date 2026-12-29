@@ -482,7 +482,7 @@ config:
       certificate_status: {disabled: true}
       identity:
         humans:
-          - {type: x509, client_ca_file: /etc/port49/sign-in-ca/people-ca.pem}
+          - {type: certificate, client_ca_file: /etc/port49/sign-in-ca/people-ca.pem}
           - {type: oidc, issuer: `+s.idp.URL+`, client_id: port49-cli, principal_claim: email,
              principal_domains: [example.com], ca_file: /etc/port49/sign-in-ca/idp-ca.pem}
         issuance: {}

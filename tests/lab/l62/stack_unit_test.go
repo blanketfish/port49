@@ -81,14 +81,14 @@ func TestL62UnitBrokerConfigNamesTheRealmAndIssuance(t *testing.T) {
 
 func TestL62UnitBrokerConfigRefusesWhatItCannotFollow(t *testing.T) {
 	for name, in := range map[string]string{
-		"no identity":     "broker:\n  listen: \":8443\"\n",
-		"the shorthand":   "broker:\n  client_ca_file: a\n",
-		"two identities":  "broker:\n  identity:\n    humans:\n      - {type: x509, client_ca_file: a}\n  identity:\n    humans:\n      - {type: x509, client_ca_file: b}\n",
-		"no x509 entry":   "broker:\n  identity:\n    humans: []\n",
-		"has issuance":    "broker:\n  identity:\n    issuance: {}\n    humans:\n      - {type: x509, client_ca_file: a}\n",
-		"has an oidc one": "broker:\n  identity:\n    humans:\n      - {type: x509, client_ca_file: a}\n      - type: oidc\n",
-		"empty":           "",
-		"commented out":   "broker:\n  # identity:\n  #   humans:\n",
+		"no identity":          "broker:\n  listen: \":8443\"\n",
+		"the shorthand":        "broker:\n  client_ca_file: a\n",
+		"two identities":       "broker:\n  identity:\n    humans:\n      - {type: certificate, client_ca_file: a}\n  identity:\n    humans:\n      - {type: certificate, client_ca_file: b}\n",
+		"no certificate entry": "broker:\n  identity:\n    humans: []\n",
+		"has issuance":         "broker:\n  identity:\n    issuance: {}\n    humans:\n      - {type: certificate, client_ca_file: a}\n",
+		"has an oidc one":      "broker:\n  identity:\n    humans:\n      - {type: certificate, client_ca_file: a}\n      - type: oidc\n",
+		"empty":                "",
+		"commented out":        "broker:\n  # identity:\n  #   humans:\n",
 	} {
 		if _, err := rewriteBrokerConfig(in); err == nil {
 			t.Errorf("%s: no error", name)

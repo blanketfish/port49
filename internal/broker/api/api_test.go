@@ -27,7 +27,7 @@ func TestAMintItemPrintsNoToken(t *testing.T) {
 }
 
 func TestConfigNamesHumanOIDCVerifiers(t *testing.T) {
-	b, err := json.Marshal(Config{Methods: []string{"x509", "oidc"},
+	b, err := json.Marshal(Config{Methods: []string{"certificate", "oidc"},
 		OIDC: []OIDCProvider{{Issuer: "https://sso.example.com/realms/corp", ClientID: "port49-cli",
 			Scopes: []string{"openid", "email"}}}})
 	if err != nil {
@@ -37,7 +37,7 @@ func TestConfigNamesHumanOIDCVerifiers(t *testing.T) {
 	if !strings.Contains(string(b), want) {
 		t.Fatalf("%s lacks %s", b, want)
 	}
-	b, _ = json.Marshal(Config{Methods: []string{"x509"}})
+	b, _ = json.Marshal(Config{Methods: []string{"certificate"}})
 	if strings.Contains(string(b), `"oidc"`) {
 		t.Fatalf("a certificate-only config names oidc: %s", b)
 	}

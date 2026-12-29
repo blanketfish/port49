@@ -20,7 +20,7 @@ On **every broker server**:
 broker:
   identity:
     humans:
-      - {type: x509, client_ca_file: /etc/port49/broker/client-ca.pem}
+      - {type: certificate, client_ca_file: /etc/port49/broker/client-ca.pem}
 ```
 
 [`client_ca_file`](../../reference/config/port49d.md#broker-identity-humans-client_ca_file) holds one CA certificate. This is how port49

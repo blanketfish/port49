@@ -86,7 +86,7 @@ func TestTheStartSaysWhenAdminCallsHaveNoAttestationRoots(t *testing.T) {
 	}
 }
 
-// With require_hardware_key_touch on beside an x509 verifier, the start says what check-config says: the
+// With require_hardware_key_touch on beside a certificate verifier, the start says what check-config says: the
 // setting does not reach a certificate from the organization's own CA. With it off, nothing; and with the
 // roots unusable, the start says that no one can log in.
 func TestTheStartSaysTheTouchSettingDoesNotReachTheOrganizationsOwnCA(t *testing.T) {

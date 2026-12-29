@@ -337,7 +337,7 @@ func TestTheStackEnforcesBaselineOnItsNamespace(t *testing.T) {
 // it on, with the human OIDC verifier it needs and the x509 anchor a list in config.broker would otherwise replace.
 func TestTheStackTurnsOnIssuance(t *testing.T) {
 	src := read(t, "tests", "kind", "stack.go")
-	for _, want := range []string{"issuance: {}", "type: oidc", "type: x509, client_ca_file: /etc/port49/sign-in-ca/people-ca.pem"} {
+	for _, want := range []string{"issuance: {}", "type: oidc", "type: certificate, client_ca_file: /etc/port49/sign-in-ca/people-ca.pem"} {
 		if !strings.Contains(src, want) {
 			t.Errorf("tests/kind/stack.go's broker values lack %q", want)
 		}

@@ -38,7 +38,7 @@ type tlsRead struct {
 type brokerFiles struct {
 	cert     tls.Certificate
 	leaf     *x509.Certificate // the server certificate, nil in check mode when it was refused
-	human    namedAnchor       // its cert nil for a broker with no x509 verifier
+	human    namedAnchor       // its cert nil for a broker with no certificate verifier
 	workload *namedAnchor      // nil without broker.identity.machines[].client_ca_file
 }
 
@@ -68,7 +68,7 @@ func readBrokerFiles(cfg config.Config, check bool) (*brokerFiles, []error) {
 		if bc.ClientCAFile == "" {
 			// An OIDC-only broker has no client_ca_file to name (plan 7h).
 			return fmt.Errorf("broker TLS files (tls_cert_file %s, tls_key_file %s; an OIDC-only "+
-				"broker has no x509 verifier): %w", bc.TLSCertFile, bc.TLSKeyFile, err)
+				"broker has no certificate verifier): %w", bc.TLSCertFile, bc.TLSKeyFile, err)
 		}
 		return fmt.Errorf("broker TLS files (tls_cert_file %s, tls_key_file %s, client_ca_file %s): %w",
 			bc.TLSCertFile, bc.TLSKeyFile, bc.ClientCAFile, err)

@@ -4,7 +4,7 @@ broker:
   listen: "127.0.0.1:8449"
   tls_cert_file: tests/lab/logs/slice-pki/broker.pem
   tls_key_file: tests/lab/logs/slice-pki/broker-key.pem
-  identity: {humans: [{type: x509, client_ca_file: tests/lab/logs/slice-pki/broker-ca.pem}]}
+  identity: {humans: [{type: certificate, client_ca_file: tests/lab/logs/slice-pki/broker-ca.pem}]}
   policy_file: tests/lab/quarantine/policy.yaml
   revocations_file: tests/lab/logs/revocations.json
   # The lab checks no certificate status: its throwaway CA publishes no CRL.

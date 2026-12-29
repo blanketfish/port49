@@ -183,7 +183,7 @@ subjects:
 |---|---|---|
 | <a id="subjects-name"></a>`subjects.[].name` | string | The subject's name. Required and unique. |
 | <a id="subjects-group"></a>`subjects.[].group` | string | A directory group of people, as a DN or a group name. Give `group` or `principal` (or `machine_group`), exactly one. The usernames come from the directory; do not set `username`. |
-| <a id="subjects-machine_group"></a>`subjects.[].machine_group` | string | A directory group of workloads, which needs a `directory` block on the broker's `x509` machines verifier. Not with `group`. Do not set `username`. |
+| <a id="subjects-machine_group"></a>`subjects.[].machine_group` | string | A directory group of workloads, which needs a `directory` block on the broker's `certificate` machines verifier. Not with `group`. Do not set `username`. |
 | <a id="subjects-principal"></a>`subjects.[].principal` | string or list of string | A list of principals: `user:<email>` (lowercase), a SPIFFE ID, `system:serviceaccount:<namespace>:<name>` or `app:<client_id>`. Do not mix people and machines in one subject; a principal belongs to one subject. |
 | <a id="subjects-username"></a>`subjects.[].username` | string | The username the device sends, for a `principal` subject that has no directory to derive it from. Printable ASCII, already canonical (lowercase, no `DOMAIN\` prefix, no `@suffix`), unique across subjects, and never `remote`, `p49-*` or a platform system user. |
 | <a id="subjects-enable"></a>`subjects.[].enable` | string | What the enable command on a device takes to give the subject more privilege: `none` (default), `auto` or `token`. |

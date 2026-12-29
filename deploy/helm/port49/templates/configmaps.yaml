@@ -72,7 +72,7 @@ broker:
   identity:
     {{- if .Values.broker.signInCASecret }}
     humans:
-      - {type: x509, client_ca_file: /etc/port49/sign-in-ca/people-ca.pem}
+      - {type: certificate, client_ca_file: /etc/port49/sign-in-ca/people-ca.pem}
     {{- end }}
     per_login_mfa:
       {{- if .Values.broker.attestationRootsConfigMap }}

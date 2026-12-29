@@ -82,7 +82,7 @@ func TestTheDirectoryStartLines(t *testing.T) {
 	}
 }
 
-// With no x509 verifier there is no certificate mapping, and the start says
+// With no certificate verifier there is no certificate mapping, and the start says
 // so rather than naming a kind that is empty (plan 9e).
 func TestTheStartSaysThereIsNoCertificateMapping(t *testing.T) {
 	cfg := brokerConfig(t, directoryPolicy)
@@ -92,7 +92,7 @@ func TestTheStartSaysThereIsNoCertificateMapping(t *testing.T) {
 	var out syncBuffer
 	announceDirectory(&out, "port49-broker", cfg, buildPolicy(t, cfg, directoryPolicy))
 	got := out.String()
-	if !strings.Contains(got, "port49-broker: directory: no certificate mapping (no x509 verifier); principal from "+
+	if !strings.Contains(got, "port49-broker: directory: no certificate mapping (no certificate verifier); principal from "+
 		"userPrincipalName, username from sAMAccountName; nested groups in_chain under ou=groups,dc=corp,dc=example\n") ||
 		strings.Contains(got, "certificates map by") {
 		t.Errorf("the start lines:\n%s", got)

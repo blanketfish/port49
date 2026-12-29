@@ -126,10 +126,10 @@ func writeWorkloadRunConfig(t *testing.T, b *config.BrokerConfig, pki string) st
 	if err != nil {
 		t.Fatal(err)
 	}
-	identity := fmt.Sprintf("  identity:\n    humans: [{type: x509, client_ca_file: %s}]\n"+
-		"    machines: [{type: x509, client_ca_file: %s, spiffe_trust_domains: [port49.test]}]\n",
+	identity := fmt.Sprintf("  identity:\n    humans: [{type: certificate, client_ca_file: %s}]\n"+
+		"    machines: [{type: certificate, client_ca_file: %s, spiffe_trust_domains: [port49.test]}]\n",
 		b.ClientCAFile, filepath.Join(pki, testpki.WorkloadCA))
-	text := strings.Replace(string(raw), fmt.Sprintf("  client_ca_file: %s\n", b.ClientCAFile), identity, 1)
+	text := strings.Replace(string(raw), fmt.Sprintf("  identity: {humans: [{type: certificate, client_ca_file: %s}]}\n", b.ClientCAFile), identity, 1)
 	if err := os.WriteFile(cfgPath, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -214,7 +214,7 @@ func workloadClient(t *testing.T, brokerAddr, pki, workDir string) *workload.Cli
 // certificate still mints beside it (decision 40; spec §14).
 func TestAWorkloadMintsAndLogsInThroughPort49d(t *testing.T) {
 	brokerAddr, tacacsAddr, pki, workDir, out, _ := startWorkloadDaemon(t)
-	for _, want := range []string{"identity: machines: x509 (trust anchor ", "SPIFFE trust domains port49.test"} {
+	for _, want := range []string{"identity: machines: certificate (client CA ", "SPIFFE trust domains port49.test"} {
 		if !strings.Contains(out.String(), want) {
 			t.Fatalf("the start lines lack %q:\n%s", want, out.String())
 		}

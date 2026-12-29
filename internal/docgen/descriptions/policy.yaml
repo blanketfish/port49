@@ -228,7 +228,7 @@ defaults.per_login_mfa.applies_to_machines:
   full: "A directory group of people, as a DN or a group name. Give `group` or `principal` (or `machine_group`), exactly one. The usernames come from the directory; do not set `username`."
 "subjects.[].machine_group":
   short: "A directory group of workloads."
-  full: "A directory group of workloads, which needs a `directory` block on the broker's `x509` machines verifier. Not with `group`. Do not set `username`."
+  full: "A directory group of workloads, which needs a `directory` block on the broker's `certificate` machines verifier. Not with `group`. Do not set `username`."
 "subjects.[].principal":
   short: "People or workloads by name: `user:<email>`, a SPIFFE ID, `system:serviceaccount:<namespace>:<name>` or `app:<client_id>`. Don't mix people and workloads."
   full: "A list of principals: `user:<email>` (lowercase), a SPIFFE ID, `system:serviceaccount:<namespace>:<name>` or `app:<client_id>`. Do not mix people and machines in one subject; a principal belongs to one subject."

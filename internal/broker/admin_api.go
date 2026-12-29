@@ -297,7 +297,7 @@ func (b *Broker) revocationsList(w http.ResponseWriter, r *http.Request) {
 	for _, m := range rs {
 		mark := api.Revocation{Since: m.At.UTC().Format(time.RFC3339), Origin: m.Origin, LandedAfterLift: m.LandedAfterLift}
 		if i := strings.LastIndex(m.Key, "|"); m.Kind == store.RevocationCert && i >= 0 {
-			mark.Kind, mark.CertIssuer, mark.CertSerial = "cert", m.Key[:i], m.Key[i+1:]
+			mark.Kind, mark.CertIssuer, mark.CertSerial = store.RevocationCert, m.Key[:i], m.Key[i+1:]
 		} else {
 			mark.Kind, mark.Principal = "principal", m.Key
 		}

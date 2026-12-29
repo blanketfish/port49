@@ -49,7 +49,7 @@ func TestNewRegistersEveryMetric(t *testing.T) {
 	m.TokensSuperseded.Inc()
 	m.CeilingWarnings.Inc()
 	m.Revocations.WithLabelValues("principal", "applied").Inc()
-	m.RevocationsInForce.WithLabelValues("cert").Set(1)
+	m.RevocationsInForce.WithLabelValues("certificate").Set(1)
 	m.RevocationsFileFailed.Set(0)
 	m.CertStatusChecks.WithLabelValues("broker", "crl", "good").Inc()
 	m.CRLLoads.WithLabelValues("broker", "corp_issuing", "loaded").Inc()

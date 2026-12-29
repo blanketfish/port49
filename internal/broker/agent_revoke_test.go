@@ -17,7 +17,7 @@ import (
 // connection credential_revoked rather than hanging up on it, which the
 // agent would read as a broker that restarted and keep its session.
 func TestARevocationEndsTheAgentsSession(t *testing.T) {
-	for _, by := range []string{"principal", "cert"} {
+	for _, by := range []string{"principal", "certificate"} {
 		t.Run(by, func(t *testing.T) {
 			f := newFixture(t, 8)
 			addr, bl := serveThrough(t, f, DefaultListenerLimits, nil)
@@ -33,7 +33,7 @@ func TestARevocationEndsTheAgentsSession(t *testing.T) {
 				t.Fatalf("a mint before the revocation: %v", err)
 			}
 			req := RevokeRequest{Principal: "user:alice@example.com", Origin: "t"}
-			if by == "cert" {
+			if by == "certificate" {
 				req = RevokeRequest{Issuer: f.alice.Leaf.Issuer.String(), Serial: f.alice.Leaf.SerialNumber.Text(16),
 					Origin: "t"}
 			}

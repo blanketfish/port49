@@ -20,7 +20,7 @@ import (
 	"github.com/blanketfish/port49/internal/testpki"
 )
 
-const noX509Line = "no x509 verifier is configured, so no client certificate's status is checked"
+const noX509Line = "no certificate verifier is configured, so no client certificate's status is checked"
 
 // brokerWithIdentity rewrites the port49-broker.yaml at cfg to name an OIDC
 // human verifier at iss (its CA in a file beside it), with an x509 anchor
@@ -35,7 +35,7 @@ func brokerWithIdentity(t *testing.T, f *fleet, cfg string, iss *oidctest.Issuer
 	ca := writeFile(t, filepath.Dir(cfg), "idp-ca.pem", iss.CertPEM())
 	identity := "  identity:\n    humans:\n"
 	if withX509 {
-		identity += "      - {type: x509, client_ca_file: " + filepath.Join(f.pki, testpki.LabCA) + "}\n"
+		identity += "      - {type: certificate, client_ca_file: " + filepath.Join(f.pki, testpki.LabCA) + "}\n"
 	}
 	identity += fmt.Sprintf("      - {type: oidc, issuer: %q, client_id: port49-cli, principal_claim: email, "+
 		"principal_domains: [example.com], ca_file: %s}\n", iss.URL, ca)
@@ -46,7 +46,7 @@ func brokerWithIdentity(t *testing.T, f *fleet, cfg string, iss *oidctest.Issuer
 	} else {
 		identity += "    issuance: {}\n"
 	}
-	body := regexp.MustCompile(`(?m)^  client_ca_file: .*\n`).ReplaceAllLiteral(raw, []byte(identity))
+	body := regexp.MustCompile(`(?m)^  identity: \{humans: .*\n`).ReplaceAllLiteral(raw, []byte(identity))
 	if !withX509 {
 		body = regexp.MustCompile(`(?m)^  certificate_status: .*\n`).ReplaceAllLiteral(body, nil)
 	}
@@ -108,7 +108,7 @@ func TestAnOIDCOnlyPort49dStartsAndSaysItChecksNoCertificate(t *testing.T) {
 	identity := fmt.Sprintf("  identity:\n    humans:\n      - {type: oidc, issuer: %q, client_id: port49-cli, "+
 		"principal_claim: email, principal_domains: [example.com], ca_file: %s}\n"+
 		"    issuance: {}\n", iss.URL, ca)
-	body := regexp.MustCompile(`(?m)^  client_ca_file: .*\n`).ReplaceAllLiteral(raw, []byte(identity))
+	body := regexp.MustCompile(`(?m)^  identity: \{humans: .*\n`).ReplaceAllLiteral(raw, []byte(identity))
 	body = regexp.MustCompile(`(?m)^  certificate_status:\n(    .*\n)*`).ReplaceAllLiteral(body, nil)
 	if err := os.WriteFile(cfgPath, body, 0o600); err != nil {
 		t.Fatal(err)

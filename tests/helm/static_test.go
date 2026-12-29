@@ -430,7 +430,7 @@ func TestTheEnrollmentsBackupWithoutAPasswordVerifierIsRefusedAtRenderOnTheGoRen
 
 // An identity of your own with a humans list renders.
 func TestAHumansListOfYourOwnRenders(t *testing.T) {
-	own := "config:\n  broker:\n    broker:\n      identity:\n        humans:\n          - {type: x509, client_ca_file: /etc/my-ca/ca.pem}\n"
+	own := "config:\n  broker:\n    broker:\n      identity:\n        humans:\n          - {type: certificate, client_ca_file: /etc/my-ca/ca.pem}\n"
 	if _, err := goRenderErr(t, baseValues(t, own)...); err != nil {
 		t.Errorf("a humans list of your own was refused: %v", err)
 	}

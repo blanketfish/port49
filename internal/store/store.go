@@ -1510,7 +1510,7 @@ func CheckRevocation(r Revocation) error {
 // Revocation kinds (spec §5.1.4; plan 7a).
 const (
 	RevocationPrincipal = "principal"
-	RevocationCert      = "cert"
+	RevocationCert      = "certificate"
 )
 
 // Revocation is a standing refusal of a principal, or of one certificate

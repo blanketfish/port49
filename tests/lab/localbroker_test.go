@@ -71,9 +71,9 @@ broker:
   tls_key_file: %s
   identity:
     humans:
-      - {type: x509, client_ca_file: %s}
+      - {type: certificate, client_ca_file: %s}
     machines:
-      - {type: x509, client_ca_file: %s, spiffe_trust_domains: [port49.lab]}
+      - {type: certificate, client_ca_file: %s, spiffe_trust_domains: [port49.lab]}
   policy_file: %s
   revocations_file: %s
   policy_watch_interval: 1s

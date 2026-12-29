@@ -816,7 +816,7 @@ func runBroker(parent context.Context, cfgPath string) error {
 	var checker *certstatus.Checker
 	cs := cfg.Broker.CertificateStatus
 	if cs == nil {
-		brokerSay("broker: no x509 verifier is configured, so no client certificate's status is checked")
+		brokerSay("broker: no certificate verifier is configured, so no client certificate's status is checked")
 	} else if cs.Disabled {
 		brokerSay("broker: certificate status checking is disabled (broker.certificate_status.disabled): a " +
 			"certificate revoked at its CA keeps minting until `port49 revoke --cert`")

@@ -83,6 +83,8 @@ var table = []Entry{
 	{Scope: "port49 inventory diff", Old: "--config", New: "--port49d-config", Search: `port49 (policy test|policy diff|inventory diff|platform export|devices check-config)[^\n]*--config\b|--config PORT49D_YAML|"(policy", "test|policy", "diff|inventory", "diff|platform", "export|devices", "check-config)"[^\n]*"--config"`},
 	{Scope: "port49 platform export", Old: "--config", New: "--port49d-config", Search: `port49 (policy test|policy diff|inventory diff|platform export|devices check-config)[^\n]*--config\b|--config PORT49D_YAML|"(policy", "test|policy", "diff|inventory", "diff|platform", "export|devices", "check-config)"[^\n]*"--config"`},
 	{Scope: "port49 devices check-config", Old: "--config", New: "--port49d-config", Search: `port49 (policy test|policy diff|inventory diff|platform export|devices check-config)[^\n]*--config\b|--config PORT49D_YAML|"(policy", "test|policy", "diff|inventory", "diff|platform", "export|devices", "check-config)"[^\n]*"--config"`},
+	{Scope: "broker.identity type", Old: "x509", New: "certificate", Search: `\btype: *x509\b|"type": *"x509"|\{type: x509\b`},
+	{Scope: "revocation kind", Old: "cert", New: "certificate", Search: `"kind": *"cert"|"by": *"cert"|\brv/cert/|RevocationCert += +"cert"`},
 	{Scope: "config.limitsYAML", Old: "per_nas_connections", New: "max_connections_per_device"},
 	{Scope: "config.BrokerConfig", Old: "max_conns_per_principal", New: "max_connections_per_principal"},
 	{Scope: "config.BrokerConfig", Old: "max_pending_conns_per_source", New: "max_pending_connections_per_source"},

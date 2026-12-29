@@ -8,9 +8,9 @@ import (
 
 const mappedLists = `  identity:
     humans:
-      - {type: x509, client_ca_file: /etc/port49/clients-ca.pem}
+      - {type: certificate, client_ca_file: /etc/port49/clients-ca.pem}
     machines:
-      - type: x509
+      - type: certificate
         client_ca_file: /etc/port49/workloads-ca.pem
         spiffe_trust_domains: [corp.example.com]
         directory:
@@ -90,10 +90,10 @@ func TestWorkloadDirectoryRefusals(t *testing.T) {
 			true, "is not an RFC 4514 DN"},
 		"a bad user_filter": {edit("          attribute: uid\n", "          attribute: uid\n          user_filter: \"(objectClass=user\"\n"),
 			true, "directory.user_filter"},
-		"on a human x509": {"  identity:\n    humans: [{type: x509, client_ca_file: /a.pem, directory: {kind: spiffe_id}}]\n",
-			true, "broker.identity.humans[0]: type x509 takes client_ca_file alone"},
+		"on a human x509": {"  identity:\n    humans: [{type: certificate, client_ca_file: /a.pem, directory: {kind: spiffe_id}}]\n",
+			true, "broker.identity.humans[0]: type certificate takes client_ca_file alone"},
 		"on an oidc verifier": {"  identity:\n    machines: [{type: oidc, issuer: \"https://sso.corp.example.com/realms/corp\", audience: a, clients: [{client_id: svc, sub: s1}], directory: {kind: spiffe_id}}]\n",
-			true, "broker.identity.machines[0].directory is an x509 machine verifier's"},
+			true, "broker.identity.machines[0].directory is a certificate machine verifier's"},
 	} {
 		cfg := brokerWithIdentity(c.lists)
 		if c.dir {

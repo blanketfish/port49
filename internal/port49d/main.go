@@ -446,7 +446,7 @@ func buildBrokerFrom(cfg config.Config, in startInputs, st store.Store, minter *
 	}
 	srv, err := b.Server(cfg.Broker.Listen, cert, anchor)
 	if err != nil {
-		// The key an operator edits: the x509 verifier's client_ca_file when
+		// The key an operator edits: the certificate verifier's client_ca_file when
 		// there is one, else broker.identity, which must then name an OIDC verifier.
 		if cfg.Broker.ClientCAFile == "" {
 			return nil, nil, nil, fmt.Errorf("broker.identity (no x509 trust anchor is set, so it must name an oidc "+
@@ -1327,7 +1327,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 	if brk != nil {
 		cs := cfg.Broker.CertificateStatus
 		if cs == nil {
-			fmt.Fprintln(stderr, procOf(cfg)+": broker: no x509 verifier is configured, so no client certificate's "+
+			fmt.Fprintln(stderr, procOf(cfg)+": broker: no certificate verifier is configured, so no client certificate's "+
 				"status is checked")
 		} else if cs.Disabled {
 			fmt.Fprintln(stderr, "port49d: broker: certificate status checking is disabled "+

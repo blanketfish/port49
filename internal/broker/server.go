@@ -102,7 +102,7 @@ func (b *Broker) Server(addr string, cert tls.Certificate, anchor *x509.CertPool
 		clientAuth = tls.NoClientCert
 	case anchor == nil || anchor.Equal(x509.NewCertPool()):
 		return nil, errors.New("broker: the broker trusts exactly one anchor; a nil pool would mean the system " +
-			"roots, and an empty one trusts no one (a broker with no x509 verifier sets NoX509 and an OIDC or " +
+			"roots, and an empty one trusts no one (a broker with no certificate verifier sets NoX509 and an OIDC or " +
 			"directory_password verifier)")
 	default:
 		pool = anchor.Clone()

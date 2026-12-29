@@ -84,7 +84,7 @@ per certificate a day. Alert on its increase.
 broker:
   identity:
     machines:
-      - type: x509
+      - type: certificate
         client_ca_file: /etc/port49/workload-ca.pem
         spiffe_trust_domains: [corp.example.com]
 ```

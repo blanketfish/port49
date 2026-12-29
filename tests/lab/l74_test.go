@@ -477,7 +477,7 @@ broker:
   listen: "%[1]s:8443"
   tls_cert_file: %[3]s
   tls_key_file: %[4]s
-  identity: {humans: [{type: x509, client_ca_file: %[5]s}]}
+  identity: {humans: [{type: certificate, client_ca_file: %[5]s}]}
   policy_file: %[2]s/policy.yaml
   state_dir: %[6]s
   policy_watch_interval: 5s

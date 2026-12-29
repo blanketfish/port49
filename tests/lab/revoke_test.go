@@ -486,7 +486,7 @@ func TestRevokeEndToEnd(t *testing.T) {
 		})
 		certRevokes := 0
 		for _, r := range recs {
-			if str(r, "event") == "revoke" && str(sub(r, "revocation"), "by") == "cert" {
+			if str(r, "event") == "revoke" && str(sub(r, "revocation"), "by") == "certificate" {
 				certRevokes++
 			}
 		}

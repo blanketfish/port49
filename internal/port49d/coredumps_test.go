@@ -43,7 +43,7 @@ func TestSubcommandsTurnCoreDumpsOffBeforeTheyReadAnything(t *testing.T) {
 		start func([]string) int
 		args  []string
 	}{
-		{"port49d", Main, []string{"key diagnose", "--config", absent}},
+		{"port49d", Main, []string{"key", "diagnose", "--config", absent}},
 		{"port49d", Main, []string{"revoke", "--offline", "--config", absent}},
 		{"port49-broker", BrokerMain, []string{"revoke", "--offline", "--config", absent}},
 	} {

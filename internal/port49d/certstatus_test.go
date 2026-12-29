@@ -453,7 +453,7 @@ func TestRunRevokesACertificateANewListNames(t *testing.T) {
 		t.Fatalf("alice with no list in force, under allow: %s %v", reply(status, body), err)
 	}
 	close(release)
-	waitUntil(t, "alice's mark in revocations_file", fileHolds(b.RevocationsFile, `"kind": "cert"`))
+	waitUntil(t, "alice's mark in revocations_file", fileHolds(b.RevocationsFile, `"kind": "certificate"`))
 	raw, err := os.ReadFile(b.RevocationsFile)
 	if err != nil {
 		t.Fatal(err)

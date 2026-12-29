@@ -194,7 +194,7 @@ func (fb *fakeBroker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, ref.status, ref.e)
 	case "/v1/config":
-		writeJSON(w, 200, api.Config{Methods: []string{"x509"}, MaxSessionAgeSeconds: 60, BatchMax: 10,
+		writeJSON(w, 200, api.Config{Methods: []string{"certificate"}, MaxSessionAgeSeconds: 60, BatchMax: 10,
 			CeilingWarningSeconds: 1800})
 	case "/v1/refresh/challenge":
 		fb.mu.Lock()
@@ -1373,7 +1373,7 @@ func answerOne(c *tls.Conn, br *bufio.Reader) bool {
 	}
 	// A week: past the client certificate's day, so a test can move the
 	// agent's clock beyond the certificate without ending the session first.
-	var body any = api.Config{Methods: []string{"x509"}, MaxSessionAgeSeconds: 7 * 24 * 3600, BatchMax: 10}
+	var body any = api.Config{Methods: []string{"certificate"}, MaxSessionAgeSeconds: 7 * 24 * 3600, BatchMax: 10}
 	if req.URL.Path == "/v1/refresh/challenge" {
 		body = api.RefreshChallenge{Nonce: base64.RawURLEncoding.EncodeToString(make([]byte, api.RefreshNonceLen))}
 	}

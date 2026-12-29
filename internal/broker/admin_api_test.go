@@ -329,7 +329,7 @@ func TestTheListNeedsARightAndNoTouch(t *testing.T) {
 		if m := byKind["principal"]; m.Principal != carolKey || m.Origin != "test" || m.Since == "" {
 			t.Fatalf("the principal mark is %+v", m)
 		}
-		if m := byKind["cert"]; m.CertIssuer != testIssuer || m.CertSerial != "1a2b" {
+		if m := byKind[store.RevocationCert]; m.CertIssuer != testIssuer || m.CertSerial != "1a2b" {
 			t.Fatalf("the certificate mark is %+v", m)
 		}
 		if f.adminRecords(t, "admin_touch_required") != 0 {

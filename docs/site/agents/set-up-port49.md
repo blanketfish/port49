@@ -184,7 +184,7 @@ one up.
 - **Kubernetes service account tokens** are the first choice inside a cluster. The broker checks a
   projected token with the audience `port49` against the cluster's published keys. The principal is
   `system:serviceaccount:<namespace>:<name>`. No secret sits at rest.
-- **Workload certificates** are for hosts outside a cluster. The `x509` machine verifier has its own trust
+- **Workload certificates** are for hosts outside a cluster. The `certificate` machine verifier has its own trust
   anchor. The principal is the certificate's one URI SAN, a SPIFFE ID.
 - **A machine OIDC client** is for a workload that gets its token from your identity provider. The
   verifier lists the client ids it accepts, each tied to its subject. The principal is `app:<client_id>`.

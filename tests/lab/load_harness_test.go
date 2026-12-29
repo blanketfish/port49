@@ -1214,7 +1214,7 @@ broker:
   listen: %q
   tls_cert_file: %s
   tls_key_file: %s
-  identity: {humans: [{type: x509, client_ca_file: %s}]}
+  identity: {humans: [{type: certificate, client_ca_file: %s}]}
   policy_file: %s
   state_dir: %s
   policy_watch_interval: 5s

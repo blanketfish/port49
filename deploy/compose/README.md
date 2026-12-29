@@ -185,7 +185,7 @@ ls -l local/*
 Set up one of these in `config/port49-broker.yaml` now: the broker doesn't start with a half-made choice. Not sure? See
 [Which one is yours?](https://blanketfish.github.io/port49/latest/install/sign-in/which-one-is-yours/)
 
-**Client certificates.** Keep the `x509` entry, and replace the `certificate_status` line with `ocsp: {use_aia: true}` under
+**Client certificates.** Keep the `certificate` entry, and replace the `certificate_status` line with `ocsp: {use_aia: true}` under
 `certificate_status:`. That is right if your CA runs an OCSP responder, a service that says whether a certificate was revoked. Many don't, AD CS
 and step-ca among them. Then use `crls:`, or every sign-in is refused ([how](https://blanketfish.github.io/port49/latest/install/sign-in/client-certificate/)).
 
@@ -230,7 +230,7 @@ broker:
     issuance: {}
 ```
 
-**More than one.** Put one entry for each way under `humans:`. While the `x509` entry stays, keep `client-ca.pem` and set
+**More than one.** Put one entry for each way under `humans:`. While the `certificate` entry stays, keep `client-ca.pem` and set
 `certificate_status` as for client certificates.
 
 ## 5. Give port49 its etcd roles

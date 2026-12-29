@@ -41,7 +41,7 @@ func TestBrowserCommand(t *testing.T) {
 }
 
 func TestPickProvider(t *testing.T) {
-	one := api.Config{Methods: []string{"x509", "oidc"}, OIDC: []api.OIDCProvider{{Issuer: "https://a"}}}
+	one := api.Config{Methods: []string{"certificate", "oidc"}, OIDC: []api.OIDCProvider{{Issuer: "https://a"}}}
 	two := api.Config{Methods: []string{"oidc"}, OIDC: []api.OIDCProvider{{Issuer: "https://a"}, {Issuer: "https://b"}}}
 	if p, err := pickProvider(one, ""); err != nil || p.Issuer != "https://a" {
 		t.Fatalf("one: %v %v", p, err)
@@ -54,7 +54,7 @@ func TestPickProvider(t *testing.T) {
 		issuer string
 		want   string
 	}{
-		"none listed":  {api.Config{Methods: []string{"x509"}}, "", "takes no OIDC login"},
+		"none listed":  {api.Config{Methods: []string{"certificate"}}, "", "takes no OIDC login"},
 		"two unnamed":  {two, "", "name one with --issuer or oidc_issuer"},
 		"not listed":   {two, "https://c", "does not list https://c"},
 		"by its slash": {one, "https://a/", "does not list"},

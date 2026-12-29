@@ -51,7 +51,7 @@ const minimalDaemon = "encryption:\n  current: {id: v2, secret_ref: env:PORT49_E
 	"stores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://etcd-0:2379]\n"
 
 const minimalBroker = "encryption:\n  current: {id: v2, secret_ref: env:PORT49_ENC_V2}\n" +
-	"broker:\n  certificate_status: {disabled: true}\n  identity:\n    humans:\n      - {type: x509, client_ca_file: /etc/port49/broker/client-ca.pem}\n" +
+	"broker:\n  certificate_status: {disabled: true}\n  identity:\n    humans:\n      - {type: certificate, client_ca_file: /etc/port49/broker/client-ca.pem}\n" +
 	"stores:\n  directory:\n    backend: etcd\n    etcd:\n      endpoints: [https://etcd-0:2379]\n"
 
 func usesOf(c Config) map[string]PathUse {

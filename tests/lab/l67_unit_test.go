@@ -509,7 +509,7 @@ func TestL67BrokerConfigLoads(t *testing.T) {
 			if err != nil {
 				t.Fatalf("%s window %v: %v\n%s", name, window, err, files["port49d.yaml"])
 			}
-			// The one x509 verifier is the on-call's, who unlocks by certificate.
+			// The one certificate verifier is the on-call's, who unlocks by certificate.
 			if want := filepath.Join(sub, "pki", testpki.LabCA); cfg.Broker.ClientCAFile != want {
 				t.Fatalf("%s: the x509 anchor is %q, want the lab CA %q", name, cfg.Broker.ClientCAFile, want)
 			}

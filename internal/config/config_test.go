@@ -845,7 +845,7 @@ func TestWithABrokerAnOrphanIsTheDevicesProblemNotTheDaemons(t *testing.T) {
 	setKeyEnv(t)
 	orphan := write(t, "orphan.yaml", "devices:\n  - {name: orphan, addresses: [10.99.99.1]}\n")
 	body := withPolicy(fmt.Sprintf(sample, orphan)) + "broker: {listen: \"127.0.0.1:0\", tls_cert_file: c, tls_key_file: k, " +
-		"identity: {humans: [{type: x509, client_ca_file: ca}]}, policy_file: p, revocations_file: r, " +
+		"identity: {humans: [{type: certificate, client_ca_file: ca}]}, policy_file: p, revocations_file: r, " +
 		"certificate_status: {disabled: true}}\n"
 	cfg, err := Load(write(t, "f.yaml", body))
 	if err != nil {
@@ -865,7 +865,7 @@ func TestWithABrokerLoadDoesNotReadTheInventory(t *testing.T) {
 	setKeyEnv(t)
 	missing := filepath.Join(t.TempDir(), "never-read.yaml")
 	body := withPolicy(fmt.Sprintf(sample, missing)) + "broker: {listen: \"127.0.0.1:0\", tls_cert_file: c, tls_key_file: k, " +
-		"identity: {humans: [{type: x509, client_ca_file: ca}]}, policy_file: p, revocations_file: r, " +
+		"identity: {humans: [{type: certificate, client_ca_file: ca}]}, policy_file: p, revocations_file: r, " +
 		"certificate_status: {disabled: true}}\n"
 	cfg, err := Load(write(t, "f.yaml", body))
 	if err != nil {

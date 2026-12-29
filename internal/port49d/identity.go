@@ -177,10 +177,10 @@ func announceWorkloadIdentities(w io.Writer, proc string, cfg config.Config, pol
 		case err != nil:
 			continue // the policy's load refused it already
 		case m == nil:
-			lines = append(lines, fmt.Sprintf("%s (subject %s): no broker.identity.machines x509 verifier is configured",
+			lines = append(lines, fmt.Sprintf("%s (subject %s): no broker.identity.machines certificate verifier is configured",
 				id, platform.Name(ids[id])))
 		case !slices.Contains(m.TrustDomains, parsed.TrustDomain):
-			lines = append(lines, fmt.Sprintf("%s (subject %s): no machines x509 verifier lists trust domain %s",
+			lines = append(lines, fmt.Sprintf("%s (subject %s): no machines certificate verifier lists trust domain %s",
 				id, platform.Name(ids[id]), parsed.TrustDomain))
 		}
 	}
@@ -198,7 +198,7 @@ func announceIdentity(w io.Writer, proc string, cfg config.Config, _ *oidc.Set) 
 	}
 	var humans, machines []string
 	if id.X509AnchorFile != "" {
-		humans = append(humans, "x509 (trust anchor "+id.X509AnchorFile+")")
+		humans = append(humans, "certificate (client CA "+id.X509AnchorFile+")")
 	}
 	algs := func(as []oidc.Alg) string {
 		var s []string
@@ -231,7 +231,7 @@ func announceIdentity(w io.Writer, proc string, cfg config.Config, _ *oidc.Set) 
 			v.Audience, strings.Join(v.Namespaces, ", "), algs(v.Algorithms)))
 	}
 	if m := id.X509Machine; m != nil {
-		machines = append([]string{fmt.Sprintf("x509 (trust anchor %s; SPIFFE trust domains %s; principal: the "+
+		machines = append([]string{fmt.Sprintf("certificate (client CA %s; SPIFFE trust domains %s; principal: the "+
 			"certificate's one URI SAN)", m.AnchorFile, strings.Join(m.TrustDomains, ", "))}, machines...)
 	}
 	if len(humans) > 0 {

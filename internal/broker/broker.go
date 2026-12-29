@@ -91,7 +91,7 @@ type Broker struct {
 	// EnrollmentFile is the enrollment store's file on the memory backend, ""
 	// on etcd: reset-second-factor --all names the copy it keeps of a lost one.
 	EnrollmentFile string
-	// NoX509 is an OIDC-only broker (Ruling 1): no x509 verifier, so Server
+	// NoX509 is an OIDC-only broker (Ruling 1): no certificate verifier, so Server
 	// requests no client certificate and /v1/config offers no x509.
 	NoX509 bool
 	// Issuer is the broker's issuing CA (plan 9b; spec §13 decision 43): nil
@@ -378,7 +378,7 @@ func (b *Broker) config(w http.ResponseWriter, _ *http.Request) {
 	c := api.Config{MaxSessionAgeSeconds: int(b.MaxSessionAge / time.Second), BatchMax: b.BatchMax,
 		CeilingWarningSeconds: int(b.CeilingWarning / time.Second)}
 	if !b.NoX509 {
-		c.Methods = append(c.Methods, "x509")
+		c.Methods = append(c.Methods, "certificate")
 	}
 	if b.Identity != nil {
 		c.Methods = append(c.Methods, "oidc")

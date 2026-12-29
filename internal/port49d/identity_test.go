@@ -42,7 +42,7 @@ func TestTheIdentityStartLines(t *testing.T) {
 	announceIdentity(&out, "port49-broker", cfg, nil)
 	got := out.String()
 	for _, want := range []string{
-		"port49-broker: identity: humans: x509 (trust anchor /etc/port49/clients-ca.pem); oidc " + iss.URL +
+		"port49-broker: identity: humans: certificate (client CA /etc/port49/clients-ca.pem); oidc " + iss.URL +
 			" (client_id port49-cli, principal from email in corp.example.com, email_verified required; algorithms RS256)\n",
 		"port49-broker: identity: machines: oidc " + iss.URL + " (audience api://port49-svc; clients oxidized (sub " +
 			"5f3c2d1e-0000-4000-8000-000000000049); principal app:<azp>; algorithms RS256)\n",

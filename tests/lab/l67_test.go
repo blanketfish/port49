@@ -1613,7 +1613,7 @@ broker:
       - type: directory_password
         principal_domains: [corp.example.com]
         second_factor: totp
-%[5]s      - {type: x509, client_ca_file: %[16]s}
+%[5]s      - {type: certificate, client_ca_file: %[16]s}
     per_login_mfa:
       hardware_key_touch: {attestation_roots_file: %[17]s}
     issuance: {}

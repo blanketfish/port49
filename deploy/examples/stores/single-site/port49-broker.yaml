@@ -16,7 +16,7 @@ broker:
   # For OIDC sign-in, add an oidc entry under humans (the OIDC sign-in page of the docs shows one).
   identity:
     humans:
-      - {type: x509, client_ca_file: /etc/port49/broker/client-ca.pem}
+      - {type: certificate, client_ca_file: /etc/port49/broker/client-ca.pem}
   # How a revoked client certificate is noticed: each certificate's own OCSP responder here.
   # Name your CA's CRLs instead with crls: (and leave on_unavailable at refuse); the page
   # https://blanketfish.github.io/port49/latest/install/sign-in/client-certificate/ says how.

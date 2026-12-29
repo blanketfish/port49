@@ -282,7 +282,7 @@ func TestServersSharingAHostPortAreRefused(t *testing.T) {
 func passwordBrokerOnEtcd(t *testing.T) string {
 	t.Helper()
 	raw := brokerRoleYAML(t)
-	raw = strings.Replace(raw, "  identity: {humans: [{type: x509, client_ca_file: /etc/port49/clients-ca.pem}]}\n", passwordBase, 1)
+	raw = strings.Replace(raw, "  identity: {humans: [{type: certificate, client_ca_file: /etc/port49/clients-ca.pem}]}\n", passwordBase, 1)
 	ca := writeTemp(t, "dir-ca.pem", testCAPEM(t))
 	t.Setenv("PORT49_LDAP_PASSWORD", "x")
 	return strings.Replace(raw, "  certificate_status: {disabled: true}\n", `  directory:
@@ -327,7 +327,7 @@ func TestTheRevocationsFileMayNotBeTheEnrollmentsFile(t *testing.T) {
 }
 
 // certificate_mapping maps a client certificate to its entry, so a broker
-// with no human x509 verifier needs none (plan 9e); with one, a missing
+// with no human certificate verifier needs none (plan 9e); with one, a missing
 // mapping is refused as before.
 func TestCertificateMappingIsOptionalWithoutAnX509Verifier(t *testing.T) {
 	getenv := env(map[string]string{"PORT49_LDAP_PASSWORD": "x"})
@@ -335,10 +335,10 @@ func TestCertificateMappingIsOptionalWithoutAnX509Verifier(t *testing.T) {
 	d.CertificateMapping = mappingYAML{}
 	got, err := checkDirectory(d, getenv, false)
 	if err != nil || !reflect.DeepEqual(got.Mapping, directory.Mapping{}) {
-		t.Fatalf("no x509 verifier, no mapping: %+v %v", got, err)
+		t.Fatalf("no certificate verifier, no mapping: %+v %v", got, err)
 	}
 	if _, err := checkDirectory(d, getenv, true); err == nil || !strings.Contains(err.Error(), "certificate_mapping.kind") {
-		t.Fatalf("an x509 verifier and no mapping: %v", err)
+		t.Fatalf("a certificate verifier and no mapping: %v", err)
 	}
 	d.CertificateMapping = mappingYAML{Kind: "sid"}
 	if got, err = checkDirectory(d, getenv, false); err != nil || got.Mapping.Kind != directory.MapSID {

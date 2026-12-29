@@ -116,7 +116,7 @@ func announceDirectory(w io.Writer, proc string, cfg config.Config, pol *policy.
 		fmt.Fprintf(w, "%s: directory: bind simple as %s: the weakest of the three; its password is "+
 			"read from %s\n", proc, d.Bind.BindDN, d.Bind.PasswordRef)
 	}
-	mapping := "no certificate mapping (no x509 verifier)"
+	mapping := "no certificate mapping (no certificate verifier)"
 	if d.Mapping.Kind != "" {
 		strength := "weak, pinned to " + strings.Join(d.Mapping.Issuers, "; ")
 		if d.Mapping.Kind.Strong() {

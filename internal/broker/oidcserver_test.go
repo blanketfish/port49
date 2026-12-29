@@ -32,7 +32,7 @@ func TestConfigNamesTheHumanOIDCVerifiers(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &c); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Join(c.Methods, ",") != "x509,oidc" || len(c.OIDC) != 1 || c.OIDC[0].Issuer != iss.URL ||
+	if strings.Join(c.Methods, ",") != "certificate,oidc" || len(c.OIDC) != 1 || c.OIDC[0].Issuer != iss.URL ||
 		c.OIDC[0].ClientID != testClientID || strings.Join(c.OIDC[0].Scopes, ",") != "openid" {
 		t.Fatalf("config %+v: the machine verifier is not listed, the human one is", c)
 	}
@@ -44,7 +44,7 @@ func TestConfigNamesTheHumanOIDCVerifiers(t *testing.T) {
 	}
 }
 
-// An OIDC-only broker requests no certificate and offers no x509; a broker
+// An OIDC-only broker requests no certificate and offers no certificate method; a broker
 // with neither an anchor nor an OIDC verifier is refused.
 func TestAnOIDCOnlyServer(t *testing.T) {
 	f := newFixture(t, 8)
@@ -70,7 +70,7 @@ func TestAnOIDCOnlyServer(t *testing.T) {
 	f.b.NoX509 = false
 	iss := f.withOIDC(t)
 	if _, err := f.b.Server("127.0.0.1:0", srvCert, nil); err == nil {
-		t.Fatal("a broker that offers x509 was served with no anchor")
+		t.Fatal("a broker that offers certificates was served with no anchor")
 	}
 	f.b.NoX509 = true
 	// NoX509 with an anchor would still verify client certificates: refused
@@ -123,7 +123,7 @@ func (f *fixture) machineToken(t testing.TB, iss *oidctest.Issuer) string {
 // A machine's bearer over a real connection mints; the connection, which bound no
 // principal, is closed once it goes idle and gives its source slot back.
 func TestABearerMintsThroughTheListener(t *testing.T) {
-	t.Run("x509 and oidc", func(t *testing.T) { bearerMintsThroughTheListener(t, false) })
+	t.Run("certificate and oidc", func(t *testing.T) { bearerMintsThroughTheListener(t, false) })
 	// A real OIDC-only server: no anchor, no certificate requested.
 	t.Run("oidc only", func(t *testing.T) { bearerMintsThroughTheListener(t, true) })
 }

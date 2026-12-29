@@ -305,17 +305,17 @@ broker.identity:
   short: "Who may sign in, and how the broker checks them. At least one entry is needed under `humans` or `machines`."
   full: "Who the broker accepts, and how it checks them. `humans` lists the ways people sign in, and `machines` the ways scripts, jobs and workloads do. The config is refused if neither list holds a verifier, because the broker would accept no one. The other keys here apply to every verifier: how old a token may be, certificate issuance, and the second factors a policy can ask for."
 broker.identity.humans:
-  short: "How people sign in: `x509` (certificate), `oidc` (identity provider) or `directory_password`. One entry for each way."
-  full: "The ways people sign in. Each item is one verifier, of type `x509` (a client certificate from your CA), `oidc` (your identity provider) or `directory_password` (a directory password and an authenticator code). At most one item may be `x509`, and `humans` and `machines` may not name the same CA file."
+  short: "How people sign in: `certificate` (certificate), `oidc` (identity provider) or `directory_password`. One entry for each way."
+  full: "The ways people sign in. Each item is one verifier, of type `certificate` (a client certificate from your CA), `oidc` (your identity provider) or `directory_password` (a directory password and an authenticator code). At most one item may be `certificate`, and `humans` and `machines` may not name the same CA file."
 broker.identity.machines:
-  short: "How scripts and workloads sign in: `x509` (certificate), `oidc` (client credentials) or `k8s` (service account token)."
-  full: "The ways scripts, jobs and workloads prove who they are. Each item is one verifier, of type `x509` (a workload certificate), `oidc` (client credentials from your identity provider) or `k8s` (a Kubernetes service account token). At most one item may be `x509`."
+  short: "How scripts and workloads sign in: `certificate` (certificate), `oidc` (client credentials) or `k8s` (service account token)."
+  full: "The ways scripts, jobs and workloads prove who they are. Each item is one verifier, of type `certificate` (a workload certificate), `oidc` (client credentials from your identity provider) or `k8s` (a Kubernetes service account token). At most one item may be `certificate`."
 broker.identity.humans.[].type:
-  short: "The way to sign in: `x509`, `oidc` or `directory_password`."
-  full: &id_type "Which kind of verifier this is. Under `humans`: `x509`, `oidc` or `directory_password`. Under `machines`: `x509` (a workload certificate), `oidc` or `k8s`. Each type accepts only its own keys; another type's key is refused."
+  short: "The way to sign in: `certificate`, `oidc` or `directory_password`."
+  full: &id_type "Which kind of verifier this is. Under `humans`: `certificate`, `oidc` or `directory_password`. Under `machines`: `certificate` (a workload certificate), `oidc` or `k8s`. Each type accepts only its own keys; another type's key is refused."
 broker.identity.humans.[].client_ca_file:
-  short: "`x509`: the one CA certificate that signs people's certificates."
-  full: &id_anchor "`x509` only: the PEM file of the one CA certificate that client certificates must chain to. At most one `x509` verifier per list, and the two lists may not name the same file. Read once, at start."
+  short: "`certificate`: the one CA certificate that signs people's certificates."
+  full: &id_anchor "`certificate` only: the PEM file of the one CA certificate that client certificates must chain to. At most one `certificate` verifier per list, and the two lists may not name the same file. Read once, at start."
 broker.identity.humans.[].issuer:
   short: "`oidc`: your provider's issuer URL, spelled exactly as in its discovery document. It must send `auth_time` in ID tokens."
   full: "`oidc` under `humans`: the provider's issuer URL, `https` with no user information, query or fragment, spelled as the provider spells it in its discovery document. Required. The provider must also put `auth_time` in its ID tokens, because port49 refuses a token that does not say when the person signed in; in Microsoft Entra ID an admin adds it as an optional claim on the ID token in the app registration."
@@ -365,14 +365,14 @@ broker.identity.humans.[].totp_label:
   short: "`directory_password`: the name an authenticator app shows."
   full: &id_totp_label "`directory_password` only: the issuer name an authenticator app shows. Printable ASCII, no colon, at most 64 bytes."
 broker.identity.machines.[].type:
-  short: "The way to sign in: `x509`, `oidc` or `k8s`."
+  short: "The way to sign in: `certificate`, `oidc` or `k8s`."
   full: *id_type
 broker.identity.machines.[].client_ca_file:
-  short: "`x509`: the one CA certificate that signs workload certificates. Not the same file as under `humans`."
+  short: "`certificate`: the one CA certificate that signs workload certificates. Not the same file as under `humans`."
   full: *id_anchor
 broker.identity.machines.[].spiffe_trust_domains:
-  short: "`x509`, required: the SPIFFE trust domains this CA may sign for. Upper and lower case differ."
-  full: "`x509` only, and required: the SPIFFE trust domains whose workloads this CA may sign for (`spiffe://<trust domain>/<path>`). Write each one exactly as it is, because upper and lower case differ."
+  short: "`certificate`, required: the SPIFFE trust domains this CA may sign for. Upper and lower case differ."
+  full: "`certificate` only, and required: the SPIFFE trust domains whose workloads this CA may sign for (`spiffe://<trust domain>/<path>`). Write each one exactly as it is, because upper and lower case differ."
 broker.identity.machines.[].issuer:
   short: "`oidc` and `k8s`: the issuer URL, spelled exactly as in the discovery document."
   full: "`oidc` and `k8s`: the provider's issuer URL, `https` with no user information, query or fragment, spelled as the provider spells it in its discovery document. Required."
@@ -401,20 +401,20 @@ broker.identity.machines.[].namespaces:
   short: "`k8s`, required: the namespaces whose service accounts may sign in."
   full: "`k8s` only, required: the namespaces whose service accounts this cluster may name, by name."
 broker.identity.machines.[].directory.kind:
-  short: "`x509`: how a workload finds its directory entry. Must be `spiffe_id`."
-  full: "`x509` only: how a workload certificate finds its directory entry. Must be `spiffe_id`. Needs `broker.directory`."
+  short: "`certificate`: how a workload finds its directory entry. Must be `spiffe_id`."
+  full: "`certificate` only: how a workload certificate finds its directory entry. Must be `spiffe_id`. Needs `broker.directory`."
 broker.identity.machines.[].directory.attribute:
-  short: "`x509`, required: the directory attribute that holds the SPIFFE ID."
-  full: "`x509` only: the directory attribute that holds the SPIFFE ID. Required, no default, and not the attribute `broker.directory` uses for `username_attribute` or `principal_attribute`."
+  short: "`certificate`, required: the directory attribute that holds the SPIFFE ID."
+  full: "`certificate` only: the directory attribute that holds the SPIFFE ID. Required, no default, and not the attribute `broker.directory` uses for `username_attribute` or `principal_attribute`."
 broker.identity.machines.[].directory.allow_weak:
-  short: "`x509`: must be `true`. You accept that port49 trusts the name the CA wrote in the certificate."
-  full: "`x509` only, and must be `true`: you accept that this mapping is weak, because it trusts the name the CA put in the certificate. Set `issuers` with it."
+  short: "`certificate`: must be `true`. You accept that port49 trusts the name the CA wrote in the certificate."
+  full: "`certificate` only, and must be `true`: you accept that this mapping is weak, because it trusts the name the CA put in the certificate. Set `issuers` with it."
 broker.identity.machines.[].directory.issuers:
-  short: "`x509`, required: the CAs a workload certificate may come from, each as an issuer DN."
-  full: "`x509` only, required: the CAs a workload certificate may come from, each as an issuer DN (RFC 4514)."
+  short: "`certificate`, required: the CAs a workload certificate may come from, each as an issuer DN."
+  full: "`certificate` only, required: the CAs a workload certificate may come from, each as an issuer DN (RFC 4514)."
 broker.identity.machines.[].directory.user_filter:
-  short: "`x509`: the LDAP filter for a workload's entry. Without it, `broker.directory.user_filter`."
-  full: "`x509` only: the LDAP filter for the entry lookup. Default `broker.directory.user_filter`."
+  short: "`certificate`: the LDAP filter for a workload's entry. Without it, `broker.directory.user_filter`."
+  full: "`certificate` only: the LDAP filter for the entry lookup. Default `broker.directory.user_filter`."
 broker.identity.clock_skew:
   short: "How far a token's times may be off from the broker's clock, `0s` to `5m`."
   full: "How far a token's time claims may differ from the broker's clock. Default `1m`; `0s` to `5m`. Needs a restart."
@@ -432,13 +432,13 @@ broker.identity.issuance.certificate_lifetime:
   full: "Lifetime of the certificate the broker issues after a sign-in. Default `12h`; `1h` to `24h`. Writing `issuance: {}` turns issuance on with this default. Issuance needs a human `oidc` or `directory_password` verifier, and a `directory_password` sign-in needs it. Needs a restart."
 broker.identity.issuance.require_hardware_key_touch:
   short: "`true` issues a person a certificate only with a security key's touch, even if someone has their password. Default `false`. Needs `attestation_roots_file`."
-  full: "When `true`, the broker issues a person's certificate (after an identity provider sign-in, a directory password sign-in or an enrollment) only to a request that proves a touch on a genuine security key, and the certificate's private key lives on that key. Someone who has the person's password and computer but not their key gets no certificate. Default `false`: nothing changes for anyone. Needs `broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file`, and the broker refuses to load without it. If the roots are missing at run time, the broker issues nothing. The limits: the broker checks that the key is a genuine security key, not whose it is, so anyone with any genuine key can pass it until keys are registered to people (planned after `v0.1.0`). A certificate from your own CA (`x509` under `humans`) is not port49's to issue, so this setting does not reach it, and `check-config` says so when both are set. A certificate issued before you turned this on lasts until it expires. Turn it on at every broker. One without it still issues certificates the others accept. Needs a restart."
+  full: "When `true`, the broker issues a person's certificate (after an identity provider sign-in, a directory password sign-in or an enrollment) only to a request that proves a touch on a genuine security key, and the certificate's private key lives on that key. Someone who has the person's password and computer but not their key gets no certificate. Default `false`: nothing changes for anyone. Needs `broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file`, and the broker refuses to load without it. If the roots are missing at run time, the broker issues nothing. The limits: the broker checks that the key is a genuine security key, not whose it is, so anyone with any genuine key can pass it until keys are registered to people (planned after `v0.1.0`). A certificate from your own CA (`certificate` under `humans`) is not port49's to issue, so this setting does not reach it, and `check-config` says so when both are set. A certificate issued before you turned this on lasts until it expires. Turn it on at every broker. One without it still issues certificates the others accept. Needs a restart."
 broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file:
   short: "Yubico's CA certificates, PEM. They prove that a YubiKey is genuine. Set it only for a newer list than the one port49 ships. SIGHUP re-reads it."
   full: "Yubico's CA certificates (PEM). They prove that a YubiKey is genuine. Default `/usr/share/port49/yubico-piv-attestation-roots.pem`, the file of Yubico's certificates that the package ships. Set it only when Yubico has published a certificate that the file doesn't have: copy the file, add the certificate to the copy, and name the copy here. It can't add another vendor's keys: port49 reads whether a key needs a touch from an extension that only Yubico's certificates have. Without the file at that path the broker still starts, and admin calls and touches are refused; it does not start if `require_hardware_key_touch` is on or `hardware_key_touch` is written without a path. SIGHUP re-reads it. If the new file does not load, the broker keeps the certificates it has."
 broker.identity.per_login_mfa.idp_mfa.amr:
   short: "What your identity provider writes in a token (`amr`) after a second factor."
-  full: "Authentication method references the identity provider's ID token may carry as proof of the second factor. Default `[mfa]`, which `idp_mfa: {}` takes; none may be empty. `idp_mfa` needs a `type: oidc` entry under `humans` and is refused without one; it counts only beside an `x509` humans verifier. It says what the broker accepts: people are asked only where the policy has `per_login_mfa`. Needs a restart."
+  full: "Authentication method references the identity provider's ID token may carry as proof of the second factor. Default `[mfa]`, which `idp_mfa: {}` takes; none may be empty. `idp_mfa` needs a `type: oidc` entry under `humans` and is refused without one; it counts only beside an `certificate` humans verifier. It says what the broker accepts: people are asked only where the policy has `per_login_mfa`. Needs a restart."
 broker.identity.per_login_mfa.idp_mfa.acr_values:
   short: "The `acr_values` the sign-in asks your provider for."
   full: "The `acr_values` the sign-in sends to the provider. Needs a restart."
@@ -566,8 +566,8 @@ broker.directory.member_attribute:
   short: "The attribute that lists a group's members."
   full: "The attribute that lists a group's members. Default `member`. Needs a restart."
 broker.directory.certificate_mapping.kind:
-  short: "How a client certificate finds its directory entry: `issuer_serial`, `sid`, `san_upn`, `san_email`, `subject_dn` or `cn`. Needed when people sign in with `x509`. All but the first two are weak: they need `allow_weak` and `issuers`."
-  full: "How a client certificate finds its entry: `issuer_serial`, `sid`, `san_upn`, `san_email`, `subject_dn` or `cn`. Required when an x509 human verifier is configured, optional otherwise. `issuer_serial` and `sid` are strong; the others are weak and need `allow_weak` and `issuers`. Needs a restart."
+  short: "How a client certificate finds its directory entry: `issuer_serial`, `sid`, `san_upn`, `san_email`, `subject_dn` or `cn`. Needed when people sign in with `certificate`. All but the first two are weak: they need `allow_weak` and `issuers`."
+  full: "How a client certificate finds its entry: `issuer_serial`, `sid`, `san_upn`, `san_email`, `subject_dn` or `cn`. Required when a certificate human verifier is configured, optional otherwise. `issuer_serial` and `sid` are strong; the others are weak and need `allow_weak` and `issuers`. Needs a restart."
 broker.directory.certificate_mapping.attribute:
   short: "The attribute to compare with. Each kind has its own default, such as `userPrincipalName` for `san_upn`."
   full: "The entry attribute the mapping looks up. Default by kind: `altSecurityIdentities` for `issuer_serial`, `objectSid` for `sid`, `userPrincipalName` for `san_upn`, `mail` for `san_email`, `distinguishedName` for `subject_dn`, `cn` for `cn`. Pointing a strong kind at another attribute makes it weak. Needs a restart."
@@ -964,7 +964,7 @@ _group.broker.identity.machines: |
   broker:
     identity:
       machines:
-        - type: x509
+        - type: certificate
           client_ca_file: /etc/port49/broker/workload-ca.pem
           spiffe_trust_domains: [example.com]
   ```

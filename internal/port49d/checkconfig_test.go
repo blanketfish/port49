@@ -244,8 +244,8 @@ func TestCheckConfigSaysWhenTheAttestationRootsFileCannotBeUsed(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		clientCA := regexp.MustCompile(`(?m)^  client_ca_file: .*\n`)
-		identity := "  identity:\n    humans:\n      - {type: x509, client_ca_file: " + b.ClientCAFile + "}\n" +
+		clientCA := regexp.MustCompile(`(?m)^  identity: \{humans: .*\n`)
+		identity := "  identity:\n    humans:\n      - {type: certificate, client_ca_file: " + b.ClientCAFile + "}\n" +
 			"    per_login_mfa:\n      hardware_key_touch: {attestation_roots_file: " + roots + "}\n"
 		if !clientCA.Match(raw) {
 			t.Fatal("the run config has no client_ca_file to replace")

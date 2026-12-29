@@ -75,9 +75,9 @@ func TestAWorkloadBrokerBuildsAndSaysWhatItTrusts(t *testing.T) {
 		t.Fatalf("workload %+v anchors %+v", b.Workload, anchors)
 	}
 	for _, want := range []string{
-		"identity: machines: x509 (trust anchor " + path + "; SPIFFE trust domains corp.example.com; principal: the certificate's one URI SAN)",
+		"identity: machines: certificate (client CA " + path + "; SPIFFE trust domains corp.example.com; principal: the certificate's one URI SAN)",
 		"identity: workload certificates are issued and renewed by your CA, never by port49",
-		"policy: 1 workload identities mint for no one: spiffe://lab.example.net/host/x (subject svc): no machines x509 verifier lists trust domain lab.example.net",
+		"policy: 1 workload identities mint for no one: spiffe://lab.example.net/host/x (subject svc): no machines certificate verifier lists trust domain lab.example.net",
 	} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("missing %q in:\n%s", want, out.String())
@@ -96,7 +96,7 @@ func TestASpiffeIdentityWithNoWorkloadVerifierIsSaid(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !strings.Contains(out.String(), "mint for no one: spiffe://corp.example.com/host/oxidized-01 (subject svc): no "+
-		"broker.identity.machines x509 verifier is configured") {
+		"broker.identity.machines certificate verifier is configured") {
 		t.Fatalf("%s", out.String())
 	}
 }
@@ -229,7 +229,7 @@ func TestCertificateStatusCoversBothAnchors(t *testing.T) {
 }
 
 // workloadRunConfig is writeRunConfig(b) with the human anchor and a
-// workload anchor at workPath as broker.identity's two x509 verifiers
+// workload anchor at workPath as broker.identity's two certificate verifiers
 // (corp.example.com), in place of client_ca_file.
 func workloadRunConfig(t *testing.T, b *config.BrokerConfig, workPath string) string {
 	t.Helper()
@@ -238,12 +238,12 @@ func workloadRunConfig(t *testing.T, b *config.BrokerConfig, workPath string) st
 	if err != nil {
 		t.Fatal(err)
 	}
-	was := "  client_ca_file: " + b.ClientCAFile + "\n"
+	was := "  identity: {humans: [{type: certificate, client_ca_file: " + b.ClientCAFile + "}]}\n"
 	if !bytes.Contains(raw, []byte(was)) {
 		t.Fatalf("writeRunConfig no longer writes %q", was)
 	}
-	now := "  identity:\n    humans: [{type: x509, client_ca_file: " + b.ClientCAFile + "}]\n" +
-		"    machines: [{type: x509, client_ca_file: " + workPath + ", spiffe_trust_domains: [corp.example.com]}]\n"
+	now := "  identity:\n    humans: [{type: certificate, client_ca_file: " + b.ClientCAFile + "}]\n" +
+		"    machines: [{type: certificate, client_ca_file: " + workPath + ", spiffe_trust_domains: [corp.example.com]}]\n"
 	if err := os.WriteFile(cfgPath, bytes.Replace(raw, []byte(was), []byte(now), 1), 0o600); err != nil {
 		t.Fatal(err)
 	}

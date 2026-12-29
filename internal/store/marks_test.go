@@ -404,7 +404,7 @@ func TestAllIsEveryMarkSorted(t *testing.T) {
 	for _, r := range m.All() {
 		got += fmt.Sprintf("%s/%s@%d ", r.Kind, r.Key, r.At.Unix())
 	}
-	if got != "cert/CN=x|0a@3 principal/user:a@1 principal/user:b@2 " {
+	if got != "certificate/CN=x|0a@3 principal/user:a@1 principal/user:b@2 " {
 		t.Fatalf("All %q", got)
 	}
 	var none *Marks

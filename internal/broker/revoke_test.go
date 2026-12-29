@@ -173,11 +173,11 @@ func TestRevokingACertificateReachesThatCertificateAlone(t *testing.T) {
 	rec := eventsOf(f.records(t), "revoke")[0]
 	body := rec["revocation"].(map[string]any)
 	if _, named := rec["principal"]; named || body["serial"] != req.Serial || body["issuer"] != req.Issuer ||
-		body["by"] != "cert" {
+		body["by"] != "certificate" {
 		t.Fatalf("a certificate's record names no principal, and the issuer and serial: %v", rec)
 	}
-	if got := testutil.ToFloat64(f.b.Metrics.Revocations.WithLabelValues("cert", "applied")); got != 1 {
-		t.Fatalf("port49_revocations_total{by=cert,outcome=applied} = %v", got)
+	if got := testutil.ToFloat64(f.b.Metrics.Revocations.WithLabelValues("certificate", "applied")); got != 1 {
+		t.Fatalf("port49_revocations_total{by=certificate,outcome=applied} = %v", got)
 	}
 	f.advance(time.Minute)
 	again := req

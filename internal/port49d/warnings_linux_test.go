@@ -86,7 +86,7 @@ func TestAnExpiredClientCAIsAWarning(t *testing.T) {
 	t.Run("people's", func(t *testing.T) {
 		d := newDriftTree(t)
 		overwrite(t, d.b.ClientCAFile, string(expired.PEM()))
-		wantWarning(t, d, regexp.MustCompile(`broker\.client_ca_file `+regexp.QuoteMeta(d.b.ClientCAFile)+
+		wantWarning(t, d, regexp.MustCompile(`broker\.identity\.humans\[\]\.client_ca_file `+regexp.QuoteMeta(d.b.ClientCAFile)+
 			`: the CA certificate "CN=Staff CA" expired at \S+, so everyone who signs in with a certificate from it is `+
 			`refused\. Put the CA's renewed certificate in the file and restart \(with the memory store, a restart ends `+
 			`every session\)`))
@@ -94,7 +94,7 @@ func TestAnExpiredClientCAIsAWarning(t *testing.T) {
 	t.Run("people's before its time", func(t *testing.T) {
 		d := newDriftTree(t)
 		overwrite(t, d.b.ClientCAFile, string(caAt(t, now.Add(time.Hour), now.Add(2*time.Hour)).PEM()))
-		wantWarning(t, d, regexp.MustCompile(`broker\.client_ca_file .* is not valid until \S+, so everyone who signs `+
+		wantWarning(t, d, regexp.MustCompile(`broker\.identity\.humans\[\]\.client_ca_file .* is not valid until \S+, so everyone who signs `+
 			`in with a certificate from it is refused until then\. Check this host's clock`))
 	})
 	t.Run("devices'", func(t *testing.T) {
@@ -153,8 +153,8 @@ func TestAnIdPSecondFactorNobodyIsAskedForIsAWarning(t *testing.T) {
 	tree := func(t *testing.T) *driftTree {
 		d := newDriftTree(t)
 		d.setConfig(t, func(s string) string {
-			return strings.Replace(s, "  client_ca_file: "+d.b.ClientCAFile+"\n", "  identity:\n    humans:\n"+
-				"      - {type: x509, client_ca_file: "+d.b.ClientCAFile+"}\n"+
+			return strings.Replace(s, "  identity: {humans: [{type: certificate, client_ca_file: "+d.b.ClientCAFile+"}]}\n", "  identity:\n    humans:\n"+
+				"      - {type: certificate, client_ca_file: "+d.b.ClientCAFile+"}\n"+
 				"      - {type: oidc, issuer: \"https://127.0.0.1:1\", client_id: port49-cli, principal_claim: email, "+
 				"principal_domains: [example.com]}\n    per_login_mfa:\n      idp_mfa: {}\n", 1)
 		})

@@ -189,7 +189,7 @@ func TestAttachedRolesComposeByTheWorkloadsDomain(t *testing.T) {
 }
 
 // methods names how a person authenticates (decision 40 ruling 12): a broker
-// whose one x509 verifier is the workloads' offers people oidc alone.
+// whose one certificate verifier is the workloads' offers people oidc alone.
 func TestConfigMethodsNameAPersonsMethods(t *testing.T) {
 	f, _, _ := newWorkloadFixture(t)
 	f.withOIDC(t)
@@ -218,7 +218,7 @@ func TestTheServersPoolHoldsBothAnchors(t *testing.T) {
 	f.withOIDC(t)
 	srv, err = f.b.Server("127.0.0.1:0", tls.Certificate{}, nil)
 	if err != nil || srv.TLSConfig.ClientAuth != tls.VerifyClientCertIfGiven {
-		t.Fatalf("a broker whose one x509 verifier is the workloads': %v", err)
+		t.Fatalf("a broker whose one certificate verifier is the workloads': %v", err)
 	}
 	only := x509.NewCertPool()
 	only.AddCert(wca.Cert)

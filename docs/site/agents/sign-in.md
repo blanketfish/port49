@@ -30,7 +30,7 @@ The client asks for the scope `openid` and whatever [`scopes`](../reference/conf
 authorization code flow with PKCE (`S256`) and `prompt=login`, and listens on `http://127.0.0.1:<port>/callback`. With
 [`oidc_redirect_port`](../reference/config/client.md#oidc_redirect_port) unset it takes port 18749, and stops with an error if that port is in use. `0` takes a free port.
 
-The config refuses an `oidc` entry under `humans` with no `issuance`, unless an `x509` entry and `per_login_mfa.idp_mfa` are both there.
+The config refuses an `oidc` entry under `humans` with no `issuance`, unless an `certificate` entry and `per_login_mfa.idp_mfa` are both there.
 
 A refused token is one line in the broker's log an hour at most for each kind, such as
 `identity: a bearer token was refused (identity_unmapped): ...`.
@@ -361,7 +361,7 @@ Turn it on at every broker. One without it still issues certificates the others 
 [a second server](../install/scaling.md), trust each other's certificates).
 
 **What it does not do.** The broker checks that the key is a genuine security key, not whose it is: anyone with any genuine key under your roots passes until
-keys are registered to people (planned after `v0.1.0`). A certificate from your own CA (`x509` under `humans`) is not port49's to issue, so the setting does not reach
+keys are registered to people (planned after `v0.1.0`). A certificate from your own CA (`certificate` under `humans`) is not port49's to issue, so the setting does not reach
 it, and `check-config` says so when both are set. A certificate issued before you turned it on lasts until it expires.
 
 A touch does not limit a stolen CA key: the touch is checked when the broker signs, and whoever holds `issuing-ca.key` signs without the broker. With Helm that is whoever may read the
@@ -399,13 +399,13 @@ subjects:
     machine_group: "cn=ci-runners,ou=groups,dc=example,dc=com"
 ```
 
-The broker finds the entry through a `directory:` block on the `x509` machine verifier, beside [`broker.directory`](#directory). All four keys are required:
+The broker finds the entry through a `directory:` block on the `certificate` machine verifier, beside [`broker.directory`](#directory). All four keys are required:
 
 ```yaml title="port49-broker.yaml"
 broker:
   identity:
     machines:
-      - type: x509
+      - type: certificate
         client_ca_file: /etc/port49/workload-ca.pem
         spiffe_trust_domains: ["example.com"]
         directory:

@@ -1399,11 +1399,11 @@ func checkBroker(c Config, b BrokerConfig, role Role) (*BrokerConfig, error) {
 	switch {
 	case b.CertificateStatus == nil && x509:
 		return nil, fmt.Errorf("config: broker.certificate_status is required when people or workloads sign " +
-			"in with certificates (type x509 under broker.identity): set crls or ocsp, which " +
+			"in with certificates (type certificate under broker.identity): set crls or ocsp, which " +
 			"say whether a certificate was revoked. {disabled: true} checks neither, so a certificate your CA revoked " +
 			"keeps working until you also run `port49 revoke --cert`; use it only for a trial")
 	case b.CertificateStatus != nil && !x509:
-		return nil, errors.New("config: broker.certificate_status: no x509 verifier is configured, so no client " +
+		return nil, errors.New("config: broker.certificate_status: no certificate verifier is configured, so no client " +
 			"certificate is checked; remove it")
 	case b.CertificateStatus != nil:
 		cs := *b.CertificateStatus

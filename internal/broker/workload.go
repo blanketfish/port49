@@ -216,7 +216,7 @@ func (b *Broker) CertCallerOf(cs *tls.ConnectionState, now time.Time) (CertCalle
 // anchor. crypto/tls verified them against one pool of both anchors (Server),
 // so a chain ends at one or the other; chains ending at both are no one's,
 // since exactly one verifier must accept (decision 40 ruling 2). On a broker
-// with no human x509 verifier, a chain not ending at the workload anchor has
+// with no human certificate verifier, a chain not ending at the workload anchor has
 // none. With no workload verifier, or no verified chain (CertIdentity refuses
 // that), it is false and nil.
 func (b *Broker) machineChain(cs *tls.ConnectionState) (bool, error) {
@@ -242,7 +242,7 @@ func (b *Broker) machineChain(cs *tls.ConnectionState) (bool, error) {
 			"neither verifier may take it; anchor each list at its own issuing CA, in unrelated hierarchies (the "+
 			"start refuses only an anchor that signs the other directly)", ErrUntrusted)
 	case human && b.NoX509:
-		return false, fmt.Errorf("%w: this broker has no human x509 verifier, and the certificate does not chain to "+
+		return false, fmt.Errorf("%w: this broker has no human certificate verifier, and the certificate does not chain to "+
 			"the workload trust anchor", ErrUntrusted)
 	}
 	return machine, nil

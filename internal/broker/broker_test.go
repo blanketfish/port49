@@ -468,7 +468,7 @@ func TestConfigIsDiscoveryOnly(t *testing.T) {
 	f.b.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/v1/config", nil))
 	var c api.Config
 	if err := json.Unmarshal(w.Body.Bytes(), &c); err != nil || w.Code != 200 ||
-		len(c.Methods) != 1 || c.Methods[0] != "x509" || c.MaxSessionAgeSeconds != 43200 || c.BatchMax != 4 {
+		len(c.Methods) != 1 || c.Methods[0] != "certificate" || c.MaxSessionAgeSeconds != 43200 || c.BatchMax != 4 {
 		t.Fatalf("%s", answer(w))
 	}
 	if strings.Contains(w.Body.String(), "leaf1") {

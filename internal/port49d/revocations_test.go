@@ -486,7 +486,7 @@ func TestARevocationsFileThatDoesNotLoadRefusesTheStart(t *testing.T) {
 // mark that matches nothing (Task 5 review).
 func TestAMarkTheStoreRefusesRefusesTheStart(t *testing.T) {
 	path := filepath.Join(safeDir(t), "revocations.json")
-	if err := os.WriteFile(path, []byte(`{"revocations":[{"kind":"cert","key":"3f9a01",`+
+	if err := os.WriteFile(path, []byte(`{"revocations":[{"kind":"certificate","key":"3f9a01",`+
 		`"at":"2026-10-02T03:12:09Z","origin":"o"}]}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
