@@ -400,7 +400,7 @@ tests:
         exp_alerts:
           - exp_labels: {instance: "a", severity: "ticket"}
             exp_annotations:
-              summary: "This broker or port49d is using a different policy from the broker that manages the store, so access can depend on which one handles a login. Put the same policy file on every port49d (`policy_file`) and every broker (`policy_file`). Each one loads the new file without a restart."
+              summary: "This broker or port49d is using a different policy from the broker that manages the store, so access can depend on which one handles a login. Put the same policy file on every port49d and every broker (`policy_file`). Each one loads the new file without a restart."
               runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_policy_bundle_mismatch"
   - interval: 1m
     input_series:

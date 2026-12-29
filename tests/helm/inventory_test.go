@@ -240,8 +240,8 @@ func checkInventoryKeyChange(t *testing.T, r renderer) {
 	if d, b := tr.load(docs); len(d.InventoryService.VerifyKeyFiles) != 1 || len(b.InventoryService.VerifyKeyFiles) != 1 {
 		t.Error("port49d or the broker accepts the old key")
 	}
-	if cm := at(one(t, docs, "ConfigMap", "t-inventory"), "data"); str(at(cm, "inventory-signing-backup.pub")) != first ||
-		!strings.Contains(str(at(cm, "port49-inventory.yaml")), "/etc/port49-inventory/inventory-signing-backup.pub") {
+	if cm := at(one(t, docs, "ConfigMap", "t-inventory"), "data"); str(at(cm, "inventory-signing-previous.pub")) != first ||
+		!strings.Contains(str(at(cm, "port49-inventory.yaml")), "/etc/port49-inventory/inventory-signing-previous.pub") {
 		t.Error("the service can't open what it saved with the old key")
 	}
 	template := func(values, name string) any {

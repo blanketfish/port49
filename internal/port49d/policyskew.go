@@ -400,8 +400,7 @@ func keepDaemonBundle(ctx context.Context, judged judgedBundleReader, live *poli
 			m.PolicyBundleMatchesRunner.Set(b2f(match))
 			if pair := mine + " " + theirs; !match && pair != said {
 				fmt.Fprintf(out, "port49d: policy: this port49d serves bundle %s and the bundle last judged by "+
-					"the runner is %s; set the same policy file on port49d (policy_file) as on every port49-broker "+
-					"(policy_file)\n", mine, lineBundle(theirs))
+					"the runner is %s; set the same policy_file on port49d as on every port49-broker\n", mine, lineBundle(theirs))
 				said = pair
 			} else if match {
 				said = ""

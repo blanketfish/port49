@@ -245,7 +245,7 @@ port49_policy_refresh_pending == 1
 
 **ticket**, after 5m. This process uses another policy than the broker that does the store's upkeep, so access depends on which one handles a login.
 
-**Do:** [Put the same policy file](../operate/policy/put-in-place.md) on every port49d (`policy_file`) and broker (`policy_file`). They load it without a restart.
+**Do:** [Put the same policy file](../operate/policy/put-in-place.md) on every port49d and broker (`policy_file`). They load it without a restart.
 
 ```promql title="expr in port49.rules.yaml"
 port49_policy_matches_upkeep_broker == 0
