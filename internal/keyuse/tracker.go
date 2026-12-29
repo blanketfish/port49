@@ -192,7 +192,9 @@ func (t *Tracker) save(ctx context.Context, s store.KeyUses, stopped bool) error
 		if ok && !e.at.After(l.useAt) {
 			continue
 		}
-		if ok && !e.urgent && !stopped && passAt.Sub(l.passAt) < RefreshEvery {
+		// The stored time may lag the use by RefreshEvery, counted from the use that is stored: a use
+		// stored late, after a failed spell, is not made to wait for another full refresh.
+		if ok && !e.urgent && !stopped && passAt.Sub(l.useAt) < RefreshEvery {
 			continue
 		}
 		todo = append(todo, due{k, store.KeyUse{Device: k.device, KeyRef: k.keyRef, Version: k.version,

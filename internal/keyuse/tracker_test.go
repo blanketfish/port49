@@ -660,3 +660,25 @@ func TestAStopWritesTheChangedVersionFirst(t *testing.T) {
 		t.Fatalf("the use whose version changed must be written first: %v", f.uses[0].Device)
 	}
 }
+
+// A use that was stored late, after a failed spell, is more than RefreshEvery behind the
+// next one: the next pass writes the newer time, not ten minutes later.
+func TestAUseStoredLateIsWrittenAgainAtOnceWhenAnotherCameSince(t *testing.T) {
+	tr, f, c := setup()
+	tr.Mark("leaf-01", "prod", 2, addr)
+	f.failUses = true
+	for range 24 { // twelve minutes of failed passes
+		c.add(30 * time.Second)
+		_ = tr.Save(context.Background(), f)
+	}
+	f.failUses = false
+	_ = tr.Save(context.Background(), f) // stored with the use of twelve minutes ago
+	f.reset()
+	c.add(10 * time.Second)
+	tr.Mark("leaf-01", "prod", 2, addr)
+	c.add(20 * time.Second)
+	_ = tr.Save(context.Background(), f)
+	if len(f.uses) != 1 || f.uses[0].At.Before(c.now().Add(-time.Minute)) {
+		t.Fatalf("the newer use must be written at the next pass: %+v", f.uses)
+	}
+}
