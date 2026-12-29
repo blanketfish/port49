@@ -1,10 +1,12 @@
 package renames
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
+	"regexp/syntax"
 	"slices"
 	"strings"
 	"testing"
@@ -161,9 +163,12 @@ func skipped(rel string) bool {
 // oldNamesIn lists "path:line: old name" for every old name of entries found in a text file under root, outside skipDirs and the
 // entry's own Allow prefixes. It never returns the text of a line.
 func oldNamesIn(root string, entries []Entry) ([]string, error) {
+	// A file that holds none of the text an entry needs is left alone; in a file that does, each line is searched with the
+	// entry's own pattern, so the hits are those of a search by line.
 	type search struct {
-		e  Entry
-		re *regexp.Regexp
+		e    Entry
+		line *regexp.Regexp
+		lits []string // a match holds one of these; nil when no such text is known
 	}
 	var searches []search
 	for _, e := range entries {
@@ -178,7 +183,11 @@ func oldNamesIn(root string, entries []Entry) ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		searches = append(searches, search{e, re})
+		tree, err := syntax.Parse(pat, syntax.Perl)
+		if err != nil {
+			return nil, err
+		}
+		searches = append(searches, search{e, re, mustHold(tree)})
 	}
 	var hits []string
 	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
@@ -197,12 +206,26 @@ func oldNamesIn(root string, entries []Entry) ([]string, error) {
 			return nil
 		}
 		raw, err := os.ReadFile(path)
-		if err != nil || len(raw) > 4<<20 || strings.IndexByte(string(raw), 0) >= 0 {
+		if err != nil || len(raw) > 4<<20 || bytes.IndexByte(raw, 0) >= 0 {
 			return nil
 		}
-		for n, line := range strings.Split(string(raw), "\n") {
-			for _, s := range searches {
-				if s.re.MatchString(line) && !allowed(rel, s.e.Allow) {
+		body := string(raw)
+		var candidates []search
+		for _, s := range searches {
+			if allowed(rel, s.e.Allow) {
+				continue
+			}
+			if s.lits != nil && !containsAny(body, s.lits) {
+				continue
+			}
+			candidates = append(candidates, s)
+		}
+		if len(candidates) == 0 {
+			return nil
+		}
+		for n, line := range strings.Split(body, "\n") {
+			for _, s := range candidates {
+				if (s.lits == nil || containsAny(line, s.lits)) && s.line.MatchString(line) {
 					hits = append(hits, fmt.Sprintf("%s:%d: %s", rel, n+1, s.e.Old))
 				}
 			}
@@ -210,6 +233,61 @@ func oldNamesIn(root string, entries []Entry) ([]string, error) {
 		return nil
 	})
 	return hits, err
+}
+
+// containsAny is whether body holds one of lits.
+func containsAny(body string, lits []string) bool {
+	for _, l := range lits {
+		if strings.Contains(body, l) {
+			return true
+		}
+	}
+	return false
+}
+
+// mustHold is texts of which every match of re holds at least one, found without running it, or nil when re has no such text (it
+// may match nothing but a class of characters, or hold its text under a flag that ignores case). It lets the tree search leave a
+// file alone with one scan for plain text, where the regular expression would take a scan of its own for each of the entries.
+func mustHold(re *syntax.Regexp) []string {
+	switch re.Op {
+	case syntax.OpLiteral:
+		if re.Flags&syntax.FoldCase != 0 || len(re.Rune) == 0 {
+			return nil
+		}
+		return []string{string(re.Rune)}
+	case syntax.OpCapture, syntax.OpPlus:
+		return mustHold(re.Sub[0])
+	case syntax.OpRepeat:
+		if re.Min >= 1 {
+			return mustHold(re.Sub[0])
+		}
+	case syntax.OpConcat:
+		var best []string
+		bestLen := 0
+		for _, sub := range re.Sub {
+			if l := mustHold(sub); l != nil {
+				n := len(l[0])
+				for _, x := range l {
+					n = min(n, len(x))
+				}
+				if n > bestLen {
+					best, bestLen = l, n
+				}
+			}
+		}
+		return best
+	case syntax.OpAlternate:
+		var all []string
+		for _, sub := range re.Sub {
+			l := mustHold(sub)
+			if l == nil {
+				return nil
+			}
+			all = append(all, l...)
+		}
+		return all
+	}
+	return nil
 }
 
 func allowed(rel string, prefixes []string) bool {

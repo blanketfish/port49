@@ -1301,7 +1301,7 @@ func withPolicyOf(b BrokerConfig, f *fileConfig) BrokerConfig {
 // (Ruling 12): required, absolute, a directory that exists.
 func checkBroker(c Config, b BrokerConfig, role Role) (*BrokerConfig, error) {
 	if b.SpentClientCAFile != "" {
-		return nil, fmt.Errorf("config: broker.client_ca_file is gone: a broker needs broker.identity, which says how people sign in. "+
+		return nil, fmt.Errorf("config: the client_ca_file line under broker: is gone: a broker needs broker.identity, which says how people sign in. "+
 			"Under broker:, replace that line with these lines:\n  identity:\n    humans:\n      - {type: certificate, client_ca_file: %s}",
 			printsafe.Line(b.SpentClientCAFile, 300))
 	}
