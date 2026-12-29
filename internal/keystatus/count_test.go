@@ -476,7 +476,7 @@ func TestTwoPort49dWithOneNameMakeTheAnswerNotSure(t *testing.T) {
 	in.Reporters[1].Doubled = cNow.Add(-23 * time.Hour)
 	s := Count(in)
 	wantAnswer(t, s, "not_sure")
-	want := "Two port49d servers use the name aaa-2, so port49 can't tell them apart. Give each its own hostname, then restart them."
+	want := "Two port49d servers use the name aaa-2, so port49 can't tell them apart. Give each its own hostname, then restart them. port49 is sure again a day after that."
 	if len(s.Problems) != 1 || s.Problems[0] != want {
 		t.Fatalf("%q", s.Problems)
 	}
