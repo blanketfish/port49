@@ -341,9 +341,10 @@ func putRefused(t *testing.T, srv *etcdtest.Server) bool {
 func TestTheMakeRoomBlockFreesAQuotaFilledByHistory(t *testing.T) {
 	_, srv := smallEtcd(t)
 	root, ctx, val := srv.Client(t, "root"), context.Background(), strings.Repeat("y", 64<<10)
-	for i := 0; ; i++ {
-		if i > 200 {
-			t.Fatal("etcd took 200 overwrites of 64 KiB under a 2 MiB quota")
+	// etcd learns its size only when it commits a batch, every 100 ms, so a fast machine gets hundreds of writes in before it refuses one.
+	for start := time.Now(); ; {
+		if time.Since(start) > 20*time.Second {
+			t.Fatal("etcd still takes overwrites of 64 KiB after 20 s under a 2 MiB quota")
 		}
 		if _, err := root.Put(ctx, "/fill/one", val); err != nil {
 			break
