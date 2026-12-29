@@ -1627,7 +1627,7 @@ func (p *Policy) buildSubjects(f file) error {
 			}
 			if !token.CanonicalUsername(s.Username) {
 				return fmt.Errorf("subject %q: username %q must be printable ASCII and already canonical — lower "+
-					"case, no DOMAIN\\ prefix, no @suffix — because the daemon looks tokens up by the canonical form "+
+					"case, no DOMAIN\\ prefix, no @suffix — because port49d looks tokens up by the canonical form "+
 					"of what the device sends", s.Name, s.Username)
 			}
 			if other, dup := users[s.Username]; dup {

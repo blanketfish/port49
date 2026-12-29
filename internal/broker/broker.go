@@ -1259,7 +1259,7 @@ func (b *Broker) landedLine(r store.Revocation) string {
 	_, putBack := store.PutBackOf(r.Origin)
 	switch {
 	case err == nil && putBack && r.At.Before(l.At):
-		return fmt.Sprintf("broker: a revocation of %s made at %s was put back after the undo at %s by a "+
+		return fmt.Sprintf("broker: a revocation of %s made at %s "+SayPutBackAfterUndo+" %s by a "+
 			"port49-broker runner from its broker.state_dir/marks.json: its watch had not delivered the undo, which "+
 			"it cannot tell from a mark an etcd restore lost; it stands everywhere; undo it again with port49 revoke "+
 			"--undo if it was undone on purpose", key, r.At.UTC().Format(time.RFC3339), l.At.UTC().Format(time.RFC3339))
@@ -1273,7 +1273,7 @@ func (b *Broker) landedLine(r store.Revocation) string {
 		return fmt.Sprintf("broker: a revocation of %s landed after an undo; the undo's record could not be read "+
 			"(%s): `port49 revoke --list` names it", key, printsafe.Line(err.Error(), 300))
 	case r.At.Before(l.At):
-		return fmt.Sprintf("broker: a revocation of %s made at %s before the undo at %s landed after it: a copy "+
+		return fmt.Sprintf("broker: a revocation of %s made at %s "+SayBeforeUndo+" %s landed after it: a copy "+
 			"sent while its writer was cut off; it stands everywhere", key, r.At.UTC().Format(time.RFC3339),
 			l.At.UTC().Format(time.RFC3339))
 	}
@@ -1555,7 +1555,7 @@ func (b *Broker) mintOne(ctx context.Context, buf *heldLog, pol *policy.Policy, 
 		// Policy load checks every rule and compiles every device's blob, so
 		// this is a broker defect, not a refusal. The error names policy
 		// content and is the operator's.
-		b.logf("broker: the policy for %s on %q compiled to a blob the daemon would refuse: %s", principal, name, detail)
+		b.logf("broker: the policy for %s on %q compiled to a blob port49d would refuse: %s", principal, name, detail)
 		return b.fault(name, "broker_error", "the broker could not compile this device's policy; tell the operator"), nil
 	}
 	// The device's ceiling is the least of its roles' (spec §5.6). One that
@@ -1612,7 +1612,7 @@ func (b *Broker) mintOne(ctx context.Context, buf *heldLog, pol *policy.Policy, 
 	}
 	body, hash, err := engine.Encode(res.Blob)
 	if err != nil {
-		b.logf("broker: the policy for %s on %q compiled to a blob the daemon would refuse: %v", principal, name, err)
+		b.logf("broker: the policy for %s on %q compiled to a blob port49d would refuse: %v", principal, name, err)
 		return b.fault(name, "broker_error", "the broker could not compile this device's policy; tell the operator"), nil
 	}
 	if err := b.putBlob(ctx, buf, hash, body, blobTTL(age, b.MaxSessionAge)); err != nil {
@@ -1976,3 +1976,12 @@ type caBundleSent struct {
 
 // SetCABundle changes what GET /v1/config sends, while the broker serves.
 func (b *Broker) SetCABundle(pem []byte, refused bool) { b.caBundle.Store(&caBundleSent{pem, refused}) }
+
+// The phrases of the lines above and of revoke --list that the lab's cells wait for, in one place so that a rename cannot leave the lab
+// waiting for a sentence the program no longer says (each is followed by the time of the undo).
+const (
+	SayPutBackAfterUndo = "was put back after the undo at"
+	SayBeforeUndo       = "before the undo at"
+	SayLandedAfterUndo  = "landed after the undo at"
+	SayUndoNotDone      = "could not be undone"
+)

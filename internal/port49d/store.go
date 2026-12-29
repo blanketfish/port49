@@ -395,8 +395,8 @@ func awaitStore(ctx context.Context, try func() (*etcdstore.Store, error), w sto
 // sayUnenforced is the line a store opened with unenforced roles says.
 func sayUnenforced(out io.Writer, cfg config.Config, ref storeRef) {
 	if ref.cfg.Etcd.Roles == config.RolesUnenforced {
-		fmt.Fprintf(out, "%s: %s.etcd.roles: unenforced: the daemon and the broker are not separated "+
-			"on etcd; a stolen daemon key can undo revocations\n", procOf(cfg), ref.at)
+		fmt.Fprintf(out, "%s: %s.etcd.roles: unenforced: port49d and the broker are not separated "+
+			"on etcd; a stolen port49d key can undo revocations\n", procOf(cfg), ref.at)
 	}
 }
 

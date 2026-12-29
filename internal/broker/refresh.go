@@ -302,7 +302,7 @@ func (b *Broker) ApplyMarksAtStart(ctx context.Context, marks []store.Revocation
 				first = err
 			}
 		default:
-			b.logf("broker: a standing %s revocation was not applied to every kept context (%v); the daemon's marks "+
+			b.logf("broker: a standing %s revocation was not applied to every kept context (%v); port49d's marks "+
 				"deny those contexts on every request regardless", kind, err)
 		}
 	}
@@ -1412,7 +1412,7 @@ func (b *Broker) decideRefresh(cur *policy.Policy, now time.Time, m policy.Membe
 	}
 	body, hash, err := engine.Encode(res.Blob)
 	if err != nil {
-		return fault("the policy in force compiled to a blob the daemon would refuse", err)
+		return fault("the policy in force compiled to a blob port49d would refuse", err)
 	}
 	switch code, detail := policy.MintCheck(res, principal, ref.NAS); code {
 	case "":
@@ -1425,7 +1425,7 @@ func (b *Broker) decideRefresh(cur *policy.Policy, now time.Time, m policy.Membe
 		log.Printf("broker: refresh: the session reply for %s on %q will be refused (%s): %s", principal, ref.NAS,
 			code, detail)
 	default:
-		return fault("the policy in force compiled to a blob the daemon would refuse", detail)
+		return fault("the policy in force compiled to a blob port49d would refuse", detail)
 	}
 	clamp := res.HasCeiling && c.PrivLvl > res.MaxPrivilege
 	// shortens is a ceiling the policy in force puts earlier than the

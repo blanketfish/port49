@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/blanketfish/port49/internal/broker"
 	"github.com/blanketfish/port49/internal/testpki"
 	"github.com/blanketfish/port49/tests/lab/labcreds"
 )
@@ -1180,7 +1181,7 @@ func l74CellJ(w *regionWorld, row func(id, claim, observed string, agrees bool))
 // 3's runner put back over region 1's lift is said on every broker as a
 // put-back, never as a copy a cut held back.
 const (
-	l74PutBack = "was put back after the lift at"
+	l74PutBack = broker.SayPutBackAfterUndo
 	l74CutOff  = "while its writer was cut off"
 )
 
@@ -1318,14 +1319,14 @@ const (
 	l79Unrecorded = "the revocation may not have been recorded: a copy already sent can still land"
 	l79Own        = "made on this port49-broker, reported unrecorded then"
 	l79Before     = "while its writer was cut off; it stands everywhere"
-	l79Listed     = "landed after the lift at"
+	l79Listed     = broker.SayLandedAfterUndo
 )
 
 // l79KAgrees is cell k's agreement: the revoke failed and said it may still
 // land, the mark came back (fail closed), and each line above was said.
 func l79KAgrees(code int, back bool, cli, broker3, broker1, list string) bool {
 	return code != 0 && back && strings.Contains(cli, l79Unrecorded) && lineNaming(broker3, l79Principal, l79Own) &&
-		lineNaming(broker1, l79Principal, "before the lift at", l79Before) && strings.Contains(list, l79Listed)
+		lineNaming(broker1, l79Principal, broker.SayBeforeUndo, l79Before) && strings.Contains(list, l79Listed)
 }
 
 // l79Revoked is alice's mark written from region 1 and known to broker 3, the
@@ -1402,7 +1403,7 @@ func l79CellJ(w *regionWorld, row func(id, claim, observed string, agrees bool))
 	after, _, _ := w.storeStatus(regionDaemonMetrics(3))
 	_, markRev, _ := w.l79MarkRev(w.dirEndpoints())
 	stands := len(polls) > 0 && polls[len(polls)-1]
-	said := strings.Contains(out, "could not be lifted")
+	said := strings.Contains(out, broker.SayUndoNotDone)
 	row("j", l79Cells[0].Claim,
 		fmt.Sprintf("lift from region 3 exit %d in %v: %s; the mark in the directory during the cut: %v; %s; store status in region 3 during the cut (exit %d): %s; after the heal: %s; broker 3's lines naming alice since the heal: %s; port49d 3's lines naming the directory since the heal: %s",
 			code, took.Round(time.Millisecond), w.leakless(oneLineOf(out)), inDuring, l79Timeline(true, polls, l79Poll),

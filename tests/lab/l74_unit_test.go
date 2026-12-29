@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/blanketfish/port49/internal/broker"
 	"github.com/blanketfish/port49/internal/config"
 	"github.com/blanketfish/port49/internal/oidc"
 	"github.com/blanketfish/port49/internal/policy"
@@ -912,16 +913,16 @@ func TestL79MarkStates(t *testing.T) {
 // and the flag in region 1's revoke --list (post-11b, I8).
 func TestL79CellKNeedsEveryLandedLine(t *testing.T) {
 	cli := "port49 revoke: broker: " + l79Unrecorded + " when the directory answers again"
-	b3 := "port49-broker: broker: a revocation of user:alice@example.com made at T0 before the lift at T1 landed after " +
+	b3 := "port49-broker: broker: a revocation of user:alice@example.com made at T0 " + broker.SayBeforeUndo + " T1 landed after " +
 		"it: a copy sent while its writer was cut off; it stands everywhere; " + l79Own
-	b1 := "port49-broker: broker: a revocation of user:alice@example.com made at T0 before the lift at T1 landed after " +
+	b1 := "port49-broker: broker: a revocation of user:alice@example.com made at T0 " + broker.SayBeforeUndo + " T1 landed after " +
 		"it: a copy sent while its writer was cut off; it stands everywhere"
-	list := "principal user:alice@example.com since T0 (offline uid 0); landed after the lift at T1 (revision 8)"
+	list := "principal user:alice@example.com since T0 (offline uid 0); " + broker.SayLandedAfterUndo + " T1 (revision 8)"
 	if !l79KAgrees(1, true, cli, b3, b1, list) {
 		t.Fatal("every line said, and the mark back: cell k agrees")
 	}
 	after := "port49-broker: broker: a revocation of user:alice@example.com made at T2 (offline uid 0) after the " +
-		"lift at T1, by a writer whose marks feed had not yet shown the lift; it stands everywhere"
+		"undo at T1, by a writer whose marks feed had not yet shown the undo; it stands everywhere"
 	for name, c := range map[string][]any{
 		"revoke exited 0":         {0, true, cli, b3, b1, list},
 		"mark never back":         {1, false, cli, b3, b1, list},
@@ -950,9 +951,9 @@ func TestRegionRowWantedFollowsTheOnlySelector(t *testing.T) {
 // Cell (i)'s agreement needs every broker to say the put-back form for
 // alice's mark, and none the cut-off form (task 2 review I1).
 func TestL74CellINeedsThePutBackFormOnEveryBroker(t *testing.T) {
-	put := "port49-broker: broker: a revocation of user:alice@example.com made at T0 was put back after the lift at " +
-		"T1 by a port49-broker runner from its broker.state_dir/marks.json: its watch had not delivered the lift"
-	cut := "port49-broker: broker: a revocation of user:alice@example.com made at T0 before the lift at T1 landed " +
+	put := "port49-broker: broker: a revocation of user:alice@example.com made at T0 was " + broker.SayPutBackAfterUndo + " " +
+		"T1 by a port49-broker runner from its broker.state_dir/marks.json: its watch had not delivered the undo"
+	cut := "port49-broker: broker: a revocation of user:alice@example.com made at T0 " + broker.SayBeforeUndo + " T1 landed " +
 		"after it: a copy sent while its writer was cut off; it stands everywhere"
 	every := [3]string{put, put, put}
 	if !l74IAgrees(true, 1, every) {
@@ -980,11 +981,11 @@ func TestL74CellINeedsThePutBackFormOnEveryBroker(t *testing.T) {
 // fragments, never two lines or two keys (task 2 review M4).
 func TestL79CellKNeedsOneLineNamingAlice(t *testing.T) {
 	cli := "port49 revoke: broker: " + l79Unrecorded + " when the directory answers again"
-	b3 := "port49-broker: broker: a revocation of user:alice@example.com made at T0 before the lift at T1 landed after " +
+	b3 := "port49-broker: broker: a revocation of user:alice@example.com made at T0 " + broker.SayBeforeUndo + " T1 landed after " +
 		"it: a copy sent while its writer was cut off; it stands everywhere; " + l79Own
-	list := "principal user:alice@example.com since T0 (offline uid 0); landed after the lift at T1 (revision 8)"
-	split := "port49-broker: broker: a revocation of user:bob@example.com made at T0 before the lift at T1 landed\n" +
-		"port49-broker: broker: a revocation of user:alice@example.com made at T2 (x) after the lift at T1: a copy " +
+	list := "principal user:alice@example.com since T0 (offline uid 0); " + broker.SayLandedAfterUndo + " T1 (revision 8)"
+	split := "port49-broker: broker: a revocation of user:bob@example.com made at T0 " + broker.SayBeforeUndo + " T1 landed\n" +
+		"port49-broker: broker: a revocation of user:alice@example.com made at T2 (x) after the undo at T1: a copy " +
 		"sent " + l79Before
 	if l79KAgrees(1, true, cli, b3, split, list) {
 		t.Fatal("two lines' fragments satisfied region 1's line")

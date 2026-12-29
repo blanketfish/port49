@@ -201,7 +201,7 @@ func (p *Policy) resolved(sub *Subject, d admission.Device, c composition) (Reso
 		n, ok := p.privLvl(dialect, c.ceiling)
 		if !ok {
 			return Resolution{}, fmt.Errorf("max_privilege %s has no priv-lvl number on %s; the token's ceiling "+
-				"cannot be stated to the daemon", c.ceiling, d.Platform)
+				"cannot be stated to port49d", c.ceiling, d.Platform)
 		}
 		// The token reads a zero max_privilege as none (store.Context.
 		// PrivilegeCeiling), so a ceiling of 0 would be minted as no ceiling.
@@ -829,7 +829,7 @@ func (p *Policy) jointCheck(res Resolution, d admission.Device) string {
 		}
 		if sent, at, ok := engine.GrantedPrivLvl(attrs); ok && sent > res.MaxPrivilege {
 			return fmt.Sprintf("on %s its session reply sends %s (%s), above its grants' max_privilege %s (%d): "+
-				"the daemon refuses a session whose reply exceeds the ceiling, so every login would fail "+
+				"port49d refuses a session whose reply exceeds the ceiling, so every login would fail "+
 				"blob_unavailable; raise max_privilege or remove the attribute", d.Platform,
 				res.Attributes[at].Attribute, res.Attributes[at].Source, res.Ceiling, res.MaxPrivilege)
 		}

@@ -39,7 +39,7 @@ var ErrNotRecorded = errors.New("broker: the revocation was not recorded in the 
 
 // ErrLiftNotDone is a lift that definitely did not happen: the read of the mark failed, or the store
 // refused the delete (a role that never heals) or never received it. The mark stands.
-var ErrLiftNotDone = errors.New("broker: the revocation could not be undone, and stands")
+var ErrLiftNotDone = errors.New("broker: the revocation " + SayUndoNotDone + ", and stands")
 
 // ErrNotRevoked is a lift of a revocation that is not in force.
 var ErrNotRevoked = errors.New("broker: no such revocation is in force")
@@ -847,7 +847,7 @@ func RevocationsText(rs []store.Revocation, liftOf func(kind, key string) (store
 			l, err := liftOf(r.Kind, r.Key)
 			switch {
 			case err == nil:
-				line += fmt.Sprintf("; landed after the undo at %s (revision %d)", l.At.UTC().Format(time.RFC3339),
+				line += fmt.Sprintf("; "+SayLandedAfterUndo+" %s (revision %d)", l.At.UTC().Format(time.RFC3339),
 					l.Revision)
 			case errors.Is(err, store.ErrNotFound):
 				line += "; landed after an undo; the undo's record has expired"

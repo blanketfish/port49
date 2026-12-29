@@ -124,7 +124,7 @@ func (s *rolesSection) check(cfgPath, brokerFile string) error {
 	// anything a shell reads is refused, never quoted into it (pre-flight
 	// M34).
 	for _, n := range []struct{ what, v string }{
-		{"the daemon certificate's CN", s.users[etcdstore.RoleDaemon]},
+		{"port49d's certificate CN", s.users[etcdstore.RoleDaemon]},
 		{"the broker certificate's CN", s.users[etcdstore.RoleBroker]},
 		{s.what + ".etcd.prefix", s.d.Prefix},
 	} {
@@ -152,7 +152,7 @@ func (s rolesSection) print(w io.Writer) {
 		fmt.Fprintln(w, "# port49_daemon cannot write a revocation mark, so it cannot undo a revocation by")
 		fmt.Fprintln(w, "# principal or certificate. The daemon's credential cannot write a mark, meta/, the")
 		fmt.Fprintln(w, "# ledger record or the superseded record; port49d holds it alone. Under")
-		fmt.Fprintln(w, "# stores.directory.etcd.roles: unenforced the daemon's is as wide as the broker's.")
+		fmt.Fprintln(w, "# stores.directory.etcd.roles: unenforced port49d's is as wide as the broker's.")
 	} else {
 		fmt.Fprintf(w, "# port49 roles for the %s store (%s): keyspace %s. Run these as THAT cluster's root user,\n"+
 			"# once (point etcdctl at it: ETCDCTL_ENDPOINTS=%s).\n", s.name, s.what, s.d.Prefix,
