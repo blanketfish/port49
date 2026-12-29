@@ -34,17 +34,23 @@ _DURATION = re.compile(r"^(\d+(\.\d+)?(ms|s|m|h))+$")
 
 
 def seconds_arg(value, name="duration"):
-    """A ttl or a deadline as the CLI reads it: 300 or "300" is 300 seconds, and "5m" or "1h30m" is that long."""
+    """A ttl or a deadline as the CLI reads it: 300 or "300" is 300 seconds, and "5m" or "1h30m" is that long.
+    Zero is "not given", as it is for the Ansible lookup's integer option: it returns None."""
+    bad = ValueError(f"{name} {value!r} is not a number of seconds, or a length of time such as 5m or 1h30m")
+    if value is None or value == "":
+        return None
     if isinstance(value, bool):
-        raise ValueError(f"{name} is a number of seconds, or a length of time such as 5m")
+        raise bad
     if isinstance(value, (int, float)):
-        return f"{int(value)}s"
+        if value != value or value in (float("inf"), float("-inf")) or value < 0:
+            raise bad
+        return f"{int(value)}s" if int(value) else None
     text = str(value).strip()
-    if text.isdigit():
-        return f"{int(text)}s"
+    if text.isascii() and text.isdigit():
+        return f"{int(text)}s" if int(text) else None
     if _DURATION.match(text):
         return text
-    raise ValueError(f"{name} {text!r} is not a number of seconds, or a length of time such as 5m or 1h30m")
+    raise bad
 
 
 @dataclass(frozen=True)
@@ -157,7 +163,7 @@ class Agent:
         return obj
 
     def token(self, device, enable=False, ttl=None):
-        args = ["token", "--json"] + (["--enable"] if enable else []) + (["--ttl", seconds_arg(ttl, "ttl")] if ttl else [])
+        args = ["token", "--json"] + (["--enable"] if enable else []) + (["--ttl", t] if (t := seconds_arg(ttl, "ttl")) else [])
         argv = self._argv(*args) + ["--", device]
         for attempt in range(self.attempts):
             got = self._once(argv, device)
@@ -233,8 +239,8 @@ class Workload:
             self.flags += ["--touch-key", touch_key]
         if broker_crl:
             self.flags += ["--broker-crl", broker_crl]
-        if deadline:
-            self.flags += ["--deadline", seconds_arg(deadline, "deadline")]
+        if deadline is not None and (d := seconds_arg(deadline, "deadline")):
+            self.flags += ["--deadline", d]
 
     def identity(self):
         ran = _run.run([self.port49, "workload", "identity", *self.flags, "--json"], stdin=subprocess.DEVNULL,
@@ -255,7 +261,7 @@ class Workload:
                 raise ValueError("devices must be a non-empty list of names, none empty, padded with whitespace, "
                                  "starting with # or holding a line break")
         flags = ["--enable"] if enable else []
-        flags += ["--ttl", seconds_arg(ttl, "ttl")] if ttl else []
+        flags += ["--ttl", t] if (t := seconds_arg(ttl, "ttl")) else []
         flags += ["--purpose", purpose] if purpose else []
         res = MintResults({}, {})
         err = self._once(flags, devices, scope, res)

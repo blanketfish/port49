@@ -124,9 +124,17 @@ class WorkloadTest(unittest.TestCase):
             self.assertEqual(argv[argv.index("--deadline") + 1], want)
 
     def test_a_length_that_is_not_one_is_refused_before_the_cli_runs(self):
-        for bad in ("five minutes", "5 m", "-1m", "m", True):
-            with self.assertRaises(ValueError):
+        for bad in ("five minutes", "5 m", "-1m", "m", True, "\u00b2", float("inf"), float("nan"), -1):
+            with self.assertRaises(ValueError) as cm:
                 self.workload({"stdout": json.dumps(MINTED)}).tokens(["leaf1"], ttl=bad)
+            self.assertIn("number of seconds", str(cm.exception))
+
+    def test_zero_is_not_given(self):
+        for zero in (0, "0", " 0 ", 0.0):
+            self.workload({"stdout": json.dumps(MINTED)}, deadline=zero).tokens(["leaf1"], ttl=zero)
+            argv = fake.argvs(self.dir)[-1]
+            self.assertNotIn("--ttl", argv)
+            self.assertNotIn("--deadline", argv)
 
     def test_no_token_in_errors(self):
         with self.assertRaises(Port49Error) as cm:
