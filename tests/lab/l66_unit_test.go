@@ -553,9 +553,9 @@ func TestL66PolicyGrantsTheOneNodeToTheSliceOperator(t *testing.T) {
 			Match map[string][]string
 		}
 		Subjects []struct {
-			Name     string
-			Identity []string
-			Username string
+			Name      string
+			Principal []string
+			Username  string
 		}
 		Grants []struct {
 			Subject, Scope string
@@ -568,7 +568,7 @@ func TestL66PolicyGrantsTheOneNodeToTheSliceOperator(t *testing.T) {
 	if len(p.Scopes) != 1 || !slices.Equal(p.Scopes[0].Match["name"], []string{"leaf1"}) {
 		t.Errorf("scopes = %+v, want one scope selecting leaf1 by name", p.Scopes)
 	}
-	if len(p.Subjects) != 1 || !slices.Contains(p.Subjects[0].Identity, "user:"+sliceEmail) || p.Subjects[0].Username != "slice01" {
+	if len(p.Subjects) != 1 || !slices.Contains(p.Subjects[0].Principal, "user:"+sliceEmail) || p.Subjects[0].Username != "slice01" {
 		t.Errorf("subjects = %+v", p.Subjects)
 	}
 	if len(p.Grants) != 1 || p.Grants[0].Scope != p.Scopes[0].Name {
