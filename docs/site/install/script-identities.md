@@ -144,8 +144,8 @@ To stop a job, run [`port49 revoke --principal`](../reference/commands/port49.md
 
 ## Replace the CA of these certificates {#replace-the-ca}
 
-The broker trusts one CA for each entry under `machines`. At the restart, every script with a certificate from the old CA is refused, and nothing warns
-you before the CA ends.
+The broker trusts one CA for each entry under `machines`. At the restart, every script with a certificate from the old CA is refused.
+[`port49_trusted_ca_expiring`](../reference/alerts.md#port49_trusted_ca_expiring) warns 90 days before the CA ends.
 
 1. Give each script a certificate from the new CA, but leave the old one in use.
 2. On **every broker server**, put the new CA in place of the old one, and restart the broker as in step 2.
