@@ -5608,7 +5608,7 @@ on these devices. New to this? Read <a href="../../operate/policy/roles-scopes-g
 <div class="highlight"><span class="filename">policy.yaml</span><pre><span></span><code><span class="nt">platform_set</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1.4.0</span>
 
 <span class="nt">subjects</span><span class="p">:</span><span class="w">                        </span><span class="c1"># who</span>
-<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">alice</span><span class="p p-Indicator">,</span><span class="nt"> identity</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"user:alice@example.com"</span><span class="p p-Indicator">],</span><span class="nt"> username</span><span class="p">:</span><span class="w"> </span><span class="nv">alice</span><span class="p p-Indicator">,</span><span class="nt"> token_ttl</span><span class="p">:</span><span class="w"> </span><span class="nv">15m</span><span class="p p-Indicator">}</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">alice</span><span class="p p-Indicator">,</span><span class="nt"> identity</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"user:alice@example.com"</span><span class="p p-Indicator">],</span><span class="nt"> username</span><span class="p">:</span><span class="w"> </span><span class="nv">alice</span><span class="p p-Indicator">,</span><span class="nt"> token_ttl</span><span class="p">:</span><span class="w"> </span><span class="nv">15m</span><span class="p p-Indicator">,</span><span class="nt"> api</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">revoke_others</span><span class="p p-Indicator">]}</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="nv">bob</span><span class="p p-Indicator">,</span><span class="nt"> identity</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"user:bob@example.com"</span><span class="p p-Indicator">],</span><span class="nt"> username</span><span class="p">:</span><span class="w"> </span><span class="nv">bob</span><span class="p p-Indicator">,</span><span class="nt"> token_ttl</span><span class="p">:</span><span class="w"> </span><span class="nv">15m</span><span class="p p-Indicator">}</span>
 
 <span class="nt">scopes</span><span class="p">:</span><span class="w">                          </span><span class="c1"># where</span>
@@ -5643,6 +5643,7 @@ on these devices. New to this? Read <a href="../../operate/policy/roles-scopes-g
 <li><a href="../../reference/config/policy/#subjects-identity"><code>identity</code></a> is the name the person signs in with, after <code>user:</code>.
   <a href="../../reference/config/policy/#subjects-username"><code>username</code></a> is the name the device logs. If your broker has a directory, delete every
   <code>username:</code>. The directory gives the names, and the broker refuses the file otherwise.</li>
+<li><a href="../../reference/config/policy/#subjects-api"><code>api: [revoke_others]</code></a> lets alice end another person's access. <a href="../../reference/commands/port49/#port49-policy-test"><code>port49 policy test</code></a> fails on a policy where nobody can.</li>
 <li><a href="../../reference/config/policy/#roles-permit"><code>permit</code></a> lists the commands a role allows. port49 denies the rest.</li>
 <li><a href="../../reference/config/policy/#key_groups-match-cidr"><code>key_groups</code></a> must cover the addresses of your devices. The TACACS+ key's file is in
   <code>/etc/port49/keys/</code> with all three installs, such as <code>/etc/port49/keys/tacacs_v1</code> with containers and <code>/etc/port49/keys/core_v1</code> with Helm.</li>
@@ -5659,7 +5660,8 @@ PASS user:bob@example.com on leaf1: session -&gt; level readonly, max_privilege 
 PASS bob on router1: "configure terminal" -&gt; deny no_rule_matched
 3 tests, 0 failed; 0 shadowed denies, 0 unacknowledged; 0 quarantined, 0 projection refusals
 </code></pre></div>
-<p>A line <code>keys: checked against the default key_secret_refs ...</code> comes too. Lines that start with <code>report:</code> or <code>note:</code> are
+<p>A line <code>keys: checked against the default key_secret_refs ...</code> comes too, and a <code>report: one_admin_person</code> line: alice holds the right to end another person's access, and using it takes a YubiKey.
+That is fine for now. <a href="../admin-access/">Set up admin access</a> adds a group of admins. Most <code>report:</code> and <code>note:</code> lines are
 information. If something is wrong, the command exits with code 1:</p>
 <table>
 <thead>
@@ -5676,6 +5678,10 @@ information. If something is wrong, the command exits with code 1:</p>
 <tr>
 <td><code>device "leaf1" is not in the inventory</code></td>
 <td>Use the same name in <code>inventory.yaml</code> and in the policy.</td>
+</tr>
+<tr>
+<td><code>report: no_admin</code></td>
+<td>Nobody can end another person's access. Add <code>api: [revoke_others]</code> to a person's entry under <code>subjects:</code>, as alice's has.</td>
 </tr>
 <tr>
 <td><code>keys: ... refuses the policy</code></td>

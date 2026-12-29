@@ -5619,25 +5619,19 @@
 <td><a id="client_ca_file"></a><code>client_ca_file</code></td>
 <td>string</td>
 <td><code>/etc/port49/etcd/ca.pem</code></td>
-<td>The CA of port49d's and the broker's etcd certificates. With such a certificate they may read the inventory.</td>
-</tr>
-<tr>
-<td><a id="syncer_ca_file"></a><code>syncer_ca_file</code></td>
-<td>string</td>
-<td></td>
-<td>The CA of the people and automation that may start a sync from another computer. Never etcd's CA. Without it, only <a href="../../commands/port49-inventory/#port49-inventory-sync"><code>port49-inventory sync</code></a> on the service's host works.</td>
+<td>The CA of port49d's and the broker's etcd certificates. With such a certificate they may read the inventory, and a broker may start a sync.</td>
 </tr>
 <tr>
 <td><a id="readers"></a><code>readers</code></td>
 <td>list of string</td>
-<td></td>
-<td>Who may read the inventory, by the name in their certificate, such as <code>cn:port49d</code>. Your list replaces the default, <code>cn:port49d</code> and <code>cn:port49-broker</code>.</td>
+<td><code>cn:port49d</code></td>
+<td>Who may read the inventory, by the name in their certificate, such as <code>cn:port49d</code>. Your list replaces the default, <code>cn:port49d</code>.</td>
 </tr>
 <tr>
-<td><a id="syncers"></a><code>syncers</code></td>
+<td><a id="brokers"></a><code>brokers</code></td>
 <td>list of string</td>
-<td></td>
-<td>Who may start a sync and <a href="../../../operate/devices/held-changes/#held-changes">approve a change</a>, as <code>user:&lt;email&gt;</code> or a URI SAN. The default is nobody. Needs <a href="./#syncer_ca_file"><code>syncer_ca_file</code></a>.</td>
+<td><code>cn:port49-broker</code></td>
+<td>Which brokers may read the inventory and start a sync or an approval in a person's name. Default: <code>cn:port49-broker</code>. For a broker inside port49d, <code>cn:port49d</code>.</td>
 </tr>
 <tr>
 <td><a id="signing_key_file"></a><code>signing_key_file</code></td>

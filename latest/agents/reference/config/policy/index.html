@@ -6024,7 +6024,7 @@
 <tr>
 <td><a id="subjects-api"></a><a href="../../../../reference/config/policy/#subjects-api"><code>subjects.[].api</code></a></td>
 <td>list of string</td>
-<td>The broker API rights the subject holds, a list from <a href="../../../../reference/config/policy/#subjects-api-revoke_others"><code>revoke_others</code></a>, <a href="../../../../reference/config/policy/#subjects-api-explain_others"><code>explain_others</code></a>, <a href="../../../../reference/config/policy/#subjects-api-lift_revocations"><code>lift_revocations</code></a>, <a href="../../../../reference/config/policy/#subjects-api-forget_principals"><code>forget_principals</code></a>, <a href="../../../../reference/config/policy/#subjects-api-reset_second_factor"><code>reset_second_factor</code></a>, <a href="../../../../reference/config/policy/#subjects-api-unlock_sign_in"><code>unlock_sign_in</code></a> and <a href="../../../../reference/config/policy/#subjects-api-import_enrollments"><code>import_enrollments</code></a>.</td>
+<td>The broker API rights the subject holds, a list from <a href="../../../../reference/config/policy/#subjects-api-revoke_others"><code>revoke_others</code></a>, <a href="../../../../reference/config/policy/#subjects-api-explain_others"><code>explain_others</code></a>, <a href="../../../../reference/config/policy/#subjects-api-lift_revocations"><code>lift_revocations</code></a>, <a href="../../../../reference/config/policy/#subjects-api-forget_principals"><code>forget_principals</code></a>, <a href="../../../../reference/config/policy/#subjects-api-reset_second_factor"><code>reset_second_factor</code></a>, <a href="../../../../reference/config/policy/#subjects-api-unlock_sign_in"><code>unlock_sign_in</code></a>, <a href="../../../../reference/config/policy/#subjects-api-import_enrollments"><code>import_enrollments</code></a> and <a href="../../../../reference/config/policy/#subjects-api-sync_inventory"><code>sync_inventory</code></a>.</td>
 </tr>
 <tr>
 <td><a id="subjects-api-revoke_others"></a><a href="../../../../reference/config/policy/#subjects-api-revoke_others"><code>revoke_others</code></a></td>
@@ -6060,6 +6060,11 @@
 <td><a id="subjects-api-import_enrollments"></a><a href="../../../../reference/config/policy/#subjects-api-import_enrollments"><code>import_enrollments</code></a></td>
 <td>right in <code>api</code></td>
 <td>Lets the subject run <a href="../../../../reference/commands/port49/#port49-directory-import"><code>port49 directory import</code></a>, which restores people's second factors from an export and replaces the ones the broker holds. Needs a press of the person's security key.</td>
+</tr>
+<tr>
+<td><a id="subjects-api-sync_inventory"></a><a href="../../../../reference/config/policy/#subjects-api-sync_inventory"><code>sync_inventory</code></a></td>
+<td>right in <code>api</code></td>
+<td>Lets the subject run <a href="../../../../reference/commands/port49/#port49-inventory-sync"><code>port49 inventory sync</code></a> through the broker: start a sync, do a dry run with <code>--dry-run</code>, and see what waits. That needs no press of the security key.<br><br>To approve waiting changes and removals with <code>--approve ID</code>, the subject needs a press of the person's security key too, so a script with this right can start a sync and never approve one. Nobody has this right unless the policy gives it.</td>
 </tr>
 </tbody>
 </table>

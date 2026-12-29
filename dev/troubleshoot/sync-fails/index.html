@@ -5568,6 +5568,14 @@
 <td><a href="#token-cant-see">Give the token that permission</a>.</td>
 </tr>
 <tr>
+<td><code>the broker can't reach port49-inventory</code></td>
+<td>Start the service. Logins go on with the last list. Root can still run <a href="../../reference/commands/port49-inventory/#port49-inventory-sync"><code>port49-inventory sync</code></a> on its server.</td>
+</tr>
+<tr>
+<td><code>port49-inventory doesn't take a sync from this broker</code></td>
+<td>Add the name that the service's log shows for the broker (<code>refused cn:...</code>) under <a href="../../reference/config/port49-inventory/#brokers"><code>brokers</code></a>, and restart the service.</td>
+</tr>
+<tr>
 <td><code>the sources name no device</code>, or <code>answered with no device</code></td>
 <td>No active device has your tag, or a source that had devices gives none now. Tag one, or fix the filter or the token.</td>
 </tr>

@@ -5648,7 +5648,7 @@ port49<span class="w"> </span>policy<span class="w"> </span>diff<span class="w">
 </code></pre></div>
 <ul>
 <li><a href="../../../reference/commands/port49/#port49-policy-test"><code>policy test</code></a> loads the file as port49d does and runs its tests. You should see <code>0 failed</code>.
-  Read the <code>report:</code> lines too: they don't fail the test, and may show a <a href="../roles-scopes-grants/#a-value-no-device-has">misspelled scope</a> or a <a href="../../../install/device/juniper-junos/#junos-reply-size">Junos reply that is too
+  Read the <code>report:</code> lines too. Most don't fail the test, but <code>no_admin</code> and <code>projection_refused</code> do. They may show a <a href="../roles-scopes-grants/#a-value-no-device-has">misspelled scope</a> or a <a href="../../../install/device/juniper-junos/#junos-reply-size">Junos reply that is too
   long</a>.</li>
 <li><a href="../../../reference/commands/port49/#port49-policy-diff"><code>policy diff</code></a> lists every change in access, for everyone on every device.</li>
 </ul>

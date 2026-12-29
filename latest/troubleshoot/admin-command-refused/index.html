@@ -5513,6 +5513,16 @@ touch of your YubiKey. The message says which one is missing.</p>
 <td><a href="../../install/admin-access/">Add the right</a>.</td>
 </tr>
 <tr>
+<td><code>refused: you need the right sync_inventory</code></td>
+<td><a href="../../reference/commands/port49/#port49-inventory-sync"><code>port49 inventory sync</code></a> needs that right, and the policy gives you none.</td>
+<td><a href="../../install/admin-access/#rights">Add the right</a>. No touch was asked for.</td>
+</tr>
+<tr>
+<td><code>the broker ... is unreachable. No sync was asked for</code></td>
+<td>No broker answers <a href="../../reference/commands/port49/#port49-inventory-sync"><code>port49 inventory sync</code></a>.</td>
+<td>Ask root to run <a href="../../reference/commands/port49-inventory/#port49-inventory-sync"><code>port49-inventory sync</code></a> on the inventory server, or <a href="../nobody-can-log-in/#start-port49d">start the broker</a>.</td>
+</tr>
+<tr>
 <td><code>no agent is running for you</code></td>
 <td>You aren't logged in.</td>
 <td>Run <a href="../../reference/commands/port49/#port49-login"><code>port49 login</code></a>, then try again.</td>

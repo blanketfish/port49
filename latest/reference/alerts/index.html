@@ -5512,6 +5512,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#port49_policy_no_admin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49_policy_no_admin
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#port49_policy_file_refused" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -7091,6 +7102,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#port49_policy_no_admin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        port49_policy_no_admin
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#port49_policy_file_refused" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -8386,6 +8408,12 @@
 <p><strong>ticket</strong>, at once. Some users have rules that port49 can't send exactly to a device platform. There they can run only what port49 could send.</p>
 <p><strong>Do:</strong> Run <a href="../commands/port49/#port49-policy-test"><code>port49 policy test</code></a> to see who, then change their rules.</p>
 <div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="nv">port49_policy_fail_closed_compositions</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span>
+</code></pre></div>
+<h3 id="port49_policy_no_admin">port49_policy_no_admin<a class="headerlink" href="#port49_policy_no_admin" title="Permanent link">&para;</a></h3>
+<p><strong>ticket</strong>, after 5m. Nobody can end another person's access, for example after a stolen laptop: no person or group holds <a href="../config/policy/#subjects-api-revoke_others"><code>revoke_others</code></a>. Logins work as before.</p>
+<p><strong>Do:</strong> Add <code>api: [revoke_others]</code> to a person's entry under <code>subjects:</code>, or add an entry for them, as in <a href="../../install/admin-access/">Set up admin access</a>, and <a href="../../operate/policy/put-in-place/">put the policy in place</a>. <a href="../commands/port49/#port49-policy-test"><code>port49 policy test</code></a> shows an example.</p>
+<p><strong>Don't:</strong> wait until a laptop is stolen. Until a person holds the right, you can end access only by taking the person out of the policy, or the offline way, on a broker server.</p>
+<div class="highlight"><span class="filename">expr in port49.rules.yaml</span><pre><span></span><code><span class="nv">port49_policy_no_admin</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span>
 </code></pre></div>
 <h3 id="port49_policy_file_refused">port49_policy_file_refused<a class="headerlink" href="#port49_policy_file_refused" title="Permanent link">&para;</a></h3>
 <p><strong>ticket</strong>, after 5m. port49 refused the policy file on disk, or the file keeps changing. Your last edit is not in force.</p>

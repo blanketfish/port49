@@ -5518,22 +5518,37 @@
 <h1 id="start-a-sync-by-hand">Start a sync by hand<a class="headerlink" href="#start-a-sync-by-hand" title="Permanent link">&para;</a></h1>
 <p>port49 reads NetBox and Nautobot every ten minutes (<a href="../../../reference/config/port49-inventory/#interval"><code>interval</code></a>). To have it read a change
 now, run this:</p>
+<p><strong>On your computer</strong>, after <a href="../../../reference/commands/port49/#port49-login"><code>port49 login</code></a>. You need the
+<a href="../../../install/admin-access/#rights">right <code>sync_inventory</code></a>:</p>
+<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>port49<span class="w"> </span>inventory<span class="w"> </span>sync
+</code></pre></div>
+<p>Your agent asks a broker, and the broker asks port49-inventory in your name. No touch of your security key is needed for this.</p>
+<div class="admonition note">
+<p class="admonition-title">On the inventory server, root can do the same without a broker</p>
+<p>If no broker answers, or you have no right yet, run this <strong>on the inventory server</strong>:</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">systemd</label><label for="__tabbed_1_2">Containers</label><label for="__tabbed_1_3">Helm</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
-<p>On <strong>the inventory server</strong>:</p>
 <div class="highlight"><span class="filename">On the inventory server</span><pre><span></span><code>sudo<span class="w"> </span>port49-inventory<span class="w"> </span>sync
 </code></pre></div>
+<p>To look first, add <code>--dry-run</code>:</p>
+<div class="highlight"><span class="filename">On the inventory server</span><pre><span></span><code>sudo<span class="w"> </span>port49-inventory<span class="w"> </span>sync<span class="w"> </span>--dry-run
+</code></pre></div>
 </div>
 <div class="tabbed-block">
-<p>In <strong>the Compose folder</strong>:</p>
 <div class="highlight"><span class="filename">On the inventory server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>port49-inventory<span class="w"> </span>port49-inventory<span class="w"> </span>sync
 </code></pre></div>
+<p>To look first, add <code>--dry-run</code>:</p>
+<div class="highlight"><span class="filename">On the inventory server, in the Compose folder</span><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>port49-inventory<span class="w"> </span>port49-inventory<span class="w"> </span>sync<span class="w"> </span>--dry-run
+</code></pre></div>
 </div>
 <div class="tabbed-block">
-<p><strong>Where you run kubectl and helm</strong>:</p>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>port49-inventory-0<span class="w"> </span>--<span class="w"> </span>port49-inventory<span class="w"> </span>sync
 </code></pre></div>
+<p>To look first, add <code>--dry-run</code>:</p>
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>kubectl<span class="w"> </span>-n<span class="w"> </span>port49<span class="w"> </span><span class="nb">exec</span><span class="w"> </span>port49-inventory-0<span class="w"> </span>--<span class="w"> </span>port49-inventory<span class="w"> </span>sync<span class="w"> </span>--dry-run
+</code></pre></div>
+</div>
 </div>
 </div>
 </div>
@@ -5566,7 +5581,8 @@ now, run this:</p>
 </table>
 <p>Add <code>--dry-run</code> to see what a sync would change, without changing anything. If you edited <code>port49-inventory.yaml</code>, it shows
 what the service would do after a restart. Add <code>--show-left-out</code> to list the devices port49 can't serve.
-Reference: <a href="../../../reference/commands/port49-inventory/#port49-inventory-sync"><code>port49-inventory sync</code></a>.</p>
+Reference: <a href="../../../reference/commands/port49/#port49-inventory-sync"><code>port49 inventory sync</code></a>,
+<a href="../../../reference/commands/port49-inventory/#port49-inventory-sync"><code>port49-inventory sync</code></a>.</p>
 <h2 id="webhook">Take each change at once, with a webhook<a class="headerlink" href="#webhook" title="Permanent link">&para;</a></h2>
 <p>NetBox or Nautobot then tells port49 about each change, and a new device can log people in after 10 to 20 seconds.</p>
 <ol>
@@ -5661,11 +5677,11 @@ file's path.</p>
 </ol>
 <p>If a message gets lost, or the sync it starts fails, the next regular sync brings the change.</p>
 <h2 id="who-may-sync">Let other people start one<a class="headerlink" href="#who-may-sync" title="Permanent link">&para;</a></h2>
-<p>Root on the service's host needs no certificate, and neither does anyone who may use Docker there or run <code>kubectl exec</code> in the pod. They can also
-approve changes. For people elsewhere, set
-<a href="../../../reference/config/port49-inventory/#syncer_ca_file"><code>syncer_ca_file</code></a>, the CA of people's certificates, and
-<a href="../../../reference/config/port49-inventory/#syncers"><code>syncers</code></a>, such as <code>["user:alice@example.com"]</code>. They can then use
-<a href="../../../reference/commands/port49/#port49-inventory-sync"><code>port49 inventory sync</code></a>, and also approve changes.</p>
+<p>Give them the right <a href="../../../reference/config/policy/#subjects-api-sync_inventory"><code>sync_inventory</code></a> under their subject's <code>api:</code> in the policy (<a href="../../../install/admin-access/#rights">how</a>), and they run
+<a href="../../../reference/commands/port49/#port49-inventory-sync"><code>port49 inventory sync</code></a> on their own computers. The right also lets them see the list that waits. Approving needs it and a touch of their
+security key. A program with the right can start a sync and can't approve.</p>
+<p>Root on the service's host needs neither, and neither does anyone who may use Docker there or run <code>kubectl exec</code> in the pod.</p>
+<p>Which broker may ask the service is <a href="../../../reference/config/port49-inventory/#brokers"><code>brokers</code></a>. Its default is the broker's name, <code>cn:port49-broker</code>.</p>
 <div class="admonition danger">
 <p class="admonition-title">Never issue a person's certificate from etcd's CA</p>
 <p>etcd lets in every certificate from its CA. One with the name <code>root</code> could control all of port49's data.</p>

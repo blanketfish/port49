@@ -5576,6 +5576,11 @@
   says so. Members take the username their own entry gives, or the one an <code>identity:</code> subject listing the same SPIFFE ID declares.</li>
 <li>A literal machine identity declares a <code>username:</code>: lowercase printable ASCII, never <code>remote</code>, a <code>p49-</code> name or a platform's system user. A subject whose
   identities are all SPIFFE IDs may leave it out where the directory mapping supplies one. An offline <a href="../../reference/commands/port49/#port49-policy-test"><code>port49 policy test</code></a> reports <code>workload_no_username</code>.</li>
+<li>An admin is a subject of people (<code>identity: user:...</code> or <code>group:</code>) with <a href="../../reference/config/policy/#subjects-api-revoke_others"><code>revoke_others</code></a> in <code>api:</code>. A workload doesn't count. With no admin,
+  <a href="../../reference/commands/port49/#port49-policy-test"><code>port49 policy test</code></a> fails with <code>no_admin</code>, and the daemons start anyway, log it once and set <code>port49_policy_no_admin</code> to 1. With one admin named by
+  <code>identity:</code> and no group holding the right, <code>policy test</code> and both <code>check-config</code> commands warn with <code>one_admin_person</code>. A group is enough, since port49
+  can't count its members, so a group counts even where the broker has no <code>broker.directory</code>: the broker logs then that the group mints for no one.
+  While a broker is held at start by a refused policy, <code>port49_policy_no_admin</code> shows the policy on disk, which isn't in force yet.</li>
 <li>When one person matches several subjects, the grants compose, and reordering them never changes a decision. Roles are the union, the level is the
   highest of the roles, the <code>max_privilege</code> ceiling is the highest across the grants, and <code>max_session_age</code> is the least. One exception for <code>max_privilege</code>:
   if one of the subjects may use <code>enable</code> and another has <code>enable: none</code>, the second one's <code>max_privilege</code> counts only up to the level its own roles give.</li>

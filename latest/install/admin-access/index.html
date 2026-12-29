@@ -1963,7 +1963,7 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#1-give-them-the-right" class="md-nav__link">
+  <a href="#rights" class="md-nav__link">
     <span class="md-ellipsis">
       
         1. Give them the right
@@ -5494,7 +5494,7 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#1-give-them-the-right" class="md-nav__link">
+  <a href="#rights" class="md-nav__link">
     <span class="md-ellipsis">
       
         1. Give them the right
@@ -5560,14 +5560,14 @@
 <h1 id="set-up-admin-access">Set up admin access<a class="headerlink" href="#set-up-admin-access" title="Permanent link">&para;</a></h1>
 <p><strong>Choose at least two port49 admins before you add your devices.</strong> An admin can cut off someone's access, for example when a laptop is stolen, and reset a lost
 second factor. This doesn't give them admin rights on your switches.</p>
-<p>Each admin needs a <a href="../../use/hardware-keys/">YubiKey</a>. Every admin command asks for a touch, so a stolen session alone can't run one.</p>
+<p>Each admin needs a <a href="../../use/hardware-keys/">YubiKey</a>. Every admin command that changes something asks for a touch, so a stolen session alone can't run one. Starting an inventory sync asks for none.</p>
 <p>Run the commands on <strong>your computer</strong>.</p>
-<h2 id="1-give-them-the-right">1. Give them the right<a class="headerlink" href="#1-give-them-the-right" title="Permanent link">&para;</a></h2>
+<h2 id="rights">1. Give them the right<a class="headerlink" href="#rights" title="Permanent link">&para;</a></h2>
 <p>On <strong>your computer</strong>, add a directory group to the policy, and put your admins in that group:</p>
 <div class="highlight"><span class="filename">policy.yaml</span><pre><span></span><code><span class="nt">subjects</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">port49_admins</span>
 <span class="w">    </span><span class="nt">group</span><span class="p">:</span><span class="w"> </span><span class="s">"cn=port49-admins,ou=groups,dc=example,dc=com"</span>
-<span class="w">    </span><span class="nt">api</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">revoke_others</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">lift_revocations</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">reset_second_factor</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">unlock_sign_in</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">api</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">revoke_others</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">lift_revocations</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">reset_second_factor</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">unlock_sign_in</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">sync_inventory</span><span class="p p-Indicator">]</span>
 </code></pre></div>
 <p>No <a href="../sign-in/groups/">directory</a>, or do you want to name people one by one? List them in one subject:</p>
 <div class="highlight"><span class="filename">policy.yaml</span><pre><span></span><code><span class="nt">subjects</span><span class="p">:</span>
@@ -5600,6 +5600,10 @@ second factor. This doesn't give them admin rights on your switches.</p>
 <td>end the wait after wrong tries, with a directory password</td>
 </tr>
 <tr>
+<td><a href="../../reference/config/policy/#subjects-api-sync_inventory"><code>sync_inventory</code></a></td>
+<td>start an inventory sync, and approve changes that wait (with a touch)</td>
+</tr>
+<tr>
 <td><a href="../../reference/config/policy/#subjects-api-explain_others"><code>explain_others</code></a></td>
 <td>see what someone else may do. This one needs no touch</td>
 </tr>
@@ -5612,7 +5616,8 @@ second factor. This doesn't give them admin rights on your switches.</p>
 <li><strong>If your directory is down,</strong> admin commands keep working for <a href="../../reference/config/port49d/#broker-directory-grace">4 hours</a>, like everything else. After that,
   use the <a href="../../operate/people/revoke/#break-glass">offline way to revoke</a> on a broker server.</li>
 </ul>
-<p><a href="../../operate/policy/put-in-place/">Put the policy in place</a>, on the brokers too.</p>
+<p><a href="../../operate/policy/put-in-place/">Put the policy in place</a>, on the brokers too. <a href="../../reference/commands/port49/#port49-policy-test"><code>port49 policy test</code></a> fails on a policy where no person or group holds <a href="../../reference/config/policy/#subjects-api-revoke_others"><code>revoke_others</code></a>.
+With one person named alone it warns, <code>one_admin_person</code>: fine for a trial, and a group fixes it.</p>
 <h2 id="2-set-up-each-admins-yubikey">2. Set up each admin's YubiKey<a class="headerlink" href="#2-set-up-each-admins-yubikey" title="Permanent link">&para;</a></h2>
 <p>Each admin does this on <strong>their own computer</strong>, with the YubiKey plugged in.</p>
 <p><strong>With OIDC or a directory password</strong>, <a href="../../reference/commands/port49/#port49-hwkey-setup"><code>port49 hwkey setup</code></a> writes the two keys into

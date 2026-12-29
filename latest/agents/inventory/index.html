@@ -5702,8 +5702,8 @@ a second list with requests of their own.</p>
 </thead>
 <tbody>
 <tr>
-<td>port49d and port49-broker</td>
-<td>the one they have for etcd, from <a href="../../reference/config/port49-inventory/#client_ca_file"><code>client_ca_file</code></a></td>
+<td>port49d</td>
+<td>the one it has for etcd, from <a href="../../reference/config/port49-inventory/#client_ca_file"><code>client_ca_file</code></a></td>
 <td>read the list</td>
 </tr>
 <tr>
@@ -5712,14 +5712,19 @@ a second list with requests of their own.</p>
 <td>start a sync, approve what waits</td>
 </tr>
 <tr>
-<td>People and automation elsewhere</td>
-<td>one from <a href="../../reference/config/port49-inventory/#syncer_ca_file"><code>syncer_ca_file</code></a>, with their name under <a href="../../reference/config/port49-inventory/#syncers"><code>syncers</code></a></td>
-<td>the same</td>
+<td>port49-broker</td>
+<td>the same, with its name under <a href="../../reference/config/port49-inventory/#brokers"><code>brokers</code></a></td>
+<td>start a sync in a person's name, and ask about it</td>
+</tr>
+<tr>
+<td>A person</td>
+<td>none: they never connect</td>
+<td><a href="../../reference/commands/port49/#port49-inventory-sync"><code>port49 inventory sync</code></a> through their agent and a broker, with the right <a href="../../reference/config/policy/#subjects-api-sync_inventory"><code>sync_inventory</code></a>. Approving also needs a touch of their security key</td>
 </tr>
 </tbody>
 </table>
-<p>Names are exact: <code>user:&lt;email&gt;</code> in lower case, or a certificate's URI SAN such as <code>spiffe://...</code>. <code>*</code> is no wildcard. The service refuses to start if
-both keys name the same CA, or if one CA signed the other. With containers, whoever may use Docker on the host can approve what waits. With
+<p>Names are exact: <code>cn:&lt;name&gt;</code> or a certificate's URI SAN such as <code>spiffe://...</code>. <code>*</code> is no wildcard. The broker tells the service whom it asks for, from the
+certificate that signed them in, and the service writes both names in its log. With containers, whoever may use Docker on the host can approve what waits. With
 Helm, whoever may run <code>kubectl exec</code> in the pod can. The service logs a local caller as <code>local</code> with the user's number. The person is in the log of
 <code>sudo</code> or in the audit log of Kubernetes.</p>
 <h3 id="exit-codes">Exit codes<a class="headerlink" href="#exit-codes" title="Permanent link">&para;</a></h3>

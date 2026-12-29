@@ -5716,7 +5716,9 @@ command in this folder, <code>deploy/compose</code>. The pages call it the Compo
 curl<span class="w"> </span><span class="m">127</span>.0.0.1:9049/readyz
 </code></pre></div>
 <p><strong>You should see:</strong> <code>port49d</code> and <code>port49-broker</code> <code>healthy</code>, and <code>serving</code>. <code>docker compose logs port49d</code> says
-<code>0 devices admitted</code>, because you haven't added the switch yet.</p>
+<code>0 devices admitted</code>, because you haven't added the switch yet. It also says <code>one_admin_person</code>: <code>alice</code> holds the
+right to end another person's access, so that the policy passes <a href="../../reference/commands/port49/#port49-policy-test"><code>port49 policy test</code></a>. Using it takes a YubiKey, which the pilot doesn't set up.
+A real install <a href="../../install/admin-access/">sets up admin access</a>.</p>
 </li>
 <li>
 <p>Sign in as <code>alice</code>, using <a href="../../reference/commands/port49/#port49-login"><code>port49 login</code></a>:</p>

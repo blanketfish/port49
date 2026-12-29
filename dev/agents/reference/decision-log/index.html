@@ -5623,6 +5623,11 @@
 <td>Whether an admin command has the hardware key touch it needs. The command's own record follows when it does. <code>admin.why</code> gives the cause of a refusal.</td>
 </tr>
 <tr>
+<td><a href="../../../reference/config/policy/#subjects-api-sync_inventory"><code>sync_inventory</code></a></td>
+<td>port49-broker</td>
+<td>A person started a sync, a dry run or an approval of waiting changes and removals with <a href="../../../reference/commands/port49/#port49-inventory-sync"><code>port49 inventory sync</code></a>, through the broker. A record with no verdict is written once for each start, with <code>inventory_sync</code> saying what was asked. <code>deny</code> with <code>api_right_missing</code> is a caller whose subject lacks the right <a href="../../../reference/config/policy/#subjects-api-sync_inventory"><code>sync_inventory</code></a>.<br><br>Asking how a run is going writes nothing when the right is there. An approval has an <code>admin_touch</code> record before it.</td>
+</tr>
+<tr>
 <td><code>enroll</code></td>
 <td>port49-broker</td>
 <td>Whether a person's authenticator is enrolled. Alert on every one when you are not enrolling people: someone with a stolen password could enroll their own.</td>
@@ -6581,6 +6586,31 @@
 <td><code>second_factor_reset.origin</code></td>
 <td>string</td>
 <td>Who made the reset.</td>
+</tr>
+<tr>
+<td><code>inventory_sync.operation</code></td>
+<td>string</td>
+<td><code>sync</code>, <code>dry_run</code> or <code>approve_inventory</code>; <code>status</code> in a refusal of a question about a run or the list.</td>
+</tr>
+<tr>
+<td><code>inventory_sync.list_id</code></td>
+<td>string</td>
+<td>For an approval, the ID of the list of waiting changes and removals that the person looked at.</td>
+</tr>
+<tr>
+<td><code>inventory_sync.count</code></td>
+<td>integer</td>
+<td>For an approval, how many devices the person approved.</td>
+</tr>
+<tr>
+<td><code>inventory_sync.devices</code></td>
+<td>list of string</td>
+<td>For an approval, the names of those devices (all of the list when the person named none), 100 at most. The count has the rest.</td>
+</tr>
+<tr>
+<td><code>inventory_sync.run</code></td>
+<td>string</td>
+<td>The number that port49-inventory gave the run; its log has the same number. Absent when the request was sent and no answer came: the run may have started, so look in port49-inventory's log.</td>
 </tr>
 <tr>
 <td><code>sign_in_unlock.failures</code></td>

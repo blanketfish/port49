@@ -6414,7 +6414,7 @@
 </tr>
 <tr>
 <td><a href="#port49-inventory-sync"><code>port49 inventory sync</code></a></td>
-<td>Make the inventory service read its sources now.</td>
+<td>Make the inventory service read its sources now, and approve the removals that wait.</td>
 </tr>
 <tr>
 <td><a href="#port49-inventory-export"><code>port49 inventory export</code></a></td>
@@ -7016,7 +7016,7 @@ port49 explain --device NAME [--command "LINE"] [--principal ID]
 <p>Run it on: your computer, in your policy folder.</p>
 <div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49 policy test --policy FILE --inventory FILE [--config PORT49D_YAML]
 </code></pre></div>
-<p>It also fails on problems no test covers, such as a device port49d would refuse or a deny rule that an earlier permit hides. It reads no secret. Run it in CI on every policy change.</p>
+<p>It also fails on problems no test covers, such as a device port49d would refuse, a deny rule that an earlier permit hides, or a policy where nobody holds the revoke_others right. It reads no secret. Run it in CI on every policy change.</p>
 <table>
 <thead>
 <tr>
@@ -7167,7 +7167,7 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <tr>
 <td><code>--cert</code></td>
 <td><code>FILE</code></td>
-<td>Your client certificate, a PEM file. The service must list its name: under syncers for <a href="./#port49-inventory-sync"><code>port49 inventory sync</code></a>, under readers or syncers for the other commands.</td>
+<td>Your client certificate, a PEM file. The service must list its name under readers.</td>
 </tr>
 <tr>
 <td><code>--config</code></td>
@@ -7215,12 +7215,11 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <div class="highlight"><span class="filename">On your computer, in your policy folder</span><pre><span></span><code>port49<span class="w"> </span>inventory<span class="w"> </span>diff<span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>inventory.yaml<span class="w"> </span>inventory-new.yaml
 </code></pre></div>
 <h2 id="port49-inventory-sync">port49 inventory sync<a class="headerlink" href="#port49-inventory-sync" title="Permanent link">&para;</a></h2>
-<p>Make the inventory service read its sources now.</p>
+<p>Make the inventory service read its sources now, and approve the removals that wait.</p>
 <p>Run it on: your computer.</p>
-<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49 inventory sync --service URL --ca FILE --cert FILE --key FILE [--show-left-out] [--json]
-  [--dry-run | --approve ID [--device NAME]...]
+<div class="highlight"><span class="filename">Usage</span><pre><span></span><code>port49 inventory sync [--dry-run | --approve ID [--device NAME]...] [--show-left-out] [--json]
 </code></pre></div>
-<p>It waits up to 6 minutes. The service must list your certificate's name under syncers. On the service's own host, use <a href="../port49-inventory/#port49-inventory-sync"><code>port49-inventory sync</code></a>, which needs no certificate.</p>
+<p>It goes through your agent and a broker, so run <a href="./#port49-login"><code>port49 login</code></a> first. It needs the right sync_inventory in your policy, and an approval needs a touch of your security key. It waits up to 6 minutes. On the service's own host, root can use <a href="../port49-inventory/#port49-inventory-sync"><code>port49-inventory sync</code></a>.</p>
 <p>If many devices disappear from your source of truth, or would get another TACACS+ key or address, or move between TCP and TLS, the service keeps them as they were and prints an ID. Look at the devices with --dry-run, and approve them with --approve and the ID.</p>
 <table>
 <thead>
@@ -7235,16 +7234,6 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <td><code>--approve</code></td>
 <td><code>ID</code></td>
 <td>The ID of the list of waiting changes and removals that you looked at: sync, and let the ones on that list through. After a change, change the device right away, because its logins fail until it matches.</td>
-</tr>
-<tr>
-<td><code>--ca</code></td>
-<td><code>FILE</code></td>
-<td>A PEM file with the CA that issued the service's certificate. Needed even for a public CA.</td>
-</tr>
-<tr>
-<td><code>--cert</code></td>
-<td><code>FILE</code></td>
-<td>Your client certificate, a PEM file. The service must list its name: under syncers for <a href="./#port49-inventory-sync"><code>port49 inventory sync</code></a>, under readers or syncers for the other commands.</td>
 </tr>
 <tr>
 <td><code>--device</code></td>
@@ -7262,16 +7251,6 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <td>Print the service's whole answer as JSON. <code>approve_id</code> in it is the ID for --approve, and <code>held_removals</code> and <code>held</code> are what waits.</td>
 </tr>
 <tr>
-<td><code>--key</code></td>
-<td><code>FILE</code></td>
-<td>The private key of --cert, a PEM file. It is refused if every user on this computer can read it.</td>
-</tr>
-<tr>
-<td><code>--service</code></td>
-<td><code>URL</code></td>
-<td>The inventory service's address, https://HOST[:PORT].</td>
-</tr>
-<tr>
 <td><code>--show-left-out</code></td>
 <td>nothing</td>
 <td>Also list every device that port49 can't serve: the ones it left out, with the reason, and the ones with no address. If the sync is refused because a name or an address is there more than once, list each device that has it. Nothing is listed for another refusal.</td>
@@ -7279,8 +7258,7 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 </tbody>
 </table>
 <p>Example:</p>
-<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>port49<span class="w"> </span>inventory<span class="w"> </span>sync<span class="w"> </span>--service<span class="w"> </span>https://port49-inventory.example.com:8445<span class="w"> </span><span class="se">\</span>
-<span class="w">  </span>--ca<span class="w"> </span>ca.pem<span class="w"> </span>--cert<span class="w"> </span>alice.pem<span class="w"> </span>--key<span class="w"> </span>alice-key.pem
+<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>port49<span class="w"> </span>inventory<span class="w"> </span>sync<span class="w"> </span>--dry-run
 </code></pre></div>
 <p>Exit codes:</p>
 <ul>
@@ -7313,7 +7291,7 @@ port49 inventory diff --service URL --ca FILE --cert FILE --key FILE --from SEQU
 <tr>
 <td><code>--cert</code></td>
 <td><code>FILE</code></td>
-<td>Your client certificate, a PEM file. The service must list its name: under syncers for <a href="./#port49-inventory-sync"><code>port49 inventory sync</code></a>, under readers or syncers for the other commands.</td>
+<td>Your client certificate, a PEM file. The service must list its name under readers.</td>
 </tr>
 <tr>
 <td><code>--from</code></td>
