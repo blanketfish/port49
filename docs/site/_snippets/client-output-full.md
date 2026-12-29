@@ -45,7 +45,7 @@ On a failure the command exits 1 and the object has `device` and one of these fo
 | `no_token` | the broker said permit and gave no token; tell the broker's operator |
 | `agent_error` | any other fault of the agent or the broker; the `detail` has the words |
 
-A token near the end of the session's ceiling also prints a warning. It goes to standard error, so
+A token for a session that ends soon also prints a warning. It goes to standard error, so
 `--json` stays one object.
 
 ### Exit codes of port49 login {#exit-codes}

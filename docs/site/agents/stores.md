@@ -62,7 +62,7 @@ prefix under different names are refused at start. There is no migration of sess
 - **Revocations stay in force** when the install's etcd becomes the directory store.
 - **Open sessions and tokens are not copied.** An open session's next command is refused (`context_missing`).
 - **The single-site role is too wide.** port49d refuses to start while its etcd user can write the directory store: `a store identity
-  reaches past its role`. Delete `port49_daemon` before you run the directory section of `store-roles`, because a grant that isn't printed stays in force.
+  reaches past its role`. Delete `port49_daemon`, port49d's role, before you run the directory section of `store-roles`, because a grant that isn't printed stays in force.
 - **The new session store looks like a restored one.** port49d logs `the session store was restored from a snapshot`, the alert
   `port49_store_restore_detected` fires, and the broker purges the unspent tokens. Mints answer 503 until a broker has taken over the store's records. While the
   new store's revision is below the old one, a new token is refused `token_spent` for up to 5 minutes.

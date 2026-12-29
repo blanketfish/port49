@@ -113,7 +113,7 @@ Other signs of a restore. Each row is one case:
 | A broker says `revocation(s) in broker.state_dir/marks.json were missing from the store ... and are put back` | The broker put back revocations from its own copy. | Undo again, with `port49 revoke --undo`, any that were undone on purpose before the snapshot. |
 | A broker says `broker.state_dir had no marks.json at this start` | The broker put back nothing. | If no broker's `state_dir` survived, re-issue every revocation made since the snapshot (step 4 of the steps). |
 | `port49_broker_minting_paused` is 1, and `port49 token` fails with `store_unavailable` | A broker owes the purge and mints nothing until it is done. | Wait. If it stays at 1 for more than a minute ([alert](alerts.md#port49_broker_minting_paused)), check that exactly one broker holds the region's records (`port49_store_upkeep_held` summed over the brokers is 1). Read its stderr for a purge that failed. The next broker to take over tries the purge again. |
-| `port49_redemption_restore_unjudged` is 1, and port49d says `reading meta/witness, to tell whether the store was restored` | port49d cannot read its record of the store, so it refuses every token login. [The alert](alerts.md#port49_redemption_restore_unjudged) pages after 2 minutes. | Fix the store, or the daemon role's read of `meta/witness`. Do not delete `restore.json` to clear it. |
+| `port49_redemption_restore_unjudged` is 1, and port49d says `reading meta/witness, to tell whether the store was restored` | port49d cannot read its record of the store, so it refuses every token login. [The alert](alerts.md#port49_redemption_restore_unjudged) pages after 2 minutes. | Fix the store, or the right of port49d's role to read `meta/witness`. Do not delete `restore.json` to clear it. |
 
 !!! warning "Break-glass while port49d cannot tell whether the store was restored"
     While port49d cannot read `meta/witness`, a device that treats port49d's problem report as final (IOS XE, and
@@ -246,7 +246,7 @@ directory outage.
 **It means:** a person's directory membership is stored for 24 hours from its last check
 (`broker.directory.grace` cannot exceed 24 hours), and nothing renews it during an outage. Past 24 hours, a
 broker restart or any policy reload finds no membership and ends every directory session, whatever
-[`session.stale_after`](config/port49d.md#session-stale_after) is, including `0s`. Before 24 hours, sessions continue until the ceiling.
+[`session.stale_after`](config/port49d.md#session-stale_after) is, including `0s`. Before 24 hours, `session.stale_after` decides how long they go on.
 
 **Do this:** bring the directory back before 24 hours. Once it is back, people sign in again.
 

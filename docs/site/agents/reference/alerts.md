@@ -155,7 +155,7 @@ For `port49_store_health_failures_close` the listeners reopen by themselves once
 
 #### Identity providers and restores
 
-**Do this:** for `port49_redemption_restore_unjudged`, fix the store or the daemon role's read of `meta/witness`; the log line carries the store's own error. port49d closes its listeners by itself: about 5 seconds after the store stops answering, or within about a minute if its role may not read the record. Devices then use their local login.
+**Do this:** for `port49_redemption_restore_unjudged`, fix the store or the right of port49d's role to read `meta/witness`; the log line carries the store's own error. port49d closes its listeners by itself: about 5 seconds after the store stops answering, or within about a minute if its role may not read the record. Devices then use their local login.
 
 For a detected restore, follow [restore from a backup](https://blanketfish.github.io/port49/latest/operate/servers/restore/).
 

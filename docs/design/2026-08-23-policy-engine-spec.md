@@ -13957,6 +13957,8 @@ and the Helm chart's default Secret `port49-device-keys` were considered and kep
 
 Ruling 12 (a revocation of a kind nobody knows): a mark in the store whose kind is neither `principal` nor `certificate` (one a newer port49 wrote, or one stored before `cert` became `certificate`) is not read as either, so it enforces nothing, and it is never silent: the log names it by its key at the load and at each reload, `port49_revocations_in_force{by="unknown"}` counts it and the alert `port49_revocations_unknown_kind` fires on it, and `port49 revoke --list` shows it as `unknown kind`, each saying to upgrade that port49 if a newer one wrote it and otherwise to end the access again with `port49 revoke`. It is not a refusal to start, because one odd entry must not stop every login on every port49d and broker; the marks beside it are enforced as before, after a load and after a reload. `port49 revoke --undo --unknown-kind KIND --unknown-key KEY` removes it, by what `--list` prints for it, under the same right (`undo_revocations`) and touch, with the undo's record (`by: unknown`, with `kind` and `key`) and no guess about what it ended; the count then falls to 0 and the alert ends. No migration reads the old word. 
 
+Ruling 13 (two names that stay): `platforms.<name>.ceiling_levels` keeps its name: it belongs to a platform set, it is a number for each level, and nobody needs to set it. The etcd role `port49_daemon` keeps its name: a reader sees it only in `etcdctl role list`, and a page that shows it says that it is port49d's role.
+
 Renamed names:
 
 | scope | old | new |

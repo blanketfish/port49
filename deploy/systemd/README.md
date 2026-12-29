@@ -238,7 +238,7 @@ etcdctl role list
 etcdctl auth status
 ```
 
-**You should see:** `port49_broker`, `port49_daemon` and `root`, then `Authentication Status: true`.
+**You should see:** `port49_broker`, `port49_daemon` (port49d's role) and `root`, then `Authentication Status: true`.
 
 ## 6. Start port49
 

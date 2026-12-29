@@ -79,7 +79,7 @@ This ends every open session, and people log in again. Revocations stay in force
     sed '/for the session store/,$d' roles.sh > roles-directory.sh
     sed -n '/for the session store/,$p' roles.sh > roles-session.sh
     ```
-3. On the directory etcd, delete port49d's old role first. It allows more than the new one, and port49d refuses to start with it:
+3. On the directory etcd, delete port49d's old role, `port49_daemon`, first. It allows more than the new one, and port49d refuses to start with it:
 
     ```sh title="On an etcd server, of the directory etcd"
     etcdctl role delete port49_daemon

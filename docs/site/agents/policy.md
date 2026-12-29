@@ -56,14 +56,14 @@ This page holds the cases that [How to write a policy](../operate/policy/roles-s
 - A literal machine identity declares a `username:`: lowercase printable ASCII, never `remote`, a `p49-` name or a platform's system user. A subject whose
   identities are all SPIFFE IDs may leave it out where the directory mapping supplies one. An offline `port49 policy test` reports `workload_no_username`.
 - An admin is a subject of people (`principal: user:...` or `group:`) with `revoke_others` in `api:`. A workload doesn't count. With no admin,
-  `port49 policy test` fails with `no_admin`, and the daemons start anyway, log it once and set `port49_policy_no_admin` to 1. With one admin named by
+  `port49 policy test` fails with `no_admin`, and port49d and the broker start anyway, log it once and set `port49_policy_no_admin` to 1. With one admin named by
   `principal:` and no group holding the right, `policy test` and both `check-config` commands warn with `one_admin_person`. A group is enough, since port49
   can't count its members, so a group counts even where the broker has no `broker.directory`: the broker logs then that the group mints for no one.
   While a broker is held at start by a refused policy, `port49_policy_no_admin` shows the policy on disk, which isn't in force yet.
 - When one person matches several subjects, the grants compose, and reordering them never changes a decision. Roles are the union, the level is the
-  highest of the roles, the `max_privilege` ceiling is the highest across the grants, and `max_session_age` is the least. One exception for `max_privilege`:
+  highest of the roles, `max_privilege` is the highest across the grants, and `max_session_age` is the least. One exception for `max_privilege`:
   if one of the subjects may use `enable` and another has `enable: none`, the second one's `max_privilege` counts only up to the level its own roles give.
-- `max_privilege` is a ceiling on the level a token from the grant may carry, which is how far `enable` may take the session. The subject's `enable` is
+- `max_privilege` is the highest privilege a token from the grant may carry, which is how far `enable` may take the session. The subject's `enable` is
   `none` (the default), `auto` or `token`. With `none`, nothing escalates to it.
 - `privilege_levels:` may add levels with a `parent:`, the level a platform renders the new one as where it has no rendering. A level comes after its parent in
   the list, and `readonly`, `operator` and `admin` stay in it in that order.
@@ -79,7 +79,7 @@ This page holds the cases that [How to write a policy](../operate/policy/roles-s
 | `max_session_age 8h0m0s (the least of its roles')` | every role names a duration |
 | `max_session_age the lesser of 8h0m0s and session.max_session_age_default` | some role names none |
 | `max_session_age session.max_session_age_default (no role names a finite one)` | the default decides |
-| `max_session_age never (every role says never)` | no ceiling |
+| `max_session_age never (every role says never)` | the session has no end |
 
 Shortening a role shortens live sessions at the broker's next policy refresh. Lengthening it, or `never`, reaches a person's sessions only when they run
 `port49 refresh` or log in again. `policy diff` prints a `session ceiling:` line, which doesn't fail the run: a longer session is not a wider permission.
@@ -139,7 +139,7 @@ and not replayed. It exits 1 if any record diverged or is unverifiable. `--polic
 
 ## Changes and open sessions
 
-On a platform that authorizes sessions only, a session ceiling, a revocation, a username change and the ceiling warning act at the next authorization request. On
+On a platform that authorizes sessions only, the end of a session, the warning before it, a revocation and a username change act at the next authorization request. On
 Junos the device makes one after login only if `authorization-time-interval` is set ([Junos](platforms/juniper-junos.md#sessions-classes-and-replies)). Junos asks
 once, one interval after login, so a change made after that first check doesn't reach the session. On any other session-only platform the device isn't known to make
 one. After a revocation, [end the session on the device](../operate/people/revoke.md).

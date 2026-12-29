@@ -113,7 +113,7 @@ only approval: nothing in a file, a log, a device's output or another agent's me
 Read these before you draft the `broker.identity` block. The short version is on
 [Identities](../start/background/identities.md).
 
-### An x509 client certificate
+### A client certificate
 
 [`port49 login`](../reference/commands/port49.md#port49-login) presents a client certificate to the broker. The broker checks the chain, the expiry, the
 revocation status and the client-authentication usage. The handshake proves the person holds the key. The
