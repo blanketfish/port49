@@ -94,6 +94,8 @@ type fleet struct {
 	firstLost map[[2]int]bool    // the first new use of (device, address) was lost in a crash
 
 	lost, lostLong int
+	unheldUsed     int    // how often the lost-use excuse decided a check
+	unheldBad      string // an excuse for a case that an older stored old use less than a day old should hold
 	trace          []string
 	busy           bool // short steps and many packets, so a stored time lags the truth
 }
@@ -320,7 +322,15 @@ func (f *fleet) lostUnheld(k mkey, first time.Time) bool {
 		return false
 	}
 	stored, ok := f.storedOld[k]
-	return !ok || !stored.Add(Lag+200*time.Second).After(first.Add(-Skew-200*time.Second))
+	excused := !ok || !stored.Add(Lag+200*time.Second).After(first.Add(-Skew-200*time.Second))
+	if excused {
+		f.unheldUsed++
+		if ok && f.now.Sub(stored) < 24*time.Hour && stored.Add(Lag).After(first.Add(-Skew)) && f.unheldBad == "" {
+			f.unheldBad = fmt.Sprintf("an old use at %s was lost and one at %v is stored and under a day old, and 3c holds it (first new use %v, now %v)",
+				f.srvName[k.srv], stored, first, f.now)
+		}
+	}
+	return excused
 }
 
 // lostAfterNew is an old use that a crash lost, when the same port49d has stored a new use
@@ -467,7 +477,7 @@ func TestTheRuleNeverSaysCanGoWhileTheOldKeyIsStillUsedAndAlwaysEventually(t *te
 	if testing.Short() {
 		seeds = 150
 	}
-	canGoChecks, lost, lostLong := 0, 0, 0
+	canGoChecks, lost, lostLong, unheld := 0, 0, 0, 0
 	for seed := range int64(seeds) {
 		f := newFleet(t, seed)
 		f.busy = seed%2 == 1
@@ -487,6 +497,10 @@ func TestTheRuleNeverSaysCanGoWhileTheOldKeyIsStillUsedAndAlwaysEventually(t *te
 		}
 		lost += f.lost
 		lostLong += f.lostLong
+		unheld += f.unheldUsed
+		if f.unheldBad != "" {
+			t.Fatalf("seed %d: %s", seed, f.unheldBad)
+		}
 		// every server back, the store up, the inventory right, every device and address changed and used once at each server, a day later
 		f.outage = time.Time{}
 		clear(f.lacks)
@@ -514,6 +528,10 @@ func TestTheRuleNeverSaysCanGoWhileTheOldKeyIsStillUsedAndAlwaysEventually(t *te
 		}
 	}
 	t.Logf("%d checks of a \"can go\" answer in %d fleets; %d uses lost in crashes, %d of them with the store down for longer than Lag", canGoChecks, seeds, lost, lostLong)
+	t.Logf("the lost-use excuse decided %d checks", unheld)
+	if unheld == 0 {
+		t.Fatal("the model never reached the case that decision 83 accepts for uses that never reached the store")
+	}
 	if lost == 0 || lostLong == 0 {
 		t.Fatalf("the model must lose uses in crashes, and some after a long failure: %d and %d", lost, lostLong)
 	}

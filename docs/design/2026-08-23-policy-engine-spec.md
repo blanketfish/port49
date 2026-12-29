@@ -5706,12 +5706,13 @@ Known and accepted, named in the answer where there is anything to name:
   behind one address, one still on the old key). Nothing can be seen until that device uses the old key again; then
   O is after F_S and rule 2 blocks. Rule 3c does not apply to rule 2 on purpose: a fleet changed cleanly would go back
   to "keep" for a day when a port49d restarted two hours later.
-- A port49d that could not store for longer than Lag and then crashed: the uses of that spell never reached the store.
-- An old use that a port49d lost, in a crash or a stop that could not write it, which rule 3c can't hold: the old use
-  stored before it is older than Lag before the first new use, or none is stored (a device's first use at that port49d,
-  or a spell of failed passes shorter than Lag). The proof never reached the store.
-- A first new use that a crash lost: F is then later than the truth, by as long as it takes until the device's next
-  new use.
+- Uses that never reached the store. port49 can only judge uses that reached the store. A use is lost when port49d
+  ends before it could save it: the last 30 seconds before a crash, or everything since the store went away, when
+  port49d ends before the store is back. If an earlier use of the old key from the same address at the same port49d
+  is stored, 3c still blocks for a day. If none is, nothing blocks until the device uses the old key there again. This
+  covers a first new use that was lost (F is then later than the truth, by as long as it takes until the device's next
+  new use), a port49d that could not store for longer than Lag and then crashed, and a device's first use of the old
+  key at a port49d.
 - An address in the inventory that has never sent anything (a standby member). It does not block, because many
   devices have addresses they never send from. When a device has several addresses and one has never been seen while
   another has, "can go" adds "port49 has never seen fw-1 use 192.0.2.22." (at most five, then "And N more").
