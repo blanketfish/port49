@@ -140,6 +140,7 @@ func preflight(cfg config.Config, inventoryFrom string, check bool, m *metrics.M
 			now := time.Now()
 			sayPolicy(procOf(cfg), pol, now)
 			sayFailClosed(procOf(cfg), pol, now, m)
+			reportAdmins(stderr, procOf(cfg), pol, m)
 		}
 	}
 	if !check {

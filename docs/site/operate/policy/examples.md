@@ -5,7 +5,7 @@ description: "Three complete policies to copy: a small team, teams per site with
 
 # Example policies
 
-Copy the example closest to what you need, change the names, and [try it](#try-it). Each one is a whole policy that works as it stands.
+Copy the closest example, change the names, and [try it](#try-it). Each is a whole policy.
 
 If you know tac_plus or ISE: a **role** is a command set with a privilege level, a **subject** is a user or a user group, a **scope** is
 a device group, and a **grant** ties the three together ([how to write a policy](roles-scopes-grants.md)).
@@ -22,7 +22,7 @@ Alice and Carol may do everything. Bob, on the helpdesk, may only run `show` com
 platform_set: 1.4.0
 
 subjects:
-  - {name: alice, identity: ["user:alice@example.com"], username: alice, token_ttl: 5m}
+  - {name: alice, identity: ["user:alice@example.com"], username: alice, token_ttl: 5m, api: [revoke_others]}
   - {name: carol, identity: ["user:carol@example.com"], username: carol, token_ttl: 5m}
   - {name: bob, identity: ["user:bob@example.com"], username: bob, token_ttl: 5m}
 
@@ -61,7 +61,7 @@ If your broker has a directory, delete each [`username:`](../../reference/config
 
 ### Hide the configuration from the helpdesk {#hide-the-configuration}
 
-`show **` includes the running configuration. To hide it, permit only the commands the helpdesk needs:
+`show **` includes the running configuration. To hide it, permit only what the helpdesk needs:
 
 ```yaml title="policy.yaml"
 roles:
@@ -72,13 +72,12 @@ roles:
 ```
 
 !!! warning "Don't deny `show running-config **` instead"
-    On Junos, that deny makes port49 refuse the helpdesk every command. On other platforms it misses commands that also print the
+    On Junos, that deny makes port49 refuse the helpdesk every command. Elsewhere it misses commands that also print the
     configuration, such as `show tech-support`.
 
 ## Teams per site, with an on-call group
 
-Each team may do everything at its own site and only read at the other one. The on-call group may do everything everywhere. The teams are groups in your
-directory, so you add a person there and leave the policy alone. You need a [directory](../../install/sign-in/groups.md) and a `site` on each
+Each team may do everything at its own site and only read at the other one. The on-call group may do everything everywhere. The teams are directory groups: add a person there, not in the policy. You need a [directory](../../install/sign-in/groups.md) and a `site` on each
 device in your [inventory](../../install/devices/index.md).
 
 !!! warning "Be in one of the groups before you use it"
@@ -90,7 +89,7 @@ platform_set: 1.4.0
 subjects:
   - {name: amsterdam_team, group: "cn=net-amsterdam,ou=groups,dc=example,dc=com", token_ttl: 5m}
   - {name: dublin_team, group: "cn=net-dublin,ou=groups,dc=example,dc=com", token_ttl: 5m}
-  - {name: on_call, group: "cn=net-on-call,ou=groups,dc=example,dc=com", token_ttl: 5m}
+  - {name: on_call, group: "cn=net-on-call,ou=groups,dc=example,dc=com", token_ttl: 5m, api: [revoke_others]}
 
 scopes:
   - name: all_devices
@@ -127,7 +126,7 @@ tests:                           # core1 is in Amsterdam, leaf2 in Dublin
   - {subject: amsterdam_team, device: leaf2, command: "configure terminal", expect: deny}
   - {subject: dublin_team, device: leaf2, level: admin}
   - {subject: dublin_team, device: core1, command: "configure terminal", expect: deny}
-  - {subject: on_call, device: core1, level: admin}
+  - {subject: on_call, device: core1, level: admin, api: [revoke_others]}
   - {subject: on_call, device: leaf2, level: admin}
 ```
 
@@ -136,11 +135,11 @@ Someone in two groups gets both. For access that ends by itself, add [`expires`]
 
 ## A backup account that can only read
 
-A backup job logs in as itself and may only run the commands that Oxidized uses. It proves who it is with a
+A backup job logs in as itself and may only run Oxidized's commands. It proves who it is with a
 [certificate of its own](../../install/script-identities.md).
 
 !!! warning "Add this to the policy you have"
-    As your only policy it lets the backup job in and nobody else. Copy its scopes, roles, subject, grants and tests into your own file.
+    As your only policy, it lets only the backup job in. Copy its scopes, roles, subject, grants and tests into your own file.
 
 ```yaml title="policy.yaml"
 platform_set: 1.4.0
@@ -150,6 +149,7 @@ subjects:
     identity: ["spiffe://example.com/host/backup-01"]
     username: svc-backup
     token_ttl: 15m
+  - {name: alice, identity: ["user:alice@example.com"], username: alice, token_ttl: 15m, api: [revoke_others]}
 
 scopes:
   - name: backup_cli
@@ -189,9 +189,10 @@ tests:
   - {subject: svc_backup, device: core1, command: "configure terminal", expect: deny}
   - {subject: svc_backup, device: edge1, command: "show configuration", expect: permit}
   - {subject: svc_backup, device: edge1, command: "configure", expect: deny}
+  - {principal: "user:alice@example.com", device: core1, api: [revoke_others]}
 ```
 
-`policy test` prints `fallback_exposure` for this account: if port49 can't answer, a device may let its open session run more than these commands.
+`policy test` prints `fallback_exposure` for this account: if port49 can't answer, a device may let its session run more.
 We tested the commands with Oxidized 0.37.0 on these four platforms.
 
 !!! warning "Protect the backups, and know what they lack"
@@ -206,7 +207,7 @@ port49 policy test --policy policy.yaml --inventory inventory.yaml
 ```
 
 You should see a `PASS` line for each test and `0 failed`. If it says a key is outside the allowed folder, the path in the policy is
-wrong: the keys of all three installs are in `/etc/port49/keys`. Lines that start with `report:` or `note:` are information. Reference:
+wrong: the keys of all three installs are in `/etc/port49/keys`. Most `report:` and `note:` lines are information, but `no_admin` and `projection_refused` fail the test. Reference:
 [`port49 policy test`](../../reference/commands/port49.md#port49-policy-test).
 
 Next: [Put a policy in place](put-in-place.md).

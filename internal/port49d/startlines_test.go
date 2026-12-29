@@ -22,6 +22,7 @@ var startWriters = map[string]struct {
 	"announceBroker":                   {2, "shared"},
 	"announceServiceAccountIdentities": {1, "shared"},
 	"announceWorkloadIdentities":       {1, "shared"},
+	"reportAdmins":                     {1, "shared"},
 	"reportFailClosed":                 {3, "shared"},
 	"sayPolicy":                        {1, "shared, through policyLines"},
 	"sayUnmappedGroups":                {2, "shared"},
@@ -36,7 +37,7 @@ var startWriters = map[string]struct {
 	"announceTransports": {3, "sayUnserved is shared; left out: what the listeners opened, and RFC 9887's advice on " +
 		"running two"},
 	"tlsListener.apply": {5, "sayExpired and sayUnidentifiable are shared; the rest says what was loaded"},
-	"preflight":         {5, "shared"},
+	"preflight":         {6, "shared"},
 	"buildBrokerFrom": {14, "shared: the certificate warnings, the CA bundle, the mapped identities, the second factor, " +
 		"the admin touch, the roots file and the x509 notice of require_hardware_key_touch; left out: the directory's and the identity's settings, the issuing CA " +
 		"(a \"not checked\" line) and net/http's log"},

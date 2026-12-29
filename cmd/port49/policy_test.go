@@ -47,7 +47,7 @@ roles:
   - {name: admin, privilege: admin, permit: ["**"]}
 subjects:
   - {name: noc, identity: "user:noc@example.com", username: noc, token_ttl: 60s}
-  - {name: ops, identity: "user:ops@example.com", username: ops, token_ttl: 60s}
+  - {name: ops, identity: "user:ops@example.com", username: ops, token_ttl: 60s, api: [revoke_others]}
 grants:
   - {subject: noc, scope: all_devices, roles: [read_only, no_reload]}
   - {subject: ops, scope: all_devices, roles: [admin]}
@@ -974,7 +974,7 @@ func TestPolicyDiffGatesAPrincipalWhoGainsASubject(t *testing.T) {
 		!strings.Contains(out.String(), "1 unacknowledged principal or username changes") {
 		t.Fatalf("code %d\n%s%s", code, out.String(), errb.String())
 	}
-	acked := swapped + `  - {principal: "user:mallory@example.com", device: leaf-01, level: admin}` + "\n"
+	acked := swapped + `  - {principal: "user:mallory@example.com", device: leaf-01, level: admin, api: [revoke_others]}` + "\n"
 	if err := os.WriteFile(newPol, []byte(acked), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -1957,7 +1957,7 @@ func TestPolicyTestReportsTheSet130Reply(t *testing.T) {
 	pol := filepath.Join(dir, "policy.yaml")
 	if err := os.WriteFile(pol, []byte("platform_set: 1.4.0\nscopes: [{name: all_devices, match: {}}]\n"+
 		"roles: [{name: r, privilege: readonly, permit: [\"show **\"], deny: [\"show security **\"]}]\n"+
-		"subjects: [{name: noc, identity: \"user:noc@example.com\", username: noc, token_ttl: 60s}]\n"+
+		"subjects: [{name: noc, identity: \"user:noc@example.com\", username: noc, token_ttl: 60s, api: [revoke_others]}]\n"+
 		"grants: [{subject: noc, scope: all_devices, roles: [r]}]\n"+fixtureKeys), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -2021,7 +2021,7 @@ func TestPolicyTestReadsTheKeysFromThePolicy(t *testing.T) {
 	write, inv := policyKeysFixture(t)
 	const groups = "key_groups: [{match: {cidr: 10.0.0.0/8}, key_ref: k}]\n"
 	const head = "platform_set: 1.4.0\nscopes: [{name: all_devices, match: {}}]\nroles: [{name: r, privilege: readonly, permit: [show **]}]\n" +
-		"subjects: [{name: s, identity: [\"user:alice@example.com\"], username: alice, token_ttl: 60s}]\n" +
+		"subjects: [{name: s, identity: [\"user:alice@example.com\"], username: alice, token_ttl: 60s, api: [revoke_others]}]\n" +
 		"grants: [{subject: s, scope: all_devices, roles: [r]}]\n"
 	keys := func(ref string) string {
 		return "keys:\n  k:\n    current: {version: 3, secret_ref: " + ref + "}\n" +
@@ -2532,4 +2532,42 @@ func shellFields(s string) ([]string, error) {
 		out = append(out, cur.String())
 	}
 	return out, nil
+}
+
+// A policy that names nobody who can end another person's access fails `policy test`, with the lines to add; one named person
+// alone is a warning that fails nothing; a group is enough (spec §12; decision 86).
+func TestPolicyTestFailsAPolicyWithNoAdmin(t *testing.T) {
+	pol, inv := policyFixture(t)
+	// The fixture's ops holds the right: take it away, then give it back as each case says.
+	raw := string(readFile(t, pol))
+	if strings.Count(raw, ", api: [revoke_others]}") != 1 {
+		t.Fatal("the fixture changed: ops is the one admin")
+	}
+	raw = strings.ReplaceAll(raw, ", api: [revoke_others]}", "}")
+	const ops = `{name: ops, identity: "user:ops@example.com", username: ops, token_ttl: 60s`
+	try := func(subjects string) (int, string) {
+		t.Helper()
+		edited := strings.Replace(raw, ops+"}", subjects, 1)
+		if err := os.WriteFile(pol, []byte(edited), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		var out, errb bytes.Buffer
+		code := run([]string{"policy", "test", "--policy", pol, "--inventory", inv}, &out, &errb)
+		return code, out.String()
+	}
+	if code, out := try(ops + "}"); code != 1 || !strings.Contains(out, "report: no_admin: nobody can end another person's access, for instance when a laptop is stolen") || !strings.Contains(out, "api: [revoke_others]") || strings.Contains(out, "one_admin_person") {
+		t.Fatalf("no admin: code %d\n%s", code, out)
+	}
+	if code, out := try(ops + ", api: [revoke_others]}"); code != 0 || !strings.Contains(out, "report: one_admin_person: the only admin is user:ops@example.com") ||
+		strings.Contains(out, "no_admin") {
+		t.Fatalf("one person: code %d\n%s", code, out)
+	}
+	group := ops + "}\n  - {name: admins, group: \"CN=admins,OU=Groups,DC=example,DC=com\", token_ttl: 60s, api: [revoke_others]}"
+	if code, out := try(group); code != 0 || strings.Contains(out, "no_admin") || strings.Contains(out, "one_admin_person") {
+		t.Fatalf("a group: code %d\n%s", code, out)
+	}
+	if code, out := try(ops + "}\n  - {name: bot, identity: \"spiffe://example.org/bot\", username: bot, token_ttl: 60s, api: [revoke_others]}"); code != 1 ||
+		!strings.Contains(out, "no_admin") {
+		t.Fatalf("a workload: code %d\n%s", code, out)
+	}
 }

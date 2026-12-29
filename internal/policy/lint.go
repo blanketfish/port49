@@ -92,6 +92,12 @@ const (
 	// says security_log: false, so an edit of the attribute that lifts the deny
 	// leaves no record (spec §5.5). A warning, since the file chose it.
 	FindingDenyScopeUnlogged = "deny_scope_unlogged"
+	// FindingNoAdmin is a policy where no subject of people holds revoke_others, so nobody can end another
+	// person's access. It fails policy test; the daemons start anyway and say it (spec §12; decision 86).
+	FindingNoAdmin = "no_admin"
+	// FindingOneAdminPerson is a policy whose only admin is one person named by identity:, with no group holding
+	// the right. A warning (spec §12; decision 86).
+	FindingOneAdminPerson = "one_admin_person"
 )
 
 // Lint computes the findings at now, ordered by kind and then message so two
@@ -145,6 +151,9 @@ func (p *Policy) Lint(now time.Time) []Finding {
 			add(FindingPerLoginMFAMachines, "scope %q: per_login_mfa applies_to_machines: true: a workload proves "+
 				"only with a pkcs11 key and a touch key on one token", name)
 		}
+	}
+	if kind, msg := p.AdminFinding(); kind != "" {
+		add(kind, "%s", msg)
 	}
 	for name, sub := range p.subs {
 		if len(p.Grants(name)) == 0 {

@@ -330,6 +330,28 @@ tests:
       - eval_time: 5m
         alertname: port49_policy_fail_closed_compositions
         exp_alerts: []
+  # port49_policy_no_admin
+  - interval: 1m
+    input_series:
+      - {series: "port49_policy_no_admin{instance=\"a\"}", values: "1+0x30"}
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: port49_policy_no_admin
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: port49_policy_no_admin
+        exp_alerts:
+          - exp_labels: {instance: "a", severity: "ticket"}
+            exp_annotations:
+              summary: "Nobody can end another person's access, for example when a laptop is stolen, because no person or group holds the `revoke_others` right in the policy. Logins work as before. Add `api: [revoke_others]` to a person's entry under `subjects:`, or add an entry for them: `port49 policy test` shows an example. Then put the policy in place."
+              runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_policy_no_admin"
+  - interval: 1m
+    input_series:
+      - {series: "port49_policy_no_admin{instance=\"a\"}", values: "0+0x30"}
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: port49_policy_no_admin
+        exp_alerts: []
   # port49_policy_file_refused
   - interval: 1m
     input_series:

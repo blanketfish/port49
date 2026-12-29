@@ -48,7 +48,8 @@ subjects:
 - **If your directory is down,** admin commands keep working for [4 hours](../reference/config/port49d.md#broker-directory-grace), like everything else. After that,
   use the [offline way to revoke](../operate/people/revoke.md#break-glass) on a broker server.
 
-[Put the policy in place](../operate/policy/put-in-place.md), on the brokers too.
+[Put the policy in place](../operate/policy/put-in-place.md), on the brokers too. `port49 policy test` fails on a policy where no person or group holds `revoke_others`.
+With one person named alone it warns, `one_admin_person`: fine for a trial, and a group fixes it.
 
 ## 2. Set up each admin's YubiKey
 

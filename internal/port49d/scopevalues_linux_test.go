@@ -40,7 +40,7 @@ func TestAMisspelledScopeThatRestrictsIsCheckConfigsWarning(t *testing.T) {
 	})
 	start, check := warned(t, d)
 	for _, line := range lines {
-		if strings.Count(check, line) != 1 || !strings.Contains(check, "0 refusals, 3 warnings, ") {
+		if strings.Count(check, line) != 1 || !strings.Contains(check, "0 refusals, 4 warnings, ") {
 			t.Errorf("the check does not say once, and with two others,\n%s\nbut\n%s", line, check)
 		}
 	}

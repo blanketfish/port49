@@ -263,8 +263,11 @@ func policyTest(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stdout, line)
 	}
 	findings := p.Lint(now)
+	// Nobody who can end another person's access fails the gate; one person alone is a warning (spec §12; decision 86).
+	noAdmin := false
 	for _, f := range findings {
 		fmt.Fprintf(stdout, "report: %s: %s\n", f.Kind, f.Message)
+		noAdmin = noAdmin || f.Kind == policy.FindingNoAdmin
 	}
 	refused := policy.ProjectionRefusals(findings)
 	// An acknowledge: entry is the author's written word for a widening no
@@ -377,7 +380,10 @@ func policyTest(args []string, stdout, stderr io.Writer) int {
 	if admissionFails+keyFaults > 0 {
 		fmt.Fprintf(stdout, "%d admission refusal(s), %d key fault(s)\n", admissionFails, keyFaults)
 	}
-	if failed > 0 || unacknowledged > 0 || quarantined > 0 || refused > 0 || admissionFails > 0 || keyFaults > 0 {
+	if noAdmin {
+		fmt.Fprintln(stdout, "no_admin: nobody can end another person's access; give someone api: [revoke_others], as the report above says")
+	}
+	if failed > 0 || unacknowledged > 0 || quarantined > 0 || refused > 0 || admissionFails > 0 || keyFaults > 0 || noAdmin {
 		return 1
 	}
 	return 0

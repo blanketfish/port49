@@ -104,6 +104,13 @@ groups:
         annotations:
           summary: "Some users have permissions that port49 cannot translate exactly for one of your device platforms. On those devices they can run only the commands port49 could translate, and every other command is denied. Run `port49 policy test` to see who is affected, then change their rules."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_policy_fail_closed_compositions"
+      - alert: port49_policy_no_admin
+        expr: "port49_policy_no_admin == 1"
+        for: 5m
+        labels: {severity: ticket}
+        annotations:
+          summary: "Nobody can end another person's access, for example when a laptop is stolen, because no person or group holds the `revoke_others` right in the policy. Logins work as before. Add `api: [revoke_others]` to a person's entry under `subjects:`, or add an entry for them: `port49 policy test` shows an example. Then put the policy in place."
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_policy_no_admin"
       - alert: port49_policy_file_refused
         expr: "port49_policy_file_refused == 1"
         for: 5m

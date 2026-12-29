@@ -469,6 +469,22 @@ Some users have permissions that port49 cannot translate exactly for one of your
 port49_policy_fail_closed_compositions > 0
 ```
 
+### port49_policy_no_admin {#port49_policy_no_admin}
+
+**Severity:** ticket. **For:** 5m. **Family:** [Policy, mint and admin calls](#policy-mint-and-admin-calls).
+
+Nobody can end another person's access, for example when a laptop is stolen, because no person or group holds the `revoke_others` right in the policy. Logins work as before. Add `api: [revoke_others]` to a person's entry under `subjects:`, or add an entry for them: `port49 policy test` shows an example. Then put the policy in place.
+
+**Do:** Add `api: [revoke_others]` to a person's entry under `subjects:`, or add an entry for them, as in [Set up admin access](../../install/admin-access.md), and [put the policy in place](../../operate/policy/put-in-place.md). `port49 policy test` shows an example.
+
+**Don't:** wait until a laptop is stolen. Until a person holds the right, you can end access only by taking the person out of the policy, or the offline way, on a broker server.
+
+**Why this threshold:** Logins still work. It stays until someone gives a person or group `revoke_others`, so it is a ticket.
+
+```promql title="expr in port49.rules.yaml"
+port49_policy_no_admin == 1
+```
+
 ### port49_policy_file_refused {#port49_policy_file_refused}
 
 **Severity:** ticket. **For:** 5m. **Family:** [Policy, mint and admin calls](#policy-mint-and-admin-calls).

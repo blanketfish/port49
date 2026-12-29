@@ -382,7 +382,7 @@ Run it on: your computer, in your policy folder.
 port49 policy test --policy FILE --inventory FILE [--config PORT49D_YAML]
 ```
 
-It also fails on problems no test covers, such as a device port49d would refuse or a deny rule that an earlier permit hides. It reads no secret. Run it in CI on every policy change.
+It also fails on problems no test covers, such as a device port49d would refuse, a deny rule that an earlier permit hides, or a policy where nobody holds the revoke_others right. It reads no secret. Run it in CI on every policy change.
 
 | Flag | Takes | Meaning |
 |---|---|---|

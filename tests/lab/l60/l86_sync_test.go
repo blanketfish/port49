@@ -3,6 +3,7 @@ package l60
 import (
 	"context"
 	"fmt"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -91,6 +92,9 @@ func l86VerdictE(look, touched, untouched result, runs []inventory.RunRequest) l
 	return l86Verdict{true, fmt.Sprintf("the list came first, the touch covered %s alone, and the untouched approval started nothing", syncCellOne)}
 }
 
+// envSessionCert names a certificate file for the key in slot 9a, from the lab CA. Unset, the login uses the certificate on the key.
+const envSessionCert = "PORT49_L86_CERT"
+
 // Cell (e): a dry run, an approval with a touch, an approval without one.
 func TestL86E(t *testing.T) {
 	svc := &syncStandIn{}
@@ -102,7 +106,7 @@ func TestL86E(t *testing.T) {
 	})
 	c := &l86Cell{h: h, b: b, sock: socketIn(t), logPath: ""}
 	h.step("1", "port49 login: it asks your PIN once. %s If the PIN is refused, the test ends there, with one try used", pinHelp)
-	r := h.port49(runOpts{deadline: typedDeadline, terminal: true, oneTry: true}, loginArgs(b, c.sock, h.keyRef(slot9a, false), "", h.keyRef(slot9c, false))...)
+	r := h.port49(runOpts{deadline: typedDeadline, terminal: true, oneTry: true}, loginArgs(b, c.sock, h.keyRef(slot9a, false), os.Getenv(envSessionCert), h.keyRef(slot9c, false))...)
 	h.obsResult("login", r)
 	if r.pinRefused {
 		t.Fatal("STOP: the key refused the PIN. One try is used. Look at how many are left (ykman piv info) before you run this again")

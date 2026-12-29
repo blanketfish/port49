@@ -126,7 +126,7 @@ func TestCheckConfigNoticesAreNotWarnings(t *testing.T) {
 	start, check := warned(t, d)
 	sameLines(t, "port49d", start, check)
 	if !strings.Contains(check, "check-config: notice: policy: key_groups are read from the inventory file") ||
-		strings.Contains(check, "warning") || !strings.Contains(check, "the offline checks pass") {
+		warningLines(check) > baselineWarnings || !strings.Contains(check, "1 warning, 1 notice") {
 		t.Errorf("check-config:\n%s", check)
 	}
 }
