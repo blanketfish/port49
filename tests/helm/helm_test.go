@@ -237,3 +237,15 @@ func TestAnOldConfigKeyIsRefusedAtRenderOnRealHelm(t *testing.T) {
 		}
 	}
 }
+
+func TestAClientCAFileInTheValuesIsRefusedAtRenderOnRealHelm(t *testing.T) {
+	_, out, err := helmTemplate(t, baseValues(t, clientCAFileOwn)...)
+	if err == nil {
+		t.Fatalf("a values file with config.broker.broker.client_ca_file was rendered:\n%s", out)
+	}
+	for _, w := range clientCAFileWants {
+		if !strings.Contains(out, w) {
+			t.Errorf("the refusal lacks %q:\n%s", w, out)
+		}
+	}
+}

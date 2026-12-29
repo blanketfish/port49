@@ -12,4 +12,4 @@
 - {scope: config.BrokerConfig, old: max_conns_per_principal, path: [broker, max_conns_per_principal], say: "`max_conns_per_principal` is now called `max_connections_per_principal`"}
 - {scope: config.BrokerConfig, old: max_pending_conns_per_source, path: [broker, max_pending_conns_per_source], say: "`max_pending_conns_per_source` is now called `max_pending_connections_per_source`"}
 - {scope: config.identityVerifierYAML, old: trust_anchor_file, path: [broker, identity, "*", "[]", trust_anchor_file], say: "`trust_anchor_file` is now called `client_ca_file`"}
-- {scope: config.BrokerConfig, old: client_ca_file, path: [broker, client_ca_file], say: "`client_ca_file` is now called `broker.identity.humans[].client_ca_file`"}
+- {scope: config.BrokerConfig, old: client_ca_file, path: [broker, client_ca_file], say: "`client_ca_file` under `broker:` is gone: write it in an entry of `broker.identity.humans`, as `- {type: certificate, client_ca_file: PATH}`"}

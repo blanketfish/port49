@@ -111,3 +111,22 @@ func listed(file string, where []string, key, value string) string {
 	b.WriteString(indent + key + ": " + leaf + "\n")
 	return b.String()
 }
+
+// clientCAFileOwn is a values file from before the CA of people's certificates was named in broker.identity: the broker refuses it, so the
+// chart does at render, and the message says what to write instead.
+const clientCAFileOwn = "config:\n  broker:\n    broker:\n      client_ca_file: /etc/my-ca/ca.pem\n"
+
+// clientCAFileWants are the words the refusal carries: the key, where it goes, and the entry to write.
+var clientCAFileWants = []string{"config.broker.broker.client_ca_file", "broker.identity.humans", "type: certificate", "client_ca_file: PATH"}
+
+func TestAClientCAFileInTheValuesIsRefusedAtRender(t *testing.T) {
+	_, err := goRenderErr(t, baseValues(t, clientCAFileOwn)...)
+	if err == nil {
+		t.Fatal("a values file with config.broker.broker.client_ca_file rendered a broker config the broker refuses")
+	}
+	for _, w := range clientCAFileWants {
+		if !strings.Contains(err.Error(), w) {
+			t.Errorf("the refusal %q lacks %q", err, w)
+		}
+	}
+}

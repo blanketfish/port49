@@ -70,3 +70,13 @@ func TestTheOldRevocationKindSaysTheNewOne(t *testing.T) {
 		}
 	}
 }
+
+// store-status has no --metrics: the address is the config file's, and the sentence says so, not that the flag was renamed.
+func TestStoreStatusSaysWhereItsAddressComesFrom(t *testing.T) {
+	var out, errw bytes.Buffer
+	code := storeStatusCmd("port49d", "/nonexistent/port49d.yaml", "127.0.0.1:9049", []string{"--metrics", "127.0.0.1:9050"}, &out, &errw)
+	want := "`--metrics` is gone: store-status takes its address from metrics_listen in the config file; name another config file with `--config`"
+	if code != 2 || !strings.Contains(errw.String(), want) {
+		t.Errorf("exit %d, printed %q, want %q", code, errw.String(), want)
+	}
+}

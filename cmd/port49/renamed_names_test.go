@@ -23,7 +23,8 @@ func TestAnOldFlagSaysTheNewOne(t *testing.T) {
 		{[]string{"login", "--oidc", "--issuer", "https://idp.example"}, "port49 login: `--issuer` is now called `--oidc-issuer`\n"},
 		{[]string{"login", "--oidc", "--redirect-port", "0"}, "port49 login: `--redirect-port` is now called `--oidc-redirect-port`\n"},
 		{[]string{"login", "--directory", "--name", "bob"}, "port49 login: `--name` is now called `--sign-in-name`\n"},
-		{[]string{"workload", "token", "--format", "json", "leaf1"}, "port49 workload token: `--format` is now called `--json`\n"},
+		{[]string{"workload", "token", "--format", "json", "leaf1"}, "port49 workload token: `--format` is gone: write `--json` for JSON, or nothing for one line a device\n"},
+		{[]string{"workload", "token", "--format", "tsv", "leaf1"}, "port49 workload token: `--format` is gone: write `--json` for JSON, or nothing for one line a device\n"},
 	} {
 		var out, errb bytes.Buffer
 		code := run(c.args, &out, &errb)
