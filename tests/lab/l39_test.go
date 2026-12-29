@@ -12,7 +12,7 @@ import (
 
 const l39Claim = "On the compose deployment (plan 7f; deploy/compose), with port49d's TACACS+ port published on " +
 	"the clab bridge's address (172.100.100.1:49), port49d sees the device's own address as the TCP source, so " +
-	"the device-binding check passes for the known device: the redeem record's device.nas is the device's " +
+	"the device-binding check passes for the known device: the redeem record's device.address is the device's " +
 	"management address, not the compose network's gateway (" + composeGateway + ", listed as l39_gateway so a " +
 	"rewritten source is recorded rather than refused). Measured with Docker's userland proxy as the run found it " +
 	"(policy engine spec §15 L39 (a); design §13)."
@@ -44,7 +44,7 @@ func TestL39DockerSourceAddress(t *testing.T) {
 		nas, name := "", ""
 		for _, r := range sliceRecords(recs, "redeem", "") {
 			if str(sub(r, "auth"), "credential_sha256") == sha(tok) {
-				nas, name = str(sub(r, "device"), "nas"), str(sub(r, "device"), "name")
+				nas, name = str(sub(r, "device"), "address"), str(sub(r, "device"), "name")
 			}
 		}
 		var obs strings.Builder

@@ -294,7 +294,7 @@ func (r *touchRig) denies(t *testing.T, event, reason string) int {
 	return n
 }
 
-// lastTouchWhy is certificate_touch.why on the last issue_touch_refused record of
+// lastTouchWhy is issue_touch.why on the last issue_touch_refused record of
 // event: a fixed word, never the cause the answer gives.
 func (r *touchRig) lastTouchWhy(t *testing.T, event string) string {
 	t.Helper()
@@ -302,7 +302,7 @@ func (r *touchRig) lastTouchWhy(t *testing.T, event string) string {
 	for i := len(recs) - 1; i >= 0; i-- {
 		rec := recs[i]
 		if rec["event"] == event && rec["reason"] == "issue_touch_refused" {
-			ct, _ := rec["certificate_touch"].(map[string]any)
+			ct, _ := rec["issue_touch"].(map[string]any)
 			why, _ := ct["why"].(string)
 			return why
 		}
@@ -365,7 +365,7 @@ func TestAnIssueTouchThatIsNotRightIsRefusedBeforeAnythingIsSpent(t *testing.T) 
 	type refused struct {
 		name string
 		p    func(t *testing.T, c *mfaConn) proof
-		why  string // the fixed word the record carries as certificate_touch.why
+		why  string // the fixed word the record carries as issue_touch.why
 	}
 	cases := []refused{
 		{"a proof for another request's CSR", func(t *testing.T, c *mfaConn) proof { return proof{over: csrFor(t, r.sess, "another")} }, "bad_signature"},
@@ -420,7 +420,7 @@ func TestAnIssueTouchThatIsNotRightIsRefusedBeforeAnythingIsSpent(t *testing.T) 
 				t.Errorf("%s, %s: %d new deny records, want 1", rt.name, tc.name, n-before)
 			}
 			if got := r.lastTouchWhy(t, rt.event); got != tc.why {
-				t.Errorf("%s, %s: the record's certificate_touch.why is %q, want %q", rt.name, tc.name, got, tc.why)
+				t.Errorf("%s, %s: the record's issue_touch.why is %q, want %q", rt.name, tc.name, got, tc.why)
 			}
 			rt.untouched()
 		}

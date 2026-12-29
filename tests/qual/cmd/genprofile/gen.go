@@ -965,7 +965,7 @@ func noCommandAuthorizationGap(platform, firmware string, l18 []byte, note devic
 // fact.
 //
 // A record carries no connection identity (no source port or connection id;
-// cert_sha256 is the device's on every connection), so it is placed by time.
+// cert_fingerprint is the device's on every connection), so it is placed by time.
 // The fact is absent, never a guess, when the capture did not start clean
 // (clean: no connection open before or at its start, so none whose SYN it
 // missed was open), when any two of the cell's connections overlap, or when

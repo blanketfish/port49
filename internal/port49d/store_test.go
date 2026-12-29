@@ -544,7 +544,7 @@ func TestOpenStoresSharesOneSayer(t *testing.T) {
 // port49d with no broker on etcd takes no hold and writes nothing under
 // meta/: its role cannot, and any number of port49d share a keyspace
 // (plan 7e, Ruling 11). It reads the seal keys and warns, and
-// port49_store_keyspace_held stays 0. The marks in the store are loaded
+// port49_store_upkeep_held stays 0. The marks in the store are loaded
 // into the process's marks before the start returns.
 func TestTheSplitDaemonsStartTakesNoHoldAndWritesNoMeta(t *testing.T) {
 	daemonCfg, _, srv := etcdSplitServer(t)

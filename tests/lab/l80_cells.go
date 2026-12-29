@@ -199,7 +199,7 @@ func l80Stops(arm, cell string, typed []l80Typed, mostOpen int, second float64, 
 // "whether session_ids from different CLI sessions interleave on one
 // connection" (review M4 a).
 const l80Interleaving = "interleaving: not observable. The TACACS+ header, session_id included, is inside the TLS " +
-	"ciphertext, and port49's records carry no connection identity (no source port or connection id; cert_sha256 is " +
+	"ciphertext, and port49's records carry no connection identity (no source port or connection id; cert_fingerprint is " +
 	"the device's on every connection). Connections per device, above, is the measure."
 
 // l80ConnLine is one connection in a summary: its port, when, how long, and

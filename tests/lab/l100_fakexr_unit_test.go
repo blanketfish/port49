@@ -109,7 +109,7 @@ func (r *fakeXR) recordM(event, verdict, reason, user, method string) {
 		"event":   event,
 		"verdict": verdict,
 		"reason":  reason,
-		"device":  map[string]any{"nas": r.node, "name": r.node},
+		"device":  map[string]any{"address": r.node, "name": r.node},
 		"session": map[string]any{"ctx_id": "ctx", "username": user, "rem_addr": "172.100.100.1", "port": "ssh"},
 	}
 	if method != "" {

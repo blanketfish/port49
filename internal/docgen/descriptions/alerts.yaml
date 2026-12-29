@@ -61,7 +61,7 @@ port49_admin_touch_refused:
   short: "An admin command failed its security key check. Someone may have an admin's login but not the key."
   do: "Find the `admin_touch` record in the [decision log](decision-log.md#find-a-record), which names the person, and ask them. If it wasn't them, run [`port49 revoke`](commands/port49.md#port49-revoke)."
   dont: "Take it for a broken key before you have asked."
-port49_policy_fail_closed_compositions:
+port49_policy_role_sets_restricted:
   family: policy-mint-and-admin-calls
   short: "Some users have rules that port49 can't send exactly to a device platform. There they can run only what port49 could send."
   do: "Run [`port49 policy test`](commands/port49.md#port49-policy-test) to see who, then change their rules."
@@ -83,7 +83,7 @@ port49_policy_bundle_mismatch:
   family: policy-mint-and-admin-calls
   short: "This process uses another policy than the broker that does the store's upkeep, so access depends on which one handles a login."
   do: "[Put the same policy file](../operate/policy/put-in-place.md) on every port49d (`policy.file`) and broker (`broker.policy_file`). They load it without a restart."
-port49_broker_mint_gate_closed:
+port49_broker_minting_paused:
   family: policy-mint-and-admin-calls
   short: "A broker has issued no tokens for over a minute."
   do: "Run [`port49-broker store-status`](commands/port49-broker.md#port49-broker-store-status) there, then read its log for the reason."
@@ -112,7 +112,7 @@ port49_store_logouts_pending:
   family: stores
   short: "People signed out at your identity provider, and the other regions haven't heard of it for 5 minutes."
   do: "Run [`port49-broker store-status`](commands/port49-broker.md#port49-broker-store-status) and restore the connection. To end someone's access sooner, run `port49 revoke` from a region that reaches the directory store."
-port49_store_marks_feed_down:
+port49_store_revocations_feed_down:
   family: stores
   short: "This process no longer receives new revocations. Someone revoked elsewhere may still have access here."
   do: "Run [`port49d store-status`](commands/port49d.md#port49d-store-status) and restore the connection. port49 reconnects by itself."
@@ -141,7 +141,7 @@ port49_store_calls_refused:
   family: stores
   short: "etcd refuses port49's requests because of permissions. Logins, tokens or revocations fail, and waiting doesn't help."
   do: "Compare etcd's users and roles with what [`port49d store-roles`](commands/port49d.md#port49d-store-roles) prints, and check the client certificate."
-port49_store_keyspace_unheld:
+port49_store_upkeep_stopped:
   family: stores
   short: "No broker does the store's upkeep. Policy and directory changes no longer reach open sessions, and after 4 hours their commands are refused."
   do: "Check that a broker runs and reaches the store ([`port49-broker store-status`](commands/port49-broker.md#port49-broker-store-status))."
@@ -162,7 +162,7 @@ port49_crypt_token_open_failures:
   family: stores
   short: "port49 couldn't decrypt a token, so nobody can log in with it."
   do: "The person gets a new one with `port49 token`. If it repeats, compare `encryption.current` on every port49 process. If an old key was removed too early, set it as `encryption.previous` again."
-port49_directory_pins_unopenable:
+port49_directory_entries_unreadable:
   family: stores
   short: "port49 can't decrypt which directory entry belongs to some people or workloads. They can't sign in."
   do: "The broker's log names them and [the fix](log-lines.md#a-directory-pin-is-not-re-sealed-or-does-not-open): set the missing key as `encryption.previous`, or check who the person is and run `port49 directory forget`."
@@ -170,12 +170,12 @@ port49_store_feed_rescans:
   family: stores
   short: "port49 fell so far behind on updates that it had to read everything again. Once is harmless."
   do: "If it repeats, run [`port49d store-status`](commands/port49d.md#port49d-store-status). Check the load on this host and etcd, and the network between them."
-port49_ledger_pending:
+port49_session_changes_unsaved:
   family: stores
   short: "The broker can't save its list of session versions, which protects against old copies of a session. No login is refused."
   do: "Run [`port49-broker store-status`](commands/port49-broker.md#port49-broker-store-status) and fix the store."
   dont: "Restart port49 before the store is fixed."
-port49_ledger_behind:
+port49_session_changes_behind:
   family: stores
   short: "The broker no longer sees session changes from other processes, so its list of session versions is out of date. No login is refused."
   do: "Run [`port49-broker store-status`](commands/port49-broker.md#port49-broker-store-status) and fix the store."
@@ -247,7 +247,7 @@ port49_oidc_tokens_unavailable:
 port49_issue_touch_attestation_refused:
   family: identity-providers-and-restores
   short: "Three or more certificate requests in an hour were refused because the security key's proof does not trace back to the Yubico certificates the broker trusts. Most likely something other than `port49 login` is sending them, or someone is trying a key that is not a YubiKey."
-  do: "Look at the `issue` and `enroll` records with `issue_touch_refused` in the [decision log](decision-log.md#find-a-record): `certificate_touch.why` says which check failed, and a password sign-in's `sign_in.source` says where it came from. People with a newer YubiKey are stopped by `port49 login` itself and will tell you what it said. Only then, replace the file `attestation_roots_file` names with Yubico's own current published file."
+  do: "Look at the `issue` and `enroll` records with `issue_touch_refused` in the [decision log](decision-log.md#find-a-record): `issue_touch.why` says which check failed, and a password sign-in's `sign_in.source` says where it came from. People with a newer YubiKey are stopped by `port49 login` itself and will tell you what it said. Only then, replace the file `attestation_roots_file` names with Yubico's own current published file."
   dont: "Change the trusted certificates because of this alert alone, or take it for an attack before you have looked at the source: anyone who can reach the broker can cause it, and it says nothing about anyone's password."
 port49_workload_certificates_renewal_late:
   family: identity-providers-and-restores

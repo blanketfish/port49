@@ -252,7 +252,7 @@ func openBroker(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metr
 	if !cfg.Stores.Shared {
 		// A split broker's copy is the marks, the pins and the logouts: it is
 		// confirmed only while all three feeds run (final review, M4).
-		bs.fresh.Need("pins", "logouts")
+		bs.fresh.Need("directory_entries", "logouts")
 	}
 	tellFresh(bs.fresh, m)
 	// issuerCheck holds this broker's issuing CA to the one the store records
@@ -923,8 +923,8 @@ func runBroker(parent context.Context, cfgPath string) error {
 			onMark = func(c store.MarkChange) { brk.MarkChanged(c); rn.follow(c) }
 		}
 		store.FollowMarks(ctx, copyingFeed{MarkFeed: bs.dir.get(), copy: marksCopy}, marks, bs.markRev, onMark,
-			func(up bool) { m.StoreFeedUp.WithLabelValues("marks").Set(b2f(up)); bs.fresh.FeedUp(up) },
-			rn.reloadHook(ctx, m.StoreFeedRescans.WithLabelValues("marks")),
+			func(up bool) { m.StoreFeedUp.WithLabelValues("revocations").Set(b2f(up)); bs.fresh.FeedUp(up) },
+			rn.reloadHook(ctx, m.StoreFeedRescans.WithLabelValues("revocations")),
 			func(format string, args ...any) { fmt.Fprintf(stderr, "port49-broker: "+format+"\n", args...) })
 	}()
 	// In a split, follow the pins into the router's cache (Task 8a); FollowPins
@@ -938,7 +938,10 @@ func runBroker(parent context.Context, cfgPath string) error {
 		case <-ready:
 		}
 		placement.FollowPins(ctx, bs.st, bs.dir.get(),
-			func(up bool) { m.StoreFeedUp.WithLabelValues("pins").Set(b2f(up)); bs.fresh.Up("pins", up) },
+			func(up bool) {
+				m.StoreFeedUp.WithLabelValues("directory_entries").Set(b2f(up))
+				bs.fresh.Up("directory_entries", up)
+			},
 			func(format string, args ...any) { fmt.Fprintf(stderr, "port49-broker: "+format+"\n", args...) })
 	}()
 	// In a split, follow the logouts into this replica's copy. Each one the

@@ -205,7 +205,7 @@ func TestThePolicyNamesTheCronJobsServiceAccount(t *testing.T) {
 	want := "system:serviceaccount:" + cj.Metadata.Namespace + ":" + cj.Spec.JobTemplate.Spec.Template.Spec.ServiceAccountName
 	var pol struct {
 		Subjects []struct {
-			Identity []string `yaml:"identity"`
+			Identity []string `yaml:"principal"`
 			Username string   `yaml:"username"`
 		} `yaml:"subjects"`
 	}

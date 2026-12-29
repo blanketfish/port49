@@ -271,7 +271,7 @@ encryption.previous.secret_ref:
 
 session.grace_window:
   short: "After a session ends, how long `port49 refresh` can still bring it back. Commands are denied meanwhile."
-  full: "How long port49 keeps a context after the session ends (`session_expires`). Commands are denied during this time, but `port49 refresh` can still resume the session. After it, port49d deletes the context. Default `10m`; must be greater than zero. Needs a restart."
+  full: "How long port49 keeps a context after the session ends (`session.session_expires_at`). Commands are denied during this time, but `port49 refresh` can still resume the session. After it, port49d deletes the context. Default `10m`; must be greater than zero. Needs a restart."
 session.ceiling_warning_platforms:
   short: "More platforms that show people a warning before their session ends."
   full: "More platforms that show people a warning before their session ends, added to port49's own list. Each is a platform name: lowercase letters, digits and `_`, starting with a letter. port49 does not check that the platform exists. Needs a restart."
@@ -280,7 +280,7 @@ session.max_session_age_default:
   full: "How long a session may last when the policy sets no `max_session_age`, counted from when the person authenticated. Default `12h`; must be greater than zero. Needs a restart."
 session.ceiling_warning:
   short: "How long before the end port49 starts to warn the person. `0s` turns the warning off; at most `24h`."
-  full: "How long before a session ends (`session_expires`) port49 starts to warn the person, in the message a permitted command returns (`server_msg`). Default `30m`; `0s` turns the warning off; at most `24h`. Needs a restart."
+  full: "How long before a session ends (`session.session_expires_at`) port49 starts to warn the person, in the message a permitted command returns (`server_msg`). Default `30m`; `0s` turns the warning off; at most `24h`. Needs a restart."
 session.staleness_ceiling:
   short: "How long port49d serves an open session that the broker could not re-check. After that its commands are denied (`context_stale`). `0s` turns the check off; otherwise at least `1m`."
   full: "The longest port49 serves a session that the broker has not re-checked (`broker.refresh_interval`). After that, port49d denies its commands with `context_stale`. Default `4h`. `0s` turns the check off, and every start says so; otherwise at least `1m`. With a broker in the same process, `broker.refresh_interval` may not exceed half of it. Needs a restart."

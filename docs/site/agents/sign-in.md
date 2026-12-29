@@ -343,7 +343,7 @@ person's password and computer but not their key gets no certificate, and cannot
 | Answer | Record | When |
 |---|---|---|
 | `401 issue_touch_required` | `issue` or `enroll` deny `issue_touch_required` | no `touch` object |
-| `401 issue_touch_refused` | `issue` or `enroll` deny `issue_touch_refused`, with `certificate_touch.why` | the proof does not verify. The answer says why. **Alert on a run of these.** With OIDC the record names the person, whose sign-in is real. With a directory password the proof is judged before the name or password, so anyone who can reach the broker can cause the record: it names nobody and proves nothing about the password, and `sign_in.source` is the thing to look at. |
+| `401 issue_touch_refused` | `issue` or `enroll` deny `issue_touch_refused`, with `issue_touch.why` | the proof does not verify. The answer says why. **Alert on a run of these.** With OIDC the record names the person, whose sign-in is real. With a directory password the proof is judged before the name or password, so anyone who can reach the broker can cause the record: it names nobody and proves nothing about the password, and `sign_in.source` is the thing to look at. |
 | `503 issuance_unavailable` | none | the broker has no attestation roots in force |
 
 A certificate issued on a touch has `touch_proved: true` in its `certificate` record. With the setting off, a proof that is sent is ignored.

@@ -86,7 +86,7 @@ func TestAStartMarksTheJudgedBundleOnlyWhenItIsAnother(t *testing.T) {
 func TestASwapMintsOnlyOnceItsSkewIsFlagged(t *testing.T) {
 	var out syncBuffer
 	b1, b2 := policyWithBundle(t, "b1"), policyWithBundle(t, "b2")
-	closed := prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_broker_mint_gate_closed"})
+	closed := prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_broker_minting_paused"})
 	gate := &skewGate{closed: closed}
 	gate.flag("b1")
 	if gate.allow(b1) != nil || gate.allow(b2) == nil {
@@ -142,7 +142,7 @@ func (m *markOrder) JudgeInDoubt(ctx context.Context, unless string) (string, bo
 // bundle (final review 7e-2 M-1).
 func TestASwapRecordsItsBundleBeforeItMarks(t *testing.T) {
 	var out syncBuffer
-	closed := prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_broker_mint_gate_closed"})
+	closed := prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_broker_minting_paused"})
 	gate := &skewGate{closed: closed}
 	st := &markOrder{fakeBundles: &fakeBundles{judged: "b1"}, who: "replica-b"}
 	st.set("replica-b", "b1")

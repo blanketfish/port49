@@ -2278,12 +2278,12 @@ func TestAJoinThatClampsTheHeldLevelSaysSo(t *testing.T) {
 				t.Fatalf("%+v %v", reply, f.records(t))
 			}
 			s := f.records(t)[0]["session"].(map[string]any)
-			pc, ok := s["privilege_clamped"].(map[string]any)
+			pc, ok := s["priv_lvl_clamped"].(map[string]any)
 			if ok != tt.clamped {
-				t.Fatalf("privilege_clamped present %v, want %v: %v", ok, tt.clamped, s)
+				t.Fatalf("priv_lvl_clamped present %v, want %v: %v", ok, tt.clamped, s)
 			}
 			if tt.clamped && (pc["from"] != float64(15) || pc["to"] != float64(7)) {
-				t.Fatalf("privilege_clamped = %v, want from 15 to 7", pc)
+				t.Fatalf("priv_lvl_clamped = %v, want from 15 to 7", pc)
 			}
 		})
 	}
@@ -3126,7 +3126,7 @@ func TestARedeemPastTheSessionCeilingFails(t *testing.T) {
 		sess := r["session"].(map[string]any)
 		if r["event"] != "redeem" || r["verdict"] != "deny" || r["reason"] != "session_expired" ||
 			r["principal"] != "user:bob@example.com" ||
-			sess["session_expires"] != decision.FormatTime(authTime.Add(time.Hour)) {
+			sess["session_expires_at"] != decision.FormatTime(authTime.Add(time.Hour)) {
 			t.Fatalf("record %d: %v", i, r)
 		}
 	}
@@ -3227,8 +3227,8 @@ func TestAVerifiedAtAheadOfTheDaemonIsNow(t *testing.T) {
 }
 
 func TestATLSPeersDeviceBlock(t *testing.T) {
-	d := Peer{NAS: "tls-1", NASAddr: "10.0.0.9", Platform: "arista_eos", Transport: "tls", CertSHA256: "ab"}.Device()
-	if d.Transport != "tls" || d.CertSHA256 != "ab" || d.KeyRef != "" {
+	d := Peer{NAS: "tls-1", NASAddr: "10.0.0.9", Platform: "arista_eos", Transport: "tls", CertFingerprint: "ab"}.Device()
+	if d.Transport != "tls" || d.CertFingerprint != "ab" || d.KeyRef != "" {
 		t.Fatalf("%+v", d)
 	}
 }

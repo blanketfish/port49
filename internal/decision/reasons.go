@@ -58,9 +58,9 @@ const (
 	SessionExpired        Reason = "session_expired"
 	ContextStale          Reason = "context_stale"
 	CredentialRevoked     Reason = "credential_revoked"
-	// RevocationLifted: a revoke record for an operator lifting a revocation
+	// RevocationUndone: a revoke record for an operator lifting a revocation
 	// (spec §5.1.4, §5.7). A permit.
-	RevocationLifted Reason = "revocation_lifted"
+	RevocationUndone Reason = "revocation_undone"
 	// APIRightMissing: an API call asked to act on another principal's
 	// tokens, sessions or decisions, and the caller's subject declares no
 	// api: right that unlocks it (spec §2, §5.7; design §17). A denial; the
@@ -183,7 +183,7 @@ const EventEnroll = "enroll"
 const EventRefresh = "refresh"
 
 // EventRevoke is a revocation by principal or by certificate, or one lifted
-// (spec §5.1.4, §5.7): deny credential_revoked, or permit revocation_lifted.
+// (spec §5.1.4, §5.7): deny credential_revoked, or permit revocation_undone.
 const EventRevoke = "revoke"
 
 // EventIdentity is GET /v1/identity: what the broker resolved the caller to
@@ -232,7 +232,7 @@ var reasons = []Reason{
 	ContextMatched, EscalationGranted, PermitDominates, PipeStageDenied, ServiceUnsupported, EnableRefused,
 	CeilingExceeded, NoRuleMatched, NoPermitDominatesDeny, ContextMissing, UsernameMismatch, RemAddrMismatch,
 	PrivilegeExceeded, SessionExpired, ContextStale, CredentialRevoked, DeviceUnknown, PlatformUnknown,
-	BlobUnavailable, BlobPlatformMismatch, DeviceQuarantined, ProjectionFailClosed, RevocationLifted,
+	BlobUnavailable, BlobPlatformMismatch, DeviceQuarantined, ProjectionFailClosed, RevocationUndone,
 	APIRightMissing, CertificateIssued,
 	PerLoginMFARequired, PerLoginMFAProved, PerLoginMFARefused, PerLoginMFAUnavailable,
 	AdminTouchRequired, AdminTouchProved, AdminTouchRefused, AdminTouchUnavailable,

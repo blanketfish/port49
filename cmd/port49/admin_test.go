@@ -152,7 +152,7 @@ func TestRevokePrintsTheTouchPrompt(t *testing.T) {
 	}
 	// And a lift needs one of its own.
 	code, _, se = cli("revoke", "--lift", "--principal", "user:bob@example.com")
-	if code != 0 || !strings.Contains(se, "touch your key to lift user:bob@example.com") || m.touch.Signs() != 2 {
+	if code != 0 || !strings.Contains(se, "touch your key to undo user:bob@example.com") || m.touch.Signs() != 2 {
 		t.Fatalf("lift: exit %d, signs %d: %q", code, m.touch.Signs(), se)
 	}
 }

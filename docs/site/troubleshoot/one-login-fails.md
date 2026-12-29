@@ -28,7 +28,7 @@ by the person. The third lists the addresses port49 doesn't know, and how often 
     On **the port49d server**:
 
     ```sh title="On the port49d server"
-    sudo journalctl -u port49d -b -o cat | jq -R 'fromjson? | select(.device.nas == "10.0.0.5" or .unvalidated.source == "10.0.0.5")'
+    sudo journalctl -u port49d -b -o cat | jq -R 'fromjson? | select(.device.address == "10.0.0.5" or .unvalidated.source == "10.0.0.5")'
     sudo journalctl -u port49d -b -o cat | jq -R 'fromjson? | select(.principal == "user:alice@example.com")'
     sudo journalctl -u port49d -b -o cat | jq -rR 'fromjson? | .unvalidated | select(.diagnosis == "unadmitted_source") | .source' | sort | uniq -c
     ```
@@ -38,7 +38,7 @@ by the person. The third lists the addresses port49 doesn't know, and how often 
     In **the Compose folder**:
 
     ```sh title="On the port49d server, in the Compose folder"
-    docker compose logs --no-log-prefix port49d | jq -R 'fromjson? | select(.device.nas == "10.0.0.5" or .unvalidated.source == "10.0.0.5")'
+    docker compose logs --no-log-prefix port49d | jq -R 'fromjson? | select(.device.address == "10.0.0.5" or .unvalidated.source == "10.0.0.5")'
     docker compose logs --no-log-prefix port49d | jq -R 'fromjson? | select(.principal == "user:alice@example.com")'
     docker compose logs --no-log-prefix port49d | jq -rR 'fromjson? | .unvalidated | select(.diagnosis == "unadmitted_source") | .source' | sort | uniq -c
     ```
@@ -48,7 +48,7 @@ by the person. The third lists the addresses port49 doesn't know, and how often 
     **Where you run kubectl and helm**. This searches every port49d pod:
 
     ```sh title="Where you run kubectl and helm"
-    kubectl -n port49 logs -l app.kubernetes.io/component=port49d --tail=-1 | jq -R 'fromjson? | select(.device.nas == "10.0.0.5" or .unvalidated.source == "10.0.0.5")'
+    kubectl -n port49 logs -l app.kubernetes.io/component=port49d --tail=-1 | jq -R 'fromjson? | select(.device.address == "10.0.0.5" or .unvalidated.source == "10.0.0.5")'
     kubectl -n port49 logs -l app.kubernetes.io/component=port49d --tail=-1 | jq -R 'fromjson? | select(.principal == "user:alice@example.com")'
     kubectl -n port49 logs -l app.kubernetes.io/component=port49d --tail=-1 | jq -rR 'fromjson? | .unvalidated | select(.diagnosis == "unadmitted_source") | .source' | sort | uniq -c
     ```

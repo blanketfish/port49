@@ -18,8 +18,8 @@ func TestEmitWritesOneLinePerRecord(t *testing.T) {
 	e.Emit(Record{TS: ts, Event: EventRedeem, Verdict: VerdictPermit, Reason: TokenRedeemed,
 		Principal:   "user:alice@example.com",
 		Auth:        &Auth{Method: "pap", CredentialSHA256: CredentialHash([]byte("tok"))},
-		Device:      &Device{NAS: "10.20.0.7", Name: "leaf-01", Platform: "arista_eos"},
-		Session:     &Session{CtxID: "01J", Port: "vty0", RemAddr: "198.51.100.4", Privilege: 1},
+		Device:      &Device{Address: "10.20.0.7", Name: "leaf-01", Platform: "arista_eos"},
+		Session:     &Session{CtxID: "01J", Port: "vty0", RemAddr: "198.51.100.4", PrivLvl: 1},
 		Request:     &Request{Raw: []string{"user"}, Vector: []string{"tacacs"}},
 		AcctRecord:  &AcctRecord{Raw: []string{"start"}, Vector: []string{"tacacs"}, PrivLvl: 15},
 		Unvalidated: &Unvalidated{Source: "10.0.0.1", Diagnosis: "unknown_key", Type: 0xc0, SeqNo: 1, SessionID: 123, Length: new(uint32)}})
@@ -62,8 +62,8 @@ func TestRecordJSONRoundTrips(t *testing.T) {
 	ts := time.Date(2026, 9, 4, 2, 11, 7, 412_000_000, time.UTC)
 	want := Record{TS: ts, Event: EventAccount, Flags: "stop", Attribution: "resolved", TaskID: "43",
 		Principal: "user:alice@example.com",
-		Device:    &Device{NAS: "10.20.0.7", Name: "leaf-01", Platform: "arista_eos"},
-		Session:   &Session{CtxID: "ctx1", Port: "vty0", RemAddr: "198.51.100.4", Privilege: 15},
+		Device:    &Device{Address: "10.20.0.7", Name: "leaf-01", Platform: "arista_eos"},
+		Session:   &Session{CtxID: "ctx1", Port: "vty0", RemAddr: "198.51.100.4", PrivLvl: 15},
 		AcctRecord: &AcctRecord{Raw: []string{"task_id=43", "cmd=show"}, Vector: []string{"show"},
 			PrivLvl: 15, StartTime: 1757041502, StopTime: 1757041502}}
 
@@ -268,16 +268,16 @@ func TestATCPRecordIsUnchangedAndATLSOneSaysSo(t *testing.T) {
 	var b bytes.Buffer
 	em := NewJSONLines(&b)
 	em.Emit(Record{TS: time.Unix(0, 0).UTC(), Event: EventRedeem,
-		Device: &Device{NAS: "10.0.0.1", Name: "leaf-01", Platform: "arista_eos", KeyRef: "k", KeyVersion: 1}})
-	if strings.Contains(b.String(), "transport") || strings.Contains(b.String(), "cert_sha256") {
+		Device: &Device{Address: "10.0.0.1", Name: "leaf-01", Platform: "arista_eos", KeyRef: "k", KeyVersion: 1}})
+	if strings.Contains(b.String(), "transport") || strings.Contains(b.String(), "cert_fingerprint") {
 		t.Fatalf("a TCP record gained a field: %s", b.String())
 	}
 	b.Reset()
 	em.Emit(Record{TS: time.Unix(0, 0).UTC(), Event: EventUnvalidated,
-		Device: &Device{NAS: "10.0.0.9", Name: "tls-1", Platform: "arista_eos", Transport: "tls", CertSHA256: "ab"},
+		Device: &Device{Address: "10.0.0.9", Name: "tls-1", Platform: "arista_eos", Transport: "tls", CertFingerprint: "ab"},
 		Unvalidated: &Unvalidated{Source: "10.0.0.9", Diagnosis: "tls_refused", Transport: "tls",
-			TLSOutcome: "certificate_expired", Detail: "x509: certificate has expired", CertSHA256: "ab"}})
-	for _, want := range []string{`"transport":"tls"`, `"cert_sha256":"ab"`, `"tls_outcome":"certificate_expired"`,
+			TLSOutcome: "certificate_expired", Detail: "x509: certificate has expired", CertFingerprint: "ab"}})
+	for _, want := range []string{`"transport":"tls"`, `"cert_fingerprint":"ab"`, `"tls_outcome":"certificate_expired"`,
 		`"detail":"x509: certificate has expired"`} {
 		if !strings.Contains(b.String(), want) {
 			t.Errorf("%s lacks %s", b.String(), want)

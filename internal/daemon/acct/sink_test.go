@@ -306,7 +306,7 @@ func TestTheSetAsideFileNeverHoldsASecret(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dev := &decision.Device{NAS: "10.20.0.7", Name: "leaf-01", Platform: "arista_eos"}
+	dev := &decision.Device{Address: "10.20.0.7", Name: "leaf-01", Platform: "arista_eos"}
 	if err := sp.Offer(decision.Record{Event: decision.EventAccount, TaskID: "b", Device: dev,
 		AcctRecord: &decision.AcctRecord{Raw: []string{"cmd=username", "cmd-arg=bob", "cmd-arg=secret", "cmd-arg=Hunter2"},
 			Vector: []string{"username", "bob", "secret", "Hunter2"}}}); err != nil {

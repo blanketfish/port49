@@ -961,12 +961,12 @@ func labeledMetric(text, name, sub string) float64 {
 func feedRescanned(read func() string, before float64, d, every time.Duration) (float64, error) {
 	var after float64
 	_, _, ok := l75Poll(read, func(m string) bool {
-		after = labeledMetric(m, "port49_store_feed_rescans_total", `feed="marks"`)
+		after = labeledMetric(m, "port49_store_feed_rescans_total", `feed="revocations"`)
 		return after > before
 	}, d, every)
 	if !ok {
 		return after, fmt.Errorf("region 3's marks feed did not rescan after the heal (port49_store_feed_rescans_total "+
-			"{feed=\"marks\"} did not increase: still %v; %v before the heal), a port49 finding if the compaction landed above the lift", after, before)
+			"{feed=\"revocations\"} did not increase: still %v; %v before the heal), a port49 finding if the compaction landed above the lift", after, before)
 	}
 	return after, nil
 }
@@ -1077,7 +1077,7 @@ func l74CellI(w *regionWorld, row func(id, claim, observed string, agrees bool))
 	}
 	// Broker 3's own metrics (not port49d's, which has its own marks feed and
 	// counter) answer from the host during the cut.
-	rescansBefore := labeledMetric(w.brokerMetrics(3), "port49_store_feed_rescans_total", `feed="marks"`)
+	rescansBefore := labeledMetric(w.brokerMetrics(3), "port49_store_feed_rescans_total", `feed="revocations"`)
 	if rescansBefore < 0 {
 		w.t.Fatal("INVALID: broker 3's marks rescan counter could not be read before the heal")
 	}

@@ -300,14 +300,14 @@ func waitForStore(ctx context.Context, cfg config.Config, ref storeRef, m *metri
 	// counter is there at 0, so the first rescan is an increase (final
 	// review 7e-1 M-3).
 	if !ref.dir {
-		for _, feed := range []string{"contexts", "marks"} {
+		for _, feed := range []string{"contexts", "revocations"} {
 			m.StoreFeedUp.WithLabelValues(feed).Set(0)
 			m.StoreFeedRescans.WithLabelValues(feed)
 		}
 		if !cfg.Stores.Shared && cfg.Role == config.RoleBroker {
 			// A split broker also follows the pins and the logouts: down from
 			// here, so an alert sees one stuck before its feed first runs.
-			m.StoreFeedUp.WithLabelValues("pins").Set(0)
+			m.StoreFeedUp.WithLabelValues("directory_entries").Set(0)
 			m.StoreFeedUp.WithLabelValues("logouts").Set(0)
 		}
 	}
@@ -642,8 +642,8 @@ func openDaemon(ctx context.Context, cfg config.Config, keys crypt.Keys, m *metr
 			}
 			feed := dir.get()
 			store.FollowMarks(ctx, feed, authMarks, markRev, nil,
-				func(up bool) { upOf("marks")(up); dc.fresh.FeedUp(up) },
-				daemonReloadHook(ctx, feed, authMarks, m.StoreFeedRescans.WithLabelValues("marks"),
+				func(up bool) { upOf("revocations")(up); dc.fresh.FeedUp(up) },
+				daemonReloadHook(ctx, feed, authMarks, m.StoreFeedRescans.WithLabelValues("revocations"),
 					dirBulk, out), logf)
 		}()
 		go func() { defer wg.Done(); keepFresh(ctx, dir, dc.fresh, dirCall, out, "port49d", cfg.Stores.Shared) }()

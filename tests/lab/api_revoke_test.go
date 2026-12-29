@@ -232,7 +232,7 @@ func TestAPIRevokeEndToEnd(t *testing.T) {
 			}
 		}
 		for _, want := range []string{"principal api_right_missing", "key api_right_missing", "self credential_revoked",
-			"key credential_revoked", "principal credential_revoked", "principal revocation_lifted"} {
+			"key credential_revoked", "principal credential_revoked", "principal revocation_undone"} {
 			if bys[want] == 0 {
 				fail("no revoke record %q: %v", want, bys)
 			}

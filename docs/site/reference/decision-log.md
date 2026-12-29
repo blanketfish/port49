@@ -38,12 +38,12 @@ sudo journalctl -u port49d -b -o cat | jq -cR 'fromjson? | select(.event == "inv
 | `reason` | Why: one of the [reason codes](reason-codes.md). |
 | `principal` | Who it was about, for example `user:alice@example.com`. |
 | `device.name` | The device's name in your inventory. |
-| `device.nas` | The device's address as port49 saw it. |
+| `device.address` | The device's address as port49 saw it. |
 | `device.platform` | The device's platform in the inventory. |
 | `session.username` | The username the device sent. It is [left out](#usernames-port49d-doesnt-know) when it may be a password. |
 | `session.ctx_id` | The id of one login. It joins the records of that login. |
 | `session.rem_addr` | Where the person connected from, as the device says. |
-| `session.privilege` | The privilege level the device asked at. |
+| `session.priv_lvl` | The privilege level the device asked at. |
 | `request.vector` | The command, as a list of words. |
 | `server_msg` | What the person at the device was told. |
 | `policy.matched_deny.rule` | The deny rule that decided. |
@@ -119,7 +119,7 @@ The value is in `unvalidated.tls_outcome` and in the `outcome` label of `port49_
 
 ## Accounting records can repeat {#accounting-at-least-once}
 
-The same `account` record can be in the log twice, for example after a crash. To drop repeats, compare `task_id`, `device.nas`, `flags` and `record.raw` together. `task_id` alone is not enough: a device starts again at 1 with each login.
+The same `account` record can be in the log twice, for example after a crash. To drop repeats, compare `task_id`, `device.address`, `flags` and `record.raw` together. `task_id` alone is not enough: a device starts again at 1 with each login.
 
 ## What the log never holds
 

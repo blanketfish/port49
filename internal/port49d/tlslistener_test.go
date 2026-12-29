@@ -167,7 +167,7 @@ devices:
 	if st := tlsLogin(t, tlsAddr, p, "alice", mint(t, brokerAddr, pkiDir, "leaf1")); st != wire.AuthenStatusPass {
 		t.Fatalf("login over TLS: %d; log %s", st, log.String())
 	}
-	if !strings.Contains(log.String(), `"transport":"tls"`) || !strings.Contains(log.String(), `"cert_sha256":"`) {
+	if !strings.Contains(log.String(), `"transport":"tls"`) || !strings.Contains(log.String(), `"cert_fingerprint":"`) {
 		t.Fatalf("the redeem record names the transport and the certificate: %s", log.String())
 	}
 

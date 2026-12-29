@@ -41,7 +41,7 @@ func TestServerSingleConnectFact(t *testing.T) {
 	afterAcct := []conn{tlsConnAt(base, 0, 2*s), tlsConnAt(base, 3*s, 6*s)}
 	afterAcctRecs := []*rec{recAt(base, "redeem", s), recAt(base, "account", 4*s), recAt(base, "authorize_command", 5*s)}
 	// Records carry no connection identity (no source port or connection
-	// id; cert_sha256 is the device's on every connection), so a record is
+	// id; cert_fingerprint is the device's on every connection), so a record is
 	// placed by time only in a connection no other one overlaps.
 	overlap := []conn{tlsConnAt(base, 0, 10*s), tlsConnAt(base, 2*s, 4*s)}
 	overlapRecs := []*rec{recAt(base, "redeem", s), recAt(base, "authorize_session", 3*s), recAt(base, "authorize_command", 5*s)}

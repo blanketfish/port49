@@ -229,7 +229,7 @@ func TestTLSLoginPassesAndRecordsTheCertificate(t *testing.T) {
 			continue
 		}
 		dev, _ := rec["device"].(map[string]any)
-		if dev["transport"] != "tls" || dev["cert_sha256"] != devicecert.Fingerprint(cert.Leaf) || dev["key_ref"] != nil {
+		if dev["transport"] != "tls" || dev["cert_fingerprint"] != devicecert.LogFingerprint(cert.Leaf) || dev["key_ref"] != nil {
 			t.Fatalf("redeem device block: %v", dev)
 		}
 	}

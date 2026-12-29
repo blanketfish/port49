@@ -91,11 +91,11 @@ func failureDetail(o devicecert.Outcome, deviceAborted bool) string {
 // tlsSession is what a connection on the RFC 9887 listener holds once its
 // handshake ends.
 type tlsSession struct {
-	mat     *Material
-	verdict devicecert.Verdict
-	peer    []*x509.Certificate // as the device sent them, for a full re-verify
-	certSHA string
-	started bool // the first packet was read; its single-connect flag decides
+	mat             *Material
+	verdict         devicecert.Verdict
+	peer            []*x509.Certificate // as the device sent them, for a full re-verify
+	certFingerprint string
+	started         bool // the first packet was read; its single-connect flag decides
 }
 
 // judgeDevice is the verifier's judgement of certs for the device, then the
@@ -319,7 +319,7 @@ func (s *conn) handshake(ctx context.Context, mat *Material) bool {
 	s.d.Metrics.TLSHandshakes.WithLabelValues(string(outcome)).Inc()
 	s.c = tc
 	s.tlsc.Store(tc)
-	s.tls = &tlsSession{mat: mat, verdict: v, peer: cs.PeerCertificates, certSHA: devicecert.Fingerprint(v.Leaf)}
+	s.tls = &tlsSession{mat: mat, verdict: v, peer: cs.PeerCertificates, certFingerprint: devicecert.LogFingerprint(v.Leaf)}
 	if s.d.TLS.Seen != nil {
 		s.d.TLS.Seen(s.dev.Device.Name, v.Leaf, s.d.Now())
 	}
@@ -372,7 +372,7 @@ func (s *conn) tlsRefused(v devicecert.Verdict) {
 	s.d.Log.Emit(decision.Record{TS: s.d.Now(), Event: decision.EventUnvalidated, Device: s.deviceBlock(),
 		Unvalidated: &decision.Unvalidated{Source: s.src.String(), Diagnosis: string(keyring.DiagTLSRefused),
 			Transport: admission.TransportTLS, TLSOutcome: string(v.Outcome), Detail: v.Detail,
-			CertSHA256: devicecert.Fingerprint(v.Leaf)}})
+			CertFingerprint: devicecert.LogFingerprint(v.Leaf)}})
 	s.d.Metrics.Unvalidated.WithLabelValues(string(keyring.DiagTLSRefused)).Inc()
 	s.d.Metrics.TLSHandshakes.WithLabelValues(string(v.Outcome)).Inc()
 	if s.d.TLS.Said != nil {
@@ -431,7 +431,7 @@ func (s *conn) tlsPacketRefused(h wire.Header, v devicecert.Verdict) {
 	s.d.Log.Emit(decision.Record{TS: s.d.Now(), Event: decision.EventUnvalidated, Device: s.deviceBlock(),
 		Unvalidated: &decision.Unvalidated{Source: s.src.String(), Diagnosis: string(keyring.DiagTLSRefused),
 			Transport: admission.TransportTLS, TLSOutcome: string(v.Outcome), Detail: v.Detail,
-			CertSHA256: s.tls.certSHA, Type: uint8(h.Type), SeqNo: h.SeqNo, SessionID: h.SessionID, Length: headerLength(h)}})
+			CertFingerprint: s.tls.certFingerprint, Type: uint8(h.Type), SeqNo: h.SeqNo, SessionID: h.SessionID, Length: headerLength(h)}})
 	s.d.Metrics.Unvalidated.WithLabelValues(string(keyring.DiagTLSRefused)).Inc()
 	s.d.Metrics.ConnectionEvents.WithLabelValues("admission_closed").Inc()
 	if s.d.TLS.Said != nil {
@@ -477,11 +477,11 @@ func (s *conn) obfuscatedOverTLS(h wire.Header) {
 // deviceBlock names the device this connection's source is; on the RFC
 // 9887 listener it says so, with the certificate once one verified.
 func (s *conn) deviceBlock() *decision.Device {
-	d := &decision.Device{NAS: s.src.String(), Name: s.dev.Device.Name, Platform: s.dev.Device.Platform}
+	d := &decision.Device{Address: s.src.String(), Name: s.dev.Device.Name, Platform: s.dev.Device.Platform}
 	if s.d.TLS != nil {
 		d.Transport = admission.TransportTLS
 		if s.tls != nil {
-			d.CertSHA256 = s.tls.certSHA
+			d.CertFingerprint = s.tls.certFingerprint
 		}
 	}
 	return d

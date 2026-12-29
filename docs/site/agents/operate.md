@@ -69,14 +69,14 @@ port49 writes with `encryption.current`, and opens records under either key. Aft
 
 The longest of these is the wait before step 3. The times are the defaults.
 
-The broker that runs the store's upkeep (`port49_store_keyspace_held` is 1) reports the pins:
+The broker that runs the store's upkeep (`port49_store_upkeep_held` is 1) reports the pins:
 
 - The metrics are absent until the first complete pass after a start, and always on a single shared store. A broker that handed the work to another
   one keeps its last values until it restarts.
-- `port49_directory_pins_sealed_previous`: pins still under the old key after the last complete pass. It must be 0 before step 3.
-- `port49_directory_pins_reseal_last_complete_timestamp_seconds`: when that pass ended. A pass that ended before step 2's last restart proves nothing.
-- `port49_directory_pins_unopenable`: pins that neither key opens. Those people can't sign in
-  ([alert](../reference/alerts.md#port49_directory_pins_unopenable), [what to do](../reference/log-lines.md#a-directory-pin-is-not-re-sealed-or-does-not-open)).
+- `port49_directory_entries_under_previous_key`: pins still under the old key after the last complete pass. It must be 0 before step 3.
+- `port49_directory_entries_reencrypt_last_complete_timestamp_seconds`: when that pass ended. A pass that ended before step 2's last restart proves nothing.
+- `port49_directory_entries_unreadable`: pins that neither key opens. Those people can't sign in
+  ([alert](../reference/alerts.md#port49_directory_entries_unreadable), [what to do](../reference/log-lines.md#a-directory-pin-is-not-re-sealed-or-does-not-open)).
 
 While step 2 rolls out, regions with different `current` keys write the pins back and forth, so finish step 2 promptly.
 

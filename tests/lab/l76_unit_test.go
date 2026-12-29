@@ -1216,7 +1216,7 @@ func TestL76RedactHashesCoversCredentialHashInBothPaths(t *testing.T) {
 	hash := strings.Repeat("ab", 32)
 	cert := strings.Repeat("cd", 32)
 	recs := []map[string]any{
-		{"event": "redeem", "credential_sha256": hash, "cert_sha256": cert},
+		{"event": "redeem", "credential_sha256": hash, "cert_fingerprint": cert},
 		{"event": "unvalidated", "unvalidated": map[string]any{"diagnosis": "no_known_key_matches"}},
 	}
 	// The INVALID dump.
@@ -1233,12 +1233,12 @@ func TestL76RedactHashesCoversCredentialHashInBothPaths(t *testing.T) {
 		if !strings.Contains(got, `"credential_sha256":"<redacted sha256>"`) {
 			t.Errorf("%s: the keys were not kept with a redacted value:\n%s", name, got)
 		}
-		if strings.Contains(got, `"cert_sha256":"<redacted sha256>"`) {
-			t.Errorf("%s: cert_sha256 (a public fingerprint) was redacted:\n%s", name, got)
+		if strings.Contains(got, `"cert_fingerprint":"<redacted sha256>"`) {
+			t.Errorf("%s: cert_fingerprint (a public fingerprint) was redacted:\n%s", name, got)
 		}
 	}
 	if !strings.Contains(ev, cert) {
-		t.Errorf("evidence lost cert_sha256:\n%s", ev)
+		t.Errorf("evidence lost cert_fingerprint:\n%s", ev)
 	}
 	// What the evidence gate checks.
 	if leaks := l72HashValueLeaks(ev); len(leaks) != 0 {
@@ -1307,7 +1307,7 @@ func l76AcctFixture() []map[string]any {
 			rec["redacted"] = true
 		}
 		return map[string]any{"event": "account", "flags": flags,
-			"session": map[string]any{"username": "alice05", "port": port, "privilege": float64(priv)}, "record": rec}
+			"session": map[string]any{"username": "alice05", "port": port, "priv_lvl": float64(priv)}, "record": rec}
 	}
 	return []map[string]any{
 		mk("start", "ssh", 1, "show system aaa authentication \u00abredacted\u00bb", true),

@@ -193,7 +193,7 @@ func flagSkew(ctx context.Context, st startRecorder, bundle string, out io.Write
 // and a takeover that purges would purge every token minted before it.
 // Its own runner's takeover opens it (runner.tookOver), and so does
 // meta/judged naming the bundle, not in doubt (openAtJudged): a rolling
-// restart is never held. closed, the gauge port49_broker_mint_gate_closed,
+// restart is never held. closed, the gauge port49_broker_minting_paused,
 // reads 1 while either holds mints; nil sets nothing.
 type skewGate struct {
 	flagged  atomic.Pointer[string]
@@ -338,7 +338,7 @@ func openAtJudged(ctx context.Context, judged judgedReader, gate *skewGate, live
 // edited, then fixed), is tried again every wait until it lands or ctx
 // ends (re-review 2, M-8): a replica that cannot flag its skew mints
 // nothing under it (broker.Broker.MintGate). The gate's gauge,
-// port49_broker_mint_gate_closed, reads 1 while it waits (re-review 3,
+// port49_broker_minting_paused, reads 1 while it waits (re-review 3,
 // I-4); readiness never shows it, a store fault being an alarm (design
 // §12).
 func flagSwap(ctx context.Context, st startRecorder, gate *skewGate, who, bundle string, ttl, call, wait time.Duration,

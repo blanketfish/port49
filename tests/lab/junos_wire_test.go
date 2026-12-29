@@ -82,7 +82,7 @@ type junosRun struct {
 	auth              string            // `show cli authorization`
 	outs              map[string]string // probe → the device's reply
 	unobserved        []string          // probes whose prompt never came back
-	privilege         string            // the authorize_session record's session.privilege
+	privilege         string            // the authorize_session record's session.priv_lvl
 }
 
 // runs reports whether the session ran the probe: observed, and its output
@@ -218,7 +218,7 @@ func (l *lab) junosSession(t *testing.T, name, attrs string, probes []junosProbe
 	}
 	for _, rec := range l.drainRecords(off, 10*time.Second) {
 		if str(rec, "event") == "authorize_session" && str(sub(rec, "session"), "username") == r.user {
-			r.privilege = fmt.Sprint(sub(rec, "session")["privilege"])
+			r.privilege = fmt.Sprint(sub(rec, "session")["priv_lvl"])
 		}
 	}
 	return r

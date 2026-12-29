@@ -432,7 +432,7 @@ func TestL72ReferenceClients(t *testing.T) {
 	r := e.client(e.tlsPort, "good")
 	red := waitRec(`"event":"redeem"`)
 	cell("a", len(r) == 1 && r[0].Status == "pass" && r[0].Flags&1 == 1 && len(red) == 1 &&
-		strings.Contains(red[0], `"transport":"tls"`) && strings.Contains(red[0], `"cert_sha256"`) && !strings.Contains(red[0], `"key_ref"`),
+		strings.Contains(red[0], `"transport":"tls"`) && strings.Contains(red[0], `"cert_fingerprint"`) && !strings.Contains(red[0], `"key_ref"`),
 		"client: %+v; redeem record: %s", r, strings.Join(red, " "))
 
 	for _, c := range []struct {

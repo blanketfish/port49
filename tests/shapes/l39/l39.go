@@ -74,7 +74,7 @@ func Judge(id string, o Outcome) string {
 var reasonRe = regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
 
 // ParseLog reads port49d's JSON log lines (kubectl logs) for the reasons and the source addresses of
-// its decision records: `reason`, `device.nas` and `unvalidated.source`, each a closed shape. It
+// its decision records: `reason`, `device.address` and `unvalidated.source`, each a closed shape. It
 // reads no other field, so nothing else can reach the results. Lines that are not JSON are skipped.
 func ParseLog(logs string) (reasons, sources []string) {
 	rs, ss := map[string]bool{}, map[string]bool{}
@@ -86,7 +86,7 @@ func ParseLog(logs string) (reasons, sources []string) {
 		var rec struct {
 			Reason string `json:"reason"`
 			Device *struct {
-				NAS string `json:"nas"`
+				NAS string `json:"address"`
 			} `json:"device"`
 			Unvalidated *struct {
 				Source string `json:"source"`
@@ -110,7 +110,7 @@ func ParseLog(logs string) (reasons, sources []string) {
 }
 
 func deviceNAS(d *struct {
-	NAS string `json:"nas"`
+	NAS string `json:"address"`
 }) string {
 	if d == nil {
 		return ""

@@ -198,15 +198,15 @@ func (b *Broker) issue(w http.ResponseWriter, r *http.Request) {
 		return
 	case touchMissing, touchRefused:
 		reason, code := decision.IssueTouchRefused, string(decision.IssueTouchRefused)
-		var ct *decision.CertificateTouch
+		var ct *decision.IssueTouch
 		if out == touchMissing {
 			reason, code = decision.IssueTouchRequired, string(decision.IssueTouchRequired)
 		} else {
-			ct = &decision.CertificateTouch{Why: why}
+			ct = &decision.IssueTouch{Why: why}
 		}
 		b.Metrics.CertificatesIssued.WithLabelValues("refused").Inc()
 		b.emit(decision.Record{TS: now, Event: decision.EventIssue, Verdict: decision.VerdictDeny, Reason: reason,
-			Principal: c.principal, Auth: c.auth(), CertificateTouch: ct})
+			Principal: c.principal, Auth: c.auth(), IssueTouch: ct})
 		writeError(w, http.StatusUnauthorized, code, cause)
 		return
 	case touchProved:
@@ -310,7 +310,7 @@ const touchNeededWords = "this broker issues a certificate only with a touch of 
 // value under IssueExporterLabel, and the session slot holds pub: the
 // certificate's key lives on the key that was touched. The roots are the
 // operator's alone. cause is for the API answer and may quote the caller; why
-// is the fixed word the record carries instead (certificate_touch.why).
+// is the fixed word the record carries instead (issue_touch.why).
 func (b *Broker) issueTouch(r *http.Request, csrDER []byte, pub crypto.PublicKey, touch *api.IssueTouch,
 	now time.Time) (out touchOutcome, cause, why string) {
 	out, cause, why = b.judgeTouch(r, csrDER, pub, touch, now)

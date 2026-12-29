@@ -397,9 +397,9 @@ func TestAnUnsavedRevocationSaysARestartForgetsIt(t *testing.T) {
 }
 
 // Lifting removes the mark, in the store and the listener, is recorded
-// permit revocation_lifted, and the principal mints again; it restores no
+// permit revocation_undone, and the principal mints again; it restores no
 // token and un-marks no context, so a fresh login is needed (spec §5.7,
-// revocation_lifted); lifting what is not in force is ErrNotRevoked.
+// revocation_undone); lifting what is not in force is ErrNotRevoked.
 func TestLiftingARevocation(t *testing.T) {
 	f := newFixture(t, 8)
 	ctx := context.Background()
@@ -424,7 +424,7 @@ func TestLiftingARevocation(t *testing.T) {
 		t.Fatalf("the mark is still in the store: %v", err)
 	}
 	recs := eventsOf(f.records(t), "revoke")
-	if len(recs) != 2 || recs[1]["verdict"] != "permit" || recs[1]["reason"] != "revocation_lifted" ||
+	if len(recs) != 2 || recs[1]["verdict"] != "permit" || recs[1]["reason"] != "revocation_undone" ||
 		recs[1]["principal"] != alice || recs[1]["revocation"].(map[string]any)["origin"] != "offline uid 0" {
 		t.Fatalf("%v", recs)
 	}

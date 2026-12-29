@@ -533,7 +533,7 @@ func TestASplitBrokerSaysItsPinsAndLogoutsFeedsAreDownFromTheStart(t *testing.T)
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(resp.Body)
-	for _, feed := range []string{"pins", "logouts", "marks", "contexts"} {
+	for _, feed := range []string{"directory_entries", "logouts", "revocations", "contexts"} {
 		if !strings.Contains(string(raw), `port49_store_feed_up{feed="`+feed+`"} 0`) {
 			t.Errorf("no port49_store_feed_up{feed=%q} 0 series", feed)
 		}

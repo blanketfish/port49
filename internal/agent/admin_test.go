@@ -197,7 +197,7 @@ func TestTheKeyStatusTakesNoTouch(t *testing.T) {
 func TestAChallengeForAnotherTargetIsRefusedByTheAgent(t *testing.T) {
 	for _, tc := range []struct{ name, from, to string }{
 		{"target", "user:bob@example.com", "user:carol@example.com"},
-		{"operation", `"operation":"revoke_principal"`, `"operation":"lift"`},
+		{"operation", `"operation":"revoke_principal"`, `"operation":"undo"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			front := func(next http.Handler) http.Handler {
@@ -221,7 +221,7 @@ func TestAChallengeForAnotherTargetIsRefusedByTheAgent(t *testing.T) {
 			if !errors.Is(err, ErrChallengeMismatch) {
 				t.Fatalf("got %v, want ErrChallengeMismatch", err)
 			}
-			if strings.Contains(err.Error(), "carol") || strings.Contains(err.Error(), "lift") {
+			if strings.Contains(err.Error(), "carol") || strings.Contains(err.Error(), "undo") {
 				t.Fatal("the error repeats the broker's words")
 			}
 			if prompted || r.touch.Signs() != 0 {

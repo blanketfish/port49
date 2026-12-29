@@ -346,7 +346,7 @@ func TestTheStackTurnsOnIssuance(t *testing.T) {
 
 // The restart cell's command is asked at 15, and only a permitted session authorization raises the
 // held level from the login's 1 (spec 5.3); the cell makes one before the pods are deleted
-// (run 41142675052: privilege_exceeded, held_privilege 1).
+// (run 41142675052: privilege_exceeded, held_priv_lvl 1).
 func TestTheRestartCellRaisesTheHeldLevelBeforeTheRestart(t *testing.T) {
 	src := read(t, "tests", "kind", "smoke_test.go")
 	i := strings.Index(src, "func (s *smoke) cellRestart")

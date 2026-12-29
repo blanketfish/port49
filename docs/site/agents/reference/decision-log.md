@@ -49,7 +49,7 @@ A decision event records one decision, with a verdict and a reason. `blob` is th
 | `authorize_session` | port49d | Whether a session may start on the device, and which attributes the device is sent. |
 | `authorize_command` | port49d | Whether one command may run. |
 | `escalate` | port49d | Whether an enable request gets more privilege, and for whom. |
-| `refresh` | port49-broker | Whether an open session goes on. After a policy change, the session gets the new policy or is revoked. After `port49 refresh`, the session is extended or not; if it is, `session.auth_time` and `session.session_expires` hold the new times. |
+| `refresh` | port49-broker | Whether an open session goes on. After a policy change, the session gets the new policy or is revoked. After `port49 refresh`, the session is extended or not; if it is, `session.auth_time` and `session.session_expires_at` hold the new times. |
 | `revoke` | port49-broker | A revocation, of a person or workload, a certificate, the caller's own sessions (`by: self`) or one username on one device (`by: key`). It says what the revocation reached and which open sessions it could not reach. Lifting a revocation is also written here. |
 | `identity` | port49-broker | The answer to `port49 identity`: who the caller is. The verdict is `permit` when the caller holds at least one grant that has not expired. |
 | `explain` | port49-broker | The answer to a "what if" question about a decision. The verdict and reason are the answer given. Nothing was allowed by it, and replay skips it. |
@@ -111,13 +111,13 @@ A report event is not a decision, so it has no verdict.
 | `auth.directory_password.amr` | list of string | The methods a directory-password sign-in used. |
 | `auth.directory_password.auth_time` | string | When the sign-in authenticated. |
 | `auth.directory_password.entry_sha256` | string | A SHA-256 of the directory entry that signed in. Never the password or the code. |
-| `device.nas` | string | The device's address as port49 saw it. |
+| `device.address` | string | The device's address as port49 saw it. |
 | `device.name` | string | The device's name in the inventory. Where the name holds what looks like a secret, a word such as `password`, `key` or `secret` followed by a value, the value reads `«redacted»`: `rack 4 password X` is logged as `rack 4 password «redacted»`.<br><br>A name made only of letters, digits, `.`, `_`, `-` and `@`, or one that is an IP address, is always whole. `device.platform` and the names in `change` follow the same rule. |
 | `device.platform` | string | The device's platform in the inventory. |
 | `device.key_ref` | string | The device's TACACS+ key, by its name in the policy. Only on records of a packet that fits it, so a device on TLS has none. |
 | `device.key_version` | integer | The version of that key. During a key rotation, `port49 keys status` uses it to show which devices still use the old version. |
 | `device.transport` | string | `tls` on a record from the TACACS+ over TLS (RFC 9887) listener. Absent on the RFC 8907 listener's records. |
-| `device.cert_sha256` | string | On a TLS record, the SHA-256 of the device's verified leaf certificate. |
+| `device.cert_fingerprint` | string | On a TLS record, the fingerprint of the device's verified leaf certificate: `sha256:` and the hex digest. |
 | `session.ctx_id` | string | The id of the context (the session state port49 holds for a login). It joins the records of one login. |
 | `session.username` | string | The username the device sent. Left out when it looks like a token, or when port49d doesn't know it and it [may be a password](#usernames-port49d-doesnt-know). |
 | `session.username_redacted` | boolean | `true` when the device sent a username and it was left out of `session.username`. |
@@ -125,15 +125,15 @@ A report event is not a decision, so it has no verdict.
 | `session.replaced_ctx_id` | string | On a `redeem` that replaced an existing context for the same device and username, the id of the old context. A second login by the same principal uses the existing context, so this is not set. |
 | `session.replaced_unreadable` | boolean | `true` when port49 could not decrypt the replaced context, so it can't give its id. The context was encrypted with a key that is no longer in `encryption:`, or it is damaged. |
 | `session.revoked_at` | string | On a `redeem` refused `credential_revoked`, when the revocation that refused it was made. |
-| `session.privilege_clamped.from` | integer | The privilege level the session had before a second login by the same person lowered it. |
-| `session.privilege_clamped.to` | integer | The level it was lowered to, which is the highest the newest login allows. In the person's other windows, a command above this level is then denied with `privilege_exceeded`. |
+| `session.priv_lvl_clamped.from` | integer | The privilege level the session had before a second login by the same person lowered it. |
+| `session.priv_lvl_clamped.to` | integer | The level it was lowered to, which is the highest the newest login allows. In the person's other windows, a command above this level is then denied with `privilege_exceeded`. |
 | `session.auth_time` | string | On a `refresh` record that changed it, the new time the person authenticated. |
-| `session.session_expires` | string | When the session ends. On a `refresh` record that changed it, the new time. On a `redeem` refused with `session_expired`, the time that had already passed. |
+| `session.session_expires_at` | string | When the session ends. On a `refresh` record that changed it, the new time. On a `redeem` refused with `session_expired`, the time that had already passed. |
 | `session.unreached` | boolean | `true` on a `refresh` record for a context on a platform that never asks about a command, or on a device whose inventory entry gives no platform. The change does not reach the open session, which keeps the rules it had until the person logs in again. |
 | `session.port` | string | The port (tty) the device reported on this exchange. |
 | `session.rem_addr` | string | The remote address the device reported on this exchange. |
-| `session.privilege` | integer | On `authorize_session` and `authorize_command`, the privilege level in the request's header, which is the level the device asked at. On `refresh`, the session's level. On `redeem`, the level the login starts at. |
-| `session.held_privilege` | integer | The privilege level the session had when the request arrived. On `authorize_session` and `authorize_command` records where port49 found the session, denials included. Compare it with `session.privilege`, the level the device asked at. |
+| `session.priv_lvl` | integer | On `authorize_session` and `authorize_command`, the privilege level in the request's header, which is the level the device asked at. On `refresh`, the session's level. On `redeem`, the level the login starts at. |
+| `session.held_priv_lvl` | integer | The privilege level the session had when the request arrived. On `authorize_session` and `authorize_command` records where port49 found the session, denials included. Compare it with `session.priv_lvl`, the level the device asked at. |
 | `request.service` | string | The `service` attribute of the request. Recorded on every `authorize_session` and `authorize_command` record, denials included. port49 only checks that the platform uses this service. |
 | `request.raw` | list of string | The request's arguments as the device sent them, after redaction: a word that matches a secret rule is replaced with `«redacted»` first, and `request.redacted` says so. |
 | `request.vector` | list of string | The request's command as a list of words. |
@@ -185,7 +185,7 @@ A report event is not a decision, so it has no verdict.
 | `unvalidated.transport` | string | `tls` on a record from the TLS listener. |
 | `unvalidated.tls_outcome` | string | On a record with `diagnosis: tls_refused`, why the handshake was refused. See the values below. |
 | `unvalidated.detail` | string | More about the cause, on a record from the TLS listener. On a `transport_mismatch` record from either listener, it names the transport in the inventory and the listener the device used. It never holds the packet's body. |
-| `unvalidated.cert_sha256` | string | On a record with `diagnosis: tls_refused`, the SHA-256 of the certificate the device sent, where it sent one. |
+| `unvalidated.cert_fingerprint` | string | On a record with `diagnosis: tls_refused`, the fingerprint of the certificate the device sent (`sha256:` and the hex digest), where it sent one. |
 | `server_msg` | string | The message sent to the person at the device. For a denial, it names the rule that decided, but does not repeat the command. |
 | `gap.stage` | string | Why the records are not in the log. `offer_refused`: port49d could not save them and told the device so; the device may send them again. `drain_unparseable`: port49d told the device they were saved, but could not read them back. `drain_set_aside`: port49d told the device they were saved, but the decision log could not encode them.<br><br>A file beside the spool, ending in `.unencodable`, has a line for each, often only its length and SHA-256. |
 | `gap.records` | integer | How many accounting records are missing for this cause. |
@@ -241,7 +241,7 @@ A report event is not a decision, so it has no verdict.
 | `per_login_mfa.proved_at` | string | When the person gave the second factor. |
 | `per_login_mfa.reused` | boolean | `true` when an earlier proof was reused. |
 | `per_login_mfa.challenge_sha256` | string | On a `per_login_mfa` record, the SHA-256 of the challenge. The challenge itself is never logged. |
-| `certificate_touch.why` | string | On an `issue_touch_refused` record, why the proof did not verify, as one fixed word: `malformed_proof` (the proof is not a signature and three attestations), `no_exporter`, `touch_slot_chain` or `session_slot_chain` (an attestation does not chain to your `attestation_roots_file`), `device_mismatch` (the two slots are not one device's), `touch_policy` (the touch key does not need a touch each time), `session_key` (the session slot's key is not the new certificate's key) or `bad_signature` (not signed for this request and connection).<br><br>The signature and attestations are never logged. |
+| `issue_touch.why` | string | On an `issue_touch_refused` record, why the proof did not verify, as one fixed word: `malformed_proof` (the proof is not a signature and three attestations), `no_exporter`, `touch_slot_chain` or `session_slot_chain` (an attestation does not chain to your `attestation_roots_file`), `device_mismatch` (the two slots are not one device's), `touch_policy` (the touch key does not need a touch each time), `session_key` (the session slot's key is not the new certificate's key) or `bad_signature` (not signed for this request and connection).<br><br>The signature and attestations are never logged. |
 | `admin.operation` | string | On an `admin_touch` record, the operation the proof was for. |
 | `admin.target` | string | The operation's target, as the challenge shows it. |
 | `admin.challenge_sha256` | string | The SHA-256 of the challenge. The challenge, the signature and the attestation are never logged. |
@@ -304,7 +304,7 @@ A record for an unvalidated packet has no `packet_fields`; it has the `unvalidat
 
 port49d writes each accounting record to its spool and forwards it to the decision log. The log can hold the same `account` record twice: a crash between forwarding a record and removing it from the spool forwards it again at the next start, and a record the log refuses is offered again.
 
-**Dedupe on `task_id` together with `device.nas`, `flags` and `record.raw`.** `task_id` alone is not unique, because a device numbers its tasks within one login and the next login starts again at 1 (on Junos it is the only per-record counter the device sends). `record.raw` keeps a start, a stop and a watchdog update of one task distinct.
+**Dedupe on `task_id` together with `device.address`, `flags` and `record.raw`.** `task_id` alone is not unique, because a device numbers its tasks within one login and the next login starts again at 1 (on Junos it is the only per-record counter the device sends). `record.raw` keeps a start, a stop and a watchdog update of one task distinct.
 
 Never drop a record because its `task_id` was seen once before.
 

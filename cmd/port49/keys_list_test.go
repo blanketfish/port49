@@ -33,7 +33,7 @@ func keysFleet(t *testing.T, devices string, recs ...decision.Record) (args []st
 }
 
 func keyUse(at time.Time, name, nas string, version int) decision.Record {
-	return decision.Record{TS: at, Event: decision.EventRedeem, Device: &decision.Device{Name: name, NAS: nas,
+	return decision.Record{TS: at, Event: decision.EventRedeem, Device: &decision.Device{Name: name, Address: nas,
 		Platform: "arista_eos", KeyRef: "prod_key", KeyVersion: version}}
 }
 

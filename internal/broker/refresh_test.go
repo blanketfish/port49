@@ -270,8 +270,8 @@ func TestALoweredCeilingClampsTheHeldLevel(t *testing.T) {
 		t.Fatalf("one refresh record: %v", recs)
 	}
 	s, _ := recs[0]["session"].(map[string]any)
-	clamp, _ := s["privilege_clamped"].(map[string]any)
-	if clamp["from"] != 15.0 || clamp["to"] != 1.0 || s["privilege"] != 1.0 {
+	clamp, _ := s["priv_lvl_clamped"].(map[string]any)
+	if clamp["from"] != 15.0 || clamp["to"] != 1.0 || s["priv_lvl"] != 1.0 {
 		t.Fatalf("the record says the level was clamped from 15 to 1: %v", recs[0])
 	}
 }
@@ -1420,7 +1420,7 @@ func TestAPolicyRefreshShortensALiveCeiling(t *testing.T) {
 	}
 	recs := eventsOf(f.records(t), "refresh")
 	if c := f.context(t, "leaf1", "alice"); !c.SessionExpires.Equal(before.SessionExpires) || len(recs) != 1 ||
-		recs[0]["session"].(map[string]any)["session_expires"] != nil {
+		recs[0]["session"].(map[string]any)["session_expires_at"] != nil {
 		t.Fatalf("a lengthened ceiling waits for a fresh authentication: %v, %v", c.SessionExpires, recs)
 	}
 	f.log.Reset()
@@ -1434,7 +1434,7 @@ func TestAPolicyRefreshShortensALiveCeiling(t *testing.T) {
 		t.Fatalf("session_expires %v, auth_time %v", c.SessionExpires, c.AuthTime)
 	}
 	recs = eventsOf(f.records(t), "refresh")
-	if len(recs) != 1 || recs[0]["session"].(map[string]any)["session_expires"] == nil {
+	if len(recs) != 1 || recs[0]["session"].(map[string]any)["session_expires_at"] == nil {
 		t.Fatalf("the record does not say the ceiling moved: %v", recs)
 	}
 }

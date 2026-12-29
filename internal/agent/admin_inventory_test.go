@@ -167,7 +167,7 @@ func TestAChallengeForAnotherApprovalIsRefusedByTheAgent(t *testing.T) {
 		"another list":   {invList + ", all 3 devices", "0000000000000001, all 3 devices"},
 		"another count":  {"all 3 devices", "all 2 devices"},
 		"another device": {invList + ", 1 device: leaf-07", invList + ", 1 device: leaf-08"},
-		"another words":  {"approve_inventory", "lift"},
+		"another words":  {"approve_inventory", "undo"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			front := func(next http.Handler) http.Handler {

@@ -111,7 +111,7 @@ Other signs of a restore. Each row is one case:
 | A broker says `every unspent token is purged and must be minted again` | The broker purged the tokens. | Nothing. Every user mints again. |
 | A broker says `revocation(s) in broker.state_dir/marks.json were missing from the store ... and are put back` | The broker put back revocations from its own copy. | Lift again, with `port49 revoke --lift`, any that were lifted on purpose before the snapshot. |
 | A broker says `broker.state_dir had no marks.json at this start` | The broker put back nothing. | If no broker's `state_dir` survived, re-issue every revocation made since the snapshot (step 4 of the steps). |
-| `port49_broker_mint_gate_closed` is 1, and `port49 token` fails with `store_unavailable` | A broker owes the purge and mints nothing until it is done. | Wait. If it stays at 1 for more than a minute ([alert](alerts.md#port49_broker_mint_gate_closed)), check that exactly one broker holds the region's records (`port49_store_keyspace_held` summed over the brokers is 1). Read its stderr for a purge that failed. The next broker to take over tries the purge again. |
+| `port49_broker_minting_paused` is 1, and `port49 token` fails with `store_unavailable` | A broker owes the purge and mints nothing until it is done. | Wait. If it stays at 1 for more than a minute ([alert](alerts.md#port49_broker_minting_paused)), check that exactly one broker holds the region's records (`port49_store_upkeep_held` summed over the brokers is 1). Read its stderr for a purge that failed. The next broker to take over tries the purge again. |
 | `port49_redemption_restore_unjudged` is 1, and port49d says `reading meta/witness, to tell whether the store was restored` | port49d cannot read its record of the store, so it refuses every token login. [The alert](alerts.md#port49_redemption_restore_unjudged) pages after 2 minutes. | Fix the store, or the daemon role's read of `meta/witness`. Do not delete `restore.json` to clear it. |
 
 !!! warning "Break-glass while port49d cannot tell whether the store was restored"
@@ -160,8 +160,8 @@ alerts are under [Connections](alerts.md#connections).
 ## A saved directory entry does not open {#a-directory-pin-is-not-re-sealed-or-does-not-open}
 
 **You see:** `directory store: <principal>'s pin does not open` and the alert
-[port49_directory_pins_unopenable](alerts.md#port49_directory_pins_unopenable), on the one
-broker that owns the store's records for its region (`port49_store_keyspace_held` 1).
+[port49_directory_entries_unreadable](alerts.md#port49_directory_entries_unreadable), on the one
+broker that owns the store's records for its region (`port49_store_upkeep_held` 1).
 
 **It means:** port49 ties each principal to the directory entry it first saw (its "pin"). It stores that
 entry encrypted under the `encryption:` key. The broker could not open the stored entry for this principal.
@@ -178,7 +178,7 @@ Sign-in, mint and refresh fail for that principal.
 Any admin with `forget_principal` whose own pin opens can run `forget`. There is no offline forget on
 `port49-broker`.
 
-**Don't:** remove `encryption.previous` while `port49_directory_pins_sealed_previous` is above 0
+**Don't:** remove `encryption.previous` while `port49_directory_entries_under_previous_key` is above 0
 ([Rotate the encryption key](../../operate/keys/encryption-key.md#the-encryption-key)).
 
 ??? info "How the re-seal pass works"
@@ -195,7 +195,7 @@ Any admin with `forget_principal` whose own pin opens can run `forget`. There is
     - `directory store: the re-seal of pins stopped: <error>; the next pass starts again`: the directory store
       stopped answering or refused the broker's identity.
     - `directory store: <principal>'s pin could not be written under the current key (...)`: that pin is
-      counted in `port49_directory_pins_sealed_previous`, and the pass goes on.
+      counted in `port49_directory_entries_under_previous_key`, and the pass goes on.
     - `directory store: the re-seal of pins ran out of its <budget> budget after sealing N pins (M did not open); the next pass goes on from there`.
 
 ## Two identity entries accept one token {#two-identity-entries-accept-one-token}

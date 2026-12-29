@@ -14,7 +14,7 @@ Look up a word here. To see them in use, read [How a login works](../start/how-a
 | broker | The port49 server that checks who you are, applies the policy and hands out tokens. |
 | Compose folder | The folder `deploy/compose` in the port49 folder, on a server that runs port49 with containers. |
 | context | port49d's record of one person's login on one device. It answers each later command from this record. |
-| device | A router, switch or firewall. port49d knows it by the address it connects from. In logs it is also called `nas`. |
+| device | A router, switch or firewall. port49d knows it by the address it connects from. |
 | directory | Your LDAP server or Active Directory, where people's groups are. |
 | directory store | The etcd that keeps what must be the same everywhere, such as revocations. All regions share one. |
 | encryption key | The key that encrypts what port49 keeps in etcd. Every port49d and broker has the same one. You make it once, with [`port49d key sealing`](commands/port49d.md#port49d-key-sealing). |

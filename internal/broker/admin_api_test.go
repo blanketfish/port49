@@ -102,9 +102,9 @@ func adminRoutes(t *testing.T) []adminRoute {
 	return []adminRoute{
 		{name: "revoke by certificate", path: revokePath, body: certBody, op: "revoke_certificate", target: certTarget,
 			right: "revoke_others", event: "revoke", revokeRight: true},
-		{name: "lift by principal", path: liftPath, body: daveBody, op: "lift", target: daveKey,
+		{name: "lift by principal", path: liftPath, body: daveBody, op: "undo", target: daveKey,
 			right: "undo_revocations", event: "revoke", setup: revoke(RevokeRequest{Principal: daveKey})},
-		{name: "lift by certificate", path: liftPath, body: liftCertBody, op: "lift", target: certTarget,
+		{name: "lift by certificate", path: liftPath, body: liftCertBody, op: "undo", target: certTarget,
 			right: "undo_revocations", event: "revoke", setup: revoke(RevokeRequest{Issuer: testIssuer, Serial: "1a2b"})},
 		{name: "forget", path: forgetPath, body: daveBody, op: "forget_principal", target: daveKey,
 			right: "forget_principal", event: "forget_principal",

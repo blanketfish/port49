@@ -298,8 +298,8 @@ full of `redeem`, `authorize_*` and accounting refusals without them. Their abse
 **A `mint` record with `store_unavailable` and no `store_call`** means one of two things:
 
 - The broker has just started, or its policy has just changed, and has not yet recorded what it serves.
-  `port49_broker_mint_gate_closed` is 1. Wait: it ends by itself. This is not a store fault
-  ([alert](../reference/alerts.md#port49_broker_mint_gate_closed)).
+  `port49_broker_minting_paused` is 1. Wait: it ends by itself. This is not a store fault
+  ([alert](../reference/alerts.md#port49_broker_minting_paused)).
 - The refusal came as the connection was made, before any request. The store may be the cause, because this
   refusal is `store_unavailable` exactly when the store did not answer. Run [`port49d store-status`](../reference/commands/port49d.md#port49d-store-status).
 

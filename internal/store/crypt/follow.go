@@ -195,8 +195,8 @@ func FollowContexts(ctx context.Context, feed store.ContextFeed, src store.Ledge
 // fails is said once per run of failures, and the marks it did not land
 // are owed again; those it landed are not, so a record too large for one
 // round's budget still progresses. report is told after each round how
-// many marks are owed (port49_ledger_pending), and whether the context
-// feed is down (port49_ledger_behind): then the ledger is not raised by
+// many marks are owed (port49_session_changes_unsaved), and whether the context
+// feed is down (port49_session_changes_behind): then the ledger is not raised by
 // other processes' logins, and pending cannot show what the record misses.
 // When ctx ends it writes what is still owed once, within keeperStopFlush,
 // so a graceful stop leaves its last round in the record, says what that

@@ -776,8 +776,8 @@ func TestEveryGatedFormNeedsATouch(t *testing.T) {
 		{"key", revokePath, `{"device":"core-sw01","username":"bob"}`, "revoke_key", "core-sw01/bob", nil},
 		{"sid", revokePath, `{"sid":"s-1"}`, "revoke_sid", "s-1 at ", nil},
 		{"certificate", revokePath, certBody, "revoke_certificate", certTarget, nil},
-		{"lift of a principal", liftPath, bobBody, "lift", bobKey, revoke(RevokeRequest{Principal: bobKey})},
-		{"lift of a certificate", liftPath, liftCertBody, "lift", certTarget,
+		{"lift of a principal", liftPath, bobBody, "undo", bobKey, revoke(RevokeRequest{Principal: bobKey})},
+		{"lift of a certificate", liftPath, liftCertBody, "undo", certTarget,
 			revoke(RevokeRequest{Issuer: testIssuer, Serial: "1a2b"})},
 	} {
 		t.Run(form.name, func(t *testing.T) {

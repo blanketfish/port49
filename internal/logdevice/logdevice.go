@@ -122,7 +122,7 @@ func (f *Finder) Find(r decision.Record) (name string, among []string, others bo
 		return "", nil, false // a whole name, and no device's
 	}
 	fits := f.hidden[r.Device.Name]
-	a, err := netip.ParseAddr(r.Device.NAS)
+	a, err := netip.ParseAddr(r.Device.Address)
 	a = a.Unmap()
 	if err != nil {
 		if len(fits) == 1 {

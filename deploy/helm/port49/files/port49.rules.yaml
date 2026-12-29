@@ -66,14 +66,14 @@ groups:
           summary: "The file of a TACACS+ key was changed or can no longer be read. port49d keeps the key it already loaded, so logins still work. After a restart it would use the changed key, or refuse to start if it cannot read the file. Before you restart it, put the original file back. To change a key, add a new file and a new key version in the policy."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_key_secret_files_changed"
       - alert: port49_issuing_ca_missing
-        expr: "port49_issuing_ca_not_after_timestamp_seconds <= time() and on(instance) port49_issuing_ca_configured == 1"
+        expr: "port49_issuing_ca_cert_expiry_timestamp_seconds <= time() and on(instance) port49_issuing_ca_configured == 1"
         for: 5m
         labels: {severity: page}
         annotations:
           summary: "A broker has no usable certificate authority (CA) for sign-in certificates, so it refuses OIDC and password sign-ins that need one. Its log says why, at start-up and when it refuses a sign-in: look for `issuance:`. If the CA files are missing, restore them from another broker or your backup (not a CA that leaked), then restart this one. With Helm, put the Secret `port49-issuing-ca` back from your secrets manager or a backup, unless that CA leaked: a pod waits for it and starts by itself. If the CA expired, follow the key rotation guide. Run `port49-broker init-issuing-ca` only on a new install, because it makes a different CA."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_issuing_ca_missing"
       - alert: port49_issuing_ca_expiring
-        expr: "(port49_issuing_ca_not_after_timestamp_seconds - time() < 90 * 86400) and on(instance) (port49_issuing_ca_not_after_timestamp_seconds > 0) and on(instance) port49_issuing_ca_configured == 1"
+        expr: "(port49_issuing_ca_cert_expiry_timestamp_seconds - time() < 90 * 86400) and on(instance) (port49_issuing_ca_cert_expiry_timestamp_seconds > 0) and on(instance) port49_issuing_ca_configured == 1"
         labels: {severity: ticket}
         annotations:
           summary: "The certificate authority (CA) that port49 uses for sign-in certificates expires within 90 days, or has already expired. Once it expires, OIDC and password sign-ins that need a certificate are refused. Replace it by following the key rotation guide, because the steps come in a set order: `port49-broker rotate-issuing-ca` twice with systemd or containers, and with Helm `port49d key issuing-ca stage`, `switch` and `finish`, each followed by a restart of the brokers."
@@ -98,12 +98,12 @@ groups:
         annotations:
           summary: "port49 refused an admin command because its security-key check failed. Someone may be using a stolen login. It can also be harmless, such as a prompt that expired or a command sent with a bearer token. Find the `admin_touch` record in the decision log: it names the person, and `admin.why` gives the reason. Ask them about it. If it was not them, run `port49 revoke` for that person."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_admin_touch_refused"
-      - alert: port49_policy_fail_closed_compositions
-        expr: "port49_policy_fail_closed_compositions > 0"
+      - alert: port49_policy_role_sets_restricted
+        expr: "port49_policy_role_sets_restricted > 0"
         labels: {severity: ticket}
         annotations:
           summary: "Some users have permissions that port49 cannot translate exactly for one of your device platforms. On those devices they can run only the commands port49 could translate, and every other command is denied. Run `port49 policy test` to see who is affected, then change their rules."
-          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_policy_fail_closed_compositions"
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_policy_role_sets_restricted"
       - alert: port49_policy_no_admin
         expr: "port49_policy_no_admin == 1"
         for: 5m
@@ -126,19 +126,19 @@ groups:
           summary: "A policy change, or the end of a temporary grant, has not reached every open session. Until it does, someone may keep access they should have lost. port49 tries again every 30 seconds. If this continues, check the store with `port49-broker store-status` and look for policy refresh in the log. To end someone's access now, use `port49 revoke`."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_policy_refresh_pending"
       - alert: port49_policy_bundle_mismatch
-        expr: "port49_policy_bundle_matches_runner == 0"
+        expr: "port49_policy_matches_upkeep_broker == 0"
         for: 5m
         labels: {severity: ticket}
         annotations:
           summary: "This broker or port49d is using a different policy from the broker that manages the store, so access can depend on which one handles a login. Put the same policy file on every port49d (`policy.file`) and every broker (`broker.policy_file`). Each one loads the new file without a restart."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_policy_bundle_mismatch"
-      - alert: port49_broker_mint_gate_closed
-        expr: "port49_broker_mint_gate_closed == 1"
+      - alert: port49_broker_minting_paused
+        expr: "port49_broker_minting_paused == 1"
         for: 1m
         labels: {severity: ticket}
         annotations:
           summary: "A broker has been refusing to issue tokens for over a minute, so people who reach it cannot get a new one. Either the store is not answering it, no broker has approved the policy it uses, or it is clearing old tokens after a store restore. Run `port49-broker store-status` on that broker, then read its log for the reason."
-          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_broker_mint_gate_closed"
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_broker_minting_paused"
       - alert: port49_devices_generic_platform
         expr: "port49_devices_generic_platform > 0"
         for: 5m
@@ -181,15 +181,15 @@ groups:
         annotations:
           summary: "People signed out at your identity provider, but port49 has not been able to tell the other regions for 5 minutes, so their sessions there may still be open. port49 sends the sign-outs when the directory store answers. Run `port49-broker store-status` and restore the connection. To end someone's access before then, run `port49 revoke` from a region that reaches the directory store."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_logouts_pending"
-      - alert: port49_store_marks_feed_down
-        expr: "port49_store_feed_up{feed=\"marks\"} == 0"
+      - alert: port49_store_revocations_feed_down
+        expr: "port49_store_feed_up{feed=\"revocations\"} == 0"
         for: 1m
         labels: {severity: page}
         annotations:
           summary: "A port49d or broker has stopped receiving new revocations from the store, so someone revoked elsewhere may still have access here. Run `port49d store-status` (`port49-broker store-status` on a broker) to see whether the store answers, and restore the connection. port49 reconnects by itself."
-          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_marks_feed_down"
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_revocations_feed_down"
       - alert: port49_store_feed_down
-        expr: "port49_store_feed_up{feed!=\"marks\"} == 0"
+        expr: "port49_store_feed_up{feed!=\"revocations\"} == 0"
         for: 1m
         labels: {severity: ticket}
         annotations:
@@ -227,13 +227,13 @@ groups:
         annotations:
           summary: "etcd is refusing port49's requests because of permissions (the component label says which process: daemon is port49d). Logins, new tokens or revocations that need those requests fail, and waiting does not fix it. Compare the users and roles in etcd with what `port49d store-roles` prints, and check that the process uses the right client certificate."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_calls_refused"
-      - alert: port49_store_keyspace_unheld
-        expr: "(sum(port49_store_keyspace_held) == 0) or (count(last_over_time(port49_store_keyspace_held[1d])) unless count(port49_store_keyspace_held))"
+      - alert: port49_store_upkeep_stopped
+        expr: "(sum(port49_store_upkeep_held) == 0) or (count(last_over_time(port49_store_upkeep_held[1d])) unless count(port49_store_upkeep_held))"
         for: 2m
         labels: {severity: ticket}
         annotations:
           summary: "No port49-broker is doing the store's background work. Policy and directory changes no longer reach open sessions, and sessions that go unchecked for 4 hours (`session.staleness_ceiling`) are refused. Check that at least one broker is running and can reach the store (`port49-broker store-status`)."
-          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_keyspace_unheld"
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_upkeep_stopped"
       - alert: port49_store_client_cert_expiring
         expr: "port49_store_client_cert_expiry_timestamp_seconds - time() < 30 * 86400"
         labels: {severity: ticket}
@@ -258,32 +258,32 @@ groups:
         annotations:
           summary: "port49 could not decrypt a login token in its store, so nobody can log in with it. The person can get a new one with `port49 token`. An encryption key was removed while its tokens were in use, or one process has a wrong key, or the record was changed outside port49. If this repeats, compare `encryption.current` on every port49 process. Correct a wrong key where it is set. If an old key was removed too early, set it as `encryption.previous` again on every process. Restart each process you change, one replica at a time."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_crypt_token_open_failures"
-      - alert: port49_directory_pins_unopenable
-        expr: "port49_directory_pins_unopenable > 0 and on(instance) port49_store_keyspace_held == 1"
+      - alert: port49_directory_entries_unreadable
+        expr: "port49_directory_entries_unreadable > 0 and on(instance) port49_store_upkeep_held == 1"
         labels: {severity: ticket}
         annotations:
           summary: "port49 cannot decrypt its record of which directory entry belongs to one or more people or workloads. They cannot sign in, get tokens or refresh a session. The broker's log names them and says which fix applies. Either set the missing key as `encryption.previous` and restart the broker, or confirm who the person is and run `port49 directory forget` for them."
-          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_directory_pins_unopenable"
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_directory_entries_unreadable"
       - alert: port49_store_feed_rescans
         expr: "increase(port49_store_feed_rescans_total[10m]) > 0"
         labels: {severity: ticket}
         annotations:
           summary: "port49 fell so far behind on updates from the store that it had to read everything again (the feed label says which kind). Updates such as revocations may have reached it late. Once is harmless. If it repeats, check the load on this host and etcd, the network between them, and how often etcd is compacted."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_feed_rescans"
-      - alert: port49_ledger_pending
-        expr: "port49_ledger_pending > 0"
+      - alert: port49_session_changes_unsaved
+        expr: "port49_session_changes_unsaved > 0"
         for: 1m
         labels: {severity: ticket}
         annotations:
           summary: "The broker cannot save its latest list of session versions to the store. No login is refused for this. port49 uses the list to reject an old copy of a session that is put back into the store. Until the list is saved, a restarted port49 could accept one. Run `port49-broker store-status` and fix the store before you restart port49."
-          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_ledger_pending"
-      - alert: port49_ledger_behind
-        expr: "port49_ledger_behind == 1"
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_session_changes_unsaved"
+      - alert: port49_session_changes_behind
+        expr: "port49_session_changes_behind == 1"
         for: 1m
         labels: {severity: ticket}
         annotations:
           summary: "The broker has stopped seeing session changes made by other port49 processes, so the list of session versions it saves is out of date. port49 uses the list to reject an old copy of a session that is put back into the store, and a restarted port49 could accept one. Run `port49-broker store-status` and fix the store before you restart port49."
-          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_ledger_behind"
+          runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_session_changes_behind"
       - alert: port49_store_health_failures_close
         expr: "port49_store_health_failures >= 5"
         labels: {severity: page}
@@ -386,7 +386,7 @@ groups:
         expr: "sum by (instance) (increase(port49_issue_touch_total{outcome=\"refused\",why=~\"touch_slot_chain|session_slot_chain\"}[1h])) >= 3"
         labels: {severity: ticket}
         annotations:
-          summary: "Three or more requests for a certificate were refused in the last hour because the security key's proof does not trace back to the Yubico certificates this broker trusts (`attestation_roots_file`). Most likely something other than `port49 login` is sending requests to the broker, or somebody is trying a key that is not a YubiKey. People with a newer YubiKey are stopped by `port49 login` itself, before it sends anything, and they will tell you what it said. In the decision log, look at the `issue` and `enroll` records with `issue_touch_refused`: `certificate_touch.why` says which check failed, and a password sign-in's `sign_in.source` says where it came from. Anyone who can reach the broker can cause this: a password sign-in's key is checked before the name or the password. Only if people report that login message, replace `attestation_roots_file` with Yubico's own current published file."
+          summary: "Three or more requests for a certificate were refused in the last hour because the security key's proof does not trace back to the Yubico certificates this broker trusts (`attestation_roots_file`). Most likely something other than `port49 login` is sending requests to the broker, or somebody is trying a key that is not a YubiKey. People with a newer YubiKey are stopped by `port49 login` itself, before it sends anything, and they will tell you what it said. In the decision log, look at the `issue` and `enroll` records with `issue_touch_refused`: `issue_touch.why` says which check failed, and a password sign-in's `sign_in.source` says where it came from. Anyone who can reach the broker can cause this: a password sign-in's key is checked before the name or the password. Only if people report that login message, replace `attestation_roots_file` with Yubico's own current published file."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_issue_touch_attestation_refused"
       - alert: port49_workload_certificates_renewal_late
         expr: "sum(increase(port49_workload_certificates_renewal_late_total[1h])) > 0"
@@ -651,7 +651,7 @@ groups:
           summary: "A CA certificate above etcd's member certificates expires within 90 days, or has already expired, as this port49 process saw it (the component label says whose view it is). Once it expires, port49 can no longer check etcd's members and refuses them all, so the store is unreachable: logins, tokens and revocations fail. Replacing a CA changes every certificate under it. Plan it now: give every port49 process and every etcd member the new CA beside the old in their CA files, renew the certificates, then restart one by one. The alert clears once this process connects again."
           runbook_url: "https://blanketfish.github.io/port49/latest/reference/alerts/#port49_store_ca_cert_expiring"
       - alert: port49_broker_tls_certificate_expiring
-        expr: "port49_broker_tls_certificate_expiry_timestamp_seconds - time() < 30 * 86400"
+        expr: "port49_broker_server_cert_expiry_timestamp_seconds - time() < 30 * 86400"
         labels: {severity: ticket}
         annotations:
           summary: "The broker's own HTTPS certificate (`broker.tls_cert_file`) expires within 30 days, or has already expired. Once it expires, clients refuse to connect to the broker, so nobody gets a new token. Tokens already issued still work. Put the renewed certificate and key in the files. port49 uses them within two minutes, with no restart."

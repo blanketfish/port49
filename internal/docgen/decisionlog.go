@@ -385,7 +385,7 @@ func DecisionLogPage(spec []byte, desc map[string]Text) (Renders, error) {
 		"port49d writes each accounting record to its spool and forwards it to the decision log. The log can hold " +
 		"the same `account` record twice: a crash between forwarding a record and removing it from the spool " +
 		"forwards it again at the next start, and a record the log refuses is offered again.\n\n" +
-		"**Dedupe on `task_id` together with `device.nas`, `flags` and `record.raw`.** `task_id` alone is not unique, " +
+		"**Dedupe on `task_id` together with `device.address`, `flags` and `record.raw`.** `task_id` alone is not unique, " +
 		"because a device numbers its tasks within one login and the next login starts again at 1 (on Junos it is " +
 		"the only per-record counter the device sends). `record.raw` keeps a start, a stop and a watchdog update of " +
 		"one task distinct. Never drop a record because its `task_id` was seen once before.\n\n" +

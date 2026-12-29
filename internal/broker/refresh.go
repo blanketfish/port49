@@ -862,7 +862,7 @@ func (b *Broker) refreshContext(ctx context.Context, cur *policy.Policy, priors 
 		if step.rec.Device != nil && step.rec.Device.Platform == "" {
 			step.rec.Device.Platform = plat
 		}
-		if sameSource && step.write != nil && step.rec.Session.PrivilegeClamped == nil && !step.shortens &&
+		if sameSource && step.write != nil && step.rec.Session.PrivLvlClamped == nil && !step.shortens &&
 			step.write.MaxPrivilege == c.MaxPrivilege && step.write.Enable == c.Enable &&
 			b.sameButBundle(ctx, c.BlobHash, step.write.BlobHash, step.body) {
 			// An inventory-only swap that left this context's answer as it
@@ -988,7 +988,7 @@ func (b *Broker) revokeFor(ctx context.Context, principal string, ref store.Cont
 	}
 	rec := decision.Record{TS: now, Event: decision.EventRefresh, Verdict: decision.VerdictDeny, Reason: reason,
 		Principal: principal, Device: &decision.Device{Name: ref.NAS},
-		Session: &decision.Session{CtxID: c.CtxID, Username: c.Username, Privilege: c.PrivLvl}}
+		Session: &decision.Session{CtxID: c.CtxID, Username: c.Username, PrivLvl: c.PrivLvl}}
 	_, err = b.revoke(ctx, k, c.Rev, now, refreshStep{revoke: true, rec: rec, outcome: "revoked"}, rep)
 	return err
 }
@@ -1344,7 +1344,7 @@ func (b *Broker) decideRefresh(cur *policy.Policy, now time.Time, m policy.Membe
 	principal := m.Principal
 	rec := decision.Record{TS: now, Event: decision.EventRefresh, Principal: principal,
 		Device:  &decision.Device{Name: ref.NAS},
-		Session: &decision.Session{CtxID: c.CtxID, Username: c.Username, Privilege: c.PrivLvl},
+		Session: &decision.Session{CtxID: c.CtxID, Username: c.Username, PrivLvl: c.PrivLvl},
 		Policy:  &decision.Policy{Bundle: cur.Bundle}}
 	rec.Policy.Subject, rec.Policy.Subjects = subjectNames(cur, m)
 	revoke := func() refreshStep {
@@ -1440,11 +1440,11 @@ func (b *Broker) decideRefresh(cur *policy.Policy, now time.Time, m policy.Membe
 	}
 	rec.Verdict, rec.Reason, rec.Policy.Blob = decision.VerdictPermit, decision.GrantsMatched, hash
 	if clamp {
-		rec.Session.PrivilegeClamped = &decision.PrivilegeClamp{From: c.PrivLvl, To: res.MaxPrivilege}
-		rec.Session.Privilege = res.MaxPrivilege
+		rec.Session.PrivLvlClamped = &decision.PrivLvlClamp{From: c.PrivLvl, To: res.MaxPrivilege}
+		rec.Session.PrivLvl = res.MaxPrivilege
 	}
 	if shortens {
-		rec.Session.SessionExpires = decision.FormatTime(c.AuthTime.Add(age))
+		rec.Session.SessionExpiresAt = decision.FormatTime(c.AuthTime.Add(age))
 	}
 	return refreshStep{write: &store.ContextPolicy{BlobHash: hash, MaxPrivilege: res.MaxPrivilege, Enable: res.Enable,
 		MaxSessionAge: age}, body: body, rec: rec, outcome: "updated", age: age, shortens: shortens}

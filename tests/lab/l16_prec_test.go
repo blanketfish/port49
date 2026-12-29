@@ -487,7 +487,7 @@ func (l *lab) collectPrec(r *precResult, recs []map[string]any) {
 			continue
 		}
 		r.sessionVerdict = strings.TrimSpace(str(rec, "verdict") + " " + str(rec, "reason"))
-		r.sessionPriv = fmt.Sprintf("%v", sub(rec, "session")["privilege"])
+		r.sessionPriv = fmt.Sprintf("%v", sub(rec, "session")["priv_lvl"])
 		break
 	}
 	for _, rec := range recs {
@@ -509,7 +509,7 @@ func (l *lab) collectPrec(r *precResult, recs []map[string]any) {
 			}
 			r.probes[i].requests++
 			r.probes[i].verdict = strings.TrimSpace(str(rec, "verdict") + " " + str(rec, "reason"))
-			privs = append(privs, fmt.Sprintf("%v", sub(rec, "session")["privilege"]))
+			privs = append(privs, fmt.Sprintf("%v", sub(rec, "session")["priv_lvl"]))
 		}
 		r.probes[i].privs = strings.Join(privs, ", ")
 	}
@@ -564,7 +564,7 @@ func (r precResult) render() string {
 	}
 	if r.sessionVerdict != "" {
 		fmt.Fprintf(&b, "port49 answered the session authorization **%s**; the device asserted "+
-			"`session.privilege=%s` on the request.\n\n", r.sessionVerdict, r.sessionPriv)
+			"`session.priv_lvl=%s` on the request.\n\n", r.sessionVerdict, r.sessionPriv)
 	}
 	if strings.TrimSpace(r.whoami) != "" {
 		fmt.Fprintf(&b, "`show user-account %s` — the device's own word for the role this session holds:\n\n"+

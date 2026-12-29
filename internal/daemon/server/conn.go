@@ -734,7 +734,7 @@ func (s *conn) dispatch(ctx context.Context, h wire.Header, body []byte, arrived
 	peer := authen.Peer{NAS: s.dev.Device.Name, NASAddr: s.src.String(), Platform: s.dev.Device.Platform,
 		KeyRef: s.dev.KeyRef, KeyVersion: s.version, WirePlatform: s.dev.WirePlatform}
 	if s.tls != nil {
-		peer.Transport, peer.CertSHA256 = admission.TransportTLS, s.tls.certSHA
+		peer.Transport, peer.CertFingerprint = admission.TransportTLS, s.tls.certFingerprint
 	}
 	start := s.d.Now()
 	defer func() { s.d.Metrics.Latency.WithLabelValues(exchange(h.Type)).Observe(s.d.Now().Sub(start).Seconds()) }()

@@ -1171,7 +1171,7 @@ func TestAMarkFromAnotherBrokerProcessReachesThisOne(t *testing.T) {
 	dev := tacacsClient{t: t, addr: tacacs, key: []byte("run-test-secret")}
 	loginSession(t, dev, mintOn(t, apiA, f.pki, "leaf1"), &log)
 	principal := lastCommandPrincipal(t, &log)
-	waitBrokerMetric(t, &out, `port49_store_feed_up{feed="marks"} 1`) // B's marks feed runs (review M4)
+	waitBrokerMetric(t, &out, `port49_store_feed_up{feed="revocations"} 1`) // B's marks feed runs (review M4)
 	conn := heldBrokerConn(t, f.pki, apiB)
 	if r := revokeAt(t, f.broker, revokeReq{Principal: principal}); r.Error != "" {
 		t.Fatalf("revoke on A's socket: %+v", r)
@@ -1358,7 +1358,7 @@ func TestTheRunnersSwapMintsNothingUntilItsMarkLands(t *testing.T) {
 	markSkew.Store(&held)
 	f.writePolicyOf(t, f.broker, withdrawnConfigurePolicy)
 	waitFor(t, &out, "policy reloaded")
-	waitBrokerMetricAt(t, metrics, "port49_broker_mint_gate_closed 1")
+	waitBrokerMetricAt(t, metrics, "port49_broker_minting_paused 1")
 	resp := postMint(t, api, f.pki, "leaf1", "", testpki.LabClientCert, testpki.LabClientKey)
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
@@ -1366,7 +1366,7 @@ func TestTheRunnersSwapMintsNothingUntilItsMarkLands(t *testing.T) {
 		t.Fatalf("a mint on the runner before its swap's mark landed: %s", reply(resp.StatusCode, string(body)))
 	}
 	close(release)
-	waitBrokerMetricAt(t, metrics, "port49_broker_mint_gate_closed 0")
+	waitBrokerMetricAt(t, metrics, "port49_broker_minting_paused 0")
 	mintOn(t, api, f.pki, "leaf1")
 }
 
@@ -1396,7 +1396,7 @@ func TestALateReplicasContextIsCarriedWhenItReloads(t *testing.T) {
 	// The swap's gate opens once its mark has landed in the store, a round
 	// trip after the reload line: the mark's line, then the gauge at 0.
 	waitFor(t, &out, "this replica serves bundle ")
-	waitBrokerMetricAt(t, metricsA, "port49_broker_mint_gate_closed 0")
+	waitBrokerMetricAt(t, metricsA, "port49_broker_minting_paused 0")
 	mintOn(t, apiA, f.pki, "leaf1")
 	// The runner's settle pass, settleAfter (30s) after its reload.
 	waitWithin(t, &out, "runner: not recording bundle ", 45*time.Second)
@@ -1434,12 +1434,12 @@ func TestALateReplicasContextIsCarriedWhenItReloads(t *testing.T) {
 	if resp.StatusCode != http.StatusServiceUnavailable || !strings.Contains(string(body), `"store_unavailable"`) {
 		t.Fatalf("a mint on B before its swap's mark landed: %s", reply(resp.StatusCode, string(body)))
 	}
-	waitBrokerMetricAt(t, metricsB, "port49_broker_mint_gate_closed 1")
+	waitBrokerMetricAt(t, metricsB, "port49_broker_minting_paused 1")
 	if code := readyzAt(t, metricsB); code != http.StatusOK {
 		t.Fatalf("/readyz %d on B while its swap's mark is held", code)
 	}
 	close(release)
-	waitBrokerMetricAt(t, metricsB, "port49_broker_mint_gate_closed 0")
+	waitBrokerMetricAt(t, metricsB, "port49_broker_minting_paused 0")
 	waitForCount(t, &out, "runner: a full context pass owed by ", passes+1)
 	if dev.permits("alice", "configure") {
 		t.Fatal("the context a late replica's token made kept the withdrawn grant after it reloaded")

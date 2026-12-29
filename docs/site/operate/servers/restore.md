@@ -253,7 +253,7 @@ those that were made while every broker was down. If you lost every broker's `st
       jq -R -c 'fromjson? | select(.event=="revoke") | {ts, reason, principal, revocation}'
     ```
 
-    With containers, read `docker compose logs --no-log-prefix port49-broker` instead. `revocation_lifted` means that access was given back.
+    With containers, read `docker compose logs --no-log-prefix port49-broker` instead. `revocation_undone` means that access was given back.
 
 2. Revoke each one that the brokers can't know, while they are all still stopped. Doing one twice does no harm. For a certificate, use `--cert-issuer` and
    `--cert-serial`. The command is [`port49-broker revoke`](../../reference/commands/port49-broker.md#port49-broker-revoke):

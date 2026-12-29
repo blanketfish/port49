@@ -215,7 +215,7 @@ func (b *Broker) revocationsLift(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "bad_request", bad)
 		return
 	}
-	if !b.adminGate(w, r, c, body, "lift", target) {
+	if !b.adminGate(w, r, c, body, "undo", target) {
 		return
 	}
 	rr.Origin = origin
@@ -243,7 +243,7 @@ func (b *Broker) revocationsLift(w http.ResponseWriter, r *http.Request) {
 			"recorded: the store did not confirm it, so the mark may or may not be gone and this "+b.proc()+
 			" keeps denying what it names; after the heal check `port49 revoke --list` and lift again if it stands")
 	case err != nil:
-		b.adminFailed(w, "lift", err)
+		b.adminFailed(w, "undo", err)
 	default:
 		if b.OnLift != nil {
 			b.OnLift(rep.Mark)

@@ -704,11 +704,11 @@ func TestL74CompactedPastTheLift(t *testing.T) {
 }
 
 func TestL74LabeledMetricReadsTheMarksFeed(t *testing.T) {
-	text := "port49_store_feed_rescans_total{feed=\"contexts\"} 4\nport49_store_feed_rescans_total{feed=\"marks\"} 2\n"
-	if got := labeledMetric(text, "port49_store_feed_rescans_total", `feed="marks"`); got != 2 {
+	text := "port49_store_feed_rescans_total{feed=\"contexts\"} 4\nport49_store_feed_rescans_total{feed=\"revocations\"} 2\n"
+	if got := labeledMetric(text, "port49_store_feed_rescans_total", `feed="revocations"`); got != 2 {
 		t.Fatalf("marks rescans = %v, want 2", got)
 	}
-	if got := labeledMetric(text, "port49_store_feed_rescans_total", `feed="pins"`); got != -1 {
+	if got := labeledMetric(text, "port49_store_feed_rescans_total", `feed="directory_entries"`); got != -1 {
 		t.Fatalf("an absent series = %v, want -1", got)
 	}
 }
@@ -723,13 +723,13 @@ func TestL74FeedRescannedWaitsForTheCounterToRise(t *testing.T) {
 		if n >= 3 {
 			v = 3
 		}
-		return fmt.Sprintf("port49_store_feed_rescans_total{feed=\"marks\"} %d\n", v)
+		return fmt.Sprintf("port49_store_feed_rescans_total{feed=\"revocations\"} %d\n", v)
 	}
 	after, err := feedRescanned(rising, 2, 10*time.Second, 10*time.Millisecond)
 	if err != nil || after != 3 {
 		t.Fatalf("a counter that rises on the third scrape: %v, %v", after, err)
 	}
-	flat := func() string { return "port49_store_feed_rescans_total{feed=\"marks\"} 2\n" }
+	flat := func() string { return "port49_store_feed_rescans_total{feed=\"revocations\"} 2\n" }
 	if _, err := feedRescanned(flat, 2, 200*time.Millisecond, 20*time.Millisecond); err == nil ||
 		!strings.Contains(err.Error(), "a port49 finding") || !strings.Contains(err.Error(), "did not increase") {
 		t.Fatalf("a counter that never rises: %v, want the INVALID error", err)

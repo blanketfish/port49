@@ -62,7 +62,7 @@ func TestARestoreUnderARunningDaemonKeepsItsMarks(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitInForce(t, &out, "principal", 1)
-	waitMetric(t, &out, `port49_store_feed_up{feed="marks"} 1`)
+	waitMetric(t, &out, `port49_store_feed_up{feed="revocations"} 1`)
 	restore(t, proxy, root, key)
 	waitFor(t, &out, "store: the marks feed's revision was compacted")
 	waitFor(t, &out, "port49d: store: 1 revocation(s) this port49d enforces are missing from the store as its "+

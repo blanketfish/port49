@@ -9,8 +9,8 @@ import (
 
 // dailyFields are the fields the page for people lists: the ones a person looks for by hand. The complete page has all of
 // them. TestTheDailyFieldsAreFields holds each to the record.
-var dailyFields = []string{"ts", "event", "verdict", "reason", "principal", "device.name", "device.nas", "device.platform",
-	"session.username", "session.ctx_id", "session.rem_addr", "session.privilege", "request.vector", "server_msg",
+var dailyFields = []string{"ts", "event", "verdict", "reason", "principal", "device.name", "device.address", "device.platform",
+	"session.username", "session.ctx_id", "session.rem_addr", "session.priv_lvl", "request.vector", "server_msg",
 	"policy.matched_deny.rule", "attribution", "record.vector", "task_id", "auth.credential_sha256", "unvalidated.source",
 	"unvalidated.diagnosis", "change.kind"}
 
@@ -70,7 +70,7 @@ const decisionLogPeopleEnd = `
 ## Accounting records can repeat {#accounting-at-least-once}
 
 The same ` + "`account`" + ` record can be in the log twice, for example after a crash. To drop repeats, compare ` + "`task_id`" + `,
-` + "`device.nas`, `flags` and `record.raw`" + ` together. ` + "`task_id`" + ` alone is not enough: a device starts again at 1 with each login.
+` + "`device.address`, `flags` and `record.raw`" + ` together. ` + "`task_id`" + ` alone is not enough: a device starts again at 1 with each login.
 
 ## What the log never holds
 

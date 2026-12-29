@@ -332,12 +332,12 @@ func papLoginAuthorizeAccount(t *testing.T, startLvl, sessionLvl uint8) {
 	if cr, _ := wire.DecodeAuthorResponse(body); cr.Status != wire.AuthorStatusPassAdd {
 		t.Fatalf("a command at the level port49 granted must be permitted: %+v", cr)
 	}
-	// session.held_privilege is the context's level on arrival: the login
+	// session.held_priv_lvl is the context's level on arrival: the login
 	// START's level on the session record whatever level it asked at, and the
 	// reply's 15 on the command record.
-	held := fmt.Sprintf(`"held_privilege":%d`, startLvl)
-	if !log.contains(held+",") && !log.contains(held+"}") || !log.contains(`"held_privilege":15`) {
-		t.Fatalf("held_privilege %d then 15 expected on the authorization records: %s", startLvl, log.String())
+	held := fmt.Sprintf(`"held_priv_lvl":%d`, startLvl)
+	if !log.contains(held+",") && !log.contains(held+"}") || !log.contains(`"held_priv_lvl":15`) {
+		t.Fatalf("held_priv_lvl %d then 15 expected on the authorization records: %s", startLvl, log.String())
 	}
 
 	ts.slotFree(t)

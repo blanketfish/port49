@@ -98,7 +98,7 @@ Other signs of a restore:
 | `every unspent token is purged and must be minted again` | Nothing. People get a new token. |
 | `revocation(s) in broker.state_dir/marks.json were missing from the store ... and are put back` | The broker repaired them. Lift again those that you had lifted before the restore. |
 | `broker.state_dir had no marks.json at this start` | This broker put nothing back. If no broker has its copy, make every revocation since the snapshot again. |
-| `port49 token` fails with `store_unavailable`, and [port49_broker_mint_gate_closed](alerts.md#port49_broker_mint_gate_closed) fires | The broker is deleting old tokens. Wait a minute. If it goes on, read the brokers' logs for the error. |
+| `port49 token` fails with `store_unavailable`, and [port49_broker_minting_paused](alerts.md#port49_broker_minting_paused) fires | The broker is deleting old tokens. Wait a minute. If it goes on, read the brokers' logs for the error. |
 | `reading meta/witness, to tell whether the store was restored`, and [port49_redemption_restore_unjudged](alerts.md#port49_redemption_restore_unjudged) fires | port49d refuses every token login. Fix etcd, or port49d's right to read `meta/witness`. Don't delete `restore.json`. |
 
 !!! warning "In the last case, break-glass may not work for about a minute"
@@ -122,7 +122,7 @@ the store.
 **You see:** `directory store: <principal>'s pin does not open`
 
 **It means:** port49 remembers which directory entry belongs to each person, and encrypts that. It can't decrypt it for this person, so
-they can't sign in or get a token. The alert [port49_directory_pins_unopenable](alerts.md#port49_directory_pins_unopenable) fires.
+they can't sign in or get a token. The alert [port49_directory_entries_unreadable](alerts.md#port49_directory_entries_unreadable) fires.
 
 **Do this:**
 
@@ -134,7 +134,7 @@ they can't sign in or get a token. The alert [port49_directory_pins_unopenable](
 
 You need the `forget_principal` right, and your own entry must open.
 
-**Don't:** remove `encryption.previous` while `port49_directory_pins_sealed_previous` is above 0
+**Don't:** remove `encryption.previous` while `port49_directory_entries_under_previous_key` is above 0
 ([Replace the encryption key](../operate/keys/encryption-key.md#the-encryption-key)).
 
 ## Two identity entries accept one token {#two-identity-entries-accept-one-token}

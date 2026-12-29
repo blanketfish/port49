@@ -112,7 +112,7 @@ func TestTheReportsTellHiddenNamesApartByAddress(t *testing.T) {
 	sink := decision.NewJSONLines(&log)
 	for i, nas := range []string{"10.0.1.1", "10.0.0.2"} {
 		sink.Emit(decision.Record{TS: time.Now().Add(time.Duration(i-5) * time.Minute), Event: decision.EventAuthorizeSession,
-			Verdict: decision.VerdictPermit, Device: &decision.Device{NAS: nas, Name: platform.HideSecrets("Key West 1"),
+			Verdict: decision.VerdictPermit, Device: &decision.Device{Address: nas, Name: platform.HideSecrets("Key West 1"),
 				Platform: "arista_eos", KeyRef: "k", KeyVersion: 7 + i}})
 	}
 	path := filepath.Join(t.TempDir(), "decisions.jsonl")

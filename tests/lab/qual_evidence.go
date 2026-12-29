@@ -199,7 +199,7 @@ func qualRecord(r map[string]any, user string) (map[string]any, bool) {
 		if name == user {
 			name = "{user}"
 		}
-		out["session"] = map[string]any{"port": s["port"], "privilege": s["privilege"], "username": name, "rem_addr": "{rem_addr}"}
+		out["session"] = map[string]any{"port": s["port"], "priv_lvl": s["priv_lvl"], "username": name, "rem_addr": "{rem_addr}"}
 	}
 	if q, ok := r["request"].(map[string]any); ok {
 		out["request"] = map[string]any{"service": q["service"], "raw": templated(q["raw"])}

@@ -233,7 +233,7 @@ func (s *Store) WatchRevocations(ctx context.Context, after uint64,
 	fn func(r store.Revocation, lifted bool, rev uint64), progress func(uint64)) error {
 	wctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	ch, err := s.followLegs(wctx, "marks", s.tok, s.k.family(famMark), after, false, s.probeTok, nil)
+	ch, err := s.followLegs(wctx, "revocations", s.tok, s.k.family(famMark), after, false, s.probeTok, nil)
 	if err != nil {
 		return err
 	}

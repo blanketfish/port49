@@ -45,7 +45,7 @@ type l72Cell struct {
 
 // l72Cells are spec §15 L72's cells, in its order.
 var l72Cells = []l72Cell{
-	{"a", "a TLS 1.3 PAP login with a seed token passes; every reply has the unencrypted flag; the record has device.transport and device.cert_sha256 and no key_ref"},
+	{"a", "a TLS 1.3 PAP login with a seed token passes; every reply has the unencrypted flag; the record has device.transport and device.cert_fingerprint and no key_ref"},
 	{"b", "a TLS 1.2-only client: the alert and version_refused"},
 	{"c", "no client certificate: the alert and no_client_certificate"},
 	{"d", "a leaf from another CA: the alert and unknown_ca"},
@@ -161,7 +161,7 @@ func l72RedactCredentialHash(b []byte) []byte {
 }
 
 // l72HashValueLeaks names each *_sha256 key in s that still holds a 64-hex
-// value (a string, or inside an array), except cert_sha256, a public
+// value (a string, or inside an array), except cert_fingerprint, a public
 // certificate fingerprint. It is the gate behind the redaction: a shape the
 // redaction misses is found here.
 func l72HashValueLeaks(s string) []string {

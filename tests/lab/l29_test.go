@@ -738,7 +738,7 @@ func l29Redeemed(recs []map[string]any, user string) bool {
 func l29FromDevice(recs []map[string]any, addr string) []map[string]any {
 	var out []map[string]any
 	for _, r := range recs {
-		if str(sub(r, "unvalidated"), "source") == addr || str(sub(r, "device"), "nas") == addr {
+		if str(sub(r, "unvalidated"), "source") == addr || str(sub(r, "device"), "address") == addr {
 			out = append(out, r)
 		}
 	}

@@ -459,7 +459,7 @@ func (b *Broker) Lift(ctx context.Context, req RevokeRequest) (RevokeReport, err
 	rep := RevokeReport{Request: req, By: cur.Kind, Mark: cur}
 	rep.Attempted = b.Persist != nil
 	rep.Saved, rep.SaveErr = b.persist(ctx)
-	b.recordRevocation(b.Now(), rep, decision.VerdictPermit, decision.RevocationLifted, "lifted")
+	b.recordRevocation(b.Now(), rep, decision.VerdictPermit, decision.RevocationUndone, "lifted")
 	return rep, nil
 }
 

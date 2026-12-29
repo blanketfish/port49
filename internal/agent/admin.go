@@ -184,13 +184,13 @@ func classifyAdmin(req AdminRequest) (adminCall, error) {
 			if err != nil {
 				return bad("a lift of a principal", err)
 			}
-			return adminCall{"lift", p}, nil
+			return adminCall{"undo", p}, nil
 		case l.Principal == "" && l.CertIssuer != "" && l.CertSerial != "":
 			t, err := certTarget(l.CertIssuer, l.CertSerial)
 			if err != nil {
 				return bad("a lift of a certificate", err)
 			}
-			return adminCall{"lift", t}, nil
+			return adminCall{"undo", t}, nil
 		}
 		return adminCall{}, adminRefused("a lift names a principal, or a certificate's cert_issuer and cert_serial")
 	case pathForget:

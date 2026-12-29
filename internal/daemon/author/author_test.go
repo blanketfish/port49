@@ -1540,8 +1540,8 @@ func authWith(t *testing.T, ceiling uint8, attrs ...string) (*Handler, *memory.S
 // A session authorization above the context's level is permitted (spec §5.2).
 // SR Linux 26.7.2 sends its login START at priv_lvl 0 and its session
 // authorization at 1, above the 0 port49 holds (tests/lab/evidence/L76-nokia_srlinux/decisions.jsonl:
-// every redeem has session.privilege 0, every authorize_session has
-// session.privilege 1 and held_privilege 0); the reply's level is policy's, so
+// every redeem has session.priv_lvl 0, every authorize_session has
+// session.priv_lvl 1 and held_priv_lvl 0); the reply's level is policy's, so
 // the request is not compared. The context afterwards holds the reply's
 // level, clamped to the ceiling, and never the request's: each case asks at 15
 // from a context at 1, and a later command at 15 is permitted only where the
@@ -1612,9 +1612,9 @@ func TestSessionAuthorizationAboveTheContextLevelStillMeetsTheOtherChecks(t *tes
 	}
 }
 
-// session.held_privilege is the context's level when the request arrived, on
+// session.held_priv_lvl is the context's level when the request arrived, on
 // every authorization record whose context was read, permits and denials, and
-// present when it is 0. session.privilege stays the request header's level.
+// present when it is 0. session.priv_lvl stays the request header's level.
 // No context was read on context_missing, so the field is absent there.
 func TestHeldPrivilegeIsRecordedOnEveryAuthorizationRecordWithAContext(t *testing.T) {
 	for _, tc := range []struct {
@@ -1644,15 +1644,15 @@ func TestHeldPrivilegeIsRecordedOnEveryAuthorizationRecordWithAContext(t *testin
 				t.Fatalf("the case does not exercise what it names: %v", rec)
 			}
 			sess := rec["session"].(map[string]any)
-			got, ok := sess["held_privilege"]
+			got, ok := sess["held_priv_lvl"]
 			if !ok || got != float64(tc.held) {
-				t.Fatalf("session.held_privilege: want %d present, got %v (present=%v) in %v", tc.held, got, ok, sess)
+				t.Fatalf("session.held_priv_lvl: want %d present, got %v (present=%v) in %v", tc.held, got, ok, sess)
 			}
-			if sess["privilege"] != float64(tc.lvl) {
-				t.Fatalf("session.privilege must stay the request header's level %d: %v", tc.lvl, sess)
+			if sess["priv_lvl"] != float64(tc.lvl) {
+				t.Fatalf("session.priv_lvl must stay the request header's level %d: %v", tc.lvl, sess)
 			}
 			if _, ok := rec["request"].(map[string]any)["priv_lvl"]; ok {
-				t.Fatalf("request.priv_lvl duplicated session.privilege and is not recorded: %v", rec["request"])
+				t.Fatalf("request.priv_lvl duplicated session.priv_lvl and is not recorded: %v", rec["request"])
 			}
 		})
 	}
@@ -1664,8 +1664,8 @@ func TestHeldPrivilegeIsRecordedOnEveryAuthorizationRecordWithAContext(t *testin
 		if rec["reason"] != "context_missing" {
 			t.Fatalf("%v", rec)
 		}
-		if _, ok := rec["session"].(map[string]any)["held_privilege"]; ok {
-			t.Fatalf("no context was read, so held_privilege is absent: %v", rec["session"])
+		if _, ok := rec["session"].(map[string]any)["held_priv_lvl"]; ok {
+			t.Fatalf("no context was read, so held_priv_lvl is absent: %v", rec["session"])
 		}
 	})
 }

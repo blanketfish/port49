@@ -212,11 +212,11 @@ Go on only when all three are true:
    [`kubectl get --raw`](../check-health.md)):
 
     ```sh title="On the broker server"
-    curl -s 127.0.0.1:9050/metrics | grep -E 'pins_|port49_store_keyspace_held'
+    curl -s 127.0.0.1:9050/metrics | grep -E 'pins_|port49_store_upkeep_held'
     ```
 
-    On the broker with `port49_store_keyspace_held 1`, `port49_directory_pins_sealed_previous` must be 0, and
-    `port49_directory_pins_reseal_last_complete_timestamp_seconds` later than step 2's last restart.
+    On the broker with `port49_store_upkeep_held 1`, `port49_directory_entries_under_previous_key` must be 0, and
+    `port49_directory_entries_reencrypt_last_complete_timestamp_seconds` later than step 2's last restart.
 
 ## Step 3: remove the old key
 

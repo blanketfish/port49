@@ -254,7 +254,7 @@ func (h *Handler) Handle(ctx context.Context, peer authen.Peer, req wire.AuthorR
 	rec := decision.Record{TS: h.now(), Event: decision.EventAuthorizeCommand,
 		Device:       peer.Device(),
 		PacketFields: decision.AuthorFields(req),
-		Session:      &decision.Session{Port: port, RemAddr: string(req.RemAddr), Privilege: req.PrivLvl},
+		Session:      &decision.Session{Port: port, RemAddr: string(req.RemAddr), PrivLvl: req.PrivLvl},
 		Request:      &decision.Request{Service: kv["service"], Raw: raw, Vector: vector}}
 	session := isSession(cmd, raw)
 	if session {
@@ -312,7 +312,7 @@ func (h *Handler) Handle(ctx context.Context, peer authen.Peer, req wire.AuthorR
 	// The level held when this request arrived, before the session permit
 	// below can raise it (spec §5.7).
 	held := c.PrivLvl
-	rec.Session.HeldPrivilege = &held
+	rec.Session.HeldPrivLvl = &held
 	rec.Principal = c.Principal
 
 	// Spec §5.3, in order. Each denial says what to do next rather than what
@@ -354,8 +354,8 @@ func (h *Handler) Handle(ctx context.Context, peer authen.Peer, req wire.AuthorR
 	// grants is policy's answer, and a device may ask for its session above
 	// the level port49 holds: SR Linux 26.7.2 sends its login START at
 	// priv_lvl 0 and its session authorization at 1, with port49 holding 0
-	// (tests/lab/evidence/L76-nokia_srlinux/decisions.jsonl: every redeem from the device has session.privilege 0, every
-	// authorize_session has session.privilege 1 and held_privilege 0), and denying it
+	// (tests/lab/evidence/L76-nokia_srlinux/decisions.jsonl: every redeem from the device has session.priv_lvl 0, every
+	// authorize_session has session.priv_lvl 1 and held_priv_lvl 0), and denying it
 	// here failed the whole login. The session permit
 	// raises ctx.privilege from policy's reply below, never from this field.
 	if !session && req.PrivLvl > c.PrivLvl {

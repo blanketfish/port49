@@ -793,7 +793,7 @@ read on a timer and on `SIGHUP`, and a change is handled in four steps:
    `ctx_id` in the process log, and the `refresh` record carries `session.unreached: true`
    (§5.7). `auth_time`, `refreshed_at` and the idle TTL are not touched, and `session_expires`
    only moves earlier, to `auth_time` plus the ceiling the policy in force gives (decision 33),
-   named on the record as `session.session_expires`: nothing about the operator's
+   named on the record as `session.session_expires_at`: nothing about the operator's
    authentication or the directory was re-verified, and a reload is not activity.
 
 Every policy edit changes the bundle (§5.7), so every live context takes a new blob at a reload and
@@ -1497,16 +1497,16 @@ privilege comparison is command authorization's (§5.3). The level a session aut
 replies is policy's answer, and the request's level says nothing a session reply should be
 bounded by: a device may ask for its session above the level port49 held for it. SR Linux
 26.7.2 sends its session authorization (`service=shell`, `cmd*` empty) at `priv_lvl` 1 while
-port49 held 0 (`session.privilege` 1, `session.held_privilege` 0 on every such record), and a
+port49 held 0 (`session.priv_lvl` 1, `session.held_priv_lvl` 0 on every such record), and a
 comparison here denied `privilege_exceeded` and failed the whole login (L76 run 2026-10-18;
 `tests/lab/evidence/L76-nokia_srlinux/decisions.jsonl` holds the values: every redeem from the device has
-`session.privilege` 0, and every `authorize_session` has `session.privilege` 1 and `held_privilege` 0;
+`session.priv_lvl` 0, and every `authorize_session` has `session.priv_lvl` 1 and `held_priv_lvl` 0;
 `tests/lab/results/L76-nokia_srlinux.md`, cell (b), shows the corrected behavior). Every other check in §5.3's order —
 `context_missing`, `username_mismatch`, `credential_revoked`, `session_expired`,
 `context_stale` — and the `service_unsupported` check above still run on a session
 authorization. A permit raises `ctx.privilege` only from the level its reply grants, clamped to
-the context's ceiling (§5.3). The level the device asked at is `session.privilege` on the
-record, beside the level port49 held when the request arrived, `session.held_privilege`
+the context's ceiling (§5.3). The level the device asked at is `session.priv_lvl` on the
+record, beside the level port49 held when the request arrived, `session.held_priv_lvl`
 (§5.7); both are recorded and consulted for nothing.
 
 **What is a session authorization.** A request is a session authorization only when its final
@@ -1534,7 +1534,7 @@ normalize(request)
         the login START's level, raised by the `priv-lvl` a permitted session
         authorization carried and by an escalation, and never lowered by a grant — the
         only things that lower it are a join whose newer broker decision carries a lower
-        `max_privilege`, which clamps it and puts `session.privilege_clamped` (`from`,
+        `max_privilege`, which clamps it and puts `session.priv_lvl_clamped` (`from`,
         `to`) on its `redeem` record, and a replace, which starts a new context at its
         login level (§5.6). The context covers every window of one operator (§5.6), so
         a second window granted less must not take the first window's enable away. It
@@ -1907,7 +1907,7 @@ context rather than replacing it (ruled 2026-09-23):
 | field | on a join |
 |---|---|
 | `ctx_id` | kept — each `redeem` record still carries its own `credential_sha256` |
-| `privilege` | kept; the new login's level only raises it, clamped to the new ceiling (§5.3); a clamp that lowers it puts `session.privilege_clamped` `{from, to}` on the `redeem` record |
+| `privilege` | kept; the new login's level only raises it, clamped to the new ceiling (§5.3); a clamp that lowers it puts `session.priv_lvl_clamped` `{from, to}` on the `redeem` record |
 | `session_discriminators`, `accounting_state` | kept |
 | `blob_hash`, `max_privilege`, `enable` | from the newest login — the latest broker decision wins |
 | `auth_time`, `session_expires` | the later of the two; no ceiling is later than any time — a join never shortens a window already granted, so after a join `session_expires` can exceed `auth_time + max_session_age` |
@@ -2410,8 +2410,8 @@ A deny at the per-command point:
   "reason": "no_permit_dominates_deny",
   "principal": "user:alice@example.com",
   "auth": { "method": "oidc", "credential_sha256": "9f2c8b…" },
-  "device": { "nas": "10.20.0.7", "name": "core-sw01", "platform": "arista_eos" },
-  "session": { "ctx_id": "01J9F3QK…", "port": "vty0", "rem_addr": "198.51.100.4", "privilege": 15, "held_privilege": 15 },
+  "device": { "address": "10.20.0.7", "name": "core-sw01", "platform": "arista_eos" },
+  "session": { "ctx_id": "01J9F3QK…", "port": "vty0", "rem_addr": "198.51.100.4", "priv_lvl": 15, "held_priv_lvl": 15 },
   "request": {
     "service": "shell",
     "raw": ["service=shell", "cmd=copy", "cmd-arg=running-config", "cmd-arg=tftp://10.9.9.9/x"],
@@ -2501,8 +2501,8 @@ records their absence says nothing. A mint that fails for a reason that is no st
 `store_unavailable`: a stored user name a token cannot carry, or a missing principal, is `identity_unmapped`, and
 a failed read of random bytes is an item error `broker_error`.
 
-`session.privilege` on an `authorize_session` or `authorize_command` record is the `priv_lvl` of
-the request's header: the level the device asked at. `session.held_privilege` is the context's
+`session.priv_lvl` on an `authorize_session` or `authorize_command` record is the `priv_lvl` of
+the request's header: the level the device asked at. `session.held_priv_lvl` is the context's
 level when the request arrived, before any raise the request makes — the number `privilege_exceeded`
 turns on. It is on every such record whose context was read and is the user's, denials included, and present when it
 is 0 (0 is a valid level); it is absent where no context was read or the one read is not this user's
@@ -2523,10 +2523,10 @@ and the version that admitted it, so a rotation's phase-out is read from the log
 keys status`).
 
 `device.transport` is `"tls"` on every record of an exchange on the RFC 9887 listener, and absent
-on the RFC 8907 listener's, which are unchanged. With it, `device.cert_sha256` is the SHA-256 of
-the device's verified leaf certificate, lower-case hex. Such a record has no `key_ref`: no key
+on the RFC 8907 listener's, which are unchanged. With it, `device.cert_fingerprint` is the fingerprint of
+the device's verified leaf certificate: `sha256:` and the hex digest, lower-case. Such a record has no `key_ref`: no key
 validated it (§13 decision 50 ruling 16). An `unvalidated` record from that listener carries
-`transport`, and a `tls_refused` one `tls_outcome`, `detail` and `cert_sha256` (§10).
+`transport`, and a `tls_refused` one `tls_outcome`, `detail` and `cert_fingerprint` (§10).
 
 **Never suppress permits.** Sampling, or logging denies only, looks thrifty and destroys the
 artifact: *what did Alice run on Tuesday* is answered entirely by permits. Volume is the cost
@@ -2545,11 +2545,11 @@ events (`account`, `account_gap`, `blob`, `inventory_change`, `forget_principal`
 | `authorize_session` | daemon | the session and its returned attributes (§6) |
 | `authorize_command` | daemon | one command vector |
 | `escalate` | daemon | an `enable` exchange, attributed to the principal (§7) |
-| `refresh` | broker | whether a live context takes the policy now in force, or is revoked (§5.1.3); or, on a session refresh (`/v1/refresh`), whether it is extended, with `session.auth_time` and `session.session_expires` (§5.6); or, on a policy refresh, `session.session_expires` where the ceiling moved earlier. A context on a platform that never asks about a command carries `session.unreached: true` (decision 21). On a session refresh, a context under a requirement no proof covers is `deny per_login_mfa_required`, not extended (§5.1.5). A refresh record under a requirement carries `per_login_mfa: {…}` as the mint's does |
+| `refresh` | broker | whether a live context takes the policy now in force, or is revoked (§5.1.3); or, on a session refresh (`/v1/refresh`), whether it is extended, with `session.auth_time` and `session.session_expires_at` (§5.6); or, on a policy refresh, `session.session_expires_at` where the ceiling moved earlier. A context on a platform that never asks about a command carries `session.unreached: true` (decision 21). On a session refresh, a context under a requirement no proof covers is `deny per_login_mfa_required`, not extended (§5.1.5). A refresh record under a requirement carries `per_login_mfa: {…}` as the mint's does |
 | `revoke` | broker | a revocation by principal or by certificate (§5.1.4): what it reached, and the live contexts it could not; a revocation lifted; or, over HTTP, a principal ending its own sessions (`by: self`) or a `(device, username)` key ended (`by: key`), neither leaving a mark |
 | `identity` | broker | what `GET /v1/identity` resolved the caller to: `permit grants_matched` when its subject holds a grant unexpired now, else `deny no_grants_matched` (design document §17) |
 | `explain` | broker | a hypothetical decision `POST /v1/explain` answered, about the caller or, under `explain_others`, another principal: its verdict and reason are the answer given, or `deny api_right_missing`. It authorizes nothing, and replay passes over it |
-| `issue` | broker | whether a person's sign-in is exchanged for a port49-issued certificate: an OIDC sign-in at `POST /v1/certificate` (§13 decision 43 ruling 8), or a directory-password sign-in at `POST /v1/sign-in` or `/v1/sign-in/confirm` (§13 decision 47): `permit certificate_issued`, carrying `certificate: {serial, issuer, fingerprint, not_after}` (and `touch_proved: true` when the certificate was issued on a security key's touch, §13 decision 77) and `auth.oidc` or `auth.directory_password: {amr, auth_time, entry_sha256}`, or a deny with the refusal's reason. A refusal for `issue_touch_refused` carries `certificate_touch: {why}`, where `why` is one of a closed set of fixed words and never text from the request: `malformed_proof`, `no_exporter`, `touch_slot_chain`, `session_slot_chain`, `device_mismatch`, `touch_policy`, `session_key`, `bad_signature` (the cause text is in the API answer alone). With the setting on, a request whose body never arrives (a missed touch, a cancelled login, a dropped connection) judged no touch and is counted as outcome `abandoned`. With an OIDC sign-in, whose bearer verified, it is recorded as `issue_touch_required`, so nobody tries a stolen one unseen; with a directory password nobody is named yet, and there is no record. A directory sign-in's record carries `sign_in: {source}`, and on a deny `failed` (`name`, `second_factor`, `second_factor_skew`, `password`, `directory_state`, `enrollment`, `principal_limit`, `source_limit`) with `skew_seconds`, `directory_result` and `directory_data` where they apply. It never carries the name typed, the password, the code or the secret. A broker that cannot issue (`issuance_unavailable`) records nothing |
+| `issue` | broker | whether a person's sign-in is exchanged for a port49-issued certificate: an OIDC sign-in at `POST /v1/certificate` (§13 decision 43 ruling 8), or a directory-password sign-in at `POST /v1/sign-in` or `/v1/sign-in/confirm` (§13 decision 47): `permit certificate_issued`, carrying `certificate: {serial, issuer, fingerprint, not_after}` (and `touch_proved: true` when the certificate was issued on a security key's touch, §13 decision 77) and `auth.oidc` or `auth.directory_password: {amr, auth_time, entry_sha256}`, or a deny with the refusal's reason. A refusal for `issue_touch_refused` carries `issue_touch: {why}`, where `why` is one of a closed set of fixed words and never text from the request: `malformed_proof`, `no_exporter`, `touch_slot_chain`, `session_slot_chain`, `device_mismatch`, `touch_policy`, `session_key`, `bad_signature` (the cause text is in the API answer alone). With the setting on, a request whose body never arrives (a missed touch, a cancelled login, a dropped connection) judged no touch and is counted as outcome `abandoned`. With an OIDC sign-in, whose bearer verified, it is recorded as `issue_touch_required`, so nobody tries a stolen one unseen; with a directory password nobody is named yet, and there is no record. A directory sign-in's record carries `sign_in: {source}`, and on a deny `failed` (`name`, `second_factor`, `second_factor_skew`, `password`, `directory_state`, `enrollment`, `principal_limit`, `source_limit`) with `skew_seconds`, `directory_result` and `directory_data` where they apply. It never carries the name typed, the password, the code or the secret. A broker that cannot issue (`issuance_unavailable`) records nothing |
 | `per_login_mfa` | broker | whether a per-login proof posted to `POST /v1/mfa` is accepted (§5.1.5; §13 decision 45): `permit per_login_mfa_proved` or `deny per_login_mfa_refused`, carrying `per_login_mfa: {method, challenge_sha256}`. A proof the broker cannot judge (`store_unavailable`) records that |
 | `admin_touch` | broker | an admin-level call's proof outcome (§5.1.6; §13 decision 54 ruling 15): `deny admin_touch_required` (a challenge was issued, nothing done), `permit admin_touch_proved` (the operation's own record follows), `deny admin_touch_refused` or `deny admin_touch_unavailable`, carrying `admin: {operation, target, challenge_sha256, why}`, where `why` is on a refusal or an unavailable answer one of a closed set of fixed words and never text from the request: `no_roots`, `bearer`, `no_client_certificate`, `no_exporter`, `malformed_proof`, `unknown_challenge`, `touch_slot_chain`, `session_slot_chain`, `device_mismatch`, `touch_policy`, `session_key`, `bad_signature`. A record never carries the challenge, the signature, the attestations or the exporter value; the cause text is in the API answer alone |
 | `sync_inventory` | broker | whether a person may start a sync, a dry run, or approve the changes and removals that wait (`POST /v1/inventory/...`, §5.1.6; §13 decision 85): a record with no verdict, once for each start, carrying `inventory_sync: {operation: sync, dry_run or approve_inventory, list_id, count, devices (at most 100 names), run}` and the person as `principal`; and `deny api_right_missing` for a caller whose subject lacks `sync_inventory`, whatever it asked, with `operation` `status` for a question about a run or the list. A question that the right allows writes no record. A refused proof is an `admin_touch` record |
@@ -2691,7 +2691,7 @@ Two fields carry what a directory contributed (plan 7g):
   validated value (§13 decision 49 ruling 9).
 
 A `revoke` record (plan 7a) is written once per revocation or lift that takes force: `deny
-credential_revoked` for a revocation, `permit revocation_lifted` for a lift. A revocation that took
+credential_revoked` for a revocation, `permit revocation_undone` for a lift. A revocation that took
 force but did not finish is recorded too, with `error`. One that did not take force writes none (a
 mark that could not be written, a lift that found no mark or could not delete it, a malformed
 request, one that gave up waiting behind another; a refusal for a missing `api:` right is
@@ -2777,11 +2777,11 @@ refused request named; any other path is recorded `mint`.
 | `context_missing` | no login context for `(nas, username)` — port49 did not authenticate this session under that name |
 | `username_mismatch` | the request's username differs from the one bound at redemption (§5.6). Reachable two ways, and a request under a name port49 never authenticated is neither of them — that is `context_missing`, because the username is the key. First, wherever the username is resolved from context rather than read off the wire: the `$enab{level}$` enable path through the `(nas, rem_addr)` index. Second, as a **store-fault guard** — the context lookup selects on the username, so a store answering with another principal's record fails the re-check that follows it and is denied rather than authorized. A correct store never produces the second |
 | `rem_addr_mismatch` | enable arrived from a different address than the bound one |
-| `privilege_exceeded` | a command authorization's request level (`session.privilege`) is above the session's held level (`session.held_privilege`); session authorization is never denied this (§5.2) |
+| `privilege_exceeded` | a command authorization's request level (`session.priv_lvl`) is above the session's held level (`session.held_priv_lvl`); session authorization is never denied this (§5.2) |
 | `session_expired` | the session ceiling was reached; context retained through the grace window (§5.6). On `mint`: the held connection's authentication is older than `session.max_session_age_default`; on every endpoint but the refresh's challenge and refresh, an OIDC token's `auth_time` is; either way the caller must authenticate again (§13, decision 17). Per item on `mint`: the device's ceiling (the least `max_session_age` of its roles, §5.6) has passed since the connection authenticated; run `port49 refresh`. On `refresh`: the context is past its grace window and is not extended. On `redeem`: the token's ceiling has passed; the login is refused FAIL, the token is not spent, and no context is written (§5.6). |
 | `context_stale` | the broker has been unreachable past `staleness_ceiling`, or the principal's directory membership has not been verified for that long (§5.1.3); context retained, denies until refreshed (§5.1.1, design document §9) |
 | `credential_revoked` | the context's `revoked_at` is set — CRL, OCSP, back-channel logout, every grant on the device withdrawn, a subject's username changed, the principal's directory entry gone, ambiguous or renamed to a username another holds, their subjects' composition refused, the policy in force not compiling for the context, or a refresh finding a context it could not open, where the `refresh` record before it says which (§5.1.3, §5.6); on `redeem`, a login whose resulting context is revoked because its token was not minted after the revocation, or a retransmission answered while the context it names is revoked (§5.6); on `mint`, a revocation by principal or by this certificate stands (§5.1.4), or an OIDC logout refuses the token's session or subject, or a CRL or OCSP response names the certificate or an intermediate above it, so nothing is minted and a held connection is closed; on `identity`, `explain` and `revoke`, an OIDC logout refuses the caller's token; on `refresh`, the caller's certificate is marked, or an OIDC logout refuses the caller's token, or a CRL or OCSP response names it or an intermediate above it, so nothing is extended; on `issue`, a mark on the principal or an OIDC logout refuses the sign-in's token, so nothing is issued; on `revoke`, a revocation's own record |
-| `revocation_lifted` | `revoke`: an operator lifted a revocation (§5.1.4). Mints by the principal or certificate are made again; a context the revocation marked stays revoked until a login whose token was minted after the revocation joins it (§5.6; §13, decision 15): for a principal's mark, after the lift; for a certificate's, by any of the principal's other certificates at any time |
+| `revocation_undone` | `revoke`: an operator lifted a revocation (§5.1.4). Mints by the principal or certificate are made again; a context the revocation marked stays revoked until a login whose token was minted after the revocation joins it (§5.6; §13, decision 15): for a principal's mark, after the lift; for a certificate's, by any of the principal's other certificates at any time |
 | `api_right_missing` | `revoke`, `explain`, `read_key_status`: the caller asked to act on another principal's tokens, sessions or decisions, or on a `(device, username)` whoever holds it, and its subject declares no `api:` right that unlocks it (§2); also `forget_principal`, `reset_second_factor`, `unlock_sign_in` and `import_enrollments`, for a call under a right the subject lacks (§5.1.6). The API answers 403 `api_right_missing`; nothing is done |
 | `certificate_issued` | `issue`: the broker issued a short-lived client certificate for the key the sign-in's `nonce` names (§13 decision 43 ruling 8) |
 | `per_login_mfa_required` | `mint`: the device's per-login requirement (§5.1.5) applies and no proof covers it; the item carries a challenge, and nothing is minted for it. `refresh`: a context under a requirement no proof covers is not extended and keeps its ceiling |
@@ -2793,7 +2793,7 @@ refused request named; any other path is recorded `mint`.
 | `admin_touch_refused` | `admin_touch`: the proof did not verify (an unknown, spent, expired, or another caller's, connection's or request's challenge; a signature not over this exporter and request; an attestation that does not chain, is not always-touch, or is not the session key's token's), or the caller cannot prove (no client certificate). The API answers 401 with the cause. **Alertable on its own**, as `per_login_mfa_refused` is |
 | `admin_touch_unavailable` | `admin_touch`: no attestation roots loaded. The API answers 503. A configuration fault, alertable |
 | `issue_touch_required` | `issue`, `enroll`: the broker has `require_hardware_key_touch` on (§13 decision 77) and the request, at `POST /v1/certificate`, `/v1/sign-in` or `/v1/sign-in/confirm`, carried no touch proof, or, with an OIDC sign-in, its body never arrived (a missed touch or a cancelled login). Nothing is spent, counted or asked of the directory. The API answers 401, naming what to do. A person with no security key sees this, and the setting is the operator's |
-| `issue_touch_refused` | `issue`, `enroll`: a touch proof came with the request and did not verify (§13 decision 77): a signature not over this request's CSR and this connection's exporter value under the issue label, one made for another purpose (a per-login or admin proof), an attestation that does not chain to the configured roots, is not always-touch, is not the session slot's key's token's, or whose session slot's key is not the CSR's key. The record carries `certificate_touch: {why}`, a fixed word (§5.7's `issue` row). Nothing is spent, counted or asked of the directory. The API answers 401 with the cause. **Alertable on its own**, as `per_login_mfa_refused` is. What a run of them means depends on the route: at `POST /v1/certificate` the record names the person, whose OIDC sign-in is real, and who has no usable key. At `POST /v1/sign-in` and `/v1/sign-in/confirm` the proof is judged before the name or password, so anyone who can reach the broker can cause the record; it says nothing about the password, names nobody and carries only `sign_in.source`. A run of `touch_slot_chain` or `session_slot_chain` is most likely something other than `port49 login` sending requests, or a key that is not a YubiKey: `port49 login` checks the key against the served roots first and stops a person whose key is newer, before sending anything |
+| `issue_touch_refused` | `issue`, `enroll`: a touch proof came with the request and did not verify (§13 decision 77): a signature not over this request's CSR and this connection's exporter value under the issue label, one made for another purpose (a per-login or admin proof), an attestation that does not chain to the configured roots, is not always-touch, is not the session slot's key's token's, or whose session slot's key is not the CSR's key. The record carries `issue_touch: {why}`, a fixed word (§5.7's `issue` row). Nothing is spent, counted or asked of the directory. The API answers 401 with the cause. **Alertable on its own**, as `per_login_mfa_refused` is. What a run of them means depends on the route: at `POST /v1/certificate` the record names the person, whose OIDC sign-in is real, and who has no usable key. At `POST /v1/sign-in` and `/v1/sign-in/confirm` the proof is judged before the name or password, so anyone who can reach the broker can cause the record; it says nothing about the password, names nobody and carries only `sign_in.source`. A run of `touch_slot_chain` or `session_slot_chain` is most likely something other than `port49 login` sending requests, or a key that is not a YubiKey: `port49 login` checks the key against the served roots first and stops a person whose key is newer, before sending anything |
 | `sign_in_refused` | `issue`, `enroll`: a directory-password sign-in whose name maps to no entry under the verifier's filters or outside its `principal_domains`, whose code is wrong, replayed or from a clock too far off, whose password the directory refused, whose entry's state the directory refuses (expired, disabled, locked, must change), or whose second factor is another entry's (§13 decision 47). One reason to the caller on purpose, so the API never says whether the name, the password or the code was wrong; the directory's state is said past the code, or before it only when the directory gives that state to the right password alone (§13 decision 47 ruling 7; a locked account's state is never said from a password alone, L67). The record's `sign_in.failed` says which. The API answers 401. Counted against the source, and against the principal once one is known |
 | `sign_in_throttled` | `issue`, `enroll`: the sign-in's principal is inside a wait after `failures_per_principal` wrong tries (1 minute, 5, 15, then 1 hour), or its source has had `failures_per_source` failed attempts in the window; nothing was checked (§13 decision 47 D5). The API answers 429 with `Retry-After`. Alert on a rise: someone is spraying |
 | `enrollment_closed` | `issue`: a person with no second factor, and no enrollment window open for them; the password is not checked (§13 decision 47 D2, ruling 4). It says a name exists and has no second factor, without a bind, which is accepted (ruling 7). An operator's `port49 directory reset-second-factor` opens one. The API answers 403 |
@@ -2831,7 +2831,7 @@ certificate or bearer trying an admin call. `port49_admin_touch_total{outcome}` 
 `outcome` one of `required`, `proved`, `refused` and `unavailable`, with no device or principal
 label. `issue_touch_refused` counts the same way in `port49_issue_touch_total{outcome,why}`, `outcome`
 one of `required`, `proved`, `refused`, `unavailable` and `abandoned` (a request whose body never arrived: a missed touch, a cancelled login or a dropped connection; with an OIDC sign-in the record is `issue_touch_required`, with a directory password nobody is named yet, so there is none) and `why` `none` except on `refused`, where it is
-a word of the `issue` record's `certificate_touch.why`, with no person, source or device label; three or
+a word of the `issue` record's `issue_touch.why`, with no person, source or device label; three or
 more refusals in an hour with `why` `touch_slot_chain` or `session_slot_chain` raise the ticket
 `port49_issue_touch_attestation_refused`. `sign_in_throttled`, `enrollment_store_lost` and `second_factor_enrolled` MUST be alertable
 on
@@ -3066,7 +3066,7 @@ traffic port49 handles.
   "flags": "stop",
   "attribution": "resolved",
   "principal": "user:alice@example.com",
-  "device": { "nas": "10.20.0.7", "name": "core-sw01", "platform": "arista_eos" },
+  "device": { "address": "10.20.0.7", "name": "core-sw01", "platform": "arista_eos" },
   "session": { "ctx_id": "01J9F3QK…", "port": "vty0", "rem_addr": "198.51.100.4" },
   "task_id": "43",
   "record": {
@@ -3248,7 +3248,7 @@ word. A value is redacted before it is cut to length, because a cut can lose the
 path another package cut to its last bytes, the writer hides the piece that is left. The
 decision log's `device.name`, `device.platform` and the names in `change` are redacted by the built-in
 patterns; `change.address` is written whole. `port49 keys status` and the capabilities report find a record's
-device by its name whole; then by `device.nas` among the devices the hidden name fits, unless an
+device by its name whole; then by `device.address` among the devices the hidden name fits, unless an
 `inventory_change` after the record gave that address to a device; then as the one device the name fits.
 Otherwise the record is unclear. The capabilities report counts it for none of the devices it may be from, and
 says so on each. `keys status` counts the key version it used as in use until every one of them has used a key
@@ -5792,7 +5792,7 @@ ruling 4).
 
 A ninth, `tls_refused`, is a connection the RFC 9887 listener refused at its handshake, or an open
 one it ended because the certificate stopped verifying. The record carries `transport: "tls"`, a
-`tls_outcome`, a bounded printable `detail` and, where a certificate was sent, its `cert_sha256`
+`tls_outcome`, a bounded printable `detail` and, where a certificate was sent, its `cert_fingerprint`
 (decision 50 rulings 7–14):
 
 | `tls_outcome` | Means | Strike |
@@ -6244,7 +6244,7 @@ others go on updating (#155).
 `platform.network_driver`, such as `cisco_xe`), a source's `platform_aliases` adds to or overrides
 it, and a slug neither knows is kept as the device's platform: the device is admitted and served by
 the generic adapter (§8, "Unknown platforms"); each publication that changes the set of such
-platforms says so, and `port49_inventory_generic_platform_devices` holds their devices' count
+platforms says so, and `port49_inventory_devices_generic_platform` holds their devices' count
 always, whatever the source, rather than falling back to generic in silence; and each port49d serving the bundle holds the same count in `port49_devices_generic_platform`.
 
 **Filters, maps and addresses run in the service.** A source's `filter` (`status`, default
@@ -7170,7 +7170,7 @@ fail-closed now (port49 policy test names them)`, printed when N is above 0 or w
 each `projection_refused` and `projection_overflow` finding, worded and redacted as `policy test`
 does, with the device count and the first three devices. N counts the findings that hold now; a
 finding for a later moment is printed with its moment and is not counted until the moment comes.
-`port49_policy_fail_closed_compositions`, a gauge with no labels, holds N. After a swap or at an
+`port49_policy_role_sets_restricted`, a gauge with no labels, holds N. After a swap or at an
 expiry the report is worked out off the reload, which never waits for it, and a newer generation
 supersedes one not yet printed, so the lines and the gauge always describe the latest policy in
 force. A swap's report follows that swap's refresh pass. An expiry's is made at the expiry whether
@@ -13901,7 +13901,7 @@ Renamed names:
 **88. The decision log's and the metrics' names are renamed so that one word means one thing** (the owner, 2026-12-29; the second of the names audit's steps). Everything a person's log query,
 dashboard or alert reads is changed together here, before the first release, so that none has to change later. Ruling 1 (one word for an admin right, its operation and its log event): the
 events of the four admin rights are `forget_principal`, `reset_second_factor`, `unlock_sign_in` and `import_enrollments`, as the rights and the touch records of operations are; each record's block takes the same
-name (`forget_principal` for the block that was `forget`). Nothing else about those records changes. Ruling 2 (the guard): the names below are in `internal/renames`, and the
+name (`forget_principal` for the block that was `forget`). Nothing else about those records changes. Ruling 2 (a device's address): `device.address` is the device's address, as the inventory says `addresses` and `port49 token --json` says `address`; `device.nas` is gone. The store's key `(nas, username)` is an internal name and stays. Ruling 3 (a name is `privilege`, a number is `priv_lvl`): the level the device asked at is `session.priv_lvl`, the level port49 held is `session.held_priv_lvl`, and the block of a lowered level is `session.priv_lvl_clamped`, as `request.priv_lvl` and `packet_fields.priv_lvl` already are; `privilege` stays the word for a level's name (`readonly`) in the policy and the log. Ruling 4 (a certificate's fingerprint): a certificate has a fingerprint, `sha256:` and the hex digest, as `auth.fingerprint` and `certificate.fingerprint` have; `device.cert_fingerprint` and `unvalidated.cert_fingerprint` are written so, and a field ending `_sha256` holds bare hex of something else (a credential, a body). The one change of a value in this decision is this prefix. Ruling 5 (two small ones): a time is `*_at` where the log holds a moment, so `session.session_expires_at` is the one name of the session's end (the stored context keeps its own field name); and the block of an `issue_touch_refused` record is `issue_touch`, beside the event and the metric `port49_issue_touch_total`. Ruling 6 (the undoing of a revocation): the right is `undo_revocations` (decision 87), its reason is `revocation_undone`, and its admin operation, which the touch covers and the `admin_touch` record names, is `undo`; the words "lift" and "lifted" stay in the endpoint's path and in text that says what was done. The reasons of §5.7 are a closed vocabulary: its table above holds the new word first. Ruling 7 (the metrics and alerts): a metric or an alert is named in the words the documentation uses, and a certificate's expiry ends `_cert_expiry_timestamp_seconds` in every family. The table below holds each: the store's keeper is the `upkeep` (`port49_store_upkeep_held`, alert `port49_store_upkeep_stopped`), the session records still to be saved are `session_changes`, the pause of minting is `port49_broker_minting_paused`, and the directory's saved entries and the revocations are what the `feed` label calls them (`directory_entries`, `revocations`). `circuit_open`, `shed`, `reindexed`, `crypt` and `fence` stay, because a Prometheus user knows the word or the alert's text is enough. A dashboard or silence written against an old name finds nothing: that is the cost of doing it before the first release. RULINGS_HERE Ruling 9 (the guard): the names below are in `internal/renames`, and the
 tests of decision 87 ruling 5 hold for them too: an old name is a failure anywhere in the tree outside the history that stays as written. Nothing prints a message for an old log field or metric: a consumer reads
 them, and the consistency test and the generated reference are the guard.
 
@@ -13914,6 +13914,32 @@ Renamed names:
 | `decision log events` | `sign_in_unlock` | `unlock_sign_in` |
 | `decision log events` | `enrollments_import` | `import_enrollments` |
 | `decision log blocks` | `forget` | `forget_principal` |
+| `decision log device` | `nas` | `address` |
+| `decision log device` | `cert_sha256` | `cert_fingerprint` |
+| `decision log unvalidated` | `cert_sha256` | `cert_fingerprint` |
+| `decision log reasons` | `revocation_lifted` | `revocation_undone` |
+| `admin operations` | `lift` | `undo` |
+| `metrics` | `port49_store_keyspace_held` | `port49_store_upkeep_held` |
+| `alerts` | `port49_store_keyspace_unheld` | `port49_store_upkeep_stopped` |
+| `metrics` | `port49_policy_bundle_matches_runner` | `port49_policy_matches_upkeep_broker` |
+| `metrics` | `port49_ledger_pending` | `port49_session_changes_unsaved` |
+| `metrics` | `port49_ledger_behind` | `port49_session_changes_behind` |
+| `metrics` | `port49_broker_mint_gate_closed` | `port49_broker_minting_paused` |
+| `alerts` | `port49_store_marks_feed_down` | `port49_store_revocations_feed_down` |
+| `metrics` | `port49_directory_pins_unopenable` | `port49_directory_entries_unreadable` |
+| `metrics` | `port49_directory_pins_sealed_previous` | `port49_directory_entries_under_previous_key` |
+| `metrics` | `port49_directory_pins_reseal_last_complete_timestamp_seconds` | `port49_directory_entries_reencrypt_last_complete_timestamp_seconds` |
+| `metrics` | `port49_policy_fail_closed_compositions` | `port49_policy_role_sets_restricted` |
+| `metrics` | `port49_broker_tls_certificate_expiry_timestamp_seconds` | `port49_broker_server_cert_expiry_timestamp_seconds` |
+| `metrics` | `port49_issuing_ca_not_after_timestamp_seconds` | `port49_issuing_ca_cert_expiry_timestamp_seconds` |
+| `metrics` | `port49_inventory_generic_platform_devices` | `port49_inventory_devices_generic_platform` |
+| `metric label feed` | `marks` | `revocations` |
+| `metric label feed` | `pins` | `directory_entries` |
+| `decision log session` | `session_expires` | `session_expires_at` |
+| `decision log blocks` | `certificate_touch` | `issue_touch` |
+| `decision log session` | `privilege` | `priv_lvl` |
+| `decision log session` | `held_privilege` | `held_priv_lvl` |
+| `decision log session` | `privilege_clamped` | `priv_lvl_clamped` |
 
 ## 14. Required test assertions
 
@@ -14491,7 +14517,7 @@ being down, a restart of a port49d without etcd, or several regions; `--csv` is 
   login the record holds is denied after it. A progress notification never precedes an event
   at or below its revision. A mark landing on one process closes that process's held
   connections it names, and a lift removes it.
-- **The ledger record**: `port49_ledger_behind` is 1 while the keeper's context feed is down,
+- **The ledger record**: `port49_session_changes_behind` is 1 while the keeper's context feed is down,
   and both ledger gauges are 0 once its duties stop.
 - **The emits**: a log sink that stalls during a mint never stalls a reload, and every mint
   record follows its blob record.

@@ -183,7 +183,7 @@ func chainOutcome(err error) Outcome {
 	return CertificateInvalid
 }
 
-// Fingerprint is leaf's SHA-256, lower-case hex, as records carry it: ""
+// Fingerprint is leaf's SHA-256, lower-case hex: ""
 // when there is no leaf.
 func Fingerprint(leaf *x509.Certificate) string {
 	if leaf == nil {
@@ -191,4 +191,13 @@ func Fingerprint(leaf *x509.Certificate) string {
 	}
 	sum := sha256.Sum256(leaf.Raw)
 	return hex.EncodeToString(sum[:])
+}
+
+// LogFingerprint is Fingerprint as the decision log writes a certificate's fingerprint: "sha256:" and the hex digest, empty for no
+// certificate.
+func LogFingerprint(leaf *x509.Certificate) string {
+	if leaf == nil {
+		return ""
+	}
+	return "sha256:" + Fingerprint(leaf)
 }

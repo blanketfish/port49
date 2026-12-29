@@ -20,8 +20,8 @@ import (
 func TestQualRecordKeepsOnlyTheWhitelist(t *testing.T) {
 	in := map[string]any{"event": "redeem", "verdict": "permit", "reason": "context_matched",
 		"auth":          map[string]any{"method": "token", "credential_sha256": "ab12"},
-		"device":        map[string]any{"name": "nx1", "platform": "cisco_nxos", "transport": "tls", "cert_sha256": "cd34"},
-		"session":       map[string]any{"username": "qual01", "port": "0", "rem_addr": "172.100.100.1", "privilege": 1.0, "ctx_id": "x"},
+		"device":        map[string]any{"name": "nx1", "platform": "cisco_nxos", "transport": "tls", "cert_fingerprint": "cd34"},
+		"session":       map[string]any{"username": "qual01", "port": "0", "rem_addr": "172.100.100.1", "priv_lvl": 1.0, "ctx_id": "x"},
 		"packet_fields": map[string]any{"action": "login", "authen_type": "pap", "service": "login", "priv_lvl": 1.0},
 		"server_msg":    "anything"}
 	out, ok := qualRecord(in, "qual01")
@@ -29,7 +29,7 @@ func TestQualRecordKeepsOnlyTheWhitelist(t *testing.T) {
 		t.Fatal("a redeem record is kept")
 	}
 	b, _ := json.Marshal(out)
-	for _, never := range []string{"credential_sha256", "cert_sha256", "ab12", "cd34", "ctx_id", "server_msg", "qual01"} {
+	for _, never := range []string{"credential_sha256", "cert_fingerprint", "ab12", "cd34", "ctx_id", "server_msg", "qual01"} {
 		if strings.Contains(string(b), never) {
 			t.Fatalf("kept %q: %s", never, b)
 		}
@@ -75,7 +75,7 @@ func TestQualRecordNeverPassesAHashOrASecret(t *testing.T) {
 func TestQualRecordDropsAnUnvalidatedBody(t *testing.T) {
 	out, ok := qualRecord(map[string]any{"event": "unvalidated", "unvalidated": map[string]any{
 		"diagnosis": "tls_refused", "transport": "tls", "tls_outcome": "unknown_ca",
-		"body_sha256": "VALUE-b", "source": "VALUE-s", "cert_sha256": "VALUE-c", "detail": "VALUE-d"}}, "qual01")
+		"body_sha256": "VALUE-b", "source": "VALUE-s", "cert_fingerprint": "VALUE-c", "detail": "VALUE-d"}}, "qual01")
 	b, _ := json.Marshal(out)
 	if !ok || strings.Contains(string(b), "VALUE-") {
 		t.Fatalf("%v %s", ok, b)
@@ -106,11 +106,11 @@ func TestQualRecordTemplatesOnlyTheMintedUser(t *testing.T) {
 }
 
 // port49's own tls_refused record is kept as diagnosis, transport and
-// tls_outcome only: never its source, detail or cert_sha256 (re-review I-H).
+// tls_outcome only: never its source, detail or cert_fingerprint (re-review I-H).
 func TestQualRecordKeepsATLSRefusalsOutcomeOnly(t *testing.T) {
 	out, ok := qualRecord(map[string]any{"event": "unvalidated", "unvalidated": map[string]any{
 		"source": "172.100.100.31:40001", "diagnosis": "tls_refused", "transport": "tls", "tls_outcome": "unknown_ca",
-		"detail": "x509: certificate signed by unknown authority", "cert_sha256": strings.Repeat("c", 64)}}, "qual01")
+		"detail": "x509: certificate signed by unknown authority", "cert_fingerprint": strings.Repeat("c", 64)}}, "qual01")
 	b, _ := json.Marshal(out)
 	if !ok || string(b) != `{"diagnosis":"tls_refused","event":"unvalidated","tls_outcome":"unknown_ca","transport":"tls"}` {
 		t.Fatalf("%v %s", ok, b)

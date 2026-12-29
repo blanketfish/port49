@@ -96,7 +96,7 @@ func TestTwoDevicesThatHideAlikeNeverFreeAKey(t *testing.T) {
 	keys := []Key{{Ref: "prod_key", Versions: []Version{{Number: 2, State: "current"}, {Number: 1, State: "accept"}}}}
 	at := func(ago time.Duration, name, nas string, version int) decision.Record {
 		r := validated(t0.Add(-ago), name, version)
-		r.Device.NAS = nas
+		r.Device.Address = nas
 		return r
 	}
 	const unclear = "cannot be told apart in the log: Key West 1 or Key West 2"
@@ -160,7 +160,7 @@ func TestARecordFromAnotherAddressNeverFreesAKey(t *testing.T) {
 	devices := []Device{{Name: name, KeyRef: "prod_key", Addresses: []netip.Addr{netip.MustParseAddr("10.0.0.1")}}}
 	keys := []Key{{Ref: "prod_key", Versions: []Version{{Number: 2, State: "current"}, {Number: 1, State: "accept"}}}}
 	old, newer := validated(t0.Add(-time.Hour), hidden, 1), validated(t0.Add(-time.Minute), hidden, 2)
-	old.Device.NAS, newer.Device.NAS = "10.0.0.1", "10.9.9.9"
+	old.Device.Address, newer.Device.Address = "10.0.0.1", "10.9.9.9"
 	rep := Infer([]decision.Record{old, newer}, devices, keys, Options{Now: t0})
 	var out bytes.Buffer
 	rep.Write(&out, t0)
@@ -169,7 +169,7 @@ func TestARecordFromAnotherAddressNeverFreesAKey(t *testing.T) {
 		t.Errorf("version 1 is used by %q:\n%s", got, out.String())
 	}
 	// Renumbered: the old address's record is from before the device's own.
-	old.Device.NAS, newer.Device.NAS = "10.9.9.9", "10.0.0.1"
+	old.Device.Address, newer.Device.Address = "10.9.9.9", "10.0.0.1"
 	rep = Infer([]decision.Record{old, newer}, devices, keys, Options{Now: t0})
 	if len(rep.Rows[1].Devices) != 0 || len(rep.Unclear) != 0 {
 		t.Errorf("renumbered: %+v", rep)
@@ -187,7 +187,7 @@ func TestARenamedDeviceKeepsItsOldKeyInUse(t *testing.T) {
 	keys := []Key{{Ref: "prod_key", Versions: []Version{{Number: 2, State: "current"}, {Number: 1, State: "accept"}}}}
 	at := func(ago time.Duration, name, nas string, version int) decision.Record {
 		r := validated(t0.Add(-ago), name, version)
-		r.Device.NAS = nas
+		r.Device.Address = nas
 		return r
 	}
 	// leaf-7 was "Key West 1" when it last used version 1.
@@ -262,7 +262,7 @@ func TestARenamedDeviceKeepsItsOldKeyInUse(t *testing.T) {
 // A device that is merely quiet is not one (#129).
 func TestAQuietFleetDoesNotHoldARemovedDevicesKey(t *testing.T) {
 	removed := validated(t0.Add(-time.Hour), platform.HideSecrets("Key West 1"), 1)
-	removed.Device.NAS = "10.9.9.9"
+	removed.Device.Address = "10.9.9.9"
 	keys := []Key{{Ref: "prod_key", Versions: []Version{{Number: 2, State: "current"}, {Number: 1, State: "accept"}}}}
 	var devices []Device
 	var before, since []decision.Record
@@ -329,7 +329,7 @@ func TestUnclearRecordsAreGroupedAndCut(t *testing.T) {
 	var recs []decision.Record
 	for i := range 50 {
 		r := validated(t0.Add(-time.Hour), hidden, 1)
-		r.Device.NAS = fmt.Sprintf("10.9.9.%d", i)
+		r.Device.Address = fmt.Sprintf("10.9.9.%d", i)
 		recs = append(recs, r)
 	}
 	var devices []Device
@@ -357,7 +357,7 @@ func TestUnclearRecordsAreGroupedAndCut(t *testing.T) {
 // A record that fits a listed device and may be another's asks for both logins at once.
 func TestAnUnclearRecordAsksForEveryLoginAtOnce(t *testing.T) {
 	r := validated(t0.Add(-time.Hour), platform.HideSecrets("Key West 1"), 1)
-	r.Device.NAS = "10.9.9.9"
+	r.Device.Address = "10.9.9.9"
 	devices := []Device{{Name: "Key West 2", KeyRef: "prod_key"}, {Name: "leaf-7", KeyRef: "prod_key"}}
 	var out bytes.Buffer
 	Infer([]decision.Record{r}, devices, []Key{{Ref: "prod_key", Versions: []Version{{Number: 1, State: "accept"}}}},
