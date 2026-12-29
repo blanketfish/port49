@@ -80,3 +80,21 @@ func TestStoreStatusSaysWhereItsAddressComesFrom(t *testing.T) {
 		t.Errorf("exit %d, printed %q, want %q", code, errw.String(), want)
 	}
 }
+
+// A config the person cannot read is what the answer blames, not the store, and it says who to run the command as.
+func TestStoreStatusSaysWhoCanReadTheConfig(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root reads any file")
+	}
+	path := filepath.Join(t.TempDir(), "port49d.yaml")
+	if err := os.WriteFile(path, []byte("metrics_listen: \"127.0.0.1:9049\"\n"), 0o000); err != nil {
+		t.Fatal(err)
+	}
+	var out, errw bytes.Buffer
+	code := storeStatusCmd("port49d", path, "127.0.0.1:9049", nil, &out, &errw)
+	for _, w := range []string{"could not read " + path, "not the store", "run it as the user port49d runs as, or with sudo"} {
+		if code != 1 || !strings.Contains(errw.String(), w) {
+			t.Errorf("exit %d, printed %q, want %q", code, errw.String(), w)
+		}
+	}
+}

@@ -66,6 +66,11 @@ func storeStatusCmd(bin, defCfg, defMetrics string, args []string, stdout, stder
 	if errors.Is(err, iofs.ErrNotExist) && !given["config"] {
 		listen, err = defMetrics, nil
 	}
+	if errors.Is(err, iofs.ErrPermission) {
+		fmt.Fprintf(stderr, "%s: could not read %s: the config file is what could not be read, not the store; "+
+			"run it as the user %s runs as, or with sudo\n", name, storeStatusLine(*cfgPath), bin)
+		return 1
+	}
 	if err != nil {
 		fmt.Fprintln(stderr, name+":", storeStatusLine(err.Error()))
 		return 1
