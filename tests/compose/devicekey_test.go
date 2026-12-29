@@ -136,4 +136,6 @@ func TestComposeSavesANewDeviceKey(t *testing.T) {
 	if len(savedOut) != 0 {
 		t.Errorf("the saving command wrote %d bytes to the terminal's standard output, want none", len(savedOut))
 	}
+	// The rest of the page, on this stack: steps 2 to 6.
+	deviceKeyStepsOnTheStack(t, s, key)
 }

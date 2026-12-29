@@ -25,6 +25,13 @@ import (
 //	                  cluster's Secrets are made by hand.
 //	issuer_*          the group issuer has its own cluster: rotate and forget change the CA. issuer_forget leaves a new CA
 //	                  and the brokers on it, so it is the last cell of its group.
+//	device_key        leaves the policy with the key version 2 alone and the Secret port49-device-keys without the first key, so it is the last cell of
+//	                  its group.
+//	broker_another_ca
+//	                  the page's "From another CA" with Helm, on a cluster of its own: it puts the new CA in the Secret and takes it out again.
+//	etcd_renew, etcd_ca
+//	                  the pages' renewal and replacement of etcd's certificates, each on a cluster of its own (the waits of kubelet and the restarts make each
+//	                  about 15 and 25 minutes of cell time); etcd_ca leaves the new PKI in the stack's folder.
 //	sealing_key, eso_sealing_key
 //	                  leave the sealing key at e2 and the old file out of the Secret, so it must be the last
 //	                  cell of its group (GroupProblems checks that).
@@ -41,10 +48,13 @@ type SmokeGroup struct {
 // 400 more in every job): core ~560, policy ~515 (+~150 with broker_certificate, unmeasured), inventory ~645; eso is new and unmeasured: bring-up with the operator, the login, one service start.
 var SmokeGroups = []SmokeGroup{
 	{"core", []string{"login", "restart", "rotate", "revoke", "backups", "workload_cronjob", "fsgroup_generations", "sealing_key"}},
-	{"policy", []string{"policy_edit", "subpath", "broker_certificate"}},
+	{"policy", []string{"policy_edit", "subpath", "broker_certificate", "device_key"}},
 	{"inventory", []string{"inventory", "stop_port49d", "stop_port49d_autoscaling"}},
-	{"issuer", []string{"issuer_scale", "issuer_rotate", "issuer_wrong_secret", "issuer_forget"}},
-	{"eso", []string{"eso_login", "eso_inventory", "eso_encryption_key", "eso_issuing_ca", "eso_sealing_key"}},
+	{"issuer", []string{"issuer_scale", "issuer_rotate", "issuer_page", "issuer_wrong_secret", "issuer_forget"}},
+	{"broker_ca", []string{"broker_another_ca"}},
+	{"etcd_renew", []string{"etcd_renew"}},
+	{"etcd_ca", []string{"etcd_ca"}},
+	{"eso", []string{"eso_login", "eso_inventory", "eso_broker_certificate", "eso_encryption_key", "eso_issuing_ca", "eso_device_key", "eso_sealing_key"}},
 }
 
 // smokeGroupCells is the set of cells KIND_GROUP selects: nil, for every cell, when it is empty.

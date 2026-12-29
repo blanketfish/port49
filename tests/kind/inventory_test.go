@@ -156,6 +156,7 @@ func (s *smoke) cellInventory(t *testing.T) {
 	}
 	seq = m.Taken(t, seq)
 	login("after the new name", "leaf-01")
+	s.inventoryCertificateRenewed(t, page, home, sync, login, func() { seq = m.Taken(t, seq) }, nb)
 
 	// The signing key leaked. Until the service has signed with the new one, no reader restarts.
 	oldPublic := readFile(t, home("signing/signing.pub"))

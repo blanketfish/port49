@@ -94,6 +94,12 @@ type MintAnswer struct {
 	Detail                 string
 }
 
+// Accepted is whether the broker took the person's certificate: a login came, or only the limit of unused ones was reached (token.candidate_cap), which the
+// broker counts after it has accepted the certificate and the grant. For a test that asks often and never uses what it gets.
+func (a MintAnswer) Accepted() bool {
+	return a.Status == 200 && (a.Login || a.Reason == "candidate_cap_reached")
+}
+
 // Why is the answer's codes for a failure message: the reason or the error code, never a login.
 func (a MintAnswer) Why() string {
 	switch {

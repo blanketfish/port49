@@ -8,7 +8,7 @@ description: Give the broker a new certificate for the address people connect to
 Give the broker a new certificate before the old one ends. People's computers check it each time they connect. When it ends, everyone's
 session ends too, and nobody gets a token for any device.
 
-An [alert](../../reference/alerts.md#port49_broker_tls_certificate_expiring) warns 30 days before. The broker reads the files only when it starts.
+An [alert](../../reference/alerts.md#port49_broker_tls_certificate_expiring) warns 30 days before.
 
 ## If it leaked {#leaked}
 
@@ -54,14 +54,15 @@ An [alert](../../reference/alerts.md#port49_broker_tls_certificate_expiring) war
 
         Kubernetes hands the new Secret to the pods within about two minutes, and each broker takes it within one more. Don't restart the brokers.
 
-3. Wait for the broker to take it (with Helm, up to three minutes). Then, on **your computer**, check that the broker shows the new one. `Could not find certificate` or the old date means that it isn't taken yet: try again. If the broker's log says `is not used`, it names why, and the old certificate stays in use. With several brokers, put
+3. Wait for the broker to take it (with Helm, up to three minutes). Then, on **your computer**, check that the broker shows the new one. `Could not find certificate` or the old date means that it isn't taken yet: try again. If the broker's log says `can't be read again` or `is not used`, it names why, and the old certificate stays in use. Correct the files before the next restart: the broker doesn't start with them. With several brokers, put
    each server's own name in `-connect`.
 
     ```sh title="On your computer"
     openssl s_client -connect broker.example.com:8443 </dev/null 2>/dev/null | openssl x509 -noout -enddate
     ```
 
-[`port49-broker check-config`](../../reference/commands/port49-broker.md#port49-broker-check-config) reads the files as the broker does.
+[`port49-broker check-config`](../../reference/commands/port49-broker.md#port49-broker-check-config) finds a missing file or a wrong mode. It doesn't read the private key, so it can't tell you that the key
+belongs to another certificate. The broker's log does, within two minutes.
 
 ## From another CA {#another-ca}
 
@@ -151,7 +152,8 @@ People's computers know only the old CA. Teach them the new one first, or everyo
 2. Wait until everyone has run [`port49 login`](../../reference/commands/port49.md#port49-login) once more. Their computer then saves both CAs.
 3. Change the certificate, as in [the steps above](#with-the-same-ca).
 4. People run `port49 login` again. They need no new file. Give the new CA file to anyone who didn't log in during step 2, and to every script.
-5. When everyone has the new CA, take the setting out.
+5. When everyone has the new CA, take the setting out and restart the brokers. With systemd and Helm, run the last commands of step 1 again. With containers,
+   in **the Compose folder**: `docker compose run --rm setup && docker compose restart port49-broker`.
 
 ## After a leak: shut the old certificate out {#leaked-steps}
 
@@ -160,4 +162,4 @@ People's computers know only the old CA. Teach them the new one first, or everyo
 - **You made the CA with our example, or the CA's own key leaked:** no list helps. [Move to another CA](#another-ca) at once, and replace the file that
   [`broker_ca`](../../reference/config/client.md#broker_ca) names on every computer and in every script. A computer that still has the old file can still be fooled.
 
-We ran both procedures with containers, except the command that copies the bundle in step 1. We haven't tested them with systemd or Helm.
+We haven't tested moving to another CA with External Secrets.
