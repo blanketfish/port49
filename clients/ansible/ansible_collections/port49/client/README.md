@@ -13,7 +13,7 @@ in a virtual environment, or you use the `.rpm` or macOS, install what is missin
 
 ```sh title="On your computer"
 pip install 'port49==<version>'        # with pipx: pipx inject ansible-core 'port49==<version>'
-ansible-galaxy collection install 'port49.client:==<version>'
+ansible-galaxy collection install 'git+https://github.com/blanketfish/port49.git#/clients/ansible/ansible_collections/port49/client,v<version>'
 ```
 
 Before the first release, install `./clients/python` and `./clients/ansible/ansible_collections/port49/client` from a checkout of the

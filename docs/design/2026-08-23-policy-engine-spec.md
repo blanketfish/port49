@@ -12575,7 +12575,9 @@ shapes; Kubernetes is native and never required.
   PyPI uses trusted publishing from the `pypi` environment with `skip-existing: true`; only
   `pypi`, `goreleaser` and `image` hold `id-token: write`, and no workflow sets it or `write-all`
   at workflow level. Galaxy uses `ansible-galaxy collection publish` with `secrets.GALAXY_API_KEY`
-  in the `galaxy` environment, and "already exists" for this version on a re-run is success. No
+  in the `galaxy` environment, and "already exists" for this version on a re-run is success. Amended 2026-12-29 (the owner): Galaxy is no part of the release.
+  `build-galaxy` and `galaxy` are in `galaxy.yml`, started by hand on the release's tag, so that an outage or an incident at Galaxy never holds a release;
+  until then the collection is in the client package and installs from the tag on GitHub. No
   workflow uses `pull_request_target`. The tag `vX.Y.Z` equals `clients/python/pyproject.toml`'s
   `version`, `galaxy.yml`'s `version`, and `Chart.yaml`'s `version` and `appVersion`; `versioncheck`
   checks that all agree on every pull request and that all equal the tag at the tag.

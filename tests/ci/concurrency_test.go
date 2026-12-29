@@ -22,6 +22,7 @@ var cancelsSuperseded = map[string]bool{"compose.yml": true, "hwkeys.yml": true,
 var neverCancelled = map[string]string{
 	"docs.yml":       "it deploys the site",
 	"release.yml":    "it publishes a release",
+	"galaxy.yml":     "it publishes the Ansible collection",
 	"lab-free.yml":   "it measures, on a release tag or by hand",
 	"lab-hosted.yml": "it measures, and adding any label to the pull request starts a run, which would cancel it",
 	"lab-kind.yml":   "it measures, and adding any label to the pull request starts a run, which would cancel it",

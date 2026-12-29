@@ -219,8 +219,8 @@ func TestEveryArtifactCarriesTheLicense(t *testing.T) {
 	}
 }
 
-// Nothing goes public until every artifact has built: the image and the chart wait for the wheel
-// and the collection, so a failed Python build never leaves them behind.
+// Nothing goes public until every artifact has built: the image and the chart wait for the wheel,
+// so a failed Python build never leaves them behind.
 func TestNoPublicPushPrecedesTheArtifactBuilds(t *testing.T) {
 	f, _ := release(t)
 	for _, id := range []string{"image", "chart"} {
@@ -228,7 +228,7 @@ func TestNoPublicPushPrecedesTheArtifactBuilds(t *testing.T) {
 		for _, n := range jobNeeds(t, id, f.Jobs[id]) {
 			have[n] = true
 		}
-		for _, w := range []string{"build-python", "build-galaxy"} {
+		for _, w := range []string{"build-python"} {
 			if !have[w] {
 				t.Errorf("release.yml job %s does not need %s", id, w)
 			}
