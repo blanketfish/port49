@@ -324,6 +324,30 @@ func TestTheMarkFeedNeverSkipsAMarkThatDoesNotDecode(t *testing.T) {
 	}
 }
 
+// The list stands such a mark the same way, beside the others: a broker's takeover reads the list, and an error would keep every other
+// revocation from being applied.
+func TestTheMarkListStandsAMarkThatDoesNotDecode(t *testing.T) {
+	ctx := context.Background()
+	now := time.Unix(2_000_000, 0).UTC()
+	s := onShared(t, func() time.Time { return now })
+	if err := s.PutRevocation(ctx, store.Revocation{Kind: store.RevocationPrincipal, Key: "user:alice@example.com", At: now}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.tok.Put(ctx, s.k.mark(store.RevocationPrincipal, "user:garbled@example.com"), "{"); err != nil {
+		t.Fatal(err)
+	}
+	var said []string
+	s.logf = func(format string, args ...any) { said = append(said, fmt.Sprintf(format, args...)) }
+	rs, err := s.ListRevocations(ctx)
+	if err != nil || len(rs) != 2 || rs[0].Key != "user:alice@example.com" ||
+		rs[1] != (store.Revocation{Kind: store.RevocationPrincipal, Key: "user:garbled@example.com", At: now}) {
+		t.Fatalf("the list: %+v %v", rs, err)
+	}
+	if len(said) != 1 || !strings.Contains(said[0], "garbled") || !strings.Contains(said[0], "stands it") {
+		t.Fatalf("the list said %q", said)
+	}
+}
+
 // A marks watch from a compacted revision is store.ErrCompacted. On a
 // member of its own, as TestAWatchFromACompactedRevisionSaysSo is.
 func TestAMarkWatchFromACompactedRevisionSaysSo(t *testing.T) {

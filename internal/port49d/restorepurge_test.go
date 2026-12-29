@@ -22,6 +22,7 @@ import (
 	"github.com/blanketfish/port49/internal/store"
 	"github.com/blanketfish/port49/internal/store/crypt"
 	etcdstore "github.com/blanketfish/port49/internal/store/etcd"
+	"github.com/blanketfish/port49/internal/store/etcd/etcdtest"
 )
 
 // purgeRig is a split fleet's store with a witness at w0, from which runners
@@ -36,6 +37,7 @@ type purgeRig struct {
 	b    *broker.Broker
 	w0   uint64
 	out  *syncBuffer
+	srv  *etcdtest.Server
 }
 
 func newPurgeRig(t *testing.T) *purgeRig {
@@ -62,7 +64,7 @@ func newPurgeRig(t *testing.T) *purgeRig {
 	e := stderr
 	t.Cleanup(func() { stderr = e })
 	stderr = &out
-	return &purgeRig{t: t, ctx: ctx, bs: bs, m: m, cfg: cfg, keys: keys, b: b, w0: w0, out: &out}
+	return &purgeRig{t: t, ctx: ctx, bs: bs, m: m, cfg: cfg, keys: keys, b: b, w0: w0, out: &out, srv: f.srv}
 }
 
 // runner is a runner for who on wit and st.
@@ -463,5 +465,23 @@ func TestARunnerWithAMarksFileSaysEveryRevocationIsInTheStore(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "every revocation in broker.state_dir/marks.json is in the store") {
 		t.Fatalf("a runner with a marks file said:\n%s", out.String())
+	}
+}
+
+// One revocation in etcd that can't be read doesn't stop a takeover: it stands by its key, and the others are applied with it.
+func TestATakeoverFinishesBesideAMarkThatDoesNotDecode(t *testing.T) {
+	g := newPurgeRig(t)
+	if err := g.bs.st.PutRevocation(g.ctx, store.Revocation{Kind: store.RevocationPrincipal, Key: "user:alice@example.com", At: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.srv.Client(t, "root").Put(g.ctx, "/port49/v1/rv/principal/user:garbled@example.com", "{"); err != nil {
+		t.Fatal(err)
+	}
+	r := g.runner("runner-a", openWitness(filepath.Join(safeDir(t), stateWitnessFile), "/port49/", io.Discard), g.bs.st)
+	r.marks = store.NewMarks()
+	ctx, cancel := context.WithTimeout(g.ctx, 20*time.Second)
+	defer cancel()
+	if _, err := r.takeover(ctx); err != nil {
+		t.Fatalf("the takeover: %v\n%s", err, g.out.String())
 	}
 }
