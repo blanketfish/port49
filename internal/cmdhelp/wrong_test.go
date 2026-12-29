@@ -85,15 +85,15 @@ func TestExtraAndMissing(t *testing.T) {
 
 // A flag that was renamed says its new name, in the form every old name uses, and the help is not shown.
 func TestParseNamesTheNewFlagOfARenamedOne(t *testing.T) {
-	renamestest.Install(t, renames.Entry{Scope: "port49 do", Old: "--undo", New: "--undo"})
+	renamestest.Install(t, renames.Entry{Scope: "port49 do", Old: "--before", New: "--after"})
 	var b bytes.Buffer
 	fs := flag.NewFlagSet("port49 do", flag.ContinueOnError)
 	fs.SetOutput(&b)
-	fs.Bool("undo", false, "")
-	if err := Parse(fs, []string{"--undo"}); err == nil {
+	fs.Bool("after", false, "")
+	if err := Parse(fs, []string{"--before"}); err == nil {
 		t.Fatal("an old flag was taken")
 	}
-	want := "port49 do: `--undo` is now called `--undo`\nRun \"port49 do --help\" for the flags.\n"
+	want := "port49 do: `--before` is now called `--after`\nRun \"port49 do --help\" for the flags.\n"
 	if b.String() != want {
 		t.Errorf("printed %q, want %q", b.String(), want)
 	}
@@ -101,8 +101,8 @@ func TestParseNamesTheNewFlagOfARenamedOne(t *testing.T) {
 	b.Reset()
 	fs = flag.NewFlagSet("port49 other", flag.ContinueOnError)
 	fs.SetOutput(&b)
-	_ = Parse(fs, []string{"--undo"})
-	if !strings.Contains(b.String(), "there is no flag --undo") {
+	_ = Parse(fs, []string{"--before"})
+	if !strings.Contains(b.String(), "there is no flag --before") {
 		t.Errorf("another command: %q", b.String())
 	}
 }
