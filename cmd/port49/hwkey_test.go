@@ -717,7 +717,7 @@ func TestNoRootsFromTheBrokerExits2(t *testing.T) {
 	}
 }
 
-// The agent is told which store holds the session key, as one word of the closed
+// The agent is told which store holds the sign-in key, as one word of the closed
 // set: port49 hwkey status and the remedy lines read it from agent.Status.
 func TestTheSessionConfigNamesTheKeyStore(t *testing.T) {
 	dir := privateDir(t)

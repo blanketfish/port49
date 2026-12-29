@@ -252,7 +252,7 @@ defaults.per_login_mfa.applies_to_machines:
   full: "Lets the subject ask the broker `port49 explain --principal` about another person. Without it, a subject can only ask about themself. It needs no press of the security key."
 "subjects.[].api.undo_revocations":
   short: "Undo a revocation with `port49 revoke --undo`. This gives access back."
-  full: "Lets the subject undo a revocation with `port49 revoke --undo`, and list revocations with `--list`. Each lift needs a press of the person's security key. It is a right of its own because lifting is the one call that gives access back."
+  full: "Lets the subject undo a revocation with `port49 revoke --undo`, and list revocations with `--list`. Each undo needs a press of the person's security key. It is a right of its own because undoing is the one call that gives access back."
 "subjects.[].api.forget_principal":
   short: "Run `port49 directory forget`."
   full: "Lets the subject run `port49 directory forget`, which makes port49 forget which directory entry belongs to a person or workload. Needs a press of the person's security key."

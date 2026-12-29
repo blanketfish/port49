@@ -216,7 +216,7 @@ func TestALiftIsAcceptedWhileOneMemberIsDark(t *testing.T) {
 			t.Fatalf("warming revocation %d: %v", i, err)
 		}
 		if err := s.DeleteRevocation(context.Background(), bob.Kind, bob.Key, store.Lift{}); err != nil {
-			t.Fatalf("warming lift %d: %v", i, err)
+			t.Fatalf("warming undo %d: %v", i, err)
 		}
 	}
 	ps[2].Hang(true)
@@ -226,7 +226,7 @@ func TestALiftIsAcceptedWhileOneMemberIsDark(t *testing.T) {
 		err := s.PutRevocation(ctx, bob)
 		cancel()
 		if err != nil {
-			t.Fatalf("the revocation before lift %d: %v", total, err)
+			t.Fatalf("the revocation before undo %d: %v", total, err)
 		}
 		ctx, cancel = context.WithTimeout(context.Background(), 500*time.Millisecond)
 		if err := s.DeleteRevocation(ctx, bob.Kind, bob.Key, store.Lift{}); err != nil {
@@ -236,7 +236,7 @@ func TestALiftIsAcceptedWhileOneMemberIsDark(t *testing.T) {
 		cancel()
 	}
 	if failed != 0 {
-		t.Fatalf("%d of %d lifts failed with one of three members dark", failed, total)
+		t.Fatalf("%d of %d undoes failed with one of three members dark", failed, total)
 	}
 }
 
@@ -254,7 +254,7 @@ func TestALiftsLeaseGrantIsAcceptedWhileOneMemberIsDark(t *testing.T) {
 		}
 		s.tokLeases.Reset()
 		if err := s.DeleteRevocation(context.Background(), bob.Kind, bob.Key, store.Lift{}); err != nil {
-			t.Fatalf("warming lift %d: %v", i, err)
+			t.Fatalf("warming undo %d: %v", i, err)
 		}
 	}
 	ps[2].Hang(true)
@@ -265,7 +265,7 @@ func TestALiftsLeaseGrantIsAcceptedWhileOneMemberIsDark(t *testing.T) {
 		err := s.PutRevocation(ctx, bob)
 		cancel()
 		if err != nil {
-			t.Fatalf("the revocation before lift %d: %v", i, err)
+			t.Fatalf("the revocation before undo %d: %v", i, err)
 		}
 		// 0, 1 or 2 reads first, so the grant meets each connection in turn:
 		// a lift's own calls alone can fall into step with round-robin.
@@ -284,7 +284,7 @@ func TestALiftsLeaseGrantIsAcceptedWhileOneMemberIsDark(t *testing.T) {
 		cancel()
 	}
 	if failed != 0 {
-		t.Fatalf("%d of %d lifts that granted a lease failed with one of three members dark", failed, lifts)
+		t.Fatalf("%d of %d undoes that granted a lease failed with one of three members dark", failed, lifts)
 	}
 }
 
@@ -358,7 +358,7 @@ func TestALateLiftLeavesALaterRevocationStanding(t *testing.T) {
 			t.Fatalf("warming revocation %d: %v", i, err)
 		}
 		if err := s.DeleteRevocation(context.Background(), bob.Kind, bob.Key, store.Lift{}); err != nil {
-			t.Fatalf("warming lift %d: %v", i, err)
+			t.Fatalf("warming undo %d: %v", i, err)
 		}
 	}
 	if err := s.PutRevocation(context.Background(), bob); err != nil {
@@ -380,7 +380,7 @@ func TestALateLiftLeavesALaterRevocationStanding(t *testing.T) {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 		if err := s.DeleteRevocation(ctx, bob.Kind, bob.Key, store.Lift{}); err != nil {
-			t.Fatalf("lift %d: %v", i, err)
+			t.Fatalf("undo %d: %v", i, err)
 		}
 		cancel()
 		ctx, cancel = context.WithTimeout(context.Background(), 500*time.Millisecond)

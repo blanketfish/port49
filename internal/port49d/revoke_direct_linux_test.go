@@ -120,11 +120,11 @@ func TestALiftLeavesTheCopyBeforeItIsAnswered(t *testing.T) {
 	// to Lifted, before it answers.
 	c.Lifted(rep.Mark)
 	if got := openMarksCopy(path, io.Discard).All(); len(got) != 0 {
-		t.Fatalf("after the lift was answered the file holds %+v", got)
+		t.Fatalf("after the undo was answered the file holds %+v", got)
 	}
 	c.Apply(store.MarkChange{Revocation: put, Standing: true}) // the watch, behind, delivers the put again
 	if got := openMarksCopy(path, io.Discard).All(); len(got) != 0 {
-		t.Fatalf("the watch's late put added the lifted mark back: %+v", got)
+		t.Fatalf("the watch's late put added the undone mark back: %+v", got)
 	}
 	newer := store.Revocation{Kind: put.Kind, Key: put.Key, At: put.At.Add(time.Second)}
 	c.Apply(store.MarkChange{Revocation: newer, Standing: true})

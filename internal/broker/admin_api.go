@@ -170,7 +170,7 @@ func (b *Broker) revokeCertificate(w http.ResponseWriter, r *http.Request, pol *
 // certificate by its issuer and serial, under undo_revocations and a touch.
 // revoke_others does not lift: a lift is the one call that weakens (spec §2).
 func (b *Broker) revocationsLift(w http.ResponseWriter, r *http.Request) {
-	c, ok := b.authenticate(w, r, decision.EventRevoke, "lifted nothing")
+	c, ok := b.authenticate(w, r, decision.EventRevoke, "undid nothing")
 	if !ok {
 		return
 	}
@@ -191,7 +191,7 @@ func (b *Broker) revocationsLift(w http.ResponseWriter, r *http.Request) {
 		kind   string
 		target string
 	)
-	bad := "the body is not a lift: name a principal, or a certificate's cert_issuer and cert_serial"
+	bad := "the body is not an undo: name a principal, or a certificate's cert_issuer and cert_serial"
 	if decodeAdminBody(body, &req) == nil {
 		var err error
 		rr, kind, _, err = RevokeRequest{Principal: req.Principal, Issuer: req.CertIssuer, Serial: req.CertSerial}.normal()
@@ -208,7 +208,7 @@ func (b *Broker) revocationsLift(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	if !b.adminRight(w, r, c, rec, []string{policy.RightUndoRevocations}, "lifting a revocation") {
+	if !b.adminRight(w, r, c, rec, []string{policy.RightUndoRevocations}, "undoing a revocation") {
 		return
 	}
 	if bad != "" {
@@ -230,18 +230,18 @@ func (b *Broker) revocationsLift(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, ErrNotRevoked):
 		writeError(w, http.StatusNotFound, "not_revoked", "no such revocation is in force (`port49 revoke --list`)")
 	case errors.Is(err, ErrRevocationBusy):
-		writeBusy(w, "another revocation or lift is still running, so nothing was lifted; try again")
+		writeBusy(w, "another revocation or undo is still running, so nothing was undone; try again")
 	case errors.Is(err, ErrLiftNotDone):
 		// The store's own words (a role, a key path) go to the log, not to the answer.
-		b.logf("broker: a lift asked by %s was not made: %v", c.principal, err)
+		b.logf("broker: an undo asked by %s was not made: %v", c.principal, err)
 		w.Header().Set("Retry-After", "10")
 		writeError(w, http.StatusServiceUnavailable, string(decision.StoreUnavailable), "the revocation could not be "+
-			"lifted, and stands; try again once the store answers ("+b.proc()+"'s log says why if it keeps failing)")
+			"undone, and stands; try again once the store answers ("+b.proc()+"'s log says why if it keeps failing)")
 	case errors.Is(err, ErrLiftUnrecorded):
-		b.logf("broker: a lift asked by %s may not have been recorded: %v", c.principal, err)
-		writeError(w, http.StatusServiceUnavailable, "revocation_unconfirmed", "the lift may not have been "+
+		b.logf("broker: an undo asked by %s may not have been recorded: %v", c.principal, err)
+		writeError(w, http.StatusServiceUnavailable, "revocation_unconfirmed", "the undo may not have been "+
 			"recorded: the store did not confirm it, so the mark may or may not be gone and this "+b.proc()+
-			" keeps denying what it names; after the heal check `port49 revoke --list` and lift again if it stands")
+			" keeps denying what it names; after the heal check `port49 revoke --list` and undo again if it stands")
 	case err != nil:
 		b.adminFailed(w, "undo", err)
 	default:
@@ -295,12 +295,7 @@ func (b *Broker) revocationsList(w http.ResponseWriter, r *http.Request) {
 	}
 	out := api.RevocationList{Marks: []api.Revocation{}, Text: RevocationsText(rs, liftOf)}
 	for _, m := range rs {
-		mark := api.Revocation{Since: m.At.UTC().Format(time.RFC3339), Origin: m.Origin, LandedAfterLift: m.LandedAfterLift}
-		if i := strings.LastIndex(m.Key, "|"); m.Kind == store.RevocationCert && i >= 0 {
-			mark.Kind, mark.CertIssuer, mark.CertSerial = store.RevocationCert, m.Key[:i], m.Key[i+1:]
-		} else {
-			mark.Kind, mark.Principal = "principal", m.Key
-		}
+		mark := listedMark(m)
 		if m.LandedAfterLift {
 			if l, err := liftOf(m.Kind, m.Key); err == nil {
 				mark.LiftAt, mark.LiftRevision = l.At.UTC().Format(time.RFC3339), l.Revision
@@ -550,4 +545,19 @@ func importReplace(r *http.Request) (bool, error) {
 		return false, nil
 	}
 	return false, errors.New("replace is true or false")
+}
+
+// listedMark is a mark as GET /v1/revocations gives it. A mark of a kind this port49 does not know is kind "unknown", with no principal:
+// it is not a principal's.
+func listedMark(m store.Revocation) api.Revocation {
+	mark := api.Revocation{Since: m.At.UTC().Format(time.RFC3339), Origin: m.Origin, LandedAfterLift: m.LandedAfterLift}
+	switch i := strings.LastIndex(m.Key, "|"); {
+	case m.Kind == store.RevocationCert && i >= 0:
+		mark.Kind, mark.CertIssuer, mark.CertSerial = store.RevocationCert, m.Key[:i], m.Key[i+1:]
+	case !store.KnownRevocationKind(m.Kind):
+		mark.Kind = "unknown"
+	default:
+		mark.Kind, mark.Principal = "principal", m.Key
+	}
+	return mark
 }

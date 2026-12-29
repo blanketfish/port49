@@ -122,7 +122,7 @@ func TestAnIncomparableVersionIsIncludedAndSaysSo(t *testing.T) {
 	patched := deviceNamed(t, "srx-fw-04")
 	patched.Attributes = map[string]string{"os_version": "21.4R3-S5"}
 	if sel, _ := s.selects(patched); sel {
-		t.Error("the upgrade lifts the mitigation for that device alone")
+		t.Error("the upgrade undoes the mitigation for that device alone")
 	}
 }
 

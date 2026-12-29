@@ -191,11 +191,11 @@ func TestASessionTestAssertsDevicePrivilegeAndEnable(t *testing.T) {
 scopes: [{name: all_devices, match: {}}]
 roles:
   - {name: ro, privilege: readonly, permit: [show **]}
-  - {name: lift, attributes: {arista_eos: ["priv-lvl=15"]}}
+  - {name: undo, attributes: {arista_eos: ["priv-lvl=15"]}}
 subjects:
   - {name: s, principal: "user:s@example.com", username: s, token_ttl: 60s, enable: token}
 grants:
-  - {subject: s, scope: all_devices, roles: [ro, lift], max_privilege: admin}
+  - {subject: s, scope: all_devices, roles: [ro, undo], max_privilege: admin}
 tests:
   - {subject: s, device: leaf-01, priv_lvl: 15, enable: token}
   - {subject: s, device: nx-01, priv_lvl: 1}

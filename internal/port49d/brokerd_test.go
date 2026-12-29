@@ -1124,7 +1124,7 @@ func TestAHungStoreGoesDarkAndServesAgainWhenItReturns(t *testing.T) {
 		t.Fatal(err)
 	}
 	if dev.permits("alice", "configure") {
-		t.Fatalf("the session's own record, put back, lifted the revocation the floor holds; log %s", log.String())
+		t.Fatalf("the session's own record, put back, undone the revocation the floor holds; log %s", log.String())
 	}
 	if r := lastCommand(t, &log); r["reason"] != "credential_revoked" {
 		t.Fatalf("the session's own record, put back, was not answered revoked: %v", r)
@@ -1191,7 +1191,7 @@ func TestAMarkFromAnotherBrokerProcessReachesThisOne(t *testing.T) {
 	}
 	if r := revokeAt(t, f.broker, revokeReq{Principal: principal,
 		Lift: true}); r.Error != "" {
-		t.Fatalf("lift on A's socket: %+v", r)
+		t.Fatalf("undo on A's socket: %+v", r)
 	}
 	waitBrokerMetric(t, &out, `port49_revocations_in_force{by="principal"} 0`)
 	waitInForce(t, &out, "principal", 0)
@@ -1639,7 +1639,7 @@ func TestATakeoverPutsBackAMarkTheStoreLost(t *testing.T) {
 	// (TestALiftLeavesTheCopyBeforeItIsAnswered) is the
 	// deterministic one.
 	if got := copyHolds(t, f.stateDir(t), "user:carol@example.com"); got != "0" {
-		t.Fatalf("carol is in the copy after her lift was answered")
+		t.Fatalf("carol is in the copy after her undo was answered")
 	}
 	waitUntil(t, "the copy to hold alice and not carol", func() bool {
 		return copyHolds(t, f.stateDir(t), "user:alice@example.com", "user:carol@example.com") == "10"
@@ -1652,7 +1652,7 @@ func TestATakeoverPutsBackAMarkTheStoreLost(t *testing.T) {
 	}
 	startBroker(t, f.broker, &out, 2)
 	waitFor(t, &out, "1 revocation(s) in broker.state_dir/marks.json were missing from the store")
-	waitFor(t, &out, "are put back: principal user:alice@example.com; lift any") // named (re-check R4)
+	waitFor(t, &out, "are put back: principal user:alice@example.com; undo any") // named (re-check R4)
 	resp, err := root.Get(context.Background(), "/port49/v1/rv/principal/", clientv3.WithPrefix())
 	if err != nil || len(resp.Kvs) != 1 || !strings.Contains(string(resp.Kvs[0].Key), "alice") {
 		t.Fatalf("the store's marks after the takeover: %v %v", resp, err)
@@ -1703,7 +1703,7 @@ func TestALiftAcrossAShortWatchBreakIsNotPutBack(t *testing.T) {
 	proxyA.Hang(true)
 	if resp := revokeAt(t, cfgB, revokeReq{Principal: alice,
 		Lift: true}); resp.Error != "" {
-		t.Fatalf("lift on B: %+v", resp)
+		t.Fatalf("undo on B: %+v", resp)
 	}
 	proxyA.Drop() // A's streams end, and it reconnects
 	waitUntil(t, "A's copy to drop alice", func() bool { return copyHolds(t, f.stateDirOf(t, cfgA), alice) == "0" })
@@ -1712,7 +1712,7 @@ func TestALiftAcrossAShortWatchBreakIsNotPutBack(t *testing.T) {
 		t.Fatalf("a short break reloaded or put back:\n%s", s)
 	}
 	if resp, err := root.Get(ctx, "/port49/v1/rv/principal/"+url.PathEscape(alice)); err != nil || len(resp.Kvs) != 0 {
-		t.Fatalf("the lift was put back: %v %v", resp, err)
+		t.Fatalf("the undo was put back: %v %v", resp, err)
 	}
 }
 
@@ -2003,14 +2003,14 @@ func TestAnOfflineLiftDropsTheMarkFromTheHostsCopy(t *testing.T) {
 	rerr.Reset()
 	if code := offlineRevoke([]string{"--offline", "--config", f.broker, "--principal", alice, "--undo"}, &rout,
 		&rerr); code != 0 {
-		t.Fatalf("lift: exit %d: %s", code, rerr.String())
+		t.Fatalf("undo: exit %d: %s", code, rerr.String())
 	}
 	if got := copyHolds(t, f.stateDir(t), alice); got != "0" {
-		t.Fatalf("the host's copy still holds the lifted mark: %q\n%s", got, rerr.String())
+		t.Fatalf("the host's copy still holds the undone mark: %q\n%s", got, rerr.String())
 	}
 	startBroker(t, f.broker, &out, 1)
 	if strings.Contains(out.String(), "were missing from the store") {
-		t.Fatalf("the takeover put a lifted mark back:\n%s", out.String())
+		t.Fatalf("the takeover put a undone mark back:\n%s", out.String())
 	}
 }
 
@@ -2057,8 +2057,8 @@ func TestARestoreUnderARunningRunnerIsPutBackBeforeTheReload(t *testing.T) {
 		t.Fatalf("the runner did not put alice back: %v %v", resp, err)
 	}
 	waitFor(t, &out, "standing revocation(s) applied to the live contexts after a put-back")
-	if strings.Contains(out.String(), "a reload of the marks found the revocation of "+alice+" lifted") {
-		t.Fatalf("the reload lifted alice:\n%s", out.String())
+	if strings.Contains(out.String(), "a reload of the marks found the revocation of "+alice+" undone") {
+		t.Fatalf("the reload undone alice:\n%s", out.String())
 	}
 	status, body, err := postAsAlice(f.pki, apiA)
 	if err != nil || status != http.StatusUnauthorized || !strings.Contains(body, `"credential_revoked"`) {

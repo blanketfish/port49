@@ -493,7 +493,7 @@ func OfflineRevoked(t *testing.T, brokerDir, brokerAddr, principal string) {
 func OfflineLifted(t *testing.T, brokerDir, brokerAddr, principal string) {
 	t.Helper()
 	if it := mintAs(t, brokerDir, principal, brokerAddr, "smoke1"); it.Login == "" {
-		t.Fatalf("a mint by %s after the lift: verdict %q, reason %q; want a token", principal, it.Verdict, it.Reason)
+		t.Fatalf("a mint by %s after the undo: verdict %q, reason %q; want a token", principal, it.Verdict, it.Reason)
 	}
 }
 

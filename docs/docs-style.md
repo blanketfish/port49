@@ -132,7 +132,7 @@ first use per page. Other words are shorthand the code and the design use; the d
 | receipt | A record that a token was used, so a reused token keeps working for that session only. |
 | verifier | One configured way of checking a credential, such as your CA's certificates or your identity provider's tokens. |
 | break-glass | The device's local account, used when port49 cannot answer. |
-| revoke / lift | Stop someone's access everywhere / undo that. |
+| revoke / undo | Stop someone's access everywhere / give it back. |
 | directory store / session store | The etcd that holds people's records and revocations, shared by every region / the etcd that holds open sessions, one per region. |
 
 ### Shorthand (replace)

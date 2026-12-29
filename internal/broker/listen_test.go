@@ -916,7 +916,7 @@ func TestAMarkFromTheFeedClosesThisReplicasHeldConnections(t *testing.T) {
 	}
 	b.MarkChanged(store.MarkChange{Revocation: store.Revocation{Kind: alice.Kind, Key: alice.Key}})
 	if bindRefused(t, l, "user:alice@example.com") {
-		t.Fatal("a lift from the feed did not reach the listener")
+		t.Fatal("an undo from the feed did not reach the listener")
 	}
 }
 
@@ -1022,14 +1022,14 @@ func TestARewatchNeverClosesAConnectionALiftLetIn(t *testing.T) {
 	feed.fail <- fmt.Errorf("%w: the watch ended", store.ErrUnavailable)
 	again := after()
 	if closedWithin(conn, 500*time.Millisecond) {
-		t.Fatalf("a re-watch after %d closed a connection the lift let in", again)
+		t.Fatalf("a re-watch after %d closed a connection the undo let in", again)
 	}
 	if again != 9 {
 		t.Fatalf("the watch again is after %d, want 9", again)
 	}
 	ask(t, conn, br)
 	if marks.Holds(alice.Kind, alice.Key) {
-		t.Fatal("the re-watch stood the lifted mark again")
+		t.Fatal("the re-watch stood the undone mark again")
 	}
 }
 
@@ -1076,7 +1076,7 @@ func TestAReloadNeverLiftsAMarkItsWriteLost(t *testing.T) {
 		t.Fatal("no watch after the reload")
 	}
 	if !b.Marks.Holds(store.RevocationPrincipal, "user:alice@example.com") {
-		t.Fatal("the reload lifted a mark the store could not record")
+		t.Fatal("the reload undone a mark the store could not record")
 	}
 	mu.Lock()
 	if len(told) != 0 {
@@ -1087,10 +1087,10 @@ func TestAReloadNeverLiftsAMarkItsWriteLost(t *testing.T) {
 	b.Store = st
 	if _, err := b.Lift(context.Background(), RevokeRequest{Principal: "user:alice@example.com"}); !errors.Is(err,
 		ErrNotRevoked) {
-		t.Fatalf("the lift: %v", err)
+		t.Fatalf("the undo: %v", err)
 	}
 	if b.Marks.Holds(store.RevocationPrincipal, "user:alice@example.com") {
-		t.Fatal("the lift of a mark the store could not record left it standing")
+		t.Fatal("the undo of a mark the store could not record left it standing")
 	}
 }
 
@@ -1231,10 +1231,10 @@ func TestALiftDuringARevokeIsNotUndone(t *testing.T) {
 		t.Fatal("the revocation's held connection was not closed")
 	}
 	if b.Marks.Holds(store.RevocationPrincipal, "user:alice@example.com") {
-		t.Fatal("the Revoke's correction put back a lifted mark")
+		t.Fatal("the Revoke's correction put back a undone mark")
 	}
 	if bindRefused(t, l, "user:alice@example.com") {
-		t.Fatal("the listener was marked for a lifted mark")
+		t.Fatal("the listener was marked for a undone mark")
 	}
 }
 
@@ -1252,7 +1252,7 @@ func TestARevokeAfterALiftedUnrecordedMarkClosesItsOwn(t *testing.T) {
 	b.Store = st
 	if _, err := b.Lift(context.Background(), RevokeRequest{Principal: "user:alice@example.com"}); !errors.Is(err,
 		ErrNotRevoked) {
-		t.Fatalf("the lift: %v", err)
+		t.Fatalf("the undo: %v", err)
 	}
 	b.Store = putRevocationThen{Store: st, then: func(store.Revocation) {
 		if _, err := store.LoadMarks(context.Background(), storeFeed{st}, b.Marks, b.MarkChanged); err != nil {

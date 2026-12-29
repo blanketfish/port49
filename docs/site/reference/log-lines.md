@@ -22,6 +22,7 @@ anchor.
 | `the logout queue is full ...` | [The logout queue is full](#the-logout-queue-is-full) |
 | `identity_unmapped` or `no_grants_matched` after a long directory outage | [A directory outage past 24 hours](#a-directory-outage-past-24-hours) |
 | `port49_revocations_file_failed` at 1 | [Revocations file failed](#revocations-file-failed) |
+| `the revocation of <key> has the kind <kind>, which this port49 does not know ...` | [A revocation of an unknown kind](#a-revocation-of-an-unknown-kind) |
 
 ## Shedding {#shedding}
 
@@ -88,7 +89,7 @@ file, or a folder above it ([the rule](../install/secret-managers.md#the-secret-
 **Don't:**
 
 - Think that a revoked person is still revoked, until you have made the revocations again.
-- Restart port49d or lift a revocation before the steps say so.
+- Restart port49d or undo a revocation before the steps say so.
 
 Other signs of a restore:
 
@@ -96,7 +97,7 @@ Other signs of a restore:
 |---|---|
 | [port49_store_restore_detected](alerts.md#port49_store_restore_detected) | The steps above. |
 | `every unspent token is purged and must be minted again` | Nothing. People get a new token. |
-| `revocation(s) in broker.state_dir/marks.json were missing from the store ... and are put back` | The broker repaired them. Lift again those that you had lifted before the restore. |
+| `revocation(s) in broker.state_dir/marks.json were missing from the store ... and are put back` | The broker repaired them. Undo again those that you had undone before the restore. |
 | `broker.state_dir had no marks.json at this start` | This broker put nothing back. If no broker has its copy, make every revocation since the snapshot again. |
 | `port49 token` fails with `store_unavailable`, and [port49_broker_minting_paused](alerts.md#port49_broker_minting_paused) fires | The broker is deleting old tokens. Wait a minute. If it goes on, read the brokers' logs for the error. |
 | `reading meta/witness, to tell whether the store was restored`, and [port49_redemption_restore_unjudged](alerts.md#port49_redemption_restore_unjudged) fires | port49d refuses every token login. Fix etcd, or port49d's right to read `meta/witness`. Don't delete `restore.json`. |
@@ -166,11 +167,11 @@ line. You need the `revoke_others` and `undo_revocations` rights ([Someone left 
 | Record | Steps |
 |---|---|
 | There is one | 1. Run [`port49 revoke --principal <principal>`](commands/port49.md#port49-revoke).<br>2. Run `port49 revoke --undo --principal <principal>`.<br>3. Check with `port49 revoke --list` that it is gone. |
-| There is none | 1. Run `port49 revoke --principal <principal>`.<br>2. Lift it only **after the time in the line**. |
+| There is none | 1. Run `port49 revoke --principal <principal>`.<br>2. Undo it only **after the time in the line**. |
 
-If the line offers a command with `--sid`, use that one. It ends one session, and there is nothing to lift.
+If the line offers a command with `--sid`, use that one. It ends one session, and there is nothing to undo.
 
-**Don't:** lift the second kind early. The person's old sign-in could then still get tokens.
+**Don't:** undo the second kind early. The person's old sign-in could then still get tokens.
 
 ## The logout queue is full {#the-logout-queue-is-full}
 
@@ -211,3 +212,12 @@ revocation works now, but a restart would forget it.
    by itself.
 
 **Don't:** restart the broker or port49d while the metric is 1.
+
+## A revocation of an unknown kind {#a-revocation-of-an-unknown-kind}
+
+**You see:** `the revocation of <key> has the kind <kind>, which this port49 does not know, so it enforces nothing`, or `unknown kind` in
+[`port49 revoke --list`](commands/port49.md#port49-revoke).
+
+**It means:** another version of port49 wrote that revocation, or it was written before a kind was renamed. It locks nobody out.
+
+**Do this:** run [`port49 revoke`](commands/port49.md#port49-revoke) again for the same person or certificate.

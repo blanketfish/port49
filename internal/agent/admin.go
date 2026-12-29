@@ -176,23 +176,23 @@ func classifyAdmin(req AdminRequest) (adminCall, error) {
 	case pathLift:
 		var l api.LiftRequest
 		if err := decodeStrict(req.Body, &l); err != nil {
-			return bad("not a lift", err)
+			return bad("not an undo", err)
 		}
 		switch {
 		case l.Principal != "" && l.CertIssuer == "" && l.CertSerial == "":
 			p, err := normal.Principal(l.Principal)
 			if err != nil {
-				return bad("a lift of a principal", err)
+				return bad("an undo of a principal", err)
 			}
 			return adminCall{"undo", p}, nil
 		case l.Principal == "" && l.CertIssuer != "" && l.CertSerial != "":
 			t, err := certTarget(l.CertIssuer, l.CertSerial)
 			if err != nil {
-				return bad("a lift of a certificate", err)
+				return bad("an undo of a certificate", err)
 			}
 			return adminCall{"undo", t}, nil
 		}
-		return adminCall{}, adminRefused("a lift names a principal, or a certificate's cert_issuer and cert_serial")
+		return adminCall{}, adminRefused("an undo names a principal, or a certificate's cert_issuer and cert_serial")
 	case pathForget:
 		var p api.PrincipalRequest
 		if err := decodeStrict(req.Body, &p); err != nil {

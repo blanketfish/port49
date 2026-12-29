@@ -19,7 +19,7 @@ When an admin revokes a person with [`port49 revoke`](../../reference/commands/p
 4. On Junos and SR Linux, sessions that are already open stay open, because those devices don't ask port49 about each command. port49
    lists them, and you log in to each device and close them there ([how](../../operate/people/revoke.md#close-open-sessions)).
 
-A revocation of a person or a certificate stays until someone lifts it, also through a restart. It has no end date, because the agent on
+A revocation of a person or a certificate stays until someone undoes it, also through a restart. It has no end date, because the agent on
 the stolen laptop would just connect again.
 
 ## What revocation cannot do

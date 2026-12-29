@@ -92,7 +92,7 @@ refusal ends the mint with exit 1. A script that reads the cause from the exit c
 | Command | Code | Meaning |
 |---|---|---|
 | `port49 hwkey` | 0 | ready; for `setup`, the keys are written, or already name this token |
-| `port49 hwkey` | 1 | action needed: a check failed, no token is inserted, the session key is not on a token, or `setup` would change a key and was not allowed to |
+| `port49 hwkey` | 1 | action needed: a check failed, no token is inserted, the sign-in key is not on a token, or `setup` would change a key and was not allowed to |
 | `port49 hwkey` | 2 | an error: a bad flag, no attestation roots, an unreachable or untrusted broker, a config file that is refused or cannot be written, no module found or one refused, several tokens with no `--token`, or the build has no hardware-key support |
 
 The attestation roots have their own messages, all exit 2, and each names the way out:
@@ -112,7 +112,7 @@ The attestation roots have their own messages, all exit 2, and each names the wa
     - It was refused or unreachable when there is no agent, the right is missing, the touch was refused or not given, a confirmation was declined (`nothing was revoked`), the `--cert` file is unreadable or refused, or the broker refused and said nothing was done.
     - It is not known whether it ran when the broker did not answer (`the broker did not answer ...`), when it answered with no revocation named (`the broker's answer named no revocation; it may be in force`), when it answered `503 revocation_unconfirmed` (`the broker could not confirm it: ...`), or when a revoke got `503 store_unavailable` (`the broker says: ...`).
 - `2`: the flags are wrong: no target, two targets, or a flag that does not go with the form.
-- `3`: the revocation is in force but incomplete, or not saved to the revocations file, or a lift step did not finish. Run the same command again, which repeats every step.
+- `3`: the revocation is in force but incomplete, or not saved to the revocations file, or an undo step did not finish. Run the same command again, which repeats every step.
 
 Exit 1 is two different things, so read the line. A refusal that says nothing was done means nothing
 happened. `it may be in force` means it may have. For the first two unknown cases, run
@@ -120,7 +120,7 @@ happened. `it may be in force` means it may have. For the first two unknown case
 refusals and are not:
 
 - `the broker could not confirm it` (`503 revocation_unconfirmed`): the revocation may have gone through,
-  and so may a lift made meanwhile. Run `port49 revoke --list` to see what is in force, then repeat the
+  and so may an undo made meanwhile. Run `port49 revoke --list` to see what is in force, then repeat the
   command if the mark is not what you wanted.
 - `the broker says: ...` on a revoke that got `503 store_unavailable`: the mark went to that one
   broker's own process only, so the credential is revoked on that broker and not, yet, on the others. Do

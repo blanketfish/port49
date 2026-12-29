@@ -78,11 +78,11 @@ func TestAnOfflineLiftAsAnotherUserRefusesBeforeAnyWrite(t *testing.T) {
 	asAnotherUser(t, f)
 	rerr.Reset()
 	code := offlineRevoke([]string{"--offline", "--config", f.broker, "--principal", alice, "--undo"}, &rout, &rerr)
-	if code != 1 || !strings.Contains(rerr.String(), "nothing was lifted") || !strings.Contains(rerr.String(), "run it as the user that owns") {
+	if code != 1 || !strings.Contains(rerr.String(), "nothing was undone") || !strings.Contains(rerr.String(), "run it as the user that owns") {
 		t.Fatalf("exit %d, want 1 with the refusal:\n%s", code, rerr.String())
 	}
 	if !markInStore(t, f, alice) {
-		t.Fatal("the refused lift removed the mark")
+		t.Fatal("the refused undo removed the mark")
 	}
 }
 
@@ -194,7 +194,7 @@ func TestAnOfflineRevokeAndLiftAsAnotherUserRefuseWhenStateDirIsLeftOut(t *testi
 		said string
 	}{
 		{"revoke", []string{"--principal", "user:bob@example.com"}, "nothing was revoked"},
-		{"lift", []string{"--principal", alice, "--undo"}, "nothing was lifted"},
+		{"lift", []string{"--principal", alice, "--undo"}, "nothing was undone"},
 	} {
 		rerr.Reset()
 		code := offlineRevoke(append([]string{"--offline", "--config", f.broker}, c.args...), &rout, &rerr)

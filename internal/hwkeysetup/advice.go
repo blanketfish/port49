@@ -22,7 +22,7 @@ const (
 
 // Slots is what Advice is told about the slots it works on.
 type Slots struct {
-	// Session is 9a, or 9e for a site that keeps the session key there. Touch is 9c, or 82 to 95.
+	// Session is 9a, or 9e for a site that keeps the sign-in key there. Touch is 9c, or 82 to 95.
 	Session, Touch string
 	// Holds is, for each slot that was probed, whether it is in use or in doubt: anything listed in it, of any
 	// class or key type, or any error on the way. A slot absent from the map was not probed and is never offered.

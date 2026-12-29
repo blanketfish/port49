@@ -1520,7 +1520,7 @@ func TestAStandingMarkDeniesAnUnrevokedContext(t *testing.T) {
 	}
 	resp := h.Handle(context.Background(), peer, req("alice", "vty0", "service=shell", "cmd=show"))
 	if resp.Status == wire.AuthorStatusFail && lastRecord(t, log)["reason"] == "credential_revoked" {
-		t.Fatalf("a lifted mark still denied: %v", lastRecord(t, log))
+		t.Fatalf("a undone mark still denied: %v", lastRecord(t, log))
 	}
 }
 

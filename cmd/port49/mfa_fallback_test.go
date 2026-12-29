@@ -243,7 +243,7 @@ func TestAWorkloadsChangedConnectionIsTempFail(t *testing.T) {
 }
 
 // The fallback line points a token user at `port49 hwkey setup`, and a user
-// whose session key is not on a token at the both-keys rule.
+// whose sign-in key is not on a token at the both-keys rule.
 func TestFallbackLineNamesHwkeySetup(t *testing.T) {
 	req := coreRequirement()
 	req.Methods = []string{"hardware_key_touch", "idp_mfa"}

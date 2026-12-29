@@ -316,7 +316,7 @@ type mfaFixture struct {
 	otherAgent                           string
 
 	// alice's token, and another token's touch key with attestations that
-	// pair its touch slot with alice's session slot.
+	// pair its touch slot with alice's sign-in slot.
 	touchKey               *ecdsa.PrivateKey
 	attestations           [][]byte
 	otherTokenTouchKey     *ecdsa.PrivateKey
@@ -409,7 +409,7 @@ func newMFAFixture(t *testing.T, opts ...mfaOpt) *mfaFixture {
 	f.otherTokenAttestations = [][]byte{
 		f.slotCert(t, other, otherKey, &f.otherTokenTouchKey.PublicKey, pivattest.TouchAlways),
 		other.Raw,
-		f.alice.atts[2], // alice's session slot, attested by her own device
+		f.alice.atts[2], // alice's sign-in slot, attested by her own device
 	}
 	return f
 }
@@ -461,8 +461,8 @@ func (f *mfaFixture) slotCertSerial(t *testing.T, device *x509.Certificate, devi
 	return der
 }
 
-// newToken is a token whose session key is sess: a touch key with the touch
-// policy given, and the attestations [touch slot, f9 device, session slot].
+// newToken is a token whose sign-in key is sess: a touch key with the touch
+// policy given, and the attestations [touch slot, f9 device, sign-in slot].
 func (f *mfaFixture) newToken(t *testing.T, sess crypto.PublicKey, touch byte) (*ecdsa.PrivateKey, [][]byte) {
 	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -864,8 +864,8 @@ func TestATouchFromAnotherTokenIsRefused(t *testing.T) {
 	f := newMFAFixture(t)
 	ch := f.ask(t, f.alice, "core-sw01")
 	// The touch slot's attestation comes from another device certificate
-	// than the session key's: an attacker's own YubiKey beside a copied
-	// session key.
+	// than the sign-in key's: an attacker's own YubiKey beside a copied
+	// sign-in key.
 	if code := f.proveTouchWith(t, f.alice, ch, f.otherTokenTouchKey, f.otherTokenAttestations); code != 401 {
 		t.Fatalf("POST /v1/mfa = %d, want 401", code)
 	}
@@ -1118,8 +1118,8 @@ func TestAReplayThatLapsesIsMintedAfreshWhenAProofCoversIt(t *testing.T) {
 }
 
 // An attacker's own token, with a full chain of its own (touch slot, f9,
-// session slot), posted on someone else's held connection: every chain and
-// same-device check passes, and only the session slot's key not being this
+// sign-in slot), posted on someone else's held connection: every chain and
+// same-device check passes, and only the sign-in slot's key not being this
 // connection's client key refuses it.
 func TestAnAttackersOwnTokenOnAnotherConnectionIsRefused(t *testing.T) {
 	f := newMFAFixture(t)
@@ -1129,7 +1129,7 @@ func TestAnAttackersOwnTokenOnAnotherConnectionIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The attacker's chain is its own: its own f9 under the root, its own
-	// device serial, its own touch key and session key.
+	// device serial, its own touch key and sign-in key.
 	device, deviceKey := f.deviceCert(t, f.root.Cert, f.root.Key)
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -1150,7 +1150,7 @@ func TestAnAttackersOwnTokenOnAnotherConnectionIsRefused(t *testing.T) {
 	}
 }
 
-// The touch slot and the session slot are attested by one device: slot
+// The touch slot and the sign-in slot are attested by one device: slot
 // certificates that carry two serials are not one token.
 func TestATouchAndSessionSlotsOfTwoSerialsAreRefused(t *testing.T) {
 	f := newMFAFixture(t)

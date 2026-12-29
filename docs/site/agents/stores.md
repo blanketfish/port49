@@ -201,7 +201,7 @@ talking to.
   logs the replacement (`session.replaced_ctx_id`). Usernames are unique per subject, so this happens only
   if that check was bypassed.
 - **It is sealed.** Every field the authorizer trusts is encrypted and bound to its `(nas, username)` key.
-  A store write cannot raise a privilege, lift a revocation or move a record to another device.
+  A store write cannot raise a privilege, undo a revocation or move a record to another device.
 
 !!! warning "Protect write access to the store"
     A writer to the store can still put back a record port49 sealed earlier.

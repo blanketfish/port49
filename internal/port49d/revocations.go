@@ -23,6 +23,7 @@ import (
 	"github.com/blanketfish/port49/internal/decision"
 	"github.com/blanketfish/port49/internal/fence"
 	"github.com/blanketfish/port49/internal/inventory"
+	"github.com/blanketfish/port49/internal/printsafe"
 	"github.com/blanketfish/port49/internal/renames"
 	"github.com/blanketfish/port49/internal/store"
 )
@@ -564,7 +565,23 @@ func persisterDrain(st store.Store, path string, held []store.Revocation, enforc
 // landed, and is not said again (decision 51; re-review R-I5).
 func sayFlagged(out io.Writer, proc string, n int) {
 	if n > 0 {
-		fmt.Fprintf(out, "%s: store: %d mark(s) stand flagged landed-after-lift; `port49 revoke --list` names them\n",
+		fmt.Fprintf(out, "%s: store: %d mark(s) stand flagged landed-after-undo; `port49 revoke --list` names them\n",
 			proc, n)
 	}
+}
+
+// unknownKindSays is the line for a mark of a kind this port49 does not know: one an older or newer port49 wrote, or one written before
+// a kind was renamed. It names no principal and no certificate, so it enforces nothing.
+func unknownKindSays(proc string, r store.Revocation) string {
+	return fmt.Sprintf("%s: store: the revocation of %s has the kind %q, which this port49 does not know, so it enforces nothing: "+
+		"another version of port49 wrote it, or it was written before the kind was renamed; revoke the same principal or certificate "+
+		"again with port49 revoke, and `port49 revoke --list` shows this one as unknown kind\n", proc,
+		printsafe.Line(r.Key, 300), printsafe.Line(r.Kind, 64))
+}
+
+// watchUnknownMarks says each mark of an unknown kind that arrives in marks, by its key, and counts them in port49_revocations_in_force
+// as by="unknown". One odd record stops no start and no login; it is loud.
+func watchUnknownMarks(marks *store.Marks, m *metrics.Metrics, proc string, w io.Writer) {
+	marks.OnUnknown(func(r store.Revocation) { fmt.Fprint(w, unknownKindSays(proc, r)) })
+	marks.CountUnknown(func(n int) { m.RevocationsInForce.WithLabelValues("unknown").Set(float64(n)) })
 }

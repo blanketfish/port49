@@ -857,7 +857,7 @@ func TestCompareChecksChangesThatLoseNoLoginFirst(t *testing.T) {
 			t.Fatalf("exit %d\n%s", code, out)
 		}
 	})
-	t.Run("a key touch lifted", func(t *testing.T) {
+	t.Run("a key touch undone", func(t *testing.T) {
 		f := newCmpFixtureWith(t, scopeTouch(), cmpDevices(cmpAt(1, 20, "arista_eos", "site: hq")...), cmpDevices(cmpAt(1, 20, "arista_eos", "site: lab")...), true)
 		code, out, _ := f.compare()
 		if code != 3 || !strings.Contains(out, "Their logins would then need no second factor any more (20 devices)") {

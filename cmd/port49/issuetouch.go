@@ -180,7 +180,7 @@ func (t *touchSigner) unlock(pin []byte) error {
 		return nil
 	}
 	if r, can := t.key.(interface{ ReadLogin() }); can {
-		r.ReadLogin() // the token was logged in by the session key's PIN
+		r.ReadLogin() // the token was logged in by the sign-in key's PIN
 	}
 	return nil
 }

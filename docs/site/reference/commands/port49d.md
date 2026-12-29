@@ -571,7 +571,7 @@ port49d revoke --offline [--config FILE] --list
 
 For a port49d that runs the broker itself. While it is running, use `port49 revoke` instead: this command refuses. Run it as the user port49d runs as, then start port49d, which loads the change before it answers a device.
 
-It locks the person or certificate out until someone lifts it, and that includes your own.
+It locks the person or certificate out until someone undoes it, and that includes your own.
 
 | Flag | Takes | Meaning |
 |---|---|---|

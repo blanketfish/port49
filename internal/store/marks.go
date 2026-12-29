@@ -40,6 +40,10 @@ type Marks struct {
 	// counted is told how many marks stand by kind after every change, under
 	// the lock, so its calls are in the changes' order (Count).
 	counted func(principal, cert int)
+	// countedUnknown is told how many marks of a kind nobody knows stand (CountUnknown); onUnknown is told each one that arrives
+	// (OnUnknown). Such a mark enforces nothing, and is never silent.
+	countedUnknown func(n int)
+	onUnknown      func(r Revocation)
 	// now is the clock a failed write's memory expires by: time.Now.
 	now func() time.Time
 	// failed is each of this process's PutRevocation calls that failed,
@@ -87,7 +91,32 @@ func (m *Marks) Set(r Revocation, on bool) {
 		m.origin[k] = r.Origin
 		m.setLanded(k, r.LandedAfterLift)
 		m.count()
+		if !KnownRevocationKind(r.Kind) && m.onUnknown != nil {
+			m.onUnknown(r)
+		}
 	}
+}
+
+// KnownRevocationKind is whether kind is one a mark can have: a principal's or a certificate's.
+func KnownRevocationKind(kind string) bool {
+	return kind == RevocationPrincipal || kind == RevocationCert
+}
+
+// OnUnknown has fn told of each mark of a kind this port49 does not know as it arrives: one an older or newer port49 wrote. It names no
+// principal and no certificate, so it enforces nothing, and an operator hears of it from fn. It is called under m's lock, so fn must not
+// call back into m. Set it once, before m is shared.
+func (m *Marks) OnUnknown(fn func(r Revocation)) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.onUnknown = fn
+}
+
+// CountUnknown has fn told how many marks of an unknown kind stand, now and after every change (see OnUnknown).
+func (m *Marks) CountUnknown(fn func(n int)) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.countedUnknown = fn
+	m.count()
 }
 
 // setLanded records whether the mark for k is flagged; m.mu is held.
@@ -112,19 +141,26 @@ func (m *Marks) Count(fn func(principal, cert int)) {
 
 // count tells counted; m.mu is held.
 func (m *Marks) count() {
-	if m.counted == nil {
+	if m.counted == nil && m.countedUnknown == nil {
 		return
 	}
-	p, c := 0, 0
+	p, c, u := 0, 0, 0
 	for k := range m.m {
 		switch k[0] {
 		case RevocationPrincipal:
 			p++
 		case RevocationCert:
 			c++
+		default:
+			u++
 		}
 	}
-	m.counted(p, c)
+	if m.counted != nil {
+		m.counted(p, c)
+	}
+	if m.countedUnknown != nil {
+		m.countedUnknown(u)
+	}
 }
 
 // Pend puts r in force as Set does, before its store write is known to

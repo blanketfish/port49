@@ -30,7 +30,7 @@ func leavingAgent(t *testing.T, broker string) (sock string, signedOut *atomic.I
 	return leavingAgentKey(t, broker, "")
 }
 
-// leavingAgentKey is leavingAgent whose session key is keyRef.
+// leavingAgentKey is leavingAgent whose sign-in key is keyRef.
 func leavingAgentKey(t *testing.T, broker, keyRef string) (sock string, signedOut *atomic.Int32) {
 	t.Helper()
 	return leavingAgentSlowStatus(t, broker, 0, keyRef)

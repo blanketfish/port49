@@ -177,7 +177,7 @@ projection_fail_closed:
 revocation_undone:
   short: "Someone undid a revocation. New tokens work again."
   do: "Nothing. The person logs in again."
-  full: "An operator lifted a revocation. The person or certificate can get tokens again. Sessions that were revoked stay revoked until the person logs in again with a new token."
+  full: "An operator undid a revocation. The person or certificate can get tokens again. Sessions that were revoked stay revoked until the person logs in again with a new token."
 api_right_missing:
   short: "The caller has no right to do this, such as ending another person's sessions. Nothing was done."
   do: "Add the right under `subjects[].api`, if they should have it."

@@ -447,7 +447,7 @@ broker.batch_max:
   full: "The most devices one token request may name. For more devices, the client sends several requests. Default `100`; `1` to `1000`. Needs a restart."
 broker.revocations_file:
   short: "Only in `port49d.yaml`, with the memory store: where port49d saves revocations, so that a restart keeps them. Make the file once with `port49d init-revocations`."
-  full: "port49d.yaml only (refused in `port49-broker.yaml`): where port49d saves the revocations made with `port49 revoke`, so that a restart does not forget them. Required in a `broker:` block, which port49d.yaml accepts only on the memory store. Its directory must exist and be writable by port49's user or root alone, and the name may not be a symlink. port49d never creates it: run `port49d init-revocations` once per install. port49d rewrites it, mode 0600 and atomically, after every revocation and lift. Needs a restart."
+  full: "port49d.yaml only (refused in `port49-broker.yaml`): where port49d saves the revocations made with `port49 revoke`, so that a restart does not forget them. Required in a `broker:` block, which port49d.yaml accepts only on the memory store. Its directory must exist and be writable by port49's user or root alone, and the name may not be a symlink. port49d never creates it: run `port49d init-revocations` once per install. port49d rewrites it, mode 0600 and atomically, after every revocation and undo. Needs a restart."
 broker.max_connections_per_principal:
   short: "The most connections to the broker one person or workload may have, `1` to `64`."
   full: "The most broker connections one principal may hold; a new one closes the oldest idle one, and is refused with 503 when all are busy. Default `4`; `1` to `64`. Needs a restart."
@@ -707,8 +707,8 @@ stores.directory.etcd.broker.key_file:
   short: "Its key. Only port49's user or root may own it, and nobody else may read it."
   full: &st_b_key "The key of port49-broker's etcd client certificate, absolute path. Default `/etc/port49/etcd/port49-broker-key.pem`. Owned by port49's user or root with no group or other mode bit."
 stores.directory.etcd.roles:
-  short: "`enforced` stops port49d from starting when its etcd user has too many rights. `unenforced` is for a trial only: whoever steals port49d's etcd key can then lift revocations."
-  full: &st_roles "`enforced` (default) or `unenforced`: whether port49d refuses to start when its etcd user has more rights than port49d needs. With `unenforced`, anyone who steals port49d's etcd key can lift revocations, so use it only for a trial."
+  short: "`enforced` stops port49d from starting when its etcd user has too many rights. `unenforced` is for a trial only: whoever steals port49d's etcd key can then undo revocations."
+  full: &st_roles "`enforced` (default) or `unenforced`: whether port49d refuses to start when its etcd user has more rights than port49d needs. With `unenforced`, anyone who steals port49d's etcd key can undo revocations, so use it only for a trial."
 stores.directory.etcd.call_timeout:
   short: "How long one call to etcd for a login may take, `10ms` to `5s`."
   full: &st_call "How long one call to etcd for a token or a login context may take. Default `500ms`; `10ms` to `5s`."

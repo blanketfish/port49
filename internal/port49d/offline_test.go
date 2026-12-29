@@ -85,8 +85,8 @@ func TestAnOfflineFailureGivesTheToolsOwnAdvice(t *testing.T) {
 	for _, lift := range []bool{false, true} {
 		// Revoke's own error, as broker.Revoke words it on a failed write.
 		s := offlineFailed(lift, fmt.Errorf("broker: the revocation may not have been recorded: a copy already sent "+
-			"can still land when the directory answers again, and then stands everywhere, even over a lift made "+
-			"meanwhile. Until then this port49d denies what it names, until a lift on this port49d or its "+
+			"can still land when the directory answers again, and then stands everywhere, even over an undo made "+
+			"meanwhile. Until then this port49d denies what it names, until an undo on this port49d or its "+
 			"restart; after the heal check `port49 revoke --list` (%w); cut access another way: remove the "+
 			"principal's grants from policy_file (live within two watch intervals), or stop port49d",
 			store.ErrUnavailable))
@@ -94,7 +94,7 @@ func TestAnOfflineFailureGivesTheToolsOwnAdvice(t *testing.T) {
 			!strings.Contains(s, store.ErrUnavailable.Error()) || !strings.HasPrefix(s, offlineSay) ||
 			!strings.Contains(s, "the same command is safe to run again") ||
 			!strings.Contains(s, "as etcd's root under rv/") {
-			t.Errorf("lift %v: %q", lift, s)
+			t.Errorf("undo %v: %q", lift, s)
 		}
 	}
 }

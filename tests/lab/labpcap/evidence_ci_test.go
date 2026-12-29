@@ -114,7 +114,7 @@ func TestCommittedEvidenceHoldsNoCredential(t *testing.T) {
 }
 
 // tlsEvidence names the committed files that are RFC 9887 TLS runs. Ciphertext cannot be audited
-// without the session keys, and the lab keeps none (no keylog), so each file is exempt by name and
+// without the sign-in keys, and the lab keeps none (no keylog), so each file is exempt by name and
 // reason; a TLS file not listed here fails.
 var tlsEvidence = map[string]string{
 	"L88-f-tls-ceos436-arista_ceos.pcap":            tlsReason,

@@ -42,7 +42,7 @@ var ErrNoAttestation = errors.New("your token does not show its attestation cert
 // Chain is the proof's attestation chain, base64url DER, in the order the
 // broker reads: the slot attestation whose key is the touch key's, the device
 // (f9) certificate that signed it, and the slot attestation whose key is the
-// session key's. Any missing is ErrNoAttestation. A slot attestation is a
+// sign-in key's. Any missing is ErrNoAttestation. A slot attestation is a
 // certificate with the slot's key that a device certificate on the token
 // signed, never just the first with that key: a slot can hold its own
 // certificate beside its attestation, with the same key (final review I1).

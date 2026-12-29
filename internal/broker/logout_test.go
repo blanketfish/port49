@@ -552,7 +552,7 @@ func TestTheAdvisedLiftTimeIsTheLogoutRecordsLife(t *testing.T) {
 		t.Fatalf("PutLogout was given %s, the record's life is %s", st.ttl, f.b.logoutRecordTTL())
 	}
 	if want := now.Add(st.ttl).UTC().Format(time.RFC3339); !strings.Contains(said.String(), "only after "+want) {
-		t.Fatalf("the lift time is not now plus the record's life (%s):\n%s", want, said.String())
+		t.Fatalf("the undo time is not now plus the record's life (%s):\n%s", want, said.String())
 	}
 }
 

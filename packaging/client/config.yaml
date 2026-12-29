@@ -7,5 +7,5 @@
 # broker_ca: /etc/port49/broker-ca.pem
 # broker_crl: check          # check (the default), require or off
 # touch_key: pkcs11:...      # the always-touch slot a security key press uses
-# key: pkcs11:...            # the session key's reference
+# key: pkcs11:...            # the sign-in key's reference
 # sign_in_key_store: auto     # auto, file, tpm, secure_enclave or pkcs11

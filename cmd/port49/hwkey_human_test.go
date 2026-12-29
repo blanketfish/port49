@@ -78,7 +78,7 @@ func TestNoCertificateAndNoAgentAreSaidPlainly(t *testing.T) {
 // one dim line, not listed as failures of their own.
 func TestAFailureSaysWhatToDoAndFoldsWhatWasNotChecked(t *testing.T) {
 	r := with(allOK(), "touch_slot", "slot 9c holds no key libykcs11 lists", false)
-	for _, n := range []string{"session_attested", "touch_attested", "touch_policy", "same_token"} {
+	for _, n := range []string{"sign_in_attested", "touch_attested", "touch_policy", "same_token"} {
 		r = with(r, n, "not checked: a key is missing", false)
 	}
 	got := strings.Join(humanReport(plainTerminal, r, "9a", head), "\n")
@@ -130,7 +130,7 @@ func TestStatusAtATerminalAndAtAPipe(t *testing.T) {
 	var piped, json string
 	{
 		code, out, _ := hwRun("status", "--roots", l.roots())
-		if code != 0 || !strings.Contains(out, "ok    session_slot\n") || !strings.HasSuffix(out, "ready\n") || !strings.Contains(out, "module: ") {
+		if code != 0 || !strings.Contains(out, "ok    sign_in_slot\n") || !strings.HasSuffix(out, "ready\n") || !strings.Contains(out, "module: ") {
 			t.Fatalf("a pipe: exit %d\n%s", code, out)
 		}
 		piped = out
@@ -142,12 +142,12 @@ func TestStatusAtATerminalAndAtAPipe(t *testing.T) {
 	code, out, errb := hwRun("status", "--roots", l.roots())
 	if code != 0 || errb != "" || !strings.HasPrefix(out, "Security key: YubiKey 5C\nRoots: --roots ") ||
 		!strings.Contains(out, "✓ sign-in key (slot 9a)\n") || !strings.HasSuffix(out, "Ready.\n") ||
-		strings.Contains(out, "module:") || strings.Contains(out, l.module) || strings.Contains(out, "session_slot") {
+		strings.Contains(out, "module:") || strings.Contains(out, l.module) || strings.Contains(out, "sign_in_slot") {
 		t.Fatalf("a terminal: exit %d\n%s%s", code, out, errb)
 	}
 	noSerial(t, out)
 	_, json2, _ := hwRun("status", "--roots", l.roots(), "--json")
-	if json2 != json || !strings.Contains(json, `"session_slot"`) {
+	if json2 != json || !strings.Contains(json, `"sign_in_slot"`) {
 		t.Fatalf("--json changed at a terminal:\n%s\n%s", json, json2)
 	}
 	_ = piped

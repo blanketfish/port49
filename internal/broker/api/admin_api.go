@@ -44,7 +44,7 @@ type AdminResult struct {
 }
 
 // Revocation is one mark in force, as `port49 revoke --list` prints it: Kind
-// is principal or certificate; Since is RFC 3339. A mark that landed after a lift
+// is principal, certificate, or unknown (a kind this port49 does not know); Since is RFC 3339. A mark that landed after a lift
 // says so, with the lift's time and store revision when its record is still
 // held.
 type Revocation struct {

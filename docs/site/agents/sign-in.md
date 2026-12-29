@@ -101,8 +101,8 @@ broker there. With two brokers, `<broker>` is the name both brokers' certificate
 - If the broker can't write the record, it answers 503 so that the provider may retry. Keycloak doesn't retry.
   [A logout did not land](../reference/log-lines.md#a-logout-did-not-land) has the two forms of the log line. Recover with
   [`port49 revoke --principal <principal>`](../reference/commands/port49.md#port49-revoke) and then `port49 revoke --undo --principal <principal>`:
-    - If the decision log shows the `backchannel_logout` record, lift at once.
-    - If the logout wrote nothing, lift only after the time the line prints. Lifting early lets the held token mint again.
+    - If the decision log shows the `backchannel_logout` record, undo at once.
+    - If the logout wrote nothing, undo only after the time the line prints. Undoing early lets the held token mint again.
 
 Measured: cells 6a to 6e of the [Arista EOS end-to-end run](https://github.com/blanketfish/port49/blob/main/tests/lab/results/oidc-e2e-arista_eos.md),
 and the token forms and the missing retry in [the L45 note](https://github.com/blanketfish/port49/blob/main/tests/lab/results/L45-keycloak.md).
@@ -179,7 +179,7 @@ down, or an issuer has no source at all:
 A certificate that a CRL or OCSP lists as revoked, or one under a revoked issuing CA, is refused with `credential_revoked` at login and at every mint.
 If it holds a connection, a device session or an unspent token, port49 also marks it as
 [`port49 revoke --cert`](../reference/commands/port49.md#port49-revoke) would, with the origin `crl <name>` or `ocsp <responder>`. A revoked issuing CA
-is refused and not marked. [Lifting](../operate/people/revoke.md#lifting) says why lifting such a mark doesn't help.
+is refused and not marked. [Undoing](../operate/people/revoke.md#lifting) says why undoing such a mark doesn't help.
 
 Freshness follows the broker's clock, so a clock step forward can make a fresh list stale. Keep time synchronized.
 
@@ -329,10 +329,10 @@ person's password and computer but not their key gets no certificate, and cannot
    A wrong PIN sends nothing, so no attempt or code is spent, and the PIN is asked at most twice per run, at a terminal and only for a YubiKey, never a second time when the refusal says the next wrong PIN would lock it; with no terminal or another token it is asked once.
 3. The client makes the touch last, on the request's own connection. It sends the `POST` with its headers first and a chunked body, reads that connection's exporter
    value (label `EXPORTER-port49-issue`), and the touch key signs it with the SHA-256 of the CSR; the body then follows on the same connection, with the proof in a
-   `touch` object: `signature` and `attestation`, the touch slot's, the device's and the session slot's, each base64url DER. The broker closes a connection that showed no
+   `touch` object: `signature` and `attestation`, the touch slot's, the device's and the sign-in slot's, each base64url DER. The broker closes a connection that showed no
    client certificate after one answer, so the exporter value cannot come from an earlier request, and the broker's idle and close rules are not changed for the touch
    (its `ReadHeaderTimeout` is met by the headers, and its whole-request limit is longer than a touch). A client sends nothing more if the touch is not made. An enrollment takes two touches, one for `/v1/sign-in` and one for `/v1/sign-in/confirm`.
-4. The broker accepts the proof when both slots chain, through one device certificate, to the roots; the touch key's policy is always-touch; the session slot's key is the
+4. The broker accepts the proof when both slots chain, through one device certificate, to the roots; the touch key's policy is always-touch; the sign-in slot's key is the
    CSR's key; and the signature is over this CSR and this connection. There is no challenge: the exporter value is new for each connection. A proof made for a per-login
    or admin call, another request or another connection does not verify, and an issue proof is none of those.
 5. The proof is judged before the ID token is spent, before any attempt is counted, before the directory is asked and before a code's step is taken, so a caller without a key

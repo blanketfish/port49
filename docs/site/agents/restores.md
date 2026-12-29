@@ -12,7 +12,7 @@ It explains what happens when etcd is restored from a snapshot, and why port49 r
 
 A restore puts the store back to the moment of its snapshot. Two things follow, and the steps undo them:
 
-- **Revocations made since the snapshot are gone, and lifts made since are undone.** A revoked principal or
+- **Revocations made since the snapshot are gone, and undos made since are lost: those revocations are in force again.** A revoked principal or
   certificate is admitted again until the revocation is put back.
 - **Every single-use token redeemed since the snapshot is back, unspent.** It can be redeemed again until it
   expires (a token lives at most 15 minutes).
@@ -28,7 +28,7 @@ re-issued before any broker starts, and port49d starts after the first broker.
 | A revocation by principal or certificate | gone | The first broker that starts puts back what its own `marks.json` (in `broker.state_dir`) holds and the store lacks, and names it. |
 | The same, made while every broker was down | gone, and in no `marks.json` | Step 4: `port49-broker revoke --offline`. |
 | A revocation of one device session, `--mine`, an OIDC session or a provider's logout | gone. It leaves no mark, so the session is live again until its idle limit | Revoke it again. |
-| A lifted revocation | in force again | `port49 revoke --undo` again. |
+| An undone revocation | in force again | `port49 revoke --undo` again. |
 | `port49 directory forget` | the old link to the directory entry is back | Run it again. |
 | The issuing CA record | as it was at the snapshot. After a rotation since then, a broker refuses to start and names two fingerprints | [`forget-issuing-ca`](../operate/servers/restore.md#issuing-ca-changed), once every broker holds the CA you want. Put back nothing of a CA that leaked. |
 | A redeemed token | unspent again | The delete in step 3, and the three defences below. |

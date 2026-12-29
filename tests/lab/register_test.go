@@ -94,7 +94,7 @@ func TestL1PortField(t *testing.T) {
 // instability it existed to measure.
 //
 // The harness gives every login its own username (nextLogin, and the comment
-// there says why), so the username is a session key that is written on every
+// there says why), so the username is a sign-in key that is written on every
 // record whether or not the lookup found anything. That is what this groups by
 // now, and it reports the sequence rather than a set: the order in which the
 // values changed is what tells an authorization that arrived under a new `port`

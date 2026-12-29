@@ -416,7 +416,7 @@ func buildBrokerFrom(cfg config.Config, in startInputs, st store.Store, minter *
 		b.RequireHardwareKeyTouch = id.Issuance.RequireHardwareKeyTouch
 	}
 	// The directory_password verifier is set before Server, which accepts a
-	// broker with no x509 anchor only while it has an OIDC or password
+	// broker with no certificate CA only while it has an OIDC or password
 	// verifier and an issuer. wireSignIn adds the store, once the server is built.
 	setPasswordSignIn(cfg, b)
 	b.CABundle, b.CABundleRefused = caBundle, caBundleRefused
@@ -449,7 +449,7 @@ func buildBrokerFrom(cfg config.Config, in startInputs, st store.Store, minter *
 		// The key an operator edits: the certificate verifier's client_ca_file when
 		// there is one, else broker.identity, which must then name an OIDC verifier.
 		if cfg.Broker.ClientCAFile == "" {
-			return nil, nil, nil, fmt.Errorf("broker.identity (no x509 trust anchor is set, so it must name an oidc "+
+			return nil, nil, nil, fmt.Errorf("broker.identity (no certificate client_ca_file is set, so it must name an oidc "+
 				"or directory_password verifier): %w", err)
 		}
 		return nil, nil, nil, fmt.Errorf("broker.identity.humans[].client_ca_file %s: %w", cfg.Broker.ClientCAFile, err)
@@ -1094,6 +1094,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		m.RevocationsInForce.WithLabelValues(store.RevocationPrincipal).Set(float64(principal))
 		m.RevocationsInForce.WithLabelValues(store.RevocationCert).Set(float64(cert))
 	})
+	watchUnknownMarks(authMarks, m, "port49d", stderr)
 	// The stores (plan 7d): on etcd, waited for with every listener still
 	// closed, the daemon's identity and role checked, and the marks loaded
 	// into authMarks (plan 7e); on memory, one store. Each sealing layer is
@@ -1258,7 +1259,7 @@ func runOnce(parent context.Context, cfgPath string, hup <-chan os.Signal, again
 		case errors.Is(lerr, errRevocationsLocked):
 			stopSpool()
 			<-spoolDone
-			return fmt.Errorf("broker.revocations_file %s is locked: an offline revoke or lift (port49d revoke --offline) "+
+			return fmt.Errorf("broker.revocations_file %s is locked: an offline revoke or undo (port49d revoke --offline) "+
 				"or another port49d holds it; wait for it to finish, or stop that port49d", cfg.Broker.RevocationsFile)
 		case lerr != nil:
 			stopSpool()

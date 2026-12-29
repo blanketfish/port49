@@ -60,15 +60,15 @@ func TestALiftsRecordIsBesideTheMarksOnALease(t *testing.T) {
 	}
 	key := s.k.lift(r.Kind, r.Key)
 	if !strings.HasPrefix(key, s.k.root+famLift) || famLift == famMark {
-		t.Fatalf("the lift's record is at %q", key)
+		t.Fatalf("the undo's record is at %q", key)
 	}
 	resp, err := s.tok.Get(ctx, key)
 	if err != nil || len(resp.Kvs) != 1 || resp.Kvs[0].Lease == 0 {
-		t.Fatalf("the lift's record: %v %v", resp, err)
+		t.Fatalf("the undo's record: %v %v", resp, err)
 	}
 	ttl, err := s.tok.TimeToLive(ctx, clientv3.LeaseID(resp.Kvs[0].Lease))
 	if err != nil || time.Duration(ttl.TTL)*time.Second < store.LiftTTL {
-		t.Fatalf("the lift's record lives %ds: %v", ttl.TTL, err)
+		t.Fatalf("the undo's record lives %ds: %v", ttl.TTL, err)
 	}
 	if strings.Contains(string(resp.Kvs[0].Value), "Origin") || !strings.Contains(string(resp.Kvs[0].Value), `"origin"`) {
 		t.Fatalf("the record is not snake_case: %s", resp.Kvs[0].Value)
@@ -95,7 +95,7 @@ func TestAnExpiredLiftsRecordFlagsNothing(t *testing.T) {
 	now = t0.Add(store.LiftTTL + time.Second)
 	mu.Unlock()
 	if _, err := s.GetLift(ctx, r.Kind, r.Key); !errors.Is(err, store.ErrNotFound) {
-		t.Fatalf("a lift's record past its expiry: %v", err)
+		t.Fatalf("an undo's record past its expiry: %v", err)
 	}
 	resp, err := s.tok.Get(ctx, s.k.lift(r.Kind, r.Key))
 	if err != nil || len(resp.Kvs) != 1 {
@@ -111,7 +111,7 @@ func TestAnExpiredLiftsRecordFlagsNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got, err := other.GetRevocation(ctx, r.Kind, r.Key); err != nil || got.LandedAfterLift {
-		t.Fatalf("a put after the lift's record expired: %+v %v", got, err)
+		t.Fatalf("a put after the undo's record expired: %+v %v", got, err)
 	}
 }
 
@@ -134,13 +134,13 @@ func TestALiftWhoseLeaseFailsLiftsNothing(t *testing.T) {
 	lctx, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
 	if err := s.DeleteRevocation(lctx, r.Kind, r.Key, store.Lift{At: t0}); !errors.Is(err, store.ErrUnavailable) || !errors.Is(err, store.ErrNotSent) {
-		t.Fatalf("a lift whose lease failed (nothing was sent): %v", err)
+		t.Fatalf("an undo whose lease failed (nothing was sent): %v", err)
 	}
 	if _, err := s.GetRevocation(ctx, r.Kind, r.Key); err != nil {
-		t.Fatalf("the mark does not stand after a failed lift: %v", err)
+		t.Fatalf("the mark does not stand after a failed undo: %v", err)
 	}
 	if _, err := s.GetLift(ctx, r.Kind, r.Key); !errors.Is(err, store.ErrNotFound) {
-		t.Fatalf("a failed lift left a record: %v", err)
+		t.Fatalf("a failed undo left a record: %v", err)
 	}
 }
 
@@ -165,7 +165,7 @@ func TestALiftWhoseReadFailsWasNotSent(t *testing.T) {
 	err = s.DeleteRevocation(lctx, r.Kind, r.Key, store.Lift{At: t0})
 	s.tok = ok
 	if !errors.Is(err, store.ErrUnavailable) || !errors.Is(err, store.ErrNotSent) {
-		t.Fatalf("a lift whose read failed (nothing was sent): %v", err)
+		t.Fatalf("an undo whose read failed (nothing was sent): %v", err)
 	}
 	if _, err := s.GetRevocation(ctx, r.Kind, r.Key); err != nil {
 		t.Fatalf("the mark does not stand: %v", err)
@@ -201,7 +201,7 @@ func TestALiftAnsweredByItsOwnCopyIsStillOwn(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got, _ := a.GetRevocation(ctx, r.Kind, r.Key); got.LandedAfterLift {
-		t.Fatalf("a lift answered by its own copy flagged its own revoke: %+v", got)
+		t.Fatalf("an undo answered by its own copy flagged its own revoke: %+v", got)
 	}
 }
 
@@ -235,7 +235,7 @@ func TestConcurrentRevokesAndLiftsNeverRefuseARevoke(t *testing.T) {
 	wg.Wait()
 	close(errs)
 	for err := range errs {
-		t.Errorf("a revoke or lift failed: %v", err)
+		t.Errorf("a revoke or undo failed: %v", err)
 	}
 	if err := a.PutRevocation(ctx, store.Revocation{Kind: store.RevocationPrincipal, Key: "user:alice@example.com",
 		At: t0.Add(time.Hour)}); err != nil {

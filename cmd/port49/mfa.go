@@ -182,7 +182,7 @@ func prove(ctx context.Context, socket string, sf *sessionFlags, req api.PerLogi
 	case touch:
 		if !sessionKeyOnToken(st) {
 			return errors.New("this device accepts only hardware_key_touch, and hardware_key_touch needs both keys on one " +
-				"YubiKey; your session key is not on one: run `port49 hwkey setup`, then `port49 login` again")
+				"YubiKey; your sign-in key is not on one: run `port49 hwkey setup`, then `port49 login` again")
 		}
 		return errors.New("this device accepts only hardware_key_touch, and the agent has no touch key it can use: " +
 			"run `port49 hwkey setup`, then `port49 login` again")
@@ -198,7 +198,7 @@ func sessionKeyOnToken(st agent.Status) bool {
 	return st.SessionKeyStore == "" || st.SessionKeyStore == "pkcs11"
 }
 
-// bothKeysHint is the rule a TPM, Secure Enclave or file session key breaks,
+// bothKeysHint is the rule a TPM, Secure Enclave or file sign-in key breaks,
 // and the command that checks the user's key (decision 55 ruling 16).
 const bothKeysHint = "hardware_key_touch needs both keys on one YubiKey; run `port49 hwkey setup` to check yours"
 

@@ -100,7 +100,7 @@ func TestAPersistBeforeTheReloadKeepsAMarkARestoreLost(t *testing.T) {
 		t.Fatalf("put back %d: %v", n, err)
 	}
 	if _, err := empty.GetRevocation(ctx, lifted.Kind, lifted.Key); !errors.Is(err, store.ErrNotFound) {
-		t.Fatalf("a mark this process saw lifted was put back: %v", err)
+		t.Fatalf("a mark this process saw undone was put back: %v", err)
 	}
 	st := memory.New(time.Now) // the restored store: it holds only kept
 	if err := st.PutRevocation(ctx, kept); err != nil {
@@ -122,7 +122,7 @@ func TestAPersistBeforeTheReloadKeepsAMarkARestoreLost(t *testing.T) {
 		t.Fatalf("the lost mark is not back in the store: %+v %v", got, err)
 	}
 	if _, err := st.GetRevocation(ctx, lifted.Kind, lifted.Key); !errors.Is(err, store.ErrNotFound) {
-		t.Fatalf("a lifted mark was put back: %v", err)
+		t.Fatalf("a undone mark was put back: %v", err)
 	}
 	if n, err := putBackFileMarks(ctx, st, path, enforced); err != nil || n != 0 {
 		t.Fatalf("a second put-back: %d %v", n, err)
@@ -137,10 +137,10 @@ func TestAPersistBeforeTheReloadKeepsAMarkARestoreLost(t *testing.T) {
 		t.Fatal(err)
 	}
 	if rs, err := readRevocations(path); err != nil || len(rs) != 1 || rs[0].Key != kept.Key {
-		t.Fatalf("the file after a lift: %+v %v", rs, err)
+		t.Fatalf("the file after an undo: %+v %v", rs, err)
 	}
 	if n, err := putBackFileMarks(ctx, st, path, enforced); err != nil || n != 0 {
-		t.Fatalf("a put-back after a lift: %d %v", n, err)
+		t.Fatalf("a put-back after an undo: %d %v", n, err)
 	}
 }
 

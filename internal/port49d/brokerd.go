@@ -609,6 +609,7 @@ func runBroker(parent context.Context, cfgPath string) error {
 		m.RevocationsInForce.WithLabelValues(store.RevocationPrincipal).Set(float64(principal))
 		m.RevocationsInForce.WithLabelValues(store.RevocationCert).Set(float64(cert))
 	})
+	watchUnknownMarks(marks, m, "port49-broker", stderr)
 	// This replica's copy of the marks (Ruling 12), opened before they load.
 	marksCopy := openMarksCopy(filepath.Join(cfg.Broker.StateDir, stateMarksFile), stderr)
 	bs, err := openBroker(ctx, cfg, keys, m, stderr, ledger, marks)

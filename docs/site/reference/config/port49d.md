@@ -491,7 +491,7 @@ stores:
 | <a id="stores-directory-etcd-port49d-key_file"></a>`stores.directory.etcd.port49d.key_file` | string | `/etc/port49/etcd/port49d-key.pem` | Its key. Only port49's user or root may own it, and nobody else may read it. |
 | <a id="stores-directory-etcd-broker-cert_file"></a>`stores.directory.etcd.broker.cert_file` | string | `/etc/port49/etcd/port49-broker.pem` | The broker's client certificate for etcd. Only in `port49-broker.yaml`. A CN of `root` is refused. |
 | <a id="stores-directory-etcd-broker-key_file"></a>`stores.directory.etcd.broker.key_file` | string | `/etc/port49/etcd/port49-broker-key.pem` | Its key. Only port49's user or root may own it, and nobody else may read it. |
-| <a id="stores-directory-etcd-roles"></a>`stores.directory.etcd.roles` | string | `enforced` | `enforced` stops port49d from starting when its etcd user has too many rights. `unenforced` is for a trial only: whoever steals port49d's etcd key can then lift revocations. |
+| <a id="stores-directory-etcd-roles"></a>`stores.directory.etcd.roles` | string | `enforced` | `enforced` stops port49d from starting when its etcd user has too many rights. `unenforced` is for a trial only: whoever steals port49d's etcd key can then undo revocations. |
 | <a id="stores-directory-etcd-call_timeout"></a>`stores.directory.etcd.call_timeout` | duration | `500ms` | How long one call to etcd for a login may take, `10ms` to `5s`. |
 | <a id="stores-directory-etcd-bulk_timeout"></a>`stores.directory.etcd.bulk_timeout` | duration | `30s` | How long one read of many records may take, `1s` to `5m`. |
 | <a id="stores-directory-etcd-breaker-failures"></a>`stores.directory.etcd.breaker.failures` | integer | `5` | After this many failures in a row, port49 stops sending that kind of request for a while (`open_for`), `1` to `100`. |
@@ -574,8 +574,8 @@ The broker never speaks TACACS+ and never holds a TACACS+ key. So `port49-broker
 | `receipt_max_age` | receipts are port49d's |
 | `platforms` | session services are port49d's |
 | `broker.revocations_file` | on etcd the store keeps the revocations |
-| `stores.directory.etcd.port49d` | the daemon's etcd identity is port49d's alone |
-| `stores.session.etcd.port49d` | the daemon's etcd identity is port49d's alone |
+| `stores.directory.etcd.port49d` | port49d's etcd identity is port49d's alone |
+| `stores.session.etcd.port49d` | port49d's etcd identity is port49d's alone |
 | `lab.fault_file` | the lab's fault switch is port49d's |
 | `lab.session_attributes` | the lab's answers are port49d's |
 | `lab.command_attributes` | the lab's answers are port49d's |

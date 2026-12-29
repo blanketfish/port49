@@ -130,7 +130,7 @@ func TestRevokeFlagsOutOfPlace(t *testing.T) {
 		{[]string{"revoke", "--list", "--principal", "user:bob@example.com"}, "--list"},
 		{[]string{"revoke", "--mine", "--principal", "user:bob@example.com"}, "--mine"},
 		{[]string{"revoke"}, "say what to revoke: --principal"},
-		{[]string{"revoke", "--undo"}, "which revocation to lift"},
+		{[]string{"revoke", "--undo"}, "which revocation to undo"},
 		{[]string{"revoke", "--principal", "user:bob@example.com", "--cert-issuer", "CN=x", "--cert-serial", "1"}, "one thing at a time"},
 	} {
 		var out, errb bytes.Buffer

@@ -44,7 +44,7 @@ const (
 	envL91Firmware  = "PORT49_L91_FIRMWARE" // typed by Ryan from their own tool
 	stopSentinel    = "/tmp/port49-STOP-LAB"
 	l91ResultsNote  = "tests/lab/results/L91-ser8.md"
-	l91SlotChecks   = "session_slot touch_slot attestation_roots session_attested touch_attested touch_policy same_token"
+	l91SlotChecks   = "sign_in_slot touch_slot attestation_roots sign_in_attested touch_attested touch_policy same_token"
 	l91ConfigChecks = "config_sign_in_key config_touch_key"
 )
 
@@ -313,7 +313,7 @@ func TestL91(t *testing.T) {
 	keyless := h.askInt("Does your token have slot 9e holding a key but NO certificate? 1 = yes, 0 = no (if unsure, 0)")
 	if keyless == 1 {
 		rc := h.hwkey("c_status_9e", []string{"--sign-in-slot", "9e"}, "status")
-		h.obs("c_libykcs11_lists_a_key_without_a_certificate", strconv.FormatBool(checkResults(rc.stdout)["session_slot"] == "ok"))
+		h.obs("c_libykcs11_lists_a_key_without_a_certificate", strconv.FormatBool(checkResults(rc.stdout)["sign_in_slot"] == "ok"))
 	} else {
 		h.obs("c_libykcs11_lists_a_key_without_a_certificate", "no such slot on this token")
 	}

@@ -89,7 +89,7 @@ var commandNotes = map[string]string{
 	"port49d revoke": "For a port49d that runs the broker itself. While it is running, use `port49 revoke` instead: this " +
 		"command refuses. Run it as the user port49d runs as, then start port49d, which loads the change before it " +
 		"answers a device.\n\n" +
-		"It locks the person or certificate out until someone lifts it, and that includes your own.",
+		"It locks the person or certificate out until someone undoes it, and that includes your own.",
 	"port49d init-enrollments": "For a port49d that runs the broker itself, with directory password sign-in. Run it as the " +
 		"user port49d runs as. If the store is already there, it changes nothing and exits 1.",
 	"port49d export-enrollments": "Restore it with `port49 directory import-enrollments`. It opens only with the encryption key port49d " +
@@ -161,8 +161,8 @@ var commandNotes = map[string]string{
 	"port49-broker": "With no command it runs the broker, until you stop it.",
 	"port49-broker revoke": "While a broker is running, use `port49 revoke` instead. It writes to the etcd store, and port49d " +
 		"follows it from there. Run it as the user the broker runs as.\n\n" +
-		"It locks the person or certificate out until someone lifts it, and that includes your own.\n\n" +
-		"After --undo, another host's broker can put the revocation back when it starts. Once a broker is running, lift it " +
+		"It locks the person or certificate out until someone undoes it, and that includes your own.\n\n" +
+		"After --undo, another host's broker can put the revocation back when it starts. Once a broker is running, undo it " +
 		"again with `port49 revoke --undo`.",
 	"port49-broker check-config": "Run it after an edit and before a restart, as the user the broker runs as, because it checks " +
 		"that this user can open each file. It reads no secret and doesn't contact etcd. It prints each file and folder the " +

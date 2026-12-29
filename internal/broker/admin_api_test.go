@@ -102,9 +102,9 @@ func adminRoutes(t *testing.T) []adminRoute {
 	return []adminRoute{
 		{name: "revoke by certificate", path: revokePath, body: certBody, op: "revoke_certificate", target: certTarget,
 			right: "revoke_others", event: "revoke", revokeRight: true},
-		{name: "lift by principal", path: liftPath, body: daveBody, op: "undo", target: daveKey,
+		{name: "undo by principal", path: liftPath, body: daveBody, op: "undo", target: daveKey,
 			right: "undo_revocations", event: "revoke", setup: revoke(RevokeRequest{Principal: daveKey})},
-		{name: "lift by certificate", path: liftPath, body: liftCertBody, op: "undo", target: certTarget,
+		{name: "undo by certificate", path: liftPath, body: liftCertBody, op: "undo", target: certTarget,
 			right: "undo_revocations", event: "revoke", setup: revoke(RevokeRequest{Issuer: testIssuer, Serial: "1a2b"})},
 		{name: "forget", path: forgetPath, body: daveBody, op: "forget_principal", target: daveKey,
 			right: "forget_principal", event: "forget_principal",
@@ -205,7 +205,7 @@ func TestEachAdminRouteNeedsATouch(t *testing.T) {
 	}
 	// Nothing was done: dave's mark and the certificate's both still stand.
 	if !f.marked(t, daveKey) {
-		t.Fatal("a call with no proof lifted dave's mark")
+		t.Fatal("a call with no proof undone dave's mark")
 	}
 }
 
@@ -259,8 +259,8 @@ func TestARevokesProofIsNotALiftsProof(t *testing.T) {
 	}
 	c := f.alice.conn
 	for _, rt := range []struct{ name, from, to string }{
-		{"revoke to lift", revokePath, liftPath},
-		{"lift to revoke", liftPath, revokePath},
+		{"revoke to undo", revokePath, liftPath},
+		{"undo to revoke", liftPath, revokePath},
 	} {
 		t.Run(rt.name, func(t *testing.T) {
 			ch := f.adminAsk(t, c, rt.from, bobBody)
@@ -283,7 +283,7 @@ func TestALiftIsNotARevokeRight(t *testing.T) {
 	code, raw := f.alice.conn.post(t, liftPath, nil, bobBody)
 	if ans := decodeAdminAnswer(t, raw); code != 403 || ans.Error != "api_right_missing" ||
 		!strings.Contains(ans.Detail, "undo_revocations") {
-		t.Fatalf("revoke_others lifting: %d %s, want 403 api_right_missing naming undo_revocations", code, ans.Error)
+		t.Fatalf("revoke_others undoing: %d %s, want 403 api_right_missing naming undo_revocations", code, ans.Error)
 	}
 	g := newMFAFixture(t, withBobLifting())
 	code, raw = g.bob.conn.post(t, revokePath, nil, carolBody)
@@ -292,7 +292,7 @@ func TestALiftIsNotARevokeRight(t *testing.T) {
 	}
 	code, raw = g.bob.conn.post(t, liftPath, nil, carolBody)
 	if ans := decodeAdminAnswer(t, raw); code != 401 || ans.Error != "admin_touch_required" {
-		t.Fatalf("undo_revocations lifting: %d %s, want 401 admin_touch_required", code, ans.Error)
+		t.Fatalf("undo_revocations undoing: %d %s, want 401 admin_touch_required", code, ans.Error)
 	}
 }
 
@@ -443,9 +443,9 @@ func TestAMalformedAdminRequestIsRefusedBeforeAnyChallenge(t *testing.T) {
 		{"a certificate with no issuer", revokePath, `{"cert_serial":"1a2b"}`},
 		{"a certificate and a principal", revokePath, `{"cert_issuer":"CN=Test CA","cert_serial":"1a2b","principal":"user:bob@example.com"}`},
 		{"a certificate with a bad serial", revokePath, `{"cert_issuer":"CN=Test CA","cert_serial":"xyz"}`},
-		{"a lift naming nothing", liftPath, `{}`},
-		{"a lift naming both", liftPath, `{"principal":"user:bob@example.com","cert_issuer":"CN=Test CA","cert_serial":"1"}`},
-		{"a lift with an unknown field", liftPath, `{"principal":"user:bob@example.com","force":true}`},
+		{"an undo naming nothing", liftPath, `{}`},
+		{"an undo naming both", liftPath, `{"principal":"user:bob@example.com","cert_issuer":"CN=Test CA","cert_serial":"1"}`},
+		{"an undo with an unknown field", liftPath, `{"principal":"user:bob@example.com","force":true}`},
 		{"a forget naming nothing", forgetPath, `{}`},
 		{"a forget of a non-principal", forgetPath, `{"principal":"bob"}`},
 		{"a reset naming both", resetPath, `{"principal":"user:bob@example.com","all":true}`},
@@ -504,12 +504,12 @@ func TestALiftOverTheAPITellsTheCopy(t *testing.T) {
 	var told []store.Revocation
 	f.b.OnLift = func(r store.Revocation) {
 		if f.marked(t, bobKey) {
-			t.Error("the copy was told before the store lifted the mark")
+			t.Error("the copy was told before the store undone the mark")
 		}
 		told = append(told, r)
 	}
 	if code, _ := f.adminCall(t, f.alice, f.alice.conn, liftPath, bobBody); code != 200 {
-		t.Fatalf("the lift: %d", code)
+		t.Fatalf("the undo: %d", code)
 	}
 	if len(told) != 1 || told[0].Kind != store.RevocationPrincipal || told[0].Key != bobKey {
 		t.Fatalf("the copy was told %+v, want the principal mark of bob", told)
@@ -517,7 +517,7 @@ func TestALiftOverTheAPITellsTheCopy(t *testing.T) {
 	// A lift of what stands nowhere is 404 and tells no one.
 	if code, raw := f.adminCall(t, f.alice, f.alice.conn, liftPath, bobBody); code != 404 ||
 		decodeAdminAnswer(t, raw).Error != "not_revoked" || len(told) != 1 {
-		t.Fatalf("a second lift: %d %s, told %d", code, decodeAdminAnswer(t, raw).Error, len(told))
+		t.Fatalf("a second undo: %d %s, told %d", code, decodeAdminAnswer(t, raw).Error, len(told))
 	}
 }
 
@@ -617,9 +617,9 @@ func TestARightlessCallerWithAMalformedBodyIsRefusedForTheRight(t *testing.T) {
 	f.withAdminOps(t)
 	for _, c := range []struct{ name, path, event, body string }{
 		{"lift", liftPath, "revoke", `{"force":true}`},
-		{"lift naming nothing", liftPath, "revoke", `{}`},
-		{"lift not JSON", liftPath, "revoke", `not json`},
-		{"lift of an invalid target", liftPath, "revoke", `{"principal":"Not-A-Principal-xyz"}`},
+		{"undo naming nothing", liftPath, "revoke", `{}`},
+		{"undo not JSON", liftPath, "revoke", `not json`},
+		{"undo of an invalid target", liftPath, "revoke", `{"principal":"Not-A-Principal-xyz"}`},
 		{"forget of an invalid target", forgetPath, "forget_principal", `{"principal":"Not-A-Principal-xyz"}`},
 		{"forget", forgetPath, "forget_principal", `{"force":true}`},
 		{"forget of a non-principal", forgetPath, "forget_principal", `{"principal":"bob"}`},

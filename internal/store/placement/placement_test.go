@@ -42,7 +42,7 @@ func TestTheMarksAreTheDirectorys(t *testing.T) {
 		t.Fatal(err)
 	}
 	if rs, _ := directory.ListRevocations(ctx); len(rs) != 0 {
-		t.Fatalf("the lift left %v", rs)
+		t.Fatalf("the undo left %v", rs)
 	}
 }
 

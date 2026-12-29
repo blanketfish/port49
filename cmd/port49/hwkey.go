@@ -47,7 +47,7 @@ func (m maskWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-const notOnAToken = "`hardware_key_touch` needs the session key and the touch key on one YubiKey; this login's session key is not on a token. " +
+const notOnAToken = "`hardware_key_touch` needs the sign-in key and the touch key on one YubiKey; this login's sign-in key is not on a token. " +
 	"Your site's other per-login factor is `idp_mfa`."
 
 // hwkeyCmd is `port49 hwkey setup|status` (decision 55 rulings 16 and 17):
@@ -108,7 +108,7 @@ func hwkeyCmd(args []string, stdout, stderr io.Writer) int {
 	}
 	h.cfg, h.user, h.userPath = cfg, user, userPath
 
-	// A session key in a TPM or a file cannot be on the token (ruling 16).
+	// A sign-in key in a TPM or a file cannot be on the token (ruling 16).
 	store := cfg.IssuedKeyStore
 	if st, err := agent.NewClient(agent.SocketPath()).Status(context.Background()); err == nil {
 		h.agentStatus = &st
@@ -180,7 +180,7 @@ func hwkeyCmd(args []string, stdout, stderr io.Writer) int {
 	}
 
 	// One session stays open for the whole run: libykcs11 reads the whole YubiKey when a session opens, and with the
-	// session slot empty none of the listings below would hold one.
+	// sign-in slot empty none of the listings below would hold one.
 	if hu, err := hwkeysetup.SlotURI(path, tok.Label, h.slot); err == nil {
 		if pu, err := pkcs11.ParseURI(hu); err == nil {
 			if release, err := holdToken(pu); err == nil {
@@ -452,9 +452,9 @@ func (h *hwkeyRun) certificateChecks(raw []byte) (cert, exp hwkeysetup.Check) {
 	}
 	switch {
 	case h.keys.Session == nil:
-		cert.Why = "not checked: the session key did not open"
+		cert.Why = "not checked: the sign-in key did not open"
 	case !publicEqual(c.PublicKey, h.keys.Session.Public()):
-		cert.Why = "the held certificate is for another key than the session slot's: run `port49 hwkey setup`, then `port49 login --sign-in`"
+		cert.Why = "the held certificate is for another key than the sign-in slot's: run `port49 hwkey setup`, then `port49 login --sign-in`"
 	default:
 		cert.OK = true
 	}

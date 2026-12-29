@@ -350,8 +350,8 @@ func checkIdentity(y *identityYAML) (*oidc.Config, error) {
 	}
 	// A person's ID token is taken to issue a certificate or as an idp_mfa
 	// proof and nowhere else (decision 56 ruling 4). An idp_mfa proof is a
-	// second factor for a person who arrived by x509, so it counts only beside
-	// an x509 people verifier: a human oidc verifier with neither issuance nor
+	// second factor for a person who arrived by certificate, so it counts only beside
+	// a certificate people verifier: a human oidc verifier with neither issuance nor
 	// that could sign no one in.
 	idpMFA := y.PerLoginMFA != nil && y.PerLoginMFA.IdPMFA != nil && out.X509AnchorFile != ""
 	if out.Issuance == nil && !idpMFA {
@@ -500,7 +500,7 @@ func checkOIDCVerifier(at string, d oidc.Domain, v identityVerifierYAML) (oidc.V
 			"(OpenID Connect Discovery §2)", at)
 	}
 	if v.ClientCAFile != "" {
-		return oidc.VerifierConfig{}, fmt.Errorf("config: %s.client_ca_file is x509's; an oidc verifier's "+
+		return oidc.VerifierConfig{}, fmt.Errorf("config: %s.client_ca_file is a certificate verifier's; an oidc verifier's "+
 			"provider anchor is ca_file", at)
 	}
 	if v.SPIFFETrustDomains != nil {

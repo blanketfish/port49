@@ -188,7 +188,7 @@ func TestAnOwedPurgeIsNotLiftedByTheFollowerOrSaved(t *testing.T) {
 	}
 	w.Saw(2000)
 	if _, gone, why, _ := readWitness(context.Background(), w, at(1500)); !gone || !strings.Contains(why, "not yet done") {
-		t.Fatalf("the follower's tell lifted the owing: %v %q", gone, why)
+		t.Fatalf("the follower's tell undone the owing: %v %q", gone, why)
 	}
 	w.Reset(500)
 	w.Saw(510)

@@ -26,7 +26,7 @@ func key(t *testing.T) *ecdsa.PrivateKey {
 	return k
 }
 
-// The chain is [touch slot, f9 device, session slot] whatever order the token
+// The chain is [touch slot, f9 device, sign-in slot] whatever order the token
 // lists its objects in, and any of the three missing is ErrNoAttestation.
 func TestChainIsTouchDeviceSessionInThatOrder(t *testing.T) {
 	piv, err := testpki.NewPIV(time.Now())
@@ -49,12 +49,12 @@ func TestChainIsTouchDeviceSessionInThatOrder(t *testing.T) {
 	}
 	for i, want := range []*x509.Certificate{touchAtt, piv.Device, sessionAtt} {
 		if got[i] != base64.RawURLEncoding.EncodeToString(want.Raw) {
-			t.Errorf("chain[%d] is not the %s", i, []string{"touch slot", "device", "session slot"}[i])
+			t.Errorf("chain[%d] is not the %s", i, []string{"touch slot", "device", "sign-in slot"}[i])
 		}
 	}
 	for name, list := range map[string][]*x509.Certificate{
 		"no touch slot":   {sessionAtt, piv.Device},
-		"no session slot": {touchAtt, piv.Device},
+		"no sign-in slot": {touchAtt, piv.Device},
 		"no device":       {touchAtt, sessionAtt},
 		"none":            nil,
 	} {
@@ -95,7 +95,7 @@ func TestChainPicksTheAttestationNotTheSlotsOwnCertificate(t *testing.T) {
 		return c
 	}
 	client, touchOwn := own(session, "alice"), own(touch, "touch")
-	// Named for the device but signed by the session key itself.
+	// Named for the device but signed by the sign-in key itself.
 	parent := &x509.Certificate{RawSubject: piv.Device.RawSubject}
 	tmpl := &x509.Certificate{SerialNumber: big.NewInt(8), Subject: pkix.Name{CommonName: "forged"},
 		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour)}
@@ -118,7 +118,7 @@ func TestChainPicksTheAttestationNotTheSlotsOwnCertificate(t *testing.T) {
 		}
 		for i, want := range []*x509.Certificate{touchAtt, piv.Device, sessionAtt} {
 			if got[i] != base64.RawURLEncoding.EncodeToString(want.Raw) {
-				t.Errorf("%s: chain[%d] is not the %s", name, i, []string{"touch slot", "device", "session slot"}[i])
+				t.Errorf("%s: chain[%d] is not the %s", name, i, []string{"touch slot", "device", "sign-in slot"}[i])
 			}
 		}
 	}

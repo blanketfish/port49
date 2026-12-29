@@ -1340,12 +1340,12 @@ func TestALoginRefusedAfterItsJoinReplaysNoPassOnceTheRevocationIsLifted(t *test
 	}
 	if c, _ := f.st.GetContext(context.Background(), store.ContextKey{NAS: "leaf-01", Username: "alice"}); c.CtxID != "ctxL" ||
 		!c.RevokedAt.IsZero() {
-		t.Fatalf("the test needs the revocation lifted on the same ctx_id: %+v", c)
+		t.Fatalf("the test needs the revocation undone on the same ctx_id: %+v", c)
 	}
 	reply, _ := f.h.NewSession(f.peer).Start(context.Background(), start)
 	recs := f.records(t)
 	if rec := recs[len(recs)-1]; reply.Status != wire.AuthenStatusFail || rec["reason"] != "token_spent" {
-		t.Fatalf("the refused login's retransmission after the lift: %+v %v", reply, rec)
+		t.Fatalf("the refused login's retransmission after the undo: %+v %v", reply, rec)
 	}
 }
 
@@ -2224,7 +2224,7 @@ func TestARevocationSurvivesATokenMintedBeforeIt(t *testing.T) {
 			retry, _ := f.h.NewSession(f.peer).Start(context.Background(), start)
 			if !tt.revoked {
 				if reply.Status != wire.AuthenStatusPass || rec["reason"] != "token_redeemed" || s["revoked_at"] != nil {
-					t.Fatalf("a token minted after the revocation lifts it: %+v %v", reply, rec)
+					t.Fatalf("a token minted after the revocation undoes it: %+v %v", reply, rec)
 				}
 				if retry.Status != wire.AuthenStatusPass {
 					t.Fatalf("its retransmission replays the PASS: %+v", retry)
@@ -2992,16 +2992,16 @@ func TestARefusedLoginStaysRefusedAfterTheRevocationIsLifted(t *testing.T) {
 	}
 	f.now = f.now.Add(time.Minute)
 	if reply, _ := f.h.NewSession(f.peer).Start(context.Background(), papStart("alice", "ssh", "198.51.100.4", secret)); reply.Status != wire.AuthenStatusPass {
-		t.Fatalf("a token minted after the revocation must be admitted, lifting it: %+v", reply)
+		t.Fatalf("a token minted after the revocation must be admitted, undoing it: %+v", reply)
 	}
 	if c, _ := f.st.GetContext(context.Background(), store.ContextKey{NAS: "leaf-01", Username: "alice"}); !c.RevokedAt.IsZero() {
-		t.Fatalf("the join must have lifted the revocation for this test to mean anything: %+v", c)
+		t.Fatalf("the join must have undone the revocation for this test to mean anything: %+v", c)
 	}
 	f.now = f.now.Add(time.Minute)
 	retry, _ := f.h.NewSession(f.peer).Start(context.Background(), start)
 	r := f.records(t)
 	if last := r[len(r)-1]; retry.Status != wire.AuthenStatusFail || last["verdict"] != "deny" || last["reason"] != "receipt_replayed" {
-		t.Fatalf("a token refused credential_revoked must replay its refusal once the revocation is lifted: %+v %v", retry, last)
+		t.Fatalf("a token refused credential_revoked must replay its refusal once the revocation is undone: %+v %v", retry, last)
 	}
 }
 

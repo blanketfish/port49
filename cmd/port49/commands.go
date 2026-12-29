@@ -104,7 +104,7 @@ var commandNotes = map[string]string{
 	"revoke": "Needs `port49 login` first. --mine needs no right. Ending someone else's access needs revoke_others, " +
 		"--undo needs undo_revocations, and --list needs either. Every change except --mine also needs a press of " +
 		"your security key.\n\n" +
-		"Revoking someone else's principal, or any certificate, locks it out until someone lifts it. Naming your own " +
+		"Revoking someone else's principal, or any certificate, locks it out until someone undoes it. Naming your own " +
 		"principal only ends your sessions, as --mine does: to lock your own account, ask someone else who has " +
 		"revoke_others. The other forms end sessions, and the person can sign in again.\n\n" +
 		"port49 can't close a session on a device. It refuses the next command, but a device that asks port49 only at " +

@@ -79,7 +79,7 @@ const defaultModule = "/usr/lib/x86_64-linux-gnu/libykcs11.so"
 // The PIV slots' CKA_IDs under libykcs11 (L60-ser8.md, cell (c)), from the
 // one table port49 hwkey uses.
 var (
-	slot9a = slotID("9a") // PIN once, touch never: the session key
+	slot9a = slotID("9a") // PIN once, touch never: the sign-in key
 	slot9c = slotID("9c") // PIN once, touch always: the touch key
 )
 

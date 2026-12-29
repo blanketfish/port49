@@ -116,13 +116,13 @@ func (a *Agent) absentOrLocked(err error, held bool) error {
 		Back: a.keySeenAbsent.Load(), Held: held, Blocked: state == hwkey.Locked && a.pinBlocked()}
 }
 
-// pinBlocked is whether the session key's token says its PIN is blocked.
+// pinBlocked is whether the sign-in key's token says its PIN is blocked.
 func (a *Agent) pinBlocked() bool {
 	b, ok := a.key.(hwkey.Blocker)
 	return ok && b.PINBlocked()
 }
 
-// probeKey is the session key's State, remembering whether the key has been
+// probeKey is the sign-in key's State, remembering whether the key has been
 // seen absent since it was last seen present: a locked key is "back" only
 // after that.
 func (a *Agent) probeKey() hwkey.State {

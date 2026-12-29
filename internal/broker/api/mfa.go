@@ -74,7 +74,7 @@ type MFAProofRequest struct {
 	Challenge   string   `json:"challenge"`
 	Method      string   `json:"method"`                // hardware_key_touch | idp_mfa
 	Signature   string   `json:"signature,omitempty"`   // touch: base64url over MFAMessage
-	Attestation []string `json:"attestation,omitempty"` // touch: base64url DER: [touch slot, f9 device, session slot]
+	Attestation []string `json:"attestation,omitempty"` // touch: base64url DER: [touch slot, f9 device, sign-in slot]
 }
 
 // MFAProofResponse is POST /v1/mfa's 200.

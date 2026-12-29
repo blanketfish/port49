@@ -182,7 +182,7 @@ type BrokerConfig struct {
 	ClientCAFile string `yaml:"-"`
 	// SpentClientCAFile is the broker-wide client_ca_file that broker.identity replaced: read only to be refused with the
 	// lines to write in its place.
-	SpentClientCAFile string `yaml:"client_ca_file"`
+	SpentClientCAFile string `yaml:"client_ca_file" docgen:"skip"`
 	// Identity is broker.identity resolved (plan 7h): the verifier lists.
 	// Always set once checked. ClientCAFile is then its x509 anchor, "" on an
 	// OIDC-only broker.
@@ -345,12 +345,12 @@ type EtcdConfig struct {
 	// Prefix is the keyspace: default /port49/, and it must start with /.
 	Prefix string `yaml:"prefix"`
 	// Port49d and Broker are each component's own identity, its CN etcd's
-	// user. Each file names its own alone: port49d.yaml the daemon's, and
+	// user. Each file names its own alone: port49d.yaml port49d's, and
 	// port49-broker.yaml the broker's (plan 7e, Ruling 1).
 	Port49d EtcdIdentity  `yaml:"port49d"`
 	Broker  *EtcdIdentity `yaml:"broker"`
 	// Roles is enforced (the default) or unenforced: whether port49d
-	// refuses to start when the daemon's identity can do more than its role.
+	// refuses to start when port49d's identity can do more than its role.
 	Roles string `yaml:"roles"`
 	// CallTimeout bounds each token and context call: default 500ms, 10ms to 5s.
 	CallTimeout time.Duration `yaml:"call_timeout"`
@@ -1524,9 +1524,9 @@ func brokerRefusalTable(f fileConfig) []brokerRefusal {
 		{"broker.revocations_file", f.Broker != nil && f.Broker.RevocationsFile != "",
 			"on etcd the store keeps the revocations"},
 		{"stores.directory.etcd.port49d", f.Stores.Directory != nil && f.Stores.Directory.Etcd != nil &&
-			(f.Stores.Directory.Etcd.Port49d != EtcdIdentity{}), "the daemon's etcd identity is port49d's alone"},
+			(f.Stores.Directory.Etcd.Port49d != EtcdIdentity{}), "port49d's etcd identity is port49d's alone"},
 		{"stores.session.etcd.port49d", f.Stores.Session != nil && f.Stores.Session.Etcd != nil &&
-			(f.Stores.Session.Etcd.Port49d != EtcdIdentity{}), "the daemon's etcd identity is port49d's alone"},
+			(f.Stores.Session.Etcd.Port49d != EtcdIdentity{}), "port49d's etcd identity is port49d's alone"},
 		{"lab.fault_file", lab.FaultFile != "", "the lab's fault switch is port49d's"},
 		{"lab.session_attributes", len(lab.SessionAttributes) > 0, "the lab's answers are port49d's"},
 		{"lab.command_attributes", len(lab.CommandAttributes) > 0, "the lab's answers are port49d's"},
@@ -2340,7 +2340,7 @@ func checkStore(at string, s storeYAML, session bool, role Role, hasBroker, hasP
 				"its own; set cert_file and key_file there to that user's certificate and key")
 		}
 		if e.Port49d != (EtcdIdentity{}) {
-			return StoreConfig{}, errors.New(at + ".etcd.port49d: the daemon's identity is port49d's alone; remove " +
+			return StoreConfig{}, errors.New(at + ".etcd.port49d: port49d's etcd identity is port49d's alone; remove " +
 				"it from port49-broker.yaml")
 		}
 		if s.Etcd.HealthSet != nil {

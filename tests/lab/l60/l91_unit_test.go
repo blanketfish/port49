@@ -12,10 +12,10 @@ import (
 const l91StatusBefore = `roots: from broker 127.0.0.1:41000
 module: /usr/lib/x86_64-linux-gnu/libykcs11.so.2 (found)
 token: YubiKey PIV #<serial>
-ok    session_slot
+ok    sign_in_slot
 ok    touch_slot
 ok    attestation_roots
-ok    session_attested
+ok    sign_in_attested
 ok    touch_attested
 ok    touch_policy
 ok    same_token
@@ -96,7 +96,7 @@ func TestL91VerdictDNeedsTheAgentsTouchKey(t *testing.T) {
 }
 
 func TestL91VerdictEIsSnakeCaseAndHoldsNoSerialOrPIN(t *testing.T) {
-	good := `{"token":"YubiKey PIV #<serial>","roots":"from broker b","ready":true,"checks":[{"name":"session_slot","ok":true,"why":""}]}` + "\n"
+	good := `{"token":"YubiKey PIV #<serial>","roots":"from broker b","ready":true,"checks":[{"name":"sign_in_slot","ok":true,"why":""}]}` + "\n"
 	if v := l91VerdictE(result{code: 0, stdout: good}); !v.pass {
 		t.Fatalf("%v", v)
 	}

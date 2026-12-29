@@ -152,7 +152,7 @@ func TestRevokeOthersMarksAPrincipalAndEndsAKey(t *testing.T) {
 	}
 	mark := decodeRevoke(t, f.revokeAs(t, "bob@example.com", `{"principal":"user:alice@example.com"}`))
 	if mark.By != "principal" || !mark.Standing || mark.Saved != nil || mark.Subject != "netops" ||
-		!strings.Contains(mark.Text, "lift it with `port49 revoke --undo` and the same principal or certificate") {
+		!strings.Contains(mark.Text, "undo it with `port49 revoke --undo` and the same principal or certificate") {
 		t.Fatalf("bob's revocation of alice: %+v", mark)
 	}
 	rv, err := f.st.GetRevocation(ctx, store.RevocationPrincipal, alicePrincipal)
@@ -164,9 +164,9 @@ func TestRevokeOthersMarksAPrincipalAndEndsAKey(t *testing.T) {
 		t.Fatalf("alice's mint after the mark: %s", answer(w))
 	}
 	again := decodeRevoke(t, f.revokeAs(t, "bob@example.com", `{"principal":"`+alice2+`"}`))
-	if !strings.HasSuffix(again.Text, "lift it with `port49 revoke --undo` and the same principal or certificate "+
+	if !strings.HasSuffix(again.Text, "undo it with `port49 revoke --undo` and the same principal or certificate "+
 		"(it needs api: undo_revocations and a press of your security key)") {
-		t.Fatalf("the lift note: %s", again.Text)
+		t.Fatalf("the undo note: %s", again.Text)
 	}
 }
 
@@ -177,7 +177,7 @@ func TestARevocationBodyIsOneForm(t *testing.T) {
 	for body, want := range map[string]string{
 		`{}`: "name", `{"principal":"user:alice@example.com","device":"leaf1","username":"alice"}`: "not both",
 		`{"mine":true,"principal":"user:alice@example.com"}`: "not both",
-		`{"sid":"9c2b"}`: "OIDC", `{"principal":"user:alice@example.com","lift":true}`: "not a revocation request",
+		`{"sid":"9c2b"}`: "OIDC", `{"principal":"user:alice@example.com","undo":true}`: "not a revocation request",
 		`{"device":"leaf 1","username":"alice"}`: "printable", `{"device":"leaf1"}`: "name",
 		`{"principal":"alice@example.com"}`:                   "begins user:",
 		`{"mine":true}{"principal":"user:alice@example.com"}`: "not a revocation request",
@@ -362,7 +362,7 @@ func TestARevocationsFallbackNamesTheProcess(t *testing.T) {
 		f.b.Store = putRevocationFails{tokensByPrincipalFails{f.st}}
 		_, err = f.b.Revoke(context.Background(), RevokeRequest{Principal: alicePrincipal})
 		if err == nil || !strings.HasSuffix(err.Error(), c.stop) || strings.Contains(err.Error(), c.wrong) ||
-			!strings.Contains(err.Error(), "this "+f.b.proc()+" denies what it names, until a lift on this "+f.b.proc()) {
+			!strings.Contains(err.Error(), "this "+f.b.proc()+" denies what it names, until an undo on this "+f.b.proc()) {
 			t.Errorf("proc %q unrecorded: %v", c.proc, err)
 		}
 	}
@@ -372,7 +372,7 @@ func TestARevocationsFallbackNamesTheProcess(t *testing.T) {
 // is made: POST /v1/revocations/lift, under undo_revocations (plan 12b).
 func TestALiftOnTheRevokeEndpointNamesTheLiftEndpoint(t *testing.T) {
 	f := newFixtureWithPolicy(t, 8, sharedPolicy)
-	w := f.revokeAs(t, "bob@example.com", `{"principal":"user:alice@example.com","lift":true}`)
+	w := f.revokeAs(t, "bob@example.com", `{"principal":"user:alice@example.com","undo":true}`)
 	if w.Code != 400 || !strings.Contains(w.Body.String(), "a lift is POST /v1/revocations/lift") {
 		t.Errorf("%d %s", w.Code, w.Body)
 	}

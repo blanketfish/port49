@@ -6,6 +6,13 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/testutil"
+
+	"github.com/blanketfish/port49/internal/daemon/metrics"
+	"github.com/blanketfish/port49/internal/store"
 )
 
 // An old key command or flag of port49d says its new name, in one line, and makes nothing.
@@ -96,5 +103,22 @@ func TestStoreStatusSaysWhoCanReadTheConfig(t *testing.T) {
 		if code != 1 || !strings.Contains(errw.String(), w) {
 			t.Errorf("exit %d, printed %q, want %q", code, errw.String(), w)
 		}
+	}
+}
+
+// A mark of an unknown kind is said by its key and counted as by="unknown": loud, and no start or login stops.
+func TestAnUnknownMarkIsSaidAndCounted(t *testing.T) {
+	m := metrics.New(prometheus.NewRegistry())
+	var out bytes.Buffer
+	marks := store.NewMarks()
+	watchUnknownMarks(marks, m, "port49d", &out)
+	marks.Set(store.Revocation{Kind: "cert", Key: "CN=Corp CA|0a", At: time.Unix(1_000_000, 0)}, true)
+	for _, w := range []string{"port49d: store: the revocation of CN=Corp CA|0a has the kind \"cert\"", "enforces nothing", "unknown kind"} {
+		if !strings.Contains(out.String(), w) {
+			t.Errorf("the line lacks %q: %q", w, out.String())
+		}
+	}
+	if got := testutil.ToFloat64(m.RevocationsInForce.WithLabelValues("unknown")); got != 1 {
+		t.Errorf("by=unknown is %v", got)
 	}
 }

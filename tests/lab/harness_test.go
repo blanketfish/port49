@@ -1754,7 +1754,7 @@ func rowsFor(sel []platform, optIn bool) []platform {
 //
 // A username per login is also what makes the decision log readable as a set of
 // sessions: the username is written on every record whether or not a context
-// lookup found anything, so it is the only session key the log always carries
+// lookup found anything, so it is the only sign-in key the log always carries
 // (see portStability in register_test.go, which was measuring the wrong set
 // until it grouped by this).
 //

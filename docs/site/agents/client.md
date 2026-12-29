@@ -80,14 +80,14 @@ A device that accepts `hardware_key_touch` needs two keys on one YubiKey:
 
 | Key | Slot | Made with | Config key |
 |---|---|---|---|
-| The session key, which signs the login and each refresh | `9a`, or `9e` with `--sign-in-slot 9e` | PIN once, touch never | [`sign_in_key`](../reference/config/client.md#sign_in_key) |
+| The sign-in key, which signs the login and each refresh | `9a`, or `9e` with `--sign-in-slot 9e` | PIN once, touch never | [`sign_in_key`](../reference/config/client.md#sign_in_key) |
 | The touch key, which signs a challenge for each device that asks | `9c`, or `82` to `95` with `--touch-slot` | touch always | [`touch_key`](../reference/config/client.md#touch_key) |
 
 The broker checks that both attestations chain to Yubico's roots and name the same device. [`port49 hwkey status`](../reference/commands/port49.md#port49-hwkey-status) says which roots it uses: piped, on its first line, `roots: from broker <host>` or
 `roots: --roots <file>`; at a terminal, on the `Roots:` line under `Security key:`. A wrong `--roots` file can make `status` say ready for a key the broker refuses, or the reverse. It can't grant
 anything, because the broker applies its own roots.
 
-- The checks are `session_slot`, `touch_slot`, `attestation_roots`, `session_attested`, `touch_attested`, `touch_policy` and
+- The checks are `sign_in_slot`, `touch_slot`, `attestation_roots`, `sign_in_attested`, `touch_attested`, `touch_policy` and
   `same_token`. `status` alone adds `config_sign_in_key`, `config_touch_key`, `issued_certificate`, `certificate_expiry` and `agent`.
 - If the roots can't be fetched, it exits 2: the broker is unreachable, its certificate isn't from the configured CA (a trust failure:
   find out why before you use `--roots`), or it serves no roots because
@@ -95,7 +95,7 @@ anything, because the broker applies its own roots.
   isn't set.
 - `setup` asks before it replaces an `sign_in_key` or `touch_key` that names another key. With no terminal it changes nothing and exits
   1. It reports a key from `/etc/port49/config.yaml` and doesn't edit it. With several tokens it lists them and exits 2: use
-  `--security-key N`. A session key in the TPM, a file or the Secure Enclave is reported as not on a token.
+  `--security-key N`. A sign-in key in the TPM, a file or the Secure Enclave is reported as not on a token.
 - The PKCS#11 module is the `--module` flag, else the `module-path` of a key in the config, else a probe: `libykcs11.so.2` and
   `libykcs11.so` under `/usr/lib/<multiarch>/`, and `/usr/lib64/libykcs11.so.2`. On macOS nothing is probed. A module that another user
   could replace is refused. On macOS the `admin` group may write it, because it owns Homebrew's prefix.

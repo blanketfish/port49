@@ -189,7 +189,7 @@ func Verify(a Anchors, device, slot *x509.Certificate, now time.Time) (Attestati
 // VerifyPair is the check a per-login touch proof and an admin call's touch both
 // make of the pair of slots a security key proves from (decision 45 ruling 12;
 // decision 55 ruling 16): the touch slot's attestation verifies, then the
-// session slot's, against the anchors through the one device certificate; both
+// sign-in slot's, against the anchors through the one device certificate; both
 // name the same device serial; and the touch key's policy is always-touch. The
 // broker and `port49 hwkey` call it and repeat none of it. A refusal returns
 // the broker's fixed word, safe in a record, and the error that holds the
@@ -207,7 +207,7 @@ func VerifyPair(a Anchors, device, session, touch *x509.Certificate, now time.Ti
 	// Both slots verified against the one device certificate, so what can
 	// differ is the serial each slot certificate names.
 	if t.Serial != s.Serial {
-		return s, t, "device_mismatch", errors.New("pivattest: the touch key and the session key are not attested by the same device")
+		return s, t, "device_mismatch", errors.New("pivattest: the touch key and the sign-in key are not attested by the same device")
 	}
 	if t.TouchPolicy != TouchAlways {
 		return s, t, "touch_policy", fmt.Errorf("pivattest: the touch key's attestation must carry touch policy always (it says %s)",

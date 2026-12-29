@@ -149,7 +149,7 @@ func (s rolesSection) print(w io.Writer) {
 	if s.name == "" {
 		fmt.Fprintf(w, "# port49 roles for keyspace %s. Run as etcd's root user, once.\n", s.d.Prefix)
 		// What the daemon's role is worth, no more than spec §12 says.
-		fmt.Fprintln(w, "# port49_daemon cannot write a revocation mark, so it cannot lift a revocation by")
+		fmt.Fprintln(w, "# port49_daemon cannot write a revocation mark, so it cannot undo a revocation by")
 		fmt.Fprintln(w, "# principal or certificate. The daemon's credential cannot write a mark, meta/, the")
 		fmt.Fprintln(w, "# ledger record or the superseded record; port49d holds it alone. Under")
 		fmt.Fprintln(w, "# stores.directory.etcd.roles: unenforced the daemon's is as wide as the broker's.")

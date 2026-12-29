@@ -16,7 +16,7 @@ import (
 	"github.com/blanketfish/port49/internal/testpki"
 )
 
-// A session key unlocked from pin-source leaves s.pin empty, so the touch key
+// A sign-in key unlocked from pin-source leaves s.pin empty, so the touch key
 // on the same token has no PIN to be unlocked with. The token's login is the
 // application's, shared by its sessions, so the touch key reads it back and
 // goes Present with no PIN sent (final re-review M14).
@@ -31,7 +31,7 @@ func TestATouchKeyOnTheTokenOfAPINSourceSessionKeyGoesPresent(t *testing.T) {
 	cfg := &agent.Config{Cert: cert}
 	t.Cleanup(func() { _ = cert.PrivateKey.(hwkey.Key).Close() })
 	if st := cert.PrivateKey.(hwkey.Key).State(); st != hwkey.Present {
-		t.Fatalf("the session key is %v after its pin-source login", st)
+		t.Fatalf("the sign-in key is %v after its pin-source login", st)
 	}
 	logins := pkcs11.LoginCalls()
 	sf := &sessionFlags{touchKey: touchRef}

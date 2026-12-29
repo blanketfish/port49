@@ -240,7 +240,7 @@ func TestARevokedLeafIsRefusedAndRevoked(t *testing.T) {
 	// answered from the mark, and the mark a CA's revocation wrote says so:
 	// it never offers an operator's lift, which the CA's list would undo at
 	// the next bind.
-	t.Run("a CA's mark offers no lift", func(t *testing.T) {
+	t.Run("a CA's mark offers no undo", func(t *testing.T) {
 		f := newFixture(t, 8)
 		fs := withStatus(t, f, "refuse", nil)
 		addr, _ := serveWithStatus(t, f, DefaultListenerLimits)

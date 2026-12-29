@@ -78,11 +78,11 @@ func TestTheAgentTouchesOncePerCall(t *testing.T) {
 // reason is the agent's, and the broker has no record of the call.
 func TestAnUnusableTouchKeySendsNothing(t *testing.T) {
 	r := newRealRigWith(t, realOpts{mfa: true, admin: true})
-	r.a.touchUnusable = "your session key is in the TPM"
+	r.a.touchUnusable = "your sign-in key is in the TPM"
 	r.a.touch = nil
 	_, err := r.a.Admin(context.Background(), revokeCall(bobBody))
 	var un *TouchUnusableError
-	if !errors.As(err, &un) || !strings.Contains(err.Error(), "your session key is in the TPM") {
+	if !errors.As(err, &un) || !strings.Contains(err.Error(), "your sign-in key is in the TPM") {
 		t.Fatalf("got %v, want a *TouchUnusableError naming the reason", err)
 	}
 	if r.logRecords(t, "admin_touch", "") != 0 || r.logRecords(t, "revoke", "") != 0 {

@@ -34,7 +34,7 @@ func TestMarksNameAContextByPrincipalOrCertificate(t *testing.T) {
 	}
 	m.Set(Revocation{Kind: RevocationPrincipal, Key: alice.Principal}, false)
 	if !m.RevokedAt(alice).IsZero() || m.Len() != 0 {
-		t.Fatal("a lifted mark")
+		t.Fatal("a undone mark")
 	}
 	m.Set(Revocation{Kind: RevocationCert, Key: CertKey("CN=Corp CA", "0a"), At: at}, true)
 	if !m.RevokedAt(alice).Equal(at) {
@@ -450,7 +450,7 @@ func TestAReloadKeepsAMarkStillUnwritten(t *testing.T) {
 	m.Set(alice, true)  // marked again, written
 	LoadMarks(ctx, empty, m, nil)
 	if m.Holds(alice.Kind, alice.Key) {
-		t.Fatal("a lifted unwritten mark stayed unwritten")
+		t.Fatal("a undone unwritten mark stayed unwritten")
 	}
 
 	// The watch: a put shows the store holds it; a lift lifts it.
@@ -499,13 +499,13 @@ func TestAKeptMarkStandsThroughAReloadUntilAWatchedLift(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := LoadMarks(ctx, &markFeed{}, m, on); err != nil || m.Holds(alice.Kind, alice.Key) {
-		t.Fatalf("a mark the store held again was kept past its lift: %v %v", m.All(), err)
+		t.Fatalf("a mark the store held again was kept past its undo: %v %v", m.All(), err)
 	}
 	m.Set(alice, true)
 	m.Keep(alice)
 	m.Set(alice, false) // a lift the watch delivered
 	if _, err := LoadMarks(ctx, &markFeed{}, m, on); err != nil || m.Holds(alice.Kind, alice.Key) {
-		t.Fatalf("a watched lift: %v %v", m.All(), err)
+		t.Fatalf("a watched undo: %v %v", m.All(), err)
 	}
 }
 
@@ -569,8 +569,8 @@ func TestTheUnrecordedFlagIsCleared(t *testing.T) {
 				t.Fatalf("the first load told %v", got)
 			}
 		},
-		"Put":    func(m *Marks) { m.Put(alice) },
-		"a lift": func(m *Marks) { m.Set(alice, false); m.Pend(alice) }, // and a fresh Revoke, in flight
+		"Put":     func(m *Marks) { m.Put(alice) },
+		"an undo": func(m *Marks) { m.Set(alice, false); m.Pend(alice) }, // and a fresh Revoke, in flight
 	} {
 		m := NewMarks()
 		m.Pend(alice)
@@ -641,7 +641,7 @@ func TestMarksGetCarriesTheOrigin(t *testing.T) {
 	}
 	m.Set(Revocation{Kind: RevocationCert, Key: "CN=CA|1f"}, false)
 	if _, ok := m.Get(RevocationCert, "CN=CA|1f"); ok {
-		t.Fatal("a lifted mark is still got")
+		t.Fatal("a undone mark is still got")
 	}
 	var none *Marks
 	if _, ok := none.Get(RevocationPrincipal, "user:a"); ok {
@@ -780,7 +780,7 @@ func TestTheFloorIsWhatTheMarksFeedDelivered(t *testing.T) {
 	// The floor rises once the event is applied, so the lift is there by then.
 	waitFor(t, func() bool { return m.ConfirmedRevision() == 16 })
 	if m.Holds(alice.Kind, alice.Key) {
-		t.Fatal("the floor passed a lift that was not applied")
+		t.Fatal("the floor passed an undo that was not applied")
 	}
 	var none *Marks
 	if none.ConfirmedRevision() != 0 {
@@ -816,7 +816,7 @@ func TestAFailedWriteIsMatchedByKindKeyAndTime(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !m.FailedWrite(back.Kind, back.Key, back.At) {
-		t.Fatal("the writer's own mark, after a lift and a JSON round trip, is not its failed write")
+		t.Fatal("the writer's own mark, after an undo and a JSON round trip, is not its failed write")
 	}
 	if m.FailedWrite(mine.Kind, mine.Key, mine.At.Add(time.Millisecond)) {
 		t.Fatal("another process's mark of the same key, at another time, matched")
@@ -855,7 +855,7 @@ func TestTheLandedAfterLiftFlagRidesWithTheMark(t *testing.T) {
 	m.Set(r, false)
 	m.Set(Revocation{Kind: r.Kind, Key: r.Key, At: time.Unix(13, 0)}, true)
 	if got, _ := m.Get(r.Kind, r.Key); got.LandedAfterLift || m.Flagged() != 0 {
-		t.Fatal("a lift kept the flag for the next mark")
+		t.Fatal("an undo kept the flag for the next mark")
 	}
 }
 
@@ -1017,5 +1017,37 @@ func TestAHeldMarkThatGainsTheFlagIsToldOnce(t *testing.T) {
 	defer mu.Unlock()
 	if len(tells) != 1 || !tells[0].Standing || !tells[0].LandedAfterLift || watched.Flagged() != 1 {
 		t.Fatalf("the watch told %+v, %d flagged", tells, watched.Flagged())
+	}
+}
+
+// A mark of a kind this port49 does not know (one a newer or an older port49 wrote) names no principal and no certificate, so it enforces
+// nothing; it is never silent: the set counts it by itself and names it to whoever listens, once.
+func TestAMarkOfAKindNobodyKnowsEnforcesNothingAndIsCounted(t *testing.T) {
+	at := time.Unix(1_000_000, 0).UTC()
+	m := NewMarks()
+	var said []Revocation
+	var unknown int
+	m.OnUnknown(func(r Revocation) { said = append(said, r) })
+	m.CountUnknown(func(n int) { unknown = n })
+	old := Revocation{Kind: "cert", Key: CertKey("CN=Corp CA", "0a"), At: at}
+	m.Set(old, true)
+	m.Set(old, true)
+	if len(said) != 1 || said[0].Kind != "cert" || unknown != 1 {
+		t.Fatalf("said %+v, counted %d", said, unknown)
+	}
+	if got := m.Standing("", old.Key); !got.IsZero() {
+		t.Fatalf("a mark of an unknown kind stands for its key: %v", got)
+	}
+	if all := m.All(); len(all) != 1 || all[0].Kind != "cert" {
+		t.Fatalf("the list lacks it: %+v", all)
+	}
+	var principals, certs int
+	m.Count(func(p, c int) { principals, certs = p, c })
+	if principals != 0 || certs != 0 {
+		t.Fatalf("an unknown mark is counted as a principal or certificate: %d %d", principals, certs)
+	}
+	m.Set(old, false)
+	if unknown != 0 || m.Len() != 0 {
+		t.Fatalf("after it is deleted: counted %d, %d marks", unknown, m.Len())
 	}
 }

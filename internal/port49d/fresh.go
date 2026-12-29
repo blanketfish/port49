@@ -42,7 +42,7 @@ func keepFresh(ctx context.Context, h *dirHandle, fresh *store.Freshness, timeou
 				break
 			}
 			fmt.Fprintf(out, "%s: directory store: not answering (%s): serving from the cache %s; revocations, "+
-				"lifts, enrollments, unlocks and second-factor resets are refused until it answers\n", proc,
+				"undoing a revocation, enrollments, unlocks and second-factor resets are refused until it answers\n", proc,
 				printsafeErr(err), confirmedText(age, ok))
 		case store.Resumed:
 			if shared {

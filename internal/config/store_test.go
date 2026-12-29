@@ -139,7 +139,7 @@ func TestEachRoleHoldsItsOwnIdentityAlone(t *testing.T) {
 		{"the broker with no identity", RoleBroker, func(s *storeYAML) { brk(s); s.Etcd.Broker = nil }, true, false,
 			"stores.directory.etcd.broker is missing"},
 		{"the broker naming the daemon's identity", RoleBroker, func(*storeYAML) {}, true, false,
-			"stores.directory.etcd.port49d: the daemon's identity is port49d's alone"},
+			"stores.directory.etcd.port49d: port49d's etcd identity is port49d's alone"},
 		{"the broker on memory", RoleBroker, func(s *storeYAML) { *s = storeYAML{} }, true, false,
 			"port49-broker runs on etcd"},
 	} {

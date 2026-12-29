@@ -237,9 +237,9 @@ port49-broker revoke --offline [--config FILE] --list
 
 While a broker is running, use `port49 revoke` instead. It writes to the etcd store, and port49d follows it from there. Run it as the user the broker runs as.
 
-It locks the person or certificate out until someone lifts it, and that includes your own.
+It locks the person or certificate out until someone undoes it, and that includes your own.
 
-After --undo, another host's broker can put the revocation back when it starts. Once a broker is running, lift it again with `port49 revoke --undo`.
+After --undo, another host's broker can put the revocation back when it starts. Once a broker is running, undo it again with `port49 revoke --undo`.
 
 | Flag | Takes | Meaning |
 |---|---|---|

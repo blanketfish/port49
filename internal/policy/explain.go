@@ -445,7 +445,7 @@ func (e Explanation) RenderWithoutAttributes(w io.Writer) { e.render(w, false) }
 func (e Explanation) render(w io.Writer, attributes bool) {
 	if !e.Revoked.IsZero() {
 		fmt.Fprintf(w, "deny %s\n  a revocation stands against %s since %s: the broker mints nothing for it until "+
-			"an operator lifts it (port49 revoke --undo)\n", decision.CredentialRevoked, e.Subject,
+			"an operator undoes it (port49 revoke --undo)\n", decision.CredentialRevoked, e.Subject,
 			e.Revoked.UTC().Format(time.RFC3339))
 		return
 	}

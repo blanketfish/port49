@@ -276,8 +276,8 @@ func TestTouchKeyIsReportedOnlyOnTheSessionToken(t *testing.T) {
 		{"same token", session, &fakeToken{fakeKey: newFakeKey(t, hwkey.Present), module: "/usr/lib/libykcs11.so", serial: "123"}, true, ""},
 		{"another token", session, &fakeToken{fakeKey: newFakeKey(t, hwkey.Present), module: "/usr/lib/libykcs11.so", serial: "999"}, false, "another token"},
 		{"another module", session, &fakeToken{fakeKey: newFakeKey(t, hwkey.Present), module: "/usr/lib/other.so", serial: "123"}, false, "another token"},
-		{"a TPM session key", newFakeKey(t, hwkey.Present), &fakeToken{fakeKey: newFakeKey(t, hwkey.Present), module: "/m.so", serial: "123"}, false, "not on a PKCS#11 token"},
-		{"a file session key", nil, &fakeToken{fakeKey: newFakeKey(t, hwkey.Present), module: "/m.so", serial: "123"}, false, "not on a PKCS#11 token"},
+		{"a TPM sign-in key", newFakeKey(t, hwkey.Present), &fakeToken{fakeKey: newFakeKey(t, hwkey.Present), module: "/m.so", serial: "123"}, false, "not on a PKCS#11 token"},
+		{"a file sign-in key", nil, &fakeToken{fakeKey: newFakeKey(t, hwkey.Present), module: "/m.so", serial: "123"}, false, "not on a PKCS#11 token"},
 		{"a touch key that is no token key", session, newFakeKey(t, hwkey.Present), false, "not a PKCS#11 key"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -331,7 +331,7 @@ func TestUnlockReachesAUsableTouchKeyOnly(t *testing.T) {
 	}
 }
 
-// Status carries the store the session key sits in, one word of a closed set
+// Status carries the store the sign-in key sits in, one word of a closed set
 // and never a reference: `port49 hwkey` and the login's remedy lines choose by
 // it, not by matching a message (decision 55 ruling 16).
 func TestStatusCarriesTheSessionKeyStore(t *testing.T) {

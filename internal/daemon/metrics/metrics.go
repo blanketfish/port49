@@ -985,7 +985,7 @@ func New(reg prometheus.Registerer) *Metrics {
 		Revocations: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_revocations_total",
 			Help: "Revocations, by what was revoked and outcome: principal (a person or workload), certificate, self (someone's own sessions) or key (one username on one device)."}, []string{"by", "outcome"}),
 		RevocationsInForce: prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "port49_revocations_in_force",
-			Help: "Revocations in force now, by what was revoked."}, []string{"by"}),
+			Help: "Revocations in force now, by what was revoked: principal, certificate, or unknown (a revocation of a kind this port49 does not know: it locks nobody out)."}, []string{"by"}),
 		RevocationsFileFailed: prometheus.NewGauge(prometheus.GaugeOpts{Name: "port49_revocations_file_failed",
 			Help: "1 while the broker cannot write broker.revocations_file. A restart now would forget a revocation."}),
 		CertStatusChecks: prometheus.NewCounterVec(prometheus.CounterOpts{Name: "port49_cert_status_checks_total",

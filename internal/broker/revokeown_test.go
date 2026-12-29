@@ -267,8 +267,8 @@ func TestSelfAndKeyRevocationsSayWhatTheyDid(t *testing.T) {
 	}
 	// A standing mark made over HTTP says where it is lifted (decision 34).
 	mark := RevokeReport{By: ByPrincipal, Request: RevokeRequest{Principal: alice2},
-		Mark: store.Revocation{Kind: store.RevocationPrincipal, At: at}, LiftNote: "the lift is made on X"}
-	if got := mark.Text(); !strings.HasSuffix(got, "\nthe lift is made on X") {
+		Mark: store.Revocation{Kind: store.RevocationPrincipal, At: at}, LiftNote: "the undo is made on X"}
+	if got := mark.Text(); !strings.HasSuffix(got, "\nthe undo is made on X") {
 		t.Fatalf("mark: %s", got)
 	}
 }

@@ -93,15 +93,15 @@ func TestOfflineRevokeOnPort49d(t *testing.T) {
 	stop()
 
 	// The lift removes it.
-	if code, _, say := offline("--principal", alice, "--undo"); code != 0 || !strings.Contains(say, "lifted") {
-		t.Fatalf("lift: exit %d: %s", code, say)
+	if code, _, say := offline("--principal", alice, "--undo"); code != 0 || !strings.Contains(say, "undone") {
+		t.Fatalf("undo: exit %d: %s", code, say)
 	}
 	if code, _, say := offline("--list"); code != 0 || !strings.Contains(say, "no revocation is in force") {
-		t.Fatalf("the list after the lift: exit %d: %s", code, say)
+		t.Fatalf("the list after the undo: exit %d: %s", code, say)
 	}
 	addr, _ = startDaemonOn(t, cfgPath, &out)
 	if status, body, err := postAsAlice(pki, addr); err != nil || status != http.StatusOK {
-		t.Fatalf("alice's mint after the lift: %d %q %v", status, body, err)
+		t.Fatalf("alice's mint after the undo: %d %q %v", status, body, err)
 	}
 }
 

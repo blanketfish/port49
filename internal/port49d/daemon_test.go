@@ -479,7 +479,7 @@ func TestTheDaemonsReloadHookKeepsWhatTheStoreLost(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "port49d: store: 1 revocation(s) this port49d enforces are missing from "+
 		"the store as its marks feed reloads") || !strings.HasSuffix(out.String(),
-		"and stay in force here (to release one lifted on purpose, revoke it again on port49-broker, then lift "+
+		"and stay in force here (to release one undone on purpose, revoke it again on port49-broker, then undo "+
 			"it with port49 revoke --undo, or restart this port49d after checking that the store is reachable, because a start waits for it): principal user:alice@example.com\n") {
 		t.Fatalf("said %q", out.String())
 	}
@@ -487,7 +487,7 @@ func TestTheDaemonsReloadHookKeepsWhatTheStoreLost(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !enforced.Holds(alice.Kind, alice.Key) || !enforced.Holds(carol.Kind, carol.Key) {
-		t.Fatalf("the reload lifted a kept mark: %+v", enforced.All())
+		t.Fatalf("the reload undone a kept mark: %+v", enforced.All())
 	}
 	if n := testutil.ToFloat64(rescans); n != 2 {
 		t.Fatalf("counted %v rescans, want 2", n)
@@ -565,7 +565,7 @@ func TestADaemonsMarksLoadKeepsBeforeEachAttempt(t *testing.T) {
 	if !enforced.Holds(alice.Kind, alice.Key) || !strings.Contains(out.String(),
 		"port49d: store: 1 revocation(s) this port49d enforces are missing from the store as it starts again "+
 			"after a store gone") {
-		t.Fatalf("a restore between attempts lifted alice's mark: %v\n%s", enforced.All(), out.String())
+		t.Fatalf("a restore between attempts undone alice's mark: %v\n%s", enforced.All(), out.String())
 	}
 
 	first := store.NewMarks()

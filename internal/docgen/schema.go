@@ -107,7 +107,8 @@ func walk(t reflect.Type, path string, active map[reflect.Type]bool, refused map
 				continue
 			}
 			name, inline := yamlName(f)
-			if name == "-" || refused[name] {
+			// docgen:"skip" is a key the loader reads only to refuse it with what to write instead.
+			if name == "-" || refused[name] || f.Tag.Get("docgen") == "skip" {
 				continue
 			}
 			if inline {

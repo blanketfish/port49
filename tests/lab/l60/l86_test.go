@@ -125,7 +125,7 @@ func l86VerdictB(c result, list result, target string) l86Verdict {
 	return l86Verdict{true, fmt.Sprintf("exit 1 with the timeout line after %s; no mark", c.took.Round(100*time.Millisecond))}
 }
 
-// l86VerdictC: the session key was issued by the OIDC sign-in (the login exited 0,
+// l86VerdictC: the sign-in key was issued by the OIDC sign-in (the login exited 0,
 // said the certificate is the sign-in's, asked the token's PIN once, and the
 // broker's log holds a permitted issue record), and the admin call with that key
 // succeeds with one touch. The cell pins sign_in_key_store: pkcs11, which refuses
@@ -148,7 +148,7 @@ func l86VerdictC(login, call result, issued bool, pinPrompts, touches int) l86Ve
 	case touches != 1:
 		return l86Verdict{false, fmt.Sprintf("Ryan counted %d touches, want 1", touches)}
 	}
-	return l86Verdict{true, "the OIDC-issued session key in the token's slot made the admin call succeed with one touch"}
+	return l86Verdict{true, "the OIDC-issued sign-in key in the token's slot made the admin call succeed with one touch"}
 }
 
 // l86VerdictC9e is the proxy's: a lab-CA certificate in slot 9e, no OIDC. It can fail
@@ -494,7 +494,7 @@ func TestL86B(t *testing.T) {
 
 // Cell (c): the real OIDC path (row L86 (c); L60 cell (g)'s open issued-key cell). The
 // lab's Keycloak and an in-process broker that verifies its ID tokens and issues
-// certificates; `port49 login --oidc` with sign_in_key_store: pkcs11, so the session key
+// certificates; `port49 login --oidc` with sign_in_key_store: pkcs11, so the sign-in key
 // is the key Ryan made in slot 9e and the certificate is the broker's, issued for the
 // sign-in; then one admin call with the same token's touch key, one touch.
 func TestL86C(t *testing.T) {

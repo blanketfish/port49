@@ -93,21 +93,21 @@ last `refresh` or `revoke` record.
 
 ## "The principal was revoked" {#it-says-the-principal-was-revoked-at}
 
-`port49` prints `this principal was revoked at <time>`. Nobody gets a token until an admin lifts it.
+`port49` prints `this principal was revoked at <time>`. Nobody gets a token until an admin undoes it.
 
 1. On **your computer**, list the revocations with [`port49 revoke`](../reference/commands/port49.md#port49-revoke):
 
     ```sh title="On your computer"
     port49 revoke --list
     ```
-2. Find out why it was made, before you lift it.
-3. If it was a mistake, [lift it](../operate/people/revoke.md):
+2. Find out why it was made, before you undo it.
+3. If it was a mistake, [undo it](../operate/people/revoke.md):
 
     ```sh title="On your computer"
     port49 revoke --principal user:alice@example.com --undo
     ```
 
-If the message says `this certificate was revoked at its CA`, a lift doesn't help. The person needs a new certificate.
+If the message says `this certificate was revoked at its CA`, an undo doesn't help. The person needs a new certificate.
 
 ## `port49 ssh` sends an empty password {#port49-ssh-sends-an-empty-password}
 

@@ -288,7 +288,7 @@ func (fb *fakeBroker) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if revoked {
 			w.Header().Set("Connection", "close")
 			writeJSON(w, 401, api.Error{Error: "credential_revoked",
-				Detail: "this principal was revoked at 2026-10-01T00:00:00Z; nothing is minted for it until an operator lifts the revocation (port49 revoke --undo)"})
+				Detail: "this principal was revoked at 2026-10-01T00:00:00Z; nothing is minted for it until an operator undoes the revocation (port49 revoke --undo)"})
 			return
 		}
 		if busy {
@@ -1224,7 +1224,7 @@ func TestTheSocketSaysARevocationWithoutSayingToLogIn(t *testing.T) {
 	t.Cleanup(func() { _ = srv.Close() })
 	_, err = NewClient(p).Token(context.Background(), TokenRequest{Device: "leaf1"})
 	if !errors.Is(err, ErrSessionOver) || err.Error() != "agent: the session is over: this principal was revoked at "+
-		"2026-10-01T00:00:00Z; nothing is minted for it until an operator lifts the revocation (port49 revoke --undo)" {
+		"2026-10-01T00:00:00Z; nothing is minted for it until an operator undoes the revocation (port49 revoke --undo)" {
 		t.Fatalf("through the socket: %v", err)
 	}
 }
@@ -1538,7 +1538,7 @@ func newRealRig(t *testing.T) *realRig { return newRealRigWith(t, realOpts{}) }
 
 // realOpts are the real rig's variations. mfa puts a per_login_mfa
 // requirement on every device, gives the broker the test PIV root, and gives
-// the agent a hardware session key and a touch key on the same fake token,
+// the agent a hardware sign-in key and a touch key on the same fake token,
 // with the attestations the broker verifies. verify is Config.VerifyBroker.
 type realOpts struct {
 	mfa    bool
@@ -1625,7 +1625,7 @@ func newRealRigWith(t *testing.T, o realOpts) *realRig {
 		ContextIdleTTL: time.Hour, EndWarning: 30 * time.Minute, GraceWindow: 5 * time.Minute, Inventory: o.inventory}
 	cfg := Config{Cert: r.alice, BrokerCA: ca.Pool(), Now: r.clock, VerifyBroker: o.verify}
 	if o.mfa {
-		// The session key is on a fake token with the touch key, and the PIV
+		// The sign-in key is on a fake token with the touch key, and the PIV
 		// root signs the attestation of each slot.
 		piv, err := testpki.NewPIV(r.now)
 		if err != nil {

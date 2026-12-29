@@ -1200,8 +1200,8 @@ func revokedRecord(now time.Time, principal string, cred store.Credential) decis
 // is said as its own (Marks.FailedWrite; post-11b, C2).
 func (b *Broker) MarkChanged(c store.MarkChange) {
 	if c.Reloaded && !c.Standing {
-		b.say("broker: a reload of the marks found the revocation of %s lifted: lifted on a broker process "+
-			"while the marks feed was down, or lost by an etcd restore; revoke it again unless it was lifted "+
+		b.say("broker: a reload of the marks found the revocation of %s undone: undone on a broker process "+
+			"while the marks feed was down, or lost by an etcd restore; revoke it again unless it was undone "+
 			"on purpose", printsafe.Line(c.Key, 160))
 	}
 	if c.Standing {
@@ -1259,26 +1259,26 @@ func (b *Broker) landedLine(r store.Revocation) string {
 	_, putBack := store.PutBackOf(r.Origin)
 	switch {
 	case err == nil && putBack && r.At.Before(l.At):
-		return fmt.Sprintf("broker: a revocation of %s made at %s was put back after the lift at %s by a "+
-			"port49-broker runner from its broker.state_dir/marks.json: its watch had not delivered the lift, which "+
-			"it cannot tell from a mark an etcd restore lost; it stands everywhere; lift it again with port49 revoke "+
-			"--undo if it was lifted on purpose", key, r.At.UTC().Format(time.RFC3339), l.At.UTC().Format(time.RFC3339))
+		return fmt.Sprintf("broker: a revocation of %s made at %s was put back after the undo at %s by a "+
+			"port49-broker runner from its broker.state_dir/marks.json: its watch had not delivered the undo, which "+
+			"it cannot tell from a mark an etcd restore lost; it stands everywhere; undo it again with port49 revoke "+
+			"--undo if it was undone on purpose", key, r.At.UTC().Format(time.RFC3339), l.At.UTC().Format(time.RFC3339))
 	case err == nil && putBack:
-		return fmt.Sprintf("broker: a revocation of %s made at %s after the lift at %s was put back by a "+
+		return fmt.Sprintf("broker: a revocation of %s made at %s after the undo at %s was put back by a "+
 			"port49-broker runner from its broker.state_dir/marks.json: the store had lost it (an etcd restore); it "+
 			"stands everywhere", key, r.At.UTC().Format(time.RFC3339), l.At.UTC().Format(time.RFC3339))
 	case errors.Is(err, store.ErrNotFound):
-		return fmt.Sprintf("broker: a revocation of %s landed after a lift; the lift's record has expired", key)
+		return fmt.Sprintf("broker: a revocation of %s landed after an undo; the undo's record has expired", key)
 	case err != nil:
-		return fmt.Sprintf("broker: a revocation of %s landed after a lift; the lift's record could not be read "+
+		return fmt.Sprintf("broker: a revocation of %s landed after an undo; the undo's record could not be read "+
 			"(%s): `port49 revoke --list` names it", key, printsafe.Line(err.Error(), 300))
 	case r.At.Before(l.At):
-		return fmt.Sprintf("broker: a revocation of %s made at %s before the lift at %s landed after it: a copy "+
+		return fmt.Sprintf("broker: a revocation of %s made at %s before the undo at %s landed after it: a copy "+
 			"sent while its writer was cut off; it stands everywhere", key, r.At.UTC().Format(time.RFC3339),
 			l.At.UTC().Format(time.RFC3339))
 	}
-	return fmt.Sprintf("broker: a revocation of %s made at %s (%s) after the lift at %s, by a writer whose marks "+
-		"feed had not yet shown the lift; it stands everywhere; check with whoever revoked before lifting", key,
+	return fmt.Sprintf("broker: a revocation of %s made at %s (%s) after the undo at %s, by a writer whose marks "+
+		"feed had not yet shown the undo; it stands everywhere; check with whoever revoked before undoing", key,
 		r.At.UTC().Format(time.RFC3339), printsafe.Line(r.Origin, 160), l.At.UTC().Format(time.RFC3339))
 }
 
@@ -1343,7 +1343,7 @@ func revokedError(rv store.Revocation) api.Error {
 		}
 	}
 	return api.Error{Error: string(decision.CredentialRevoked), Detail: fmt.Sprintf(
-		"%s was revoked at %s; nothing is minted for it until an operator lifts the revocation "+
+		"%s was revoked at %s; nothing is minted for it until an operator undoes the revocation "+
 			"(port49 revoke --undo)", what, rv.At.UTC().Format(time.RFC3339))}
 }
 

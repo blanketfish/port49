@@ -91,16 +91,16 @@ type Config struct {
 	// (brokercrl.Checker.VerifyConnection). Its error ends the connection.
 	VerifyBroker func(tls.ConnectionState) error
 	// TouchKey is the touch_key slot, nil when none is configured or it did
-	// not open. It is the agent's only when it sits on the session key's own
+	// not open. It is the agent's only when it sits on the sign-in key's own
 	// token (SameToken); Status says whether it is.
 	TouchKey hwkey.Key
 	// TouchKeyUnusable is why TouchKey is nil though touch_key is configured
 	// (it did not open), for Status.
 	TouchKeyUnusable string
-	// KeyRef is the session key's reference in canonical form, never a PIN;
+	// KeyRef is the sign-in key's reference in canonical form, never a PIN;
 	// "" for a file key. `port49 login` compares it before it opens a token.
 	KeyRef string
-	// KeyStore is where the session key lives, one word of the sign_in_key_store
+	// KeyStore is where the sign-in key lives, one word of the sign_in_key_store
 	// set (file, tpm, pkcs11, secure_enclave), never a reference. Status reports
 	// it so a remedy is chosen by it and not by matching a message.
 	KeyStore string
@@ -236,7 +236,7 @@ type Agent struct {
 	// sent as api.AgentSessionHeader on every broker request (decision 45
 	// ruling 15). It is a credential of sorts: never logged, never in Status.
 	session string
-	// key is the session key when it is a hardware key, nil for a file key.
+	// key is the sign-in key when it is a hardware key, nil for a file key.
 	key hwkey.Key
 	// keySeenAbsent is set when the key was seen absent and not yet seen
 	// present again (probeKey, absentOrLocked).
@@ -2029,12 +2029,12 @@ type Status struct {
 	// one: what `port49 ssh` reads when its in-session warning is due, so a
 	// `port49 refresh` in another terminal moves it (decision 42 ruling 11).
 	Sessions []api.RefreshedSession `json:"sessions,omitempty"`
-	// KeyState is whether the session key can sign now: present, absent,
+	// KeyState is whether the sign-in key can sign now: present, absent,
 	// locked, or blocked (locked, and the token's PIN is blocked: only its
 	// PUK unlocks it); "present" for a file key.
 	KeyState string `json:"key_state"`
 	// TouchKey is true only when the touch key opened and sits on the same
-	// token (module and token serial) as a pkcs11 session key (ruling 12);
+	// token (module and token serial) as a pkcs11 sign-in key (ruling 12);
 	// TouchKeyUnusable says why not when touch_key is configured.
 	TouchKey         bool   `json:"touch_key"`
 	TouchKeyUnusable string `json:"touch_key_unusable,omitempty"`
@@ -2047,17 +2047,17 @@ type Status struct {
 	// broker_crl mode.
 	BrokerCAPEM string `json:"broker_ca_pem,omitempty"`
 	BrokerCRL   string `json:"broker_crl,omitempty"`
-	// KeyRef is the session key's reference in canonical form (never a PIN),
+	// KeyRef is the sign-in key's reference in canonical form (never a PIN),
 	// "" for a file key: what login compares before it opens a token.
 	KeyRef string `json:"key_ref,omitempty"`
-	// SessionKeyStore is where the session key lives: file, tpm, pkcs11 or
+	// SessionKeyStore is where the sign-in key lives: file, tpm, pkcs11 or
 	// secure_enclave (the sign_in_key_store values; never a reference, so it can
 	// carry no serial). "" when the agent was not told.
 	SessionKeyStore string `json:"session_key_store,omitempty"`
 }
 
 // LogoutInfo is what POST /logout answers: the broker the agent was signed in to and the reference of its
-// session key (never a PIN), so `port49 logout` knows which certificate port49 issued it.
+// sign-in key (never a PIN), so `port49 logout` knows which certificate port49 issued it.
 type LogoutInfo struct {
 	Broker string `json:"broker"`
 	KeyRef string `json:"key_ref,omitempty"`
@@ -2071,7 +2071,7 @@ type TokenKey interface {
 }
 
 // SameToken reports whether touch sits on the same token as session, the
-// session key, by module and token serial (decision 45 ruling 12). When it
+// sign-in key, by module and token serial (decision 45 ruling 12). When it
 // does not, why says so. The PIN is only ever sent to a key for which this is
 // true: another token's PIN tries are not the agent's to spend.
 func SameToken(session any, touch hwkey.Key) (ok bool, why string) {
@@ -2079,11 +2079,11 @@ func SameToken(session any, touch hwkey.Key) (ok bool, why string) {
 	t, tok := touch.(TokenKey)
 	switch {
 	case !sok:
-		return false, "touch_key needs a pkcs11 session key: this session's key is not on a PKCS#11 token"
+		return false, "touch_key needs a pkcs11 sign-in key: this session's key is not on a PKCS#11 token"
 	case !tok:
 		return false, "touch_key is not a PKCS#11 key"
 	case s.ModulePath() != t.ModulePath() || s.TokenSerial() != t.TokenSerial():
-		return false, "touch_key is on another token than the session key; it must be on the same token"
+		return false, "touch_key is on another token than the sign-in key; it must be on the same token"
 	}
 	return true, ""
 }
@@ -2265,7 +2265,7 @@ func (a *Agent) touchKeyState() string {
 	return state.String()
 }
 
-// keyState is the session key's State, "present" for a file key.
+// keyState is the sign-in key's State, "present" for a file key.
 func (a *Agent) keyState() string {
 	if a.key == nil {
 		return hwkey.Present.String()
@@ -2301,7 +2301,7 @@ type UnlockRefusal struct {
 	Blocked bool `json:"blocked,omitempty"`
 }
 
-// unlock is POST /unlock {"pin": "…"}: the PIN goes to the session key and,
+// unlock is POST /unlock {"pin": "…"}: the PIN goes to the sign-in key and,
 // when it is on the same token, the touch key. The body and the PIN are read
 // as bytes and zeroed: a Go string cannot be, and the PIN is in nothing the
 // agent logs or returns.

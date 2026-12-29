@@ -1515,7 +1515,7 @@ func identityDomain(id string) (string, error) {
 	case strings.HasPrefix(id, "user:") && len(id) > len("user:"):
 		email := strings.TrimPrefix(id, "user:")
 		if !strings.Contains(email, "@") {
-			return "", fmt.Errorf("principal %q: a human principal is `user:<email>`, as the x509 and OIDC "+
+			return "", fmt.Errorf("principal %q: a human principal is `user:<email>`, as the certificate and OIDC "+
 				"verifiers give it", id)
 		}
 		if lower := strings.ToLower(email); lower != email {

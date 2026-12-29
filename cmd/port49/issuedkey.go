@@ -157,7 +157,7 @@ func fileKeyPath(sf *sessionFlags) string {
 }
 
 // pkcs11Wanted is whether sign_in_key is a token's key `auto` may use: both
-// touch_key and sign_in_key set, so the session key sits on the token a touch
+// touch_key and sign_in_key set, so the sign-in key sits on the token a touch
 // proves from (ruling 12), and sign_in_key a pkcs11: reference.
 func pkcs11Wanted(sf *sessionFlags) bool {
 	return sf.touchKey != "" && strings.HasPrefix(sf.issuedKey, "pkcs11:")

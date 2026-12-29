@@ -101,7 +101,7 @@ func adminRefused(name, path string, resp agent.AdminResponse, touched bool, std
 	case resp.Status == 404 && e.Error == "not_revoked":
 		fmt.Fprintf(stderr, "%s: no such revocation is in force; check `port49 revoke --list` for what is\n", name)
 	case resp.Status == 503 && e.Error == "revocation_busy":
-		fmt.Fprintf(stderr, "%s: another revocation or lift is still running, so nothing was done; run it again in a "+
+		fmt.Fprintf(stderr, "%s: another revocation or undo is still running, so nothing was done; run it again in a "+
 			"few seconds\n", name)
 	case resp.Status == 503 && e.Error == "revocation_unconfirmed":
 		// It may have gone through, even over a lift made meanwhile: the broker's words, not "nothing was done".

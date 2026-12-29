@@ -69,7 +69,7 @@ port49 login
 
 ## 3. Check it
 
-Each admin lifts a revocation that doesn't exist. It needs the right and a touch, and changes nothing:
+Each admin undoes a revocation that doesn't exist. It needs the right and a touch, and changes nothing:
 
 ```sh title="On your computer"
 port49 revoke --undo --principal user:nobody@example.com

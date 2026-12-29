@@ -134,7 +134,7 @@ func (s *Store) DeleteRevocation(ctx context.Context, kind, key string, by store
 			return nil
 		}
 		if tr.Responses[0].GetResponseRange().Count != 0 {
-			return fmt.Errorf("%w: the principal or certificate was revoked again while the lift ran", store.ErrConflict)
+			return fmt.Errorf("%w: the principal or certificate was revoked again while the undo ran", store.ErrConflict)
 		}
 		if kvs := tr.Responses[1].GetResponseRange().Kvs; len(kvs) == 1 {
 			var got liftRec
@@ -150,7 +150,7 @@ func (s *Store) DeleteRevocation(ctx context.Context, kind, key string, by store
 // written at, or ErrNotFound: none, or past its Until on the store's clock.
 func (s *Store) GetLift(ctx context.Context, kind, key string) (store.Lift, error) {
 	var r liftRec
-	mod, ok, err := getJSONAs(ctx, s.tok, s.k.lift(kind, key), "a lift's record", &r)
+	mod, ok, err := getJSONAs(ctx, s.tok, s.k.lift(kind, key), "an undo's record", &r)
 	if err != nil {
 		return store.Lift{}, err
 	}

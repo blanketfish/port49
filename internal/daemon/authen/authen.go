@@ -783,7 +783,7 @@ func (s *Session) redeem(ctx context.Context, method string, presented []byte, m
 		ferr := s.h.store.FailReceipt(ctx, rk)
 		s.h.metrics.StoreOps.WithLabelValues("fail_receipt", storeOutcome(ferr)).Inc()
 		if ferr != nil && !errors.Is(ferr, store.ErrNotFound) {
-			rec.IndexError = "receipt not marked failed; a retransmission after the revocation is lifted is token_spent"
+			rec.IndexError = "receipt not marked failed; a retransmission after the revocation is undone is token_spent"
 		}
 		return s.revoked(ctx, rec, winner.Principal, out.Context.CtxID, out.Context.RevokedAt)
 	}

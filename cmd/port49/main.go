@@ -239,7 +239,7 @@ type sessionFlags struct {
 	brokerCRL string
 	verify    func(tls.ConnectionState) error
 	verified  bool
-	// touchKey is touch_key, a key reference on the session key's token
+	// touchKey is touch_key, a key reference on the sign-in key's token
 	// (plan 9c, ruling 12). pinFD is an inherited descriptor the PIN comes on
 	// (the agent child's; hidden: the login sets it). 0 is unset.
 	touchKey string
@@ -532,7 +532,7 @@ func (s *sessionFlags) config(log io.Writer) (agent.Config, error) {
 }
 
 // openTouchKey is the agent's touch_key: opened with no PIN, and given the
-// PIN only once it is known to sit on the session key's own token, so a
+// PIN only once it is known to sit on the sign-in key's own token, so a
 // reference to another token never spends that token's PIN tries (ruling 12;
 // pre-flight I6). Whatever goes wrong is the key's reason (TouchKeyUnusable)
 // and never a start failure.
@@ -552,7 +552,7 @@ func (s *sessionFlags) openTouchKey(cfg *agent.Config, log io.Writer) {
 				fmt.Fprintln(log, "port49 agent: the touch key stayed locked:", unprefixed(err))
 			}
 		} else if r, ok := tk.(interface{ ReadLogin() }); ok {
-			// The session key was unlocked from pin-source, so there is no PIN
+			// The sign-in key was unlocked from pin-source, so there is no PIN
 			// here, and none is sent: the token's login is the application's,
 			// and the touch key's session shows it (re-review M14).
 			r.ReadLogin()
@@ -560,7 +560,7 @@ func (s *sessionFlags) openTouchKey(cfg *agent.Config, log io.Writer) {
 	} else if !ok {
 		fmt.Fprintln(log, "port49 agent: touch_key unusable:", why)
 	}
-	cfg.TouchKey = tk // agent.New keeps it only on the session key's token
+	cfg.TouchKey = tk // agent.New keeps it only on the sign-in key's token
 }
 
 // login logs in with the certificate --cert and --key name, or with --oidc
@@ -965,7 +965,7 @@ const exitBrokerDown = 4
 func refusedCertificate(detail string) string {
 	return fmt.Sprintf("port49 login: the broker refused your certificate: %s; it is removed, and the next "+
 		"`port49 login` signs in if the broker takes you again (a revocation an operator made is theirs "+
-		"to lift)\n", printsafe.Line(detail, 400))
+		"to undo)\n", printsafe.Line(detail, 400))
 }
 
 // revokedWords is the broker's words in the agent log's last "the session is

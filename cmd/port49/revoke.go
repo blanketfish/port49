@@ -32,9 +32,9 @@ const maxCertFile = 1 << 20
 func revokeCmd(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("port49 revoke", flag.ContinueOnError)
 	setHelp(fs, stderr)
-	principal := fs.String("principal", "", "Lock out this person or workload everywhere, until someone lifts it. Your own "+
+	principal := fs.String("principal", "", "Lock out this person or workload everywhere, until someone undoes it. Your own "+
 		"is not locked. Name them as the log does, such as user:alice@example.com.")
-	certFile := fs.String("cert", "", "Lock out the one certificate in this file, PEM or DER, until someone lifts it. Its "+
+	certFile := fs.String("cert", "", "Lock out the one certificate in this file, PEM or DER, until someone undoes it. Its "+
 		"owner's other certificates keep working.")
 	issuer := fs.String("cert-issuer", "", "The same without the file: the certificate's issuer, spelled as in the log, "+
 		"such as \"CN=Example CA,O=Example\". Needs --cert-serial.")
@@ -92,7 +92,7 @@ func revokeCmd(args []string, stdout, stderr io.Writer) int {
 	case byCert && *certFile == "" && (*issuer == "" || *serial == ""):
 		return cmdhelp.Wrong(fs, "a certificate is named by --cert-issuer and --cert-serial, both")
 	case byKey && *lift:
-		return cmdhelp.Wrong(fs, "--undo names a principal or a certificate; a key (a session) has no mark to lift")
+		return cmdhelp.Wrong(fs, "--undo names a principal or a certificate; a key (a session) has no mark to undo")
 	}
 	if *mine {
 		return revokeMine(api.RevokeRequest{Mine: true, Device: *device, Username: *username}, stdout, stderr)
@@ -107,7 +107,7 @@ func revokeCmd(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 	if forms == 0 && *lift {
-		return cmdhelp.Wrong(fs, "say which revocation to lift: --principal or --cert")
+		return cmdhelp.Wrong(fs, "say which revocation to undo: --principal or --cert")
 	}
 	if forms == 0 {
 		return cmdhelp.Wrong(fs, which)
@@ -258,7 +258,7 @@ var (
 // does not.
 func confirmRevoke(principal string, stderr io.Writer) bool {
 	fmt.Fprintf(stderr, "revoke %s everywhere? It is a standing mark: every mint by it is refused until it is "+
-		"lifted with port49 revoke --undo. [y/N] ", principal)
+		"undone with port49 revoke --undo. [y/N] ", principal)
 	line, _ := bufio.NewReader(confirmIn).ReadString('\n')
 	switch strings.ToLower(strings.TrimSpace(line)) {
 	case "y", "yes":

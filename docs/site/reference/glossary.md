@@ -34,7 +34,7 @@ Look up a word here. To see them in use, read [How a login works](../start/how-a
 | quarantine | port49 doesn't answer a device that the policy doesn't fit. The device uses its local account. [What to do](../troubleshoot/devices-left-out.md#quarantine). |
 | reason code | The word in the log that says why port49 said yes or no. [All of them](reason-codes.md). |
 | receipt | port49d's note that a token was used. For a while, the same token gets in again on the same device, because devices send a login twice. [How long](../start/background/tokens-and-sessions.md#why-a-used-token-still-works-for-a-while). |
-| revoke, lift | To end access someone already has. To lift is to undo that. |
+| revoke, undo | To end access someone already has. To undo is to take that back. |
 | role | What someone may do: which commands, at which privilege level, for how long. |
 | scope | Which devices, chosen by what the inventory says about them, such as their site. |
 | session | Your sign-in, held by the agent: 12 hours, unless the policy sets another [`max_session_age`](config/policy.md#roles-max_session_age). |

@@ -203,7 +203,7 @@ func TestAMissingSlotAdvisesItsGenerateLine(t *testing.T) {
 	if len(g) != 1 || !strings.Contains(g[0], "--touch-policy ALWAYS 9c port49-9c.pub.pem && ykman piv certificates generate") {
 		t.Fatalf("the key line and then its certificate line, in one line that starts with the check:\n%s", strings.Join(lines, "\n"))
 	}
-	// A site that keeps the session key in 9e is told 9e.
+	// A site that keeps the sign-in key in 9e is told 9e.
 	k = tok.keys()
 	k.Session = nil
 	k.SessionSlot = "9e"
@@ -469,7 +469,7 @@ func TestAChainFailureIsSaidInPlainWords(t *testing.T) {
 	}
 }
 
-// newTokenPolicies is newToken with the session key's touch policy given too.
+// newTokenPolicies is newToken with the sign-in key's touch policy given too.
 func newTokenPolicies(t *testing.T, now time.Time, sessionPolicy, touchPolicy byte) *token {
 	t.Helper()
 	tok := newToken(t, now, touchPolicy, fakeSerial)

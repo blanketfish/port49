@@ -126,7 +126,7 @@ func offlineRevoke(args []string, log, out io.Writer) int {
 				if errors.As(err, &wo) {
 					what := "revoked"
 					if *lift {
-						what = "lifted"
+						what = "undone"
 					}
 					fmt.Fprintf(out, "%snothing was %s: %v\n", offlineSay, what, offlineOwnerHint(wo))
 					return 1
@@ -163,7 +163,7 @@ func offlineRevoke(args []string, log, out io.Writer) int {
 				stateMarksFile, err)
 		}
 		fmt.Fprintf(out, "%s%s\n%s; every other host's broker.state_dir/%s still holds it: its next runner puts it "+
-			"back; once a port49-broker runs, lift it again with port49 revoke --undo\n", offlineSay,
+			"back; once a port49-broker runs, undo it again with port49 revoke --undo\n", offlineSay,
 			rep.LiftedText(), copied, stateMarksFile)
 		if rep.Partial() {
 			return 1
@@ -320,7 +320,7 @@ func offlineFailed(lift bool, err error) string {
 		cause = u
 	}
 	if lift {
-		return fmt.Sprintf("%sthe lift did not finish (%v): the mark may still stand; the same command is safe to run "+
+		return fmt.Sprintf("%sthe undo did not finish (%v): the mark may still stand; the same command is safe to run "+
 			"again; with no broker host, delete the mark as etcd's root under rv/", offlineSay, cause)
 	}
 	return fmt.Sprintf("%sthe revocation did not finish (%v): the mark may or may not have landed, and no token was "+
