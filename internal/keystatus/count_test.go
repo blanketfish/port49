@@ -92,7 +92,7 @@ func TestEveryoneOnTheNewVersionIsCanGo(t *testing.T) {
 	if v.State != "old" || v.Devices != 0 || v.LastDay != "2027-01-31" {
 		t.Fatalf("%+v", v)
 	}
-	want := "Version 2 can go: every device has used version 3 (the current one) or a later one, and these port49d servers are reporting: aaa-1 and aaa-2. " +
+	want := "Version 2 can go: every device has used version 3 (the current one) or a later one from every address it has, and these port49d servers are reporting: aaa-1 and aaa-2. " +
 		"A server that a device has not used since the change can't be seen, so check that each device has version 3 for every " +
 		"port49d server it knows. Then take version 2 out of `accept` in the policy, put the policy in place, and delete its key file."
 	if v.Why[0] != want {
@@ -276,14 +276,15 @@ func TestTheBlockingLineNamesDeviceAddressServerAndTime(t *testing.T) {
 	u1, u2 := cUse("fw", 1, 2, "aaa-2", 12*time.Minute), cUse("fw", 2, 3, "aaa-1", time.Minute)
 	in.Uses = []store.KeyUse{u1, u2}
 	d := cDevice(t, Count(in), "fw")
-	want := "fw used version 2 from 192.0.2.1 at aaa-2 12 minutes ago, and hasn't used version 3 from that address yet."
+	want := "fw used version 2 from 192.0.2.1 at aaa-2 12 minutes ago, and hasn't used version 3 from that address yet. " +
+		"If it no longer sends from that address, take the address out of the inventory. Otherwise give it version 3 and log in to it once from that address."
 	if d.Reason != want {
 		t.Fatalf("got %q", d.Reason)
 	}
 	in.Devices = in.Devices[:0]
 	in.Devices = []Device{cDev("leaf-01", 1)}
 	in.Uses = []store.KeyUse{cUse("leaf-01", 1, 2, "aaa-2", 12*time.Minute)}
-	want = "leaf-01 used version 2 at aaa-2 12 minutes ago, and hasn't used version 3 yet."
+	want = "leaf-01 used version 2 at aaa-2 12 minutes ago, and hasn't used version 3 yet. Give it version 3, then log in to it once through aaa-2."
 	if d := cDevice(t, Count(in), "leaf-01"); d.Reason != want {
 		t.Fatalf("got %q", d.Reason)
 	}

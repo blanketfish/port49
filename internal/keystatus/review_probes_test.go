@@ -202,7 +202,7 @@ func TestANextVersionDevicesUseHasALine(t *testing.T) {
 	in.Keys[0].Versions = append(in.Keys[0].Versions, Version{Number: 4, State: "accept"})
 	in.Uses[1] = cUse("leaf-02", 2, 4, "aaa-2", time.Minute)
 	v := cVersion(t, Count(in), "prod", 4)
-	if v.State != "next" || len(v.Why) != 1 || v.Why[0] != "Version 4 is not current yet, and 1 device already use it." {
+	if v.State != "next" || len(v.Why) != 1 || v.Why[0] != "Version 4 is not current yet, and 1 device already uses it." {
 		t.Fatalf("%+v", v)
 	}
 }

@@ -21,9 +21,9 @@ const (
 	// Ahead is how far ahead of the broker's clock a time may be.
 	Ahead = time.Minute
 	// Lag is how long a port49d may hold a later use that it has not written:
-	// an entry is written again every RefreshEvery, and the port49d may be
-	// silent for Silent before anyone knows.
-	Lag = keyuse.RefreshEvery + Silent
+	// an entry is written again every RefreshEvery, the port49d may be silent
+	// for Silent before anyone knows, and its clock may be Ahead off.
+	Lag = keyuse.RefreshEvery + Silent + Ahead
 	// Skew is how far two port49d clocks may differ, and so how close two times
 	// of two servers must be before their order is not known.
 	Skew = Silent + Ahead
@@ -85,12 +85,25 @@ type placed struct {
 	holds  []int // the old versions that block
 	blocks map[int]block
 	reason string
+	// waived is, for each old version, the old use that was let go only because it
+	// is a day old (decision 83): the answer says to check the device first.
+	waived map[int]string
+	// unseen is the device's addresses that have never sent anything, when
+	// another address has.
+	unseen []string
 }
 
 // block is the old use that blocks a version for a device.
 type block struct {
 	use  store.KeyUse
 	line string // the sentence that says it
+	why  int
+}
+
+// stillUses says the device still uses the version: it has no new use that
+// settles the old one. The others have changed, and port49 waits to be sure.
+func (b block) stillUses() bool {
+	return b.why == whyNoNew || b.why == whyStillOld || b.why == whyAddress
 }
 
 // Count works out how far each shared key's rotation is. It is pure. A device
@@ -242,63 +255,108 @@ func servers(in *Input, out *api.KeyStatus) []string {
 
 // Why an old use blocks, for the line that says it.
 const (
-	whyNoNew     = iota // the device has used no newer version from that address
-	whyAfter            // it came after the device's first use of a newer one
+	whyNone      = iota // it does not block
+	whyNoNew            // the device has used no new version from that address
+	whyStillOld         // it came well after the first new use, and this port49d has seen no new one since
+	whyWent             // the device went back after a new use, or changed at another port49d long before
 	whyUnwritten        // the port49d may hold a later use it has not written
 	whyRestarted        // the port49d restarted since, and may have lost a later use
-	whyClocks           // within the clocks' difference of the first newer use
+	whyClocks           // within the clocks' difference of the first new use
+	whyAddress          // from an address that this broker's inventory doesn't have for the device
 )
 
-// useLine says one old use that blocks.
+// until is the time a use that blocks for a day stops.
+func until(u store.KeyUse) string {
+	return u.At.Add(unknownFor).UTC().Format("2006-01-02 15:04") + " UTC"
+}
+
+// useLine says one old use that blocks, and what ends the wait.
 func useLine(in Input, d Device, u store.KeyUse, why, current int) string {
-	from, tail := "", " yet."
 	multi := len(d.Addresses) > 1
-	if multi {
-		from, tail = " from "+u.Addr.String(), " from that address yet."
+	from, there := "", " yet"
+	if multi || why == whyAddress {
+		from, there = " from "+u.Addr.String(), " from that address yet"
 	}
 	line := fmt.Sprintf("%s used version %d%s at %s %s ago", printsafe.Line(d.Name, 80), u.Version, from,
 		printsafe.Line(u.Server, 80), span(in.Now.Sub(u.At)))
+	server := printsafe.Line(u.Server, 80)
 	switch why {
-	case whyAfter:
+	case whyNoNew:
+		line += fmt.Sprintf(", and hasn't used version %d%s.", current, there)
 		if multi {
-			return line + fmt.Sprintf(", after it first used version %d or a later one from that address.", current)
+			return line + fmt.Sprintf(" If it no longer sends from that address, take the address out of the inventory. "+
+				"Otherwise give it version %d and log in to it once from that address.", current)
 		}
-		return line + fmt.Sprintf(", after it first used version %d or a later one.", current)
+		return line + fmt.Sprintf(" Give it version %d, then log in to it once through %s.", current, server)
+	case whyStillOld:
+		if multi {
+			line += fmt.Sprintf(", after it first used version %d or a later one from that address.", current)
+		} else {
+			line += fmt.Sprintf(", after it first used version %d or a later one.", current)
+		}
+		return line + fmt.Sprintf(" Give it version %d for %s, then log in to it once through that server. This ends when it uses version %d there.",
+			current, server, current)
+	case whyWent:
+		return line + fmt.Sprintf(", after it first used version %d or a later one. It counts until %s, in case another device behind the same address still has the old key.",
+			current, until(u))
 	case whyUnwritten:
-		return line + ", and that port49d may not have written its latest use yet."
+		wait := max(time.Minute, Lag-in.Now.Sub(u.At)+time.Minute-1)
+		return line + fmt.Sprintf(", and that port49d may not have written its latest use yet. Ask again in %s.", span(wait))
 	case whyRestarted:
-		return line + ", and that port49d restarted since, so it may have lost a later use."
+		return line + fmt.Sprintf(", and that port49d restarted since, so it may have lost a later use. It counts until %s.", until(u))
 	case whyClocks:
-		return line + fmt.Sprintf(", at about the time it first used version %d or a later one, which the clocks can't put in order.", current)
+		return line + fmt.Sprintf(", at about the time it first used version %d or a later one, which the clocks can't put in order. It counts until %s.",
+			current, until(u))
+	case whyAddress:
+		return line + fmt.Sprintf(", and this broker's inventory doesn't have that address for it, so the inventory here may be behind. "+
+			"Wait until the broker has the address, or until %s if the device no longer sends from it.", until(u))
 	}
-	return line + fmt.Sprintf(", and hasn't used version %d", current) + tail
+	return line
 }
 
-// blockLine is the line for an old use u of a device that has used a newer
-// version from the same address: first is its first such use at any port49d,
-// firstHere and lastHere those at u's own port49d (zero when it has none). It is
-// "" when u is the ordinary leftover from before the change (decision 83).
-func blockLine(in Input, d Device, current int, u store.KeyUse, first, firstHere, lastHere time.Time) string {
-	age := in.Now.Sub(u.At)
-	started, known := in.started[u.Server]
-	lost := known && started.After(u.At) && minTime(started, u.At.Add(Lag)).After(first.Add(-Skew)) && age < unknownFor
-	if lastHere.After(u.At) { // this port49d saw the newer version later: one clock
-		if (u.At.After(firstHere) || u.At.After(first.Add(Skew))) && age < unknownFor {
-			return useLine(in, d, u, whyAfter, current)
-		}
-		return ""
+// waivedLine is the old use that was let go only because it is a day old.
+func waivedLine(in Input, d Device, u store.KeyUse, why, current int) string {
+	line := fmt.Sprintf("Check %s first: it used version %d at %s %s ago", printsafe.Line(d.Name, 80), u.Version,
+		printsafe.Line(u.Server, 80), span(in.Now.Sub(u.At)))
+	if why == whyWent {
+		return line + fmt.Sprintf(", after it had used version %d.", current)
 	}
+	return line + fmt.Sprintf(", and port49 can't tell whether that was before or after it first used version %d.", current)
+}
+
+// classify says whether an old use u of a device that has used a new version
+// from the same address blocks, and why. first is the device's first new use from
+// that address at any port49d, firstHere and lastHere those at u's own port49d
+// (zero when it has none). waived is the reason it would block but for being a
+// day old, or whyNone. whyNone is the ordinary leftover from before the change (decision 83).
+func classify(in Input, u store.KeyUse, first, firstHere, lastHere time.Time) (why, waived int) {
+	age := in.Now.Sub(u.At)
+	day := age < unknownFor
+	started, known := in.started[u.Server]
+	lost := known && started.After(u.At) && minTime(started, u.At.Add(Lag)).After(first.Add(-Skew))
+	if lastHere.After(u.At) { // this port49d saw the new version later: one clock
+		if u.At.After(firstHere) || u.At.After(first.Add(Skew)) {
+			if day {
+				return whyWent, whyNone
+			}
+			return whyNone, whyWent
+		}
+		return whyNone, whyNone
+	}
+	near := !u.At.Before(first.Add(-Skew)) && !u.At.After(first.Add(Skew))
 	switch {
 	case u.At.After(first.Add(Skew)):
-		return useLine(in, d, u, whyAfter, current)
+		return whyStillOld, whyNone
 	case age < Lag:
-		return useLine(in, d, u, whyUnwritten, current)
-	case lost:
-		return useLine(in, d, u, whyRestarted, current)
-	case !u.At.Before(first.Add(-Skew)) && !u.At.After(first.Add(Skew)) && age < unknownFor:
-		return useLine(in, d, u, whyClocks, current)
+		return whyUnwritten, whyNone
+	case lost && day:
+		return whyRestarted, whyNone
+	case near && day:
+		return whyClocks, whyNone
+	case lost || near:
+		return whyNone, whyClocks
 	}
-	return ""
+	return whyNone, whyNone
 }
 
 func minTime(a, b time.Time) time.Time {
@@ -312,9 +370,17 @@ func minTime(a, b time.Time) time.Time {
 func place(in Input, k *keyInfo, d Device, uses []store.KeyUse) placed {
 	p := placed{d: d, state: "not_seen"}
 	var kept []store.KeyUse
+	foreign := map[int]store.KeyUse{} // the newest old use from an address the inventory lacks, by version
 	for _, u := range uses {
-		if u.KeyRef != d.KeyRef || k.state(u.Version) == "" || !slices.Contains(d.Addresses, u.Addr) ||
-			u.At.After(in.Now.Add(Ahead)) || in.Now.Sub(u.At) >= KeepUses {
+		if u.KeyRef != d.KeyRef || k.state(u.Version) == "" || u.At.After(in.Now.Add(Ahead)) || in.Now.Sub(u.At) >= KeepUses {
+			continue
+		}
+		if !slices.Contains(d.Addresses, u.Addr) {
+			if k.state(u.Version) == "old" && in.Now.Sub(u.At) < unknownFor {
+				if o, ok := foreign[u.Version]; !ok || u.At.After(o.At) {
+					foreign[u.Version] = u
+				}
+			}
 			continue
 		}
 		if u.First.IsZero() || u.First.After(u.At) {
@@ -326,8 +392,10 @@ func place(in Input, k *keyInfo, d Device, uses []store.KeyUse) placed {
 	type at struct{ addr, server string }
 	firstNew := map[netip.Addr]time.Time{}
 	firstAt, lastAt := map[at]time.Time{}, map[at]time.Time{}
+	seenAddr := map[netip.Addr]bool{}
 	var newest *store.KeyUse
 	for i, u := range kept {
+		seenAddr[u.Addr] = true
 		if k.state(u.Version) == "old" {
 			continue
 		}
@@ -345,26 +413,41 @@ func place(in Input, k *keyInfo, d Device, uses []store.KeyUse) placed {
 			newest = &kept[i]
 		}
 	}
+	waivedAt := map[int]time.Time{}
+	setBlock := func(u store.KeyUse, why int) {
+		if p.blocks == nil {
+			p.blocks = map[int]block{}
+		}
+		if o, ok := p.blocks[u.Version]; !ok || u.At.After(o.use.At) {
+			p.blocks[u.Version] = block{u, useLine(in, d, u, why, k.current), why}
+		}
+	}
 	for _, u := range kept {
 		if k.state(u.Version) != "old" {
 			continue
 		}
 		f, seen := firstNew[u.Addr]
-		var line string
-		if !seen {
-			line = useLine(in, d, u, whyNoNew, k.current)
-		} else {
-			line = blockLine(in, d, k.current, u, f, firstAt[at{u.Addr.String(), u.Server}], lastAt[at{u.Addr.String(), u.Server}])
+		why, waived := whyNoNew, whyNone
+		if seen {
+			id := at{u.Addr.String(), u.Server}
+			why, waived = classify(in, u, f, firstAt[id], lastAt[id])
 		}
-		if line == "" {
-			continue // the ordinary leftover from before the change
+		if waived != whyNone {
+			if p.waived == nil {
+				p.waived = map[int]string{}
+			}
+			if o, ok := waivedAt[u.Version]; !ok || u.At.After(o) {
+				waivedAt[u.Version] = u.At
+				p.waived[u.Version] = waivedLine(in, d, u, waived, k.current)
+			}
+			continue
 		}
-		if p.blocks == nil {
-			p.blocks = map[int]block{}
+		if why != whyNone {
+			setBlock(u, why)
 		}
-		if o, ok := p.blocks[u.Version]; !ok || u.At.After(o.use.At) {
-			p.blocks[u.Version] = block{u, line}
-		}
+	}
+	for _, u := range foreign {
+		setBlock(u, whyAddress)
 	}
 	for v := range p.blocks {
 		p.holds = append(p.holds, v)
@@ -376,6 +459,24 @@ func place(in Input, k *keyInfo, d Device, uses []store.KeyUse) placed {
 		p.use, p.state, p.reason = &b.use, "old", b.line
 	case newest != nil:
 		p.use, p.state = newest, k.state(newest.Version)
+	}
+	if len(d.Addresses) > 1 && len(seenAddr) > 0 {
+		for _, a := range d.Addresses {
+			if !seenAddr[a] {
+				p.unseen = append(p.unseen, fmt.Sprintf("port49 has never seen %s use %s.", printsafe.Line(d.Name, 80), a))
+			}
+		}
+	}
+	if p.reason == "" && len(p.waived) > 0 {
+		vs := make([]int, 0, len(p.waived))
+		for v := range p.waived {
+			vs = append(vs, v)
+		}
+		slices.Sort(vs)
+		p.reason = p.waived[vs[0]]
+	}
+	if p.reason == "" && len(p.unseen) > 0 {
+		p.reason = p.unseen[0]
 	}
 	if d.Refused != "" {
 		p.state = "refused"
@@ -440,8 +541,9 @@ func progress(in Input, k *keyInfo, devs []placed, unknown []unknownUse, servers
 	pr := api.KeyProgress{KeyRef: k.ref, Devices: len(devs), Versions: []api.KeyVersion{}}
 	shown := map[int]int{}
 	last := map[int]time.Time{}
-	holders := map[int]int{}
-	lines := map[int][]string{}
+	using, waiting := map[int]int{}, map[int]int{}
+	lines, checks := map[int][]string{}, map[int][]string{}
+	var unseen []string
 	for _, p := range devs {
 		kd := api.KeyDevice{Device: p.d.Name, KeyRef: k.ref, State: p.state, Reason: p.reason}
 		if p.use != nil {
@@ -461,9 +563,17 @@ func progress(in Input, k *keyInfo, devs []placed, unknown []unknownUse, servers
 		}
 		if p.state != "refused" {
 			for _, v := range p.holds {
-				holders[v]++
+				if p.blocks[v].stillUses() {
+					using[v]++
+				} else {
+					waiting[v]++
+				}
 				lines[v] = append(lines[v], p.blocks[v].line)
 			}
+			for v, l := range p.waived {
+				checks[v] = append(checks[v], l)
+			}
+			unseen = append(unseen, p.unseen...)
 		}
 		out.Devices = append(out.Devices, kd)
 	}
@@ -485,10 +595,10 @@ func progress(in Input, k *keyInfo, devs []placed, unknown []unknownUse, servers
 		}
 		switch v.State {
 		case "old":
-			judge(&v, k, pr, holders[n], lines[n], unknown, serversOK && len(devs) > 0, running, retired, out.Problems)
+			judge(&v, k, pr, using[n], waiting[n], lines[n], checks[n], unseen, unknown, serversOK && len(devs) > 0, running, retired, out.Problems)
 		case "next":
 			if v.Devices > 0 {
-				v.Why = []string{fmt.Sprintf("Version %d is not current yet, and %s already use it.", n, count(v.Devices, "device"))}
+				v.Why = []string{fmt.Sprintf("Version %d is not current yet, and %s already %s it.", n, count(v.Devices, "device"), map[bool]string{true: "uses", false: "use"}[v.Devices == 1])}
 			}
 		}
 		pr.Versions = append(pr.Versions, v)
@@ -498,7 +608,7 @@ func progress(in Input, k *keyInfo, devs []placed, unknown []unknownUse, servers
 
 // judge says whether an old version can go, and why not. sure is whether the
 // servers and the inventory leave nothing out.
-func judge(v *api.KeyVersion, k *keyInfo, pr api.KeyProgress, holders int, blockers []string, unknown []unknownUse, sure bool,
+func judge(v *api.KeyVersion, k *keyInfo, pr api.KeyProgress, holders, waiting int, blockers, checks, unseen []string, unknown []unknownUse, sure bool,
 	running []string, retired bool, problems []string) {
 	var names, others []string
 	for _, u := range unknown {
@@ -510,13 +620,7 @@ func judge(v *api.KeyVersion, k *keyInfo, pr api.KeyProgress, holders int, block
 	using := holders + len(names)
 	slices.Sort(blockers)
 	var reasons []string
-	for i, l := range blockers {
-		if i == shownBlockers {
-			reasons = append(reasons, fmt.Sprintf("And %d more.", len(blockers)-shownBlockers))
-			break
-		}
-		reasons = append(reasons, l)
-	}
+	reasons = append(reasons, firstFive(blockers, "And %d more.")...)
 	if pr.NotSeen > 0 && len(running) > 0 {
 		reasons = append(reasons, fmt.Sprintf("port49 hasn't seen %s use any key yet. Log in to each once: `port49 keys status --devices` lists them.",
 			count(pr.NotSeen, "device")))
@@ -532,14 +636,29 @@ func judge(v *api.KeyVersion, k *keyInfo, pr api.KeyProgress, holders int, block
 	sure = sure && pr.NotSeen == 0 && pr.Refused == 0
 	var sentence string
 	switch {
-	case using > 0:
+	case using > 0 || waiting > 0:
 		v.Answer = "keep"
-		sentence = fmt.Sprintf("Keep version %d: %s", v.Version, count(using, "device"))
-		if using == 1 {
-			sentence += " still uses it"
-		} else {
-			sentence += " still use it"
+		var parts []string
+		if using > 0 {
+			verb := "still use it"
+			if using == 1 {
+				verb = "still uses it"
+			}
+			parts = append(parts, fmt.Sprintf("%s %s", count(using, "device"), verb))
 		}
+		if waiting > 0 {
+			more := ""
+			if using > 0 {
+				more = "more "
+			}
+			verb := "have changed"
+			if waiting == 1 {
+				verb = "has changed"
+			}
+			parts = append(parts, fmt.Sprintf("%s %s%s and %s waiting for port49 to be sure",
+				count(waiting, "device"), more, verb, map[bool]string{true: "is", false: "are"}[waiting == 1]))
+		}
+		sentence = fmt.Sprintf("Keep version %d: %s", v.Version, strings.Join(parts, ", and "))
 		if pr.NotSeen > 0 {
 			sentence += fmt.Sprintf(", and port49 hasn't seen %d other%s yet", pr.NotSeen, s(pr.NotSeen))
 		}
@@ -553,17 +672,21 @@ func judge(v *api.KeyVersion, k *keyInfo, pr api.KeyProgress, holders int, block
 		if len(running) > 1 {
 			who = fmt.Sprintf("these port49d servers are reporting: %s", joinNames(running))
 		}
-		sentence = fmt.Sprintf("Version %d can go: every device has used version %d (the current one) or a later one, and %s. A server that a device "+
+		sentence = fmt.Sprintf("Version %d can go: every device has used version %d (the current one) or a later one from every address it has, and %s. A server that a device "+
 			"has not used since the change can't be seen, so check that each device has version %d for every port49d server it knows. "+
 			"Then take version %d out of `accept` in the policy, put the policy in place, and delete its key file.",
 			v.Version, k.current, who, k.current, v.Version)
+		slices.Sort(checks)
+		reasons = append(reasons, firstFive(checks, "And %d more.")...)
+		slices.Sort(unseen)
+		reasons = append(reasons, firstFive(unseen, "And %d more addresses never seen.")...)
 	}
 	if retired {
 		sentence = fmt.Sprintf("port49d already refuses version %d.", v.Version)
 		switch {
-		case using > 0:
+		case using+waiting > 0:
 			sentence += fmt.Sprintf(" %s used it last and can't log in through port49 until %s the current key.",
-				count(using, "device"), map[bool]string{true: "it has", false: "they have"}[using == 1])
+				count(using+waiting, "device"), map[bool]string{true: "it has", false: "they have"}[using+waiting == 1])
 		case v.Answer == "can_go":
 			sentence += " No device is known to use it, so you can take it out of the policy and delete its key file."
 		}
@@ -573,6 +696,14 @@ func judge(v *api.KeyVersion, k *keyInfo, pr api.KeyProgress, holders int, block
 		v.Why = append(v.Why, problems...)
 	}
 	v.Why = append(v.Why, reasons...)
+}
+
+// firstFive is the first shownBlockers lines, then more with the number left.
+func firstFive(lines []string, more string) []string {
+	if len(lines) <= shownBlockers {
+		return lines
+	}
+	return append(slices.Clone(lines[:shownBlockers]), fmt.Sprintf(more, len(lines)-shownBlockers))
 }
 
 // joinNames is a, b and c.
