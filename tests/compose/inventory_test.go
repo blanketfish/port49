@@ -142,7 +142,7 @@ func TestComposeInventory(t *testing.T) {
 		t.Fatal(err)
 	}
 	diff := s.compose("exec", "-T", "port49d", "port49", "inventory", "diff", "--policy", "/etc/port49/policy.yaml",
-		"--config", "/etc/port49/port49d.yaml", "/etc/port49/inventory.yaml", "/dev/stdin")
+		"--port49d-config", "/etc/port49/port49d.yaml", "/etc/port49/inventory.yaml", "/dev/stdin")
 	in, err := os.Open(list)
 	if err != nil {
 		t.Fatal(err)
