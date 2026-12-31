@@ -306,7 +306,7 @@ jobs:
     timeout-minutes: 40
     permissions: {contents: read}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}
       - run: make test
 `
@@ -321,8 +321,8 @@ func TestTheWorkflowRulesCatchEachMistake(t *testing.T) {
 		{"a job with an extra permission", "    permissions: {contents: read}\n    steps", "    permissions: {contents: read, id-token: write}\n    steps", "job my-job: permissions"},
 		{"pull_request_target", "  pull_request:\n", "  pull_request_target:\n", "pull_request_target"},
 		{"workflow_run", "  pull_request:\n", "  workflow_run: {workflows: [x]}\n", "workflow_run"},
-		{"a tag pin", "actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2", "actions/checkout@v4", "not pinned"},
-		{"a pin with no version comment", " # v4.2.2", "", "without its version"},
+		{"a tag pin", "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1", "actions/checkout@v4", "not pinned"},
+		{"a pin with no version comment", " # v7.0.1", "", "without its version"},
 		{"persisted credentials", "{persist-credentials: false}", "{fetch-depth: 0}", "persist-credentials"},
 		{"event data in a run line", "make test", "echo ${{ github.event.pull_request.title }}", "github.event"},
 		{"a head ref in a run line", "make test", "echo ${{ github.head_ref }}", "github.head_ref"},
