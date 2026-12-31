@@ -218,7 +218,7 @@ func challengeKey(ch []byte, principal string) string {
 }
 
 func provedKey(ch []byte, principal, fingerprint, agentSHA256 string) string {
-	return "plm-proved/" + mfaSum(string(ch), principal, fingerprint, agentSHA256)
+	return store.ProvedOncePrefix + mfaSum(string(ch), principal, fingerprint, agentSHA256)
 }
 
 // proofKey is the reuse key, over agent_sha256, never the raw session
@@ -341,6 +341,13 @@ func (b *Broker) takeProved(ctx context.Context, c caller, agentSHA256, challeng
 	}
 	var rec provedRecord
 	if json.Unmarshal(raw, &rec) != nil {
+		return nil, nil
+	}
+	// A proved record is sealed to its key and so cannot be made up, but a
+	// real one can be saved and written back after it was used. It covers a
+	// mint only for as long as the challenge it belongs to could live, by the
+	// time sealed inside it.
+	if b.Now().Sub(rec.At) > mfaChallengeTTL {
 		return nil, nil
 	}
 	return &provedChallenge{Method: policy.MFAMethod(rec.Method), At: rec.At}, nil

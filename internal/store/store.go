@@ -1642,11 +1642,22 @@ type Logout struct {
 // fingerprint and the agent session's SHA-256, then "/" and the method; At
 // is when the person proved. It holds no identity in the clear and no
 // secret.
+//
+// Sealed is the method and the time sealed to Key by the encryption layer
+// (internal/store/crypt). A backend keeps it beside the clear At, which it
+// orders writes by, and gives it back; the layer above reads the sealed
+// method and time and ignores the clear ones.
 type MFAProof struct {
 	Key    string
 	Method string
 	At     time.Time
+	Sealed []byte
 }
+
+// ProvedOncePrefix starts the key of a proved challenge's once-only record
+// (internal/broker/mfa.go, provedKey). The encryption layer seals the value
+// under a key with this prefix, and no other once-only record's.
+const ProvedOncePrefix = "plm-proved/"
 
 // ErrNoKey is a record written with an empty key.
 var ErrNoKey = errors.New("store: a record with no key")

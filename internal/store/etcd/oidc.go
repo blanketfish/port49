@@ -196,6 +196,7 @@ type mfaProofRec struct {
 	Method    string    `json:"method"`
 	At        time.Time `json:"at"`
 	ExpiresAt time.Time `json:"expires_at"`
+	Sealed    []byte    `json:"sealed,omitempty"`
 }
 
 // PutMFAProof keeps the later At and the later expiry, by a compare on the
@@ -210,10 +211,10 @@ func (s *Store) PutMFAProof(ctx context.Context, p store.MFAProof, ttl time.Dura
 	now := s.now()
 	return casAs(ctx, s.tok, s.tokLeases, s.k.mfaProof(p.Key), "per-login proof", func(r mfaProofRec) bool { return now.Before(r.ExpiresAt) },
 		func(r *mfaProofRec, found bool) (bool, time.Time, bool, error) {
-			next := mfaProofRec{Method: p.Method, At: p.At, ExpiresAt: now.Add(ttl)}
+			next := mfaProofRec{Method: p.Method, At: p.At, ExpiresAt: now.Add(ttl), Sealed: p.Sealed}
 			if found {
 				if r.At.After(p.At) {
-					next.Method, next.At = r.Method, r.At
+					next.Method, next.At, next.Sealed = r.Method, r.At, r.Sealed
 				}
 				next.ExpiresAt = laterOf(next.ExpiresAt, r.ExpiresAt)
 			}
@@ -231,7 +232,7 @@ func (s *Store) GetMFAProof(ctx context.Context, key string) (store.MFAProof, er
 	case !ok || !s.now().Before(r.ExpiresAt):
 		return store.MFAProof{}, store.ErrNotFound
 	}
-	return store.MFAProof{Key: key, Method: r.Method, At: r.At}, nil
+	return store.MFAProof{Key: key, Method: r.Method, At: r.At, Sealed: r.Sealed}, nil
 }
 
 // Logouts is every live logout record at one revision, which it returns

@@ -267,13 +267,17 @@ func (m *Minter) Reserve(ctx context.Context, principal, key string, devices []s
 // replayOf is the result a completed idempotency record replays, and why
 // not ("") when it cannot be: the reason is what Mint carries onto the mint
 // record that is made afresh instead.
-func (m *Minter) replayOf(rec store.Idempotency, supersededAt time.Time) (prev Result, why string) {
+func (m *Minter) replayOf(rec store.Idempotency, supersededAt time.Time, username string) (prev Result, why string) {
 	switch uerr := json.Unmarshal(rec.Response, &prev); {
 	case uerr != nil:
 		// A record that will not decode is a mint that cannot be replayed.
 		// Mint — the caller gets working tokens — and say the replay was
 		// abandoned, or this is silent.
 		return Result{}, "idempotency record did not decode; minted again rather than replayed"
+	case prev.Username != username:
+		// The answer is another user's, whatever put it here: never handed
+		// out. Minted again under this request's subject.
+		return Result{}, "idempotency record names another user; minted again rather than replayed"
 	case !supersededAt.IsZero() && !prev.MintedAt.After(supersededAt):
 		// Its tokens were deleted since, by a policy change or a
 		// revocation: replayed, the caller would hold a token no device
@@ -302,7 +306,7 @@ func (m *Minter) Replays(r Request) bool {
 	if !ok {
 		return false
 	}
-	_, why := m.replayOf(rec, r.SupersededAt)
+	_, why := m.replayOf(rec, r.SupersededAt, r.Subject.Username)
 	return why == ""
 }
 
@@ -433,7 +437,7 @@ func (m *Minter) Mint(ctx context.Context, r Request) (Result, error) {
 		// else may.
 		expect := res.Holder
 		if rec, ok := res.Found[r.Device]; ok {
-			prev, why := m.replayOf(rec, r.SupersededAt)
+			prev, why := m.replayOf(rec, r.SupersededAt, r.Subject.Username)
 			if why == "" {
 				prev.Replayed = true
 				return prev, nil
