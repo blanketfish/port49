@@ -407,7 +407,7 @@ func (e *l76Env) checkSchema() {
 		"where Nokia's guide says otherwise or nothing:\n\n- %s\n\nThe server group's state "+
 		"(`info from state system aaa server-group port49`):\n\n```\n%s\n```\n",
 		oneLine(l76VersionText(ver)), l76WithoutRunnerKeys(l76MaskConfig(run)), strings.Join(findings, "\n- "),
-		e.evidence["schema-server-group.txt"])
+		l76WithoutCounters(e.evidence["schema-server-group.txt"]))
 }
 
 // (a) the control login. A port49 user that fails here makes the run
@@ -923,9 +923,9 @@ func (e *l76Env) cellG() {
 	e.out["g"] = fmt.Sprintf("After a restart, the device asked port49 again %v later (%d break-glass probe(s), "+
 		"each a login followed by up to 5 s waiting for its record, then 5 s apart, under the SSH rate-limit default "+
 		"of 20 unauthenticated sessions, srl_nokia-ssh.yang 479). The next port49 login as `%s` %s.\n\n```\n%s\n```\n\nIn a quiet %v with nobody logging in, the "+
-		"device opened %d connection(s) to port49 and sent %d packet(s) with a payload; port49 wrote %d record(s).",
+		"device opened %s to port49 and sent %d packet(s) with a payload; port49 wrote %d record(s).",
 		back.Round(time.Second), probes, user, login, l76Render(recs), to.Sub(from).Round(time.Second),
-		syns, data, len(quiet))
+		l76QuietConns(syns, to.Sub(from).Round(time.Second)), data, len(quiet))
 }
 
 // note writes the evidence and the results note, and only after every cell

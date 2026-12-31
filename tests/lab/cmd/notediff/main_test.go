@@ -32,6 +32,35 @@ func TestADeviceLogLineComparesByWhatHappened(t *testing.T) {
 	}
 }
 
+func TestADifferenceUnderASecondIsTheMachines(t *testing.T) {
+	for _, c := range []struct {
+		a, b string
+		same bool
+	}{
+		{"logged in in 1.595s", "logged in in 1.11s", true},
+		{"refused in 62ms, took 409ms", "refused in 83ms, took 697ms", true},
+		{"logged in in 1.1s", "logged in in 2.3s", false},
+		{"refused in 62ms", "refused in 1900ms", false},
+		{"opened 2 connections", "opened 3 connections", false},
+	} {
+		r, ad := changed(normalize(c.a), normalize(c.b), 0.2)
+		if got := len(r)+len(ad) == 0; got != c.same {
+			t.Errorf("%q and %q: same %v, want %v", c.a, c.b, got, c.same)
+		}
+	}
+}
+
+func TestTheSessionTablesNumbersAreTheRuns(t *testing.T) {
+	a := "| 18 | alice02*   | srlinux-cli  | port49 | 15 |\nThe session table's row: id 18, service x"
+	b := "| 17 | alice02*   | srlinux-cli  | port49 | 15 |\nThe session table's row: id 17, service x"
+	if r, ad := changed(normalize(a), normalize(b), 0.2); len(r)+len(ad) != 0 {
+		t.Fatalf("only the session's number differs, yet: -%q +%q", r, ad)
+	}
+	if r, ad := changed(normalize(a), normalize(strings.Replace(b, "| 15 |", "| 1 |", 1)), 0.2); len(r) != 1 || len(ad) != 1 {
+		t.Fatalf("another privilege level is an observation: -%q +%q", r, ad)
+	}
+}
+
 func TestAChangedTimingIsAnObservation(t *testing.T) {
 	a := normalize("- operator fact: NX-OS waits exactly 5.00 s before its flight\n")
 	b := normalize("- operator fact: NX-OS waits exactly 3.00 s before its flight\n")

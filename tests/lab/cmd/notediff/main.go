@@ -27,6 +27,8 @@ var (
 		// SR Linux's own log: the process, thread and message numbers, and the number it gave the session.
 		{regexp.MustCompile(`\baaa\|\d+\|\d+\|\d+\|`), "aaa|<n>|<n>|<n>|"},
 		{regexp.MustCompile(`\b(Opened|Closed|on) session \d+\b`), "$1 session <n>"},
+		{regexp.MustCompile(`^\| +\d+ +(\| \S+ +\| (?:sshd|srlinux-cli) )`), "| <n> $1"},
+		{regexp.MustCompile(`\b(session table's row: id) \d+\b`), "$1 <n>"},
 		{regexp.MustCompile(`\balice\d{2}\b|\bl73u\d{2}\b|\bqual\d{2}\b`), "<user>"},
 		{regexp.MustCompile(`\b(device_)?port \d{4,5}\b`), "port <n>"},
 		{regexp.MustCompile(`\b\d+ packets\b`), "<n> packets"},
@@ -86,7 +88,7 @@ func normalize(note string) []string {
 }
 
 // num is one number on a line. A duration (a number followed by ms, s or min)
-// is compared with the tolerance; every other number (a count, an id, a byte
+// is kept in seconds and compared with the tolerance; every other number (a count, an id, a byte
 // length, a version part) is compared exactly (re-review I-A).
 type num struct {
 	v        float64
@@ -103,11 +105,22 @@ func skeleton(l string) (string, []num) {
 		f, _ := strconv.ParseFloat(sub[1], 64)
 		// A duration only when a unit follows: a bare decimal is a version or
 		// an address part (26.7 vs 26.8), and compares exactly.
-		nums = append(nums, num{v: f, duration: sub[3] != ""})
+		unit := strings.TrimSpace(sub[3])
+		if unit != "" {
+			f *= seconds[unit]
+		}
+		nums = append(nums, num{v: f, duration: unit != ""})
 		return "#" + strings.TrimSpace(sub[3])
 	})
 	return s, nums
 }
+
+// sameSpeed is the difference in seconds two machines make for the same work, whatever share of the duration it is: a login that
+// took 1.1 s on one and 1.6 s on another is no other observation.
+const sameSpeed = 1.0
+
+// seconds is one of each unit a duration may have.
+var seconds = map[string]float64{"ms": 0.001, "s": 1, "min": 60}
 
 func within(a, b []num, tol float64) bool {
 	if len(a) != len(b) {
@@ -119,6 +132,9 @@ func within(a, b []num, tol float64) bool {
 		}
 		if !a[i].duration || !b[i].duration {
 			return false
+		}
+		if math.Abs(a[i].v-b[i].v) <= sameSpeed {
+			continue
 		}
 		if m := math.Max(math.Abs(a[i].v), math.Abs(b[i].v)); m == 0 || math.Abs(a[i].v-b[i].v)/m > tol {
 			return false
