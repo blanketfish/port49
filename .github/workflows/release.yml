@@ -120,6 +120,12 @@ jobs:
       - run: bin/helm package deploy/helm/port49
       - run: echo "$GITHUB_TOKEN" | bin/helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
         env: {GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}'}
+      # Helm keeps its sign-in in a file of its own, and the attestation step reads Docker's only.
+      - uses: docker/login-action@b45d80f862d83dbcd57f89517bcf500b2ab88fb2 # v4.0.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       # helm prints the pushed manifest's digest; the attestation names exactly that digest.
       - id: push
         run: |
