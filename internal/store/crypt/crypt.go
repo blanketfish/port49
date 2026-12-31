@@ -311,6 +311,13 @@ func receiptAAD(rk store.ReceiptKey) []byte {
 		len(rk.Kind), rk.Kind, rk.CredentialSHA256))
 }
 
+// idempotencyAAD binds a kept answer to the principal and the request key it
+// is stored at, each length-prefixed: an answer copied to another person's
+// key, or to another request's, does not open there.
+func idempotencyAAD(principal, key string) []byte {
+	return []byte(fmt.Sprintf("|idempotency|%d:%s|%d:%s", len(principal), principal, len(key), key))
+}
+
 type wrapped struct {
 	inner        store.RevStore
 	keys         Keys
@@ -1013,9 +1020,16 @@ func (w *wrapped) ReserveIdempotency(ctx context.Context, principal, key string,
 	if err != nil || ok || cur.Pending {
 		return cur, ok, err
 	}
-	resp, err := w.keys.Open(cur.Sealed)
+	resp, err := w.keys.OpenBound(cur.Sealed, idempotencyAAD(principal, key))
 	if err != nil {
-		return store.Idempotency{}, false, w.openErr("idempotency", cur.Sealed, err)
+		// An answer that will not open is counted and never handed out, and
+		// the request is not refused for it: the record comes back with no
+		// response, which the minter reads as nothing to replay, takes the
+		// record over by its holder and mints afresh. Refusing would lock the
+		// person out for as long as the record lives.
+		_ = w.openErr("idempotency", cur.Sealed, err)
+		cur.Response, cur.Sealed = nil, nil
+		return cur, false, nil
 	}
 	cur.Response, cur.Sealed = resp, nil
 	return cur, false, nil
@@ -1033,7 +1047,7 @@ func (w *wrapped) CompleteIdempotency(ctx context.Context, principal, key, expec
 		}
 		return w.inner.CompleteIdempotency(ctx, principal, key, expect, rec)
 	}
-	s, err := w.keys.Seal(rec.Response)
+	s, err := w.keys.SealBound(rec.Response, idempotencyAAD(principal, key))
 	if err != nil {
 		return err
 	}
