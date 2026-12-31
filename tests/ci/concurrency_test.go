@@ -26,6 +26,7 @@ var neverCancelled = map[string]string{
 	"lab-free.yml":   "it measures, on a release tag or by hand",
 	"lab-hosted.yml": "it measures, and adding any label to the pull request starts a run, which would cancel it",
 	"lab-kind.yml":   "it measures, and adding any label to the pull request starts a run, which would cancel it",
+	"vuln.yml":       "the daily run is no push or pull request, and the job is short",
 	"leaks.yml":      "editing the pull request's title starts a run on the same commit, and the job is short",
 }
 

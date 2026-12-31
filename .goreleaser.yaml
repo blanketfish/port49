@@ -77,6 +77,13 @@ archives:
     formats: [tar.gz]
     name_template: "port49_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
 
+# What is in each archive, with versions (SPDX). The packages hold the same binaries as the archive of their name. No look-ups on the
+# network: the list is what the files say.
+sboms:
+  - artifacts: archive
+    documents: ["${artifact}.spdx.json"]
+    args: ["$artifact", "--output", "spdx-json=$document"]
+
 checksum:
   name_template: SHA256SUMS
   algorithm: sha256

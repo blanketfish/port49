@@ -175,7 +175,7 @@ Under the standing grant (security first, keep moving), each on reasoning unless
   RPC past the `junoscript` deny, set 1.2.0's list is `["junoscript **", "op **"]`. Denying `op`
   to a subject port49 permits it is narrower, which is always allowed, and the report says so;
   failing the whole subject closed is what the ruling replaces.
-- **R3 (security: hold for Ryan if he disagrees; amended after Task 1's review).** Ryan's ruling
+- **R3 (security: hold for Ryan if they disagree; amended after Task 1's review).** Ryan's ruling
   drops the services allowlist. Under set 1.2.0 this plan drops what the `junoscript` deny was
   measured to close, NETCONF (`netconf`, port 830), and what runs no RPC: every non-RPC service
   (`dhcp-local-server`, `dns`, `ftp`, …) and the ssh option list. It keeps failing every service

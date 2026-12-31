@@ -49,6 +49,14 @@ check-darwin:
 # shared package reaches whichever ones import it. It fails closed: a missing
 # readelf is an error, and readelf's own status is read (a pipe would give
 # grep's, which reads a missing readelf as "static").
+# Known vulnerabilities in Go and in the packages port49 uses, in code that port49 calls. Fails when there is one; most are fixed by a newer
+# version in go.mod. go.sum doesn't cover the tool, so its version is exact and Go checks it against the public checksum database.
+GOVULNCHECK_VERSION := v1.11.0
+.PHONY: vulncheck
+vulncheck:
+	go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./cmd/...
+	go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) -tags hwkey_dlopen ./cmd/port49
+
 check-static:
 	@set -e; \
 	command -v readelf >/dev/null || { echo "check-static needs readelf (binutils); without it nothing is checked"; exit 1; }; \
@@ -661,13 +669,33 @@ bin/goreleaser-$(GORELEASER_VERSION):
 	mv bin/goreleaser bin/goreleaser-$(GORELEASER_VERSION)
 	rm bin/goreleaser.tar.gz
 
+# syft writes the list of components (SBOM) for each archive. Pinned by sha256 like GoReleaser, which finds it on the PATH.
+SYFT_VERSION := 1.58.0
+SYFT_ARCH = $(subst x86_64,amd64,$(GORELEASER_ARCH))
+SYFT_SHA256_amd64 = 8bf6b1b9f1cd0b9eaca595f8f4b45f5d2815850a5b0f78d31fac0023772d24e8
+SYFT_SHA256_arm64 = 3d9c44f7ce58599d3bd81461dfec1db79d0df5590485376831b079896448b1e2
+
+bin/syft-$(SYFT_VERSION)/syft:
+	@test "$$(uname -s)" = Linux -a -n "$(SYFT_SHA256_$(SYFT_ARCH))" || { echo "install syft $(SYFT_VERSION) yourself and put it at bin/syft-$(SYFT_VERSION)/syft"; exit 2; }
+	mkdir -p bin/syft-$(SYFT_VERSION)
+	curl -fsSL -o bin/syft.tar.gz https://github.com/anchore/syft/releases/download/v$(SYFT_VERSION)/syft_$(SYFT_VERSION)_linux_$(SYFT_ARCH).tar.gz
+	echo "$(SYFT_SHA256_$(SYFT_ARCH))  bin/syft.tar.gz" | sha256sum -c -
+	tar -xzf bin/syft.tar.gz -C bin/syft-$(SYFT_VERSION) syft
+	touch $@
+	rm bin/syft.tar.gz
+
+packages release-packages: export PATH := $(CURDIR)/bin/syft-$(SYFT_VERSION):$(PATH)
+packages release-packages: bin/syft-$(SYFT_VERSION)/syft
+
 packages: bin/goreleaser-$(GORELEASER_VERSION)
 	bin/goreleaser-$(GORELEASER_VERSION) release --snapshot --clean --skip=publish,sign
 
 # The release workflow's step: the same pinned binary, publishing (GITHUB_TOKEN in its environment).
-# Never run locally; make packages is the local build.
+# Never run locally; make packages is the local build. The release's text is the file for its tag, written by hand: a list of every
+# commit since the last release would be too long for GitHub at the first one, and says little to a reader.
 release-packages: bin/goreleaser-$(GORELEASER_VERSION)
-	bin/goreleaser-$(GORELEASER_VERSION) release --clean
+	test -s "packaging/release-notes/$${GITHUB_REF_NAME:?}.md"
+	bin/goreleaser-$(GORELEASER_VERSION) release --clean --release-notes "packaging/release-notes/$${GITHUB_REF_NAME:?}.md"
 
 # packaging/requirements-release.txt, from the .in beside it, with hashes (plan 12b, Task 12). pip-tools
 # runs from a throwaway venv under bin/ at an exact version; the .txt is never hand-edited. Its header
