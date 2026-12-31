@@ -136,7 +136,10 @@ The agent, a small program on the person's computer, holds the session. Only pro
 
 - **With a copy, they can** read names: who uses which device, under which username, and who is revoked. They can read the rules for the devices.
 - **They can't** read tokens, sessions, group memberships or authenticator secrets without the encryption key. With it, they can read them all.
-- **With write access, they can** delete records and undo revocations. Treat the right to write to etcd as you treat admin access to port49 itself.
+- **With write access, they can** delete records, which ends sessions, put back older ones, and undo revocations. Treat the right to write to etcd as you
+  treat admin access to port49 itself.
+- **Even then they can't** use another person's token, raise anyone's rights or fake the touch for a login without the encryption key. Each such record is
+  encrypted for one person and one use, so a changed or moved one doesn't open.
 - **You notice** alerts such as [`port49_crypt_context_open_failures`](alerts.md#port49_crypt_context_open_failures) if records were damaged. A stolen
   copy leaves no sign in port49.
 - **Do:** [replace etcd's certificates](../operate/keys/etcd-certificates.md#leaked). Keep the encryption key
@@ -168,6 +171,26 @@ The agent, a small program on the person's computer, holds the session. Only pro
 - **You notice** [`port49_policy_bundle_mismatch`](alerts.md#port49_policy_bundle_mismatch) if they changed it on some servers only.
 - **Do:** [compare it](../operate/policy/test-and-review.md) with the last reviewed version, put that one back, and revoke.
 
+### Only a certificate or a key {#only-a-key}
+
+Someone copied one file, and has none of the servers. They also need to reach the port that it is for.
+
+| Stolen private key or secret | What they can do with it |
+|---|---|
+| port49d's, for etcd | Read the names in etcd, and delete tokens and sessions. They can't undo a revocation |
+| The broker's, for etcd. Also etcd's `root`, or an etcd member's | Everything that write access to etcd gives (above). The inventory service also takes the broker's as proof that a change was approved, without a touch |
+| The broker's, for HTTPS | Pose as the broker, if they can also redirect people to their own server. They then see directory passwords with their codes, and scripts' sign-in tokens, and can use them at once. A person's OpenID Connect sign-in is useless to them, because it is tied to that person's key |
+| port49d's, for TLS devices | Pose as port49d to those devices, if they can redirect the devices' traffic: read tokens and let anyone in |
+| A device's, for TLS | Pose as that device to port49d, from that device's address only |
+| A TACACS+ key | Read the TACACS+ traffic of the devices that have it, and answer them in port49d's place, if they can get between them |
+| The issuing CA's, or that of the CA of people's certificates | Sign in as anyone |
+| The CA of scripts' certificates | Sign in as any script |
+| The inventory signing key | Sign a device list. port49d and the broker fetch lists only from the inventory service, so they need to pose as it too |
+| The token for NetBox or Nautobot | What that token may do there. port49 only needs to read |
+| The webhook secret | Start a sync, nothing more |
+
+What to do about each one is in the last column of [Keys and certificates](../operate/keys/index.md).
+
 ## What you must do yourself {#your-part}
 
 - **Protect the management network, or use TLS.** Over plain TCP, TACACS+ hides its content with MD5 and the shared key. That isn't encryption, as
@@ -179,6 +202,7 @@ The agent, a small program on the person's computer, holds the session. Only pro
 - **Know what a touch proves:** someone was there and touched a genuine YubiKey. It doesn't prove who. Keep the second factor at your identity provider.
 - **Check new host keys.** The first time `port49 ssh` connects to a device, it accepts and saves the device's SSH key. After that, it refuses a changed one.
   To refuse unknown keys too, set `StrictHostKeyChecking yes` in your SSH config and hand out the keys yourself.
+- **Close etcd's ports.** Let only port49d, the brokers and your backup job reach port 2379, and only the etcd members reach each other's port 2380.
 - **Close the metrics ports.** They have no login and no TLS. Admit [only Prometheus](../install/monitoring.md).
 - **Protect the local accounts on the devices.** They work without port49 when it can't answer
   ([where to keep the passwords](../install/device/index.md#break-glass-password)).
@@ -204,7 +228,9 @@ port49 uses the cryptography of Go's standard library.
 
 - **Libraries:** [`go.mod`](https://github.com/blanketfish/port49/blob/main/go.mod) has every one with its version. The main ones are etcd's client, gRPC, go-ldap,
   gokrb5 (Kerberos), go-tpm and the Prometheus client.
-- **Proof of where a release was built:** the release workflow makes a signed build attestation for the packages, the container image and the Helm chart. Check a
+- **Known vulnerabilities:** `make vulncheck` runs Go's `govulncheck` over the code that port49 uses. It runs on every change, and every day.
+- **List of components (SBOM):** each release archive has one beside it, in SPDX format, with the archive's name and `.spdx.json`. The container image carries its own.
+- **Proof of where a release was built:** the release workflow makes a signed build attestation for the archives, the packages, the lists of components, the container image and the Helm chart. Check a
   file with GitHub's CLI:
 
     ```sh title="On your computer"
