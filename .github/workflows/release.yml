@@ -59,6 +59,7 @@ jobs:
             dist/*.tar.gz
             dist/*.deb
             dist/*.rpm
+            dist/*.spdx.json
             dist/SHA256SUMS
 
   image:
@@ -96,6 +97,7 @@ jobs:
           target: port49
           platforms: linux/amd64,linux/arm64
           push: true
+          sbom: true
           tags: ${{ steps.tags.outputs.tags }}
           build-args: VERSION=${{ steps.tags.outputs.version }}
       - uses: actions/attest-build-provenance@e4d4f7c39adfa4c260fb5c147f0622000aa14b99 # v4.0.0
