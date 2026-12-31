@@ -15,12 +15,13 @@ import (
 // sealing layer's reference. It keeps what it is given, so a store with no
 // sealing layer over it holds a secret in the clear.
 type enrollments struct {
-	now     func() time.Time
-	mu      sync.Mutex
-	mark    *store.EnrollmentMark
-	records map[string]store.SecondFactor
-	unlocks map[string]time.Time
-	seq     uint64 // the last revision handed out
+	now         func() time.Time
+	mu          sync.Mutex
+	mark        *store.EnrollmentMark
+	records     map[string]store.SecondFactor
+	unlocks     map[string]time.Time
+	unlockSeals map[string][]byte
+	seq         uint64 // the last revision handed out
 }
 
 // errNoMarkTime is a mark with no creation time, which an export would emit
@@ -29,7 +30,7 @@ var errNoMarkTime = errors.New("memory: a mark needs its creation time")
 
 // NewEnrollments is an empty enrollment store: no mark, no records.
 func NewEnrollments(now func() time.Time) store.Enrollments {
-	return &enrollments{now: now, records: map[string]store.SecondFactor{}, unlocks: map[string]time.Time{}}
+	return &enrollments{now: now, records: map[string]store.SecondFactor{}, unlocks: map[string]time.Time{}, unlockSeals: map[string][]byte{}}
 }
 
 func (e *enrollments) GetSecondFactor(_ context.Context, principal string) (store.SecondFactor, error) {
@@ -195,5 +196,25 @@ func (e *enrollments) PutUnlock(_ context.Context, principal string, at time.Tim
 		at = cur.Add(time.Nanosecond)
 	}
 	e.unlocks[principal] = at.UTC()
+	delete(e.unlockSeals, principal)
+	return nil
+}
+
+func (e *enrollments) GetUnlockSealed(_ context.Context, principal string) ([]byte, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if _, ok := e.unlocks[principal]; !ok {
+		return nil, store.ErrNotFound
+	}
+	return slices.Clone(e.unlockSeals[principal]), nil
+}
+
+func (e *enrollments) PutUnlockSealed(_ context.Context, principal string, sealed []byte) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if _, ok := e.unlocks[principal]; !ok {
+		return store.ErrNotFound
+	}
+	e.unlockSeals[principal] = slices.Clone(sealed)
 	return nil
 }

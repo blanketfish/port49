@@ -9,7 +9,13 @@
 //   - a token's secret and everything a redemption or a login copies from
 //     it, bound to its key and its ID;
 //   - a receipt's decision and the credential it was written for, bound to
-//     its whole key, kind included.
+//     its whole key, kind included;
+//   - the kept answer to a token request, bound to its principal and its
+//     request key;
+//   - a second factor's kept proof, and the value of every once-only record
+//     (a challenge, a proved challenge, an enrollment's handle), each bound
+//     to its key;
+//   - a person's unlock (enrollments.go), bound to the person.
 //
 // A store write can then delete, or put back an earlier record sealed for
 // the same key, and nothing else: it cannot zero a revocation, raise a
@@ -30,7 +36,13 @@
 // than by encryption, because revocation is the path needed most on a bad day
 // and must not depend on the encryption key or its rotation window being
 // available. A context's revocation is written in the clear as well as
-// sealed, for the same reason, and a read takes the later of the two.
+// sealed, for the same reason, and a read takes the later of the two. The
+// once-only records that hold no value (a logout token's id, a spent sign-in)
+// are markers: a store writer can delete or pre-write one, which sealing
+// would not stop (spec §13, decision 92).
+//
+// A challenge or a proved challenge written back after it was used is limited
+// by the time sealed in it (internal/broker/mfa.go), not by the Ledger.
 //
 // The idle clock (LastTouchedAt and the expiry) is not sealed either, so
 // TouchContext extends a record it cannot read. A context kept alive past
@@ -309,6 +321,13 @@ func tokenAAD(k store.TokenKey, id string) []byte {
 func receiptAAD(rk store.ReceiptKey) []byte {
 	return []byte(fmt.Sprintf("|receipt|%d:%s|%d:%s|%d:%s|%x", len(rk.NAS), rk.NAS, len(rk.Username), rk.Username,
 		len(rk.Kind), rk.Kind, rk.CredentialSHA256))
+}
+
+// idempotencyAAD binds a kept answer to the principal and the request key it
+// is stored at, each length-prefixed: an answer copied to another person's
+// key, or to another request's, does not open there.
+func idempotencyAAD(principal, key string) []byte {
+	return []byte(fmt.Sprintf("|idempotency|%d:%s|%d:%s", len(principal), principal, len(key), key))
 }
 
 type wrapped struct {
@@ -1013,9 +1032,16 @@ func (w *wrapped) ReserveIdempotency(ctx context.Context, principal, key string,
 	if err != nil || ok || cur.Pending {
 		return cur, ok, err
 	}
-	resp, err := w.keys.Open(cur.Sealed)
+	resp, err := w.keys.OpenBound(cur.Sealed, idempotencyAAD(principal, key))
 	if err != nil {
-		return store.Idempotency{}, false, w.openErr("idempotency", cur.Sealed, err)
+		// An answer that will not open is counted and never handed out, and
+		// the request is not refused for it: the record comes back with no
+		// response, which the minter reads as nothing to replay, takes the
+		// record over by its holder and mints afresh. Refusing would lock the
+		// person out for as long as the record lives.
+		_ = w.openErr("idempotency", cur.Sealed, err)
+		cur.Response, cur.Sealed = nil, nil
+		return cur, false, nil
 	}
 	cur.Response, cur.Sealed = resp, nil
 	return cur, false, nil
@@ -1033,7 +1059,7 @@ func (w *wrapped) CompleteIdempotency(ctx context.Context, principal, key, expec
 		}
 		return w.inner.CompleteIdempotency(ctx, principal, key, expect, rec)
 	}
-	s, err := w.keys.Seal(rec.Response)
+	s, err := w.keys.SealBound(rec.Response, idempotencyAAD(principal, key))
 	if err != nil {
 		return err
 	}
@@ -1083,9 +1109,18 @@ func (w *wrapped) SupersededAt(ctx context.Context, k store.TokenKey) (time.Time
 	return w.inner.SupersededAt(ctx, k)
 }
 
-// PutOnce, TakeOnce, PutOIDCOwner, OIDCOwner, PutLogout and GetLogout pass
-// through unsealed: each holds identity (an issuer, a sid, a sub, a
-// principal, a time), never a credential, as the indexes do (plan 7h).
+// PutOnce seals every value that is not empty to its key, and TakeOnce opens
+// it (spec §13, decision 92): a once-only record with a value is a challenge
+// and its binding, a proved challenge or an enrollment's handle, each naming
+// someone and each trusted to let them in. A record with no value (a logout
+// token's jti, a spent sign-in) has nothing to seal, so a logout needs no
+// encryption key. A value that will not open reads as no record, counted and
+// logged; a record that should hold a value and comes back empty is for its
+// caller to refuse.
+//
+// PutOIDCOwner, OIDCOwner, PutLogout and GetLogout pass through unsealed: each
+// holds identity (an issuer, a sid, a sub, a principal, a time), never a
+// credential, as the indexes do (plan 7h).
 //
 // Not sealed, on purpose (pre-flight M-9). A store writer could repoint an
 // oo/ owner record, so a logout deletes another principal's unspent tokens
@@ -1098,11 +1133,29 @@ func (w *wrapped) SupersededAt(ctx context.Context, k store.TokenKey) (time.Time
 // to merge entries by compare-and-set. The store's write access is the
 // boundary here, as it is for the marks (spec §5.1.4).
 func (w *wrapped) PutOnce(ctx context.Context, key string, value []byte, ttl time.Duration) (bool, error) {
+	if len(value) > 0 {
+		sealed, err := w.keys.SealBound(value, onceAAD(key))
+		if err != nil {
+			return false, err
+		}
+		value = sealed
+	}
 	return w.inner.PutOnce(ctx, key, value, ttl)
 }
 
+// TakeOnce opens the value PutOnce sealed. A value that will not open, or
+// was written in the clear, is counted and logged, and reads as no record.
 func (w *wrapped) TakeOnce(ctx context.Context, key string) ([]byte, error) {
-	return w.inner.TakeOnce(ctx, key)
+	v, err := w.inner.TakeOnce(ctx, key)
+	if err != nil || len(v) == 0 {
+		return v, err
+	}
+	b, err := w.keys.OpenBound(v, onceAAD(key))
+	if err != nil {
+		_ = w.openErr("once-only record", v, err)
+		return nil, store.ErrNotFound
+	}
+	return b, nil
 }
 
 func (w *wrapped) PutOIDCOwner(ctx context.Context, key, principal string, ttl time.Duration) error {
@@ -1121,16 +1174,58 @@ func (w *wrapped) GetLogout(ctx context.Context, key string) (store.Logout, erro
 	return w.inner.GetLogout(ctx, key)
 }
 
-// PutMFAProof and GetMFAProof pass through unsealed too: the key is a hash
-// of a principal, a fingerprint and an agent session's hash, and the value
-// a method and a clock; there is no identity and no credential to seal
-// (plan 9c, Task 11).
+// PutMFAProof seals the method and the time to the proof's key, so a store
+// writer cannot make up "touched just now" or copy one person's proof to
+// another's key. The clear At stays beside it for the backend to order two
+// writes by; a read uses the sealed time and never the clear one.
 func (w *wrapped) PutMFAProof(ctx context.Context, p store.MFAProof, ttl time.Duration) error {
-	return w.inner.PutMFAProof(ctx, p, ttl)
+	b, err := json.Marshal(mfaProofBody{Method: p.Method, At: p.At})
+	if err != nil {
+		return err
+	}
+	sealed, err := w.keys.SealBound(b, mfaProofAAD(p.Key))
+	if err != nil {
+		return err
+	}
+	return w.inner.PutMFAProof(ctx, store.MFAProof{Key: p.Key, At: p.At, Sealed: sealed}, ttl)
 }
 
+// GetMFAProof is the proof opened. One that will not open, or that was
+// never sealed, is no proof: it is counted and logged as any record that
+// will not open is, and it reads as none, so the person is asked to prove
+// again and nothing a store writer made is let through.
 func (w *wrapped) GetMFAProof(ctx context.Context, key string) (store.MFAProof, error) {
-	return w.inner.GetMFAProof(ctx, key)
+	p, err := w.inner.GetMFAProof(ctx, key)
+	if err != nil {
+		return store.MFAProof{}, err
+	}
+	b, err := w.keys.OpenBound(p.Sealed, mfaProofAAD(key))
+	var body mfaProofBody
+	if err == nil && json.Unmarshal(b, &body) != nil {
+		err = errMFAProofBody
+	}
+	if err != nil {
+		_ = w.openErr("mfa proof", p.Sealed, err)
+		return store.MFAProof{}, store.ErrNotFound
+	}
+	return store.MFAProof{Key: key, Method: body.Method, At: body.At}, nil
+}
+
+type mfaProofBody struct {
+	Method string    `json:"method"`
+	At     time.Time `json:"at"`
+}
+
+// errMFAProofBody is a proof that opens and does not decode.
+var errMFAProofBody = errors.New("crypt: a proof's sealed part does not decode")
+
+func mfaProofAAD(key string) []byte {
+	return []byte(fmt.Sprintf("|mfa_proof|%d:%s", len(key), key))
+}
+
+// onceAAD binds a once-only record's value to its key.
+func onceAAD(key string) []byte {
+	return []byte(fmt.Sprintf("|once|%d:%s", len(key), key))
 }
 
 // The sign-in attempt counts pass through unsealed: the key is a principal

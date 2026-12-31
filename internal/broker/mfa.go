@@ -257,6 +257,12 @@ type challengeRecord struct {
 	Principal   string `json:"principal"`
 	Fingerprint string `json:"fingerprint"`
 	AgentSHA256 string `json:"agent_sha256"`
+	// IssuedAt is when the challenge was issued. A proof is refused for a
+	// challenge older than mfaChallengeTTL, and the proved record carries
+	// this time, not the proof's: the time from a challenge's issue to the
+	// last mint it covers is then at most mfaChallengeTTL, whatever is
+	// written back.
+	IssuedAt time.Time `json:"issued_at"`
 }
 
 // provedRecord is what a proved challenge's once-only record holds.
@@ -300,7 +306,8 @@ func (b *Broker) issueChallenge(ctx context.Context, c caller, agentSHA256 strin
 	if _, err := rand.Read(ch); err != nil {
 		return nil, time.Time{}, err
 	}
-	rec, err := json.Marshal(challengeRecord{Principal: c.principal, Fingerprint: c.cred.Fingerprint, AgentSHA256: agentSHA256})
+	rec, err := json.Marshal(challengeRecord{Principal: c.principal, Fingerprint: c.cred.Fingerprint, AgentSHA256: agentSHA256,
+		IssuedAt: b.Now()})
 	if err != nil {
 		return nil, time.Time{}, err
 	}
@@ -343,7 +350,25 @@ func (b *Broker) takeProved(ctx context.Context, c caller, agentSHA256, challeng
 	if json.Unmarshal(raw, &rec) != nil {
 		return nil, nil
 	}
+	// A proved record is sealed to its key and so cannot be made up, but a
+	// real one can be saved and written back after it was used. Its time is
+	// the challenge's issue time, so it covers a mint only for as long as the
+	// challenge could live; and this broker takes one key once inside that
+	// time. A second broker keeps its own memory, and a restart empties it.
+	if b.Now().Sub(rec.At) > mfaChallengeTTL || rec.At.After(b.Now().Add(b.clockSkew())) ||
+		!b.spent.spend("p "+provedKey(ch, c.principal, c.cred.Fingerprint, agentSHA256), b.Now()) {
+		return nil, nil
+	}
 	return &provedChallenge{Method: policy.MFAMethod(rec.Method), At: rec.At}, nil
+}
+
+// clockSkew is how far another broker's clock may be ahead of this one's: the identity provider's setting, or its default at a broker
+// that has no identity provider (Identity is nil there).
+func (b *Broker) clockSkew() time.Duration {
+	if b.Identity == nil {
+		return oidc.DefaultTiming.ClockSkew
+	}
+	return b.Identity.Timing.ClockSkew
 }
 
 // proofMeets reports whether a per-login proof by method, made at provedAt,
@@ -648,7 +673,10 @@ func (b *Broker) mfaProve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var bind challengeRecord
-	if json.Unmarshal(recRaw, &bind) != nil || bind.Principal != c.principal {
+	if json.Unmarshal(recRaw, &bind) != nil || bind.Principal != c.principal ||
+		now.Sub(bind.IssuedAt) > mfaChallengeTTL || bind.IssuedAt.After(now.Add(b.clockSkew())) {
+		// Unreadable, another's, past its life, or issued in the future: a
+		// real record written back after use proves nothing again.
 		refuse(unknown)
 		return
 	}
@@ -664,10 +692,17 @@ func (b *Broker) mfaProve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// The proof has verified. Only now is the challenge marked spent in this
+	// broker's memory, so that proofs that fail cannot fill it; checked and
+	// marked under one lock, so two valid proofs at once give one.
+	if !b.spent.spend("c "+challengeKey(ch, c.principal), now) {
+		refuse(unknown)
+		return
+	}
 	// An idp_mfa proof writes no once-record of its own: its ID token's nonce names this challenge,
 	// and the challenge was taken above, so a second use of the token finds it spent.
 
-	prov, _ := json.Marshal(provedRecord{Method: string(method), At: now})
+	prov, _ := json.Marshal(provedRecord{Method: string(method), At: bind.IssuedAt})
 	if _, err := b.Store.PutOnce(ctx, provedKey(ch, c.principal, bind.Fingerprint, bind.AgentSHA256), prov,
 		mfaChallengeTTL); err != nil {
 		storeDown()
