@@ -49,6 +49,14 @@ check-darwin:
 # shared package reaches whichever ones import it. It fails closed: a missing
 # readelf is an error, and readelf's own status is read (a pipe would give
 # grep's, which reads a missing readelf as "static").
+# Known vulnerabilities in Go and in the packages port49 uses, in code that port49 calls. Fails when there is one; most are fixed by a newer
+# version in go.mod. go.sum doesn't cover the tool, so its version is exact and Go checks it against the public checksum database.
+GOVULNCHECK_VERSION := v1.11.0
+.PHONY: vulncheck
+vulncheck:
+	go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./cmd/...
+	go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) -tags hwkey_dlopen ./cmd/port49
+
 check-static:
 	@set -e; \
 	command -v readelf >/dev/null || { echo "check-static needs readelf (binutils); without it nothing is checked"; exit 1; }; \
