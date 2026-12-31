@@ -3845,6 +3845,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#members-port" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Let only etcd's members use their own port
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#watch-it" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5485,6 +5496,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#members-port" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Let only etcd's members use their own port
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#watch-it" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -5544,6 +5566,28 @@ ETCD_QUOTA_BACKEND_BYTES: "8589934592"
 </div>
 </div>
 <p>The first two throw away history older than ten minutes. The last sets the limit to 8 GiB. etcd's own default is 2 GiB.</p>
+<h2 id="members-port">Let only etcd's members use their own port<a class="headerlink" href="#members-port" title="Permanent link">&para;</a></h2>
+<p>The members talk to each other on port 2380. Whoever may connect there can change everything in etcd, because etcd's user rights don't apply on that
+port. So name the members' certificates, or port49d's certificate opens it too.</p>
+<p>The example files have this. With an etcd of your own, set the common names (CN) of your members' certificates on every member. Then restart one at a time:</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:3"><input checked="checked" id="__tabbed_2_1" name="__tabbed_2" type="radio" /><input id="__tabbed_2_2" name="__tabbed_2" type="radio" /><input id="__tabbed_2_3" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="__tabbed_2_1">systemd</label><label for="__tabbed_2_2">Containers</label><label for="__tabbed_2_3">Helm</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<div class="highlight"><span class="filename">/etc/etcd/etcd-1.yaml</span><pre><span></span><code>peer-transport-security:
+  allowed-cn: [etcd-1, etcd-2, etcd-3]
+</code></pre></div>
+</div>
+<div class="tabbed-block">
+<div class="highlight"><span class="filename">compose.yaml</span><pre><span></span><code>ETCD_PEER_CERT_ALLOWED_CN: etcd-1,etcd-2,etcd-3
+</code></pre></div>
+</div>
+<div class="tabbed-block">
+<div class="highlight"><span class="filename">statefulset.yaml</span><pre><span></span><code>- {name: ETCD_PEER_CERT_ALLOWED_CN, value: "etcd-0,etcd-1,etcd-2"}
+</code></pre></div>
+</div>
+</div>
+</div>
+<p>The list needs etcd 3.6. On an older one, give the members' port a CA of its own. In your firewall, open port 2380 only between the members.</p>
 <h2 id="watch-it">Watch it<a class="headerlink" href="#watch-it" title="Permanent link">&para;</a></h2>
 <ul>
 <li><strong>Size.</strong> The alert <a href="../../../reference/alerts/#etcd_db_nearly_full">etcd_db_nearly_full</a> fires at 80% of the limit, before anything is refused. It needs
