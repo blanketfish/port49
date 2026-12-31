@@ -173,9 +173,9 @@ func TestAHumanUsernameAndTheDirectory(t *testing.T) {
 	}
 }
 
-// A group subject never matches a machine principal, whatever the member's
+// A group subject never matches a workload principal, whatever the member's
 // groups say; a directory-less member matches principal subjects alone.
-func TestAGroupSubjectNeverMatchesAMachine(t *testing.T) {
+func TestAGroupSubjectNeverMatchesAWorkload(t *testing.T) {
 	p := memberPolicy(t, DirectoryOn)
 	m := Member{Principal: "spiffe://port49/host/x", Directory: true, Username: "x", GroupNames: []string{"netops-ro"}}
 	if got := p.SubjectsOf(m); len(got) != 0 {

@@ -21,7 +21,7 @@ type PrewarmReport struct {
 }
 
 // prewarm is one pre-warm pass over groups under c (r.Cfg, or r.Cfg with the
-// workload user_filter for machine groups, so in_chain enumerates workloads
+// workload user_filter for workload groups, so in_chain enumerates workloads
 // under it), verifying each member through at(dn). It sets no metric.
 //
 // It verifies every member of groups, transitively under the nested mode, at
@@ -124,28 +124,28 @@ func (r *Resolver) Prewarm(ctx context.Context, groups []string) (PrewarmReport,
 }
 
 // PrewarmAll verifies every member of groups as a person, and, under a
-// workload mapping, every member of machineGroups and then every SPIFFE ID in
+// workload mapping, every member of workloadGroups and then every SPIFFE ID in
 // workloads as a workload (decision 41 ruling 6), and writes each membership,
 // so a principal that never asked can be served in an outage within grace
 // (design §10; Ruling 20). People take at most prewarm.max_principals, and
-// workloads, the two kinds together, as many again. machineGroups are the
-// policy's machine_group: values and workloads its listed spiffe:// identities
+// workloads, the two kinds together, as many again. workloadGroups are the
+// policy's workload_group: values and workloads its listed spiffe:// identities
 // (pre-flight I-3: a workload granted by its own principal subject alone is in
 // no group); without a mapping neither is read. A workload in both is
 // verified twice, which costs one search pair and no grant.
-func (r *Resolver) PrewarmAll(ctx context.Context, groups, machineGroups, workloads []string) (PrewarmReport, error) {
+func (r *Resolver) PrewarmAll(ctx context.Context, groups, workloadGroups, workloads []string) (PrewarmReport, error) {
 	rep, err := r.prewarm(ctx, r.Cfg, groups, func(dn string) lookup { return lookup{find: r.byDN(dn), say: dn} }, "", "")
 	if err != nil {
 		return rep, err
 	}
 	if w := r.Cfg.Workload; w != nil {
 		var wrep PrewarmReport
-		if len(machineGroups) > 0 {
+		if len(workloadGroups) > 0 {
 			wc := r.Cfg
 			wc.UserFilter = w.UserFilter
-			wrep, err = r.prewarm(ctx, wc, machineGroups, func(dn string) lookup {
+			wrep, err = r.prewarm(ctx, wc, workloadGroups, func(dn string) lookup {
 				return lookup{find: r.byWorkloadDN(dn), say: dn, workload: true}
-			}, ":machine_groups", " for the workloads in machine groups")
+			}, ":workload_groups", " for the workloads in workload groups")
 		}
 		if err == nil {
 			err = r.prewarmWorkloads(ctx, slices.Sorted(slices.Values(workloads)), &wrep)
@@ -162,7 +162,7 @@ func (r *Resolver) PrewarmAll(ctx context.Context, groups, machineGroups, worklo
 }
 
 // prewarmWorkloads verifies each SPIFFE ID in ids, in the verifier's trust
-// domains, as VerifyWorkload does, within what the machine groups left of
+// domains, as VerifyWorkload does, within what the workload groups left of
 // prewarm.max_principals, adding to rep. An ID outside the trust domains is
 // skipped unsearched: no workload certificate gives it (decision 40 ruling
 // 16's start line names it). An outage stops the pass, as for people.

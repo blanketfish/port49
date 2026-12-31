@@ -621,7 +621,7 @@ func l56(t *testing.T, l *lab) {
 	kc.SetLogoutURL(t, oidcBrokerLogout)
 	br := oidcBroker{c: brokerClient(t), kc: kc, base: sliceBrokerURL}
 	// The broker takes Keycloak's tokens once its key fetch and start gate
-	// allow. A machine's token shows it: issuance leaves the machine path as
+	// allow. A workload's token shows it: issuance leaves the workload path as
 	// it was (decision 43 ruling 13). A fault here is setup, not the claim.
 	svc := kc.ServiceToken(t)
 	kc.know(svc)

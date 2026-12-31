@@ -20,7 +20,7 @@ import (
 	"github.com/blanketfish/port49/internal/spiffe"
 )
 
-// workloadDirectoryYAML is a certificate machine verifier's directory: (plan 8b;
+// workloadDirectoryYAML is a certificate workload verifier's directory: (plan 8b;
 // spec §13 decision 41).
 type workloadDirectoryYAML struct {
 	Kind       string   `yaml:"kind"`
@@ -30,21 +30,21 @@ type workloadDirectoryYAML struct {
 	UserFilter string   `yaml:"user_filter"`
 }
 
-// identityVerifierYAML is one entry of broker.identity.humans or .machines
+// identityVerifierYAML is one entry of broker.identity.humans or .workloads
 // (plan 7h, Ruling 1).
 type identityVerifierYAML struct {
-	Type               string              `yaml:"type"`
-	ClientCAFile       string              `yaml:"client_ca_file"`
-	SPIFFETrustDomains []string            `yaml:"spiffe_trust_domains"`
-	Issuer             string              `yaml:"issuer"`
-	ClientID           string              `yaml:"client_id"`
-	Audience           string              `yaml:"audience"`
-	PrincipalClaim     string              `yaml:"principal_claim"`
-	PrincipalDomains   []string            `yaml:"principal_domains"`
-	Clients            []machineClientYAML `yaml:"clients"`
-	Scopes             []string            `yaml:"scopes"`
-	Algorithms         []string            `yaml:"algorithms"`
-	CAFile             string              `yaml:"ca_file"`
+	Type               string               `yaml:"type"`
+	ClientCAFile       string               `yaml:"client_ca_file"`
+	SPIFFETrustDomains []string             `yaml:"spiffe_trust_domains"`
+	Issuer             string               `yaml:"issuer"`
+	ClientID           string               `yaml:"client_id"`
+	Audience           string               `yaml:"audience"`
+	PrincipalClaim     string               `yaml:"principal_claim"`
+	PrincipalDomains   []string             `yaml:"principal_domains"`
+	Clients            []workloadClientYAML `yaml:"clients"`
+	Scopes             []string             `yaml:"scopes"`
+	Algorithms         []string             `yaml:"algorithms"`
+	CAFile             string               `yaml:"ca_file"`
 	// k8s's own keys (plan 10; decision 49).
 	Cluster    string                 `yaml:"cluster"`
 	JWKS       string                 `yaml:"jwks"`
@@ -90,9 +90,9 @@ func (v identityVerifierYAML) passwordKeys() bool {
 	return v.SecondFactor != "" || v.Filter != "" || v.Enrollment != nil || v.RateLimits != nil || v.TOTPLabel != ""
 }
 
-// machineClientYAML is one entry of a machine verifier's clients (Ruling
+// workloadClientYAML is one entry of a workload verifier's clients (Ruling
 // 21): a client id, and the sub its client-credentials tokens carry.
-type machineClientYAML struct {
+type workloadClientYAML struct {
 	ClientID string `yaml:"client_id"`
 	Sub      string `yaml:"sub"`
 }
@@ -100,7 +100,7 @@ type machineClientYAML struct {
 // identityYAML is broker.identity (spec §13 decisions 16 and 39).
 type identityYAML struct {
 	Humans              []identityVerifierYAML `yaml:"humans"`
-	Machines            []identityVerifierYAML `yaml:"machines"`
+	Workloads           []identityVerifierYAML `yaml:"workloads"`
 	ClockSkew           *time.Duration         `yaml:"clock_skew"`
 	MaxTokenAge         *time.Duration         `yaml:"max_token_age"`
 	JWKSRefreshInterval *time.Duration         `yaml:"jwks_refresh_interval"`
@@ -205,7 +205,7 @@ type issuanceYAML struct {
 func checkIdentity(y *identityYAML) (*oidc.Config, error) {
 	if y == nil {
 		return nil, errors.New("config: broker.identity is required when broker: is present: list under humans how " +
-			"people sign in, and under machines how scripts do")
+			"people sign in, and under workloads how scripts do")
 	}
 	t, err := identityTiming(*y)
 	if err != nil {
@@ -215,14 +215,14 @@ func checkIdentity(y *identityYAML) (*oidc.Config, error) {
 	for _, list := range []struct {
 		domain oidc.Domain
 		vs     []identityVerifierYAML
-	}{{oidc.Humans, y.Humans}, {oidc.Machines, y.Machines}} {
+	}{{oidc.Humans, y.Humans}, {oidc.Workloads, y.Workloads}} {
 		for i, v := range list.vs {
 			at := fmt.Sprintf("broker.identity.%s[%d]", list.domain, i)
 			switch {
-			case v.Type == "certificate" && list.domain == oidc.Machines:
+			case v.Type == "certificate" && list.domain == oidc.Workloads:
 				// The workload verifier (plan 8; decision 40 ruling 1).
-				if out.X509Machine != nil {
-					return nil, errors.New("config: broker.identity.machines: at most one certificate verifier (the broker " +
+				if out.X509Workload != nil {
+					return nil, errors.New("config: broker.identity.workloads: at most one certificate verifier (the broker " +
 						"verifies a workload's chain against one anchor)")
 				}
 				if v.ClientCAFile == "" || v.Issuer != "" || v.ClientID != "" || v.Audience != "" ||
@@ -234,14 +234,14 @@ func checkIdentity(y *identityYAML) (*oidc.Config, error) {
 				if err != nil {
 					return nil, err
 				}
-				out.X509Machine = &oidc.X509Machine{AnchorFile: v.ClientCAFile, TrustDomains: tds}
+				out.X509Workload = &oidc.X509Workload{AnchorFile: v.ClientCAFile, TrustDomains: tds}
 				if d := v.Directory; d != nil {
-					out.X509Machine.Directory = &oidc.WorkloadDirectory{Kind: d.Kind, Attribute: d.Attribute,
+					out.X509Workload.Directory = &oidc.WorkloadDirectory{Kind: d.Kind, Attribute: d.Attribute,
 						UserFilter: d.UserFilter, AllowWeak: d.AllowWeak, Issuers: d.Issuers}
 				}
 			case v.Type == "k8s" && list.domain == oidc.Humans:
-				return nil, fmt.Errorf("config: %s: k8s is a machine verifier: a cluster's service accounts are "+
-					"workloads; list it under machines", at)
+				return nil, fmt.Errorf("config: %s: k8s is a workload verifier: a cluster's service accounts are "+
+					"workloads; list it under workloads", at)
 			case v.Type == "k8s":
 				vc, err := checkK8sVerifier(at, v)
 				if err != nil {
@@ -260,7 +260,7 @@ func checkIdentity(y *identityYAML) (*oidc.Config, error) {
 					return nil, fmt.Errorf("config: %s: type certificate takes client_ca_file alone", at)
 				}
 				out.X509AnchorFile = v.ClientCAFile
-			case v.Type == "directory_password" && list.domain == oidc.Machines:
+			case v.Type == "directory_password" && list.domain == oidc.Workloads:
 				return nil, fmt.Errorf("config: %s: directory_password is a human verifier; list it under humans", at)
 			case v.Type == "directory_password":
 				if out.PasswordSignIn != nil {
@@ -312,18 +312,18 @@ func checkIdentity(y *identityYAML) (*oidc.Config, error) {
 			return nil, err
 		}
 	}
-	if out.X509AnchorFile == "" && out.X509Machine == nil && len(out.OIDC) == 0 && len(out.K8s) == 0 &&
+	if out.X509AnchorFile == "" && out.X509Workload == nil && len(out.OIDC) == 0 && len(out.K8s) == 0 &&
 		out.PasswordSignIn == nil {
 		return nil, errors.New("config: broker.identity accepts no one: list at least one verifier under humans " +
-			"or machines")
+			"or workloads")
 	}
 	// One file under both lists would make a certificate it verifies a
 	// person's and a workload's at once (decision 40 ruling 2); port49d
 	// refuses the same certificate in two files, and one signing the other,
 	// once it has read them (Task 8).
-	if m := out.X509Machine; m != nil && out.X509AnchorFile != "" &&
+	if m := out.X509Workload; m != nil && out.X509AnchorFile != "" &&
 		filepath.Clean(m.AnchorFile) == filepath.Clean(out.X509AnchorFile) {
-		return nil, errors.New("config: broker.identity's humans and machines client_ca_file are one file: a " +
+		return nil, errors.New("config: broker.identity's humans and workloads client_ca_file are one file: a " +
 			"certificate it verifies would be a person's and a workload's at once; anchor each list at its own " +
 			"issuing CA")
 	}
@@ -504,10 +504,10 @@ func checkOIDCVerifier(at string, d oidc.Domain, v identityVerifierYAML) (oidc.V
 			"provider anchor is ca_file", at)
 	}
 	if v.SPIFFETrustDomains != nil {
-		return oidc.VerifierConfig{}, fmt.Errorf("config: %s.spiffe_trust_domains is a certificate machine verifier's", at)
+		return oidc.VerifierConfig{}, fmt.Errorf("config: %s.spiffe_trust_domains is a certificate workload verifier's", at)
 	}
 	if v.Directory != nil {
-		return oidc.VerifierConfig{}, fmt.Errorf("config: %s.directory is a certificate machine verifier's", at)
+		return oidc.VerifierConfig{}, fmt.Errorf("config: %s.directory is a certificate workload verifier's", at)
 	}
 	algs, err := oidc.ParseAlgs(v.Algorithms)
 	if err != nil {
@@ -526,10 +526,10 @@ func checkOIDCVerifier(at string, d oidc.Domain, v identityVerifierYAML) (oidc.V
 			return oidc.VerifierConfig{}, fmt.Errorf("config: %s.client_id is required: the public client's id, "+
 				"which a person's ID token names in aud", at)
 		case v.Audience != "":
-			return oidc.VerifierConfig{}, fmt.Errorf("config: %s.audience is a machine verifier's; a human "+
+			return oidc.VerifierConfig{}, fmt.Errorf("config: %s.audience is a workload verifier's; a human "+
 				"verifier is keyed by client_id", at)
 		case v.Clients != nil:
-			return oidc.VerifierConfig{}, fmt.Errorf("config: %s.clients is a machine verifier's; a human verifier "+
+			return oidc.VerifierConfig{}, fmt.Errorf("config: %s.clients is a workload verifier's; a human verifier "+
 				"names principal_domains", at)
 		case v.PrincipalClaim == "":
 			// No default (decision 39 ruling 23): OpenID Connect Core §5.7 says
@@ -555,17 +555,17 @@ func checkOIDCVerifier(at string, d oidc.Domain, v identityVerifierYAML) (oidc.V
 			}
 		}
 		out.ClientID, out.PrincipalClaim, out.PrincipalDomains, out.Scopes = v.ClientID, v.PrincipalClaim, domains, scopes
-	case oidc.Machines:
+	case oidc.Workloads:
 		switch {
 		case !printableKey(v.Audience):
 			return oidc.VerifierConfig{}, fmt.Errorf("config: %s.audience is required: the API identifier a "+
 				"client-credentials token names in aud", at)
 		case v.ClientID != "", v.PrincipalClaim != "", v.PrincipalDomains != nil, v.Scopes != nil:
 			return oidc.VerifierConfig{}, fmt.Errorf("config: %s.client_id, principal_claim, principal_domains and "+
-				"scopes are a human verifier's; a machine's principal is app:<azp>, a client listed in clients", at)
+				"scopes are a human verifier's; a workload's principal is app:<azp>, a client listed in clients", at)
 		case len(v.Clients) == 0:
 			return oidc.VerifierConfig{}, fmt.Errorf("config: %s.clients is required: each client_id that may be a "+
-				"machine principal, with its sub at the provider", at)
+				"workload principal, with its sub at the provider", at)
 		}
 		for i, c := range v.Clients {
 			ca := fmt.Sprintf("%s.clients[%d]", at, i)
@@ -576,10 +576,10 @@ func checkOIDCVerifier(at string, d oidc.Domain, v identityVerifierYAML) (oidc.V
 				return oidc.VerifierConfig{}, fmt.Errorf("config: %s.sub is required: the client's own identity at "+
 					"the provider (Keycloak: the service-account user's id; Entra ID: the service principal's object "+
 					"id), which its client-credentials tokens carry as sub and no person's token does", ca)
-			case slices.ContainsFunc(out.Clients, func(m oidc.MachineClient) bool { return m.ClientID == c.ClientID }):
+			case slices.ContainsFunc(out.Clients, func(m oidc.WorkloadClient) bool { return m.ClientID == c.ClientID }):
 				return oidc.VerifierConfig{}, fmt.Errorf("config: %s repeats client_id %s", ca, c.ClientID)
 			}
-			out.Clients = append(out.Clients, oidc.MachineClient{ClientID: c.ClientID, Sub: c.Sub})
+			out.Clients = append(out.Clients, oidc.WorkloadClient{ClientID: c.ClientID, Sub: c.Sub})
 		}
 		out.Audience = v.Audience
 	}
@@ -630,10 +630,10 @@ func spiffeTrustDomains(at string, tds []string) ([]string, error) {
 
 // distinctVerifiers refuses a verifier listed twice, which includes two
 // human verifiers of one issuer with one client_id (the logout acceptance
-// of Task 6 names a verifier by issuer and client_id); two machine
+// of Task 6 names a verifier by issuer and client_id); two workload
 // verifiers on different issuers that list one client_id, which would give
 // one app:<azp> principal two issuers (decision 39 ruling 22); a human's
-// client_id equal to a machine's audience at one issuer, since a token
+// client_id equal to a workload's audience at one issuer, since a token
 // naming it would be both lists' and refused at every request (Ruling 2);
 // two human verifiers at one issuer with different principal claims, which
 // would give one sub two principals (Ruling 24); and two human verifiers
@@ -644,7 +644,7 @@ func distinctVerifiers(vs []oidc.VerifierConfig, y identityYAML) error {
 		if i < len(y.Humans) {
 			return fmt.Sprintf("broker.identity.humans[%d]", i)
 		}
-		return fmt.Sprintf("broker.identity.machines[%d]", i-len(y.Humans))
+		return fmt.Sprintf("broker.identity.workloads[%d]", i-len(y.Humans))
 	}
 	// vs is in list order, humans first, and only the oidc entries; index
 	// them back to their place in the file.
@@ -654,7 +654,7 @@ func distinctVerifiers(vs []oidc.VerifierConfig, y identityYAML) error {
 			at = append(at, i)
 		}
 	}
-	for i, v := range y.Machines {
+	for i, v := range y.Workloads {
 		if v.Type == "oidc" {
 			at = append(at, len(y.Humans)+i)
 		}
@@ -670,9 +670,9 @@ func distinctVerifiers(vs []oidc.VerifierConfig, y identityYAML) error {
 			}
 			humans := a.Domain == oidc.Humans && b.Domain == oidc.Humans
 			if a.Issuer != b.Issuer {
-				if a.Domain == oidc.Machines && b.Domain == oidc.Machines {
+				if a.Domain == oidc.Workloads && b.Domain == oidc.Workloads {
 					for _, c := range b.Clients {
-						if slices.ContainsFunc(a.Clients, func(x oidc.MachineClient) bool { return x.ClientID == c.ClientID }) {
+						if slices.ContainsFunc(a.Clients, func(x oidc.WorkloadClient) bool { return x.ClientID == c.ClientID }) {
 							return fmt.Errorf("config: %s.clients: %s is also %s's, at another issuer: two issuers "+
 								"would give one principal", name(at[i]), c.ClientID, name(at[j]))
 						}
@@ -824,7 +824,7 @@ func checkK8sVerifier(at string, v identityVerifierYAML) (oidc.VerifierConfig, e
 			return oidc.VerifierConfig{}, fmt.Errorf("config: %w", err)
 		}
 	}
-	return oidc.VerifierConfig{Domain: oidc.Machines, Kind: oidc.KindK8s, Issuer: v.Issuer, Cluster: v.Cluster,
+	return oidc.VerifierConfig{Domain: oidc.Workloads, Kind: oidc.KindK8s, Issuer: v.Issuer, Cluster: v.Cluster,
 		JWKS: v.JWKS, Audience: v.Audience, Namespaces: nss, Algorithms: algs, CAFile: v.CAFile}, nil
 }
 
@@ -843,14 +843,14 @@ func httpsURL(s string) bool {
 func distinctClusters(ks, os []oidc.VerifierConfig, y identityYAML) error {
 	at := func(i int) string {
 		n := -1
-		for j, v := range y.Machines {
+		for j, v := range y.Workloads {
 			if v.Type == "k8s" {
 				if n++; n == i {
-					return fmt.Sprintf("broker.identity.machines[%d]", j)
+					return fmt.Sprintf("broker.identity.workloads[%d]", j)
 				}
 			}
 		}
-		return "broker.identity.machines[?]"
+		return "broker.identity.workloads[?]"
 	}
 	// oidcAt is where the oidc verifier of issuer iss is listed.
 	oidcAt := func(iss string) string {
@@ -859,9 +859,9 @@ func distinctClusters(ks, os []oidc.VerifierConfig, y identityYAML) error {
 				return fmt.Sprintf("broker.identity.humans[%d]", j)
 			}
 		}
-		for j, v := range y.Machines {
+		for j, v := range y.Workloads {
 			if v.Type == "oidc" && issuerForm(v.Issuer) == issuerForm(iss) {
-				return fmt.Sprintf("broker.identity.machines[%d]", j)
+				return fmt.Sprintf("broker.identity.workloads[%d]", j)
 			}
 		}
 		return "an oidc verifier"

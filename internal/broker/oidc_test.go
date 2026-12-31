@@ -65,7 +65,7 @@ func TestAnOIDCPersonMints(t *testing.T) {
 	}
 }
 
-const machinePolicy = `
+const oidcWorkloadPolicy = `
 platform_set: 1.4.0
 scopes:
   - {name: all_devices, match: {}}
@@ -79,8 +79,8 @@ grants:
   - {subject: backup, scope: all_devices, roles: [network_admin], max_privilege: admin}
 `
 
-func TestAMachineMintsAsApp(t *testing.T) {
-	f := newFixtureWithPolicy(t, 8, machinePolicy)
+func TestAWorkloadMintsAsApp(t *testing.T) {
+	f := newFixtureWithPolicy(t, 8, oidcWorkloadPolicy)
 	iss := f.withOIDC(t)
 	now := f.b.Now()
 	raw := iss.Token(t, "k1", map[string]any{"iss": iss.URL, "aud": "api://port49-svc", "sub": "svc",
@@ -90,19 +90,19 @@ func TestAMachineMintsAsApp(t *testing.T) {
 	if w.Code != 200 || resp.Principal != "app:Oxidized-01" || resp.Results[0].Username != "svc-backup" {
 		t.Fatalf("%s", shown(w))
 	}
-	// A machine has no session a provider logs out: it writes no owner
+	// A workload has no session a provider logs out: it writes no owner
 	// record (pre-flight M-16).
 	if _, err := f.st.OIDCOwner(context.Background(), store.OIDCKey(store.OIDCSub, iss.URL, "svc")); !errors.Is(err, store.ErrNotFound) {
-		t.Fatalf("a machine's mint wrote an owner record: %v", err)
+		t.Fatalf("a workload's mint wrote an owner record: %v", err)
 	}
-	// Nor does a logout under its sub refuse it: a machine has no session a
+	// Nor does a logout under its sub refuse it: a workload has no session a
 	// provider logs out (pre-flight M-16).
 	if err := f.st.PutLogout(context.Background(), store.Logout{Key: store.OIDCKey(store.OIDCSub, iss.URL, "svc"),
 		At: f.b.Now(), Origin: "backchannel_logout " + iss.URL}, time.Hour); err != nil {
 		t.Fatal(err)
 	}
 	if w := f.bearer(context.Background(), "POST", "/v1/tokens", `{"devices":["nx1"],"ttl_seconds":60}`, raw); w.Code != 200 {
-		t.Fatalf("a logout under a machine's sub refused its mint: %s", shown(w))
+		t.Fatalf("a logout under a workload's sub refused its mint: %s", shown(w))
 	}
 }
 

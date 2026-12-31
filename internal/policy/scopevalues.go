@@ -127,13 +127,13 @@ type restriction struct{ deny, factor bool }
 // restricts is s's. A role the scope attaches, or a grant on it holds, brings
 // its own second factor, as a granted role's deny does: every role that
 // reaches a device counts for a login there, so another grant may still give
-// the access without it. A workload is asked only with applies_to_machines.
+// the access without it. A workload is asked only with applies_to_workloads.
 func (p *Policy) restricts(s *Scope) restriction {
 	l := restriction{deny: s.deliversDeny, factor: s.PerLoginMFA != nil}
 	roles := func(domain string, names []string) {
 		for _, r := range names {
 			m := p.roles[r].PerLoginMFA
-			l.factor = l.factor || m != nil && (domain == DomainHumans || m.AppliesToMachines)
+			l.factor = l.factor || m != nil && (domain == DomainHumans || m.AppliesToWorkloads)
 		}
 	}
 	for domain, names := range s.Attached {

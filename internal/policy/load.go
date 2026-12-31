@@ -72,7 +72,7 @@ type Env struct {
 	// WorkloadDirectory is whether this process's workload verifier maps a
 	// workload certificate through the directory (plan 8b; spec §13 decision
 	// 41): on, off, or unknown to an offline tool, which then matches
-	// machine_group subjects and asks a spiffe://-only subject for no username.
+	// workload_group subjects and asks a spiffe://-only subject for no username.
 	WorkloadDirectory DirectoryMode
 	// SessionWarning is port49d.yaml's session warning, which makes a login
 	// reply longer; nil where the file was not read.
@@ -176,7 +176,7 @@ type Scope struct {
 	// securityLogOff is an explicit security_log: false, which lint reports on
 	// a scope that delivers a deny.
 	securityLogOff bool
-	Attached       map[string][]string // "humans" | "machines" → roles
+	Attached       map[string][]string // "humans" | "workloads" → roles
 	res            map[string]*regexp.Regexp
 	// onMissingDeclared is whether the file wrote on_missing rather than
 	// taking the default, which a deny-bearing scope must (spec §5.5).
@@ -210,11 +210,11 @@ type Role struct {
 // Subject addresses a set of principals (spec §2).
 type Subject struct {
 	Name string
-	// Group is a group subject's group: or machine_group: value; Domain says
-	// which (humans for group:, machines for machine_group:).
+	// Group is a group subject's group: or workload_group: value; Domain says
+	// which (humans for group:, workloads for workload_group:).
 	Group    string
 	Identity []string
-	Domain   string // DomainHumans | DomainMachines, the key attached_roles uses
+	Domain   string // DomainHumans | DomainWorkloads, the key attached_roles uses
 	Username string
 	Enable   string
 	TokenTTL time.Duration
@@ -225,13 +225,13 @@ type Subject struct {
 }
 
 // GroupKey is the key a group subject was written with: "group",
-// "machine_group", or "" for a principal subject.
+// "workload_group", or "" for a principal subject.
 func (s *Subject) GroupKey() string {
 	switch {
 	case s.Group == "":
 		return ""
-	case s.Domain == DomainMachines:
-		return "machine_group"
+	case s.Domain == DomainWorkloads:
+		return "workload_group"
 	}
 	return "group"
 }
@@ -561,9 +561,12 @@ func checkMFAKeys(at string, v any) error {
 		return nil // the strict decode reports it, with a line number
 	}
 	for _, key := range sortedKeys(block) {
-		if key != "accept" && key != "reuse_for" && key != "applies_to_machines" {
+		if e, ok := renames.Lookup("policy.fileMFA", key); ok {
+			return fmt.Errorf("%s: per_login_mfa.%s: %s", at, key, e.Message())
+		}
+		if key != "accept" && key != "reuse_for" && key != "applies_to_workloads" {
 			return fmt.Errorf("%s: per_login_mfa.%s is not a key; the keys are accept, reuse_for and "+
-				"applies_to_machines", at, key)
+				"applies_to_workloads", at, key)
 		}
 	}
 	return nil
@@ -1406,7 +1409,7 @@ func (p *Policy) buildScopes(f file) error {
 		}
 		sc := &Scope{Name: s.Name, Match: s.Match, OnMissing: s.OnMissing, SecurityLog: s.SecurityLog != nil && *s.SecurityLog,
 			securityLogOff: s.SecurityLog != nil && !*s.SecurityLog,
-			Attached:       map[string][]string{"humans": s.AttachedRoles.Humans, "machines": s.AttachedRoles.Machines},
+			Attached:       map[string][]string{"humans": s.AttachedRoles.Humans, "workloads": s.AttachedRoles.Workloads},
 			res:            map[string]*regexp.Regexp{}, onMissingDeclared: s.OnMissing != ""}
 		// Keys and comparisons in a fixed order, so a scope with several
 		// faults is refused for the same one on every load.
@@ -1437,7 +1440,7 @@ func (p *Policy) buildScopes(f file) error {
 			}
 		}
 		deny := false
-		for _, domain := range []string{DomainHumans, DomainMachines} {
+		for _, domain := range []string{DomainHumans, DomainWorkloads} {
 			for _, r := range sc.Attached[domain] {
 				role, ok := p.roles[r]
 				if !ok {
@@ -1505,7 +1508,7 @@ func (p *Policy) buildScopes(f file) error {
 }
 
 // identityDomain classifies an identity string by its form (spec §2), which is
-// how CI tells a human from a machine without a verifier to ask. A string in
+// how CI tells a human from a workload without a verifier to ask. A string in
 // no recognized form is itself a load error.
 func identityDomain(id string) (string, error) {
 	if strings.IndexFunc(id, func(r rune) bool { return r < 0x21 || r > 0x7e }) >= 0 {
@@ -1531,7 +1534,7 @@ func identityDomain(id string) (string, error) {
 			return "", fmt.Errorf("principal %q: a workload certificate's principal is its SPIFFE ID, "+
 				"spiffe://<trust domain>/<path>, verbatim: %w", id, err)
 		}
-		return DomainMachines, nil
+		return DomainWorkloads, nil
 	case strings.HasPrefix(strings.ToLower(id), k8sid.Prefix):
 		// A cluster's service account (plan 10): checked as the verifier
 		// checks it, so a policy naming one no cluster can give fails CI
@@ -1540,9 +1543,9 @@ func identityDomain(id string) (string, error) {
 			return "", fmt.Errorf("principal %q: a service account's principal is "+
 				"system:serviceaccount:<namespace>:<name>, as its cluster names it: %w", id, err)
 		}
-		return DomainMachines, nil
+		return DomainWorkloads, nil
 	case strings.HasPrefix(id, "app:") && len(id) > len("app:"):
-		return DomainMachines, nil
+		return DomainWorkloads, nil
 	}
 	return "", fmt.Errorf("principal %q is in no recognized form: user:<email>, spiffe://…, "+
 		"system:serviceaccount:<namespace>:<name>, or app:<client_id>", id)
@@ -1558,11 +1561,11 @@ func (p *Policy) buildSubjects(f file) error {
 		if _, dup := p.subs[s.Name]; dup {
 			return fmt.Errorf("subject %q is declared twice", s.Name)
 		}
-		sub := &Subject{Name: s.Name, Group: cmp.Or(s.Group, s.MachineGroup), Identity: s.Principal,
+		sub := &Subject{Name: s.Name, Group: cmp.Or(s.Group, s.WorkloadGroup), Identity: s.Principal,
 			Username: s.Username, Enable: s.Enable, TokenTTL: s.TokenTTL, API: s.API}
 		switch {
-		case s.Group != "" && s.MachineGroup != "":
-			return fmt.Errorf("subject %q: group names people and machine_group names workloads; a subject is one "+
+		case s.Group != "" && s.WorkloadGroup != "":
+			return fmt.Errorf("subject %q: group names people and workload_group names workloads; a subject is one "+
 				"trust domain, so give each its own subject", s.Name)
 		case sub.Group != "" && len(s.Principal) > 0:
 			return fmt.Errorf("subject %q: a subject is a group or a list of principals, not both", s.Name)
@@ -1571,13 +1574,13 @@ func (p *Policy) buildSubjects(f file) error {
 		case sub.Group != "":
 			// A group: is resolved through the directory, whose members are
 			// people, each username from the same query (spec §2). A
-			// machine_group: is resolved through the workload mapping, whose
+			// workload_group: is resolved through the workload mapping, whose
 			// members are workloads (decision 41 ruling 5). Neither declares a
 			// username: one name would be every member's.
 			key := "group"
 			sub.Domain = DomainHumans
-			if s.MachineGroup != "" {
-				sub.Domain, key = DomainMachines, "machine_group"
+			if s.WorkloadGroup != "" {
+				sub.Domain, key = DomainWorkloads, "workload_group"
 			}
 			if strings.Contains(sub.Group, "=") {
 				if _, err := ldap.ParseDN(sub.Group); err != nil {
@@ -1590,7 +1593,7 @@ func (p *Policy) buildSubjects(f file) error {
 				return fmt.Errorf("subject %q: a group's usernames come from the directory, one per member; "+
 					"remove username", s.Name)
 			case s.Username != "":
-				return fmt.Errorf("subject %q: a machine_group's members take the username their principal subject "+
+				return fmt.Errorf("subject %q: a workload_group's members take the username their principal subject "+
 					"declares, or their entry's; remove username", s.Name)
 			}
 		}
@@ -1600,7 +1603,7 @@ func (p *Policy) buildSubjects(f file) error {
 				return fmt.Errorf("subject %q: %w", s.Name, err)
 			}
 			if sub.Domain != "" && sub.Domain != domain {
-				return fmt.Errorf("subject %q lists a human and a machine identity; trust domains must stay "+
+				return fmt.Errorf("subject %q lists a human and a workload identity; trust domains must stay "+
 					"distinguishable, so give each its own subject", s.Name)
 			}
 			sub.Domain = domain
@@ -1804,15 +1807,15 @@ func (p *Policy) buildGrants(f file) error {
 func (p *Policy) checkMinters(file) error {
 	for _, g := range p.grants {
 		s := p.subs[g.Subject]
-		needsName := len(s.Identity) > 0 && s.Username == "" && (s.Domain == DomainMachines || p.env.Directory == DirectoryOff)
+		needsName := len(s.Identity) > 0 && s.Username == "" && (s.Domain == DomainWorkloads || p.env.Directory == DirectoryOff)
 		// A workload certificate's entry gives its username where the
 		// verifier maps it (decision 41 ruling 4); an offline tool does not
 		// know, and asks for none. An app: identity has no entry.
-		if needsName && s.Domain == DomainMachines && p.env.WorkloadDirectory != DirectoryOff && allSPIFFE(s.Identity) {
+		if needsName && s.Domain == DomainWorkloads && p.env.WorkloadDirectory != DirectoryOff && allSPIFFE(s.Identity) {
 			needsName = false
 		}
 		if needsName {
-			// A machine has no directory entry, so it declares its username
+			// A workload has no directory entry, so it declares its username
 			// (spec §2). A human identity declares one too when no directory
 			// supplies it (plan 7g, Ruling 16).
 			return fmt.Errorf("subject %q: username is required: a grant names it, and a principal-list subject "+

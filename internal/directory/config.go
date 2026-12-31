@@ -47,7 +47,7 @@ type Mapping struct {
 	Issuers   []string // RFC 4514 issuer DNs a weak kind is pinned to
 }
 
-// WorkloadMapping is broker.identity.machines[].directory resolved (plan 8b;
+// WorkloadMapping is broker.identity.workloads[].directory resolved (plan 8b;
 // spec §13 decision 41): a workload certificate's entry, found by the SPIFFE
 // ID its attribute holds. It is weak (decision 38 ruling 1), so it is always
 // issuer-pinned.

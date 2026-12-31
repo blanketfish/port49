@@ -7,7 +7,7 @@
 # different namespaces where a namespace means different tenants per cluster.
 broker:
   identity:
-    machines:
+    workloads:
       - type: k8s
         cluster: us_east
         issuer: https://us-east.k8s.example.com

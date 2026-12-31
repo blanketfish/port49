@@ -237,19 +237,19 @@ func TestABadCSRIsRefused(t *testing.T) {
 	}
 }
 
-// A machine is issued nothing.
-func TestAMachineIsIssuedNothing(t *testing.T) {
-	f := newFixtureWithPolicy(t, 8, machinePolicy)
+// A workload is issued nothing.
+func TestAWorkloadIsIssuedNothing(t *testing.T) {
+	f := newFixtureWithPolicy(t, 8, oidcWorkloadPolicy)
 	iss := f.withIssuance(t)
 	now := f.b.Now()
-	machine := iss.Token(t, "k1", map[string]any{"iss": iss.URL, "aud": "api://port49-svc", "sub": "svc",
+	workload := iss.Token(t, "k1", map[string]any{"iss": iss.URL, "aud": "api://port49-svc", "sub": "svc",
 		"azp": "Oxidized-01", "iat": now.Unix(), "exp": now.Add(time.Hour).Unix()})
-	if w := f.bearer(context.Background(), "POST", "/v1/certificate", csrBody(t, newECKey(t)), machine); w.Code != 400 {
+	if w := f.bearer(context.Background(), "POST", "/v1/certificate", csrBody(t, newECKey(t)), workload); w.Code != 400 {
 		t.Fatalf("%s", shown(w))
 	}
 	if recs := eventsOf(f.records(t), decision.EventIssue); len(recs) != 1 || recs[0]["verdict"] != "deny" ||
 		recs[0]["reason"] != "trust_domain_unresolved" {
-		t.Fatalf("a machine's refusal is a deny record: %v", recs)
+		t.Fatalf("a workload's refusal is a deny record: %v", recs)
 	}
 }
 

@@ -35,7 +35,7 @@ type Workload struct {
 	// caller's window, which would drop these 24h keys in a large fleet
 	// (pre-flight M-3).
 	late map[string]time.Time
-	// issuers are the leaf issuers seen on verified machine chains since the
+	// issuers are the leaf issuers seen on verified workload chains since the
 	// start, at most maxIssuers: an intermediate under the anchor, which the
 	// revoke note must know (pre-flight M-1). Per replica.
 	issuers map[string]bool
@@ -44,7 +44,7 @@ type Workload struct {
 // maxIssuers bounds Workload.issuers: a workload CA has a handful.
 const maxIssuers = 64
 
-// noteIssuer records a verified machine chain's leaf issuer.
+// noteIssuer records a verified workload chain's leaf issuer.
 func (w *Workload) noteIssuer(dn string) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -58,7 +58,7 @@ func (w *Workload) noteIssuer(dn string) {
 
 // Issued reports whether a certificate whose issuer is dn is a workload's as
 // far as this broker knows: the anchor issued it, or dn issued a verified
-// machine chain here.
+// workload chain here.
 func (w *Workload) Issued(dn string) bool {
 	if dn == w.Anchor.Subject.String() {
 		return true
@@ -99,7 +99,7 @@ func (w *Workload) lateOnce(fp string, now time.Time) bool {
 // per certificate per 24h, and counts it (decision 40 ruling 9). It never
 // refuses: expiry does that.
 func (b *Broker) noteRenewal(cc CertCaller, now time.Time) {
-	if cc.Domain != DomainMachines || cc.Leaf == nil || b.Workload == nil || !api.LateRenewal(cc.Leaf, now) ||
+	if cc.Domain != DomainWorkloads || cc.Leaf == nil || b.Workload == nil || !api.LateRenewal(cc.Leaf, now) ||
 		!b.Workload.lateOnce(cc.Cred.Fingerprint, now) {
 		return
 	}
@@ -111,8 +111,8 @@ func (b *Broker) noteRenewal(cc CertCaller, now time.Time) {
 
 // The trust domains, as broker.identity's lists name them.
 const (
-	DomainHumans   = "humans"
-	DomainMachines = "machines"
+	DomainHumans    = "humans"
+	DomainWorkloads = "workloads"
 )
 
 // ErrWorkloadUnmapped is a certificate the workload anchor verified that names
@@ -123,7 +123,7 @@ var ErrWorkloadUnmapped = errors.New("broker: the workload certificate names no 
 // CertCaller is a connection's verified client certificate as the broker
 // reads it (plan 8).
 type CertCaller struct {
-	// Domain is DomainHumans or DomainMachines: the list whose anchor the
+	// Domain is DomainHumans or DomainWorkloads: the list whose anchor the
 	// chain ends at (decision 40 ruling 2).
 	Domain string
 	// Principal is a workload's SPIFFE ID; a person's user: and email SAN
@@ -150,7 +150,7 @@ type CertCaller struct {
 // own issuing CA is read first (issuedCaller). With no workload verifier it
 // is exactly what the broker read before plan 8: Identity, or, under a
 // directory, CertIdentity and the legacy principal. With one, the chain's
-// anchor decides the domain first (machineChain); a person's certificate is
+// anchor decides the domain first (workloadChain); a person's certificate is
 // then read as before, and a workload's principal is its SPIFFE ID
 // (WorkloadPrincipal). A refusal of a chain an anchor verified keeps the
 // credential and the leaf, so the record can say whose certificate it was.
@@ -168,10 +168,10 @@ func (b *Broker) CertCallerOf(cs *tls.ConnectionState, now time.Time) (CertCalle
 			return b.issuedCaller(cs, now)
 		}
 	}
-	machine, chainErr := b.machineChain(cs)
-	if machine || chainErr != nil {
+	workload, chainErr := b.workloadChain(cs)
+	if workload || chainErr != nil {
 		cred, leaf, err := CertIdentity(cs, now)
-		cc := CertCaller{Domain: DomainMachines, Cred: cred, Leaf: leaf}
+		cc := CertCaller{Domain: DomainWorkloads, Cred: cred, Leaf: leaf}
 		if chainErr != nil {
 			cc.Domain = ""
 			return cc, chainErr
@@ -212,30 +212,30 @@ func (b *Broker) CertCallerOf(cs *tls.ConnectionState, now time.Time) (CertCalle
 	return cc, err
 }
 
-// machineChain reports whether cs's verified chains end at the workload
+// workloadChain reports whether cs's verified chains end at the workload
 // anchor. crypto/tls verified them against one pool of both anchors (Server),
 // so a chain ends at one or the other; chains ending at both are no one's,
 // since exactly one verifier must accept (decision 40 ruling 2). On a broker
 // with no human certificate verifier, a chain not ending at the workload anchor has
 // none. With no workload verifier, or no verified chain (CertIdentity refuses
 // that), it is false and nil.
-func (b *Broker) machineChain(cs *tls.ConnectionState) (bool, error) {
+func (b *Broker) workloadChain(cs *tls.ConnectionState) (bool, error) {
 	if b.Workload == nil || cs == nil || len(cs.VerifiedChains) == 0 {
 		return false, nil
 	}
-	var human, machine bool
+	var human, workload bool
 	for _, ch := range cs.VerifiedChains {
 		if len(ch) == 0 {
 			continue
 		}
 		if bytes.Equal(ch[len(ch)-1].Raw, b.Workload.Anchor.Raw) {
-			machine = true
+			workload = true
 		} else {
 			human = true
 		}
 	}
 	switch {
-	case human && machine:
+	case human && workload:
 		// The start refuses an anchor that signs the other directly; one
 		// further down the other's hierarchy is found only here (M-2).
 		return false, fmt.Errorf("%w: the certificate chains to both the human and the workload trust anchor, so "+
@@ -245,7 +245,7 @@ func (b *Broker) machineChain(cs *tls.ConnectionState) (bool, error) {
 		return false, fmt.Errorf("%w: this broker has no human certificate verifier, and the certificate does not chain to "+
 			"the workload trust anchor", ErrUntrusted)
 	}
-	return machine, nil
+	return workload, nil
 }
 
 // WorkloadPrincipal is a workload certificate's principal (spec §2; decision
@@ -278,7 +278,7 @@ func WorkloadPrincipal(leaf *x509.Certificate, trustDomains []string) (string, e
 		return "", fmt.Errorf("%w: its URI SAN is %v", ErrWorkloadUnmapped, err)
 	}
 	if !slices.Contains(trustDomains, id.TrustDomain) {
-		return "", fmt.Errorf("%w: %s is outside broker.identity.machines spiffe_trust_domains (%s)",
+		return "", fmt.Errorf("%w: %s is outside broker.identity.workloads spiffe_trust_domains (%s)",
 			ErrWorkloadUnmapped, raw, strings.Join(trustDomains, ", "))
 	}
 	return raw, nil

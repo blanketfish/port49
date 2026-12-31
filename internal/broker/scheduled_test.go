@@ -200,9 +200,9 @@ func TestWithoutADirectoryThePassStampsItsInstant(t *testing.T) {
 	}
 }
 
-// machineContext writes ci's live context on leaf1 as the policy in force
+// ciWorkloadContext writes ci's live context on leaf1 as the policy in force
 // compiles it, refreshed at refreshed.
-func (f *fixture) machineContext(t *testing.T, refreshed time.Time) {
+func (f *fixture) ciWorkloadContext(t *testing.T, refreshed time.Time) {
 	t.Helper()
 	ctx := context.Background()
 	pol := f.b.Policy.Load()
@@ -229,23 +229,23 @@ func (f *fixture) machineContext(t *testing.T, refreshed time.Time) {
 	}
 }
 
-// A machine principal's context under a directory is judged as MemberOf,
+// A workload principal's context under a directory is judged as MemberOf,
 // stamped with the pass's instant, and never revoked identity_unmapped
 // (pre-flight I-10).
-func TestAMachinePrincipalIsStampedAndKept(t *testing.T) {
+func TestAWorkloadPrincipalIsStampedAndKept(t *testing.T) {
 	f, _ := groupFixture(t, nil, nil)
 	r := f.answering(map[string]directory.Answer{})
-	f.machineContext(t, f.now.Add(-time.Hour))
+	f.ciWorkloadContext(t, f.now.Add(-time.Hour))
 	f.advance(time.Minute)
 	rep, err := f.b.RefreshDirectory(context.Background())
 	if err != nil || rep.Unchanged != 1 || rep.Revoked != 0 || rep.Unverified != 0 {
 		t.Fatalf("%+v %v", rep, err)
 	}
 	if got := f.context(t, "leaf1", "ci"); !got.RevokedAt.IsZero() || !got.RefreshedAt.Equal(rep.At) {
-		t.Fatalf("a machine principal's context: %+v", got)
+		t.Fatalf("a workload principal's context: %+v", got)
 	}
 	if n := r.Calls.Load(); n != 0 {
-		t.Fatalf("a machine principal reached the directory %d times", n)
+		t.Fatalf("a workload principal reached the directory %d times", n)
 	}
 }
 

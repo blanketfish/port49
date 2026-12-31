@@ -143,6 +143,12 @@ var table = []Entry{
 	{Scope: "decision log session", Old: "held_privilege", New: "held_priv_lvl"},
 	{Scope: "decision log session", Old: "privilege_clamped", New: "priv_lvl_clamped"},
 	{Scope: "decision log blocks", Old: "forget", New: "forget_principal", Search: `\["forget"\]|\\?"forget\\?": *\{|\bforget\.(entry_id|dn|verified_at|refused|origin)\b`},
+	// decision 91: workloads
+	{Scope: "config.identityYAML", Old: "machines", New: "workloads", Search: `\bidentity\.machines\b|^\s*(- |# *)?machines:\s*($|\[|\{)|[{,] *machines: *\[|\\n +machines:|identity: machines:`},
+	{Scope: "policy.fileAttached", Old: "machines", New: "workloads", Search: `attached_roles(\.|-)machines\b`},
+	{Scope: "policy.fileSubject", Old: "machine_group", New: "workload_group", Search: `\bmachine_groups?\b`},
+	{Scope: "policy.fileMFA", Old: "applies_to_machines", New: "applies_to_workloads"},
+	{Scope: "policy finding", Old: "per_login_mfa_machines", New: "per_login_mfa_workloads"},
 }
 
 // Entries is a copy of the table.

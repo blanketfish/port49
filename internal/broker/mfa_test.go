@@ -53,7 +53,7 @@ type mfaOpts struct {
 	reuseShort    bool // reuse_for 10s
 	noRoots       bool
 	touchOnlyCore bool
-	machines      bool
+	workloads     bool
 	intermediate  bool   // the device certificate is signed by an intermediate under the root
 	listInter     bool   // and the operator's roots file lists that intermediate
 	shortCeiling  bool   // alice's grant on core carries a one-hour session ceiling
@@ -74,7 +74,7 @@ func withReuseFor(d time.Duration) mfaOpt {
 }
 func withoutAttestationRoots() mfaOpt { return func(o *mfaOpts) { o.noRoots = true } }
 func withTouchOnlyCore() mfaOpt       { return func(o *mfaOpts) { o.touchOnlyCore = true } }
-func withAppliesToMachines() mfaOpt   { return func(o *mfaOpts) { o.machines = true } }
+func withAppliesToWorkloads() mfaOpt  { return func(o *mfaOpts) { o.workloads = true } }
 func withShortCeiling() mfaOpt        { return func(o *mfaOpts) { o.shortCeiling = true } }
 func withJunosCore() mfaOpt           { return func(o *mfaOpts) { o.junosCore = true } }
 func withAdminRight() mfaOpt          { return func(o *mfaOpts) { o.adminRight = true } }
@@ -93,7 +93,7 @@ func withDeviceUnderIntermediate(listed bool) mfaOpt {
 // mfaPolicy: scope core requires per_login_mfa on core-sw01, scope edge
 // nothing on edge-sw01. alice and bob are people; oxidized is a workload.
 func mfaPolicy(o mfaOpts) string {
-	accept, reuse, machines := "[hardware_key_touch, idp_mfa]", "15m", ""
+	accept, reuse, workloads := "[hardware_key_touch, idp_mfa]", "15m", ""
 	if o.touchOnlyCore {
 		accept = "[hardware_key_touch]"
 	}
@@ -103,10 +103,10 @@ func mfaPolicy(o mfaOpts) string {
 	if o.reuseShort {
 		reuse = "10s"
 	}
-	if o.machines {
-		machines = ", applies_to_machines: true"
+	if o.workloads {
+		workloads = ", applies_to_workloads: true"
 	}
-	coreMFA := fmt.Sprintf(", per_login_mfa: {accept: %s, reuse_for: %s%s}", accept, reuse, machines)
+	coreMFA := fmt.Sprintf(", per_login_mfa: {accept: %s, reuse_for: %s%s}", accept, reuse, workloads)
 	if o.noRequirement {
 		coreMFA = ""
 	}
@@ -116,7 +116,7 @@ func mfaPolicy(o mfaOpts) string {
 	}
 	bobsAPI, appAPI := "", ""
 	if o.adminRight {
-		// A machine's bearer is the one bearer left that reaches the admin
+		// A workload's bearer is the one bearer left that reaches the admin
 		// proof, to be told it cannot prove.
 		appAPI = "\n  - {name: bearer_app, principal: [\"app:Oxidized-01\"], username: svc-bearer, token_ttl: 60s, api: [revoke_others]}"
 	}
@@ -1337,22 +1337,22 @@ func TestUnavailableRequirementsAreSaidOncePerPolicy(t *testing.T) {
 		t.Errorf("a touch-only requirement is told to configure idp_mfa: %q", line)
 	}
 	for name, opts := range map[string][]mfaOpt{
-		"touch only, roots loaded":       {withTouchOnlyCore()},
-		"touch or idp, idp verified":     {withoutAttestationRoots()},
-		"touch or idp, both verified":    nil,
-		"applies to machines, roots set": {withAppliesToMachines()},
+		"touch only, roots loaded":        {withTouchOnlyCore()},
+		"touch or idp, idp verified":      {withoutAttestationRoots()},
+		"touch or idp, both verified":     nil,
+		"applies to workloads, roots set": {withAppliesToWorkloads()},
 	} {
 		f := newMFAFixture(t, opts...)
 		if line := f.b.MFAUnavailable(f.b.Policy.Load(), f.b.Now()); line != "" {
 			t.Errorf("%s: %q, want nothing said", name, line)
 		}
 	}
-	// A machine is held only to hardware_key_touch: with no roots, a
-	// requirement that applies to machines is unmet for them alone.
-	f = newMFAFixture(t, withoutAttestationRoots(), withAppliesToMachines())
+	// A workload is held only to hardware_key_touch: with no roots, a
+	// requirement that applies to workloads is unmet for them alone.
+	f = newMFAFixture(t, withoutAttestationRoots(), withAppliesToWorkloads())
 	if line := f.b.MFAUnavailable(f.b.Policy.Load(), f.b.Now()); !strings.Contains(line, "core-sw01") ||
-		!strings.Contains(line, "machines") {
-		t.Errorf("a machine requirement with no roots: %q", line)
+		!strings.Contains(line, "workloads") {
+		t.Errorf("a workload requirement with no roots: %q", line)
 	}
 }
 
@@ -1402,15 +1402,15 @@ func TestTheCredentialCarriesTheProofIntoTheToken(t *testing.T) {
 	}
 }
 
-func TestMachinesAreNotAsked(t *testing.T) {
-	f := newMFAFixture(t) // core's level has no applies_to_machines
+func TestWorkloadsAreNotAsked(t *testing.T) {
+	f := newMFAFixture(t) // core's level has no applies_to_workloads
 	if it := f.mint(t, f.oxidized, "core-sw01", "").Results[0]; it.Verdict != "permit" || it.PerLoginMFA != nil {
-		t.Fatalf("a machine under a humans-only requirement = %+v", it)
+		t.Fatalf("a workload under a humans-only requirement = %+v", it)
 	}
-	f = newMFAFixture(t, withAppliesToMachines())
+	f = newMFAFixture(t, withAppliesToWorkloads())
 	if it := f.mint(t, f.oxidized, "core-sw01", "").Results[0]; it.Reason != "per_login_mfa_required" ||
 		!slices.Equal(it.PerLoginMFA.Methods, []string{"hardware_key_touch"}) {
-		t.Fatalf("a machine under applies_to_machines = %+v, want asked for a touch alone", it)
+		t.Fatalf("a workload under applies_to_workloads = %+v, want asked for a touch alone", it)
 	}
 }
 

@@ -10,8 +10,8 @@ import (
 type Domain string
 
 const (
-	Humans   Domain = "humans"
-	Machines Domain = "machines"
+	Humans    Domain = "humans"
+	Workloads Domain = "workloads"
 )
 
 // The claims a human verifier may take its principal from (Ruling 6).
@@ -21,21 +21,21 @@ const (
 	ClaimUPN               = "upn"
 )
 
-// MachineSessionClaims mark a person's authentication or a delegated grant:
-// a token carrying one is never a machine's (Ruling 21).
-var MachineSessionClaims = []string{"auth_time", "sid", "nonce", "scp", "amr", "act", "may_act"}
+// WorkloadSessionClaims mark a person's authentication or a delegated grant:
+// a token carrying one is never a workload's (Ruling 21).
+var WorkloadSessionClaims = []string{"auth_time", "sid", "nonce", "scp", "amr", "act", "may_act"}
 
-// MachineClient is one client a machine verifier accepts, and the sub its
+// WorkloadClient is one client a workload verifier accepts, and the sub its
 // client-credentials tokens carry: the client's own identity at the
 // provider (RFC 9068 §2.2), which no person's token carries (Ruling 21).
-type MachineClient struct {
+type WorkloadClient struct {
 	ClientID string
 	Sub      string
 }
 
 // VerifierConfig is one oidc verifier of broker.identity (Ruling 1). A
 // human's is keyed by ClientID and gives principals in PrincipalDomains; a
-// machine's is keyed by Audience and takes the Clients it lists.
+// workload's is keyed by Audience and takes the Clients it lists.
 type VerifierConfig struct {
 	Domain         Domain
 	Issuer         string
@@ -45,8 +45,8 @@ type VerifierConfig struct {
 	// PrincipalDomains are the domains whose user: principals a human
 	// verifier may give, lower-cased (Ruling 22).
 	PrincipalDomains []string
-	// Clients are a machine verifier's (Ruling 21).
-	Clients []MachineClient
+	// Clients are a workload verifier's (Ruling 21).
+	Clients []WorkloadClient
 	// Scopes are what /v1/config tells a public client to ask for, openid
 	// first (Ruling 16).
 	Scopes     []string
@@ -54,7 +54,7 @@ type VerifierConfig struct {
 	// CAFile is the provider's TLS anchor; "" is the system roots.
 	CAFile string
 	// Kind is "" for an oidc verifier and KindK8s for a cluster's (plan 10;
-	// spec §13 decision 49): a k8s verifier is a machine verifier keyed by
+	// spec §13 decision 49): a k8s verifier is a workload verifier keyed by
 	// Issuer, named Cluster on the port49 side, its keys fetched from JWKS,
 	// its principals in Namespaces.
 	Kind       string
@@ -96,11 +96,11 @@ func (v VerifierConfig) Owns(principal string) bool {
 	return d != "" && slices.Contains(v.PrincipalDomains, d)
 }
 
-// Client is the listed client named id, if a machine verifier lists it.
-func (v VerifierConfig) Client(id string) (MachineClient, bool) {
-	i := slices.IndexFunc(v.Clients, func(c MachineClient) bool { return c.ClientID == id })
+// Client is the listed client named id, if a workload verifier lists it.
+func (v VerifierConfig) Client(id string) (WorkloadClient, bool) {
+	i := slices.IndexFunc(v.Clients, func(c WorkloadClient) bool { return c.ClientID == id })
 	if i < 0 {
-		return MachineClient{}, false
+		return WorkloadClient{}, false
 	}
 	return v.Clients[i], true
 }
@@ -114,10 +114,10 @@ type Timing struct {
 var DefaultTiming = Timing{ClockSkew: time.Minute, MaxTokenAge: 2 * time.Hour, JWKSRefresh: time.Hour,
 	JWKSMaxAge: 24 * time.Hour}
 
-// X509Machine is the workload certificate verifier (plan 8; spec §13
-// decision 40): x509 under broker.identity.machines, its one trust anchor's
+// X509Workload is the workload certificate verifier (plan 8; spec §13
+// decision 40): x509 under broker.identity.workloads, its one trust anchor's
 // file and the SPIFFE trust domains a certificate it verifies may name.
-type X509Machine struct {
+type X509Workload struct {
 	AnchorFile   string
 	TrustDomains []string
 	// Directory is the verifier's directory: block as written (plan 8b; spec
@@ -126,7 +126,7 @@ type X509Machine struct {
 	Directory *WorkloadDirectory
 }
 
-// WorkloadDirectory is broker.identity.machines[].directory as written.
+// WorkloadDirectory is broker.identity.workloads[].directory as written.
 type WorkloadDirectory struct {
 	Kind, Attribute, UserFilter string
 	AllowWeak                   bool
@@ -137,11 +137,11 @@ type WorkloadDirectory struct {
 // none), the oidc verifiers, and the timing.
 type Config struct {
 	X509AnchorFile string
-	// X509Machine is the workload verifier, nil without one (plan 8).
-	X509Machine *X509Machine
-	OIDC        []VerifierConfig
-	K8s         []VerifierConfig // the k8s verifiers, one per cluster (plan 10)
-	Timing      Timing
+	// X509Workload is the workload verifier, nil without one (plan 8).
+	X509Workload *X509Workload
+	OIDC         []VerifierConfig
+	K8s          []VerifierConfig // the k8s verifiers, one per cluster (plan 10)
+	Timing       Timing
 	// Issuance is broker.identity.issuance (plan 9b; spec §13 decision 43
 	// rulings 9 and 14): nil when the broker issues no certificate.
 	Issuance *Issuance

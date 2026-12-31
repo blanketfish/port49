@@ -29,13 +29,13 @@ scopes:
     match: {platform: juniper_junos, os_version: {lt: "21.4R3-S5"}}
     on_missing: include
     security_log: true
-    attached_roles: {humans: [cve_2026_xxxx], machines: [cve_2026_xxxx_machines]}
+    attached_roles: {humans: [cve_2026_xxxx], workloads: [cve_2026_xxxx_workloads]}
   - {name: eos_only, match: {platform: arista_eos, site: {re: "^dc"}}}
 roles:
   - {name: read_only, privilege: readonly, permit: [show **]}
   - {name: dc_admin, privilege: admin, permit: ["**"]}
   - {name: cve_2026_xxxx, deny: [show chassis cluster **]}
-  - {name: cve_2026_xxxx_machines, deny: [show chassis cluster **]}
+  - {name: cve_2026_xxxx_workloads, deny: [show chassis cluster **]}
 subjects:
   - {name: noc, principal: "user:noc@example.com", username: noc, token_ttl: 60s}
   - {name: svc, principal: "app:backup", username: svc-backup, token_ttl: 60s}
@@ -82,9 +82,9 @@ func TestAttachedRolesFollowTheTrustDomainAndNeverAddADevice(t *testing.T) {
 		strings.Join(human.attached["cve_2026_xxxx"], ",") != "srx_unpatched" {
 		t.Fatalf("a human on an unpatched SRX: %+v", human)
 	}
-	machine := composed(t, p, "svc", "srx-fw-04", time.Time{})
-	if strings.Join(machine.roles, ",") != "cve_2026_xxxx_machines,read_only" {
-		t.Fatalf("a machine on an unpatched SRX gets the machines list: %+v", machine)
+	workload := composed(t, p, "svc", "srx-fw-04", time.Time{})
+	if strings.Join(workload.roles, ",") != "cve_2026_xxxx_workloads,read_only" {
+		t.Fatalf("a workload on an unpatched SRX gets the workloads list: %+v", workload)
 	}
 	if c := composed(t, p, "idle", "srx-fw-04", time.Time{}); len(c.grants) != 0 || len(c.roles) != 0 {
 		t.Fatalf("no declared grant, so the attached role attaches to nothing: %+v", c)

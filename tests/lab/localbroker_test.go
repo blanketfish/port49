@@ -74,7 +74,7 @@ broker:
   identity:
     humans:
       - {type: certificate, client_ca_file: %s}
-    machines:
+    workloads:
       - {type: certificate, client_ca_file: %s, spiffe_trust_domains: [port49.lab]}
   revocations_file: %s
   certificate_status:
@@ -105,7 +105,7 @@ keys:
 var brokerListening = regexp.MustCompile(`port49d: broker listening on (\S+)`)
 
 // startLocalBroker writes port49d.yaml into dir with broker.identity's
-// humans anchor from testpki.WriteLab and machines anchor anchorFile,
+// humans anchor from testpki.WriteLab and workloads anchor anchorFile,
 // spiffe_trust_domains [port49.lab], and certificate_status from crlURL and
 // crlIssuer ("" for disabled: true, refresh_interval 1m otherwise); a policy
 // granting l48ID svc-oxidized on leaf1; and starts bin/port49d on it,

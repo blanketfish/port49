@@ -189,7 +189,7 @@ type BrokerConfig struct {
 	Identity    *oidc.Config  `yaml:"-"`
 	IdentitySet *identityYAML `yaml:"identity"`
 	// WorkloadCAFile is the workload verifier's trust anchor file (plan 8):
-	// broker.identity.machines[].client_ca_file, "" without one.
+	// broker.identity.workloads[].client_ca_file, "" without one.
 	WorkloadCAFile string `yaml:"-"`
 	// PolicyFile is policy_file at the top level of the file, set from there (the in-process broker's policy).
 	PolicyFile string `yaml:"-"`
@@ -1315,8 +1315,8 @@ func checkBroker(c Config, b BrokerConfig, role Role) (*BrokerConfig, error) {
 		return nil, err
 	}
 	b.Identity, b.ClientCAFile = id, id.X509AnchorFile
-	if id.X509Machine != nil {
-		b.WorkloadCAFile = id.X509Machine.AnchorFile
+	if id.X509Workload != nil {
+		b.WorkloadCAFile = id.X509Workload.AnchorFile
 	}
 	required := []struct{ key, v string }{
 		{"broker.listen", b.Listen}, {"broker.tls_cert_file", b.TLSCertFile}, {"broker.tls_key_file", b.TLSKeyFile},
@@ -1443,9 +1443,9 @@ func checkBroker(c Config, b BrokerConfig, role Role) (*BrokerConfig, error) {
 	}
 	// A workload certificate's directory (plan 8b; spec §13 decision 41 ruling
 	// 1) reuses broker.directory's pool, bind and base_dn, so it needs one.
-	if m := id.X509Machine; m != nil && m.Directory != nil {
+	if m := id.X509Workload; m != nil && m.Directory != nil {
 		if b.Directory == nil {
-			return nil, errors.New("config: broker.identity.machines[].directory maps workload certificates through " +
+			return nil, errors.New("config: broker.identity.workloads[].directory maps workload certificates through " +
 				"broker.directory, which is not configured: configure it, or remove directory to keep workloads off " +
 				"the directory")
 		}
@@ -1458,7 +1458,7 @@ func checkBroker(c Config, b BrokerConfig, role Role) (*BrokerConfig, error) {
 		for _, a := range []struct{ key, v string }{{"username_attribute", b.Directory.UsernameAttribute},
 			{"principal_attribute", b.Directory.PrincipalAttribute}} {
 			if strings.EqualFold(w.Attribute, a.v) {
-				return nil, fmt.Errorf("config: broker.identity.machines[].directory.attribute %q is "+
+				return nil, fmt.Errorf("config: broker.identity.workloads[].directory.attribute %q is "+
 					"broker.directory.%s: name an attribute the people's entries do not use for it", w.Attribute, a.key)
 			}
 		}
@@ -1783,7 +1783,7 @@ func ownRevocationsFile(c Config, b BrokerConfig) error {
 	others := []struct{ key, path string }{
 		{"policy_file", b.PolicyFile}, {"broker.tls_cert_file", b.TLSCertFile},
 		{"broker.tls_key_file", b.TLSKeyFile}, {"broker.identity.humans[].client_ca_file", b.ClientCAFile},
-		{"broker.identity.machines[].client_ca_file", b.WorkloadCAFile},
+		{"broker.identity.workloads[].client_ca_file", b.WorkloadCAFile},
 		{"inventory_file", c.InventoryFile}, {"accounting.spool_path", c.Accounting.SpoolPath},
 	}
 	for _, iss := range identityIssuers(&b) {
@@ -1871,7 +1871,7 @@ func checkCertificateStatus(cs *CertificateStatusConfig, b BrokerConfig) error {
 		{"broker.revocations_file", b.RevocationsFile}, {"broker.revocations_file's marker", marker},
 		{"policy_file", b.PolicyFile}, {"broker.tls_cert_file", b.TLSCertFile},
 		{"broker.tls_key_file", b.TLSKeyFile}, {"broker.identity.humans[].client_ca_file", b.ClientCAFile},
-		{"broker.identity.machines[].client_ca_file", b.WorkloadCAFile},
+		{"broker.identity.workloads[].client_ca_file", b.WorkloadCAFile},
 	}
 	for _, iss := range identityIssuers(&b) {
 		others = append(others, namedPath{"broker.identity's kept keys for " + iss,

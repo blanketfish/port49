@@ -20,7 +20,7 @@ var emptyBlocks = []struct{ path, hint string }{
 	{"stores.directory.etcd", "name endpoints: every member's URL"},
 	{"stores.session.etcd", "name endpoints: every member's URL"},
 	{"broker", "name what the broker needs (certificates, identity, policy_file), or remove the key"},
-	{"broker.identity", "name humans and machines, or remove the key"},
+	{"broker.identity", "name humans and workloads, or remove the key"},
 	{"broker.identity.issuance", "write issuance: {} to turn on issuing with its defaults, or remove the key"},
 	{"broker.directory", "name servers, bind and base_dn, or remove the key"},
 }

@@ -35,13 +35,13 @@ func TestTheWorkloadMappingStartLines(t *testing.T) {
 			"through uid under (objectClass=user); every workload this verifier accepts must have exactly one entry " +
 			"holding its SPIFFE ID: none is refused identity_unmapped, two or more identity_ambiguous, and while the " +
 			"directory is down past grace it is refused directory_unavailable; username from the principal subject listing the SPIFFE ID, else from " +
-			"sAMAccountName; an entry holding a SPIFFE ID in uid is never a person's; machine_group subjects match " +
+			"sAMAccountName; an entry holding a SPIFFE ID in uid is never a person's; workload_group subjects match " +
 			"them, group subjects never\n",
 		"port49-broker: directory: a mapped workload mints only while a server answers or its membership was verified " +
 			"within grace (4h0m0s): past it its mints are refused directory_unavailable (port49 workload exits 75); its " +
 			"live device sessions go unstamped from the first scheduled refresh that cannot verify it, and deny " +
 			"context_stale once port49d's session.stale_after has passed since the last one that did; pre-warm " +
-			"every 1h0m0s keeps mapped workloads verified (machine_group members and each spiffe:// identity a subject " +
+			"every 1h0m0s keeps mapped workloads verified (workload_group members and each spiffe:// identity a subject " +
 			"lists, up to prewarm.max_principals (10000) besides the people's)\n",
 		"port49-broker: directory: uid must be writable only by directory administrators: whoever can write it on an " +
 			"entry chooses which workload takes that entry's groups\n",
@@ -86,20 +86,20 @@ func TestTheWorkloadMappingStartSaysSelfWrittenAttributes(t *testing.T) {
 	}
 }
 
-// machine_group subjects with no mapping mint for no one, and the start names
+// workload_group subjects with no mapping mint for no one, and the start names
 // them (decision 41 ruling 5); with no broker.directory too.
-func TestMachineGroupSubjectsWithoutAMappingAreSaid(t *testing.T) {
+func TestWorkloadGroupSubjectsWithoutAMappingAreSaid(t *testing.T) {
 	body := `
 platform_set: 1.4.0
 scopes: [{name: all_devices, match: {}}]
 roles: [{name: r, privilege: admin, permit: ["**"]}]
 subjects:
   - {name: s, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s}
-  - {name: backup_hosts, machine_group: backup-hosts, token_ttl: 5m}
+  - {name: backup_hosts, workload_group: backup-hosts, token_ttl: 5m}
 grants: [{subject: s, scope: all_devices, roles: [r]}, {subject: backup_hosts, scope: all_devices, roles: [r]}]
 ` + runKeys
-	want := "port49d: policy: 1 machine_group subjects (backup_hosts) mint for no one: no " +
-		"broker.identity.machines[].directory is configured\n"
+	want := "port49d: policy: 1 workload_group subjects (backup_hosts) mint for no one: no " +
+		"broker.identity.workloads[].directory is configured\n"
 	cfg := brokerConfig(t, body)
 	var out syncBuffer
 	announceDirectory(&out, "port49d", cfg, buildPolicy(t, cfg, body))

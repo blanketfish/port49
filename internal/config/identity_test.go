@@ -35,7 +35,7 @@ func hasHumanOIDC(identity string) bool {
 	if !ok {
 		return false
 	}
-	humans, _, _ := strings.Cut(after, "machines:")
+	humans, _, _ := strings.Cut(after, "workloads:")
 	return strings.Contains(humans, "type: oidc")
 }
 
@@ -48,7 +48,7 @@ const twoLists = `  identity:
         principal_claim: email
         principal_domains: [Corp.Example.com, corp.example.com, eng.corp.example.com]
         scopes: [email]
-    machines:
+    workloads:
       - type: oidc
         issuer: https://sso.corp.example.com/realms/corp
         audience: "api://port49-svc"
@@ -71,9 +71,9 @@ func TestTheTwoListsLoad(t *testing.T) {
 		strings.Join(h.Scopes, " ") != "openid email" || len(h.Algorithms) != 1 || h.Algorithms[0] != oidc.RS256 {
 		t.Fatalf("human %+v: domains lower-cased, once each", h)
 	}
-	if m.Domain != oidc.Machines || m.Audience != "api://port49-svc" || m.PrincipalClaim != "" ||
-		len(m.Clients) != 1 || m.Clients[0] != (oidc.MachineClient{ClientID: "oxidized", Sub: "5f3c2d1e-0000-4000-8000-000000000049"}) {
-		t.Fatalf("machine %+v", m)
+	if m.Domain != oidc.Workloads || m.Audience != "api://port49-svc" || m.PrincipalClaim != "" ||
+		len(m.Clients) != 1 || m.Clients[0] != (oidc.WorkloadClient{ClientID: "oxidized", Sub: "5f3c2d1e-0000-4000-8000-000000000049"}) {
+		t.Fatalf("workload %+v", m)
 	}
 }
 
@@ -124,7 +124,7 @@ func TestIdentityRefusals(t *testing.T) {
 		"audience on a human": {"  identity:\n    humans: [{type: oidc, " + iss + ", client_id: c, audience: a}]\n",
 			"broker.identity.humans[0].audience"},
 		"clients on a human": {"  identity:\n    humans: [{" + hum + ", clients: [{client_id: svc, sub: s1}]}]\n",
-			"broker.identity.humans[0].clients is a machine verifier's"},
+			"broker.identity.humans[0].clients is a workload verifier's"},
 		"no principal_claim": {"  identity:\n    humans: [{type: oidc, " + iss + ", client_id: c, principal_domains: [corp.example.com]}]\n",
 			"broker.identity.humans[0].principal_claim is required: one of preferred_username, email or upn"},
 		"bad claim": {"  identity:\n    humans: [{type: oidc, " + iss + ", client_id: c, principal_claim: groups}]\n",
@@ -137,20 +137,20 @@ func TestIdentityRefusals(t *testing.T) {
 			"broker.identity.humans[1].principal_domains: corp.example.com is also broker.identity.humans[0]'s, at another issuer"},
 		"two claims at one issuer": {"  identity:\n    humans: [{" + hum + "}, {type: oidc, " + iss + ", client_id: c2, principal_claim: upn, principal_domains: [corp.example.com]}]\n",
 			"broker.identity.humans[1].principal_claim upn differs from broker.identity.humans[0]'s (email) at one issuer"},
-		"client_id on a machine": {"  identity:\n    machines: [{type: oidc, " + iss + ", audience: a, client_id: c}]\n",
-			"broker.identity.machines[0].client_id"},
-		"domains on a machine": {"  identity:\n    machines: [{" + mach + ", principal_domains: [corp.example.com]}]\n",
-			"broker.identity.machines[0].client_id, principal_claim, principal_domains and scopes are a human verifier's"},
-		"no clients": {"  identity:\n    machines: [{type: oidc, " + iss + ", audience: a}]\n",
-			"broker.identity.machines[0].clients is required"},
-		"a client without its sub": {"  identity:\n    machines: [{type: oidc, " + iss + ", audience: a, clients: [{client_id: svc}]}]\n",
-			"broker.identity.machines[0].clients[0].sub is required"},
-		"one client at two issuers": {"  identity:\n    machines: [{" + mach + "}, {type: oidc, issuer: \"https://contractor.example.net/realms/x\", audience: a, clients: [{client_id: svc, sub: s9}]}]\n",
-			"broker.identity.machines[1].clients: svc is also broker.identity.machines[0]'s, at another issuer"},
-		"a client twice": {"  identity:\n    machines: [{type: oidc, " + iss + ", audience: a, clients: [{client_id: svc, sub: s1}, {client_id: svc, sub: s2}]}]\n",
-			"broker.identity.machines[0].clients[1] repeats client_id svc"},
-		"one key twice": {"  identity:\n    humans: [{" + hum + "}]\n    machines: [{type: oidc, " + iss + ", audience: c, clients: [{client_id: svc, sub: s1}]}]\n",
-			"broker.identity.machines[0].audience c is broker.identity.humans[0]'s client_id"},
+		"client_id on a workload": {"  identity:\n    workloads: [{type: oidc, " + iss + ", audience: a, client_id: c}]\n",
+			"broker.identity.workloads[0].client_id"},
+		"domains on a workload": {"  identity:\n    workloads: [{" + mach + ", principal_domains: [corp.example.com]}]\n",
+			"broker.identity.workloads[0].client_id, principal_claim, principal_domains and scopes are a human verifier's"},
+		"no clients": {"  identity:\n    workloads: [{type: oidc, " + iss + ", audience: a}]\n",
+			"broker.identity.workloads[0].clients is required"},
+		"a client without its sub": {"  identity:\n    workloads: [{type: oidc, " + iss + ", audience: a, clients: [{client_id: svc}]}]\n",
+			"broker.identity.workloads[0].clients[0].sub is required"},
+		"one client at two issuers": {"  identity:\n    workloads: [{" + mach + "}, {type: oidc, issuer: \"https://contractor.example.net/realms/x\", audience: a, clients: [{client_id: svc, sub: s9}]}]\n",
+			"broker.identity.workloads[1].clients: svc is also broker.identity.workloads[0]'s, at another issuer"},
+		"a client twice": {"  identity:\n    workloads: [{type: oidc, " + iss + ", audience: a, clients: [{client_id: svc, sub: s1}, {client_id: svc, sub: s2}]}]\n",
+			"broker.identity.workloads[0].clients[1] repeats client_id svc"},
+		"one key twice": {"  identity:\n    humans: [{" + hum + "}]\n    workloads: [{type: oidc, " + iss + ", audience: c, clients: [{client_id: svc, sub: s1}]}]\n",
+			"broker.identity.workloads[0].audience c is broker.identity.humans[0]'s client_id"},
 		"a verifier twice": {"  identity:\n    humans: [{" + hum + "}, {" + hum + "}]\n",
 			"broker.identity.humans[1] repeats broker.identity.humans[0]"},
 		"skew": {"  identity:\n    clock_skew: 10m\n    humans: [{" + hum + "}]\n",
@@ -161,18 +161,18 @@ func TestIdentityRefusals(t *testing.T) {
 			"broker.identity.humans[0].client_id is required"},
 		"blank client_id": {"  identity:\n    humans: [{type: oidc, " + iss + ", client_id: \"  \", principal_claim: email, principal_domains: [corp.example.com]}]\n",
 			"broker.identity.humans[0].client_id is required"},
-		"empty audience": {"  identity:\n    machines: [{type: oidc, " + iss + ", audience: \"\", clients: [{client_id: svc, sub: s1}]}]\n",
-			"broker.identity.machines[0].audience is required"},
-		"blank audience": {"  identity:\n    machines: [{type: oidc, " + iss + ", audience: \" \\t\", clients: [{client_id: svc, sub: s1}]}]\n",
-			"broker.identity.machines[0].audience is required"},
-		"empty sub": {"  identity:\n    machines: [{type: oidc, " + iss + ", audience: a, clients: [{client_id: svc, sub: \"\"}]}]\n",
-			"broker.identity.machines[0].clients[0].sub is required"},
-		"blank sub": {"  identity:\n    machines: [{type: oidc, " + iss + ", audience: a, clients: [{client_id: svc, sub: \"   \"}]}]\n",
-			"broker.identity.machines[0].clients[0].sub is required"},
-		"empty client client_id": {"  identity:\n    machines: [{type: oidc, " + iss + ", audience: a, clients: [{client_id: \"\", sub: s1}]}]\n",
-			"broker.identity.machines[0].clients[0].client_id is required"},
-		"blank client client_id": {"  identity:\n    machines: [{type: oidc, " + iss + ", audience: a, clients: [{client_id: \" \", sub: s1}]}]\n",
-			"broker.identity.machines[0].clients[0].client_id is required"},
+		"empty audience": {"  identity:\n    workloads: [{type: oidc, " + iss + ", audience: \"\", clients: [{client_id: svc, sub: s1}]}]\n",
+			"broker.identity.workloads[0].audience is required"},
+		"blank audience": {"  identity:\n    workloads: [{type: oidc, " + iss + ", audience: \" \\t\", clients: [{client_id: svc, sub: s1}]}]\n",
+			"broker.identity.workloads[0].audience is required"},
+		"empty sub": {"  identity:\n    workloads: [{type: oidc, " + iss + ", audience: a, clients: [{client_id: svc, sub: \"\"}]}]\n",
+			"broker.identity.workloads[0].clients[0].sub is required"},
+		"blank sub": {"  identity:\n    workloads: [{type: oidc, " + iss + ", audience: a, clients: [{client_id: svc, sub: \"   \"}]}]\n",
+			"broker.identity.workloads[0].clients[0].sub is required"},
+		"empty client client_id": {"  identity:\n    workloads: [{type: oidc, " + iss + ", audience: a, clients: [{client_id: \"\", sub: s1}]}]\n",
+			"broker.identity.workloads[0].clients[0].client_id is required"},
+		"blank client client_id": {"  identity:\n    workloads: [{type: oidc, " + iss + ", audience: a, clients: [{client_id: \" \", sub: s1}]}]\n",
+			"broker.identity.workloads[0].clients[0].client_id is required"},
 		// Task 6's logout acceptance names one verifier by (issuer, client_id):
 		// two human verifiers of one issuer and one client_id are refused even
 		// with different principal_domains.
@@ -190,10 +190,10 @@ func TestIdentityRefusals(t *testing.T) {
 			`broker.identity.humans[0].principal_domains: "a.example.com\nb" is not a domain`},
 		"issuer twice, trailing slash": {"  identity:\n    humans: [{" + hum + "}, {type: oidc, issuer: \"https://sso.corp.example.com/realms/corp/\", client_id: c2, principal_claim: email, principal_domains: [other.example.com]}]\n",
 			"broker.identity.humans[1].issuer and broker.identity.humans[0].issuer differ only by a trailing slash or by case in the scheme or host"},
-		"issuer twice, host case": {"  identity:\n    humans: [{" + hum + "}]\n    machines: [{type: oidc, issuer: \"https://SSO.Corp.Example.com/realms/corp\", audience: a, clients: [{client_id: svc, sub: s1}]}]\n",
-			"broker.identity.machines[0].issuer and broker.identity.humans[0].issuer differ only by a trailing slash or by case in the scheme or host"},
-		"issuer twice, scheme case": {"  identity:\n    humans: [{" + hum + "}]\n    machines: [{type: oidc, issuer: \"HTTPS://sso.corp.example.com/realms/corp\", audience: a, clients: [{client_id: svc, sub: s1}]}]\n",
-			"broker.identity.machines[0].issuer and broker.identity.humans[0].issuer differ only"},
+		"issuer twice, host case": {"  identity:\n    humans: [{" + hum + "}]\n    workloads: [{type: oidc, issuer: \"https://SSO.Corp.Example.com/realms/corp\", audience: a, clients: [{client_id: svc, sub: s1}]}]\n",
+			"broker.identity.workloads[0].issuer and broker.identity.humans[0].issuer differ only by a trailing slash or by case in the scheme or host"},
+		"issuer twice, scheme case": {"  identity:\n    humans: [{" + hum + "}]\n    workloads: [{type: oidc, issuer: \"HTTPS://sso.corp.example.com/realms/corp\", audience: a, clients: [{client_id: svc, sub: s1}]}]\n",
+			"broker.identity.workloads[0].issuer and broker.identity.humans[0].issuer differ only"},
 		"unknown type": {"  identity:\n    humans: [{type: saml}]\n", "broker.identity.humans[0].type \"saml\""},
 	} {
 		block := c.block
@@ -321,7 +321,7 @@ func TestAVerifiersCAFileIsNotTheRevocationsFile(t *testing.T) {
 const workloadLists = `  identity:
     humans:
       - {type: certificate, client_ca_file: /etc/port49/clients-ca.pem}
-    machines:
+    workloads:
       - type: certificate
         client_ca_file: /etc/port49/workloads-ca.pem
         spiffe_trust_domains: [corp.example.com, corp.example.com, lab.corp.example.com]
@@ -332,11 +332,11 @@ func TestAWorkloadVerifierLoads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := c.Broker.Identity.X509Machine
+	m := c.Broker.Identity.X509Workload
 	if m == nil || m.AnchorFile != "/etc/port49/workloads-ca.pem" ||
 		strings.Join(m.TrustDomains, " ") != "corp.example.com lab.corp.example.com" ||
 		c.Broker.WorkloadCAFile != "/etc/port49/workloads-ca.pem" || c.Broker.ClientCAFile != "/etc/port49/clients-ca.pem" {
-		t.Fatalf("broker %+v machine %+v: the trust domains once each, in order", c.Broker, m)
+		t.Fatalf("broker %+v workload %+v: the trust domains once each, in order", c.Broker, m)
 	}
 }
 
@@ -347,7 +347,7 @@ func TestAWorkloadOnlyX509NeedsCertificateStatus(t *testing.T) {
     humans:
       - {type: oidc, issuer: "https://sso.corp.example.com/realms/corp", client_id: port49-cli,
          principal_claim: email, principal_domains: [corp.example.com]}
-    machines:
+    workloads:
       - {type: certificate, client_ca_file: /etc/port49/workloads-ca.pem, spiffe_trust_domains: [corp.example.com]}
 `
 	c, err := loadWith(t, brokerWithIdentity(block))
@@ -366,24 +366,24 @@ func TestAWorkloadOnlyX509NeedsCertificateStatus(t *testing.T) {
 func TestWorkloadVerifierRefusals(t *testing.T) {
 	x := "type: certificate, client_ca_file: /etc/port49/workloads-ca.pem"
 	for name, c := range map[string]struct{ block, want string }{
-		"no trust domains": {"  identity:\n    machines: [{" + x + "}]\n",
-			"broker.identity.machines[0].spiffe_trust_domains is required: the SPIFFE trust domains whose workloads"},
-		"upper case": {"  identity:\n    machines: [{" + x + ", spiffe_trust_domains: [Corp.example.com]}]\n",
-			`broker.identity.machines[0].spiffe_trust_domains: "Corp.example.com" is not a SPIFFE trust domain`},
-		"a path in a domain": {"  identity:\n    machines: [{" + x + ", spiffe_trust_domains: [corp.example.com/host]}]\n",
+		"no trust domains": {"  identity:\n    workloads: [{" + x + "}]\n",
+			"broker.identity.workloads[0].spiffe_trust_domains is required: the SPIFFE trust domains whose workloads"},
+		"upper case": {"  identity:\n    workloads: [{" + x + ", spiffe_trust_domains: [Corp.example.com]}]\n",
+			`broker.identity.workloads[0].spiffe_trust_domains: "Corp.example.com" is not a SPIFFE trust domain`},
+		"a path in a domain": {"  identity:\n    workloads: [{" + x + ", spiffe_trust_domains: [corp.example.com/host]}]\n",
 			`"corp.example.com/host" is not a SPIFFE trust domain`},
-		"two": {"  identity:\n    machines: [{" + x + ", spiffe_trust_domains: [a]}, {type: certificate, client_ca_file: /b.pem, spiffe_trust_domains: [b]}]\n",
-			"broker.identity.machines: at most one certificate verifier (the broker verifies a workload's chain against one anchor)"},
-		"no anchor": {"  identity:\n    machines: [{type: certificate, spiffe_trust_domains: [a]}]\n",
-			"broker.identity.machines[0]: type certificate takes client_ca_file and spiffe_trust_domains alone"},
-		"an oidc key on it": {"  identity:\n    machines: [{" + x + ", spiffe_trust_domains: [a], audience: x}]\n",
-			"broker.identity.machines[0]: type certificate takes client_ca_file and spiffe_trust_domains alone"},
+		"two": {"  identity:\n    workloads: [{" + x + ", spiffe_trust_domains: [a]}, {type: certificate, client_ca_file: /b.pem, spiffe_trust_domains: [b]}]\n",
+			"broker.identity.workloads: at most one certificate verifier (the broker verifies a workload's chain against one anchor)"},
+		"no anchor": {"  identity:\n    workloads: [{type: certificate, spiffe_trust_domains: [a]}]\n",
+			"broker.identity.workloads[0]: type certificate takes client_ca_file and spiffe_trust_domains alone"},
+		"an oidc key on it": {"  identity:\n    workloads: [{" + x + ", spiffe_trust_domains: [a], audience: x}]\n",
+			"broker.identity.workloads[0]: type certificate takes client_ca_file and spiffe_trust_domains alone"},
 		"trust domains on a human x509": {"  identity:\n    humans: [{type: certificate, client_ca_file: /a.pem, spiffe_trust_domains: [a]}]\n",
 			"broker.identity.humans[0]: type certificate takes client_ca_file alone"},
-		"trust domains on an oidc verifier": {"  identity:\n    machines: [{type: oidc, issuer: \"https://sso.corp.example.com/realms/corp\", audience: a, clients: [{client_id: svc, sub: s1}], spiffe_trust_domains: [a]}]\n",
-			"broker.identity.machines[0].spiffe_trust_domains is a certificate machine verifier's"},
-		"one file for both": {"  identity:\n    humans: [{type: certificate, client_ca_file: /etc/port49/ca.pem}]\n    machines: [{type: certificate, client_ca_file: /etc/port49/./ca.pem, spiffe_trust_domains: [a]}]\n",
-			"broker.identity's humans and machines client_ca_file are one file"},
+		"trust domains on an oidc verifier": {"  identity:\n    workloads: [{type: oidc, issuer: \"https://sso.corp.example.com/realms/corp\", audience: a, clients: [{client_id: svc, sub: s1}], spiffe_trust_domains: [a]}]\n",
+			"broker.identity.workloads[0].spiffe_trust_domains is a certificate workload verifier's"},
+		"one file for both": {"  identity:\n    humans: [{type: certificate, client_ca_file: /etc/port49/ca.pem}]\n    workloads: [{type: certificate, client_ca_file: /etc/port49/./ca.pem, spiffe_trust_domains: [a]}]\n",
+			"broker.identity's humans and workloads client_ca_file are one file"},
 	} {
 		if _, err := loadWith(t, brokerWithIdentity(c.block)); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want %q", name, err, c.want)
@@ -396,7 +396,7 @@ func TestWorkloadVerifierRefusals(t *testing.T) {
 func TestTheWorkloadAnchorIsNotTheRevocationsFile(t *testing.T) {
 	block := strings.Replace(workloadLists, "/etc/port49/workloads-ca.pem", "/var/lib/port49/revocations.json", 1)
 	if _, err := loadWith(t, brokerWithIdentity(block)); err == nil ||
-		!strings.Contains(err.Error(), "broker.identity.machines[].client_ca_file") {
+		!strings.Contains(err.Error(), "broker.identity.workloads[].client_ca_file") {
 		t.Fatalf("got %v", err)
 	}
 }
@@ -462,17 +462,17 @@ func TestAHumanOIDCVerifierNeedsIssuanceOrIdPMFA(t *testing.T) {
 // factor is in place (spec §5.1.5). idp_mfa: {} beside an identity provider stays: it takes the defaults.
 func TestAPerLoginMFABlockThatDoesNothingIsRefused(t *testing.T) {
 	x509Only := "  identity:\n    humans:\n      - {type: certificate, client_ca_file: /etc/port49/clients-ca.pem}\n"
-	machineOIDC := x509Only + "    machines:\n      - type: oidc\n        issuer: https://sso.corp.example.com/realms/corp\n" +
+	workloadOIDC := x509Only + "    workloads:\n      - type: oidc\n        issuer: https://sso.corp.example.com/realms/corp\n" +
 		"        audience: \"api://port49-svc\"\n        clients: [{client_id: oxidized, sub: 5f3c2d1e-0000-4000-8000-000000000049}]\n"
 	const none = "broker.identity.per_login_mfa is empty, so it adds no second factor"
 	const noIdP = "broker.identity.per_login_mfa.idp_mfa: no identity provider for people is listed, so nobody can use it"
 	for name, c := range map[string]struct{ identity, want string }{
-		"{}":                           {x509Only + "    per_login_mfa: {}\n", none},
-		"{} beside a provider":         {twoLists + "    issuance: {}\n    per_login_mfa: {}\n", none},
-		"null":                         {x509Only + "    per_login_mfa:\n", none},
-		"~":                            {x509Only + "    per_login_mfa: ~\n", none},
-		"idp_mfa, no provider":         {x509Only + "    per_login_mfa:\n      idp_mfa: {}\n", noIdP},
-		"idp_mfa, a machines provider": {machineOIDC + "    per_login_mfa:\n      idp_mfa: {amr: [mfa]}\n", noIdP},
+		"{}":                            {x509Only + "    per_login_mfa: {}\n", none},
+		"{} beside a provider":          {twoLists + "    issuance: {}\n    per_login_mfa: {}\n", none},
+		"null":                          {x509Only + "    per_login_mfa:\n", none},
+		"~":                             {x509Only + "    per_login_mfa: ~\n", none},
+		"idp_mfa, no provider":          {x509Only + "    per_login_mfa:\n      idp_mfa: {}\n", noIdP},
+		"idp_mfa, a workloads provider": {workloadOIDC + "    per_login_mfa:\n      idp_mfa: {amr: [mfa]}\n", noIdP},
 		"idp_mfa null": {twoLists + "    issuance: {}\n    per_login_mfa:\n      idp_mfa:\n",
 			"broker.identity.per_login_mfa.idp_mfa has nothing under it, so it would be ignored"},
 		"hardware_key_touch null": {twoLists + "    per_login_mfa:\n      idp_mfa: {}\n      hardware_key_touch:\n",
@@ -498,8 +498,8 @@ func TestAPerLoginMFABlockThatDoesNothingIsRefused(t *testing.T) {
 }
 
 func TestIssuanceRefusals(t *testing.T) {
-	machinesOnly := `  identity:
-    machines:
+	workloadsOnly := `  identity:
+    workloads:
       - type: oidc
         issuer: https://sso.corp.example.com/realms/corp
         audience: "api://port49-svc"
@@ -507,7 +507,7 @@ func TestIssuanceRefusals(t *testing.T) {
     issuance: {}
 `
 	for body, want := range map[string]string{
-		brokerWithIdentity(machinesOnly):                                             "list a human oidc or directory_password verifier",
+		brokerWithIdentity(workloadsOnly):                                            "list a human oidc or directory_password verifier",
 		brokerWithIdentity(twoLists + "    issuance: {certificate_lifetime: 30m}\n"): "between 1h0m0s and 24h0m0s",
 		brokerWithIdentity(twoLists + "    issuance: {certificate_lifetime: 48h}\n"): "between 1h0m0s and 24h0m0s",
 		brokerWithIdentity(twoLists + "    issuance: {lifetime: 8h}\n"):              "unknown field",
@@ -600,7 +600,7 @@ func TestTheDirectoryPasswordVerifier(t *testing.T) {
 		{"an unknown key", with("otp: x"), "@unknown:otp: x"},
 		{"limits", with("rate_limits: {failures_per_principal: 0}"), "failures_per_principal"},
 		{"label with a colon", with(`totp_label: "a:b"`), "totp_label"},
-		{"under machines", strings.Replace(base, "humans:", "machines:", 1), "directory_password is a human verifier"},
+		{"under workloads", strings.Replace(base, "humans:", "workloads:", 1), "directory_password is a human verifier"},
 		{"an OIDC verifier of the same domain", strings.Replace(base, "    humans:\n", `    humans:
       - type: oidc
         issuer: https://idp.example.com
@@ -682,7 +682,7 @@ func k8sOnly(identity string) string {
 }
 
 const k8sCluster = `  identity:
-    machines:
+    workloads:
       - type: k8s
         cluster: l69_a
         issuer: https://l69-a.port49.lab
@@ -701,7 +701,7 @@ func TestAK8sVerifierLoads(t *testing.T) {
 		t.Fatalf("identity %+v", id)
 	}
 	v := id.K8s[0]
-	if v.Domain != oidc.Machines || v.Kind != oidc.KindK8s || v.Cluster != "l69_a" || v.Issuer != "https://l69-a.port49.lab" ||
+	if v.Domain != oidc.Workloads || v.Kind != oidc.KindK8s || v.Cluster != "l69_a" || v.Issuer != "https://l69-a.port49.lab" ||
 		v.JWKS != "https://10.0.0.10:6443/openid/v1/jwks" || v.Audience != "port49" ||
 		strings.Join(v.Namespaces, " ") != "netops backup" || len(v.Algorithms) != 1 || v.Algorithms[0] != oidc.RS256 {
 		t.Fatalf("k8s %+v", v)
@@ -719,37 +719,37 @@ func TestK8sRefusals(t *testing.T) {
 	// b is another cluster: its own name, issuer and jwks.
 	b := "type: k8s, cluster: l69_b, issuer: \"https://l69-b.port49.lab\", jwks: \"https://10.0.0.20:6443/openid/v1/jwks\", audience: port49"
 	for name, c := range map[string]struct{ block, want string }{
-		"under humans": {"  identity:\n    humans: [{" + ok + "}]\n", "broker.identity.humans[0]: k8s is a machine verifier"},
-		"no issuer":    {"  identity:\n    machines: [{type: k8s, cluster: c, jwks: \"https://h/j\", audience: a, namespaces: [n]}]\n", "broker.identity.machines[0].issuer must be an https URL"},
-		"no cluster":   {"  identity:\n    machines: [{" + strings.Replace(ok, "cluster: l69_a, ", "", 1) + "}]\n", "broker.identity.machines[0].cluster is required"},
-		"bad cluster":  {"  identity:\n    machines: [{" + strings.Replace(ok, "cluster: l69_a", "cluster: US-East", 1) + "}]\n", "broker.identity.machines[0].cluster must match"},
-		"cluster twice": {"  identity:\n    machines: [{" + ok + "}, {" + strings.Replace(b, "cluster: l69_b", "cluster: l69_a", 1) + ", namespaces: [backup]}]\n",
-			"broker.identity.machines[1].cluster l69_a is also broker.identity.machines[0]'s: each cluster's name is its own"},
-		"one jwks, two names": {"  identity:\n    machines: [{" + ok + "}, {" + strings.Replace(strings.Replace(ok, "l69_a", "l69_c", 1), "https://l69-a", "https://l69-new", 1) + "}]\n",
+		"under humans": {"  identity:\n    humans: [{" + ok + "}]\n", "broker.identity.humans[0]: k8s is a workload verifier"},
+		"no issuer":    {"  identity:\n    workloads: [{type: k8s, cluster: c, jwks: \"https://h/j\", audience: a, namespaces: [n]}]\n", "broker.identity.workloads[0].issuer must be an https URL"},
+		"no cluster":   {"  identity:\n    workloads: [{" + strings.Replace(ok, "cluster: l69_a, ", "", 1) + "}]\n", "broker.identity.workloads[0].cluster is required"},
+		"bad cluster":  {"  identity:\n    workloads: [{" + strings.Replace(ok, "cluster: l69_a", "cluster: US-East", 1) + "}]\n", "broker.identity.workloads[0].cluster must match"},
+		"cluster twice": {"  identity:\n    workloads: [{" + ok + "}, {" + strings.Replace(b, "cluster: l69_b", "cluster: l69_a", 1) + ", namespaces: [backup]}]\n",
+			"broker.identity.workloads[1].cluster l69_a is also broker.identity.workloads[0]'s: each cluster's name is its own"},
+		"one jwks, two names": {"  identity:\n    workloads: [{" + ok + "}, {" + strings.Replace(strings.Replace(ok, "l69_a", "l69_c", 1), "https://l69-a", "https://l69-new", 1) + "}]\n",
 			"read one jwks, so they are one cluster under two issuers"},
-		"http jwks":                      {"  identity:\n    machines: [{" + strings.Replace(ok, "https://10.0.0.10", "http://10.0.0.10", 1) + "}]\n", "broker.identity.machines[0].jwks must be an https URL"},
-		"jwks query":                     {"  identity:\n    machines: [{" + strings.Replace(ok, "/jwks\"", "/jwks?x=1\"", 1) + "}]\n", "broker.identity.machines[0].jwks must be an https URL"},
-		"no jwks":                        {"  identity:\n    machines: [{type: k8s, cluster: c, issuer: \"https://l69-a.port49.lab\", audience: a, namespaces: [n]}]\n", "broker.identity.machines[0].jwks is required"},
-		"no audience":                    {"  identity:\n    machines: [{" + strings.Replace(ok, "audience: port49, ", "", 1) + "}]\n", "broker.identity.machines[0].audience is required"},
-		"bad audience":                   {"  identity:\n    machines: [{" + strings.Replace(ok, "audience: port49", "audience: \"a b\"", 1) + "}]\n", "broker.identity.machines[0].audience must be 1 to 255 printable ASCII characters with no space"},
-		"long audience":                  {"  identity:\n    machines: [{" + strings.Replace(ok, "audience: port49", "audience: "+strings.Repeat("a", 256), 1) + "}]\n", "broker.identity.machines[0].audience must be 1 to 255 printable ASCII characters with no space"},
-		"k8s keys on x509 machine":       {"  identity:\n    machines: [{type: certificate, client_ca_file: /a.pem, jwks: \"https://h/j\"}]\n", "type certificate takes client_ca_file and spiffe_trust_domains alone"},
+		"http jwks":                      {"  identity:\n    workloads: [{" + strings.Replace(ok, "https://10.0.0.10", "http://10.0.0.10", 1) + "}]\n", "broker.identity.workloads[0].jwks must be an https URL"},
+		"jwks query":                     {"  identity:\n    workloads: [{" + strings.Replace(ok, "/jwks\"", "/jwks?x=1\"", 1) + "}]\n", "broker.identity.workloads[0].jwks must be an https URL"},
+		"no jwks":                        {"  identity:\n    workloads: [{type: k8s, cluster: c, issuer: \"https://l69-a.port49.lab\", audience: a, namespaces: [n]}]\n", "broker.identity.workloads[0].jwks is required"},
+		"no audience":                    {"  identity:\n    workloads: [{" + strings.Replace(ok, "audience: port49, ", "", 1) + "}]\n", "broker.identity.workloads[0].audience is required"},
+		"bad audience":                   {"  identity:\n    workloads: [{" + strings.Replace(ok, "audience: port49", "audience: \"a b\"", 1) + "}]\n", "broker.identity.workloads[0].audience must be 1 to 255 printable ASCII characters with no space"},
+		"long audience":                  {"  identity:\n    workloads: [{" + strings.Replace(ok, "audience: port49", "audience: "+strings.Repeat("a", 256), 1) + "}]\n", "broker.identity.workloads[0].audience must be 1 to 255 printable ASCII characters with no space"},
+		"k8s keys on x509 workload":      {"  identity:\n    workloads: [{type: certificate, client_ca_file: /a.pem, jwks: \"https://h/j\"}]\n", "type certificate takes client_ca_file and spiffe_trust_domains alone"},
 		"k8s keys on x509 human":         {"  identity:\n    humans: [{type: certificate, client_ca_file: /a.pem, cluster: c}]\n", "type certificate takes client_ca_file alone"},
 		"k8s keys on directory_password": {"  identity:\n    humans: [{type: directory_password, principal_domains: [example.com], namespaces: [n]}]\n", "type directory_password takes"},
-		"no namespaces":                  {"  identity:\n    machines: [{" + strings.Replace(ok, ", namespaces: [netops]", "", 1) + "}]\n", "broker.identity.machines[0].namespaces is required"},
-		"bad namespace":                  {"  identity:\n    machines: [{" + strings.Replace(ok, "[netops]", "[NetOps]", 1) + "}]\n", "broker.identity.machines[0].namespaces: \"NetOps\""},
-		"wildcard":                       {"  identity:\n    machines: [{" + strings.Replace(ok, "[netops]", "[\"*\"]", 1) + "}]\n", "broker.identity.machines[0].namespaces: \"*\""},
-		"clients":                        {"  identity:\n    machines: [{" + ok + ", clients: [{client_id: x, sub: y}]}]\n", "broker.identity.machines[0]: type k8s takes issuer, cluster, jwks, audience, namespaces, ca_file and algorithms alone"},
-		"trust anchor":                   {"  identity:\n    machines: [{" + ok + ", client_ca_file: /a.pem}]\n", "type k8s takes issuer, cluster, jwks, audience, namespaces, ca_file and algorithms alone"},
-		"cluster on oidc": {"  identity:\n    machines: [{type: oidc, cluster: x, issuer: \"https://idp.example.com\", audience: x, clients: [{client_id: c, sub: s}]}]\n",
-			"broker.identity.machines[0]: jwks, namespaces and cluster are a k8s verifier's"},
-		"HS256": {"  identity:\n    machines: [{" + ok + ", algorithms: [HS256]}]\n", "broker.identity.machines[0].algorithms: HS256 is refused"},
-		"one issuer twice": {"  identity:\n    machines: [{" + ok + "}, {" + strings.Replace(strings.Replace(ok, "[netops]", "[backup]", 1), "l69_a", "l69_c", 1) + "}]\n",
-			"broker.identity.machines[1].issuer https://l69-a.port49.lab is also broker.identity.machines[0]'s"},
-		"issuer folds": {"  identity:\n    machines: [{" + ok + "}, {" + strings.Replace(strings.Replace(strings.Replace(ok, "https://l69-a", "HTTPS://L69-A", 1), "[netops]", "[backup]", 1), "l69_a", "l69_c", 1) + "}]\n",
+		"no namespaces":                  {"  identity:\n    workloads: [{" + strings.Replace(ok, ", namespaces: [netops]", "", 1) + "}]\n", "broker.identity.workloads[0].namespaces is required"},
+		"bad namespace":                  {"  identity:\n    workloads: [{" + strings.Replace(ok, "[netops]", "[NetOps]", 1) + "}]\n", "broker.identity.workloads[0].namespaces: \"NetOps\""},
+		"wildcard":                       {"  identity:\n    workloads: [{" + strings.Replace(ok, "[netops]", "[\"*\"]", 1) + "}]\n", "broker.identity.workloads[0].namespaces: \"*\""},
+		"clients":                        {"  identity:\n    workloads: [{" + ok + ", clients: [{client_id: x, sub: y}]}]\n", "broker.identity.workloads[0]: type k8s takes issuer, cluster, jwks, audience, namespaces, ca_file and algorithms alone"},
+		"trust anchor":                   {"  identity:\n    workloads: [{" + ok + ", client_ca_file: /a.pem}]\n", "type k8s takes issuer, cluster, jwks, audience, namespaces, ca_file and algorithms alone"},
+		"cluster on oidc": {"  identity:\n    workloads: [{type: oidc, cluster: x, issuer: \"https://idp.example.com\", audience: x, clients: [{client_id: c, sub: s}]}]\n",
+			"broker.identity.workloads[0]: jwks, namespaces and cluster are a k8s verifier's"},
+		"HS256": {"  identity:\n    workloads: [{" + ok + ", algorithms: [HS256]}]\n", "broker.identity.workloads[0].algorithms: HS256 is refused"},
+		"one issuer twice": {"  identity:\n    workloads: [{" + ok + "}, {" + strings.Replace(strings.Replace(ok, "[netops]", "[backup]", 1), "l69_a", "l69_c", 1) + "}]\n",
+			"broker.identity.workloads[1].issuer https://l69-a.port49.lab is also broker.identity.workloads[0]'s"},
+		"issuer folds": {"  identity:\n    workloads: [{" + ok + "}, {" + strings.Replace(strings.Replace(strings.Replace(ok, "https://l69-a", "HTTPS://L69-A", 1), "[netops]", "[backup]", 1), "l69_a", "l69_c", 1) + "}]\n",
 			"differ only by a trailing slash or by case"},
-		"an oidc issuer": {"  identity:\n    machines: [{" + ok + "}, {type: oidc, issuer: \"https://l69-a.port49.lab\", audience: x, clients: [{client_id: c, sub: s}]}]\n",
-			"broker.identity.machines[1].issuer https://l69-a.port49.lab is also broker.identity.machines[0]'s, a k8s verifier's"},
+		"an oidc issuer": {"  identity:\n    workloads: [{" + ok + "}, {type: oidc, issuer: \"https://l69-a.port49.lab\", audience: x, clients: [{client_id: c, sub: s}]}]\n",
+			"broker.identity.workloads[1].issuer https://l69-a.port49.lab is also broker.identity.workloads[0]'s, a k8s verifier's"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, err := loadWith(t, brokerWithIdentity(c.block))
@@ -764,7 +764,7 @@ func TestK8sRefusals(t *testing.T) {
 // 2026-10-16): a workload deployed to each region is one identity.
 func TestTwoClustersMayListOneNamespace(t *testing.T) {
 	block := `  identity:
-    machines:
+    workloads:
       - {type: k8s, cluster: us_east, issuer: "https://us-east.k8s.example.com", jwks: "https://10.0.0.10:6443/openid/v1/jwks", audience: port49, namespaces: [netops]}
       - {type: k8s, cluster: eu_west, issuer: "https://eu-west.k8s.example.com", jwks: "https://10.1.0.10:6443/openid/v1/jwks", audience: port49, namespaces: [backup, netops]}
 `
@@ -783,7 +783,7 @@ func TestTwoClustersMayListOneNamespace(t *testing.T) {
 // two verifiers sharing the cluster's name.
 func TestAK8sIssuerMigrationLoads(t *testing.T) {
 	block := `  identity:
-    machines:
+    workloads:
       - {type: k8s, cluster: l69_a, issuer: "https://old.port49.lab", jwks: "https://10.0.0.10:6443/openid/v1/jwks", audience: port49, namespaces: [netops]}
       - {type: k8s, cluster: l69_a, issuer: "https://new.port49.lab", jwks: "https://10.0.0.10:6443/openid/v1/jwks", audience: port49, namespaces: [netops]}
 `
