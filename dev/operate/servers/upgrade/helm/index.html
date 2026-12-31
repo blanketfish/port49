@@ -5667,7 +5667,7 @@
 <h2 id="1-check-out-the-release">1. Check out the release<a class="headerlink" href="#1-check-out-the-release" title="Permanent link">&para;</a></h2>
 <p>The chart comes from your <code>port49</code> folder. Use a release, never a branch, which can hold unreleased code:</p>
 <div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>git<span class="w"> </span>fetch<span class="w"> </span>--tags
-git<span class="w"> </span>checkout<span class="w"> </span>v&lt;version&gt;
+git<span class="w"> </span>checkout<span class="w"> </span>v0.1.0
 </code></pre></div>
 <h2 id="2-take-a-snapshot">2. Take a snapshot<a class="headerlink" href="#2-take-a-snapshot" title="Permanent link">&para;</a></h2>
 <p><a href="https://blanketfish.github.io/port49/latest/install/backups/">Save etcd</a>. Then compare the values in use with your <code>values.yaml</code>, and note the revision to go back to:</p>

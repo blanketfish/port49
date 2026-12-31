@@ -5649,7 +5649,7 @@ back.</p>
 <div class="highlight"><span class="filename">On an etcd server</span><pre><span></span><code>sudo<span class="w"> </span>systemctl<span class="w"> </span>start<span class="w"> </span>port49-etcd-snapshot.service
 </code></pre></div>
 <p>Save the config and keys of each server. Delete the copy when the new version runs, because it holds secrets:</p>
-<div class="highlight"><span class="filename">On the port49d and broker servers</span><pre><span></span><code>sudo<span class="w"> </span>cp<span class="w"> </span>-a<span class="w"> </span>/etc/port49<span class="w"> </span>/root/port49-etc-before-&lt;version&gt;
+<div class="highlight"><span class="filename">On the port49d and broker servers</span><pre><span></span><code>sudo<span class="w"> </span>cp<span class="w"> </span>-a<span class="w"> </span>/etc/port49<span class="w"> </span>/root/port49-etc-before-0.1.0
 </code></pre></div>
 <h2 id="3-apply-the-etcd-roles-when-the-release-notes-say-so">3. Apply the etcd roles when the release notes say so<a class="headerlink" href="#3-apply-the-etcd-roles-when-the-release-notes-say-so" title="Permanent link">&para;</a></h2>
 <p>Do this before any restart: a new port49d can refuse to start for a grant the old roles lack. port49d doesn't apply them for you.</p>
@@ -5660,7 +5660,7 @@ back.</p>
 </ol>
 <h2 id="4-upgrade-one-server">4. Upgrade one server<a class="headerlink" href="#4-upgrade-one-server" title="Permanent link">&para;</a></h2>
 <p>On <strong>every port49d and broker server</strong>, install the package and check your config with the new version. Nothing restarts yet:</p>
-<div class="highlight"><span class="filename">On the port49d and broker servers</span><pre><span></span><code>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>./port49-server_&lt;version&gt;_amd64.deb<span class="w">      </span><span class="c1"># or the .rpm</span>
+<div class="highlight"><span class="filename">On the port49d and broker servers</span><pre><span></span><code>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>./port49-server_0.1.0_amd64.deb<span class="w">      </span><span class="c1"># or the .rpm</span>
 sudo<span class="w"> </span>-u<span class="w"> </span>port49d<span class="w"> </span>port49d<span class="w"> </span>check-config
 sudo<span class="w"> </span>-u<span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>check-config
 </code></pre></div>
@@ -5685,7 +5685,7 @@ port49-inventory<span class="w"> </span>--version
 the release notes say that the encryption key changed, follow them instead. We haven't tested going back.</p>
 <p>On <strong>every port49d and broker server</strong>:</p>
 <div class="highlight"><span class="filename">On the port49d and broker servers</span><pre><span></span><code>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>./port49-server_&lt;old-version&gt;_amd64.deb<span class="w">      </span><span class="c1"># or the .rpm</span>
-sudo<span class="w"> </span>cp<span class="w"> </span>-a<span class="w"> </span>/root/port49-etc-before-&lt;version&gt;/.<span class="w"> </span>/etc/port49/
+sudo<span class="w"> </span>cp<span class="w"> </span>-a<span class="w"> </span>/root/port49-etc-before-0.1.0/.<span class="w"> </span>/etc/port49/
 sudo<span class="w"> </span>-u<span class="w"> </span>port49d<span class="w"> </span>port49d<span class="w"> </span>check-config
 sudo<span class="w"> </span>-u<span class="w"> </span>port49-broker<span class="w"> </span>port49-broker<span class="w"> </span>check-config
 sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class="w"> </span>port49d<span class="w"> </span>port49-broker

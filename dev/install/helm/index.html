@@ -5824,12 +5824,12 @@ name <code>port49</code>, and <code>port49-etcd</code> for etcd.</p>
 <li>
 <p>Get the release:</p>
 <p><div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/blanketfish/port49.git<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>port49
-git<span class="w"> </span>checkout<span class="w"> </span>v&lt;version&gt;
+git<span class="w"> </span>checkout<span class="w"> </span>v0.1.0
 </code></pre></div>
-2. Download <code>port49-server_&lt;version&gt;_linux_&lt;arch&gt;.tar.gz</code> from the <a href="https://github.com/blanketfish/port49/releases">GitHub release</a>,
+2. Download <code>port49-server_0.1.0_linux_&lt;arch&gt;.tar.gz</code> from the <a href="https://github.com/blanketfish/port49/releases">GitHub release</a>,
    unpack <code>port49d</code> from it, and put it in your <code>PATH</code>.
 3. Check that port49's release workflow built the image. This needs the <code>gh</code> CLI, logged in to GitHub:</p>
-<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>oci://ghcr.io/blanketfish/port49:&lt;version&gt;<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49
+<div class="highlight"><span class="filename">Where you run kubectl and helm</span><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>oci://ghcr.io/blanketfish/port49:0.1.0<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49
 </code></pre></div>
 <p><strong>You should see:</strong> <code>Verification succeeded</code>.
 4. Make both namespaces. The chart prepares its volumes as root, so its namespace must allow the Pod Security level <code>baseline</code>. In a

@@ -5660,8 +5660,8 @@ password is in your inventory or vault.</p>
 <h2 id="install">Install<a class="headerlink" href="#install" title="Permanent link">&para;</a></h2>
 <p>The <code>.deb</code> package of the client already has the collection and its Python library, and the <code>.rpm</code> has the collection. If Ansible runs
 in a virtual environment, or you use the <code>.rpm</code> or macOS, install what is missing, in the version that <code>port49 --version</code> prints:</p>
-<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span><span class="s1">'port49==&lt;version&gt;'</span><span class="w">        </span><span class="c1"># with pipx: pipx inject ansible-core 'port49==&lt;version&gt;'</span>
-ansible-galaxy<span class="w"> </span>collection<span class="w"> </span>install<span class="w"> </span><span class="s1">'git+https://github.com/blanketfish/port49.git#/clients/ansible/ansible_collections/port49/client,v&lt;version&gt;'</span>
+<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span><span class="s1">'port49==0.1.0'</span><span class="w">        </span><span class="c1"># with pipx: pipx inject ansible-core 'port49==0.1.0'</span>
+ansible-galaxy<span class="w"> </span>collection<span class="w"> </span>install<span class="w"> </span><span class="s1">'git+https://github.com/blanketfish/port49.git#/clients/ansible/ansible_collections/port49/client,v0.1.0'</span>
 </code></pre></div>
 <p>Before the first release, install <code>./clients/python</code> and <code>./clients/ansible/ansible_collections/port49/client</code> from a checkout of the
 repository. No other package name is port49's.</p>

@@ -5594,11 +5594,11 @@
 <code>port49-server</code> files are for servers: their <code>port49</code> can't read a YubiKey, and the two packages can't be on one computer.</p>
 <h2 id="from-a-package">From a package<a class="headerlink" href="#from-a-package" title="Permanent link">&para;</a></h2>
 <p>On Debian and Ubuntu, use the <code>.deb</code>. It also installs the <a href="../python/">Python library</a> and the <a href="../ansible/">Ansible collection</a>:</p>
-<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>./port49_&lt;version&gt;_amd64.deb
+<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>./port49_0.1.0_amd64.deb
 port49<span class="w"> </span>--version
 </code></pre></div>
 <p>On Fedora and RHEL, use the <code>.rpm</code>, which has the collection but not the Python library:</p>
-<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>sudo<span class="w"> </span>dnf<span class="w"> </span>install<span class="w"> </span>./port49_&lt;version&gt;_amd64.rpm
+<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>sudo<span class="w"> </span>dnf<span class="w"> </span>install<span class="w"> </span>./port49_0.1.0_amd64.rpm
 port49<span class="w"> </span>--version
 </code></pre></div>
 <p><strong>You should see</strong> the release version.</p>
@@ -5620,7 +5620,7 @@ port49<span class="w"> </span>--version
 </div>
 <h2 id="check-who-built-it">Check who built it<a class="headerlink" href="#check-who-built-it" title="Permanent link">&para;</a></h2>
 <p>The checksum shows that the download is complete. To check that port49's release workflow built it, use GitHub's <code>gh</code> tool:</p>
-<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>port49_&lt;version&gt;_linux_amd64.tar.gz<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49
+<div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span>port49_0.1.0_linux_amd64.tar.gz<span class="w"> </span>--repo<span class="w"> </span>blanketfish/port49
 </code></pre></div>
 <h2 id="build-it-yourself">Build it yourself<a class="headerlink" href="#build-it-yourself" title="Permanent link">&para;</a></h2>
 <p>You need Go 1.26 or later. In <strong>the <code>port49</code> folder</strong>, build it. Without the tag, the client can't read a YubiKey:</p>
