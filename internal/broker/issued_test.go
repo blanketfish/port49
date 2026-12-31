@@ -268,7 +268,7 @@ func TestAnOIDCOnlyBrokerThatIssuesTakesItsCertificates(t *testing.T) {
 // on a broker that issues and on one that does not, it is refused at every
 // endpoint but /v1/certificate (and /v1/mfa as an idp_mfa proof).
 func TestAPersonsIDTokenIsRefusedAsABearerOnEveryBroker(t *testing.T) {
-	f := newFixtureWithPolicy(t, 8, machinePolicy)
+	f := newFixtureWithPolicy(t, 8, oidcWorkloadPolicy)
 	iss := f.withOIDC(t)
 	check := func(label string) {
 		t.Helper()
@@ -291,19 +291,19 @@ func TestAPersonsIDTokenIsRefusedAsABearerOnEveryBroker(t *testing.T) {
 	check("issuance")
 }
 
-// A machine's ID token is still a bearer, on either kind of broker.
-func TestAMachinesIDTokenIsStillABearer(t *testing.T) {
-	f := newFixtureWithPolicy(t, 8, machinePolicy)
+// A workload's ID token is still a bearer, on either kind of broker.
+func TestAWorkloadsIDTokenIsStillABearer(t *testing.T) {
+	f := newFixtureWithPolicy(t, 8, oidcWorkloadPolicy)
 	iss := f.withIssuance(t)
 	now := f.b.Now()
-	machine := iss.Token(t, "k1", map[string]any{"iss": iss.URL, "aud": "api://port49-svc", "sub": "svc",
+	workload := iss.Token(t, "k1", map[string]any{"iss": iss.URL, "aud": "api://port49-svc", "sub": "svc",
 		"azp": "Oxidized-01", "iat": now.Unix(), "exp": now.Add(time.Hour).Unix()})
-	if w := f.bearer(context.Background(), "POST", "/v1/tokens", mintLeaf1, machine); w.Code != 200 {
-		t.Fatalf("a machine's bearer with issuance: %s", shown(w))
+	if w := f.bearer(context.Background(), "POST", "/v1/tokens", mintLeaf1, workload); w.Code != 200 {
+		t.Fatalf("a workload's bearer with issuance: %s", shown(w))
 	}
 	f.b.Issuer = nil
-	if w := f.bearer(context.Background(), "POST", "/v1/tokens", mintLeaf1, machine); w.Code != 200 {
-		t.Fatalf("a machine's bearer with no issuance: %s", shown(w))
+	if w := f.bearer(context.Background(), "POST", "/v1/tokens", mintLeaf1, workload); w.Code != 200 {
+		t.Fatalf("a workload's bearer with no issuance: %s", shown(w))
 	}
 }
 
@@ -623,9 +623,9 @@ func TestTheOperatorLinesNameTheLogoutRecoveryWhenAnIssuedRefreshCannotMark(t *t
 }
 
 // A bearer at the refresh endpoints is answered in words: a person's ID
-// token is refused as anywhere, a machine is told it has no session.
+// token is refused as anywhere, a workload is told it has no session.
 func TestABearerAtTheRefreshEndpointsIsAnsweredInWords(t *testing.T) {
-	f := newFixtureWithPolicy(t, 8, machinePolicy)
+	f := newFixtureWithPolicy(t, 8, oidcWorkloadPolicy)
 	iss := f.withOIDC(t)
 	for _, path := range []string{"/v1/refresh/challenge", "/v1/refresh"} {
 		w := f.rawBearer(context.Background(), "POST", path, "{}", f.idToken(t, iss, nil))
@@ -634,9 +634,9 @@ func TestABearerAtTheRefreshEndpointsIsAnsweredInWords(t *testing.T) {
 			e.Detail != personBearerText {
 			t.Fatalf("%s, a person's bearer: %s", path, shown(w))
 		}
-		w = f.rawBearer(context.Background(), "POST", path, "{}", f.machineToken(t, iss))
-		if w.Code != 400 || !strings.Contains(w.Body.String(), "a machine has no session to refresh") {
-			t.Fatalf("%s, a machine's bearer: %s", path, shown(w))
+		w = f.rawBearer(context.Background(), "POST", path, "{}", f.workloadToken(t, iss))
+		if w.Code != 400 || !strings.Contains(w.Body.String(), "a workload has no session to refresh") {
+			t.Fatalf("%s, a workload's bearer: %s", path, shown(w))
 		}
 	}
 }

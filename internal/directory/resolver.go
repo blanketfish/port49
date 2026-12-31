@@ -26,7 +26,7 @@ const (
 	Grace Source = "grace"
 )
 
-// ErrNotUser is a principal the directory holds no entry for: a machine
+// ErrNotUser is a principal the directory holds no entry for: a workload
 // principal (spiffe://, system:serviceaccount:, app:). It is never a
 // refusal, so nothing revokes on it (pre-flight I-10).
 var ErrNotUser = errors.New("directory: not a user: principal")
@@ -150,7 +150,7 @@ func (r *Resolver) Verify(ctx context.Context, principal string) (Answer, error)
 // mapping, or for a principal that is no SPIFFE ID.
 func (r *Resolver) VerifyWorkload(ctx context.Context, principal string) (Answer, error) {
 	if r.Cfg.Workload == nil || !IsWorkload(principal) {
-		return Answer{}, fmt.Errorf("%w: %s is no workload under broker.identity.machines[].directory", ErrNotUser,
+		return Answer{}, fmt.Errorf("%w: %s is no workload under broker.identity.workloads[].directory", ErrNotUser,
 			printsafe.Line(principal, 300))
 	}
 	if r.static != nil {
@@ -183,7 +183,7 @@ func (r *Resolver) byWorkloadFilter(filter string) func(Searcher) (*ldap.Entry, 
 }
 
 // byWorkloadDN reads the entry at dn under the workload user_filter (pre-warm:
-// a machine group's member).
+// a workload group's member).
 func (r *Resolver) byWorkloadDN(dn string) func(Searcher) (*ldap.Entry, error) {
 	return func(s Searcher) (*ldap.Entry, error) {
 		res, err := s.Search(ldap.NewSearchRequest(dn, ldap.ScopeBaseObject, ldap.NeverDerefAliases, 1,

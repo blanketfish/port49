@@ -40,6 +40,34 @@ The example files of all three installs have the right settings. With an etcd of
 
 The first two throw away history older than ten minutes. The last sets the limit to 8 GiB. etcd's own default is 2 GiB.
 
+## Let only etcd's members use their own port {#members-port}
+
+The members talk to each other on port 2380. Whoever may connect there can change everything in etcd, because etcd's user rights don't apply on that
+port. So name the members' certificates, or port49d's certificate opens it too.
+
+The example files have this. With an etcd of your own, set the common names (CN) of your members' certificates on every member. Then restart one at a time:
+
+=== "systemd"
+
+    ```text title="/etc/etcd/etcd-1.yaml"
+    peer-transport-security:
+      allowed-cn: [etcd-1, etcd-2, etcd-3]
+    ```
+
+=== "Containers"
+
+    ```text title="compose.yaml"
+    ETCD_PEER_CERT_ALLOWED_CN: etcd-1,etcd-2,etcd-3
+    ```
+
+=== "Helm"
+
+    ```text title="statefulset.yaml"
+    - {name: ETCD_PEER_CERT_ALLOWED_CN, value: "etcd-0,etcd-1,etcd-2"}
+    ```
+
+The list needs etcd 3.6. On an older one, give the members' port a CA of its own. In your firewall, open port 2380 only between the members.
+
 ## Watch it
 
 - **Size.** The alert [etcd_db_nearly_full](../../reference/alerts.md#etcd_db_nearly_full) fires at 80% of the limit, before anything is refused. It needs

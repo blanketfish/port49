@@ -118,14 +118,14 @@ func randomSpec(r *rand.Rand) fleetSpec {
 	s := fleetSpec{custom: chance(r, 30)}
 	if chance(r, 25) {
 		s.defMFA = pick(r, "{accept: [hardware_key_touch, idp_mfa]}", "{accept: [idp_mfa]}",
-			"{accept: [idp_mfa], applies_to_machines: true}")
+			"{accept: [idp_mfa], applies_to_workloads: true}")
 	}
 	mfa := func() string {
 		if !chance(r, 20) {
 			return ""
 		}
 		return pick(r, "{accept: [hardware_key_touch], reuse_for: 5m}", "{accept: [idp_mfa]}",
-			"{accept: [hardware_key_touch, idp_mfa], reuse_for: 30m}", "{accept: [hardware_key_touch], applies_to_machines: true}")
+			"{accept: [hardware_key_touch, idp_mfa], reuse_for: 30m}", "{accept: [hardware_key_touch], applies_to_workloads: true}")
 	}
 	pool := []scopeSpec{
 		{name: "by_platform", match: "{platform: [" + pick(r, "arista_eos", "juniper_junos", "cisco_nxos") + ", srx_variant]}", onMissing: pick(r, "include", "exclude")},
@@ -179,13 +179,13 @@ func randomSpec(r *rand.Rand) fleetSpec {
 		s.roles = append(s.roles, rs)
 	}
 	s.roles = append(s.roles, roleSpec{name: "attach_ro", privilege: "readonly", permit: []string{"show version"}})
-	// Roles attached to scopes: to humans, machines, or both.
+	// Roles attached to scopes: to humans, workloads, or both.
 	for i := 1; i < len(s.scopes); i++ {
 		if chance(r, 25) {
-			s.scopes[i].attached = pick(r, "{humans: [attach_ro]}", "{machines: [attach_ro]}", "{humans: [ro], machines: [attach_ro]}")
+			s.scopes[i].attached = pick(r, "{humans: [attach_ro]}", "{workloads: [attach_ro]}", "{humans: [ro], workloads: [attach_ro]}")
 		}
 	}
-	// Subjects: humans, machines and a group subject, with each enable.
+	// Subjects: humans, workloads and a group subject, with each enable.
 	nh, nm := 3+r.IntN(3), 2+r.IntN(2)
 	for i := range nh {
 		s.subjects = append(s.subjects, subjectSpec{name: fmt.Sprintf("h%d", i), line: fmt.Sprintf(
@@ -362,7 +362,7 @@ func (s fleetSpec) edit(r *rand.Rand) fleetSpec {
 }
 
 // sentinels are the errors a resolution can be told apart by.
-var sentinels = []error{ErrNoGrants, ErrDeviceQuarantined, ErrDeviceRefused, ErrMFADisjoint, errMFAMachine}
+var sentinels = []error{ErrNoGrants, ErrDeviceQuarantined, ErrDeviceRefused, ErrMFADisjoint, errMFAWorkload}
 
 func sameError(t *testing.T, what string, got, want error) {
 	t.Helper()

@@ -1134,7 +1134,7 @@ func TestRevokingAWorkloadCertificateSaysItDoesNotFollowARenewal(t *testing.T) {
 
 // A workload certificate under an intermediate of the workload anchor gets
 // the note too, once the broker has seen that intermediate issue a verified
-// machine chain (pre-flight M-1).
+// workload chain (pre-flight M-1).
 func TestRevokingAWorkloadCertificateUnderAnIntermediateSaysItToo(t *testing.T) {
 	f, wca, _ := newWorkloadFixture(t)
 	sub, err := wca.IssueCA("Workloads Issuing CA", f.now.Add(-time.Hour), f.now.Add(48*time.Hour))

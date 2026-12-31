@@ -236,9 +236,9 @@ nothing. A config that names one with no Secret named is refused here, at render
 {{- $broker := index $cfg "broker" | default dict -}}
 {{- $id := index $broker "identity" | default dict -}}
 {{- $dir := "/etc/port49/sign-in-ca/" -}}
-{{- range $dom := list "humans" "machines" -}}
+{{- range $dom := list "humans" "workloads" -}}
 {{- $own := "people-ca.pem" -}}
-{{- if eq $dom "machines" }}{{ $own = "workload-ca.pem" }}{{ end -}}
+{{- if eq $dom "workloads" }}{{ $own = "workload-ca.pem" }}{{ end -}}
 {{- range $v := (index $id $dom | default list) -}}
 {{- $anchor := printf "%v" (index $v "client_ca_file" | default "") -}}
 {{- if and (hasPrefix $dir $anchor) (ne $anchor (printf "%s%s" $dir $own)) }}{{ fail (printf "broker.identity.%s trusts %s, and in %s only %s is for %s. Each file there has one meaning: people-ca.pem decides who a person is, workload-ca.pem who a workload is, idp-ca.pem is the CA of an identity provider's HTTPS certificate. Name the file for this purpose, or put this CA in a file outside it." $dom $anchor $dir $own $dom) }}{{ end -}}

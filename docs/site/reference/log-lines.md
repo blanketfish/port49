@@ -147,9 +147,9 @@ You need the `forget_principal` right, and your own entry must open.
 
 **Do this:**
 
-1. In the broker's config, look in [`broker.identity`](config/port49d.md#broker-identity-humans-type) for the `humans` and `machines` entries with
+1. In the broker's config, look in [`broker.identity`](config/port49d.md#broker-identity-humans-type) for the `humans` and `workloads` entries with
    this issuer.
-2. Make the one that should not fit narrower. Often it is a `machines` entry with too many clients, or two entries with the same audience.
+2. Make the one that should not fit narrower. Often it is a `workloads` entry with too many clients, or two entries with the same audience.
 3. Restart the broker, and try again.
 
 **Don't:** make an entry wider to get the login through.

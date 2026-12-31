@@ -129,7 +129,7 @@ func (p *Policy) ResolveTogether(names []string, d admission.Device, now time.Ti
 	return p.resolveAll(subs, "", d, now, true)
 }
 
-// SubjectDomain is the trust domain of a subject, DomainHumans or DomainMachines: who can be both of two subjects is only a person of two of the one,
+// SubjectDomain is the trust domain of a subject, DomainHumans or DomainWorkloads: who can be both of two subjects is only a person of two of the one,
 // or a workload of two of the other.
 func (p *Policy) SubjectDomain(name string) string {
 	if s, ok := p.subs[name]; ok {

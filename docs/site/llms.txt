@@ -9,6 +9,7 @@
 - [Let an AI agent set port49 up](https://blanketfish.github.io/port49/latest/agents/set-up-port49/): The order an AI agent follows to set port49 up for an operator, where it must stop and ask a person, and what it must never do.
 - [Ansible collection: every case](https://blanketfish.github.io/port49/latest/agents/ansible/): What the port49.client lookup does about host keys in each case, its options and errors, and when it asks for a new token.
 - [Client and Python library: every case](https://blanketfish.github.io/port49/latest/agents/client/): How the port49 client and port49 ssh behave in each case, what we measured on a hardware key, and every error of the Python library.
+- [Write access to etcd: every case](https://blanketfish.github.io/port49/latest/agents/etcd-access/): What someone can still do who can read and write port49's etcd but doesn't have the encryption key.
 - [Failure matrix](https://blanketfish.github.io/port49/latest/agents/failure-matrix/): What a device login does when each part of port49 is down.
 - [Device list: every case](https://blanketfish.github.io/port49/latest/agents/inventory/): Every case of the sync from NetBox and Nautobot, held changes, the removal limit, TLS per device and the inventory service's keys.
 - [Lab register](https://blanketfish.github.io/port49/latest/agents/lab-register/): What each L-number on this site means, whether the lab has measured it, and the results notes that say so.
@@ -96,7 +97,7 @@
 - [A second factor at each device login](https://blanketfish.github.io/port49/latest/install/second-factor-per-login/): Require a touch on a hardware key or a fresh sign-in at your identity provider each time someone logs in to chosen devices.
 - [Secrets in a secrets manager](https://blanketfish.github.io/port49/latest/install/secret-managers/): Put port49's keys in a systemd credential, a Compose secret, Vault or External Secrets, and which of these port49 accepts.
 - [Back up with Velero](https://blanketfish.github.io/port49/latest/install/velero/): Back up a Helm release of port49 with Velero, without losing the keys or leaking them.
-- [Script and machine identities](https://blanketfish.github.io/port49/latest/install/script-identities/): Give a backup job, a script or a pod its own login to devices, with a Kubernetes service account, a certificate or an OIDC client.
+- [Script and service identities](https://blanketfish.github.io/port49/latest/install/script-identities/): Give a backup job, a script or a pod its own login to devices, with a Kubernetes service account, a certificate or an OIDC client.
 
 ## Use
 
@@ -178,6 +179,7 @@
 - [Alerts](https://blanketfish.github.io/port49/latest/reference/alerts/): What each port49 alert means and what to do about it.
 - [Health checks](https://blanketfish.github.io/port49/latest/reference/health-checks/): Which health check to use for port49d and the broker in each deployment.
 - [Requirements](https://blanketfish.github.io/port49/latest/reference/requirements/): What every port49 deployment needs from the network, etcd, disks and clocks.
+- [Threat model](https://blanketfish.github.io/port49/latest/reference/threat-model/): What port49 protects, what an attacker gets from each part of it, and what you must protect yourself.
 - [Versions](https://blanketfish.github.io/port49/latest/reference/versions/): How port49 numbers its releases, what 0.x and 1.0.0 promise, and how to read the version of a running binary.
 - [Glossary](https://blanketfish.github.io/port49/latest/reference/glossary/): The words the port49 docs use, each in a line or two: token, broker, principal, break-glass and the rest.
 - [For AI agents](https://blanketfish.github.io/port49/latest/agents/): Where an AI agent starts, and the pages that hold every case and every measurement behind the short pages people read.

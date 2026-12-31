@@ -14,7 +14,7 @@ the `.rpm`, install it with pip, in the version that `port49 --version` prints:
 pip install 'port49[netmiko]==<version>'
 ```
 
-Leave out `[netmiko]` if you don't use Netmiko. Before the first release, install `./clients/python` from a checkout of the repository.
+Leave out `[netmiko]` if you don't use Netmiko.
 
 ## Run a command on a device
 
@@ -46,7 +46,7 @@ stop the rest.
 
 ## Run it as a job, with no person
 
-A backup job or a cron job signs in with its own certificate ([Script and machine identities](https://blanketfish.github.io/port49/latest/install/script-identities/)). It needs no
+A backup job or a cron job signs in with its own certificate ([Script and service identities](https://blanketfish.github.io/port49/latest/install/script-identities/)). It needs no
 `port49 login`:
 
 ```python title="backup.py"

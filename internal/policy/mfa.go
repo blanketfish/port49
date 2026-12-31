@@ -31,16 +31,16 @@ const (
 	maxMFAReuse     = 8 * time.Hour
 )
 
-// machineMeets is what explain and `policy test` say of a requirement a
-// machine meets (decision 45 ruling 21): a touch proves only from the token
+// workloadMeets is what explain and `policy test` say of a requirement a
+// workload meets (decision 45 ruling 21): a touch proves only from the token
 // holding the connection key.
-const machineMeets = "applies to this machine: provable only with a pkcs11 key and touch key on one token"
+const workloadMeets = "applies to this workload: provable only with a pkcs11 key and touch key on one token"
 
 // PerLoginMFA is one level's per_login_mfa as written.
 type PerLoginMFA struct {
-	Accept            []MFAMethod
-	ReuseFor          time.Duration
-	AppliesToMachines bool
+	Accept             []MFAMethod
+	ReuseFor           time.Duration
+	AppliesToWorkloads bool
 }
 
 // MFALevel is one level that applies on a device: "defaults", "role
@@ -49,8 +49,8 @@ type MFALevel struct {
 	Level    string
 	Accept   []MFAMethod
 	ReuseFor time.Duration
-	// AppliesToMachines is the level's own applies_to_machines, for explain.
-	AppliesToMachines bool
+	// AppliesToWorkloads is the level's own applies_to_workloads, for explain.
+	AppliesToWorkloads bool
 	// Select is a scope level's match and on_missing, canonical: part of its
 	// identity, so a scope that keeps its name and moves what it selects is
 	// a different level. Empty for defaults and a role.
@@ -110,9 +110,9 @@ type MFARequirement struct {
 	ReuseFor  time.Duration
 	ReuseFrom string
 	Levels    []MFALevel
-	// Machine is whether the subject is a workload, for explain: a machine's
-	// requirement is read from the levels that apply to machines alone.
-	Machine bool
+	// Workload is whether the subject is a workload, for explain: a workload's
+	// requirement is read from the levels that apply to workloads alone.
+	Workload bool
 }
 
 func (r MFARequirement) Required() bool { return len(r.Levels) > 0 }
@@ -141,10 +141,10 @@ func (r MFARequirement) explainLine() string {
 	}
 	applies := "applies to humans"
 	switch {
-	case r.Machine:
-		applies = machineMeets
-	case slices.ContainsFunc(r.Levels, func(l MFALevel) bool { return l.AppliesToMachines }):
-		applies = "applies to machines too"
+	case r.Workload:
+		applies = workloadMeets
+	case slices.ContainsFunc(r.Levels, func(l MFALevel) bool { return l.AppliesToWorkloads }):
+		applies = "applies to workloads too"
 	}
 	return fmt.Sprintf("  per_login_mfa accept %s (%s); reuse_for %s (%s); %s", strings.Join(mfaNames(r.Accept), ", "),
 		strings.Join(levels, " ∩ "), mfaDuration(r.ReuseFor), r.ReuseFrom, applies)
@@ -175,16 +175,16 @@ func mfaDuration(d time.Duration) string {
 // method.
 var ErrMFADisjoint = errors.New("policy: per_login_mfa levels accept no common method")
 
-// errMFAMachine is a machine principal left only a method it cannot prove.
-var errMFAMachine = errors.New("policy: per_login_mfa: a machine principal proves by hardware_key_touch alone")
+// errMFAWorkload is a workload principal left only a method it cannot prove.
+var errMFAWorkload = errors.New("policy: per_login_mfa: a workload principal proves by hardware_key_touch alone")
 
 // isMFAError reports whether err is a per_login_mfa composition refusal.
 func isMFAError(err error) bool {
-	return errors.Is(err, ErrMFADisjoint) || errors.Is(err, errMFAMachine)
+	return errors.Is(err, ErrMFADisjoint) || errors.Is(err, errMFAWorkload)
 }
 
 // mfaPairError is a per_login_mfa refusal that says which levels conflict:
-// Pair names the two whose intersection is empty (for a machine, every level
+// Pair names the two whose intersection is empty (for a workload, every level
 // that applies to it). A quarantine entry carries it so a policy edit's
 // "new" is a new device or level pair, whichever subject reaches it.
 type mfaPairError struct {
@@ -207,9 +207,9 @@ func mfaPair(err error) string {
 // fileMFA is a per_login_mfa block as written. ReuseFor is a pointer, so an
 // absent key takes the default and an empty one is refused.
 type fileMFA struct {
-	Accept            []string `yaml:"accept"`
-	ReuseFor          *string  `yaml:"reuse_for"`
-	AppliesToMachines bool     `yaml:"applies_to_machines"`
+	Accept             []string `yaml:"accept"`
+	ReuseFor           *string  `yaml:"reuse_for"`
+	AppliesToWorkloads bool     `yaml:"applies_to_workloads"`
 }
 
 // fileDefaults is the `defaults:` block: the level that applies on every
@@ -249,7 +249,7 @@ func parseMFA(at string, f *fileMFA) (*PerLoginMFA, error) {
 			return nil, fmt.Errorf("%s: %w", at, err)
 		}
 	}
-	return &PerLoginMFA{Accept: accept, ReuseFor: reuse, AppliesToMachines: f.AppliesToMachines}, nil
+	return &PerLoginMFA{Accept: accept, ReuseFor: reuse, AppliesToWorkloads: f.AppliesToWorkloads}, nil
 }
 
 func parseMFAReuse(s string) (time.Duration, error) {
@@ -336,17 +336,17 @@ func (p *Policy) AsksMFA() bool {
 
 // mfaFor is the requirement on d for c (decision 45 ruling 11): every
 // level that applies, the intersection of their accept lists, the least
-// reuse_for. A machine's composition reads only the levels that apply to
-// machines.
+// reuse_for. A workload's composition reads only the levels that apply to
+// workloads.
 func (p *Policy) mfaFor(c composition) (MFARequirement, error) {
-	machine := c.subject.Domain == DomainMachines
+	workload := c.subject.Domain == DomainWorkloads
 	var levels []MFALevel
 	add := func(name, sel string, m *PerLoginMFA) {
-		if m == nil || machine && !m.AppliesToMachines {
+		if m == nil || workload && !m.AppliesToWorkloads {
 			return
 		}
 		levels = append(levels, MFALevel{Level: name, Accept: m.Accept, ReuseFor: m.ReuseFor,
-			AppliesToMachines: m.AppliesToMachines, Select: sel})
+			AppliesToWorkloads: m.AppliesToWorkloads, Select: sel})
 	}
 	add("defaults", "", p.defaults.PerLoginMFA)
 	for _, r := range c.roles {
@@ -356,10 +356,10 @@ func (p *Policy) mfaFor(c composition) (MFARequirement, error) {
 		add("scope "+s, scopeSelect(p.scopes[s]), p.scopes[s].PerLoginMFA)
 	}
 	if len(levels) == 0 {
-		return MFARequirement{Machine: machine}, nil
+		return MFARequirement{Workload: workload}, nil
 	}
 	req := MFARequirement{Accept: slices.Clone(levels[0].Accept), ReuseFor: levels[0].ReuseFor,
-		ReuseFrom: levels[0].Level, Levels: levels, Machine: machine}
+		ReuseFrom: levels[0].Level, Levels: levels, Workload: workload}
 	for _, l := range levels[1:] {
 		next := slices.DeleteFunc(slices.Clone(req.Accept), func(m MFAMethod) bool { return !slices.Contains(l.Accept, m) })
 		if len(next) == 0 {
@@ -380,9 +380,9 @@ func (p *Policy) mfaFor(c composition) (MFARequirement, error) {
 			req.ReuseFor, req.ReuseFrom = l.ReuseFor, l.Level
 		}
 	}
-	if machine && !req.Accepts(HardwareKeyTouch) {
+	if workload && !req.Accepts(HardwareKeyTouch) {
 		return MFARequirement{}, &mfaPairError{Pair: strings.Join(levelsOf(levels), " | "),
-			Err: fmt.Errorf("%w, and %s leave it %v", errMFAMachine, levelNames(levels), req.Accept)}
+			Err: fmt.Errorf("%w, and %s leave it %v", errMFAWorkload, levelNames(levels), req.Accept)}
 	}
 	return req, nil
 }
@@ -462,7 +462,7 @@ func cloneRequirements(reqs []MFARequirement) []MFARequirement {
 }
 
 // MFADisjoint lists the quarantined devices with an entry whose cause is
-// ErrMFADisjoint (or the machine refusal), only those entries kept: what a
+// ErrMFADisjoint (or the workload refusal), only those entries kept: what a
 // start or an inventory reload quarantines (ruling 11).
 func (p *Policy) MFADisjoint() []Quarantine {
 	var out []Quarantine
@@ -518,7 +518,7 @@ func NewMFADisjoint(base, after *Policy) []Quarantine {
 
 // MFAChange is a change to a subject's effective per-login requirement on
 // devices (spec §12; decision 45 ruling 24). Weakened is a method added to
-// accept, a longer reuse_for, a level gone (applies_to_machines turned off
+// accept, a longer reuse_for, a level gone (applies_to_workloads turned off
 // among them) or a requirement removed; Acknowledged is a passing session test
 // in the new version, at At, on one of Devices, asserting the new
 // per_login_mfa:. A tightening is Weakened false and never fails.
@@ -534,8 +534,8 @@ type MFAChange struct {
 // mfaWeakened is whether new lets a login through that old did not. It
 // compares the effective requirement, and then each old level by identity (its
 // kind and name, and for a scope its match and on_missing): a level gone or
-// replaced by another, widened, given a longer reuse_for or (for a machine)
-// turned off for machines is a weakening whatever the level count, so swapping a name-pinned
+// replaced by another, widened, given a longer reuse_for or (for a workload)
+// turned off for workloads is a weakening whatever the level count, so swapping a name-pinned
 // scope for an attribute scope cannot pass (spec §12; decision 45 rulings 24
 // and 26). Any change to a scope's match or on_missing counts as a removal,
 // fail-closed: nothing proves the new selector covers a superset of devices
@@ -557,9 +557,9 @@ func mfaWeakened(old, new MFARequirement) bool {
 			return true
 		}
 		n := new.Levels[i]
-		// applies_to_machines turned off changes nothing for a person.
+		// applies_to_workloads turned off changes nothing for a person.
 		return n.Select != o.Select || !subsetOf(n.Accept, o.Accept) || n.ReuseFor > o.ReuseFor ||
-			old.Machine && o.AppliesToMachines && !n.AppliesToMachines
+			old.Workload && o.AppliesToWorkloads && !n.AppliesToWorkloads
 	})
 }
 
@@ -576,7 +576,7 @@ func (r MFARequirement) MetBy(prior MFARequirement) bool {
 }
 
 // detail is the requirement with the levels that set it, `accept [..]
-// reuse_for 5m (defaults ∩ scope core)`, a level that applies to machines
+// reuse_for 5m (defaults ∩ scope core)`, a level that applies to workloads
 // marked, so a diff line never reads the same on both sides when only the
 // levels moved. A scope that keeps its name on the other side and selects
 // otherwise there shows its match and on_missing in brackets.
@@ -590,8 +590,8 @@ func (r MFARequirement) detail(other MFARequirement) string {
 		if slices.ContainsFunc(other.Levels, func(o MFALevel) bool { return o.Level == l.Level && o.Select != l.Select }) {
 			levels[i] += " [" + l.Select + "]"
 		}
-		if l.AppliesToMachines {
-			levels[i] += " (machines)"
+		if l.AppliesToWorkloads {
+			levels[i] += " (workloads)"
 		}
 	}
 	return r.String() + " (" + strings.Join(levels, " ∩ ") + ")"

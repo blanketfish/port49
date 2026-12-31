@@ -2375,3 +2375,70 @@ func TestMembershipSealsMarkTheCurrentKey(t *testing.T) {
 		t.Fatalf("the listing (new, then old): %+v, %v", got, err)
 	}
 }
+
+// completedAt is a completed idempotency record for principal and key, sealed
+// by s, with response as its answer.
+func completedAt(t *testing.T, s store.Store, principal, key, body string, response []byte) {
+	t.Helper()
+	ctx := context.Background()
+	exp := time.Now().Add(time.Hour)
+	if _, ok, err := s.ReserveIdempotency(ctx, principal, key,
+		store.Idempotency{BodyHash: body, Holder: "h", Pending: true, ExpiresAt: exp}); err != nil || !ok {
+		t.Fatalf("reserving %s: %v %v", principal, ok, err)
+	}
+	if err := s.CompleteIdempotency(ctx, principal, key, "h",
+		store.Idempotency{BodyHash: body, Holder: "h", Response: response, ExpiresAt: exp}); err != nil {
+		t.Fatalf("completing %s: %v", principal, err)
+	}
+}
+
+// A kept answer copied to another person's key, or to another request's, does
+// not open there: it is not handed out, the failure is counted, and the
+// request is told nothing was found to replay. The record's holder stays, so
+// the broker can take it over and mint afresh.
+func TestAKeptAnswerMovedToAnotherKeyIsNeverHandedOut(t *testing.T) {
+	ctx := context.Background()
+	inner := memory.New(time.Now)
+	failures := prometheus.NewCounterVec(prometheus.CounterOpts{Name: "t"}, []string{"record"})
+	s := Wrap(inner, keys(), failures)
+	completedAt(t, s, "user:alice", "k1", "b", []byte(`{"login":"alice-answer"}`))
+	exp := time.Now().Add(time.Hour)
+	for _, to := range []struct{ principal, key string }{{"user:bob", "k1"}, {"user:alice", "k2"}} {
+		moved, _ := storetest.Peek(t, inner, time.Now(), "user:alice", "k1")
+		pend := store.Idempotency{BodyHash: "b", Holder: "h2", Pending: true, ExpiresAt: exp}
+		if _, ok, err := inner.ReserveIdempotency(ctx, to.principal, to.key, pend); err != nil || !ok {
+			t.Fatalf("%v %v", ok, err)
+		}
+		moved.Holder = "h2"
+		if err := inner.CompleteIdempotency(ctx, to.principal, to.key, "h2", moved); err != nil {
+			t.Fatal(err)
+		}
+		cur, ok, err := s.ReserveIdempotency(ctx, to.principal, to.key,
+			store.Idempotency{BodyHash: "b", Holder: "h3", Pending: true, ExpiresAt: exp})
+		if err != nil || ok || len(cur.Response) != 0 || cur.Pending || cur.Holder != "h2" {
+			t.Fatalf("a moved answer at %v: %d response bytes, pending %v, holder %q, ok %v, err %v",
+				to, len(cur.Response), cur.Pending, cur.Holder, ok, err)
+		}
+	}
+	if n := testutil.ToFloat64(failures.WithLabelValues("idempotency")); n != 2 {
+		t.Fatalf("two unopenable answers counted %v times", n)
+	}
+	// Where it was written it still opens, and under the previous key too.
+	cur, _, err := s.ReserveIdempotency(ctx, "user:alice", "k1",
+		store.Idempotency{BodyHash: "b", Holder: "h4", Pending: true, ExpiresAt: exp})
+	if err != nil || string(cur.Response) != `{"login":"alice-answer"}` {
+		t.Fatalf("an answer at its own key: %+v %v", cur, err)
+	}
+}
+
+// A key rotation between the write and the read still opens the answer.
+func TestAKeptAnswerOpensUnderThePreviousKey(t *testing.T) {
+	inner := memory.New(time.Now)
+	k := keys()
+	completedAt(t, Wrap(inner, Keys{Current: *k.Previous}, nil), "user:alice", "k", "b", []byte(`{"login":"x"}`))
+	cur, ok, err := Wrap(inner, k, nil).ReserveIdempotency(context.Background(), "user:alice", "k",
+		store.Idempotency{BodyHash: "b", Holder: "h2", Pending: true, ExpiresAt: time.Now().Add(time.Hour)})
+	if err != nil || ok || string(cur.Response) != `{"login":"x"}` {
+		t.Fatalf("after a rotation: %+v %v %v", cur, ok, err)
+	}
+}

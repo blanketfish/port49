@@ -30,7 +30,7 @@ const (
 
 // refuseBearerRefresh answers a bearer at either refresh endpoint in words: a
 // person's ID token is refused as anywhere (personBearerText), and a
-// machine's, which holds no session, is told to fetch a new token. A request
+// workload's, which holds no session, is told to fetch a new token. A request
 // with no bearer is not answered here.
 func (b *Broker) refuseBearerRefresh(w http.ResponseWriter, r *http.Request) bool {
 	if _, ok, _ := bearerOf(r); !ok {
@@ -39,7 +39,7 @@ func (b *Broker) refuseBearerRefresh(w http.ResponseWriter, r *http.Request) boo
 	if _, ok := b.authenticate(w, r, decision.EventRefresh, "extended nothing"); !ok {
 		return true
 	}
-	writeError(w, http.StatusBadRequest, "bad_request", "a machine has no session to refresh: fetch a new token")
+	writeError(w, http.StatusBadRequest, "bad_request", "a workload has no session to refresh: fetch a new token")
 	return true
 }
 

@@ -293,8 +293,8 @@ func TestAMarkOnTheLegacyPrincipalStillHolds(t *testing.T) {
 	wantRefused(t, heldAnswer{status: w.Code, body: w.Body.String()}, 401, "credential_revoked")
 }
 
-// A machine principal never touches the directory (pre-flight I-10).
-func TestAMachinePrincipalNeverTouchesTheDirectory(t *testing.T) {
+// A workload principal never touches the directory (pre-flight I-10).
+func TestAWorkloadPrincipalNeverTouchesTheDirectory(t *testing.T) {
 	f := newFixture(t, 8)
 	res := withDirectory(f, nil, nil)
 	for _, p := range []string{"spiffe://corp/agent", "app:backup"} {
@@ -306,9 +306,9 @@ func TestAMachinePrincipalNeverTouchesTheDirectory(t *testing.T) {
 		}
 	}
 	if n := res.Calls.Load(); n != 0 {
-		t.Fatalf("the directory was asked %d times for machine principals", n)
+		t.Fatalf("the directory was asked %d times for workload principals", n)
 	}
-	// A mapping that gave a machine principal is refused, never pinned.
+	// A mapping that gave a workload principal is refused, never pinned.
 	withDirectory(f, map[string]directory.Answer{alicePrincipal: answerFor("spiffe://corp/agent", "agent")}, nil)
 	if _, ref := f.b.BindMap(context.Background(), *f.state(f.alice), store.Credential{}); ref == nil ||
 		ref.Error != "identity_unmapped" {
@@ -737,9 +737,9 @@ func TestRevokeMineNeedsNoDirectory(t *testing.T) {
 	}
 }
 
-// A machine principal (an app: principal subject) mints under a directory
+// A workload principal (an app: principal subject) mints under a directory
 // without the directory being asked (pre-flight I-10).
-func TestAMachinePrincipalMintsWithoutTheDirectory(t *testing.T) {
+func TestAWorkloadPrincipalMintsWithoutTheDirectory(t *testing.T) {
 	f, res := groupFixture(t, nil, directory.ErrUnavailable)
 	ci := directory.Answer{Membership: store.Membership{Principal: "app:ci-runner"}}
 	r := decodeMint(t, f.mintOnPinned(ci, `["leaf1"]`))

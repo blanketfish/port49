@@ -110,6 +110,11 @@ type signInAttempt struct {
 	// tries is the person's counted tries, so a broker fault can give them
 	// back; a try refused inside a wait is never in it.
 	tries []triedKey
+	// localTries is the same tries in this broker's memory, keyed by the
+	// person alone (localTryKey).
+	localTries []triedKey
+	// unlockedAt is the person's sealed unlock, zero for none.
+	unlockedAt time.Time
 	// touched is set once the request's security key touch was proved, and
 	// said in the issue record (spec §13 decision 77).
 	touched bool
@@ -192,6 +197,10 @@ func (s *signInAttempt) giveBackTries(ctx context.Context) {
 		}
 	}
 	s.tries = nil
+	for _, t := range s.localTries {
+		s.b.tries.undo(t.key, t.try, s.b.Now())
+	}
+	s.localTries = nil
 }
 
 // giveBackPersonTry takes back the person's tries alone, not the source's.
@@ -406,7 +415,7 @@ func (s *signInAttempt) unlockedKey(ctx context.Context, principal string) bool 
 		s.storeUnavailable(principal, "unlock", err, "")
 		return false
 	}
-	s.principalKey = attemptKey(principal, at)
+	s.principalKey, s.unlockedAt = attemptKey(principal, at), at
 	return true
 }
 
@@ -425,19 +434,36 @@ func (s *signInAttempt) principalAttemptKey(principal string) string {
 // looked at, and writes nothing.
 func (s *signInAttempt) underPrincipalLimit(ctx context.Context, cfg *oidc.PasswordSignIn, principal string) bool {
 	key := s.principalAttemptKey(principal)
+	// The count in this broker's memory first: whoever can write the store
+	// can delete its count between tries, and not this one. The higher of
+	// the two waits applies. Keyed by the person alone, not under an unlock,
+	// which is a record in the store too.
+	lkey := localTryKey(principal)
+	lt := s.b.tries.note(lkey, cfg.FailuresPerPrincipal, s.b.Now(), s.unlockedAt)
+	if lt.Held {
+		s.ctx = ctx
+		s.waiting(principal, lt.Until)
+		return false
+	}
 	t, err := s.b.Store.NoteSignInTry(ctx, key, cfg.FailuresPerPrincipal)
 	if err != nil {
+		s.b.tries.undo(lkey, lt, s.b.Now())
 		s.storeUnavailable(principal, "attempts", err, "")
 		return false
 	}
 	s.ctx = ctx
 	if t.Held {
+		s.b.tries.undo(lkey, lt, s.b.Now())
 		s.waiting(principal, t.Until)
 		return false
 	}
 	s.tries = append(s.tries, triedKey{key, t})
+	s.localTries = append(s.localTries, triedKey{lkey, lt})
 	return true
 }
+
+// localTryKey is the key of a person's count in this broker's memory.
+func localTryKey(principal string) string { return "principal:" + principal }
 
 // waiting is 429 sign_in_throttled for a person inside a wait. The broker
 // cannot know the client's time zone, so its words give the time left; the
@@ -618,12 +644,13 @@ func (s *signInAttempt) password(ctx context.Context, e directory.SignInEntry, p
 func (s *signInAttempt) succeeded(ctx context.Context, cfg *oidc.PasswordSignIn, principal string) {
 	cctx, cancel := cleanupCtx(ctx)
 	defer cancel()
+	s.b.tries.clear(localTryKey(principal))
 	if _, err := s.b.Store.ClearSignInTries(cctx, s.principalAttemptKey(principal)); err != nil {
 		s.b.sayOnce("sign_in_clear", sayEvery, "sign-in: a principal's failed-attempt count could not be cleared: %s",
 			printsafe.Line(err.Error(), 300))
 	}
 	s.giveBack("source:" + s.src)
-	s.counted, s.tries = nil, nil
+	s.counted, s.tries, s.localTries = nil, nil, nil
 }
 
 // issue signs the person's certificate and answers it, counting it issued.

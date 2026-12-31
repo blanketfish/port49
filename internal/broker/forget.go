@@ -41,7 +41,7 @@ func (b *Broker) forgetUnavailable(normal string) error {
 		// Nothing is held for a workload without the mapping, and nothing
 		// would read it. A record left from when one was configured expires
 		// with its lease.
-		return fmt.Errorf("broker: no workload mapping is configured (broker.identity.machines[].directory), so "+
+		return fmt.Errorf("broker: no workload mapping is configured (broker.identity.workloads[].directory), so "+
 			"no membership is held for %s to forget", printsafe.Line(normal, 300))
 	}
 	return nil

@@ -15,6 +15,8 @@ type EnrollmentBody struct {
 	// alone: an export carries none, since an unlock outlives no attempt
 	// window worth restoring.
 	Unlocks map[string]time.Time `json:"unlocks,omitempty"`
+	// UnlocksSealed is what the sealing layer seals to each unlock.
+	UnlocksSealed map[string][]byte `json:"unlocks_sealed,omitempty"`
 }
 
 // EnrollmentRecord is a SecondFactor as a body keeps it. Over the sealing

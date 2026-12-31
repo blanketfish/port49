@@ -151,15 +151,15 @@ func TestTheLoadPolicyHas500PrincipalsAnd10000Devices(t *testing.T) {
 	for _, g := range pol.Grants {
 		granted[g.Subject] = true
 	}
-	var machines, humans int
+	var workloads, humans int
 	for _, s := range pol.Subjects {
 		switch {
 		case strings.HasPrefix(s.Name, "svc_"):
-			machines++
+			workloads++
 			if !granted[s.Name] {
 				t.Errorf("%s has no grant", s.Name)
 			}
-			if len(s.Identity) != 1 || s.Identity[0] != "user:"+loadPrincipalEmail(machines-1) {
+			if len(s.Identity) != 1 || s.Identity[0] != "user:"+loadPrincipalEmail(workloads-1) {
 				t.Errorf("%s identity %v", s.Name, s.Identity)
 			}
 		case strings.HasPrefix(s.Name, "human_"):
@@ -168,8 +168,8 @@ func TestTheLoadPolicyHas500PrincipalsAnd10000Devices(t *testing.T) {
 			t.Errorf("subject %q is neither", s.Name)
 		}
 	}
-	if machines != 50 || humans != 450 {
-		t.Fatalf("%d machine and %d human subjects, want 50 and 450", machines, humans)
+	if workloads != 50 || humans != 450 {
+		t.Fatalf("%d workload and %d human subjects, want 50 and 450", workloads, humans)
 	}
 }
 

@@ -151,7 +151,7 @@ func TestBindMapNeverMapsAWorkload(t *testing.T) {
 	}
 }
 
-// BindMap fails closed on a chain ending at both anchors too: machineChain
+// BindMap fails closed on a chain ending at both anchors too: workloadChain
 // answers it an error, and the directory is not asked.
 func TestBindMapRefusesAChainEndingAtBothAnchors(t *testing.T) {
 	f, wca, w := newWorkloadFixture(t)

@@ -157,11 +157,11 @@ func TestAServiceAccountPrincipalIsVerbatimOrRefused(t *testing.T) {
 }
 
 // A workload's token is no proof of a second factor (decision 49 ruling 15):
-// under per_login_mfa with applies_to_machines a k8s workload is asked for a
+// under per_login_mfa with applies_to_workloads a k8s workload is asked for a
 // touch it cannot give, and a token's acr is ignored and its amr refused,
 // so no claim can stand for a proof.
 func TestAClusterTokenIsAskedForMFAAndCannotClaimIt(t *testing.T) {
-	f := newMFAFixture(t, withAppliesToMachines())
+	f := newMFAFixture(t, withAppliesToWorkloads())
 	iss := f.withCluster(t)
 	body := `{"devices":["core-sw01"],"ttl_seconds":60}`
 	plain := iss.ServiceAccountToken(t, "k1", k8sTestIssuer, "port49", "netops", "oxidized", f.b.Now(), nil)

@@ -156,7 +156,7 @@ func (b *Broker) bearerCaller(w http.ResponseWriter, r *http.Request, event, not
 	// nothing, and the refresh's token is checked against its challenge.
 	if event != decision.EventRefresh && b.MaxSessionAge > 0 && now.Sub(a.AuthTime) > b.MaxSessionAge {
 		deny(decision.SessionExpired, a.Principal, &a)
-		if a.Domain == oidc.Machines {
+		if a.Domain == oidc.Workloads {
 			writeError(w, http.StatusUnauthorized, string(decision.SessionExpired), fmt.Sprintf(
 				"your token was issued at %s, more than max_session_age (%s) ago; a workload's platform renews its token",
 				a.AuthTime.UTC().Format(time.RFC3339), b.MaxSessionAge))
@@ -219,7 +219,7 @@ type logoutRefusal struct {
 // loggedOut is the logout refusing a: by its sub when it was issued at or
 // before the sub's logout plus clock_skew, else by its sid (Ruling 13). The
 // sub is read first: Keycloak's logout writes both records, and the sub's
-// answer is the one that names when a login is taken. A machine has no
+// answer is the one that names when a login is taken. A workload has no
 // session a provider logs out, so none refuses it (pre-flight M-16); port49
 // revoke --principal app:<client> does.
 func (b *Broker) loggedOut(ctx context.Context, a oidc.Assertion) (logoutRefusal, bool, error) {
@@ -277,7 +277,7 @@ func (b *Broker) ownerTTL() time.Duration { return max(b.MaxSessionAge, 24*time.
 // before the first token write (Ruling 11): a logout finds the tokens to
 // delete through it. The record keeps every principal written to it
 // (Ruling 24), so this adds a's beside any other; an entry for a's
-// principal written within ownerFresh is left alone. A machine writes none
+// principal written within ownerFresh is left alone. A workload writes none
 // (pre-flight M-16).
 func (b *Broker) noteOwner(ctx context.Context, a oidc.Assertion) error {
 	if a.Domain != oidc.Humans {

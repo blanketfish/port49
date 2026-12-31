@@ -136,12 +136,12 @@ func (b *Broker) MFAUnavailable(pol *policy.Policy, now time.Time) string {
 			}
 			unmet = true
 			touchRemedy = touchRemedy || r.Accepts(policy.HardwareKeyTouch)
-			// A machine proves only hardware_key_touch: an OIDC verifier
+			// A workload proves only hardware_key_touch: an OIDC verifier
 			// cures nothing for it.
-			idpRemedy = idpRemedy || (r.Accepts(policy.IdPMFA) && !r.Machine)
+			idpRemedy = idpRemedy || (r.Accepts(policy.IdPMFA) && !r.Workload)
 			a := "[" + strings.Join(methodNames(r.Accept), ", ") + "]"
-			if r.Machine {
-				a += " for machines"
+			if r.Workload {
+				a += " for workloads"
 			}
 			if !slices.Contains(accepts, a) {
 				accepts = append(accepts, a)
@@ -165,7 +165,7 @@ func (b *Broker) MFAUnavailable(pol *policy.Policy, now time.Time) string {
 	var remedies []string
 	if touchRemedy {
 		remedies = append(remedies, "broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file loads "+
-			"(hardware_key_touch, the only method a machine proves)")
+			"(hardware_key_touch, the only method a workload proves)")
 	}
 	if idpRemedy {
 		remedies = append(remedies, "a human OIDC verifier is configured (idp_mfa)")
@@ -257,6 +257,12 @@ type challengeRecord struct {
 	Principal   string `json:"principal"`
 	Fingerprint string `json:"fingerprint"`
 	AgentSHA256 string `json:"agent_sha256"`
+	// IssuedAt is when the challenge was issued. A proof is refused for a
+	// challenge older than mfaChallengeTTL, and the proved record carries
+	// this time, not the proof's: the time from a challenge's issue to the
+	// last mint it covers is then at most mfaChallengeTTL, whatever is
+	// written back.
+	IssuedAt time.Time `json:"issued_at"`
 }
 
 // provedRecord is what a proved challenge's once-only record holds.
@@ -300,7 +306,8 @@ func (b *Broker) issueChallenge(ctx context.Context, c caller, agentSHA256 strin
 	if _, err := rand.Read(ch); err != nil {
 		return nil, time.Time{}, err
 	}
-	rec, err := json.Marshal(challengeRecord{Principal: c.principal, Fingerprint: c.cred.Fingerprint, AgentSHA256: agentSHA256})
+	rec, err := json.Marshal(challengeRecord{Principal: c.principal, Fingerprint: c.cred.Fingerprint, AgentSHA256: agentSHA256,
+		IssuedAt: b.Now()})
 	if err != nil {
 		return nil, time.Time{}, err
 	}
@@ -343,18 +350,36 @@ func (b *Broker) takeProved(ctx context.Context, c caller, agentSHA256, challeng
 	if json.Unmarshal(raw, &rec) != nil {
 		return nil, nil
 	}
+	// A proved record is sealed to its key and so cannot be made up, but a
+	// real one can be saved and written back after it was used. Its time is
+	// the challenge's issue time, so it covers a mint only for as long as the
+	// challenge could live; and this broker takes one key once inside that
+	// time. A second broker keeps its own memory, and a restart empties it.
+	if b.Now().Sub(rec.At) > mfaChallengeTTL || rec.At.After(b.Now().Add(b.clockSkew())) ||
+		!b.spent.spend("p "+provedKey(ch, c.principal, c.cred.Fingerprint, agentSHA256), b.Now()) {
+		return nil, nil
+	}
 	return &provedChallenge{Method: policy.MFAMethod(rec.Method), At: rec.At}, nil
 }
 
+// clockSkew is how far another broker's clock may be ahead of this one's: the identity provider's setting, or its default at a broker
+// that has no identity provider (Identity is nil there).
+func (b *Broker) clockSkew() time.Duration {
+	if b.Identity == nil {
+		return oidc.DefaultTiming.ClockSkew
+	}
+	return b.Identity.Timing.ClockSkew
+}
+
 // proofMeets reports whether a per-login proof by method, made at provedAt,
-// meets req for a mint at at: req accepts the method, a machine's is a touch
+// meets req for a mint at at: req accepts the method, a workload's is a touch
 // (ruling 21), and the proof is the mint's own fresh challenge, which covers
 // it once whatever reuse_for is, or a reused one made within req.ReuseFor
 // before at. It is the one reading of a proof the mint (mfaCovers, judgeMFA)
 // and a refresh's judgment of an unspent token (minted.mints) share; at and
 // provedAt are on one minter's clock, so no clock across replicas enters it.
 func proofMeets(req policy.MFARequirement, method policy.MFAMethod, fresh bool, provedAt, at time.Time) bool {
-	return req.Accepts(method) && (!req.Machine || method == policy.HardwareKeyTouch) &&
+	return req.Accepts(method) && (!req.Workload || method == policy.HardwareKeyTouch) &&
 		(fresh || (req.ReuseFor > 0 && at.Sub(provedAt) < req.ReuseFor))
 }
 
@@ -406,11 +431,11 @@ type mfaVerdict struct {
 }
 
 // mfaUsable is req.Accept narrowed to what this broker verifies now, and a
-// machine's to a touch alone (ruling 21).
+// workload's to a touch alone (ruling 21).
 func (b *Broker) mfaUsable(req policy.MFARequirement) []policy.MFAMethod {
 	var out []policy.MFAMethod
 	for _, m := range b.mfaVerified() {
-		if req.Accepts(m) && (!req.Machine || m == policy.HardwareKeyTouch) {
+		if req.Accepts(m) && (!req.Workload || m == policy.HardwareKeyTouch) {
 			out = append(out, m)
 		}
 	}
@@ -612,7 +637,7 @@ func (b *Broker) mfaProve(w http.ResponseWriter, r *http.Request) {
 		skew := b.Identity.Timing.ClockSkew
 		switch {
 		case a.Domain != oidc.Humans:
-			refuse("a machine proves by hardware_key_touch alone")
+			refuse("a workload proves by hardware_key_touch alone")
 			return
 		case a.Nonce != api.MFANonce(ch):
 			refuse("the sign-in's nonce does not name this challenge: sign in again from the challenge " +
@@ -648,7 +673,10 @@ func (b *Broker) mfaProve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var bind challengeRecord
-	if json.Unmarshal(recRaw, &bind) != nil || bind.Principal != c.principal {
+	if json.Unmarshal(recRaw, &bind) != nil || bind.Principal != c.principal ||
+		now.Sub(bind.IssuedAt) > mfaChallengeTTL || bind.IssuedAt.After(now.Add(b.clockSkew())) {
+		// Unreadable, another's, past its life, or issued in the future: a
+		// real record written back after use proves nothing again.
 		refuse(unknown)
 		return
 	}
@@ -664,10 +692,17 @@ func (b *Broker) mfaProve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// The proof has verified. Only now is the challenge marked spent in this
+	// broker's memory, so that proofs that fail cannot fill it; checked and
+	// marked under one lock, so two valid proofs at once give one.
+	if !b.spent.spend("c "+challengeKey(ch, c.principal), now) {
+		refuse(unknown)
+		return
+	}
 	// An idp_mfa proof writes no once-record of its own: its ID token's nonce names this challenge,
 	// and the challenge was taken above, so a second use of the token finds it spent.
 
-	prov, _ := json.Marshal(provedRecord{Method: string(method), At: now})
+	prov, _ := json.Marshal(provedRecord{Method: string(method), At: bind.IssuedAt})
 	if _, err := b.Store.PutOnce(ctx, provedKey(ch, c.principal, bind.Fingerprint, bind.AgentSHA256), prov,
 		mfaChallengeTTL); err != nil {
 		storeDown()

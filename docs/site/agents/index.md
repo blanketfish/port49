@@ -37,6 +37,7 @@ you find one, tell the person who asked you.
 - [Ansible collection: every case](ansible.md): the lookup's options, errors and host keys.
 - [What the stores do](stores.md)
 - [What a restore does](restores.md)
+- [Write access to etcd](etcd-access.md): what someone can still do there without the encryption key.
 
 ## The complete reference
 
@@ -54,3 +55,5 @@ The reference in the menu is a short version of these pages. Both use the same a
 - [Helm chart](reference/helm-chart.md)
 - [Requirements](reference/requirements.md)
 - [Health checks](reference/health-checks.md)
+
+For a security review, read the [threat model](../reference/threat-model.md). Its only longer part is [write access to etcd](etcd-access.md).

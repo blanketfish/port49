@@ -45,7 +45,7 @@ Scopes are authored and describe intent. Keeping them separate is what makes
 **Principal is runtime; Subject is policy.** A principal is `CN=alice,OU=netops,O=example`
 or `system:serviceaccount:netops:oxidized`. A subject is how policy addresses a set of
 them, and it has exactly two forms — an LDAP group (of people, `group:`; or of workloads,
-`machine_group:`, §13 decision 41 ruling 5, plan 8b), or one or more literal identities. That
+`workload_group:`, §13 decision 41 ruling 5, plan 8b), or one or more literal identities. That
 single mechanism covers both directory-driven human access and hand-maintained service
 accounts. A group is named by its name (the entry's `broker.directory.group_name_attribute`, `cn` by
 default), matched only while exactly one group under `broker.directory.groups_base_dn` has it,
@@ -73,7 +73,7 @@ and no policy change during the migration. It also covers a workload that legiti
 in two places at once.
 
 Identities from different trust domains MUST remain distinguishable (§7 of the design
-document): listing a human and a machine identity under one subject is a policy load error,
+document): listing a human and a workload identity under one subject is a policy load error,
 not a convenience. For CI to enforce that, an identity string carries its domain in its form —
 `user:alice@example.com`, `spiffe://…`, `system:serviceaccount:…`, `app:<client_id>` — and a
 string in no recognized form is itself a load error. A `spiffe://` identity must be a SPIFFE ID with a path, in the form SPIFFE ID §2 gives (lower-case
@@ -92,10 +92,10 @@ the policy string are the same string and the subject matcher is a comparison:
 |---|---|
 | human x509 | `user:` + the entry's `principal_attribute` (default `userPrincipalName`), lower-cased, from the certificate-to-directory mapping (design document §7); without `broker.directory`, `user:` + the certificate's one email SAN |
 | human OIDC | `user:` + the claim `broker.identity.humans[].principal_claim` names (required, no default: `preferred_username`, `email` only with `email_verified: true`, or `upn`), lower-cased, printable ASCII with an `@`, its domain one of the verifier's `principal_domains` (§13 decision 39 rulings 6, 22, 23) |
-| workload x509 | the leaf's one URI SAN, verbatim: a SPIFFE ID with a path (`spiffe://<trust domain>/<path>`, SPIFFE ID §2), its trust domain one of `broker.identity.machines[].spiffe_trust_domains`; the leaf not a CA. Zero or several URI SANs, another URI, an ID with no path, or an unlisted trust domain is `identity_unmapped` (§13 decision 40 rulings 3 and 4). Its email SANs are never read |
+| workload x509 | the leaf's one URI SAN, verbatim: a SPIFFE ID with a path (`spiffe://<trust domain>/<path>`, SPIFFE ID §2), its trust domain one of `broker.identity.workloads[].spiffe_trust_domains`; the leaf not a CA. Zero or several URI SANs, another URI, an ID with no path, or an unlisted trust domain is `identity_unmapped` (§13 decision 40 rulings 3 and 4). Its email SANs are never read |
 | port49-issued certificate | the principal the human OIDC verifier gave at the sign-in it was issued on, from the certificate's subject CN, never mapped again; the sign-in's issuer must still be a human verifier's whose `principal_domains` hold it (§13 decision 43 ruling 10) |
-| Kubernetes | `system:serviceaccount:<namespace>:<name>` from the token's `sub`, verbatim: a projected service account token bound to a pod, verified against its cluster's JWKS; the namespace an RFC 1123 label, the name an RFC 1123 subdomain, upper case refused; a namespace the cluster's `broker.identity.machines[]` `k8s` verifier does not list in `namespaces` is `identity_unmapped` (§13 decision 49 rulings 7 and 8) |
-| machine OIDC | `app:` + the token's `azp`, else its `client_id` claim, verbatim: a client the verifier's `clients` lists, the token's `sub` that client's pinned identity; a token carrying a person's session claim (`auth_time`, `sid`, `nonce`, `scp`, `amr`) or an `idtyp` other than `app` is never a machine's (§13 decision 39 ruling 21) |
+| Kubernetes | `system:serviceaccount:<namespace>:<name>` from the token's `sub`, verbatim: a projected service account token bound to a pod, verified against its cluster's JWKS; the namespace an RFC 1123 label, the name an RFC 1123 subdomain, upper case refused; a namespace the cluster's `broker.identity.workloads[]` `k8s` verifier does not list in `namespaces` is `identity_unmapped` (§13 decision 49 rulings 7 and 8) |
+| workload OIDC | `app:` + the token's `azp`, else its `client_id` claim, verbatim: a client the verifier's `clients` lists, the token's `sub` that client's pinned identity; a token carrying a person's session claim (`auth_time`, `sid`, `nonce`, `scp`, `amr`) or an `idtyp` other than `app` is never a workload's (§13 decision 39 ruling 21) |
 
 Every example in this document that shows a principal shows the prefixed form. §5.1.4's
 `credential.method` takes `certificate`, `oidc`, or `k8s`, matching the verifier types.
@@ -106,11 +106,11 @@ default is the bare username, which has no `@` (§15 L46 measured `alice` for a 
 every Keycloak user whose username has no `@` (§13 decision 39 ruling 23).
 
 A principal's trust domain is the list its verifier is in, `broker.identity.humans` or
-`broker.identity.machines` (§13 decisions 16 and 39), and nothing in the credential decides it.
+`broker.identity.workloads` (§13 decisions 16 and 39), and nothing in the credential decides it.
 A token two verifiers would accept is refused. A person's delegated token never becomes a
-machine principal, and no two OIDC issuers can give one human principal: each human verifier
+workload principal, and no two OIDC issuers can give one human principal: each human verifier
 names the `principal_domains` it is authoritative for, and two that overlap are refused. Nor
-can two issuers give one machine principal: `app:` carries no issuer, so two machine
+can two issuers give one workload principal: `app:` carries no issuer, so two workload
 verifiers on different issuers that list one `client_id` are refused.
 
 **What a subject may do through the broker API.** The API (design document §17) authorizes
@@ -180,12 +180,12 @@ fetches groups. No additional query:
 With `broker.directory`, a `user:` principal subject declares no `username:`; the broker refuses
 one at load. Without it, one is required, as before plan 7g.
 
-**Machine identities have no directory entry**, so the subject declares one. A machine principal is
+**Workload identities have no directory entry**, so the subject declares one. A workload principal is
 never sent to the directory, at mint or by the scheduled refresh, unless it is a workload
-certificate whose verifier maps it (`broker.identity.machines[].directory`, §13 decision 41, plan
+certificate whose verifier maps it (`broker.identity.workloads[].directory`, §13 decision 41, plan
 8b, 2026-10-09). Such a workload takes its principal subject's declared username when it declares
 one, else its entry's `username_attribute` under §13 decision 38 ruling 3, and matches
-`machine_group:` subjects. No machine principal matches a human `group:` subject, then or after
+`workload_group:` subjects. No workload principal matches a human `group:` subject, then or after
 (§13 decisions 16 and 40 ruling 5):
 
 ```yaml
@@ -196,8 +196,8 @@ subjects:
 ```
 
 **Usernames MUST be unique across subjects, and CI can only check half of it.** Declared
-machine usernames are checked against each other at load. Human usernames come from the
-directory at mint, so a machine subject declaring `username: alice` collides with a human
+workload usernames are checked against each other at load. Human usernames come from the
+directory at mint, so a workload subject declaring `username: alice` collides with a human
 `alice` only at runtime; the broker checks at bind, at mint and at every refresh, and refuses the
 directory's claimant `username_collision` with a reason naming both: the declared username stands,
 whichever came first, so a directory administrator who renames a person cannot take a workload's
@@ -883,7 +883,7 @@ verification time on every context it judged, changed or not. A principal the di
 answer for is left as it is and unstamped, counted `unverified` in
 `port49_context_refreshes_total`, and its sessions deny `context_stale` once
 `session.stale_after` passes (§5.1.1). A principal whose entry is gone, is ambiguous or has
-its username taken has every context revoked. A machine principal (`spiffe://`,
+its username taken has every context revoked. A workload principal (`spiffe://`,
 `system:serviceaccount:`, `app:`) is never sent to the directory unless it is a workload
 certificate whose verifier maps it (§13 decision 41 ruling 6, plan 8b, 2026-10-09), which is
 verified and stamped as a `user:` principal is: it is otherwise judged by the policy alone and
@@ -1290,7 +1290,7 @@ scopes:
 **The keys.** `accept` is an explicit list, one or both of the methods below, each once; leaving
 `per_login_mfa` out is no requirement, and there is no `none`. `reuse_for` is how long one proof
 covers further logins under a requirement that proof satisfies: 15m when left out, `0m` a proof at
-every login, at most 8h. `applies_to_machines` is false unless spelled out.
+every login, at most 8h. `applies_to_workloads` is false unless spelled out.
 
 **The methods.**
 - `hardware_key_touch`: a touch on an always-touch slot of the token that holds the sign-in key,
@@ -1315,8 +1315,8 @@ refused ("introduces" means a new device or a new pair of conflicting levels, no
 reaching a device already quarantined over the same pair), while one already in force blocks no
 unrelated edit and no grant that only reaches the same device; where the policy did not change (a
 start, an inventory reload, a grant's expiry) the device is quarantined with that cause (§10), so
-an inventory sync never freezes the fleet's inventory. A machine principal is exempt except from levels
-that set `applies_to_machines: true`, and a machine proves by `hardware_key_touch` alone, from a
+an inventory sync never freezes the fleet's inventory. A workload principal is exempt except from levels
+that set `applies_to_workloads: true`, and a workload proves by `hardware_key_touch` alone, from a
 key and touch slot on one token. A scope with a match key other than `name` that sets
 `per_login_mfa` must declare `on_missing` and `security_log: true`; one pinned by `name` alone
 needs neither.
@@ -1724,7 +1724,7 @@ scopes:
     security_log: true         # membership changes log as security events
     attached_roles:
       humans:   [cve_2026_xxxx]
-      machines: [cve_2026_xxxx]
+      workloads: [cve_2026_xxxx]
 ```
 
 Two match keys read the device record rather than its attributes: `platform`, its platform, and
@@ -1751,7 +1751,7 @@ scopes:
   - name: all_devices
     attached_roles:
       humans:   [baseline_show]
-      machines: [baseline_show]
+      workloads: [baseline_show]
   - name: dc_fabric
     match: {site: dc1}
     on_missing: include
@@ -1775,7 +1775,7 @@ the grant under §5.4, exactly as if they had been listed on it.
 Three consequences worth stating. Attached roles **add commands to devices a principal
 already reaches and never add a device**; a fleet-wide baseline for a team is a declared
 grant on `all_devices`, in the grants list where access review looks. The trust-domain split
-of design document §7 is kept by the `humans:` / `machines:` keys, and a scope may attach to
+of design document §7 is kept by the `humans:` / `workloads:` keys, and a scope may attach to
 one, both, or neither. And offboarding is `port49 grants remove --subject` (§12), after
 which a lingering subject block is inert.
 
@@ -2751,11 +2751,11 @@ refused request named; any other path is recorded `mint`.
 | `grants_matched` | `mint`: at least one declared grant selected the device; blob written. `refresh`: the policy in force was written into the live context; or, on a session refresh, the context was extended. `identity`: the caller's subject holds a grant unexpired now |
 | `no_grants_matched` | `mint`: no declared grant for this principal selects the device; or, on a sweep page by `scope`, the page holds no device: the scope is not declared, selects no device the principal holds a grant on, or the page is past the end, which are one answer and one record carrying `sweep` and `policy.bundle` and no device (§13 decision 42 ruling 2), after the mint gate has passed. `refresh`: none does any more, and the live context is revoked. `identity`: it holds none |
 | `username_collision` | `mint`: the derived username is already held by a subject in another trust domain (§2); or the directory derives a username a policy subject declares (the declared one stands, whichever came first; §13 decision 38 ruling 3, decision 40 ruling 6), or a second directory entry holds the same username under `broker.directory.username_attribute` (§13 decision 38); or a workload under a directory mapping whose principal subject declares no username takes from its entry one a subject declares or a second entry holds (§13 decision 41 ruling 4, plan 8b). At the broker's bind and on `refresh` likewise; on `refresh` every context of the principal is revoked. The process log names both claimants |
-| `identity_unmapped` | at the broker's bind, and on `mint`, `identity`, `explain`, `revoke` and `issue`: an OIDC token that verified but whose principal claim is absent, not one string, not printable ASCII with an `@`, outside the verifier's `principal_domains`, or an `email` without `email_verified: true`, or a machine token with neither `azp` nor `client_id` (§13 decision 39); or a Kubernetes service account token that verified but whose `sub` is not `system:serviceaccount:<namespace>:<name>` in the form §2 gives, or whose namespace the cluster's `k8s` verifier does not list in `namespaces` (§13 decision 49 ruling 8); or the client certificate maps to no directory entry under `broker.directory.certificate_mapping`; or the value the mapping reads is not in the certificate (no SID extension; zero or several UPN or email SANs); or a weak mapping's issuer is not one its `issuers:` pins (design §7); or a certificate the workload anchor verified names no workload: zero or several URI SANs, a URI that is not a SPIFFE ID with a path, a trust domain outside `broker.identity.machines[].spiffe_trust_domains`, or a leaf that is a CA (§13 decision 40), answered 401 at bind over HTTP, never as a TLS alert; or, under a workload certificate's directory mapping (§13 decision 41, plan 8b), its issuer is not one `broker.identity.machines[].directory.issuers` pins, no entry under `base_dn` holds its SPIFFE ID in the mapping's `attribute`, or the entry found holds that attribute with other than one value equal to the SPIFFE ID byte for byte; or, while that mapping is configured, a person's entry holds in the mapping's `attribute` any value beginning `spiffe://`, so it is a workload's (§13 decision 41 ruling 4); or the entry's `principal_attribute` or `username_attribute` is absent, has several values, is not printable ASCII, gives a principal with no `@`, or a username that is not already canonical or is reserved (§2); or the principal it gives is pinned to another entry, by `objectGUID` or `entryUUID` (else DN), for as long as that principal's membership record lives or until an operator runs `port49 directory forget` (§13 decision 38). The API answers 401 and the connection is closed. On `refresh`: the principal's entry is gone or no longer usable, and every context of it is revoked |
+| `identity_unmapped` | at the broker's bind, and on `mint`, `identity`, `explain`, `revoke` and `issue`: an OIDC token that verified but whose principal claim is absent, not one string, not printable ASCII with an `@`, outside the verifier's `principal_domains`, or an `email` without `email_verified: true`, or a workload token with neither `azp` nor `client_id` (§13 decision 39); or a Kubernetes service account token that verified but whose `sub` is not `system:serviceaccount:<namespace>:<name>` in the form §2 gives, or whose namespace the cluster's `k8s` verifier does not list in `namespaces` (§13 decision 49 ruling 8); or the client certificate maps to no directory entry under `broker.directory.certificate_mapping`; or the value the mapping reads is not in the certificate (no SID extension; zero or several UPN or email SANs); or a weak mapping's issuer is not one its `issuers:` pins (design §7); or a certificate the workload anchor verified names no workload: zero or several URI SANs, a URI that is not a SPIFFE ID with a path, a trust domain outside `broker.identity.workloads[].spiffe_trust_domains`, or a leaf that is a CA (§13 decision 40), answered 401 at bind over HTTP, never as a TLS alert; or, under a workload certificate's directory mapping (§13 decision 41, plan 8b), its issuer is not one `broker.identity.workloads[].directory.issuers` pins, no entry under `base_dn` holds its SPIFFE ID in the mapping's `attribute`, or the entry found holds that attribute with other than one value equal to the SPIFFE ID byte for byte; or, while that mapping is configured, a person's entry holds in the mapping's `attribute` any value beginning `spiffe://`, so it is a workload's (§13 decision 41 ruling 4); or the entry's `principal_attribute` or `username_attribute` is absent, has several values, is not printable ASCII, gives a principal with no `@`, or a username that is not already canonical or is reserved (§2); or the principal it gives is pinned to another entry, by `objectGUID` or `entryUUID` (else DN), for as long as that principal's membership record lives or until an operator runs `port49 directory forget` (§13 decision 38). The API answers 401 and the connection is closed. On `refresh`: the principal's entry is gone or no longer usable, and every context of it is revoked |
 | `identity_ambiguous` | as `identity_unmapped`, when the certificate maps to two or more entries, or the server refuses the search for its size limit; or when a second entry holds the same `broker.directory.principal_attribute` value as the mapped entry, so two people would share one principal (§13 decision 38); or when two entries hold a workload's SPIFFE ID in the workload mapping's `attribute` (§13 decision 41, plan 8b); or when a uniqueness search (the username's, the principal's) does not return the entry itself, so the server's matching rule cannot prove the value is one entry's alone; or, on `issue` and `enroll`, when a directory sign-in's name matches two entries (§13 decision 47 ruling 9). Never resolved to the first entry (design §7). MUST be alertable on its own: two entries matching one identity is an impersonation path. On `refresh`: every context of the principal is revoked |
 | `directory_unavailable` | at the broker's bind, and on `mint`, `identity`, `explain` and `revoke`: no directory server answered within `broker.directory.query_timeout`, and the membership the store holds for the principal or the certificate was verified longer ago than `broker.directory.grace`, or there is none, or it records the directory's refusal (grace never overrules one) (§13 decision 38); for a workload under a directory mapping, the membership stored for its SPIFFE ID (§13 decision 41 ruling 7, plan 8b), which `port49 workload` retries within `--deadline` and then exits 75. Nothing is minted. The API answers 503 with `Retry-After`, to be retried, and no agent session is ended. Never on a scheduled or policy refresh: a principal the directory does not answer for keeps its contexts unstamped, and `context_stale` takes over at the ceiling. On a session refresh (`/v1/refresh`), as on `mint`: nothing is extended. On `issue` and `enroll`, a directory-password sign-in (§13 decision 47): no server answered the entry's search or the person's bind, or the broker's own search was refused (a bind account's rights or a `base_dn` put wrong: the log holds the LDAP result code); no grace applies, since a password is never kept, so the sign-in is refused 503 at once (design §12) |
 | `composition_refused` | `mint`: the principal matches more than one subject, and their grants together compose on this device to a session reply a joint check refuses (§10): a level above the grants' ceiling, a reply over 255 bytes, an attribute the platform does not accept, or a blob the daemon would refuse. Refused for this principal on this device alone, never a quarantine. On `refresh`: the live context is revoked the same way. The process log names the subjects and the check |
-| `trust_domain_unresolved` | `mint`: no configured verifier accepted the credential (design document §7); or the revocation status of the certificate or one above it could not be established (a stale CRL, an OCSP responder that did not answer, an issuer no configured source covers, which is final at `port49 workload`, §13 decision 40 ruling 7) and `broker.certificate_status.on_unavailable` is `refuse` (§5.1.4). The API then answers 503 `certificate_status_unavailable`, never a final 401, and to be retried but for an uncovered issuer. A certificate whose verified chains end at both the human and the workload trust anchor, or, on a broker with no human x509 verifier, do not end at the workload anchor (§13 decision 40 ruling 2), is refused at the TLS handshake, which leaves a log line and a `handshake_failures{identity_refused}` count, not a decision record. On `mint`, `refresh`, `identity`, `explain`, `revoke` and `issue` also: an OIDC token none of `broker.identity`'s verifiers accepts, or that two accept (a bad signature, an algorithm the verifier does not pin, an `iss`, `aud` or `azp` that does not match, an expired or not-yet-valid token, one issued longer ago than `max_token_age`, a human token without `auth_time`, a machine token from a client the verifier does not list, with another `sub` than the client's, or carrying a person's session claim or an `idtyp` other than `app`) (§13 decision 39); or a Kubernetes service account token the cluster's `k8s` verifier does not accept: a bad signature, an algorithm it does not pin, an `iss` it does not name, an `aud` other than exactly its `audience`, a token expired, not yet valid, ahead of the broker's clock or older than `max_token_age`, a `typ` other than `JWT`, a person's session claim, or a token not bound to a pod (no `kubernetes.io` claim, its namespace or service account not the `sub`'s, no `pod`, or a `secret` binding) (§13 decision 49 rulings 5–7); the API answers a final 401, never `certificate_status_unavailable`. When the issuer's keys cannot be had (none fetched, none refreshed within `jwks_max_age`, or a token's `kid` not in the kept set and the refetch failing) the API answers 503 `identity_provider_unavailable`, to be retried, never a final 401. On `refresh`: the refresh challenge was not answered by the connection's key, or the certificate's status could not be established as on `mint` (503); also an OIDC refresh whose token's `nonce` is not the caller's unspent challenge (401 `refresh_challenge_missing`), or whose `auth_time` is before it (401 `refresh_not_fresh`). On `issue`: a missing bearer, a client certificate presented, a sign-in older than the freshness bound, a nonce not naming the CSR's key, a spent sign-in, a bad CSR, a machine token, or a sign-in that cannot be carried in a certificate (§13 decision 43 ruling 8) |
+| `trust_domain_unresolved` | `mint`: no configured verifier accepted the credential (design document §7); or the revocation status of the certificate or one above it could not be established (a stale CRL, an OCSP responder that did not answer, an issuer no configured source covers, which is final at `port49 workload`, §13 decision 40 ruling 7) and `broker.certificate_status.on_unavailable` is `refuse` (§5.1.4). The API then answers 503 `certificate_status_unavailable`, never a final 401, and to be retried but for an uncovered issuer. A certificate whose verified chains end at both the human and the workload trust anchor, or, on a broker with no human x509 verifier, do not end at the workload anchor (§13 decision 40 ruling 2), is refused at the TLS handshake, which leaves a log line and a `handshake_failures{identity_refused}` count, not a decision record. On `mint`, `refresh`, `identity`, `explain`, `revoke` and `issue` also: an OIDC token none of `broker.identity`'s verifiers accepts, or that two accept (a bad signature, an algorithm the verifier does not pin, an `iss`, `aud` or `azp` that does not match, an expired or not-yet-valid token, one issued longer ago than `max_token_age`, a human token without `auth_time`, a workload token from a client the verifier does not list, with another `sub` than the client's, or carrying a person's session claim or an `idtyp` other than `app`) (§13 decision 39); or a Kubernetes service account token the cluster's `k8s` verifier does not accept: a bad signature, an algorithm it does not pin, an `iss` it does not name, an `aud` other than exactly its `audience`, a token expired, not yet valid, ahead of the broker's clock or older than `max_token_age`, a `typ` other than `JWT`, a person's session claim, or a token not bound to a pod (no `kubernetes.io` claim, its namespace or service account not the `sub`'s, no `pod`, or a `secret` binding) (§13 decision 49 rulings 5–7); the API answers a final 401, never `certificate_status_unavailable`. When the issuer's keys cannot be had (none fetched, none refreshed within `jwks_max_age`, or a token's `kid` not in the kept set and the refetch failing) the API answers 503 `identity_provider_unavailable`, to be retried, never a final 401. On `refresh`: the refresh challenge was not answered by the connection's key, or the certificate's status could not be established as on `mint` (503); also an OIDC refresh whose token's `nonce` is not the caller's unspent challenge (401 `refresh_challenge_missing`), or whose `auth_time` is before it (401 `refresh_not_fresh`). On `issue`: a missing bearer, a client certificate presented, a sign-in older than the freshness bound, a nonce not naming the CSR's key, a spent sign-in, a bad CSR, a workload token, or a sign-in that cannot be carried in a certificate (§13 decision 43 ruling 8) |
 | `candidate_cap_reached` | `mint`: `token.candidate_cap` unspent tokens already stand for this `(device, username)`; the mint is refused, never a redemption, and every token already issued stays usable (design document §8). A mint whose reply is lost after its commit leaves a token nobody holds; it counts toward the cap until it expires (at most 15 minutes, the longest `token_ttl`) |
 | `context_matched` | `authorize_session`: context found, attributes returned |
 | `escalation_granted` | `escalate`: the level was within `max_privilege` and the mechanism succeeded |
@@ -6893,7 +6893,7 @@ scopes:
     security_log: true
     attached_roles:
       humans:   [cve_2026_xxxx]
-      machines: [cve_2026_xxxx]
+      workloads: [cve_2026_xxxx]
   # IR's grant is earned by data: a grant that admits a session on an include scope is a load error (§5.5).
   - name: srx_unpatched_known
     match: {platform: juniper_junos, os_version: {lt: "21.4R3-S5"}}
@@ -7059,7 +7059,7 @@ sees an empty test list before that happens rather than after.
 
 **A policy that names nobody who can end another person's access** (the owner's ruling of 2026-12-27; §13 decision 86). An admin is a
 subject of people, `principal: user:...` or `group:`, with `revoke_others` in its `api:` list; a workload (`spiffe://`, a service
-account, `app:`, `machine_group:`) does not count. `port49 policy test` reports two findings:
+account, `app:`, `workload_group:`) does not count. `port49 policy test` reports two findings:
 `no_admin` fails it (exit 1, like every other failure of that command): *nobody can end another person's access, for instance when a
 laptop is stolen. Give at least one person that right: add `api: [revoke_others]` to their entry under `subjects`. Not in the policy yet? Add an
 entry such as `{name: admins, principal: ["user:you@example.com"], api: [revoke_others]}`, or one with `group:` for a directory group*.
@@ -7301,7 +7301,7 @@ pre-flight I10); `port49 platform upgrade` previews both.
 
 A change to a subject's effective per-login requirement on a device (§5.1.5) is printed by `policy
 diff` as `per_login_mfa:` with the before and after, and a weakening (a method added to `accept`, a
-longer `reuse_for`, a level removed, `applies_to_machines` turned off, a requirement removed)
+longer `reuse_for`, a level removed, `applies_to_workloads` turned off, a requirement removed)
 **fails the gate like a privilege raise** (below; decision 45 rulings 24 and 26): it fails unless a
 passing session test that is new or changed in the new version (against the old version's tests), on
 a device it is reported on, asserts the new `per_login_mfa:`; an unchanged test carried over from
@@ -7375,8 +7375,8 @@ naming one of the subject's principals. A principal removed from every subject i
 does not fail. A subject's `group:` changing fails the gate unless a passing session test naming
 that subject asserts the access it resolves to, as a changed `username:` does: who holds a group
 subject's access is the group. A new group subject is gated as a new subject's principals are
-(§13 decision 38). `machine_group:` is gated the same way, and a subject moved between `group:` and
-`machine_group:` with one value is a changed group (§13 decision 41 ruling 8, plan 8b).
+(§13 decision 38). `workload_group:` is gated the same way, and a subject moved between `group:` and
+`workload_group:` with one value is a changed group (§13 decision 41 ruling 8, plan 8b).
 
 **A broker API right gained fails the gate** (owner's ruling 2026-09-24, review M6). A subject's
 `api:` rights (§2) let it act on other people's sessions, so the diff compares them per subject,
@@ -7819,7 +7819,7 @@ what needs the store, the network, a secret or the last run, which the "not chec
 | a platform of the policy's own looks like Junos and accepts `shell` alone (`junos_logins_refused`, above) | every login there is refused, unless the devices ask for `shell`. `check-config` alone says it: where the devices do, a start or reload would repeat it for good |
 | a device's transport has no listener here | its connections are declined `transport_mismatch` |
 | compositions answer fail-closed, or a permit joins an interface name its platform sends apart | the login or the command is denied (§3 rule 5, §12 "Projection reports") |
-| group, `machine_group`, SPIFFE or service-account subjects nothing configured maps | they mint for no one |
+| group, `workload_group`, SPIFFE or service-account subjects nothing configured maps | they mint for no one |
 | no CRL covers a CA the broker trusts, and no OCSP is set | its certificates are refused or admitted unchecked, as `on_unavailable` says (§5.1.4) |
 | an etcd member has a 2 GiB size limit, etcd's default, or its database uses more than 80% of its limit; or a member that reports its size and no limit (etcd 3.5.21 does; 3.6.15 reports an unset limit as 2 GiB; a negative limit means quotas are off and says nothing) holds more than 80% of etcd's 2 GiB default, said as what it holds, since its own limit may be higher (said from the members' answers at a start that waits for the store, by port49d and the broker; one line for each cause, naming the members; a member that does not answer is left out) | at the limit etcd refuses every write, and then no login by token works. Set `quota-backend-bytes`, turn on auto-compaction (`auto-compaction-mode` and `auto-compaction-retention`), then compact and defragment |
 | `tls_ca_bundle_file` cannot be sent | clients keep the CAs they hold |
@@ -8061,7 +8061,7 @@ edit and nothing else, pushed, and the review opened with `gh`, leaving the oper
 untouched; a policy file that differs from the base's is refused, since the removal would be
 computed from a file the pull request does not merge into) — and, when no grant on the subject remains, the subject block itself,
 so nothing is left behind to match. Directory-driven humans are offboarded by group removal;
-these two commands are the offboarding path for machine subjects and literal identities,
+these two commands are the offboarding path for workload subjects and literal identities,
 which is the cost decision 2 accepted. A subject block with no grants is reported by CI.
 
 **Rollback** is `git revert` of the policy change, deployed to port49d's `policy_file`
@@ -11058,8 +11058,9 @@ a `CGO_ENABLED=0` build importing purego measured dynamically linked (plan 9c pr
   *Measured on a YubiKey 5C Nano FIPS, firmware 5.4.3, libykcs11 2.7.2 (L60, partial, 2026-10-13; `tests/lab/results/L60-ser8.md`; the row stays open):* an untouched sign fails after about 14.4s with CKR_USER_NOT_LOGGED_IN although the token stays logged in (a touched sign on the same session then succeeds with no PIN). The rest is *provisional on L60*: port49 reads a not-logged-in that took 5s or more as a touch timeout (`hwkey: no touch within 15s; touch the key when it blinks and try again`) and keeps the key unlocked. A key whose slot attestation certificate (read at open, unverified, no login) names touch policy never has no touch to miss: its not-logged-in locks the key however long it took. Always, cached, and a token with no attestation keep the timing rule. The agent reports this, a locked key and an absent key as the key's own failures (socket codes `touch_timeout`, `key_locked`, `key_absent`, never `broker_error`), once per ask with no retry.
 - **15. Reuse.** A proof is kept as `(SHA-256(principal ‖ 0 ‖ certificate fingerprint ‖ 0 ‖
   agent_sha256), method) → proved_at` (`PutMFAProof`, the later kept, 8h), where `agent_sha256` is
-  the hex SHA-256 of the agent session. The challenge and proved records (`PutOnce`, which crypt
-  passes through unsealed) keep `agent_sha256`, never the value. `POST /v1/mfa` takes the binding
+  the hex SHA-256 of the agent session. The challenge and proved records (`PutOnce`) keep
+  `agent_sha256`, never the value; the kept proof and both records are sealed to their keys since
+  decision 92 (a proof read from before it never opened and is asked for again). `POST /v1/mfa` takes the binding
   (principal, fingerprint, `agent_sha256`) from the challenge record for both methods, never from
   its own request: an `idp_mfa` proof comes from the CLI over a fresh connection with no
   `Port49-Agent-Session`, and is kept for reuse all the same. A proof is not kept for reuse only
@@ -14035,6 +14036,20 @@ Renamed names:
 | `refresh answer` | `session_expires` | `session_expires_at` |
 | `port49 directory` | `import` | `import-enrollments` |
 
+**91. A script or a service that signs in by itself is a workload in every name** (the owner, 2026-12-31; the fifth and last of the names audit's steps; §2, §13 decisions 16, 39, 40, 41 and 45). Ruling 1 (the old name explains itself): as in decisions 89 and 90, port49d, port49-broker and `port49` refuse an old key or finding with one line that says the new one, and do nothing else; the chart refuses the old `broker.identity` key at render. No old name works, and none is explained in the documentation. Ruling 2 (the names): the list of workload verifiers `broker.identity.machines` is `broker.identity.workloads`; `attached_roles.machines` is `attached_roles.workloads`; the subject key `machine_group` is `workload_group`; the key `applies_to_machines` of `per_login_mfa` is `applies_to_workloads`; the policy finding `per_login_mfa_machines` is `per_login_mfa_workloads`. `humans` stays: the two lists are `humans` and `workloads`. Ruling 3 (what is stored or compared): the trust domain a verifier gives a principal, `machines` in the code, is `workloads`, and it is the word `attached_roles` and a subject's domain are compared by, so a rule for people still does not reach a workload and a rule for workloads does not reach a person (decision 45 ruling 21 is unchanged: a workload meets a `per_login_mfa` level only when it says `applies_to_workloads: true`, and then proves by `hardware_key_touch` alone). Nothing is written to a store, a bundle, a touch text or a metric under this word. The words a person reads change with it: the start line `identity: workloads: ...`, the explain line `applies to this workload: ...`, the refusals of the configuration and the policy. Ruling 4 (no behaviour changes): a policy or a configuration that used the old keys, with the keys renamed, loads, explains, tests and mints as before. Ruling 5 (the word `machine`): it stays where it means a computer (`this machine`, a virtual machine of NetBox or Nautobot, `/etc/machine-id`, `machine-readable`), and goes where it meant a script or a service: the documentation says `workload` for that, and its glossary has one sentence for it. The page "Script identities" keeps its address, and its title is "Script and workload identities".
+
+Renamed names:
+
+| scope | old | new |
+|---|---|---|
+| `config.identityYAML` | `machines` | `workloads` |
+| `policy.fileAttached` | `machines` | `workloads` |
+| `policy.fileSubject` | `machine_group` | `workload_group` |
+| `policy.fileMFA` | `applies_to_machines` | `applies_to_workloads` |
+| `policy finding` | `per_login_mfa_machines` | `per_login_mfa_workloads` |
+
+**92. The last records that let someone in are sealed to the key they are stored at** (a ruling from the security review before v0.1.0, 2026-12-31). Decision 15 and plan 7d bind every record that carries a credential or a grant to the key it is stored at, so that someone who can read and write etcd and holds no encryption key can delete a record or put back an earlier one, and nothing else. Two kinds were left out: the kept answer to a token request, sealed but tied to nothing, and the proof of a second factor, in clear text. Ruling 1: the answer is sealed to the principal and the request key, each length-prefixed, under a label of its own. Copied to another person's key, it does not open there. Ruling 2: an answer that does not open is counted and logged as any record that will not open is, and is read as no answer to replay: the request is minted afresh, and the record is taken over by its holder as an abandoned replay is. Refusing was the other choice, and it locks the person out for as long as the record lives. A replay whose user name is not the request's is never handed out either. Ruling 3: the kept proof (`PutMFAProof`) is sealed to its key, the method and the time inside. It keeps its time in the clear as well, only for the backend to order two writes by; a read uses the sealed one. A proof that does not open is no proof: it is counted and logged, it reads as none, and the person is asked for a touch. Ruling 4 (the rule for once-only records): `PutOnce` seals every value that is not empty to its key and `TakeOnce` opens it, whatever the key is; a value that does not open reads as no record, counted and logged. This covers a challenge and its binding, a proved challenge and an enrollment's handle, each of which names someone. A record with no value (a logout token's jti, a spent sign-in) has nothing to seal, so a logout still needs no encryption key. A record that should hold a value and comes back empty is refused by each caller. Ruling 5 (a real record written back): a challenge carries its issue time, sealed, and a proof is refused for a challenge older than five minutes (`mfaChallengeTTL`); the proved record carries the challenge's issue time, not the proof's, so the time from a challenge's issue to the last mint it covers is at most five minutes, whatever is written back, and a kept proof for reuse is made no later than that. Each broker also remembers in its own memory the challenge and proved keys it has taken, for five minutes, so a record written back inside its life is taken once on that broker; a second broker, or a restart, does not know, and a touch written back inside the five minutes may count once more there. An enrollment's handle holds its end, which `confirm` checks, and confirms only an enrollment that is still open, so a real handle written back after its use finds the enrollment active and is refused. Ruling 6 (the try counts): a person's try count in the store (`NoteSignInTry`) can be deleted by a writer of etcd between tries, so each broker keeps a second count per person in its memory, with the same schedule and free tries, bounded, and forgotten an hour after the last try when no wait is running; the higher of the two waits applies at sign-in and at confirm. An hour, not the store's day, so that a mistake at one broker does not count against the person at another half a day later. A guesser gets the free tries and the waits at each broker, about five tries an hour. The unlock record is sealed to its person (`PutUnlock`, `GetUnlock`), with its time inside; an unlock that has no sealed part or does not open counts as none, and is counted and logged. A broker restarts its memory count for a person when it reads a sealed unlock newer than the last it saw for that person, so `port49 directory unlock` and a reset reach every broker, and a made-up or an old unlock put back restarts nothing. A restart empties the memory, so an old unlock put back after it gives the free tries once more. Each broker counts for itself. Ruling 7 (records that cannot be read): a kept proof or an unlock that is not JSON reads as none and is written over by the next write. A once-only record that is not JSON is never written over, because it may be the mark of a sign-in that was used already: the request is refused, and taking the record deletes it and gives nothing. A second factor that is not JSON comes back with its revision, so that `port49 directory reset-second-factor` replaces it, as it does one that does not open. Ruling 8 (limits that stay in v0.1.0): a proof for a challenge counts once at each broker and again after a restart, inside the challenge's five minutes. A second factor record put back or deleted is not closed. Someone with a person's directory password and write access to etcd can put back a record from before a reset and make the old authenticator work again with no time limit; put back a "reopened" record, or delete the record while an enrollment window is open, and enroll an authenticator of their own; or put back the record from before a sign-in and use one code twice while it is valid. Each needs the person's directory password as well as etcd; real protection needs a place outside etcd, and it is on the list after the release. Ruling 9: no other record is sealed by this decision. The logout record, the revocation marks and the indexes must work without the encryption key (the comment above `PutOnce`), and a writer can delete them whether they are sealed or not.
+
 ## 14. Required test assertions
 
 Beyond those already listed in the design document's §14:
@@ -14171,7 +14186,7 @@ being down, a restart of a port49d without etcd, or several regions; `--csv` is 
 - **Username binding on the command path**: a request whose username differs from the stored
   one is denied and the context invalidated.
 - **Username resolution**: a human principal's device-facing username is derived at mint from
-  the directory or the OIDC claim; a machine subject uses its declared `username`; a subject
+  the directory or the OIDC claim; a workload subject uses its declared `username`; a subject
   with neither fails at policy load.
   With `broker.directory`, a certificate mapping to zero entries is `identity_unmapped`, to two
   `identity_ambiguous`; a derived username a declared subject holds, or a second entry holds, is
@@ -14501,7 +14516,7 @@ being down, a restart of a port49d without etcd, or several regions; `--csv` is 
   longer prefix; two groups matching in the same tier fail at policy load naming both.
 - **Attached roles**: `subject: all_humans`, `all_machines`, `all_principals`, and `everyone`
   each fail at policy load as undefined subjects; a scope's `attached_roles.humans` composes
-  into a human's grant and not a workload's, and `machines` the reverse; a principal with no
+  into a human's grant and not a workload's, and `workloads` the reverse; a principal with no
   declared grant selecting the device is refused `no_grants_matched` regardless of attached
   roles; a subject whose grants were all removed collects nothing; a scope whose attached
   roles carry a permit is reported by CI while a deny-only one is not.
@@ -14516,7 +14531,7 @@ being down, a restart of a port49d without etcd, or several regions; `--csv` is 
   succeeds with a valid logout token and no caller rights;
   a logout token replayed is answered 200 and does nothing; one that does not validate is 400 and
   reaches nothing; a token naming a logged-out `sid` is refused at every endpoint; an OIDC token
-  two verifiers accept is refused; a person's delegated access token for a machine client is
+  two verifiers accept is refused; a person's delegated access token for a workload client is
   refused, never `app:`; a token from one issuer naming a principal in another issuer's
   `principal_domains` is refused, and that issuer's logout reaches none of the person's contexts;
   every subject carrying `api:` appears
@@ -14529,11 +14544,11 @@ being down, a restart of a port49d without etcd, or several regions; `--csv` is 
   certificate of the workload, and one by certificate is said not to follow a renewal; a
   `spiffe://` principal and an `app:` principal of one subject mint one username; a directory
   username a subject declares is refused `username_collision` and the declared one mints; a
-  scope's `attached_roles.machines` compose into a workload's grant and `attached_roles.humans` do
+  scope's `attached_roles.workloads` compose into a workload's grant and `attached_roles.humans` do
   not.
   Under a directory mapping (§13 decision 41, plan 8b): with no `directory:` the resolver is never
-  asked for a workload; with it, a workload matches a `machine_group:` subject its entry's groups
-  name and never a `group:` subject, and a `user:` principal never matches a `machine_group:`; an
+  asked for a workload; with it, a workload matches a `workload_group:` subject its entry's groups
+  name and never a `group:` subject, and a `user:` principal never matches a `workload_group:`; an
   entry holding another case of the SPIFFE ID is `identity_unmapped` and two entries holding it
   `identity_ambiguous`; a workload whose subject declares the username its entry holds mints under
   it; an outage past grace refuses its mints `directory_unavailable`, `port49 workload` exits 75,
@@ -14548,7 +14563,7 @@ being down, a restart of a port49d without etcd, or several regions; `--csv` is 
   is refused; a sign-in whose issuer no human verifier takes now is refused; a back-channel logout
   of its `sid` refuses its next mint and refresh `credential_revoked`, for as long as the certificate
   lives, and revokes its device sessions; a key signature refreshes it with no sign-in; a person's ID token at any other endpoint
-  of a broker that issues is refused, and a machine's is not; a broker with no issuing CA key
+  of a broker that issues is refused, and a workload's is not; a broker with no issuing CA key
   starts, answers a sign-in `issuance_unavailable`, and says so.
 - **Staleness ceiling**: with the broker unreachable, a context authorizes until
   `stale_after` elapses since `refreshed_at`, then denies `context_stale` with a
@@ -14681,8 +14696,8 @@ being down, a restart of a port49d without etcd, or several regions; `--csv` is 
   signing between, and unlocked by `port49 login`.
 - **Static stays static**: the build without `hwkey_dlopen` is statically linked.
 - **Strictest wins**: the intersection and the least `reuse_for`; disjoint levels refuse the
-  load naming both, and quarantine the device when only the inventory moved; machines exempt
-  unless `applies_to_machines`.
+  load naming both, and quarantine the device when only the inventory moved; workloads exempt
+  unless `applies_to_workloads`.
 - **The touch is the session token's**: an attestation from another token, or not always-touch,
   is refused; a touch signature over another connection's exporter value is refused.
 - **A challenge once**: a challenge proved twice, or by another caller, is refused.

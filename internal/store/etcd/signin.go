@@ -107,6 +107,10 @@ func (s *Store) GetSecondFactor(ctx context.Context, principal string) (store.Se
 	var r store.EnrollmentRecord
 	mod, ok, err := getJSONAs(ctx, s.tok, s.k.secondFactor(principal), "second factor", &r)
 	switch {
+	case errors.Is(err, errNotDecoded):
+		// The revision comes back with the error, as for a record that does not
+		// open: reset-second-factor replaces it at that revision.
+		return store.SecondFactor{Principal: principal, Rev: uint64(mod)}, err
 	case err != nil:
 		return store.SecondFactor{}, err
 	case !ok:
@@ -387,12 +391,30 @@ func (s *Store) Import(ctx context.Context, raw []byte, replace bool) (int, time
 // unlockRec is ul/<principal> (plan 11a, R15): when an operator last
 // cleared the person's failed sign-ins.
 type unlockRec struct {
-	At time.Time `json:"at"`
+	At     time.Time `json:"at"`
+	Sealed []byte    `json:"sealed,omitempty"`
+}
+
+// readUnlock reads key. A record that does not decode is read as none, with
+// its revision, so that the next unlock overwrites it: an unlock that cannot be
+// read is no unlock, and port49 directory unlock repairs it.
+func (s *Store) readUnlock(ctx context.Context, key string) (r unlockRec, mod int64, found bool, err error) {
+	resp, err := s.tok.Get(ctx, key)
+	if err != nil {
+		return r, 0, false, unavailable(err)
+	}
+	if len(resp.Kvs) == 0 {
+		return r, 0, false, nil
+	}
+	mod = resp.Kvs[0].ModRevision
+	if json.Unmarshal(resp.Kvs[0].Value, &r) != nil {
+		return unlockRec{}, mod, false, nil
+	}
+	return r, mod, true, nil
 }
 
 func (s *Store) GetUnlock(ctx context.Context, principal string) (time.Time, error) {
-	var r unlockRec
-	_, ok, err := getJSONAs(ctx, s.tok, s.k.unlock(principal), "unlock", &r)
+	r, _, ok, err := s.readUnlock(ctx, s.k.unlock(principal))
 	switch {
 	case err != nil:
 		return time.Time{}, err
@@ -402,10 +424,49 @@ func (s *Store) GetUnlock(ctx context.Context, principal string) (time.Time, err
 	return r.At, nil
 }
 
+func (s *Store) GetUnlockSealed(ctx context.Context, principal string) ([]byte, error) {
+	r, _, ok, err := s.readUnlock(ctx, s.k.unlock(principal))
+	switch {
+	case err != nil:
+		return nil, err
+	case !ok:
+		return nil, store.ErrNotFound
+	}
+	return r.Sealed, nil
+}
+
+// PutUnlockSealed sets the sealed part of the standing unlock, by a compare on
+// its revision.
+func (s *Store) PutUnlockSealed(ctx context.Context, principal string, sealed []byte) error {
+	key := s.k.unlock(principal)
+	for {
+		r, mod, ok, err := s.readUnlock(ctx, key)
+		switch {
+		case err != nil:
+			return err
+		case !ok:
+			return store.ErrNotFound
+		}
+		r.Sealed = sealed
+		body, err := json.Marshal(r)
+		if err != nil {
+			return err
+		}
+		resp, err := s.tok.Txn(ctx).If(unchanged(key, mod)).Then(clientv3.OpPut(key, string(body))).Commit()
+		if err != nil {
+			return unavailable(err)
+		}
+		if resp.Succeeded {
+			return nil
+		}
+	}
+}
+
 // PutUnlock advances the unlock by a compare on the key's revision (its
 // absence for none), reading again when another write came between: at, or
 // a nanosecond after the standing one when at is not later. No lease: an
-// unlock is a few bytes per person ever unlocked.
+// unlock is a few bytes per person ever unlocked. A record that does not
+// decode is overwritten.
 func (s *Store) PutUnlock(ctx context.Context, principal string, at time.Time) error {
 	switch {
 	case principal == "":
@@ -415,8 +476,7 @@ func (s *Store) PutUnlock(ctx context.Context, principal string, at time.Time) e
 	}
 	key := s.k.unlock(principal)
 	for {
-		var r unlockRec
-		mod, ok, err := getJSONAs(ctx, s.tok, key, "unlock", &r)
+		r, mod, ok, err := s.readUnlock(ctx, key)
 		if err != nil {
 			return err
 		}
@@ -429,7 +489,7 @@ func (s *Store) PutUnlock(ctx context.Context, principal string, at time.Time) e
 			return err
 		}
 		cmp := unchanged(key, mod)
-		if !ok {
+		if mod == 0 {
 			cmp = clientv3.Compare(clientv3.CreateRevision(key), "=", 0)
 		}
 		resp, err := s.tok.Txn(ctx).If(cmp).Then(clientv3.OpPut(key, string(body))).Commit()

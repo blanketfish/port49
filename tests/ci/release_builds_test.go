@@ -31,6 +31,32 @@ func TestThePythonProjectHasNoLicenseClassifierBesideItsExpression(t *testing.T)
 	}
 }
 
+// v0.1.0's page on PyPI was empty: pyproject.toml named no readme. The page can't resolve a relative link, and the release writes its
+// number into the README before it builds the package.
+func TestThePythonProjectsPageOnPyPI(t *testing.T) {
+	if raw := readRepo(t, "clients", "python", "pyproject.toml"); !regexp.MustCompile(`(?m)^readme\s*=\s*"README\.md"$`).MatchString(raw) {
+		t.Error(`pyproject.toml lacks readme = "README.md", so the page on PyPI is empty`)
+	}
+	for _, m := range regexp.MustCompile(`\]\(([^)]+)\)`).FindAllStringSubmatch(readRepo(t, "clients", "python", "README.md"), -1) {
+		if !strings.HasPrefix(m[1], "https://") {
+			t.Errorf("clients/python/README.md links to %s, which PyPI can't open", m[1])
+		}
+	}
+	f, _ := release(t)
+	fill, build := -1, -1
+	for i, s := range f.Jobs["build-python"].Steps {
+		if strings.Contains(s.Run, "s/<version>/${GITHUB_REF_NAME#v}/g") && strings.Contains(s.Run, "clients/python/README.md") {
+			fill = i
+		}
+		if strings.HasPrefix(s.Run, "python -m build") {
+			build = i
+		}
+	}
+	if fill < 0 || build < 0 || fill > build {
+		t.Errorf("build-python writes the version at step %d and builds at step %d, want the version first", fill, build)
+	}
+}
+
 // Every binary the release builds reports the tag it was built from (plan 13 task 9).
 func TestTheReleaseSetsTheVersion(t *testing.T) {
 	var cfg struct {

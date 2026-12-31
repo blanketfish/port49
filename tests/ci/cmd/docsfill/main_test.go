@@ -53,6 +53,14 @@ func TestTheReleaseIsWrittenIntoThePages(t *testing.T) {
 		for _, f := range files {
 			write(f)
 		}
+		// a page that includes the READMEs, as the install pages do
+		include := ""
+		for _, f := range files[2:] {
+			include += "--8<-- \"" + f + ":install\"\n"
+		}
+		if err := os.WriteFile(filepath.Join(root, "docs", "site", "use", "include.md"), []byte(include), 0o644); err != nil {
+			t.Fatal(err)
+		}
 		v, err := run(root, ref)
 		if err != nil {
 			t.Fatal(err)
@@ -87,5 +95,42 @@ func TestTheReleaseIsWrittenIntoThePages(t *testing.T) {
 	try("refs/heads/main")
 	if got := read(files[0]); !strings.Contains(got, "port49_2.3.4_amd64") || !strings.Contains(got, "port49/blob/main/CONTRIBUTING.md") {
 		t.Errorf("main has the newest release in its commands and links to main:\n%s", got)
+	}
+}
+
+// A page can include a README from anywhere in the repository. Its version is written too, or the page keeps asking for it: v0.1.0's
+// docs failed to build because of two such READMEs.
+func TestAnIncludedFileGetsTheRelease(t *testing.T) {
+	root := t.TempDir()
+	for p, text := range map[string]string{
+		"docs/site/use/python.md":  "# Python\n\n--8<-- \"clients/python/README.md:3\"\n",
+		"docs/site/use/ansible.md": "# Ansible\n\n    --8<-- \"clients/ansible/README.md:use\"\n--8<-- \"docs/site/_snippets/a.md\"\n--8<-- \"deploy/a.yaml\"\n",
+		"docs/site/_snippets/a.md": page,
+		"clients/python/README.md": page, "clients/ansible/README.md": page, "deploy/a.yaml": page, "clients/other.md": page,
+		"deploy/systemd/README.md": page, "deploy/compose/README.md": page, "deploy/helm/port49/README.md": page, "deploy/device-aaa/README.md": page,
+	} {
+		p = filepath.Join(root, filepath.FromSlash(p))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if out, err := exec.Command("git", "-C", root, "init", "-q").CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v %s", err, out)
+	}
+	if v, err := run(root, "refs/tags/v2.3.4"); err != nil || v != "2.3.4" {
+		t.Fatalf("run: %q %v", v, err)
+	}
+	for p, want := range map[string]bool{"clients/python/README.md": true, "clients/ansible/README.md": true, "docs/site/_snippets/a.md": true,
+		"clients/other.md": false, "deploy/a.yaml": false} {
+		b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(p)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(string(b), "port49_2.3.4_amd64"); got != want {
+			t.Errorf("%s has the version: %v, want %v", p, got, want)
+		}
 	}
 }

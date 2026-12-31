@@ -25,7 +25,8 @@ type onceRec struct {
 }
 
 // PutOnce writes key only where no live record is, by a compare on its
-// revision.
+// revision. A record that does not decode is refused: it may be the mark of a
+// sign-in that was used already, and writing over it would accept it twice.
 func (s *Store) PutOnce(ctx context.Context, key string, value []byte, ttl time.Duration) (bool, error) {
 	if key == "" {
 		return false, store.ErrNoKey
@@ -56,6 +57,15 @@ func (s *Store) TakeOnce(ctx context.Context, key string) ([]byte, error) {
 		var r onceRec
 		mod, ok, err := getJSONAs(ctx, s.tok, k, "once-only record", &r)
 		switch {
+		case errors.Is(err, errNotDecoded):
+			// A record that cannot be read is deleted and is no record: it
+			// never stands in the way of the next one.
+			if resp, derr := s.tok.Txn(ctx).If(unchanged(k, mod)).Then(clientv3.OpDelete(k)).Commit(); derr != nil {
+				return nil, unavailable(derr)
+			} else if !resp.Succeeded {
+				continue
+			}
+			return nil, store.ErrNotFound
 		case err != nil:
 			return nil, err
 		case !ok:
@@ -196,6 +206,7 @@ type mfaProofRec struct {
 	Method    string    `json:"method"`
 	At        time.Time `json:"at"`
 	ExpiresAt time.Time `json:"expires_at"`
+	Sealed    []byte    `json:"sealed,omitempty"`
 }
 
 // PutMFAProof keeps the later At and the later expiry, by a compare on the
@@ -208,12 +219,12 @@ func (s *Store) PutMFAProof(ctx context.Context, p store.MFAProof, ttl time.Dura
 		return store.ErrBadTTL
 	}
 	now := s.now()
-	return casAs(ctx, s.tok, s.tokLeases, s.k.mfaProof(p.Key), "per-login proof", func(r mfaProofRec) bool { return now.Before(r.ExpiresAt) },
+	return casRepair(ctx, s.tok, s.tokLeases, s.k.mfaProof(p.Key), "per-login proof", func(r mfaProofRec) bool { return now.Before(r.ExpiresAt) },
 		func(r *mfaProofRec, found bool) (bool, time.Time, bool, error) {
-			next := mfaProofRec{Method: p.Method, At: p.At, ExpiresAt: now.Add(ttl)}
+			next := mfaProofRec{Method: p.Method, At: p.At, ExpiresAt: now.Add(ttl), Sealed: p.Sealed}
 			if found {
 				if r.At.After(p.At) {
-					next.Method, next.At = r.Method, r.At
+					next.Method, next.At, next.Sealed = r.Method, r.At, r.Sealed
 				}
 				next.ExpiresAt = laterOf(next.ExpiresAt, r.ExpiresAt)
 			}
@@ -226,12 +237,14 @@ func (s *Store) GetMFAProof(ctx context.Context, key string) (store.MFAProof, er
 	var r mfaProofRec
 	_, ok, err := getJSONAs(ctx, s.tok, s.k.mfaProof(key), "per-login proof", &r)
 	switch {
+	case errors.Is(err, errNotDecoded):
+		return store.MFAProof{}, store.ErrNotFound // a proof that cannot be read is no proof
 	case err != nil:
 		return store.MFAProof{}, err
 	case !ok || !s.now().Before(r.ExpiresAt):
 		return store.MFAProof{}, store.ErrNotFound
 	}
-	return store.MFAProof{Key: key, Method: r.Method, At: r.At}, nil
+	return store.MFAProof{Key: key, Method: r.Method, At: r.At, Sealed: r.Sealed}, nil
 }
 
 // Logouts is every live logout record at one revision, which it returns

@@ -392,7 +392,7 @@ func TestABindCredentialThatDoesNotLoadStopsTheStart(t *testing.T) {
 	}
 }
 
-// The resolver's username-collision check reads the live policy: a machine
+// The resolver's username-collision check reads the live policy: a workload
 // subject's declared username is there, and a reload's is the next check's.
 // Only tests set Declared otherwise, so a wiring that left it nil would make
 // the check do nothing in a real deployment.

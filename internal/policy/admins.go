@@ -36,7 +36,7 @@ func (p *Policy) adminPeople() []*Subject {
 	var out []*Subject
 	for _, name := range sortedKeys(p.subs) {
 		s := p.subs[name]
-		if s.Domain == DomainMachines || !slices.Contains(s.API, RightRevokeOthers) {
+		if s.Domain == DomainWorkloads || !slices.Contains(s.API, RightRevokeOthers) {
 			continue
 		}
 		if s.Group != "" {

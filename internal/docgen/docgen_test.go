@@ -15,7 +15,7 @@ import (
 const repoRoot = "../.."
 
 // Every key of a broker.identity verifier is classified as the humans list's
-// alone, the machines list's alone, or both lists'. internal/config/identity.go
+// alone, the workloads list's alone, or both lists'. internal/config/identity.go
 // refuses the other list's keys inline, per type, so a new verifier field that
 // is in no set, or in two, fails here rather than showing under the wrong
 // list (#57).
@@ -24,7 +24,7 @@ func TestEveryIdentityVerifierKeyIsClassified(t *testing.T) {
 	walk(reflect.TypeOf(config.FileSchema()), "", map[reflect.Type]bool{}, refusedNames(), &all)
 	seen := map[string]bool{}
 	for _, k := range all {
-		for _, list := range []string{"broker.identity.humans.[].", "broker.identity.machines.[]."} {
+		for _, list := range []string{"broker.identity.humans.[].", "broker.identity.workloads.[]."} {
 			if rest, ok := strings.CutPrefix(k.Path, list); ok {
 				first, _, _ := strings.Cut(rest, ".")
 				seen[first] = true
@@ -34,7 +34,7 @@ func TestEveryIdentityVerifierKeyIsClassified(t *testing.T) {
 	if len(seen) == 0 {
 		t.Fatal("no broker.identity verifier keys: the schema walk changed")
 	}
-	sets := map[string]map[string]bool{"humansOnlyKeys": humansOnlyKeys, "machinesOnlyKeys": machinesOnlyKeys,
+	sets := map[string]map[string]bool{"humansOnlyKeys": humansOnlyKeys, "workloadsOnlyKeys": workloadsOnlyKeys,
 		"sharedIdentityKeys": sharedIdentityKeys}
 	for key := range seen {
 		var in []string
@@ -110,7 +110,7 @@ func TestKeysTypesAndNames(t *testing.T) {
 	}
 }
 
-// humans and machines share one verifier struct, but the loader refuses the other list's keys by name
+// humans and workloads share one verifier struct, but the loader refuses the other list's keys by name
 // (internal/config/identity.go), so each list shows only its own.
 func TestKeysShowEachIdentityListItsOwnKeys(t *testing.T) {
 	var s Schema
@@ -124,22 +124,22 @@ func TestKeysShowEachIdentityListItsOwnKeys(t *testing.T) {
 	for _, k := range Keys(s.Root) {
 		keys[k.Path] = true
 	}
-	const h, m = "broker.identity.humans.[].", "broker.identity.machines.[]."
+	const h, m = "broker.identity.humans.[].", "broker.identity.workloads.[]."
 	for _, tail := range []string{"type", "client_ca_file", "issuer", "algorithms", "ca_file"} {
 		if !keys[h+tail] || !keys[m+tail] {
-			t.Errorf("both lists take %s: humans %v, machines %v", tail, keys[h+tail], keys[m+tail])
+			t.Errorf("both lists take %s: humans %v, workloads %v", tail, keys[h+tail], keys[m+tail])
 		}
 	}
 	for _, tail := range []string{"client_id", "principal_claim", "principal_domains", "scopes", "second_factor", "filter",
 		"enrollment.open_until", "rate_limits.window", "totp_label"} {
 		if !keys[h+tail] || keys[m+tail] {
-			t.Errorf("%s is humans-only: humans %v, machines %v", tail, keys[h+tail], keys[m+tail])
+			t.Errorf("%s is humans-only: humans %v, workloads %v", tail, keys[h+tail], keys[m+tail])
 		}
 	}
 	for _, tail := range []string{"spiffe_trust_domains", "audience", "clients.[].client_id", "clients.[].sub", "cluster", "jwks",
 		"namespaces", "directory.kind", "directory.issuers"} {
 		if keys[h+tail] || !keys[m+tail] {
-			t.Errorf("%s is machines-only: humans %v, machines %v", tail, keys[h+tail], keys[m+tail])
+			t.Errorf("%s is workloads-only: humans %v, workloads %v", tail, keys[h+tail], keys[m+tail])
 		}
 	}
 }

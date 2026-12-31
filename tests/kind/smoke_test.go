@@ -519,7 +519,7 @@ broker:
   identity:
     humans:
       - {type: certificate, client_ca_file: `+filepath.Join(out, testpki.LabCA)+`}
-    machines:
+    workloads:
       - {type: k8s, cluster: kind, issuer: https://kubernetes.default.svc.cluster.local,
          jwks: `+server+`/openid/v1/jwks, ca_file: `+s.clusterCA()+`, audience: port49, namespaces: [`+ns+`]}
   revocations_file: `+filepath.Join(dir, "revocations.json")+`

@@ -37,7 +37,7 @@ services:
       - ${PORT49_COMPOSE_LOCAL}/oxidized:/oxhome/.config/oxidized
       - ${PORT49_COMPOSE_LOCAL}/oxidized/known_hosts:/oxhome/.ssh/known_hosts:ro
 
-  # One-shot, as root, as setup is: the workload CA the broker's machine verifier
+  # One-shot, as root, as setup is: the workload CA the broker's workload verifier
   # trusts, into a volume of its own owned by the broker's user (uid 65532). The
   # broker refuses a trust anchor owned by any other uid, and a bind mount of the
   # host user's file is owned by that user.

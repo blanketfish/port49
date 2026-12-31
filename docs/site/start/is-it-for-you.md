@@ -62,6 +62,10 @@ The people who administer port49 also need a [YubiKey](../use/hardware-keys.md).
 Each device falls back to its local accounts, as it does with TACACS+ today. [Try it once on each type of
 device](../install/device/index.md#break-glass-password) before you need it.
 
+## For your security team
+
+The [threat model](../reference/threat-model.md) says what port49 protects, what an attacker gets from each part, and how it was tested.
+
 ## Versions
 
 port49 is new: `v0.1.0` will be the first beta. Until `1.0.0` a new version may change the configuration, and its release notes say how

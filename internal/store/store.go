@@ -1246,13 +1246,20 @@ type Enrollments interface {
 	SecondFactorPrincipals(ctx context.Context) ([]string, error)
 	// GetUnlock is when an operator last cleared principal's failed
 	// sign-ins (port49 directory unlock; plan 11a, R15), or ErrNotFound. A
-	// principal and a time: no secret, kept in the clear.
+	// principal and a time; the sealing layer seals the time to the person and
+	// reads that one (decision 92).
 	GetUnlock(ctx context.Context, principal string) (time.Time, error)
 	// PutUnlock records an unlock of principal at at, or a nanosecond after
 	// the unlock standing when at is not later: every unlock advances the
 	// record, whatever the writer's clock (plan 11a, R15). An empty principal
 	// is ErrNoPrincipal and a zero at ErrBadUnlock.
 	PutUnlock(ctx context.Context, principal string, at time.Time) error
+	// GetUnlockSealed and PutUnlockSealed keep what the sealing layer seals to
+	// the unlock standing for principal (decision 92): the layer reads the
+	// unlock by it and counts a time with none, or one that does not open, as
+	// no unlock. PutUnlockSealed on a principal with no unlock is ErrNotFound.
+	GetUnlockSealed(ctx context.Context, principal string) ([]byte, error)
+	PutUnlockSealed(ctx context.Context, principal string, sealed []byte) error
 	GetEnrollmentMark(ctx context.Context) (EnrollmentMark, error) // ErrNotFound when none
 	// CreateEnrollmentMark writes m only where the store has no mark, no
 	// record and (the file) no file, lost or not; ErrConflict otherwise,
@@ -1642,10 +1649,16 @@ type Logout struct {
 // fingerprint and the agent session's SHA-256, then "/" and the method; At
 // is when the person proved. It holds no identity in the clear and no
 // secret.
+//
+// Sealed is the method and the time sealed to Key by the encryption layer
+// (internal/store/crypt). A backend keeps it beside the clear At, which it
+// orders writes by, and gives it back; the layer above reads the sealed
+// method and time and ignores the clear ones.
 type MFAProof struct {
 	Key    string
 	Method string
 	At     time.Time
+	Sealed []byte
 }
 
 // ErrNoKey is a record written with an empty key.

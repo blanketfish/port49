@@ -1879,9 +1879,9 @@ func TestARefusedCompositionRevokesOnRefresh(t *testing.T) {
 	}
 }
 
-// A machine principal (app:) is judged as MemberOf under a directory, and
+// A workload principal (app:) is judged as MemberOf under a directory, and
 // keeps its context (pre-flight I-10).
-func TestAMachinePrincipalIsJudgedWithoutTheDirectory(t *testing.T) {
+func TestAWorkloadPrincipalIsJudgedWithoutTheDirectory(t *testing.T) {
 	f, r := groupFixture(t, nil, nil)
 	ci := directory.Answer{Membership: store.Membership{Principal: "app:ci-runner", Username: "ci"}}
 	pol := f.b.Policy.Load()
@@ -1912,10 +1912,10 @@ func TestAMachinePrincipalIsJudgedWithoutTheDirectory(t *testing.T) {
 		t.Fatalf("%+v %v", rep, err)
 	}
 	if got := f.context(t, "leaf1", "ci"); !got.RevokedAt.IsZero() {
-		t.Fatalf("a machine principal's context was revoked: %+v", got)
+		t.Fatalf("a workload principal's context was revoked: %+v", got)
 	}
 	if n := r.Calls.Load(); n != 0 {
-		t.Fatalf("a machine principal reached the directory %d times", n)
+		t.Fatalf("a workload principal reached the directory %d times", n)
 	}
 }
 

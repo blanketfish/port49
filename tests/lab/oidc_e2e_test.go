@@ -33,7 +33,7 @@ const oidcE2EClaim = "A person who logs in at Keycloak exchanges the ID token fo
 	"certificate and logs in to the device with it; a logout at Keycloak reaches the broker by back-channel and the " +
 	"open session's next command is denied credential_revoked; a new login once clock_skew has passed works (an " +
 	"immediate one is refused, for the sub record every Keycloak logout writes); and a client-credentials token of the " +
-	"listed client mints for the machine subject (plan 7h Task 16; policy engine spec §14); Keycloak's admin sign-out " +
+	"listed client mints for the workload subject (plan 7h Task 16; policy engine spec §14); Keycloak's admin sign-out " +
 	"of a user holding two sessions sends one logout token naming one session and the subject, and the broker ends both " +
 	"sessions (ruling 13, spec §5.1.4); and a burst of eight back-channel logouts, one per session ended back to back, " +
 	"all reach the broker and all apply, none lost to a reused connection (plan 7h final review F1). The refresh of an " +
@@ -76,7 +76,7 @@ func oidcE2EFiles(files map[string]string) error {
         principal_claim: email
         principal_domains: [corp.example.com]
         ca_file: /etc/port49-oidc/idp-ca.pem
-    machines:
+    workloads:
       - type: oidc
         issuer: https://keycloak.port49.lab:18443/realms/port49-lab
         audience: "api://port49-svc"
@@ -369,13 +369,13 @@ func oidcEndToEnd(t *testing.T, l *lab) {
 	cell("4, 4b, 4a. a prompt=login ID token at POST /v1/refresh", "not measured: retired with the bearer refresh "+
 		"(decision 56 ruling 4); the certificate's refresh is L56's")
 
-	// ---- 5. A machine mints with a client-credentials token of its listed
+	// ---- 5. A workload mints with a client-credentials token of its listed
 	// client, whose sub is the pinned service account (Ruling 21).
 	svc := kc.ServiceToken(t)
 	tok3, said3 := br.mint(t, svc, l.p.node)
 	cell("5. client-credentials token, POST /v1/tokens", said3)
 	if tok3 == "" || !strings.Contains(said3, "app:port49-svc") {
-		fail("the machine's mint: %s", said3)
+		fail("the workload's mint: %s", said3)
 	}
 
 	// ---- 6. Admin sign-out of a user with two sessions: one token names one

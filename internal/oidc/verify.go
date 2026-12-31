@@ -370,7 +370,7 @@ func (v *Verifier) verifyClaims(ctx context.Context, j *JWS, t Timing, now time.
 	// From here every claim is the provider's, and may be said.
 	// typ is an allowlist (RFC 8725 §3.11; decision 39 ruling 2).
 	typ := strings.TrimPrefix(strings.ToLower(j.Header.Typ), "application/")
-	if !(typ == "" || typ == "jwt" || (v.Domain == Machines && v.Kind != KindK8s && typ == "at+jwt")) {
+	if !(typ == "" || typ == "jwt" || (v.Domain == Workloads && v.Kind != KindK8s && typ == "at+jwt")) {
 		return Assertion{}, refuse(ErrInvalid, "invalid", "its typ %q is not one a %s verifier accepts (RFC 8725 §3.11)",
 			printsafe.Line(typ, 40), v.Domain)
 	}
@@ -397,7 +397,7 @@ func (v *Verifier) verifyClaims(ctx context.Context, j *JWS, t Timing, now time.
 		if r := humanAudience(auds, c.Azp, v.ClientID); r != nil {
 			return Assertion{}, r
 		}
-	case Machines:
+	case Workloads:
 		if v.Kind == KindK8s && (len(auds) != 1 || auds[0] != v.Audience) {
 			return Assertion{}, refuseK8s(ErrInvalid, "invalid", "its aud is not exactly [%s]: a token another "+
 				"audience accepts could be replayed here", v.Audience)
@@ -464,7 +464,7 @@ func (v *Verifier) verifyClaims(ctx context.Context, j *JWS, t Timing, now time.
 				printsafe.Line(p, 120), iss, strings.Join(v.PrincipalDomains, ", "))
 		}
 		a.Principal = p
-	case Machines:
+	case Workloads:
 		if v.Kind == KindK8s {
 			p, b, r := v.serviceAccount(all, c.Sub)
 			if r != nil {
@@ -476,15 +476,15 @@ func (v *Verifier) verifyClaims(ctx context.Context, j *JWS, t Timing, now time.
 		}
 		// Ruling 21: a client-credentials token of a listed client, never a
 		// person's delegated token for it.
-		for _, name := range MachineSessionClaims {
+		for _, name := range WorkloadSessionClaims {
 			if _, ok := all[name]; ok {
 				return Assertion{}, refuse(ErrInvalid, "invalid", "it carries %s, a person's session or delegated "+
-					"grant: a person's token is never a machine's", name)
+					"grant: a person's token is never a workload's", name)
 			}
 		}
 		if c.Idtyp != "" && c.Idtyp != "app" {
 			return Assertion{}, refuse(ErrInvalid, "invalid", "its idtyp %q is not app: a person's token is never a "+
-				"machine's", printsafe.Line(c.Idtyp, 20))
+				"workload's", printsafe.Line(c.Idtyp, 20))
 		}
 		if c.Azp != "" && c.ClientID != "" && c.Azp != c.ClientID {
 			return Assertion{}, refuse(ErrInvalid, "invalid", "its azp and client_id name two clients")
@@ -500,7 +500,7 @@ func (v *Verifier) verifyClaims(ctx context.Context, j *JWS, t Timing, now time.
 		mc, listed := v.Client(id)
 		switch {
 		case !listed:
-			return Assertion{}, refuse(ErrInvalid, "invalid", "its client %s is not one %s's machine verifier "+
+			return Assertion{}, refuse(ErrInvalid, "invalid", "its client %s is not one %s's workload verifier "+
 				"(audience %s) lists in clients", id, iss, v.Audience)
 		case c.Sub != mc.Sub:
 			return Assertion{}, refuse(ErrInvalid, "invalid", "its sub is not the one pinned for client %s: a token "+

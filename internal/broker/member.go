@@ -51,14 +51,14 @@ func (b *Broker) BindMap(ctx context.Context, cs tls.ConnectionState, _ store.Cr
 	if len(cs.VerifiedChains) == 0 || len(cs.VerifiedChains[0]) == 0 {
 		return directory.Answer{}, directoryRefusal(directory.ErrUnmapped)
 	}
-	machine, chainErr := b.machineChain(&cs)
+	workload, chainErr := b.workloadChain(&cs)
 	switch {
 	case chainErr != nil:
 		// A chain no verifier may take (both anchors) is no one's, so the
 		// directory is not asked either (spec §5.7).
 		return directory.Answer{}, &BindRefusal{Status: http.StatusUnauthorized, Reason: decision.TrustDomainUnresolved,
 			Error: string(decision.TrustDomainUnresolved), Detail: printsafe.Line(chainErr.Error(), 300)}
-	case machine:
+	case workload:
 		// Defence in depth behind Listener.Caller (pre-flight I-4): a workload
 		// is never mapped through the directory (decision 40 ruling 5).
 		return directory.Answer{}, &BindRefusal{Status: http.StatusUnauthorized, Reason: decision.IdentityUnmapped,
@@ -83,7 +83,7 @@ func member(a directory.Answer) policy.Member {
 
 // workloadMapped reports whether principal is a workload this broker resolves
 // through the directory (decision 41 ruling 1): a SPIFFE ID, with the x509
-// machine verifier's directory: configured.
+// workload verifier's directory: configured.
 func (b *Broker) workloadMapped(principal string) bool {
 	return b.Directory != nil && b.Directory.Cfg.Workload != nil && directory.IsWorkload(principal)
 }
@@ -94,14 +94,14 @@ func (b *Broker) workloadMapped(principal string) bool {
 // directory.ErrUsernameTaken when a subject declares that, the declared one
 // standing (decision 38 ruling 3).
 func workloadMember(pol *policy.Policy, a directory.Answer) (policy.Member, error) {
-	m := policy.Member{Principal: a.Principal, Domain: policy.DomainMachines, Directory: true, Username: a.Username,
+	m := policy.Member{Principal: a.Principal, Domain: policy.DomainWorkloads, Directory: true, Username: a.Username,
 		GroupDNs: a.GroupDNs, GroupNames: a.GroupNames}
 	if u := pol.DeclaredFor(a.Principal); u != "" {
 		m.Username = u
 		return m, nil
 	}
 	if who, ok := pol.DeclaredUsernames()[a.Username]; ok && a.Username != "" {
-		return policy.Member{Principal: a.Principal, Domain: policy.DomainMachines, Directory: true},
+		return policy.Member{Principal: a.Principal, Domain: policy.DomainWorkloads, Directory: true},
 			fmt.Errorf("%w: the directory derives username %q for %s, which subject %q declares",
 				directory.ErrUsernameTaken, a.Username, printsafe.Line(a.Principal, 300), who)
 	}
@@ -116,7 +116,7 @@ func workloadMember(pol *policy.Policy, a directory.Answer) (policy.Member, erro
 // 4); the member it returns is the one to judge. Anyone else is refused
 // directory.ErrUsernameTaken when a subject now declares its username.
 func heldCollision(pol *policy.Policy, m policy.Member, answer *directory.Answer) (policy.Member, error) {
-	if m.Domain == policy.DomainMachines && answer != nil {
+	if m.Domain == policy.DomainWorkloads && answer != nil {
 		return workloadMember(pol, *answer)
 	}
 	if m.Directory && pol.DeclaredUsernames()[m.Username] != "" {
@@ -128,7 +128,7 @@ func heldCollision(pol *policy.Policy, m policy.Member, answer *directory.Answer
 // memberFor is the membership one request resolves with. A request on a
 // held connection reads the pinned principal's membership again (fresh, or
 // grace): group membership is resolved at mint time (design §7), not at
-// bind. Without a directory, or for a machine principal the workload
+// bind. Without a directory, or for a workload principal the workload
 // mapping does not cover, it is MemberOf(principal) and the answer is nil
 // (pre-flight I-10; decision 41 ruling 1).
 func (b *Broker) memberFor(ctx context.Context, principal string) (policy.Member, *directory.Answer, error) {

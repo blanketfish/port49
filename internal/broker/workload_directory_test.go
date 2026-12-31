@@ -17,7 +17,7 @@ import (
 	"github.com/blanketfish/port49/internal/testpki"
 )
 
-// mappedPolicy: a human group subject and a machine_group subject.
+// mappedPolicy: a human group subject and a workload_group subject.
 const mappedPolicy = `
 platform_set: 1.4.0
 scopes:
@@ -27,7 +27,7 @@ roles:
   - {name: backup, privilege: admin, permit: ["show running-config", "show version"]}
 subjects:
   - {name: ops, group: secret-group, token_ttl: 60s}
-  - {name: backup_hosts, machine_group: backup-hosts, token_ttl: 60s}
+  - {name: backup_hosts, workload_group: backup-hosts, token_ttl: 60s}
 grants:
   - {subject: ops, scope: all_devices, roles: [network_admin], max_privilege: admin}
   - {subject: backup_hosts, scope: all_devices, roles: [backup], max_privilege: admin}
@@ -64,11 +64,11 @@ func processLog(t *testing.T) *lockedBuffer {
 
 // Opt-in (decision 41 ruling 1; the brief's pin): with broker.directory and no
 // workload mapping, a workload is plan 8's. It mints with every server down,
-// the resolver is never asked, and a machine_group subject matches it not.
+// the resolver is never asked, and a workload_group subject matches it not.
 func TestWithoutTheMappingAWorkloadNeverReachesTheDirectory(t *testing.T) {
 	f, wca, w := newWorkloadFixture(t)
 	f.loadPolicy(t, strings.Replace(workloadPolicy, "grants:\n",
-		"  - {name: backup_hosts, machine_group: backup-hosts, token_ttl: 60s}\ngrants:\n", 1)+
+		"  - {name: backup_hosts, workload_group: backup-hosts, token_ttl: 60s}\ngrants:\n", 1)+
 		"  - {subject: backup_hosts, scope: all_devices, roles: [network_admin], max_privilege: admin}\n")
 	r := directory.ForTestsStaticResolver(f.st, nil, directory.ErrUnavailable)
 	f.b.Directory = r // a directory for people, none for workloads
@@ -82,9 +82,9 @@ func TestWithoutTheMappingAWorkloadNeverReachesTheDirectory(t *testing.T) {
 	}
 }
 
-// A mapped workload mints through its machine_group, under its entry's
+// A mapped workload mints through its workload_group, under its entry's
 // username; no token reaches the decision log or the process log.
-func TestAMappedWorkloadMintsThroughItsMachineGroup(t *testing.T) {
+func TestAMappedWorkloadMintsThroughItsWorkloadGroup(t *testing.T) {
 	f, wca, w := newWorkloadFixture(t)
 	f.loadPolicy(t, mappedPolicy)
 	r := f.mapped(wca, map[string]directory.Answer{workloadID: workloadAnswer("svc-oxidized-01", "backup-hosts")}, nil)
@@ -104,7 +104,7 @@ func TestAMappedWorkloadMintsThroughItsMachineGroup(t *testing.T) {
 }
 
 // Both directions (decision 41 ruling 5; Review Focus 3): a workload in a
-// human group: subject's group gets none of it; a person in a machine_group's
+// human group: subject's group gets none of it; a person in a workload_group's
 // group gets none of it.
 func TestAWorkloadNeverMatchesAHumanGroup(t *testing.T) {
 	f, wca, w := newWorkloadFixture(t)
@@ -116,7 +116,7 @@ func TestAWorkloadNeverMatchesAHumanGroup(t *testing.T) {
 	}
 }
 
-func TestAPersonNeverMatchesAMachineGroup(t *testing.T) {
+func TestAPersonNeverMatchesAWorkloadGroup(t *testing.T) {
 	f, wca, _ := newWorkloadFixture(t)
 	f.loadPolicy(t, mappedPolicy)
 	alice := answerFor(alicePrincipal, "alice")
@@ -130,7 +130,7 @@ func TestAPersonNeverMatchesAMachineGroup(t *testing.T) {
 
 // Declared wins (decision 41 ruling 4; Review Focus 2): a workload whose own
 // subject declares the username its entry also holds mints under it, never
-// refused against itself, and composes its identity and machine_group grants.
+// refused against itself, and composes its identity and workload_group grants.
 func TestAWorkloadsOwnDeclaredUsernameIsNoCollision(t *testing.T) {
 	f, wca, w := newWorkloadFixture(t)
 	f.loadPolicy(t, strings.Replace(mappedPolicy, "grants:\n",
@@ -231,7 +231,7 @@ func TestASessionRefreshSettlesAWorkloadsUsernameAsTheMintDoes(t *testing.T) {
 	}
 	other := a
 	other.Principal = "spiffe://corp.example.com/host/other"
-	om := policy.Member{Principal: other.Principal, Domain: policy.DomainMachines, Directory: true,
+	om := policy.Member{Principal: other.Principal, Domain: policy.DomainWorkloads, Directory: true,
 		Username: "svc-oxidized", GroupNames: other.GroupNames}
 	if _, err := f.b.RefreshSession(context.Background(), om, &other, store.Credential{Method: "certificate"}, f.b.Now(),
 		nil, nil, "", nil); !errors.Is(err, directory.ErrUsernameTaken) {

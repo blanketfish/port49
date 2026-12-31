@@ -18,7 +18,7 @@ import (
 	"github.com/blanketfish/port49/internal/store/memory"
 )
 
-// identityCfg is broker.identity with a human and a machine verifier at
+// identityCfg is broker.identity with a human and a workload verifier at
 // iss, its CA in a file, on a broker whose state is kept in dir.
 func identityCfg(t *testing.T, iss *oidctest.Issuer, dir string) *oidc.Config {
 	t.Helper()
@@ -27,8 +27,8 @@ func identityCfg(t *testing.T, iss *oidctest.Issuer, dir string) *oidc.Config {
 		{Domain: oidc.Humans, Issuer: iss.URL, ClientID: "port49-cli", PrincipalClaim: oidc.ClaimEmail,
 			PrincipalDomains: []string{"corp.example.com"}, Scopes: []string{"openid", "email"},
 			Algorithms: []oidc.Alg{oidc.RS256}, CAFile: ca},
-		{Domain: oidc.Machines, Issuer: iss.URL, Audience: "api://port49-svc",
-			Clients:    []oidc.MachineClient{{ClientID: "oxidized", Sub: "5f3c2d1e-0000-4000-8000-000000000049"}},
+		{Domain: oidc.Workloads, Issuer: iss.URL, Audience: "api://port49-svc",
+			Clients:    []oidc.WorkloadClient{{ClientID: "oxidized", Sub: "5f3c2d1e-0000-4000-8000-000000000049"}},
 			Algorithms: []oidc.Alg{oidc.RS256}, CAFile: ca}}}
 }
 
@@ -37,14 +37,14 @@ func TestTheIdentityStartLines(t *testing.T) {
 	dir := t.TempDir()
 	cfg := brokerConfig(t, directoryPolicy)
 	cfg.Broker.Identity = identityCfg(t, iss, dir)
-	cfg.Broker.Identity.OIDC[1].CAFile = "" // the machine verifier trusts the system roots
+	cfg.Broker.Identity.OIDC[1].CAFile = "" // the workload verifier trusts the system roots
 	var out syncBuffer
 	announceIdentity(&out, "port49-broker", cfg, nil)
 	got := out.String()
 	for _, want := range []string{
 		"port49-broker: identity: humans: certificate (client CA /etc/port49/clients-ca.pem); oidc " + iss.URL +
 			" (client_id port49-cli, principal from email in corp.example.com, email_verified required; algorithms RS256)\n",
-		"port49-broker: identity: machines: oidc " + iss.URL + " (audience api://port49-svc; clients oxidized (sub " +
+		"port49-broker: identity: workloads: oidc " + iss.URL + " (audience api://port49-svc; clients oxidized (sub " +
 			"5f3c2d1e-0000-4000-8000-000000000049); principal app:<azp>; algorithms RS256)\n",
 		"the principal claim must be one only the identity provider's administrators can set",
 		"turn off \"trust email\"",
@@ -164,7 +164,7 @@ func TestAMalformedProxyIsSaidMalformedNotAbsent(t *testing.T) {
 
 func k8sConfig() config.Config {
 	return config.Config{Broker: &config.BrokerConfig{Identity: &oidc.Config{Timing: oidc.DefaultTiming,
-		K8s: []oidc.VerifierConfig{{Domain: oidc.Machines, Kind: oidc.KindK8s, Cluster: "l69_a", Issuer: "https://l69-a.port49.lab",
+		K8s: []oidc.VerifierConfig{{Domain: oidc.Workloads, Kind: oidc.KindK8s, Cluster: "l69_a", Issuer: "https://l69-a.port49.lab",
 			JWKS: "https://10.0.0.10:6443/openid/v1/jwks", Audience: "port49", Namespaces: []string{"netops"},
 			Algorithms: []oidc.Alg{oidc.RS256}, CAFile: "/etc/port49/l69-a-ca.pem"}}}}}
 }
@@ -173,7 +173,7 @@ func TestTheStartSaysEachCluster(t *testing.T) {
 	var out strings.Builder
 	announceIdentity(&out, "port49-broker", k8sConfig(), nil)
 	for _, want := range []string{
-		"port49-broker: identity: machines: k8s cluster l69_a (issuer https://l69-a.port49.lab; keys from " +
+		"port49-broker: identity: workloads: k8s cluster l69_a (issuer https://l69-a.port49.lab; keys from " +
 			"https://10.0.0.10:6443/openid/v1/jwks; audience port49; namespaces netops; principal " +
 			"system:serviceaccount:<namespace>:<name>; algorithms RS256)",
 		"port49-broker: identity: k8s namespaces: netops: l69_a\n",
@@ -264,7 +264,7 @@ grants:
 	cfg.Broker.Identity.X509AnchorFile = "/a.pem"
 	announceServiceAccountIdentities(&out, "port49d", cfg, pol)
 	if !strings.Contains(out.String(), "2 service account identities mint for no one") ||
-		!strings.Contains(out.String(), "no broker.identity.machines k8s verifier is configured") {
+		!strings.Contains(out.String(), "no broker.identity.workloads k8s verifier is configured") {
 		t.Fatalf("%q", out.String())
 	}
 }

@@ -38,7 +38,7 @@ type Config struct {
 	EndWarningSeconds int `json:"end_warning_seconds,omitempty"`
 	// OIDC is each human OIDC verifier a public client may authenticate
 	// against (plan 7h; design §17): discovery data, never fleet data.
-	// Machine verifiers are not listed.
+	// Workload verifiers are not listed.
 	OIDC []OIDCProvider `json:"oidc,omitempty"`
 	// Issuance is set when the broker issues a person a certificate over an
 	// OIDC sign-in (plan 9b; spec §13 decision 43 ruling 18).

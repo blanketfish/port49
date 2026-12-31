@@ -10,7 +10,7 @@ points where the agent must stop and ask, and what it must never do. It holds no
 links to the page that has them. Read [Rules for an agent at a device](rules.md) first: they hold here too.
 
 If a check fails, stop and report. A check that prints nothing, or a command that does not exist on the
-machine, is a failed check.
+workload, is a failed check.
 
 ## What the agent never does
 
@@ -40,7 +40,7 @@ Follow the install steps in this order. Each row says what the agent does and wh
 Two extra steps belong to the agent's own access:
 
 - **Between steps 3 and 4: give the agent an identity.** A human issues the agent's certificate and adds
-  its verifier to the broker ([Script and machine identities](../install/script-identities.md)). The agent installs its client
+  its verifier to the broker ([Script and service identities](../install/script-identities.md)). The agent installs its client
   ([Install the client](../use/install-client.md)) and passes the key file's path to the tooling without
   opening it.
 - **After step 6: a smoke login.** Run the one `show` command of
@@ -160,7 +160,7 @@ issue a certificate for `alice@example.com`. So port49 refuses to load a weak ki
 4. For workloads, the rules are:
     - A workload never authenticates with a directory password.
     - The verifier's `filter` keeps a person-like service account out.
-    - Directory groups reach a workload only as a `machine_group:` subject, which you opt into per
+    - Directory groups reach a workload only as a `workload_group:` subject, which you opt into per
       verifier, so a workload cannot inherit a person's grants by any route.
 
 ### What is trusted, and what is not
@@ -176,22 +176,22 @@ issue a certificate for `alice@example.com`. So port49 refuses to load a weak ki
     `spiffe://example.com/backup` are workloads. So a [policy](../operate/policy/roles-scopes-grants.md) test can check, with no
     credential, that a grant for people never matches a workload.
 
-### Machines
+### Workloads
 
 A workload cannot sign in interactively and has no directory password. Three mechanisms cover it, and
-[`port49 workload token`](../reference/commands/port49.md#port49-workload-token) mints with no agent for any of them. [Script and machine identities](../install/script-identities.md) sets each
+[`port49 workload token`](../reference/commands/port49.md#port49-workload-token) mints with no agent for any of them. [Script and service identities](../install/script-identities.md) sets each
 one up.
 
 - **Kubernetes service account tokens** are the first choice inside a cluster. The broker checks a
   projected token with the audience `port49` against the cluster's published keys. The principal is
   `system:serviceaccount:<namespace>:<name>`. No secret sits at rest.
-- **Workload certificates** are for hosts outside a cluster. The `certificate` machine verifier has its own trust
+- **Workload certificates** are for hosts outside a cluster. The `certificate` workload verifier has its own trust
   anchor. The principal is the certificate's one URI SAN, a SPIFFE ID.
-- **A machine OIDC client** is for a workload that gets its token from your identity provider. The
+- **A workload OIDC client** is for a workload that gets its token from your identity provider. The
   verifier lists the client ids it accepts, each tied to its subject. The principal is `app:<client_id>`.
 
 A workload's access is its own principal subject's in policy. It can be mapped to a directory entry for
-group membership, but only to a machine-scoped group.
+group membership, but only to a workload-scoped group.
 
 A deleted service account's token stays valid until its own expiry or [`broker.identity.max_token_age`](../reference/config/port49d.md#broker-identity-max_token_age),
 whichever comes first. To stop it sooner, [revoke](../start/background/revocation.md) the principal.
