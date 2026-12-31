@@ -67,8 +67,8 @@ func TestARecordThatIsNotJSONIsRepaired(t *testing.T) {
 		t.Fatalf("a once-only record after it was taken: %v %v", ok, err)
 	}
 	garble(s.k.once("handle y"))
-	if ok, err := s.PutOnce(ctx, "handle y", []byte("v"), time.Hour); !ok || err != nil {
-		t.Fatalf("a once-only record written over one that is not JSON: %v %v", ok, err)
+	if ok, err := s.PutOnce(ctx, "handle y", []byte("v"), time.Hour); ok || err == nil {
+		t.Fatalf("a once-only record that is not JSON may mark a use, so it must not be written over: %v %v", ok, err)
 	}
 
 	garble(s.k.unlock("user:a"))
