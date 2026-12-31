@@ -1654,11 +1654,6 @@ type MFAProof struct {
 	Sealed []byte
 }
 
-// ProvedOncePrefix starts the key of a proved challenge's once-only record
-// (internal/broker/mfa.go, provedKey). The encryption layer seals the value
-// under a key with this prefix, and no other once-only record's.
-const ProvedOncePrefix = "plm-proved/"
-
 // ErrNoKey is a record written with an empty key.
 var ErrNoKey = errors.New("store: a record with no key")
 
