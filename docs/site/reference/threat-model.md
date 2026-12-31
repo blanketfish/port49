@@ -76,14 +76,15 @@ If two parts run on one server, someone with root there has both. port49d and th
 ### A person's computer {#a-persons-computer}
 
 - **They can** log in to every device that the person may use, and copy a private key that is in a file. The copy works until the certificate ends.
-- **They can't** copy a key that is on a YubiKey, or run an admin command that needs a touch. On devices where you ask for
-  [a touch at each login](../install/second-factor-per-login.md), they need the person's touch too.
+- **They can't** copy a key that is on a YubiKey, or touch it. Admin commands that change something need a touch, and so do logins to devices where you
+  [ask for one](../install/second-factor-per-login.md). But one touch can cover several logins for a time you set
+  ([`reuse_for`](config/policy.md#scopes-per_login_mfa-reuse_for)), and a program on the computer can wait until the person touches the key.
 - **You notice** logins in the decision log that the person didn't make. No alert tells you.
 - **Do:** revoke the person, and close the sessions that the answer lists.
 
 ### A person's session {#a-persons-session}
 
-The agent, a small program on the person's computer, holds the session. Only programs of the same user can reach it.
+The agent, a small program on the person's computer, holds the session. Only programs of that user, and root, can reach it.
 
 - **They can** ask it for tokens, as the person can, until the session ends: 12 hours by default.
 - **They can't** take the session to another computer through the agent. An admin command that changes something needs a touch,
@@ -105,7 +106,7 @@ The agent, a small program on the person's computer, holds the session. Only pro
 
 - **They can** read every token that someone types into it, and its TACACS+ key. If other devices have the same key, they can also read those
   devices' TACACS+ traffic and answer in port49d's place, if they can get between them.
-- **They can't** use the tokens elsewhere, or learn anyone's company password: it is never sent to a device.
+- **They can't** use the tokens elsewhere, or learn a company password from port49: it never sends one to a device.
 - **You notice** little through port49. A login that port49 never saw raises
   [`port49_accounting_foreign`](alerts.md#port49_accounting_foreign), if the device still reports it.
 - **Do:** [change its TACACS+ key](../operate/keys/device-key.md#leaked) everywhere it is used. Beforehand, give your most important devices
@@ -113,8 +114,8 @@ The agent, a small program on the person's computer, holds the session. Only pro
 
 ### port49d {#port49d}
 
-- **They can** let anyone into every device that uses this server, with any rights. They have the TACACS+ keys and the encryption key, and see
-  each token as it is used.
+- **They can** let anyone into every device, with any rights, also through your other port49d servers: they have the encryption key and may write logins and
+  tokens to etcd. They have the TACACS+ keys too, and see each token as it is used.
 - **They can't** get a certificate or a directory password from it, sign a device list, or undo a revocation of a person in etcd: port49d's etcd user
   may only read those.
 - **You notice** logins on devices that have no matching `mint` record from the broker. Send the logs of the devices and of port49 to another
@@ -138,8 +139,8 @@ The agent, a small program on the person's computer, holds the session. Only pro
 - **They can't** read tokens, sessions, group memberships or authenticator secrets without the encryption key. With it, they can read them all.
 - **With write access, they can** delete records, which ends sessions, put back older ones, and undo revocations. Treat the right to write to etcd as you
   treat admin access to port49 itself.
-- **Even then they can't** use another person's token, raise anyone's rights or fake the touch for a login without the encryption key. Each such record is
-  encrypted for one person and one use, so a changed or moved one doesn't open.
+- **Even then they can't** use another person's token, give anyone rights they never had, or fake the touch for a login, without the encryption key. Each such
+  record is encrypted for one person and one purpose, so a changed or moved one doesn't open.
 - **You notice** alerts such as [`port49_crypt_context_open_failures`](alerts.md#port49_crypt_context_open_failures) if records were damaged. A stolen
   copy leaves no sign in port49.
 - **Do:** [replace etcd's certificates](../operate/keys/etcd-certificates.md#leaked). Keep the encryption key
@@ -148,9 +149,11 @@ The agent, a small program on the person's computer, holds the session. Only pro
 ### The inventory service, or NetBox and Nautobot {#inventory}
 
 - **They can** change what port49 believes about a device: its address, site and role. The site and role can decide who gets in. If devices share a
-  TACACS+ key, another box can pass for one of them.
-- **They can't** get a token from it, or set a TACACS+ key in a device list from the inventory service: port49 refuses such a list. Large changes
-  [wait for approval](../operate/devices/held-changes.md) and a touch. port49d and the broker check the limits again.
+  TACACS+ key, another box can pass for one of them. `port49 ssh` connects to the address in the list, but refuses a device whose host key changed.
+- **Someone who only edits NetBox or Nautobot** can't make large changes at once: those [wait for approval](../operate/devices/held-changes.md) and a
+  touch. A few devices at a time go through.
+- **Someone who has the inventory service itself** gets past that limit, because port49d and the broker trust the lists it signs.
+- **Neither can** get a token from it, or give a device a TACACS+ key that your policy doesn't have: port49 refuses such a list.
 - **You notice** [`port49_inventory_privilege_changes`](alerts.md#port49_inventory_privilege_changes) and
   [`port49_inventory_address_moved`](alerts.md#port49_inventory_address_moved).
 - **Do:** undo the edit in the source. If the service itself was broken into, [replace its keys](../troubleshoot/inventory-key.md).
@@ -185,6 +188,7 @@ Someone copied one file, and has none of the servers. They also need to reach th
 | A TACACS+ key | Read the TACACS+ traffic of the devices that have it, and answer them in port49d's place, if they can get between them |
 | The issuing CA's, or that of the CA of people's certificates | Sign in as anyone |
 | The CA of scripts' certificates | Sign in as any script |
+| The encryption key | Nothing alone. With a copy of etcd or a backup, read all of it. With port49d's or the broker's certificate for etcd too, make a login on any device for anyone |
 | The inventory signing key | Sign a device list. port49d and the broker fetch lists only from the inventory service, so they need to pose as it too |
 | The token for NetBox or Nautobot | What that token may do there. port49 only needs to read |
 | The webhook secret | Start a sync, nothing more |
@@ -228,8 +232,8 @@ port49 uses the cryptography of Go's standard library.
 
 - **Libraries:** [`go.mod`](https://github.com/blanketfish/port49/blob/main/go.mod) has every one with its version. The main ones are etcd's client, gRPC, go-ldap,
   gokrb5 (Kerberos), go-tpm and the Prometheus client.
-- **Known vulnerabilities:** `make vulncheck` runs Go's `govulncheck` over the code that port49 uses. It runs on every change, and every day.
-- **List of components (SBOM):** each release archive has one beside it, in SPDX format, with the archive's name and `.spdx.json`. The container image carries its own.
+- **Known vulnerabilities:** `make vulncheck` runs Go's `govulncheck` over the code that port49 uses. It runs on every pull request, and every day.
+- **List of components (SBOM):** each release archive has one beside it, in SPDX 2.3 format, with the archive's name and `.spdx.json`. The container image carries its own.
 - **Proof of where a release was built:** the release workflow makes a signed build attestation for the archives, the packages, the lists of components, the container image and the Helm chart. Check a
   file with GitHub's CLI:
 
