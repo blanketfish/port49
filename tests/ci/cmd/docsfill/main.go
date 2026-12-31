@@ -52,18 +52,33 @@ func versionFor(ref string, tags []string) (version string, release bool) {
 	return "", false
 }
 
-// pages are the files the site is built from.
+// included is a page's line that takes in another Markdown file of the repository, or a part of one.
+var included = regexp.MustCompile(`(?m)^ *--8<-- "([^":]+\.md)(?::[^"]*)?"`)
+
+// pages are the files the site is built from: every page, and every Markdown file outside docs/site that a page includes.
 func pages(root string) ([]string, error) {
 	var out []string
-	err := filepath.WalkDir(filepath.Join(root, "docs", "site"), func(p string, d os.DirEntry, err error) error {
-		if err == nil && !d.IsDir() && strings.HasSuffix(p, ".md") {
-			out = append(out, p)
+	seen := map[string]bool{}
+	site := filepath.Join(root, "docs", "site")
+	err := filepath.WalkDir(site, func(p string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".md") {
+			return err
 		}
-		return err
+		out = append(out, p)
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		for _, m := range included.FindAllStringSubmatch(string(b), -1) {
+			f := filepath.Join(root, filepath.FromSlash(m[1]))
+			if inSite, _ := filepath.Rel(site, f); seen[f] || !strings.HasPrefix(inSite, "..") {
+				continue
+			}
+			seen[f] = true
+			out = append(out, f)
+		}
+		return nil
 	})
-	for _, p := range []string{"deploy/systemd/README.md", "deploy/compose/README.md", "deploy/helm/port49/README.md", "deploy/device-aaa/README.md"} {
-		out = append(out, filepath.Join(root, filepath.FromSlash(p)))
-	}
 	return out, err
 }
 
