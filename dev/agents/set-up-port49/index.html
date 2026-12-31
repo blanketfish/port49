@@ -2217,7 +2217,7 @@
   <span class="md-ellipsis">
     
   
-    Script and machine identities
+    Script and service identities
   
 
     
@@ -5503,10 +5503,10 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#machines" class="md-nav__link">
+  <a href="#workloads" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Machines
+        Workloads
       
     </span>
   </a>
@@ -5543,7 +5543,7 @@
 points where the agent must stop and ask, and what it must never do. It holds no install commands. Each step
 links to the page that has them. Read <a href="../rules/">Rules for an agent at a device</a> first: they hold here too.</p>
 <p>If a check fails, stop and report. A check that prints nothing, or a command that does not exist on the
-machine, is a failed check.</p>
+workload, is a failed check.</p>
 <h2 id="what-the-agent-never-does">What the agent never does<a class="headerlink" href="#what-the-agent-never-does" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Never create, read, copy, print or rotate a secret, a key file, a token or a password.</li>
@@ -5618,7 +5618,7 @@ machine, is a failed check.</p>
 <p>Two extra steps belong to the agent's own access:</p>
 <ul>
 <li><strong>Between steps 3 and 4: give the agent an identity.</strong> A human issues the agent's certificate and adds
-  its verifier to the broker (<a href="../../install/script-identities/">Script and machine identities</a>). The agent installs its client
+  its verifier to the broker (<a href="../../install/script-identities/">Script and service identities</a>). The agent installs its client
   (<a href="../../use/install-client/">Install the client</a>) and passes the key file's path to the tooling without
   opening it.</li>
 <li><strong>After step 6: a smoke login.</strong> Run the one <code>show</code> command of
@@ -5730,7 +5730,7 @@ issue a certificate for <code>alice@example.com</code>. So port49 refuses to loa
 <li>For workloads, the rules are:<ul>
 <li>A workload never authenticates with a directory password.</li>
 <li>The verifier's <code>filter</code> keeps a person-like service account out.</li>
-<li>Directory groups reach a workload only as a <code>machine_group:</code> subject, which you opt into per
+<li>Directory groups reach a workload only as a <code>workload_group:</code> subject, which you opt into per
   verifier, so a workload cannot inherit a person's grants by any route.</li>
 </ul>
 </li>
@@ -5764,21 +5764,21 @@ issue a certificate for <code>alice@example.com</code>. So port49 refuses to loa
 <code>spiffe://example.com/backup</code> are workloads. So a <a href="../../operate/policy/roles-scopes-grants/">policy</a> test can check, with no
 credential, that a grant for people never matches a workload.</p>
 </div>
-<h3 id="machines">Machines<a class="headerlink" href="#machines" title="Permanent link">&para;</a></h3>
+<h3 id="workloads">Workloads<a class="headerlink" href="#workloads" title="Permanent link">&para;</a></h3>
 <p>A workload cannot sign in interactively and has no directory password. Three mechanisms cover it, and
-<a href="../../reference/commands/port49/#port49-workload-token"><code>port49 workload token</code></a> mints with no agent for any of them. <a href="../../install/script-identities/">Script and machine identities</a> sets each
+<a href="../../reference/commands/port49/#port49-workload-token"><code>port49 workload token</code></a> mints with no agent for any of them. <a href="../../install/script-identities/">Script and service identities</a> sets each
 one up.</p>
 <ul>
 <li><strong>Kubernetes service account tokens</strong> are the first choice inside a cluster. The broker checks a
   projected token with the audience <code>port49</code> against the cluster's published keys. The principal is
   <code>system:serviceaccount:&lt;namespace&gt;:&lt;name&gt;</code>. No secret sits at rest.</li>
-<li><strong>Workload certificates</strong> are for hosts outside a cluster. The <code>certificate</code> machine verifier has its own trust
+<li><strong>Workload certificates</strong> are for hosts outside a cluster. The <code>certificate</code> workload verifier has its own trust
   anchor. The principal is the certificate's one URI SAN, a SPIFFE ID.</li>
-<li><strong>A machine OIDC client</strong> is for a workload that gets its token from your identity provider. The
+<li><strong>A workload OIDC client</strong> is for a workload that gets its token from your identity provider. The
   verifier lists the client ids it accepts, each tied to its subject. The principal is <code>app:&lt;client_id&gt;</code>.</li>
 </ul>
 <p>A workload's access is its own principal subject's in policy. It can be mapped to a directory entry for
-group membership, but only to a machine-scoped group.</p>
+group membership, but only to a workload-scoped group.</p>
 <p>A deleted service account's token stays valid until its own expiry or <a href="../../reference/config/port49d/#broker-identity-max_token_age"><code>broker.identity.max_token_age</code></a>,
 whichever comes first. To stop it sooner, <a href="../../start/background/revocation/">revoke</a> the principal.</p>
 

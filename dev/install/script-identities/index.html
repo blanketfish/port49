@@ -27,7 +27,7 @@
     
     
       
-        <title>Script and machine identities - port49</title>
+        <title>Script and service identities - port49</title>
       
     
     
@@ -74,7 +74,7 @@
     <div data-md-component="skip">
       
         
-        <a href="#script-and-machine-identities" class="md-skip">
+        <a href="#script-and-service-identities" class="md-skip">
           Skip to content
         </a>
       
@@ -121,7 +121,7 @@
         <div class="md-header__topic" data-md-component="header-topic">
           <span class="md-ellipsis">
             
-              Script and machine identities
+              Script and service identities
             
           </span>
         </div>
@@ -2239,7 +2239,7 @@
   <span class="md-ellipsis">
     
   
-    Script and machine identities
+    Script and service identities
   
 
     
@@ -2257,7 +2257,7 @@
   <span class="md-ellipsis">
     
   
-    Script and machine identities
+    Script and service identities
   
 
     
@@ -5725,7 +5725,7 @@
   
 
 
-<h1 id="script-and-machine-identities">Script and machine identities<a class="headerlink" href="#script-and-machine-identities" title="Permanent link">&para;</a></h1>
+<h1 id="script-and-service-identities">Script and service identities<a class="headerlink" href="#script-and-service-identities" title="Permanent link">&para;</a></h1>
 <p>Let a script, a backup job or another service log in to your devices with its own name, not a person's. You can then limit, see and stop it
 without touching anyone's access.</p>
 <h2 id="1-choose-how-it-proves-who-it-is">1. Choose how it proves who it is<a class="headerlink" href="#1-choose-how-it-proves-who-it-is" title="Permanent link">&para;</a></h2>
@@ -5766,7 +5766,7 @@ already. We haven't tested SPIRE.</p>
 <div class="tabbed-block">
 <div class="highlight"><span class="filename">port49-broker.yaml</span><pre><span></span><code><span class="nt">broker</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">identity</span><span class="p">:</span>
-<span class="w">    </span><span class="nt">machines</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">workloads</span><span class="p">:</span>
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">k8s</span>
 <span class="w">        </span><span class="nt">cluster</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">us_east</span>
 <span class="w">        </span><span class="nt">issuer</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://kube.example.com</span>
@@ -5776,17 +5776,17 @@ already. We haven't tested SPIRE.</p>
 <span class="w">        </span><span class="nt">namespaces</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">netops</span><span class="p p-Indicator">]</span>
 </code></pre></div>
 <ul>
-<li><a href="../../reference/config/port49d/#broker-identity-machines-issuer"><code>issuer</code></a>: what the cluster calls itself in its tokens
+<li><a href="../../reference/config/port49d/#broker-identity-workloads-issuer"><code>issuer</code></a>: what the cluster calls itself in its tokens
   (<code>--service-account-issuer</code>). Each cluster needs its own.</li>
-<li><a href="../../reference/config/port49d/#broker-identity-machines-jwks"><code>jwks</code></a>: where the broker reads the cluster's public keys.</li>
-<li><a href="../../reference/config/port49d/#broker-identity-machines-namespaces"><code>namespaces</code></a>: whose service accounts may log in.</li>
+<li><a href="../../reference/config/port49d/#broker-identity-workloads-jwks"><code>jwks</code></a>: where the broker reads the cluster's public keys.</li>
+<li><a href="../../reference/config/port49d/#broker-identity-workloads-namespaces"><code>namespaces</code></a>: whose service accounts may log in.</li>
 </ul>
 <p>We tested this on kind only, not on GKE, EKS or AKS.</p>
 </div>
 <div class="tabbed-block">
 <div class="highlight"><span class="filename">port49-broker.yaml</span><pre><span></span><code><span class="nt">broker</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">identity</span><span class="p">:</span>
-<span class="w">    </span><span class="nt">machines</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">workloads</span><span class="p">:</span>
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">certificate</span>
 <span class="w">        </span><span class="nt">client_ca_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/broker/workload-ca.pem</span>
 <span class="w">        </span><span class="nt">spiffe_trust_domains</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"example.com"</span><span class="p p-Indicator">]</span>
@@ -5797,8 +5797,8 @@ already. We haven't tested SPIRE.</p>
 <span class="w">        </span><span class="nt">issuer_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/broker/workload-ca.pem</span>
 </code></pre></div>
 <ul>
-<li><a href="../../reference/config/port49d/#broker-identity-machines-client_ca_file"><code>client_ca_file</code></a>: the CA that signs these certificates.</li>
-<li><a href="../../reference/config/port49d/#broker-identity-machines-spiffe_trust_domains"><code>spiffe_trust_domains</code></a>: the domain in the names.</li>
+<li><a href="../../reference/config/port49d/#broker-identity-workloads-client_ca_file"><code>client_ca_file</code></a>: the CA that signs these certificates.</li>
+<li><a href="../../reference/config/port49d/#broker-identity-workloads-spiffe_trust_domains"><code>spiffe_trust_domains</code></a>: the domain in the names.</li>
 <li><a href="../../reference/config/port49d/#broker-certificate_status-crls-url"><code>crls</code></a>: the list of certificates that this CA revoked. If people sign in with
   certificates too, <a href="../sign-in/client-certificate/#2-say-how-port49-learns-that-a-certificate-was-revoked">their CA</a> must be covered as well, or they are all
   refused.</li>
@@ -5811,7 +5811,7 @@ already. We haven't tested SPIRE.</p>
 <div class="tabbed-block">
 <div class="highlight"><span class="filename">port49-broker.yaml</span><pre><span></span><code><span class="nt">broker</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">identity</span><span class="p">:</span>
-<span class="w">    </span><span class="nt">machines</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">workloads</span><span class="p">:</span>
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">oidc</span>
 <span class="w">        </span><span class="nt">issuer</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://keycloak.example.com/realms/corp</span>
 <span class="w">        </span><span class="nt">audience</span><span class="p">:</span><span class="w"> </span><span class="s">"api://port49-svc"</span>
@@ -5819,9 +5819,9 @@ already. We haven't tested SPIRE.</p>
 <span class="w">          </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">client_id</span><span class="p">:</span><span class="w"> </span><span class="nv">backup-job</span><span class="p p-Indicator">,</span><span class="nt"> sub</span><span class="p">:</span><span class="w"> </span><span class="nv">&lt;the client's user ID&gt;</span><span class="p p-Indicator">}</span>
 </code></pre></div>
 <ul>
-<li><a href="../../reference/config/port49d/#broker-identity-machines-audience"><code>audience</code></a>: a name for port49 that the token must hold. <a href="#oidc-client">Below</a> you set it at
+<li><a href="../../reference/config/port49d/#broker-identity-workloads-audience"><code>audience</code></a>: a name for port49 that the token must hold. <a href="#oidc-client">Below</a> you set it at
   your provider.</li>
-<li><a href="../../reference/config/port49d/#broker-identity-machines-clients-client_id"><code>clients</code></a>: the programs that may log in, each with its <code>sub</code>, the ID your
+<li><a href="../../reference/config/port49d/#broker-identity-workloads-clients-client_id"><code>clients</code></a>: the programs that may log in, each with its <code>sub</code>, the ID your
   provider gives it.</li>
 </ul>
 </div>
@@ -5883,7 +5883,7 @@ If it makes backups, <a href="../../operate/policy/examples/#a-backup-account-th
 <p>To stop a job, run <a href="../../reference/commands/port49/#port49-revoke"><code>port49 revoke --principal</code></a> with its name
 (<a href="../../operate/people/revoke/">how</a>). Deleting the service account or the certificate alone isn't immediate.</p>
 <h2 id="replace-the-ca">Replace the CA of these certificates<a class="headerlink" href="#replace-the-ca" title="Permanent link">&para;</a></h2>
-<p>The broker trusts one CA for each entry under <code>machines</code>. At the restart, every script with a certificate from the old CA is refused.
+<p>The broker trusts one CA for each entry under <code>workloads</code>. At the restart, every script with a certificate from the old CA is refused.
 <a href="../../reference/alerts/#port49_trusted_ca_expiring"><code>port49_trusted_ca_expiring</code></a> warns 90 days before the CA ends.</p>
 <ol>
 <li>Give each script a certificate from the new CA, but leave the old one in use.</li>
@@ -5973,7 +5973,7 @@ docker<span class="w"> </span>compose<span class="w"> </span>restart<span class=
 <p>The <a href="https://github.com/blanketfish/port49/blob/main/examples/kubernetes/README.md">Kubernetes guide</a> has a complete CronJob, what the cluster needs, and what each refusal means.</p>
 <h2 id="many-jobs-in-one-directory-group">Many jobs in one directory group<a class="headerlink" href="#many-jobs-in-one-directory-group" title="Permanent link">&para;</a></h2>
 <p>A policy can also give access to a group of jobs, with
-<a href="../../reference/config/policy/#subjects-machine_group"><code>machine_group</code></a>. Your directory then holds an entry for every job.</p>
+<a href="../../reference/config/policy/#subjects-workload_group"><code>workload_group</code></a>. Your directory then holds an entry for every job.</p>
 <div class="admonition warning">
 <p class="admonition-title">Whoever can write a job's name in the directory can become that job</p>
 <p>On Active Directory, never keep the name in <code>wWWHomePage</code> or <code>url</code>: an entry can change those itself. Read

@@ -2310,7 +2310,7 @@
   <span class="md-ellipsis">
     
   
-    Script and machine identities
+    Script and service identities
   
 
     
@@ -5567,7 +5567,7 @@ second factor at your identity provider. The daily sign-in stays as it is.</p>
 <div class="highlight"><span class="filename">On your computer, in your policy folder</span><pre><span></span><code>port49<span class="w"> </span>explain<span class="w"> </span>--policy<span class="w"> </span>policy.yaml<span class="w"> </span>--inventory<span class="w"> </span>inventory.yaml<span class="w"> </span>--principal<span class="w"> </span>user:alice@example.com<span class="w"> </span>--device<span class="w"> </span>core1<span class="w"> </span>--command<span class="w"> </span><span class="s2">"show version"</span>
 </code></pre></div>
 <p>You should see <code>per_login_mfa accept hardware_key_touch</code>. Then <a href="../../operate/policy/put-in-place/">put the policy in place</a>. Open sessions go on. Scripts
-and services need no proof, unless you set <a href="../../reference/config/policy/#defaults-per_login_mfa-applies_to_machines"><code>applies_to_machines</code></a>.</p>
+and services need no proof, unless you set <a href="../../reference/config/policy/#defaults-per_login_mfa-applies_to_workloads"><code>applies_to_workloads</code></a>.</p>
 <h2 id="the-provider-instead-of-a-touch">The provider instead of a touch<a class="headerlink" href="#the-provider-instead-of-a-touch" title="Permanent link">&para;</a></h2>
 <p><code>idp_mfa</code> needs an <a href="../sign-in/oidc/">OIDC</a> provider whose sign-in says <code>mfa</code> in the token's <code>amr</code> claim. Keycloak doesn't by
 default: <a href="../../agents/sign-in/#per-login">what to set</a>. We haven't tested another provider.</p>

@@ -2223,7 +2223,7 @@
   <span class="md-ellipsis">
     
   
-    Script and machine identities
+    Script and service identities
   
 
     
@@ -5674,7 +5674,7 @@ last login, and for 2 hours in all (<a href="https://blanketfish.github.io/port4
 <a href="https://blanketfish.github.io/port49/latest/reference/config/port49d/#receipt_max_age"><code>receipt_max_age</code></a>). After that the login fails with <code>token_spent</code> in port49's
 log. Before a longer gap, repeat the first task.</p>
 <h2 id="run-it-as-a-job-with-no-person">Run it as a job, with no person<a class="headerlink" href="#run-it-as-a-job-with-no-person" title="Permanent link">&para;</a></h2>
-<p>A job signs in with its own certificate (<a href="https://blanketfish.github.io/port49/latest/install/script-identities/">Script and machine identities</a>). Add these four options to the
+<p>A job signs in with its own certificate (<a href="https://blanketfish.github.io/port49/latest/install/script-identities/">Script and service identities</a>). Add these four options to the
 lookup. It then runs <a href="https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-workload-token"><code>port49 workload token</code></a> and needs no <code>port49 login</code>:</p>
 <div class="highlight"><span class="filename">play.yml</span><pre><span></span><code><span class="l l-Scalar l-Scalar-Plain">lookup('port49.client.token', inventory_hostname, field='all',</span>
 <span class="w">       </span><span class="l l-Scalar l-Scalar-Plain">broker='https://broker.example.com:8443', broker_ca='/etc/port49/ca.pem',</span>

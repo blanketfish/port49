@@ -2217,7 +2217,7 @@
   <span class="md-ellipsis">
     
   
-    Script and machine identities
+    Script and service identities
   
 
     
@@ -5533,9 +5533,9 @@ into your context. On any refusal, stop, report the device and the code, and ask
 <li>
 <p><strong>The agent has a subject of its own, with the narrowest roles.</strong> The subject names the agent's one
    identity: a workload certificate (<code>spiffe://&lt;trust domain&gt;/&lt;path&gt;</code>), a Kubernetes service account
-   (<code>system:serviceaccount:&lt;namespace&gt;:&lt;name&gt;</code>) or a machine OIDC client (<code>app:&lt;client_id&gt;</code>). Give it a
-   read-only role first, and widen it only when a human decides to (<a href="../../install/script-identities/">Script and machine identities</a>,
-   <a href="../../operate/policy/roles-scopes-grants/#machine_group">How to write a policy</a>).</p>
+   (<code>system:serviceaccount:&lt;namespace&gt;:&lt;name&gt;</code>) or a workload OIDC client (<code>app:&lt;client_id&gt;</code>). Give it a
+   read-only role first, and widen it only when a human decides to (<a href="../../install/script-identities/">Script and service identities</a>,
+   <a href="../../operate/policy/roles-scopes-grants/#workload_group">How to write a policy</a>).</p>
 </li>
 <li>
 <p><strong>The tooling <a href="../../reference/glossary/">mints</a> and presents the token. The token never enters the
@@ -5673,11 +5673,11 @@ minted.</p>
 <p>A device can require a proof at each login: a touch on a hardware key, or a fresh sign-in at the identity
 provider (<a href="../../install/second-factor-per-login/#per_login_mfa">Second factor per login</a>). Keep those devices for people.</p>
 <ul>
-<li><strong>A machine is exempt from the requirement by default.</strong> A <code>per_login_mfa</code> level applies to a workload
-  only when it says <code>applies_to_machines: true</code>. So a requirement alone does <strong>not</strong> keep an agent off the
+<li><strong>A workload is exempt from the requirement by default.</strong> A <code>per_login_mfa</code> level applies to a workload
+  only when it says <code>applies_to_workloads: true</code>. So a requirement alone does <strong>not</strong> keep an agent off the
   device. What keeps it off is that <strong>no grant of the agent's subject reaches the device</strong>. For the agent
   that is <code>deny no_grants_matched</code>, as the worked example shows.</li>
-<li><strong>With <code>applies_to_machines: true</code> an agent cannot meet it.</strong> A workload proves only with
+<li><strong>With <code>applies_to_workloads: true</code> an agent cannot meet it.</strong> A workload proves only with
   <code>hardware_key_touch</code>, from a PKCS#11 key and a touch key on one token. An agent has nobody to touch it.
   The mint is <code>deny per_login_mfa_required</code>. A Kubernetes service account has no key to touch. A
   requirement the broker cannot verify is <code>deny per_login_mfa_unavailable</code>
@@ -5762,7 +5762,7 @@ result, so the <code>debug</code> prints one key, the command's output, which ho
 table above says where the code is on each ansible-core version.</p>
 <p><strong>Always give all four of <code>broker</code>, <a href="../../reference/config/client/#broker_ca"><code>broker_ca</code></a>, <code>cert</code> and <code>key</code>.</strong> Leave out any one, and the lookup
 would use a person's agent instead of the agent's certificate. A Kubernetes service-account agent is a
-human's setup (<a href="../../install/script-identities/#kubernetes-service-accounts">Script and machine identities</a>).</p>
+human's setup (<a href="../../install/script-identities/#kubernetes-service-accounts">Script and service identities</a>).</p>
 <h3 id="or-run-it-from-python">Or run it from Python<a class="headerlink" href="#or-run-it-from-python" title="Permanent link">&para;</a></h3>
 <p>Run this on the machine the agent runs on. <code>port49.netmiko.connect</code> with <code>workload=</code> mints through
 <a href="../../reference/commands/port49/#port49-workload-token"><code>port49 workload token</code></a> with the agent's certificate. It checks the device's host key under its inventory

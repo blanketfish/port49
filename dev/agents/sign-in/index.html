@@ -2217,7 +2217,7 @@
   <span class="md-ellipsis">
     
   
-    Script and machine identities
+    Script and service identities
   
 
     
@@ -5641,7 +5641,7 @@
 <h1 id="sign-in-and-tls-every-case">Sign-in and TLS: every case<a class="headerlink" href="#sign-in-and-tls-every-case" title="Permanent link">&para;</a></h1>
 <p>This page is for AI agents and for anyone who needs every case. For a task, use the menu. The setup steps are under
 <a href="../../install/sign-in/which-one-is-yours/">Which one is yours?</a>, <a href="../../install/tls/">TACACS+ over TLS</a> and
-<a href="../../install/script-identities/">Script and machine identities</a>.</p>
+<a href="../../install/script-identities/">Script and service identities</a>.</p>
 <h2 id="oidc">OIDC<a class="headerlink" href="#oidc" title="Permanent link">&para;</a></h2>
 <h3 id="what-a-provider-must-send">What a provider must send<a class="headerlink" href="#what-a-provider-must-send" title="Permanent link">&para;</a></h3>
 <p>port49 refuses a person's ID token unless all of this is true (<code>internal/oidc/verify.go</code>):</p>
@@ -5663,7 +5663,7 @@ authorization code flow with PKCE (<code>S256</code>) and <code>prompt=login</co
 <p>The config refuses an <code>oidc</code> entry under <code>humans</code> with no <code>issuance</code>, unless a <code>certificate</code> entry and <code>per_login_mfa.idp_mfa</code> are both there.</p>
 <p>A refused token is one line in the broker's log an hour at most for each kind, such as
 <code>identity: a bearer token was refused (identity_unmapped): ...</code>.</p>
-<p>A machine client's <code>sub</code> comes from the provider: in Keycloak the user id under the client's "Service account roles", in Entra ID the service principal's object id.</p>
+<p>A workload client's <code>sub</code> comes from the provider: in Keycloak the user id under the client's "Service account roles", in Entra ID the service principal's object id.</p>
 <h3 id="what-we-know-about-each-provider">What we know about each provider<a class="headerlink" href="#what-we-know-about-each-provider" title="Permanent link">&para;</a></h3>
 <table>
 <thead>
@@ -6075,7 +6075,7 @@ Secret <code>port49-issuing-ca</code>.</p>
 <li>The strictest level wins. On a device the requirement is what the <code>accept</code> lists of <code>defaults:</code>, the role and the scope have in common, with the
    shortest <code>reuse_for</code> (<code>0m</code> to <code>8h</code>, <code>15m</code> by default). If they have nothing in common, the policy doesn't load.</li>
 <li>A scope that selects by an attribute other than <code>name</code> must declare <code>on_missing</code> and <code>security_log: true</code>.</li>
-<li>A machine is exempt unless a level sets <code>applies_to_machines: true</code>. It can then prove only with <code>hardware_key_touch</code>.</li>
+<li>A workload is exempt unless a level sets <code>applies_to_workloads: true</code>. It can then prove only with <code>hardware_key_touch</code>.</li>
 <li>An unmet requirement answers <code>per_login_mfa_required</code>, or <code>per_login_mfa_unavailable</code> when this broker can verify none of the accepted proofs.</li>
 <li>It gates logins and refreshes, never a live session. Adding one revokes nothing. Leaving the block out means no requirement: there is no <code>none</code>.</li>
 <li>On an <code>on_missing: exclude</code> scope, <a href="../../reference/commands/port49/#port49-policy-test"><code>port49 policy test</code></a> reports <code>per_login_mfa_on_missing_exclude</code>. Do not put the
@@ -6090,15 +6090,15 @@ at all. It carried <code>[pwd otp]</code> with the AMR mapper on the client and 
 <code>[pwd mfa]</code>, which port49 accepts, once the reference value of the one-time-code step was <code>mfa</code>. <code>acr_values</code> changed nothing.</p>
 <h2 id="workload-directory">The workload directory<a class="headerlink" href="#workload-directory" title="Permanent link">&para;</a></h2>
 <p>By default a workload's access comes from a subject that names it in <code>principal:</code>. With a directory group, adding a host to <code>cn=ci-runners</code> grants it what the
-group has. A <code>machine_group:</code> subject matches workloads only, takes no <code>username:</code> and never sits beside <code>group:</code> or <code>principal:</code>:</p>
+group has. A <code>workload_group:</code> subject matches workloads only, takes no <code>username:</code> and never sits beside <code>group:</code> or <code>principal:</code>:</p>
 <div class="highlight"><span class="filename">policy.yaml</span><pre><span></span><code><span class="nt">subjects</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ci_runners</span>
-<span class="w">    </span><span class="nt">machine_group</span><span class="p">:</span><span class="w"> </span><span class="s">"cn=ci-runners,ou=groups,dc=example,dc=com"</span>
+<span class="w">    </span><span class="nt">workload_group</span><span class="p">:</span><span class="w"> </span><span class="s">"cn=ci-runners,ou=groups,dc=example,dc=com"</span>
 </code></pre></div>
-<p>The broker finds the entry through a <code>directory:</code> block on the <code>certificate</code> machine verifier, beside <a href="#directory"><code>broker.directory</code></a>. All four keys are required:</p>
+<p>The broker finds the entry through a <code>directory:</code> block on the <code>certificate</code> workload verifier, beside <a href="#directory"><code>broker.directory</code></a>. All four keys are required:</p>
 <div class="highlight"><span class="filename">port49-broker.yaml</span><pre><span></span><code><span class="nt">broker</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">identity</span><span class="p">:</span>
-<span class="w">    </span><span class="nt">machines</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">workloads</span><span class="p">:</span>
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">certificate</span>
 <span class="w">        </span><span class="nt">client_ca_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/workload-ca.pem</span>
 <span class="w">        </span><span class="nt">spiffe_trust_domains</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"example.com"</span><span class="p p-Indicator">]</span>
@@ -6109,7 +6109,7 @@ group has. A <code>machine_group:</code> subject matches workloads only, takes n
 <span class="w">          </span><span class="nt">issuers</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="s">"CN=Example</span><span class="nv"> </span><span class="s">Workload</span><span class="nv"> </span><span class="s">CA,O=Example"</span><span class="p p-Indicator">]</span>
 </code></pre></div>
 <ul>
-<li><a href="../../reference/config/port49d/#broker-identity-machines-directory-attribute"><code>attribute</code></a> holds the SPIFFE ID. It has no default, and may not be the
+<li><a href="../../reference/config/port49d/#broker-identity-workloads-directory-attribute"><code>attribute</code></a> holds the SPIFFE ID. It has no default, and may not be the
   <code>username_attribute</code> or <code>principal_attribute</code> of <code>broker.directory</code>. Use <code>uid</code> or <code>description</code>.</li>
 <li><code>allow_weak: true</code> accepts that the match is a lookup, so it is only as strong as who can write <code>attribute</code>. <code>issuers</code> are the RFC 4514 names of the CAs.</li>
 <li><strong>Never use <code>wWWHomePage</code> or <code>url</code> on Active Directory.</strong> The entry itself can write those whatever the ACL of its OU says, so a workload could put another

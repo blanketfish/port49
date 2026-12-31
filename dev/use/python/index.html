@@ -2223,7 +2223,7 @@
   <span class="md-ellipsis">
     
   
-    Script and machine identities
+    Script and service identities
   
 
     
@@ -5652,7 +5652,7 @@ Netmiko, and <code>enable=True</code> also gets a password for the enable prompt
 <p>For many devices, <code>Agent().tokens(["leaf1", "leaf2"])</code> returns <code>.tokens</code> and <code>.refused</code>, each by device name, so one refusal doesn't
 stop the rest.</p>
 <h2 id="run-it-as-a-job-with-no-person">Run it as a job, with no person<a class="headerlink" href="#run-it-as-a-job-with-no-person" title="Permanent link">&para;</a></h2>
-<p>A backup job or a cron job signs in with its own certificate (<a href="https://blanketfish.github.io/port49/latest/install/script-identities/">Script and machine identities</a>). It needs no
+<p>A backup job or a cron job signs in with its own certificate (<a href="https://blanketfish.github.io/port49/latest/install/script-identities/">Script and service identities</a>). It needs no
 <code>port49 login</code>:</p>
 <div class="highlight"><span class="filename">backup.py</span><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">port49</span><span class="w"> </span><span class="kn">import</span> <span class="n">Workload</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">port49.netmiko</span><span class="w"> </span><span class="kn">import</span> <span class="n">connect</span>

@@ -2217,7 +2217,7 @@
   <span class="md-ellipsis">
     
   
-    Script and machine identities
+    Script and service identities
   
 
     
@@ -5571,8 +5571,8 @@
 </ul>
 <h2 id="subjects-and-grants">Subjects and grants<a class="headerlink" href="#subjects-and-grants" title="Permanent link">&para;</a></h2>
 <ul>
-<li>A subject with both <code>group:</code> and <code>machine_group:</code>, or either with <code>principal:</code>, is refused. <code>attached_roles.machines</code> reaches workloads alone.</li>
-<li>The broker resolves a <code>machine_group:</code> through <code>broker.identity.machines[].directory</code>. With no mapping the subject mints for no one, and port49d's start
+<li>A subject with both <code>group:</code> and <code>workload_group:</code>, or either with <code>principal:</code>, is refused. <code>attached_roles.workloads</code> reaches workloads alone.</li>
+<li>The broker resolves a <code>workload_group:</code> through <code>broker.identity.workloads[].directory</code>. With no mapping the subject mints for no one, and port49d's start
   says so. Members take the username their own entry gives, or the one a <code>principal:</code> subject listing the same SPIFFE ID declares.</li>
 <li>A subject that names a workload in <code>principal:</code> declares a <code>username:</code>: lowercase printable ASCII, never <code>remote</code>, a <code>p49-</code> name or a platform's system user. A subject whose
   identities are all SPIFFE IDs may leave it out where the directory mapping supplies one. An offline <a href="../../reference/commands/port49/#port49-policy-test"><code>port49 policy test</code></a> reports <code>workload_no_username</code>.</li>

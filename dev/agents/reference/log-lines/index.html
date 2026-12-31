@@ -2217,7 +2217,7 @@
   <span class="md-ellipsis">
     
   
-    Script and machine identities
+    Script and service identities
   
 
     
@@ -5835,9 +5835,9 @@ refuses rather than guess whether it belongs to a person or to a workload. Only 
 it.</p>
 <p><strong>Do this:</strong></p>
 <ol>
-<li>On the broker host, open <a href="../../../reference/config/port49d/#broker-identity"><code>broker.identity</code></a> in the broker's config. Find the <code>humans</code> and <code>machines</code>
+<li>On the broker host, open <a href="../../../reference/config/port49d/#broker-identity"><code>broker.identity</code></a> in the broker's config. Find the <code>humans</code> and <code>workloads</code>
    entries that name this provider.</li>
-<li>Tighten the one that should not match the token. It is usually a <code>machines</code> entry whose client list is
+<li>Tighten the one that should not match the token. It is usually a <code>workloads</code> entry whose client list is
    too broad, or two entries that share an audience.</li>
 <li>Apply the change (the <a href="../config/port49d/">reference</a> says which settings need a restart),
    then have the person or workload try again. Look for the line to stop.</li>

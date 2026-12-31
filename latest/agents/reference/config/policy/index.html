@@ -2217,7 +2217,7 @@
   <span class="md-ellipsis">
     
   
-    Script and machine identities
+    Script and service identities
   
 
     
@@ -5600,9 +5600,9 @@
 <td>How long one proof counts for later logins, a duration from <code>0m</code> (a proof at every login) to <code>8h</code>. Default <code>15m</code>.</td>
 </tr>
 <tr>
-<td><a id="defaults-per_login_mfa-applies_to_machines"></a><a href="../../../../reference/config/policy/#defaults-per_login_mfa-applies_to_machines"><code>defaults.per_login_mfa.applies_to_machines</code></a></td>
+<td><a id="defaults-per_login_mfa-applies_to_workloads"></a><a href="../../../../reference/config/policy/#defaults-per_login_mfa-applies_to_workloads"><code>defaults.per_login_mfa.applies_to_workloads</code></a></td>
 <td>boolean</td>
-<td>Set <code>true</code> to require the proof of machine identities too. Default <code>false</code>.</td>
+<td>Set <code>true</code> to require the proof of workload identities too. Default <code>false</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -5876,9 +5876,9 @@
 <td>Roles added, on the devices in the scope, for every person who already has a grant there. A person with no grant on the device still can't log in. On an <code>include</code> scope only roles with no permit, privilege or attributes are accepted.</td>
 </tr>
 <tr>
-<td><a id="scopes-attached_roles-machines"></a><a href="../../../../reference/config/policy/#scopes-attached_roles-machines"><code>scopes.[].attached_roles.machines</code></a></td>
+<td><a id="scopes-attached_roles-workloads"></a><a href="../../../../reference/config/policy/#scopes-attached_roles-workloads"><code>scopes.[].attached_roles.workloads</code></a></td>
 <td>list of string</td>
-<td>Roles added, on the devices in the scope, for every machine that already has a grant there. Same limit on an <code>include</code> scope.</td>
+<td>Roles added, on the devices in the scope, for every workload that already has a grant there. Same limit on an <code>include</code> scope.</td>
 </tr>
 <tr>
 <td><a id="scopes-per_login_mfa-accept"></a><a href="../../../../reference/config/policy/#scopes-per_login_mfa-accept"><code>scopes.[].per_login_mfa.accept</code></a></td>
@@ -5891,9 +5891,9 @@
 <td>How long one proof counts for later logins, a duration from <code>0m</code> (a proof at every login) to <code>8h</code>. Default <code>15m</code>.</td>
 </tr>
 <tr>
-<td><a id="scopes-per_login_mfa-applies_to_machines"></a><a href="../../../../reference/config/policy/#scopes-per_login_mfa-applies_to_machines"><code>scopes.[].per_login_mfa.applies_to_machines</code></a></td>
+<td><a id="scopes-per_login_mfa-applies_to_workloads"></a><a href="../../../../reference/config/policy/#scopes-per_login_mfa-applies_to_workloads"><code>scopes.[].per_login_mfa.applies_to_workloads</code></a></td>
 <td>boolean</td>
-<td>Set <code>true</code> to require the proof of machine identities too. Default <code>false</code>.</td>
+<td>Set <code>true</code> to require the proof of workload identities too. Default <code>false</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -5964,9 +5964,9 @@
 <td>How long one proof counts for later logins, a duration from <code>0m</code> (a proof at every login) to <code>8h</code>. Default <code>15m</code>.</td>
 </tr>
 <tr>
-<td><a id="roles-per_login_mfa-applies_to_machines"></a><a href="../../../../reference/config/policy/#roles-per_login_mfa-applies_to_machines"><code>roles.[].per_login_mfa.applies_to_machines</code></a></td>
+<td><a id="roles-per_login_mfa-applies_to_workloads"></a><a href="../../../../reference/config/policy/#roles-per_login_mfa-applies_to_workloads"><code>roles.[].per_login_mfa.applies_to_workloads</code></a></td>
 <td>boolean</td>
-<td>Set <code>true</code> to require the proof of machine identities too. Default <code>false</code>.</td>
+<td>Set <code>true</code> to require the proof of workload identities too. Default <code>false</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -5994,17 +5994,17 @@
 <tr>
 <td><a id="subjects-group"></a><a href="../../../../reference/config/policy/#subjects-group"><code>subjects.[].group</code></a></td>
 <td>string</td>
-<td>A directory group of people, as a DN or a group name. Give <code>group</code> or <code>principal</code> (or <code>machine_group</code>), exactly one. The usernames come from the directory; do not set <code>username</code>.</td>
+<td>A directory group of people, as a DN or a group name. Give <code>group</code> or <code>principal</code> (or <code>workload_group</code>), exactly one. The usernames come from the directory; do not set <code>username</code>.</td>
 </tr>
 <tr>
-<td><a id="subjects-machine_group"></a><a href="../../../../reference/config/policy/#subjects-machine_group"><code>subjects.[].machine_group</code></a></td>
+<td><a id="subjects-workload_group"></a><a href="../../../../reference/config/policy/#subjects-workload_group"><code>subjects.[].workload_group</code></a></td>
 <td>string</td>
-<td>A directory group of workloads, which needs a <code>directory</code> block on the broker's <code>certificate</code> machines verifier. Not with <code>group</code>. Do not set <code>username</code>.</td>
+<td>A directory group of workloads, which needs a <code>directory</code> block on the broker's <code>certificate</code> workload verifier. Not with <code>group</code>. Do not set <code>username</code>.</td>
 </tr>
 <tr>
 <td><a id="subjects-principal"></a><a href="../../../../reference/config/policy/#subjects-principal"><code>subjects.[].principal</code></a></td>
 <td>string or list of string</td>
-<td>A list of principals: <code>user:&lt;email&gt;</code> (lowercase), a SPIFFE ID, <code>system:serviceaccount:&lt;namespace&gt;:&lt;name&gt;</code> or <code>app:&lt;client_id&gt;</code>. Do not mix people and machines in one subject; a principal belongs to one subject.</td>
+<td>A list of principals: <code>user:&lt;email&gt;</code> (lowercase), a SPIFFE ID, <code>system:serviceaccount:&lt;namespace&gt;:&lt;name&gt;</code> or <code>app:&lt;client_id&gt;</code>. Do not mix people and workloads in one subject; a principal belongs to one subject.</td>
 </tr>
 <tr>
 <td><a id="subjects-username"></a><a href="../../../../reference/config/policy/#subjects-username"><code>subjects.[].username</code></a></td>

@@ -2225,7 +2225,7 @@
   <span class="md-ellipsis">
     
   
-    Script and machine identities
+    Script and service identities
   
 
     
@@ -5800,10 +5800,10 @@
 <td>How long one second factor counts for later logins, <code>0m</code> (every login) to <code>8h</code>.</td>
 </tr>
 <tr>
-<td><a id="defaults-per_login_mfa-applies_to_machines"></a><code>defaults.per_login_mfa.applies_to_machines</code></td>
+<td><a id="defaults-per_login_mfa-applies_to_workloads"></a><code>defaults.per_login_mfa.applies_to_workloads</code></td>
 <td>boolean</td>
 <td><code>false</code></td>
-<td><code>true</code> asks scripts and workloads for it too.</td>
+<td><code>true</code> asks workloads for it too.</td>
 </tr>
 </tbody>
 </table>
@@ -6123,10 +6123,10 @@
 <td>Roles added for everyone who already has a grant on a device in the scope. It lets nobody new in.</td>
 </tr>
 <tr>
-<td><a id="scopes-attached_roles-machines"></a><code>scopes.[].attached_roles.machines</code></td>
+<td><a id="scopes-attached_roles-workloads"></a><code>scopes.[].attached_roles.workloads</code></td>
 <td>list of string</td>
 <td></td>
-<td>The same for scripts and workloads.</td>
+<td>The same for workloads.</td>
 </tr>
 <tr>
 <td><a id="scopes-per_login_mfa-accept"></a><code>scopes.[].per_login_mfa.accept</code></td>
@@ -6141,10 +6141,10 @@
 <td>How long one second factor counts for later logins, <code>0m</code> to <code>8h</code>.</td>
 </tr>
 <tr>
-<td><a id="scopes-per_login_mfa-applies_to_machines"></a><code>scopes.[].per_login_mfa.applies_to_machines</code></td>
+<td><a id="scopes-per_login_mfa-applies_to_workloads"></a><code>scopes.[].per_login_mfa.applies_to_workloads</code></td>
 <td>boolean</td>
 <td><code>false</code></td>
-<td><code>true</code> asks scripts and workloads for it too.</td>
+<td><code>true</code> asks workloads for it too.</td>
 </tr>
 </tbody>
 </table>
@@ -6226,10 +6226,10 @@
 <td>How long one second factor counts for later logins, <code>0m</code> to <code>8h</code>.</td>
 </tr>
 <tr>
-<td><a id="roles-per_login_mfa-applies_to_machines"></a><code>roles.[].per_login_mfa.applies_to_machines</code></td>
+<td><a id="roles-per_login_mfa-applies_to_workloads"></a><code>roles.[].per_login_mfa.applies_to_workloads</code></td>
 <td>boolean</td>
 <td><code>false</code></td>
-<td><code>true</code> asks scripts and workloads for it too.</td>
+<td><code>true</code> asks workloads for it too.</td>
 </tr>
 </tbody>
 </table>
@@ -6260,10 +6260,10 @@
 <td><a id="subjects-group"></a><code>subjects.[].group</code></td>
 <td>string</td>
 <td></td>
-<td>A directory group of people, as a DN or a name. Set <code>group</code>, <code>machine_group</code> or <code>principal</code>, one of them.</td>
+<td>A directory group of people, as a DN or a name. Set <code>group</code>, <code>workload_group</code> or <code>principal</code>, one of them.</td>
 </tr>
 <tr>
-<td><a id="subjects-machine_group"></a><code>subjects.[].machine_group</code></td>
+<td><a id="subjects-workload_group"></a><code>subjects.[].workload_group</code></td>
 <td>string</td>
 <td></td>
 <td>A directory group of workloads.</td>

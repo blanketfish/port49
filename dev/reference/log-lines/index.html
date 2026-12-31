@@ -2225,7 +2225,7 @@
   <span class="md-ellipsis">
     
   
-    Script and machine identities
+    Script and service identities
   
 
     
@@ -5968,9 +5968,9 @@ they can't sign in or get a token. The alert <a href="../alerts/#port49_director
 <code>invalid</code>.</p>
 <p><strong>Do this:</strong></p>
 <ol>
-<li>In the broker's config, look in <a href="../config/port49d/#broker-identity-humans-type"><code>broker.identity</code></a> for the <code>humans</code> and <code>machines</code> entries with
+<li>In the broker's config, look in <a href="../config/port49d/#broker-identity-humans-type"><code>broker.identity</code></a> for the <code>humans</code> and <code>workloads</code> entries with
    this issuer.</li>
-<li>Make the one that should not fit narrower. Often it is a <code>machines</code> entry with too many clients, or two entries with the same audience.</li>
+<li>Make the one that should not fit narrower. Often it is a <code>workloads</code> entry with too many clients, or two entries with the same audience.</li>
 <li>Restart the broker, and try again.</li>
 </ol>
 <p><strong>Don't:</strong> make an entry wider to get the login through.</p>

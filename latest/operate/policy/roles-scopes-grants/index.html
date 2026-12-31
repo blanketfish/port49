@@ -2223,7 +2223,7 @@
   <span class="md-ellipsis">
     
   
-    Script and machine identities
+    Script and service identities
   
 
     
@@ -5832,13 +5832,13 @@
 <td>a <a href="../../../install/sign-in/groups/">directory</a>. No <code>username</code></td>
 </tr>
 <tr>
-<td><a id="machine_group"></a><code>machine_group:</code></td>
+<td><a id="workload_group"></a><code>workload_group:</code></td>
 <td>a directory group of jobs</td>
 <td>a <a href="../../../install/script-identities/">directory for jobs</a>. No <code>username</code></td>
 </tr>
 </tbody>
 </table>
-<p>A job never matches <code>group:</code>, and a person never matches <code>machine_group:</code>.
+<p>A job never matches <code>group:</code>, and a person never matches <code>workload_group:</code>.
 <a href="../../../reference/config/policy/#subjects-token_ttl"><code>token_ttl</code></a>, 30 seconds to 15 minutes, is how long a login token stays good.</p>
 <h3 id="api-rights">Rights over other people<a class="headerlink" href="#api-rights" title="Permanent link">&para;</a></h3>
 <p>Everyone can end their own sessions. To revoke someone else's access or ask what they may do, a subject needs

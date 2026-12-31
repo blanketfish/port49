@@ -2223,7 +2223,7 @@
   <span class="md-ellipsis">
     
   
-    Script and machine identities
+    Script and service identities
   
 
     
@@ -5585,12 +5585,12 @@ it exactly that, and port49 records every command it runs.</p>
 <ul>
 <li><strong>Never let an agent use a person's login.</strong> Don't start it where someone has run <a href="../../reference/commands/port49/#port49-login"><code>port49 login</code></a>. Its commands would run with that
   person's access and be recorded under their name.</li>
-<li><strong>Give it no access to devices you keep for people.</strong> Asking for a second factor there isn't enough: by default a machine is exempt
-  from it (<a href="../../reference/config/policy/#roles-per_login_mfa-applies_to_machines"><code>applies_to_machines</code></a>).</li>
+<li><strong>Give it no access to devices you keep for people.</strong> Asking for a second factor there isn't enough: by default a workload is exempt
+  from it (<a href="../../reference/config/policy/#roles-per_login_mfa-applies_to_workloads"><code>applies_to_workloads</code></a>).</li>
 </ul>
 <p>Run the commands on <strong>your computer</strong>.</p>
 <h2 id="1-give-the-agent-an-identity">1. Give the agent an identity<a class="headerlink" href="#1-give-the-agent-an-identity" title="Permanent link">&para;</a></h2>
-<p>Give it a certificate of its own, like any other program (<a href="../../install/script-identities/">Script and machine identities</a>). In this example its
+<p>Give it a certificate of its own, like any other program (<a href="../../install/script-identities/">Script and service identities</a>). In this example its
 name is <code>spiffe://example.com/agent/netops-readonly</code>.</p>
 <h2 id="the-worked-example-one-read-only-agent">2. Write its policy<a class="headerlink" href="#the-worked-example-one-read-only-agent" title="Permanent link">&para;</a></h2>
 <p>The agent may run three commands on the leaf switches of <code>dc1</code>. If your policy has the first three parts already, add the rest to it.</p>

@@ -2338,7 +2338,7 @@
   <span class="md-ellipsis">
     
   
-    Script and machine identities
+    Script and service identities
   
 
     
@@ -5628,7 +5628,7 @@ policy and the log use that name.</p>
 </tbody>
 </table>
 <p>To choose for people, see <a href="../../../install/sign-in/which-one-is-yours/">Which one is yours?</a>. For everything else, see
-<a href="../../../install/script-identities/">Script and machine identities</a>.</p>
+<a href="../../../install/script-identities/">Script and service identities</a>.</p>
 <h2 id="groups-come-from-your-directory">Groups<a class="headerlink" href="#groups-come-from-your-directory" title="Permanent link">&para;</a></h2>
 <p>port49 doesn't use the groups your OIDC provider sends. To give access to a group, connect port49 to your
 <a href="../../../install/sign-in/groups/">LDAP directory or Active Directory</a>. port49 looks up the person's groups there, however they sign in, OIDC
@@ -5651,7 +5651,7 @@ decides by the list in the broker's config that accepted the credential:</p>
 <span class="w">  </span><span class="nt">identity</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">humans</span><span class="p">:</span>
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="nv">certificate</span><span class="p p-Indicator">,</span><span class="nt"> client_ca_file</span><span class="p">:</span><span class="w"> </span><span class="nv">/etc/port49/broker/client-ca.pem</span><span class="p p-Indicator">}</span>
-<span class="w">    </span><span class="nt">machines</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">workloads</span><span class="p">:</span>
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">certificate</span>
 <span class="w">        </span><span class="nt">client_ca_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/broker/workload-ca.pem</span>
 <span class="w">        </span><span class="nt">spiffe_trust_domains</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">example.com</span><span class="p p-Indicator">]</span>
@@ -5662,7 +5662,7 @@ decides by the list in the broker's config that accepted the credential:</p>
   that leads to both.</li>
 <li>For OIDC, set <a href="../../../reference/config/port49d/#broker-identity-humans-principal_claim"><code>principal_claim</code></a> to something only your
   provider's administrators can change. A person who can edit it can become someone else.</li>
-<li>In Kubernetes, list only the <a href="../../../reference/config/port49d/#broker-identity-machines-namespaces">namespaces</a> whose jobs log in to
+<li>In Kubernetes, list only the <a href="../../../reference/config/port49d/#broker-identity-workloads-namespaces">namespaces</a> whose jobs log in to
   devices.</li>
 </ul>
 <h2 id="how-port49-uses-the-inventory">A device is known by its address<a class="headerlink" href="#how-port49-uses-the-inventory" title="Permanent link">&para;</a></h2>

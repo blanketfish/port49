@@ -2225,7 +2225,7 @@
   <span class="md-ellipsis">
     
   
-    Script and machine identities
+    Script and service identities
   
 
     
@@ -5075,10 +5075,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#brokeridentitymachines" class="md-nav__link">
+  <a href="#brokeridentityworkloads" class="md-nav__link">
     <span class="md-ellipsis">
       
-        broker.identity.machines
+        broker.identity.workloads
       
     </span>
   </a>
@@ -5894,10 +5894,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#brokeridentitymachines" class="md-nav__link">
+  <a href="#brokeridentityworkloads" class="md-nav__link">
     <span class="md-ellipsis">
       
-        broker.identity.machines
+        broker.identity.workloads
       
     </span>
   </a>
@@ -6756,7 +6756,7 @@
 <td><a id="broker-identity"></a><code>broker.identity</code></td>
 <td>block</td>
 <td></td>
-<td>Who may sign in, and how the broker checks them. At least one entry is needed under <code>humans</code> or <code>machines</code>.</td>
+<td>Who may sign in, and how the broker checks them. At least one entry is needed under <code>humans</code> or <code>workloads</code>.</td>
 </tr>
 <tr>
 <td><a id="broker-identity-clock_skew"></a><code>broker.identity.clock_skew</code></td>
@@ -6952,11 +6952,11 @@
 </tr>
 </tbody>
 </table>
-<h2 id="brokeridentitymachines"><code>broker.identity.machines</code><a class="headerlink" href="#brokeridentitymachines" title="Permanent link">&para;</a></h2>
-<p>For <a href="../../../install/script-identities/">script and machine identities</a>.</p>
+<h2 id="brokeridentityworkloads"><code>broker.identity.workloads</code><a class="headerlink" href="#brokeridentityworkloads" title="Permanent link">&para;</a></h2>
+<p>For <a href="../../../install/script-identities/">script and service identities</a>.</p>
 <div class="highlight"><span class="filename">port49-broker.yaml</span><pre><span></span><code><span class="nt">broker</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">identity</span><span class="p">:</span>
-<span class="w">    </span><span class="nt">machines</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">workloads</span><span class="p">:</span>
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">certificate</span>
 <span class="w">        </span><span class="nt">client_ca_file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/etc/port49/broker/workload-ca.pem</span>
 <span class="w">        </span><span class="nt">spiffe_trust_domains</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">example.com</span><span class="p p-Indicator">]</span>
@@ -6972,109 +6972,109 @@
 </thead>
 <tbody>
 <tr>
-<td><a id="broker-identity-machines"></a><code>broker.identity.machines</code></td>
+<td><a id="broker-identity-workloads"></a><code>broker.identity.workloads</code></td>
 <td>block</td>
 <td></td>
-<td>How scripts and workloads sign in: <code>certificate</code> (certificate), <code>oidc</code> (client credentials) or <code>k8s</code> (service account token).</td>
+<td>How workloads sign in: <code>certificate</code> (certificate), <code>oidc</code> (client credentials) or <code>k8s</code> (service account token).</td>
 </tr>
 <tr>
-<td><a id="broker-identity-machines-type"></a><code>broker.identity.machines.[].type</code></td>
+<td><a id="broker-identity-workloads-type"></a><code>broker.identity.workloads.[].type</code></td>
 <td>string</td>
 <td></td>
 <td>The way to sign in: <code>certificate</code>, <code>oidc</code> or <code>k8s</code>.</td>
 </tr>
 <tr>
-<td><a id="broker-identity-machines-client_ca_file"></a><code>broker.identity.machines.[].client_ca_file</code></td>
+<td><a id="broker-identity-workloads-client_ca_file"></a><code>broker.identity.workloads.[].client_ca_file</code></td>
 <td>string</td>
 <td></td>
 <td><code>certificate</code>: the one CA certificate that signs workload certificates. Not the same file as under <code>humans</code>.</td>
 </tr>
 <tr>
-<td><a id="broker-identity-machines-spiffe_trust_domains"></a><code>broker.identity.machines.[].spiffe_trust_domains</code></td>
+<td><a id="broker-identity-workloads-spiffe_trust_domains"></a><code>broker.identity.workloads.[].spiffe_trust_domains</code></td>
 <td>list of string</td>
 <td></td>
 <td><code>certificate</code>, required: the SPIFFE trust domains this CA may sign for. Upper and lower case differ.</td>
 </tr>
 <tr>
-<td><a id="broker-identity-machines-issuer"></a><code>broker.identity.machines.[].issuer</code></td>
+<td><a id="broker-identity-workloads-issuer"></a><code>broker.identity.workloads.[].issuer</code></td>
 <td>string</td>
 <td>required</td>
 <td><code>oidc</code> and <code>k8s</code>: the issuer URL, spelled exactly as in the discovery document.</td>
 </tr>
 <tr>
-<td><a id="broker-identity-machines-audience"></a><code>broker.identity.machines.[].audience</code></td>
+<td><a id="broker-identity-workloads-audience"></a><code>broker.identity.workloads.[].audience</code></td>
 <td>string</td>
 <td></td>
 <td><code>oidc</code> and <code>k8s</code>, required: the audience a token must be made for.</td>
 </tr>
 <tr>
-<td><a id="broker-identity-machines-clients-client_id"></a><code>broker.identity.machines.[].clients.[].client_id</code></td>
+<td><a id="broker-identity-workloads-clients-client_id"></a><code>broker.identity.workloads.[].clients.[].client_id</code></td>
 <td>string</td>
 <td></td>
 <td><code>oidc</code>: a client id that may sign in, as <code>app:&lt;client id&gt;</code>.</td>
 </tr>
 <tr>
-<td><a id="broker-identity-machines-clients-sub"></a><code>broker.identity.machines.[].clients.[].sub</code></td>
+<td><a id="broker-identity-workloads-clients-sub"></a><code>broker.identity.workloads.[].clients.[].sub</code></td>
 <td>string</td>
 <td>required</td>
 <td><code>oidc</code>: the <code>sub</code> that this client's own tokens carry.</td>
 </tr>
 <tr>
-<td><a id="broker-identity-machines-algorithms"></a><code>broker.identity.machines.[].algorithms</code></td>
+<td><a id="broker-identity-workloads-algorithms"></a><code>broker.identity.workloads.[].algorithms</code></td>
 <td>list of string</td>
 <td><code>RS256</code></td>
 <td><code>oidc</code> and <code>k8s</code>: the token signature algorithms accepted, from <code>RS256</code>, <code>PS256</code>, <code>ES256</code>, <code>ES384</code> and <code>EdDSA</code>.</td>
 </tr>
 <tr>
-<td><a id="broker-identity-machines-ca_file"></a><code>broker.identity.machines.[].ca_file</code></td>
+<td><a id="broker-identity-workloads-ca_file"></a><code>broker.identity.workloads.[].ca_file</code></td>
 <td>string</td>
 <td></td>
 <td><code>oidc</code> and <code>k8s</code>: the CA of the issuer's TLS certificate. Without it, the system's CAs are used.</td>
 </tr>
 <tr>
-<td><a id="broker-identity-machines-cluster"></a><code>broker.identity.machines.[].cluster</code></td>
+<td><a id="broker-identity-workloads-cluster"></a><code>broker.identity.workloads.[].cluster</code></td>
 <td>string</td>
 <td></td>
 <td><code>k8s</code>, required: a name for this cluster in port49's log.</td>
 </tr>
 <tr>
-<td><a id="broker-identity-machines-jwks"></a><code>broker.identity.machines.[].jwks</code></td>
+<td><a id="broker-identity-workloads-jwks"></a><code>broker.identity.workloads.[].jwks</code></td>
 <td>string</td>
 <td></td>
 <td><code>k8s</code>, required: the <code>https</code> URL of the cluster's signing keys, usually the API server's <code>/openid/v1/jwks</code>.</td>
 </tr>
 <tr>
-<td><a id="broker-identity-machines-namespaces"></a><code>broker.identity.machines.[].namespaces</code></td>
+<td><a id="broker-identity-workloads-namespaces"></a><code>broker.identity.workloads.[].namespaces</code></td>
 <td>list of string</td>
 <td></td>
 <td><code>k8s</code>, required: the namespaces whose service accounts may sign in.</td>
 </tr>
 <tr>
-<td><a id="broker-identity-machines-directory-kind"></a><code>broker.identity.machines.[].directory.kind</code></td>
+<td><a id="broker-identity-workloads-directory-kind"></a><code>broker.identity.workloads.[].directory.kind</code></td>
 <td>string</td>
 <td></td>
 <td><code>certificate</code>: how a workload finds its directory entry. Must be <code>spiffe_id</code>.</td>
 </tr>
 <tr>
-<td><a id="broker-identity-machines-directory-attribute"></a><code>broker.identity.machines.[].directory.attribute</code></td>
+<td><a id="broker-identity-workloads-directory-attribute"></a><code>broker.identity.workloads.[].directory.attribute</code></td>
 <td>string</td>
 <td></td>
 <td><code>certificate</code>, required: the directory attribute that holds the SPIFFE ID.</td>
 </tr>
 <tr>
-<td><a id="broker-identity-machines-directory-allow_weak"></a><code>broker.identity.machines.[].directory.allow_weak</code></td>
+<td><a id="broker-identity-workloads-directory-allow_weak"></a><code>broker.identity.workloads.[].directory.allow_weak</code></td>
 <td>boolean</td>
 <td></td>
 <td><code>certificate</code>: must be <code>true</code>. You accept that port49 trusts the name the CA wrote in the certificate.</td>
 </tr>
 <tr>
-<td><a id="broker-identity-machines-directory-issuers"></a><code>broker.identity.machines.[].directory.issuers</code></td>
+<td><a id="broker-identity-workloads-directory-issuers"></a><code>broker.identity.workloads.[].directory.issuers</code></td>
 <td>list of string</td>
 <td></td>
 <td><code>certificate</code>, required: the CAs a workload certificate may come from, each as an issuer DN.</td>
 </tr>
 <tr>
-<td><a id="broker-identity-machines-directory-user_filter"></a><code>broker.identity.machines.[].directory.user_filter</code></td>
+<td><a id="broker-identity-workloads-directory-user_filter"></a><code>broker.identity.workloads.[].directory.user_filter</code></td>
 <td>string</td>
 <td><a href="./#broker-directory-user_filter"><code>broker.directory.user_filter</code></a></td>
 <td><code>certificate</code>: the LDAP filter for a workload's entry. Without it, <a href="./#broker-directory-user_filter"><code>broker.directory.user_filter</code></a>.</td>
