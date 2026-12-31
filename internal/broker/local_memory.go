@@ -144,5 +144,10 @@ func (l *localTries) undo(key string, try store.SignInTry, now time.Time) {
 func (l *localTries) clear(key string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	// The newest unlock seen stays, so that an older one put back later is still older.
+	if t := l.m[key]; !t.unlocked.IsZero() {
+		l.m[key] = localTry{unlocked: t.unlocked}
+		return
+	}
 	delete(l.m, key)
 }

@@ -3,6 +3,7 @@ package broker
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -130,5 +131,53 @@ func TestAnOldMistakeAtOneBrokerIsForgotten(t *testing.T) {
 		if w := signInAt(t, f, f.b, wrongCode(t, secret, f.b.Now())); w.Code == 429 {
 			t.Fatalf("try %d, hours after the old ones, was held", i+1)
 		}
+	}
+}
+
+// A good sign-in ends the count and keeps the newest unlock seen: saved ones put back after it, oldest first, give no more tries. An
+// unlock moved to another person is none.
+func TestAnOldUnlockPutBackAfterAGoodSignInRestartsNoCount(t *testing.T) {
+	f, other, raw, secret := twoBrokers(t)
+	ctx := context.Background()
+	if _, err := f.b.UnlockSignIn(ctx, alicePrincipal, "test"); err != nil {
+		t.Fatal(err)
+	}
+	old, err := raw.GetUnlockSealed(ctx, alicePrincipal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.advance(time.Minute)
+	if _, err := f.b.UnlockSignIn(ctx, alicePrincipal, "test"); err != nil {
+		t.Fatal(err)
+	}
+	newest, err := raw.GetUnlockSealed(ctx, alicePrincipal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.advance(time.Minute)
+	if w := signInAt(t, f, other, codeAt(t, secret, f.b.Now())); w.Code != 200 {
+		t.Fatalf("the good sign-in: %d", w.Code)
+	}
+	f.advance(time.Minute)
+	if err := raw.PutUnlockSealed(ctx, alicePrincipal, old); err != nil {
+		t.Fatal(err)
+	}
+	wrongUntilHeld(t, f, other, secret)
+	if err := raw.PutUnlockSealed(ctx, alicePrincipal, newest); err != nil {
+		t.Fatal(err)
+	}
+	if w := signInAt(t, f, other, codeAt(t, secret, f.b.Now())); w.Code != 429 {
+		t.Fatalf("a saved unlock put back after a good sign-in restarted the count: %d", w.Code)
+	}
+
+	const bob = "user:bob@example.com"
+	if err := raw.PutUnlock(ctx, bob, f.b.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if err := raw.PutUnlockSealed(ctx, bob, old); err != nil {
+		t.Fatal(err)
+	}
+	if at, err := f.b.Enrollments.GetUnlock(ctx, bob); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("alice's unlock opened for bob: %v %v", at, err)
 	}
 }
