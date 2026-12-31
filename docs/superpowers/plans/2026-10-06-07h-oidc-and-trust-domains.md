@@ -188,7 +188,7 @@ beside it names each finding and where it landed. Rulings 21 to 24 are the pre-f
 
 Each takes the option that denies more, and is written into the tasks named. Spec §13 records
 them as decision 39 (Task 1). Each says whether it rests on data (a measurement, an RFC) or on
-reasoning. Ryan may override any. OR-1 to OR-3 below are the three that need his call.
+reasoning. Ryan may override any. OR-1 to OR-3 below are the three that need their call.
 
 1. **The verifier lists live at `broker.identity`** (reasoning: only a broker verifies).
    - **The lists.** `humans` and `machines`, each a list of verifiers, spec decision 16's

@@ -4332,7 +4332,7 @@ refuses no one. The controller's lint ruling is Task 4 Step 8.
 
 Each comes with a recommendation; none blocks writing or executing the plan as written. **Ruled by
 the controller, 2026-10-09: all six as recommended** (Q2's start-line cost is Task 6's line 1, added
-by amendment 1; Q5 adds Ryan's production attribute if he names one).
+by amendment 1; Q5 adds Ryan's production attribute if they name one).
 
 1. **The username source (R2).** The brief allows "from the entry … or declared on the machine
    group subject". The plan rules: the identity subject's declared name wins, else the entry's, and
