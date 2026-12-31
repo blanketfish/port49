@@ -180,16 +180,21 @@ Someone copied one file, and has none of the servers. They also need to reach th
 
 | Stolen private key or secret | What they can do with it |
 |---|---|
-| port49d's, for etcd | Read the names in etcd, and delete tokens and sessions. They can't undo a revocation |
+| port49d's, for etcd | Read the names in etcd, stop logins by deleting tokens and sessions, and read the device list from the inventory service. They can't undo a revocation |
 | The broker's, for etcd. Also etcd's `root`, or an etcd member's | Everything that write access to etcd gives (above). The inventory service also takes the broker's as proof that a change was approved, without a touch |
+| That of etcd's CA | Make each of the certificates above, `root` too |
 | The broker's, for HTTPS | Pose as the broker, if they can also redirect people to their own server. They then see directory passwords with their codes, and scripts' sign-in tokens, and can use them at once. A person's OpenID Connect sign-in is useless to them, because it is tied to that person's key |
 | port49d's, for TLS devices | Pose as port49d to those devices, if they can redirect the devices' traffic: read tokens and let anyone in |
 | A device's, for TLS | Pose as that device to port49d, from that device's address only |
+| That of the CA of the devices' certificates | Pose as any device on TLS, from that device's address only |
 | A TACACS+ key | Read the TACACS+ traffic of the devices that have it, and answer them in port49d's place, if they can get between them |
 | The issuing CA's, or that of the CA of people's certificates | Sign in as anyone |
-| The CA of scripts' certificates | Sign in as any script |
+| The CA of scripts' certificates | Sign in as any script that signs in with a certificate |
+| A person's or a script's own | Sign in as them, until the certificate ends or is revoked |
 | The encryption key | Nothing alone. With a copy of etcd or a backup, read all of it. With port49d's or the broker's certificate for etcd too, make a login on any device for anyone |
 | The inventory signing key | Sign a device list. port49d and the broker fetch lists only from the inventory service, so they need to pose as it too |
+| The inventory service's, for HTTPS | Pose as the service, if they can also redirect port49 to their own server. They can hold back new lists, but not change one |
+| The broker's login to the directory | What that account may do there. port49 only needs to read |
 | The token for NetBox or Nautobot | What that token may do there. port49 only needs to read |
 | The webhook secret | Start a sync, nothing more |
 
@@ -206,7 +211,10 @@ What to do about each one is in the last column of [Keys and certificates](../op
 - **Know what a touch proves:** someone was there and touched a genuine YubiKey. It doesn't prove who. Keep the second factor at your identity provider.
 - **Check new host keys.** The first time `port49 ssh` connects to a device, it accepts and saves the device's SSH key. After that, it refuses a changed one.
   To refuse unknown keys too, set `StrictHostKeyChecking yes` in your SSH config and hand out the keys yourself.
-- **Close etcd's ports.** Let only port49d, the brokers and your backup job reach port 2379, and only the etcd members reach each other's port 2380.
+- **Close etcd's ports.** Let only port49d, the brokers and your backup job reach port 2379, and open port 2380 only between the members. With an etcd of your
+  own, also [name the members](../operate/servers/etcd.md#members-port): etcd's user rights don't apply on 2380.
+- **Give etcd a CA of its own.** etcd and the inventory service know port49d, the broker and `root` by the common name in their certificate. Whoever can
+  get such a name from that CA has their rights. The [install guide](../install/index.md) makes a CA for this alone.
 - **Close the metrics ports.** They have no login and no TLS. Admit [only Prometheus](../install/monitoring.md).
 - **Protect the local accounts on the devices.** They work without port49 when it can't answer
   ([where to keep the passwords](../install/device/index.md#break-glass-password)).
