@@ -5663,8 +5663,7 @@ in a virtual environment, or you use the <code>.rpm</code> or macOS, install wha
 <div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span><span class="s1">'port49==0.1.0'</span><span class="w">        </span><span class="c1"># with pipx: pipx inject ansible-core 'port49==0.1.0'</span>
 ansible-galaxy<span class="w"> </span>collection<span class="w"> </span>install<span class="w"> </span><span class="s1">'git+https://github.com/blanketfish/port49.git#/clients/ansible/ansible_collections/port49/client,v0.1.0'</span>
 </code></pre></div>
-<p>Before the first release, install <code>./clients/python</code> and <code>./clients/ansible/ansible_collections/port49/client</code> from a checkout of the
-repository. No other package name is port49's.</p>
+<p>No other package name is port49's.</p>
 <h2 id="write-the-play">Write the play<a class="headerlink" href="#write-the-play" title="Permanent link">&para;</a></h2>
 <p>The first task gets the password, and the variables below it hand it to the connection. <code>inventory_hostname</code> must be the name port49
 knows the device by.</p>

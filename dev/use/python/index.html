@@ -5662,7 +5662,7 @@ the library runs the <code>port49</code> command, which gets a new password for 
 the <code>.rpm</code>, install it with pip, in the version that <code>port49 --version</code> prints:</p>
 <div class="highlight"><span class="filename">On your computer</span><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span><span class="s1">'port49[netmiko]==0.1.0'</span>
 </code></pre></div>
-<p>Leave out <code>[netmiko]</code> if you don't use Netmiko. Before the first release, install <code>./clients/python</code> from a checkout of the repository.</p>
+<p>Leave out <code>[netmiko]</code> if you don't use Netmiko.</p>
 <h2 id="run-a-command-on-a-device">Run a command on a device<a class="headerlink" href="#run-a-command-on-a-device" title="Permanent link">&para;</a></h2>
 <p>Sign in first with <a href="https://blanketfish.github.io/port49/latest/reference/commands/port49/#port49-login"><code>port49 login</code></a>. Then use the device's name as port49 knows it:</p>
 <div class="highlight"><span class="filename">show_version.py</span><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">port49.netmiko</span><span class="w"> </span><span class="kn">import</span> <span class="n">connect</span>
