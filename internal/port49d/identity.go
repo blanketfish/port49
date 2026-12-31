@@ -114,7 +114,7 @@ func openOIDC(cfg config.Config, stateDir string, m *metrics.Metrics, say func(s
 }
 
 // verifierName is how a ca_file error names verifier i of vs (OIDC verifiers
-// first, then k8s): "workloads verifier 1", "workloads k8s verifier 2".
+// first, then k8s): "workload verifier 1", "workload k8s verifier 2".
 func verifierName(v oidc.VerifierConfig, i int) string {
 	if v.Kind == oidc.KindK8s {
 		return fmt.Sprintf("%s k8s verifier %d", v.Domain, i)

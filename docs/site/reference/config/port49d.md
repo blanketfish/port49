@@ -322,7 +322,7 @@ broker:
 
 ## `broker.identity.workloads`
 
-For [script and workload identities](../../install/script-identities.md).
+For [script and service identities](../../install/script-identities.md).
 
 ```yaml title="port49-broker.yaml"
 broker:
@@ -335,7 +335,7 @@ broker:
 
 | Key | Type | Default | What it is for |
 |---|---|---|---|
-| <a id="broker-identity-workloads"></a>`broker.identity.workloads` | block |  | How scripts and workloads sign in: `certificate` (certificate), `oidc` (client credentials) or `k8s` (service account token). |
+| <a id="broker-identity-workloads"></a>`broker.identity.workloads` | block |  | How workloads sign in: `certificate` (certificate), `oidc` (client credentials) or `k8s` (service account token). |
 | <a id="broker-identity-workloads-type"></a>`broker.identity.workloads.[].type` | string |  | The way to sign in: `certificate`, `oidc` or `k8s`. |
 | <a id="broker-identity-workloads-client_ca_file"></a>`broker.identity.workloads.[].client_ca_file` | string |  | `certificate`: the one CA certificate that signs workload certificates. Not the same file as under `humans`. |
 | <a id="broker-identity-workloads-spiffe_trust_domains"></a>`broker.identity.workloads.[].spiffe_trust_domains` | list of string |  | `certificate`, required: the SPIFFE trust domains this CA may sign for. Upper and lower case differ. |

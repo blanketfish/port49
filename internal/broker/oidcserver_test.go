@@ -112,7 +112,7 @@ func TestAnOIDCOnlyServer(t *testing.T) {
 	}
 }
 
-// machineToken is the workload verifier's token for Oxidized-01 from iss.
+// workloadToken is the workload verifier's token for Oxidized-01 from iss.
 func (f *fixture) workloadToken(t testing.TB, iss *oidctest.Issuer) string {
 	t.Helper()
 	now := f.b.Now()

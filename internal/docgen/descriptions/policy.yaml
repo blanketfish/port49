@@ -39,7 +39,7 @@ defaults.per_login_mfa.reuse_for:
   short: "How long one second factor counts for later logins, `0m` (every login) to `8h`."
   full: &mfa_reuse "How long one proof counts for later logins, a duration from `0m` (a proof at every login) to `8h`. Default `15m`."
 defaults.per_login_mfa.applies_to_workloads:
-  short: "`true` asks scripts and workloads for it too."
+  short: "`true` asks workloads for it too."
   full: &mfa_workloads "Set `true` to require the proof of workload identities too. Default `false`."
 
 "platforms.<name>.supports":
@@ -174,7 +174,7 @@ defaults.per_login_mfa.applies_to_workloads:
   short: "Roles added for everyone who already has a grant on a device in the scope. It lets nobody new in."
   full: "Roles added, on the devices in the scope, for every person who already has a grant there. A person with no grant on the device still can't log in. On an `include` scope only roles with no permit, privilege or attributes are accepted."
 "scopes.[].attached_roles.workloads":
-  short: "The same for scripts and workloads."
+  short: "The same for workloads."
   full: "Roles added, on the devices in the scope, for every workload that already has a grant there. Same limit on an `include` scope."
 "scopes.[].per_login_mfa.accept":
   short: "Which second factors count at each login to these devices, as in [the defaults](#defaults-per_login_mfa-accept)."
@@ -183,7 +183,7 @@ defaults.per_login_mfa.applies_to_workloads:
   short: "How long one second factor counts for later logins, `0m` to `8h`."
   full: *mfa_reuse
 "scopes.[].per_login_mfa.applies_to_workloads":
-  short: "`true` asks scripts and workloads for it too."
+  short: "`true` asks workloads for it too."
   full: *mfa_workloads
 
 "roles.[].name":
@@ -217,7 +217,7 @@ defaults.per_login_mfa.applies_to_workloads:
   short: "How long one second factor counts for later logins, `0m` to `8h`."
   full: *mfa_reuse
 "roles.[].per_login_mfa.applies_to_workloads":
-  short: "`true` asks scripts and workloads for it too."
+  short: "`true` asks workloads for it too."
   full: *mfa_workloads
 
 "subjects.[].name":
@@ -228,7 +228,7 @@ defaults.per_login_mfa.applies_to_workloads:
   full: "A directory group of people, as a DN or a group name. Give `group` or `principal` (or `workload_group`), exactly one. The usernames come from the directory; do not set `username`."
 "subjects.[].workload_group":
   short: "A directory group of workloads."
-  full: "A directory group of workloads, which needs a `directory` block on the broker's `certificate` workloads verifier. Not with `group`. Do not set `username`."
+  full: "A directory group of workloads, which needs a `directory` block on the broker's `certificate` workload verifier. Not with `group`. Do not set `username`."
 "subjects.[].principal":
   short: "People or workloads by name: `user:<email>`, a SPIFFE ID, `system:serviceaccount:<namespace>:<name>` or `app:<client_id>`. Don't mix people and workloads."
   full: "A list of principals: `user:<email>` (lowercase), a SPIFFE ID, `system:serviceaccount:<namespace>:<name>` or `app:<client_id>`. Do not mix people and workloads in one subject; a principal belongs to one subject."

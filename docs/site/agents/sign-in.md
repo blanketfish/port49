@@ -7,7 +7,7 @@ description: Every rule, limit, log line and measurement behind the pages on how
 
 This page is for AI agents and for anyone who needs every case. For a task, use the menu. The setup steps are under
 [Which one is yours?](../install/sign-in/which-one-is-yours.md), [TACACS+ over TLS](../install/tls.md) and
-[Script and workload identities](../install/script-identities.md).
+[Script and service identities](../install/script-identities.md).
 
 ## OIDC {#oidc}
 

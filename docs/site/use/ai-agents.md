@@ -17,7 +17,7 @@ Run the commands on **your computer**.
 
 ## 1. Give the agent an identity
 
-Give it a certificate of its own, like any other program ([Script and workload identities](../install/script-identities.md)). In this example its
+Give it a certificate of its own, like any other program ([Script and service identities](../install/script-identities.md)). In this example its
 name is `spiffe://example.com/agent/netops-readonly`.
 
 ## 2. Write its policy {#the-worked-example-one-read-only-agent}

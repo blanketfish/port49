@@ -1,6 +1,6 @@
 """Netmiko through port49 (design §17; decision 46 rulings 13 and 16; #56).
 
-The token comes from a Workload through `port49 workload token` (connect's workload=, a workload's own
+The token comes from a Workload through `port49 workload token` (connect's workload=, the job's own
 identity), or from your agent through `port49 token --json` (agent=, by default a person's). The device's key
 is OpenSSH's known_hosts entry under its inventory name: the only key accepted once filed, and filed at first
 contact, before authentication, unless revoked. The token goes to Netmiko and nowhere else, and is never
@@ -249,7 +249,7 @@ def _clear_frames(exc, stop):
 
 
 def connect(device, *, enable=False, agent=None, workload=None, ssh_config=None, **netmiko_kwargs):
-    """A Netmiko connection to device, logged in with a port49 token: a Workload's (workload=, a workload's own
+    """A Netmiko connection to device, logged in with a port49 token: a Workload's (workload=, the job's own
     identity) or an Agent's (agent=, default Agent(): a person's), never both. The token goes to Netmiko, as its
     password and secret, and Netmiko's own log filter holds it to mask it, until disconnect(): call disconnect(),
     or use the connection as a context manager, when done. Nowhere else: the connection returned is the one

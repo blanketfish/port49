@@ -43,7 +43,7 @@ defaults:
 |---|---|---|---|
 | <a id="defaults-per_login_mfa-accept"></a>`defaults.per_login_mfa.accept` | list of string |  | Which second factors count at each device login: `hardware_key_touch`, `idp_mfa` or both. |
 | <a id="defaults-per_login_mfa-reuse_for"></a>`defaults.per_login_mfa.reuse_for` | string | `15m` | How long one second factor counts for later logins, `0m` (every login) to `8h`. |
-| <a id="defaults-per_login_mfa-applies_to_workloads"></a>`defaults.per_login_mfa.applies_to_workloads` | boolean | `false` | `true` asks scripts and workloads for it too. |
+| <a id="defaults-per_login_mfa-applies_to_workloads"></a>`defaults.per_login_mfa.applies_to_workloads` | boolean | `false` | `true` asks workloads for it too. |
 
 ## `platforms`
 
@@ -131,10 +131,10 @@ scopes:
 | <a id="scopes-on_missing"></a>`scopes.[].on_missing` | string | `exclude` | What to do with a device that has no value for an attribute in `match`: `include` or `exclude` it. Needed on a scope with a deny or with `per_login_mfa`. |
 | <a id="scopes-security_log"></a>`scopes.[].security_log` | boolean |  | Whether port49 logs a device that joins or leaves the scope. Must be `true` where `per_login_mfa` is set, unless the scope matches every device or only names. |
 | <a id="scopes-attached_roles-humans"></a>`scopes.[].attached_roles.humans` | list of string |  | Roles added for everyone who already has a grant on a device in the scope. It lets nobody new in. |
-| <a id="scopes-attached_roles-workloads"></a>`scopes.[].attached_roles.workloads` | list of string |  | The same for scripts and workloads. |
+| <a id="scopes-attached_roles-workloads"></a>`scopes.[].attached_roles.workloads` | list of string |  | The same for workloads. |
 | <a id="scopes-per_login_mfa-accept"></a>`scopes.[].per_login_mfa.accept` | list of string |  | Which second factors count at each login to these devices, as in [the defaults](#defaults-per_login_mfa-accept). |
 | <a id="scopes-per_login_mfa-reuse_for"></a>`scopes.[].per_login_mfa.reuse_for` | string | `15m` | How long one second factor counts for later logins, `0m` to `8h`. |
-| <a id="scopes-per_login_mfa-applies_to_workloads"></a>`scopes.[].per_login_mfa.applies_to_workloads` | boolean | `false` | `true` asks scripts and workloads for it too. |
+| <a id="scopes-per_login_mfa-applies_to_workloads"></a>`scopes.[].per_login_mfa.applies_to_workloads` | boolean | `false` | `true` asks workloads for it too. |
 
 ## `roles`
 
@@ -159,7 +159,7 @@ roles:
 | <a id="roles-max_session_age"></a>`roles.[].max_session_age` | string |  | How long a session may last, at least `1m`, or `never`. |
 | <a id="roles-per_login_mfa-accept"></a>`roles.[].per_login_mfa.accept` | list of string |  | Which second factors count at each login with this role, as in [the defaults](#defaults-per_login_mfa-accept). |
 | <a id="roles-per_login_mfa-reuse_for"></a>`roles.[].per_login_mfa.reuse_for` | string | `15m` | How long one second factor counts for later logins, `0m` to `8h`. |
-| <a id="roles-per_login_mfa-applies_to_workloads"></a>`roles.[].per_login_mfa.applies_to_workloads` | boolean | `false` | `true` asks scripts and workloads for it too. |
+| <a id="roles-per_login_mfa-applies_to_workloads"></a>`roles.[].per_login_mfa.applies_to_workloads` | boolean | `false` | `true` asks workloads for it too. |
 
 ## `subjects`
 

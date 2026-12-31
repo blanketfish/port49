@@ -389,7 +389,7 @@ func (f *fixture) withOIDC(t testing.TB) *oidctest.Issuer {
 }
 
 // addIssuer adds iss to f's OIDC set (making the set if there is none): a
-// human verifier for domain, and, with machine, the workload verifier.
+// human verifier for domain, and, with workload, the workload verifier.
 func (f *fixture) addIssuer(t testing.TB, iss *oidctest.Issuer, domain string, workload bool) {
 	t.Helper()
 	ks := oidc.NewKeySet(oidc.KeySetConfig{Issuer: iss.URL, Client: oidc.NewClient(iss.Roots()), Refresh: time.Hour,

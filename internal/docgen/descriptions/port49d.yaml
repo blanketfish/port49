@@ -318,13 +318,13 @@ broker.tls_key_file:
   full: "The server certificate's private key. Default `/etc/port49/broker/broker-key.pem`; without that file the broker does not start and says so. It must be owned by port49's user or root, with no group or other mode bit, not a symlink, and at most 1 MiB. The file is read again with `tls_cert_file`."
 broker.identity:
   short: "Who may sign in, and how the broker checks them. At least one entry is needed under `humans` or `workloads`."
-  full: "Who the broker accepts, and how it checks them. `humans` lists the ways people sign in, and `workloads` the ways scripts, jobs and workloads do. The config is refused if neither list holds a verifier, because the broker would accept no one. The other keys here apply to every verifier: how old a token may be, certificate issuance, and the second factors a policy can ask for."
+  full: "Who the broker accepts, and how it checks them. `humans` lists the ways people sign in, and `workloads` the ways workloads do. The config is refused if neither list holds a verifier, because the broker would accept no one. The other keys here apply to every verifier: how old a token may be, certificate issuance, and the second factors a policy can ask for."
 broker.identity.humans:
   short: "How people sign in: `certificate` (certificate), `oidc` (identity provider) or `directory_password`. One entry for each way."
   full: "The ways people sign in. Each item is one verifier, of type `certificate` (a client certificate from your CA), `oidc` (your identity provider) or `directory_password` (a directory password and an authenticator code). At most one item may be `certificate`, and `humans` and `workloads` may not name the same CA file."
 broker.identity.workloads:
-  short: "How scripts and workloads sign in: `certificate` (certificate), `oidc` (client credentials) or `k8s` (service account token)."
-  full: "The ways scripts, jobs and workloads prove who they are. Each item is one verifier, of type `certificate` (a workload certificate), `oidc` (client credentials from your identity provider) or `k8s` (a Kubernetes service account token). At most one item may be `certificate`."
+  short: "How workloads sign in: `certificate` (certificate), `oidc` (client credentials) or `k8s` (service account token)."
+  full: "The ways workloads prove who they are. Each item is one verifier, of type `certificate` (a workload certificate), `oidc` (client credentials from your identity provider) or `k8s` (a Kubernetes service account token). At most one item may be `certificate`."
 broker.identity.humans.[].type:
   short: "The way to sign in: `certificate`, `oidc` or `directory_password`."
   full: &id_type "Which kind of verifier this is. Under `humans`: `certificate`, `oidc` or `directory_password`. Under `workloads`: `certificate` (a workload certificate), `oidc` or `k8s`. Each type accepts only its own keys; another type's key is refused."
@@ -967,7 +967,7 @@ _group.broker.identity.humans: |
       issuance: {}
   ```
 _group.broker.identity.workloads: |
-  For [script and workload identities](../../install/script-identities.md).
+  For [script and service identities](../../install/script-identities.md).
 
   ```yaml title="port49-broker.yaml"
   broker:

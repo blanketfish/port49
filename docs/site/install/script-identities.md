@@ -1,9 +1,9 @@
 ---
-title: Script and workload identities
+title: Script and service identities
 description: Give a backup job, a script or a pod its own login to devices, with a Kubernetes service account, a certificate or an OIDC client.
 ---
 
-# Script and workload identities
+# Script and service identities
 
 Let a script, a backup job or another service log in to your devices with its own name, not a person's. You can then limit, see and stop it
 without touching anyone's access.

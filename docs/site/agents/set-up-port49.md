@@ -40,7 +40,7 @@ Follow the install steps in this order. Each row says what the agent does and wh
 Two extra steps belong to the agent's own access:
 
 - **Between steps 3 and 4: give the agent an identity.** A human issues the agent's certificate and adds
-  its verifier to the broker ([Script and workload identities](../install/script-identities.md)). The agent installs its client
+  its verifier to the broker ([Script and service identities](../install/script-identities.md)). The agent installs its client
   ([Install the client](../use/install-client.md)) and passes the key file's path to the tooling without
   opening it.
 - **After step 6: a smoke login.** Run the one `show` command of
@@ -179,7 +179,7 @@ issue a certificate for `alice@example.com`. So port49 refuses to load a weak ki
 ### Workloads
 
 A workload cannot sign in interactively and has no directory password. Three mechanisms cover it, and
-[`port49 workload token`](../reference/commands/port49.md#port49-workload-token) mints with no agent for any of them. [Script and workload identities](../install/script-identities.md) sets each
+[`port49 workload token`](../reference/commands/port49.md#port49-workload-token) mints with no agent for any of them. [Script and service identities](../install/script-identities.md) sets each
 one up.
 
 - **Kubernetes service account tokens** are the first choice inside a cluster. The broker checks a

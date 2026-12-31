@@ -16,7 +16,7 @@ policy and the log use that name.
 | A script with a client at your identity provider | the token it gets there | `app:backup-job` |
 
 To choose for people, see [Which one is yours?](../../install/sign-in/which-one-is-yours.md). For everything else, see
-[Script and workload identities](../../install/script-identities.md).
+[Script and service identities](../../install/script-identities.md).
 
 ## Groups {#groups-come-from-your-directory}
 

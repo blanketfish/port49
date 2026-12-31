@@ -300,7 +300,7 @@ Which sign-ins the broker accepts. [Which one is yours?](../../../install/sign-i
 
 | Key | Type | Description |
 |---|---|---|
-| <a id="broker-identity"></a>`broker.identity` | block | Who the broker accepts, and how it checks them. `humans` lists the ways people sign in, and `workloads` the ways scripts, jobs and workloads do. The config is refused if neither list holds a verifier, because the broker would accept no one.<br><br>The other keys here apply to every verifier: how old a token may be, certificate issuance, and the second factors a policy can ask for. |
+| <a id="broker-identity"></a>`broker.identity` | block | Who the broker accepts, and how it checks them. `humans` lists the ways people sign in, and `workloads` the ways workloads do. The config is refused if neither list holds a verifier, because the broker would accept no one.<br><br>The other keys here apply to every verifier: how old a token may be, certificate issuance, and the second factors a policy can ask for. |
 | <a id="broker-identity-clock_skew"></a>`broker.identity.clock_skew` | duration | How far a token's time claims may differ from the broker's clock. Default `1m`; `0s` to `5m`. Needs a restart. |
 | <a id="broker-identity-max_token_age"></a>`broker.identity.max_token_age` | duration | The oldest an ID token may be, by its issue time, and still be accepted. Default `2h`; `5m` to `24h`. Needs a restart. |
 | <a id="broker-identity-jwks_refresh_interval"></a>`broker.identity.jwks_refresh_interval` | duration | How often each provider's signing keys are re-fetched. Default `1h`; `5m` to `24h`. Needs a restart. |
@@ -351,7 +351,7 @@ broker:
 
 ## `broker.identity.workloads`
 
-For [script and workload identities](../../../install/script-identities.md).
+For [script and service identities](../../../install/script-identities.md).
 
 ```yaml title="port49-broker.yaml"
 broker:
@@ -364,7 +364,7 @@ broker:
 
 | Key | Type | Description |
 |---|---|---|
-| <a id="broker-identity-workloads"></a>`broker.identity.workloads` | block | The ways scripts, jobs and workloads prove who they are. Each item is one verifier, of type `certificate` (a workload certificate), `oidc` (client credentials from your identity provider) or `k8s` (a Kubernetes service account token). At most one item may be `certificate`. |
+| <a id="broker-identity-workloads"></a>`broker.identity.workloads` | block | The ways workloads prove who they are. Each item is one verifier, of type `certificate` (a workload certificate), `oidc` (client credentials from your identity provider) or `k8s` (a Kubernetes service account token). At most one item may be `certificate`. |
 | <a id="broker-identity-workloads-type"></a>`broker.identity.workloads.[].type` | string | Which kind of verifier this is. Under `humans`: `certificate`, `oidc` or `directory_password`. Under `workloads`: `certificate` (a workload certificate), `oidc` or `k8s`. Each type accepts only its own keys; another type's key is refused. |
 | <a id="broker-identity-workloads-client_ca_file"></a>`broker.identity.workloads.[].client_ca_file` | string | `certificate` only: the PEM file of the one CA certificate that client certificates must chain to. At most one `certificate` verifier per list, and the two lists may not name the same file. Read once, at start. |
 | <a id="broker-identity-workloads-spiffe_trust_domains"></a>`broker.identity.workloads.[].spiffe_trust_domains` | list of string | `certificate` only, and required: the SPIFFE trust domains whose workloads this CA may sign for (`spiffe://<trust domain>/<path>`). Write each one exactly as it is, because upper and lower case differ. |

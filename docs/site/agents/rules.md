@@ -17,7 +17,7 @@ into your context. On any refusal, stop, report the device and the code, and ask
 2. **The agent has a subject of its own, with the narrowest roles.** The subject names the agent's one
    identity: a workload certificate (`spiffe://<trust domain>/<path>`), a Kubernetes service account
    (`system:serviceaccount:<namespace>:<name>`) or a workload OIDC client (`app:<client_id>`). Give it a
-   read-only role first, and widen it only when a human decides to ([Script and workload identities](../install/script-identities.md),
+   read-only role first, and widen it only when a human decides to ([Script and service identities](../install/script-identities.md),
    [How to write a policy](../operate/policy/roles-scopes-grants.md#workload_group)).
 
 3. **The tooling [mints](../reference/glossary.md) and presents the token. The token never enters the
@@ -199,7 +199,7 @@ table above says where the code is on each ansible-core version.
 
 **Always give all four of `broker`, `broker_ca`, `cert` and `key`.** Leave out any one, and the lookup
 would use a person's agent instead of the agent's certificate. A Kubernetes service-account agent is a
-human's setup ([Script and workload identities](../install/script-identities.md#kubernetes-service-accounts)).
+human's setup ([Script and service identities](../install/script-identities.md#kubernetes-service-accounts)).
 
 ### Or run it from Python
 
