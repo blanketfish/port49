@@ -5694,13 +5694,13 @@ velero<span class="w"> </span>backup<span class="w"> </span>create<span class="w
 </code></pre></div>
 <p><strong>You should see:</strong> nothing.</p>
 <h2 id="before-you-need-a-restore">Before you need a restore<a class="headerlink" href="#before-you-need-a-restore" title="Permanent link">&para;</a></h2>
-<p>Read <a href="https://github.com/blanketfish/port49/blob/main/deploy/helm/port49/examples/velero/README.md#restore">the restore steps</a> now. Their order matters:</p>
+<p>Read <a href="https://github.com/blanketfish/port49/blob/v0.1.0/deploy/helm/port49/examples/velero/README.md#restore">the restore steps</a> now. Their order matters:</p>
 <ul>
 <li>A restore brings back access that you revoked since the backup. The steps revoke it again before port49 starts.</li>
 <li>Never restore while port49 is scaled to 0 replicas. The restore never finishes.</li>
 </ul>
 <p>We tested one backup and restore on a small, idle test cluster
-(<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L89-kind.md">notes</a>). We haven't tested a busy one.</p>
+(<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L89-kind.md">notes</a>). We haven't tested a busy one.</p>
 <p><strong>Next:</strong> <a href="../monitoring/">Turn on monitoring</a>.</p>
 
 

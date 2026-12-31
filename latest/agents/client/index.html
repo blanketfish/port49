@@ -5658,11 +5658,11 @@ anything, because the broker applies its own roots.</p>
   <code>your key needs its PIN: run port49 login</code>.</li>
 </ul>
 <p>What was measured, on a YubiKey 5C Nano FIPS (firmware 5.4.3, libykcs11 2.7.2, Linux;
-<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L60-ser8.md">the lab note</a>): the touch timeout, the low-tries
-warnings and the wrong-PIN behavior. On a YubiKey 5 with firmware 5.8.0, in WSL2 (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L105-ser8.md">the lab note</a>):
+<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L60-ser8.md">the lab note</a>): the touch timeout, the low-tries
+warnings and the wrong-PIN behavior. On a YubiKey 5 with firmware 5.8.0, in WSL2 (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L105-ser8.md">the lab note</a>):
 <a href="../../reference/commands/port49/#port49-hwkey-setup"><code>port49 hwkey setup</code></a> and <code>status</code>, and logins that need a touch, by directory password and by OIDC. An untouched request ended after 14.4 seconds, and a touch right after it signed with no PIN.</p>
 <p>On a YubiKey 5C NFC (firmware 5.8.0, libykcs11 2.2.0, WSL2 on Ubuntu 24.04;
-<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L108-yubikey-5c-nfc.md">the lab note</a>): <a href="../../reference/commands/port49/#port49-hwkey-setup"><code>port49 hwkey setup</code></a> and <code>status</code> with the touch key in slot 95, a key made by the line port49 prints, the
+<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L108-yubikey-5c-nfc.md">the lab note</a>): <a href="../../reference/commands/port49/#port49-hwkey-setup"><code>port49 hwkey setup</code></a> and <code>status</code> with the touch key in slot 95, a key made by the line port49 prints, the
 attestation chain that Yubico gives from firmware 5.7.4 accepted by the shipped roots, and <code>Ready.</code> Also, libykcs11 2.2.0 gives an
 imported key with no certificate a curve that port49 can't read (by Yubico's source, 2.2.1 and 2.3.0 do too, and 2.3.1 fixes it). port49 can't use an imported key in any case, so it counts that slot as in use.</p>
 <div class="admonition warning">

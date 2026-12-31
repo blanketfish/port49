@@ -5591,28 +5591,28 @@
 
 
 <h1 id="how-cisco-nx-os-behaves-and-how-we-tested-it">How Cisco NX-OS behaves, and how we tested it<a class="headerlink" href="#how-cisco-nx-os-behaves-and-how-we-tested-it" title="Permanent link">&para;</a></h1>
-<p>This page holds the measurements behind the <a href="../../../install/device/cisco-nx-os/">Cisco NX-OS setup page</a>. The lab ran Nexus 9300v 10.4(2)F (plain TCP only) and 10.6(2)F (plain TCP and RFC 9887). NX-OS 10.6(2)F over TLS honors the single-connect port49 offers it: with the offer the device asks port49 about the commands it runs, <code>show users</code>, a command port49 denies, among them (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L80-cisco_nxos.md">L80-cisco_nxos.md</a>).</p>
+<p>This page holds the measurements behind the <a href="../../../install/device/cisco-nx-os/">Cisco NX-OS setup page</a>. The lab ran Nexus 9300v 10.4(2)F (plain TCP only) and 10.6(2)F (plain TCP and RFC 9887). NX-OS 10.6(2)F over TLS honors the single-connect port49 offers it: with the offer the device asks port49 about the commands it runs, <code>show users</code>, a command port49 denies, among them (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L80-cisco_nxos.md">L80-cisco_nxos.md</a>).</p>
 <h2 id="what-the-lab-measured">What the lab measured<a class="headerlink" href="#what-the-lab-measured" title="Permanent link">&para;</a></h2>
 <h3 id="denies-and-errors">Denies and errors<a class="headerlink" href="#denies-and-errors" title="Permanent link">&para;</a></h3>
 <ul>
-<li>A deny is never tried locally (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-cisco_nxos.md">L4-cisco_nxos.md</a>).</li>
-<li>An ERROR does not make break-glass a way around port49's commands: the break-glass login lands and then every command is refused <code>Error: AAA authorization failed</code> (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_nxos.md">L4-error-cisco_nxos.md</a>). <a href="../../../troubleshoot/break-glass/">Troubleshooting</a> says what to do.</li>
+<li>A deny is never tried locally (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L4-cisco_nxos.md">L4-cisco_nxos.md</a>).</li>
+<li>An ERROR does not make break-glass a way around port49's commands: the break-glass login lands and then every command is refused <code>Error: AAA authorization failed</code> (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L4-error-cisco_nxos.md">L4-error-cisco_nxos.md</a>). <a href="../../../troubleshoot/break-glass/">Troubleshooting</a> says what to do.</li>
 </ul>
 <h3 id="when-port49d-is-stopped-or-closes-its-listeners">When port49d is stopped or closes its listeners<a class="headerlink" href="#when-port49d-is-stopped-or-closes-its-listeners" title="Permanent link">&para;</a></h3>
 <ul>
-<li>With port49d stopped, break-glass logs in in 160 ms. With port49d's listeners closed, in 1.1 s. With the first server resetting at accept, a token login reached the second in 1.1 s over TCP (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_nxos.md">L88-cisco_nxos.md</a>, cells b, d and f). Over TLS on 10.6(2)F the same cells took 6.7 s, 1.2 s and 6.2 s, the latter after five connection attempts to the first server (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_nxos-nxos106-tls.md">L88-cisco_nxos-nxos106-tls.md</a>).</li>
-<li>While port49d has closed its listeners, a command in a session that was already open ran without port49 being asked, so port49's policy did not decide it. That was measured with a permitted command. Whether the switch refuses anything itself then, we haven't tested: a command port49 would deny was never tried (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-cisco_nxos.md">L41-cisco_nxos.md</a>, cell 3).</li>
-<li>Under the reference during a store hang, the break-glass login landed at once, in 2.1 s on 10.4 and 2.4 s on 10.6 (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_nxos.md">L88-cisco_nxos.md</a>, cell c).</li>
-<li>Session survives a key retire or reload, and a served device's FAIL is final (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L29-reload-cisco_nxos.md">L29-reload-cisco_nxos.md</a>, 10.4). On 10.6(2)F the commands after the reload printed, the next token login was refused for 30 s, and break-glass logged in (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_nxos-nxos106.md">L88-cisco_nxos-nxos106.md</a>, cell g).</li>
-<li>With the first server resetting at accept, a token login reached the second in 1.1 s on 10.4 and 1.2 s on 10.6 (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_nxos.md">L88-cisco_nxos.md</a>, cell f).</li>
-<li>If no port49d in the list gives any answer (a power cut, a dead link), break-glass logs in after about 13 seconds, and each command waits about 11 (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_nxos.md">L103-both-silent-cisco_nxos.md</a>).</li>
-<li>With one port49d silent and the other healthy, break-glass is refused after about 13 seconds, every user's login waits 6 to 10 seconds and every command about 6 (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_nxos.md">L103-first-silent-cisco_nxos.md</a>). NX-OS asks the silent server again for every login and every command.</li>
-<li>After a port49d came back, a port49 user got in after 7.9 seconds, at the first try (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_nxos.md">L103-first-silent-cisco_nxos.md</a>, cell H0).</li>
-<li>Measured over plain TCP, by SSH, in December 2026, with the timeouts of the files as shipped. We haven't tested the TLS file for these waits. The break-glass page's <a href="../../../troubleshoot/break-glass/#no-answer">waits section</a> lists the other platforms (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_nxos.md">L103-first-silent-cisco_nxos.md</a>).</li>
-<li>With <code>single-connection</code> on, after port49d reset the connection of a device it no longer admits, break-glass logged in within 0.5 s of the key miss, on every declined path (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L31-breakglass-cisco-singleconnection.md">L31-breakglass-cisco-singleconnection.md</a>).</li>
+<li>With port49d stopped, break-glass logs in in 160 ms. With port49d's listeners closed, in 1.1 s. With the first server resetting at accept, a token login reached the second in 1.1 s over TCP (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-cisco_nxos.md">L88-cisco_nxos.md</a>, cells b, d and f). Over TLS on 10.6(2)F the same cells took 6.7 s, 1.2 s and 6.2 s, the latter after five connection attempts to the first server (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-cisco_nxos-nxos106-tls.md">L88-cisco_nxos-nxos106-tls.md</a>).</li>
+<li>While port49d has closed its listeners, a command in a session that was already open ran without port49 being asked, so port49's policy did not decide it. That was measured with a permitted command. Whether the switch refuses anything itself then, we haven't tested: a command port49 would deny was never tried (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L41-cisco_nxos.md">L41-cisco_nxos.md</a>, cell 3).</li>
+<li>Under the reference during a store hang, the break-glass login landed at once, in 2.1 s on 10.4 and 2.4 s on 10.6 (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-cisco_nxos.md">L88-cisco_nxos.md</a>, cell c).</li>
+<li>Session survives a key retire or reload, and a served device's FAIL is final (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L29-reload-cisco_nxos.md">L29-reload-cisco_nxos.md</a>, 10.4). On 10.6(2)F the commands after the reload printed, the next token login was refused for 30 s, and break-glass logged in (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-cisco_nxos-nxos106.md">L88-cisco_nxos-nxos106.md</a>, cell g).</li>
+<li>With the first server resetting at accept, a token login reached the second in 1.1 s on 10.4 and 1.2 s on 10.6 (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-cisco_nxos.md">L88-cisco_nxos.md</a>, cell f).</li>
+<li>If no port49d in the list gives any answer (a power cut, a dead link), break-glass logs in after about 13 seconds, and each command waits about 11 (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-both-silent-cisco_nxos.md">L103-both-silent-cisco_nxos.md</a>).</li>
+<li>With one port49d silent and the other healthy, break-glass is refused after about 13 seconds, every user's login waits 6 to 10 seconds and every command about 6 (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-first-silent-cisco_nxos.md">L103-first-silent-cisco_nxos.md</a>). NX-OS asks the silent server again for every login and every command.</li>
+<li>After a port49d came back, a port49 user got in after 7.9 seconds, at the first try (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-first-silent-cisco_nxos.md">L103-first-silent-cisco_nxos.md</a>, cell H0).</li>
+<li>Measured over plain TCP, by SSH, in December 2026, with the timeouts of the files as shipped. We haven't tested the TLS file for these waits. The break-glass page's <a href="../../../troubleshoot/break-glass/#no-answer">waits section</a> lists the other platforms (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-first-silent-cisco_nxos.md">L103-first-silent-cisco_nxos.md</a>).</li>
+<li>With <code>single-connection</code> on, after port49d reset the connection of a device it no longer admits, break-glass logged in within 0.5 s of the key miss, on every declined path (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L31-breakglass-cisco-singleconnection.md">L31-breakglass-cisco-singleconnection.md</a>).</li>
 </ul>
 <h3 id="break-glass-on-the-console">The console<a class="headerlink" href="#break-glass-on-the-console" title="Permanent link">&para;</a></h3>
-<p>The file sets no list of its own for the console, so the console follows <code>aaa authentication login default</code>. Measured on 10.6(2)F and 10.4(2)F (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md">L100-cisco_nxos.md</a>):</p>
+<p>The file sets no list of its own for the console, so the console follows <code>aaa authentication login default</code>. Measured on 10.6(2)F and 10.4(2)F (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L100-cisco_nxos.md">L100-cisco_nxos.md</a>):</p>
 <table>
 <thead>
 <tr>
@@ -5623,82 +5623,82 @@
 <tbody>
 <tr>
 <td>Answers, store healthy</td>
-<td>Refused, from the moment the login list is in. port49 sees it as a <code>redeem</code> record with no address and port 3000 (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>)</td>
+<td>Refused, from the moment the login list is in. port49 sees it as a <code>redeem</code> record with no address and port 3000 (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>)</td>
 </tr>
 <tr>
 <td>Answers <code>ERROR</code></td>
-<td>Login and commands work (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>)</td>
+<td>Login and commands work (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>)</td>
 </tr>
 <tr>
 <td>Stopped</td>
-<td>Login and commands work (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>)</td>
+<td>Login and commands work (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>)</td>
 </tr>
 </tbody>
 </table>
 <ul>
-<li>With the shipped file, break-glass on the console typed <code>show version</code> with port49d answering <code>ERROR</code> and with port49d stopped, and it was accepted, on both versions. <code>configure</code>, a change and its undo, <code>end</code> and <code>copy running-config startup-config</code> were accepted there too, but the lab typed them only with the console list described below in the file (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md">L100-cisco_nxos.md</a>).</li>
-<li>Over SSH with <code>ERROR</code>, the login works. Once the file's <code>commands</code> authorization is in, <code>show version</code> is refused there; with only the login list in, it was accepted (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md">L100-cisco_nxos.md</a>).</li>
-<li>Don't count on a console list of your own. The lab put <code>aaa authentication login console local</code> into the file after the login list. The switch accepted it, and went on asking port49 for the console: it refused break-glass there while port49d was healthy, on both versions. The shipped file does not have this line. A port49 user's token on the console logged in and the commands above were accepted, with that line in the file (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md">L100-cisco_nxos.md</a>).</li>
+<li>With the shipped file, break-glass on the console typed <code>show version</code> with port49d answering <code>ERROR</code> and with port49d stopped, and it was accepted, on both versions. <code>configure</code>, a change and its undo, <code>end</code> and <code>copy running-config startup-config</code> were accepted there too, but the lab typed them only with the console list described below in the file (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L100-cisco_nxos.md">L100-cisco_nxos.md</a>).</li>
+<li>Over SSH with <code>ERROR</code>, the login works. Once the file's <code>commands</code> authorization is in, <code>show version</code> is refused there; with only the login list in, it was accepted (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L100-cisco_nxos.md">L100-cisco_nxos.md</a>).</li>
+<li>Don't count on a console list of your own. The lab put <code>aaa authentication login console local</code> into the file after the login list. The switch accepted it, and went on asking port49 for the console: it refused break-glass there while port49d was healthy, on both versions. The shipped file does not have this line. A port49 user's token on the console logged in and the commands above were accepted, with that line in the file (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L100-cisco_nxos.md">L100-cisco_nxos.md</a>).</li>
 </ul>
 <h3 id="pasting-the-file">Pasting the file<a class="headerlink" href="#pasting-the-file" title="Permanent link">&para;</a></h3>
 <ul>
-<li><code>aaa accounting default group port49</code> comes before <code>aaa authorization config-commands ...</code>. Once config-commands authorization is on, port49 decides every configuration line, and break-glass has no grant there: an accounting line that comes after it is refused (<code>context_missing</code>), and the switch is left without accounting. The only sign is that one error line. (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>)</li>
-<li>With the accounting line last, the switch in the inventory and port49d answering, this happened in all three pastes measured on each of 10.6(2)F and 10.4(2)F. With port49d stopped, or with the switch not yet in the inventory, the line went in. In the file's order every line went in (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md">L100-cisco_nxos.md</a>).</li>
-<li>With the switch in the inventory and port49d answering, a port49 user reads <code>show running-config aaa</code> back, and break-glass's commands are refused by then (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md">L100-cisco_nxos.md</a>, cell D).</li>
-<li>With the switch out of the inventory, break-glass pasted the file (cell B1 of <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a> and <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md">L100-cisco_nxos.md</a>). In that cell the lab stopped port49d and started it again with the switch taken out. It did not wait for a running port49d to reload the inventory.</li>
-<li>In the lab, the pasting session's first command after the switch joined the inventory was refused by port49 at the first try (cell A of the same notes). A wait before saving was not measured on NX-OS, where the IOS XE and EOS pages wait a minute. (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>)</li>
-<li><code>end</code> does not leave configuration mode for break-glass, also in the session you pasted in: the prompt stays at <code>(config)#</code>. That is expected. It doesn't mean the paste failed. (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>)</li>
-<li>On both 10.6(2)F and 10.4(2)F, port49 also gets accounting records with the user <code>admin</code> and no address. (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>)</li>
-<li>A port49 user pasting the whole file again, after a paste that had lost its accounting line, was measured (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md">L100-cisco_nxos.md</a>, cell B0). The one accounting line typed by itself was not.</li>
-<li>The lab stopped a paste at three places, each with port49d running and the switch in the inventory: after the login list, after the <code>commands</code> line and after the <code>config-commands</code> line. After the login list alone, the pasting session could still run a command. After either of the other two, its next command was refused (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md">L100-cisco_nxos.md</a>, cells Stop-login, Stop-commands and Stop-config-commands).</li>
-<li>A switch whose accounting line was refused still has port49 deciding every command and logging each decision. What is missing are the switch's own accounting records. The line is there if the paste ran with port49d stopped, or before the switch was in the inventory. (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>)</li>
+<li><code>aaa accounting default group port49</code> comes before <code>aaa authorization config-commands ...</code>. Once config-commands authorization is on, port49 decides every configuration line, and break-glass has no grant there: an accounting line that comes after it is refused (<code>context_missing</code>), and the switch is left without accounting. The only sign is that one error line. (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>)</li>
+<li>With the accounting line last, the switch in the inventory and port49d answering, this happened in all three pastes measured on each of 10.6(2)F and 10.4(2)F. With port49d stopped, or with the switch not yet in the inventory, the line went in. In the file's order every line went in (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L100-cisco_nxos.md">L100-cisco_nxos.md</a>).</li>
+<li>With the switch in the inventory and port49d answering, a port49 user reads <code>show running-config aaa</code> back, and break-glass's commands are refused by then (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L100-cisco_nxos.md">L100-cisco_nxos.md</a>, cell D).</li>
+<li>With the switch out of the inventory, break-glass pasted the file (cell B1 of <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a> and <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L100-cisco_nxos.md">L100-cisco_nxos.md</a>). In that cell the lab stopped port49d and started it again with the switch taken out. It did not wait for a running port49d to reload the inventory.</li>
+<li>In the lab, the pasting session's first command after the switch joined the inventory was refused by port49 at the first try (cell A of the same notes). A wait before saving was not measured on NX-OS, where the IOS XE and EOS pages wait a minute. (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>)</li>
+<li><code>end</code> does not leave configuration mode for break-glass, also in the session you pasted in: the prompt stays at <code>(config)#</code>. That is expected. It doesn't mean the paste failed. (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>)</li>
+<li>On both 10.6(2)F and 10.4(2)F, port49 also gets accounting records with the user <code>admin</code> and no address. (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>)</li>
+<li>A port49 user pasting the whole file again, after a paste that had lost its accounting line, was measured (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L100-cisco_nxos.md">L100-cisco_nxos.md</a>, cell B0). The one accounting line typed by itself was not.</li>
+<li>The lab stopped a paste at three places, each with port49d running and the switch in the inventory: after the login list, after the <code>commands</code> line and after the <code>config-commands</code> line. After the login list alone, the pasting session could still run a command. After either of the other two, its next command was refused (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L100-cisco_nxos.md">L100-cisco_nxos.md</a>, cells Stop-login, Stop-commands and Stop-config-commands).</li>
+<li>A switch whose accounting line was refused still has port49 deciding every command and logging each decision. What is missing are the switch's own accounting records. The line is there if the paste ran with port49d stopped, or before the switch was in the inventory. (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a>)</li>
 </ul>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: the order of the TLS file</p>
 <p>The TLS file has the same order, for the same reason, but pasting the TLS file was not measured. The order was measured over plain TCP.</p>
 </div>
 <h3 id="per-request-tls-single-connect">Per-request TLS (single-connect)<a class="headerlink" href="#per-request-tls-single-connect" title="Permanent link">&para;</a></h3>
-<p>Over per-request TLS, the device's default, port49 offers single-connect and the device honors it: <code>show users</code> was asked about and denied by port49 (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L80-cisco_nxos.md">L80-cisco_nxos.md</a>).</p>
-<p>More from the same measurement, on Nexus 9300v 10.6(2)F. <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L80-cisco_nxos.md">L80-cisco_nxos.md</a> names the runs, and each item is in a run summary beside it:</p>
+<p>Over per-request TLS, the device's default, port49 offers single-connect and the device honors it: <code>show users</code> was asked about and denied by port49 (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L80-cisco_nxos.md">L80-cisco_nxos.md</a>).</p>
+<p>More from the same measurement, on Nexus 9300v 10.6(2)F. <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L80-cisco_nxos.md">L80-cisco_nxos.md</a> names the runs, and each item is in a run summary beside it:</p>
 <ul>
-<li>Without the offer, the device asked about some commands only. <code>terminal length 0</code> and <code>show version</code> in one run, and <code>configure terminal</code> and <code>end</code> in the other, got no question to port49. <code>show users</code> was asked about and denied in both runs. The device's debug shows one fallback for each of those unasked commands, two and three: it failed to read on a connection port49d had closed, marked the server dead, and logged <code>Fall back method none succeeded</code>. The debug labels the failed requests as accounting, not authorization (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L80-cisco_nxos.md">L80-cisco_nxos.md</a>; summaries <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/evidence/L80-cisco_nxos/baseline/s1-summary.txt">baseline/s1-summary.txt</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/evidence/L80-cisco_nxos/baseline/s3-summary.txt">baseline/s3-summary.txt</a>).</li>
-<li>With the offer, three logins at the same time shared one connection, and <code>show users</code> was denied in each (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L80-cisco_nxos.md">L80-cisco_nxos.md</a>; summaries <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/evidence/L80-cisco_nxos/fixed/concurrent-summary.txt">fixed/concurrent-summary.txt</a>).</li>
-<li>After 35 s with nothing typed, port49d had closed the connection. The next command opened a new one, took 5.3 s and was decided by port49. After 29 s the connection was still there and the command took 0.25 s (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L80-cisco_nxos.md">L80-cisco_nxos.md</a>; summaries <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/evidence/L80-cisco_nxos/fixed/idle35-summary.txt">fixed/idle35-summary.txt</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/evidence/L80-cisco_nxos/fixed/idle29-summary.txt">fixed/idle29-summary.txt</a>).</li>
-<li>A port49d restart in mid-session, sessions kept in etcd: the device opened a new connection and every later command was asked about and decided as before. No command ran unasked (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L80-cisco_nxos.md">L80-cisco_nxos.md</a>; summaries <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/evidence/L80-cisco_nxos/fixed/restart_etcd-summary.txt">fixed/restart_etcd-summary.txt</a>).</li>
-<li>The same restart with sessions kept in memory: every command after it was denied, 12 of 12 that policy permits, with <code>context_missing</code>, to the end of the run. No command ran unasked. The run did not log in again. Keep sessions in etcd if a restart must not cost a fresh login (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L80-cisco_nxos.md">L80-cisco_nxos.md</a>; summaries <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/evidence/L80-cisco_nxos/fixed/restart-summary.txt">fixed/restart-summary.txt</a>).</li>
-<li>A single login took about 5.5 s, and so did the first command on each new connection (5.3 s). On a connection already open a command took 0.25 s to 1 s (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L80-cisco_nxos.md">L80-cisco_nxos.md</a>; summaries <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/evidence/L80-cisco_nxos/fixed/s1-summary.txt">fixed/s1-summary.txt</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/evidence/L80-cisco_nxos/fixed/idle35-summary.txt">fixed/idle35-summary.txt</a>).</li>
-<li>Sessions on one single-connect connection, offered and with <code>single-connection</code>: NX-OS 10.6(2)F takes replies out of request order, including a command authorization answered before the accounting record it was written behind. With three failing logins on the connection, a command answered in under 1 s; before port49 answered sessions at once it waited up to 7.3 s, and the device marked port49 dead 7 times and fell back once (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L94-cisco_nxos.md">L94-cisco_nxos.md</a>).</li>
+<li>Without the offer, the device asked about some commands only. <code>terminal length 0</code> and <code>show version</code> in one run, and <code>configure terminal</code> and <code>end</code> in the other, got no question to port49. <code>show users</code> was asked about and denied in both runs. The device's debug shows one fallback for each of those unasked commands, two and three: it failed to read on a connection port49d had closed, marked the server dead, and logged <code>Fall back method none succeeded</code>. The debug labels the failed requests as accounting, not authorization (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L80-cisco_nxos.md">L80-cisco_nxos.md</a>; summaries <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/evidence/L80-cisco_nxos/baseline/s1-summary.txt">baseline/s1-summary.txt</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/evidence/L80-cisco_nxos/baseline/s3-summary.txt">baseline/s3-summary.txt</a>).</li>
+<li>With the offer, three logins at the same time shared one connection, and <code>show users</code> was denied in each (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L80-cisco_nxos.md">L80-cisco_nxos.md</a>; summaries <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/evidence/L80-cisco_nxos/fixed/concurrent-summary.txt">fixed/concurrent-summary.txt</a>).</li>
+<li>After 35 s with nothing typed, port49d had closed the connection. The next command opened a new one, took 5.3 s and was decided by port49. After 29 s the connection was still there and the command took 0.25 s (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L80-cisco_nxos.md">L80-cisco_nxos.md</a>; summaries <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/evidence/L80-cisco_nxos/fixed/idle35-summary.txt">fixed/idle35-summary.txt</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/evidence/L80-cisco_nxos/fixed/idle29-summary.txt">fixed/idle29-summary.txt</a>).</li>
+<li>A port49d restart in mid-session, sessions kept in etcd: the device opened a new connection and every later command was asked about and decided as before. No command ran unasked (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L80-cisco_nxos.md">L80-cisco_nxos.md</a>; summaries <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/evidence/L80-cisco_nxos/fixed/restart_etcd-summary.txt">fixed/restart_etcd-summary.txt</a>).</li>
+<li>The same restart with sessions kept in memory: every command after it was denied, 12 of 12 that policy permits, with <code>context_missing</code>, to the end of the run. No command ran unasked. The run did not log in again. Keep sessions in etcd if a restart must not cost a fresh login (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L80-cisco_nxos.md">L80-cisco_nxos.md</a>; summaries <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/evidence/L80-cisco_nxos/fixed/restart-summary.txt">fixed/restart-summary.txt</a>).</li>
+<li>A single login took about 5.5 s, and so did the first command on each new connection (5.3 s). On a connection already open a command took 0.25 s to 1 s (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L80-cisco_nxos.md">L80-cisco_nxos.md</a>; summaries <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/evidence/L80-cisco_nxos/fixed/s1-summary.txt">fixed/s1-summary.txt</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/evidence/L80-cisco_nxos/fixed/idle35-summary.txt">fixed/idle35-summary.txt</a>).</li>
+<li>Sessions on one single-connect connection, offered and with <code>single-connection</code>: NX-OS 10.6(2)F takes replies out of request order, including a command authorization answered before the accounting record it was written behind. With three failing logins on the connection, a command answered in under 1 s; before port49 answered sessions at once it waited up to 7.3 s, and the device marked port49 dead 7 times and fell back once (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L94-cisco_nxos.md">L94-cisco_nxos.md</a>).</li>
 </ul>
 <h3 id="rfc-9887-client">RFC 9887 client<a class="headerlink" href="#rfc-9887-client" title="Permanent link">&para;</a></h3>
-<p>Measured on Nexus 9300v 10.6(2)F on 2026-10-18 (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a>):</p>
+<p>Measured on Nexus 9300v 10.6(2)F on 2026-10-18 (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a>):</p>
 <ul>
-<li>The lab's enrolment, in order: the RSA key, <code>crypto ca trustpoint</code> for the root and for the device's own certificate (with <code>rsakeypair</code>, and <code>revocation-check none</code> on both, because its CAs publish no CRL), <code>crypto ca authenticate</code> for the root and then for the device's trustpoint with the intermediate followed by the root, <code>crypto ca enroll</code>, <code>crypto ca import</code>. The shipped file has the device's trustpoint only, so the setup page creates both first (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a>).</li>
-<li>With no port configured the device dials 49, not 300, and it sends no server name (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a>, cells a and c).</li>
-<li>Every packet has the unencrypted flag set: port49d recorded no <code>obfuscated_over_tls</code> records (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a>, cell b).</li>
-<li>It sends its leaf and its intermediate certificate, and negotiates TLS 1.3 with TLS_AES_128_GCM_SHA256. It offered no session ticket (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a>, cells e, f and g).</li>
-<li>Given a server certificate naming only a DNS name, the login failed with the cause unproven; the device's next data came 5 s after the server's first. It refuses an expired certificate and one from an unknown CA with an alert (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a>, cell d).</li>
-<li><code>tacacs-server secure tls</code> is required (the lab typed it). 10.6(2)F offered no server-trustpoint keyword, so none is set, and the key is RSA (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a>).</li>
-<li>The reference over TLS passed cells a, b, d, e and f (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_nxos-nxos106-tls.md">L88-cisco_nxos-nxos106-tls.md</a>).</li>
-<li>With <code>single-connection</code> the login reused the readiness probe's connection and opened no new one; without it one login opened 5 (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a>, cell h).</li>
-<li>After an alert at the handshake, break-glass logged in in 5.2 s, and the device never opened a connection to port 49 for the same host (RFC 9887 forbids a fall to plain TACACS+). After an ERROR reply it also landed, in 5.2 s (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a>, cells i and j).</li>
+<li>The lab's enrolment, in order: the RSA key, <code>crypto ca trustpoint</code> for the root and for the device's own certificate (with <code>rsakeypair</code>, and <code>revocation-check none</code> on both, because its CAs publish no CRL), <code>crypto ca authenticate</code> for the root and then for the device's trustpoint with the intermediate followed by the root, <code>crypto ca enroll</code>, <code>crypto ca import</code>. The shipped file has the device's trustpoint only, so the setup page creates both first (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a>).</li>
+<li>With no port configured the device dials 49, not 300, and it sends no server name (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a>, cells a and c).</li>
+<li>Every packet has the unencrypted flag set: port49d recorded no <code>obfuscated_over_tls</code> records (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a>, cell b).</li>
+<li>It sends its leaf and its intermediate certificate, and negotiates TLS 1.3 with TLS_AES_128_GCM_SHA256. It offered no session ticket (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a>, cells e, f and g).</li>
+<li>Given a server certificate naming only a DNS name, the login failed with the cause unproven; the device's next data came 5 s after the server's first. It refuses an expired certificate and one from an unknown CA with an alert (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a>, cell d).</li>
+<li><code>tacacs-server secure tls</code> is required (the lab typed it). 10.6(2)F offered no server-trustpoint keyword, so none is set, and the key is RSA (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a>).</li>
+<li>The reference over TLS passed cells a, b, d, e and f (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-cisco_nxos-nxos106-tls.md">L88-cisco_nxos-nxos106-tls.md</a>).</li>
+<li>With <code>single-connection</code> the login reused the readiness probe's connection and opened no new one; without it one login opened 5 (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a>, cell h).</li>
+<li>After an alert at the handshake, break-glass logged in in 5.2 s, and the device never opened a connection to port 49 for the same host (RFC 9887 forbids a fall to plain TACACS+). After an ERROR reply it also landed, in 5.2 s (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a>, cells i and j).</li>
 </ul>
 <div class="admonition note">
 <p class="admonition-title">Regression rerun pending</p>
 <p>The 2026-11 regression rerun of this measurement did not reproduce it, and the rerun is pending (#46). The results above stand as the lab register records them until a rerun says otherwise.</p>
 </div>
 <h3 id="deadtime">The <code>deadtime</code> line<a class="headerlink" href="#deadtime" title="Permanent link">&para;</a></h3>
-<p>Our file ships without a <code>deadtime</code> line. You can add <code>deadtime 1</code> to the group <code>port49</code> yourself. The lab ran it on 10.4(2)F, as an option and not as the file we ship (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_nxos-deadtime1.md">L103-first-silent-cisco_nxos-deadtime1.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_nxos-deadtime1.md">L103-both-silent-cisco_nxos-deadtime1.md</a>).</p>
+<p>Our file ships without a <code>deadtime</code> line. You can add <code>deadtime 1</code> to the group <code>port49</code> yourself. The lab ran it on 10.4(2)F, as an option and not as the file we ship (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-first-silent-cisco_nxos-deadtime1.md">L103-first-silent-cisco_nxos-deadtime1.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-both-silent-cisco_nxos-deadtime1.md">L103-both-silent-cisco_nxos-deadtime1.md</a>).</p>
 <ul>
-<li><strong>What you gain.</strong> With one port49d dead and listed first, the switch as shipped waits at every login (6 to 10 seconds) and every command (about 6 seconds). With <code>deadtime 1</code> the first login took about 9 seconds, the next one under 1 second, and each command under 1 second (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_nxos.md">L103-first-silent-cisco_nxos.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_nxos-deadtime1.md">L103-first-silent-cisco_nxos-deadtime1.md</a>). With both dead, break-glass still takes about 13 seconds the first time, but the next login and each command take under 1 second, where the switch as shipped waits about 11 seconds per command (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_nxos.md">L103-both-silent-cisco_nxos.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_nxos-deadtime1.md">L103-both-silent-cisco_nxos-deadtime1.md</a>).</li>
-<li><strong>What you lose.</strong> After an outage of every port49d in the list, users were refused for about a minute after a port49d came back: eight logins in a row. In the lab the first server was silent, and the second was stopped and started again. With one dead and the other healthy all along, users got in. port49's log shows nothing for these logins, except a single <code>token_not_found</code> without a user name at the end of that minute; what sent it is not shown. Without the line the first login worked, after 8 seconds (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_nxos-deadtime1.md">L103-first-silent-cisco_nxos-deadtime1.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_nxos.md">L103-first-silent-cisco_nxos.md</a>, cell H0). With one server in the group the minute was 50 to 67 seconds (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_nxos.md">L4-error-cisco_nxos.md</a>, section d).</li>
-<li><strong>With a single port49d, leave it out.</strong> There is no second server to save the wait on, and every outage ends with that minute of refused logins (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_nxos.md">L4-error-cisco_nxos.md</a>, section d).</li>
+<li><strong>What you gain.</strong> With one port49d dead and listed first, the switch as shipped waits at every login (6 to 10 seconds) and every command (about 6 seconds). With <code>deadtime 1</code> the first login took about 9 seconds, the next one under 1 second, and each command under 1 second (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-first-silent-cisco_nxos.md">L103-first-silent-cisco_nxos.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-first-silent-cisco_nxos-deadtime1.md">L103-first-silent-cisco_nxos-deadtime1.md</a>). With both dead, break-glass still takes about 13 seconds the first time, but the next login and each command take under 1 second, where the switch as shipped waits about 11 seconds per command (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-both-silent-cisco_nxos.md">L103-both-silent-cisco_nxos.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-both-silent-cisco_nxos-deadtime1.md">L103-both-silent-cisco_nxos-deadtime1.md</a>).</li>
+<li><strong>What you lose.</strong> After an outage of every port49d in the list, users were refused for about a minute after a port49d came back: eight logins in a row. In the lab the first server was silent, and the second was stopped and started again. With one dead and the other healthy all along, users got in. port49's log shows nothing for these logins, except a single <code>token_not_found</code> without a user name at the end of that minute; what sent it is not shown. Without the line the first login worked, after 8 seconds (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-first-silent-cisco_nxos-deadtime1.md">L103-first-silent-cisco_nxos-deadtime1.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-first-silent-cisco_nxos.md">L103-first-silent-cisco_nxos.md</a>, cell H0). With one server in the group the minute was 50 to 67 seconds (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L4-error-cisco_nxos.md">L4-error-cisco_nxos.md</a>, section d).</li>
+<li><strong>With a single port49d, leave it out.</strong> There is no second server to save the wait on, and every outage ends with that minute of refused logins (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L4-error-cisco_nxos.md">L4-error-cisco_nxos.md</a>, section d).</li>
 </ul>
 <h3 id="tls-a-mixed-list-and-an-error-answer">TLS: a mixed list and an ERROR answer<a class="headerlink" href="#tls-a-mixed-list-and-an-error-answer" title="Permanent link">&para;</a></h3>
 <ul>
-<li>With no port set, NX-OS dials 49 and sends a leaf and an intermediate (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a>, cell a).</li>
-<li>With a TLS server listed first and a plain one second, for the same device: the device made no connection (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a>, cell j, case j2).</li>
-<li>Over TLS, when port49d answered an ERROR (store unavailable) to the login, break-glass logged in: NX-OS fell to its local login (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a>, cell i).</li>
-<li>Over TLS, when port49d refused the handshake with an alert, or declined for a window (certificate status unavailable), break-glass logged in on NX-OS (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a>, cell i).</li>
+<li>With no port set, NX-OS dials 49 and sends a leaf and an intermediate (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a>, cell a).</li>
+<li>With a TLS server listed first and a plain one second, for the same device: the device made no connection (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a>, cell j, case j2).</li>
+<li>Over TLS, when port49d answered an ERROR (store unavailable) to the login, break-glass logged in: NX-OS fell to its local login (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a>, cell i).</li>
+<li>Over TLS, when port49d refused the handshake with an alert, or declined for a window (certificate status unavailable), break-glass logged in on NX-OS (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a>, cell i).</li>
 </ul>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: a header on the wire</p>
@@ -5706,23 +5706,23 @@
 </div>
 <h2 id="why-the-file">Why the file looks as it does<a class="headerlink" href="#why-the-file" title="Permanent link">&para;</a></h2>
 <ul>
-<li>For commands, NX-OS falls back to a local role, not to a privilege level. So the break-glass account has <code>role network-admin</code> (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-cisco_nxos.md">L4-cisco_nxos.md</a>).</li>
+<li>For commands, NX-OS falls back to a local role, not to a privilege level. So the break-glass account has <code>role network-admin</code> (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L4-cisco_nxos.md">L4-cisco_nxos.md</a>).</li>
 <li>The file has no <code>deadtime</code> line (<a href="#deadtime">why</a>).</li>
 </ul>
 <h2 id="traps">Traps<a class="headerlink" href="#traps" title="Permanent link">&para;</a></h2>
 <ul>
-<li><code>deadtime</code> is a trade, not a fix: it saves the wait per command, and after an outage of every port49d in the list it costs a minute of refused logins (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_nxos-deadtime1.md">L103-first-silent-cisco_nxos-deadtime1.md</a>): <a href="#deadtime">The <code>deadtime</code> line</a>.</li>
-<li>Set the TLS <code>port</code>: with none the device dials 49, not port49d's listener (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a>).</li>
-<li>Over TLS, break-glass after an alert or an ERROR took 5.2 s in the lab, and the device's next data came 5 s after the server's first: allow for it (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a>, cell i).</li>
+<li><code>deadtime</code> is a trade, not a fix: it saves the wait per command, and after an outage of every port49d in the list it costs a minute of refused logins (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-first-silent-cisco_nxos-deadtime1.md">L103-first-silent-cisco_nxos-deadtime1.md</a>): <a href="#deadtime">The <code>deadtime</code> line</a>.</li>
+<li>Set the TLS <code>port</code>: with none the device dials 49, not port49d's listener (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a>).</li>
+<li>Over TLS, break-glass after an alert or an ERROR took 5.2 s in the lab, and the device's next data came 5 s after the server's first: allow for it (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a>, cell i).</li>
 </ul>
 <h2 id="unmeasured">Unmeasured<a class="headerlink" href="#unmeasured" title="Permanent link">&para;</a></h2>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: whether NX-OS checks port49's certificate status</p>
-<p>Whether NX-OS checks port49's revocation status, and SCEP, CMPv2, EST and ACME enrolment, were not measured: the lab used terminal enrolment and <code>revocation-check none</code> (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_nxos.md">the TLS note</a>).</p>
+<p>Whether NX-OS checks port49's revocation status, and SCEP, CMPv2, EST and ACME enrolment, were not measured: the lab used terminal enrolment and <code>revocation-check none</code> (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-cisco_nxos.md">the TLS note</a>).</p>
 </div>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: why the first TLS open fails</p>
-<p>Why the device's first <code>nxos_ssl_open</code> on a new connection fails before its retry succeeds about 5 s later is unknown, and so is one counter that read 3 in seven of eight fixed-arm cells with no fallback line beside it (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L80-cisco_nxos.md">the per-request TLS note</a>).</p>
+<p>Why the device's first <code>nxos_ssl_open</code> on a new connection fails before its retry succeeds about 5 s later is unknown, and so is one counter that read 3 in seven of eight fixed-arm cells with no fallback line beside it (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L80-cisco_nxos.md">the per-request TLS note</a>).</p>
 </div>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: a denied command that runs without the offer, and a new login after a restart</p>
@@ -5759,364 +5759,364 @@
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-09-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L1-cisco_nxos.md">L1-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L1-cisco_nxos.md">L1-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l2">L2 (open)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-10-01</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L2-cisco_nxos.md">L2-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L2-cisco_nxos.md">L2-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l3">L3 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L3-cisco_nxos.md">L3-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L3-cisco_nxos.md">L3-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l3">L3 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L3-nxos-cisco_nxos.md">L3-nxos-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L3-nxos-cisco_nxos.md">L3-nxos-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l4">L4 (open)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-09-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-cisco_nxos.md">L4-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L4-cisco_nxos.md">L4-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l4">L4 (open)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-09-24</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_nxos.md">L4-error-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L4-error-cisco_nxos.md">L4-error-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l5">L5 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-09-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L5-cisco_nxos.md">L5-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L5-cisco_nxos.md">L5-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l6">L6 (open)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-09-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L6-cisco_nxos.md">L6-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L6-cisco_nxos.md">L6-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l7">L7 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L7-cisco_nxos.md">L7-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L7-cisco_nxos.md">L7-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l7">L7 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-09-24</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L7-nxapi-cookie-cisco_nxos.md">L7-nxapi-cookie-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L7-nxapi-cookie-cisco_nxos.md">L7-nxapi-cookie-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l8">L8 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L8-cisco_nxos.md">L8-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L8-cisco_nxos.md">L8-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l10">L10 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L10-cisco_nxos.md">L10-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L10-cisco_nxos.md">L10-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l13">L13 (open)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-09-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L13-cisco_nxos.md">L13-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L13-cisco_nxos.md">L13-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l15">L15 (open)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-09-21</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L15-clients-cisco_nxos.md">L15-clients-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L15-clients-cisco_nxos.md">L15-clients-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l16">L16 (open)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-09-21</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L16-cisco_nxos.md">L16-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L16-cisco_nxos.md">L16-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l18">L18 (open)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-09-22</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L18-cisco_nxos.md">L18-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L18-cisco_nxos.md">L18-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l21">L21 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-09-24</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L21-cisco_nxos.md">L21-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L21-cisco_nxos.md">L21-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l22">L22 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L22-carried-cisco_nxos.md">L22-carried-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L22-carried-cisco_nxos.md">L22-carried-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l22">L22 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L22-cisco_nxos.md">L22-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L22-cisco_nxos.md">L22-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l23">L23 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L23-cisco_nxos.md">L23-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L23-cisco_nxos.md">L23-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l25">L25 (open)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-09-25</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L25-cisco_nxos.md">L25-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L25-cisco_nxos.md">L25-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l28">L28 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-11-07</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L28-cisco_nxos.md">L28-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L28-cisco_nxos.md">L28-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l28">L28 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-09-30</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L28-held-cisco_nxos.md">L28-held-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L28-held-cisco_nxos.md">L28-held-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l29">L29 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-09-30</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L29-reload-cisco_nxos.md">L29-reload-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L29-reload-cisco_nxos.md">L29-reload-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l31">L31 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-09-30</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L31-breakglass-cisco-singleconnection.md">L31-breakglass-cisco-singleconnection.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L31-breakglass-cisco-singleconnection.md">L31-breakglass-cisco-singleconnection.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l31">L31 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-09-30</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L31-cisco_nxos.md">L31-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L31-cisco_nxos.md">L31-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l34">L34 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L34-cisco_nxos.md">L34-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L34-cisco_nxos.md">L34-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l35">L35 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L35-cisco_nxos.md">L35-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L35-cisco_nxos.md">L35-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l35">L35 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L35-restore-cisco_nxos.md">L35-restore-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L35-restore-cisco_nxos.md">L35-restore-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l37">L37 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L37-cisco_nxos.md">L37-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L37-cisco_nxos.md">L37-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l41">L41 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-cisco_nxos.md">L41-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L41-cisco_nxos.md">L41-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l49">L49 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-12-28</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L49-oxidized-cisco_nxos.md">L49-oxidized-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L49-oxidized-cisco_nxos.md">L49-oxidized-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l51">L51 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-10-09</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L51-cisco_nxos.md">L51-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L51-cisco_nxos.md">L51-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l53">L53 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L53-cisco_nxos.md">L53-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L53-cisco_nxos.md">L53-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l54">L54 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-10-09</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L54-cisco_nxos.md">L54-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L54-cisco_nxos.md">L54-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l64">L64 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-10-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L64-cisco_nxos.md">L64-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L64-cisco_nxos.md">L64-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l65">L65 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-10-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L65-cisco_nxos.md">L65-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L65-cisco_nxos.md">L65-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l66">L66 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-11-07</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L66-cisco_nxos.md">L66-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L66-cisco_nxos.md">L66-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l71">L71 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-10-17</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L71-cisco_nxos.md">L71-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L71-cisco_nxos.md">L71-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l73">L73 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.6(2)F</td>
 <td>2026-10-18</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-cisco_nxos.md">L73-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l80">L80 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.6(2)F</td>
 <td>2026-11-07</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L80-cisco_nxos.md">L80-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L80-cisco_nxos.md">L80-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l88">L88 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.6(2)F</td>
 <td>2026-11-04</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_nxos-nxos106-tls.md">L88-cisco_nxos-nxos106-tls.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-cisco_nxos-nxos106-tls.md">L88-cisco_nxos-nxos106-tls.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l88">L88 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.6(2)F</td>
 <td>2026-11-04</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_nxos-nxos106.md">L88-cisco_nxos-nxos106.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-cisco_nxos-nxos106.md">L88-cisco_nxos-nxos106.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l88">L88 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-11-04</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_nxos.md">L88-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-cisco_nxos.md">L88-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l94">L94 (open)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.6(2)F</td>
 <td>2026-11-12</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L94-cisco_nxos.md">L94-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L94-cisco_nxos.md">L94-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l100">L100 (open)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.6(2)F</td>
 <td>2026-12-19</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L100-cisco_nxos-nxos106.md">L100-cisco_nxos-nxos106.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l100">L100 (open)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-12-19</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L100-cisco_nxos.md">L100-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L100-cisco_nxos.md">L100-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l103">L103 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-12-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_nxos-deadtime1.md">L103-both-silent-cisco_nxos-deadtime1.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-both-silent-cisco_nxos-deadtime1.md">L103-both-silent-cisco_nxos-deadtime1.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l103">L103 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-12-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_nxos.md">L103-both-silent-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-both-silent-cisco_nxos.md">L103-both-silent-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l103">L103 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-12-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_nxos-deadtime1.md">L103-first-silent-cisco_nxos-deadtime1.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-first-silent-cisco_nxos-deadtime1.md">L103-first-silent-cisco_nxos-deadtime1.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l103">L103 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-12-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_nxos.md">L103-first-silent-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-first-silent-cisco_nxos.md">L103-first-silent-cisco_nxos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l110">L110 (closed)</a></td>
 <td>cisco_nxos</td>
 <td>Nexus 9300v 10.4(2)F</td>
 <td>2026-12-28</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L110-restore-cisco_nxos.md">L110-restore-cisco_nxos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L110-restore-cisco_nxos.md">L110-restore-cisco_nxos.md</a></td>
 </tr>
 </tbody>
 </table>

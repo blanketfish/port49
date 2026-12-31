@@ -5602,41 +5602,41 @@
 
 
 <h1 id="how-arista-eos-behaves-and-how-we-tested-it">How Arista EOS behaves, and how we tested it<a class="headerlink" href="#how-arista-eos-behaves-and-how-we-tested-it" title="Permanent link">&para;</a></h1>
-<p>This page holds the measurements behind the <a href="../../../install/device/arista-eos/">Arista EOS setup page</a>. The lab ran vEOS-lab 4.31.2F over plain TCP and cEOS-lab 4.36.3M over plain TCP and RFC 9887. The steps and their order were measured on vEOS-lab 4.31.2F over plain TCP only (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-arista_eos.md">L98-arista_eos.md</a>). The lab had one port49d and restarted it to load each change of the inventory.</p>
+<p>This page holds the measurements behind the <a href="../../../install/device/arista-eos/">Arista EOS setup page</a>. The lab ran vEOS-lab 4.31.2F over plain TCP and cEOS-lab 4.36.3M over plain TCP and RFC 9887. The steps and their order were measured on vEOS-lab 4.31.2F over plain TCP only (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-arista_eos.md">L98-arista_eos.md</a>). The lab had one port49d and restarted it to load each change of the inventory.</p>
 <h2 id="what-the-lab-measured">What the lab measured<a class="headerlink" href="#what-the-lab-measured" title="Permanent link">&para;</a></h2>
 <h3 id="denies-and-errors">Denies and errors<a class="headerlink" href="#denies-and-errors" title="Permanent link">&para;</a></h3>
 <ul>
-<li>A deny port49 answers is never tried locally (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-arista_eos.md">L4-arista_eos.md</a>).</li>
-<li>An ERROR does not make break-glass a way around port49: the login falls to the local account, then the exec authorization goes to port49, gets FAIL <code>store_unavailable</code>, and does not go on to local, so the person is thrown out (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-arista_eos.md">L4-error-arista_eos.md</a>). <a href="../../../troubleshoot/break-glass/">Troubleshooting</a> says what to do.</li>
-<li>Break-glass gets full control over SSH only while port49d is stopped (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md">L96-arista_eos.md</a>), or the switch is <a href="../../../install/device/arista-eos/#locked-out-partway">out of the inventory</a> (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-arista_eos.md">L98-arista_eos.md</a>, cell B1). In that cell the lab stopped port49d and started it again with the switch taken out of the inventory. It did not wait for a running port49d to reload the inventory.</li>
+<li>A deny port49 answers is never tried locally (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L4-arista_eos.md">L4-arista_eos.md</a>).</li>
+<li>An ERROR does not make break-glass a way around port49: the login falls to the local account, then the exec authorization goes to port49, gets FAIL <code>store_unavailable</code>, and does not go on to local, so the person is thrown out (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L4-error-arista_eos.md">L4-error-arista_eos.md</a>). <a href="../../../troubleshoot/break-glass/">Troubleshooting</a> says what to do.</li>
+<li>Break-glass gets full control over SSH only while port49d is stopped (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L96-arista_eos.md">L96-arista_eos.md</a>), or the switch is <a href="../../../install/device/arista-eos/#locked-out-partway">out of the inventory</a> (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-arista_eos.md">L98-arista_eos.md</a>, cell B1). In that cell the lab stopped port49d and started it again with the switch taken out of the inventory. It did not wait for a running port49d to reload the inventory.</li>
 </ul>
 <h3 id="when-port49d-is-stopped-or-closes-its-listeners">When port49d is stopped or closes its listeners<a class="headerlink" href="#when-port49d-is-stopped-or-closes-its-listeners" title="Permanent link">&para;</a></h3>
 <ul>
-<li>With port49d stopped, break-glass logs in in 60 ms on vEOS and 2.4 s on cEOS. With port49d's listeners closed, in 150 ms and 2.5 s (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_eos.md">L88-arista_eos.md</a>; <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_ceos.md">L88-arista_ceos.md</a>, cells b and d).</li>
-<li>While port49d has closed its listeners, a command in a session that was already open ran without port49 being asked, so port49's policy did not decide it. That was measured with a permitted command. Whether the switch refuses anything itself then, we haven't tested: a command port49 would deny was never tried (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-arista_eos.md">L41-arista_eos.md</a>, cell 3).</li>
-<li>With the first server resetting at accept, a token login reached the second in 300 ms on vEOS and 2.1 s on cEOS (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_eos.md">L88-arista_eos.md</a>; <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_ceos.md">L88-arista_ceos.md</a>, cell f).</li>
-<li>Under the reference during a store hang, the break-glass login landed at once (1.1 s) (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_eos.md">L88-arista_eos.md</a>, cell c).</li>
-<li>Session survives a key retire or reload, and a served device's FAIL is final (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L29-reload-arista_eos.md">L29-reload-arista_eos.md</a>, 4.31). On cEOS 4.36.3M the commands after the reload were refused, the next token login was refused for 6 s, and break-glass logged in (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_ceos.md">L88-arista_ceos.md</a>, cell g).</li>
-<li>If no port49d in the list gives any answer (a power cut, a dead link), break-glass still logs in, after about 26 seconds, and each command waits about 10 (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-arista_eos.md">L103-both-silent-arista_eos.md</a>).</li>
-<li>With one server silent and one healthy, a user's login took under 1 second and commands did not wait. Break-glass was refused at once (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-arista_eos.md">L103-first-silent-arista_eos.md</a>). EOS stopped asking the silent server once it had found it dead. For how long is not measured.</li>
-<li>After a port49d came back, a port49 user got in after 6.2 seconds, at the first try (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-arista_eos.md">L103-first-silent-arista_eos.md</a>, cell H0).</li>
-<li>Measured over plain TCP, by SSH, in December 2026, with the timeouts of the files as shipped. We haven't tested the TLS file for these waits. The break-glass page's <a href="../../../troubleshoot/break-glass/#no-answer">waits section</a> lists the other platforms (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-arista_eos.md">L103-first-silent-arista_eos.md</a>).</li>
-<li>EOS's CLI offers a <code>timeout</code> for each TACACS+ server (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L71-arista_eos.md">L71-arista_eos.md</a>). The file sets none.</li>
+<li>With port49d stopped, break-glass logs in in 60 ms on vEOS and 2.4 s on cEOS. With port49d's listeners closed, in 150 ms and 2.5 s (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-arista_eos.md">L88-arista_eos.md</a>; <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-arista_ceos.md">L88-arista_ceos.md</a>, cells b and d).</li>
+<li>While port49d has closed its listeners, a command in a session that was already open ran without port49 being asked, so port49's policy did not decide it. That was measured with a permitted command. Whether the switch refuses anything itself then, we haven't tested: a command port49 would deny was never tried (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L41-arista_eos.md">L41-arista_eos.md</a>, cell 3).</li>
+<li>With the first server resetting at accept, a token login reached the second in 300 ms on vEOS and 2.1 s on cEOS (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-arista_eos.md">L88-arista_eos.md</a>; <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-arista_ceos.md">L88-arista_ceos.md</a>, cell f).</li>
+<li>Under the reference during a store hang, the break-glass login landed at once (1.1 s) (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-arista_eos.md">L88-arista_eos.md</a>, cell c).</li>
+<li>Session survives a key retire or reload, and a served device's FAIL is final (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L29-reload-arista_eos.md">L29-reload-arista_eos.md</a>, 4.31). On cEOS 4.36.3M the commands after the reload were refused, the next token login was refused for 6 s, and break-glass logged in (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-arista_ceos.md">L88-arista_ceos.md</a>, cell g).</li>
+<li>If no port49d in the list gives any answer (a power cut, a dead link), break-glass still logs in, after about 26 seconds, and each command waits about 10 (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-both-silent-arista_eos.md">L103-both-silent-arista_eos.md</a>).</li>
+<li>With one server silent and one healthy, a user's login took under 1 second and commands did not wait. Break-glass was refused at once (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-first-silent-arista_eos.md">L103-first-silent-arista_eos.md</a>). EOS stopped asking the silent server once it had found it dead. For how long is not measured.</li>
+<li>After a port49d came back, a port49 user got in after 6.2 seconds, at the first try (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-first-silent-arista_eos.md">L103-first-silent-arista_eos.md</a>, cell H0).</li>
+<li>Measured over plain TCP, by SSH, in December 2026, with the timeouts of the files as shipped. We haven't tested the TLS file for these waits. The break-glass page's <a href="../../../troubleshoot/break-glass/#no-answer">waits section</a> lists the other platforms (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-first-silent-arista_eos.md">L103-first-silent-arista_eos.md</a>).</li>
+<li>EOS's CLI offers a <code>timeout</code> for each TACACS+ server (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L71-arista_eos.md">L71-arista_eos.md</a>). The file sets none.</li>
 </ul>
 <h3 id="enable-and-the-console">Enable and the console<a class="headerlink" href="#enable-and-the-console" title="Permanent link">&para;</a></h3>
 <ul>
-<li>The reference's enable list is <code>aaa authentication enable default group port49</code>, with no local method. With one, a port49 user who knew the switch's enable password reached privileged mode when port49d started answering with errors at the password prompt (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md">L96-arista_eos.md</a>).</li>
-<li>The enable line comes after the login and exec lists: ahead of them, a paste that stops there leaves break-glass at level 1 over SSH, whatever port49d is doing (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-arista_eos.md">L98-stops-arista_eos.md</a>).</li>
-<li>The two optional console lines aren't in the file. Without them, break-glass on the console can't reach full control. With port49d stopped or unable to reach its store, it logs in at level 1 and <code>enable</code> is refused. With port49d running, it can't log in on the console at all (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md">L96-arista_eos.md</a>).</li>
-<li>While port49d can't reach its store, break-glass has full access neither over SSH nor on the console without the two console lines (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md">L96-arista_eos.md</a>).</li>
+<li>The reference's enable list is <code>aaa authentication enable default group port49</code>, with no local method. With one, a port49 user who knew the switch's enable password reached privileged mode when port49d started answering with errors at the password prompt (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L96-arista_eos.md">L96-arista_eos.md</a>).</li>
+<li>The enable line comes after the login and exec lists: ahead of them, a paste that stops there leaves break-glass at level 1 over SSH, whatever port49d is doing (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-stops-arista_eos.md">L98-stops-arista_eos.md</a>).</li>
+<li>The two optional console lines aren't in the file. Without them, break-glass on the console can't reach full control. With port49d stopped or unable to reach its store, it logs in at level 1 and <code>enable</code> is refused. With port49d running, it can't log in on the console at all (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L96-arista_eos.md">L96-arista_eos.md</a>).</li>
+<li>While port49d can't reach its store, break-glass has full access neither over SSH nor on the console without the two console lines (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L96-arista_eos.md">L96-arista_eos.md</a>).</li>
 </ul>
 <h3 id="pasting-the-file">Pasting the file<a class="headerlink" href="#pasting-the-file" title="Permanent link">&para;</a></h3>
 <ul>
-<li>Locked out partway, with a port49 login that may configure the switch: pasting the whole file again worked, with the switch in the inventory. This was measured once, after a paste that broke off at the enable line (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-arista_eos.md">L98-stops-arista_eos.md</a>).</li>
-<li>What break-glass can do while a paste is stopped, measured with the paste stopped after the login list, the exec list, the enable line, and just before the last line (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-arista_eos.md">L98-stops-arista_eos.md</a>):<ul>
-<li><strong>port49d runs:</strong> it is refused over SSH and on the console. A port49 user can still log in over SSH (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-arista_eos.md">L98-stops-arista_eos.md</a>).</li>
-<li><strong>port49d is stopped:</strong> it gets in over SSH with full control. After the login list alone it starts at level 1, and <code>enable</code> with the switch's own password raises it (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-arista_eos.md">L98-stops-arista_eos.md</a>).</li>
-<li><strong>port49d can't reach its store:</strong> once the exec list is in, SSH gives it no prompt, and the console gives it level 1 (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-arista_eos.md">L98-stops-arista_eos.md</a>).</li>
+<li>Locked out partway, with a port49 login that may configure the switch: pasting the whole file again worked, with the switch in the inventory. This was measured once, after a paste that broke off at the enable line (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-stops-arista_eos.md">L98-stops-arista_eos.md</a>).</li>
+<li>What break-glass can do while a paste is stopped, measured with the paste stopped after the login list, the exec list, the enable line, and just before the last line (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-stops-arista_eos.md">L98-stops-arista_eos.md</a>):<ul>
+<li><strong>port49d runs:</strong> it is refused over SSH and on the console. A port49 user can still log in over SSH (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-stops-arista_eos.md">L98-stops-arista_eos.md</a>).</li>
+<li><strong>port49d is stopped:</strong> it gets in over SSH with full control. After the login list alone it starts at level 1, and <code>enable</code> with the switch's own password raises it (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-stops-arista_eos.md">L98-stops-arista_eos.md</a>).</li>
+<li><strong>port49d can't reach its store:</strong> once the exec list is in, SSH gives it no prompt, and the console gives it level 1 (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-stops-arista_eos.md">L98-stops-arista_eos.md</a>).</li>
 </ul>
 </li>
 </ul>
@@ -5646,17 +5646,17 @@
 </div>
 <h3 id="tls-rfc-9887">TLS (RFC 9887)<a class="headerlink" href="#tls-rfc-9887" title="Permanent link">&para;</a></h3>
 <ul>
-<li>EOS dials 300 when no port is set, sends no server name, and offers a session ticket, which port49 accepted 11 of 11 times (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>, cells a, c and g).</li>
-<li>EOS sends its leaf certificate alone, so set <a href="../../../reference/config/port49d/#tls_listener-intermediates_file"><code>tls_listener.intermediates_file</code></a> in <code>port49d.yaml</code> to give port49 the intermediate it needs to verify that leaf (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>, cell e).</li>
-<li>EOS refuses a server certificate that does not name the address it was configured with, with a <code>bad_certificate</code> alert (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>, cell d).</li>
-<li>On cEOS 4.36.3M over RFC 9887, break-glass logged in in 2.3 s with port49d stopped and 2.4 s with its listeners closed, and a token login went through the second server in 2.9 s (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_ceos-tls.md">L88-arista_ceos-tls.md</a>).</li>
-<li>The reference over TLS on cEOS 4.36.3M passed cells a, b, d, e and f. EOS shows a TLS host without <code>port 300</code>, the default (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_ceos-tls.md">L88-arista_ceos-tls.md</a>).</li>
-<li>With <code>single-connection</code> set, cEOS 4.36.3M over RFC 9887 still opens a new connection for each login while another is in use, so a failing login never held up another session's command. Commands answered in 0.25 s with three failing logins under way (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L94-arista_ceos.md">L94-arista_ceos.md</a>).</li>
-<li>With <code>single-connection</code> on, after port49d reset the connection of a device it no longer admits, break-glass logged in within 0.5 s of the key miss, on every declined path (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L31-arista_eos.md">L31-arista_eos.md</a>).</li>
+<li>EOS dials 300 when no port is set, sends no server name, and offers a session ticket, which port49 accepted 11 of 11 times (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>, cells a, c and g).</li>
+<li>EOS sends its leaf certificate alone, so set <a href="../../../reference/config/port49d/#tls_listener-intermediates_file"><code>tls_listener.intermediates_file</code></a> in <code>port49d.yaml</code> to give port49 the intermediate it needs to verify that leaf (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>, cell e).</li>
+<li>EOS refuses a server certificate that does not name the address it was configured with, with a <code>bad_certificate</code> alert (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>, cell d).</li>
+<li>On cEOS 4.36.3M over RFC 9887, break-glass logged in in 2.3 s with port49d stopped and 2.4 s with its listeners closed, and a token login went through the second server in 2.9 s (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-arista_ceos-tls.md">L88-arista_ceos-tls.md</a>).</li>
+<li>The reference over TLS on cEOS 4.36.3M passed cells a, b, d, e and f. EOS shows a TLS host without <code>port 300</code>, the default (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-arista_ceos-tls.md">L88-arista_ceos-tls.md</a>).</li>
+<li>With <code>single-connection</code> set, cEOS 4.36.3M over RFC 9887 still opens a new connection for each login while another is in use, so a failing login never held up another session's command. Commands answered in 0.25 s with three failing logins under way (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L94-arista_ceos.md">L94-arista_ceos.md</a>).</li>
+<li>With <code>single-connection</code> on, after port49d reset the connection of a device it no longer admits, break-glass logged in within 0.5 s of the key miss, on every declined path (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L31-arista_eos.md">L31-arista_eos.md</a>).</li>
 </ul>
 <h3 id="taking-port49-off">Taking port49 off<a class="headerlink" href="#taking-port49-off" title="Permanent link">&para;</a></h3>
 <ul>
-<li>The note calls the back-out lines an observation, a proposal for the reference configuration, and not part of its result. On vEOS-lab 4.31.2F over plain TCP, with port49d running and the switch out of the inventory, all 10 lines were accepted. The configuration read back showed no <code>aaa</code> line and no <code>tacacs-server</code> line, and break-glass reached configuration mode over SSH and on the console (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-arista_eos.md">L98-arista_eos.md</a>, cell A2b).</li>
+<li>The note calls the back-out lines an observation, a proposal for the reference configuration, and not part of its result. On vEOS-lab 4.31.2F over plain TCP, with port49d running and the switch out of the inventory, all 10 lines were accepted. The configuration read back showed no <code>aaa</code> line and no <code>tacacs-server</code> line, and break-glass reached configuration mode over SSH and on the console (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-arista_eos.md">L98-arista_eos.md</a>, cell A2b).</li>
 </ul>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: parts of taking port49 off</p>
@@ -5664,10 +5664,10 @@
 </div>
 <h3 id="tls-a-mixed-list-and-an-error-answer">TLS: a mixed list and an ERROR answer<a class="headerlink" href="#tls-a-mixed-list-and-an-error-answer" title="Permanent link">&para;</a></h3>
 <ul>
-<li>With no port set, EOS dials 300 and sends a leaf only (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>, cell a).</li>
-<li>With a TLS server listed first and a plain one second, for the same device: the connection was reset before any header (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>, cell j, case j2).</li>
-<li>Over TLS, when port49d answered an ERROR (store unavailable) to the login, break-glass logged in: EOS (cEOS) fell to its local login (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>, cell i).</li>
-<li>Over TLS, when port49d refused the handshake with an alert, or declined for a window (certificate status unavailable), break-glass logged in on EOS (cEOS) (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>, cell i).</li>
+<li>With no port set, EOS dials 300 and sends a leaf only (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>, cell a).</li>
+<li>With a TLS server listed first and a plain one second, for the same device: the connection was reset before any header (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>, cell j, case j2).</li>
+<li>Over TLS, when port49d answered an ERROR (store unavailable) to the login, break-glass logged in: EOS (cEOS) fell to its local login (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>, cell i).</li>
+<li>Over TLS, when port49d refused the handshake with an alert, or declined for a window (certificate status unavailable), break-glass logged in on EOS (cEOS) (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>, cell i).</li>
 </ul>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: a header on the wire</p>
@@ -5675,13 +5675,13 @@
 </div>
 <h2 id="why-the-file">Why the file looks as it does<a class="headerlink" href="#why-the-file" title="Permanent link">&para;</a></h2>
 <ul>
-<li>The break-glass account needs <code>role network-admin</code>. When port49 can't be reached, EOS falls back to the local role, and a privilege-15 account without one can't configure anything (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-arista_eos.md">L4-arista_eos.md</a>).</li>
-<li><code>enable</code> has no <code>local</code> after <code>group port49</code>. With it, a port49 user who knew the switch's own enable password reached privileged mode without port49's check, once port49d answered with errors at the password prompt (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md">L96-arista_eos.md</a>).</li>
-<li>The enable line comes after the login and exec lists. Ahead of them, a paste that stops there leaves break-glass at level 1 over SSH (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-arista_eos.md">L98-arista_eos.md</a>).</li>
-<li>In the TLS file, <code>tls</code> comes right after the address, and each group member names <code>tls</code> and the port. A bare member means port 49 over plain TCP and matches no TLS host (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>).</li>
+<li>The break-glass account needs <code>role network-admin</code>. When port49 can't be reached, EOS falls back to the local role, and a privilege-15 account without one can't configure anything (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L4-arista_eos.md">L4-arista_eos.md</a>).</li>
+<li><code>enable</code> has no <code>local</code> after <code>group port49</code>. With it, a port49 user who knew the switch's own enable password reached privileged mode without port49's check, once port49d answered with errors at the password prompt (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L96-arista_eos.md">L96-arista_eos.md</a>).</li>
+<li>The enable line comes after the login and exec lists. Ahead of them, a paste that stops there leaves break-glass at level 1 over SSH (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-arista_eos.md">L98-arista_eos.md</a>).</li>
+<li>In the TLS file, <code>tls</code> comes right after the address, and each group member names <code>tls</code> and the port. A bare member means port 49 over plain TCP and matches no TLS host (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>).</li>
 </ul>
 <h2 id="turn-on-the-console-lines">Turn on the console lines<a class="headerlink" href="#turn-on-the-console-lines" title="Permanent link">&para;</a></h2>
-<p>port49 <a href="../../../install/device/#break-glass">doesn't recommend this</a>: break-glass is for when port49 can't answer. The cost is that any local account's password gets in on the console while port49 works, and port49 decides nothing there. With both lines on and port49d running, break-glass logged in on the console, typed <code>enable</code> with the password and went to configuration mode, and the lab's list of port49's records for it is empty (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-arista_eos.md">L97-arista_eos.md</a>, cell k-bg-up). The note does not say whether that list would show accounting records. What port49's log gets for commands typed after that on the console was not measured.</p>
+<p>port49 <a href="../../../install/device/#break-glass">doesn't recommend this</a>: break-glass is for when port49 can't answer. The cost is that any local account's password gets in on the console while port49 works, and port49 decides nothing there. With both lines on and port49d running, break-glass logged in on the console, typed <code>enable</code> with the password and went to configuration mode, and the lab's list of port49's records for it is empty (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L97-arista_eos.md">L97-arista_eos.md</a>, cell k-bg-up). The note does not say whether that list would show accounting records. What port49's log gets for commands typed after that on the console was not measured.</p>
 <p>The two console lines are on the <a href="../../../install/device/arista-eos/#console-lines">setup page</a>, not in the file. While port49d can't reach its store, break-glass has full access neither over SSH nor on the console without them. They ship off because they need the switch's own enable password: without it, anyone who can log in on the console can type <code>enable</code> and get full control without being asked for a password.</p>
 <ol>
 <li>Check that the enable password is set: <code>show running-config | include ^enable password</code> must print a line. <code>show running-config sanitized</code> shows it too, without its value.</li>
@@ -5695,9 +5695,9 @@ aaa authentication enable console local
 no aaa authentication login console local
 </code></pre></div>
 <p>Break-glass then logs in on the console, types <code>enable</code> and the password, and gets full control with port49d running, stopped, or unable to reach its store.</p>
-<p>This was measured on vEOS-lab 4.31.2F, on its virtual console, over plain TCP (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-arista_eos.md">L97-arista_eos.md</a>). cEOS has no serial console.</p>
+<p>This was measured on vEOS-lab 4.31.2F, on its virtual console, over plain TCP (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L97-arista_eos.md">L97-arista_eos.md</a>). cEOS has no serial console.</p>
 <h2 id="enable-without-local">Why the enable list has no <code>local</code><a class="headerlink" href="#enable-without-local" title="Permanent link">&para;</a></h2>
-<p><code>aaa authentication enable default group port49 local</code> on a switch with no enable password is open (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-arista_eos.md">L97-arista_eos.md</a>, vEOS-lab 4.31.2F over plain TCP):</p>
+<p><code>aaa authentication enable default group port49 local</code> on a switch with no enable password is open (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L97-arista_eos.md">L97-arista_eos.md</a>, vEOS-lab 4.31.2F over plain TCP):</p>
 <ul>
 <li>With port49d stopped, anyone who can log in on the console can type <code>enable</code> and get full control without being asked for a password. If port49d can't reach its store, the console asks for a password and accepts an empty one.</li>
 <li>If port49d loses its store while a port49 user is at the <code>enable</code> password prompt over SSH, an empty answer gives them full control.</li>
@@ -5705,10 +5705,10 @@ no aaa authentication login console local
 <p>If a switch has that line, set an enable password now, then use the reference's list. <a href="../../../reference/commands/port49/#port49-devices-check-config"><code>port49 devices check-config</code></a> reports the <code>local</code> on it. It doesn't tell you that the password is missing. Without <code>local</code>, break-glass can't reach full control on the console until you <a href="#turn-on-the-console-lines">turn on the console lines</a>.</p>
 <h2 id="traps">Traps<a class="headerlink" href="#traps" title="Permanent link">&para;</a></h2>
 <ul>
-<li>Set <code>intermediates_file</code> for EOS: it sends its leaf alone, and without the intermediate the chain does not verify (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>, cell e).</li>
-<li>Set the TLS port explicitly. With none set EOS dials 300, so the <code>port</code> you set must match port49d's RFC 9887 listener (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>, cell a).</li>
-<li>Configure the host by the address its certificate names: EOS refuses a server certificate that does not name the configured address, with a <code>bad_certificate</code> alert (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>, cell d).</li>
-<li>Keep a path that does not need port49 for an ERROR: the local account is thrown out by the exec authorization (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-arista_eos.md">L4-error-arista_eos.md</a>).</li>
+<li>Set <code>intermediates_file</code> for EOS: it sends its leaf alone, and without the intermediate the chain does not verify (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>, cell e).</li>
+<li>Set the TLS port explicitly. With none set EOS dials 300, so the <code>port</code> you set must match port49d's RFC 9887 listener (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>, cell a).</li>
+<li>Configure the host by the address its certificate names: EOS refuses a server certificate that does not name the configured address, with a <code>bad_certificate</code> alert (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a>, cell d).</li>
+<li>Keep a path that does not need port49 for an ERROR: the local account is thrown out by the exec authorization (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L4-error-arista_eos.md">L4-error-arista_eos.md</a>).</li>
 </ul>
 <h2 id="unmeasured">Unmeasured<a class="headerlink" href="#unmeasured" title="Permanent link">&para;</a></h2>
 <div class="admonition warning">
@@ -5742,392 +5742,392 @@ no aaa authentication login console local
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-09-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L1-arista_eos.md">L1-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L1-arista_eos.md">L1-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l2">L2 (open)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-10-01</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L2-arista_eos.md">L2-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L2-arista_eos.md">L2-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l3">L3 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L3-arista_eos.md">L3-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L3-arista_eos.md">L3-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l4">L4 (open)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-09-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-arista_eos.md">L4-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L4-arista_eos.md">L4-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l4">L4 (open)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-09-24</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-arista_eos.md">L4-error-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L4-error-arista_eos.md">L4-error-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l5">L5 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-09-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L5-arista_eos.md">L5-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L5-arista_eos.md">L5-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l6">L6 (open)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-09-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L6-arista_eos.md">L6-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L6-arista_eos.md">L6-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l7">L7 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L7-arista_eos.md">L7-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L7-arista_eos.md">L7-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l7">L7 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-09-23</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L7-login-arista_eos.md">L7-login-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L7-login-arista_eos.md">L7-login-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l8">L8 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L8-arista_eos.md">L8-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L8-arista_eos.md">L8-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l10">L10 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L10-arista_eos.md">L10-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L10-arista_eos.md">L10-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l13">L13 (open)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-09-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L13-arista_eos.md">L13-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L13-arista_eos.md">L13-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l15">L15 (open)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-09-21</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L15-clients-arista_eos.md">L15-clients-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L15-clients-arista_eos.md">L15-clients-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l16">L16 (open)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-09-21</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L16-arista_eos.md">L16-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L16-arista_eos.md">L16-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l18">L18 (open)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-09-22</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L18-arista_eos.md">L18-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L18-arista_eos.md">L18-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l21">L21 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F; <code>show version</code>: <code>Software image version: 4.31.2F</code>)</td>
 <td>2026-09-24</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L21-arista_eos.md">L21-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L21-arista_eos.md">L21-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l22">L22 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L22-arista_eos.md">L22-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L22-arista_eos.md">L22-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l22">L22 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L22-carried-arista_eos.md">L22-carried-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L22-carried-arista_eos.md">L22-carried-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l23">L23 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L23-arista_eos.md">L23-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L23-arista_eos.md">L23-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l28">L28 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-11-07</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L28-arista_eos.md">L28-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L28-arista_eos.md">L28-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l28">L28 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-09-30</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L28-held-arista_eos.md">L28-held-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L28-held-arista_eos.md">L28-held-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l29">L29 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-09-30</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L29-reload-arista_eos.md">L29-reload-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L29-reload-arista_eos.md">L29-reload-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l31">L31 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-09-30</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L31-arista_eos.md">L31-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L31-arista_eos.md">L31-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l33">L33 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-10-01</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L33-e2e-nautobot-arista_eos.md">L33-e2e-nautobot-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L33-e2e-nautobot-arista_eos.md">L33-e2e-nautobot-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l33">L33 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-10-01</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L33-e2e-netbox-arista_eos.md">L33-e2e-netbox-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L33-e2e-netbox-arista_eos.md">L33-e2e-netbox-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l34">L34 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L34-arista_eos.md">L34-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L34-arista_eos.md">L34-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l35">L35 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L35-arista_eos.md">L35-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L35-arista_eos.md">L35-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l35">L35 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L35-restore-arista_eos.md">L35-restore-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L35-restore-arista_eos.md">L35-restore-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l37">L37 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L37-arista_eos.md">L37-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L37-arista_eos.md">L37-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l39">L39 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-10-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L39-docker-proxy-off-arista_eos.md">L39-docker-proxy-off-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L39-docker-proxy-off-arista_eos.md">L39-docker-proxy-off-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l39">L39 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-10-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L39-docker-proxy-on-arista_eos.md">L39-docker-proxy-on-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L39-docker-proxy-on-arista_eos.md">L39-docker-proxy-on-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l41">L41 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-arista_eos.md">L41-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L41-arista_eos.md">L41-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l49">L49 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-12-28</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L49-oxidized-arista_eos.md">L49-oxidized-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L49-oxidized-arista_eos.md">L49-oxidized-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l51">L51 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab, <code>show version</code>: <code>Software image version: 4.31.2F</code> (container tag <code>vrnetlab/arista_veos:4.32.2F</code>; the image running is 4.31.2F)</td>
 <td>2026-10-09</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L51-arista_eos.md">L51-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L51-arista_eos.md">L51-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l53">L53 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L53-arista_eos.md">L53-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L53-arista_eos.md">L53-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l54">L54 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-10-09</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L54-arista_eos.md">L54-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L54-arista_eos.md">L54-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l56">L56 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L56-arista_eos.md">L56-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L56-arista_eos.md">L56-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l64">L64 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-11-07</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L64-arista_eos.md">L64-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L64-arista_eos.md">L64-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l65">L65 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-11-07</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L65-arista_eos.md">L65-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L65-arista_eos.md">L65-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l66">L66 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-11-07</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L66-arista_eos.md">L66-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L66-arista_eos.md">L66-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l71">L71 (closed)</a></td>
 <td>arista_ceos</td>
 <td>cEOS-lab 4.36.3M</td>
 <td>2026-10-18</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L71-arista_ceos.md">L71-arista_ceos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L71-arista_ceos.md">L71-arista_ceos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l71">L71 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L71-arista_eos.md">L71-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L71-arista_eos.md">L71-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l73">L73 (closed)</a></td>
 <td>arista_ceos</td>
 <td>cEOS-lab 4.36.3M</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-arista_ceos.md">L73-arista_ceos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l88">L88 (closed)</a></td>
 <td>arista_ceos</td>
 <td>cEOS-lab 4.36.3M</td>
 <td>2026-11-04</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_ceos-tls.md">L88-arista_ceos-tls.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-arista_ceos-tls.md">L88-arista_ceos-tls.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l88">L88 (closed)</a></td>
 <td>arista_ceos</td>
 <td>cEOS-lab 4.36.3M</td>
 <td>2026-11-04</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_ceos.md">L88-arista_ceos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-arista_ceos.md">L88-arista_ceos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l88">L88 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-11-04</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-arista_eos.md">L88-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-arista_eos.md">L88-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l90">L90 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L90-oxidized-arista_eos.md">L90-oxidized-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L90-oxidized-arista_eos.md">L90-oxidized-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l94">L94 (open)</a></td>
 <td>arista_eos</td>
 <td>cEOS-lab 4.36.3M</td>
 <td>2026-11-12</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L94-arista_ceos.md">L94-arista_ceos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L94-arista_ceos.md">L94-arista_ceos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l96">L96 (closed)</a></td>
 <td>arista_ceos</td>
 <td>cEOS-lab 4.36.3M</td>
 <td>2026-12-18</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_ceos.md">L96-arista_ceos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L96-arista_ceos.md">L96-arista_ceos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l96">L96 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-12-18</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-arista_eos.md">L96-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L96-arista_eos.md">L96-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l97">L97 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-12-18</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-arista_eos.md">L97-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L97-arista_eos.md">L97-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l98">L98 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-12-18</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-arista_eos.md">L98-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-arista_eos.md">L98-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l98">L98 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-12-18</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-arista_eos.md">L98-stops-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-stops-arista_eos.md">L98-stops-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l103">L103 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-12-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-arista_eos.md">L103-both-silent-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-both-silent-arista_eos.md">L103-both-silent-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l103">L103 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-12-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-arista_eos.md">L103-first-silent-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-first-silent-arista_eos.md">L103-first-silent-arista_eos.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l110">L110 (closed)</a></td>
 <td>arista_eos</td>
 <td>vEOS-lab 4.31.2F (image tagged 4.32.2F)</td>
 <td>2026-12-28</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L110-restore-arista_eos.md">L110-restore-arista_eos.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L110-restore-arista_eos.md">L110-restore-arista_eos.md</a></td>
 </tr>
 </tbody>
 </table>

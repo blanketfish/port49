@@ -5606,7 +5606,7 @@ data. Then add this job:</p>
 <h2 id="2-load-the-alert-rules">2. Load the alert rules<a class="headerlink" href="#2-load-the-alert-rules" title="Permanent link">&para;</a></h2>
 <p>With Helm and <a href="../../reference/helm-chart/#value-prometheusRule-enabled"><code>prometheusRule.enabled</code></a> from step 1, the rules are loaded. Go on with step 3.</p>
 <ol>
-<li>Download <a href="https://raw.githubusercontent.com/blanketfish/port49/main/deploy/alerts/port49.rules.yaml">the alert rules</a>.</li>
+<li>Download <a href="https://raw.githubusercontent.com/blanketfish/port49/v0.1.0/deploy/alerts/port49.rules.yaml">the alert rules</a>.</li>
 <li>Name the file under <code>rule_files:</code> in <code>prometheus.yml</code>, and reload Prometheus.</li>
 <li>Route the alerts by their <code>severity</code> label. <code>page</code> means that port49 is refusing devices or losing records now. <code>ticket</code> can wait.</li>
 </ol>

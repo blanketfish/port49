@@ -5585,7 +5585,7 @@
 
 
 <h1 id="oxidized-every-case">Oxidized: every case<a class="headerlink" href="#oxidized-every-case" title="Permanent link">&para;</a></h1>
-<p>The steps are in the <a href="https://github.com/blanketfish/port49/blob/main/examples/oxidized/README.md">Oxidized guide</a>. Here is every case, measured with step-ca 0.30.2
+<p>The steps are in the <a href="https://github.com/blanketfish/port49/blob/v0.1.0/examples/oxidized/README.md">Oxidized guide</a>. Here is every case, measured with step-ca 0.30.2
 (<a href="../lab-register/#l48">L48</a>) and with Oxidized 0.37.0 on vEOS, Catalyst 8000V, Nexus 9300v, vJunos-router and vSRX (<a href="../lab-register/#l49">L49</a>).</p>
 <p>Oxidized backs up network devices over SSH with a username and password. port49 gives it a
 short-lived token per device as that password, so no standing credential exists on the Oxidized
@@ -5758,7 +5758,7 @@ and all are true.</p>
   <code>/* SECRET-DATA */</code>. So on Junos nothing in the backup shows that the setting took effect.</li>
 <li><strong>Backups made before the setting was on</strong> keep their secrets in the git history.</li>
 <li><strong>To restore a device,</strong> put its secrets back first
-  (<a href="https://github.com/blanketfish/port49/blob/main/examples/oxidized/README.md#put-a-device-back-from-a-backup">the steps</a>). A restore isn't measured.</li>
+  (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/examples/oxidized/README.md#put-a-device-back-from-a-backup">the steps</a>). A restore isn't measured.</li>
 </ul>
 <p>What the setting leaves readable for SNMP users on NX-OS. This comes from reading the filter in Oxidized 0.37.0; the lab's
 device has only the first form:</p>

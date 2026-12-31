@@ -5904,7 +5904,7 @@ Junos. Then <a href="../../operate/policy/put-in-place/">put the policy in place
 <p><strong>You should see</strong> its name after <code>principal</code>, and its grants. A service account or OIDC client uses <code>--token-file &lt;file&gt;</code> instead.</p>
 <h2 id="5-use-it">5. Use it<a class="headerlink" href="#5-use-it" title="Permanent link">&para;</a></h2>
 <p>The job asks for a password per device with <a href="../../reference/commands/port49/#port49-workload-token"><code>port49 workload token</code></a>.
-<a href="../../use/ansible/">Ansible</a>, <a href="../../use/python/">Python</a> and <a href="https://github.com/blanketfish/port49/blob/main/examples/oxidized/README.md">Oxidized</a> can do that for you.
+<a href="../../use/ansible/">Ansible</a>, <a href="../../use/python/">Python</a> and <a href="https://github.com/blanketfish/port49/blob/v0.1.0/examples/oxidized/README.md">Oxidized</a> can do that for you.
 If it makes backups, <a href="../../operate/policy/examples/#a-backup-account-that-can-only-read">protect them</a>.</p>
 <div class="admonition warning">
 <p class="admonition-title">Don't put a secret in <code>--purpose</code></p>
@@ -5933,7 +5933,7 @@ mv<span class="w"> </span>ca.json.new<span class="w"> </span>config/ca.json
 </li>
 <li>
 <p>On <strong>the CA server</strong>, make a template that always gives the job this one name. <code>step-ca-workload.tpl</code> is in
-   <a href="https://github.com/blanketfish/port49/tree/main/examples/oxidized">port49's Oxidized example</a>:</p>
+   <a href="https://github.com/blanketfish/port49/tree/v0.1.0/examples/oxidized">port49's Oxidized example</a>:</p>
 <div class="highlight"><span class="filename">On your CA</span><pre><span></span><code>sed<span class="w"> </span>-e<span class="w"> </span><span class="s1">'s#"sans": {{ toJson .SANs }},#"uris": ["spiffe://example.com/host/backup-01"],#'</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>-e<span class="w"> </span><span class="s1">'s#https://ca.corp.example.com/1.0/crl#https://ca.example.com:9000/1.0/crl#'</span><span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>step-ca-workload.tpl<span class="w"> </span>&gt;<span class="w"> </span>templates/backup-01.tpl
@@ -6000,7 +6000,7 @@ docker<span class="w"> </span>compose<span class="w"> </span>restart<span class=
 </ol>
 <p>The token lasts minutes, so get a new one for each run. The job's name is <code>app:backup-job</code>.</p>
 <h2 id="kubernetes-service-accounts">Kubernetes service accounts<a class="headerlink" href="#kubernetes-service-accounts" title="Permanent link">&para;</a></h2>
-<p>The <a href="https://github.com/blanketfish/port49/blob/main/examples/kubernetes/README.md">Kubernetes guide</a> has a complete CronJob, what the cluster needs, and what each refusal means.</p>
+<p>The <a href="https://github.com/blanketfish/port49/blob/v0.1.0/examples/kubernetes/README.md">Kubernetes guide</a> has a complete CronJob, what the cluster needs, and what each refusal means.</p>
 <h2 id="many-jobs-in-one-directory-group">Many jobs in one directory group<a class="headerlink" href="#many-jobs-in-one-directory-group" title="Permanent link">&para;</a></h2>
 <p>A policy can also give access to a group of jobs, with
 <a href="../../reference/config/policy/#subjects-workload_group"><code>workload_group</code></a>. Your directory then holds an entry for every job.</p>

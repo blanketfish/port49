@@ -5722,7 +5722,7 @@ the example stops that twice:</p>
 <li><strong>The denies name the commands that print the configuration.</strong> They still hold over SSH if someone widens the permit to <code>show **</code>. The
   answer is then <code>deny no_permit_dominates_deny</code>. An interactive SSH session on <code>arista_eos</code> sends a command with its words spelled out,
   so <code>sh run</code> reaches port49 as <code>show running-config</code>
-  (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L21-arista_eos.md">measured</a>).</li>
+  (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L21-arista_eos.md">measured</a>).</li>
 </ul>
 <p>We haven't tested whether EOS spells a command out over eAPI or NETCONF. Over a transport that sends <code>show run</code> as typed, a deny of the
 full words may not match, and a role widened to <code>show **</code> would permit it.</p>

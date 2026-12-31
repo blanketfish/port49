@@ -5630,55 +5630,55 @@
 
 
 <h1 id="how-cisco-ios-xe-behaves-and-how-we-tested-it">How Cisco IOS XE behaves, and how we tested it<a class="headerlink" href="#how-cisco-ios-xe-behaves-and-how-we-tested-it" title="Permanent link">&para;</a></h1>
-<p>This page holds the measurements behind the <a href="../../../install/device/cisco-ios-xe/">Cisco IOS XE setup page</a>. Each fact names the release and links to the lab note. The lab ran a Catalyst 8000V on 17.13.01a (plain TCP) and on 17.18.02 (plain TCP and RFC 9887), and IOL-XE 17.18.02, which has no TLS client (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L71-cisco_iol-xe.md">L71-cisco_iol-xe.md</a>).</p>
+<p>This page holds the measurements behind the <a href="../../../install/device/cisco-ios-xe/">Cisco IOS XE setup page</a>. Each fact names the release and links to the lab note. The lab ran a Catalyst 8000V on 17.13.01a (plain TCP) and on 17.18.02 (plain TCP and RFC 9887), and IOL-XE 17.18.02, which has no TLS client (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L71-cisco_iol-xe.md">L71-cisco_iol-xe.md</a>).</p>
 <h2 id="what-the-lab-measured">What the lab measured<a class="headerlink" href="#what-the-lab-measured" title="Permanent link">&para;</a></h2>
 <h3 id="denies-and-errors">Denies and errors<a class="headerlink" href="#denies-and-errors" title="Permanent link">&para;</a></h3>
 <ul>
-<li>A deny that port49 answers is never tried locally: break-glass is not a way around it (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-cisco_iosxe.md">L4-cisco_iosxe.md</a>).</li>
-<li>IOS XE does not fall to its local method when port49 answers ERROR. The login is refused, break-glass included, until port49d closes its listeners or is stopped. With the listener closed, break-glass logged in in 60 ms (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_iosxe.md">L4-error-cisco_iosxe.md</a>, cells a and c). <a href="../../../troubleshoot/break-glass/">Troubleshooting</a> says what to do while you wait.</li>
-<li>Over TLS an ERROR was final too, in the one measured run (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cell i).</li>
-<li>In a store hang, break-glass first logged in 6 s after the hang began. port49d's log line that it closed its listeners came at about 5 s (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe-iosxe1718.md">L88-cisco_iosxe-iosxe1718.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe-f-evidence-run.md">L88-cisco_iosxe-f-evidence-run.md</a>, cell c).</li>
-<li>Every list except enable ends in <code>local</code>, never in <code>none</code> or <code>if-authenticated</code>: on an ERROR, <code>if-authenticated</code> permits every command (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_iosxe.md">L4-error-cisco_iosxe.md</a>).</li>
+<li>A deny that port49 answers is never tried locally: break-glass is not a way around it (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L4-cisco_iosxe.md">L4-cisco_iosxe.md</a>).</li>
+<li>IOS XE does not fall to its local method when port49 answers ERROR. The login is refused, break-glass included, until port49d closes its listeners or is stopped. With the listener closed, break-glass logged in in 60 ms (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L4-error-cisco_iosxe.md">L4-error-cisco_iosxe.md</a>, cells a and c). <a href="../../../troubleshoot/break-glass/">Troubleshooting</a> says what to do while you wait.</li>
+<li>Over TLS an ERROR was final too, in the one measured run (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cell i).</li>
+<li>In a store hang, break-glass first logged in 6 s after the hang began. port49d's log line that it closed its listeners came at about 5 s (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-cisco_iosxe-iosxe1718.md">L88-cisco_iosxe-iosxe1718.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-cisco_iosxe-f-evidence-run.md">L88-cisco_iosxe-f-evidence-run.md</a>, cell c).</li>
+<li>Every list except enable ends in <code>local</code>, never in <code>none</code> or <code>if-authenticated</code>: on an ERROR, <code>if-authenticated</code> permits every command (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L4-error-cisco_iosxe.md">L4-error-cisco_iosxe.md</a>).</li>
 </ul>
 <h3 id="when-port49d-is-stopped-or-closes-its-listeners">When port49d is stopped or closes its listeners<a class="headerlink" href="#when-port49d-is-stopped-or-closes-its-listeners" title="Permanent link">&para;</a></h3>
 <ul>
-<li>With port49d stopped, break-glass logs in in 20 to 30 ms. With its listeners closed, in 780 ms. Commands in sessions that were already open are refused with <code>% Authorization failed.</code> (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a>, cells b and d; <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-cisco_iosxe.md">L41-cisco_iosxe.md</a>; <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L35-cisco_iosxe.md">L35-cisco_iosxe.md</a>).</li>
-<li>With <code>single-connection</code> on, after port49d reset the connection of a device it no longer admits, break-glass logged in within 0.5 s of the key miss, on every declined path (analysed from earlier runs) (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L31-breakglass-cisco-singleconnection.md">L31-breakglass-cisco-singleconnection.md</a>).</li>
+<li>With port49d stopped, break-glass logs in in 20 to 30 ms. With its listeners closed, in 780 ms. Commands in sessions that were already open are refused with <code>% Authorization failed.</code> (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a>, cells b and d; <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L41-cisco_iosxe.md">L41-cisco_iosxe.md</a>; <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L35-cisco_iosxe.md">L35-cisco_iosxe.md</a>).</li>
+<li>With <code>single-connection</code> on, after port49d reset the connection of a device it no longer admits, break-glass logged in within 0.5 s of the key miss, on every declined path (analysed from earlier runs) (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L31-breakglass-cisco-singleconnection.md">L31-breakglass-cisco-singleconnection.md</a>).</li>
 </ul>
 <h3 id="the-routers-own-wait-after-a-failure">The router's own wait after a failure<a class="headerlink" href="#the-routers-own-wait-after-a-failure" title="Permanent link">&para;</a></h3>
 <ul>
-<li>Over TCP the device answers locally for 30 to 39 s after port49d returns from a stop, or after the first server fails. A token login in that window is refused with nothing sent to port49, and break-glass works (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a>, cells f2 and f3). The device has no configurable dead time: the lab's image offered no setting (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_iosxe.md">L4-error-cisco_iosxe.md</a>).</li>
-<li>Over TLS on 17.18.02, after port49d declined or reset the handshakes, the client sent port49d nothing and answered locally for 57 to 67 s. This was measured once (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cell i).</li>
-<li>With the first server resetting at accept, a token login reached the second in under 3 s on a fresh device, and in 790 ms over TLS (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a>, cell f; <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe-iosxe1718-tls.md">L88-cisco_iosxe-iosxe1718-tls.md</a>).</li>
-<li>If no port49d in the router's list gives any answer (a power cut, a dead link), break-glass gets in over SSH after a wait. The login took between 10 and 80 seconds and each command 10, so give it two minutes (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe.md">L103-both-silent-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe-run2.md">run 2</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe-run3.md">run 3</a>).</li>
-<li>With one server silent and one healthy, a user's login took under 1 second and commands did not wait. Break-glass was refused after about 6 seconds (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_iosxe.md">L103-first-silent-cisco_iosxe.md</a>). IOS XE stopped asking the silent server once it had found it dead. For how long is not measured.</li>
-<li>The login time with both servers silent varied from run to run: six logins in three runs took 10, 15, 15, 25, 80 and 80 seconds (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe.md">L103-both-silent-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe-run2.md">L103-both-silent-cisco_iosxe-run2.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe-run3.md">L103-both-silent-cisco_iosxe-run3.md</a>).</li>
-<li>After a port49d came back, a port49 user got in after 17.3 seconds, at the second try (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_iosxe.md">L103-first-silent-cisco_iosxe.md</a> and <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_iosxe-run2.md">L103-first-silent-cisco_iosxe-run2.md</a>, cell H0). One try was refused first, and port49d was asked at it. The very first login after an outage begins is not measured: the servers had been silent for a minute or more.</li>
+<li>Over TCP the device answers locally for 30 to 39 s after port49d returns from a stop, or after the first server fails. A token login in that window is refused with nothing sent to port49, and break-glass works (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a>, cells f2 and f3). The device has no configurable dead time: the lab's image offered no setting (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L4-error-cisco_iosxe.md">L4-error-cisco_iosxe.md</a>).</li>
+<li>Over TLS on 17.18.02, after port49d declined or reset the handshakes, the client sent port49d nothing and answered locally for 57 to 67 s. This was measured once (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cell i).</li>
+<li>With the first server resetting at accept, a token login reached the second in under 3 s on a fresh device, and in 790 ms over TLS (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a>, cell f; <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-cisco_iosxe-iosxe1718-tls.md">L88-cisco_iosxe-iosxe1718-tls.md</a>).</li>
+<li>If no port49d in the router's list gives any answer (a power cut, a dead link), break-glass gets in over SSH after a wait. The login took between 10 and 80 seconds and each command 10, so give it two minutes (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-both-silent-cisco_iosxe.md">L103-both-silent-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-both-silent-cisco_iosxe-run2.md">run 2</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-both-silent-cisco_iosxe-run3.md">run 3</a>).</li>
+<li>With one server silent and one healthy, a user's login took under 1 second and commands did not wait. Break-glass was refused after about 6 seconds (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-first-silent-cisco_iosxe.md">L103-first-silent-cisco_iosxe.md</a>). IOS XE stopped asking the silent server once it had found it dead. For how long is not measured.</li>
+<li>The login time with both servers silent varied from run to run: six logins in three runs took 10, 15, 15, 25, 80 and 80 seconds (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-both-silent-cisco_iosxe.md">L103-both-silent-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-both-silent-cisco_iosxe-run2.md">L103-both-silent-cisco_iosxe-run2.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-both-silent-cisco_iosxe-run3.md">L103-both-silent-cisco_iosxe-run3.md</a>).</li>
+<li>After a port49d came back, a port49 user got in after 17.3 seconds, at the second try (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-first-silent-cisco_iosxe.md">L103-first-silent-cisco_iosxe.md</a> and <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-first-silent-cisco_iosxe-run2.md">L103-first-silent-cisco_iosxe-run2.md</a>, cell H0). One try was refused first, and port49d was asked at it. The very first login after an outage begins is not measured: the servers had been silent for a minute or more.</li>
 <li>
-<p>All of this was measured over plain TCP, by SSH, in December 2026, with the timeouts of the files as shipped (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_iosxe.md">L103-first-silent-cisco_iosxe.md</a>). We haven't tested the TLS file for these waits. The break-glass page's <a href="../../../troubleshoot/break-glass/#no-answer">waits section</a> lists the other platforms.</p>
+<p>All of this was measured over plain TCP, by SSH, in December 2026, with the timeouts of the files as shipped (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-first-silent-cisco_iosxe.md">L103-first-silent-cisco_iosxe.md</a>). We haven't tested the TLS file for these waits. The break-glass page's <a href="../../../troubleshoot/break-glass/#no-answer">waits section</a> lists the other platforms.</p>
 </li>
 <li>
-<p>Session survives a key retire or reload, and a served device's FAIL is final (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L29-reload-cisco_iosxe.md">L29-reload-cisco_iosxe.md</a>, 17.13). On 17.18.02 the device held no connection open across the reload (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe-iosxe1718.md">L88-cisco_iosxe-iosxe1718.md</a>, cell g).</p>
+<p>Session survives a key retire or reload, and a served device's FAIL is final (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L29-reload-cisco_iosxe.md">L29-reload-cisco_iosxe.md</a>, 17.13). On 17.18.02 the device held no connection open across the reload (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-cisco_iosxe-iosxe1718.md">L88-cisco_iosxe-iosxe1718.md</a>, cell g).</p>
 </li>
-<li><code>deadtime 1</code> is "Invalid input" and <code>aaa dead-criteria</code> is "Unrecognized" on the lab's image (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_iosxe.md">L4-error-cisco_iosxe.md</a>).</li>
-<li>After a break-glass session with port49d stopped, the next token login took 39 s to reach the second server, the device's dead window. A session opened before cell f made f choose no server and f fail, which is why the evidence is read after f (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a>, cell f3; <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe-f-evidence-run.md">L88-cisco_iosxe-f-evidence-run.md</a>).</li>
+<li><code>deadtime 1</code> is "Invalid input" and <code>aaa dead-criteria</code> is "Unrecognized" on the lab's image (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L4-error-cisco_iosxe.md">L4-error-cisco_iosxe.md</a>).</li>
+<li>After a break-glass session with port49d stopped, the next token login took 39 s to reach the second server, the device's dead window. A session opened before cell f made f choose no server and f fail, which is why the evidence is read after f (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a>, cell f3; <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-cisco_iosxe-f-evidence-run.md">L88-cisco_iosxe-f-evidence-run.md</a>).</li>
 </ul>
 <h3 id="enable">Enable<a class="headerlink" href="#enable" title="Permanent link">&para;</a></h3>
 <ul>
-<li>The reference's enable list is <code>aaa authentication enable default group port49</code>, with no local method. With one, a port49 user who knew the enable secret reached privileged mode while port49d was stopped, with no check by port49 (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-cisco_iosxe.md">L96-cisco_iosxe.md</a>).</li>
-<li>With an enable secret set, <code>enable</code> asks for it and refuses a wrong or empty answer (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-cisco_iosxe.md">L97-cisco_iosxe.md</a>).</li>
-<li>The enable line comes after the login and exec lists. With it ahead of them, a paste that stops there leaves break-glass at level 1 over SSH, whatever port49d is doing. In the shipped order, break-glass gets full control over SSH while port49d is stopped (17.13.01a and 17.18.02, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-cisco_iosxe.md">L98-stops-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-cisco_iosxe-iosxe1718.md">L98-stops-cisco_iosxe-iosxe1718.md</a>).</li>
+<li>The reference's enable list is <code>aaa authentication enable default group port49</code>, with no local method. With one, a port49 user who knew the enable secret reached privileged mode while port49d was stopped, with no check by port49 (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L96-cisco_iosxe.md">L96-cisco_iosxe.md</a>).</li>
+<li>With an enable secret set, <code>enable</code> asks for it and refuses a wrong or empty answer (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L97-cisco_iosxe.md">L97-cisco_iosxe.md</a>).</li>
+<li>The enable line comes after the login and exec lists. With it ahead of them, a paste that stops there leaves break-glass at level 1 over SSH, whatever port49d is doing. In the shipped order, break-glass gets full control over SSH while port49d is stopped (17.13.01a and 17.18.02, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-stops-cisco_iosxe.md">L98-stops-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-stops-cisco_iosxe-iosxe1718.md">L98-stops-cisco_iosxe-iosxe1718.md</a>).</li>
 </ul>
 <h3 id="the-console">The console<a class="headerlink" href="#the-console" title="Permanent link">&para;</a></h3>
-<p>Break-glass is for when port49 can't answer. While port49 works, everybody logs in through port49, on the console too. A shared account such as <code>breakglass</code> doesn't say who logged in. <a href="../../../install/device/#break-glass">Break-glass</a> has the whole reason. The lab measured each case below (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe.md">L102-cisco_iosxe.md</a>).</p>
-<p>So the console follows the same lists as SSH, and <code>aaa authorization console</code> makes the router ask them for the level and for each command there too (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe.md">L102-cisco_iosxe.md</a>):</p>
+<p>Break-glass is for when port49 can't answer. While port49 works, everybody logs in through port49, on the console too. A shared account such as <code>breakglass</code> doesn't say who logged in. <a href="../../../install/device/#break-glass">Break-glass</a> has the whole reason. The lab measured each case below (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-cisco_iosxe.md">L102-cisco_iosxe.md</a>).</p>
+<p>So the console follows the same lists as SSH, and <code>aaa authorization console</code> makes the router ask them for the level and for each command there too (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-cisco_iosxe.md">L102-cisco_iosxe.md</a>):</p>
 <ul>
-<li><strong>port49d answers the router:</strong> break-glass is refused on the console, as over SSH. The lab saw this after each finished paste of the file as it ships (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe.md">L102-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe-iosxe1718.md">L102-cisco_iosxe-iosxe1718.md</a>, cells A1, D and F).</li>
-<li><strong>port49d is stopped:</strong> break-glass logs in on the console at level 15, and <code>configure terminal</code> opened configuration mode: after each paste the lab finished again (cells R2 to R4), and at the three places where it stopped a paste after the exec list (cell S) (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe.md">L102-stops-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe-iosxe1718.md">L102-stops-cisco_iosxe-iosxe1718.md</a>). The level was 15 too after the lists were turned on and off (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-console-lists-cisco_iosxe.md">L102-console-lists-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-console-lists-cisco_iosxe-iosxe1718.md">L102-console-lists-cisco_iosxe-iosxe1718.md</a>).</li>
-<li><strong>port49d can't reach its store:</strong> break-glass is refused on the console, as over SSH, until port49d closes its listeners. The lab saw the refusal at the four places where it stopped a paste after the login list (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe.md">L102-stops-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe-iosxe1718.md">L102-stops-cisco_iosxe-iosxe1718.md</a>, cell S).</li>
-<li><strong>A wrong password</strong> is refused on the console with port49d running and with it stopped (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe.md">L102-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe-iosxe1718.md">L102-cisco_iosxe-iosxe1718.md</a>, cell G).</li>
+<li><strong>port49d answers the router:</strong> break-glass is refused on the console, as over SSH. The lab saw this after each finished paste of the file as it ships (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-cisco_iosxe.md">L102-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-cisco_iosxe-iosxe1718.md">L102-cisco_iosxe-iosxe1718.md</a>, cells A1, D and F).</li>
+<li><strong>port49d is stopped:</strong> break-glass logs in on the console at level 15, and <code>configure terminal</code> opened configuration mode: after each paste the lab finished again (cells R2 to R4), and at the three places where it stopped a paste after the exec list (cell S) (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-stops-cisco_iosxe.md">L102-stops-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-stops-cisco_iosxe-iosxe1718.md">L102-stops-cisco_iosxe-iosxe1718.md</a>). The level was 15 too after the lists were turned on and off (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-console-lists-cisco_iosxe.md">L102-console-lists-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-console-lists-cisco_iosxe-iosxe1718.md">L102-console-lists-cisco_iosxe-iosxe1718.md</a>).</li>
+<li><strong>port49d can't reach its store:</strong> break-glass is refused on the console, as over SSH, until port49d closes its listeners. The lab saw the refusal at the four places where it stopped a paste after the login list (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-stops-cisco_iosxe.md">L102-stops-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-stops-cisco_iosxe-iosxe1718.md">L102-stops-cisco_iosxe-iosxe1718.md</a>, cell S).</li>
+<li><strong>A wrong password</strong> is refused on the console with port49d running and with it stopped (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-cisco_iosxe.md">L102-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-cisco_iosxe-iosxe1718.md">L102-cisco_iosxe-iosxe1718.md</a>, cell G).</li>
 </ul>
-<p>To get in with break-glass while port49 works, take the router out of the inventory or stop every port49d it uses (break-glass pasted the file again: <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe.md">L98-cisco_iosxe.md</a> and <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe.md">L102-cisco_iosxe.md</a>, cell B1). In that cell the lab stopped port49d and started it again with the router taken out of the inventory. It did not wait for a running port49d to reload the inventory, so the <code>inventory reloaded</code> log line is not what was measured. <a href="../../../install/device/cisco-ios-xe/#locked-out-partway">Locked out partway</a> has the steps.</p>
+<p>To get in with break-glass while port49 works, take the router out of the inventory or stop every port49d it uses (break-glass pasted the file again: <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-cisco_iosxe.md">L98-cisco_iosxe.md</a> and <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-cisco_iosxe.md">L102-cisco_iosxe.md</a>, cell B1). In that cell the lab stopped port49d and started it again with the router taken out of the inventory. It did not wait for a running port49d to reload the inventory, so the <code>inventory reloaded</code> log line is not what was measured. <a href="../../../install/device/cisco-ios-xe/#locked-out-partway">Locked out partway</a> has the steps.</p>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: two things about the console</p>
 <ul>
@@ -5687,11 +5687,11 @@
 </ul>
 </div>
 <h4 id="console-lists">Break-glass on the console at all times<a class="headerlink" href="#console-lists" title="Permanent link">&para;</a></h4>
-<p>Twelve lines give the console lists of its own. They are on the <a href="../../../install/device/cisco-ios-xe/#console-lines">setup page</a>, not in the file, and port49 recommends leaving them out (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe.md">L98-cisco_iosxe.md</a>).</p>
-<p>With them on, the console checks logins, levels and commands against the router's own accounts and never asks port49. Break-glass gets full control there with port49d running, stopped, or unable to reach its store, and a level-1 account stays at level 1 (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-cisco_iosxe.md">L96-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-cisco_iosxe.md">L98-stops-cisco_iosxe.md</a>).</p>
-<p>The cost: any local account's password gets in on the console while port49 works, and port49 decides nothing there. With the lines on and port49d running, break-glass logged in on the console at level 15 and typed four commands. port49 recorded no decision for it: no login, no command. It did get accounting records: of 7 from the router in that time, 5 named break-glass on the console and 2 the port49 user who typed one <code>show</code> over SSH. That was the same on both versions (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-console-lists-cisco_iosxe.md">L102-console-lists-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-console-lists-cisco_iosxe-iosxe1718.md">L102-console-lists-cisco_iosxe-iosxe1718.md</a>).</p>
-<p><strong>To turn them on:</strong> check that an enable secret is set. Put the twelve lines into your copy of the file, right above <code>aaa authorization console</code>, and paste the whole file again with a port49 login that may configure the router. The router may print <code>%Authorization without the global command 'aaa authorization console' is useless</code> four times. That is harmless. Then log in on the console with break-glass before you close the session. The file with these lines on is what the lab pasted (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe.md">L98-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe-iosxe1718.md">L98-cisco_iosxe-iosxe1718.md</a>). A port49 user also pasted it over SSH onto a router that had the file without them, with port49d running: all 39 lines were accepted, the warning did not appear, a wrong password was refused on the console and break-glass got level 15 there (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-console-lists-cisco_iosxe.md">L102-console-lists-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-console-lists-cisco_iosxe-iosxe1718.md">L102-console-lists-cisco_iosxe-iosxe1718.md</a>).</p>
-<p><strong>To turn them off again:</strong> use a port49 login over SSH that may configure the router, and type <code>configure terminal</code>. Then, in this order (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-console-lists-cisco_iosxe.md">L102-console-lists-cisco_iosxe.md</a>):</p>
+<p>Twelve lines give the console lists of its own. They are on the <a href="../../../install/device/cisco-ios-xe/#console-lines">setup page</a>, not in the file, and port49 recommends leaving them out (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-cisco_iosxe.md">L98-cisco_iosxe.md</a>).</p>
+<p>With them on, the console checks logins, levels and commands against the router's own accounts and never asks port49. Break-glass gets full control there with port49d running, stopped, or unable to reach its store, and a level-1 account stays at level 1 (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L96-cisco_iosxe.md">L96-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-stops-cisco_iosxe.md">L98-stops-cisco_iosxe.md</a>).</p>
+<p>The cost: any local account's password gets in on the console while port49 works, and port49 decides nothing there. With the lines on and port49d running, break-glass logged in on the console at level 15 and typed four commands. port49 recorded no decision for it: no login, no command. It did get accounting records: of 7 from the router in that time, 5 named break-glass on the console and 2 the port49 user who typed one <code>show</code> over SSH. That was the same on both versions (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-console-lists-cisco_iosxe.md">L102-console-lists-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-console-lists-cisco_iosxe-iosxe1718.md">L102-console-lists-cisco_iosxe-iosxe1718.md</a>).</p>
+<p><strong>To turn them on:</strong> check that an enable secret is set. Put the twelve lines into your copy of the file, right above <code>aaa authorization console</code>, and paste the whole file again with a port49 login that may configure the router. The router may print <code>%Authorization without the global command 'aaa authorization console' is useless</code> four times. That is harmless. Then log in on the console with break-glass before you close the session. The file with these lines on is what the lab pasted (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-cisco_iosxe.md">L98-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-cisco_iosxe-iosxe1718.md">L98-cisco_iosxe-iosxe1718.md</a>). A port49 user also pasted it over SSH onto a router that had the file without them, with port49d running: all 39 lines were accepted, the warning did not appear, a wrong password was refused on the console and break-glass got level 15 there (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-console-lists-cisco_iosxe.md">L102-console-lists-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-console-lists-cisco_iosxe-iosxe1718.md">L102-console-lists-cisco_iosxe-iosxe1718.md</a>).</p>
+<p><strong>To turn them off again:</strong> use a port49 login over SSH that may configure the router, and type <code>configure terminal</code>. Then, in this order (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-console-lists-cisco_iosxe.md">L102-console-lists-cisco_iosxe.md</a>):</p>
 <div class="highlight"><span class="filename">On the device</span><pre><span></span><code>line con 0
  no authorization commands 15 CONSOLE
  no authorization commands 7 CONSOLE
@@ -5705,20 +5705,20 @@ no aaa authorization commands 1 CONSOLE local
 no aaa authorization exec CONSOLE local
 no aaa authentication login CONSOLE local
 </code></pre></div>
-<p>Keep <code>aaa authorization console</code>. Take the twelve lines out of your copy of the file. A port49 user typed these twelve lines over SSH with port49d running: all were accepted, the rest of the file was still whole, and the console refused break-glass again while port49d ran and took it at level 15 once port49d was stopped (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-console-lists-cisco_iosxe.md">L102-console-lists-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-console-lists-cisco_iosxe-iosxe1718.md">L102-console-lists-cisco_iosxe-iosxe1718.md</a>).</p>
+<p>Keep <code>aaa authorization console</code>. Take the twelve lines out of your copy of the file. A port49 user typed these twelve lines over SSH with port49d running: all were accepted, the rest of the file was still whole, and the console refused break-glass again while port49d ran and took it at level 15 once port49d was stopped (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-console-lists-cisco_iosxe.md">L102-console-lists-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-console-lists-cisco_iosxe-iosxe1718.md">L102-console-lists-cisco_iosxe-iosxe1718.md</a>).</p>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: a paste of the twelve lines that stops partway</p>
 <p>The lab turned the lines on and off whole. It didn't stop partway through either.</p>
 </div>
 <h3 id="pasting-the-file">Pasting the file<a class="headerlink" href="#pasting-the-file" title="Permanent link">&para;</a></h3>
 <ul>
-<li>Each <code>tacacs server</code> in <code>cisco_iosxe.cfg</code> sets <code>timeout 5</code>, and the waits over plain TCP on this page were measured with it. <code>cisco_iosxe-tls.cfg</code> sets no <code>timeout</code>. No other value was measured (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a>).</li>
-<li>The steps and the order of the file were measured on a Catalyst 8000V running IOS XE 17.13.01a and 17.18.02, on its virtual console, over plain TCP only, as the file ships (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe.md">L102-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe-iosxe1718.md">L102-cisco_iosxe-iosxe1718.md</a>) and with the console's own lists on (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe.md">L98-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe-iosxe1718.md">L98-cisco_iosxe-iosxe1718.md</a>). The lab had one port49d and restarted it to load each change of the inventory.</li>
-<li>Every line was accepted with port49d stopped, with the router out of the inventory, and with the router in the inventory from the start, and the whole file went in as one write (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe.md">L102-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe-iosxe1718.md">L102-cisco_iosxe-iosxe1718.md</a>, cells C, A, D and F). Where a paste can stop was measured the same way, at seven places (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe.md">L102-stops-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe-iosxe1718.md">L102-stops-cisco_iosxe-iosxe1718.md</a>).</li>
-<li>Break-glass can't save. In the lab <code>write memory</code> was refused in the pasting session, and a port49 user saved over SSH (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe.md">L102-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe-iosxe1718.md">L102-cisco_iosxe-iosxe1718.md</a>, cells A1, D and F).</li>
-<li>Right after <code>aaa new-model</code> the console asks for nothing. Anyone at it gets a prompt at level 1, and <code>enable</code> with the router's secret gives level 15. It stays so until the default login list is in: the lab found the console open at the three places it stopped a paste before that line, and closed after it (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe.md">L102-stops-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe-iosxe1718.md">L102-stops-cisco_iosxe-iosxe1718.md</a>, cell S). This is why the enable secret comes first.</li>
-<li>On 17.18.02, over plain TCP, the router prints a security warning for each <code>tacacs server</code>: <code>TLS is not configured, exposing traffic to ...</code>. The line is accepted. The warning is true: over plain TCP, traffic is only obscured with the TACACS+ key (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe-iosxe1718.md">L98-cisco_iosxe-iosxe1718.md</a>).</li>
-<li>The wait after adding the router to the inventory is there because the router can answer by itself for a while without asking port49: 30 to 39 s over TCP (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a>), and 57 to 67 s over TLS, measured once (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>).</li>
+<li>Each <code>tacacs server</code> in <code>cisco_iosxe.cfg</code> sets <code>timeout 5</code>, and the waits over plain TCP on this page were measured with it. <code>cisco_iosxe-tls.cfg</code> sets no <code>timeout</code>. No other value was measured (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a>).</li>
+<li>The steps and the order of the file were measured on a Catalyst 8000V running IOS XE 17.13.01a and 17.18.02, on its virtual console, over plain TCP only, as the file ships (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-cisco_iosxe.md">L102-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-cisco_iosxe-iosxe1718.md">L102-cisco_iosxe-iosxe1718.md</a>) and with the console's own lists on (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-cisco_iosxe.md">L98-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-cisco_iosxe-iosxe1718.md">L98-cisco_iosxe-iosxe1718.md</a>). The lab had one port49d and restarted it to load each change of the inventory.</li>
+<li>Every line was accepted with port49d stopped, with the router out of the inventory, and with the router in the inventory from the start, and the whole file went in as one write (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-cisco_iosxe.md">L102-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-cisco_iosxe-iosxe1718.md">L102-cisco_iosxe-iosxe1718.md</a>, cells C, A, D and F). Where a paste can stop was measured the same way, at seven places (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-stops-cisco_iosxe.md">L102-stops-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-stops-cisco_iosxe-iosxe1718.md">L102-stops-cisco_iosxe-iosxe1718.md</a>).</li>
+<li>Break-glass can't save. In the lab <code>write memory</code> was refused in the pasting session, and a port49 user saved over SSH (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-cisco_iosxe.md">L102-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-cisco_iosxe-iosxe1718.md">L102-cisco_iosxe-iosxe1718.md</a>, cells A1, D and F).</li>
+<li>Right after <code>aaa new-model</code> the console asks for nothing. Anyone at it gets a prompt at level 1, and <code>enable</code> with the router's secret gives level 15. It stays so until the default login list is in: the lab found the console open at the three places it stopped a paste before that line, and closed after it (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-stops-cisco_iosxe.md">L102-stops-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-stops-cisco_iosxe-iosxe1718.md">L102-stops-cisco_iosxe-iosxe1718.md</a>, cell S). This is why the enable secret comes first.</li>
+<li>On 17.18.02, over plain TCP, the router prints a security warning for each <code>tacacs server</code>: <code>TLS is not configured, exposing traffic to ...</code>. The line is accepted. The warning is true: over plain TCP, traffic is only obscured with the TACACS+ key (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-cisco_iosxe-iosxe1718.md">L98-cisco_iosxe-iosxe1718.md</a>).</li>
+<li>The wait after adding the router to the inventory is there because the router can answer by itself for a while without asking port49: 30 to 39 s over TCP (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a>), and 57 to 67 s over TLS, measured once (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>).</li>
 </ul>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: pasting on a router that already uses port49</p>
@@ -5726,11 +5726,11 @@ no aaa authentication login CONSOLE local
 </div>
 <h3 id="locked-out-partway">Locked out partway<a class="headerlink" href="#locked-out-partway" title="Permanent link">&para;</a></h3>
 <ul>
-<li>With a port49 login over SSH that may configure the router, pasting the whole file again works once the default exec list is in, with the router in the inventory and port49d running. This was measured on 17.13.01a and 17.18.02, over plain TCP, at three places where the paste had stopped (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe.md">L102-stops-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe-iosxe1718.md">L102-stops-cisco_iosxe-iosxe1718.md</a>, cells R2 to R4). After the login list alone, a port49 user arrived at level 1, <code>enable</code> with the router's own secret raised it, and every line was accepted, but the running config could not be read back (cell R1).</li>
-<li>What break-glass can do while a paste is stopped, measured on 17.13.01a and 17.18.02, over plain TCP (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe.md">L102-stops-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe-iosxe1718.md">L102-stops-cisco_iosxe-iosxe1718.md</a>, cell S). Before the default login list is in, it can still log in over SSH. It starts at level 1, and <code>enable</code> with the router's own secret raises it. Once the default login list is in:<ul>
-<li><strong>port49d runs:</strong> it is refused over SSH and on the console. A port49 user can log in over SSH (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe.md">L102-stops-cisco_iosxe.md</a>).</li>
-<li><strong>port49d is stopped:</strong> it gets in over SSH and on the console. After the login list alone, both start at level 1, and <code>enable</code> with the router's own secret raises it. Once the exec list is in, both give level 15, and on the console <code>configure terminal</code> opened configuration mode (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe.md">L102-stops-cisco_iosxe.md</a>).</li>
-<li><strong>port49d can't reach its store:</strong> it is refused over SSH and on the console (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe.md">L102-stops-cisco_iosxe.md</a>).</li>
+<li>With a port49 login over SSH that may configure the router, pasting the whole file again works once the default exec list is in, with the router in the inventory and port49d running. This was measured on 17.13.01a and 17.18.02, over plain TCP, at three places where the paste had stopped (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-stops-cisco_iosxe.md">L102-stops-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-stops-cisco_iosxe-iosxe1718.md">L102-stops-cisco_iosxe-iosxe1718.md</a>, cells R2 to R4). After the login list alone, a port49 user arrived at level 1, <code>enable</code> with the router's own secret raised it, and every line was accepted, but the running config could not be read back (cell R1).</li>
+<li>What break-glass can do while a paste is stopped, measured on 17.13.01a and 17.18.02, over plain TCP (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-stops-cisco_iosxe.md">L102-stops-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-stops-cisco_iosxe-iosxe1718.md">L102-stops-cisco_iosxe-iosxe1718.md</a>, cell S). Before the default login list is in, it can still log in over SSH. It starts at level 1, and <code>enable</code> with the router's own secret raises it. Once the default login list is in:<ul>
+<li><strong>port49d runs:</strong> it is refused over SSH and on the console. A port49 user can log in over SSH (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-stops-cisco_iosxe.md">L102-stops-cisco_iosxe.md</a>).</li>
+<li><strong>port49d is stopped:</strong> it gets in over SSH and on the console. After the login list alone, both start at level 1, and <code>enable</code> with the router's own secret raises it. Once the exec list is in, both give level 15, and on the console <code>configure terminal</code> opened configuration mode (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-stops-cisco_iosxe.md">L102-stops-cisco_iosxe.md</a>).</li>
+<li><strong>port49d can't reach its store:</strong> it is refused over SSH and on the console (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-stops-cisco_iosxe.md">L102-stops-cisco_iosxe.md</a>).</li>
 </ul>
 </li>
 </ul>
@@ -5744,12 +5744,12 @@ no aaa authentication login CONSOLE local
 </div>
 <h3 id="taking-port49-off">Taking port49 off<a class="headerlink" href="#taking-port49-off" title="Permanent link">&para;</a></h3>
 <ul>
-<li>The lines on the setup page were measured once on 17.13.01a and once on 17.18.02, on a Catalyst 8000V and its virtual console, over plain TCP (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe.md">L98-backout-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe-iosxe1718.md">L98-backout-cisco_iosxe-iosxe1718.md</a>). The router was out of the inventory only for the first five lines, and back in it for the rest.</li>
-<li>With the console's own lists turned on, break-glass can log in on the console after every block of lines, with port49d running or stopped (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe.md">L98-backout-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe-iosxe1718.md">L98-backout-cisco_iosxe-iosxe1718.md</a>).</li>
-<li>Over SSH, break-glass is refused while the router is in the inventory and port49d runs, until <code>aaa authentication login default local</code> is in. From then on it gets full control (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe.md">L98-backout-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe-iosxe1718.md">L98-backout-cisco_iosxe-iosxe1718.md</a>).</li>
-<li>A port49 user can't log in any more once <code>aaa authorization exec default local</code> is in (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe.md">L98-backout-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe-iosxe1718.md">L98-backout-cisco_iosxe-iosxe1718.md</a>).</li>
-<li>After the last line, the router doesn't ask port49 any more, even if it is still in the inventory. <code>aaa new-model</code> stays on, with the login and exec lists set to <code>local</code>. Two lines stay: <code>privilege exec level 15 clear counters</code> and <code>privilege exec level 1 clear</code> (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe.md">L98-backout-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe-iosxe1718.md">L98-backout-cisco_iosxe-iosxe1718.md</a>).</li>
-<li>The list doesn't remove the trustpoints of <code>cisco_iosxe-tls.cfg</code> (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe.md">L98-backout-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe-iosxe1718.md">L98-backout-cisco_iosxe-iosxe1718.md</a>).</li>
+<li>The lines on the setup page were measured once on 17.13.01a and once on 17.18.02, on a Catalyst 8000V and its virtual console, over plain TCP (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-backout-cisco_iosxe.md">L98-backout-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-backout-cisco_iosxe-iosxe1718.md">L98-backout-cisco_iosxe-iosxe1718.md</a>). The router was out of the inventory only for the first five lines, and back in it for the rest.</li>
+<li>With the console's own lists turned on, break-glass can log in on the console after every block of lines, with port49d running or stopped (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-backout-cisco_iosxe.md">L98-backout-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-backout-cisco_iosxe-iosxe1718.md">L98-backout-cisco_iosxe-iosxe1718.md</a>).</li>
+<li>Over SSH, break-glass is refused while the router is in the inventory and port49d runs, until <code>aaa authentication login default local</code> is in. From then on it gets full control (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-backout-cisco_iosxe.md">L98-backout-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-backout-cisco_iosxe-iosxe1718.md">L98-backout-cisco_iosxe-iosxe1718.md</a>).</li>
+<li>A port49 user can't log in any more once <code>aaa authorization exec default local</code> is in (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-backout-cisco_iosxe.md">L98-backout-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-backout-cisco_iosxe-iosxe1718.md">L98-backout-cisco_iosxe-iosxe1718.md</a>).</li>
+<li>After the last line, the router doesn't ask port49 any more, even if it is still in the inventory. <code>aaa new-model</code> stays on, with the login and exec lists set to <code>local</code>. Two lines stay: <code>privilege exec level 15 clear counters</code> and <code>privilege exec level 1 clear</code> (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-backout-cisco_iosxe.md">L98-backout-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-backout-cisco_iosxe-iosxe1718.md">L98-backout-cisco_iosxe-iosxe1718.md</a>).</li>
+<li>The list doesn't remove the trustpoints of <code>cisco_iosxe-tls.cfg</code> (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-backout-cisco_iosxe.md">L98-backout-cisco_iosxe.md</a>, <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-backout-cisco_iosxe-iosxe1718.md">L98-backout-cisco_iosxe-iosxe1718.md</a>).</li>
 </ul>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: parts of taking port49 off</p>
@@ -5757,31 +5757,31 @@ no aaa authentication login CONSOLE local
 </div>
 <h3 id="tls-rfc-9887">TLS (RFC 9887)<a class="headerlink" href="#tls-rfc-9887" title="Permanent link">&para;</a></h3>
 <ul>
-<li>Over TLS with no port set the device dials 6049, it sends no server name, and it sends its leaf and its intermediate (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cells a, c, e).</li>
-<li>IOS XE accepts a server certificate that names only a DNS name, and one that names another IP address, though it was configured by address. It refuses an expired certificate and one from an unknown CA with a <code>bad_certificate</code> alert (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cell d). So it does not check what port49d's certificate names: keep the trust to your own CA.</li>
-<li>The reference over TLS on 17.18.02 passed cells a, b, d, e and f: break-glass in 20 ms with port49d stopped and 770 ms with its listeners closed (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe-iosxe1718-tls.md">L88-cisco_iosxe-iosxe1718-tls.md</a>, cell h).</li>
-<li>The revocation settings are left to you: the lab used <code>revocation-check none</code> because its CAs publish no CRL (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe-iosxe1718-tls.md">L88-cisco_iosxe-iosxe1718-tls.md</a>).</li>
-<li>Each server object carries <code>tls port</code>, <code>tls trustpoint client</code>, <code>tls trustpoint server port49-root</code> and <code>single-connection</code> in place of a key. IOS XE opens one connection per login even with <code>single-connection</code> set (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L94-cisco_iosxe.md">L94-cisco_iosxe.md</a>).</li>
-<li>IOL-XE 17.18.02 offers no RFC 9887 client in its configuration help: <code>tacacs-server host &lt;address&gt;</code> lists <code>&lt;cr&gt;</code> only (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L71-cisco_iol-xe.md">L71-cisco_iol-xe.md</a>).</li>
+<li>Over TLS with no port set the device dials 6049, it sends no server name, and it sends its leaf and its intermediate (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cells a, c, e).</li>
+<li>IOS XE accepts a server certificate that names only a DNS name, and one that names another IP address, though it was configured by address. It refuses an expired certificate and one from an unknown CA with a <code>bad_certificate</code> alert (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cell d). So it does not check what port49d's certificate names: keep the trust to your own CA.</li>
+<li>The reference over TLS on 17.18.02 passed cells a, b, d, e and f: break-glass in 20 ms with port49d stopped and 770 ms with its listeners closed (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-cisco_iosxe-iosxe1718-tls.md">L88-cisco_iosxe-iosxe1718-tls.md</a>, cell h).</li>
+<li>The revocation settings are left to you: the lab used <code>revocation-check none</code> because its CAs publish no CRL (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-cisco_iosxe-iosxe1718-tls.md">L88-cisco_iosxe-iosxe1718-tls.md</a>).</li>
+<li>Each server object carries <code>tls port</code>, <code>tls trustpoint client</code>, <code>tls trustpoint server port49-root</code> and <code>single-connection</code> in place of a key. IOS XE opens one connection per login even with <code>single-connection</code> set (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L94-cisco_iosxe.md">L94-cisco_iosxe.md</a>).</li>
+<li>IOL-XE 17.18.02 offers no RFC 9887 client in its configuration help: <code>tacacs-server host &lt;address&gt;</code> lists <code>&lt;cr&gt;</code> only (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L71-cisco_iol-xe.md">L71-cisco_iol-xe.md</a>).</li>
 </ul>
 <h3 id="why-the-file">Why the file looks as it does<a class="headerlink" href="#why-the-file" title="Permanent link">&para;</a></h3>
 <ul>
-<li>No list ends in <code>none</code> or <code>if-authenticated</code>. On an ERROR, <code>if-authenticated</code> permits every command (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_iosxe.md">L4-error-cisco_iosxe.md</a>).</li>
-<li>The group pins the VRF and the source interface. Without them IOS XE sends from the global table, and nothing arrives (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L1-cisco_iosxe.md">L1-cisco_iosxe.md</a>).</li>
-<li>In the TLS file, the two servers have different addresses, because 17.18.02 drops the address of a second server object that shares one. The device trustpoint names the root with <code>chain-validation continue</code> (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>).</li>
+<li>No list ends in <code>none</code> or <code>if-authenticated</code>. On an ERROR, <code>if-authenticated</code> permits every command (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L4-error-cisco_iosxe.md">L4-error-cisco_iosxe.md</a>).</li>
+<li>The group pins the VRF and the source interface. Without them IOS XE sends from the global table, and nothing arrives (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L1-cisco_iosxe.md">L1-cisco_iosxe.md</a>).</li>
+<li>In the TLS file, the two servers have different addresses, because 17.18.02 drops the address of a second server object that shares one. The device trustpoint names the root with <code>chain-validation continue</code> (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>).</li>
 </ul>
 <h3 id="traps">Traps<a class="headerlink" href="#traps" title="Permanent link">&para;</a></h3>
 <ul>
-<li>An ERROR is final. It gives no break-glass over TCP until port49d closes its listener (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_iosxe.md">L4-error-cisco_iosxe.md</a>), and gave none over TLS in the one measured run (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cell i).</li>
-<li>A refused token login right after port49d returns is the device's own dead window, not port49: wait it out, or use break-glass (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a>, cell f2).</li>
-<li>Set the TLS <code>port</code>: with none the device dials 6049, not port49d's listener (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cell a).</li>
+<li>An ERROR is final. It gives no break-glass over TCP until port49d closes its listener (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L4-error-cisco_iosxe.md">L4-error-cisco_iosxe.md</a>), and gave none over TLS in the one measured run (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cell i).</li>
+<li>A refused token login right after port49d returns is the device's own dead window, not port49: wait it out, or use break-glass (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a>, cell f2).</li>
+<li>Set the TLS <code>port</code>: with none the device dials 6049, not port49d's listener (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cell a).</li>
 </ul>
 <h3 id="tls-a-mixed-list-and-an-error-answer">TLS: a mixed list and an ERROR answer<a class="headerlink" href="#tls-a-mixed-list-and-an-error-answer" title="Permanent link">&para;</a></h3>
 <ul>
-<li>With no port set, IOS XE dials 6049 and sends a leaf and an intermediate (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cell a).</li>
-<li>With a TLS server listed first and a plain one second, for the same device: the connection was reset before any header (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cell j, case j2).</li>
-<li>Over TLS, when port49d answered an ERROR (store unavailable) to the login, break-glass was refused: IOS XE did not fall to its local login (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cell i).</li>
-<li>Over TLS, when port49d refused the handshake with an alert, or declined for a window (certificate status unavailable), break-glass logged in on IOS XE (<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cell i).</li>
+<li>With no port set, IOS XE dials 6049 and sends a leaf and an intermediate (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cell a).</li>
+<li>With a TLS server listed first and a plain one second, for the same device: the connection was reset before any header (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cell j, case j2).</li>
+<li>Over TLS, when port49d answered an ERROR (store unavailable) to the login, break-glass was refused: IOS XE did not fall to its local login (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cell i).</li>
+<li>Over TLS, when port49d refused the handshake with an alert, or declined for a window (certificate status unavailable), break-glass logged in on IOS XE (<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a>, cell i).</li>
 </ul>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: a header on the wire</p>
@@ -5790,11 +5790,11 @@ no aaa authentication login CONSOLE local
 <h2 id="not-measured">Not measured<a class="headerlink" href="#not-measured" title="Permanent link">&para;</a></h2>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: why the second-server login once failed</p>
-<p>One earlier full reference run failed the second-server cell without an explanation and did not repeat in the three runs after it. The cause is unknown (<a href="../../lab-register/#l52">L52</a>, open; <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe-f-evidence-run.md">the evidence run</a> is its history).</p>
+<p>One earlier full reference run failed the second-server cell without an explanation and did not repeat in the three runs after it. The cause is unknown (<a href="../../lab-register/#l52">L52</a>, open; <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-cisco_iosxe-f-evidence-run.md">the evidence run</a> is its history).</p>
 </div>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: the IOS XE SSH condition after refusals</p>
-<p>A run of refusals to an unrecognised reply attribute stopped the device answering SSH for about a minute without sending port49 a packet. Whether that is the vty pool is unknown (<a href="../../lab-register/#l18">L18</a>, open; <a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L18-cisco_iosxe.md">the reply-attribute note</a>).</p>
+<p>A run of refusals to an unrecognised reply attribute stopped the device answering SSH for about a minute without sending port49 a packet. Whether that is the vty pool is unknown (<a href="../../lab-register/#l18">L18</a>, open; <a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L18-cisco_iosxe.md">the reply-attribute note</a>).</p>
 </div>
 <div class="admonition warning">
 <p class="admonition-title">Unmeasured: two server objects at one address</p>
@@ -5823,462 +5823,462 @@ no aaa authentication login CONSOLE local
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-09-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L1-cisco_iosxe.md">L1-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L1-cisco_iosxe.md">L1-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l1">L1 (open)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-09-23</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L1-restconf-cisco_iosxe.md">L1-restconf-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L1-restconf-cisco_iosxe.md">L1-restconf-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l2">L2 (open)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-10-01</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L2-cisco_iosxe.md">L2-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L2-cisco_iosxe.md">L2-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l3">L3 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L3-cisco_iosxe.md">L3-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L3-cisco_iosxe.md">L3-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l4">L4 (open)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-09-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-cisco_iosxe.md">L4-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L4-cisco_iosxe.md">L4-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l4">L4 (open)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-09-24</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L4-error-cisco_iosxe.md">L4-error-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L4-error-cisco_iosxe.md">L4-error-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l5">L5 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-09-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L5-cisco_iosxe.md">L5-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L5-cisco_iosxe.md">L5-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l6">L6 (open)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-09-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L6-cisco_iosxe.md">L6-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L6-cisco_iosxe.md">L6-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l8">L8 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L8-cisco_iosxe.md">L8-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L8-cisco_iosxe.md">L8-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l10">L10 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L10-cisco_iosxe.md">L10-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L10-cisco_iosxe.md">L10-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l13">L13 (open)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-09-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L13-cisco_iosxe.md">L13-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L13-cisco_iosxe.md">L13-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l18">L18 (open)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-09-22</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L18-cisco_iosxe.md">L18-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L18-cisco_iosxe.md">L18-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l20">L20 (open)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-09-24</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L20-cisco_iosxe.md">L20-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L20-cisco_iosxe.md">L20-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l21">L21 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-09-24</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L21-cisco_iosxe.md">L21-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L21-cisco_iosxe.md">L21-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l22">L22 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L22-carried-cisco_iosxe.md">L22-carried-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L22-carried-cisco_iosxe.md">L22-carried-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l22">L22 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L22-cisco_iosxe.md">L22-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L22-cisco_iosxe.md">L22-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l28">L28 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-11-07</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L28-cisco_iosxe.md">L28-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L28-cisco_iosxe.md">L28-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l28">L28 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-09-30</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L28-fin-cisco_iosxe.md">L28-fin-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L28-fin-cisco_iosxe.md">L28-fin-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l28">L28 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-09-30</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L28-held-cisco_iosxe.md">L28-held-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L28-held-cisco_iosxe.md">L28-held-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l29">L29 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-09-30</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L29-reload-cisco_iosxe.md">L29-reload-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L29-reload-cisco_iosxe.md">L29-reload-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l31">L31 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-09-30</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L31-breakglass-cisco-singleconnection.md">L31-breakglass-cisco-singleconnection.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L31-breakglass-cisco-singleconnection.md">L31-breakglass-cisco-singleconnection.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l31">L31 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-09-30</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L31-cisco_iosxe.md">L31-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L31-cisco_iosxe.md">L31-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l34">L34 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L34-cisco_iosxe.md">L34-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L34-cisco_iosxe.md">L34-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l35">L35 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L35-cisco_iosxe.md">L35-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L35-cisco_iosxe.md">L35-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l35">L35 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L35-restore-cisco_iosxe.md">L35-restore-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L35-restore-cisco_iosxe.md">L35-restore-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l37">L37 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L37-cisco_iosxe.md">L37-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L37-cisco_iosxe.md">L37-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l38">L38 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L38-cisco_iosxe.md">L38-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L38-cisco_iosxe.md">L38-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l41">L41 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L41-cisco_iosxe.md">L41-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L41-cisco_iosxe.md">L41-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l49">L49 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-12-28</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L49-oxidized-cisco_iosxe.md">L49-oxidized-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L49-oxidized-cisco_iosxe.md">L49-oxidized-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l51">L51 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V autonomous, <code>show version</code>: <code>Cisco IOS XE Software, Version 17.13.01a</code></td>
 <td>2026-10-09</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L51-cisco_iosxe.md">L51-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L51-cisco_iosxe.md">L51-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l53">L53 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-11-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L53-cisco_iosxe.md">L53-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L53-cisco_iosxe.md">L53-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l54">L54 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-10-09</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L54-cisco_iosxe.md">L54-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L54-cisco_iosxe.md">L54-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l64">L64 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-11-07</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L64-cisco_iosxe.md">L64-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L64-cisco_iosxe.md">L64-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l65">L65 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-11-07</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L65-cisco_iosxe.md">L65-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L65-cisco_iosxe.md">L65-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l66">L66 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-11-07</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L66-cisco_iosxe.md">L66-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L66-cisco_iosxe.md">L66-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l71">L71 (closed)</a></td>
 <td>cisco_iol-xe</td>
 <td>IOL-XE 17.18.02</td>
 <td>2026-10-18</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L71-cisco_iol-xe.md">L71-cisco_iol-xe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L71-cisco_iol-xe.md">L71-cisco_iol-xe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l71">L71 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L71-cisco_iosxe.md">L71-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L71-cisco_iosxe.md">L71-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l73">L73 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.18.02</td>
 <td>2026-11-05</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L73-cisco_iosxe.md">L73-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l88">L88 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-11-03</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe-f-evidence-run.md">L88-cisco_iosxe-f-evidence-run.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-cisco_iosxe-f-evidence-run.md">L88-cisco_iosxe-f-evidence-run.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l88">L88 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.18.02</td>
 <td>2026-11-04</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe-iosxe1718-tls.md">L88-cisco_iosxe-iosxe1718-tls.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-cisco_iosxe-iosxe1718-tls.md">L88-cisco_iosxe-iosxe1718-tls.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l88">L88 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.18.02</td>
 <td>2026-11-04</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe-iosxe1718.md">L88-cisco_iosxe-iosxe1718.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-cisco_iosxe-iosxe1718.md">L88-cisco_iosxe-iosxe1718.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l88">L88 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-11-04</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L88-cisco_iosxe.md">L88-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l94">L94 (open)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.18.02</td>
 <td>2026-12-06</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L94-cisco_iosxe.md">L94-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L94-cisco_iosxe.md">L94-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l96">L96 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.18.02</td>
 <td>2026-12-18</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-cisco_iosxe-iosxe1718.md">L96-cisco_iosxe-iosxe1718.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L96-cisco_iosxe-iosxe1718.md">L96-cisco_iosxe-iosxe1718.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l96">L96 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-12-18</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L96-cisco_iosxe.md">L96-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L96-cisco_iosxe.md">L96-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l97">L97 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.18.02</td>
 <td>2026-12-18</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-cisco_iosxe-iosxe1718.md">L97-cisco_iosxe-iosxe1718.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L97-cisco_iosxe-iosxe1718.md">L97-cisco_iosxe-iosxe1718.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l97">L97 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-12-18</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L97-cisco_iosxe.md">L97-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L97-cisco_iosxe.md">L97-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l98">L98 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.18.02</td>
 <td>2026-12-18</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe-iosxe1718.md">L98-backout-cisco_iosxe-iosxe1718.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-backout-cisco_iosxe-iosxe1718.md">L98-backout-cisco_iosxe-iosxe1718.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l98">L98 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-12-18</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-backout-cisco_iosxe.md">L98-backout-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-backout-cisco_iosxe.md">L98-backout-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l98">L98 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.18.02</td>
 <td>2026-12-18</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe-iosxe1718.md">L98-cisco_iosxe-iosxe1718.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-cisco_iosxe-iosxe1718.md">L98-cisco_iosxe-iosxe1718.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l98">L98 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-12-18</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-cisco_iosxe.md">L98-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-cisco_iosxe.md">L98-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l98">L98 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.18.02</td>
 <td>2026-12-18</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-cisco_iosxe-iosxe1718.md">L98-stops-cisco_iosxe-iosxe1718.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-stops-cisco_iosxe-iosxe1718.md">L98-stops-cisco_iosxe-iosxe1718.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l98">L98 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-12-18</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L98-stops-cisco_iosxe.md">L98-stops-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L98-stops-cisco_iosxe.md">L98-stops-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l102">L102 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.18.02</td>
 <td>2026-12-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe-iosxe1718.md">L102-cisco_iosxe-iosxe1718.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-cisco_iosxe-iosxe1718.md">L102-cisco_iosxe-iosxe1718.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l102">L102 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-12-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-cisco_iosxe.md">L102-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-cisco_iosxe.md">L102-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l102">L102 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.18.02</td>
 <td>2026-12-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-console-lists-cisco_iosxe-iosxe1718.md">L102-console-lists-cisco_iosxe-iosxe1718.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-console-lists-cisco_iosxe-iosxe1718.md">L102-console-lists-cisco_iosxe-iosxe1718.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l102">L102 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-12-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-console-lists-cisco_iosxe.md">L102-console-lists-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-console-lists-cisco_iosxe.md">L102-console-lists-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l102">L102 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.18.02</td>
 <td>2026-12-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe-iosxe1718.md">L102-stops-cisco_iosxe-iosxe1718.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-stops-cisco_iosxe-iosxe1718.md">L102-stops-cisco_iosxe-iosxe1718.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l102">L102 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-12-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L102-stops-cisco_iosxe.md">L102-stops-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L102-stops-cisco_iosxe.md">L102-stops-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l103">L103 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-12-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe-run2.md">L103-both-silent-cisco_iosxe-run2.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-both-silent-cisco_iosxe-run2.md">L103-both-silent-cisco_iosxe-run2.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l103">L103 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-12-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe-run3.md">L103-both-silent-cisco_iosxe-run3.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-both-silent-cisco_iosxe-run3.md">L103-both-silent-cisco_iosxe-run3.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l103">L103 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-12-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-both-silent-cisco_iosxe.md">L103-both-silent-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-both-silent-cisco_iosxe.md">L103-both-silent-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l103">L103 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-12-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_iosxe-run2.md">L103-first-silent-cisco_iosxe-run2.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-first-silent-cisco_iosxe-run2.md">L103-first-silent-cisco_iosxe-run2.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l103">L103 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-12-20</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L103-first-silent-cisco_iosxe.md">L103-first-silent-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L103-first-silent-cisco_iosxe.md">L103-first-silent-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l104">L104 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-12-22</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L104-cisco_iosxe.md">L104-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L104-cisco_iosxe.md">L104-cisco_iosxe.md</a></td>
 </tr>
 <tr>
 <td><a href="../../lab-register/#l110">L110 (closed)</a></td>
 <td>cisco_iosxe</td>
 <td>Catalyst 8000V 17.13.01a</td>
 <td>2026-12-28</td>
-<td><a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/L110-restore-cisco_iosxe.md">L110-restore-cisco_iosxe.md</a></td>
+<td><a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/L110-restore-cisco_iosxe.md">L110-restore-cisco_iosxe.md</a></td>
 </tr>
 </tbody>
 </table>

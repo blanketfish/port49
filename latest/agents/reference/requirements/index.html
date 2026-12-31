@@ -5546,7 +5546,7 @@ scrape etcd.</p>
 <summary>How we tested this</summary>
 <p>On a GCE pd-ssd (400 GB, declared by the operator) the load run passed every cell with a WAL fsync mean
 of 0.72 to 0.86 ms. A consumer QLC drive failed it. The figures and the gates are in
-<a href="https://github.com/blanketfish/port49/blob/main/tests/lab/results/load-beehive-gates.md"><code>load-beehive-gates.md</code></a>,
+<a href="https://github.com/blanketfish/port49/blob/v0.1.0/tests/lab/results/load-beehive-gates.md"><code>load-beehive-gates.md</code></a>,
 and the other <code>load-*</code> files in <code>tests/lab/results/</code> are the rest of the run.</p>
 </details>
 <p>port49d's accounting spool directory needs the same, under 10 ms. That figure is port49's alert
