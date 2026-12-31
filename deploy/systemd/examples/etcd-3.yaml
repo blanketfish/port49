@@ -20,6 +20,8 @@ peer-transport-security:
   key-file: /etc/etcd/pki/etcd-3-key.pem
   trusted-ca-file: /etc/etcd/pki/ca.pem
   client-cert-auth: true
+  # Only the members may use the port they share. etcd's user rights don't apply there, and port49d's certificate is from the same CA.
+  allowed-cn: [etcd-1, etcd-2, etcd-3]
 # Without compaction etcd grows until it hits its quota and refuses every write.
 auto-compaction-mode: periodic
 auto-compaction-retention: "10m"

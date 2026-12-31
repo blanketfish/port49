@@ -50,6 +50,8 @@ spec:
             # and a backend quota: etcd's 2 GiB default fills and refuses every write
             - {name: ETCD_QUOTA_BACKEND_BYTES, value: "8589934592"}
             - {name: ETCD_PEER_CLIENT_CERT_AUTH, value: "true"}
+            # Only the members may use the port they share: etcd's user rights don't apply there, and port49d's certificate is from the same CA.
+            - {name: ETCD_PEER_CERT_ALLOWED_CN, value: "etcd-0,etcd-1,etcd-2"}
           ports:
             - {name: client, containerPort: 2379}
             - {name: peer, containerPort: 2380}
