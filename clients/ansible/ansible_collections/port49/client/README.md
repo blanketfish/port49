@@ -16,8 +16,7 @@ pip install 'port49==<version>'        # with pipx: pipx inject ansible-core 'po
 ansible-galaxy collection install 'git+https://github.com/blanketfish/port49.git#/clients/ansible/ansible_collections/port49/client,v<version>'
 ```
 
-Before the first release, install `./clients/python` and `./clients/ansible/ansible_collections/port49/client` from a checkout of the
-repository. No other package name is port49's.
+No other package name is port49's.
 
 ## Write the play
 
