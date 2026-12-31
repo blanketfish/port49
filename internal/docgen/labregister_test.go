@@ -136,7 +136,7 @@ func TestRowsThatNameTheLabMachineOrARemovedCommandAreReworded(t *testing.T) {
 		t.Fatal(err)
 	}
 	page := pages[LabRegisterPage]
-	for _, bad := range []string{"SER8", "Ryan", "devices trust"} {
+	for _, bad := range []string{"SER8", "the owner", "devices trust"} {
 		if strings.Contains(page, bad) {
 			t.Errorf("the register page holds %q", bad)
 		}

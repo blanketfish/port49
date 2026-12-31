@@ -7,7 +7,7 @@
 // certificate for the key `port49 login --oidc` puts on the token
 // (sign_in_key_store: pkcs11).
 //
-// Nothing here reads realm.json or a password: Ryan types the lab user's password
+// Nothing here reads realm.json or a password: the owner types the lab user's password
 // into Keycloak's own form in a browser.
 
 package l60
@@ -356,7 +356,7 @@ func (c l86Config) writeConfig(home string) error {
 }
 
 // l86LoginWords drops the authorization address from a login's stderr before it is
-// recorded: the address is Ryan's to open, and carries a state, a nonce and a
+// recorded: the address is the owner's to open, and carries a state, a nonce and a
 // code_challenge the note has no use for.
 func l86LoginWords(stderr string) string {
 	var keep []string

@@ -933,7 +933,7 @@ func (p *Policy) deviceFindings(name string, d admission.Device, instants []time
 }
 
 // ReplySizeWarning follows the size of a reply that is, or may be, over 255
-// bytes. Ryan saw the lock-out on hardware Junos in production; the lab saw
+// bytes. the owner saw the lock-out on hardware Junos in production; the lab saw
 // none on two VM images (L78, open for hardware).
 const ReplySizeWarning = ". Over 255 bytes may lock the user out: that limit is from a production report on Junos " +
 	"hardware, and which total it counts isn't known, so before you deploy read " + replySizePage

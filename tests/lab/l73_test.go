@@ -1667,7 +1667,7 @@ func (e *l73Env) loadJunos() {
 		}
 		// The image reads a trusted-ca-group from a folder of CA certificates named
 		// by their subject hash (l73TrustDir), and only root can make it
-		// (attempt 14: the break-glass user is refused). Ryan ruled the vJunos
+		// (attempt 14: the break-glass user is refused). the owner ruled the vJunos
 		// root shell fine for this lab (2026-10-18), so a throwaway root password
 		// is made in this process, set as its crypt hash, and typed only at the
 		// shell's own Password: prompt (l73JunosRoot).

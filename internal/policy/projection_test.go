@@ -984,7 +984,7 @@ func parseEntry(t *testing.T, body string) *Policy {
 }
 
 // The entry deny closes NETCONF for that subject, and a deny of `show
-// configuration` beneath view-configuration is Ryan's operator error: each a
+// configuration` beneath view-configuration is the owner's operator error: each a
 // warning, failing nothing; policy diff prints the ones a change brings
 // (decision 44 ruling 4).
 func TestTheEntryDenyWarnings(t *testing.T) {

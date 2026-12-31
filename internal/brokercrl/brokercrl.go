@@ -145,7 +145,7 @@ func (c *Checker) VerifyConnection(cs tls.ConnectionState) error {
 	// Link by link (pre-flight I10): a certificate that names no fetchable
 	// distribution point is passed over under check, and the certificate it
 	// issued is still checked. Check(ctx, chain) would read it as unknown
-	// under any mode. Under require it is refused instead (Ryan, 2026-10-12):
+	// under any mode. Under require it is refused instead (the owner, 2026-10-12):
 	// every link but the trust anchor, which the loop never reaches, must
 	// name a list. A revoked link outranks it, so the first refusal below
 	// is the stronger one.

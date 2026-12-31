@@ -126,7 +126,7 @@ func TestTheStopSentinelEndsTheRun(t *testing.T) {
 }
 
 // Every hwkey call is pinned to an agent socket: a cell that names none gets the
-// run's own, where no agent runs, so it never reads Ryan's running agent (whose
+// run's own, where no agent runs, so it never reads the owner's running agent (whose
 // TPM session would take setup and status down their TPM branch).
 func TestEveryHwkeyCallPinsItsAgentSocket(t *testing.T) {
 	args := l91Args([]string{"status"}, nil, "", "/run/own/agent.sock")
@@ -139,7 +139,7 @@ func TestEveryHwkeyCallPinsItsAgentSocket(t *testing.T) {
 	}
 }
 
-// `ykman piv info` holds the token's serial: neither the runbook nor the harness has Ryan write
+// `ykman piv info` holds the token's serial: neither the runbook nor the harness has the owner write
 // it to a file (/tmp is shared). They compare it by sha256sum alone.
 func TestNoYkmanOutputIsWrittenToAFile(t *testing.T) {
 	book, err := os.ReadFile("../L91-runbook.md")

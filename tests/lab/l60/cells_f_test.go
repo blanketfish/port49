@@ -100,10 +100,10 @@ func TestL60F(t *testing.T) {
 	h.pinTries("pin_tries_end")
 }
 
-// Cell (f-lock), approved by Ryan: three wrong PINs to a blocked PIN, run
+// Cell (f-lock), approved by the owner: three wrong PINs to a blocked PIN, run
 // last. port49's words at each wrong try and on the blocked PIN, from
 // `port49 login` and from a running agent's refresh and re-login, with GET
-// /status after each; then Ryan unblocks with ykman and a correct PIN works
+// /status after each; then the owner unblocks with ykman and a correct PIN works
 // again. It starts only from exactly 3 tries.
 func TestL60FLock(t *testing.T) {
 	gate(t, gateFLock, "THREE wrong PINs: the PIN blocks and you unblock it with the PUK; run it last")

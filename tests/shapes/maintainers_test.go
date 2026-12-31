@@ -89,7 +89,7 @@ func TestEveryMaintainerFieldNamesTheProjectAddress(t *testing.T) {
 	}
 	// No placeholder address is left anywhere in the packaging.
 	for _, rel := range []string{".goreleaser.yaml", "clients/python/pyproject.toml", "deploy/helm/port49/Chart.yaml", "clients/ansible/ansible_collections/port49/client/galaxy.yml"} {
-		if strings.Contains(string(read(rel)), "example.com") || strings.Contains(string(read(rel)), "placeholder: Ryan") {
+		if strings.Contains(string(read(rel)), "example.com") || strings.Contains(string(read(rel)), "placeholder: the owner") {
 			t.Errorf("%s still carries the placeholder maintainer address", rel)
 		}
 	}

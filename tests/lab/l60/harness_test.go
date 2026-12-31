@@ -1,13 +1,13 @@
 // The L60 session harness (spec §15 L60; tests/lab/results/L60-ser8.md, "Open
 // cells"): one Go test per open cell, each gated by its own environment
-// variable and run from Ryan's own terminal, as the touch probes were. RUNBOOK.md
+// variable and run from the owner's own terminal, as the touch probes were. RUNBOOK.md
 // in this directory is the order they run in.
 //
 // The harness drives port49 as an operator does: it builds the client binary
 // (the hwkey_dlopen build) and runs `port49 login`, `token`, `refresh` as
-// child processes on Ryan's terminal, against a broker it serves in-process.
-// A PIN goes from Ryan's keyboard straight to port49's own prompt on /dev/tty,
-// or from a pin-source file Ryan made (PORT49_L60_PIN_SOURCE, whose path alone
+// child processes on the owner's terminal, against a broker it serves in-process.
+// A PIN goes from the owner's keyboard straight to port49's own prompt on /dev/tty,
+// or from a pin-source file the owner made (PORT49_L60_PIN_SOURCE, whose path alone
 // the harness passes on): the harness never prints one, and reads one only in
 // cell (e)'s last step, where port49's own opener logs in with the pin-source
 // file inside the test process to read a physical pull's return code. A
@@ -58,7 +58,7 @@ import (
 const (
 	envDir       = "PORT49_L60_DIR"        // the lab directory; default <user cache>/port49-l60
 	envModule    = "PORT49_L60_MODULE"     // default defaultModule
-	envPINSource = "PORT49_L60_PIN_SOURCE" // a file holding the PIN, made by Ryan, 0600
+	envPINSource = "PORT49_L60_PIN_SOURCE" // a file holding the PIN, made by the owner, 0600
 	envRoots     = "PORT49_L60_YUBICO_ROOTS"
 	envStatusN   = "PORT49_L60_STATUS_N"
 
@@ -101,7 +101,7 @@ const (
 // Per-step deadlines.
 const (
 	cmdDeadline   = 60 * time.Second // a port49 command no person waits on
-	typedDeadline = 3 * time.Minute  // a command that asks Ryan to type
+	typedDeadline = 3 * time.Minute  // a command that asks the owner to type
 	handDeadline  = 3 * time.Minute  // a pull, a re-insertion, an Enter
 	touchDeadline = 60 * time.Second // a mint that waits on a touch
 )
@@ -114,7 +114,7 @@ func gate(t *testing.T, name, what string) {
 	}
 }
 
-// lab is one cell's run: Ryan's terminal, the client binary, the agents it
+// lab is one cell's run: the owner's terminal, the client binary, the agents it
 // started, and where the observations go.
 type lab struct {
 	t       *testing.T
@@ -122,7 +122,7 @@ type lab struct {
 	cell    string
 	dir     string    // the lab directory
 	tty     *os.File  // nil in the self-test, which asks nothing
-	out     io.Writer // what Ryan sees: the terminal
+	out     io.Writer // what the owner sees: the terminal
 	saved   *term.State
 	bin     string
 	home    string // the children's HOME
@@ -137,7 +137,7 @@ type lab struct {
 	onKill []func()
 }
 
-// newLab opens Ryan's terminal and the lab directory, and with build builds
+// newLab opens the owner's terminal and the lab directory, and with build builds
 // port49.
 func newLab(t *testing.T, cell string, build bool) *lab { return newStudyLab(t, "L60", cell, build) }
 
@@ -267,7 +267,7 @@ func buildPort49(t *testing.T, h *lab) string {
 	return out
 }
 
-// say writes a line to Ryan's terminal.
+// say writes a line to the owner's terminal.
 func (h *lab) say(format string, a ...any) {
 	fmt.Fprintf(h.out, format+"\n", a...)
 }
@@ -316,7 +316,7 @@ var longOpaque = regexp.MustCompile(`[A-Za-z0-9+_=-]{40,}`)
 // serialmask's, shared with port49 hwkey.
 func redact(s string) string { return serialmask.MaskSerial(s) }
 
-// readLine reads one line Ryan types, within d. A terminal that takes no
+// readLine reads one line the owner types, within d. A terminal that takes no
 // deadline is read with none.
 func (h *lab) readLine(d time.Duration) (string, error) {
 	if h.tty == nil {
@@ -348,7 +348,7 @@ func (h *lab) readLine(d time.Duration) (string, error) {
 	}
 }
 
-// waitEnter tells Ryan what to do and waits for Enter, within d; past it the
+// waitEnter tells the owner what to do and waits for Enter, within d; past it the
 // cell fails, so nothing hangs.
 func (h *lab) waitEnter(what string, d time.Duration) {
 	h.t.Helper()
@@ -359,7 +359,7 @@ func (h *lab) waitEnter(what string, d time.Duration) {
 	}
 }
 
-// askInt asks Ryan for a number.
+// askInt asks the owner for a number.
 func (h *lab) askInt(question string) int {
 	h.t.Helper()
 	// Only what is typed after the question answers it (L86 cell (c): a stray
@@ -387,7 +387,7 @@ func (h *lab) flushInput() {
 	}
 }
 
-// restoreTTY puts Ryan's terminal back as the cell found it.
+// restoreTTY puts the owner's terminal back as the cell found it.
 func (h *lab) restoreTTY() {
 	if h.saved != nil && h.tty != nil {
 		_ = term.Restore(int(h.tty.Fd()), h.saved)
@@ -411,7 +411,7 @@ type result struct {
 // runOpts say how a port49 command runs.
 type runOpts struct {
 	deadline time.Duration
-	// terminal gives the command Ryan's terminal as stdin, so a login sees a
+	// terminal gives the command the owner's terminal as stdin, so a login sees a
 	// person there; false is /dev/null.
 	terminal bool
 	// detached runs it in a session of its own, with no controlling
@@ -424,7 +424,7 @@ type runOpts struct {
 }
 
 // port49 runs the client binary with args. stderr, and stdout unless it is a
-// token, show live on Ryan's terminal and are kept for the observations.
+// token, show live on the owner's terminal and are kept for the observations.
 func (h *lab) port49(o runOpts, args ...string) result {
 	h.t.Helper()
 	if o.deadline == 0 {
@@ -504,7 +504,7 @@ func (w *onWrongPIN) Write(p []byte) (int, error) {
 }
 
 // childEnv is the environment port49 runs in: a HOME of the run's own, so
-// no ~/.port49 of Ryan's is read or written, and no PORT49_CONFIG.
+// no ~/.port49 of the owner's is read or written, and no PORT49_CONFIG.
 func (h *lab) childEnv() []string {
 	var env []string
 	for _, kv := range os.Environ() {
@@ -644,7 +644,7 @@ func (h *lab) obsResult(field string, r result) {
 }
 
 // keyRef is the pkcs11: reference of the slot with CKA_ID id. With
-// pinSource it names Ryan's pin-source file (the path only).
+// pinSource it names the owner's pin-source file (the path only).
 func (h *lab) keyRef(id string, pinSource bool) string {
 	ref := "pkcs11:id=%" + id + "?module-path=" + h.module
 	if pinSource {

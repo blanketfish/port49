@@ -17,7 +17,7 @@ import (
 	"github.com/blanketfish/port49/internal/testpki"
 )
 
-// Ryan's rule: no user ever types or knows a socket path. Every command finds
+// the owner's rule: no user ever types or knows a socket path. Every command finds
 // its agent at the per-user default, and only a test moves it.
 
 // subcommands is every command line that takes flags, up to the flags.

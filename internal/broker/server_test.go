@@ -263,7 +263,7 @@ func TestACertificateThatMapsToNoPrincipalFailsTheHandshake(t *testing.T) {
 
 // A client certificate with no extended key usage is any purpose (RFC 5280):
 // the handshake takes it, and so does the mint. Many enterprise user
-// certificates carry none (plan 3 ruling on T8, flagged for Ryan).
+// certificates carry none (plan 3 ruling on T8, flagged for the owner).
 func TestACertificateWithNoExtendedKeyUsageMints(t *testing.T) {
 	f := newFixture(t, 8)
 	url := startServer(t, f)

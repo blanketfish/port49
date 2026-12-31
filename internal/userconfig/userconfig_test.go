@@ -1024,7 +1024,7 @@ func TestCheckOwnedJudgesTheModuleAndItsDirectories(t *testing.T) {
 	}
 }
 
-// Ryan's ruling 2026-11-03: on macOS the admin group (gid 80) counts as
+// the owner's ruling 2026-11-03: on macOS the admin group (gid 80) counts as
 // root-equivalent for a PKCS#11 module, because Homebrew's prefix is group
 // admin by design (GHA run 41633453384). Nothing else does.
 func TestGroupWriteTrusted(t *testing.T) {

@@ -647,7 +647,7 @@ func ownedAlone(path string, fi fs.FileInfo, what string, trust groupTrust) erro
 // root-equivalent; nil trusts no group.
 type groupTrust func(gid uint32) bool
 
-// groupWriteTrusted is the macOS rule for a PKCS#11 module (Ryan, 2026-11-03):
+// groupWriteTrusted is the macOS rule for a PKCS#11 module (the owner, 2026-11-03):
 // the admin group, gid 80, counts as root, since its members can sudo and
 // Homebrew's prefix is group-admin by design (GHA run 41633453384). No other
 // group does, and no other GOOS trusts any.

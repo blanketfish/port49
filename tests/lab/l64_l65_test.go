@@ -1691,7 +1691,7 @@ func l64WriteNotes(e *l64Env, versions string) {
 		fmt.Fprintf(&b, "%s\n\n", e.idleNote)
 		if e.reloadKeyChanged {
 			fmt.Fprintf(&b, "**RELOAD_KEY_CHANGED %s**: the key the device presents changed across the reload (cell L64b). Per the plan's "+
-				"gate (pre-flight M11) no conclusion is written and nothing was weakened; this is for Ryan.\n\n", l.p.name)
+				"gate (pre-flight M11) no conclusion is written and nothing was weakened; this is for the owner.\n\n", l.p.name)
 		}
 		b.WriteString("| cell | outcome | elapsed |\n|---|---|---|\n")
 		for _, r := range e.results {
