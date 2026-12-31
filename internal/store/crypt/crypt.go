@@ -50,6 +50,7 @@ import (
 	"io"
 	"math"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -1112,11 +1113,30 @@ func (w *wrapped) SupersededAt(ctx context.Context, k store.TokenKey) (time.Time
 // to merge entries by compare-and-set. The store's write access is the
 // boundary here, as it is for the marks (spec §5.1.4).
 func (w *wrapped) PutOnce(ctx context.Context, key string, value []byte, ttl time.Duration) (bool, error) {
+	if strings.HasPrefix(key, store.ProvedOncePrefix) {
+		sealed, err := w.keys.SealBound(value, provedAAD(key))
+		if err != nil {
+			return false, err
+		}
+		value = sealed
+	}
 	return w.inner.PutOnce(ctx, key, value, ttl)
 }
 
+// TakeOnce opens a proved challenge's record, the one once-only record that
+// is sealed (PutOnce). One that will not open is counted and logged, and
+// reads as none: the person is asked to prove again.
 func (w *wrapped) TakeOnce(ctx context.Context, key string) ([]byte, error) {
-	return w.inner.TakeOnce(ctx, key)
+	v, err := w.inner.TakeOnce(ctx, key)
+	if err != nil || !strings.HasPrefix(key, store.ProvedOncePrefix) {
+		return v, err
+	}
+	b, err := w.keys.OpenBound(v, provedAAD(key))
+	if err != nil {
+		_ = w.openErr("proved challenge", v, err)
+		return nil, store.ErrNotFound
+	}
+	return b, nil
 }
 
 func (w *wrapped) PutOIDCOwner(ctx context.Context, key, principal string, ttl time.Duration) error {
@@ -1135,16 +1155,59 @@ func (w *wrapped) GetLogout(ctx context.Context, key string) (store.Logout, erro
 	return w.inner.GetLogout(ctx, key)
 }
 
-// PutMFAProof and GetMFAProof pass through unsealed too: the key is a hash
-// of a principal, a fingerprint and an agent session's hash, and the value
-// a method and a clock; there is no identity and no credential to seal
-// (plan 9c, Task 11).
+// PutMFAProof seals the method and the time to the proof's key, so a store
+// writer cannot make up "touched just now" or copy one person's proof to
+// another's key. The clear At stays beside it for the backend to order two
+// writes by; a read uses the sealed time and never the clear one.
 func (w *wrapped) PutMFAProof(ctx context.Context, p store.MFAProof, ttl time.Duration) error {
-	return w.inner.PutMFAProof(ctx, p, ttl)
+	b, err := json.Marshal(mfaProofBody{Method: p.Method, At: p.At})
+	if err != nil {
+		return err
+	}
+	sealed, err := w.keys.SealBound(b, mfaProofAAD(p.Key))
+	if err != nil {
+		return err
+	}
+	return w.inner.PutMFAProof(ctx, store.MFAProof{Key: p.Key, At: p.At, Sealed: sealed}, ttl)
 }
 
+// GetMFAProof is the proof opened. One that will not open, or that was
+// never sealed, is no proof: it is counted and logged as any record that
+// will not open is, and it reads as none, so the person is asked to prove
+// again and nothing a store writer made is let through.
 func (w *wrapped) GetMFAProof(ctx context.Context, key string) (store.MFAProof, error) {
-	return w.inner.GetMFAProof(ctx, key)
+	p, err := w.inner.GetMFAProof(ctx, key)
+	if err != nil {
+		return store.MFAProof{}, err
+	}
+	b, err := w.keys.OpenBound(p.Sealed, mfaProofAAD(key))
+	var body mfaProofBody
+	if err == nil && json.Unmarshal(b, &body) != nil {
+		err = errMFAProofBody
+	}
+	if err != nil {
+		_ = w.openErr("mfa proof", p.Sealed, err)
+		return store.MFAProof{}, store.ErrNotFound
+	}
+	return store.MFAProof{Key: key, Method: body.Method, At: body.At}, nil
+}
+
+type mfaProofBody struct {
+	Method string    `json:"method"`
+	At     time.Time `json:"at"`
+}
+
+// errMFAProofBody is a proof that opens and does not decode.
+var errMFAProofBody = errors.New("crypt: a proof's sealed part does not decode")
+
+func mfaProofAAD(key string) []byte {
+	return []byte(fmt.Sprintf("|mfa_proof|%d:%s", len(key), key))
+}
+
+// provedAAD binds a proved challenge's once-only record to its key, which is
+// a hash over the challenge, the principal, the certificate and the agent.
+func provedAAD(key string) []byte {
+	return []byte(fmt.Sprintf("|proved|%d:%s", len(key), key))
 }
 
 // The sign-in attempt counts pass through unsealed: the key is a principal
