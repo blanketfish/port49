@@ -54,3 +54,5 @@ The reference in the menu is a short version of these pages. Both use the same a
 - [Helm chart](reference/helm-chart.md)
 - [Requirements](reference/requirements.md)
 - [Health checks](reference/health-checks.md)
+
+For a security review, read the [threat model](../reference/threat-model.md). It has no longer version.

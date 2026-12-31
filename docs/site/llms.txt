@@ -178,6 +178,7 @@
 - [Alerts](https://blanketfish.github.io/port49/latest/reference/alerts/): What each port49 alert means and what to do about it.
 - [Health checks](https://blanketfish.github.io/port49/latest/reference/health-checks/): Which health check to use for port49d and the broker in each deployment.
 - [Requirements](https://blanketfish.github.io/port49/latest/reference/requirements/): What every port49 deployment needs from the network, etcd, disks and clocks.
+- [Threat model](https://blanketfish.github.io/port49/latest/reference/threat-model/): What port49 protects, what an attacker gets from each part of it, and what you must protect yourself.
 - [Versions](https://blanketfish.github.io/port49/latest/reference/versions/): How port49 numbers its releases, what 0.x and 1.0.0 promise, and how to read the version of a running binary.
 - [Glossary](https://blanketfish.github.io/port49/latest/reference/glossary/): The words the port49 docs use, each in a line or two: token, broker, principal, break-glass and the rest.
 - [For AI agents](https://blanketfish.github.io/port49/latest/agents/): Where an AI agent starts, and the pages that hold every case and every measurement behind the short pages people read.

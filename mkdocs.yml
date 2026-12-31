@@ -233,6 +233,7 @@ nav:
           - "Alerts": reference/alerts.md
           - "Health checks": reference/health-checks.md
       - "Requirements": reference/requirements.md
+      - "Threat model": reference/threat-model.md
       - "Versions": reference/versions.md
       - "Glossary": reference/glossary.md
       - "For AI agents": agents/index.md
