@@ -851,3 +851,28 @@ func TestGalaxyIsNoPartOfTheRelease(t *testing.T) {
 		t.Errorf("galaxy needs %v, want check and build-galaxy", got)
 	}
 }
+
+// attest-build-provenance reads the registry's sign-in from Docker's config alone, and helm registry login writes Helm's own: v0.1.0's
+// chart was pushed and could not be attested.
+func TestAJobThatPushesAnAttestationSignsInWithDocker(t *testing.T) {
+	f, _ := release(t)
+	n := 0
+	for id, j := range f.Jobs {
+		signedIn := false
+		for _, s := range j.Steps {
+			if strings.HasPrefix(s.Uses, "docker/login-action@") && s.With["registry"] == "ghcr.io" {
+				signedIn = true
+			}
+			if !strings.HasPrefix(s.Uses, "actions/attest-build-provenance@") || s.With["push-to-registry"] != true {
+				continue
+			}
+			n++
+			if !signedIn {
+				t.Errorf("release.yml job %s pushes an attestation to the registry with no docker/login-action before it", id)
+			}
+		}
+	}
+	if n < 2 {
+		t.Fatalf("%d jobs push an attestation, want the image's and the chart's", n)
+	}
+}
