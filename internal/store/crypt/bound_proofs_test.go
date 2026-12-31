@@ -70,37 +70,39 @@ func TestAForgedOrMovedProofIsNoProof(t *testing.T) {
 	}
 }
 
-// The once-only record of a proved challenge is sealed to its key; every
-// other once-only record passes through as it was.
-func TestAProvedChallengeIsSealedToItsKey(t *testing.T) {
+// Every once-only record that holds a value is sealed to its key, whatever
+// the key is; one with no value has nothing to seal and passes through, so a
+// logout needs no encryption key.
+func TestAOnceOnlyValueIsSealedToItsKey(t *testing.T) {
 	ctx := context.Background()
 	inner := memory.New(time.Now)
 	failures := failureCounter()
 	k := keys()
 	s := Wrap(inner, k, failures)
-	a, b := store.ProvedOncePrefix+"a", store.ProvedOncePrefix+"b"
-	if ok, err := Wrap(inner, Keys{Current: *k.Previous}, nil).PutOnce(ctx, a, []byte(`{"method":"x"}`), time.Hour); !ok || err != nil {
+	a, b := "any key a", "any key b"
+	v := []byte(`{"method":"x"}`)
+	if ok, err := Wrap(inner, Keys{Current: *k.Previous}, nil).PutOnce(ctx, a, v, time.Hour); !ok || err != nil {
 		t.Fatal(ok, err)
 	}
-	if v, _ := inner.TakeOnce(ctx, a); string(v) == `{"method":"x"}` || len(v) == 0 {
-		t.Fatalf("the backend holds the proved record in the clear")
+	if got, _ := inner.TakeOnce(ctx, a); string(got) == string(v) || len(got) == 0 {
+		t.Fatalf("the backend holds the value in the clear")
 	}
 	// Written again, taken after a rotation.
-	if ok, err := Wrap(inner, Keys{Current: *k.Previous}, nil).PutOnce(ctx, a, []byte(`{"method":"x"}`), time.Hour); !ok || err != nil {
+	if ok, err := Wrap(inner, Keys{Current: *k.Previous}, nil).PutOnce(ctx, a, v, time.Hour); !ok || err != nil {
 		t.Fatal(ok, err)
 	}
-	if v, err := s.TakeOnce(ctx, a); err != nil || string(v) != `{"method":"x"}` {
-		t.Fatalf("a real record after a rotation: %d bytes, %v", len(v), err)
+	if got, err := s.TakeOnce(ctx, a); err != nil || string(got) != string(v) {
+		t.Fatalf("a real record after a rotation: %d bytes, %v", len(got), err)
 	}
-	// Forged: written in the clear under the prefix.
-	if ok, err := inner.PutOnce(ctx, a, []byte(`{"method":"x"}`), time.Hour); !ok || err != nil {
+	// Forged: written in the clear.
+	if ok, err := inner.PutOnce(ctx, a, v, time.Hour); !ok || err != nil {
 		t.Fatal(ok, err)
 	}
 	if _, err := s.TakeOnce(ctx, a); !errors.Is(err, store.ErrNotFound) {
-		t.Fatalf("a forged proved record read as %v", err)
+		t.Fatalf("a forged record read as %v", err)
 	}
 	// Moved: a real record copied to another key.
-	if ok, err := s.PutOnce(ctx, a, []byte(`{"method":"x"}`), time.Hour); !ok || err != nil {
+	if ok, err := s.PutOnce(ctx, a, v, time.Hour); !ok || err != nil {
 		t.Fatal(ok, err)
 	}
 	real, _ := inner.TakeOnce(ctx, a)
@@ -108,15 +110,29 @@ func TestAProvedChallengeIsSealedToItsKey(t *testing.T) {
 		t.Fatal(ok, err)
 	}
 	if _, err := s.TakeOnce(ctx, b); !errors.Is(err, store.ErrNotFound) {
-		t.Fatalf("a moved proved record read as %v", err)
+		t.Fatalf("a moved record read as %v", err)
 	}
-	if n := testutil.ToFloat64(failures.WithLabelValues("proved challenge")); n != 2 {
+	if n := testutil.ToFloat64(failures.WithLabelValues("once-only record")); n != 2 {
 		t.Fatalf("two unopenable records counted %v times", n)
 	}
-	if ok, err := s.PutOnce(ctx, "jti x", []byte("v"), time.Hour); !ok || err != nil {
+}
+
+// A record with no value is written and taken with no key at all: logout
+// and a spent sign-in work without the encryption key.
+func TestAOnceOnlyRecordWithNoValueNeedsNoKey(t *testing.T) {
+	ctx := context.Background()
+	inner := memory.New(time.Now)
+	s := Wrap(inner, keys(), nil)
+	if ok, err := s.PutOnce(ctx, "jti x", nil, time.Hour); !ok || err != nil {
 		t.Fatal(ok, err)
 	}
-	if v, _ := inner.TakeOnce(ctx, "jti x"); string(v) != "v" {
-		t.Fatalf("another once-only record was changed: %q", v)
+	// Read through a layer that holds a different key.
+	var other [32]byte
+	copy(other[:], "cccccccccccccccccccccccccccccccc")
+	if v, err := Wrap(inner, Keys{Current: NewKey("v9", other)}, nil).TakeOnce(ctx, "jti x"); err != nil || len(v) != 0 {
+		t.Fatalf("a record with no value: %d bytes, %v", len(v), err)
+	}
+	if ok, _ := inner.PutOnce(ctx, "jti x", nil, time.Hour); !ok {
+		t.Fatal("the backend held something for a record with no value")
 	}
 }

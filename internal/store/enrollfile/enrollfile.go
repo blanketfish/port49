@@ -48,15 +48,16 @@ type File struct {
 	keys            crypt.Keys
 	now             func() time.Time
 
-	mu      sync.Mutex
-	lost    string // why the file did not open, naming its path once; "" when it did, or none is there
-	present bool   // a file is at path: one opened, one that did not, or one written
-	late    bool   // lost was set by a look after Open, at a file that appeared later: the next look retries it
-	mark    *store.EnrollmentMark
-	records map[string]store.SecondFactor
-	unlocks map[string]time.Time
-	seq     uint64 // the last revision handed out
-	markRev uint64 // the last mark revision handed out
+	mu          sync.Mutex
+	lost        string // why the file did not open, naming its path once; "" when it did, or none is there
+	present     bool   // a file is at path: one opened, one that did not, or one written
+	late        bool   // lost was set by a look after Open, at a file that appeared later: the next look retries it
+	mark        *store.EnrollmentMark
+	records     map[string]store.SecondFactor
+	unlocks     map[string]time.Time
+	unlockSeals map[string][]byte
+	seq         uint64 // the last revision handed out
+	markRev     uint64 // the last mark revision handed out
 }
 
 var _ store.Enrollments = (*File)(nil)
@@ -229,7 +230,7 @@ func (f *File) load(b store.EnrollmentBody) {
 		f.records[p] = store.SecondFactorOf(p, r)
 		f.seq = max(f.seq, r.Rev)
 	}
-	f.unlocks = b.Unlocks
+	f.unlocks, f.unlockSeals = b.Unlocks, b.UnlocksSealed
 	if f.unlocks == nil {
 		f.unlocks = map[string]time.Time{}
 	}
@@ -270,6 +271,9 @@ func (f *File) seal(b store.EnrollmentBody) ([]byte, error) {
 // write puts b at path, 0600, atomically. A file opened under the previous
 // key is thus sealed under the current one at its first write.
 func (f *File) write(b store.EnrollmentBody) error {
+	if b.UnlocksSealed == nil {
+		b.UnlocksSealed = f.unlockSeals
+	}
 	raw, err := f.seal(b)
 	if err != nil {
 		return err
@@ -591,9 +595,54 @@ func (f *File) PutUnlock(_ context.Context, principal string, at time.Time) erro
 		next[p] = t
 	}
 	next[principal] = at.UTC()
-	if err := f.write(body(f.mark, f.records, next)); err != nil {
+	seals := make(map[string][]byte, len(f.unlockSeals))
+	for p, b := range f.unlockSeals {
+		if p != principal {
+			seals[p] = b
+		}
+	}
+	nb := body(f.mark, f.records, next)
+	nb.UnlocksSealed = seals
+	if err := f.write(nb); err != nil {
 		return fmt.Errorf("enrollfile: writing %s: %w", f.path, err)
 	}
-	f.unlocks, f.present = next, true
+	f.unlocks, f.unlockSeals, f.present = next, seals, true
+	return nil
+}
+
+func (f *File) GetUnlockSealed(_ context.Context, principal string) ([]byte, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	_ = f.pickUpLate()
+	if err := f.lostErr(); err != nil {
+		return nil, err
+	}
+	if _, ok := f.unlocks[principal]; !ok {
+		return nil, store.ErrNotFound
+	}
+	return append([]byte(nil), f.unlockSeals[principal]...), nil
+}
+
+func (f *File) PutUnlockSealed(_ context.Context, principal string, sealed []byte) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	_ = f.pickUpLate()
+	if err := f.lostErr(); err != nil {
+		return err
+	}
+	if _, ok := f.unlocks[principal]; !ok {
+		return store.ErrNotFound
+	}
+	seals := make(map[string][]byte, len(f.unlockSeals)+1)
+	for p, b := range f.unlockSeals {
+		seals[p] = b
+	}
+	seals[principal] = append([]byte(nil), sealed...)
+	nb := body(f.mark, f.records, f.unlocks)
+	nb.UnlocksSealed = seals
+	if err := f.write(nb); err != nil {
+		return fmt.Errorf("enrollfile: writing %s: %w", f.path, err)
+	}
+	f.unlockSeals = seals
 	return nil
 }

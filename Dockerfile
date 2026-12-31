@@ -14,8 +14,8 @@
 # static-debian12:nonroot
 FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab AS base
 
-# golang:1.26 (1.26.10, the current patch of the minor; a Go patch is often a security fix)
-FROM --platform=$BUILDPLATFORM golang:1.26@sha256:c141012f2b79382f9cb7438104ae0cd324cc548c1a605f393ef7402b87a1bd8b AS build
+# golang:1.26 (1.26.12, the current patch of the minor; a Go patch is often a security fix)
+FROM --platform=$BUILDPLATFORM golang:1.26@sha256:32e4116251cf38ec753a68834050bf4c973d3fd6678ffc02a0d932d1bcd4b0f3 AS build
 ARG TARGETOS TARGETARCH
 # What the four binaries print for --version: the release's version, without the tag's v.
 ARG VERSION=dev

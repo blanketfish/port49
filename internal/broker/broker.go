@@ -265,7 +265,11 @@ type Broker struct {
 	// enrollLost is why the enrollment store is lost, "" when it is not;
 	// enrollLostSaid is the why its error line last said. Guarded by
 	// enrollMu, which EnrollmentStoreLost takes on every sign-in.
-	enrollMu       sync.Mutex
+	enrollMu sync.Mutex
+	// spent and tries are this broker's own memory of once-only keys taken and
+	// of a person's sign-in tries (local_memory.go).
+	spent          spentSet
+	tries          localTries
 	enrollLost     string
 	enrollChecked  bool // a check has got an answer
 	enrollLostSaid string
@@ -1604,7 +1608,8 @@ func (b *Broker) mintOne(ctx context.Context, buf *heldLog, pol *policy.Policy, 
 	// that finds the replay gone refuses (ErrReplayLapsed) instead of
 	// minting afresh under a requirement nothing judged.
 	replays := res.PerLoginMFA.Required() &&
-		b.Minter.Replays(token.Request{Device: name, Reservation: hold, SupersededAt: supersededAt})
+		b.Minter.Replays(token.Request{Subject: token.Subject{Username: res.Username}, Device: name, Reservation: hold,
+			SupersededAt: supersededAt})
 	if res.PerLoginMFA.Required() && !replays {
 		if item, denied := judge(); denied {
 			return item, nil

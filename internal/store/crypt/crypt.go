@@ -9,7 +9,13 @@
 //   - a token's secret and everything a redemption or a login copies from
 //     it, bound to its key and its ID;
 //   - a receipt's decision and the credential it was written for, bound to
-//     its whole key, kind included.
+//     its whole key, kind included;
+//   - the kept answer to a token request, bound to its principal and its
+//     request key;
+//   - a second factor's kept proof, and the value of every once-only record
+//     (a challenge, a proved challenge, an enrollment's handle), each bound
+//     to its key;
+//   - a person's unlock (enrollments.go), bound to the person.
 //
 // A store write can then delete, or put back an earlier record sealed for
 // the same key, and nothing else: it cannot zero a revocation, raise a
@@ -30,7 +36,13 @@
 // than by encryption, because revocation is the path needed most on a bad day
 // and must not depend on the encryption key or its rotation window being
 // available. A context's revocation is written in the clear as well as
-// sealed, for the same reason, and a read takes the later of the two.
+// sealed, for the same reason, and a read takes the later of the two. The
+// once-only records that hold no value (a logout token's id, a spent sign-in)
+// are markers: a store writer can delete or pre-write one, which sealing
+// would not stop (spec §13, decision 92).
+//
+// A challenge or a proved challenge written back after it was used is limited
+// by the time sealed in it (internal/broker/mfa.go), not by the Ledger.
 //
 // The idle clock (LastTouchedAt and the expiry) is not sealed either, so
 // TouchContext extends a record it cannot read. A context kept alive past
@@ -50,7 +62,6 @@ import (
 	"io"
 	"math"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -1098,9 +1109,18 @@ func (w *wrapped) SupersededAt(ctx context.Context, k store.TokenKey) (time.Time
 	return w.inner.SupersededAt(ctx, k)
 }
 
-// PutOnce, TakeOnce, PutOIDCOwner, OIDCOwner, PutLogout and GetLogout pass
-// through unsealed: each holds identity (an issuer, a sid, a sub, a
-// principal, a time), never a credential, as the indexes do (plan 7h).
+// PutOnce seals every value that is not empty to its key, and TakeOnce opens
+// it (spec §13, decision 92): a once-only record with a value is a challenge
+// and its binding, a proved challenge or an enrollment's handle, each naming
+// someone and each trusted to let them in. A record with no value (a logout
+// token's jti, a spent sign-in) has nothing to seal, so a logout needs no
+// encryption key. A value that will not open reads as no record, counted and
+// logged; a record that should hold a value and comes back empty is for its
+// caller to refuse.
+//
+// PutOIDCOwner, OIDCOwner, PutLogout and GetLogout pass through unsealed: each
+// holds identity (an issuer, a sid, a sub, a principal, a time), never a
+// credential, as the indexes do (plan 7h).
 //
 // Not sealed, on purpose (pre-flight M-9). A store writer could repoint an
 // oo/ owner record, so a logout deletes another principal's unspent tokens
@@ -1113,8 +1133,8 @@ func (w *wrapped) SupersededAt(ctx context.Context, k store.TokenKey) (time.Time
 // to merge entries by compare-and-set. The store's write access is the
 // boundary here, as it is for the marks (spec §5.1.4).
 func (w *wrapped) PutOnce(ctx context.Context, key string, value []byte, ttl time.Duration) (bool, error) {
-	if strings.HasPrefix(key, store.ProvedOncePrefix) {
-		sealed, err := w.keys.SealBound(value, provedAAD(key))
+	if len(value) > 0 {
+		sealed, err := w.keys.SealBound(value, onceAAD(key))
 		if err != nil {
 			return false, err
 		}
@@ -1123,17 +1143,16 @@ func (w *wrapped) PutOnce(ctx context.Context, key string, value []byte, ttl tim
 	return w.inner.PutOnce(ctx, key, value, ttl)
 }
 
-// TakeOnce opens a proved challenge's record, the one once-only record that
-// is sealed (PutOnce). One that will not open is counted and logged, and
-// reads as none: the person is asked to prove again.
+// TakeOnce opens the value PutOnce sealed. A value that will not open, or
+// was written in the clear, is counted and logged, and reads as no record.
 func (w *wrapped) TakeOnce(ctx context.Context, key string) ([]byte, error) {
 	v, err := w.inner.TakeOnce(ctx, key)
-	if err != nil || !strings.HasPrefix(key, store.ProvedOncePrefix) {
+	if err != nil || len(v) == 0 {
 		return v, err
 	}
-	b, err := w.keys.OpenBound(v, provedAAD(key))
+	b, err := w.keys.OpenBound(v, onceAAD(key))
 	if err != nil {
-		_ = w.openErr("proved challenge", v, err)
+		_ = w.openErr("once-only record", v, err)
 		return nil, store.ErrNotFound
 	}
 	return b, nil
@@ -1204,10 +1223,9 @@ func mfaProofAAD(key string) []byte {
 	return []byte(fmt.Sprintf("|mfa_proof|%d:%s", len(key), key))
 }
 
-// provedAAD binds a proved challenge's once-only record to its key, which is
-// a hash over the challenge, the principal, the certificate and the agent.
-func provedAAD(key string) []byte {
-	return []byte(fmt.Sprintf("|proved|%d:%s", len(key), key))
+// onceAAD binds a once-only record's value to its key.
+func onceAAD(key string) []byte {
+	return []byte(fmt.Sprintf("|once|%d:%s", len(key), key))
 }
 
 // The sign-in attempt counts pass through unsealed: the key is a principal

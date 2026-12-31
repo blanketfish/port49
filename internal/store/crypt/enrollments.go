@@ -93,7 +93,9 @@ func (e *wrappedEnrollments) SwapSecondFactor(ctx context.Context, f store.Secon
 func (e *wrappedEnrollments) GetSecondFactor(ctx context.Context, principal string) (store.SecondFactor, error) {
 	f, err := e.Enrollments.GetSecondFactor(ctx, principal)
 	if err != nil {
-		return store.SecondFactor{}, err
+		// A backend that read a record it could not decode returns its
+		// revision with the error, and so does this.
+		return store.SecondFactor{Principal: principal, Rev: f.Rev}, err
 	}
 	f.Principal = principal
 	// A record that will not open comes back with its revision and nothing
@@ -239,4 +241,54 @@ func (e *wrappedEnrollments) Import(ctx context.Context, sealed []byte, replace 
 		return 0, time.Time{}, fmt.Errorf("crypt: the export does not open (damaged, or not an export): %w", err)
 	}
 	return e.Enrollments.Import(ctx, raw, replace)
+}
+
+// An unlock is sealed to its principal (spec §13, decision 92), so that a
+// store writer cannot make one up, and an old one put back is told from a
+// newer one by the time inside. GetUnlock reads the sealed time and ignores
+// the clear one; an unlock with no sealed part, or one that does not open, is
+// counted and logged as any record that will not open is, and reads as none.
+
+type unlockBody struct {
+	At time.Time `json:"at"`
+}
+
+func unlockAAD(principal string) []byte { return []byte("unlock\x00" + principal) }
+
+func (e *wrappedEnrollments) GetUnlock(ctx context.Context, principal string) (time.Time, error) {
+	sealed, err := e.Enrollments.GetUnlockSealed(ctx, principal)
+	if err != nil {
+		return time.Time{}, err
+	}
+	b, err := e.w.keys.OpenBound(sealed, unlockAAD(principal))
+	var body unlockBody
+	if err == nil && json.Unmarshal(b, &body) != nil {
+		err = errUnlockBody
+	}
+	if err != nil || body.At.IsZero() {
+		_ = e.w.openErr("unlock", sealed, err)
+		return time.Time{}, store.ErrNotFound
+	}
+	return body.At, nil
+}
+
+var errUnlockBody = errors.New("crypt: an unlock's sealed part does not decode")
+
+func (e *wrappedEnrollments) PutUnlock(ctx context.Context, principal string, at time.Time) error {
+	if err := e.Enrollments.PutUnlock(ctx, principal, at); err != nil {
+		return err
+	}
+	standing, err := e.Enrollments.GetUnlock(ctx, principal)
+	if err != nil {
+		return err
+	}
+	b, err := json.Marshal(unlockBody{At: standing.UTC()})
+	if err != nil {
+		return err
+	}
+	sealed, err := e.w.keys.SealBound(b, unlockAAD(principal))
+	if err != nil {
+		return err
+	}
+	return e.Enrollments.PutUnlockSealed(ctx, principal, sealed)
 }
