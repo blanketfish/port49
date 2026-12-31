@@ -35,7 +35,7 @@ func (p *Policy) Review(subject string, now time.Time) ([]ReviewRow, error) {
 		add := func(name string, m *PerLoginMFA) {
 			if m != nil {
 				row.PerLoginMFA = append(row.PerLoginMFA, MFALevel{Level: name, Accept: m.Accept, ReuseFor: m.ReuseFor,
-					AppliesToMachines: m.AppliesToMachines})
+					AppliesToWorkloads: m.AppliesToWorkloads})
 			}
 		}
 		add("defaults", p.defaults.PerLoginMFA)

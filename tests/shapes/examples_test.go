@@ -360,7 +360,7 @@ func TestTheShippedBrokerConfigsTrustTheShippedYubicoRoots(t *testing.T) {
 				t.Fatalf("the shipped roots parse to %d roots, err %v; want the two Yubico roots", a.NumRoots, err)
 			}
 
-			if len(id.OIDC) != 0 || id.Issuance != nil || id.X509Machine != nil {
+			if len(id.OIDC) != 0 || id.Issuance != nil || id.X509Workload != nil {
 				t.Errorf("the shipped identity adds a way to log in beyond its x509 CA: %+v", id)
 			}
 		})

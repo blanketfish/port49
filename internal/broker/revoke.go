@@ -827,7 +827,7 @@ func (r RevokeReport) markText() string {
 			"small one as 4096 (0x1000)), revoke it again with --cert FILE, then undo this one", r.Request.Serial)
 	}
 	if r.Mark.Kind == store.RevocationCert && r.workload {
-		b.WriteString("\nthis certificate's issuer is the workload trust anchor (broker.identity.machines) or an intermediate under it: the " +
+		b.WriteString("\nthis certificate's issuer is the workload trust anchor (broker.identity.workloads) or an intermediate under it: the " +
 			"workload renews it under a new serial this mark does not name; revoke its principal too (port49 " +
 			"revoke --principal spiffe://…), and revoke the certificate at your CA so it cannot be renewed")
 	}

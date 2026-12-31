@@ -515,7 +515,7 @@ type QuarantineEntry struct {
 	// Cause names the subject and the failure.
 	Cause string
 	// MFA is whether the cause is per_login_mfa's: levels that accept no
-	// common method, or a machine left no method it can prove (decision 45
+	// common method, or a workload left no method it can prove (decision 45
 	// ruling 11). A policy edit that introduces one is refused; where the
 	// policy did not change it is a quarantine like any other.
 	MFA bool

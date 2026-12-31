@@ -138,9 +138,9 @@ func TestAnExpiredClientCAIsAWarning(t *testing.T) {
 	t.Run("workloads'", func(t *testing.T) {
 		good := caAt(t, now.Add(-time.Hour), now.Add(time.Hour))
 		f := &brokerFiles{human: namedAnchor{key: "broker.identity.humans[].client_ca_file", file: "/h.pem", cert: good.Cert},
-			workload: &namedAnchor{key: "broker.identity.machines[].client_ca_file", file: "/w.pem", cert: expired.Cert}}
+			workload: &namedAnchor{key: "broker.identity.workloads[].client_ca_file", file: "/w.pem", cert: expired.Cert}}
 		got := brokerWarnings(config.Config{Broker: &config.BrokerConfig{}}, f, now)
-		if len(got) != 1 || !strings.HasPrefix(got[0], "broker.identity.machines[].client_ca_file /w.pem: ") ||
+		if len(got) != 1 || !strings.HasPrefix(got[0], "broker.identity.workloads[].client_ca_file /w.pem: ") ||
 			!strings.Contains(got[0], "so every workload that signs in with a certificate from it is refused") {
 			t.Errorf("got %q", got)
 		}

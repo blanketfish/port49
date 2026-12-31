@@ -23,7 +23,7 @@ import (
 
 // The OIDC end-to-end's broker config and policy, derived from the compose
 // lab's, load under the real loaders: the x509 human anchor kept beside the
-// Keycloak verifiers, a machine verifier with the pinned service account, and
+// Keycloak verifiers, a workload verifier with the pinned service account, and
 // the two subjects granted. A run that fails here would fail minutes into a
 // stack's start.
 func TestOIDCE2EConfigAndPolicyLoad(t *testing.T) {
@@ -91,9 +91,9 @@ func TestOIDCE2EConfigAndPolicyLoad(t *testing.T) {
 	if id.Issuance == nil {
 		t.Error("the end to end's broker does not issue: a person's ID token mints nowhere else")
 	}
-	if m.Domain != oidc.Machines || m.Issuer != issuer || m.Audience != "api://port49-svc" || len(m.Clients) != 1 ||
+	if m.Domain != oidc.Workloads || m.Issuer != issuer || m.Audience != "api://port49-svc" || len(m.Clients) != 1 ||
 		m.Clients[0].ClientID != "port49-svc" || m.Clients[0].Sub != kcServiceAccountID {
-		t.Errorf("the machine verifier resolved to %+v", m)
+		t.Errorf("the workload verifier resolved to %+v", m)
 	}
 	if _, err := config.Load(filepath.Join(dir, "etc", "port49d.yaml")); err != nil {
 		t.Fatalf("port49d's config does not load: %v", err)
@@ -225,7 +225,7 @@ func TestOIDCE2EOverlayNamesWhatTheTestWrites(t *testing.T) {
 	}
 }
 
-// What a person's or a machine's mint answer says holds the decision and never
+// What a person's or a workload's mint answer says holds the decision and never
 // the device token, which comes back apart for the caller to register.
 func TestOIDCMintSaidNeverHoldsTheToken(t *testing.T) {
 	secret := "device-token-0123456789"

@@ -322,7 +322,7 @@ func TestAClusterCAFileThatDoesNotLoadIsRefusedByName(t *testing.T) {
 	cfg.Broker.StateDir = stateDirT(t)
 	cfg.Broker.Identity.K8s[0].CAFile = filepath.Join(cfg.Broker.StateDir, "missing.pem")
 	_, err := openOIDC(cfg, cfg.Broker.StateDir, metrics.New(prometheus.NewRegistry()), func(string, ...any) {})
-	if err == nil || !strings.Contains(err.Error(), "broker.identity machines k8s verifier 0") {
+	if err == nil || !strings.Contains(err.Error(), "broker.identity workloads k8s verifier 0") {
 		t.Fatalf("%v", err)
 	}
 }

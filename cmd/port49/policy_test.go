@@ -1849,7 +1849,7 @@ func TestPolicyReplayVerifiesARedactedBlobFromTheFiles(t *testing.T) {
 }
 
 // The diff report names the key a group subject uses (decision 41 ruling 8).
-func TestPolicyDiffNamesAMachineGroup(t *testing.T) {
+func TestPolicyDiffNamesAWorkloadGroup(t *testing.T) {
 	_, inv := policyFixture(t)
 	dir := t.TempDir()
 	body := func(key string) []byte {
@@ -1861,24 +1861,24 @@ func TestPolicyDiffNamesAMachineGroup(t *testing.T) {
 	if err := os.WriteFile(oldPol, body("group"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(newPol, body("machine_group"), 0o600); err != nil {
+	if err := os.WriteFile(newPol, body("workload_group"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	var out, errb bytes.Buffer
 	if code := run([]string{"policy", "diff", "--old", oldPol, "--new", newPol, "--inventory", inv}, &out, &errb); code != 1 ||
-		!strings.Contains(out.String(), "SUBJECT: backup's group \"backup-hosts\" -> machine_group \"backup-hosts\"; "+
+		!strings.Contains(out.String(), "SUBJECT: backup's group \"backup-hosts\" -> workload_group \"backup-hosts\"; "+
 			"a session test naming the subject acknowledges it\n") {
 		t.Fatalf("code %d\n%s%s", code, out.String(), errb.String())
 	}
 	// Acknowledged by a session test naming the subject: lowercase, exit 0.
-	if err := os.WriteFile(newPol, append(body("machine_group"),
+	if err := os.WriteFile(newPol, append(body("workload_group"),
 		"tests:\n  - {subject: backup, device: leaf-01, privilege: readonly}\n"...), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	out.Reset()
 	if code := run([]string{"policy", "diff", "--old", oldPol, "--new", newPol, "--inventory", inv}, &out, &errb); code != 0 ||
 		!strings.Contains(out.String(), "subject (a session test asserts it): backup's group \"backup-hosts\" -> "+
-			"machine_group \"backup-hosts\"\n") {
+			"workload_group \"backup-hosts\"\n") {
 		t.Fatalf("acknowledged: code %d\n%s%s", code, out.String(), errb.String())
 	}
 }
@@ -1899,10 +1899,10 @@ func TestPolicyDiffNamesNoneForAMissingGroup(t *testing.T) {
 		return path
 	}
 	identity := write("identity.yaml", `{name: backup, principal: "app:backup", username: backup, token_ttl: 5m}`)
-	machines := write("machines.yaml", `{name: backup, machine_group: backup-hosts, token_ttl: 5m}`)
+	workloads := write("workloads.yaml", `{name: backup, workload_group: backup-hosts, token_ttl: 5m}`)
 	for _, tc := range []struct{ old, new, want string }{
-		{machines, identity, `SUBJECT: backup's machine_group "backup-hosts" -> none;`},
-		{identity, machines, `SUBJECT: backup's none -> machine_group "backup-hosts";`},
+		{workloads, identity, `SUBJECT: backup's workload_group "backup-hosts" -> none;`},
+		{identity, workloads, `SUBJECT: backup's none -> workload_group "backup-hosts";`},
 	} {
 		var out, errb bytes.Buffer
 		if code := run([]string{"policy", "diff", "--old", tc.old, "--new", tc.new, "--inventory", inv}, &out, &errb); code != 1 ||

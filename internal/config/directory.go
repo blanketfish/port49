@@ -58,7 +58,7 @@ type failbackYAML struct {
 type prewarmYAML struct {
 	Interval *time.Duration `yaml:"interval"`
 	// MaxPrincipals bounds one pre-warm pass's principals. People and, under
-	// a workload mapping, workloads (machine_group members and listed
+	// a workload mapping, workloads (workload_group members and listed
 	// spiffe:// identities) each take up to it, so one interval verifies up
 	// to twice it (plan 8b; spec §13 decision 41 ruling 6).
 	MaxPrincipals int `yaml:"max_principals"`
@@ -300,7 +300,7 @@ func checkMapping(m mappingYAML) (directory.Mapping, error) {
 	kind := directory.MappingKind(m.Kind)
 	if kind == directory.MapSPIFFEID {
 		return directory.Mapping{}, fmt.Errorf("config: %skind spiffe_id is a workload certificate's mapping: set it "+
-			"under broker.identity.machines[].directory", p)
+			"under broker.identity.workloads[].directory", p)
 	}
 	if !slices.Contains(directory.Kinds, kind) {
 		names := make([]string, len(directory.Kinds))
@@ -367,12 +367,12 @@ func refreshInterval(d time.Duration) (time.Duration, error) {
 	return d, nil
 }
 
-// checkWorkloadMapping resolves a certificate machine verifier's directory: (plan 8b;
+// checkWorkloadMapping resolves a certificate workload verifier's directory: (plan 8b;
 // spec §13 decision 41 rulings 1 and 2): spiffe_id alone, attribute required,
 // weak so allow_weak and issuers required, user_filter defaulting to
 // broker.directory's.
 func checkWorkloadMapping(d oidc.WorkloadDirectory, trustDomains []string, userFilter string) (*directory.WorkloadMapping, error) {
-	const p = "broker.identity.machines[].directory."
+	const p = "broker.identity.workloads[].directory."
 	switch {
 	case directory.MappingKind(d.Kind) != directory.MapSPIFFEID:
 		return nil, fmt.Errorf("config: %skind %q: set it to spiffe_id, the one kind a workload's mapping takes", p, d.Kind)

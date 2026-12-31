@@ -55,7 +55,7 @@ func exactNamesOnly(all map[string]json.RawMessage, names ...string) bool {
 // token whose signature, iss, aud and dates have verified: the principal and
 // its binding, or the refusal.
 func (v *Verifier) serviceAccount(all map[string]json.RawMessage, sub string) (string, *K8sBinding, *refusal) {
-	for _, name := range MachineSessionClaims {
+	for _, name := range WorkloadSessionClaims {
 		if _, ok := all[name]; ok {
 			return "", nil, refuseK8s(ErrInvalid, "invalid", "it carries %s, a person's session or delegated grant: a "+
 				"cluster's service account token carries none", name)

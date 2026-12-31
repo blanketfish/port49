@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// Offboarding a machine subject is one command (spec §12; decision 2's cost):
+// Offboarding a workload subject is one command (spec §12; decision 2's cost):
 // every grant row goes, then the subject block, and the result still loads
 // and still passes the tests that did not name it.
 func TestRemoveSubjectDeletesItsRowsAndItsBlock(t *testing.T) {

@@ -39,7 +39,7 @@ type brokerFiles struct {
 	cert     tls.Certificate
 	leaf     *x509.Certificate // the server certificate, nil in check mode when it was refused
 	human    namedAnchor       // its cert nil for a broker with no certificate verifier
-	workload *namedAnchor      // nil without broker.identity.machines[].client_ca_file
+	workload *namedAnchor      // nil without broker.identity.workloads[].client_ca_file
 }
 
 // anchors are the CAs the broker checks certificates against: people's, then workloads'.
@@ -101,12 +101,12 @@ func readBrokerFiles(cfg config.Config, check bool) (*brokerFiles, []error) {
 	if wf := bc.WorkloadCAFile; wf != "" {
 		wa, err := broker.ReadAnchor(wf)
 		if err != nil {
-			errs = append(errs, fmt.Errorf("broker.identity.machines[].client_ca_file %s: %w", wf, err))
+			errs = append(errs, fmt.Errorf("broker.identity.workloads[].client_ca_file %s: %w", wf, err))
 			if !check {
 				return nil, errs
 			}
 		} else {
-			w := namedAnchor{key: "broker.identity.machines[].client_ca_file", file: wf, cert: wa}
+			w := namedAnchor{key: "broker.identity.workloads[].client_ca_file", file: wf, cert: wa}
 			if err := distinctAnchors(f.human, w); err != nil {
 				errs = append(errs, err)
 				if !check {

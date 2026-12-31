@@ -360,7 +360,7 @@ var shortOnly = map[string][]string{
 	"metrics_listen": {"/metrics"},
 	"tls_listener.certificate_status.crls.[].name": {"corp_ca"},
 	"policy_watch_interval":                        {"mv"},
-	"broker.identity.machines.[].client_ca_file":   {"humans"},
+	"broker.identity.workloads.[].client_ca_file":  {"humans"},
 	"platforms.<name>.inert_attributes":            {"{device}"},
 	"roles.[].privilege":                           {"privilege_levels"},
 	"scopes.[].match":                              {"site: ams1"},

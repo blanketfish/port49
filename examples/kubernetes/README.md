@@ -85,7 +85,7 @@ against the cluster's published keys.
 
 | Key | Meaning |
 |---|---|
-| `type: k8s` | a machine verifier; a cluster's service accounts are workloads, not humans |
+| `type: k8s` | a workload verifier; a cluster's service accounts are workloads, not humans |
 | `cluster` | port49's name for the cluster, in records and log lines; the cluster's manifests do not change |
 | `issuer` | the cluster's `--service-account-issuer`, as its tokens carry it in `iss` |
 | `jwks` | where the broker reads the keys (section 2) |

@@ -77,7 +77,7 @@ func asksAPerson(pol *policy.Policy, now time.Time) bool {
 		return true
 	}
 	for _, d := range pol.MFARequirements(now) {
-		if slices.ContainsFunc(d.Requirements, func(r policy.MFARequirement) bool { return !r.Machine }) {
+		if slices.ContainsFunc(d.Requirements, func(r policy.MFARequirement) bool { return !r.Workload }) {
 			return true
 		}
 	}

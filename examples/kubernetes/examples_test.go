@@ -73,12 +73,12 @@ type cronJob struct {
 type identitySnippet struct {
 	Broker struct {
 		Identity struct {
-			Machines []struct {
+			Workloads []struct {
 				Type       string   `yaml:"type"`
 				Cluster    string   `yaml:"cluster"`
 				Audience   string   `yaml:"audience"`
 				Namespaces []string `yaml:"namespaces"`
-			} `yaml:"machines"`
+			} `yaml:"workloads"`
 		} `yaml:"identity"`
 	} `yaml:"broker"`
 }
@@ -132,7 +132,7 @@ func TestTheCronJobMatchesTheIdentitySnippet(t *testing.T) {
 	}
 	var id identitySnippet
 	read(t, "port49d-identity.yaml", &id)
-	ms := id.Broker.Identity.Machines
+	ms := id.Broker.Identity.Workloads
 	if len(ms) < 2 {
 		t.Fatalf("%d verifiers: the example shows two regions", len(ms))
 	}

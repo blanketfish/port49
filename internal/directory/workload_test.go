@@ -295,12 +295,12 @@ func TestAnotherCaseOfTheSchemeIsNoWorkloadsEntry(t *testing.T) {
 	}
 }
 
-// Pre-warm verifies a machine_group's members as workloads (decision 41
+// Pre-warm verifies a workload_group's members as workloads (decision 41
 // ruling 6): the principal is the SPIFFE ID the member's attribute holds, in
 // a listed trust domain, else the member is skipped and counted. A pre-warmed
 // workload is served in an outage within grace though it never minted
 // (Review Focus 4), and no mb/user: record is written for it (Review Focus 5).
-func TestPrewarmVerifiesMachineGroupMembersAsWorkloads(t *testing.T) {
+func TestPrewarmVerifiesWorkloadGroupMembersAsWorkloads(t *testing.T) {
 	w := newWorkloadWorld(t)
 	w.r.Cfg.PrewarmMax = 10
 	const stray = "CN=stray,OU=Workloads,DC=corp"
@@ -326,9 +326,9 @@ func TestPrewarmVerifiesMachineGroupMembersAsWorkloads(t *testing.T) {
 	}
 }
 
-// Without a workload mapping, neither machine groups nor workload identities
+// Without a workload mapping, neither workload groups nor workload identities
 // are pre-warmed.
-func TestPrewarmSkipsMachineGroupsWithoutAMapping(t *testing.T) {
+func TestPrewarmSkipsWorkloadGroupsWithoutAMapping(t *testing.T) {
 	w := newWorld(t)
 	rep, err := w.r.PrewarmAll(context.Background(), nil, []string{gBackup}, []string{wlID})
 	if err != nil || rep.Groups != 0 || rep.Principals != 0 || len(w.dir.calls) != 0 {
@@ -337,7 +337,7 @@ func TestPrewarmSkipsMachineGroupsWithoutAMapping(t *testing.T) {
 }
 
 // An identity-only workload, granted by its own spiffe:// subject and in no
-// machine_group, is pre-warmed too (decision 41 ruling 6; pre-flight I-3):
+// workload_group, is pre-warmed too (decision 41 ruling 6; pre-flight I-3):
 // its last own verification is past grace, the pass verifies it, and it is
 // served in an outage within grace of the pass. An identity outside the
 // verifier's trust domains is not searched. The workloads share one
@@ -373,7 +373,7 @@ func TestPrewarmVerifiesIdentityOnlyWorkloads(t *testing.T) {
 	}
 }
 
-// The people's cap line, said first, does not silence the machine groups' cap
+// The people's cap line, said first, does not silence the workload groups' cap
 // line, and that line says it is the workloads' cap.
 func TestPrewarmSaysTheWorkloadsCapAfterThePeoplesCap(t *testing.T) {
 	w := newWorkloadWorld(t)
@@ -391,16 +391,16 @@ func TestPrewarmSaysTheWorkloadsCapAfterThePeoplesCap(t *testing.T) {
 	if n := w.say.count("pre-warm reached prewarm.max_principals (1); the rest"); n != 1 {
 		t.Fatalf("the people's cap was said %d times: %v", n, w.say.l)
 	}
-	if n := w.say.count("pre-warm reached prewarm.max_principals (1) for the workloads in machine groups"); n != 1 {
+	if n := w.say.count("pre-warm reached prewarm.max_principals (1) for the workloads in workload groups"); n != 1 {
 		t.Fatalf("the workloads' cap was said %d times: %v", n, w.say.l)
 	}
 }
 
-// Pre-warm of a machine group's member fails, counted and skipped, when the
+// Pre-warm of a workload group's member fails, counted and skipped, when the
 // member's attribute is not a SPIFFE ID in a listed trust domain (a value
 // outside them, or not a SPIFFE ID at all), or when the entry is not under the
 // workload user_filter; none of them is stored (Task 2 review Minor 2).
-func TestPrewarmSkipsMachineGroupMembersThatAreNoWorkload(t *testing.T) {
+func TestPrewarmSkipsWorkloadGroupMembersThatAreNoWorkload(t *testing.T) {
 	const bad = "CN=bad,OU=Workloads,DC=corp"
 	for name, e := range map[string]*ldap.Entry{
 		"outside the trust domains": entry(bad, map[string][]string{"uid": {"spiffe://elsewhere.example/x"}, "sAMAccountName": {"bad"}}),

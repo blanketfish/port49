@@ -97,7 +97,7 @@ func (b *Broker) Server(addr string, cert tls.Certificate, anchor *x509.CertPool
 	case anchor == nil && b.NoX509 && b.Identity != nil:
 		// An OIDC-only broker that issues nothing (Ruling 1): no certificate
 		// is requested, and every caller it takes authenticates by bearer, a
-		// machine's; a person's ID token is only an idp_mfa proof here
+		// workload's; a person's ID token is only an idp_mfa proof here
 		// (decision 56 ruling 4).
 		clientAuth = tls.NoClientCert
 	case anchor == nil || anchor.Equal(x509.NewCertPool()):

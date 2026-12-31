@@ -12,11 +12,11 @@ import (
 // on it.
 func init() {
 	mustSay["use/ai-agents.md"] = append(mustSay["use/ai-agents.md"],
-		"applies_to_machines", "no_grants_matched", "authorize_command", "show running-config **",
+		"applies_to_workloads", "no_grants_matched", "authorize_command", "show running-config **",
 		"never eAPI", "We haven't tested the other two", "Never let an agent use a person's login.", "don't use `show **`",
 	)
 	mustSay["agents/rules.md"] = append(mustSay["agents/rules.md"],
-		"per_login_mfa_required", "port49 ssh:", "per_login_mfa_unavailable", "applies_to_machines",
+		"per_login_mfa_required", "port49 ssh:", "per_login_mfa_unavailable", "applies_to_workloads",
 		"no_grants_matched", "no_log: true", "port49.Workload", "Never use `port49.Agent`",
 		"An agent runs neither it nor ", "\n      register: out\n", "[WARNING]",
 		"L21-arista_eos.md",

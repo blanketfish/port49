@@ -300,7 +300,7 @@ Which sign-ins the broker accepts. [Which one is yours?](../../../install/sign-i
 
 | Key | Type | Description |
 |---|---|---|
-| <a id="broker-identity"></a>`broker.identity` | block | Who the broker accepts, and how it checks them. `humans` lists the ways people sign in, and `machines` the ways scripts, jobs and workloads do. The config is refused if neither list holds a verifier, because the broker would accept no one.<br><br>The other keys here apply to every verifier: how old a token may be, certificate issuance, and the second factors a policy can ask for. |
+| <a id="broker-identity"></a>`broker.identity` | block | Who the broker accepts, and how it checks them. `humans` lists the ways people sign in, and `workloads` the ways workloads do. The config is refused if neither list holds a verifier, because the broker would accept no one.<br><br>The other keys here apply to every verifier: how old a token may be, certificate issuance, and the second factors a policy can ask for. |
 | <a id="broker-identity-clock_skew"></a>`broker.identity.clock_skew` | duration | How far a token's time claims may differ from the broker's clock. Default `1m`; `0s` to `5m`. Needs a restart. |
 | <a id="broker-identity-max_token_age"></a>`broker.identity.max_token_age` | duration | The oldest an ID token may be, by its issue time, and still be accepted. Default `2h`; `5m` to `24h`. Needs a restart. |
 | <a id="broker-identity-jwks_refresh_interval"></a>`broker.identity.jwks_refresh_interval` | duration | How often each provider's signing keys are re-fetched. Default `1h`; `5m` to `24h`. Needs a restart. |
@@ -329,8 +329,8 @@ broker:
 
 | Key | Type | Description |
 |---|---|---|
-| <a id="broker-identity-humans"></a>`broker.identity.humans` | block | The ways people sign in. Each item is one verifier, of type `certificate` (a client certificate from your CA), `oidc` (your identity provider) or `directory_password` (a directory password and an authenticator code). At most one item may be `certificate`, and `humans` and `machines` may not name the same CA file. |
-| <a id="broker-identity-humans-type"></a>`broker.identity.humans.[].type` | string | Which kind of verifier this is. Under `humans`: `certificate`, `oidc` or `directory_password`. Under `machines`: `certificate` (a workload certificate), `oidc` or `k8s`. Each type accepts only its own keys; another type's key is refused. |
+| <a id="broker-identity-humans"></a>`broker.identity.humans` | block | The ways people sign in. Each item is one verifier, of type `certificate` (a client certificate from your CA), `oidc` (your identity provider) or `directory_password` (a directory password and an authenticator code). At most one item may be `certificate`, and `humans` and `workloads` may not name the same CA file. |
+| <a id="broker-identity-humans-type"></a>`broker.identity.humans.[].type` | string | Which kind of verifier this is. Under `humans`: `certificate`, `oidc` or `directory_password`. Under `workloads`: `certificate` (a workload certificate), `oidc` or `k8s`. Each type accepts only its own keys; another type's key is refused. |
 | <a id="broker-identity-humans-client_ca_file"></a>`broker.identity.humans.[].client_ca_file` | string | `certificate` only: the PEM file of the one CA certificate that client certificates must chain to. At most one `certificate` verifier per list, and the two lists may not name the same file. Read once, at start. |
 | <a id="broker-identity-humans-issuer"></a>`broker.identity.humans.[].issuer` | string | `oidc` under `humans`: the provider's issuer URL, `https` with no user information, query or fragment, spelled as the provider spells it in its discovery document. Required.<br><br>The provider must also put `auth_time` in its ID tokens, because port49 refuses a token that does not say when the person signed in; in Microsoft Entra ID an admin adds it as an optional claim on the ID token in the app registration. |
 | <a id="broker-identity-humans-client_id"></a>`broker.identity.humans.[].client_id` | string | `oidc` under `humans`, required: the public client's id, which a person's ID token names in `aud`. |
@@ -349,14 +349,14 @@ broker:
 | <a id="broker-identity-humans-rate_limits-window"></a>`broker.identity.humans.[].rate_limits.window` | duration | `directory_password` only: the window `failures_per_source` counts over. It does not apply to `failures_per_principal`, which counts without a window. Default `15m`; `1m` to `24h`. |
 | <a id="broker-identity-humans-totp_label"></a>`broker.identity.humans.[].totp_label` | string | `directory_password` only: the issuer name an authenticator app shows. Printable ASCII, no colon, at most 64 bytes. |
 
-## `broker.identity.machines`
+## `broker.identity.workloads`
 
-For [script and machine identities](../../../install/script-identities.md).
+For [script and service identities](../../../install/script-identities.md).
 
 ```yaml title="port49-broker.yaml"
 broker:
   identity:
-    machines:
+    workloads:
       - type: certificate
         client_ca_file: /etc/port49/broker/workload-ca.pem
         spiffe_trust_domains: [example.com]
@@ -364,24 +364,24 @@ broker:
 
 | Key | Type | Description |
 |---|---|---|
-| <a id="broker-identity-machines"></a>`broker.identity.machines` | block | The ways scripts, jobs and workloads prove who they are. Each item is one verifier, of type `certificate` (a workload certificate), `oidc` (client credentials from your identity provider) or `k8s` (a Kubernetes service account token). At most one item may be `certificate`. |
-| <a id="broker-identity-machines-type"></a>`broker.identity.machines.[].type` | string | Which kind of verifier this is. Under `humans`: `certificate`, `oidc` or `directory_password`. Under `machines`: `certificate` (a workload certificate), `oidc` or `k8s`. Each type accepts only its own keys; another type's key is refused. |
-| <a id="broker-identity-machines-client_ca_file"></a>`broker.identity.machines.[].client_ca_file` | string | `certificate` only: the PEM file of the one CA certificate that client certificates must chain to. At most one `certificate` verifier per list, and the two lists may not name the same file. Read once, at start. |
-| <a id="broker-identity-machines-spiffe_trust_domains"></a>`broker.identity.machines.[].spiffe_trust_domains` | list of string | `certificate` only, and required: the SPIFFE trust domains whose workloads this CA may sign for (`spiffe://<trust domain>/<path>`). Write each one exactly as it is, because upper and lower case differ. |
-| <a id="broker-identity-machines-issuer"></a>`broker.identity.machines.[].issuer` | string | `oidc` and `k8s`: the provider's issuer URL, `https` with no user information, query or fragment, spelled as the provider spells it in its discovery document. Required. |
-| <a id="broker-identity-machines-audience"></a>`broker.identity.machines.[].audience` | string | Required for `oidc` (the API identifier a client-credentials token names in `aud`) and for `k8s` (the audience your pods' projected token volume asks for). |
-| <a id="broker-identity-machines-clients-client_id"></a>`broker.identity.machines.[].clients.[].client_id` | string | `oidc` only: a client id that may be a machine principal (`app:<client id>`). Required, and not repeated. |
-| <a id="broker-identity-machines-clients-sub"></a>`broker.identity.machines.[].clients.[].sub` | string | `oidc` only: the client's own identity at the provider, which its client-credentials tokens carry as `sub` and no person's token does. Required. |
-| <a id="broker-identity-machines-algorithms"></a>`broker.identity.machines.[].algorithms` | list of string | `oidc` and `k8s`: the token signature algorithms accepted, from `RS256`, `PS256`, `ES256`, `ES384` and `EdDSA`. Default `RS256`. `none` and the `HS` algorithms are refused. |
-| <a id="broker-identity-machines-ca_file"></a>`broker.identity.machines.[].ca_file` | string | `oidc` and `k8s`: PEM CA for the provider's TLS certificate. Optional; without it the system roots are used. It must be a readable file. |
-| <a id="broker-identity-machines-cluster"></a>`broker.identity.machines.[].cluster` | string | `k8s` only, required: this cluster's name in port49's records and log lines. Lowercase letters, digits and `_`, starting with a letter, at most 64; one name per cluster. |
-| <a id="broker-identity-machines-jwks"></a>`broker.identity.machines.[].jwks` | string | `k8s` only, required: the `https` URL the cluster's signing keys are read from, typically the API server's `/openid/v1/jwks`. |
-| <a id="broker-identity-machines-namespaces"></a>`broker.identity.machines.[].namespaces` | list of string | `k8s` only, required: the namespaces whose service accounts this cluster may name, by name. |
-| <a id="broker-identity-machines-directory-kind"></a>`broker.identity.machines.[].directory.kind` | string | `certificate` only: how a workload certificate finds its directory entry. Must be `spiffe_id`. Needs `broker.directory`. |
-| <a id="broker-identity-machines-directory-attribute"></a>`broker.identity.machines.[].directory.attribute` | string | `certificate` only: the directory attribute that holds the SPIFFE ID. Required, no default, and not the attribute `broker.directory` uses for `username_attribute` or `principal_attribute`. |
-| <a id="broker-identity-machines-directory-allow_weak"></a>`broker.identity.machines.[].directory.allow_weak` | boolean | `certificate` only, and must be `true`: you accept that this mapping is weak, because it trusts the name the CA put in the certificate. Set `issuers` with it. |
-| <a id="broker-identity-machines-directory-issuers"></a>`broker.identity.machines.[].directory.issuers` | list of string | `certificate` only, required: the CAs a workload certificate may come from, each as an issuer DN (RFC 4514). |
-| <a id="broker-identity-machines-directory-user_filter"></a>`broker.identity.machines.[].directory.user_filter` | string | `certificate` only: the LDAP filter for the entry lookup. Default `broker.directory.user_filter`. |
+| <a id="broker-identity-workloads"></a>`broker.identity.workloads` | block | The ways workloads prove who they are. Each item is one verifier, of type `certificate` (a workload certificate), `oidc` (client credentials from your identity provider) or `k8s` (a Kubernetes service account token). At most one item may be `certificate`. |
+| <a id="broker-identity-workloads-type"></a>`broker.identity.workloads.[].type` | string | Which kind of verifier this is. Under `humans`: `certificate`, `oidc` or `directory_password`. Under `workloads`: `certificate` (a workload certificate), `oidc` or `k8s`. Each type accepts only its own keys; another type's key is refused. |
+| <a id="broker-identity-workloads-client_ca_file"></a>`broker.identity.workloads.[].client_ca_file` | string | `certificate` only: the PEM file of the one CA certificate that client certificates must chain to. At most one `certificate` verifier per list, and the two lists may not name the same file. Read once, at start. |
+| <a id="broker-identity-workloads-spiffe_trust_domains"></a>`broker.identity.workloads.[].spiffe_trust_domains` | list of string | `certificate` only, and required: the SPIFFE trust domains whose workloads this CA may sign for (`spiffe://<trust domain>/<path>`). Write each one exactly as it is, because upper and lower case differ. |
+| <a id="broker-identity-workloads-issuer"></a>`broker.identity.workloads.[].issuer` | string | `oidc` and `k8s`: the provider's issuer URL, `https` with no user information, query or fragment, spelled as the provider spells it in its discovery document. Required. |
+| <a id="broker-identity-workloads-audience"></a>`broker.identity.workloads.[].audience` | string | Required for `oidc` (the API identifier a client-credentials token names in `aud`) and for `k8s` (the audience your pods' projected token volume asks for). |
+| <a id="broker-identity-workloads-clients-client_id"></a>`broker.identity.workloads.[].clients.[].client_id` | string | `oidc` only: a client id that may be a workload principal (`app:<client id>`). Required, and not repeated. |
+| <a id="broker-identity-workloads-clients-sub"></a>`broker.identity.workloads.[].clients.[].sub` | string | `oidc` only: the client's own identity at the provider, which its client-credentials tokens carry as `sub` and no person's token does. Required. |
+| <a id="broker-identity-workloads-algorithms"></a>`broker.identity.workloads.[].algorithms` | list of string | `oidc` and `k8s`: the token signature algorithms accepted, from `RS256`, `PS256`, `ES256`, `ES384` and `EdDSA`. Default `RS256`. `none` and the `HS` algorithms are refused. |
+| <a id="broker-identity-workloads-ca_file"></a>`broker.identity.workloads.[].ca_file` | string | `oidc` and `k8s`: PEM CA for the provider's TLS certificate. Optional; without it the system roots are used. It must be a readable file. |
+| <a id="broker-identity-workloads-cluster"></a>`broker.identity.workloads.[].cluster` | string | `k8s` only, required: this cluster's name in port49's records and log lines. Lowercase letters, digits and `_`, starting with a letter, at most 64; one name per cluster. |
+| <a id="broker-identity-workloads-jwks"></a>`broker.identity.workloads.[].jwks` | string | `k8s` only, required: the `https` URL the cluster's signing keys are read from, typically the API server's `/openid/v1/jwks`. |
+| <a id="broker-identity-workloads-namespaces"></a>`broker.identity.workloads.[].namespaces` | list of string | `k8s` only, required: the namespaces whose service accounts this cluster may name, by name. |
+| <a id="broker-identity-workloads-directory-kind"></a>`broker.identity.workloads.[].directory.kind` | string | `certificate` only: how a workload certificate finds its directory entry. Must be `spiffe_id`. Needs `broker.directory`. |
+| <a id="broker-identity-workloads-directory-attribute"></a>`broker.identity.workloads.[].directory.attribute` | string | `certificate` only: the directory attribute that holds the SPIFFE ID. Required, no default, and not the attribute `broker.directory` uses for `username_attribute` or `principal_attribute`. |
+| <a id="broker-identity-workloads-directory-allow_weak"></a>`broker.identity.workloads.[].directory.allow_weak` | boolean | `certificate` only, and must be `true`: you accept that this mapping is weak, because it trusts the name the CA put in the certificate. Set `issuers` with it. |
+| <a id="broker-identity-workloads-directory-issuers"></a>`broker.identity.workloads.[].directory.issuers` | list of string | `certificate` only, required: the CAs a workload certificate may come from, each as an issuer DN (RFC 4514). |
+| <a id="broker-identity-workloads-directory-user_filter"></a>`broker.identity.workloads.[].directory.user_filter` | string | `certificate` only: the LDAP filter for the entry lookup. Default `broker.directory.user_filter`. |
 
 ## `broker.certificate_status`
 

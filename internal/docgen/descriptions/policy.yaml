@@ -38,9 +38,9 @@ defaults.per_login_mfa.accept:
 defaults.per_login_mfa.reuse_for:
   short: "How long one second factor counts for later logins, `0m` (every login) to `8h`."
   full: &mfa_reuse "How long one proof counts for later logins, a duration from `0m` (a proof at every login) to `8h`. Default `15m`."
-defaults.per_login_mfa.applies_to_machines:
-  short: "`true` asks scripts and workloads for it too."
-  full: &mfa_machines "Set `true` to require the proof of machine identities too. Default `false`."
+defaults.per_login_mfa.applies_to_workloads:
+  short: "`true` asks workloads for it too."
+  full: &mfa_workloads "Set `true` to require the proof of workload identities too. Default `false`."
 
 "platforms.<name>.supports":
   short: "What port49 decides on this platform. It must include `session`."
@@ -173,18 +173,18 @@ defaults.per_login_mfa.applies_to_machines:
 "scopes.[].attached_roles.humans":
   short: "Roles added for everyone who already has a grant on a device in the scope. It lets nobody new in."
   full: "Roles added, on the devices in the scope, for every person who already has a grant there. A person with no grant on the device still can't log in. On an `include` scope only roles with no permit, privilege or attributes are accepted."
-"scopes.[].attached_roles.machines":
-  short: "The same for scripts and workloads."
-  full: "Roles added, on the devices in the scope, for every machine that already has a grant there. Same limit on an `include` scope."
+"scopes.[].attached_roles.workloads":
+  short: "The same for workloads."
+  full: "Roles added, on the devices in the scope, for every workload that already has a grant there. Same limit on an `include` scope."
 "scopes.[].per_login_mfa.accept":
   short: "Which second factors count at each login to these devices, as in [the defaults](#defaults-per_login_mfa-accept)."
   full: *mfa_accept
 "scopes.[].per_login_mfa.reuse_for":
   short: "How long one second factor counts for later logins, `0m` to `8h`."
   full: *mfa_reuse
-"scopes.[].per_login_mfa.applies_to_machines":
-  short: "`true` asks scripts and workloads for it too."
-  full: *mfa_machines
+"scopes.[].per_login_mfa.applies_to_workloads":
+  short: "`true` asks workloads for it too."
+  full: *mfa_workloads
 
 "roles.[].name":
   short: "The role's name. `baseline`, `reach_deny` and `rpc_entry` are port49's own."
@@ -216,22 +216,22 @@ defaults.per_login_mfa.applies_to_machines:
 "roles.[].per_login_mfa.reuse_for":
   short: "How long one second factor counts for later logins, `0m` to `8h`."
   full: *mfa_reuse
-"roles.[].per_login_mfa.applies_to_machines":
-  short: "`true` asks scripts and workloads for it too."
-  full: *mfa_machines
+"roles.[].per_login_mfa.applies_to_workloads":
+  short: "`true` asks workloads for it too."
+  full: *mfa_workloads
 
 "subjects.[].name":
   short: "The subject's name, which grants use."
   full: "The subject's name. Required and unique."
 "subjects.[].group":
-  short: "A directory group of people, as a DN or a name. Set `group`, `machine_group` or `principal`, one of them."
-  full: "A directory group of people, as a DN or a group name. Give `group` or `principal` (or `machine_group`), exactly one. The usernames come from the directory; do not set `username`."
-"subjects.[].machine_group":
+  short: "A directory group of people, as a DN or a name. Set `group`, `workload_group` or `principal`, one of them."
+  full: "A directory group of people, as a DN or a group name. Give `group` or `principal` (or `workload_group`), exactly one. The usernames come from the directory; do not set `username`."
+"subjects.[].workload_group":
   short: "A directory group of workloads."
-  full: "A directory group of workloads, which needs a `directory` block on the broker's `certificate` machines verifier. Not with `group`. Do not set `username`."
+  full: "A directory group of workloads, which needs a `directory` block on the broker's `certificate` workload verifier. Not with `group`. Do not set `username`."
 "subjects.[].principal":
   short: "People or workloads by name: `user:<email>`, a SPIFFE ID, `system:serviceaccount:<namespace>:<name>` or `app:<client_id>`. Don't mix people and workloads."
-  full: "A list of principals: `user:<email>` (lowercase), a SPIFFE ID, `system:serviceaccount:<namespace>:<name>` or `app:<client_id>`. Do not mix people and machines in one subject; a principal belongs to one subject."
+  full: "A list of principals: `user:<email>` (lowercase), a SPIFFE ID, `system:serviceaccount:<namespace>:<name>` or `app:<client_id>`. Do not mix people and workloads in one subject; a principal belongs to one subject."
 "subjects.[].username":
   short: "The username the device sees, for a `principal` with no directory. Lowercase, and used by nobody else."
   full: "The username the device sends, for a `principal` subject that has no directory to derive it from. Printable ASCII, already canonical (lowercase, no `DOMAIN\\` prefix, no `@suffix`), unique across subjects, and never `remote`, `p49-*` or a platform system user."

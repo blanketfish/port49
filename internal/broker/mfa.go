@@ -136,12 +136,12 @@ func (b *Broker) MFAUnavailable(pol *policy.Policy, now time.Time) string {
 			}
 			unmet = true
 			touchRemedy = touchRemedy || r.Accepts(policy.HardwareKeyTouch)
-			// A machine proves only hardware_key_touch: an OIDC verifier
+			// A workload proves only hardware_key_touch: an OIDC verifier
 			// cures nothing for it.
-			idpRemedy = idpRemedy || (r.Accepts(policy.IdPMFA) && !r.Machine)
+			idpRemedy = idpRemedy || (r.Accepts(policy.IdPMFA) && !r.Workload)
 			a := "[" + strings.Join(methodNames(r.Accept), ", ") + "]"
-			if r.Machine {
-				a += " for machines"
+			if r.Workload {
+				a += " for workloads"
 			}
 			if !slices.Contains(accepts, a) {
 				accepts = append(accepts, a)
@@ -165,7 +165,7 @@ func (b *Broker) MFAUnavailable(pol *policy.Policy, now time.Time) string {
 	var remedies []string
 	if touchRemedy {
 		remedies = append(remedies, "broker.identity.per_login_mfa.hardware_key_touch.attestation_roots_file loads "+
-			"(hardware_key_touch, the only method a machine proves)")
+			"(hardware_key_touch, the only method a workload proves)")
 	}
 	if idpRemedy {
 		remedies = append(remedies, "a human OIDC verifier is configured (idp_mfa)")
@@ -372,14 +372,14 @@ func (b *Broker) clockSkew() time.Duration {
 }
 
 // proofMeets reports whether a per-login proof by method, made at provedAt,
-// meets req for a mint at at: req accepts the method, a machine's is a touch
+// meets req for a mint at at: req accepts the method, a workload's is a touch
 // (ruling 21), and the proof is the mint's own fresh challenge, which covers
 // it once whatever reuse_for is, or a reused one made within req.ReuseFor
 // before at. It is the one reading of a proof the mint (mfaCovers, judgeMFA)
 // and a refresh's judgment of an unspent token (minted.mints) share; at and
 // provedAt are on one minter's clock, so no clock across replicas enters it.
 func proofMeets(req policy.MFARequirement, method policy.MFAMethod, fresh bool, provedAt, at time.Time) bool {
-	return req.Accepts(method) && (!req.Machine || method == policy.HardwareKeyTouch) &&
+	return req.Accepts(method) && (!req.Workload || method == policy.HardwareKeyTouch) &&
 		(fresh || (req.ReuseFor > 0 && at.Sub(provedAt) < req.ReuseFor))
 }
 
@@ -431,11 +431,11 @@ type mfaVerdict struct {
 }
 
 // mfaUsable is req.Accept narrowed to what this broker verifies now, and a
-// machine's to a touch alone (ruling 21).
+// workload's to a touch alone (ruling 21).
 func (b *Broker) mfaUsable(req policy.MFARequirement) []policy.MFAMethod {
 	var out []policy.MFAMethod
 	for _, m := range b.mfaVerified() {
-		if req.Accepts(m) && (!req.Machine || m == policy.HardwareKeyTouch) {
+		if req.Accepts(m) && (!req.Workload || m == policy.HardwareKeyTouch) {
 			out = append(out, m)
 		}
 	}
@@ -637,7 +637,7 @@ func (b *Broker) mfaProve(w http.ResponseWriter, r *http.Request) {
 		skew := b.Identity.Timing.ClockSkew
 		switch {
 		case a.Domain != oidc.Humans:
-			refuse("a machine proves by hardware_key_touch alone")
+			refuse("a workload proves by hardware_key_touch alone")
 			return
 		case a.Nonce != api.MFANonce(ch):
 			refuse("the sign-in's nonce does not name this challenge: sign in again from the challenge " +

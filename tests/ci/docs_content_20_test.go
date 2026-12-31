@@ -20,7 +20,7 @@ func init() {
 		"revoke_others", "undo_revocations", "Choose at least two port49 admins", "group: ", "principal: [", "If your directory is down",
 	)
 	mustSay["install/script-identities.md"] = append(mustSay["install/script-identities.md"],
-		"machine_group", "step-ca", "step-ca-workload.tpl", "Use a separate CA", "wWWHomePage",
+		"workload_group", "step-ca", "step-ca-workload.tpl", "Use a separate CA", "wWWHomePage",
 	)
 	mustSay["agents/sign-in.md"] = append(mustSay["agents/sign-in.md"],
 		"POST /v1/certificate", "idp_mfa", "`sid`", "trust_domain_unresolved", "jwks_max_age",
@@ -29,7 +29,7 @@ func init() {
 		"identity_unmapped", "multi-valued", "X509:<I>", "nested_groups", "enrollment_closed", "new_entries_for",
 		"systemctl reload port49-broker", "kill -s HUP", "attestationRootsConfigMap",
 		"per_login_mfa_weakened", "new or changed", "Do not put the", "requirement on an `on_missing: exclude` scope",
-		"machine_group:", "identity_ambiguous", "port49 directory forget", "directory_unavailable", "spiffe_id",
+		"workload_group:", "identity_ambiguous", "port49 directory forget", "directory_unavailable", "spiffe_id",
 		"tls_name_clash", "identity_mismatch", "ignoring(component)", "reference/decision-log.md#tls_outcome",
 		"We don't know whether Junos, NX-OS and XRd check",
 	)

@@ -79,7 +79,7 @@ func ParseWorkload(s string) (ID, error) {
 }
 
 // CheckTrustDomain checks a trust domain name alone (SPIFFE ID §2.1): one or
-// more of a-z 0-9 . - _, as broker.identity.machines[].spiffe_trust_domains
+// more of a-z 0-9 . - _, as broker.identity.workloads[].spiffe_trust_domains
 // lists it.
 func CheckTrustDomain(td string) error {
 	switch {

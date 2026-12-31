@@ -19,7 +19,7 @@ import (
 )
 
 // Prefixes are the forms a verifier gives a principal (spec §2): user: for
-// people, app: for an OIDC machine (plan 7h), spiffe:// for a workload
+// people, app: for an OIDC workload (plan 7h), spiffe:// for a workload
 // certificate (plan 8), system:serviceaccount: for a cluster's service
 // account (plan 10).
 var Prefixes = []string{"user:", "app:", spiffe.Scheme, k8sid.Prefix}

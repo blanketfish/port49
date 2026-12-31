@@ -314,7 +314,7 @@ func (w *WorkloadMapping) Pinned(leaf *x509.Certificate) error {
 	if pinned(leaf, w.Issuers) {
 		return nil
 	}
-	return fmt.Errorf("its issuer %q is not one broker.identity.machines[].directory.issuers pins",
+	return fmt.Errorf("its issuer %q is not one broker.identity.workloads[].directory.issuers pins",
 		printsafe.Line(nameString(leaf.RawIssuer), 300))
 }
 

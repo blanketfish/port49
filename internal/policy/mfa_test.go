@@ -253,31 +253,31 @@ func TestDisjointLevelsRefuseTheLoad(t *testing.T) {
 	if _, err := p.Resolve("user:alice@example.com", device(t, p, "edge-sw01"), time.Now()); err != nil {
 		t.Fatalf("edge-sw01 under a disjoint core-sw01: %v", err)
 	}
-	// A machine-applying level that leaves a machine only idp_mfa: a machine
+	// A workload-applying level that leaves a workload only idp_mfa: a workload
 	// has no sign-in.
 	_, err = loadMFA(`
 defaults:
-  per_login_mfa: {accept: [idp_mfa], applies_to_machines: true}
+  per_login_mfa: {accept: [idp_mfa], applies_to_workloads: true}
 `)
-	if err == nil || !strings.Contains(err.Error(), "machine") || !strings.Contains(err.Error(), "hardware_key_touch") {
-		t.Fatalf("load = %v, want a refusal saying a machine proves by hardware_key_touch", err)
+	if err == nil || !strings.Contains(err.Error(), "workload") || !strings.Contains(err.Error(), "hardware_key_touch") {
+		t.Fatalf("load = %v, want a refusal saying a workload proves by hardware_key_touch", err)
 	}
 }
 
-func TestMachinesAreExemptUnlessALevelSaysSo(t *testing.T) {
+func TestWorkloadsAreExemptUnlessALevelSaysSo(t *testing.T) {
 	p := mfaPolicy(t, `
 defaults:
   per_login_mfa: {accept: [hardware_key_touch]}
 `)
 	if r := resolve(t, p, "oxidized", "core-sw01").PerLoginMFA; r.Required() {
-		t.Fatalf("a machine under defaults alone has a requirement: %+v", r)
+		t.Fatalf("a workload under defaults alone has a requirement: %+v", r)
 	}
 	p = mfaPolicy(t, `
 defaults:
-  per_login_mfa: {accept: [hardware_key_touch], applies_to_machines: true}
+  per_login_mfa: {accept: [hardware_key_touch], applies_to_workloads: true}
 `)
 	if r := resolve(t, p, "oxidized", "core-sw01").PerLoginMFA; !r.Required() {
-		t.Fatal("applies_to_machines: true did not apply")
+		t.Fatal("applies_to_workloads: true did not apply")
 	}
 }
 
@@ -602,21 +602,21 @@ grants:
 	}
 }
 
-// applies_to_machines turned off on a level while another level takes it up
-// leaves a machine's level count and requirement as they were, and is a
+// applies_to_workloads turned off on a level while another level takes it up
+// leaves a workload's level count and requirement as they were, and is a
 // weakening all the same.
-func TestPolicyDiffGatesAppliesToMachinesTurnedOff(t *testing.T) {
+func TestPolicyDiffGatesAppliesToWorkloadsTurnedOff(t *testing.T) {
 	const old = `
-defaults: {per_login_mfa: {accept: [hardware_key_touch], applies_to_machines: true}}
+defaults: {per_login_mfa: {accept: [hardware_key_touch], applies_to_workloads: true}}
 `
 	const moved = `
 defaults: {per_login_mfa: {accept: [hardware_key_touch]}}
 roles:
-  - {name: backup, privilege: readonly, permit: ["show **"], per_login_mfa: {accept: [hardware_key_touch], applies_to_machines: true}}
+  - {name: backup, privilege: readonly, permit: ["show **"], per_login_mfa: {accept: [hardware_key_touch], applies_to_workloads: true}}
 `
 	out, code := diffRun(t, old, moved)
 	if code == 0 || !strings.Contains(out, "per_login_mfa_weakened: oxidized on core-sw01, edge-sw01") {
-		t.Fatalf("applies_to_machines turned off passed the gate (exit %d):\n%s", code, out)
+		t.Fatalf("applies_to_workloads turned off passed the gate (exit %d):\n%s", code, out)
 	}
 	// Turned off on a level that stays, with a stricter level above it, no
 	// requirement moves for anyone and the level still counts.
@@ -624,18 +624,18 @@ roles:
 scopes:
   - {name: core, match: {tier: core}, on_missing: include, security_log: true, per_login_mfa: {accept: [hardware_key_touch]}}
 `
-	if _, code := diffRun(t, old+strict, strings.Replace(old, "applies_to_machines: true", "applies_to_machines: false", 1)+strict); code == 0 {
-		t.Fatal("a level's applies_to_machines turned off passed the gate")
+	if _, code := diffRun(t, old+strict, strings.Replace(old, "applies_to_workloads: true", "applies_to_workloads: false", 1)+strict); code == 0 {
+		t.Fatal("a level's applies_to_workloads turned off passed the gate")
 	}
 }
 
 func TestLintWarnsOfAPerLoginMFAThatAnAttributeLifts(t *testing.T) {
 	p := mfaPolicy(t, `
-defaults: {per_login_mfa: {accept: [hardware_key_touch], applies_to_machines: true}}
+defaults: {per_login_mfa: {accept: [hardware_key_touch], applies_to_workloads: true}}
 roles:
-  - {name: netadmin, permit: ["**"], per_login_mfa: {accept: [hardware_key_touch], applies_to_machines: true}}
+  - {name: netadmin, permit: ["**"], per_login_mfa: {accept: [hardware_key_touch], applies_to_workloads: true}}
 scopes:
-  - {name: core, match: {tier: core}, on_missing: exclude, security_log: true, per_login_mfa: {accept: [hardware_key_touch], applies_to_machines: true}}
+  - {name: core, match: {tier: core}, on_missing: exclude, security_log: true, per_login_mfa: {accept: [hardware_key_touch], applies_to_workloads: true}}
 `)
 	kinds := map[string]string{}
 	for _, f := range p.Lint(noon) {
@@ -644,10 +644,10 @@ scopes:
 	if m := kinds[FindingPerLoginMFAExclude]; !strings.Contains(m, `scope "core"`) || !strings.Contains(m, "tier") {
 		t.Errorf("per_login_mfa_on_missing_exclude: %q", m)
 	}
-	m := kinds[FindingPerLoginMFAMachines]
+	m := kinds[FindingPerLoginMFAWorkloads]
 	for _, at := range []string{"defaults:", `role "netadmin"`, `scope "core"`} {
 		if !strings.Contains(m, at) || !strings.Contains(m, "pkcs11 key and a touch key on one token") {
-			t.Errorf("per_login_mfa_machines does not name %s: %q", at, m)
+			t.Errorf("per_login_mfa_workloads does not name %s: %q", at, m)
 		}
 	}
 	// A name pin loses nothing to a sync, so it is no finding.
@@ -659,13 +659,13 @@ scopes:
 	}
 }
 
-func TestExplainSaysWhatAMachineMeets(t *testing.T) {
+func TestExplainSaysWhatAWorkloadMeets(t *testing.T) {
 	p := mfaPolicy(t, `
-defaults: {per_login_mfa: {accept: [hardware_key_touch], applies_to_machines: true}}
+defaults: {per_login_mfa: {accept: [hardware_key_touch], applies_to_workloads: true}}
 `)
 	for subject, want := range map[string]string{
-		"oxidized": "applies to this machine: provable only with a pkcs11 key and touch key on one token\n",
-		"alice":    "applies to machines too\n",
+		"oxidized": "applies to this workload: provable only with a pkcs11 key and touch key on one token\n",
+		"alice":    "applies to workloads too\n",
 	} {
 		e, err := p.Explain(subject, "", "core-sw01", "", time.Now())
 		if err != nil {
@@ -679,11 +679,11 @@ defaults: {per_login_mfa: {accept: [hardware_key_touch], applies_to_machines: tr
 	}
 }
 
-// `policy test` says the same on a machine's session test (decision 45
+// `policy test` says the same on a workload's session test (decision 45
 // ruling 21), as a note on its line; a human's carries none.
-func TestPolicyTestSaysWhatAMachineMeets(t *testing.T) {
+func TestPolicyTestSaysWhatAWorkloadMeets(t *testing.T) {
 	p := mfaPolicy(t, `
-defaults: {per_login_mfa: {accept: [hardware_key_touch], applies_to_machines: true}}
+defaults: {per_login_mfa: {accept: [hardware_key_touch], applies_to_workloads: true}}
 `)
 	notes := func(subject string) []string {
 		q, err := parseSet(append(append([]byte(nil), p.raw...), []byte("\ntests:\n  - {subject: "+subject+
@@ -694,11 +694,11 @@ defaults: {per_login_mfa: {accept: [hardware_key_touch], applies_to_machines: tr
 		return q.RunTests(noon)[0].Caveats
 	}
 	if got := strings.Join(notes("oxidized"), "\n"); !strings.Contains(got,
-		"applies to this machine: provable only with a pkcs11 key and touch key on one token") {
-		t.Errorf("a machine's session test: notes %q", got)
+		"applies to this workload: provable only with a pkcs11 key and touch key on one token") {
+		t.Errorf("a workload's session test: notes %q", got)
 	}
-	if got := strings.Join(notes("alice"), "\n"); strings.Contains(got, "applies to this machine") {
-		t.Errorf("a human's session test says it applies to a machine: %q", got)
+	if got := strings.Join(notes("alice"), "\n"); strings.Contains(got, "applies to this workload") {
+		t.Errorf("a human's session test says it applies to a workload: %q", got)
 	}
 }
 
@@ -731,20 +731,20 @@ grants:
 	}
 }
 
-// applies_to_machines turned off changes nothing for a person, so it is no
-// weakening of a person's requirement; for a machine it still is (final
+// applies_to_workloads turned off changes nothing for a person, so it is no
+// weakening of a person's requirement; for a workload it still is (final
 // review broker minor 11).
-func TestAppliesToMachinesOffWeakensOnlyAMachine(t *testing.T) {
-	req := func(machine, applies bool) MFARequirement {
-		return MFARequirement{Accept: []MFAMethod{HardwareKeyTouch}, ReuseFor: 5 * time.Minute, Machine: machine,
+func TestAppliesToWorkloadsOffWeakensOnlyAWorkload(t *testing.T) {
+	req := func(workload, applies bool) MFARequirement {
+		return MFARequirement{Accept: []MFAMethod{HardwareKeyTouch}, ReuseFor: 5 * time.Minute, Workload: workload,
 			Levels: []MFALevel{{Level: "scope core", Accept: []MFAMethod{HardwareKeyTouch}, ReuseFor: 5 * time.Minute,
-				AppliesToMachines: applies}}}
+				AppliesToWorkloads: applies}}}
 	}
 	if mfaWeakened(req(false, true), req(false, false)) {
-		t.Error("a person's requirement read as weakened by applies_to_machines turned off")
+		t.Error("a person's requirement read as weakened by applies_to_workloads turned off")
 	}
 	if !mfaWeakened(req(true, true), req(true, false)) {
-		t.Error("a machine's requirement did not read as weakened by applies_to_machines turned off")
+		t.Error("a workload's requirement did not read as weakened by applies_to_workloads turned off")
 	}
 }
 

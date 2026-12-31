@@ -20,7 +20,7 @@ const (
 	adminPerson = `  - {name: ops, principal: ["user:alice@example.com"], username: alice, token_ttl: 60s, api: [revoke_others]}`
 	adminGroup  = `  - {name: admins, group: "CN=admins,OU=Groups,DC=example,DC=com", token_ttl: 60s, api: [revoke_others]}`
 	robotAdmin  = `  - {name: robot, principal: ["spiffe://example.org/robot"], username: robot, token_ttl: 60s, api: [revoke_others]}`
-	robotGroup  = `  - {name: robots, machine_group: "CN=robots,OU=Groups,DC=example,DC=com", token_ttl: 60s, api: [revoke_others]}`
+	robotGroup  = `  - {name: robots, workload_group: "CN=robots,OU=Groups,DC=example,DC=com", token_ttl: 60s, api: [revoke_others]}`
 	otherRights = `  - {name: ops2, principal: ["user:bob@example.com"], username: bob, token_ttl: 60s, api: [explain_others, undo_revocations, sync_inventory]}`
 )
 
@@ -43,7 +43,7 @@ func TestAPolicyWithNoAdminIsReported(t *testing.T) {
 		"no api at all":                   {opsPerson},
 		"other rights, not revoke_others": {opsPerson, otherRights},
 		"a workload holds the right":      {opsPerson, robotAdmin},
-		"a machine group holds it":        {opsPerson, robotGroup},
+		"a workload group holds it":       {opsPerson, robotGroup},
 	} {
 		t.Run(name, func(t *testing.T) {
 			no, one := adminFindings(t, subjects...)

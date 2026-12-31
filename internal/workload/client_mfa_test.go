@@ -25,7 +25,7 @@ import (
 )
 
 // needsProof answers the page as the broker does under a requirement on
-// leaf1 alone (applies_to_machines): leaf1 is denied per_login_mfa_required
+// leaf1 alone (applies_to_workloads): leaf1 is denied per_login_mfa_required
 // with the challenge, every other device is minted at once.
 func needsProof(challenge string) func(http.ResponseWriter, api.MintRequest) {
 	return func(w http.ResponseWriter, req api.MintRequest) {
@@ -92,7 +92,7 @@ func (s *said) text() string {
 	return strings.Join(s.lines, "\n")
 }
 
-// A page of two devices, one under applies_to_machines: the run mints the
+// A page of two devices, one under applies_to_workloads: the run mints the
 // other at once, proves the touch on its own connection, and retries only the
 // asked-for item in a new request under a new Idempotency-Key (the same key
 // with a changed body is a 409, and a retried whole page would mint the other
