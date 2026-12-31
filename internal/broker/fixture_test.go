@@ -379,7 +379,7 @@ const testClientID = "port49-cli"
 
 // withOIDC gives f's broker an OIDC set over a test provider, on f's clock:
 // a human verifier (client_id port49-cli, principal from
-// preferred_username, for example.com) and a machine verifier (audience
+// preferred_username, for example.com) and a workload verifier (audience
 // api://port49-svc, client Oxidized-01 whose sub is svc).
 func (f *fixture) withOIDC(t testing.TB) *oidctest.Issuer {
 	t.Helper()
@@ -389,8 +389,8 @@ func (f *fixture) withOIDC(t testing.TB) *oidctest.Issuer {
 }
 
 // addIssuer adds iss to f's OIDC set (making the set if there is none): a
-// human verifier for domain, and, with machine, the machine verifier.
-func (f *fixture) addIssuer(t testing.TB, iss *oidctest.Issuer, domain string, machine bool) {
+// human verifier for domain, and, with workload, the workload verifier.
+func (f *fixture) addIssuer(t testing.TB, iss *oidctest.Issuer, domain string, workload bool) {
 	t.Helper()
 	ks := oidc.NewKeySet(oidc.KeySetConfig{Issuer: iss.URL, Client: oidc.NewClient(iss.Roots()), Refresh: time.Hour,
 		MaxAge: 24 * time.Hour, Now: f.b.Now, M: f.b.Metrics})
@@ -400,10 +400,10 @@ func (f *fixture) addIssuer(t testing.TB, iss *oidctest.Issuer, domain string, m
 	f.b.Identity.Verifiers = append(f.b.Identity.Verifiers, &oidc.Verifier{VerifierConfig: oidc.VerifierConfig{
 		Domain: oidc.Humans, Issuer: iss.URL, ClientID: testClientID, PrincipalClaim: oidc.ClaimPreferredUsername,
 		PrincipalDomains: []string{domain}, Scopes: []string{"openid"}, Algorithms: []oidc.Alg{oidc.RS256}}, Keys: ks})
-	if machine {
+	if workload {
 		f.b.Identity.Verifiers = append(f.b.Identity.Verifiers, &oidc.Verifier{VerifierConfig: oidc.VerifierConfig{
-			Domain: oidc.Machines, Issuer: iss.URL, Audience: "api://port49-svc",
-			Clients:    []oidc.MachineClient{{ClientID: "Oxidized-01", Sub: "svc"}},
+			Domain: oidc.Workloads, Issuer: iss.URL, Audience: "api://port49-svc",
+			Clients:    []oidc.WorkloadClient{{ClientID: "Oxidized-01", Sub: "svc"}},
 			Algorithms: []oidc.Alg{oidc.RS256}}, Keys: ks})
 	}
 }
@@ -435,7 +435,7 @@ func (f *fixture) rawBearer(ctx context.Context, method, path, body, token strin
 // bearer sends one request as token's holder. A valid person's ID token is
 // never a caller's credential (decision 56 ruling 4), so it is presented as
 // the certificate this broker issues on that sign-in, the one path a person
-// has; a machine's or an invalid token goes as a bearer, unchanged. Tests of
+// has; a workload's or an invalid token goes as a bearer, unchanged. Tests of
 // the refusal itself use rawBearer.
 func (f *fixture) bearer(ctx context.Context, method, path, body, token string) *httptest.ResponseRecorder {
 	if token != "" && f.b.Identity != nil && path != "/v1/mfa" && path != "/v1/certificate" {
@@ -503,7 +503,7 @@ func (f *fixture) withCluster(t testing.TB) *oidctest.Issuer {
 func (f *fixture) withClusterNamed(t testing.TB, cluster, issuer string) *oidctest.Issuer {
 	t.Helper()
 	iss := oidctest.NewIssuer(t)
-	v := oidc.VerifierConfig{Domain: oidc.Machines, Kind: oidc.KindK8s, Cluster: cluster, Issuer: issuer,
+	v := oidc.VerifierConfig{Domain: oidc.Workloads, Kind: oidc.KindK8s, Cluster: cluster, Issuer: issuer,
 		JWKS: iss.URL + "/jwks", Audience: "port49", Namespaces: []string{"netops"}, Algorithms: []oidc.Alg{oidc.RS256}}
 	ks := oidc.NewKeySet(oidc.KeySetConfig{Issuer: issuer, JWKS: v.JWKS, Who: v.Who(),
 		Client: oidc.NewClient(iss.Roots()), Refresh: time.Hour, MaxAge: 24 * time.Hour, Now: f.b.Now, M: f.b.Metrics})

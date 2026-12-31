@@ -118,7 +118,7 @@ type Broker struct {
 	// again while the broker runs (decision 82).
 	caBundle atomic.Pointer[caBundleSent]
 	// Workload is the workload certificate verifier (plan 8; decision 40):
-	// x509 under broker.identity.machines. Nil reads every certificate as a
+	// x509 under broker.identity.workloads. Nil reads every certificate as a
 	// person's, as before plan 8.
 	Workload *Workload
 	// PerLoginMFA is what this broker verifies for per_login_mfa (plan 9c;
@@ -866,15 +866,15 @@ func (b *Broker) authenticate(w http.ResponseWriter, r *http.Request, event, not
 	case b.NoX509 && !(hasCert && (b.Workload != nil || b.Issuer != nil)):
 		// An OIDC-only broker has no anchor and asks for no certificate: say
 		// what it does take rather than blame a certificate.
-		detail := "this broker accepts a machine's OIDC or k8s token (Authorization: Bearer) only; a person's ID " +
+		detail := "this broker accepts a workload's OIDC or k8s token (Authorization: Bearer) only; a person's ID " +
 			"token is exchanged for a certificate where the broker issues them (`port49 login`)"
 		switch {
 		case b.Issuer != nil:
 			detail = "this broker takes the certificate it issues at `port49 login`, or a workload's where " +
-				"broker.identity.machines names one; run `port49 login`"
+				"broker.identity.workloads names one; run `port49 login`"
 		case b.Workload != nil:
 			detail = "this broker accepts an OIDC ID token (Authorization: Bearer), or a workload certificate " +
-				"where broker.identity.machines names one; run `port49 login`"
+				"where broker.identity.workloads names one; run `port49 login`"
 		}
 		b.emit(decision.Record{TS: b.Now(), Event: event, Verdict: decision.VerdictDeny,
 			Reason: decision.TrustDomainUnresolved, Auth: &decision.Auth{Method: "oidc"}})
@@ -968,7 +968,7 @@ func (b *Broker) authenticate(w http.ResponseWriter, r *http.Request, event, not
 	// Without a directory, for a workload, which never reaches one (decision 40 ruling 5), and for
 	// a certificate this broker issued, whose principal its sign-in gave (decision 43 ruling 10):
 	// the principal is the certificate's own.
-	if b.Directory == nil || cc.Domain == DomainMachines || cc.SignIn != nil {
+	if b.Directory == nil || cc.Domain == DomainWorkloads || cc.SignIn != nil {
 		if marked(principal) || status() {
 			return caller{}, false
 		}
@@ -1017,7 +1017,7 @@ func (b *Broker) authenticate(w http.ResponseWriter, r *http.Request, event, not
 func (b *Broker) callerOf(r *http.Request, now time.Time) (principal, legacy string, cred store.Credential,
 	issued *oidc.Assertion, signIn *issuer.SignIn, err error) {
 	cc, err := b.CertCallerOf(r.TLS, now)
-	if err != nil || b.Directory == nil || cc.Domain == DomainMachines || cc.SignIn != nil {
+	if err != nil || b.Directory == nil || cc.Domain == DomainWorkloads || cc.SignIn != nil {
 		return cc.Principal, cc.Legacy, cc.Cred, cc.Issued, cc.SignIn, err
 	}
 	if h := heldOf(r); h != nil && h.answer != nil {
@@ -1038,7 +1038,7 @@ func (b *Broker) legacyOf(r *http.Request) string {
 	if b.Directory == nil || r.TLS == nil || len(r.TLS.VerifiedChains) == 0 || len(r.TLS.VerifiedChains[0]) == 0 {
 		return ""
 	}
-	if machine, _ := b.machineChain(r.TLS); machine {
+	if workload, _ := b.workloadChain(r.TLS); workload {
 		return "" // a workload answers to no person's mark
 	}
 	return legacyPrincipal(r.TLS.VerifiedChains[0][0])

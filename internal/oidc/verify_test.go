@@ -24,11 +24,11 @@ func human(iss *oidctest.Issuer, claim string) oidc.VerifierConfig {
 		PrincipalDomains: []string{"corp.example.com"}, Algorithms: []oidc.Alg{oidc.RS256}}
 }
 
-// machine lists two clients, each with the sub its client-credentials
+// workload lists two clients, each with the sub its client-credentials
 // tokens carry (Ruling 21).
-func machine(iss *oidctest.Issuer) oidc.VerifierConfig {
-	return oidc.VerifierConfig{Domain: oidc.Machines, Issuer: iss.URL, Audience: "api://port49-svc",
-		Clients:    []oidc.MachineClient{{ClientID: "Oxidized-01", Sub: "svc-sub"}, {ClientID: "svc-a", Sub: "s"}},
+func workload(iss *oidctest.Issuer) oidc.VerifierConfig {
+	return oidc.VerifierConfig{Domain: oidc.Workloads, Issuer: iss.URL, Audience: "api://port49-svc",
+		Clients:    []oidc.WorkloadClient{{ClientID: "Oxidized-01", Sub: "svc-sub"}, {ClientID: "svc-a", Sub: "s"}},
 		Algorithms: []oidc.Alg{oidc.RS256}}
 }
 
@@ -65,38 +65,38 @@ func TestAHumansIDTokenVerifies(t *testing.T) {
 	}
 }
 
-func TestAMachinesAccessTokenVerifies(t *testing.T) {
+func TestAWorkloadsAccessTokenVerifies(t *testing.T) {
 	iss, c := oidctest.NewIssuer(t), newClock()
-	set := newSet(t, iss, c, machine(iss))
+	set := newSet(t, iss, c, workload(iss))
 	raw := iss.Token(t, "k1", map[string]any{"iss": iss.URL, "aud": []string{"api://port49-svc"}, "sub": "svc-sub",
 		"azp": "Oxidized-01", "iat": c.Now().Unix(), "exp": c.Now().Add(time.Hour).Unix()})
 	a, err := set.Verify(context.Background(), raw)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a.Domain != oidc.Machines || a.Principal != "app:Oxidized-01" || !a.AuthTime.Equal(c.Now()) {
+	if a.Domain != oidc.Workloads || a.Principal != "app:Oxidized-01" || !a.AuthTime.Equal(c.Now()) {
 		t.Fatalf("assertion %+v: a client id is kept verbatim, and auth_time is iat", a)
 	}
 }
 
-// Review Focus 4: two machine verifiers at one issuer listing one client; a
+// Review Focus 4: two workload verifiers at one issuer listing one client; a
 // token whose aud names both audiences is two verifiers' and so no one's.
-// A human and a machine verifier never both accept one token (Ruling 2): an
-// ID token naming both keys is the human's alone, since a machine verifier
+// A human and a workload verifier never both accept one token (Ruling 2): an
+// ID token naming both keys is the human's alone, since a workload verifier
 // refuses its auth_time and sid.
 func TestATokenTwoVerifiersAcceptIsRefused(t *testing.T) {
 	iss, c := oidctest.NewIssuer(t), newClock()
-	other := machine(iss)
+	other := workload(iss)
 	other.Audience = "api://port49-other"
-	set := newSet(t, iss, c, machine(iss), other)
+	set := newSet(t, iss, c, workload(iss), other)
 	now := c.Now()
 	raw := iss.Token(t, "k1", map[string]any{"iss": iss.URL, "aud": []string{"api://port49-svc", "api://port49-other"},
 		"sub": "svc-sub", "azp": "Oxidized-01", "iat": now.Unix(), "exp": now.Add(time.Hour).Unix()})
 	_, err := set.Verify(context.Background(), raw)
 	if !errors.Is(err, oidc.ErrInvalid) || !strings.Contains(err.Error(), "matches two of the configured identity sources") {
-		t.Fatalf("a token two machine verifiers accept: %v", err)
+		t.Fatalf("a token two workload verifiers accept: %v", err)
 	}
-	both := newSet(t, iss, c, human(iss, oidc.ClaimPreferredUsername), machine(iss))
+	both := newSet(t, iss, c, human(iss, oidc.ClaimPreferredUsername), workload(iss))
 	id := iss.IDToken(t, "k1", clientID, "x", now, map[string]any{"aud": []string{clientID, "api://port49-svc"},
 		"azp": clientID, "preferred_username": "alice@corp.example.com"})
 	if a, err := both.Verify(context.Background(), id); err != nil || a.Domain != oidc.Humans {
@@ -104,13 +104,13 @@ func TestATokenTwoVerifiersAcceptIsRefused(t *testing.T) {
 	}
 }
 
-// Ruling 21, pre-flight C-1: a person's delegated access token for a machine
+// Ruling 21, pre-flight C-1: a person's delegated access token for a workload
 // client (aud the API, azp a listed client) is refused, whatever session
 // claim marks it, and so is one whose azp and client_id disagree. The
 // client's own client-credentials token is accepted, idtyp app included.
-func TestADelegatedTokenIsNotAMachine(t *testing.T) {
+func TestADelegatedTokenIsNotAWorkload(t *testing.T) {
 	iss, c := oidctest.NewIssuer(t), newClock()
-	set := newSet(t, iss, c, machine(iss))
+	set := newSet(t, iss, c, workload(iss))
 	now := c.Now()
 	base := func() map[string]any {
 		return map[string]any{"iss": iss.URL, "aud": "api://port49-svc", "sub": "svc-sub", "azp": "Oxidized-01",
@@ -125,7 +125,7 @@ func TestADelegatedTokenIsNotAMachine(t *testing.T) {
 		m[claim] = v
 		if _, err := set.Verify(context.Background(), iss.Token(t, "k1", m)); !errors.Is(err, oidc.ErrInvalid) ||
 			!strings.Contains(err.Error(), claim) {
-			t.Errorf("a machine token carrying %s: %v", claim, err)
+			t.Errorf("a workload token carrying %s: %v", claim, err)
 		}
 	}
 	m := base()
@@ -142,9 +142,9 @@ func TestADelegatedTokenIsNotAMachine(t *testing.T) {
 
 // Ruling 21: the client must be listed, and the token's sub must be the one
 // pinned for it; a person's sub never is.
-func TestAMachineSubIsPinned(t *testing.T) {
+func TestAWorkloadSubIsPinned(t *testing.T) {
 	iss, c := oidctest.NewIssuer(t), newClock()
-	set := newSet(t, iss, c, machine(iss))
+	set := newSet(t, iss, c, workload(iss))
 	now := c.Now()
 	for name, k := range map[string]struct{ azp, sub, want string }{
 		"an unlisted client":          {"someone-else", "svc-sub", "lists in clients"},
@@ -357,9 +357,9 @@ func TestThePrincipalClaim(t *testing.T) {
 	}
 }
 
-func TestAMachineWithNoClientIsUnmapped(t *testing.T) {
+func TestAWorkloadWithNoClientIsUnmapped(t *testing.T) {
 	iss, c := oidctest.NewIssuer(t), newClock()
-	set := newSet(t, iss, c, machine(iss))
+	set := newSet(t, iss, c, workload(iss))
 	base := map[string]any{"iss": iss.URL, "aud": "api://port49-svc", "sub": "s", "iat": c.Now().Unix(),
 		"exp": c.Now().Add(time.Hour).Unix()}
 	if _, err := set.Verify(context.Background(), iss.Token(t, "k1", base)); !errors.Is(err, oidc.ErrUnmapped) {
@@ -432,7 +432,7 @@ func TestTheAssertionWithholdsItsNonce(t *testing.T) {
 // the signature, so the raw payload is signed by hand here.
 func TestARepeatedClaimIsRefused(t *testing.T) {
 	iss, c := oidctest.NewIssuer(t), newClock()
-	set := newSet(t, iss, c, human(iss, oidc.ClaimPreferredUsername), machine(iss))
+	set := newSet(t, iss, c, human(iss, oidc.ClaimPreferredUsername), workload(iss))
 	now := c.Now()
 	// A raw payload cannot go through a map, so it is spliced in as text.
 	member := func(name, v string) string { return fmt.Sprintf(`,"%s":%s`, name, v) }
@@ -441,15 +441,15 @@ func TestARepeatedClaimIsRefused(t *testing.T) {
 	humanBody := func(extra string) string {
 		return fmt.Sprintf(`{"iss":%q,"aud":%q,"sub":"me",%s%s}`, iss.URL, clientID, tail, extra)
 	}
-	machineBody := func(extra string) string {
+	workloadBody := func(extra string) string {
 		return fmt.Sprintf(`{"iss":%q,"aud":"api://port49-svc","sub":"svc-sub","azp":"Oxidized-01","iat":%d,"exp":%d%s}`,
 			iss.URL, now.Unix(), now.Add(time.Hour).Unix(), extra)
 	}
 	if _, err := set.Verify(context.Background(), iss.TokenRaw(t, "k1", humanBody(""))); err != nil {
 		t.Fatalf("the spliced baseline: %v", err)
 	}
-	if _, err := set.Verify(context.Background(), iss.TokenRaw(t, "k1", machineBody(""))); err != nil {
-		t.Fatalf("the spliced machine baseline: %v", err)
+	if _, err := set.Verify(context.Background(), iss.TokenRaw(t, "k1", workloadBody(""))); err != nil {
+		t.Fatalf("the spliced workload baseline: %v", err)
 	}
 	for name, body := range map[string]string{
 		"sub twice":                humanBody(member("sub", `"victim"`)),
@@ -458,10 +458,10 @@ func TestARepeatedClaimIsRefused(t *testing.T) {
 		"sid twice":                humanBody(member("sid", `"a"`) + member("sid", `"b"`)),
 		"azp twice":                humanBody(member("azp", fmt.Sprintf("%q", clientID)) + member("azp", fmt.Sprintf("%q", clientID))),
 		"Sub in two cases":         humanBody(member("Sub", `"victim"`)),
-		"machine sub":              machineBody(member("sub", `"svc-sub"`)),
-		"machine azp":              machineBody(member("azp", `"Oxidized-01"`)),
-		"machine client_id":        machineBody(member("client_id", `"Oxidized-01"`) + member("client_id", `"Oxidized-01"`)),
-		"machine Sub":              machineBody(member("Sub", `"svc-sub"`)),
+		"workload sub":             workloadBody(member("sub", `"svc-sub"`)),
+		"workload azp":             workloadBody(member("azp", `"Oxidized-01"`)),
+		"workload client_id":       workloadBody(member("client_id", `"Oxidized-01"`) + member("client_id", `"Oxidized-01"`)),
+		"workload Sub":             workloadBody(member("Sub", `"svc-sub"`)),
 		"preferred_username twice": humanBody(member("preferred_username", `"mallory@corp.example.com"`)),
 		"ISS and iss":              humanBody(member("ISS", fmt.Sprintf("%q", iss.URL))),
 		"Aud and aud":              humanBody(member("Aud", fmt.Sprintf("%q", clientID))),
@@ -470,9 +470,9 @@ func TestARepeatedClaimIsRefused(t *testing.T) {
 		"Preferred_Username":       humanBody(member("Preferred_Username", `"mallory@corp.example.com"`)),
 		"a long-s sub":             humanBody(member("\u017fub", `"victim"`)),
 		"a kelvin-sign kid":        humanBody(member("\u212aid", `"x"`)),
-		"machine client_id no azp": strings.Replace(machineBody(member("client_id", `"Oxidized-01"`)+member("client_id", `"Oxidized-01"`)),
+		"workload client_id no azp": strings.Replace(workloadBody(member("client_id", `"Oxidized-01"`)+member("client_id", `"Oxidized-01"`)),
 			`"azp":"Oxidized-01",`, "", 1),
-		"machine Client_ID": machineBody(member("client_id", `"Oxidized-01"`) + member("Client_ID", `"Oxidized-01"`)),
+		"workload Client_ID": workloadBody(member("client_id", `"Oxidized-01"`) + member("Client_ID", `"Oxidized-01"`)),
 	} {
 		_, err := set.Verify(context.Background(), iss.TokenRaw(t, "k1", body))
 		if !errors.Is(err, oidc.ErrInvalid) {
@@ -509,7 +509,7 @@ func TestARepeatedPrincipalClaimIsRefused(t *testing.T) {
 func TestTheTypIsAnAllowlist(t *testing.T) {
 	iss, c := oidctest.NewIssuer(t), newClock()
 	set := newSet(t, iss, c, human(iss, oidc.ClaimPreferredUsername))
-	mset := newSet(t, iss, c, machine(iss))
+	mset := newSet(t, iss, c, workload(iss))
 	now := c.Now()
 	hc := map[string]any{"iss": iss.URL, "aud": clientID, "sub": "x", "iat": now.Unix(), "exp": now.Add(time.Minute).Unix(),
 		"auth_time": now.Unix(), "preferred_username": "alice@corp.example.com"}
@@ -526,7 +526,7 @@ func TestTheTypIsAnAllowlist(t *testing.T) {
 		"dpop+jwt": false, "token-introspection+jwt": false, "logout+jwt": false} {
 		_, err := mset.Verify(context.Background(), iss.TokenWith(t, "k1", map[string]any{"kid": "k1", "typ": typ}, mc))
 		if (err == nil) != ok {
-			t.Errorf("machine, typ %s: %v", typ, err)
+			t.Errorf("workload, typ %s: %v", typ, err)
 		}
 	}
 	long := strings.Repeat("A", 5000) + "+jwt"
@@ -537,9 +537,9 @@ func TestTheTypIsAnAllowlist(t *testing.T) {
 }
 
 // Ruling 21: delegation markers (RFC 8693) are a person's.
-func TestAMachineTokenWithActIsRefused(t *testing.T) {
+func TestAWorkloadTokenWithActIsRefused(t *testing.T) {
 	iss, c := oidctest.NewIssuer(t), newClock()
-	set := newSet(t, iss, c, machine(iss))
+	set := newSet(t, iss, c, workload(iss))
 	for _, claim := range []string{"act", "may_act"} {
 		raw := iss.Token(t, "k1", map[string]any{"iss": iss.URL, "aud": "api://port49-svc", "sub": "svc-sub",
 			"azp": "Oxidized-01", "iat": c.Now().Unix(), "exp": c.Now().Add(time.Hour).Unix(),
@@ -562,10 +562,10 @@ func TestAnUnavailableVerifierBeatsAnAcceptance(t *testing.T) {
 	dead.Close()
 	bad := oidc.NewKeySet(oidc.KeySetConfig{Issuer: dead.URL, Client: oidc.NewClient(dead.Roots()),
 		Refresh: time.Hour, MaxAge: 24 * time.Hour, Now: c.Now, M: m})
-	other := machine(iss)
+	other := workload(iss)
 	other.Audience = "api://port49-other"
 	set := &oidc.Set{Timing: oidc.DefaultTiming, Now: c.Now, M: m, Verifiers: []*oidc.Verifier{
-		{VerifierConfig: machine(iss), Keys: good}, {VerifierConfig: other, Keys: bad}}}
+		{VerifierConfig: workload(iss), Keys: good}, {VerifierConfig: other, Keys: bad}}}
 	raw := iss.Token(t, "k1", map[string]any{"iss": iss.URL, "aud": "api://port49-svc", "sub": "svc-sub",
 		"azp": "Oxidized-01", "iat": c.Now().Unix(), "exp": c.Now().Add(time.Hour).Unix()})
 	if _, err := set.Verify(context.Background(), raw); !errors.Is(err, oidc.ErrUnavailable) {

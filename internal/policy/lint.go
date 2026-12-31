@@ -83,11 +83,11 @@ const (
 	FindingWorkloadNoUsername = "workload_no_username"
 	// FindingPerLoginMFAExclude is a per_login_mfa scope chosen by attribute
 	// with on_missing: exclude, whose requirement a sync that drops the
-	// attribute lifts (spec §5.1.5). FindingPerLoginMFAMachines is a level
-	// with applies_to_machines: true, which a workload meets only with a
+	// attribute lifts (spec §5.1.5). FindingPerLoginMFAWorkloads is a level
+	// with applies_to_workloads: true, which a workload meets only with a
 	// pkcs11 key and a touch key on one token. Warnings, never failures.
-	FindingPerLoginMFAExclude  = "per_login_mfa_on_missing_exclude"
-	FindingPerLoginMFAMachines = "per_login_mfa_machines"
+	FindingPerLoginMFAExclude   = "per_login_mfa_on_missing_exclude"
+	FindingPerLoginMFAWorkloads = "per_login_mfa_workloads"
 	// FindingDenyScopeUnlogged is an attribute scope that delivers a deny and
 	// says security_log: false, so an edit of the attribute that lifts the deny
 	// leaves no record (spec §5.5). A warning, since the file chose it.
@@ -110,7 +110,7 @@ func (p *Policy) Lint(now time.Time) []Finding {
 		out = append(out, Finding{Kind: kind, Message: fmt.Sprintf(format, args...)})
 	}
 	for name, s := range p.scopes {
-		for _, domain := range []string{"humans", "machines"} {
+		for _, domain := range []string{"humans", "workloads"} {
 			for _, r := range s.Attached[domain] {
 				if len(p.roles[r].Permit) > 0 {
 					add(FindingAttachedPermit, "scope %q attaches role %q to every %s grant that reaches its "+
@@ -136,19 +136,19 @@ func (p *Policy) Lint(now time.Time) []Finding {
 				"that lifts the deny leaves no record", name, strings.Join(sortedKeys(s.Match), " or "))
 		}
 	}
-	if m := p.defaults.PerLoginMFA; m != nil && m.AppliesToMachines {
-		add(FindingPerLoginMFAMachines, "defaults: per_login_mfa applies_to_machines: true: a workload proves "+
+	if m := p.defaults.PerLoginMFA; m != nil && m.AppliesToWorkloads {
+		add(FindingPerLoginMFAWorkloads, "defaults: per_login_mfa applies_to_workloads: true: a workload proves "+
 			"only with a pkcs11 key and a touch key on one token")
 	}
 	for _, name := range sortedKeys(p.roles) {
-		if m := p.roles[name].PerLoginMFA; m != nil && m.AppliesToMachines {
-			add(FindingPerLoginMFAMachines, "role %q: per_login_mfa applies_to_machines: true: a workload proves "+
+		if m := p.roles[name].PerLoginMFA; m != nil && m.AppliesToWorkloads {
+			add(FindingPerLoginMFAWorkloads, "role %q: per_login_mfa applies_to_workloads: true: a workload proves "+
 				"only with a pkcs11 key and a touch key on one token", name)
 		}
 	}
 	for _, name := range sortedKeys(p.scopes) {
-		if m := p.scopes[name].PerLoginMFA; m != nil && m.AppliesToMachines {
-			add(FindingPerLoginMFAMachines, "scope %q: per_login_mfa applies_to_machines: true: a workload proves "+
+		if m := p.scopes[name].PerLoginMFA; m != nil && m.AppliesToWorkloads {
+			add(FindingPerLoginMFAWorkloads, "scope %q: per_login_mfa applies_to_workloads: true: a workload proves "+
 				"only with a pkcs11 key and a touch key on one token", name)
 		}
 	}
@@ -168,10 +168,10 @@ func (p *Policy) Lint(now time.Time) []Finding {
 				add(FindingGrantlessSubject, "subject %q has no grant and matches nothing; remove the block", name)
 			}
 		}
-		if sub.Domain == DomainMachines && len(sub.Identity) > 0 && sub.Username == "" && allSPIFFE(sub.Identity) &&
+		if sub.Domain == DomainWorkloads && len(sub.Identity) > 0 && sub.Username == "" && allSPIFFE(sub.Identity) &&
 			len(p.Grants(name)) > 0 {
 			add(FindingWorkloadNoUsername, "subject %q declares no username: it mints only under "+
-				"broker.identity.machines[].directory, where its entry's username_attribute names it", name)
+				"broker.identity.workloads[].directory, where its entry's username_attribute names it", name)
 		}
 		if len(sub.API) > 0 {
 			msg := fmt.Sprintf("subject %q holds api: [%s], authority over other people's sessions",
@@ -193,8 +193,8 @@ func (p *Policy) Lint(now time.Time) []Finding {
 			// whether this deployment meets it; the start says that
 			// (decision 38 ruling 17; decision 41 ruling 5).
 			cond, who := "broker.directory configured", "a person"
-			if sub.Domain == DomainMachines {
-				cond, who = "broker.identity.machines[].directory configured (a workload certificate's directory "+
+			if sub.Domain == DomainWorkloads {
+				cond, who = "broker.identity.workloads[].directory configured (a workload certificate's directory "+
 					"mapping)", "a workload"
 			}
 			add(FindingGroupSubject, "subject %q is a %s: subject: it mints only with %s, through which the broker "+

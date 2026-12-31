@@ -141,7 +141,7 @@ func workloadE2EFiles(files map[string]string, roleBlock string, roleNames ...st
 	i, j := m[0], m[1]+1
 	anchor := b[m[2]:m[3]]
 	files["port49-broker.yaml"] = b[:i] + "  identity:\n    humans:\n      - {type: certificate, client_ca_file: " + anchor + "}\n" +
-		"    machines:\n      - {type: certificate, client_ca_file: " + oxidizedAnchor + ", spiffe_trust_domains: [port49.lab]}\n" + b[j:]
+		"    workloads:\n      - {type: certificate, client_ca_file: " + oxidizedAnchor + ", spiffe_trust_domains: [port49.lab]}\n" + b[j:]
 	// One role goes to every device. Two go as examples/oxidized/policy.yaml grants them: the CLI role to the
 	// platforms that ask for commands, the Junos role, at readonly, to Junos, which is sent its rules at login.
 	grants := fmt.Sprintf("  - {subject: svc_oxidized, scope: all_devices, roles: [%s], max_privilege: admin}\n", roleNames[0])

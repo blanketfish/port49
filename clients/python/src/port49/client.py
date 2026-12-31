@@ -222,7 +222,7 @@ def _sweep_of(obj):
 
 
 class Workload:
-    """A machine's tokens: `port49 workload token`, which reads the certificate and key at every run
+    """A workload's tokens: `port49 workload token`, which reads the certificate and key at every run
     (design §17). The CLI pages, retries within its deadline under one Idempotency-Key per page, checks
     the broker's CRL and proves a touch with touch_key. It runs the CLI once and never again: a page
     in flight when the deadline ran out may already be minted, and a new run has a new Idempotency-Key

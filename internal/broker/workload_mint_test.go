@@ -166,14 +166,14 @@ func TestALateRenewalIsSaidOncePerDay(t *testing.T) {
 	}
 }
 
-// spec §14: a scope's attached_roles.machines compose into a workload's
+// spec §14: a scope's attached_roles.workloads compose into a workload's
 // grant, and attached_roles.humans do not (pre-flight M-14). The workload
 // explains its own commands, which needs no api: right.
 func TestAttachedRolesComposeByTheWorkloadsDomain(t *testing.T) {
 	f, wca, w := newWorkloadFixture(t)
 	f.loadPolicy(t, strings.NewReplacer(
 		`  - {name: all_devices, match: {}}`,
-		`  - {name: all_devices, match: {}, attached_roles: {humans: [no_version], machines: [no_config]}}`,
+		`  - {name: all_devices, match: {}, attached_roles: {humans: [no_version], workloads: [no_config]}}`,
 		`  - {name: backup, privilege: admin, permit: ["show running-config", "show version"]}`,
 		`  - {name: backup, privilege: admin, permit: ["show running-config", "show version"]}
   - {name: no_version, deny: ["show version"]}

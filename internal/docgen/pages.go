@@ -73,7 +73,7 @@ func LoadDescriptions(root string, s Schema) (map[string]Text, error) {
 const groupKey = "_group."
 
 // subGroups are the blocks that get a heading of their own, because the block they are in is too long to scan.
-var subGroups = []string{"broker.identity.humans", "broker.identity.machines", "broker.identity", "broker.directory",
+var subGroups = []string{"broker.identity.humans", "broker.identity.workloads", "broker.identity", "broker.directory",
 	"broker.certificate_status", "stores.directory", "stores.session", "inventory.service"}
 
 // groupOf is the heading a key is listed under: its longest subGroup, else its first word, or "" for a top-level key.

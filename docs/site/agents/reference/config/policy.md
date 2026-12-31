@@ -50,7 +50,7 @@ defaults:
 |---|---|---|
 | <a id="defaults-per_login_mfa-accept"></a>`defaults.per_login_mfa.accept` | list of string | The proofs that satisfy the requirement: a list of `hardware_key_touch`, `idp_mfa` or both, each at most once. Required when `per_login_mfa` is present; leave the block out for no requirement. |
 | <a id="defaults-per_login_mfa-reuse_for"></a>`defaults.per_login_mfa.reuse_for` | string | How long one proof counts for later logins, a duration from `0m` (a proof at every login) to `8h`. Default `15m`. |
-| <a id="defaults-per_login_mfa-applies_to_machines"></a>`defaults.per_login_mfa.applies_to_machines` | boolean | Set `true` to require the proof of machine identities too. Default `false`. |
+| <a id="defaults-per_login_mfa-applies_to_workloads"></a>`defaults.per_login_mfa.applies_to_workloads` | boolean | Set `true` to require the proof of workload identities too. Default `false`. |
 
 ## `platforms`
 
@@ -138,10 +138,10 @@ scopes:
 | <a id="scopes-on_missing"></a>`scopes.[].on_missing` | string | What to do with a device that has no value for a match key: `include` or `exclude`. Required on a scope that attaches a deny or carries a grant with a deny, and where `per_login_mfa` is set. Default `exclude`. A grant on an `include` scope is refused, unless the scope matches every device or matches by name only. |
 | <a id="scopes-security_log"></a>`scopes.[].security_log` | boolean | Whether a device joining or leaving the scope is logged as a security record. A scope that delivers a deny is logged unless this is `false`. A device that port49 already knew and that joins a scope that gives access is logged whatever this says.<br><br>It must be `true` where `per_login_mfa` is set, unless the scope matches every device or matches by name only. |
 | <a id="scopes-attached_roles-humans"></a>`scopes.[].attached_roles.humans` | list of string | Roles added, on the devices in the scope, for every person who already has a grant there. A person with no grant on the device still can't log in. On an `include` scope only roles with no permit, privilege or attributes are accepted. |
-| <a id="scopes-attached_roles-machines"></a>`scopes.[].attached_roles.machines` | list of string | Roles added, on the devices in the scope, for every machine that already has a grant there. Same limit on an `include` scope. |
+| <a id="scopes-attached_roles-workloads"></a>`scopes.[].attached_roles.workloads` | list of string | Roles added, on the devices in the scope, for every workload that already has a grant there. Same limit on an `include` scope. |
 | <a id="scopes-per_login_mfa-accept"></a>`scopes.[].per_login_mfa.accept` | list of string | The proofs that satisfy the requirement: a list of `hardware_key_touch`, `idp_mfa` or both, each at most once. Required when `per_login_mfa` is present; leave the block out for no requirement. |
 | <a id="scopes-per_login_mfa-reuse_for"></a>`scopes.[].per_login_mfa.reuse_for` | string | How long one proof counts for later logins, a duration from `0m` (a proof at every login) to `8h`. Default `15m`. |
-| <a id="scopes-per_login_mfa-applies_to_machines"></a>`scopes.[].per_login_mfa.applies_to_machines` | boolean | Set `true` to require the proof of machine identities too. Default `false`. |
+| <a id="scopes-per_login_mfa-applies_to_workloads"></a>`scopes.[].per_login_mfa.applies_to_workloads` | boolean | Set `true` to require the proof of workload identities too. Default `false`. |
 
 ## `roles`
 
@@ -166,7 +166,7 @@ roles:
 | <a id="roles-max_session_age"></a>`roles.[].max_session_age` | string | How long a session may last, a duration of at least `1m`, or `never`. |
 | <a id="roles-per_login_mfa-accept"></a>`roles.[].per_login_mfa.accept` | list of string | The proofs that satisfy the requirement: a list of `hardware_key_touch`, `idp_mfa` or both, each at most once. Required when `per_login_mfa` is present; leave the block out for no requirement. |
 | <a id="roles-per_login_mfa-reuse_for"></a>`roles.[].per_login_mfa.reuse_for` | string | How long one proof counts for later logins, a duration from `0m` (a proof at every login) to `8h`. Default `15m`. |
-| <a id="roles-per_login_mfa-applies_to_machines"></a>`roles.[].per_login_mfa.applies_to_machines` | boolean | Set `true` to require the proof of machine identities too. Default `false`. |
+| <a id="roles-per_login_mfa-applies_to_workloads"></a>`roles.[].per_login_mfa.applies_to_workloads` | boolean | Set `true` to require the proof of workload identities too. Default `false`. |
 
 ## `subjects`
 
@@ -182,9 +182,9 @@ subjects:
 | Key | Type | Description |
 |---|---|---|
 | <a id="subjects-name"></a>`subjects.[].name` | string | The subject's name. Required and unique. |
-| <a id="subjects-group"></a>`subjects.[].group` | string | A directory group of people, as a DN or a group name. Give `group` or `principal` (or `machine_group`), exactly one. The usernames come from the directory; do not set `username`. |
-| <a id="subjects-machine_group"></a>`subjects.[].machine_group` | string | A directory group of workloads, which needs a `directory` block on the broker's `certificate` machines verifier. Not with `group`. Do not set `username`. |
-| <a id="subjects-principal"></a>`subjects.[].principal` | string or list of string | A list of principals: `user:<email>` (lowercase), a SPIFFE ID, `system:serviceaccount:<namespace>:<name>` or `app:<client_id>`. Do not mix people and machines in one subject; a principal belongs to one subject. |
+| <a id="subjects-group"></a>`subjects.[].group` | string | A directory group of people, as a DN or a group name. Give `group` or `principal` (or `workload_group`), exactly one. The usernames come from the directory; do not set `username`. |
+| <a id="subjects-workload_group"></a>`subjects.[].workload_group` | string | A directory group of workloads, which needs a `directory` block on the broker's `certificate` workload verifier. Not with `group`. Do not set `username`. |
+| <a id="subjects-principal"></a>`subjects.[].principal` | string or list of string | A list of principals: `user:<email>` (lowercase), a SPIFFE ID, `system:serviceaccount:<namespace>:<name>` or `app:<client_id>`. Do not mix people and workloads in one subject; a principal belongs to one subject. |
 | <a id="subjects-username"></a>`subjects.[].username` | string | The username the device sends, for a `principal` subject that has no directory to derive it from. Printable ASCII, already canonical (lowercase, no `DOMAIN\` prefix, no `@suffix`), unique across subjects, and never `remote`, `p49-*` or a platform system user. |
 | <a id="subjects-enable"></a>`subjects.[].enable` | string | What the enable command on a device takes to give the subject more privilege: `none` (default), `auto` or `token`. |
 | <a id="subjects-token_ttl"></a>`subjects.[].token_ttl` | duration | How long a device token lives, `30s` to `900s`. Required on a subject a grant names. |

@@ -179,3 +179,16 @@ func TestThePolicyFileKeysAreAtTheTopLevel(t *testing.T) {
 		}
 	}
 }
+
+// The list of workload verifiers was called machines; the old key says so, with its line, and the new one loads.
+func TestTheOldWorkloadsKeySaysTheNewOne(t *testing.T) {
+	list := "  identity:\n    humans:\n      - {type: certificate, client_ca_file: /etc/port49/clients-ca.pem}\n    %s:\n" +
+		"      - {type: certificate, client_ca_file: /etc/port49/workload-ca.pem, spiffe_trust_domains: [corp.example.com]}\n"
+	if _, err := loadWith(t, brokerWithIdentityRaw(fmt.Sprintf(list, "workloads"))); err != nil {
+		t.Fatalf("the new key: %v", err)
+	}
+	_, err := loadWith(t, brokerWithIdentityRaw(fmt.Sprintf(list, "machines")))
+	if err == nil || !strings.Contains(err.Error(), "`machines` is now called `workloads`") || !strings.Contains(err.Error(), "line ") {
+		t.Errorf("machines: %v", err)
+	}
+}

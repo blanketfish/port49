@@ -1169,7 +1169,7 @@ func accessReview(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
-// grantsRemove is the offboarding path for machine subjects and literal
+// grantsRemove is the offboarding path for workload subjects and literal
 // identities (spec §12): the policy file with every grant row naming the
 // subject deleted, and the subject block with them. It prints the new file on
 // stdout, or with --write replaces the file in place, or with --pr opens the

@@ -486,7 +486,7 @@ config:
           - {type: oidc, issuer: `+s.idp.URL+`, client_id: port49-cli, principal_claim: email,
              principal_domains: [example.com], ca_file: /etc/port49/sign-in-ca/idp-ca.pem}
         issuance: {}
-        machines:
+        workloads:
           - {type: k8s, cluster: kind, issuer: https://kubernetes.default.svc.cluster.local,
              jwks: https://kubernetes.default.svc.cluster.local/openid/v1/jwks,
              ca_file: /etc/port49/attestation/cluster-ca.pem, audience: port49, namespaces: [`+ns+`]}

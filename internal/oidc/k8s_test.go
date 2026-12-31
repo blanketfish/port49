@@ -16,7 +16,7 @@ import (
 )
 
 func cluster(ns ...string) oidc.VerifierConfig {
-	return oidc.VerifierConfig{Domain: oidc.Machines, Kind: oidc.KindK8s, Cluster: "l69_a", Issuer: k8sIssuer, Audience: "port49",
+	return oidc.VerifierConfig{Domain: oidc.Workloads, Kind: oidc.KindK8s, Cluster: "l69_a", Issuer: k8sIssuer, Audience: "port49",
 		Namespaces: ns, Algorithms: []oidc.Alg{oidc.RS256}}
 }
 
@@ -36,7 +36,7 @@ func TestAServiceAccountTokenVerifies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a.Domain != oidc.Machines || a.Principal != "system:serviceaccount:netops:oxidized" || !a.AuthTime.Equal(c.Now()) ||
+	if a.Domain != oidc.Workloads || a.Principal != "system:serviceaccount:netops:oxidized" || !a.AuthTime.Equal(c.Now()) ||
 		a.K8s == nil || a.K8s.Pod != "oxidized-7d9f" || a.K8s.PodUID == "" || a.K8s.ServiceAccountUID == "" ||
 		a.K8s.Node != "l69-a-worker" || a.K8s.JTI == "" || a.K8s.Cluster != "l69_a" {
 		t.Fatalf("assertion %+v %+v", a, a.K8s)

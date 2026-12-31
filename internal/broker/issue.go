@@ -128,7 +128,7 @@ func (b *Broker) issue(w http.ResponseWriter, r *http.Request) {
 		writeError(w, status, code, detail)
 	}
 	if c.oidc.Domain != oidc.Humans {
-		refuse(http.StatusBadRequest, "bad_request", "a machine is issued nothing: a workload presents its own "+
+		refuse(http.StatusBadRequest, "bad_request", "a workload is issued nothing: a workload presents its own "+
 			"certificate or token")
 		return
 	}

@@ -195,7 +195,7 @@ type PrincipalChange struct {
 type SubjectChange struct {
 	Subject, OldUsername, NewUsername, OldGroup, NewGroup string
 	// OldGroupKey and NewGroupKey are the keys the group was written with,
-	// "group" or "machine_group" ("" for none): moving between them is a
+	// "group" or "workload_group" ("" for none): moving between them is a
 	// changed group (decision 41 ruling 8).
 	OldGroupKey, NewGroupKey  string
 	OldAPI, NewAPI, APIGained []string
@@ -613,7 +613,7 @@ func (c *comparison) principals(now time.Time) {
 		}
 		apiGained := gained(was.API, is.API)
 		// A group given as a DN is the same group in any spelling; one moved
-		// between group: and machine_group: is another (decision 41 ruling 8).
+		// between group: and workload_group: is another (decision 41 ruling 8).
 		sameGroup := was.GroupKey() == is.GroupKey() &&
 			(was.Group == is.Group || (was.groupDN != "" && was.groupDN == is.groupDN))
 		if was.Username == is.Username && sameGroup && slices.Equal(sortedRights(was.API), sortedRights(is.API)) {

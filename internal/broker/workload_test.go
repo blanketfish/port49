@@ -59,11 +59,11 @@ func chainState(c tls.Certificate, ca *testpki.CA) *tls.ConnectionState {
 	return &tls.ConnectionState{VerifiedChains: [][]*x509.Certificate{{c.Leaf, ca.Cert}}}
 }
 
-func TestAWorkloadCertificateIsAMachine(t *testing.T) {
+func TestAWorkloadCertificateIsAWorkload(t *testing.T) {
 	f := newFixture(t, 8)
 	wca := f.withWorkload(t)
 	cc, err := f.b.CertCallerOf(chainState(f.workloadCert(t, wca, workloadID), wca), f.now)
-	if err != nil || cc.Domain != DomainMachines || cc.Principal != workloadID || cc.Legacy != "" ||
+	if err != nil || cc.Domain != DomainWorkloads || cc.Principal != workloadID || cc.Legacy != "" ||
 		cc.Cred.Method != "certificate" || cc.Leaf == nil {
 		t.Fatalf("%+v %v", cc, err)
 	}
@@ -116,7 +116,7 @@ func TestTheWorkloadPrincipalTable(t *testing.T) {
 		"upper case":     {[]string{"spiffe://Corp.example.com/host/oxidized-01"}, "not a SPIFFE ID"},
 		"no path":        {[]string{"spiffe://corp.example.com"}, "names the trust domain itself, not a workload"},
 		"trailing slash": {[]string{"spiffe://corp.example.com/host/"}, "not a SPIFFE ID"},
-		"unlisted":       {[]string{"spiffe://lab.example.net/host/x"}, "outside broker.identity.machines spiffe_trust_domains (corp.example.com)"},
+		"unlisted":       {[]string{"spiffe://lab.example.net/host/x"}, "outside broker.identity.workloads spiffe_trust_domains (corp.example.com)"},
 	} {
 		_, err := f.b.CertCallerOf(chainState(f.workloadCert(t, wca, c.uris...), wca), f.now)
 		if !errors.Is(err, ErrWorkloadUnmapped) || !strings.Contains(err.Error(), c.want) {
@@ -160,7 +160,7 @@ func TestAnExpiredWorkloadCertificateIsUntrusted(t *testing.T) {
 	w := f.workloadCert(t, wca, workloadID)
 	cc, err := f.b.CertCallerOf(chainState(w, wca), f.now.Add(24*time.Hour))
 	if !errors.Is(err, ErrUntrusted) || !strings.Contains(err.Error(), "is valid") || cc.Cred.Fingerprint == "" ||
-		cc.Domain != DomainMachines {
+		cc.Domain != DomainWorkloads {
 		t.Fatalf("%+v %v", cc, err)
 	}
 }

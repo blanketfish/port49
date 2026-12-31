@@ -45,9 +45,9 @@ A subject is one of these three:
 |---|---|---|
 | `principal: ["user:alice@example.com"]` | people or jobs, by name | [`username`](../../reference/config/policy.md#subjects-username), the name the device logs, unless your directory gives it |
 | `group:` | a directory group of people | a [directory](../../install/sign-in/groups.md). No `username` |
-| <a id="machine_group"></a>`machine_group:` | a directory group of jobs | a [directory for jobs](../../install/script-identities.md). No `username` |
+| <a id="workload_group"></a>`workload_group:` | a directory group of jobs | a [directory for jobs](../../install/script-identities.md). No `username` |
 
-A job never matches `group:`, and a person never matches `machine_group:`.
+A job never matches `group:`, and a person never matches `workload_group:`.
 [`token_ttl`](../../reference/config/policy.md#subjects-token_ttl), 30 seconds to 15 minutes, is how long a login token stays good.
 
 ### Rights over other people {#api-rights}

@@ -1130,7 +1130,7 @@ func reviewerPairs(grantsExtra string) string {
 	return reviewerPairsOf("group", "", "g1", "g2", grantsExtra)
 }
 
-// reviewerPairsOf is reviewerPairs with the kind of the two subjects (group or machine_group), their names, and other subjects.
+// reviewerPairsOf is reviewerPairs with the kind of the two subjects (group or workload_group), their names, and other subjects.
 func reviewerPairsOf(kind, others, n1, n2, grantsExtra string) string {
 	return "platform_set: 1.4.0\n" +
 		"scopes: [{name: a, match: {za: yes}}, {name: m, match: {za: yes}}, {name: zz, match: {zz: yes}}]\n" +
@@ -1183,19 +1183,19 @@ var (
 	pairNext = cmpDevices(cmpAt(1, 3, "arista_eos", "za: yes, zz: yes")...)
 )
 
-// Two workloads in two machine groups lose their login together, as two groups of people do.
-func TestCompareAsksForWorkloadsInTwoMachineGroups(t *testing.T) {
-	f := newCmpFixtureWith(t, reviewerPairsOf("machine_group", "", "w1", "w2", ceiling1), pairCur, pairNext, true)
+// Two workloads in two workload groups lose their login together, as two groups of people do.
+func TestCompareAsksForWorkloadsInTwoWorkloadGroups(t *testing.T) {
+	f := newCmpFixtureWith(t, reviewerPairsOf("workload_group", "", "w1", "w2", ceiling1), pairCur, pairNext, true)
 	code, out, errOut := f.compare()
 	if code != 3 || !strings.HasPrefix(out, "Don't switch yet: logins would stop on 3 devices.") || !strings.Contains(out, "workloads that are in both w1 and w2") {
 		t.Fatalf("exit %d\n%s%s", code, out, errOut)
 	}
 }
 
-// Nobody is both a workload and a person: a group of people next to a machine group is not a pair.
+// Nobody is both a workload and a person: a group of people next to a workload group is not a pair.
 func TestCompareDoesNotPairAWorkloadWithAGroupOfPeople(t *testing.T) {
 	others := ", {name: p1, group: netops-p, token_ttl: 5m}"
-	pol := reviewerPairsOf("machine_group", others, "w1", "w2", ", max_privilege: readonly, attributes: {arista_eos: [\"priv-lvl*1\"]}")
+	pol := reviewerPairsOf("workload_group", others, "w1", "w2", ", max_privilege: readonly, attributes: {arista_eos: [\"priv-lvl*1\"]}")
 	pol = strings.Replace(pol, "grants: [", "grants: [{subject: p1, scope: a, roles: [r], attributes: {arista_eos: [\"priv-lvl*15\"]}}, "+
 		"{subject: p1, scope: m, roles: [r], max_privilege: readonly, attributes: {arista_eos: [\"priv-lvl*1\"]}}, ", 1)
 	f := newCmpFixtureWith(t, pol, pairCur, pairNext, true)

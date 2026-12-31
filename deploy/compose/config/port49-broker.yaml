@@ -24,7 +24,7 @@ broker:
       #   principal_domains: [corp.example.com] # required: whose people this provider may name
       #   scopes: [email]
       #   # ca_file: /etc/port49/broker/idp-ca.pem  # your local/broker/idp-ca.pem; omit to trust the system roots
-    # machines:
+    # workloads:
     #   - type: oidc
     #     issuer: https://sso.corp.example.com/realms/corp
     #     audience: "api://port49-svc"

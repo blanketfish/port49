@@ -12,7 +12,7 @@ import (
 )
 
 // The fleet benchmarks (plan 12c, Task 6) run at the design's size: 500
-// subjects (50 machine principals with a batch grant, 450 people) over 10 000
+// subjects (50 workload principals with a batch grant, 450 people) over 10 000
 // arista_eos devices. Each reports ns/op and allocs.
 const (
 	benchPrincipals = 50
@@ -165,7 +165,7 @@ func BenchmarkContainsAtFleet(b *testing.B) {
 // platforms, one of them projected, in five sites with four roles and four
 // versions, an incomparable version on 1 % of the devices and eight scopes —
 // an lt version scope and a name: scope pinning ten devices among them. Humans
-// hold all_devices and one site scope, machines two scopes, and a tenth of the
+// hold all_devices and one site scope, workloads two scopes, and a tenth of the
 // grants expire in the future. mfaScope puts per_login_mfa on one scope.
 func variedFleet(n int, mfaScope bool) (string, []admission.Device) {
 	platforms := []string{"arista_eos", "cisco_iosxe", "cisco_nxos", "juniper_junos", "f5_bigip"}

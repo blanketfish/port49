@@ -319,9 +319,9 @@ func TestVerifyAGoneEntryIsUnmapped(t *testing.T) {
 	}
 }
 
-// A machine principal is never searched for, and never a refusal: the
+// A workload principal is never searched for, and never a refusal: the
 // directory holds no entry for it (pre-flight I-10).
-func TestAMachinePrincipalIsNeverSearched(t *testing.T) {
+func TestAWorkloadPrincipalIsNeverSearched(t *testing.T) {
 	w := newWorld(t)
 	for _, p := range []string{"app:deploy", "spiffe://corp/ns/x", "system:serviceaccount:ns:sa"} {
 		_, err := w.r.Verify(context.Background(), p)
@@ -330,7 +330,7 @@ func TestAMachinePrincipalIsNeverSearched(t *testing.T) {
 		}
 	}
 	if len(w.dir.calls) != 0 {
-		t.Fatalf("%d searches for machine principals", len(w.dir.calls))
+		t.Fatalf("%d searches for workload principals", len(w.dir.calls))
 	}
 }
 

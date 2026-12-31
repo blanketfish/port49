@@ -34,13 +34,13 @@ func TestConfigNamesTheHumanOIDCVerifiers(t *testing.T) {
 	}
 	if strings.Join(c.Methods, ",") != "certificate,oidc" || len(c.OIDC) != 1 || c.OIDC[0].Issuer != iss.URL ||
 		c.OIDC[0].ClientID != testClientID || strings.Join(c.OIDC[0].Scopes, ",") != "openid" {
-		t.Fatalf("config %+v: the machine verifier is not listed, the human one is", c)
+		t.Fatalf("config %+v: the workload verifier is not listed, the human one is", c)
 	}
 	if c.OIDC[0].Scopes == nil || strings.Contains(w.Body.String(), `"scopes":null`) {
 		t.Fatalf("scopes is null: %s", w.Body)
 	}
 	if strings.Contains(w.Body.String(), "api://port49-svc") {
-		t.Fatalf("a machine audience is advertised: %s", w.Body)
+		t.Fatalf("a workload audience is advertised: %s", w.Body)
 	}
 }
 
@@ -98,7 +98,7 @@ func TestAnOIDCOnlyServer(t *testing.T) {
 	w = f.rawBearer(context.Background(), "POST", "/v1/tokens", mintLeaf1, "")
 	var e api.Error
 	if w.Code != 401 || json.Unmarshal(w.Body.Bytes(), &e) != nil ||
-		e.Error != "trust_domain_unresolved" || !strings.Contains(e.Detail, "machine's OIDC or k8s token") ||
+		e.Error != "trust_domain_unresolved" || !strings.Contains(e.Detail, "workload's OIDC or k8s token") ||
 		strings.Contains(e.Detail, "your client certificate") {
 		t.Fatalf("no bearer on an OIDC-only broker: %s", shown(w))
 	}
@@ -112,15 +112,15 @@ func TestAnOIDCOnlyServer(t *testing.T) {
 	}
 }
 
-// machineToken is the machine verifier's token for Oxidized-01 from iss.
-func (f *fixture) machineToken(t testing.TB, iss *oidctest.Issuer) string {
+// workloadToken is the workload verifier's token for Oxidized-01 from iss.
+func (f *fixture) workloadToken(t testing.TB, iss *oidctest.Issuer) string {
 	t.Helper()
 	now := f.b.Now()
 	return iss.Token(t, "k1", map[string]any{"iss": iss.URL, "aud": "api://port49-svc", "sub": "svc",
 		"azp": "Oxidized-01", "iat": now.Unix(), "exp": now.Add(time.Hour).Unix()})
 }
 
-// A machine's bearer over a real connection mints; the connection, which bound no
+// A workload's bearer over a real connection mints; the connection, which bound no
 // principal, is closed once it goes idle and gives its source slot back.
 func TestABearerMintsThroughTheListener(t *testing.T) {
 	t.Run("certificate and oidc", func(t *testing.T) { bearerMintsThroughTheListener(t, false) })
@@ -141,7 +141,7 @@ func bearerMintsThroughTheListener(t *testing.T, noX509 bool) {
 		}
 		body := mintLeaf1
 		req := "POST /v1/tokens HTTP/1.1\r\nHost: broker\r\nContent-Type: application/json\r\n" +
-			"Authorization: Bearer " + f.machineToken(t, iss) + "\r\nContent-Length: " +
+			"Authorization: Bearer " + f.workloadToken(t, iss) + "\r\nContent-Length: " +
 			strconv.Itoa(len(body)) + "\r\n\r\n" + body
 		if _, err := io.WriteString(c, req); err != nil {
 			t.Fatal(err)

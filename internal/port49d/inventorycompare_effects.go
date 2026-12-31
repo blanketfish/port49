@@ -43,7 +43,7 @@ func stateOf(res policy.Resolution, err error) loginState {
 type deviceEffect struct {
 	lost      []string // subjects that could log in, and could not after
 	lostPairs []string // people who are in both of two subjects, who could log in, and could not after
-	lostWork  []string // the same for workloads in two machine groups
+	lostWork  []string // the same for workloads in two workload groups
 	gained    []string // subjects that could not, and could after
 	rules     []string // subjects that can, both times, under other rules
 	// touch is what the logins are then held to, in words, when it differs for some subject.
@@ -109,7 +109,7 @@ func (a *asker) state(subjects []string, d admission.Device) loginState {
 func pairsOf(p *policy.Policy) [][]string {
 	all := p.SubjectNames()
 	var out [][]string
-	for _, groups := range [][]string{p.GroupSubjects(), p.MachineGroupSubjects()} {
+	for _, groups := range [][]string{p.GroupSubjects(), p.WorkloadGroupSubjects()} {
 		for i, g := range groups {
 			for _, s := range all {
 				if s == g || p.SubjectDomain(s) != p.SubjectDomain(g) || (slices.Contains(groups, s) && slices.Index(groups, s) < i) {
@@ -230,7 +230,7 @@ func (e *deviceEffect) add(label string, b, a loginState, domain string) {
 		switch domain {
 		case "":
 			e.lost = append(e.lost, who)
-		case policy.DomainMachines:
+		case policy.DomainWorkloads:
 			e.lostWork = append(e.lostWork, who)
 		default:
 			e.lostPairs = append(e.lostPairs, who)
@@ -281,7 +281,7 @@ func namesOf(m map[string]bool) []string {
 
 // who is the words for the ones in a pair: people, or workloads.
 func who(domain string) string {
-	if domain == policy.DomainMachines {
+	if domain == policy.DomainWorkloads {
 		return "workloads"
 	}
 	return "people"

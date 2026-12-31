@@ -15,7 +15,7 @@ func init() {
 		"on_missing: exclude", "on_missing: include", "Denies on Junos", "or asks for a second factor, nobody notices", "security_log: false",
 	)
 	mustSay["operate/policy/test-and-review.md"] = append(mustSay["operate/policy/test-and-review.md"],
-		"acknowledge:", "reason: no_rule_matched", "per_login_mfa_weakened", "new `group:` or `machine_group:` subject",
+		"acknowledge:", "reason: no_rule_matched", "per_login_mfa_weakened", "new `group:` or `workload_group:` subject",
 		"A passing diff still needs a reader",
 	)
 	mustSay["operate/policy/platform-sets.md"] = append(mustSay["operate/policy/platform-sets.md"],

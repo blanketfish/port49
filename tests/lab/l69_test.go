@@ -402,7 +402,7 @@ func (c *kindCluster) jwksKids() ([]string, error) {
 	return kids, nil
 }
 
-// k8sVerifier is one k8s entry of broker.identity.machines.
+// k8sVerifier is one k8s entry of broker.identity.workloads.
 type k8sVerifier struct {
 	Cluster, Issuer, JWKS, CAFile string
 	Namespaces                    []string
@@ -413,15 +413,15 @@ func (r *l69Run) verifier(c *kindCluster, namespaces ...string) k8sVerifier {
 }
 
 // k8sBrokerFiles are port49d.yaml, policy.yaml and inventory.yaml for a broker
-// whose machines are vs and whose on-call (alice, who may revoke and lift) presses
+// whose workloads are vs and whose on-call (alice, who may revoke and lift) presses
 // a software key that chains to roots: L48's
 // localBrokerFiles with its certificate verifier replaced (certificate_status is
 // disabled, there is none). The policy's one subject, svc_backup, is
 // l69SA.
 func k8sBrokerFiles(dir, pki, roots string, vs []k8sVerifier) (cfg, policy, inventory string) {
-	var machines strings.Builder
+	var workloads strings.Builder
 	for _, v := range vs {
-		fmt.Fprintf(&machines, "      - {type: k8s, cluster: %s, issuer: %s, jwks: %s, ca_file: %s, audience: %s, namespaces: [%s]}\n",
+		fmt.Fprintf(&workloads, "      - {type: k8s, cluster: %s, issuer: %s, jwks: %s, ca_file: %s, audience: %s, namespaces: [%s]}\n",
 			v.Cluster, v.Issuer, v.JWKS, v.CAFile, l69Audience, strings.Join(v.Namespaces, ", "))
 	}
 	cfg = fmt.Sprintf(`listen: "127.0.0.1:0"
@@ -442,14 +442,14 @@ broker:
       - {type: certificate, client_ca_file: %s}
     per_login_mfa:
       hardware_key_touch: {attestation_roots_file: %s}
-    machines:
+    workloads:
 %s  revocations_file: %s
   certificate_status:
     disabled: true
 `, filepath.Join(dir, "inventory.yaml"), filepath.Join(dir, "acct.jsonl"), l48CandidateCap,
 		filepath.Join(dir, "policy.yaml"),
 		filepath.Join(pki, testpki.LabServerCert), filepath.Join(pki, testpki.LabServerKey),
-		filepath.Join(pki, testpki.LabCA), roots, machines.String(),
+		filepath.Join(pki, testpki.LabCA), roots, workloads.String(),
 		filepath.Join(dir, "revocations.json"))
 	policy = fmt.Sprintf(`platform_set: 1.4.0
 scopes:
