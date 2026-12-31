@@ -98,6 +98,8 @@ sync:
     token_secret_ref: env:L27_TOKEN
     webhook_secret_ref: env:L33_WEBHOOK_SECRET
     interval: 24h
+    # The seeded devices have no tag, and [] reads every active device.
+    filter: {tags: []}
     map: {%s}
 `, os.Getenv("L33_HOOK_BIND"), pki, pki, product, os.Getenv("L32_HOST_URL"), pki, strings.Join(m, ", "))
 }
